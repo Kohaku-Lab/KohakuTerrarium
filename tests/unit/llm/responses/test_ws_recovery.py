@@ -96,6 +96,19 @@ async def test_a_socket_at_the_end_of_its_time_is_left_also_without_a_replay():
     assert caught.value.raw_event is event
 
 
+async def test_a_connection_near_its_end_is_replaced_between_two_requests():
+    first, second = Socket([completed("r1")]), Socket([completed("r2")])
+    session = Session(first, second)
+    await session.run([USER1])
+    session.ws.record_assistant_echo([ASSIST1])
+    session.ws.connection_seconds = 0
+    await session.run([USER1, ASSIST1, USER2])
+    assert first.closed and len(first.sent) == 1
+    [request] = second.sent
+    assert request["input"] == ["PAIRED", USER1, ASSIST1, USER2]
+    assert "previous_response_id" not in request
+
+
 @pytest.mark.parametrize("end", [LOST, Ev(type="error", status=400, error=EXPIRED)])
 async def test_nothing_of_a_lost_attempt_is_left_in_the_next(provider, socket, end):
     socket.scripts = [

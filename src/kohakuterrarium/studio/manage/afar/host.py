@@ -13,30 +13,38 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory._internal.protocol import too_old
+from kohakuterrarium.laboratory.bundle import DeployError
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.machines import HOST_NODE, TEAM_KEY, is_of_worker
 from kohakuterrarium.session.parts import is_part
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.session.sync import SESSION_ENDED
+from kohakuterrarium.studio.manage.afar.brought import brought_to
 from kohakuterrarium.studio.node.sessions.here import (
     ask_here,
     is_session_here,
     paths_here,
 )
+from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.running import ask_workers, where_running
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle, topology
+from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
+from kohakuterrarium.studio.sessions.undone_start import undone_on_failure
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.group.changes import lost, too_old
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.group.changes import lost
+from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.sending import Message, sends
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.service.remote import RemoteEngineError
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -53,6 +61,8 @@ _TOLD = frozenset({"processing_end", "processing_error", "widget", SESSION_ENDED
 
 # Resumes the saved session of a file: on the machine that is named, or with its team.
 OpenSaved = Callable[[Any, Path, str | None], Awaitable[None]]
+# Installs on a machine the packages that a creature, or with True a team, lacks there.
+Bring = Callable[[Any, str, str, bool], Awaitable[list[str]]]
 
 
 @sends("kt_send")
@@ -67,9 +77,10 @@ async def _write(worker: Any, message: Message) -> Any:
 class ManagedAfar:
     """Does for the managers of this computer what reaches other machines."""
 
-    def __init__(self, service: Any, open_saved: OpenSaved) -> None:
+    def __init__(self, service: Any, open_saved: OpenSaved, bring: Bring) -> None:
         self._service = service
         self._open_saved = open_saved
+        self._bring = bring
         self._telling: set[asyncio.Task] = set()
 
     async def answer(self, what: str, args: Mapping[str, Any]) -> Any:
@@ -108,6 +119,10 @@ class ManagedAfar:
                 return True
         return False
 
+    async def machines(self) -> list[str]:
+        """The other machines that can take a session of this account now."""
+        return await self._service.group.spawns.machines()
+
     async def sessions(
         self, *, only: list[str], exchanges: int, limit: int
     ) -> list[dict[str, Any]]:
@@ -123,6 +138,22 @@ class ManagedAfar:
         parts = await self._read(wanted, exchanges, limit)
         names = {one.session_id: one.name for one in lifecycle.list_sessions(service)}
         return [self._team(team, places, parts, names) for team in teams]
+
+    async def coming(self, *, path: str) -> bool:
+        """Whether a session comes back by itself, now or at a later try."""
+        service, record = self._service, record_of(self._service)
+        due = {
+            graph
+            for node in service.connected_nodes()
+            for graph in record.returning(service, node)
+        }
+        due |= {
+            graph
+            for (_node, graph), why in record.returns.failed.items()
+            if why.again_at is not None
+        }
+        due |= {g for _n, g in record.returns.cut_off if is_being_resumed(service, g)}
+        return any(self._asked_for([path], {graph}) for graph in due)
 
     async def _read(
         self, wanted: Mapping[str, list[str]], exchanges: int, limit: int
@@ -214,15 +245,20 @@ class ManagedAfar:
         )
         own = there[0] if there else first
         folders = (
-            *(parts[graph].get("folder") for graph in there),
-            *((meta.get(graph) or {}).get("pwd") for graph in sorted(team)),
+            *((parts[graph].get("folder"), places[graph]) for graph in there),
+            *(
+                (about.get("pwd"), normalize_node(about.get("on_node")))
+                for about in (meta.get(graph) or {} for graph in sorted(team))
+            ),
         )
+        folder, folder_on = next((one for one in folders if one[0]), ("", ""))
         return {
             "id": first,
             "word": normalize_session_stem(Path(self._path_of(own))),
             "title": next(filter(None, titles), first),
             "path": self._path_of(own),
-            "folder": next(filter(None, folders), ""),
+            "folder": folder,
+            "folder_on": folder_on,
             "graphs": sorted(team),
             "words": [
                 normalize_session_stem(Path(self._path_of(one))) for one in there
@@ -246,6 +282,69 @@ class ManagedAfar:
             raise InvalidRequestError(too_old(node)) from exc
         except (NodeLostError, RequestAbortedError, RequestTimeoutError) as exc:
             raise ConflictError(lost(node)) from exc
+
+    async def start(
+        self,
+        *,
+        machine: str,
+        config: str,
+        is_team: bool,
+        folder: str,
+        model: str,
+        title: str,
+        owner: str,
+        mark: dict[str, Any],
+        may_install: bool,
+    ) -> dict[str, Any]:
+        """Start a session on a worker, in which nothing waits for an approval.
+
+        ``folder`` is one of that machine. ``mark`` says which manager started it. With
+        ``may_install`` the packages it lacks there are brought. Returns the ``session``
+        and what was ``installed``.
+        """
+        service = self._service
+        open_to_it = await self.machines()
+        if machine not in open_to_it:
+            away = {one["node_id"] for one in record_of(service).absent_workers()}
+            what = (
+                "is away now" if machine in away else "is no machine kt_start can use"
+            )
+            there = ", ".join(open_to_it) or "none"
+            raise ConflictError(f"{machine} {what}. Others that can take it: {there}")
+        rights = await service.group.spawns.account_rights()
+        if folder:
+            look = {"root": folder, "depth": 1, "private_closed": False}
+            await self._there(machine, "files.tree", **look)
+        elif rights.folders is not None:
+            folder = rights.on(machine).open_here.named[0]
+        how = {
+            "on_node": machine,
+            "pwd": folder or None,
+            "llm": model or None,
+            "name": title,
+        }
+        installed = []
+        try:
+            if may_install:
+                installed = await self._bring(service, machine, config, is_team)
+            if is_team:
+                session = await lifecycle.start_terrarium(
+                    service, config_path=config, **how
+                )
+            else:
+                place = await brought_to(service, machine, config)
+                session = await lifecycle.start_creature(
+                    service, config_path=place.config, sent=place.folder, **how
+                )
+        except (DeployError, InvalidRequestError, KeyError, RemoteEngineError) as exc:
+            why = exc.message if isinstance(exc, RemoteEngineError) else exc.args[0]
+            raise InvalidRequestError(f"{machine} did not start it: {why}") from exc
+        started = session.session_id
+        async with undone_on_failure(lambda: lifecycle.stop_session(service, started)):
+            marked = {"graph_id": started, "mark": mark}
+            await self._there(machine, "manage.ungate", ANSWER_SECONDS, **marked)
+        await record_owner(service, session, owner)
+        return {"session": started, "installed": installed}
 
     async def write(
         self,
@@ -330,8 +429,9 @@ class ManagedAfar:
                 await lifecycle.stop_session(service, running[0])
             await self._open_saved(service, file, HOST_NODE)
             return
-        meta = await asyncio.to_thread(
-            read_session_meta, file, keys=("on_node", TEAM_KEY)
+        keys = ("on_node", TEAM_KEY)
+        meta = await once_open(
+            lambda: asyncio.to_thread(read_session_meta, file, keys=keys)
         )
         owner = meta["on_node"] if is_of_worker(meta) else HOST_NODE
         if owner != HOST_NODE and owner not in service.connected_nodes():
@@ -413,9 +513,12 @@ _ANSWERS: dict[str, Callable[..., Awaitable[Any]]] = {
     "answer": ManagedAfar.reply,
     "change": ManagedAfar.change,
     "channel": ManagedAfar.channel,
+    "coming": ManagedAfar.coming,
+    "machines": ManagedAfar.machines,
     "resume": ManagedAfar.resume,
     "say": ManagedAfar.say,
     "sessions": ManagedAfar.sessions,
+    "start": ManagedAfar.start,
     "ungate": ManagedAfar.ungate,
     "write": ManagedAfar.write,
 }

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import yaml
 
+from kohakuterrarium.browser.program.here import PROGRAM
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, READY, Desk
@@ -92,7 +93,7 @@ class _Script:
         creature = (
             args.get("creature_id") if operation.startswith("creatures.") else None
         )
-        where = {"creature": creature} if creature else {"node": self._node()}
+        where = {"creature": creature} if creature else {"node": self.node()}
         try:
             answer = await self.service.node_call(operation, args, **where)
         except Exception as exc:  # noqa: BLE001 - errors are part of the comparison
@@ -103,7 +104,7 @@ class _Script:
         self.answers.append((operation, self._plain(answer)))
         return answer
 
-    def _node(self) -> str:
+    def node(self) -> str:
         nodes = getattr(self.service, "connected_nodes", None)
         return nodes()[0] if nodes else self.service.files_node
 
@@ -237,6 +238,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
     assert (await ask("files.space", path=folder, **closed))["free"] > 0
+    await ask("files.browse", path=folder, **closed)
     change = text_change(note + "2", "hi", "hello")
     taken = {"creature_id": alice, "changes": [change], "texts": {}, **closed}
     done = await ask("files.undo", **taken, again=False)
@@ -259,6 +261,19 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     gone = {"type": "input_cancel", "event_id": "never sent"}
     await ask("attach.input", **place, authority=asker, frame=gone)
 
+    # A line the user runs beside the conversation.
+    line = {"creature_id": alice, "line_id": "line-one"}
+    ran = await ask("attach.run_line", **line, line="echo from the user")
+    assert ran["folder"] == str(root / "work")
+    read = {**line, "after": 0}
+    while (
+        await script.service.node_call("attach.read_line", read, node=script.node())
+    )["running"]:
+        await asyncio.sleep(0.05)
+    told = await ask("attach.read_line", **read)
+    assert (told["code"], "from the user" in told["text"]) == (0, True)
+    assert await ask("attach.stop_line", **{**line, "line_id": "another"}) is False
+
     # What it leaves open.
     left_open = await ask("audit.look")
     free = next(found for found in left_open if found["id"] == "creatures.free")
@@ -271,6 +286,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    await ask("memory.take_over", creature_id=alice, folder=str(root / "before"))
+    assert "No kept notes" in script.answers[-1][1]
     shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
     row = {**shared, "change_id": "team:c1:cup"}
     assert await ask("memory.team_join", graph_id=sid, rows=[row]) is True
@@ -347,7 +364,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
     assert Path(set_to["pwd"]) == root / "elsewhere"
-    assert set_to["creatures"] == ["Greeting"]
+    assert set_to["creatures"] == ["alice"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )
@@ -415,6 +432,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.path", name=sid)
     assert engine.list_graphs() == []
     place = await _use_a_computer(ask, sid)
+    await _set_up_the_browser(ask)
     kept = await ask("sessions.saved_files", session_ids=[sid])
     await ask("sessions.delete_saved", session_ids=[sid], artifacts=True)
     assert await ask("sessions.path", name=sid) is None
@@ -456,6 +474,8 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     await ask("computer.set_up", place=place.id)
     assert (await ask("computer.settings"))["known"][0]["status"] == READY
     await ask("computer.set_up", place="nowhere")
+    # This place has none; it answers so on both ways.
+    await ask("computer.control", place=place.id, name="sound", value=True)
     assert await ask("computer.licences", place=place.id) == []
     for creature in ("alice", "bob"):
         await ComputerSession(place, Desk(sid, creature)).look()
@@ -466,6 +486,25 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     assert [desk.creature for desk in await place.desks()] == ["alice"]
     await ask("computer.save", values={"places": []})
     return place
+
+
+async def _set_up_the_browser(ask) -> None:
+    """Turn the browser on and off on a computer that has none."""
+    before = await ask("browser.settings")
+    assert not before["open"] and not before["program"]["there"]
+    assert (await ask("browser.save", open=True))["open"] is True
+    await ask("browser.set_up", chromium=True)
+    for refused in ("browser.sign_in", "browser.use"):
+        args = {"program": "chrome"} if refused == "browser.use" else {}
+        assert await ask(refused, **args) is None
+    await ask("browser.signed_in")
+    assert (await ask("browser.empty"))["logins"]["used"] is False
+    await ask("browser.remove")
+    assert (await ask("browser.save", open=False))["open"] is False
+
+
+async def _fetch_nothing(chromium: bool) -> None:
+    """In place of a download."""
 
 
 def _own(name: str) -> bool:
@@ -485,6 +524,8 @@ class TestStudioNodeIntegration:
     ):
         monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 20_000)
         monkeypatch.setattr(known, "_PLACES", {"fake.desk": FakePlace()})
+        monkeypatch.setattr(PROGRAM, "path_of", lambda name: None)
+        monkeypatch.setattr(PROGRAM, "set_up", _fetch_nothing)
         scripts = {}
         for way in ("local", "cluster"):
             root = tmp_path / way

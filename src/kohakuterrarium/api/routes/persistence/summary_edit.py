@@ -3,19 +3,20 @@
 ``PUT /{session_name}/title`` names the session; ``PUT
 /{session_name}/summary/text`` stores a hand-written summary (empty text
 returns it to automatic writing); ``POST /{session_name}/summary/refresh``
-regenerates it now. A live session is changed through its open store and its
-index row refreshed at once; a saved file is opened, changed, re-indexed and
-closed.
+regenerates it now, and says in ``failed`` why the model did not write it. A
+live session is changed through its open store and its index row refreshed at
+once; a saved file is opened, changed, re-indexed and closed.
 """
 
 import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
@@ -29,7 +30,7 @@ from kohakuterrarium.studio.sessions.summary.edit import (
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class SummaryTextBody(BaseModel):
@@ -132,4 +133,5 @@ async def post_summary_refresh(
         lambda: ask_live(service, "sessions.refresh_summary", session_name),
         regenerate,
     )
-    return {"summary": record}
+    failed = record.pop("failed", "")
+    return {"summary": record, **({"failed": failed} if failed else {})}

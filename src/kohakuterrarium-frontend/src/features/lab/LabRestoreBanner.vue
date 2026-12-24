@@ -14,7 +14,7 @@
         </div>
       </div>
       <div v-if="failed.length" class="px-3 py-2 flex items-center gap-2 text-coral" :class="showKilled ? 'kt-v2-line border-t' : ''"><span class="i-carbon-warning-alt" />{{ t("lab.restore.failed", { n: failed.length }) }}</div>
-      <ul v-if="failed.length" class="kt-v2-line border-t">
+      <ul v-if="failed.length" class="list-none kt-v2-line border-t">
         <li v-for="row in failed" :key="row.path" class="px-3 py-1.5" :data-test="`lab-restore-${row.session_id}`">
           <ReturnFailed :failed="{ error: row.failed, againAt: row.again_at ? row.again_at * 1000 : null, path: row.path }" @done="load">
             <div class="kt-text-caption text-warm-700 dark:text-warm-200 truncate" :class="row.names?.length ? 'font-medium' : 'font-mono'" :title="row.path">{{ nameOf(row) }}</div>

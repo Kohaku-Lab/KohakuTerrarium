@@ -4,7 +4,9 @@ import importlib
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.commands.base import Command
+from kohakuterrarium.core.loader import make_instance
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.dispatch import call_method, checked
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.limits import limits_of, runs_code
@@ -42,21 +44,19 @@ async def run_post_llm_call_chain(
         if method is None or method is base_method:
             continue
         try:
-            rewritten = await plugin.post_llm_call(
+            rewritten = await call_method(
+                plugin,
+                "post_llm_call",
                 messages,
                 current,
                 controller._last_usage or {},
                 model=getattr(controller.llm, "model", ""),
             )
+            rewritten = checked("post_llm_call", rewritten)
         except Exception as e:
-            logger.warning(
-                "Plugin post_llm_call raised",
-                plugin_name=getattr(plugin, "name", "?"),
-                error=str(e),
-                exc_info=True,
-            )
+            plugins.hook_failed(plugin, "post_llm_call", e)
             continue
-        if isinstance(rewritten, str) and rewritten != current:
+        if rewritten is not None and rewritten != current:
             current = rewritten
             edited_by.append(getattr(plugin, "name", "?"))
 
@@ -237,7 +237,7 @@ def _load_one_package_command(
         ):
             logger.info("Command left out: it runs code", command=name)
             return
-        cmd = cls()
+        cmd = make_instance(cls, {})
     except Exception as e:
         logger.warning(
             "Failed to load package command",

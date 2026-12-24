@@ -5,8 +5,9 @@ whatever branch it belongs to; which branches a search sees is decided when it
 runs. Indexing advances in short committed steps and goes on where it stopped.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -35,12 +36,14 @@ from kohakuterrarium.session.search.results import (
 )
 from kohakuterrarium.session.search.source_events import ListedEvents, StoredEvents
 from kohakuterrarium.session.search.tables import keywords as keyword_table
-from kohakuterrarium.session.search.tables import vectors as vector_table
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.keywords import (
     KeywordTable,
     facet_tokens,
     round_tokens,
 )
+from kohakuterrarium.session.search.tables.inside import VectorsInside
 from kohakuterrarium.session.search.tables.previous import PreviousIndex
 from kohakuterrarium.session.search.tables.state import IndexState
 from kohakuterrarium.session.search.tables.vectors import (
@@ -51,15 +54,17 @@ from kohakuterrarium.session.search.tables.vectors import (
 )
 from kohakuterrarium.session.search.write_lock import IndexWriteLock
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
+from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-STATE_TABLE = "memory_state"
 # Bounds of one indexing step; the first one reached ends it.
 STEP_EVENTS = 256
 STEP_ROWS = 256
 STEP_CHARS = 200_000
+# Events read at once: a step of long ones ends after a few.
+_READ_EVENTS = 32
 # Texts handed to an embedding model at once by a blocking update.
 ENCODE_ROWS = 256
 # An embedding covers the beginning of a block; hosted models refuse longer input.
@@ -69,6 +74,14 @@ _SWEEP_ROWS = 256
 _REMOVE_ROWS = 64
 
 Progress = Callable[[str, int, int], None]
+
+
+def _read_along(
+    source: ListedEvents | StoredEvents, start: int, stop: int
+) -> Iterator[dict]:
+    """The events ``start`` to ``stop``, read as far as they are used."""
+    for at in range(start, stop, _READ_EVENTS):
+        yield from source.read(at, min(stop, at + _READ_EVENTS))
 
 
 @dataclass
@@ -92,10 +105,10 @@ class VectorBatch:
 class HistoryIndex:
     """Search index over session event history.
 
-    Manages the keyword and vector indexes kept in the session's own SQLite
-    file. With a caller's open Store, a search follows the same persisted
-    branch view as Resume; without one it uses the default selection. The
-    Store remains caller-owned. Every method blocks. Other handles, in this
+    Manages the keyword and vector indexes at ``db_path``, beside the session file
+    ``inside``, which is only read, or without one in the session file itself. With
+    a caller's open Store, a search follows the same persisted branch view as Resume;
+    without one it uses the default selection. The Store remains caller-owned. Every method blocks. Other handles, in this
     process or another one, may extend the same index at the same time.
     """
 
@@ -105,9 +118,11 @@ class HistoryIndex:
         embedder: BaseEmbedder | None = None,
         *,
         store: Any = None,
+        inside: str | Path | None = None,
     ):
-        require_writable_format(db_path)
+        require_writable_format(inside or db_path)
         self._path = db_path
+        self._inside = inside
         # Borrow the caller's Store for its authoritative branch selection.
         self._store = store
         self._embedder: BaseEmbedder = NullEmbedder()
@@ -132,7 +147,9 @@ class HistoryIndex:
             raise
 
     def _open_indexes(self, db_path: str) -> None:
-        self._state = self._resources.open(KVault, db_path, table=STATE_TABLE)
+        self._state = self._resources.open(
+            KVault, db_path, table=STATE_TABLE, page_size=PAGE_SIZE
+        )
         self._state.enable_auto_pack()
         self._keywords = KeywordTable(
             self._resources.open(
@@ -143,10 +160,19 @@ class HistoryIndex:
             )
         )
         self._vectors = VectorTable(
-            self._resources.open(KVault, db_path, table=vector_table.TABLE)
+            self._resources.open(KVault, db_path, table=VECTORS)
         )
         self._index = IndexState(self._state)
-        self._previous = PreviousIndex(self._resources, db_path, self._state)
+        self._previous = (
+            PreviousIndex(self._resources, db_path, self._state)
+            if self._inside is None
+            else VectorsInside(
+                self._resources,
+                Path(self._inside),
+                STATE_TABLE,
+                still=self._store.read_only,
+            )
+        )
 
     def close(self) -> None:
         """Release the native SQLite handles this index opened.
@@ -176,6 +202,19 @@ class HistoryIndex:
         if self.embeds:
             with self._writing:
                 self._vectors.activate(embedder.identity, embedder.dimensions)
+
+    @property
+    def model(self) -> dict | None:
+        """The embedding settings its vectors were made with last, if they are known."""
+        return self._vectors.model
+
+    def remember_model(self, settings: dict[str, Any]) -> None:
+        """Have later searches use these settings; those that name no model are not kept."""
+        settings = {key: value for key, value in settings.items() if value}
+        if settings.get("provider") in (None, "auto", "none") or settings == self.model:
+            return
+        with self._writing:
+            self._vectors.model = settings
 
     def _space(self) -> dict | None:
         """The vectors of the attached model, else of the one used last."""
@@ -238,31 +277,37 @@ class HistoryIndex:
         if count > len(source):
             source.look_again()
         total = len(source)
-        events = source.read(max(count - 1, 0), min(total, count + STEP_EVENTS))
+        events = _read_along(source, max(count - 1, 0), min(total, count + STEP_EVENTS))
+        last = next(events, {}) if count else None
         if count and (
             count > total
-            or fingerprint(events[0]) != cursor["anchor"]
+            or fingerprint(last) != cursor["anchor"]
             or (source.sourced and not cursor["sourced"])
         ):
             self._retire(number)
             return 0, True
         if count == total:
             return 0, False
-        added = self._add_events(number, agent, cursor, events, first)
+        added = self._add_events(number, agent, cursor, last, events, first)
         cursor["sourced"] = cursor["sourced"] and source.sourced
         self._index.touch(number)
         self._index.commit()
         return added, cursor["count"] < total
 
     def _add_events(
-        self, number: int, agent: str, cursor: dict, events: list[dict], first: int
+        self,
+        number: int,
+        agent: str,
+        cursor: dict,
+        last: dict | None,
+        events: Iterable[dict],
+        first: int,
     ) -> int:
-        """Write the rows of new events and advance the cursor past them."""
+        """Write the rows of new events, which follow ``last``; advance the cursor."""
         head, position = self._index.head, cursor["count"]
         reader = BlockReader(agent, cursor)
-        if position:
-            reader.skip(events[0])
-            events = events[1:]
+        if last is not None:
+            reader.skip(last)
         rows: list[tuple[str, str, dict]] = []
         chars = 0
         event: dict = {}
@@ -313,6 +358,12 @@ class HistoryIndex:
         with self._writing:
             self._prepare_tables()
             self._retire(self._index.agent_number(agent))
+
+    def forget_others(self) -> None:
+        """Leave out every agent that the Store has no events of."""
+        for agent in self.indexed_agents():
+            if not self._store.event_count(agent):
+                self.reset(agent)
 
     def index_events(
         self, agent: str, events: Sequence[dict], start_from: int = 0
@@ -388,7 +439,10 @@ class HistoryIndex:
 
     def prepare_vectors(self) -> bool:
         """Look up vectors that need not be made again; True while more remain."""
-        return self._reuses_previous() and self._previous.prepare_reuse(
+        if not self._reuses_previous():
+            return False
+        done, rows = self.vector_coverage()
+        return done < rows and self._previous.prepare_reuse(
             self._embedder.dimensions, _REUSE_ROWS
         )
 

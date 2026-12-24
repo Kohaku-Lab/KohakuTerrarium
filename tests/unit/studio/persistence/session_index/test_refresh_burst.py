@@ -5,7 +5,29 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.studio.persistence.session_index import refresh
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index import reconcile, refresh
+from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+
+
+@pytest.fixture
+def arrived(monkeypatch):
+    """Counts who has asked and waits for its turn."""
+    arrived = threading.Semaphore(0)
+
+    class Lock:
+        def __init__(self):
+            self._lock = threading.Lock()
+
+        def __enter__(self):
+            arrived.release()
+            self._lock.acquire()
+
+        def __exit__(self, *_error):
+            self._lock.release()
+
+    monkeypatch.setattr(refresh, "threading", SimpleNamespace(Lock=Lock))
+    return arrived
 
 
 @pytest.mark.parametrize(
@@ -18,34 +40,20 @@ from kohakuterrarium.studio.persistence.session_index import refresh
     ],
 )
 def test_who_waits_is_content_with_a_look_begun_after_it_asked(
-    tmp_path, monkeypatch, looks, whole, expected
+    tmp_path, monkeypatch, arrived, looks, whole, expected
 ):
     """Not with one that failed, and who wants every file read gets that."""
-    arrived, begun = threading.Semaphore(0), threading.Semaphore(0)
-    go_on, seen = threading.Event(), []
+    begun, go_on, seen = threading.Semaphore(0), threading.Event(), []
 
-    class Lock:
-        """Tells when somebody has asked and waits for its turn."""
-
-        def __init__(self):
-            self._lock = threading.Lock()
-
-        def __enter__(self):
-            arrived.release()
-            self._lock.acquire()
-
-        def __exit__(self, *_error):
-            self._lock.release()
-
-    def look(_index, _folder, *, full=False, running=()):
+    def look(_index, _folder, *, full=False, running=(), scan=None):
         seen.append(full)
         begun.release()
         assert go_on.wait(5)
         if looks == "raise":
             raise RuntimeError("the disk is away")
-        return SimpleNamespace(went_on=[], aborted=looks == "find no folder")
+        failed = looks == "find no folder"
+        return SimpleNamespace(went_on=[], aborted=failed, scan=None)
 
-    monkeypatch.setattr(refresh, "threading", SimpleNamespace(Lock=Lock))
     monkeypatch.setattr(refresh, "reconcile", look)
 
     def ask(full):
@@ -70,3 +78,53 @@ def test_who_waits_is_content_with_a_look_begun_after_it_asked(
     # Nobody looks now: who asks gets a look of its own.
     ask(False)
     assert len(seen) == expected + 1
+
+
+def test_who_waits_takes_over_a_scan_and_keeps_what_came_after_it(
+    tmp_path, monkeypatch, arrived
+):
+    """A session that is indexed after the scan is not one that was deleted."""
+    index = SessionIndex(tmp_path / ".kt-index.kvault")
+    begun, go_on, scans = threading.Event(), threading.Event(), []
+    scan = reconcile.session_file_groups
+
+    def make(name):
+        store = SessionStore(tmp_path / f"{name}.kohakutr")
+        store.init_meta(name, "agent", "", str(tmp_path), ["ann"])
+        store.close()
+        return tmp_path / f"{name}.kohakutr"
+
+    def watched(folder):
+        scans.append(folder)
+        found = scan(folder)
+        if len(scans) == 1:
+            begun.set()
+            assert go_on.wait(5)
+        else:
+            index.upsert(reconcile.read_entry_from_disk(make("late")))
+        return found
+
+    make("first")
+    monkeypatch.setattr(reconcile, "session_file_groups", watched)
+
+    def ask():
+        refresh.reconcile_guarded(
+            tmp_path, index, full_rescan=False, running={"another"}
+        )
+
+    try:
+        threads = [threading.Thread(target=ask) for _ in range(4)]
+        threads[0].start()
+        assert begun.wait(5)
+        make("second")
+        for thread in threads[1:]:
+            thread.start()
+        for _ in threads:
+            assert arrived.acquire(timeout=5)
+        go_on.set()
+        for thread in threads:
+            thread.join(5)
+        assert index.names() == {"first", "second", "late"}
+        assert len(scans) == 2
+    finally:
+        index.close()

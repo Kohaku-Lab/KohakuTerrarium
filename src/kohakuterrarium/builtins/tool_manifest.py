@@ -2,7 +2,7 @@
 
 TOOL_MODULES = {
     "adjust_view": ("builtins.tools.view.adjust", "AdjustViewTool"),
-    "ask_user": ("builtins.tools.ask_user", "AskUserTool"),
+    "ask": ("builtins.tools.ask.tool", "AskTool"),
     "bash": ("builtins.tools.bash.bash", "BashTool"),
     "browser_act": ("builtins.tools.browser.act", "BrowserActTool"),
     "browser_eval": ("builtins.tools.browser.eval", "BrowserEvalTool"),
@@ -23,7 +23,6 @@ TOOL_MODULES = {
     "scratchpad": ("builtins.tools.scratchpad_tool", "ScratchpadTool"),
     "search_history": ("builtins.tools.search_history", "SearchHistoryTool"),
     "send_message": ("builtins.tools.send_message", "SendMessageTool"),
-    "show_card": ("builtins.tools.show_card", "ShowCardTool"),
     "skill": ("builtins.tools.skill", "SkillTool"),
     "write": ("builtins.tools.files.write", "WriteTool"),
     "edit": ("builtins.tools.files.edit", "EditTool"),

@@ -58,11 +58,13 @@ async def test_grep_counts_lines_over_a_long_file(run, tmp_path):
         GrepTool(), pattern="needle", path="text.txt", ignore_case=True, limit=10
     )
     assert result.output.startswith("20001: 你好 needle\n")
-    assert f"\n20002: {'x' * 2000} ... (truncated)" in result.output
+    shown = result.output.splitlines()[1]
+    assert shown.startswith("20002: ... x") and "xNEEDLE ... " in shown
+    assert len(shown) < 600
     assert "\n20003: needle" in result.output
     (tmp_path / "text.txt").write_bytes(b"first\n\xffMATCH")
     result = await run(GrepTool(), pattern="MATCH", path="text.txt")
-    assert "2: \ufffdMATCH" in result.output
+    assert "2: \u00ffMATCH" in result.output
 
 
 @pytest.fixture

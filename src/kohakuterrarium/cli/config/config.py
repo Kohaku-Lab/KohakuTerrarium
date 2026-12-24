@@ -21,6 +21,7 @@ _logs_show_cli = deferred("kohakuterrarium.cli.identity.logs:show_cli")
 _mcp_add_cli = deferred("kohakuterrarium.cli.identity.mcp:add_or_update_cli")
 _mcp_delete_cli = deferred("kohakuterrarium.cli.identity.mcp:delete_cli")
 _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
+_moved_cli = deferred("kohakuterrarium.cli.identity.moved:moved_cli")
 _drive_apply_cli = deferred("kohakuterrarium.cli.identity.drive:apply_cli")
 _drive_regs_cli = deferred("kohakuterrarium.cli.identity.drive:registrations_cli")
 _drive_set_cli = deferred("kohakuterrarium.cli.identity.drive:set_cli")
@@ -164,5 +165,7 @@ def config_cli(args):
             return _logs_set_cli(args.field, args.value)
         case "logs":
             return _logs_show_cli()
+        case "moved":
+            return _moved_cli(args.old, args.new)
     print("Usage: kt config")
     return 1

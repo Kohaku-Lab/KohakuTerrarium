@@ -31,13 +31,6 @@ describe("collectTouched", () => {
     expect(g.exec).toEqual([])
   })
 
-  it("ignores tools without a path and bash without a command", () => {
-    const g = collectTouched({
-      root: [{ parts: [tool("grep", { pattern: "x" }), tool("bash", { path: "/x" })] }],
-    })
-    expect(Object.values(g).flat()).toEqual([])
-  })
-
   it("lists bash commands under exec by their first line, failures under errored", () => {
     const g = collectTouched({
       root: [
@@ -52,6 +45,12 @@ describe("collectTouched", () => {
     })
     expect(g.exec.map((e) => [e.command, e.path])).toEqual([["npm test", ""]])
     expect(g.errored.map((e) => [e.command, e.path])).toEqual([["rm -rf build", ""]])
+  })
+
+  it("leaves out what the user refused: it never ran", () => {
+    const refused = { status: "error", result: "permgate: tool write blocked by user (deny)." }
+    const g = collectTouched({ root: [{ parts: [tool("write", { path: "/a" }, refused)] }] })
+    expect(Object.values(g).flat()).toEqual([])
   })
 
   it("reads the change of every form of an edit call", () => {

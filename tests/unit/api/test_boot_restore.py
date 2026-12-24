@@ -19,12 +19,15 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
-from kohakuterrarium.api.deps import _session_dir, get_service_legacy
+from kohakuterrarium.api.deps import _session_dir, get_service, get_service_legacy
 from kohakuterrarium.api.routes.persistence import restore_state
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 
 from kohakuterrarium.studio.sessions.live import live_sessions, restore
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
 def test_auto_resume_is_on_unless_turned_off(monkeypatch):
@@ -165,6 +168,35 @@ async def test_a_session_that_waits_to_come_back_is_not_called_cut_off(
     found = {row["name"]: row["stop_reason"] for row in rows["sessions"]}
     assert found == {"waits": says, "ended": "crash"}
     assert index["stop_reason"] == says
+
+
+@pytest.mark.parametrize("comes_back, status", [(True, 200), (False, 404)])
+async def test_a_session_asked_for_while_it_comes_back_is_waited_for(
+    tmp_path, monkeypatch, comes_back, status
+):
+    """The page of a started app asks for the session it showed last."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    app = create_app()
+    async with Terrarium() as engine:
+        app.dependency_overrides[get_service] = lambda: LocalTerrariumService(engine)
+        goes_on = asyncio.Event()
+
+        async def restore_all():
+            await goes_on.wait()
+            if comes_back:
+                await engine.add_creature(
+                    AgentConfig(name="maker"), creature_id="was_open"
+                )
+
+        app.state.restore_task = asyncio.create_task(restore_all())
+        transport = httpx.ASGITransport(app=app)
+        base = "http://127.0.0.1"
+        async with httpx.AsyncClient(transport=transport, base_url=base) as client:
+            asked = asyncio.create_task(client.get("/api/sessions/active/was_open"))
+            done, _ = await asyncio.wait({asked}, timeout=0.3)
+            assert not done
+            goes_on.set()
+            assert (await asyncio.wait_for(asked, 10)).status_code == status
 
 
 def _left_by_an_earlier_boot(folder, *names):

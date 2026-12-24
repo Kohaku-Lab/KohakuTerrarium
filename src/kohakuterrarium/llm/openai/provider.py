@@ -42,12 +42,17 @@ from kohakuterrarium.llm.openai.helpers import (
     tool_call_from_pending,
     tool_calls_from_message,
 )
+from kohakuterrarium.llm.openai.manners import manners_of
 from kohakuterrarium.llm.openai.outcome import ChatOutcome, ensure_answered
 from kohakuterrarium.llm.openai.sanitize import (
     log_request_shape,
     strip_internal_message_fields,
     strip_kt_extras,
-    strip_surrogates,
+)
+from kohakuterrarium.llm.openai.thinking import (
+    AnswerReader,
+    kept_thinking,
+    restore_thinking,
 )
 from kohakuterrarium.llm.openai.tool_calls import ToolCallAccumulator
 from kohakuterrarium.llm.stream.replay import ReplayFilter
@@ -57,9 +62,12 @@ from kohakuterrarium.llm.openai.ws import stream_ws_turn
 from kohakuterrarium.llm.recovery.errors import (
     RetryPolicy,
     classify_openai_error,
+    own_words,
     retry_delay,
 )
+from kohakuterrarium.llm.recovery.loading import Loading
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
+from kohakuterrarium.llm.responses.sealed import refuses_sealed
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.responses.ws_recovery import (
     WSRecovery,
@@ -120,6 +128,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             websocket_mode or self.extra_body.get("websocket_mode")
         )
         self._ws_session: ResponsesWSSession | None = None
+        self.sealed_refused = False
         self._ws_session_options = ws_options.build_ws_session_options(self.extra_body)
         self._request_max_bytes = ws_options.request_max_bytes(self.extra_body)
         self.echo_reasoning = bool(echo_reasoning)
@@ -232,6 +241,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         clone._request_max_bytes = self._request_max_bytes
         self.share_request_ceiling(clone)
         clone._ws_session = None
+        clone.sealed_refused = self.sealed_refused
         clone.echo_reasoning = self.echo_reasoning
         clone._retry_policy = self._retry_policy
         clone._api_key = self._api_key
@@ -316,6 +326,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if self.api_dialect == "gemini":
             messages = restore_tool_call_extra(messages)
             messages = move_tool_result_images(messages)
+        messages = restore_thinking(messages, self.base_url)
         messages = strip_internal_message_fields(messages)
         messages = strip_kt_extras(messages, cache_marks=self._takes_cache_marks())
         messages = normalize_stateful_assistant_fields(messages)
@@ -359,6 +370,34 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             return {}
         return {"prompt_cache_key": self.prompt_cache_key}
 
+    async def _ask(self, request: dict[str, Any]) -> Any:
+        """Send ``request`` in the way its service takes it, once its model is loaded."""
+        manners = manners_of(self.base_url, request["model"])
+        loading = Loading()
+        try:
+            while True:
+                known = manners.known
+                try:
+                    return await self._open_client().chat.completions.create(
+                        **manners.shaped(request)
+                    )
+                except Exception as exc:
+                    if await loading.wait(exc):
+                        continue
+                    learnt = manners.learn(exc, request)
+                    if manners.known == known:
+                        raise
+                    if manners.stream_only and not request.get("stream"):
+                        raise
+                    logger.warning(
+                        "provider_manners_learnt",
+                        model=request["model"],
+                        learnt=learnt,
+                        error=own_words(exc),
+                    )
+        finally:
+            await loading.over()
+
     async def _stream_chat(
         self,
         messages: list[dict[str, Any]],
@@ -396,6 +435,19 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                         raise declined from exc
                     if recovery is not None and recovery.delivered:
                         raise
+                    if (
+                        self._websocket_mode
+                        and not (emitted or self.sealed_refused)
+                        and refuses_sealed(exc)
+                    ):
+                        self.sealed_refused = True
+                        logger.warning(
+                            "Reasoning of earlier answers refused; going on without it",
+                            error=str(exc),
+                        )
+                        recovery = fresh_recovery(recovery, self._retry_policy)
+                        kwargs["_ws_recovery"] = recovery
+                        continue
                     cls = classify_openai_error(exc)
                     if not emitted and server_rejected(exc):
                         replacement = await self._recover_context(
@@ -524,6 +576,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         progress = ToolCallProgress()
         outcome = ChatOutcome()
         segments = TurnSegmentsBuilder()
+        reader = AnswerReader()
         reasoning_text = ""
         reasoning_details: list[Any] = []
         reasoning_extra: dict[str, Any] = {}
@@ -532,7 +585,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
 
         if recovery is not None:
             recovery.record_submission()
-        stream = await self._open_client().chat.completions.create(**create_kwargs)
+        stream = await self._ask(create_kwargs)
         first, came = FirstWords(stream), False
         async with closed_after(stream):
             async for chunk in stream:
@@ -545,7 +598,11 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 if not chunk.choices:
                     continue
 
+                if usage := delta_field(chunk.choices[0], "usage"):
+                    self._last_usage = extract_usage(usage)
                 delta = chunk.choices[0].delta
+                if delta is None:
+                    continue
                 outcome.consume(chunk.choices[0], delta)
 
                 if delta.tool_calls:
@@ -593,11 +650,19 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                             )
                             segments.append_reasoning(r_piece, source="reasoning")
 
-                if delta.content:
-                    piece = strip_surrogates(delta.content)
-                    segments.append_text(piece)
-                    yield piece
+                for thought, piece in reader.feed(delta.content):
+                    if thought:
+                        segments.append_reasoning(piece, source="content")
+                    else:
+                        segments.append_text(piece)
+                        yield piece
 
+        for thought, piece in reader.rest():
+            if thought:
+                segments.append_reasoning(piece, source="content")
+            else:
+                segments.append_text(piece)
+                yield piece
         if not came:
             first.check()
         self._answer_cut = outcome.cut
@@ -614,23 +679,23 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 tools=[tc.name for tc in self._last_tool_calls],
             )
 
-        if (
-            reasoning_text_seen
-            or reasoning_details_seen
-            or reasoning_text
-            or reasoning_details
-            or reasoning_extra
-        ):
-            self._last_assistant_extra_fields = pack_reasoning_fields(
-                reasoning_text,
-                reasoning_details,
-                reasoning_extra,
-                include_text=reasoning_text_seen,
-                include_details=reasoning_details_seen,
-            )
-            self._last_assistant_extra_fields = segments.inject_into(
-                self._last_assistant_extra_fields
-            )
+        self._last_assistant_extra_fields = segments.inject_into(
+            {
+                **pack_reasoning_fields(
+                    reasoning_text,
+                    reasoning_details,
+                    reasoning_extra,
+                    include_text=reasoning_text_seen,
+                    include_details=reasoning_details_seen,
+                ),
+                **(
+                    kept_thinking(reader.parts, self.base_url)
+                    if self.echo_reasoning
+                    else {}
+                ),
+            }
+        )
+        if self._last_assistant_extra_fields:
             logger.debug(
                 "Reasoning fields captured",
                 has_content=bool(reasoning_text),
@@ -692,6 +757,9 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         **kwargs: Any,
     ) -> ChatResponse:
         """Non-streaming chat completion via the OpenAI SDK."""
+        manners = manners_of(self.base_url, kwargs.get("model", self.config.model))
+        if manners.stream_only:
+            return await self._complete_in_pieces(messages, kwargs)
         await self._client_ready()
         self._last_tool_calls = []
         self._last_assistant_extra_fields = {}
@@ -727,8 +795,12 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             create_kwargs["messages"],
         )
 
-        response = await self._open_client().chat.completions.create(**create_kwargs)
-
+        try:
+            response = await self._ask(create_kwargs)
+        except Exception:
+            if manners.stream_only:
+                return await self._complete_in_pieces(messages, kwargs)
+            raise
         ensure_answered(response)
         if response.usage:
             self._last_usage = extract_usage(response.usage)
@@ -753,6 +825,8 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 tools=[tc.name for tc in self._last_tool_calls],
             )
 
+        reader = AnswerReader()
+        pieces = [*reader.feed(message.content), *reader.rest()]
         if self.echo_reasoning:
             rc = delta_field(message, "reasoning_content")
             rd = delta_field(message, "reasoning_details")
@@ -768,6 +842,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                 extras["reasoning_details"] = rd
             if delta_field_present(message, "reasoning") and isinstance(r, str):
                 extras["reasoning"] = r
+            extras |= kept_thinking(reader.parts, self.base_url)
             if extras:
                 self._last_assistant_extra_fields = extras
             segments = TurnSegmentsBuilder()
@@ -783,8 +858,11 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                     )
             if isinstance(r, str) and r:
                 segments.append_reasoning(r, source="reasoning")
-            if message.content:
-                segments.append_text(message.content)
+            for thought, piece in pieces:
+                if thought:
+                    segments.append_reasoning(piece, source="content")
+                else:
+                    segments.append_text(piece)
             for tc in self._last_tool_calls:
                 segments.append_tool_call_ref(tc.id)
             self._last_assistant_extra_fields = segments.inject_into(
@@ -804,10 +882,22 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             )
 
         return ChatResponse(
-            content=message.content or "",
+            content="".join(piece for thought, piece in pieces if not thought),
             finish_reason=choice.finish_reason or "unknown",
             usage=self._last_usage,
             model=response.model,
+        )
+
+    async def _complete_in_pieces(
+        self, messages: list[dict[str, Any]], kwargs: dict[str, Any]
+    ) -> ChatResponse:
+        """A whole answer from a service that sends only streams."""
+        pieces = [piece async for piece in self._raw_stream_chat(messages, **kwargs)]
+        return ChatResponse(
+            content="".join(pieces),
+            finish_reason="stop",
+            usage=self._last_usage,
+            model=kwargs.get("model", self.config.model),
         )
 
     async def __aenter__(self) -> "OpenAIProvider":

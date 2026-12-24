@@ -5,6 +5,7 @@ import pytest
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import (
+    ComputerRefusedError,
     ConflictError,
     KTError,
     NotFoundError,
@@ -35,6 +36,8 @@ from kohakuterrarium.terrarium.service.node.link import NodeLostError
     "error, status",
     [
         (NotFoundError("why"), 404),
+        (ComputerRefusedError("no_space", "why"), 507),
+        (ComputerRefusedError("denied", "why"), 503),
         (ConflictError("why"), 409),
         (SessionLockedError("why", holder_pid=4242), 409),
         (SessionNotResumableError("why"), 400),
@@ -56,7 +59,9 @@ from kohakuterrarium.terrarium.service.node.link import NodeLostError
         (RequestTimeoutError(), 504),
     ],
 )
-async def test_an_error_reaches_the_page_with_its_status_and_its_words(error, status):
+async def test_an_error_reaches_the_page_with_its_status_and_its_words(
+    error, status, caplog
+):
     app = create_app()
 
     @app.get("/api/fails")
@@ -69,3 +74,6 @@ async def test_an_error_reaches_the_page_with_its_status_and_its_words(error, st
     assert answer.status_code == status
     words = "why" if "why" in str(error) else type(error).__name__
     assert words in str(answer.json()["detail"])
+    # An answer that says no more than "error of the server" is explained in the log.
+    explained = [one for one in caplog.records if one.exc_info]
+    assert [one.asked for one in explained] == ["GET /api/fails"] * (status == 500)

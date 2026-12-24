@@ -1,9 +1,10 @@
 """Per-creature slash command and inventory routes."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.routes.sessions_v2.creatures.chat import require_chat_workspace
 from kohakuterrarium.api.deps import get_command_authority, get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import SlashCommand
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -14,7 +15,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
     resolve_creature_id,
 )
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/{session_id}/creatures/{creature_id}/command-inventory")

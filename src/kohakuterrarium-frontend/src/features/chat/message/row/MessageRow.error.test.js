@@ -1,10 +1,10 @@
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { activeSection } from "@/features/settings/store/settingsNav"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -83,6 +83,9 @@ describe("an error in the chat", () => {
       context: { kind: "context", service: "Acme", model: "m" },
       content: { kind: "content", service: "Acme" },
       own: { kind: "away", service: "Acme", provider: "acme", own: true },
+      expired: { kind: "expired", service: "Acme", provider: "acme" },
+      outside: { kind: "sign_in", service: "Acme", provider: "acme", command: "acme login" },
+      program: { kind: "program", service: "Acme", provider: "acme", note: "Acme 1.4 is too old." },
     }
     const ways = { model: vi.fn(), compact: vi.fn() }
     const mounted = (refusal, provide = { [AFTER_REFUSAL]: ways }) => {
@@ -107,9 +110,17 @@ describe("an error in the chat", () => {
         context: ["compact", "model"],
         content: ["model"],
         own: ["open", "model"],
+        expired: ["open", "model"],
+        outside: ["copy", "model"],
+        program: ["model"],
       })
       await mounted(refusals.context).get("[data-action=refused-compact]").trigger("click")
       expect(ways.compact).toHaveBeenCalledOnce()
+      expect(mounted(refusals.outside).get("[data-test=refused-command]").text()).toBe("acme login")
+      expect(mounted(refusals.program).text()).toContain("Acme 1.4 is too old.")
+      expect(mounted(refusals.expired).text()).toContain("kt login acme")
+      const resend = { ...refusals.outside, again: true }
+      expect(mounted(resend).text()).toContain("send it again")
       await mounted(refusals.key).get("[data-action=refused-open]").trigger("click")
       expect(activeSection.value).toBe("providers")
     })
@@ -118,6 +129,7 @@ describe("an error in the chat", () => {
       expect(buttons(mounted(refusals.key, {}))).toEqual(["open"])
       useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
       expect(buttons(mounted(refusals.key))).toEqual(["model"])
+      expect(mounted(refusals.outside).text()).not.toContain("acme login")
     })
 
     it("shows a kind that a newer server tells by the server's own words", () => {
@@ -150,22 +162,40 @@ describe("an error in the chat", () => {
         },
       })
 
-    it("says what to do and leads to the providers in Settings", async () => {
-      const none = mounted(said("No LLM model configured and no default model set"))
-      expect(none.text()).toContain("Connect one, then send the message again")
-      expect(none.text()).not.toMatch(/RuntimeError|LLM/)
-      await none.get("[data-action=connect-model]").trigger("click")
-      expect(useTabsStore().activeId).toBe("settings")
-      expect(activeSection.value).toBe("providers")
-      const unusable = mounted(said("There is no key for openai"))
-      expect(unusable.text()).toContain("There is no key for openai")
-    })
-
     it("sends somebody who may not connect one to whoever runs this KT", () => {
       useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
       const row = mounted(said("No LLM model configured and no default model set"))
       expect(row.find("[data-action=connect-model]").exists()).toBe(false)
       expect(row.text()).toContain("Ask whoever runs this KT")
+    })
+
+    it("installs the package that its machine lacks, and says why when that fails", async () => {
+      // The reason as llm/profiles/backend_registry.py writes it.
+      const lacks =
+        "Model 'tide' needs the package 'harbour', which is not installed on this machine. Install it there in the Library, or with: kt install @harbour"
+      expect(mounted(said(lacks)).find("[data-action=install-package]").exists()).toBe(false)
+
+      useChatStore()._machineByTab = { main: "desk" }
+      const bring = vi.spyOn(registryAPI, "bring").mockRejectedValueOnce(new Error("no answer"))
+      const row = mounted(said(lacks))
+      const button = () => row.find("[data-action=install-package]")
+      await button().trigger("click")
+      await flushPromises()
+      expect(row.get("[role=alert]").text()).toBe("no answer")
+      bring.mockResolvedValueOnce({})
+      await button().trigger("click")
+      await flushPromises()
+      expect(bring.mock.lastCall).toEqual(["harbour", "desk"])
+      expect([button().exists(), row.find("[role=alert]").exists()]).toEqual([false, false])
+      bring.mockRestore()
+
+      // The same row after a reload, when the machine has it already.
+      const list = vi.spyOn(packagesAPI, "list").mockResolvedValue([{ name: "harbour" }])
+      const again = mounted(said(lacks))
+      await flushPromises()
+      expect(list.mock.lastCall).toEqual([{ onNode: "desk" }])
+      expect(again.find("[data-action=install-package]").exists()).toBe(false)
+      list.mockRestore()
     })
   })
 
@@ -215,6 +245,17 @@ describe("an error in the chat", () => {
         expect(text).toContain("Gestoppt")
         expect(text).toContain("Derselbe Aufruf wurde 10-mal abgelehnt (bash)")
         expect(text).not.toContain("refused")
+      }
+    })
+
+    it("says first which budget is used up and where it is set", () => {
+      const why =
+        "Budget exhausted: the limit of 3 tool calls is reached (option tool_call_budget of the plugin budget)."
+      for (const text of texts({ ...end, stop_parts: { ...parts, why } })) {
+        expect(text).toMatch(
+          /^Gestoppt\s*Die Grenze von 3 Werkzeugaufrufen.*Werkzeuge & Plugins → budget/,
+        )
+        expect(text).not.toContain("exhausted")
       }
     })
 

@@ -266,14 +266,6 @@ def _case(name, activity, detail, metadata, kind, expected):
             {"round": 1, "reason": "empty", "failed_model": "small"},
         ),
         _case(
-            "compaction-decided",
-            "compact_decision",
-            "",
-            {"reason": "threshold", "skipped": True},
-            "compact_decision",
-            {"reason": "threshold", "skipped": True},
-        ),
-        _case(
             "cleared",
             "context_cleared",
             "",
@@ -340,7 +332,7 @@ def _case(name, activity, detail, metadata, kind, expected):
             "",
             {"tool": "bash", "wait_ms": 50},
             "tool_wait",
-            {"tool": "bash", "wait_ms": 50, "reason": "serial_lock"},
+            {"tool": "bash", "wait_ms": 50, "reason": "call_order"},
         ),
         _case(
             "cache",

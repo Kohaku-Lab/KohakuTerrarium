@@ -16,16 +16,18 @@ const KINDS = {
 export const triggerKind = (t, kind) =>
   Object.hasOwn(KINDS, kind) ? t(`trigger.kind.${KINDS[kind]}`) : kind || ""
 
+const numberOf = (made) => (made[2] || "").replace("_", " ")
+
 /**
  * The name the user gave a trigger, else what it is: KT makes the ids of those
  * that nobody named. `kind` is its class or the type of its event; the name is
- * empty when neither says anything.
+ * empty when neither says anything. From the second of a kind on it has a number.
  */
 export function triggerName(t, id, kind = "") {
-  const byType = /^(.+)_builtin$/.exec(id || "")
-  if (byType) return triggerKind(t, byType[1])
-  const byClass = /^(?:custom|package)_([A-Z]\w*)$/.exec(id || "")
-  if (byClass) return byClass[1]
+  const byType = /^(.+)_builtin(_\d+)?$/.exec(id || "")
+  if (byType) return triggerKind(t, byType[1]) + numberOf(byType)
+  const byClass = /^(?:custom|package)_([A-Z]\w*?)(_\d+)?$/.exec(id || "")
+  if (byClass) return byClass[1] + numberOf(byClass)
   return /^trigger_[0-9a-f]{8}$/.test(id || "") ? triggerKind(t, kind) : id || ""
 }
 

@@ -7,8 +7,8 @@ import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 import { firedName } from "@/features/chat/store/inbound/triggerName"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
-import { skippedReason, writerWords } from "@/features/chat/message/compaction"
-import { fileNoteText, otherBranch } from "@/features/chat/message/fileNote.js"
+import { skippedReason } from "@/features/chat/message/compaction"
+import { otherBranch } from "@/features/chat/message/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -20,6 +20,8 @@ import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { useSharedLocale, useSharedT } from "@/platform/i18n/sharedT"
 import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
+import { writerWords } from "./compactWriter.js"
+import { fileNoteText } from "./fileNoteText.js"
 import { errorText, errorTitle } from "./messageError.js"
 
 function plainText(content) {
@@ -297,6 +299,8 @@ export default defineComponent({
             `${t("chat.row.cleared")}${message.messagesCleared ? ` — ${t("chat.row.messagesCleared", { count: message.messagesCleared })}` : ""}`,
           ),
         ])
+      } else if (role === "stopped") {
+        content = h("div", { class: "kt-conversation-stopped" }, t("chat.row.stoppedByYou"))
       } else if (role === "file_note") {
         content = h("div", { class: "kt-conversation-file-note" }, [
           h("div", [

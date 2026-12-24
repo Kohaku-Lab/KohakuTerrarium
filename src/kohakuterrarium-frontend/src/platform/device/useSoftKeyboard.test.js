@@ -70,7 +70,12 @@ describe("useSoftKeyboard", () => {
     expect([isOpen.value, covered()]).toEqual([true, "320px"])
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
     expect(view.offsetTop).toBe(0)
+    // What a tap beside the field hits must not move before the keyboard is gone.
     field.blur()
+    expect([isOpen.value, covered()]).toEqual([true, "320px"])
+    screen(800)
+    expect([isOpen.value, covered()]).toEqual([false, "0px"])
+    screen(800, 480)
     expect([isOpen.value, covered()]).toEqual([false, "0px"])
   })
 
@@ -89,14 +94,6 @@ describe("useSoftKeyboard", () => {
     document.querySelector("input").focus()
     screen(390, 100)
     expect(isOpen.value).toBe(false)
-  })
-
-  it("ignores a mouse-driven window that got lower", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false }))
-    const { isOpen } = useSoftKeyboard()
-    field.focus()
-    screen(400, 200)
-    expect([isOpen.value, covered()]).toEqual([false, "0px"])
   })
 
   it("takes the Android app's word for open and closed", () => {

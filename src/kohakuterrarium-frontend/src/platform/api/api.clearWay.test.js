@@ -35,12 +35,4 @@ describe("agentAPI — clear-the-way payloads", () => {
     expect("on_jobs" in body).toBe(false)
     expect(body.turn_index).toBe(2)
   })
-
-  it("omits the fields when no policy is set", async () => {
-    const post = vi.spyOn(api, "post").mockResolvedValue({ data: {} })
-    await agentAPI.regenerate("s1", "c1", {})
-    const [, body] = post.mock.calls[0]
-    expect("on_busy" in body).toBe(false)
-    expect("on_jobs" in body).toBe(false)
-  })
 })

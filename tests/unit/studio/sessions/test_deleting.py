@@ -15,6 +15,7 @@ from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
 from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
@@ -327,7 +328,8 @@ async def test_a_worker_that_cannot_do_it_is_asked_again(
 async def test_an_older_worker_deletes_it_by_its_files(
     tmp_path, monkeypatch, scripted, artifacts
 ):
-    """Also the copies sent there before, and nothing of other sessions."""
+    """Also the copies sent there before, and nothing of other sessions; a file that
+    is still read there goes a moment later."""
     async with host_and_worker(tmp_path, monkeypatch, older=True) as one:
         sid, there, mirror = await _session_with_picture(one)
         resumed = tmp_path / "config" / "resume"
@@ -339,8 +341,22 @@ async def test_an_older_worker_deletes_it_by_its_files(
             path.write_bytes(b"")
             (artifacts_folder(path) / PICTURE).parent.mkdir(parents=True)
             (artifacts_folder(path) / PICTURE).write_bytes(b"cat!")
+        read = SessionStore.open_readonly(str(there))
+        delete, asked = TerrariumFilesAdapter._op_delete, []
+
+        async def deleted_while_read(self, body):
+            if body["path"] != f"sessions/{there.name}":
+                return await delete(self, body)
+            asked.append(body["path"])
+            try:
+                return await delete(self, body)
+            finally:
+                read.close(update_status=False)
+
+        monkeypatch.setattr(TerrariumFilesAdapter, "_op_delete", deleted_while_read)
         answer = await one.http.delete(f"/sessions/{sid}?artifacts={artifacts}")
         assert (answer.json()["node"], answer.json()["node_waits"]) == ("w1", False)
+        assert len(asked) == 2
         assert waiting_copies(one.sessions) == []
         assert not one.engine.list_graphs()
         for path in (there, *copies):
@@ -447,6 +463,18 @@ def test_a_converted_session_is_counted_and_deleted_as_one(tmp_path):
     done = delete_saved("s", tmp_path, artifacts=True)
     assert {*done.files} >= {old, new} and done.artifacts == "deleted"
     assert not [*tmp_path.glob("s.*artifacts")]
+
+
+def test_what_was_kept_of_screens_goes_with_the_session(tmp_path):
+    """Nobody made these pictures on purpose, so none is left behind without the tick."""
+    store = SessionStore(tmp_path / "s.kohakutr.v4")
+    store.init_meta("s", "agent", "", "", ["alice"])
+    store.write_artifact("screens/a.jpg", b"a page")
+    store.write_artifact("generated_images/cat.png", b"cat")
+    folder = store.artifacts_dir
+    store.close()
+    delete_saved("s", tmp_path, artifacts=False)
+    assert [file.name for file in folder.rglob("*.*")] == ["cat.png"]
 
 
 async def test_a_worker_keeps_the_pictures_of_a_copy_it_converted(

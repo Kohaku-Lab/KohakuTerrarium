@@ -19,13 +19,16 @@
 import { computed, h, nextTick, provide, watch } from "vue"
 
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
-import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
+import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { useChatRenderWindow } from "@/features/chat/transcript/chatRenderWindow"
-import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
+import { creatureNames } from "@/features/session/model/creatureNames"
 import { tabLabel } from "@/features/session/model/creatureKeys"
-import { SenderFiles, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { useStickerMarks } from "@/features/stickers/useStickerMarks"
+import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
 
 /** A read-only view of another conversation (`payload.key`, a creature or `ch:<name>`) beside the chat, tail-windowed. */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
@@ -33,10 +36,16 @@ const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 const ctx = useSessionV2()
 const t = useV2T()
 provide("chatStore", ctx.chat)
+useStickerMarks()
 provide(SENDER_SCOPE_KEY, SenderFiles)
+provide(
+  CREATURE_NAMES_KEY,
+  computed(() => creatureNames(ctx.instance.value)),
+)
 
 const key = computed(() => props.payload.key || "")
 provideConversationFiles(ctx, () => key.value, { inSide: true })
+provideSessionScreens(ctx, () => fileScope(ctx, key.value).creature)
 const isChannel = computed(() => key.value.startsWith("ch:"))
 const label = computed(() => (isChannel.value ? key.value.slice(3) : tabLabel(key.value, ctx.chat._rootSourceName)))
 const isOpen = computed(() => (ctx.chat.tabs || []).includes(key.value))

@@ -75,12 +75,12 @@ function parts(name) {
   min-height: 2.25rem;
   padding: 0 0.625rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: 0.375rem;
   background: none;
   color: var(--kg-text);
   font: inherit;
   font-size: var(--kt-fs-body);
-  text-align: start;
+  text-align: left;
   cursor: pointer;
 }
 .kt-mentions__row.is-on {

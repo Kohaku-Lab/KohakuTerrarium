@@ -3,7 +3,7 @@
     <div class="kt-text-caption uppercase tracking-wider text-warm-500">{{ t("settings.models.variations.try") }}</div>
 
     <div v-for="group in picks" :key="group.name" class="flex items-center gap-2 flex-wrap">
-      <span class="kt-text-caption font-mono text-warm-500 w-28 max-md:w-full shrink-0 truncate">{{ group.name }}</span>
+      <span class="kt-text-caption font-mono text-warm-500 w-28 tight:w-full shrink-0 truncate">{{ group.name }}</span>
       <Segments :model-value="selection[group.name] || ''" :options="[{ id: '', label: t('settings.models.variations.default') }, ...group.options.map((option) => ({ id: option.name, label: option.name }))]" :label="group.name" @update:model-value="choose(group.name, $event)" />
     </div>
 

@@ -142,6 +142,13 @@ class TestReads:
         assert not path.exists()
         assert not GATE.snapshot(path).registered
 
+    def test_a_file_deleted_under_an_open_view_is_missing(self, session):
+        """Who resumes a session that is being deleted is told that it is gone."""
+        with SessionReadView(session) as view:
+            session.unlink()
+            with pytest.raises(FileNotFoundError):
+                view.has_rows("meta")
+
     def test_a_file_that_is_no_database_is_let_go(self, tmp_path):
         path = tmp_path / "garbage.kohakutr"
         path.write_bytes(b"not a database")

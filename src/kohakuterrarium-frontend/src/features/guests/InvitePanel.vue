@@ -13,16 +13,23 @@
       </label>
     </fieldset>
 
-    <button type="button" class="btn-primary self-start kt-text-body px-3 py-1.5 max-sm:min-h-11" :disabled="busy || !picked" data-test="invite-create" data-control="agent.invite" @click="invite">{{ t(made ? "guests.again" : "guests.create") }}</button>
+    <button type="button" class="self-start kt-text-body max-sm:min-h-11" :class="made || joined ? 'text-iolite dark:text-iolite-light hover:underline' : 'btn-primary px-3 py-1.5'" :disabled="busy || !picked" data-test="invite-create" data-control="agent.invite" @click="invite">{{ t(made || joined ? "guests.again" : "guests.create") }}</button>
     <p v-if="error" class="text-coral" role="alert">{{ error }}</p>
+    <section v-if="joined" class="flex items-center gap-3 rounded-lg border border-solid border-aquamarine/40 px-3 py-2" role="status" data-test="invite-joined">
+      <GuestMark />
+      <p class="flex-1 min-w-0 truncate">{{ t("guests.joined", { name: joined.name }) }}</p>
+      <button type="button" class="btn-primary shrink-0 px-3 py-1.5 max-sm:min-h-11" data-test="invite-talk" @click="show(joined)">{{ t("guests.talk") }}</button>
+    </section>
 
     <section v-if="made" class="flex flex-col gap-2 rounded-lg border border-solid border-iolite/40 p-3" data-test="invite-made">
-      <p>{{ t("guests.give") }}</p>
-      <pre class="m-0 whitespace-pre-wrap break-words select-all rounded-md bg-warm-100 dark:bg-warm-800 px-2.5 py-2 font-mono kt-text-code leading-relaxed" data-test="invite-text">{{ made.text.trim() }}</pre>
-      <button type="button" class="btn-secondary self-start flex items-center gap-1.5 kt-text-body px-3 py-1.5 max-sm:min-h-11" data-test="invite-copy" @click="copy"><span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" />{{ t(copied ? "guests.copied" : "guests.copy") }}</button>
+      <div class="flex items-start gap-3">
+        <p class="flex-1 min-w-0">{{ t("guests.give") }}</p>
+        <button type="button" class="btn-primary shrink-0 flex items-center gap-1.5 kt-text-body px-3 py-1.5 max-sm:min-h-11" data-test="invite-copy" @click="copy"><span :class="copied ? 'i-carbon-checkmark' : 'i-carbon-copy'" />{{ t(copied ? "guests.copied" : "guests.copy") }}</button>
+      </div>
       <p class="kt-text-caption text-warm-500">
         {{ t("guests.once", { time: expires }) }}<template v-if="isLoopback(address)">{{ " " + t("guests.thisComputer") }}</template>
       </p>
+      <pre class="m-0 whitespace-pre-wrap break-words select-all rounded-md bg-warm-100 dark:bg-warm-800 px-2.5 py-2 font-mono kt-text-code leading-relaxed" data-test="invite-text">{{ made.text.trim() }}</pre>
     </section>
 
     <section v-if="invited.length || openInvitations" class="flex flex-col gap-1" data-test="invite-list">
@@ -33,7 +40,7 @@
         <span v-if="guest.privileged" class="i-carbon-security text-iolite shrink-0" :title="t('guests.privileged')" />
         <span class="shrink-0 text-warm-500">{{ t(guest.left ? "symbionts.left" : guest.here ? "guests.here" : "guests.away") }}</span>
         <span class="flex-1" />
-        <button v-if="wholeKt" type="button" class="shrink-0 text-iolite dark:text-iolite-light hover:underline max-sm:min-h-11 max-sm:px-2" :data-test="`invite-open-${guest.name}`" @click="show(guest)">{{ t("symbionts.open") }}</button>
+        <button v-if="wholeKt || guest.here" type="button" class="shrink-0 text-iolite dark:text-iolite-light hover:underline max-sm:min-h-11 max-sm:px-2" :data-test="`invite-open-${guest.name}`" @click="show(guest)">{{ t("symbionts.open") }}</button>
         <button v-if="!guest.left" type="button" class="shrink-0 text-coral hover:underline max-sm:min-h-11 max-sm:px-2" :disabled="busy" :data-test="`invite-remove-${guest.name}`" @click="remove(guest)">{{ t("guests.remove") }}</button>
       </div>
       <p v-if="openInvitations" class="text-warm-500">{{ t("guests.unused", { n: openInvitations }) }}</p>
@@ -59,10 +66,11 @@ import { CLOCK, dateText } from "@/platform/time/dateText"
  * Invite an agent outside KT (a Symbiont) into the session `sessionId`, or to
  * manage the whole KT, the only choice without a session: get the text to give
  * to it, and see who was invited. Emits `changed` when somebody joined or was
- * taken out, `opened` when the page of one is shown.
+ * taken out, `opened` when the page of one is shown, `talk` with a guest of the
+ * session whose conversation is wanted, and `removed` with one that was taken out.
  */
 const props = defineProps({ sessionId: { type: String, default: null } })
-const emit = defineEmits(["changed", "opened"])
+const emit = defineEmits(["changed", "opened", "talk", "removed"])
 
 const KINDS = [
   { id: "normal", text: "guests.normal" },
@@ -82,6 +90,8 @@ const wholeKt = computed(() => picked.value === WHOLE_KT.id)
 const busy = ref(false)
 const error = ref("")
 const made = ref(null)
+// Who came with the invitation made here.
+const joined = ref(null)
 const copied = ref(false)
 const guests = ref([])
 const symbionts = useSymbiontsStore()
@@ -113,7 +123,11 @@ async function refresh() {
   const before = who(guests.value)
   guests.value = rows
   openInvitations.value = invitations.length
-  if (made.value && !invitations.some((i) => i.guest_id === made.value.guest_id)) made.value = null
+  if (made.value && !invitations.some((i) => i.guest_id === made.value.guest_id)) {
+    joined.value = rows.find((row) => row.id === made.value.guest_id) || null
+    made.value = null
+  }
+  if (joined.value && !rows.some((row) => row.id === joined.value.id && !row.left)) joined.value = null
   if (who(rows) !== before) emit("changed")
 }
 
@@ -137,10 +151,17 @@ const invite = () =>
     const at = address.value
     made.value = target.value ? await guestsAPI.invite(target.value, { privileged, at }) : await symbiontsAPI.invite({ at })
     copied.value = false
+    joined.value = null
   })
-const remove = (guest) => attempt(() => (target.value ? guestsAPI.remove(target.value, guest.id) : symbiontsAPI.end(guest.id)))
+const remove = (guest) =>
+  attempt(async () => {
+    if (!target.value) return symbiontsAPI.end(guest.id)
+    await guestsAPI.remove(target.value, guest.id)
+    emit("removed", guest)
+  })
 
 function show(guest) {
+  if (!wholeKt.value) return emit("talk", guest)
   tabs.openTab({ kind: "symbiont", id: `symbiont:${guest.id}`, name: guest.name })
   emit("opened")
 }
@@ -173,6 +194,7 @@ watch(
 )
 watch(target, () => {
   made.value = null
+  joined.value = null
   guests.value = []
   openInvitations.value = 0
   refresh().catch(() => {})

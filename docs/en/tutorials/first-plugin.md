@@ -18,7 +18,7 @@ output module is the wrong shape. A plugin is the right shape.
 `config.yaml`:
 
 1. A **context injector** that adds the current UTC time to every LLM
-   call as a short system message.
+   call, behind the newest message.
 2. A **tool guard** that blocks any `bash` call containing `rm -rf`
    with an informative error the model can read.
 
@@ -50,58 +50,42 @@ Both plugins below are lifecycle plugins: they subclass
 `BasePlugin` from `kohakuterrarium.modules.plugin.base`. That is the
 class wired through the `plugins:` section of a creature config.
 
-> Note: the same class can also contribute prose to the system prompt
-> at build time by overriding `get_prompt_content(context)`. For "add
-> something to every call", a `pre_llm_call` hook (as below) is the right
-> on-ramp.
+> Note: text that is the same for a long time, such as a rule, belongs into
+> `get_prompt_content(context)`, which puts it into the system prompt. The time
+> is different at each call, so it takes a `pre_llm_call` hook as below.
 
 ## Step 2: Write the context-injector plugin
 
 `creatures/tutorial-creature/plugins/utc_injector.py`:
 
 ```python
-"""Inject current UTC time into every LLM call."""
+"""Tell the model the current UTC time with every request."""
 
 from datetime import datetime, timezone
 
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+from kohakuterrarium.modules.plugin.base import BasePlugin
 
 
 class UTCInjectorPlugin(BasePlugin):
     name = "utc_injector"
     priority = 90  # Late: run after other pre_llm_call plugins.
 
-    async def on_load(self, context: PluginContext) -> None:
-        # Nothing to do here; defined to show the lifecycle hook.
-        return
-
     async def pre_llm_call(
         self, messages: list[dict], **kwargs
     ) -> list[dict] | None:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        injection = {
-            "role": "system",
-            "content": f"[utc_injector] Current UTC time: {now}",
-        }
-
-        # Insert after the first system message so the agent's real
-        # personality prompt stays first.
-        modified = list(messages)
-        insert_at = 1
-        for i, msg in enumerate(modified):
-            if msg.get("role") == "system":
-                insert_at = i + 1
-                break
-        modified.insert(insert_at, injection)
-        return modified
+        note = {"role": "user", "content": f"[utc_injector] Current UTC time: {now}"}
+        return [*messages, note]
 ```
 
 Notes:
 
 - `pre_llm_call` receives the full `messages` list that will be sent.
   Return a modified list to replace it, or `None` to leave it alone.
-- `priority` is an int. Lower runs earlier in `pre_*` hooks, later in
-  `post_*` hooks. `90` puts us after the framework's own hooks.
+- Add at the end, never before or into earlier messages: providers cache a
+  conversation from its beginning, and everything behind a changed place is paid
+  for again. The role is `user`, since `system` is read as part of the system prompt.
+- `priority` is an int. Lower runs earlier, in `pre_*` and in `post_*` hooks.
 - The `[utc_injector]` prefix is a convention so you can see which
   plugin contributed what when you log messages.
 
@@ -112,34 +96,38 @@ Notes:
 ```python
 """Block `bash` calls that contain dangerous patterns."""
 
-from kohakuterrarium.modules.plugin.base import (
-    BasePlugin,
-    PluginBlockError,
-    PluginContext,
-)
-
-DANGEROUS_PATTERNS = ("rm -rf",)
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 
 
 class BashGuardPlugin(BasePlugin):
     name = "bash_guard"
     priority = 1  # First: block before anything else runs.
 
-    async def on_load(self, context: PluginContext) -> None:
-        return
+    @classmethod
+    def option_schema(cls) -> dict:
+        return {
+            "patterns": {
+                "type": "list",
+                "item_type": "string",
+                "default": ["rm -rf"],
+                "doc": "A command that contains one of these is refused.",
+            }
+        }
+
+    def __init__(self, patterns: list[str] | None = None):
+        super().__init__()
+        self.set_options({"patterns": patterns or ["rm -rf"]})
 
     async def pre_tool_execute(self, args: dict, **kwargs) -> dict | None:
-        tool_name = kwargs.get("tool_name", "")
-        if tool_name != "bash":
+        if kwargs.get("tool_name") != "bash":
             return None  # Not our concern.
 
         command = args.get("command", "") or ""
-        for pattern in DANGEROUS_PATTERNS:
+        for pattern in self.options["patterns"]:
             if pattern in command:
                 raise PluginBlockError(
-                    f"bash_guard: blocked; command contains "
-                    f"'{pattern}'. Use a safer approach (explicit paths, "
-                    f"trash instead of delete)."
+                    f"bash_guard: blocked; the command contains '{pattern}'. "
+                    "Use a safer way: explicit paths, trash instead of delete."
                 )
         return None  # Allow.
 ```
@@ -149,6 +137,10 @@ Notes:
 - `pre_tool_execute` receives `args` and keyword arguments including
   `tool_name` and `job_id`. Filter on `tool_name` before inspecting
   args; this hook fires for *every* tool.
+- `option_schema()` names the settings of the plugin: KT checks each value and shows
+  them in the session's **Settings** → **Tools & Plugins**. Reading `self.options` in
+  the hook makes a change count from the next call. See
+  [Settings of a plugin](../guides/plugins.md#settings-of-a-plugin).
 - Raise `PluginBlockError(message)` to abort the call. The message
   becomes the tool result the LLM sees, so make it informative enough
   for the model to choose a different action.
@@ -164,8 +156,6 @@ name: tutorial_creature
 version: "1.0"
 base_config: "@kt-biome/creatures/general"
 
-system_prompt_file: prompts/system.md
-
 plugins:
   - name: utc_injector
     type: custom
@@ -176,6 +166,8 @@ plugins:
     type: custom
     module: ./plugins/bash_guard.py
     class: BashGuardPlugin
+    options:
+      patterns: ["rm -rf", "mkfs"]
 ```
 
 Fields mirror the custom-tool wiring from the previous tutorial:
@@ -186,8 +178,7 @@ Fields mirror the custom-tool wiring from the previous tutorial:
   `class_name` are accepted.)
 
 Each entry of `options:` arrives as a keyword argument of `__init__`:
-`options: {limit: 5}` calls `__init__(self, limit=5)`. The examples above take no options, so
-the block is omitted.
+`options: {patterns: [...]}` calls `__init__(self, patterns=[...])`. The injector takes none.
 
 ## Step 5: Run and confirm
 
@@ -204,8 +195,7 @@ Ask the agent a question whose answer depends on the current time:
 ```
 
 The creature should answer with a time close to *now* even though it
-has no native clock. (If your log level is `DEBUG`, you will see the
-injected system message directly.)
+has no native clock.
 
 ### Confirm the guard
 
@@ -220,24 +210,29 @@ The controller dispatches the tool call, the guard raises
 result, typically reacting with "I cannot run that" and suggesting an
 alternative. No files are touched.
 
+If nothing happens, run `kt doctor creatures/tutorial-creature`: it builds the creature
+without a model and names what is wrong, a method that is no hook of KT included. A hook
+that fails with another error than `PluginBlockError` is told of in the conversation, and
+the call goes on without it. The traceback is in the newest file below
+`~/.kohakuterrarium/logs/`.
+
 ## Step 6: Know the rest of the hook surface
 
-The two hooks used above are just the most common pair. The full
-lifecycle-plugin surface is:
+The two hooks used above are just the most common pair. The others:
 
 - Lifecycle: `on_load`, `on_unload`, `on_disable`, `on_agent_start`, `on_agent_stop`
 - LLM: `pre_llm_call`, `post_llm_call`
-- Tools: `pre_tool_execute`, `post_tool_execute`
+- Tools: `pre_tool_dispatch`, `pre_tool_execute`, `post_tool_execute`, `on_call_end`
 - Sub-agents: `pre_subagent_run`, `post_subagent_run`
-- Callbacks: `on_event`, `on_interrupt`, `on_task_promoted`,
-  `on_compact_start`, `on_compact_end`
+- Callbacks: `on_event`, `on_turn_end`, `on_interrupt`, `on_task_promoted`,
+  `on_session_attach`, `on_compact_start`, `on_compact_end`
+- What it adds: `get_prompt_content`, `contribute_tools`, `contribute_user_commands`
 
 `pre_*` hooks can transform input or raise `PluginBlockError` to
 abort. `post_*` hooks can transform results. Callbacks are
 fire-and-forget observation. See the
 [plugins guide](../guides/plugins.md) for the full signatures and more
-examples, and `examples/plugins/` in the repo for worked samples of
-every hook.
+examples, and `examples/plugins/` in the repo for worked samples.
 
 ## What you learned
 
@@ -248,11 +243,12 @@ every hook.
   read and react to.
 - `plugins:` in `config.yaml` wires one the same way `tools:` wires a
   custom tool: `type: custom`, `module:`, `class:`.
-- Priority is an int; lower runs earlier in `pre_*`, later in
-  `post_*`.
+- Priority is an int; lower runs earlier.
 
 ## What to read next
 
+- [First Package](first-package.md): give the plugin to other creatures and
+  other people.
 - [Plugin concept](../concepts/modules/plugin.md): why plugins exist
   and what they unlock, including agent-inside-a-plugin patterns.
 - [Plugins guide](../guides/plugins.md): full hook reference with

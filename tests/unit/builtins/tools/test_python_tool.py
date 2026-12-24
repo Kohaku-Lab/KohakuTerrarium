@@ -50,3 +50,10 @@ async def test_the_option_env_reaches_the_code_beside_the_environment():
     tool = PythonTool(ToolConfig(env={"GREETING": "hello"}))
     code = "import os; print(os.environ['GREETING'], len(os.environ) > 1)"
     assert "hello True" in (await tool.execute({"code": code})).output
+
+
+async def test_code_that_takes_too_long_keeps_what_it_printed():
+    tool = PythonTool(ToolConfig(timeout=3))
+    code = "import time; print('建好了'); time.sleep(60)"
+    result = await tool.execute({"code": code})
+    assert "timed out" in result.error and "建好了" in result.output

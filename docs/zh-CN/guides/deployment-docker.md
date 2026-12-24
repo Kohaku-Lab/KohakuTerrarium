@@ -1,6 +1,6 @@
 ---
-title: Docker 部署
-summary: KohakuTerrarium 的三种 Docker compose 部署模式：AIO、host + 同机 worker、分布式 host / worker。
+title: 用 Docker 部署
+summary: 用 Docker compose 运行 KohakuTerrarium 的三种方式：一个容器全包、主机加上同一台电脑的 worker，以及主机和 worker 分开放。
 tags:
   - guides
   - deployment
@@ -9,15 +9,15 @@ tags:
 
 # Docker 部署
 
-KohakuTerrarium 在 GHCR 上提供三个官方 Docker 镜像：
+KohakuTerrarium 在 GHCR 上有三个官方镜像：
 
 | 镜像 | 用途 | 端口 |
 |---|---|---|
-| `ghcr.io/kohaku-lab/kohakuterrarium` | **AIO**：lab-host + 内嵌 worker 在同一容器 | `8001` (HTTP)，`8100` (Lab WS) |
-| `ghcr.io/kohaku-lab/kohakuterrarium-host` | 仅 lab-host（Studio + Web UI） | `8001`，`8100` |
-| `ghcr.io/kohaku-lab/kohakuterrarium-client` | 仅 worker（向外连接到 host） | （仅出站） |
+| `ghcr.io/kohaku-lab/kohakuterrarium` | **AIO**：主机和一个 worker 都在同一个容器里 | `8001`（网页）、`8100`（给 worker 连） |
+| `ghcr.io/kohaku-lab/kohakuterrarium-host` | 只有主机（网页和 API） | `8001`、`8100` |
+| `ghcr.io/kohaku-lab/kohakuterrarium-client` | 只有 worker，由它连到主机 | 不开放端口 |
 
-三个镜像均通过 release 工作流的 OIDC 身份用 cosign keyless 签名。验证：
+三个都在发布时用 cosign 签名。要确认拿到的是真的：
 
 ```bash
 cosign verify ghcr.io/kohaku-lab/kohakuterrarium:latest \
@@ -25,11 +25,13 @@ cosign verify ghcr.io/kohaku-lab/kohakuterrarium:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-下文引用的 compose 文件位于源码 `examples/deployment/` 下，选取最接近你需求的模板并修改即可。
+下面用到的 compose 文件都在原始码的 `examples/deployment/` 里。挑最接近你情况的一份来改就好。
 
-## 模式 1：AIO（单容器）
+<a id="模式-1aio单容器"></a>
 
-最小可部署单元。一个容器；host + 一个 worker 共享同一 Python 解释器。所有状态持久化到单一卷。
+## 方式 1：AIO（一个容器）
+
+最小的部署：一个容器，主机和一个 worker 在里面，全部数据存在同一个卷。
 
 ```yaml
 # examples/deployment/compose-all.yml
@@ -38,9 +40,9 @@ services:
     image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     ports:
       - "8001:8001"   # Studio web UI + API
-      - "8100:8100"   # Lab：可选，只有需要外部 worker 才需要
+      - "8100:8100"   # 可选，要让其他机器的 worker 连进来才需要
     environment:
-      # 若未设置，entrypoint 会自动生成并打印到 stderr。
+      # 没有设置时会自动生成一个，并写进日志
       KT_HOST_TOKEN: "${KT_HOST_TOKEN:-}"
     volumes:
       - kt-data:/home/kt/.kohakuterrarium
@@ -56,7 +58,7 @@ docker compose -f examples/deployment/compose-all.yml up -d
 docker compose -f examples/deployment/compose-all.yml logs -f kt
 ```
 
-启动后第一行日志会显示自动生成的 token（或回显你设置的环境变量）：
+启动后，日志一开始就会写出令牌：
 
 ```
 [aio] Lab token: 8a3f7c…
@@ -65,22 +67,28 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 [aio]   KT_HOST_URL=ws://<this-host>:8100 KT_HOST_TOKEN=8a3f7c…
 ```
 
-打开 `http://localhost:8001`，Studio UI 会显示一个名为 `local-1` 的已连接 worker。
+打开 `http://localhost:8001`，会看到一台已经连上的 worker，叫 `local-1`。
 
-### 何时使用 AIO
+<a id="何时使用-aio"></a>
 
-- 单机开发 / staging，无需集群规划。
-- 作为单镜像出货的自包含产品。
-- 演示：一条 `docker run` 即可。
+### 什么时候用 AIO
 
-### 局限
+- 在一台机器上开发或试用，不想规划好几台机器。
+- 你想把整套东西包成一个容器交给别人。
+- 展示：一行 `docker run` 就好。
 
-- 无法超出单容器 CPU / 内存。
-- 内嵌 worker 与 host 容器共享文件系统与凭证，没有 per-worker 隔离。
+<a id="局限"></a>
 
-## 模式 2：host + N 个同机 worker
+### 限制
 
-适用于你希望 worker 进程相互隔离（per-worker LLM 凭证 / per-worker 计算），但又不需要跨机器部署的情形。使用 Docker secret 让共享 token 永远不出现在 `docker inspect` 中。
+- 用不到其他机器的 CPU 和内存。
+- 容器里的 worker 和主机共用文件和登录，没有隔开。
+
+<a id="模式-2host--n-个同机-worker"></a>
+
+## 方式 2：主机加上同一台电脑的几个 worker
+
+想让每个 worker 各自独立（自己的模型登录、自己的资源），但不需要好几台机器时，用这一种。令牌放在 Docker secret 里，所以 `docker inspect` 看不到。
 
 ```yaml
 # examples/deployment/compose-host-clients.yml（节选）
@@ -128,7 +136,7 @@ secrets:
     file: ./secrets/kt_host_token
 ```
 
-生成 token 后启动：
+生成令牌后启动：
 
 ```bash
 cd examples/deployment
@@ -138,21 +146,29 @@ chmod 600 secrets/kt_host_token
 docker compose -f compose-host-clients.yml up -d
 ```
 
-`secrets` 文件夹放在 compose 文件旁边。KT 在容器里以 id 1000 的用户运行，它必须读得到这些文件：如果你是别的用户（例如服务器上的 root），请执行 `sudo chown -R 1000 secrets`。
+`secrets` 文件夹放在 compose 文件旁边。KT 在容器里用 id 1000 的用户运行，它必须读得到这些文件。如果你用的是别的用户（例如服务器上的 root），请运行 `sudo chown -R 1000 secrets`。
 
-### 为何两个 worker 能找到 host
+<a id="为何两个-worker-能找到-host"></a>
 
-两个 worker 的 `KT_HOST_URL` 指向 **服务名** `host`，由 compose 网络的内置 DNS 解析。host 服务无需对外暴露，只有 Studio UI 需要发布端口 `8001`。
+### worker 怎么找到主机
 
-### 扩容
+两个 worker 的 `KT_HOST_URL` 都写**服务名称** `host`，Docker 会在 compose 的网络里找到它。worker 要连的端口因此不必对外开放，对外的只有网页的 `8001`。
 
-添加 `worker-c` / `worker-d` 块，给它们独立的 `KT_CLIENT_NAME` 与命名卷。每个 worker 拥有自己的 `~/.kohakuterrarium/`，因此 LLM 配置与 API key 可按 worker 区分。
+<a id="扩容"></a>
 
-## 模式 3：分布式（host 在边缘 VPS，worker 在家中机器）
+### 再加几个 worker
 
-将 host 部署在拥有稳定公网地址的小型 VPS 上；worker 部署在拥有 GPU / API quota 的机器上。Worker 唯一所需的网络链路是 Lab WebSocket。
+照样加上 `worker-c`、`worker-d`，各有自己的 `KT_CLIENT_NAME` 和卷。每个 worker 有自己的 `~/.kohakuterrarium/`，所以模型设置和密钥可以各不相同。
 
-### Host 端（边缘 VPS）
+<a id="模式-3分布式host-在边缘-vpsworker-在家中机器"></a>
+
+## 方式 3：主机在云端，worker 在家里
+
+把主机放在有固定公开地址的小型云端主机上，worker 放在有 GPU 或模型额度的机器上。worker 只需要连得到主机的那一个 WebSocket 地址。
+
+<a id="host-端边缘-vps"></a>
+
+### 主机这边（云端）
 
 ```yaml
 # examples/deployment/compose-distributed-host.yml
@@ -160,7 +176,7 @@ services:
   host:
     image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     ports:
-      - "127.0.0.1:8001:8001"  # 绑定 loopback；由 nginx 前置
+      - "127.0.0.1:8001:8001"  # 只有本机连得到，前面由 nginx 接
       - "127.0.0.1:8100:8100"
     environment:
       KT_HOST_TOKEN_FILE: /run/secrets/kt_host_token
@@ -174,9 +190,11 @@ volumes:
   kt-host-data: {}
 ```
 
-在端口 `8001` / `8100` 前部署 nginx（或 Cloudflare Tunnel）以提供 TLS。完整 nginx 配置见[反向代理指南](deployment-reverse-proxy.md)。
+在 `8001` 和 `8100` 前面放 nginx 或 Cloudflare Tunnel 来处理 TLS。nginx 的完整设置见[反向代理](deployment-reverse-proxy.md)。
 
-### Worker 端（家中机器）
+<a id="worker-端家中机器"></a>
+
+### worker 这边（家里的机器）
 
 ```yaml
 # examples/deployment/compose-distributed-client.yml
@@ -185,7 +203,7 @@ services:
     image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     environment:
       KT_HOST_URL: wss://kt-host.example.com/lab
-      KT_HOST_TOKEN: "${KT_HOST_TOKEN}"  # 粘贴 host 的 token
+      KT_HOST_TOKEN: "${KT_HOST_TOKEN}"  # 粘贴主机的令牌
       KT_CLIENT_NAME: home-gpu-1
     volumes:
       - kt-worker-home-data:/home/kt/.kohakuterrarium
@@ -193,45 +211,50 @@ volumes:
   kt-worker-home-data: {}
 ```
 
-跨公网请使用 `wss://`（TLS-WebSocket）。`ws://` 地址也能连上，但途中的其他人能读到 token、对话和模型登录信息：共享 token 仅验证 worker 身份，不加密信道。
+经过互联网时请用 `wss://`（有加密）。`ws://` 也连得上，但途中的人读得到令牌、对话和模型登录：令牌只证明 worker 是谁，不会把内容加密。
 
-## 健康检测
+<a id="健康检测"></a>
 
-每个镜像都在 HTTP 端口上提供 `/healthz` 与 `/readyz`，可用于：
+## 检查是否正常
 
-- Docker `HEALTHCHECK`（官方 Dockerfile 已经接好）
-- Kubernetes liveness / readiness 探针
-- 反向代理上游健康检查（滚动重启时 nginx 会自动剔除该后端）
+主机和 AIO 的镜像在网页的端口上有 `/healthz` 和 `/readyz`，可以用在：
 
-`/healthz` 表示「进程存活」。`/readyz` 表示「Lab 传输已绑定并接受 worker」，用它作为负载均衡轮转的依据。
+- Docker 的 `HEALTHCHECK`（这两个镜像已经设好）。
+- Kubernetes 的 liveness 和 readiness 检查。
+- 反向代理判断要不要把请求送过来，例如重新启动期间先不送。
 
-## 持久化状态
+`/healthz` 表示程序活着。`/readyz` 表示 worker 已经可以连进来，负载均衡请看这一个。
 
-每个容器需要可写的 `/home/kt/.kohakuterrarium` 卷，其中包含：
+<a id="持久化状态"></a>
 
-- LLM 配置 + API key（`api_keys.yaml`、`llm_profiles.yaml`）
-- MCP server 注册表（`mcp_servers.yaml`）
+## 要保留的数据
+
+每个容器都要有一个可以写入的卷，挂在 `/home/kt/.kohakuterrarium`。里面有：
+
+- 模型设置和 API 密钥（`api_keys.yaml`、`llm_profiles.yaml`）
+- MCP 服务器（`mcp_servers.yaml`）
 - Codex OAuth token（`codex-auth.json`）
 - Session store（`sessions/*.kohakutr`）
-- Host 自动生成的 token（`host-token`）
+- 主机自动生成的令牌（`host-token`）
 
-按数据库目录的级别对待该卷：备份、视威胁模型决定是否落盘加密，且不要在 host 之间共享。
+像对待数据库的文件夹一样对待它：要备份，需要时把磁盘加密，也不要让两台主机共用。
 
 ## 升级
 
-生产环境请把 `KT_VERSION` 设成一个版本，例如 `KT_VERSION=3.0.0`，不要用 `latest`。阅读 release notes、改好版本后：
+正式使用时请把 `KT_VERSION` 设成一个版本，例如 `KT_VERSION=3.0.0`，不要用 `latest`。先看过发行说明，改好版本，再运行：
 
 ```bash
 docker compose pull
 docker compose up -d
 ```
 
-Compose 会逐个重建服务；只要 readiness healthcheck 已接好，host 会先完全启动再让 worker 重连。
+Compose 会重新创建每个服务。主机重新启动时 worker 会断开，之后自己连回来。
 
-## 锁定 API：`[auth]` 配置
+<a id="锁定-apiauth-配置"></a>
 
-任何 compose 形态都可以通过 Docker secrets 添加四层认证配置，
-成为多用户 / 加锁主机。可直接套用的示例：
+## 限制谁能使用：`[auth]` 设置
+
+上面任何一种方式都可以加上登录和令牌，用 Docker secret 提供。可以直接用的示例：
 
 ```yaml
 # compose.yml
@@ -243,14 +266,14 @@ services:
       KT_AUTH_ADMIN_TOKEN_FILE: /run/secrets/admin_token
       KT_AUTH_MULTI_USER: "required"
       KT_AUTH_REGISTRATION: "invite_only"
-      KT_AUTH_LOOPBACK_BYPASS: "0"   # 前面有代理；loopback ≠ 信任
+      KT_AUTH_LOOPBACK_BYPASS: "0"   # 前面有代理，来自本机的请求不一定是你
     secrets:
       - host_token
       - admin_token
     volumes:
       - kt-config:/home/kt/.kohakuterrarium
     ports:
-      - "127.0.0.1:8001:8001"        # 绑到 localhost；Caddy 在前
+      - "127.0.0.1:8001:8001"        # 只有本机连得到，前面由 Caddy 接
     restart: unless-stopped
 
 secrets:
@@ -261,7 +284,7 @@ volumes:
   kt-config:
 ```
 
-启动栈之前在主机上生成 secret 文件：
+启动之前，先在主机上生成这些文件：
 
 ```bash
 mkdir -p secrets
@@ -276,20 +299,20 @@ chmod 600 secrets/*
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
 
-完整的四层模型、所有 CLI 动词（``kt admin set-host-token`` /
-``set-admin-token`` / ``invitations create`` 等）以及前端连接状态
-机如何发现已启用的层级，参见[身份验证](authentication.md)。
+AIO 镜像内置的 worker 会等到有管理员之后再连接，并归该管理员所有。
+
+四层各是什么、`kt admin` 的所有命令（`set-host-token`、`set-admin-token`、`invitations create` 等），以及网页怎么知道启用了哪几层，见[登录与令牌](authentication.md)。
 
 ## 故障排查
 
-- **worker 在 `/api/nodes` 中始终 `unreachable`** → 检查 worker 容器日志，是否出现 `lab-client: missing required configuration`（缺 token）或 `connection refused`（`KT_HOST_URL` 错）。
-- **host 日志反复出现 `auth_failed`** → worker 端 token 与 host 不一致；重新生成并重新分发文件 secret。
-- **`/healthz` 返回 200 但 `/readyz` 返回 503** → host 还在启动 Lab 传输；等待或查看 host 日志。
-- **浏览器每个请求都返回 401** → ``host_token`` 已设置但 ``loopback_bypass = false`` 且浏览器在非 loopback 来源。需通过 ``Authorization: Bearer`` 提供 token（L2 启用时前端连接状态机会自动提示）。
+- **worker 一直没有出现** → 看 worker 容器的日志。`lab-client: missing required configuration` 是少了令牌或地址；`connection refused` 是 `KT_HOST_URL` 写错了。
+- **主机的日志一直出现 `rejecting client: auth failed`** → worker 的令牌和主机的不一样。重新生成一个，两边都换掉。
+- **`/healthz` 回 200，`/readyz` 却回 503** → worker 要连的端口还没打开。等一下，或看主机的日志。
+- **浏览器的每个请求都是 401** → 设了主机令牌，但这个浏览器还没有输入。打开网页时会要求你输入；自己写的程序要送 `Authorization: Bearer`。
 
 ## 另请参阅
 
-- [身份验证](authentication.md)：四层认证模型 + ``kt admin`` 运营者命令。
-- [systemd 部署](deployment-systemd.md)：等价的非容器化方案。
-- [反向代理部署](deployment-reverse-proxy.md)：分布式模式的 TLS 终止。
-- [Laboratory](laboratory.md)：lab-host / lab-client 概念详解。
+- [登录与令牌](authentication.md)：四层保护和 `kt admin` 命令。
+- [用 systemd 部署](deployment-systemd.md)：不用容器的做法。
+- [反向代理与 TLS](deployment-reverse-proxy.md)：主机放在互联网上时的加密。
+- [使用多台机器](laboratory.md)：主机和 worker 怎么用。

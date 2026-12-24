@@ -218,7 +218,8 @@ def _build_cluster_entry(
                 continue
             edge_id = ed.get("edge_id") or ed.get("id")
             if edge_id:
-                key: Any = ("id", edge_id)
+                # Creatures with a wire of the same settings have the same id for it.
+                key: Any = ("id", ed.get("from", ""), edge_id)
             else:
                 key = (
                     "tuple",

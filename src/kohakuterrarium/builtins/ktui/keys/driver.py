@@ -65,6 +65,7 @@ class Keys:
             block=shell.ui_host.inside,
             picking=shell.palette.is_open,
             covered=shell.palette.covers,
+            completing=shell.composing.completing,
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
@@ -102,6 +103,9 @@ class Keys:
             wanted["esc"] = "escape"
         if state.paging:
             wanted.update(page_bindings(state.page))
+        # with a draft the input box sends that one itself
+        if state.empty and state.queued and state.working:
+            wanted["ctrl+s"] = "send_queued"
         app = self.shell.app
         bound = self._passing
         for chord in [c for c, action in bound.items() if wanted.get(c) != action]:
@@ -114,12 +118,10 @@ class Keys:
         """The cells of the last line: the column of the chat or of a page's detail."""
         shell = self.shell
         columns = shell.size[0]
-        if shell.mode != "fullscreen":
-            return columns
         chrome = shell.chrome
-        if chrome.page != CHAT:
+        if shell.mode == "fullscreen" and chrome.page != CHAT:
             return columns - chrome.pages.beside(columns)
-        return columns - chrome.beside_chat(columns)
+        return shell.chat_columns()
 
     async def help(self) -> None:
         """The whole table in a list; choosing a key bound to one thing does that thing."""
@@ -156,6 +158,8 @@ class Keys:
 
     def pressed(self, ev: Event) -> None:
         """Every event passes here first: another key ends the wait for a second press."""
+        if ev.kind in PRESSES and ev.kind != "keys":
+            self.shell.interactions.pressed()
         if ev.kind not in PRESSES or ev.data.get("name") == "escape":
             return
         if self.arm.clear():
@@ -166,6 +170,8 @@ class Keys:
         match action:
             case "close":
                 shell.palette.dismiss()
+            case "unanswered":
+                shell.close_dialog()
             case "out":
                 self.to_input()
             case "back":

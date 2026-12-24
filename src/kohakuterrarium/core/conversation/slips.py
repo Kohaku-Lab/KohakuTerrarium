@@ -114,6 +114,14 @@ def placed_slips(metadata: dict[str, Any] | None) -> list[Slip]:
     ]
 
 
+def mentioned(messages: list[Any], word: str) -> bool:
+    """Whether a message of a conversation, or a slip on one, holds ``word``."""
+    return any(
+        word in str(message.content) or word in str(message.metadata.get(SLIPS_KEY))
+        for message in reversed(messages)
+    )
+
+
 def replay_slip(messages: list[dict[str, Any]], slip: Slip) -> None:
     """Put a recorded slip where it was placed; with no message, let it wait."""
     if not messages:

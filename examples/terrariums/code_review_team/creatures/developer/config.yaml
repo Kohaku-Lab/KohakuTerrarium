@@ -1,15 +1,6 @@
+# Everything of kt-biome's `swe`, with a role of its own.
 base_config: "@kt-biome/creatures/swe"
 
 name: developer
 
 system_prompt_file: prompts/system.md
-
-tools:
-  - { name: read, type: builtin }
-  - { name: write, type: builtin }
-  - { name: edit, type: builtin }
-  - { name: bash, type: builtin }
-  - { name: glob, type: builtin }
-  - { name: grep, type: builtin }
-  - { name: tree, type: builtin }
-  - { name: send_message, type: builtin }

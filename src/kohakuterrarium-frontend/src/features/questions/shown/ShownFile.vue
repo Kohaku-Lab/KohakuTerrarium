@@ -1,0 +1,150 @@
+<template>
+  <div class="h-full flex flex-col min-h-0" :data-test="`shown-file-${kind}`">
+    <div class="shrink-0 min-h-9 flex items-center gap-2 px-3 border-b kt-v2-line kt-text-caption text-warm-500">
+      <span class="min-w-0 truncate font-mono" :title="item.path || item.name">{{ item.name }}</span>
+      <span class="flex-1" />
+      <button v-if="former && comparable" type="button" class="kt-shown-button" :class="since ? 'text-iolite dark:text-iolite-light' : ''" :aria-pressed="since" data-test="shown-since" @click="since = !since">{{ t(kind === "image" ? "question.before" : "question.sinceLast") }}</button>
+      <a v-if="item.url" class="kt-shown-button" :href="item.url" :download="fileName" :title="t('question.download')" :aria-label="t('question.download')"><span class="i-carbon-download" /></a>
+    </div>
+    <div class="flex-1 min-h-0">
+      <p v-if="error" class="m-0 p-6 text-center kt-text-body text-warm-500" role="alert" data-test="shown-error">{{ error }}</p>
+      <ShownPicture v-else-if="kind === 'image'" :src="since ? former.url : item.url" :name="item.name" :marks="since ? [] : marks" :markable="!closed && !since" @pick="pickArea" />
+      <iframe v-else-if="kind === 'pdf'" :src="`${item.url}#view=FitH`" :title="item.name" class="w-full h-full border-0" />
+      <video v-else-if="kind === 'video'" :src="item.url" controls class="max-w-full max-h-full m-auto block" />
+      <audio v-else-if="kind === 'audio'" :src="item.url" controls class="m-6" />
+      <p v-else-if="kind === 'binary'" class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.noPreview") }}</p>
+      <p v-else-if="text == null" class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("chat.file.loading") }}</p>
+      <div v-else-if="files" class="h-full overflow-auto" data-test="shown-diff">
+        <p v-if="!files.length" class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.nothingNew") }}</p>
+        <section v-for="(file, f) in files" :key="file.path">
+          <h5 v-if="files.length > 1 || file.path" class="m-0 px-3 py-2 font-mono kt-text-caption font-medium text-warm-700 dark:text-warm-200">{{ file.path }}</h5>
+          <UnifiedDiff :hunks="file.hunks" :askable="!closed" :picked="picked?.file === f ? picked : null" @pick="pickLines(f, $event)" />
+        </section>
+      </div>
+      <AppFrame v-else-if="kind === 'html'" :html="text" :title="fileName" fill />
+      <div v-else-if="kind === 'markdown'" class="h-full overflow-auto px-5 py-4 kt-text-emphasis"><MarkdownRenderer :content="text" /></div>
+      <CodeFileView v-else class="h-full" :text="text" :language="languageOf(item.name)" wrap :asks="closed ? '' : 'tap'" :chosen="picked?.lines || null" @tap="pickCode" />
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref, watch } from "vue"
+
+import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
+import { partOf } from "@/design/diff/diffLines"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
+import { shownKind } from "@/features/questions/model"
+import { newInPatch, patchFiles, textHunks } from "@/features/questions/shown/compare"
+import ShownPicture from "@/features/questions/shown/ShownPicture.vue"
+import { baseName, languageOf } from "@/features/session/model/workspace/languageOf"
+import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
+import api from "@/platform/api/api"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/**
+ * A file as it was when the question was asked. `former` is the one the version before
+ * had: what is new since then can be shown alone. While the question is not `closed`, a
+ * line, a changed part or an area of a picture emits `pick` with `{place, at}`; `marks`
+ * are the areas that have a remark.
+ */
+const props = defineProps({
+  item: { type: Object, required: true },
+  former: { type: Object, default: null },
+  marks: { type: Array, default: () => [] },
+  closed: { type: Boolean, default: false },
+  picking: { type: Object, default: null },
+})
+const emit = defineEmits(["pick"])
+
+const TEXTS = ["diff", "markdown", "html", "text"]
+// A file of more is only offered to download.
+const MOST = 2_000_000
+
+const { t } = useI18n()
+const kind = computed(() => (TEXTS.includes(shownKind(props.item)) && props.item.size > MOST ? "binary" : shownKind(props.item)))
+const fileName = computed(() => baseName(props.item.name))
+const comparable = computed(() => ["image", ...TEXTS].includes(kind.value))
+const since = ref(false)
+const text = ref(null)
+const before = ref(null)
+const failed = ref(false)
+const error = computed(() => (props.item.url ? failed.value && t("question.fileGone") : t("question.notCopied", { path: props.item.path || props.item.name })))
+const picked = computed(() => props.picking?.view || null)
+
+const read = async (url) => (await api.get(url.replace(/^\/api/, ""), { responseType: "text", transformResponse: (data) => data })).data
+
+async function load() {
+  text.value = before.value = null
+  failed.value = since.value = false
+  const { url } = props.item
+  if (!url || !TEXTS.includes(kind.value)) return
+  try {
+    const found = await read(url)
+    if (props.item.url === url) text.value = found
+  } catch {
+    failed.value = props.item.url === url
+  }
+}
+watch(() => props.item.url, load, { immediate: true })
+watch(since, async (on) => {
+  if (!on || before.value != null || !TEXTS.includes(kind.value)) return
+  try {
+    before.value = await read(props.former.url)
+  } catch {
+    since.value = false
+  }
+})
+
+const files = computed(() => {
+  const compare = since.value && before.value != null
+  if (kind.value === "diff") {
+    const all = patchFiles(text.value)
+    return compare ? newInPatch(all, before.value) : all
+  }
+  return compare ? [{ path: "", hunks: textHunks(before.value, text.value) }] : null
+})
+
+/** `name:12` or `name:12-15`, and of a single line its text: the same for the user and the creature. */
+function lineWords(name, [from, to], row) {
+  const words = row.trim().slice(0, 120)
+  return `${name}:${from === to ? from : `${from}-${to}`}${from === to && words ? ` \`${words}\`` : ""}`
+}
+
+function pickLines(f, { hunk, from, to }) {
+  const file = files.value[f]
+  const { lines, rows } = partOf(file.hunks[hunk], from, to)
+  const name = [props.item.name, file.path].filter((one, i, all) => one && all.indexOf(one) === i).join(" ")
+  emit("pick", { place: lines ? lineWords(name, lines, rows[0]) : name, view: { file: f, hunk, from, to } })
+}
+
+function pickCode(line) {
+  const row = text.value.split("\n")[line - 1] || ""
+  emit("pick", { place: lineWords(props.item.name, [line, line], row), view: { lines: { from: line, to: line } } })
+}
+
+function pickArea(at) {
+  emit("pick", { place: `${props.item.name} x ${at.x}-${at.x + at.w}% y ${at.y}-${at.y + at.h}%`, at })
+}
+</script>
+
+<style scoped>
+.kt-shown-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  font-size: var(--kt-fs-caption);
+  text-decoration: none;
+  cursor: pointer;
+}
+.kt-shown-button:hover {
+  background: rgb(120 110 98 / 0.14);
+}
+</style>

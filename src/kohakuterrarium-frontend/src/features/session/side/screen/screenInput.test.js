@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { isPaste, keyStep, pointAt, wheelNotches } from "./screenInput"
+import { isPaste, keyStep, pointAt } from "./screenInput"
 
 const press = (key, more = {}) => ({ key, getModifierState: () => false, ...more })
 
@@ -42,16 +42,5 @@ describe("keyStep", () => {
     expect(keyStep(press("Control", { ctrlKey: true }))).toBe(null)
     expect(isPaste(press("V", { ctrlKey: true, shiftKey: true }))).toBe(true)
     expect(isPaste(press("v"))).toBe(false)
-  })
-})
-
-describe("wheelNotches", () => {
-  it("adds small movements up and keeps the rest", () => {
-    const wheel = wheelNotches()
-    const turn = (deltaY, deltaMode = 0) => wheel.add({ deltaX: 0, deltaY, deltaMode })
-    expect(turn(60)).toBe(null)
-    expect(turn(60)).toEqual({ dx: 0, dy: 1 })
-    expect(turn(-120)).toEqual({ dx: 0, dy: -1 })
-    expect(wheelNotches().add({ deltaX: 0, deltaY: 3, deltaMode: 1 })).toEqual({ dx: 0, dy: 1 })
   })
 })

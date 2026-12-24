@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.plugins.persistent.hint import (
     runtime_hint,
     status_text,
 )
+from kohakuterrarium.builtins.plugins.persistent import plugin as plugin_module
 from kohakuterrarium.builtins.plugins.persistent.plugin import (
     PIN_KEY,
     WAKE_CONTEXT_KEY,
@@ -214,6 +215,16 @@ async def test_the_tool_schedules_what_it_can_read():
         (30, "poll"),
     ]
     assert kept.next_due() == T0 + 30
+
+
+async def test_a_wake_comes_soon_after_a_sleep(at_work, monkeypatch):
+    monkeypatch.setattr(plugin_module, "LOOK_AGAIN_S", 0.01)
+    agent, clock, plugin = at_work
+    (tool,) = plugin.contribute_tools()
+    await tool.execute({"seconds": 3600, "note": "look at it"})
+    await _quiet(agent)
+    clock.now += 3 * 3600
+    assert "look at it" in str((await _next_wake(agent)).content)
 
 
 async def test_a_due_wake_is_given_and_the_others_stay(at_work):

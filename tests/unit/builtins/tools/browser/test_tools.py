@@ -86,7 +86,7 @@ SLOW_SECRET = {"kind": "type", "ref": "e3", "secret": "pw", "slowly": True}
         (NAVIGATE, {}, "url is required for action goto; give a url, or set action"),
         (NAVIGATE, {"action": "sideways"}, "back, forward, reload; got 'sideways'"),
         (NAVIGATE, {"url": 5}, "url must be a string"),
-        (NAVIGATE, {"url": "file:///etc/passwd"}, "only http and https"),
+        (NAVIGATE, {"url": "gopher://shop.test/"}, "only http and https"),
         (SNAPSHOT, {"boxes": "maybe"}, "boxes must be true or false"),
         (SNAPSHOT, {"depth": "-1"}, "depth must be a whole number"),
         (SNAPSHOT, {"depth": True}, "depth must be a whole number"),

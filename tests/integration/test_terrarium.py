@@ -885,10 +885,7 @@ class TestTerrariumIntegration:
             while True:
                 history = await service.chat_history("lead")
                 for message in history["messages"]:
-                    if (
-                        message.get("content")
-                        == f"[output-wire from {reporter_id}] ack"
-                    ):
+                    if message.get("content") == "[output-wire from reporter] ack":
                         return
                 await asyncio.sleep(0.01)
 
@@ -1045,6 +1042,37 @@ class TestTerrariumIntegration:
             {"creature_id": "lead", "action": "stop"}, context=ctx
         )
         assert "cannot stop yourself" in deny_stop.error
+
+        # 7a. the user stops the lead while a new creature is still starting: it
+        # goes again, and its name is free for the next try.
+        begun = tmp_path / "begun"
+        (tmp_path / "slow.py").write_text(
+            "import asyncio\nfrom pathlib import Path\n"
+            "from kohakuterrarium.modules.plugin.base import BasePlugin\n"
+            "class Slow(BasePlugin):\n    name = 'slow'\n"
+            "    async def on_load(self, context):\n"
+            f"        Path({str(begun)!r}).touch()\n"
+            "        await asyncio.Event().wait()\n",
+            encoding="utf-8",
+        )
+        slow_yaml = tmp_path / "slow.yaml"
+        slow_yaml.write_text(
+            worker_yaml.read_text(encoding="utf-8")
+            + "plugins:\n  - {name: slow, type: custom, module: ./slow.py, class: Slow}\n",
+            encoding="utf-8",
+        )
+        members = set(engine.get_graph(gid).creature_ids)
+        starting = asyncio.create_task(
+            GroupAddNodeTool()._execute(
+                {"config_path": str(slow_yaml), "name": "late", "task": "go"},
+                context=ctx,
+            )
+        )
+        await wait_until(begun.exists, what="the new creature to load its plugin")
+        starting.cancel()
+        await asyncio.wait({starting})
+        assert starting.cancelled()
+        assert set(engine.get_graph(gid).creature_ids) == members
 
         # 7b. the spawned worker leads its own team: its spawns, their
         # channels and nothing else. Its limits come down the line.
@@ -1719,7 +1747,7 @@ class TestTerrariumIntegration:
                 await member.run("compact what precedes this", timeout=5)
                 manager = member.agent.compact_manager
                 assert manager.trigger_compact()
-                await asyncio.wait_for(manager._compact_task, 10)
+                await asyncio.wait_for(manager.wait_for_current(), 10)
                 assert manager._compact_count == 1
             compacted_histories = {m.name: _dialogue(m) for m in (reader, writer)}
             assert not any(
@@ -2808,6 +2836,13 @@ class TestTerrariumIntegration:
                 for m in worker.agent.conversation_history
             )
             assert "acknowledged the drive" in joined
+            # The event says which drive it is and what it is about.
+            told = [
+                str(m.get("content"))
+                for m in worker.agent.conversation_history
+                if m.get("role") == "user"
+            ][-1]
+            assert drive_id in told and "deploywatch" in told
             await asyncio.sleep(0.05)
             assert any(ev.kind == EventKind.DRIVE_READY for ev in events)
             assert any(ev.kind == EventKind.DRIVE_CREATED for ev in events)

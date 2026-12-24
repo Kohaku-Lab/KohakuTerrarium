@@ -14,6 +14,12 @@ def repo_root():
 
 
 @pytest.fixture
+def scripts_dir(repo_root):
+    """The folder of the scripts, for tests that start one as a program."""
+    return repo_root / "scripts"
+
+
+@pytest.fixture
 def run(monkeypatch):
     """Call the ``main`` of ``scripts/<name>.py`` with these arguments."""
 

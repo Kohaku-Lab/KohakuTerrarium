@@ -31,6 +31,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
     _user_session_dir,
+    is_shut,
     user_is_admin,
     user_is_limited,
 )
@@ -130,6 +131,7 @@ def _app(mode="required", **auth):
         admin_resolver=user_is_admin,
         limited_resolver=user_is_limited,
         limits_resolver=partial(creature_limits, app),
+        shut_resolver=is_shut,
     )
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app
@@ -471,7 +473,7 @@ class TestStudio:
         (helper / "config.yaml").write_text(CONFIG, "utf-8")
         app = _app()
         ann, tess = _as(app, ANN), _as(app, TESS)
-        about = {"name": "crew", "on_update": "stop", "shared": True}
+        about = {"name": "crew", "on_update": "kept", "shared": True, "linked": False}
         for client, writable in ((ann, False), (tess, True)):
             opened = client.post(self.OPEN, json={"path": "@crew"}).json()
             assert opened["package"] == about | {"writable": writable}
@@ -771,6 +773,34 @@ class TestSockets:
             # Nor does a session that was left running come back with the server.
             assert service_resolver(app)(str(_user_session_dir(TESS))) is None
 
+    def test_the_creatures_of_an_account_rest_while_it_is_not_active(
+        self, host, monkeypatch
+    ):
+        monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0.02)
+        app = _app()
+        folder = str(_user_session_dir(TESS))
+
+        def creatures():
+            node = app.state.scopes.peek(TESS)
+            return node.engine.list_creatures() if node is not None else []
+
+        with TestClient(app):
+            sid = _started(_as(app, TESS), host.closed, pwd=str(host.closed))
+            [creature] = creatures()
+            boss, tess = _as(app, BOSS), f"/api/auth/users/{TESS}"
+            assert boss.patch(tess, json={"is_active": False}).is_success
+            wait_until_sync(lambda: not creature.is_running, timeout=10)
+            assert app.state.scopes.peek(TESS) is None
+            assert service_resolver(app)(folder) is None
+            saved = _saved_file(folder)
+            assert boss.patch(tess, json={"is_active": True}).is_success
+            wait_until_sync(
+                lambda: any(one.is_running for one in creatures()), timeout=20
+            )
+            [again] = creatures()
+            assert again is not creature and again.graph_id == sid
+            assert _saved_file(folder) == saved
+
     async def test_a_stopped_server_waits_for_the_look_under_way(
         self, host, monkeypatch
     ):
@@ -874,6 +904,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "watched": False,
         "with_unused": False,
         "unless_open": False,
+        "args": {},
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):
@@ -962,13 +993,8 @@ class TestAnotherMachine:
             assert "No folder on laptop is open" in (refused.value.detail["message"])
         assert machine.asked == []
 
-    async def test_a_machine_that_cannot_judge_starts_nothing(self, host):
-        old = _Machine({"error": {"kind": "unknown_type", "message": "judge"}})
+    async def test_a_machine_that_is_away_starts_nothing(self, host):
         work = self._work("laptop: /srv")
-        with pytest.raises(HTTPException) as refused:
-            await work.start_in(None, service=old, node="laptop")
-        assert refused.value.status_code == 409
-
         away = SimpleNamespace(host=HostEngine(HostConfig(), WebSocketTransport()))
         with pytest.raises(HTTPException) as refused:
             await work.start_in("/srv", service=away, node="laptop")

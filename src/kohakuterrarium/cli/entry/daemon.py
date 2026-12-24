@@ -15,12 +15,12 @@ from pathlib import Path
 
 import httpx
 
-from kohakuterrarium.cli.run import _looks_like_recipe
 from kohakuterrarium.cli.serve import serve_stop_cli
 from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.cli.version import get_package_version
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.terrarium.config import is_recipe
 
 
 def attach_cli(*args, **kwargs):
@@ -68,7 +68,7 @@ def _config_ref(ref: str) -> tuple[str, bool]:
     path = resolve_package_path(ref) if ref.startswith("@") else Path(ref)
     if path.exists():
         path = path.resolve()
-        return str(path), _looks_like_recipe(str(path))
+        return str(path), is_recipe(path)
     # a name the server resolves itself (an installed creature)
     return ref, False
 

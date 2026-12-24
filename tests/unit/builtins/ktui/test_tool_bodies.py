@@ -2,7 +2,11 @@
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_summary
+from kohakuterrarium.builtins.ktui.tool_bodies import (
+    MediaPlace,
+    tool_body,
+    tool_summary,
+)
 
 KEPT = "doc kelp version 1 kept in the session; nobody is looking"
 
@@ -22,3 +26,16 @@ def test_a_call_that_made_a_pearl_says_where_to_see_it(action, output, server, w
     place = MediaPlace(server=server) if server else None
     said = tool_summary("canvas", {"action": action}, output, place)
     assert where in said if where else "kt serve" not in said
+
+
+def test_a_spawned_creature_is_named_and_not_shown_as_data():
+    output = '{"name": "crab", "creature_id": "crab_1f", "status": "started"}'
+    said = tool_summary("group_add_node", {"config_path": "x"}, output, None)
+    assert "@crab" in said and "{" not in said
+
+
+def test_the_title_of_several_edits_counts_them_all():
+    edits = [{"old": "a", "new": "a\nb"}, {"old": "x\ny", "new": "z\ny"}]
+    body = tool_body("multi_edit", {"path": "docs/a.md", "edits": edits}, "")
+    title = "".join(span["text"] for span in body.children[0].spans)
+    assert title == "a.md  +2 -1"

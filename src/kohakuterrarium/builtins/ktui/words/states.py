@@ -2,7 +2,7 @@
 
 WORDS = {
     # the pages
-    "Chat": ("對話", "对话", "チャット", "채팅", "Chat"),
+    "Chat": ("聊天", "聊天", "チャット", "채팅", "Chat"),
     "Graph": ("關係圖", "关系图", "グラフ", "그래프", "Graph"),
     "Work": ("工作", "工作", "作業", "작업", "Arbeit"),
     "Debug": ("除錯", "调试", "デバッグ", "디버그", "Debug"),
@@ -14,11 +14,19 @@ WORDS = {
     "channels": ("頻道", "频道", "チャンネル", "채널", "Kanäle"),
     "plugin": ("外掛", "插件", "プラグイン", "플러그인", "Plugin"),
     "page": ("頁面", "页面", "ページ", "페이지", "Seite"),
-    "command": ("命令", "命令", "コマンド", "명령", "Befehl"),
+    "folder": ("資料夾", "文件夹", "フォルダー", "폴더", "Ordner"),
+    "{name}: {value}": (
+        "{name}：{value}",
+        "{name}：{value}",
+        "{name}: {value}",
+        "{name}: {value}",
+        "{name}: {value}",
+    ),
+    "command": ("指令", "命令", "コマンド", "명령", "Befehl"),
     "settings": ("設定", "设置", "設定", "설정", "Einstellungen"),
     "sub-agents": (
         "子代理",
-        "子智能体",
+        "子代理",
         "サブエージェント",
         "하위 에이전트",
         "Sub-Agenten",
@@ -62,14 +70,14 @@ WORDS = {
     ),
     "{n} sub-agent": (
         "{n} 個子代理",
-        "{n} 个子智能体",
+        "{n} 个子代理",
         "サブエージェント {n} 件",
         "하위 에이전트 {n}개",
         "{n} Sub-Agent",
     ),
     "{n} sub-agents": (
         "{n} 個子代理",
-        "{n} 个子智能体",
+        "{n} 个子代理",
         "サブエージェント {n} 件",
         "하위 에이전트 {n}개",
         "{n} Sub-Agenten",
@@ -89,8 +97,8 @@ WORDS = {
         "{n} Nachrichten",
     ),
     "{n} tokens": (
-        "{n} 個 token",
-        "{n} 个 token",
+        "{n} Token",
+        "{n} Token",
         "{n} トークン",
         "{n} 토큰",
         "{n} Token",
@@ -181,7 +189,7 @@ WORDS = {
         "noch keine Protokollzeilen",
     ),
     "Logs": ("日誌", "日志", "ログ", "로그", "Protokolle"),
-    "Log files": ("記錄檔", "日志文件", "ログファイル", "로그 파일", "Logdateien"),
+    "Log files": ("日誌檔案", "日志文件", "ログファイル", "로그 파일", "Logdateien"),
     # answers and actions
     "Close": ("關閉", "关闭", "閉じる", "닫기", "Schließen"),
     "Cancel": ("取消", "取消", "キャンセル", "취소", "Abbrechen"),

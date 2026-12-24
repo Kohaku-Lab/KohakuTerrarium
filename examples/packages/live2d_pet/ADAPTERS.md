@@ -128,7 +128,4 @@ qualities, motion/expression capabilities, appearance restoration, mouth overlap
 touch, all three modes and native desktop switching. Add missing/invalid resource
 cases and ensure a failed re-import preserves the current model.
 
-Bundled dragon tests run from a clean checkout. To include the private fish in
-real-model tests, set `KT_LIVE2D_DEEPSEEK_DIR` to an imported version directory
-(containing `high.model3.json` and `standard.model3.json`) before running the
-Python and frontend suites. No fish art is required or distributed for CI.
+The tests run from a clean checkout. No fish art is required or distributed for CI.

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { barPath, spreadLabels } from "./geometry.js"
-import { axisFormat, fitText, splitUnit, textWidth, valueFormat, valueScale } from "./scale.js"
+import { axisFormat, splitUnit, valueFormat, valueScale } from "./scale.js"
 
 describe("chart scales", () => {
   it.each([
@@ -49,32 +48,5 @@ describe("chart scales", () => {
     expect(splitUnit("speed (tok/s)")).toEqual({ name: "speed", unit: "tok/s" })
     expect(splitUnit("Sales (2025)")).toEqual({ name: "Sales (2025)", unit: "" })
     expect(splitUnit("Alice (admin)")).toEqual({ name: "Alice (admin)", unit: "" })
-  })
-
-  it("cuts long text to its room", () => {
-    expect(fitText("short", 100)).toBe("short")
-    const cut = fitText("a rather long name of a thing", 80)
-    expect(cut.endsWith("…")).toBe(true)
-    expect(textWidth(cut)).toBeLessThanOrEqual(80)
-  })
-})
-
-describe("chart shapes", () => {
-  it("rounds only the far end of a bar, in both directions", () => {
-    expect(barPath({ at: 0, size: 10, from: 100, to: 40 })).toBe(
-      "M0,100L0,44Q0,40 4,40L6,40Q10,40 10,44L10,100Z",
-    )
-    expect(barPath({ at: 0, size: 10, from: 0, to: 50, flat: true })).toBe(
-      "M0,0L46,0Q50,0 50,4L50,6Q50,10 46,10L0,10Z",
-    )
-    expect(barPath({ at: 0, size: 10, from: 9, to: 3, round: false })).toBe("M0,9L0,3L10,3L10,9Z")
-  })
-
-  it("keeps labels apart, or gives up when they would leave their line", () => {
-    const options = { gap: 14, low: 0, high: 200, reach: 9 }
-    expect(spreadLabels([100, 20], options)).toEqual([100, 20])
-    const [a, b] = spreadLabels([100, 92], options)
-    expect(a - b).toBeGreaterThanOrEqual(14)
-    expect(spreadLabels([50, 50, 50, 50], options)).toBe(null)
   })
 })

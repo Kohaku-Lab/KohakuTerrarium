@@ -54,7 +54,7 @@ CONFUSABLE = {
     "tree",
     "bash",
     "python",
-    "ask_user",
+    "ask",
     "search_history",
     "web_fetch",
     "web_search",

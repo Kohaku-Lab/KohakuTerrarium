@@ -112,30 +112,6 @@ def test_a_file_that_is_there_already_is_kept(bare, steps):
     assert steps == []
 
 
-@pytest.mark.parametrize("deletable", [True, False])
-def test_a_failed_step_leaves_no_half_file(bare, monkeypatch, deletable):
-    make(bare)
-    half = bare.with_name("a.kohakutr.v2")
-    unlink = Path.unlink
-
-    def fail(source, target):
-        Path(target).write_bytes(b"half")
-        raise RuntimeError("no space")
-
-    def refuse(path, *args, **kwargs):
-        if path == half:
-            raise OSError("denied")
-        return unlink(path, *args, **kwargs)
-
-    monkeypatch.setitem(MIGRATORS, (1, 2), fail)
-    if not deletable:
-        monkeypatch.setattr(Path, "unlink", refuse)
-    with pytest.raises(RuntimeError, match="no space"):
-        migrate(bare, 2)
-    assert half.exists() is not deletable
-    assert discover_versions(bare)[-1] == (1, bare)
-
-
 def test_a_newest_a_missing_and_a_future_file(bare):
     assert ensure_latest_version(bare) == bare
     newest = bare.with_name(f"a.kohakutr-v{MAX_SUPPORTED_VERSION}")

@@ -240,7 +240,7 @@ def test_what_follows_the_snapshot_is_kept_whatever_the_event_counter_says(
         state.close()
     reopened = SessionStore(path)
     try:
-        assert reopened.max_event_id("alice") == (1 if counter == "lags" else 2)
+        assert reopened.max_event_id("alice") == 2
         assert resumed(reopened).shown == ["snap", "said last"]
     finally:
         reopened.close(update_status=False)

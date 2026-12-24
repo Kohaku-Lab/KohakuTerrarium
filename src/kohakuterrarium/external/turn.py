@@ -12,6 +12,7 @@ import asyncio
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.agent.turn.requests import (
     INPUT_TYPES,
     attach_request_slips,
@@ -33,6 +34,7 @@ from kohakuterrarium.llm.message import (
     TextPart,
     normalize_content_parts,
 )
+from kohakuterrarium.llm.recovery.refusal import refusal_of, stated_refusal
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -148,13 +150,14 @@ class ExternalTurnMixin:
         if text:
             controller.conversation.append("assistant", text)
 
-    async def _process_batch_with_controller(self, events: list, controller) -> None:
-        """Run one harness turn for the batch; finalize it like a controller turn."""
+    async def _process_batch_with_controller(
+        self, events: list, controller
+    ) -> TurnEnding:
+        """Run one harness turn for the batch in place of the controller's rounds."""
         primary = events[0]
-        self._clear_rerun_execution_error(primary)
-        self._prepare_processing_cycle(primary, controller)
         inputs = self._external_inputs(events)
         self._mirror_user_message(controller, events)
+        self._events_told = True
         await self.refresh_kept_notes()
         self.settle_system_prompt()
         inputs = self._with_slips(inputs)
@@ -166,28 +169,28 @@ class ExternalTurnMixin:
         )
         if primary.type.startswith("drive_"):
             self._notify_drive_turn(primary)
-        if any(env.withdrawn for env in getattr(self, "_active_event_run", None) or []):
-            self._interrupt_active_turn()
         self.host._begin_turn()
-        failure = ""
+        self.executor.begin_answer()
+        stopped, failure = False, ""
         turn_task = asyncio.create_task(self._drive_external_turn(inputs))
         self._processing_task = turn_task
         try:
             await turn_task
         except asyncio.CancelledError:
             logger.info("External turn cancelled")
-            self.output_router.notify_activity(
-                "interrupt", "[system] Processing interrupted"
-            )
+            stopped = True
         except Exception as e:
             error_type = type(e).__name__
             failure = f"{error_type}: {e}"
             self._record_rerun_execution_error(primary, e)
             logger.error("External turn error", error_type=error_type, error=str(e))
+            metadata = {"error_type": error_type, "error": str(e)}
+            if stated_refusal(e):
+                refusal = replace(refusal_of(e, self.llm), again=True)
+                metadata["refusal"] = refusal.to_dict()
+                failure = refusal.plain()
             self.output_router.notify_activity(
-                "processing_error",
-                f"[{error_type}] {e}",
-                metadata={"error_type": error_type, "error": str(e)},
+                "processing_error", f"[{error_type}] {e}", metadata=metadata
             )
             metrics.observe_error("controller")
         finally:
@@ -196,19 +199,13 @@ class ExternalTurnMixin:
         self._last_turn_text = [self.host.turn_text] if self.host.turn_text else []
         self._mirror_assistant_message(controller)
         await self._save_harness_state()
-        if self._interrupt_requested and not any(
-            env.withdrawn for env in getattr(self, "_active_event_run", None) or []
-        ):
-            primary.context["interrupted_by_user"] = True
-            self.output_router.notify_activity(
-                "interrupt", "[system] Processing interrupted"
-            )
+        if stopped := self._note_stopped(primary, stopped):
+            self._tell_interrupted()
         self._check_termination(self._last_turn_text)
-        await self._finalize_processing(
-            primary,
-            controller,
-            list(self._last_turn_text),
+        return TurnEnding(
+            self.host.turn_text,
             failure=failure or self.host.turn_error,
+            stopped=stopped,
         )
 
     async def _drive_external_turn(self, inputs: list[ExternalInput]) -> None:
@@ -216,6 +213,8 @@ class ExternalTurnMixin:
         await self._apply_pending_model()
         self.open_system_prompt()
         await self._prompt_taken()
+        if not self._running:
+            raise asyncio.CancelledError
         if not inputs or self._interrupt_requested:
             return
         self._tell_new_conversation()
@@ -233,8 +232,11 @@ class ExternalTurnMixin:
                 await asyncio.gather(steer_task, return_exceptions=True)
 
     async def _steer_loop(self) -> None:
-        """Hand input that arrives during the turn to ``steer``."""
+        """Hand input that arrives during the turn to ``steer``, unless its message
+        was sent alone: then what waits opens the next turn."""
         inbox = self._event_inbox
+        if self._active_event_run and self._active_event_run[0].alone:
+            return
         while True:
             claimed = self._claim_foldable()
             if not claimed:

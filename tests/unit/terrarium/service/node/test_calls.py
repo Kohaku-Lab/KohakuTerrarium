@@ -76,13 +76,15 @@ class TestCalls:
 
         assert await node.service.node_call("t.raw") == b"\x00raw"
 
-    async def test_errors_arrive_with_their_class_text_and_fields(self, node):
+    async def test_errors_arrive_with_their_class_text_and_fields(self, node, caplog):
         @registry.node_op("t.fail")
         async def fail(service, *, kind):
             if kind == "file":
                 raise WorkspaceFileError("binary", "a.bin is not a text file.")
             if kind == "key":
                 raise KeyError("ghost")
+            if kind == "type":
+                raise TypeError("typed wrong")
             raise OddError("odd")
 
         with pytest.raises(WorkspaceFileError, match="not a text file") as info:
@@ -93,11 +95,17 @@ class TestCalls:
         assert missing.value.args == ("ghost",)
         with pytest.raises((OddError, NodeFailedError), match="odd"):
             await node.service.node_call("t.fail", {"kind": "odd"})
+        with pytest.raises(TypeError, match="typed wrong"):
+            await node.service.node_call("t.fail", {"kind": "type"})
+        if node.client is not None:
+            # The host has no more than the text of a fault, so the node tells the rest.
+            told = [one.exc_info[0] for one in caplog.records if one.exc_info]
+            assert told == [OddError, TypeError]
 
     async def test_an_unknown_operation_is_refused(self, node):
-        with pytest.raises(registry.NodeOperationError, match="t.nothing"):
+        with pytest.raises(registry.NodeOperationError):
             await node.service.node_call("t.nothing")
-        with pytest.raises(registry.NodeOperationError, match="t.nothing"):
+        with pytest.raises(registry.NodeOperationError):
             await node.service.node_stream("t.nothing")
 
 

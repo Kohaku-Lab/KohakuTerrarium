@@ -14,8 +14,6 @@ from kohakuterrarium.core.controller.controller import (
     ControllerConfig,
 )
 from kohakuterrarium.errors import (
-    InvalidRequestError,
-    LLMError,
     ResponseStreamError,
     UnusableResponseError,
 )
@@ -349,19 +347,6 @@ class TestFormatEventsForContext:
         out = c._format_events_for_context([evt])
         assert "Sub-agent agent_x" in out
         assert "sub result" in out
-
-
-class TestCollectEvents:
-
-    async def test_pending_events_drained_first(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
-        pending = create_user_input_event("pending")
-        c._pending_events = [pending]
-        out = await c._collect_events()
-        # Pending drained.
-        assert pending in out
-        assert c._pending_events == []
 
 
 class TestMaterializeInlineFile:
@@ -801,24 +786,19 @@ class _DummyEchoTool:
         return ToolResult(output="ok")
 
 
-# ── _collect_events stackable batching ──────────────────────────
-
-
-class TestCollectEventsBatching:
-    async def test_stackable_events_batched(self):
-        env = TestAgentBuilder().with_llm_script(["x"]).build()
-        c = env.controller
-        evt1 = TriggerEvent(type="x", content="a", stackable=True)
-        evt2 = TriggerEvent(type="x", content="b", stackable=True)
-        evt3 = TriggerEvent(type="x", content="c", stackable=False)
-        c.push_event_sync(evt1)
-        c.push_event_sync(evt2)
-        c.push_event_sync(evt3)
-        out = await c._collect_events()
-        # First two stackable batched together.
-        assert len(out) >= 2
-        # Non-stackable goes to _pending_events.
-        assert evt3 in c._pending_events
+class TestTakeEvents:
+    async def test_events_stay_in_order_and_one_of_its_own_is_a_message_alone(self):
+        c = TestAgentBuilder().with_llm_script(["x"]).build().controller
+        for text, stackable in (("a", True), ("b", True), ("c", False), ("d", True)):
+            c.push_event_sync(TriggerEvent(type="x", content=text, stackable=stackable))
+        await c.take_left_events()
+        said = [m.content for m in c.conversation.get_messages() if m.role == "user"]
+        assert ["".join(ch for ch in s if ch in "abcd") for s in said] == [
+            "ab",
+            "c",
+            "d",
+        ]
+        assert not c.has_pending_events()
 
 
 # ── _resolve_message_files when no executor (fallback path) ─────
@@ -1107,35 +1087,20 @@ class TestResolveMessageFilesIdentity:
         assert placeholder in text
         assert "REAL" in text
 
-    async def test_ambiguous_duplicate_names_raise(self):
+    @pytest.mark.parametrize("path", [None, "dup.txt"])
+    async def test_a_reference_to_two_files_leaves_both_in_the_message(self, path):
+        """Raising would fail this turn and every later one of the conversation."""
         c = self._ctrl()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "see [[file:dup.txt]]"},
-                    _file_item(name="dup.txt", content="FILE-A"),
-                    _file_item(name="dup.txt", content="FILE-B"),
-                ],
-            }
+        name = "other.txt" if path else "dup.txt"
+        content = [
+            {"type": "text", "text": "see [[file:dup.txt]]"},
+            _file_item(name="dup.txt", content="FILE-A"),
+            _file_item(name=name, content="FILE-B", **({"path": path} if path else {})),
         ]
-        with pytest.raises((InvalidRequestError, LLMError), match="[Aa]mbig"):
-            await c._resolve_message_files(msgs)
-
-    async def test_name_and_path_overlap_is_ambiguous(self):
-        c = self._ctrl()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "see [[file:notes.txt]]"},
-                    _file_item(name="notes.txt", content="NAME-HIT"),
-                    _file_item(name="other.txt", path="notes.txt", content="PATH-HIT"),
-                ],
-            }
-        ]
-        with pytest.raises((InvalidRequestError, LLMError), match="[Aa]mbig"):
-            await c._resolve_message_files(msgs)
+        out = await c._resolve_message_files([{"role": "user", "content": content}])
+        text = _joined_text(out[0]["content"])
+        assert "[[file:dup.txt]]" in text and "FILE-A" in text
+        assert ("other.txt" if path else "FILE-B") in text
 
     async def test_index_refs_are_file_ordinals_not_part_indexes(self):
         c = self._ctrl()

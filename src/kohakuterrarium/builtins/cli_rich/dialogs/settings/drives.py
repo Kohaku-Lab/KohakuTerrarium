@@ -9,7 +9,7 @@ Save and Apply are deliberately distinct (design §8.6, §12.2): **Save** persis
 validated config to the file; **Apply** attempts to apply it to the live engine
 and reports ``applied_live`` / ``restart_required`` / ``rejected`` honestly — a
 save never implies the running runtime changed. Advanced fields (byte budgets,
-retry backoff, retention) stay editable via ``kt config`` / direct YAML and are
+retry backoff) stay editable via ``kt config`` / direct YAML and are
 intentionally not surfaced here, matching the overlay's other tabs.
 """
 

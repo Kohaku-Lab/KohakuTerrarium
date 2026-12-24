@@ -9,7 +9,7 @@ them, and running ones as ``GET /api/sessions/open`` does.
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
 from kohakuterrarium.api.auth import User, get_optional_user
@@ -17,9 +17,8 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
-from kohakuterrarium.api.routes.persistence.open_sessions import (
-    build_open_session_rows,
-)
+from kohakuterrarium.api.routes.persistence.open_sessions import rows_that_run
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import (
@@ -32,7 +31,7 @@ from kohakuterrarium.studio.persistence import projects
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class ProjectCreateRequest(BaseModel):
@@ -99,7 +98,7 @@ async def _with_live(
     facts = await live_facts(service)
 
     def run() -> Any:
-        rows = build_open_session_rows(service, folders.own, facts)
+        rows = rows_that_run(service, folders.own, facts)
         live = projects.live_locations(rows)
         return _call(op, folders.index(), *args, live=live, **kwargs)
 

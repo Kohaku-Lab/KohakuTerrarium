@@ -21,7 +21,7 @@ resolve the same explicit arguments from
 If you only want the concept, read
 [concepts / Drive](../concepts/multi-agent/drive.md) first. If you want
 `/goal`, that is a composition on top of everything here — see
-[Goal](goal.md).
+[Drives and /goal](goal.md).
 
 ## The runtime of an engine
 
@@ -77,7 +77,7 @@ The recipe object is unchanged — recipes never carry Drive fields (see
 Applying the same recipe to two engines can yield different Drive
 capabilities because the engine arguments differ, not the recipe.
 
-`DriveRuntimeConfig` is where the scheduler / retry / retention / payload
+`DriveRuntimeConfig` is where the scheduler / retry / payload
 limits live; every field and its default is in the
 [configuration reference](../reference/configuration.md#runtime-fields).
 
@@ -334,7 +334,7 @@ enabled. See
 
 - [Drive concept](../concepts/multi-agent/drive.md): the model behind
   this API.
-- [Goal](goal.md): `/goal` as an optional composition over Drive.
+- [Drives and /goal](goal.md): `/goal` as an optional composition over Drive.
 - [Configuration reference](../reference/configuration.md#drive-settings-drive-settingsyaml):
   `DriveRuntimeConfig` fields, `drive-settings.yaml`, and the
   `drive_registrations:` manifest slot.

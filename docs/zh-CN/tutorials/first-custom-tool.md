@@ -1,6 +1,6 @@
 ---
 title: 第一个自定义工具
-summary: 编写 Python 工具、注册它，并把它接入生物配置。
+summary: 写一个 Python 工具，接到生物的配置文件，让模型能调用它。
 tags:
   - tutorials
   - tool
@@ -9,17 +9,19 @@ tags:
 
 # 第一个自定义工具
 
-**问题** ： 你的 Agent 需要内置工具未提供的能力。你想为它增加一个可由 LLM 调用的新函数。
+**问题：** 你的 Agent 要做一件内置工具做不到的事，所以你想给它一个能调用的新函数。
 
-**完成状态** ： 你将得到一个放在生物目录中的 `BaseTool` 子类，并通过 `config.yaml` 接入配置，在运行时加载，并在收到请求时由 LLM 调用。
+做完之后，你的生物文件夹里会有一个自己写的工具（`BaseTool` 的子类）；在 `config.yaml` 里写上它，模型需要时就会调用。
 
-**前置条件** ： [第一只生物](first-creature.md)。你应该已经有一个属于自己的生物目录。
+**先决条件：** [第一只生物](first-creature.md)。你已经有一个自己的生物文件夹。
 
-这里的工具示例是一个非常简单的 `wordcount`，用于统计字符串中的单词数。重点在于结构，而不是逻辑本身。如果你想了解工具除了简单函数之外还 **可以** 是什么，请参阅 [工具概念](../concepts/modules/tool.md)。
+例子是很简单的 `wordcount`，数一段文字有几个词。要看的是工具长什么样子，不是它做了什么。工具还*能*做哪些事，看[工具](../concepts/modules/tool.md)。
 
-## 第 1 步：选择目录
+<a id="第-1-步选择目录"></a>
 
-创建一个包含该工具的生物目录。这里将它命名为 `creatures/tutorial-creature/`。工具源码会和配置文件放在一起：
+## 第 1 步：选一个文件夹
+
+建一只生物文件夹 `creatures/tutorial-creature/`，工具的代码和配置文件放在一起：
 
 ```text
 creatures/tutorial-creature/
@@ -30,7 +32,7 @@ creatures/tutorial-creature/
     wordcount.py
 ```
 
-创建目录：
+创建文件夹：
 
 ```bash
 mkdir -p creatures/tutorial-creature/prompts
@@ -62,7 +64,7 @@ class WordCountTool(BaseTool):
 
     @property
     def description(self) -> str:
-        # One line; goes straight into the system prompt.
+        # One line: what the model reads when it decides whether to call this.
         return "Count the words in a given piece of text."
 
     @property
@@ -91,12 +93,12 @@ class WordCountTool(BaseTool):
         )
 ```
 
-说明：
+重点：
 
-- 继承 `BaseTool`，实现 `tool_name`、`description` 和 `_execute`。`BaseTool` 公开的 `execute` 包装器已经处理好了 try / except，发生异常时会返回 `ToolResult(error=...)`。
-- `parameters` 是与 JSON Schema 兼容的 dict。controller 会用它构造给 LLM 使用的工具 schema。
-- `_execute` 是 async 函数，并且需要返回 `ToolResult`。`output` 可以是字符串，也可以是 `ContentPart` 列表，用于多模态结果。
-- 如果工具需要工作目录、会话或记忆，请在类上设置 `needs_context = True`，并在 `_execute` 中接收 `context` 关键字参数。完整的 `ToolContext` 接口请参阅 [工具概念](../concepts/modules/tool.md)。
+- 继承 `BaseTool`，写好 `tool_name`、`description` 和 `_execute`。外面调用的是 `BaseTool` 的 `execute`：它已经包好 try/except，出错时会返回 `ToolResult(error=...)`。
+- `parameters` 是符合 JSON Schema 的 dict，模型靠它知道要填哪些参数。
+- `_execute` 是 async，返回 `ToolResult`。`output` 是一段文字；要带图片之类的内容时，给一串 `ContentPart`。
+- 工具要用到工作文件夹、会话或记忆时，在类上写 `needs_context = True`，`_execute` 就会收到 `context`。它有哪些内容，看[工具](../concepts/modules/tool.md)。
 
 ## 第 3 步：把它接入生物配置
 
@@ -116,13 +118,13 @@ tools:
     class: WordCountTool
 ```
 
-各字段的作用：
+每个字段的意思：
 
-- `type: custom`：从本地 Python 文件加载，而不是 `builtin` 或 `package`。
-- `module`：`.py` 文件路径，会以 Agent 目录（`creatures/tutorial-creature/`）为相对基准解析。
-- `class`：模块中的类名。
+- `type: custom`：从你的 Python 文件加载（另外两种是 `builtin` 和 `package`）。
+- `module`：`.py` 文件的路径，从生物的文件夹（`creatures/tutorial-creature/`）算起。
+- `class`：文件里那个类的名称。
 
-由于 `tools:` 会扩展继承来的列表，因此你会保留完整的 `general` 工具集，并在其基础上额外添加 `wordcount`。
+`tools:` 会加在继承来的列表后面，所以 `general` 原本的工具都还在，只是多了 `wordcount`。
 
 `creatures/tutorial-creature/prompts/system.md`：
 
@@ -139,31 +141,31 @@ about word counts, prefer the `wordcount` tool.
 kt ui creatures/tutorial-creature
 ```
 
-给它一个提示：
+对它说：
 
 ```text
 > Count the words in "hello world foo bar"
 ```
 
-controller 应该会用 `text="hello world foo bar"` 调用 `wordcount`，并显示结果（`4 words`）。退出时，`kt` 会打印常规恢复提示。如果你想稳定看到它被触发，请使用新的会话，也可以加上 `--no-session` 做一次性运行。
+它会用 `text="hello world foo bar"` 调用 `wordcount`，然后显示结果（`4 words`）。离开时和平常一样会写出恢复用的命令。要重复试的话，每次都开新的会话；只想试一次、不留下记录，加上 `--no-session`。
 
 ## 第 5 步：选择正确的执行模式
 
-工具有三种执行模式：
+工具有三种执行模式，差别在模型等不等结果：
 
 | 模式 | 何时使用 | 内置示例 |
 |---|---|---|
-| `DIRECT` | 快速、纯粹，并且能在当前轮次内完成。结果会在下一次 LLM 调用前等待完成。 | `wordcount`、`read`、`grep` |
-| `BACKGROUND` | 执行时间较长（数秒以上）。会返回任务控制句柄；结果稍后以事件形式送达，LLM 可以继续工作。 | `bash`（长命令）、Sub-agent |
-| `STATEFUL` | 多轮交互。工具会 yield，Agent 响应后，工具再继续 yield。 | 有状态精灵、REPL |
+| `DIRECT` | 很快就有结果。模型等到结果出来才继续。 | `wordcount`、`read`、`grep` |
+| `BACKGROUND` | 要跑一段时间。模型先拿到任务的代号继续做别的，结果稍后以事件送来。 | 跑很久的 `bash`、子代理 |
+| `STATEFUL` | 要来回好几次：工具交出一部分，Agent 回应，工具再接着做。 | 一步一步问的向导、REPL |
 
-`BaseTool` 默认使用 `BACKGROUND`。如果这个默认值不合适，请像示例中那样覆写 `execution_mode`。纯计算、耗时低于 100ms 的工具应设为 `DIRECT`。
+默认是 `DIRECT`，所以示例也可以不写 `execution_mode`。要跑好几分钟的工具请写 `BACKGROUND`。包如果还要能在 KT 2.x 上用，请在每个工具里写明模式：那里的默认是 `BACKGROUND`。
 
-执行管线位于 [工具概念的「我们怎么实现它」一节](../concepts/modules/tool.md#我们怎么实现它)。流式输出在解析到结束块后会立即启动工具；多个 `DIRECT` 工具会通过 `asyncio.gather` 并行执行。
+模型一写完调用，工具就开始跑，不用等整段回答结束；好几个 `DIRECT` 工具会同时跑。细节在[工具：我们怎么实现它](../concepts/modules/tool.md#我们怎么实现它)。
 
 ## 第 6 步：使用 ScriptedLLM 测试它（可选）
 
-在单元测试中，你可以使用可复现的 LLM 来驱动 controller。`kohakuterrarium.testing` 包内置了几个辅助工具：
+单元测试里可以换成照脚本说话的模型，每次结果都一样。`kohakuterrarium.testing` 已经准备好需要的东西：
 
 ```python
 import asyncio
@@ -195,17 +197,17 @@ asyncio.run(test_wordcount())
 
 脚本的回复是纯文本，所以测试把 `tool_format` 设为 `bracket`：工具调用就是 `[/name]{json}[name/]` 这种文本。生物本身仍使用默认的 `native`。
 
-`OutputRecorder`、`EventRecorder` 和 `TestAgentBuilder` 可参考 `src/kohakuterrarium/testing/`。
+另外还有 `OutputRecorder`、`EventRecorder` 和 `TestAgentBuilder`，都在 `src/kohakuterrarium/testing/`。
 
 ## 你学到了什么
 
-- 工具本质上是一个 `BaseTool` 子类，包含 `tool_name`、`description`、`parameters` 和 `_execute`。
-- `config.yaml` 中的 `tools:` 通过 `type: custom`、`module:` 和 `class:` 把它接入系统。
-- 执行模式非常重要：快速且纯粹的工作适合 `DIRECT`，耗时较长的工作适合 `BACKGROUND`。
-- 测试时可以用 `ScriptedLLM` 以可复现方式驱动整个流程。
+- 工具就是 `BaseTool` 的子类，要有 `tool_name`、`description`、`parameters` 和 `_execute`。
+- 在 `config.yaml` 的 `tools:` 里写 `type: custom`、`module:` 和 `class:`，生物就有了它。
+- 很快做完的用 `DIRECT`，要跑很久的用 `BACKGROUND`。
+- 测试时用 `ScriptedLLM`，从头到尾每次都一样。
 
 ## 接下来读什么
 
-- [工具概念](../concepts/modules/tool.md)：工具 **可以** 是什么（消息总线、状态句柄、Agent 包装器等）。
-- [自定义模块指南](../guides/custom-modules.md)：一起了解工具、Sub-agent、Trigger 和 Output。
-- [第一个插件](first-plugin.md)：当你需要的行为发生在模块之间的接缝，而不是某个单独模块内部时。
+- [工具](../concepts/modules/tool.md)：工具还能是什么，例如发消息、保存状态，或包住另一只 Agent。
+- [自定义模块](../guides/custom-modules.md)：工具、子代理、触发器和输出一起看。
+- [第一个插件](first-plugin.md)：想改的事发生在模块和模块之间，而不是某一个模块里面。

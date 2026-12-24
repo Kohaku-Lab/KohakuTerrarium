@@ -60,11 +60,12 @@ async def add_owner(service: Any, *, name: str, owner: str) -> None:
 @node_op("sessions.note_team")
 async def note_team(service: Any, *, name: str, members: list[Any]) -> None:
     """Save which sessions, on which machines, are a team with this one; none if empty."""
-    _, store = require_open_store(service.engine, name)
+    graph_id, store = require_open_store(service.engine, name)
     if members:
         await store.run(store.meta.update, {TEAM_KEY: members})
     else:
         await store.run(store.meta.pop, TEAM_KEY, None)
+    await _show_in_lists(graph_id)
 
 
 @node_op("sessions.fork")
@@ -72,7 +73,10 @@ async def fork_session(
     service: Any,
     *,
     name: str,
-    at_event_id: int,
+    at_event_id: int | None = None,
+    at_turn: int | None = None,
+    agent: str | None = None,
+    branch: int | None = None,
     mutate_kind: str | None = None,
     mutate_args: dict[str, Any] | None = None,
     fork_name: str | None = None,
@@ -83,6 +87,9 @@ async def fork_session(
     return await fork_session_handler(
         Path(store.path),
         at_event_id=at_event_id,
+        at_turn=at_turn,
+        agent=agent,
+        branch=branch,
         mutate_kind=mutate_kind,
         mutate_args=mutate_args,
         name=fork_name,

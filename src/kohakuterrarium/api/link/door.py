@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -41,7 +41,10 @@ class GuestRefusedError(Exception):
         self.void = void
 
 
-_NO_KEY = "This key is not valid any more. Ask the user for a new invitation."
+_NO_KEY = (
+    "You are not in KT any more: the user took you out, or the session is gone. "
+    "Stop your work there. To come back you need a new invitation from the user."
+)
 _NO_CODE = "This code is not valid: it was used or is older than 10 minutes. Ask the user for a new one."
 _SENT_AWAY = "You were removed from this session. Ask the user for a new invitation."
 _NOT_OPEN = "The session is not open now. Try again when the user has opened it."
@@ -251,7 +254,7 @@ async def call(
                 service = inviter.service
                 request = service.guest_request(link.guest_id, verb=verb, body=body)
                 try:
-                    if verb == "wait" and connected is not None:
+                    if verb == "wait":
                         return await connected.unless_ended(request)
                     return await request
                 except RightsChangedError:
@@ -294,7 +297,7 @@ async def _manage(
                     body=body,
                 )
                 try:
-                    if verb == "wait" and connected is not None:
+                    if verb == "wait":
                         return await connected.unless_ended(request)
                     return await request
                 except (RightsChangedError, symbiont.SymbiontGoneError):
@@ -304,6 +307,4 @@ async def _manage(
 
 def _connection_of(conn: HTTPConnection, link: Link) -> Any:
     """Count the request among the account's connections, which end with its rights."""
-    if link.user_id is None:
-        return nullcontext()
     return open_sockets(conn.app).of(link.user_id)

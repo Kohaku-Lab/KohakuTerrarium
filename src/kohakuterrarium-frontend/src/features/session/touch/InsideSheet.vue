@@ -10,8 +10,8 @@
     <button v-if="graph" type="button" class="kt-v2-canvas kt-v2-line block w-[calc(100%-1.75rem)] h-[132px] mx-3.5 mt-3 border rounded-xl px-2 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="vt('tab.graph')" data-test="inside-graph" @click="ctx.setTab('graph')"><LabMiniGraph :session="graph" :width="330" /></button>
 
     <div :class="HEAD">
-      <span>{{ t("touch.session.creatures") }} {{ pending ? ctx.instance.value.creature_count : creatures.length }}</span>
-      <button type="button" :class="ADD" data-test="inside-add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
+      <h3 :class="CAP">{{ t("touch.session.creatures") }} {{ pending ? ctx.instance.value.creature_count : creatures.length }}</h3>
+      <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.creatures')}`" data-test="inside-add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
     <p v-if="pending" class="px-4 py-3 text-[15px] text-warm-600 dark:text-warm-400" role="status" data-test="inside-loading">{{ t("touch.session.loading") }}</p>
     <div v-for="row in creatures" :key="row.key" class="kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
@@ -20,6 +20,7 @@
           <span v-if="row.waits" class="i-carbon-warning-alt text-amber" />
           <CreatureMark v-else :state="creatureState(row.status, row.busy)" />
         </span>
+        <LookFace v-if="row.creature?.look" :id="row.creature.look" :size="30" class="shrink-0" />
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 text-[15.5px] leading-[21px]" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'"
             ><span class="truncate" :class="row.active ? 'font-semibold' : ''">{{ row.name }}</span
@@ -33,8 +34,8 @@
     </div>
 
     <div :class="HEAD">
-      <span>{{ t("touch.session.channels") }} {{ pending ? "" : channels.length }}</span>
-      <button type="button" :class="ADD" data-test="inside-add-channel" @click="ctx.openAdd('channel')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
+      <h3 :class="CAP">{{ t("touch.session.channels") }} {{ pending ? "" : channels.length }}</h3>
+      <button type="button" :class="ADD" :aria-label="`${t('touch.session.add')}: ${t('touch.session.channels')}`" data-test="inside-add-channel" @click="ctx.openAdd('channel')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
     <div v-for="row in channels" :key="row.key" class="kt-v2-line flex border-b" :class="row.active ? 'bg-iolite/8' : ''">
       <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :data-test="`inside-channel-${row.name}`" @click="show(row)">
@@ -47,7 +48,7 @@
       </button>
     </div>
 
-    <div :class="HEAD">{{ t("touch.session.tools") }}</div>
+    <h3 class="m-0" :class="HEAD">{{ t("touch.session.tools") }}</h3>
     <div class="grid grid-cols-2 gap-2 px-3.5">
       <button v-for="tool in tools" :key="tool.id" type="button" class="kt-v2-canvas kt-v2-line min-w-0 min-h-12 px-3 border rounded-xl flex items-center gap-2.5 text-left text-[15px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`inside-tool-${tool.id}`" @click="openTool(tool)">
         <span :class="tool.icon" class="text-[17px] text-warm-500 shrink-0" /><span class="flex-1 min-w-0 truncate">{{ tool.label }}</span
@@ -60,7 +61,7 @@
       ><TextSizeSteps place="chat" />
     </div>
 
-    <div :class="HEAD">{{ t("touch.session.actions") }}</div>
+    <h3 class="m-0" :class="HEAD">{{ t("touch.session.actions") }}</h3>
     <button v-for="action in actions" :key="action.id" type="button" :class="[ROW, 'kt-v2-line w-full !min-h-[52px] border-x-0 border-b-0 border-t disabled:opacity-40', action.danger ? '!text-coral-shadow dark:!text-coral-light' : '']" :disabled="action.disabled" :data-test="`inside-${action.id}`" @click="action.run"><span :class="action.icon" class="w-5 text-[17px] shrink-0" />{{ action.label }}</button>
     <div class="h-3" />
   </AppSheet>
@@ -76,9 +77,10 @@ import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureState, rosterPending } from "@/features/session/model/sessionModel"
+import { creatureState, rosterPending } from "@/features/session/model/creatures"
 import { useContextFill } from "@/features/session/model/status/useUsage"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -102,6 +104,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const emit = defineEmits(["stop"])
 
 const HEAD = "min-h-11 mt-2 flex items-center justify-between pl-4 pr-2 text-[13px] font-semibold text-warm-600 dark:text-warm-400"
+const CAP = "m-0 text-[13px] font-semibold"
 const ADD = "h-11 px-2 rounded-lg flex items-center gap-1 font-medium whitespace-nowrap text-iolite dark:text-iolite-light"
 const ROW = "flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 pr-2 py-2 text-left text-[15.5px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800"
 const COUNT = "shrink-0 px-1.5 rounded-full bg-amber-shadow text-white text-[11px] leading-[18px] font-bold"

@@ -49,6 +49,7 @@ from kohakuterrarium.laboratory.config import (
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
+    OperationUnknownError,
     RequestEndedError,
     RequestTimeoutError,
 )
@@ -98,7 +99,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_graph_topology,
     unpack_topology_delta,
 )
-from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
+from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import DEFAULT
 
@@ -314,10 +315,12 @@ class RemoteTerrariumService(
         name: str | None = None,
         enroll: bool = False,
         defaults: dict[str, Any] | None = None,
+        deployed: str = "",
     ) -> CreatureInfo:
         """Add a creature there and start it, with the module ``defaults`` first.
 
         A worker too old for them leaves it stopped, and ``prepared`` is not set.
+        ``deployed`` is the folder there that was sent for it.
         """
         if isinstance(config, Creature):
             raise TypeError(
@@ -352,6 +355,8 @@ class RemoteTerrariumService(
         }
         if enroll:
             payload["enroll"] = True
+        if deployed:
+            payload["deployed"] = deployed
         if defaults:
             payload |= with_defaults(defaults, start)
         body = await self._making_req("add_creature", payload, SPAWN_TIMEOUT)
@@ -397,8 +402,15 @@ class RemoteTerrariumService(
     # Per-creature control
     # ------------------------------------------------------------------
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
-        body = {"creature_id": creature_id, **({"send_now": True} if send_now else {})}
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
+    ) -> None:
+        body = {
+            "creature_id": creature_id,
+            **({"send_now": send_now} if send_now else {}),
+        }
+        if not by_user:
+            body["by_user"] = False
         _maybe_raise(await self._req("interrupt", body))
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
@@ -724,18 +736,30 @@ class RemoteTerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]:
-        body = _maybe_raise(
-            await self._req(
-                "toggle_module",
-                {
-                    "creature_id": creature_id,
-                    "module_type": module_type,
-                    "module_name": module_name,
-                },
-            )
-        )
-        return body
+        """Turn a module on or off, or flip it (``enabled=None``).
+
+        A worker that only flips is asked for the state first and flips the
+        module when it differs.
+        """
+        which = {
+            "creature_id": creature_id,
+            "module_type": module_type,
+            "module_name": module_name,
+        }
+        if enabled is not None:
+            try:
+                return _maybe_raise(
+                    await self._req("switch_module", {**which, "enabled": enabled})
+                )
+            except OperationUnknownError:
+                pass
+            for module in await self.list_modules(creature_id):
+                if (module["type"], module["name"]) == (module_type, module_name):
+                    if module.get("enabled") is enabled:
+                        return {"name": module_name, "enabled": enabled}
+        return _maybe_raise(await self._req("toggle_module", which))
 
     async def command_inventory(self, creature_id: str) -> dict[str, Any]:
         body = _maybe_raise(
@@ -1134,9 +1158,7 @@ class RemoteTerrariumService(
         """A request that makes creatures: the limits of its caller go along."""
         type_, body = addressed(self._target_node, type_, body)
         patience = max(timeout or 0.0, self._timeout)
-        answer = await self._req(type_, body, timeout=patience)
-        require_limits_known(self._target_node, type_, answer)
-        return _maybe_raise(answer)
+        return _maybe_raise(await self._req(type_, body, timeout=patience))
 
     async def _checked_req(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
         return _maybe_raise(await self._req(type_, body))
@@ -1159,7 +1181,7 @@ class RemoteTerrariumService(
             creature_id = body.get("creature_id")
             if creature_id:
                 try:
-                    await self.interrupt(creature_id)
+                    await self.interrupt(creature_id, by_user=False)
                 except Exception as exc:
                     logger.warning(
                         "Post-timeout interrupt of remote creature failed",

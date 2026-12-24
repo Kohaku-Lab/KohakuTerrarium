@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useChatStore } from "./chat.js"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { workForScope } from "@/features/attention/store/attention"
 
@@ -14,6 +15,7 @@ vi.mock("@/platform/api/api", async (original) => {
   return { ...actual, terrariumAPI: { ...actual.terrariumAPI, ...input } }
 })
 import { terrariumAPI } from "@/platform/api/api"
+import { serverSilent } from "@/platform/ws/serverSilent"
 
 const LOST = { code: 1012, reason: "node lost" }
 
@@ -78,7 +80,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  chat._cancelReconnect()
+  chat._cleanup()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -95,6 +97,21 @@ describe("chat of a session whose machine leaves", () => {
     }
     expect(waits).toEqual([500, 1000, 2000, 4000, 8000, 10_000, 10_000])
     expect(toasts()).toBe(1)
+  })
+
+  it("is back at once with the login it was refused for", async () => {
+    connect()
+    for (let i = 0; i < 6; i++) {
+      refuse()
+      untilNext()
+    }
+    useAuthStore().statusByHost = { _same_origin: "login" }
+    refuse()
+    await nextTick()
+    const before = sockets.length
+    useAuthStore().statusByHost = { _same_origin: "ok" }
+    await nextTick()
+    expect(sockets.length).toBe(before + 1)
   })
 
   it("starts over after a frame or a connection that lasted", () => {
@@ -197,6 +214,23 @@ describe("chat of a session whose machine leaves", () => {
     expect(chat._loadHistory.mock.calls.map(([tab]) => tab).sort()).toEqual(["alice", "bob", "ren"])
     expect(chat.processingByTab).toEqual({ alice: false, bob: true })
     expect(Object.keys(chat.runningJobs)).toEqual(["j2"])
+  })
+
+  it("takes a new socket when the server answers after a silence, whatever became of the old one", async () => {
+    connect()
+    const old = last()
+    old.onopen()
+    serverSilent.value = true
+    await nextTick()
+    expect(sockets).toHaveLength(1)
+    serverSilent.value = false
+    await nextTick()
+    expect(untilNext()).toBeLessThanOrEqual(1000)
+    last().onopen()
+    // The old one says only now that it is gone.
+    old.onclose({ code: 1006, reason: "" })
+    expect(untilNext()).toBe(null)
+    expect(chat.wsStatus).toBe("open")
   })
 
   it("reconnects no more once the session is left", async () => {
@@ -307,6 +341,22 @@ describe("a session while its machine is away", () => {
     frame({ type: "user_input", content: "Go on with this", pending_id: input.event_id })
     expect(queue()).toEqual([])
     expect(texts().at(-1)).toBe("Go on with this")
+  })
+
+  it("shows a message once that was sent again after its answer was lost", async () => {
+    await leave()
+    const take = terrariumAPI.sendInput.getMockImplementation()
+    terrariumAPI.sendInput.mockImplementationOnce(async (...args) => {
+      await take(...args)
+      throw Object.assign(new Error("timeout"), { code: "ECONNABORTED" })
+    })
+    await expect(chat.send("Go on", { tab: "alice" })).rejects.toThrow("timeout")
+    await chat.send("Go on", { tab: "alice" })
+    const ids = terrariumAPI.sendInput.mock.calls.map(([, , input]) => input.event_id)
+    expect(new Set(ids).size).toBe(1)
+    expect(queue().map((row) => row.eventId)).toEqual([ids[0]])
+    await chat.send("Go on", { tab: "alice" })
+    expect(queue()).toHaveLength(2)
   })
 
   it("keeps what is typed for one creature that is away while the session goes on", async () => {
@@ -511,11 +561,12 @@ describe("a session while its machine is away", () => {
     expect(queue()).toEqual([])
   })
 
-  it("still refuses to send when only the connection is gone", async () => {
+  it("keeps a message here, not at the machine, when only the connection is gone", async () => {
     connect()
     last().onopen()
     last().onclose({ code: 1006, reason: "" })
-    await expect(chat.send("hello", { tab: "alice" })).rejects.toThrow("not connected")
+    await chat.send("hello", { tab: "alice" })
+    expect(queue()).toMatchObject([{ content: "hello", awaitsLink: true }])
     expect(terrariumAPI.sendInput).not.toHaveBeenCalled()
   })
 })

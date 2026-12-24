@@ -39,7 +39,7 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
         "--llm",
         default=None,
         help=(
-            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "The model to use, for example codex/gpt-6.2-sol, gemini or "
             "anthropic/claude-sonnet-5.6"
         ),
     )
@@ -108,6 +108,18 @@ def add_missing_images_arg(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def add_here_arg(parser: argparse.ArgumentParser) -> None:
+    """Register going on here with a session that a worker has."""
+    parser.add_argument(
+        "--here",
+        action="store_true",
+        help=(
+            "Go on on this computer with a session that another machine has "
+            "(default: it goes on there, through the running KT)"
+        ),
+    )
+
+
 def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
     """Register the resume options shared by the cli/tui front doors.
 
@@ -122,6 +134,7 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--pwd", default=None, help="Work in this folder instead of the one it had"
     )
+    add_here_arg(parser)
     add_missing_images_arg(parser)
     parser.add_argument(
         "--last",
@@ -132,7 +145,7 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
         "--llm",
         default=None,
         help=(
-            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "The model to use, for example codex/gpt-6.2-sol, gemini or "
             "anthropic/claude-sonnet-5.6"
         ),
     )
@@ -159,7 +172,7 @@ def add_attach_args(parser: argparse.ArgumentParser) -> None:
         "session",
         nargs="?",
         default=None,
-        help="Id of the running session; without it you choose",
+        help="Name or id of the running session; without it you choose",
     )
     parser.add_argument(
         "--url",

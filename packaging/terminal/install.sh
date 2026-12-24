@@ -27,7 +27,7 @@ set -eu
 RECORD=archive.sha256  # in the runtime: the checksum of the archive it came from
 MARK="# added by the KohakuTerrarium installer"
 MIN_GLIBC=2.28  # GLIBC_FLOOR in scripts/build_release_tree.py
-USE_PIP="With Python 3.10 or newer, use instead:  python3 -m pip install --user kohakuterrarium"
+USE_PIP="With Python 3.10 or newer, use instead:  python3 -m venv ~/kt-venv && ~/kt-venv/bin/pip install kohakuterrarium"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'install: %s\n' "$*" >&2; exit 1; }
@@ -243,7 +243,8 @@ main() {
                 say "To type just kt-ui, add this line to $(shell_start_file):"
                 say "    $(path_line)"
             else
-                say "New terminals find the commands kt and kt-ui."
+                say "New terminals find the commands kt and kt-ui. For this one, type:"
+                say "    $(path_line | sed 's/ *#.*//')"
             fi ;;
     esac
     unset PYTHONPATH PYTHONNOUSERSITE KT_PYTHON KT_BOOTSTRAP_DIR KT_LAUNCHER_TERMINAL

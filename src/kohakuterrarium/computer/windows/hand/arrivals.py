@@ -41,6 +41,8 @@ class Step:
     order: tuple[int, ...] = ()
     # windows that it brought up, and when they first went back
     gone_back: dict[int, float] = field(default_factory=dict)
+    # a process: what it or one below it opens meanwhile is certainly the creature's
+    of: int = 0
 
 
 class Arrivals:
@@ -49,6 +51,8 @@ class Arrivals:
     A window of a program outside the group of the hand (a packaged app, a program that
     was running already) is the creature's only when it is certain; else the user's.
     ``DOUBTFUL`` is a window of the creature's program that the user may have opened.
+    ``untouched_s`` tells since when they have pressed nothing, which is enough where the
+    step names the window; else, and without it, moving the mouse counts too.
     """
 
     def __init__(
@@ -56,17 +60,23 @@ class Arrivals:
         api,
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], float] = time.time,
+        *,
+        untouched_s: Callable[[], float] | None = None,
     ) -> None:
         self._api = api
         self._clock = clock
         self._now = now
+        self._untouched_s = untouched_s or (lambda: api.idle_ms() / 1000)
         self._steps: list[Step] = []
         self._kinds: dict[int, str] = {}
         self._came: dict[int, float] = {}
+        # windows in which nothing can be the user's
+        self._certain: set[int] = set()
         self._looked = -LOOK_EVERY_S
 
-    def begin(self, code: str = "", on: int = 0) -> Step:
-        """A step begins: a script with this ``code``, or an action ``on`` a window."""
+    def begin(self, code: str = "", on: int = 0, of: int = 0) -> Step:
+        """A step begins: a script with this ``code``, an action ``on`` a window, or a
+        window ``of`` a process."""
         self._forget()
         known = frozenset(self._api.all_windows())
         order = tuple(self._api.windows())
@@ -79,6 +89,7 @@ class Arrivals:
             self._now(),
             on=on,
             order=order,
+            of=of,
         )
         self._steps.append(step)
         return step
@@ -106,6 +117,10 @@ class Arrivals:
                 self._kinds[main] = said
                 self._came[main] = self._clock()
         return said
+
+    def is_certain(self, window: int) -> bool:
+        """Whether nothing in it can be the user's."""
+        return self._api.main_of(window) in self._certain
 
     def came_of(self, window: int) -> Step | None:
         """The latest step this window can have come with."""
@@ -173,6 +188,9 @@ class Arrivals:
     def _judged(self, main: int) -> str:
         program = self._api.program_of(main)
         step = self.came_of(main)
+        if step is not None and self._is_of(step, program):
+            self._certain.add(main)
+            return CREATURES
         if self._api.process_of(main) in self._api.children():
             others = {
                 self._api.program_of(window)
@@ -184,16 +202,31 @@ class Arrivals:
             return DOUBTFUL
         if step is None:
             return USERS
-        named, untouched = self._is_named(step, main), self._untouched_since(step)
+        since, idle = self._clock() - step.began, self._api.idle_ms() / 1000
         fresh = self._api.started(program) >= step.began_at
-        sure = (named or untouched) if fresh else (named and untouched)
+        if self._is_named(step, main):
+            sure = fresh or self._untouched_s() >= since
+        else:
+            sure = fresh and idle >= since
         return CREATURES if sure else USERS
+
+    def _is_of(self, step: Step, program: int) -> bool:
+        """Whether the step opens a window of this program, or does something in one
+        that is certain."""
+        if step.on in self._certain:
+            return self._api.program_of(step.on) == program
+        if not step.of:
+            return False
+        parents, seen = self._api.parents(), set()
+        while program and program not in seen:
+            if program == step.of:
+                return True
+            seen.add(program)
+            program = parents.get(program, 0)
+        return False
 
     def _may_go_back(self, step: Step, window: int) -> bool:
         return self._clock() - step.gone_back.get(window, self._clock()) < AGAIN_S
-
-    def _untouched_since(self, step: Step) -> bool:
-        return self._api.idle_ms() >= (self._clock() - step.began) * 1000
 
     def _is_named(self, step: Step, window: int) -> bool:
         """Whether the step spoke of the program of the window or of the file in it."""
@@ -210,6 +243,7 @@ class Arrivals:
         there, now = set(self._api.all_windows()), self._clock()
         self._kinds = {w: kind for w, kind in self._kinds.items() if w in there}
         self._came = {w: when for w, when in self._came.items() if w in there}
+        self._certain &= there
         self._steps = [step for step in self._steps if now <= step.until]
 
 

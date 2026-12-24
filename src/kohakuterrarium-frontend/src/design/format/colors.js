@@ -27,15 +27,3 @@ export function statusColor(status) {
       return GEM.amber
   }
 }
-
-/** Map channel type to gem color */
-export function channelColor(type) {
-  switch (type) {
-    case "queue":
-      return GEM.aquamarine
-    case "broadcast":
-      return GEM.taaffeite
-    default:
-      return GEM.aquamarine
-  }
-}

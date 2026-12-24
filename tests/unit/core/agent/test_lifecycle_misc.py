@@ -11,9 +11,6 @@ import pytest
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     sync_emergency_drop_conversation,
 )
-from kohakuterrarium.core.agent.history.compact import (
-    AgentCompactMixin,
-)
 from kohakuterrarium.errors import (
     ConflictError,
     ConversationSealedError,
@@ -28,7 +25,6 @@ from kohakuterrarium.core.conversation.conversation import (
     Conversation,
     ConversationConfig,
 )
-from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.waiting import wait_until
@@ -63,7 +59,7 @@ def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None)
     a.config = types.SimpleNamespace(name="alice")
     a._running = True
     a._shutdown_event = asyncio.Event()
-    a.executor = types.SimpleNamespace(_tasks={})
+    a.executor = types.SimpleNamespace(_tasks={}, waits_for_user=lambda job_id: False)
     if has_mcp:
         a._mcp_manager = types.SimpleNamespace(shutdown=AsyncMock())
     return a
@@ -133,24 +129,6 @@ class TestAgentLifecycle:
         assert not task.cancelled()
         gate.set()
         await task
-
-    @pytest.mark.parametrize("failure", ["finalizer failed", "finalizer cancelled"])
-    async def test_settlement_failure_still_closes_resources(self, failure):
-        a = _build_lifecycle_agent()
-        a._interrupt_finalizer_error = failure
-        for _ in range(2):
-            with pytest.raises(RuntimeError, match=failure):
-                await a.stop()
-        assert a._interrupt_finalizer_error == failure
-        assert not a._running
-        for cleanup in (
-            a.trigger_manager.stop_all,
-            a.input.stop,
-            a.compact_manager.cancel,
-            a.output_router.stop,
-            a.llm.close,
-        ):
-            assert cleanup.await_count >= 1
 
     @pytest.mark.parametrize("job_type", [JobType.TOOL, JobType.SUBAGENT])
     @pytest.mark.parametrize("retained_meta", [False, True])
@@ -271,12 +249,12 @@ class TestAgentLifecycle:
         if slot == "stale_owner":
             expected.append(
                 "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
+                "The result will arrive as a separate message when it ends.]"
             )
         elif first == "collector" and slot == "open":
             expected.append(
                 "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
+                "The result will arrive as a separate message when it ends.]"
             )
         elif first == "stop" and slot == "open":
             expected.append("Agent stopped while this job was still running.")
@@ -364,94 +342,6 @@ class TestSyncEmergencyDropConversation:
             max_messages=7, keep_system=False, sanitize_orphan_tool_calls=False
         )
         assert original._metadata.message_count == 2
-
-
-# ── agent_compact ────────────────────────────────────────────────
-
-
-class TestCompactOverflowRescue:
-    def _agent(self):
-        class _Agent(AgentCompactMixin):
-            pass
-
-        a = _Agent()
-        a.config = types.SimpleNamespace(name="alice")
-        return a
-
-    async def test_rescue_from_inside_compact_task_returns_none(self):
-        # Compactor fell back to the ACTIVE provider: the overflow hook
-        # fires from within the compact task — waiting on ourselves
-        # deadlocks. The drop path must run instead.
-        import asyncio
-
-        a = self._agent()
-
-        async def probe():
-            a.compact_manager = types.SimpleNamespace(
-                is_compacting=True,
-                _compact_task=asyncio.current_task(),
-                wait_for_current=None,
-            )
-            return await a._compact_overflow_rescue()
-
-        assert await asyncio.wait_for(asyncio.ensure_future(probe()), 2) is None
-
-    async def test_waits_for_compact_and_returns_spliced_messages(self):
-        a = self._agent()
-        waited = []
-
-        async def wait():
-            waited.append(True)
-
-        spliced = [{"role": "system", "content": "s"}]
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(
-            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
-        )
-        assert await a._compact_overflow_rescue() == spliced
-        assert waited == [True]
-
-    async def test_rescue_retry_carries_the_pins(self):
-        a = self._agent()
-
-        async def wait():
-            return None
-
-        pins = PinnedContext()
-        pins.pin("persona", "user", "PIN")
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(
-            pinned=pins,
-            conversation=types.SimpleNamespace(
-                to_messages=lambda **_: [
-                    {"role": "system", "content": "s"},
-                    {"role": "user", "content": "summary"},
-                ]
-            ),
-        )
-        retried = await a._compact_overflow_rescue()
-        assert [m["content"] for m in retried] == ["s", "PIN", "summary"]
-
-    async def test_rescue_retry_carries_the_slips_for_the_model(self):
-        a = self._agent()
-
-        async def wait():
-            return None
-
-        conversation = Conversation()
-        conversation.append("system", "s")
-        conversation.append("user", "also this", metadata={"slips": [[0, "<note>"]]})
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(conversation=conversation)
-        retried = await a._compact_overflow_rescue()
-        assert [m["content"] for m in retried] == ["s", "<note>also this"]
-        assert conversation.get_messages()[1].content == "also this"
 
 
 # ── bounded shutdown (issue #587) ────────────────────────────────
@@ -692,22 +582,6 @@ class TestBoundedShutdown:
         finally:
             release.set()
             await asyncio.sleep(0.01)
-
-    async def test_settlement_error_is_the_cause_of_incomplete_shutdown(self):
-        agent = _shutdown_agent()
-        agent._interrupt_finalizer_error = "boom"
-        stubborn = _Stubborn()
-        task = _CountingTask(stubborn.work())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.02)
-            assert isinstance(info.value.__cause__, RuntimeError)
-            assert "settlement failed" in info.value.report.errors[0]
-        finally:
-            stubborn.release.set()
-            await asyncio.gather(task, return_exceptions=True)
 
     async def test_failed_provider_close_allows_retry(self):
         agent = _shutdown_agent()

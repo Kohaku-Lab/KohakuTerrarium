@@ -1,1 +1,1 @@
-"""Installed-package catalog: aggregation, remote listing and scanning."""
+"""Installed-package catalog: aggregation and scanning."""

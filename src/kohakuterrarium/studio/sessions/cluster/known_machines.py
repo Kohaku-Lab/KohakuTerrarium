@@ -6,7 +6,7 @@ from their files on this computer.
 
 import asyncio
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -18,7 +18,11 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.sessions.cluster.members import creatures_in
 from kohakuterrarium.terrarium.multi_node.absent import know_away
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, Link, record_of
-from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.atomic import (
+    read_json,
+    read_json_to_change,
+    write_json,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -194,15 +198,16 @@ class KnownMachines:
             if graphs or on(node, cut_off | given_up)
         }
 
-    def _rows(self) -> list[dict[str, Any]]:
-        rows = read_json(self._path)
+    def _rows(self, read: Callable[[Path], Any] = read_json) -> list[dict[str, Any]]:
+        rows = read(self._path)
         if not isinstance(rows, list):
             return []
         return [row for row in rows if isinstance(row, dict)]
 
     def _write(self, rows: list[dict[str, Any]]) -> None:
         # Another server may keep its sessions in the same folder.
-        others = [r for r in self._rows() if r.get("server") != run_state.SERVER_KEY]
+        rows_there = self._rows(read_json_to_change)
+        others = [r for r in rows_there if r.get("server") != run_state.SERVER_KEY]
         write_json(self._path, [*others, *rows])
 
 

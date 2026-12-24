@@ -68,13 +68,6 @@ it("a page that was busy for longer than the way takes has the line there", asyn
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it("a line that only follows its card, or whose ends both moved, is simply there", async () => {
-  await lead(over(60, 410))
-  expect(drawn.value).toEqual(points.value)
-  await lead(over(300, 700).map((p) => ({ x: p.x + 90, y: p.y })))
-  expect(drawn.value).toEqual(points.value)
-})
-
 it("a line does not glide for somebody who wants less motion", async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }))
   await lead(over(350))

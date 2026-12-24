@@ -1,10 +1,10 @@
 """The tools a user always allows in one session, for the gate and for an audit page.
 
 The list belongs to the session, so it counts for each of its creatures and
-their sub-agents, and is saved with it.
+their sub-agents, and is saved with it. An entry may be a pattern, as ``browser_*``.
 """
 
-from collections.abc import MutableMapping
+from collections.abc import Iterable, MutableMapping
 from typing import Any
 
 from kohakuterrarium.modules.plugin.base import PluginContext
@@ -29,6 +29,14 @@ def allowed_tools(source: PluginContext | MutableMapping[str, Any]) -> list[str]
     return list(source.get(_STATE_KEY) or [])
 
 
+def covers(allowed: Iterable[str], tool: str) -> bool:
+    """Whether one of the ``allowed`` names, or ``family_*``, is about ``tool``."""
+    return any(
+        tool == one or (one.endswith("_*") and tool.startswith(one[:-1]))
+        for one in allowed
+    )
+
+
 def allow(source: PluginContext | MutableMapping[str, Any], tool: str) -> bool:
     """Always allow ``tool``; False when the session has no place to keep it."""
     _save(source, sorted({*allowed_tools(source), tool}))
@@ -51,4 +59,4 @@ def _save(source: PluginContext | MutableMapping[str, Any], tools: list[str]) ->
         source[_STATE_KEY] = tools
 
 
-__all__ = ["allow", "allowed_tools", "context_of", "take_back"]
+__all__ = ["allow", "allowed_tools", "context_of", "covers", "take_back"]

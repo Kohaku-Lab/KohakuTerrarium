@@ -1,5 +1,7 @@
 """A plain function as a tool."""
 
+from typing import Annotated, Any, Literal
+
 import pytest
 
 from kohakuterrarium.modules.tool.base import ToolContext
@@ -28,6 +30,31 @@ async def test_the_signature_becomes_the_arguments_the_model_may_give(tmp_path):
 
     context = ToolContext("a", None, tmp_path)
     assert (await where.execute({}, context=context)).output == str(tmp_path)
+
+
+# What a function says of an argument -> what the model is told of it.
+ARGUMENTS = [
+    (int, {"type": "integer"}),
+    ("float", {"type": "number"}),
+    (list[str], {"type": "array", "items": {"type": "string"}}),
+    (dict[str, Any], {"type": "object"}),
+    (int | None, {"anyOf": [{"type": "integer"}, {"type": "null"}]}),
+    (Literal["a", "b"], {"type": "string", "enum": ["a", "b"]}),
+    (Annotated[str, "A pot"], {"type": "string", "description": "A pot"}),
+    ("NotThere", {"type": "string"}),
+    (object(), {"type": "string"}),
+    (ToolContext, {"type": "string"}),
+]
+
+
+@pytest.mark.parametrize("annotation, schema", ARGUMENTS)
+def test_the_model_learns_what_an_argument_may_be(annotation, schema):
+    def function(given):
+        """Do it."""
+
+    function.__annotations__["given"] = annotation
+    [argument] = tool(function).get_parameters_schema()["properties"].values()
+    assert argument == schema
 
 
 @pytest.mark.parametrize(

@@ -1,19 +1,103 @@
-/** The words of the settings of computer use. */
+/** The words of the settings of the browser and of computer use. */
 export default {
   en: {
+    "computer.stage.driver": "Downloading what drives the browser: {now} of {of} MB.",
+    "browser.title": "Browser",
+    "browser.hint":
+      "Creatures open websites, read them, click and type there. It is a browser of KohakuTerrarium's own, not the one you use.",
+    "browser.open": "Creatures have a browser",
+    "browser.open.hint":
+      "Applies to every creature, those that run too. A creature can be set otherwise in its plugin “browser”.",
+    "browser.open.missing": "Not ready yet, so creatures cannot use it. Press the button below.",
+    "browser.program": "Browser program",
+    "browser.program.here": "{name} is here.",
+    "browser.program.system":
+      "The program {name} of this computer is used, apart from your own tabs and logins.",
+    "browser.program.none": "There is no browser here yet.",
+    "browser.program.driver": "{name} is here. What drives it is still missing, {size} MB.",
+    "browser.program.notHere": "There is no browser for this kind of computer.",
+    "browser.program.starting": "Starting.",
+    "browser.program.failed": "It did not work: {detail}. What has arrived is kept.",
+    "browser.program.lacks":
+      "Chromium needs system libraries that are missing. An administrator gets them with: {command}",
+    "browser.program.newer": "A newer one is there.",
+    "browser.program.update": "Update",
+    "browser.program.goOn": "Go on",
+    "browser.program.setUp": "Install ({size} MB)",
+    "browser.program.download": "Download Chromium ({size} MB)",
+    "browser.program.remove": "Delete Chromium",
+    "browser.logins": "Logins to websites",
+    "browser.logins.hint":
+      "For websites that ask for an account. Sign in once here, and all creatures with the browser are signed in; the login stays on this computer, apart from your own browser. The window opens on the computer KohakuTerrarium runs on. Tick “Stay signed in” where a website offers it.",
+    "browser.logins.signIn": "Sign in in a window",
+    "browser.logins.here": "Sign in here",
+    "browser.logins.hereDone": "Done",
+    "browser.logins.open":
+      "The window is open. Creatures wait with the browser until it is closed.",
+    "browser.logins.done": "Done, close the window",
+    "browser.logins.signedIn": "Signed in to {sites}.",
+    "browser.logins.elsewhere":
+      "Logins made in {others} do not count in {name}: sign in again. The old ones stay until you empty them.",
+    "browser.program.otherPython":
+      "KohakuTerrarium runs on another Python since its update. What drives {name} has to be fetched again, {size} MB.",
+    "browser.program.use": "Browser that is used",
+    "browser.logins.noScreen": "This computer has no screen to show a window on.",
+    "browser.logins.empty": "Empty it",
+    "browser.logins.empty.confirm": "Forget all logins and everything websites stored here?",
     "computer.places.title": "Where creatures work",
     "computer.places.hint":
-      "Every creature may use the places that are on. With several, the first one turned on is the usual one.",
+      "A screen on which creatures use programs with mouse and keyboard. Every creature may use the places that are on. With several, the first one turned on is the usual one.",
     "computer.place.linux.docker.hint":
       "Every creature gets a desktop in a container, apart from your files. Needs Docker.",
     "computer.place.linux.wsl.hint":
       "The same without Docker, in a small Linux system of its own. Your own WSL systems are left alone.",
     "computer.place.linux.direct.hint":
-      "An invisible screen beside yours, with the programs of this computer.",
+      "An invisible screen beside yours, with the programs of that computer.",
     "computer.place.android.hint":
       "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
     "computer.place.windows.background.hint":
-      "Recommended on Windows. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours. They can use VS Code, Obsidian and programs like them fully when they start them, and click and type in most others. In Chrome and Edge only clicks work. A creature uses a window of yours when you ask for it, and waits while you work in it. A program with unsaved work stays open when the session stops.",
+      "Recommended on Windows. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours.",
+    "computer.place.windows.seat.hint":
+      "A second desktop of this Windows with its own mouse, keyboard and front window, for 3D, drawing and games. You do not see it on your monitors; watch it beside the conversation.",
+    "computer.experimental": "Experimental",
+    "computer.background.fact.programs":
+      "VS Code, Obsidian and programs like them can be used fully when a creature starts them. Most others take clicks and typing, Chrome and Edge only clicks.",
+    "computer.background.fact.yours":
+      "A creature uses a window of yours when you ask for it, and waits while you work in it.",
+    "computer.background.fact.unsaved":
+      "A program with unsaved work stays open when the session stops.",
+    "computer.seat.facts": "What to know",
+    "computer.seat.fact.account":
+      "It is not isolated from you: it runs under your Windows account, so creatures reach your files, your programs and the websites you are signed in to. For a separate place take a Linux desktop.",
+    "computer.seat.fact.administrator":
+      "Windows asks for an administrator once. Windows Home does not have this.",
+    "computer.seat.fact.password":
+      "Windows asks for your password, not the PIN, after each restart and perhaps after sleep. KohakuTerrarium never sees it.",
+    "computer.seat.fact.one":
+      "There is one seat per computer. While it is open, the computer cannot be restarted or shut down; sign the seat out first.",
+    "computer.seat.fact.startup":
+      "Programs that start with Windows start there once more and need memory.",
+    "computer.seat.open": "Open the seat",
+    "computer.seat.off": "Switch off",
+    "computer.seat.off.confirm":
+      "Sign the seat out and switch second seats off? What is not saved there is lost. Windows asks for an administrator.",
+    "computer.seat.signOut": "Sign the seat out",
+    "computer.seat.signOut.confirm":
+      "End the seat with every program in it? What is not saved there is lost.",
+    "computer.seat.sound": "Hear the seat",
+    "computer.seat.card":
+      "{program} runs on {card}; {better} is the stronger card. Creatures are told how to start it there.",
+    "computer.reason.seat_off":
+      "Off. Opening it asks for an administrator, then for your password.",
+    "computer.reason.seat_closed": "Not open. Opening it asks for your Windows password.",
+    "computer.reason.windows_home": "Windows Home has no second seat.",
+    "computer.stage.administrator": "Windows asks for an administrator now.",
+    "computer.stage.password":
+      "Windows asks for your password now, on this computer. Type the password, not the PIN.",
+    "computer.stage.refused": "the administrator did not agree",
+    "computer.stage.notOpened": "the password question was closed, or the password was wrong",
+    "computer.stage.noAnswer": "nobody typed the password",
+    "computer.stage.heldElsewhere": "another program shows the seat; close it there first",
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
     "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
@@ -40,17 +124,17 @@ export default {
     "computer.reason.system_older":
       "It works, but newer parts are missing, such as better reading of words. Set up again gets them; desktops that run in WSL end first, and their files stay.",
     "computer.reason.runtime_missing":
-      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing on this computer. Install it from Microsoft, then start the session again.",
+      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing. Install it from Microsoft, then start the session again.",
     "computer.runtime.get": "Get it from Microsoft",
     "computer.reason.words_missing":
       "It works, but creatures cannot read words there yet. Set up again gets that, about {size} GB.",
     "computer.reason.reader_missing":
       "It works, but creatures read words there badly or not at all. Set up gets what reads them well, about {size} GB.",
-    "computer.reason.no_driver": "There is no driver for the processor of this computer.",
+    "computer.reason.no_driver": "There is no driver for this kind of processor.",
     "computer.reason.system_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.wsl_not_installed":
       "Not set up yet; takes about {size} GB. WSL is installed first: Windows asks for an administrator and may need a restart.",
-    "computer.reason.docker_missing": "Docker is not installed on this computer.",
+    "computer.reason.docker_missing": "Docker is not installed.",
     "computer.reason.docker_not_running": "Docker does not run. Start it, then refresh.",
     "computer.reason.docker_windows_containers":
       "Docker is set to Windows containers; this needs Linux containers.",
@@ -83,17 +167,93 @@ export default {
     "computer.desks.confirm": "Delete this desktop with the files on it?",
   },
   "zh-TW": {
+    "computer.stage.driver": "正在下載操作瀏覽器的元件：{now} / {of} MB。",
+    "browser.title": "瀏覽器",
+    "browser.hint":
+      "生物可以開啟網站、閱讀、點擊和輸入。這是 KohakuTerrarium 自己的瀏覽器，不是你平常用的那個。",
+    "browser.open": "生物可以用瀏覽器",
+    "browser.open.hint":
+      "對所有生物有效，正在執行的也是。個別生物可以在它的外掛「browser」裡另外設定。",
+    "browser.open.missing": "還沒準備好，生物還不能用。請按下面的按鈕。",
+    "browser.program": "瀏覽器程式",
+    "browser.program.here": "{name} 已經準備好了。",
+    "browser.program.system": "使用這台電腦上的 {name} 程式，跟你自己的分頁和登入分開。",
+    "browser.program.none": "這裡還沒有瀏覽器。",
+    "browser.program.driver": "這裡有 {name}，還缺操作它的元件，{size} MB。",
+    "browser.program.notHere": "這種電腦沒有可用的瀏覽器。",
+    "browser.program.starting": "正在開始。",
+    "browser.program.failed": "沒有成功：{detail}。已經下載的部分會留著。",
+    "browser.program.lacks": "Chromium 缺少系統程式庫。請管理員執行：{command}",
+    "browser.program.newer": "有較新的版本。",
+    "browser.program.update": "更新",
+    "browser.program.goOn": "繼續",
+    "browser.program.setUp": "安裝（{size} MB）",
+    "browser.program.download": "下載 Chromium（{size} MB）",
+    "browser.program.remove": "刪除 Chromium",
+    "browser.logins": "網站的登入",
+    "browser.logins.hint":
+      "給需要帳號的網站用。在這裡登入一次，所有用瀏覽器的生物就都是登入狀態；登入資料留在這台電腦上，與你自己的瀏覽器分開。視窗會開在執行 KohakuTerrarium 的電腦上。網站有「保持登入」時請勾選。",
+    "browser.logins.signIn": "開視窗登入",
+    "browser.logins.here": "在這裡登入",
+    "browser.logins.hereDone": "好了",
+    "browser.logins.open": "視窗已經開啟。關閉之前，生物暫時不能用瀏覽器。",
+    "browser.logins.done": "好了，關閉視窗",
+    "browser.logins.signedIn": "已登入 {sites}。",
+    "browser.logins.elsewhere":
+      "在 {others} 裡的登入，在 {name} 裡不算數，請重新登入。舊的登入會留著，直到你清空。",
+    "browser.program.otherPython":
+      "KohakuTerrarium 更新後換了 Python 版本，操作 {name} 的元件要重新下載，{size} MB。",
+    "browser.program.use": "使用的瀏覽器",
+    "browser.logins.noScreen": "這台電腦沒有螢幕可以顯示視窗。",
+    "browser.logins.empty": "清空",
+    "browser.logins.empty.confirm": "要忘記所有登入，以及網站存在這裡的所有資料嗎？",
     "computer.places.title": "生物在哪裡工作",
-    "computer.places.hint": "開啟的地方所有生物都能用。開了好幾個時，平常用最先開的那個。",
+    "computer.places.hint":
+      "生物在這裡有螢幕，用滑鼠和鍵盤操作程式。開啟的地方所有生物都能用。開了好幾個時，平常用最先開的那個。",
     "computer.place.linux.docker.hint":
       "每隻生物在容器裡有自己的桌面，與你的檔案分開。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一樣的桌面但不需要 Docker，跑在專屬的小型 Linux 系統裡。你自己的 WSL 系統不會被動到。",
-    "computer.place.linux.direct.hint": "在你的螢幕旁多一個看不見的螢幕，直接用這台電腦上的程式。",
+    "computer.place.linux.direct.hint": "在你的螢幕旁多一個看不見的螢幕，直接用那台電腦上的程式。",
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.place.windows.background.hint":
-      "Windows 上推薦用這個。生物在你的視窗後面打開程式，你的滑鼠、鍵盤和正在用的視窗都不會被動到。由生物打開的 VS Code、Obsidian 這類程式可以完整操作，其他程式大多可以點擊和打字，Chrome 和 Edge 只能點擊。你開口時，生物才會用你的視窗；你在那裡操作時它會等。工作階段停止時，有內容沒存檔的程式會留著。",
+      "Windows 上推薦用這個。生物在你的視窗後面打開程式，你的滑鼠、鍵盤和正在用的視窗都不會被動到。",
+    "computer.place.windows.seat.hint":
+      "這台 Windows 的第二個桌面，有自己的滑鼠、鍵盤和前景視窗，適合 3D、繪圖和遊戲。它不會出現在你的螢幕上，可以在對話旁邊看。",
+    "computer.experimental": "實驗功能",
+    "computer.background.fact.programs":
+      "由生物打開的 VS Code、Obsidian 這類程式可以完整操作。其他程式大多可以點擊和打字，Chrome 和 Edge 只能點擊。",
+    "computer.background.fact.yours": "你開口時，生物才會用你的視窗；你在那裡操作時它會等。",
+    "computer.background.fact.unsaved": "工作階段停止時，有內容沒存檔的程式會留著。",
+    "computer.seat.facts": "要先知道的事",
+    "computer.seat.fact.account":
+      "它沒有跟你隔離：用的是你的 Windows 帳號，生物碰得到你的檔案、你的程式和你登入過的網站。想要隔離的地方，請用 Linux 桌面。",
+    "computer.seat.fact.administrator":
+      "Windows 會要求一次系統管理員同意。Windows 家用版沒有這個功能。",
+    "computer.seat.fact.password":
+      "每次重新開機後，睡眠後也可能，Windows 會問你的密碼，不是 PIN。KohakuTerrarium 看不到密碼。",
+    "computer.seat.fact.one":
+      "一台電腦只有一個座位。座位開著時，電腦不能重新開機或關機，要先把座位登出。",
+    "computer.seat.fact.startup": "開機自動啟動的程式會在裡面再開一份，會多用記憶體。",
+    "computer.seat.open": "開啟座位",
+    "computer.seat.off": "關閉功能",
+    "computer.seat.off.confirm":
+      "登出座位並關閉這個功能？裡面沒存的東西會不見。Windows 會要求系統管理員同意。",
+    "computer.seat.signOut": "登出座位",
+    "computer.seat.signOut.confirm": "結束座位和裡面所有的程式？沒存的東西會不見。",
+    "computer.seat.sound": "聽得到座位的聲音",
+    "computer.seat.card":
+      "{program} 跑在 {card} 上，比較強的是 {better}。生物已經知道怎麼改用那張顯示卡開啟。",
+    "computer.reason.seat_off": "關著。開啟時會先要系統管理員同意，再問你的密碼。",
+    "computer.reason.seat_closed": "沒有開。開啟時 Windows 會問你的密碼。",
+    "computer.reason.windows_home": "Windows 家用版沒有第二個座位。",
+    "computer.stage.administrator": "Windows 正在要求系統管理員同意。",
+    "computer.stage.password": "Windows 正在這台電腦上問你的密碼。請輸入密碼，不是 PIN。",
+    "computer.stage.refused": "系統管理員沒有同意",
+    "computer.stage.notOpened": "密碼視窗被關掉了，或密碼不對",
+    "computer.stage.noAnswer": "沒有人輸入密碼",
+    "computer.stage.heldElsewhere": "另一個程式正在顯示這個座位，請先在那裡關掉",
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
     "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
@@ -119,17 +279,17 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那裡讀不到文字：這台電腦缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
+      "可以用，但生物在那裡讀不到文字：缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
     "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
     "computer.reason.reader_missing":
       "可以用，但生物在那裡讀文字讀得不準，或完全讀不到。按安裝就會下載讀得準的元件，約需 {size} GB。",
-    "computer.reason.no_driver": "這台電腦的處理器沒有可用的驅動程式。",
+    "computer.reason.no_driver": "這種處理器沒有可用的驅動程式。",
     "computer.reason.system_missing": "還沒安裝，約需 {size} GB。",
     "computer.reason.wsl_not_installed":
       "還沒安裝，約需 {size} GB。會先安裝 WSL：Windows 會要求系統管理員同意，可能需要重新開機。",
-    "computer.reason.docker_missing": "這台電腦沒有安裝 Docker。",
+    "computer.reason.docker_missing": "沒有安裝 Docker。",
     "computer.reason.docker_not_running": "Docker 沒有在執行。啟動後再重新整理。",
     "computer.reason.docker_windows_containers":
       "Docker 目前設為 Windows 容器，這裡需要 Linux 容器。",
@@ -161,17 +321,93 @@ export default {
     "computer.desks.confirm": "刪除這個桌面和裡面的檔案？",
   },
   "zh-CN": {
+    "computer.stage.driver": "正在下载操作浏览器的组件：{now} / {of} MB。",
+    "browser.title": "浏览器",
+    "browser.hint":
+      "生物可以打开网站、阅读、点击和输入。这是 KohakuTerrarium 自己的浏览器，不是你平常用的那个。",
+    "browser.open": "生物可以用浏览器",
+    "browser.open.hint":
+      "对所有生物有效，正在运行的也是。个别生物可以在它的插件“browser”里另外设置。",
+    "browser.open.missing": "还没准备好，生物还不能用。请按下面的按钮。",
+    "browser.program": "浏览器程序",
+    "browser.program.here": "{name} 已经准备好了。",
+    "browser.program.system": "使用这台电脑上的 {name} 程序，跟你自己的标签页和登录分开。",
+    "browser.program.none": "这里还没有浏览器。",
+    "browser.program.driver": "这里有 {name}，还缺操作它的组件，{size} MB。",
+    "browser.program.notHere": "这种电脑没有可用的浏览器。",
+    "browser.program.starting": "正在开始。",
+    "browser.program.failed": "没有成功：{detail}。已经下载的部分会保留。",
+    "browser.program.lacks": "Chromium 缺少系统库。请管理员运行：{command}",
+    "browser.program.newer": "有较新的版本。",
+    "browser.program.update": "更新",
+    "browser.program.goOn": "继续",
+    "browser.program.setUp": "安装（{size} MB）",
+    "browser.program.download": "下载 Chromium（{size} MB）",
+    "browser.program.remove": "删除 Chromium",
+    "browser.logins": "网站的登录",
+    "browser.logins.hint":
+      "给需要账号的网站用。在这里登录一次，所有用浏览器的生物就都是登录状态；登录数据留在这台电脑上，与你自己的浏览器分开。窗口会开在运行 KohakuTerrarium 的电脑上。网站有“保持登录”时请勾选。",
+    "browser.logins.signIn": "开窗口登录",
+    "browser.logins.here": "在这里登录",
+    "browser.logins.hereDone": "好了",
+    "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
+    "browser.logins.done": "好了，关闭窗口",
+    "browser.logins.signedIn": "已登录 {sites}。",
+    "browser.logins.elsewhere":
+      "在 {others} 里的登录，在 {name} 里不算数，请重新登录。旧的登录会保留，直到你清空。",
+    "browser.program.otherPython":
+      "KohakuTerrarium 更新后换了 Python 版本，操作 {name} 的组件要重新下载，{size} MB。",
+    "browser.program.use": "使用的浏览器",
+    "browser.logins.noScreen": "这台电脑没有屏幕可以显示窗口。",
+    "browser.logins.empty": "清空",
+    "browser.logins.empty.confirm": "要忘记所有登录，以及网站存在这里的所有数据吗？",
     "computer.places.title": "生物在哪里工作",
-    "computer.places.hint": "开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
+    "computer.places.hint":
+      "生物在这里有屏幕，用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
     "computer.place.linux.docker.hint":
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一样的桌面但不需要 Docker，跑在专属的小型 Linux 系统里。你自己的 WSL 系统不会被动到。",
-    "computer.place.linux.direct.hint": "在你的屏幕旁多一个看不见的屏幕，直接用这台电脑上的程序。",
+    "computer.place.linux.direct.hint": "在你的屏幕旁多一个看不见的屏幕，直接用那台电脑上的程序。",
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.place.windows.background.hint":
-      "Windows 上推荐用这个。生物在你的窗口后面打开程序，你的鼠标、键盘和正在用的窗口都不会被动到。由生物打开的 VS Code、Obsidian 这类程序可以完整操作，其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。你开口时，生物才会用你的窗口；你在那里操作时它会等。会话停止时，有内容没保存的程序会留着。",
+      "Windows 上推荐用这个。生物在你的窗口后面打开程序，你的鼠标、键盘和正在用的窗口都不会被动到。",
+    "computer.place.windows.seat.hint":
+      "这台 Windows 的第二个桌面，有自己的鼠标、键盘和前台窗口，适合 3D、绘图和游戏。它不会出现在你的屏幕上，可以在对话旁边看。",
+    "computer.experimental": "实验功能",
+    "computer.background.fact.programs":
+      "由生物打开的 VS Code、Obsidian 这类程序可以完整操作。其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。",
+    "computer.background.fact.yours": "你开口时，生物才会用你的窗口；你在那里操作时它会等。",
+    "computer.background.fact.unsaved": "会话停止时，有内容没保存的程序会留着。",
+    "computer.seat.facts": "需要知道的事",
+    "computer.seat.fact.account":
+      "它没有与你隔离：用的是你的 Windows 账号，生物碰得到你的文件、你的程序和你登录过的网站。想要隔离的地方，请用 Linux 桌面。",
+    "computer.seat.fact.administrator":
+      "Windows 会要求一次管理员同意。Windows 家庭版没有这个功能。",
+    "computer.seat.fact.password":
+      "每次重启后，睡眠后也可能，Windows 会问你的密码，不是 PIN。KohakuTerrarium 看不到密码。",
+    "computer.seat.fact.one":
+      "一台电脑只有一个座位。座位开着时，电脑不能重启或关机，要先把座位注销。",
+    "computer.seat.fact.startup": "开机自动启动的程序会在里面再开一份，会多用内存。",
+    "computer.seat.open": "打开座位",
+    "computer.seat.off": "关闭功能",
+    "computer.seat.off.confirm":
+      "注销座位并关闭这个功能？里面没保存的东西会丢失。Windows 会要求管理员同意。",
+    "computer.seat.signOut": "注销座位",
+    "computer.seat.signOut.confirm": "结束座位和里面所有的程序？没保存的东西会丢失。",
+    "computer.seat.sound": "听得到座位的声音",
+    "computer.seat.card":
+      "{program} 跑在 {card} 上，更强的是 {better}。生物已经知道怎么改用那块显卡打开。",
+    "computer.reason.seat_off": "关着。打开时会先要管理员同意，再问你的密码。",
+    "computer.reason.seat_closed": "没有打开。打开时 Windows 会问你的密码。",
+    "computer.reason.windows_home": "Windows 家庭版没有第二个座位。",
+    "computer.stage.administrator": "Windows 正在要求管理员同意。",
+    "computer.stage.password": "Windows 正在这台电脑上问你的密码。请输入密码，不是 PIN。",
+    "computer.stage.refused": "管理员没有同意",
+    "computer.stage.notOpened": "密码窗口被关掉了，或密码不对",
+    "computer.stage.noAnswer": "没有人输入密码",
+    "computer.stage.heldElsewhere": "另一个程序正在显示这个座位，请先在那里关掉",
     "computer.unwalled": "那里的程序碰得到你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
@@ -197,17 +433,17 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那里读不到文字：这台电脑缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
+      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
     "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
     "computer.reason.reader_missing":
       "可以用，但生物在那里读文字读得不准，或完全读不到。按安装就会下载读得准的组件，约需 {size} GB。",
-    "computer.reason.no_driver": "这台电脑的处理器没有可用的驱动程序。",
+    "computer.reason.no_driver": "这种处理器没有可用的驱动程序。",
     "computer.reason.system_missing": "还没安装，约需 {size} GB。",
     "computer.reason.wsl_not_installed":
       "还没安装，约需 {size} GB。会先安装 WSL：Windows 会要求管理员同意，可能需要重启。",
-    "computer.reason.docker_missing": "这台电脑没有安装 Docker。",
+    "computer.reason.docker_missing": "没有安装 Docker。",
     "computer.reason.docker_not_running": "Docker 没有在运行。启动后再刷新。",
     "computer.reason.docker_windows_containers":
       "Docker 目前设为 Windows 容器，这里需要 Linux 容器。",
@@ -239,19 +475,105 @@ export default {
     "computer.desks.confirm": "删除这个桌面和里面的文件？",
   },
   ja: {
+    "computer.stage.driver": "ブラウザーを動かす部品をダウンロードしています：{now} / {of} MB。",
+    "browser.title": "ブラウザー",
+    "browser.hint":
+      "クリーチャーがウェブサイトを開き、読み、クリックし、入力します。KohakuTerrarium 専用のブラウザーで、あなたが使っているものとは別です。",
+    "browser.open": "クリーチャーがブラウザーを使う",
+    "browser.open.hint":
+      "実行中のものも含め、すべてのクリーチャーに適用されます。個別の設定はそのクリーチャーのプラグイン「browser」で変えられます。",
+    "browser.open.missing":
+      "まだ準備ができていないため、クリーチャーは使えません。下のボタンを押してください。",
+    "browser.program": "ブラウザーのプログラム",
+    "browser.program.here": "{name} の準備ができています。",
+    "browser.program.system":
+      "このコンピューターの {name} を使います。あなたのタブやログインとは別です。",
+    "browser.program.none": "まだブラウザーがありません。",
+    "browser.program.driver": "{name} があります。動かす部品がまだありません（{size} MB）。",
+    "browser.program.notHere": "この種類のコンピューターで使えるブラウザーはありません。",
+    "browser.program.starting": "開始しています。",
+    "browser.program.failed": "うまくいきませんでした：{detail}。届いた分は残っています。",
+    "browser.program.lacks":
+      "Chromium に必要なシステムライブラリがありません。管理者が次を実行してください：{command}",
+    "browser.program.newer": "新しい版があります。",
+    "browser.program.update": "更新",
+    "browser.program.goOn": "続ける",
+    "browser.program.setUp": "インストール（{size} MB）",
+    "browser.program.download": "Chromium をダウンロード（{size} MB）",
+    "browser.program.remove": "Chromium を削除",
+    "browser.logins": "サイトへのログイン",
+    "browser.logins.hint":
+      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになります。データはこのコンピューターに、あなたのブラウザーとは別に残ります。ウィンドウは KohakuTerrarium が動いているコンピューターで開きます。サイトに「ログインしたままにする」があれば選んでください。",
+    "browser.logins.signIn": "ウィンドウでログイン",
+    "browser.logins.here": "ここでログイン",
+    "browser.logins.hereDone": "完了",
+    "browser.logins.open":
+      "ウィンドウが開いています。閉じるまで、クリーチャーはブラウザーを使えません。",
+    "browser.logins.done": "完了、ウィンドウを閉じる",
+    "browser.logins.signedIn": "{sites} にログインしました。",
+    "browser.logins.elsewhere":
+      "{others} でのログインは {name} では使えません。もう一度ログインしてください。前のログインは空にするまで残ります。",
+    "browser.program.otherPython":
+      "KohakuTerrarium の更新で Python の版が変わりました。{name} を動かす部品をもう一度ダウンロードしてください（{size} MB）。",
+    "browser.program.use": "使うブラウザー",
+    "browser.logins.noScreen": "このコンピューターにはウィンドウを表示する画面がありません。",
+    "browser.logins.empty": "空にする",
+    "browser.logins.empty.confirm":
+      "すべてのログインと、サイトがここに保存したデータを消しますか？",
     "computer.places.title": "クリーチャーが作業する場所",
     "computer.places.hint":
-      "オンの場所はすべてのクリーチャーが使えます。複数ある場合は、最初にオンにした場所が普段使われます。",
+      "クリーチャーがマウスとキーボードでプログラムを使う画面です。オンの場所はすべてのクリーチャーが使えます。複数ある場合は、最初にオンにした場所が普段使われます。",
     "computer.place.linux.docker.hint":
       "クリーチャーごとにコンテナ内のデスクトップを用意し、あなたのファイルとは分けます。Docker が必要です。",
     "computer.place.linux.wsl.hint":
       "同じデスクトップを Docker なしで、専用の小さな Linux システムで動かします。あなたの WSL システムには触れません。",
     "computer.place.linux.direct.hint":
-      "あなたの画面とは別の見えない画面で、このコンピューターのプログラムを使います。",
+      "あなたの画面とは別の見えない画面で、そのコンピューターのプログラムを使います。",
     "computer.place.android.hint":
       "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.place.windows.background.hint":
-      "Windows ではこれがおすすめです。クリーチャーがあなたのウィンドウの後ろでプログラムを開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。クリーチャーが開いた VS Code や Obsidian のようなプログラムはすべて操作でき、ほかのほとんどのプログラムではクリックと文字入力ができます。Chrome と Edge ではクリックだけです。あなたのウィンドウは頼まれたときに使い、あなたが操作している間は待ちます。セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
+      "Windows ではこれがおすすめです。クリーチャーがあなたのウィンドウの後ろでプログラムを開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。",
+    "computer.place.windows.seat.hint":
+      "この Windows の 2 つ目のデスクトップです。専用のマウス、キーボード、前面ウィンドウがあり、3D、お絵描き、ゲームに向いています。あなたのモニターには出ません。会話の横で見られます。",
+    "computer.experimental": "実験的機能",
+    "computer.background.fact.programs":
+      "クリーチャーが開いた VS Code や Obsidian のようなプログラムはすべて操作できます。ほかのほとんどではクリックと文字入力が、Chrome と Edge ではクリックだけができます。",
+    "computer.background.fact.yours":
+      "あなたのウィンドウは頼まれたときに使い、あなたが操作している間は待ちます。",
+    "computer.background.fact.unsaved":
+      "セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
+    "computer.seat.facts": "知っておくこと",
+    "computer.seat.fact.account":
+      "あなたから隔離されていません。あなたの Windows アカウントで動くため、クリーチャーはファイル、プログラム、サインイン済みのサイトに触れられます。隔離したいときは Linux デスクトップを使ってください。",
+    "computer.seat.fact.administrator":
+      "Windows が管理者の許可を一度だけ求めます。Windows Home では使えません。",
+    "computer.seat.fact.password":
+      "再起動のたびに、またスリープ後にも、Windows がパスワード（PIN ではありません）を尋ねることがあります。KohakuTerrarium からは見えません。",
+    "computer.seat.fact.one":
+      "席は 1 台に 1 つです。開いている間はコンピューターを再起動もシャットダウンもできません。先に席をサインアウトしてください。",
+    "computer.seat.fact.startup":
+      "Windows と一緒に起動するプログラムは席の中でも起動し、その分メモリを使います。",
+    "computer.seat.open": "席を開く",
+    "computer.seat.off": "機能をオフにする",
+    "computer.seat.off.confirm":
+      "席をサインアウトして機能をオフにしますか？保存していないものは失われます。Windows が管理者の許可を求めます。",
+    "computer.seat.signOut": "席をサインアウト",
+    "computer.seat.signOut.confirm":
+      "席と中のすべてのプログラムを終了しますか？保存していないものは失われます。",
+    "computer.seat.sound": "席の音を鳴らす",
+    "computer.seat.card":
+      "{program} は {card} で動いています。より強力なのは {better} です。そちらで起動する方法はクリーチャーに伝えてあります。",
+    "computer.reason.seat_off": "オフです。開くと、管理者の許可、続いてパスワードを求められます。",
+    "computer.reason.seat_closed": "開いていません。開くと Windows のパスワードを求められます。",
+    "computer.reason.windows_home": "Windows Home には 2 つ目の席がありません。",
+    "computer.stage.administrator": "Windows が管理者の許可を求めています。",
+    "computer.stage.password":
+      "このコンピューターで Windows がパスワードを尋ねています。PIN ではなくパスワードを入力してください。",
+    "computer.stage.refused": "管理者の許可が得られませんでした",
+    "computer.stage.notOpened": "パスワードの画面が閉じられたか、パスワードが違います",
+    "computer.stage.noAnswer": "パスワードが入力されませんでした",
+    "computer.stage.heldElsewhere":
+      "別のプログラムがこの席を表示しています。先にそちらを閉じてください",
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
     "computer.shared":
@@ -280,18 +602,17 @@ export default {
     "computer.reason.system_older":
       "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると追加されます。WSL で動いているデスクトップは先に終了しますが、ファイルは残ります。",
     "computer.reason.runtime_missing":
-      "使えますが、クリーチャーはそこの文字を読めません。このコンピューターに Microsoft の Visual C++ ランタイムがないためです。Microsoft から入手してインストールし、セッションを始め直してください。",
+      "使えますが、クリーチャーはそこの文字を読めません。Microsoft の Visual C++ ランタイムがないためです。Microsoft から入手してインストールし、セッションを始め直してください。",
     "computer.runtime.get": "Microsoft から入手",
     "computer.reason.words_missing":
       "使えますが、クリーチャーはそこの文字をまだ読めません。もう一度準備すると読めるようになります。約 {size} GB 必要です。",
     "computer.reason.reader_missing":
       "使えますが、クリーチャーはそこの文字を正しく読めないか、まったく読めません。準備すると正しく読むための部品を入れます。約 {size} GB 必要です。",
-    "computer.reason.no_driver":
-      "このコンピューターのプロセッサーに対応するドライバーがありません。",
+    "computer.reason.no_driver": "この種類のプロセッサーに対応するドライバーがありません。",
     "computer.reason.system_missing": "まだ準備されていません。約 {size} GB 必要です。",
     "computer.reason.wsl_not_installed":
       "まだ準備されていません。約 {size} GB 必要です。先に WSL をインストールします。Windows が管理者の許可を求め、再起動が必要な場合があります。",
-    "computer.reason.docker_missing": "このコンピューターに Docker がありません。",
+    "computer.reason.docker_missing": "Docker がインストールされていません。",
     "computer.reason.docker_not_running":
       "Docker が動いていません。起動してから再読み込みしてください。",
     "computer.reason.docker_windows_containers":
@@ -326,19 +647,102 @@ export default {
     "computer.desks.confirm": "このデスクトップと中のファイルを削除しますか？",
   },
   ko: {
+    "computer.stage.driver": "브라우저를 움직이는 구성 요소를 내려받는 중: {now} / {of} MB.",
+    "browser.title": "브라우저",
+    "browser.hint":
+      "크리처가 웹사이트를 열어 읽고, 클릭하고, 입력합니다. KohakuTerrarium 전용 브라우저이며 평소에 쓰는 브라우저가 아닙니다.",
+    "browser.open": "크리처가 브라우저를 사용",
+    "browser.open.hint":
+      "실행 중인 크리처를 포함해 모두에게 적용됩니다. 크리처마다 플러그인 “browser”에서 다르게 정할 수 있습니다.",
+    "browser.open.missing": "아직 준비되지 않아 크리처가 쓸 수 없습니다. 아래 버튼을 누르세요.",
+    "browser.program": "브라우저 프로그램",
+    "browser.program.here": "{name} 준비됨.",
+    "browser.program.system": "이 컴퓨터의 {name} 프로그램을 쓰며, 내 탭과 로그인과는 분리됩니다.",
+    "browser.program.none": "아직 브라우저가 없습니다.",
+    "browser.program.driver":
+      "{name}이(가) 있습니다. 움직이는 구성 요소가 아직 없습니다({size} MB).",
+    "browser.program.notHere": "이 종류의 컴퓨터에서 쓸 수 있는 브라우저가 없습니다.",
+    "browser.program.starting": "시작하는 중입니다.",
+    "browser.program.failed": "실패했습니다: {detail}. 받은 부분은 남아 있습니다.",
+    "browser.program.lacks":
+      "Chromium에 필요한 시스템 라이브러리가 없습니다. 관리자가 실행하세요: {command}",
+    "browser.program.newer": "새 버전이 있습니다.",
+    "browser.program.update": "업데이트",
+    "browser.program.goOn": "계속",
+    "browser.program.setUp": "설치({size} MB)",
+    "browser.program.download": "Chromium 다운로드({size} MB)",
+    "browser.program.remove": "Chromium 삭제",
+    "browser.logins": "웹사이트 로그인",
+    "browser.logins.hint":
+      "계정이 필요한 웹사이트를 위한 것입니다. 여기서 한 번 로그인하면 브라우저를 쓰는 모든 크리처가 로그인된 상태가 됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 남습니다. 창은 KohakuTerrarium이 실행되는 컴퓨터에서 열립니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
+    "browser.logins.signIn": "창에서 로그인",
+    "browser.logins.here": "여기에서 로그인",
+    "browser.logins.hereDone": "완료",
+    "browser.logins.open": "창이 열려 있습니다. 닫을 때까지 크리처는 브라우저를 쓸 수 없습니다.",
+    "browser.logins.done": "완료, 창 닫기",
+    "browser.logins.signedIn": "{sites}에 로그인했습니다.",
+    "browser.logins.elsewhere":
+      "{others}에서 한 로그인은 {name}에서 쓸 수 없으니 다시 로그인하세요. 이전 로그인은 비울 때까지 남아 있습니다.",
+    "browser.program.otherPython":
+      "KohakuTerrarium 업데이트로 Python 버전이 바뀌었습니다. {name}을(를) 움직이는 구성 요소를 다시 받아야 합니다({size} MB).",
+    "browser.program.use": "사용할 브라우저",
+    "browser.logins.noScreen": "이 컴퓨터에는 창을 띄울 화면이 없습니다.",
+    "browser.logins.empty": "비우기",
+    "browser.logins.empty.confirm": "모든 로그인과 웹사이트가 여기에 저장한 데이터를 지울까요?",
     "computer.places.title": "크리처가 작업하는 곳",
     "computer.places.hint":
-      "켜진 곳은 모든 크리처가 쓸 수 있습니다. 여러 곳이면 가장 먼저 켠 곳을 평소에 씁니다.",
+      "크리처가 마우스와 키보드로 프로그램을 쓰는 화면입니다. 켜진 곳은 모든 크리처가 쓸 수 있습니다. 여러 곳이면 가장 먼저 켠 곳을 평소에 씁니다.",
     "computer.place.linux.docker.hint":
       "크리처마다 컨테이너 안에 데스크톱을 두고 내 파일과 분리합니다. Docker가 필요합니다.",
     "computer.place.linux.wsl.hint":
       "같은 데스크톱을 Docker 없이 전용의 작은 Linux 시스템에서 실행합니다. 내 WSL 시스템은 건드리지 않습니다.",
     "computer.place.linux.direct.hint":
-      "내 화면 옆의 보이지 않는 화면에서 이 컴퓨터의 프로그램을 씁니다.",
+      "내 화면 옆의 보이지 않는 화면에서 그 컴퓨터의 프로그램을 씁니다.",
     "computer.place.android.hint":
       "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.place.windows.background.hint":
-      "Windows에서는 이것을 권장합니다. 크리처가 내 창 뒤에서 프로그램을 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다. 크리처가 연 VS Code, Obsidian 같은 프로그램은 모두 조작할 수 있고, 다른 프로그램은 대부분 클릭과 입력이 됩니다. Chrome과 Edge에서는 클릭만 됩니다. 내 창은 부탁할 때 사용하고, 내가 그 창에서 작업하는 동안에는 기다립니다. 세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
+      "Windows에서는 이것을 권장합니다. 크리처가 내 창 뒤에서 프로그램을 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다.",
+    "computer.place.windows.seat.hint":
+      "이 Windows의 두 번째 데스크톱입니다. 마우스, 키보드, 앞쪽 창이 따로 있어 3D, 그림, 게임에 알맞습니다. 내 모니터에는 보이지 않으며 대화 옆에서 볼 수 있습니다.",
+    "computer.experimental": "실험 기능",
+    "computer.background.fact.programs":
+      "크리처가 연 VS Code, Obsidian 같은 프로그램은 모두 조작할 수 있습니다. 다른 프로그램은 대부분 클릭과 입력이 되고, Chrome과 Edge에서는 클릭만 됩니다.",
+    "computer.background.fact.yours":
+      "내 창은 부탁할 때 사용하고, 내가 그 창에서 작업하는 동안에는 기다립니다.",
+    "computer.background.fact.unsaved":
+      "세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
+    "computer.seat.facts": "알아 둘 점",
+    "computer.seat.fact.account":
+      "나와 분리되어 있지 않습니다. 내 Windows 계정으로 돌아가므로 크리처가 내 파일, 프로그램, 로그인한 웹사이트에 접근할 수 있습니다. 분리된 곳이 필요하면 Linux 데스크톱을 쓰세요.",
+    "computer.seat.fact.administrator":
+      "Windows가 관리자 승인을 한 번 요청합니다. Windows Home에는 이 기능이 없습니다.",
+    "computer.seat.fact.password":
+      "다시 시작할 때마다, 그리고 절전 후에도 Windows가 PIN이 아닌 암호를 물을 수 있습니다. KohakuTerrarium은 암호를 볼 수 없습니다.",
+    "computer.seat.fact.one":
+      "자리는 컴퓨터마다 하나입니다. 열려 있는 동안에는 컴퓨터를 다시 시작하거나 끌 수 없으니 먼저 자리를 로그아웃하세요.",
+    "computer.seat.fact.startup":
+      "Windows와 함께 시작하는 프로그램이 그 안에서도 한 번 더 켜져 메모리를 씁니다.",
+    "computer.seat.open": "자리 열기",
+    "computer.seat.off": "기능 끄기",
+    "computer.seat.off.confirm":
+      "자리를 로그아웃하고 기능을 끌까요? 저장하지 않은 것은 사라집니다. Windows가 관리자 승인을 요청합니다.",
+    "computer.seat.signOut": "자리 로그아웃",
+    "computer.seat.signOut.confirm":
+      "자리와 그 안의 모든 프로그램을 끝낼까요? 저장하지 않은 것은 사라집니다.",
+    "computer.seat.sound": "자리 소리 듣기",
+    "computer.seat.card":
+      "{program}이(가) {card}에서 돌고 있습니다. 더 강한 그래픽 카드는 {better}입니다. 크리처에게 그쪽에서 켜는 방법을 알려 주었습니다.",
+    "computer.reason.seat_off": "꺼져 있습니다. 열면 관리자 승인과 암호를 차례로 묻습니다.",
+    "computer.reason.seat_closed": "열려 있지 않습니다. 열면 Windows 암호를 묻습니다.",
+    "computer.reason.windows_home": "Windows Home에는 두 번째 자리가 없습니다.",
+    "computer.stage.administrator": "Windows가 관리자 승인을 요청하고 있습니다.",
+    "computer.stage.password":
+      "이 컴퓨터에서 Windows가 암호를 묻고 있습니다. PIN이 아니라 암호를 입력하세요.",
+    "computer.stage.refused": "관리자가 승인하지 않았습니다",
+    "computer.stage.notOpened": "암호 창이 닫혔거나 암호가 틀렸습니다",
+    "computer.stage.noAnswer": "아무도 암호를 입력하지 않았습니다",
+    "computer.stage.heldElsewhere":
+      "다른 프로그램이 이 자리를 보여 주고 있습니다. 먼저 그쪽을 닫으세요",
     "computer.unwalled": "그곳의 프로그램은 터미널처럼 내 파일에 접근할 수 있습니다.",
     "computer.shared":
       "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
@@ -365,17 +769,17 @@ export default {
     "computer.reason.system_older":
       "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 추가됩니다. WSL에서 실행 중인 데스크톱은 먼저 종료되고 파일은 남습니다.",
     "computer.reason.runtime_missing":
-      "사용할 수 있지만 크리처가 그곳의 글자를 읽지 못합니다. 이 컴퓨터에 Microsoft Visual C++ 런타임이 없기 때문입니다. Microsoft에서 받아 설치한 다음 세션을 다시 시작하세요.",
+      "사용할 수 있지만 크리처가 그곳의 글자를 읽지 못합니다. Microsoft Visual C++ 런타임이 없기 때문입니다. Microsoft에서 받아 설치한 다음 세션을 다시 시작하세요.",
     "computer.runtime.get": "Microsoft에서 받기",
     "computer.reason.words_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 아직 읽지 못합니다. 다시 설치하면 읽을 수 있으며 약 {size} GB가 필요합니다.",
     "computer.reason.reader_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 잘못 읽거나 아예 읽지 못합니다. 설치하면 글자를 잘 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
-    "computer.reason.no_driver": "이 컴퓨터의 프로세서에 맞는 드라이버가 없습니다.",
+    "computer.reason.no_driver": "이 종류의 프로세서에 맞는 드라이버가 없습니다.",
     "computer.reason.system_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
     "computer.reason.wsl_not_installed":
       "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다. 먼저 WSL을 설치합니다. Windows가 관리자 허가를 묻고 다시 시작해야 할 수 있습니다.",
-    "computer.reason.docker_missing": "이 컴퓨터에 Docker가 없습니다.",
+    "computer.reason.docker_missing": "Docker가 설치되어 있지 않습니다.",
     "computer.reason.docker_not_running":
       "Docker가 실행되고 있지 않습니다. 시작한 뒤 새로 고치세요.",
     "computer.reason.docker_windows_containers":
@@ -410,9 +814,55 @@ export default {
     "computer.desks.confirm": "이 데스크톱과 그 안의 파일을 삭제할까요?",
   },
   de: {
+    "computer.stage.driver": "Was den Browser steuert, wird geladen: {now} von {of} MB.",
+    "browser.title": "Browser",
+    "browser.hint":
+      "Kreaturen öffnen Websites, lesen, klicken und tippen dort. Es ist ein eigener Browser von KohakuTerrarium, nicht der, den du benutzt.",
+    "browser.open": "Kreaturen haben einen Browser",
+    "browser.open.hint":
+      "Gilt für jede Kreatur, auch für laufende. Für eine einzelne lässt es sich in ihrem Plugin „browser“ anders einstellen.",
+    "browser.open.missing":
+      "Noch nicht bereit, darum können Kreaturen ihn nicht benutzen. Drück unten den Knopf.",
+    "browser.program": "Browserprogramm",
+    "browser.program.here": "{name} ist da.",
+    "browser.program.system":
+      "Das Programm {name} dieses Computers wird benutzt, getrennt von deinen eigenen Tabs und Anmeldungen.",
+    "browser.program.none": "Hier gibt es noch keinen Browser.",
+    "browser.program.driver": "{name} ist da. Was ihn steuert, fehlt noch, {size} MB.",
+    "browser.program.notHere": "Für diese Art Computer gibt es keinen Browser.",
+    "browser.program.starting": "Es geht los.",
+    "browser.program.failed":
+      "Es hat nicht geklappt: {detail}. Was angekommen ist, bleibt erhalten.",
+    "browser.program.lacks":
+      "Chromium fehlen Bibliotheken des Systems. Ein Administrator holt sie mit: {command}",
+    "browser.program.newer": "Es gibt eine neuere Version.",
+    "browser.program.update": "Aktualisieren",
+    "browser.program.goOn": "Weitermachen",
+    "browser.program.setUp": "Installieren ({size} MB)",
+    "browser.program.download": "Chromium herunterladen ({size} MB)",
+    "browser.program.remove": "Chromium löschen",
+    "browser.logins": "Anmeldungen bei Websites",
+    "browser.logins.hint":
+      "Für Websites, die ein Konto verlangen. Melde dich hier einmal an, dann sind alle Kreaturen mit dem Browser angemeldet; die Anmeldung bleibt auf diesem Computer, getrennt von deinem eigenen Browser. Das Fenster öffnet sich auf dem Computer, auf dem KohakuTerrarium läuft. Wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
+    "browser.logins.signIn": "In einem Fenster anmelden",
+    "browser.logins.here": "Hier anmelden",
+    "browser.logins.hereDone": "Fertig",
+    "browser.logins.open":
+      "Das Fenster ist offen. Bis es zu ist, warten Kreaturen mit dem Browser.",
+    "browser.logins.done": "Fertig, Fenster schließen",
+    "browser.logins.signedIn": "Angemeldet bei {sites}.",
+    "browser.logins.elsewhere":
+      "Anmeldungen aus {others} gelten in {name} nicht: Melde dich neu an. Die alten bleiben, bis du sie leerst.",
+    "browser.program.otherPython":
+      "KohakuTerrarium läuft seit dem Update mit einem anderen Python. Was {name} steuert, muss neu geladen werden, {size} MB.",
+    "browser.program.use": "Benutzter Browser",
+    "browser.logins.noScreen": "Dieser Computer hat keinen Bildschirm für ein Fenster.",
+    "browser.logins.empty": "Leeren",
+    "browser.logins.empty.confirm":
+      "Alle Anmeldungen und alles, was Websites hier gespeichert haben, vergessen?",
     "computer.places.title": "Wo Kreaturen arbeiten",
     "computer.places.hint":
-      "Jede Kreatur darf die eingeschalteten Orte benutzen. Bei mehreren ist der zuerst eingeschaltete der übliche.",
+      "Ein Bildschirm, auf dem Kreaturen Programme mit Maus und Tastatur benutzen. Jede Kreatur darf die eingeschalteten Orte benutzen. Bei mehreren ist der zuerst eingeschaltete der übliche.",
     "computer.place.linux.docker.hint":
       "Jede Kreatur bekommt einen Desktop in einem Container, getrennt von deinen Dateien. Braucht Docker.",
     "computer.place.linux.wsl.hint":
@@ -422,7 +872,49 @@ export default {
     "computer.place.android.hint":
       "Jede Kreatur bekommt ein eigenes Telefon in Googles Emulator, ohne Fenster, getrennt von deinem Telefon und deinen Dateien. Der Projektordner ist nicht darauf.",
     "computer.place.windows.background.hint":
-      "Unter Windows empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt. VS Code, Obsidian und ähnliche Programme lassen sich ganz bedienen, wenn eine Kreatur sie startet; in den meisten anderen gehen Klicken und Tippen, in Chrome und Edge nur Klicken. Ein Fenster von dir benutzt eine Kreatur, wenn du sie darum bittest, und sie wartet, solange du darin arbeitest. Ein Programm mit ungespeicherter Arbeit bleibt offen, wenn die Sitzung endet.",
+      "Unter Windows empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt.",
+    "computer.place.windows.seat.hint":
+      "Ein zweiter Desktop dieses Windows mit eigener Maus, eigener Tastatur und eigenem vorderen Fenster, für 3D, Zeichnen und Spiele. Auf deinen Monitoren siehst du ihn nicht; schau ihm neben dem Gespräch zu.",
+    "computer.experimental": "Experimentell",
+    "computer.background.fact.programs":
+      "VS Code, Obsidian und ähnliche Programme lassen sich ganz bedienen, wenn eine Kreatur sie startet. In den meisten anderen gehen Klicken und Tippen, in Chrome und Edge nur Klicken.",
+    "computer.background.fact.yours":
+      "Ein Fenster von dir benutzt eine Kreatur, wenn du sie darum bittest, und sie wartet, solange du darin arbeitest.",
+    "computer.background.fact.unsaved":
+      "Ein Programm mit ungespeicherter Arbeit bleibt offen, wenn die Sitzung endet.",
+    "computer.seat.facts": "Gut zu wissen",
+    "computer.seat.fact.account":
+      "Er ist nicht von dir getrennt: Er läuft unter deinem Windows-Konto, Kreaturen erreichen also deine Dateien, deine Programme und Websites, bei denen du angemeldet bist. Für einen getrennten Ort nimm einen Linux-Desktop.",
+    "computer.seat.fact.administrator":
+      "Windows fragt einmal nach einem Administrator. Unter Windows Home gibt es das nicht.",
+    "computer.seat.fact.password":
+      "Nach jedem Neustart und vielleicht nach dem Energiesparen fragt Windows nach deinem Passwort, nicht nach der PIN. KohakuTerrarium sieht es nie.",
+    "computer.seat.fact.one":
+      "Es gibt einen Platz pro Computer. Solange er offen ist, lässt sich der Computer nicht neu starten oder herunterfahren; melde den Platz vorher ab.",
+    "computer.seat.fact.startup":
+      "Programme, die mit Windows starten, starten dort noch einmal und brauchen Speicher.",
+    "computer.seat.open": "Platz öffnen",
+    "computer.seat.off": "Ausschalten",
+    "computer.seat.off.confirm":
+      "Den Platz abmelden und die Funktion ausschalten? Was dort nicht gespeichert ist, geht verloren. Windows fragt nach einem Administrator.",
+    "computer.seat.signOut": "Platz abmelden",
+    "computer.seat.signOut.confirm":
+      "Den Platz mit allen Programmen darin beenden? Was dort nicht gespeichert ist, geht verloren.",
+    "computer.seat.sound": "Ton des Platzes hören",
+    "computer.seat.card":
+      "{program} läuft auf {card}; stärker ist {better}. Kreaturen wissen, wie sie es dort starten.",
+    "computer.reason.seat_off":
+      "Aus. Beim Öffnen fragt Windows nach einem Administrator, dann nach deinem Passwort.",
+    "computer.reason.seat_closed": "Nicht offen. Beim Öffnen fragt Windows nach deinem Passwort.",
+    "computer.reason.windows_home": "Windows Home hat keinen zweiten Platz.",
+    "computer.stage.administrator": "Windows fragt jetzt nach einem Administrator.",
+    "computer.stage.password":
+      "Windows fragt jetzt an diesem Computer nach deinem Passwort. Gib das Passwort ein, nicht die PIN.",
+    "computer.stage.refused": "der Administrator hat nicht zugestimmt",
+    "computer.stage.notOpened": "die Passwortfrage wurde geschlossen, oder das Passwort war falsch",
+    "computer.stage.noAnswer": "niemand hat das Passwort eingegeben",
+    "computer.stage.heldElsewhere":
+      "ein anderes Programm zeigt den Platz; schließe ihn zuerst dort",
     "computer.unwalled": "Programme dort erreichen deine Dateien, wie in einem Terminal.",
     "computer.shared":
       "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",
@@ -450,7 +942,7 @@ export default {
     "computer.reason.system_older":
       "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
     "computer.reason.runtime_missing":
-      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Auf diesem Computer fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
+      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Es fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
     "computer.runtime.get": "Bei Microsoft holen",
     "computer.reason.words_missing":
       "Funktioniert, aber Kreaturen können dort noch keine Wörter lesen. Erneutes Einrichten holt das, etwa {size} GB.",
@@ -460,7 +952,7 @@ export default {
     "computer.reason.system_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.wsl_not_installed":
       "Noch nicht eingerichtet; braucht etwa {size} GB. Zuerst wird WSL installiert: Windows fragt nach einem Administrator und muss eventuell neu starten.",
-    "computer.reason.docker_missing": "Docker ist auf diesem Computer nicht installiert.",
+    "computer.reason.docker_missing": "Docker ist nicht installiert.",
     "computer.reason.docker_not_running": "Docker läuft nicht. Starte es und lade dann neu.",
     "computer.reason.docker_windows_containers":
       "Docker ist auf Windows-Container eingestellt; hier braucht es Linux-Container.",

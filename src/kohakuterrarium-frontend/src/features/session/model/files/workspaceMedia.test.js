@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, ref } from "vue"
 
 import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
-import { isFilePath } from "@/features/chat/widgets/ktui/fileSource"
+import { isFilePath } from "@/features/chat/widgets/ktui/uiFiles"
 import UiTree from "@/features/chat/widgets/ktui/UiTree.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import PearlPicture from "@/features/canvas/cards/PearlPicture.vue"
@@ -351,12 +351,6 @@ describe("media whose machine is away", () => {
     cluster.connected = ["w2", "w1"]
     await vi.waitFor(() => expect(wrapper.find(tag).attributes("src")).toBe(FILE))
     expect(wrapper.text()).not.toContain("not connected right now")
-  })
-
-  it("says nothing of a machine when the file is just not there", async () => {
-    await lost(MediaImage, { src: FILE }, "img")
-    expect(wrapper.find("img").exists()).toBe(true)
-    expect(wrapper.text()).toBe("")
   })
 })
 

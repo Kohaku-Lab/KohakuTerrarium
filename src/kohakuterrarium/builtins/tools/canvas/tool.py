@@ -9,6 +9,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import unquote
 
 from kohakuterrarium.builtins.tools.canvas.call import (
     SURFACES,
@@ -17,17 +18,30 @@ from kohakuterrarium.builtins.tools.canvas.call import (
     parse_call,
     shortened_arguments,
 )
+from kohakuterrarium.builtins.tools.canvas.desk import Desk, desk_of
 from kohakuterrarium.builtins.tools.canvas.hosts import parse_allowed_hosts
 from kohakuterrarium.builtins.tools.canvas.page import (
+    NO_PICTURE,
     RENDERER,
-    files_asked,
     page_answer,
     page_fallback,
+    page_faults,
     page_spec,
 )
-from kohakuterrarium.builtins.tools.canvas.picture import keep_picture, load_picture
+from kohakuterrarium.builtins.tools.canvas.picture import (
+    Picture,
+    drawing,
+    keep_picture,
+    load_picture,
+)
 from kohakuterrarium.builtins.tools.media.canvas_preview import (
     build_image_canvas_preview,
+)
+from kohakuterrarium.builtins.tools.media.image_inputs import file_data_url, png_url
+from kohakuterrarium.builtins.tools.media.svg import (
+    draw_svg,
+    with_pictures,
+    without_pictures,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.core.tools.gate import router_renderers
@@ -44,6 +58,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook, pearl_book
 from kohakuterrarium.session.pearls.record import (
+    PICTURES,
     image_pearl_id,
     new_pearl_id,
     new_version,
@@ -55,6 +70,7 @@ from kohakuterrarium.session.pearls.texts import (
     changes_between,
     keep_text,
 )
+from kohakuterrarium.utils.file.text_form import read_form
 
 MAX_DATA_BYTES = 64 * 1024
 # A longer list of what somebody else changed is left for the creature to read.
@@ -64,6 +80,10 @@ OPTIONS = {
     "default_surface": "canvas",
     "max_document_kb": 256,
 }
+# Files that a page shows in ``<img>``.
+PICTURE_FILES = frozenset(
+    (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif", ".bmp")
+)
 NOBODY = "nobody is looking at the canvas right now"
 UNSEEN = f"kept in the session; {NOBODY}"
 NO_PLACE = "there is no session to keep it in; answer in text instead"
@@ -124,7 +144,7 @@ class CanvasTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Put a page (HTML app), document, code or image on the canvas. Use it for "
+            "Put a page (HTML app), document, code, image or SVG logo on the canvas. Use it for "
             "what the user will keep, use or change. Not for project files - use write."
         )
 
@@ -149,18 +169,23 @@ class CanvasTool(BaseTool):
             network = (
                 "Scripts, styles and fonts load only from "
                 + ", ".join(self.allowed_hosts)
-                + " (pin versions); there is no other network."
+                + " (pin versions)."
             )
         else:
             network = "There is no network: inline every script and style."
         return (
-            "A page is one self-contained HTML document. It shows in a narrow side "
-            "pane (about 400px), in the chat or full screen: build it responsive "
-            "(`kt.viewport` tells the size). "
+            "A page is a self-contained HTML document, seen in a pane of about "
+            "400px, in the chat or full screen (`kt.viewport`): build it responsive. "
             + network
-            + " Pass large data as `data` (read it as `kt.data`), style with the "
-            "`--kt-*` CSS variables, and call `kt.send(name, data)` for results you "
-            "must act on. Change a pearl with `edits`, not by writing it again."
+            + " `<img src>` also takes a path in the working folder. Pass "
+            "large data as `data` (`kt.data`); `kt.send(name, data)` brings you "
+            "results to act on. When the user named no look, take KT's: "
+            '`<link rel="stylesheet" href="kohaku-gems">`, light and dark itself; '
+            "in your own look set each ground with its words. Before your first "
+            "page read `info` on `canvas` (how much is enough) and `canvas:gems`. "
+            "Begin with the work, no slogan or banner; say each thing once. "
+            "A `doc` is Markdown with Mermaid and formulas; a logo or icon is an "
+            "`image` with SVG as `content`. Change a pearl with `edits`."
         )
 
     def compact_arguments(self, args: dict[str, Any]) -> dict[str, Any] | None:
@@ -181,7 +206,9 @@ class CanvasTool(BaseTool):
                 case "read":
                     return await self._read(call, book)
                 case "edit":
-                    return await self._edit(call, book, context)
+                    return await self._edit(
+                        call, await desk_of(call.pearl, context), book
+                    )
                 case _ if call.kind == "page":
                     return await self._make_page(call, book, context)
                 case _:
@@ -211,8 +238,7 @@ class CanvasTool(BaseTool):
             file = self._file(call.path, context)
             if file.stat().st_size > self.max_document_bytes:
                 raise ValueError(self._too_large())
-            raw = await asyncio.to_thread(file.read_bytes)
-            text = raw.decode("utf-8-sig").replace("\r\n", "\n")
+            text, _ = await asyncio.to_thread(read_form, file)
         return self._checked(text)
 
     def _checked(self, text: str | None) -> str:
@@ -232,6 +258,23 @@ class CanvasTool(BaseTool):
             if size > MAX_DATA_BYTES:
                 raise ValueError(f"data exceeds {MAX_DATA_BYTES // 1024} KB")
         return data
+
+    def _faults(
+        self, html: str, context: ToolContext | None, no_picture: str = NO_PICTURE
+    ) -> str:
+        """What in a page will not work, to say in the result."""
+
+        def is_picture(name: str) -> bool:
+            if context is None:
+                return False
+            try:
+                return (
+                    self._file(unquote(name), context).suffix.lower() in PICTURE_FILES
+                )
+            except (OSError, ValueError):
+                return False
+
+        return page_faults(html, self.allowed_hosts, is_picture, no_picture)
 
     # -- make -----------------------------------------------------------
 
@@ -263,7 +306,7 @@ class CanvasTool(BaseTool):
         )
         shown = f"page {kept.pearl_id} version {kept.number} "
         shown += f"shown in {surface}" if looking else UNSEEN
-        shown += files_asked(html)
+        shown += self._faults(html, context)
         return await self._shown(handle, call, shown, context)
 
     async def _make_text(
@@ -293,26 +336,33 @@ class CanvasTool(BaseTool):
             return await self._make_image(call, context)
 
     async def _make_image(
-        self, call: CanvasCall, context: ToolContext | None, pearl_id: str = ""
+        self,
+        call: CanvasCall,
+        context: ToolContext | None,
+        pearl_id: str = "",
+        desk: Desk | None = None,
     ) -> ToolResult:
         """Show an image file; the same file again is the next version of its pearl.
 
         Whoever calls it for a running creature holds the lock of its pearls.
         """
-        if not call.path:
-            raise ValueError("an image needs the path of a local file")
-        file = self._file(call.path, context)
-        picture = await asyncio.to_thread(load_picture, file)
+        picture, missing = await self._picture(call, context)
+        file = picture.path
         agent = getattr(context, "agent", None)
         book = pearl_book(agent) if agent is not None else None
         store = getattr(agent, "session_store", None)
+        by = desk.by if desk is not None else ""
+        if by:
+            book, store = desk.book, desk.book.store
         url, artifact = keep_picture(store, picture)
-        resolved = str(file.resolve())
+        shown = str(file.resolve()) if call.path else file.name
         size = f"{len(picture.data) // 1024}KB, {picture.suffix}"
-        said = f"Canvas: {call.path} ({size})"
-        pearl_id = pearl_id or image_pearl_id(resolved)
+        what = f"{call.path or file.name} ({size})"
+        said = f"Canvas: {what}"
+        if not pearl_id:
+            pearl_id = image_pearl_id(shown) if call.path else new_pearl_id()
         preview = build_image_canvas_preview(
-            resolved, url, lang=picture.suffix, nbytes=len(picture.data)
+            shown, url, lang=picture.suffix, nbytes=len(picture.data)
         )
         preview["pearl_id"] = pearl_id
         if artifact:
@@ -324,51 +374,90 @@ class CanvasTool(BaseTool):
                 artifact,
                 media_type=picture.media_type,
                 size=len(picture.data),
+                change=_change_of(call, True, False) if call.edits else None,
+                by=by,
             )
             kept = await book.add(version, picture.data)
             self._saw(kept)
-            said = f"{_made(kept, context)}: {call.path} ({size})"
+            said = f"{_made(kept, context)}: {what}"
             # A layout with cards shows the picture there and not with the call.
             preview["version_id"] = version["version_id"]
+            if not call.path:
+                said += f"\nFile, for other tools: {(store.artifacts_dir / artifact).as_posix()}"
+        if missing:
+            said += f"; not found and so not shown in it: {', '.join(missing)}"
         return ToolResult(
-            output=[TextPart(text=said), _image_part(url, file.name)],
+            output=[TextPart(text=said), *await _look(picture, url)],
             exit_code=0,
-            metadata={"canvas_preview": preview},
+            # The picture of another creature's pearl shows with that creature.
+            metadata={} if by else {"canvas_preview": preview},
         )
+
+    async def _picture(
+        self, call: CanvasCall, context: ToolContext | None
+    ) -> tuple[Picture, list[str]]:
+        """The picture a call gives, and the files an SVG names that are not there."""
+        if call.path:
+            file = self._file(call.path, context)
+            picture = await asyncio.to_thread(load_picture, file)
+            if picture.suffix != "svg":
+                return picture, []
+            text = picture.data.decode("utf-8", errors="replace")
+        elif call.content is not None:
+            if not call.title:
+                raise ValueError("make needs a title")
+            file, text = None, call.content
+        else:
+            raise ValueError("an image needs the path of a file, or an SVG as content")
+
+        def read(name: str) -> str:
+            beside = file.parent / name if file is not None else None
+            there = beside is not None and beside.is_file()
+            return file_data_url(self._file(str(beside) if there else name, context))
+
+        whole, missing = await asyncio.to_thread(with_pictures, text, read)
+        if file is not None:
+            return replace(picture, data=whole.encode("utf-8")), missing
+        return drawing(call.title, whole), missing
 
     # -- edit -----------------------------------------------------------
 
     async def _edit(
-        self, call: CanvasCall, book: PearlBook, context: ToolContext
+        self, call: CanvasCall, desk: Desk, caller: PearlBook
     ) -> ToolResult:
+        book, context = desk.book, desk.context
         async with book.lock:
             newest = await book.version(call.pearl)
             if newest is None:
-                return ToolResult(error=await book.missing(call.pearl))
-            if newest.creature != book.creature:
-                return ToolResult(
-                    error=f"{newest.creature} made this pearl and changes it; send "
-                    "it a message, or make one of your own"
-                )
+                return ToolResult(error=await caller.missing(call.pearl))
             meanwhile = ""
-            if call.changes and not self._is_based_on(call, newest):
+            if call.changes and not self._is_based_on(call, newest, caller.creature):
                 carried = await self._carried(call, book, newest)
                 if carried is None:
                     self._saw(newest)
                     self._unread.discard(newest.pearl_id)
-                    return _behind(newest, call.version, book.store)
+                    return await _behind(newest, call.version, book.store)
                 call = replace(call, content=carried[0])
                 meanwhile = self._meanwhile(newest, carried[1])
-            if newest.kind == "image":
-                if call.edits is not None or call.content is not None:
-                    raise ValueError("an image changes only by the path of a new file")
-                if call.path:
-                    return await self._make_image(call, context, newest.pearl_id)
-                return ToolResult(error="an edit of an image needs a path")
+            if newest.kind == "image" and call.new_text:
+                if call.edits is not None and not newest.has_text:
+                    raise ValueError("only an SVG takes edits; give the path of a file")
+                if call.edits is not None and call.content is None:
+                    text = apply_edits(newest.text, call.edits)
+                    call = replace(call, content=text)
+                call = replace(call, title=call.title or newest.title)
+                shown = await self._make_image(call, context, newest.pearl_id, desk)
+                await desk.tell(newest)
+                return shown
+            if newest.kind == "video" and call.new_text:
+                raise ValueError("a video does not change; make a new one")
             if call.wait_for and newest.kind != "page":
                 raise ValueError("wait_for works with a page")
-            handle = self._page_handle(newest, context)
-            kept = await self._change(call, book, newest, handle, context)
+            if call.wait_for and not desk.is_there:
+                raise ValueError(f"{newest.creature} has left, so its page is not open")
+            handle = self._page_handle(newest, context) if desk.is_there else None
+            kept = await self._change(call, desk, newest, handle)
+            await desk.tell(newest)
         if kept is newest:
             said = f"{newest.kind} {newest.pearl_id} stays at version {newest.number}"
             if call.title:
@@ -376,10 +465,11 @@ class CanvasTool(BaseTool):
         else:
             said = f"{kept.kind} {kept.pearl_id} is now version {kept.number}"
             if kept.kind == "page" and kept.text != newest.text:
-                meanwhile += files_asked(kept.text)
+                no_picture, there = desk.pictures()
+                meanwhile += self._faults(kept.text, there, no_picture)
         return await self._shown(handle, call, said + meanwhile, context)
 
-    def _is_based_on(self, call: CanvasCall, newest: KeptVersion) -> bool:
+    def _is_based_on(self, call: CanvasCall, newest: KeptVersion, caller: str) -> bool:
         """Whether the creature knows the newest version it is about to change."""
         whole = call.edits is None and (call.content is not None or bool(call.path))
         if whole and newest.pearl_id in self._unread:
@@ -390,7 +480,8 @@ class CanvasTool(BaseTool):
         if seen is None:
             # Since a restart: its own version takes edits, whose texts must match.
             only_edits = call.edits is not None and not whole and call.data is None
-            return only_edits and newest.made_by == "creature"
+            made_it = (newest.by or newest.creature) == caller
+            return only_edits and newest.made_by == "creature" and made_it
         return not set(seen.ids).isdisjoint(newest.ids)
 
     async def _carried(
@@ -403,7 +494,7 @@ class CanvasTool(BaseTool):
         base = self._seen.get(newest.pearl_id)
         if call.version is not None and (base is None or base.number != call.version):
             base = await book.version(newest.pearl_id, call.version)
-        if base is None or call.edits is None or newest.kind == "image":
+        if base is None or call.edits is None or not newest.has_text:
             return None
         if call.title and base.title != newest.title:
             return None
@@ -418,7 +509,7 @@ class CanvasTool(BaseTool):
     def _meanwhile(self, newest: KeptVersion, changes: str) -> str:
         """What to tell about the version that edits of an older one were applied to."""
         said = (
-            f"; the {newest.made_by} had made version {newest.number} meanwhile and "
+            f"; {newest.who} had made version {newest.number} meanwhile and "
             "your edits are applied to that one"
         )
         if len(changes) <= MAX_SHOWN_CHANGES:
@@ -442,12 +533,12 @@ class CanvasTool(BaseTool):
     async def _change(
         self,
         call: CanvasCall,
-        book: PearlBook,
+        desk: Desk,
         newest: KeptVersion,
         handle: Any,
-        context: ToolContext,
     ) -> KeptVersion:
         """Add what ``call`` changes as a version; ``newest`` itself when it is equal."""
+        book, context = desk.book, desk.context
         text = newest.text
         if call.edits is not None and call.content is None:
             text = self._checked(apply_edits(text, call.edits))
@@ -460,6 +551,8 @@ class CanvasTool(BaseTool):
         changed = (text, data) != (newest.text, newest.data)
         if not changed and title == newest.title:
             return newest
+        if newest.kind in PICTURES:
+            return await self._rename_picture(book, newest, title, desk.by)
         artifact = keep_text(book.store, newest.kind, text)
         if handle is not None:
             spec = page_spec(text, book.store, artifact, data, self.allowed_hosts)
@@ -482,8 +575,27 @@ class CanvasTool(BaseTool):
             data,
             newest.surface,
             change,
+            desk.by,
         )
         return kept if changed else newest
+
+    async def _rename_picture(
+        self, book: PearlBook, newest: KeptVersion, title: str, by: str
+    ) -> KeptVersion:
+        """Give a picture or video another title; its content and version stay."""
+        version = new_version(
+            newest.pearl_id,
+            newest.kind,
+            title,
+            newest.artifact,
+            media_type=newest.media_type,
+            size=len(newest.content),
+            change={"kind": "renamed"},
+            by=by,
+            surface=newest.surface,
+        )
+        self._saw(await book.add(version, newest.content))
+        return newest
 
     async def _add(
         self,
@@ -496,6 +608,7 @@ class CanvasTool(BaseTool):
         data: Any = None,
         surface: str = "canvas",
         change: dict[str, Any] | None = None,
+        by: str = "",
     ) -> KeptVersion:
         content = text.encode("utf-8")
         version = new_version(
@@ -506,6 +619,7 @@ class CanvasTool(BaseTool):
             media_type=TEXT_TYPES[kind],
             size=len(content),
             change=change,
+            by=by,
             data=data,
             allowed_hosts=list(self.allowed_hosts),
             surface=surface,
@@ -525,7 +639,7 @@ class CanvasTool(BaseTool):
         if kept.number == kept.latest:
             self._saw(kept)
             self._unread.discard(kept.pearl_id)
-        return _content(kept, book.store)
+        return await _content(kept, book.store)
 
     def _saw(self, kept: KeptVersion) -> None:
         self._seen[kept.pearl_id] = kept
@@ -574,28 +688,44 @@ def _listed(rows: list[dict[str, Any]], book: PearlBook) -> str:
     return "\n".join(lines)
 
 
-def _image_part(url: str, name: str) -> ImagePart:
-    return ImagePart(url=url, detail="auto", source_type="file", source_name=name)
+async def _look(picture: Picture, url: str) -> list[ImagePart]:
+    """What a model sees of a picture; nothing of an SVG that cannot be drawn."""
+    if picture.suffix == "svg":
+        drawn = await asyncio.to_thread(draw_svg, picture.data)
+        if drawn is None:
+            return []
+        url = png_url(drawn)
+    name = picture.path.name
+    return [ImagePart(url=url, detail="auto", source_type="file", source_name=name)]
 
 
-def _content(kept: KeptVersion, store: Any, note: str = "") -> ToolResult:
+async def _content(kept: KeptVersion, store: Any, note: str = "") -> ToolResult:
     """One version as a result: what it is, then its text or picture."""
     head = f'{note}{kept.kind} {kept.pearl_id} "{kept.title}" version {kept.number}'
     if kept.number != kept.latest:
         head += f" (the newest is {kept.latest})"
-    head += f", {len(kept.content)} bytes, last changed by the {kept.made_by}"
+    head += f", {len(kept.content)} bytes, last changed by {kept.who}"
     if kept.data is not None:
         head += f"\ndata: {json.dumps(kept.data, ensure_ascii=False)}"
-    if kept.kind != "image":
-        return ToolResult(output=f"{head}\n\n{kept.text}", exit_code=0)
+    if kept.kind in PICTURES and kept.has_text:
+        head += f"\n\n{without_pictures(kept.text)}"
+    elif kept.has_text:
+        head += f"\n\n{kept.text}"
+    if kept.kind not in PICTURES:
+        return ToolResult(output=head, exit_code=0)
     path = store.artifacts_dir / kept.artifact
+    if not kept.has_text:
+        head += f"\nFile: {path.as_posix()}"
+    if kept.kind == "video":
+        return ToolResult(output=head, exit_code=0)
     url = artifact_served_url(store, kept.artifact, path)
+    picture = Picture(path, kept.content, path.suffix.lstrip(".").lower())
     return ToolResult(
-        output=[TextPart(text=head), _image_part(url, kept.title)], exit_code=0
+        output=[TextPart(text=head), *await _look(picture, url)], exit_code=0
     )
 
 
-def _behind(newest: KeptVersion, based_on: int | None, store: Any) -> ToolResult:
+async def _behind(newest: KeptVersion, based_on: int | None, store: Any) -> ToolResult:
     """The answer to an edit that does not start from the newest version."""
     known = (
         f"not version {based_on}"
@@ -603,11 +733,11 @@ def _behind(newest: KeptVersion, based_on: int | None, store: Any) -> ToolResult
         else "which you have not seen yet"
     )
     note = (
-        f"Nothing was changed: the newest is version {newest.number}, made by the "
-        f"{newest.made_by}, {known}. It is below; repeat your change on it with "
+        f"Nothing was changed: the newest is version {newest.number}, made by "
+        f"{newest.who}, {known}. It is below; repeat your change on it with "
         f"version={newest.number}.\n\n"
     )
-    result = _content(newest, store, note)
+    result = await _content(newest, store, note)
     result.exit_code = 1
     return result
 

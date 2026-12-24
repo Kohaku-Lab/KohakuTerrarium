@@ -1,7 +1,6 @@
 """The web of these tests: a transport that records each request and answers it."""
 
 import json
-import sys
 from types import SimpleNamespace
 
 import httpx
@@ -10,6 +9,7 @@ import pytest
 from kohakuterrarium.builtins.tools.web import ddgs_package
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
 from kohakuterrarium.builtins.tools.web import search as web_search
+from kohakuterrarium.builtins.tools.web.page import ways
 
 
 class Web(SimpleNamespace):
@@ -30,7 +30,7 @@ class Web(SimpleNamespace):
 
 @pytest.fixture
 def web(monkeypatch):
-    """The web without an optional package, with a DeepSeek key and no waiting."""
+    """The web without a browser and the search package, with a DeepSeek key and no waiting."""
     site = Web(requests=[], answer=lambda _request: httpx.Response(404))
     original = httpx.AsyncClient
 
@@ -50,6 +50,5 @@ def web(monkeypatch):
     monkeypatch.setattr(deepseek_web, "_pace_delay", lambda _endpoint: 0)
     monkeypatch.setattr(deepseek_web, "MAX_ATTEMPTS", 1)
     monkeypatch.setattr(ddgs_package, "DDGS", None)
-    monkeypatch.setitem(sys.modules, "crawl4ai", None)
-    monkeypatch.setitem(sys.modules, "trafilatura", None)
+    monkeypatch.setattr(ways.browser_program.PROGRAM, "uses", lambda: "")
     return site

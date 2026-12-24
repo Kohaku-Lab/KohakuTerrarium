@@ -38,6 +38,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
+from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink
@@ -206,9 +207,10 @@ async def _resume(
             await store.run(note_unanswered, store, **cut)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
+    members = [{"name": creature.name} for creature in graph_members(engine, sid)]
     meta_for(service)[sid] = {
         "kind": kind,
-        "name": name_in_meta(meta, sid),
+        "name": name_in_meta(meta, sid, creatures=members),
         "config_path": meta.get("config_path", ""),
         "pwd": meta.get("pwd", os.getcwd()),
         "created_at": _now_iso(),
@@ -218,11 +220,10 @@ async def _resume(
     # Before the row of the list, which is made of what this writes.
     _live.track(engine)
     if store is not None:
+        if restore_runs:
+            await store.run(store.touch)
         stores_for(service)[sid] = store
-        index_dir = Path(store.path).parent
-        if index_dir.name == "mirror":
-            index_dir = index_dir.parent
-        await asyncio.to_thread(_index_hooks.attach, sid, store, index_dir)
+        await asyncio.to_thread(_index_hooks.attach, sid, store)
     _summary.track(engine)
     if classes or inputs:
         await apply_run_classes(

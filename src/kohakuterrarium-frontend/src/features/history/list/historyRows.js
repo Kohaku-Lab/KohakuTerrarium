@@ -6,7 +6,13 @@
 import { notBackOf } from "@/features/cluster/away/absent"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { plainLine } from "@/features/chat/message/plainText"
-import { savedSessionLabel } from "@/features/shell/store/sessionLabels"
+import {
+  calledBy,
+  firstSaid,
+  savedSessionLabel,
+  writtenSummary,
+} from "@/features/shell/store/sessionLabels"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { dateText } from "@/platform/time/dateText"
 
 const HOST = "_host"
@@ -80,6 +86,14 @@ export function machineOf(row) {
   return node === HOST ? "" : node
 }
 
+/** Where a session is besides this computer, in words of `t`: "on X", or "also on X" for a team with a part here; "". */
+export function machineText(row, t) {
+  const node = machineOf(row)
+  if (!node) return ""
+  const here = row.parts?.some((part) => !part.node_id || part.node_id === HOST)
+  return t(here ? "lab.rail.projects.alsoOnNode" : "lab.rail.projects.onNode", { node })
+}
+
 /** The machines a `historyRow` waits for or runs without, or "" when there is none or it does not say. */
 export function awayOn({ status, node, parts }) {
   if (status !== "away" && status !== "running") return ""
@@ -104,8 +118,8 @@ function notBackIn(session) {
 
 /**
  * Display fields of one saved session. `label` is the session's name, else
- * its one-line summary, else the recipe/creature it started from
- * (`labelFrom` says which); `key` is the storage name, never shown. `chip` is the
+ * its one-line summary, else what was said first in it, else the recipe/creature it
+ * started from (`labelFrom` says which); `key` is the storage name, never shown. `chip` is the
  * recipe where neither the label nor the config says it. `line` is the summary when not already the label, else the
  * latest prompt, or what a Gem said last; `asked` is the first prompt of a session without a summary, unless the
  * label says it. All read as plain text, and `summaryText` is the summary as it
@@ -118,20 +132,20 @@ function notBackIn(session) {
 export function historyRow(session) {
   const config = baseName(session?.config_path)
   const recipe = savedSessionLabel(session)
-  const title = (session?.title || "").trim()
   const gemId = session?.kept_by?.kind === "gem" ? session.kept_by.id : ""
-  // The prompts of a Gem are the notes that wake it, not words of the user.
-  const written = !gemId || session?.summary_source !== "heuristic"
-  const summaryText = (written && session?.summary ? session.summary : "").trim()
+  const summaryText = writtenSummary(session)
+  const present = session?.creatures?.length ? session.creatures : session?.agents || []
   const summary = plainLine(summaryText)
-  const labelFrom = title ? "title" : summary ? "summary" : "recipe"
-  const label = title || summary || recipe
   const preview = extractTextPreview(session?.preview, 200)
+  const first = firstSaid(session)
+  const [from, name] = calledBy(session)
+  const labelFrom = from || "recipe"
+  const label = name || recipe
   const lastUser = (session?.last_user || "").trim()
   const lastReply = (session?.last_reply || "").trim()
   const latest = gemId ? lastReply : lastUser || preview
   const line = (labelFrom !== "summary" && summary) || plainLine(latest)
-  const asked = gemId ? "" : plainLine(preview || lastUser)
+  const asked = gemId ? "" : first || plainLine(lastUser)
   return {
     key: session.name,
     label,
@@ -146,12 +160,12 @@ export function historyRow(session) {
     chip: recipe !== label && recipe !== config ? recipe : "",
     failed: Boolean(session?.last_turn_failed),
     damage: session?.damage || "",
-    agents: session?.agents?.length || 0,
-    agentNames: session?.agents || [],
+    agents: present.length,
+    agentNames: present,
     pwd: session?.pwd || "",
     pwdName: baseName(session?.pwd),
     projectId: session?.project?.id || "",
-    projectName: session?.project?.name || "",
+    projectName: projectLabel(session?.project),
     preview,
     lastUser,
     lastReply,
@@ -171,6 +185,8 @@ export function historyRow(session) {
     lastActive: session?.last_active || "",
     createdAt: session?.created_at || "",
     hasVectorIndex: !!session?.has_vector_index,
+    // The part of the conversation with the words of a search, when nothing else here has them.
+    said: session?.said?.text || "",
   }
 }
 
@@ -181,7 +197,7 @@ export function knownBy({ label, labelFrom, line }) {
 
 /**
  * When a session was last active, for a row: the time today, "yesterday",
- * "N days ago" within a week, else the date. `t` supplies the words.
+ * "N days ago" within a week, else the date, with its year when that is another one. `t` supplies the words.
  */
 export function whenLabel(value, t, now = new Date()) {
   if (!value) return ""
@@ -192,7 +208,8 @@ export function whenLabel(value, t, now = new Date()) {
   if (days <= 0) return dateText(d, { hour: "2-digit", minute: "2-digit" })
   if (days === 1) return t("sessions.yesterday")
   if (days < 7) return t("sessions.daysAgo", { count: days })
-  return dateText(d, { month: "short", day: "numeric" })
+  const year = d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }
+  return dateText(d, { month: "short", day: "numeric", ...year })
 }
 
 /**

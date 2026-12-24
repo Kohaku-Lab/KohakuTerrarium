@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -114,6 +115,25 @@ def test_what_an_app_never_runs_is_not_shipped(tmp_path, lib):
     assert kept == [tmp_path / lib / "asyncio" / "module.py"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the Python of Windows has no links")
+def test_an_app_ships_the_interpreter_once(tmp_path):
+    """An installer stores a link as a copy of the whole file."""
+    for folder, real, links in (
+        ("bin", "python3.13", ("python", "python3")),
+        ("lib", "libpython3.13.so.1.0", ("libpython3.13.so",)),
+    ):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / real).write_text(real, encoding="utf-8")
+        for link in links:
+            (tmp_path / folder / link).symlink_to(real)
+
+    stage.prune_python(tmp_path)
+
+    assert (tmp_path / "bin" / "python3").read_text(encoding="utf-8") == "python3.13"
+    left = {path.name for path in tmp_path.rglob("*") if path.is_file()}
+    assert left == {"python3", "libpython3.13.so.1.0"}
+
+
 def test_python_writes_nothing_into_a_tree_with_its_bytecode(tmp_path):
     """A file written into the signed macOS app would break its signature."""
     module = tmp_path / "package" / "module.py"
@@ -134,6 +154,31 @@ def test_python_writes_nothing_into_a_tree_with_its_bytecode(tmp_path):
 
     assert done.stdout.strip() == "42"
     assert {path: path.read_bytes() for path in tmp_path.rglob("*.*")} == before
+
+
+def test_the_python_of_windows_gets_the_cpp_libraries_and_only_the_pinned_ones(
+    tmp_path,
+):
+    """Without them PDFs cannot be read on a Windows that has never had them."""
+    wheel = io.BytesIO()
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name in ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll"):
+            archive.writestr(f"x.data/data/Scripts/{name}", b"new")
+    digest = hashlib.sha256(wheel.getvalue()).hexdigest()
+    pin = {"cpp_runtime": {"win-x64": {"url": "u", "sha256": digest}}}
+    (tmp_path / "vcruntime140.dll").write_bytes(b"its own")
+
+    def add(platform, data):
+        return stage.add_cpp_runtime(pin, platform, tmp_path, lambda _url: data)
+
+    assert add("linux-x64", b"") == []
+    with pytest.raises(ValueError):
+        add("win-x64", b"another file")
+    assert {path.name for path in add("win-x64", wheel.getvalue())} == {
+        "msvcp140.dll",
+        "msvcp140_1.dll",
+    }
+    assert (tmp_path / "vcruntime140.dll").read_bytes() == b"its own"
 
 
 def test_the_bootstrap_is_the_launcher_and_imports_nothing_else_of_kt(tmp_path):
@@ -164,7 +209,12 @@ def test_only_release_archives_are_shipped_and_at_least_one(tmp_path):
     (source / "notes.txt").touch()
     target = tmp_path / "stage" / "bundled-release"
 
-    assert [path.name for path in stage.stage_release(source, target)] == [archive]
+    assert [path.name for path in stage.stage_release(source, target, "3.13")] == [
+        archive
+    ]
     assert [path.name for path in target.iterdir()] == [archive]
     with pytest.raises(FileNotFoundError):
-        stage.stage_release(tmp_path / "nothing", target)
+        stage.stage_release(tmp_path / "nothing", target, "3.13")
+    # A release for another Python than the one the app brings would not start.
+    with pytest.raises(FileNotFoundError):
+        stage.stage_release(source, tmp_path / "other", "3.14")

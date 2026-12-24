@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 _LOCK_SECONDS = 5
@@ -24,7 +25,8 @@ class SharedFile:
     def news(self) -> dict[str, Any] | None:
         """The content if it is new, empty without a file; None when it is the same.
 
-        Raises ``ValueError`` once for a file that makes no sense.
+        Raises ``ValueError`` once for a file that makes no sense, and ``OSError``
+        as long as it cannot be opened.
         """
         try:
             stat = self._path.stat()
@@ -34,10 +36,14 @@ class SharedFile:
             stamp = None
         if self._was_read and stamp == self._stamp:
             return None
+        text = None
+        if stamp is not None:
+            with open_to_read(self._path, encoding="utf-8") as file:
+                text = file.read()
         self._was_read, self._stamp = True, stamp
-        if stamp is None:
+        if text is None:
             return {}
-        content = json.loads(self._path.read_text(encoding="utf-8"))
+        content = json.loads(text)
         if not isinstance(content, dict):
             raise ValueError("not an object")
         return content

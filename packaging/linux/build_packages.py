@@ -7,8 +7,9 @@
 
 Both hold their Python, the launcher and the release unpacked and compiled, and
 ``installed-by.json``, which makes the launcher run exactly this release and leave updates
-to the package manager (``launcher/package_install.py``). They have no install scripts, so
-nothing outside their own files is touched, least of all ``~/.kohakuterrarium``.
+to the package manager (``launcher/package_install.py``). Their one script, ``before-removal.sh``,
+ends the server in the background when the package is removed; no file outside their own is
+touched, least of all in ``~/.kohakuterrarium``.
 
 Usage, on Linux with dpkg-deb and rpmbuild, on the processor the packages are for::
 
@@ -30,7 +31,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+TAURI_CONF = REPO_ROOT / "packaging/desktop/src-tauri/tauri.conf.json"
 MARK = "installed-by.json"
+BEFORE_REMOVAL = Path(__file__).with_name("before-removal.sh")
 HOMEPAGE = "https://terrarium.kohaku-lab.org"
 MAINTAINER = "Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>"
 GLIBC = "2.28"  # GLIBC_FLOOR in scripts/build_release_tree.py
@@ -64,8 +67,8 @@ KT = Package(
         "Build and run teams of AI agents: kt-ui opens the terminal interface, "
         "kt serve the web interface, and kt runs and manages creatures."
     ),
-    deb_depends=(f"libc6 (>= {GLIBC})",),
-    rpm_requires=(f"glibc >= {GLIBC}",),
+    deb_depends=(f"libc6 (>= {GLIBC})", "ca-certificates"),
+    rpm_requires=(f"glibc >= {GLIBC}", "ca-certificates"),
 )
 DESKTOP = Package(
     name="kohakuterrarium",
@@ -76,12 +79,14 @@ DESKTOP = Package(
     description="Build and run teams of AI agents in a desktop app.",
     deb_depends=(
         f"libc6 (>= {GLIBC})",
+        "ca-certificates",
         "libayatana-appindicator3-1",
         "libwebkit2gtk-4.1-0",
         "libgtk-3-0t64 | libgtk-3-0",
     ),
     rpm_requires=(
         f"glibc >= {GLIBC}",
+        "ca-certificates",
         "libayatana-appindicator3.so.1()(64bit)",
         "libgtk-3.so.0()(64bit)",
         "libwebkit2gtk-4.1.so.0()(64bit)",
@@ -120,16 +125,39 @@ def fill_kt(root: Path, home: Path, runtime: Path) -> None:
     run("tar", "-xzf", runtime, "-C", home, "--strip-components=1")
 
 
+def session_type() -> str:
+    """What tells a Linux desktop which files are sessions, so that they open in the app."""
+    kind = json.loads(TAURI_CONF.read_text())["bundle"]["fileAssociations"][0]
+    globs = "".join(f'    <glob pattern="*.{end}"/>\n' for end in kind["ext"])
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n'
+        f'  <mime-type type="{kind["mimeType"]}">\n'
+        f'    <comment>{kind["description"]}</comment>\n'
+        '    <sub-class-of type="application/vnd.sqlite3"/>\n'
+        f'    <icon name="{DESKTOP.name}"/>\n'
+        f"{globs}"
+        "  </mime-type>\n"
+        "</mime-info>\n"
+    )
+
+
 def fill_desktop(root: Path, home: Path, desktop_deb: Path) -> None:
-    """What Tauri packed, without the packed release."""
+    """What Tauri packed, without the packed release, and the type of the session files."""
     run("dpkg-deb", "-x", desktop_deb, root)
     shutil.rmtree(home / "bundled-release")
+    types = root / "usr/share/mime/packages" / f"{DESKTOP.name}.xml"
+    types.parent.mkdir(parents=True)
+    types.write_text(session_type())
 
 
 def add_release(package: Package, home: Path, tree: Path) -> None:
     release = home / "release"
     release.mkdir()
     run("tar", "-xf", tree, "-C", release)
+    python = json.loads((release / "manifest.json").read_text())["py_abi"]
+    if not (home / f"python/lib/python3.{python.removeprefix('cp3')}").exists():
+        raise SystemExit(f"{tree.name} is for another Python than the runtime's")
     for folder in (home / "python" / "lib", home / "bootstrap", release):
         # checked by nobody at run time: the package manager guards the files, and a
         # source that Python 2 or a template wrote may fail to compile
@@ -174,6 +202,11 @@ def tidy(root: Path) -> None:
         path.chmod(0o755 if runs else 0o644)
 
 
+def before_removal(package: Package) -> str:
+    """The script that dpkg and rpm run before they delete the files of ``package``."""
+    return BEFORE_REMOVAL.read_text(encoding="utf-8").replace("@HOME@", package.home)
+
+
 def files_of(root: Path) -> list[Path]:
     return [path for path in root.rglob("*") if path.is_file() or path.is_symlink()]
 
@@ -211,6 +244,8 @@ def build_deb(package: Package, root: Path, version: str, arch: str, out: Path) 
             for path in files
         )
     )
+    (control / "prerm").write_text(before_removal(package))
+    (control / "prerm").chmod(0o755)
     target = out / package.deb_file.format(version=version, arch=DEB_ARCH[arch])
     run("dpkg-deb", "--root-owner-group", "-Zxz", "--build", root, target)
     shutil.rmtree(control)
@@ -235,6 +270,8 @@ AutoReqProv: no
 {description}
 %install
 cp -a {root}/. %{{buildroot}}/
+%preun
+{before_removal}
 %files
 %defattr(-,root,root,-)
 {files}
@@ -259,6 +296,7 @@ def build_rpm(package: Package, root: Path, version: str, arch: str, out: Path) 
         homepage=HOMEPAGE,
         relations="\n".join(relations),
         root=root,
+        before_removal=before_removal(package).replace("%", "%%"),
         files="\n".join(
             [f"/usr/lib/{package.home}"]
             + [f'"/{path.relative_to(root)}"' for path in outside]

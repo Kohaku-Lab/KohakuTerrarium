@@ -114,13 +114,9 @@ async def test_images_come_from_the_folder_of_the_agents_session(tmp_path, monke
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (
-            {"referenced_image_paths": ["a.png"], "num_last_images_to_include": 1},
-            "only one of",
-        ),
         ({"num_last_images_to_include": 6}, "from 1 to 5"),
         ({"num_last_images_to_include": 3}, "holds only 1 image(s) (3 requested)"),
-        ({"referenced_image_paths": ["a.png"] * 6}, "at most 5"),
+        ({"referenced_image_paths": [f"i_{n:016x}" for n in range(6)]}, "at most 5"),
         ({"referenced_image_paths": ["missing.png"]}, "not found"),
         ({"referenced_image_paths": ["words.png"]}, "not a readable image"),
         ({"gif": {}}, "not enabled"),
@@ -210,8 +206,6 @@ async def test_a_picture_is_kept_and_its_edit_is_the_next_version(tmp_path):
         made = result.metadata["artifacts"][0]["relative_path"]
         assert pearl["versions"][0]["artifact"] == made
         assert pearl["title"] == "a fox"
-        # The scripted client answers with a picture that is no readable image,
-        # so the local file that is edited is a picture of the same pearl.
         local = _png(tmp_path / "fox.png")
         context = ToolContext(
             agent_name="a", session=None, working_dir=tmp_path, agent=agent
@@ -222,8 +216,18 @@ async def test_a_picture_is_kept_and_its_edit_is_the_next_version(tmp_path):
         ).success
         _, pearls = await call(referenced_image_paths=[str(local)])
         assert [len(p["versions"]) for p in pearls] == [3]
+        # The logo is put on a version, which it takes by its id.
         client.picture = "data:image/png;base64,iVBORw0KGgoB"
-        _, pearls = await call(referenced_image_paths=[str(local), str(local)])
-        assert [len(p["versions"]) for p in pearls] == [3, 1], "made of two"
+        second = f"{pearl['pearl_id']}@2"
+        logo = _png(tmp_path / "logo.png", (4, 4))
+        told, pearls = await call(
+            pearl=second, referenced_image_paths=[str(logo)], title="Fox with logo"
+        )
+        assert [len(p["versions"]) for p in pearls] == [4]
+        assert len(client.calls[-1][1]) == 2
+        assert "version 4" in str(told.output[0].text)
+        _, pearls = await call(referenced_image_paths=[second], title="Hare")
+        assert [p["title"] for p in pearls] == ["Fox with logo", "Hare"]
+        assert pearls[-1]["versions"][0]["artifact"].endswith("/Hare.png")
     finally:
         store.close()

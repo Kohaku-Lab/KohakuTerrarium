@@ -3,6 +3,7 @@ export function waitingText(job, t) {
   const { id, name, about, window } = job?.waitingFor || {}
   if (id === "user")
     return t(window ? "chat.call.waitingUserWindow" : "chat.call.waitingUser", { name: window })
-  const other = [name, about].filter(Boolean).join(" · ")
+  // A job is called `tool[id]`; the id is only needed where nothing says what it does.
+  const other = [about ? name?.replace(/\[\w+\]$/, "") : name, about].filter(Boolean).join(" · ")
   return other && t("chat.call.waitingFor", { name: other })
 }

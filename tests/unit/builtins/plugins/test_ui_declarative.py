@@ -1,4 +1,4 @@
-"""What the inline UI teaches a model, and what it says when a block failed."""
+"""What the inline UI teaches a model, and what it says of a block that lost something."""
 
 import re
 from contextlib import closing
@@ -7,12 +7,13 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.builtins.kt_ui.components import COMPONENTS
-from kohakuterrarium.builtins.kt_ui.markup import check_block, split_message
+from kohakuterrarium.builtins.kt_ui.markup import read_block, split_message
+from kohakuterrarium.builtins.kt_ui.spec import validate_spec
 from kohakuterrarium.builtins.plugins.ui_declarative import plugin as plugin_module
 from kohakuterrarium.builtins.plugins.ui_declarative.plugin import (
     UiDeclarativePlugin,
-    block_failures,
-    failure_note,
+    block_losses,
+    loss_note,
 )
 from kohakuterrarium.builtins.plugins.ui_declarative.reference import (
     EXAMPLES,
@@ -26,8 +27,7 @@ from kohakuterrarium.session.store import SessionStore
 from tests.unit.test_tool_doc_shape import DISCOURAGING
 
 GOOD = '<ui><state n={1}/><stat label="N">{n}</stat></ui>'
-BAD = '<ui><stat label="N"/></ui>'
-LONG_LIST = ", ".join(f'{{title: "{n}", detail: "{"x" * 200}"}}' for n in range(12))
+BAD = '<ui><tree/><stat label="N" value="1"/></ui>'
 
 
 def _taught(renderers, *, info=False, tool_format="native"):
@@ -48,6 +48,13 @@ def _taught(renderers, *, info=False, tool_format="native"):
 
 def _described(text):
     return set(re.findall(r"^- `(\w+)`", text, re.M))
+
+
+def _drawn(source):
+    """The root of a block written as the documentation says: nothing of it is lost."""
+    reading = read_block(source)
+    assert reading.lost == []
+    return validate_spec(reading.spec).spec["root"]
 
 
 def _types(node):
@@ -85,7 +92,7 @@ def test_the_section_leads_with_its_uses_and_shows_a_block_that_works():
     button = next(line for line in section.splitlines() if "- `button`" in line)
     assert "send:" in button and "message:" not in button and "data:" not in button
     (block,) = [s for s in split_message(section) if s["kind"] == "ui"]
-    assert block["closed"] and check_block(block["source"])
+    assert block["closed"] and _drawn(block["source"])
 
 
 def test_every_component_has_its_page_and_every_example_works():
@@ -96,99 +103,44 @@ def test_every_component_has_its_page_and_every_example_works():
         doc, _, example = plugin.doc_topic(name, None).partition("Example:\n")
         assert name in _described(doc)
         assert bool(example) is (name in EXAMPLES)
-        assert not example or name in _types(check_block(example).spec["root"])
+        assert not example or name in _types(_drawn(example))
     assert plugin.doc_topic("nope", None) is None
 
 
 @pytest.mark.parametrize(
-    ("source", "reason", "taught"),
+    ("text", "blocks", "says"),
     [
-        (
-            '<ui><compare><item title="A"/></compare></ui>',
-            "<compare> takes no children; set items={[…]} as attributes",
-            {"compare"},
-        ),
-        (
-            '<ui title="E"><accordion items={[{title:"One",content:"1"}]}/></ui>',
-            "root.items: unknown prop for accordion",
-            {"accordion"},
-        ),
-        ("<ui><accordion/></ui>", "root.title: is required", {"accordion"}),
-        (
-            '<ui><card title="S"><text>U</text><accordion><text>D</text></accordion>'
-            "</card></ui>",
-            "root.children[1].title: is required",
-            {"accordion"},
-        ),
-        (
-            "<ui><each items={[1]}><accordion><text>{item}</text></accordion></each>"
-            "</ui>",
-            "root.child.title: is required",
-            {"accordion"},
-        ),
-        # Tags in text and in data are none.
-        (
-            "<ui><code><chart>no component</chart></code><accordion/></ui>",
-            "root.children[1].title",
-            {"accordion"},
-        ),
-        (
-            '<ui><table columns={[{key: "n", format: "<chart>", type: "accordion"}]} '
-            "rows={[]}/></ui>",
-            "root.columns",
-            {"table"},
-        ),
-        ('<ui layout="<accordion>"><text>Valid</text></ui>', "layout: must be", set()),
-        # The one that sets the rule is explained, not the one that breaks it.
-        ("<ui><each items={[1]}/></ui>", "root.child: is required", {"each"}),
-        (
-            '<ui><tabs><accordion title="F"><text>F</text></accordion></tabs></ui>',
-            "root.children[0]: tabs may only contain 'tab' nodes",
-            {"tabs"},
-        ),
-        (
-            '<ui root={{type:"card", "children[0].title":"x", '
-            'children:[{type:"text",value:"valid"}]}}/>',
-            "root.children[0].title: unknown prop for card",
-            {"card"},
-        ),
-        *[
-            (
-                f"<ui><card><text type={{{value}}}/></card></ui>",
-                "root.children[0].type: unknown component",
-                set(),
-            )
-            for value in ("[]", "{name: 'accordion'}", "'<accordion>'")
-        ],
-        # At most three, each once.
-        (
-            "<ui><accordion/><accordion/><steps/><tree/><quiz/></ui>",
-            "",
-            {"accordion", "steps", "tree"},
-        ),
-        # A long reason is cut and keeps its cause.
-        (f'<ui><accordion {"x" * 350}="bad"/></ui>', "…", {"accordion"}),
-        (
-            f"<ui><timeline items={{[{LONG_LIST}]}}/></ui>",
-            "in <timeline items>: expression longer than 2048 chars",
-            {"timeline"},
-        ),
+        (f"a\n{GOOD}\nb\n{BAD}\n{GOOD}", [2], "says nothing that can be drawn"),
+        ("<ui>\n<card><text>a</text></card>\n\nWords.", [1], "no </ui>"),
+        ("<ui><state a={1}/><text>{b}</text></ui>", [1], "unknown name 'b'"),
+        ('<ui><quiz options={["a"]} answer="b">Q</quiz></ui>', [1], "options"),
+        ("no blocks", [], ""),
+        # repaired without a loss
+        ('<ui><table columns="a, b" rows=\'[["1", "2"],]\'/></ui>', [], ""),
+        ('<ui><p class="x">a</p><blink>b</blink><card><text>c</ui>', [], ""),
     ],
 )
-def test_the_note_on_a_failed_block(source, reason, taught):
-    ((number, said),) = block_failures(source)
-    assert number == 1 and reason in said and len(said) <= 300
-    note = failure_note([(number, said)])
-    assert _described(note) == taught
-    assert ("How to write them" in note) is bool(taught)
+def test_only_what_the_user_did_not_get_is_told(text, blocks, says):
+    losses = block_losses(text)
+    assert [number for number, _ in losses] == blocks
+    assert all(says in reason for _, reason in losses)
+
+
+def test_the_note_teaches_the_components_it_names():
+    note = loss_note(block_losses(BAD))
+    assert _described(note) == {"tree"}, "only the component that was lost"
     # The example it gives works.
-    for example in re.findall(r"  e\.g\. (.*)", note):
-        assert check_block(f"<ui>{example}</ui>")
+    (example,) = re.findall(r"  e\.g\. (.*)", note)
+    assert "tree" in _types(_drawn(f"<ui>{example}</ui>"))
+    many = loss_note([(1, f"<{n}>: x") for n in ("tree", "table", "steps", "quiz")])
+    assert len(_described(many)) == 3
+    assert "How to write them" not in loss_note([(1, "it has no </ui>")])
 
 
-def test_blocks_are_numbered_over_the_whole_reply():
-    text = f"a\n{GOOD}\nb\n{BAD}\n{GOOD}"
-    assert [number for number, _ in block_failures(text)] == [2]
+def test_one_reply_costs_a_bounded_note():
+    """A reply of nothing but mistakes must not fill the next request."""
+    source = "".join(f"<tree {'x' * 350}{i}='a'/>" for i in range(40))
+    assert len(loss_note(block_losses(f"<ui>{source}</ui>"))) < 2500
 
 
 def _reply(content, *after):
@@ -208,7 +160,7 @@ NEXT = {"role": "user", "content": "and?"}
         _reply(None, NEXT),
     ],
 )
-async def test_nothing_is_said_without_a_failure_or_a_next_message(messages):
+async def test_nothing_is_said_without_a_loss_or_a_next_message(messages):
     assert await UiDeclarativePlugin().pre_llm_call(messages) is None
 
 
@@ -221,14 +173,14 @@ async def test_nothing_is_said_without_a_failure_or_a_next_message(messages):
         (BAD, {"role": "user"}),
     ],
 )
-async def test_the_next_request_says_once_what_failed(said, last):
+async def test_the_next_request_says_once_what_was_lost(said, last):
     plugin, before = UiDeclarativePlugin(), dict(last)
     out = await plugin.pre_llm_call(_reply(said, last))
     content = out[-1]["content"]
     if isinstance(content, list):
         assert content[0]["text"] == "done"
         content = content[-1]["text"]
-    assert content.endswith(failure_note(block_failures(BAD)))
+    assert content.endswith(loss_note(block_losses(BAD)))
     assert last == before, "the conversation itself stays as it was"
     assert await plugin.pre_llm_call(_reply(said, last)) is None
 

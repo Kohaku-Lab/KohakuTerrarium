@@ -7,15 +7,19 @@ from typing import Any
 from kohakuterrarium.builtins.tools.network import policy_of
 from kohakuterrarium.builtins.tools.web.deepseek import (
     DEEPSEEK_HOST,
+    NAME,
+    PROVIDER,
     DeepSeekWebClient,
     DeepSeekWebError,
     DeepSeekWebTransientError,
     boolean_argument,
     integer_argument,
+    no_key,
     render_search,
+    said_no,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY, unusable
+from kohakuterrarium.builtins.tools.web.missing import unusable
 from kohakuterrarium.builtins.tools.web.search_deepseek_response import (
     _deepseek_has_partial_output,
     _deepseek_incomplete_reason,
@@ -40,14 +44,15 @@ from kohakuterrarium.builtins.tools.web.search_types import (
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.llm.codex.image.budget import CODEX_HOST
 from kohakuterrarium.llm.codex.web_search import (
+    CODEX_SEARCH_ALIASES,
     CODEX_SEARCH_MODELS,
     DEFAULT_CODEX_SEARCH_MODEL,
     CodexSearchOperationalError,
     CodexSearchUnavailable,
     CodexSubscriptionSearchBackend,
 )
+from kohakuterrarium.llm.recovery.service import service_refusal, told_of
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
@@ -73,6 +78,13 @@ def _has_ddg() -> bool:
     return ddgs_package.DDGS is not None
 
 
+_SAID_CHARS = 200
+_NOT_SEARCHED = (
+    "Nothing was searched, so this says nothing about what the web has. Try again "
+    "later, or read an address you know with web_fetch."
+)
+
+
 class DuckDuckGoSearchBackend:
     """Use the optional DDGS package, then the HTTP endpoint as fallback."""
 
@@ -92,10 +104,12 @@ class DuckDuckGoSearchBackend:
             try:
                 results = await _search_httpx_ddg(query, max_results, region)
             except Exception as exc:
-                detail = ddgs_error or exc
-                raise SearchBackendOperationalError(
-                    f"DuckDuckGo search failed: {detail}"
-                ) from exc
+                refusal = service_refusal(exc, "DuckDuckGo")
+                said = str(ddgs_error or exc).partition("\n")[0][:_SAID_CHARS]
+                why = (
+                    refusal.plain() if refusal else f"DuckDuckGo search failed: {said}"
+                )
+                raise SearchBackendOperationalError(f"{why}\n{_NOT_SEARCHED}") from exc
         if not results:
             return SearchResponse(
                 output="No results found.", metadata={"backend": "duckduckgo"}
@@ -128,7 +142,7 @@ class DeepSeekSearchBackend:
             )
         key = get_api_key("deepseek")
         if not key:
-            raise SearchBackendUnavailable(str(DEEPSEEK_KEY))
+            raise SearchBackendUnavailable(no_key())
         preference = f" Prefer results relevant to region {region}." if region else ""
         prompt = (
             f"Search the web for: {query}.{preference} "
@@ -147,23 +161,13 @@ class DeepSeekSearchBackend:
                     DEEPSEEK_RESPONSES_URL, headers=headers, json=payload
                 )
         except (httpx.TimeoutException, httpx.TransportError) as exc:
-            raise SearchBackendOperationalError(
-                "DeepSeek search is temporarily unavailable"
-            ) from exc
+            told = told_of(service_refusal(exc, NAME, PROVIDER), exc)
+            raise SearchBackendOperationalError(told) from exc
 
         if response.status_code in {408, 429} or response.status_code >= 500:
-            raise SearchBackendOperationalError(
-                f"DeepSeek search failed with HTTP {response.status_code}"
-            )
-        if response.status_code in {401, 403}:
-            raise SearchBackendUnavailable(
-                "DeepSeek authentication failed. Update the key with: "
-                + to_run(DEEPSEEK_KEY.command)
-            )
+            raise SearchBackendOperationalError(said_no(response.status_code))
         if response.status_code >= 400:
-            raise SearchBackendUnavailable(
-                f"DeepSeek search request failed with HTTP {response.status_code}"
-            )
+            raise SearchBackendUnavailable(said_no(response.status_code))
         try:
             data = response.json()
         except ValueError as exc:
@@ -259,6 +263,7 @@ class WebSearchTool(BaseTool):
             "codex_model": {
                 "type": "enum",
                 "values": list(CODEX_SEARCH_MODELS),
+                "aliases": CODEX_SEARCH_ALIASES,
                 "default": DEFAULT_CODEX_SEARCH_MODEL,
                 "doc": "Codex subscription model used for standalone web search.",
             },
@@ -292,6 +297,7 @@ class WebSearchTool(BaseTool):
     def refresh_runtime_options(self, options: dict[str, Any]) -> None:
         self.backend = str(options.get("backend", "duckduckgo"))
         self.codex_model = str(options.get("codex_model", DEFAULT_CODEX_SEARCH_MODEL))
+        self.codex_model = CODEX_SEARCH_ALIASES.get(self.codex_model, self.codex_model)
         self.deepseek_model = str(options.get("deepseek_model", DEFAULT_DEEPSEEK_MODEL))
         self.deepseek_model = DEEPSEEK_MODEL_ALIASES.get(
             self.deepseek_model, self.deepseek_model
@@ -430,7 +436,7 @@ class WebSearchTool(BaseTool):
                 query, max_results, region
             )
         except SearchBackendError as fallback_exc:
-            return ToolResult(error=str(fallback_exc))
+            return ToolResult(error=f"{error}\nThe fallback: {fallback_exc}")
         response.metadata["fallback_from"] = selected
         response.metadata["fallback_reason"] = str(error)
         return response

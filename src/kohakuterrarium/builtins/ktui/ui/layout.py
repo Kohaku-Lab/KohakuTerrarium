@@ -2,13 +2,21 @@
 
 from typing import Any
 
-from kohakutui.ui import Button, Cell, Columns, Divider, Stack, Tabs, Text
+from kohakutui.ui import Button, Cell, Columns, Divider, Frame, Stack, Tabs, Text
 
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate
 from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT
+from kohakuterrarium.builtins.ktui.ui.links import ICONS
 from kohakuterrarium.builtins.ktui.ui.mount import REPEATED, mount, mount_children
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
-from kohakuterrarium.builtins.ktui.ui.values import day, flag, number, rich, text
+from kohakuterrarium.builtins.ktui.ui.values import (
+    day,
+    flag,
+    number,
+    rich,
+    text,
+    tone_of,
+)
 from kohakuterrarium.builtins.ktui.words import say
 
 MAX_EACH = 50
@@ -37,8 +45,11 @@ def _grid(parent: Slot, node: dict, scope: dict) -> None:
 
 
 def _card(parent: Slot, node: dict, scope: dict) -> None:
-    box = parent.add(Stack(gap=0))
+    tone = tone_of(node)
+    box = parent.add(Frame(bar=True, tone=tone) if tone else Stack(gap=0))
     title = [*rich(text(node.get("title"), scope), bold=True)]
+    if glyph := ICONS.get(node.get("icon", "")):
+        title.insert(0, {"text": f"{glyph} ", "tone": tone or "muted"})
     subtitle = text(node.get("subtitle"), scope)
     if subtitle:
         title.append({"text": f"   {subtitle}", "tone": "muted"})

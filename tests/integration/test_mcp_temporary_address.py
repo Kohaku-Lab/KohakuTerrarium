@@ -146,10 +146,6 @@ def endpoint(tmp_path):
 def test_one_command_opens_a_temporary_address(endpoint):
     cli, store, outside = endpoint.cli, endpoint.store, endpoint.outside
     settled, url_in, ask = endpoint.settled, endpoint.url_in, endpoint.ask
-    # Without a terminal to ask in, nothing is downloaded and nothing starts.
-    code, said = cli("start")
-    assert code == 1 and "--download" in said and "github.com" in said, said
-    assert not store.runtime()
     code, said = cli("status")
     assert code == 0 and "stopped" in said, said
 

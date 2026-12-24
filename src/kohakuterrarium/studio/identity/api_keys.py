@@ -13,7 +13,10 @@ from kohakuterrarium.llm.profiles.api_keys import (
     list_api_keys,
 )
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
-from kohakuterrarium.llm.profiles.backends import is_builtin_backend
+from kohakuterrarium.llm.profiles.backends import (
+    check_profiles_readable,
+    is_builtin_backend,
+)
 from kohakuterrarium.llm.profiles.resolve import (
     PROVIDER_KEY_MAP,
     _is_available,
@@ -114,6 +117,7 @@ def set_key(provider: str, key: str) -> None:
     """Persist an API key, rejecting missing values or unknown providers."""
     if not provider or not key:
         raise ValueError("Provider and key are required")
+    check_profiles_readable()
     if provider not in _provider_credentials():
         raise LookupError(f"Provider not found: {provider}")
     save_api_key(provider, key)
@@ -122,6 +126,7 @@ def set_key(provider: str, key: str) -> None:
 
 def remove_key(provider: str) -> None:
     """Delete a provider's stored key, rejecting unknown providers."""
+    check_profiles_readable()
     if provider not in _provider_credentials():
         raise LookupError(f"Provider not found: {provider}")
     save_api_key(provider, "")

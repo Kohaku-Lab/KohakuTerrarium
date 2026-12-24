@@ -6,8 +6,6 @@ frontend contract even though their implementation lives under
 in this package.
 """
 
-from fastapi import APIRouter
-
 from kohakuterrarium.api.routes.catalog import builtins as catalog_builtins
 from kohakuterrarium.api.routes.catalog.creatures import creatures as catalog_creatures
 from kohakuterrarium.api.routes.catalog import manifest as catalog_manifest
@@ -18,17 +16,18 @@ from kohakuterrarium.api.routes.catalog import starters as catalog_starters
 from kohakuterrarium.api.routes.catalog import templates as catalog_templates
 from kohakuterrarium.api.routes.catalog import validate as catalog_validate
 from kohakuterrarium.api.routes.catalog import workspace as catalog_workspace
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.studio.routes import meta, packages
 
 
-def build_studio_router() -> APIRouter:
+def build_studio_router() -> Router:
     """Build the Studio router with relative prefixes for external mounting.
 
     The caller must mount the composite at ``/api/studio``. Keeping that prefix
     outside this router allows sub-routers with empty index paths to remain valid
     under FastAPI's inclusion rules.
     """
-    r = APIRouter()
+    r = Router()
     r.include_router(meta.router, prefix="/meta", tags=["studio.meta"])
     r.include_router(
         catalog_workspace.router,

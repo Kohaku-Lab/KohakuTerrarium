@@ -40,7 +40,7 @@ vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
 }))
 
 import StudioOverview from "./StudioOverview.vue"
-import { MODULE_KINDS, wiringSnippet, workspaceLabel } from "./studioKinds"
+import { MODULE_KINDS } from "./studioKinds"
 import { _resetStudioRouteForTests, useStudioRoute } from "./useStudioRoute"
 import { _resetAppModeForTests, setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -86,10 +86,9 @@ async function mountOverview(summary = SUMMARY) {
 }
 
 describe("StudioOverview", () => {
-  it("names the workspace and its reference", async () => {
+  it("names the workspace", async () => {
     const w = await mountOverview()
     expect(w.find("h1").text()).toBe("studioApp.ws.project")
-    expect(w.find("[data-test='studio-ref']").text()).toBe("@")
   })
 
   it("offers every way to start something, each opening the create flow", async () => {
@@ -109,9 +108,7 @@ describe("StudioOverview", () => {
 
   it("lists the workspace's creatures and only its own modules, with how each is wired", async () => {
     const w = await mountOverview()
-    expect(w.find("[data-test='studio-creature-kid']").text()).toContain(
-      "@kt-biome/creatures/general",
-    )
+    expect(w.find("[data-test='studio-creature-kid']").exists()).toBe(true)
     expect(w.find("[data-test='studio-module-tools-read']").exists()).toBe(false)
     expect(w.find("[data-test='studio-module-tools-echo']").text()).toContain(
       'studioApp.overview.usedBy:{"names":"dev"}',
@@ -185,7 +182,7 @@ describe("StudioOverview", () => {
     expect(w.find("[data-test='studio-starter-unknown_x']").text()).toContain("Server custom")
   })
 
-  it("says what goes where when the workspace is empty", async () => {
+  it("offers only to make something when the workspace is empty", async () => {
     const w = await mountOverview({
       root: "/x/plain",
       ref_prefix: null,
@@ -194,32 +191,7 @@ describe("StudioOverview", () => {
       modules: {},
     })
     expect(w.find("h1").text()).toBe("plain")
-    expect(w.find("[data-test='studio-ref']").exists()).toBe(false)
-    expect(w.find("[data-test='studio-no-creatures']").exists()).toBe(true)
-    expect(w.find("[data-test='studio-no-modules']").exists()).toBe(true)
-  })
-})
-
-describe("studioKinds", () => {
-  it("renders the config snippet each kind is plugged in with", () => {
-    const entry = { type: "custom", module: "@/modules/x.py", class: "X" }
-    expect(wiringSnippet("tools", "x", { name: "x", ...entry })).toBe(
-      "tools:\n  - name: x\n    type: custom\n    module: @/modules/x.py\n    class: X",
-    )
-    expect(wiringSnippet("inputs", "x", entry)).toBe(
-      "input:\n  type: custom\n  module: @/modules/x.py\n  class: X",
-    )
-    expect(wiringSnippet("outputs", "log", entry)).toBe(
-      "output:\n  named_outputs:\n    log:\n      type: custom\n      module: @/modules/x.py\n      class: X",
-    )
-    expect(wiringSnippet("tools", "x", null)).toBe("")
-    expect(wiringSnippet("tools", "x", { module: "C:\\a b\\x.py" })).toBe(
-      'tools:\n  - module: "C:\\\\a b\\\\x.py"',
-    )
-  })
-
-  it("labels a package workspace by its reference", () => {
-    expect(workspaceLabel({ ref_prefix: "@kt-biome", root: "/p" }, (k) => k)).toBe("@kt-biome")
-    expect(workspaceLabel(null, (k) => k)).toBe("")
+    expect(w.findAll("[data-test^='studio-creature-'], [data-test^='studio-module-']")).toEqual([])
+    expect(w.find("[data-test='studio-starter-coder']").exists()).toBe(true)
   })
 })

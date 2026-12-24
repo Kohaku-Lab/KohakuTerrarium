@@ -13,11 +13,12 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.versioned import lasting_path, version_in_name
 
 _FIRST_WITH_DASH = 4
-_VERSION_RE = re.compile(r"(?:(?<=\.kohakutr)|(?<=\.kt))[.-]v([0-9]+)\Z", re.IGNORECASE)
 _FILE = r"\.(?:kohakutr|kt)(?:[.-]v[0-9]+)?"
 _FILE_RE = re.compile(_FILE + r"\Z")
+_FAMILY_RE = re.compile(rf"(.+?{_FILE})(?=\Z|[.-])", re.IGNORECASE)
 _DATABASE_RE = re.compile(
     _FILE + r"(?:\.drives)?(?:-(?:wal|shm|journal))?\Z", re.IGNORECASE
 )
@@ -30,6 +31,12 @@ def is_session_file_name(name: str) -> bool:
     session files, whether or not the session file is versioned.
     """
     return _FILE_RE.search(name) is not None
+
+
+def session_file_of(name: str) -> str | None:
+    """The session file that the file ``name`` is, or lies beside; None for another one."""
+    match = _FAMILY_RE.match(name)
+    return match[1] if match else None
 
 
 def is_session_database(name: str) -> bool:
@@ -52,14 +59,6 @@ def normalize_session_stem(path: Path) -> str:
     return path.stem
 
 
-def lasting_path(path: str | Path) -> str:
-    """The path that stays the same for a session when its format changes.
-
-    There need not be a file of that name; ``current_file`` finds the real one.
-    """
-    return _VERSION_RE.sub("", str(path))
-
-
 def session_key(path: str | Path) -> str:
     """The same text for every spelling and every format of one session file."""
     return lasting_path(file_key(path))
@@ -68,12 +67,6 @@ def session_key(path: str | Path) -> str:
 def same_session(one: str | Path, other: str | Path) -> bool:
     """Whether two paths stand for one session."""
     return str(one) == str(other) or session_key(one) == session_key(other)
-
-
-def version_in_name(path: Path) -> int:
-    """The number a session file carries in its name, 0 for one without."""
-    match = _VERSION_RE.search(path.name)
-    return int(match[1]) if match else 0
 
 
 def name_with_version(name: str, version: int) -> str:

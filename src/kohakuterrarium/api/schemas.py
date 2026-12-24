@@ -55,6 +55,7 @@ class RecipeApply(BaseModel):
     """Request body for merging a terrarium recipe into a running session."""
 
     config_path: str
+    watched: bool = False  # A person sees the session and can be asked.
 
 
 class TextPartPayload(BaseModel):
@@ -109,11 +110,16 @@ ContentPartPayload = TextPartPayload | ImagePartPayload | FilePartPayload
 
 
 class ChannelSend(BaseModel):
-    """Request body for sending a message to a channel."""
+    """Request body for sending a message to a channel.
+
+    ``message_id`` is the id the message shall have; sent again with the same one,
+    it counts once.
+    """
 
     content: str | list[ContentPartPayload]
     sender: str = "human"
     reply_to: str | None = None
+    message_id: str = ""
 
 
 class ChannelAdd(BaseModel):
@@ -279,9 +285,16 @@ class ForkMutationPayload(BaseModel):
 
 
 class ForkRequest(BaseModel):
-    """Request body for ``POST /sessions/{id}/fork``."""
+    """Request body for ``POST /sessions/{id}/fork``.
 
-    at_event_id: int
+    ``at_turn`` stands for the last event of that turn of ``agent``, in the version
+    ``branch`` when it has several.
+    """
+
+    at_event_id: int | None = None
+    at_turn: int | None = None
+    agent: str | None = None
+    branch: int | None = None
     mutate: ForkMutationPayload | None = None
     name: str | None = None
 
@@ -292,3 +305,5 @@ class ForkResponse(BaseModel):
     session_id: str
     fork_point: int
     path: str
+    # What the new session is opened by.
+    name: str

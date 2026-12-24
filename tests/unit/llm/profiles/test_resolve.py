@@ -9,14 +9,13 @@ import pytest
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.llm.codex.auth import CodexTokens
-from kohakuterrarium.llm.presets import catalog
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.profiles.resolve import (
-    _PROVIDER_DEFAULT_MODELS,
     get_default_model,
     get_profile,
     list_all,
+    near_models,
     profile_to_identifier,
     provider_available,
     resolve_controller_llm,
@@ -78,28 +77,10 @@ OPUS = "anthropic/claude-opus-4.7"
         ),
         # short names follow the models of today
         ("opus", "anthropic", "claude-opus-5-6", {}),
-        ("gemini", "gemini", "gemini-4-argon", {}),
+        ("gemini", "gemini", "gemini-helium", {}),
         ("gemini-flash", "gemini", "gemini-3.8-flash", {}),
         ("gemini-lite", "gemini", "gemini-3.5-flash-lite", {}),
         ("mimo", "mimo", "mimo-v2.6-pro", {}),
-        # a retired one leads to the one that came after it
-        ("gemini/gemini-3.1-pro", "gemini", "gemini-4-argon", {}),
-        ("gemini/gemini-3.5-flash", "gemini", "gemini-3.8-flash", {}),
-        ("gemini/gemini-3.1-flash-lite", "gemini", "gemini-3.5-flash-lite", {}),
-        ("openrouter/gemini-3.1-pro", "openrouter", "google/gemini-4-argon", {}),
-        ("gemini-3.5-flash-or", "openrouter", "google/gemini-3.8-flash", {}),
-        ("gemini-3.1-pro-direct", "gemini", "gemini-4-argon", {}),
-        (
-            "gemini/gemini-3.1-pro@thinking=low",
-            *("gemini", "gemini-4-argon"),
-            {
-                "extra_body": {
-                    "extra_body": {
-                        "google": {"thinking_config": {"thinking_level": "LOW"}}
-                    }
-                }
-            },
-        ),
     ],
 )
 def test_a_name_and_its_model(selector, provider, model, fields):
@@ -114,9 +95,6 @@ def test_a_name_and_its_model(selector, provider, model, fields):
         "totally-made-up-model",
         "codex/no-such-model",
         "openrouter/grok-4.7-subscription",
-        # Codex does not offer these any more, and nothing stands in for them
-        *(f"codex/gpt-5.{n}" for n in ("3-codex-spark", "5", "4", "4-mini")),
-        *("gpt5", "gpt55", "gpt54"),
         "default",
     ],
 )
@@ -129,8 +107,8 @@ def test_a_name_without_a_model(selector):
     [
         ("/gpt-6-sol", "both halves must be non-empty"),
         ("codex/", "both halves must be non-empty"),
-        ("gpt-5.6-sol", "exists under multiple providers"),
-        ("gemini-3.1-pro", "Deprecated preset 'gemini-3.1-pro'"),
+        ("gpt-6.2-sol", "exists under multiple providers"),
+        ("gemini-3.1-pro", "exists under multiple providers"),
         (f"{OPUS}@reasoning=bogus", "Unknown variation option"),
         (f"{OPUS}@nogroup=low", "Unknown variation group"),
         ("openai/gpt-5.6-sol@reasoning=ultra", "Unknown variation option 'ultra'"),
@@ -140,6 +118,18 @@ def test_a_name_without_a_model(selector):
 def test_a_name_that_is_refused(selector, words):
     with pytest.raises(ValueError, match=words):
         get_profile(selector)
+
+
+@pytest.mark.parametrize(
+    "asked, meant",
+    [
+        ("codex/gpt-6-sool", "codex/gpt-6-sol"),
+        ("anthropic/claude-opus-47", OPUS),
+        ("qqqqqq", None),
+    ],
+)
+def test_the_models_that_an_unknown_name_may_mean(asked, meant):
+    assert near_models(asked)[:1] == ([meant] if meant else [])
 
 
 def test_a_name_of_several_providers():
@@ -178,7 +168,7 @@ def test_a_preset_of_the_user_goes_before_one_of_kt():
         ),
         (
             "codex/gpt-5.6-sol@1m",
-            "codex/gpt-5.6-sol@context=1m",
+            "codex/gpt-6.2-sol@context=1m",
             {"max_context": 1_000_000},
         ),
         (
@@ -239,10 +229,12 @@ class TestTheSettingsOfACreature:
                 *(None, "openai", "gpt-5.4-nano"),
             ),
             # several providers have it: the order of the default decides
-            ({"model": "gpt-5.6-sol"}, None, "codex", "gpt-5.6-sol"),
+            ({"model": "gpt-6.2-sol"}, None, "codex", "gpt-6.2-sol"),
+            # one that is gone runs where it still answers, else as its successor
+            ({"model": "gpt-5.4"}, None, "openai", "gpt-5.4"),
             (
-                {"model": "gpt-5.6-sol", "auth_mode": "codex-oauth"},
-                *(None, "codex", "gpt-5.6-sol"),
+                {"model": "gpt-5.4", "auth_mode": "codex-oauth"},
+                *(None, "codex", "gpt-6.2-sol"),
             ),
             ({"llm": "nonexistent-xyz"}, None, None, None),
             ({"model": "no-such-model-id"}, None, None, None),
@@ -262,7 +254,6 @@ class TestTheSettingsOfACreature:
             ({"temperature": 0.3}, {"temperature": 0.3}),
             ({"temperature": None}, {"temperature": None}),
             ({"max_tokens": 4096}, {"max_output": 4096}),
-            ({"reasoning_effort": "low"}, {"reasoning_effort": "low"}),
             ({"variation": "low"}, {"selected_variations": {"reasoning": "low"}}),
             (
                 {"variation_selections": {"reasoning": "high", "context": "400k"}},
@@ -304,6 +295,28 @@ class TestTheSettingsOfACreature:
         assert profile.reasoning_effort == effort
         assert profile.selected_variations == {"reasoning": named}
 
+    @pytest.mark.parametrize(
+        "model, written, level",
+        [
+            ("openrouter/claude-haiku-4.5", "high", "high"),
+            ("openrouter/claude-haiku-4.5", "max", "high"),
+            ("openrouter/claude-haiku-4.5", "none", "off"),
+            ("openrouter/glm-5.2", "low", "high"),
+            ("openrouter/glm-5.3", "medium", "low"),
+            (OPUS, "minimal", "low"),
+            (OPUS, "sometimes", None),
+            (f"{OPUS}@reasoning=max", "low", "low"),
+        ],
+    )
+    def test_a_written_effort_is_the_nearest_level_of_the_model(
+        self, model, written, level
+    ):
+        found = resolve_controller_llm({"llm": model, "reasoning_effort": written})
+        same = model.partition("@")[0] + (f"@reasoning={level}" if level else "")
+        by_name = resolve_controller_llm({"llm": same})
+        assert found.selected_variations == by_name.selected_variations
+        assert found.extra_body == by_name.extra_body
+
     def test_what_they_add_to_the_body_of_a_request(self):
         added = {"extra_body": {"output_config": {"max_tokens": 9}}}
         output = resolve_controller_llm({"llm": OPUS, **added}).extra_body
@@ -326,21 +339,20 @@ class TestTheDefaultModel:
     def test_the_best_model_there_is_a_key_for(self):
         assert get_default_model() == ""
         for provider, expected in (
-            ("glm-coding", "glm-coding/glm-5.3"),
+            ("glm-coding", "glm-coding/glm-5.4"),
             ("kimi-code", "kimi-code/kimi-for-coding"),
             ("mimo", "mimo/mimo-v2.6-pro"),
-            ("gemini", "gemini/gemini-4-carbon"),
-            ("openai", "openai/gpt-5.6-sol"),
+            ("gemini", "gemini/gemini-helium"),
+            ("openai", "openai/gpt-6.2-sol"),
             ("anthropic", "anthropic/claude-sonnet-5.6"),
-            ("openrouter", "openrouter/mimo-v2.6-pro"),
+            ("openrouter", "openrouter/deepseek-v4.1-flash-1214"),
         ):
             save_api_key(provider, "example")
             assert get_default_model() == expected
         marked = [e for e in list_all() if e["is_default"]]
         assert [(e["provider"], e["name"]) for e in marked] == [
-            ("openrouter", "mimo-v2.6-pro")
+            ("openrouter", "deepseek-v4.1-flash-1214")
         ]
-        assert set(_PROVIDER_DEFAULT_MODELS) <= set(catalog.get_all_presets())
 
     @pytest.mark.parametrize(
         "written, meant",
@@ -348,7 +360,7 @@ class TestTheDefaultModel:
             ("openrouter/mimo-v2.6-pro", "openrouter/mimo-v2.6-pro"),
             ("claude-opus-4.7", "openrouter/claude-opus-4.7"),
             ("gpt-5.5-or", "openrouter/gpt-5.5"),
-            ("gpt-5.6-sol", "codex/gpt-5.6-sol"),
+            ("gpt-6.2-sol", "codex/gpt-6.2-sol"),
         ],
     )
     def test_one_the_user_chose(self, written, meant):
@@ -358,6 +370,19 @@ class TestTheDefaultModel:
         assert f"{profile.provider}/{profile.name}" == meant
         marked = [e for e in list_all() if e["is_default"]]
         assert marked and {e["name"] for e in marked} == {meant.partition("/")[2]}
+
+    def test_a_short_name_means_the_provider_that_can_be_used(self):
+        set_default_model("claude-opus-4.7")
+        save_api_key("anthropic", "example")
+        assert get_default_model() == OPUS
+
+    def test_a_model_that_is_gone_is_shown_by_its_new_name(self):
+        set_default_model("codex/gpt-5.6-terra@speed=ultrafast,reasoning=max")
+        assert get_default_model() == "codex/gpt-6.1-terra@reasoning=max"
+        marked = [e for e in list_all() if e["is_default"]]
+        assert [(e["provider"], e["name"]) for e in marked] == [
+            ("codex", "gpt-6.1-terra")
+        ]
 
     def test_the_word_default_names_it(self):
         set_default_model("codex/gpt-6-sol@reasoning=low")

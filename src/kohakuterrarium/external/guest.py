@@ -9,14 +9,20 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.external.assembly import ExternalCreature
 from kohakuterrarium.external.types import ExternalInput
+from kohakuterrarium.modules.output.event import OutputEvent
 
 #: Event type of what the outside agent says through its seat.
 GUEST_SAYS = "guest_says"
+#: Event type of a question it puts to the user; ``context["question"]`` is its id.
+GUEST_ASKS = "guest_asks"
 #: ``context["to"]`` of a message addressed to the person in the session.
 TO_USER = "user"
+#: So much of what it did last is told.
+LAST_LETTERS = 200
 
 
 def guest_says(text: str, to: str = TO_USER) -> TriggerEvent:
@@ -41,30 +47,42 @@ class GuestCreature(ExternalCreature):
         self.left = False
         self._arrived = asyncio.Event()
         self._waiting = 0
+        self._to_ask: dict[str, OutputEvent] = {}
         self.last_seen = time.time()
+        # What it did last: ``{at, what, to, text}``.
+        self.last: dict[str, Any] | None = None
         super().__init__(*args, **kwargs)
 
     async def run_turn(self, inputs: list[ExternalInput]) -> None:
         for item in inputs:
             if item.kind == GUEST_SAYS:
                 await self.host.emit_text(item.text)
+            elif item.kind == GUEST_ASKS:
+                question = self._to_ask.pop(item.metadata["question"])
+                await self.output_router.emit(question)
             elif self.on_direct is not None:
                 self.on_direct(item)
         self.announce()
 
+    async def put_question(self, question: OutputEvent) -> None:
+        """Show a question of the outside agent in a turn of its own."""
+        self._to_ask[question.id] = question
+        await self._process_event(
+            TriggerEvent(
+                type=GUEST_ASKS,
+                content=question.payload["title"],
+                context={"to": TO_USER, "question": question.id},
+                stackable=False,
+            )
+        )
+
     async def _emit_output_wiring(
-        self,
-        trigger_event: TriggerEvent,
-        *,
-        publish_content: bool = True,
-        failure: str = "",
+        self, trigger_event: TriggerEvent, ending: TurnEnding
     ) -> None:
         """Only what the guest tells everyone travels on its output wires."""
         context = trigger_event.context or {}
         if trigger_event.type == GUEST_SAYS and context.get("to") == TO_USER:
-            await super()._emit_output_wiring(
-                trigger_event, publish_content=publish_content, failure=failure
-            )
+            await super()._emit_output_wiring(trigger_event, ending)
 
     def announce(self) -> None:
         """Wake every waiter: something new can be read."""
@@ -80,6 +98,11 @@ class GuestCreature(ExternalCreature):
         """Record contact from the outside agent."""
         self.last_seen = time.time()
 
+    def did(self, what: str, to: str, text: str) -> None:
+        """Note what it did last, for lists of the agents outside KT."""
+        text = " ".join(text.split())[:LAST_LETTERS]
+        self.last = {"at": time.time(), "what": what, "to": to, "text": text}
+
     def begin_wait(self) -> None:
         self._waiting += 1
         self.seen()
@@ -94,5 +117,10 @@ class GuestCreature(ExternalCreature):
         return 0.0 if self._waiting else max(0.0, time.time() - self.last_seen)
 
     def presence(self) -> dict[str, Any]:
-        """What is known about the outside agent: last contact, and if it waits."""
-        return {"last_seen": self.last_seen, "waiting": self._waiting > 0}
+        """What is known about the outside agent: last contact, if it waits, and what it
+        did last here."""
+        return {
+            "last_seen": self.last_seen,
+            "waiting": self._waiting > 0,
+            "last": self.last,
+        }

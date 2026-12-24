@@ -25,7 +25,7 @@ class Leaving:
         return self
 
     def begin(self) -> None:
-        self._tail.capture(prints=False)
+        self._tail.capture(prints=False, own=False)
         self._notice = asyncio.create_task(self._tell())
 
     async def _tell(self) -> None:
@@ -40,4 +40,4 @@ class Leaving:
             await self._notice
         self._tail.give_back()
         for line in self._tail.lines:
-            logger.debug("said while leaving", line=line)
+            logger.info("Said while leaving", line=line)

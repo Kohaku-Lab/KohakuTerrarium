@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-pane flex flex-col gap-6 max-w-3xl">
+  <div class="settings-pane flex flex-col gap-6 max-w-4xl">
     <template v-if="auth.mayChangeHost && joining.status">
       <JoinSwitch />
       <AddMachine v-if="joining.address" />
@@ -25,7 +25,7 @@
           </thead>
           <tbody>
             <template v-for="site in cluster.sites" :key="site.nodeId">
-              <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
+              <tr :class="line(site.nodeId)" class="hover:bg-warm-200/60 dark:hover:bg-warm-800/30">
                 <td class="py-2 px-3">
                   <SiteChip :node-id="site.nodeId" always-show />
                 </td>
@@ -68,6 +68,7 @@
       <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
     </div>
     <p v-else-if="joining.address || !auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="no-machines">{{ t("joining.none") }}</p>
+    <p v-if="!auth.mayChangeHost" class="kt-text-caption text-warm-500" data-test="machines-ask">{{ t("joining.none.ask") }}</p>
   </div>
 </template>
 
@@ -91,6 +92,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { someoneWorks } from "@/features/graph/model/working"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const cluster = useClusterStore()
@@ -104,11 +106,12 @@ const blocked = ref([])
 /** Per machine whether it joins again when its user logs in, as it said last. */
 const logins = ref({})
 
-/** The machines that are not connected: those that left, and blocked ones that never were here. */
+/** The machines that are not connected: those that left, and blocked or newer ones that never were here. */
 const absent = computed(() => {
   const away = cluster.away.map((machine) => machine.nodeId)
-  const others = blocked.value.filter((nodeId) => !away.includes(nodeId))
-  return [...cluster.away, ...others.map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
+  const others = new Set([...blocked.value, ...cluster.newer].filter((nodeId) => !away.includes(nodeId)))
+  const machines = [...cluster.away, ...[...others].map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
+  return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId) }))
 })
 
 const hasMachines = computed(() => cluster.workerSites.length > 0 || absent.value.length > 0)
@@ -167,14 +170,16 @@ async function refresh() {
 
 async function onRowCommand(cmd, site) {
   if (cmd === "disconnect") {
-    try {
-      await ElMessageBox.confirm(t("cluster.settings.disconnectConfirm", { node: site.nodeId }), {
-        confirmButtonText: t("cluster.settings.disconnect"),
-        cancelButtonText: t("common.cancel"),
-        type: "warning",
-      })
-    } catch {
-      return
+    if (await someoneWorks({ node: site.nodeId })) {
+      try {
+        await ElMessageBox.confirm(t("cluster.settings.disconnectConfirm", { node: site.nodeId }), {
+          confirmButtonText: t("cluster.settings.disconnect"),
+          cancelButtonText: t("common.cancel"),
+          type: "warning",
+        })
+      } catch {
+        return
+      }
     }
     try {
       await labAPI.disconnectClient(site.nodeId)
@@ -184,15 +189,6 @@ async function onRowCommand(cmd, site) {
       ElMessage.error(e?.response?.data?.detail || e.message || "disconnect failed")
     }
   } else if (cmd === "block") {
-    try {
-      await ElMessageBox.confirm(t("cluster.settings.blockConfirm", { node: site.nodeId }), {
-        confirmButtonText: t("cluster.settings.block"),
-        cancelButtonText: t("common.cancel"),
-        type: "warning",
-      })
-    } catch {
-      return
-    }
     try {
       await labAPI.blockClient(site.nodeId, "operator-block")
       ElMessage.success(t("cluster.settings.blocked", { node: site.nodeId }))

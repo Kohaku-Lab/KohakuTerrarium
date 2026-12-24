@@ -92,7 +92,7 @@ def test_other_defaults_stay_out_of_the_gate_and_of_nobody():
     assert load_defaults()["plugin"] == {"budget": {"options": {}, "enabled": True}}
 
 
-@pytest.mark.parametrize("name", ["canvas", "canvas_image", "show_app", "show_card"])
+@pytest.mark.parametrize("name", ["canvas", "canvas_image", "show_app"])
 async def test_showing_something_is_never_asked_about(name):
     approvals.decide()
     gate = PermGatePlugin(**_gate(watched=True)["options"])
@@ -111,7 +111,7 @@ def test_tools_that_run_or_change_something_are_asked_about():
     gate = PermGatePlugin(**_gate(watched=True)["options"])
     tools = {name: get_builtin_tool(name) for name in list_builtin_tools()}
     passing = {name for name, tool in tools.items() if not gate._gates_tool(name, tool)}
-    assert {"read", "glob", "grep", "tree", "info", "ask_user"} <= passing
+    assert {"read", "glob", "grep", "tree", "info", "ask"} <= passing
     assert {"send_channel", "group_send", "web_search", "web_fetch"} <= passing
     changing = {"bash", "python", "write", "edit", "multi_edit", "notebook_edit"}
     changing |= {"mcp_call", "group_add_node", "group_remove_node", "browser_act"}

@@ -11,18 +11,21 @@ from pathlib import Path
 from urllib.parse import quote
 
 import yaml
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.routes.persistence.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
     detachable,
     resume_coordinator,
 )
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2.start_there import Bringer
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import (
     AgentCreate,
     CreatureAdd,
@@ -36,6 +39,7 @@ from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.cluster.fold import home_member
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions
@@ -46,10 +50,13 @@ from kohakuterrarium.terrarium.multi_node.service import (
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 # Workers that did not answer the list: percent-encoded names, comma-separated.
 UNANSWERED_NODES_HEADER = "X-KT-Unanswered-Nodes"
+
+# How long a request waits for a session that comes back after a restart.
+COMING_SECONDS = 20.0
 
 
 class CreaturePayload(BaseModel):
@@ -109,6 +116,7 @@ async def create_creature_session(
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
+    bringer: Bringer = Depends(),
 ):
     """Start a single-creature session on the host or a selected worker.
 
@@ -116,11 +124,12 @@ async def create_creature_session(
     """
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
-    await work.check_config(req.config_path, service=service, node=node)
+    config = await bringer.creature(req.config_path, node)
     try:
         session = await lifecycle.start_creature(
             service,
-            config_path=req.config_path,
+            config_path=config.config,
+            sent=config.folder,
             llm=req.llm,
             pwd=pwd,
             name=req.name,
@@ -141,12 +150,12 @@ async def create_terrarium_session(
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
+    bringer: Bringer = Depends(),
 ):
     """Start the complete recipe on the explicitly selected runtime node."""
-    # A recipe is read on this server and then copied to its machine.
-    await work.check_config(req.config_path)
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
+    await bringer.team(req.config_path, node)
     try:
         session = await lifecycle.start_terrarium(
             service,
@@ -175,14 +184,16 @@ async def create_agent_compat(
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
+    bringer: Bringer = Depends(),
 ):
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
-    await work.check_config(req.config_path, service=service, node=node)
+    config = await bringer.creature(req.config_path, node)
     try:
         session = await lifecycle.start_creature(
             service,
-            config_path=req.config_path,
+            config_path=config.config,
+            sent=config.folder,
             llm=req.llm,
             pwd=pwd,
             name=req.name,
@@ -210,10 +221,11 @@ async def create_terrarium_compat(
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
     work: WorkFolders = Depends(get_work_folders),
+    bringer: Bringer = Depends(),
 ):
-    await work.check_config(req.config_path)
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
+    await bringer.team(req.config_path, node)
     try:
         session = await lifecycle.start_terrarium(
             service,
@@ -415,13 +427,25 @@ async def list_active_sessions(
 
 @router.get("/{session_id}")
 async def get_active_session(
-    session_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    request: Request,
+    service: TerrariumService = Depends(get_service),
 ):
-    """Return one unified session by graph or creature identifier."""
-    try:
-        return await active_session_row(service, session_id)
-    except KeyError as e:
-        raise HTTPException(404, error_text(e))
+    """Return one unified session by graph or creature identifier.
+
+    While the sessions of the last run come back, one that is not there yet is waited
+    for, up to ``COMING_SECONDS``.
+    """
+    ends = asyncio.get_running_loop().time() + COMING_SECONDS
+    while True:
+        # Asked first: it may have come back between the two.
+        coming = is_restoring(request.app)
+        try:
+            return await active_session_row(service, session_id)
+        except KeyError as e:
+            if not coming or asyncio.get_running_loop().time() > ends:
+                raise HTTPException(404, error_text(e))
+        await asyncio.wait({request.app.state.restore_task}, timeout=0.1)
 
 
 @router.get("/{session_id}/away")
@@ -521,6 +545,7 @@ async def add_session_creature(
                 "config_yaml: 'channels' is a recipe key; pass listen/send channels instead",
             )
         data = {**inline, "name": req.name}
+    session_id = home_member(service, session_id)
     pwd = session_pwd(service, session_id)
     base = Path(pwd) if pwd else None
     if work.limited and req.config_path:
@@ -558,6 +583,7 @@ async def apply_session_recipe(
     paths: HostPaths = Depends(get_host_paths),
     work: WorkFolders = Depends(get_work_folders),
 ):
+    session_id = home_member(service, session_id)
     pwd = session_pwd(service, session_id)
     if work.limited:
         await work.check_config(req.config_path, base=pwd)
@@ -567,7 +593,7 @@ async def apply_session_recipe(
         await asyncio.to_thread(paths.check_values, named, base=base)
     try:
         created = await lifecycle.apply_recipe_to_session(
-            service, session_id, config_path=req.config_path
+            service, session_id, config_path=req.config_path, watched=req.watched
         )
     except NotFoundError as e:
         raise HTTPException(404, str(e))

@@ -330,9 +330,6 @@ class TestApiIntegration:
         resp = client.get("/api/catalog/builtins/tools/not_a_real_tool/doc")
         assert resp.status_code == 404
 
-        resp = client.get("/api/registry/remote")
-        assert resp.status_code == 200  # bundled registry.json always loads
-
         resp = client.get("/api/catalog/packages")
         assert resp.status_code == 200
         # Every entry is a well-formed package record (vacuously true
@@ -343,7 +340,8 @@ class TestApiIntegration:
         #    while a drive that does not answer holds up nobody else. ──
         resp = client.get("/api/files/browse")
         assert resp.status_code == 200
-        assert creature_dir.anchor in {r["path"] for r in resp.json()["roots"]}
+        home, *drives = [r["path"] for r in resp.json()["roots"]]
+        assert home == str(Path.home()) and creature_dir.anchor in drives
         with (
             ThreadPoolExecutor(max_workers=1) as other_client,
             FakeDrives("CD", stuck="X") as drives,
@@ -353,12 +351,13 @@ class TestApiIntegration:
             )
             wait_until_sync(lambda: "X" in drives.looks, what="a look at X:")
             resp = client.get("/api/files/browse")
-            assert [r["path"][0] for r in resp.json()["roots"]] == ["C", "D", "X"]
+            _home, *found = [r["path"][0] for r in resp.json()["roots"]]
+            assert found == ["C", "D", "X"]
             folder = client.get(
                 "/api/files/browse", params={"path": str(creature_dir.parent)}
             ).json()
             assert creature_dir.name in {d["name"] for d in folder["directories"]}
-            assert [r["path"][0] for r in folder["roots"]] == ["C", "D", "X"]
+            assert [r["path"][0] for r in folder["roots"][1:]] == ["C", "D", "X"]
             assert client.get("/api/studio/meta/health").json() == {"ok": True}
             assert drives.still_stuck and not stuck.done()
             drives.release()
@@ -396,7 +395,12 @@ class TestApiIntegration:
             "/api/registry/install", json={"url": str(pkg_src), "name": None}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"status": "installed", "name": "shorthand-pkg"}
+        assert resp.json() == {
+            "status": "installed",
+            "name": "shorthand-pkg",
+            "complete": True,
+            "notes": [],
+        }
 
         resp = client.get("/api/registry")
         assert resp.status_code == 200
@@ -552,6 +556,21 @@ class TestApiIntegration:
         ):
             assert resp.status_code == 400
             assert "line 3" in resp.json()["detail"]["message"]
+            assert "第 3 行" in resp.json()["said"]["zh-TW"]
+        resp = client.get("/api/studio/creatures")
+        said = {row["name"]: row.get("said") for row in resp.json()}
+        assert said["wsbot"] is None and "第 3 行" in said["broken"]["zh-TW"]
+        # So does a session that is to start from it.
+        for config, wrong in (("tools: 5\n", "`tools`"), ("tools: [read,\n", "YAML")):
+            (broken / "config.yaml").write_text(config, "utf-8")
+            resp = client.post(
+                "/api/sessions/active/creature", json={"config_path": str(broken)}
+            )
+            assert resp.status_code == 400
+            answer = resp.json()
+            assert str(broken) in answer["detail"] and wrong in answer["detail"]
+            assert set(answer["said"]) == {"zh-TW", "zh-CN", "ja", "ko", "de"}
+            assert all(str(broken) in said for said in answer["said"].values())
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",
@@ -939,8 +958,19 @@ class TestApiIntegration:
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
             assert probe["ok"] is False
-            assert probe["error"] == (
-                f"MCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
+            # A second window saves what it made from the row before that change.
+            late = {"url": "http://late/mcp", "based_on": sandbox}
+            resp = client.patch("/api/settings/mcp/sandbox", json=late)
+            assert resp.status_code == 409
+            rows = client.get("/api/settings/mcp").json()["servers"]
+            [now] = [row for row in rows if row["name"] == "sandbox"]
+            assert (now["url"], now["transport"]) == (sandbox["url"], "sse")
+            again = {"transport": "sse", "based_on": now}
+            resp = client.patch("/api/settings/mcp/sandbox", json=again)
+            assert resp.status_code == 200, resp.text
+            assert "based_on" not in client.get("/api/settings/mcp").text
+            assert probe["error"].endswith(
+                f"\nMCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
                 "may speak streamable HTTP: try the streamable_http transport"
             )
             assert probe["elapsed_ms"] < 5000
@@ -954,8 +984,8 @@ class TestApiIntegration:
             )
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert probe["error"] == (
-                f"MCP server sandbox: HTTP 401 Unauthorized from {mcp_url}; "
+            assert probe["error"].endswith(
+                f"\nMCP server sandbox: HTTP 401 Unauthorized from {mcp_url}; "
                 "check the headers/token"
             )
             assert probe["elapsed_ms"] < 5000
@@ -1185,6 +1215,7 @@ class TestApiIntegration:
         whole = f"{base.rsplit('/creatures/', 1)[0]}/pearls"
         (listed,) = client.get(whole).json()["creatures"].values()
         assert listed == nothing
+        # What happens right after the connection opened reaches the viewer.
         with client.websocket_connect(ws_url) as viewer:
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)
@@ -1626,8 +1657,8 @@ class TestApiIntegration:
         session = client.get(f"/api/sessions/active/{session_id}").json()
         assert Path(session["pwd"]) == creature_dir.resolve()
 
-        # Files named in chat: read inside the working directory, refused
-        # outside it, and never run as a page of this origin.
+        # Files named in chat: read from the working directory or by their whole
+        # path, and never run as a page of this origin.
         (creature_dir / "notes").mkdir()
         (creature_dir / "notes/a b.html").write_text("<script>1</script>", "utf-8")
         (creature_dir / "notes/logo.svg").write_text("<svg/>", "utf-8")
@@ -1650,9 +1681,9 @@ class TestApiIntegration:
         assert resp.headers["content-type"].startswith("image/svg+xml")
         assert "sandbox" in resp.headers["content-security-policy"]
         for route in ("read", "raw"):
+            for elsewhere in ("../outside.txt", str(tmp_path / "outside.txt")):
+                assert "OUTSIDE" in read_scoped(elsewhere, route).text
             for bad, status, code in (
-                ("../outside.txt", 403, "outside"),
-                (str(tmp_path / "outside.txt"), 403, "outside"),
                 ("//evil.example/share/x", 403, "outside"),
                 ("file:///etc/passwd", 400, "invalid"),
                 ("notes/none.md", 404, "missing"),
@@ -1853,6 +1884,15 @@ class TestApiIntegration:
             m for m in resp.json()["modules"] if m["name"] == "sandbox"
         )
         assert sandbox_entry["enabled"] is False
+        # Two windows that ask for the same state do not undo each other.
+        for wanted in (True, True, False, False):
+            resp = client.post(
+                f"{base}/modules/plugin/sandbox/toggle", json={"enabled": wanted}
+            )
+            assert resp.json()["enabled"] is wanted
+            rows = client.get(f"{base}/modules").json()["modules"]
+            [entry] = [m for m in rows if m["name"] == "sandbox"]
+            assert entry["enabled"] is wanted
 
         resp = client.get(f"{base}/plugins")
         assert resp.status_code == 200
@@ -3309,6 +3349,17 @@ terrarium:
         )
         assert resp.status_code == 200
         assert resp.json()["status"] == "sent"
+        # Sent again under the same id, because the answer was lost.
+        for _ in range(2):
+            resp = client.post(
+                f"/api/sessions/topology/{session_id}/channels/team/send",
+                json={"content": "said once", "message_id": "msg_once"},
+            )
+            assert resp.json()["message_id"] == "msg_once"
+        said = client.get(
+            f"/api/sessions/{session_id}/creatures/ch:team/history"
+        ).json()
+        assert [m["content"] for m in said["messages"]].count("said once") == 1
 
         # Sending to a channel that does not exist → 400.
         resp = client.post(
@@ -3684,9 +3735,15 @@ terrarium:
             encoding="utf-8",
         )
         recipes_url = f"/api/sessions/active/{session_id}/recipes"
-        resp = client.post(recipes_url, json={"config_path": str(merge_dir)})
+        client.post("/api/setup/approvals", json={"choice": "ask"})
+        merge = {"config_path": str(merge_dir), "watched": True}
+        resp = client.post(recipes_url, json=merge)
         assert resp.status_code == 200
         assert len(resp.json()["creature_ids"]) == 2
+        # Whoever adds them on the page is asked before they change a file.
+        for name in resp.json()["creature_ids"]:
+            plugins = client.get(f"/api/sessions/{session_id}/creatures/{name}/plugins")
+            assert "permgate" in {p["name"] for p in plugins.json() if p["enabled"]}
         merged_names = {"alice", "dora", "rex", "sam"}
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert {c["name"] for c in resp.json()} == merged_names

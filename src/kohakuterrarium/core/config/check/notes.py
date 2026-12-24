@@ -1,22 +1,23 @@
 """What a creature config says and KT does not use."""
 
-import difflib
 from collections.abc import Iterable, Iterator
 from typing import Any
 
-from kohakuterrarium.core.config.check.wording import is_number
+from kohakuterrarium.core.config.check.wording import is_name
+from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.near_words import close_to
 
-# Close enough to be the same word with a slip in it.
-_CLOSE = 0.8
+sandbox_profile = deferred_module("kohakuterrarium.modules.sandbox.profile")
 
-_BOTH_SCOPES = """
+# What a creature may write under ``controller:`` as well as beside it.
+CONTROLLER_KEYS = frozenset("""
 llm llm_profile model provider variation_selections variation auth_mode api_key_env
 base_url temperature max_tokens reasoning_effort service_tier extra_body retry_policy
-tool_doc_mode background_jobs mcp_tool_listing include_tools_in_prompt
+outage tool_doc_mode background_jobs mcp_tool_listing include_tools_in_prompt
 include_hints_in_prompt max_messages ephemeral pwd_guard sanitize_orphan_tool_calls
 tool_format
-""".split()
-CREATURE_KEYS = frozenset(_BOTH_SCOPES) | frozenset("""
+""".split())
+CREATURE_KEYS = CONTROLLER_KEYS | frozenset("""
 name version description controller system_prompt system_prompt_file
 prompt_context_files input triggers tools subagents fork_enabled output compact
 startup_trigger termination max_iterations default_plugins session_key mcp_servers
@@ -29,7 +30,7 @@ _COMPACT_KEYS = frozenset(
     " compact_model".split()
 )
 _BLOCK_KEYS = {
-    "controller": frozenset(_BOTH_SCOPES),
+    "controller": CONTROLLER_KEYS,
     "input": frozenset({"type", "module", "class", "prompt", "options", "name"}),
     "output": frozenset(
         "type module class controller_direct named_outputs options name".split()
@@ -59,20 +60,23 @@ _TRIGGER_KEYS = {
 _NAMES = ("subagents", "plugins", "default_plugins", "skills", "disable_provider_tools")
 
 
-def close_to(word: Any, known: Iterable[str]) -> str:
-    """The known word that ``word`` was probably meant to be, or ``""``."""
-    if not isinstance(word, str) or word in (known := list(known)):
-        return ""
-    close = difflib.get_close_matches(word, known, n=1, cutoff=_CLOSE)
-    return close[0] if close else ""
-
-
 def slips(place: str, block: Any, known: Iterable[str]) -> Iterator[str]:
     """A sentence for each key of ``block`` that looks like a known one."""
     for key in block if isinstance(block, dict) else ():
         if meant := close_to(key, known):
             where = f"{place}.{key}" if place else key
             yield f"`{where}` is a key KT does not know; did you mean `{meant}`?"
+
+
+def shared_names(names: Iterable[Any]) -> Iterator[str]:
+    """A sentence for each name that more than one trigger of a list has."""
+    given = [name for name in names if name and is_name(name)]
+    for name in dict.fromkeys(given):
+        if given.count(name) > 1:
+            yield (
+                f"More than one trigger has the `name` '{name}'; only the last of "
+                "them runs, so give each its own"
+            )
 
 
 def _entries(data: dict[str, Any], key: str) -> Iterator[tuple[str, Any]]:
@@ -96,11 +100,16 @@ def _trigger_notes(place: str, entry: Any) -> Iterator[str]:
         )
 
 
-def _compact_notes(block: Any) -> Iterator[str]:
-    for key in ("target", "keep_recent_turns", "cooldown_seconds"):
-        value = block.get(key) if isinstance(block, dict) else None
-        if value is not None and not is_number(value):
-            yield f"`compact.{key}` is not a number, so compaction fails: {value!r}"
+def _sandbox_notes(place: str, entry: Any) -> Iterator[str]:
+    if not isinstance(entry, dict) or entry.get("name") != "sandbox":
+        return
+    options = entry.get("options")
+    unused = [key for key in sandbox_profile.WITHOUT_EFFECT if key in (options or ())]
+    if unused:
+        yield (
+            f"`{place}` sets {', '.join(unused)}, without effect: commands get every "
+            "environment variable and the temporary folder of the system"
+        )
 
 
 def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[str]:
@@ -122,7 +131,13 @@ def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[st
             )
     for place, entry in _entries(data, "triggers"):
         notes += _trigger_notes(place, entry)
-    notes += _compact_notes(data.get("compact"))
+    notes += shared_names(
+        entry.get("name")
+        for _, entry in _entries(data, "triggers")
+        if isinstance(entry, dict)
+    )
+    for place, entry in _entries(data, "plugins"):
+        notes += _sandbox_notes(place, entry)
     for key in _NAMES:
         if (value := data.get(key)) and isinstance(value, dict):
             names = ", ".join(map(str, value))

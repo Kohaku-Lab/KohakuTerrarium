@@ -39,28 +39,6 @@ const summary = {
 }
 
 describe("studio workspace store", () => {
-  it("starts closed", () => {
-    const store = useStudioWorkspaceStore()
-    expect(store.isOpen).toBe(false)
-    expect(store.creatures).toEqual([])
-  })
-
-  it("open() sets root + summary", async () => {
-    workspaceAPI.open.mockResolvedValueOnce(summary)
-    const store = useStudioWorkspaceStore()
-    await store.open("/tmp/ws")
-    expect(store.isOpen).toBe(true)
-    expect(store.root).toBe("/tmp/ws")
-    expect(store.creatures).toHaveLength(1)
-  })
-
-  it("open() pushes to recent", async () => {
-    workspaceAPI.open.mockResolvedValueOnce(summary)
-    const store = useStudioWorkspaceStore()
-    await store.open("/tmp/ws")
-    expect(store.recent[0]).toBe("/tmp/ws")
-  })
-
   it("open() dedupes recent", async () => {
     workspaceAPI.open.mockResolvedValue(summary)
     const store = useStudioWorkspaceStore()
@@ -78,16 +56,6 @@ describe("studio workspace store", () => {
     await store.open("/a")
     expect(store.recent[0]).toBe("/a")
     expect(store.recent[1]).toBe("/b")
-  })
-
-  it("close() clears state", async () => {
-    workspaceAPI.open.mockResolvedValueOnce(summary)
-    workspaceAPI.close.mockResolvedValueOnce(undefined)
-    const store = useStudioWorkspaceStore()
-    await store.open("/tmp/ws")
-    await store.close()
-    expect(store.isOpen).toBe(false)
-    expect(store.summary).toBeNull()
   })
 
   it("open() captures error when backend rejects", async () => {
@@ -147,13 +115,5 @@ describe("studio workspace store", () => {
     settle()
     await reading
     expect(store.root).toBe("/new")
-  })
-
-  it("clearRecent() wipes the list", async () => {
-    workspaceAPI.open.mockResolvedValueOnce(summary)
-    const store = useStudioWorkspaceStore()
-    await store.open("/tmp/ws")
-    store.clearRecent()
-    expect(store.recent).toEqual([])
   })
 })

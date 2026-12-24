@@ -532,10 +532,7 @@ class TestApiSettingsJourney:
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
             assert probe["ok"] is False
-            assert probe["error"] == (
-                f"MCP server sandbox: HTTP 401 Unauthorized from {mcp_url}; "
-                "check the headers/token"
-            )
+            assert "sandbox" in probe["error"] and "sign-in" in probe["error"]
             resp = client.patch(
                 "/api/settings/mcp/sandbox",
                 json={

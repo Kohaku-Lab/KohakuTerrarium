@@ -11,7 +11,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 
 from tests.helpers.waiting import wait_until
 
-ASKS = "[/ask_user]\n@@question=Blue or red?\n[ask_user/]"
+ASKS = "[/ask]\n@@title=Blue or red?\n@@wait=true\n[ask/]"
 
 
 async def _unseen(engine, folder):
@@ -21,7 +21,7 @@ async def _unseen(engine, folder):
         model="scripted",
         system_prompt="x",
         agent_path=folder,
-        tools=[ToolConfigItem(name="ask_user", type="builtin")],
+        tools=[ToolConfigItem(name="ask", type="builtin")],
         input=InputConfig(type="none"),
         output=OutputConfig(type="none"),
         tool_format="bracket",

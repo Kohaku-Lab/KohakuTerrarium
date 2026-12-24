@@ -76,13 +76,14 @@ SYMBOLS = {
         BaseRunnable.stream BaseRunnable.retry BaseRunnable.iterate BaseRunnable.map
         BaseRunnable.contramap BaseRunnable.fails_when
     """,
-    "kohakuterrarium.validate": "config terrarium_config llm creature ping ValidationReport",
+    "kohakuterrarium.validate": "config terrarium_config llm creature package ping ValidationReport",
     "kohakuterrarium.testing.llm": "ScriptedLLM ScriptEntry",
     "kohakuterrarium.testing.output": "OutputRecorder",
     "kohakuterrarium.testing.events": "EventRecorder",
     "kohakuterrarium.testing.agent": "TestAgentBuilder",
     "kohakuterrarium.browser": """
-        BrowserSession BrowserOptions BrowserResult PageRead read_page BROWSER_SERVICE
+        BrowserSession BrowserOptions BrowserResult PageRead Reach read_page
+        BROWSER_SERVICE
         BrowserAccess browser_access agent_session BrowserError BrowserUnavailableError
         BrowserLaunchError BrowserClosedError BrowserTimeoutError BrowserStateLostError
         NavigationBlockedError NavigationError PageNavigatingError
@@ -161,6 +162,7 @@ PARAMETERS = {
         terrarium_config: path
         llm: selector
         creature: path llm_binding
+        package: path
         ping: selector_or_provider timeout
     """,
 }

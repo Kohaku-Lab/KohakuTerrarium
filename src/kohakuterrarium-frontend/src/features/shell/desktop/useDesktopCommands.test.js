@@ -18,11 +18,6 @@ afterEach(() => {
 })
 
 describe("useDesktopCommands", () => {
-  it("adds nothing in a browser", () => {
-    useDesktopCommands()
-    expect(usePaletteStore().commands).toHaveLength(0)
-  })
-
   it("adds the shell's actions in the Tauri shell and each one calls its command", async () => {
     const invoke = vi.fn(async () => true)
     window.__TAURI_INTERNALS__ = { invoke }

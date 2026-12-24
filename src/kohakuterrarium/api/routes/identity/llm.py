@@ -3,12 +3,13 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
@@ -37,8 +38,11 @@ from kohakuterrarium.studio.identity.llm.profiles import (
     remove_profile,
     save_profile_record,
 )
+from kohakuterrarium.utils.deferred import deferred
 
-router = APIRouter()
+look = deferred("kohakuterrarium.studio.setup.connect.look:look")
+
+router = Router()
 
 
 class OutageRequest(BaseModel):
@@ -94,6 +98,12 @@ class ProfileRequest(BaseModel):
     )
 
 
+class LookRequest(BaseModel):
+    """What to look for at a provider: the id of a model, or nothing special."""
+
+    model: str = ""
+
+
 class DefaultModelRequest(BaseModel):
     """Select the profile used as the default model.
 
@@ -131,6 +141,18 @@ async def discover_backend_models(
         return await provider_models(name, refresh=refresh, revalidate=revalidate)
     except ModelDiscoveryError as exc:
         raise HTTPException(exc.status, str(exc)) from None
+
+
+@router.post("/backends/{name}/look", dependencies=[Depends(verify_admin_token)])
+async def look_at_backend(name: str, req: LookRequest, lang: str = "en"):
+    """Say whether the address, the key and a model of a provider are right.
+
+    Only the model list is read, no model is asked. ``look`` is null for a provider
+    that has no address of its own.
+    """
+    if get_backend(name) is None:
+        raise HTTPException(404, f"Provider not found: {name}")
+    return {"look": await look(name, req.model.strip(), lang)}
 
 
 @router.get("/backend-types")

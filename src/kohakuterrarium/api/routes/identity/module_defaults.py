@@ -2,10 +2,11 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.identity.module_defaults import (
     list_defaults,
     patch_defaults,
@@ -13,7 +14,7 @@ from kohakuterrarium.studio.identity.module_defaults import (
 from kohakuterrarium.studio.setup.approvals import default_changed
 from kohakuterrarium.utils.file.lock import FileLockBusy
 
-router = APIRouter()
+router = Router()
 
 
 class ModuleDefaultsPatch(BaseModel):

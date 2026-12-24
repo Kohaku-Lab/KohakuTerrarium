@@ -123,13 +123,8 @@ async def test_the_fullest_document_of_a_tool_is_shown(tool, written, answer):
     assert (await InfoCommand().execute("moss", context=context)).content == answer
 
 
-async def test_a_sub_agent_is_described_by_the_file_of_the_creature_first(tmp_path):
-    context = SimpleNamespace(
-        agent_path=str(tmp_path), get_subagent_info=lambda name: "REGISTERED"
-    )
-    assert (await InfoCommand().execute("fern", context=context)).content == (
-        "REGISTERED"
-    )
+async def test_a_sub_agent_is_described_by_the_file_of_the_creature(tmp_path):
+    context = SimpleNamespace(agent_path=str(tmp_path))
     folder = tmp_path / "prompts" / "subagents"
     folder.mkdir(parents=True)
     (folder / "fern.md").write_text(

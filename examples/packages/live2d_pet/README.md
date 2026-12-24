@@ -372,8 +372,5 @@ node --test examples/packages/live2d_pet/scripts/textures.test.mjs
 npm test --prefix src/kohakuterrarium-frontend -- --run live2dPet overlayStartup
 ```
 
-Real-model tests opt in with `KT_LIVE2D_DRAGON_DIR` and
-`KT_LIVE2D_DEEPSEEK_DIR`, each pointing to a private prepared/imported version
-directory. Without those resources, real-model cases skip; synthetic import and
-user-isolation tests still run. Verify normal/Debug rendering, gestures, quality changes and restart
+The tests need no private model. Verify normal/Debug rendering, gestures, quality changes and restart
 restoration in the native KT WebView as well as running automated checks.

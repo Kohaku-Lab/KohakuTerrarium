@@ -24,9 +24,10 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { skippedReason, writerWords } from "@/features/chat/message/compaction"
+import { skippedReason } from "@/features/chat/message/compaction"
+import { writerWords } from "@/features/chat/message/row/compactWriter.js"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { rosterPending } from "@/features/session/model/sessionModel"
+import { rosterPending } from "@/features/session/model/creatures"
 import { useCompactions } from "@/features/session/model/status/useCompactions"
 import { useV2T } from "@/features/session/model/v2Strings"
 import StatusSection from "@/features/session/status/StatusSection.vue"

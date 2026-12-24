@@ -12,6 +12,7 @@ from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
+from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER
 from kohakuterrarium.core.conversation.slips import SEPARATE_SLIP, WORKING_SLIP
 from kohakuterrarium.errors import SessionNotResumableError
@@ -117,7 +118,13 @@ def test_only_a_crowded_context_loses_its_older_tool_results(
     assert crowded or results[0] == "first"
     if saved_as == "checkpoint":
         restore_compact_state_from_session(compact, store, "alice")
-        assert not compact.should_compact(2000), "the pause between two goes on"
+        host = compact._controller = creature.controller
+        note_request(host)
+        reply = host.conversation.append("assistant", "")
+        record_prompt_usage(host, reply, {"prompt_tokens": 2000})
+        assert not compact.should_compact(), "the pause between two goes on"
+        compact.config.cooldown_seconds = 0
+        assert compact.should_compact()
 
 
 @pytest.mark.parametrize("mode", ["cli", "not-a-mode"])
@@ -202,6 +209,27 @@ def test_the_agent_works_in_the_saved_folder_or_a_replacement(saved, tmp_path):
     store.close()
     assert Path(agent.executor._working_dir) == tmp_path.resolve()
     assert os.getcwd() == here
+
+
+async def test_a_model_resumed_in_another_folder_hears_of_it_once(saved, tmp_path):
+    path, other = saved(), tmp_path / "other"
+    other.mkdir()
+    with (tmp_path / "creature" / "config.yaml").open("a") as config:
+        config.write("tools: [read]\n")
+    prompts = []
+    for folder in (tmp_path, other, other):
+        llm = ScriptedLLM(["ok"])
+        agent, store = resume_agent(path, str(folder), llm=llm)
+        try:
+            async with agent:
+                assert (await agent.run("again")).ok
+        finally:
+            store.close()
+        told = [str(message["content"]) for message in llm.call_log[-1]]
+        prompts.append(told[0])
+        now = f"Working folder: {folder.as_posix()}."
+        assert len([text for text in told if now in text]) == 1
+    assert len(set(prompts)) == 1, "the provider has kept the first one"
 
 
 def test_a_file_that_cannot_be_converted_is_named(saved, monkeypatch):

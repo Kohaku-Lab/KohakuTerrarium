@@ -6,12 +6,12 @@
     <SettingsRow v-else-if="!code" :title="t('remote.pages.allow')" :hint="waitsThere ? t('remote.pages.compareThere') : t('remote.pages.allowHint')">
       <KButton size="sm" :disabled="remote.busy" data-action="page-code" @click="remote.newPageCode('')">{{ t("remote.pages.show") }}</KButton>
     </SettingsRow>
-    <div v-else class="p-4 flex gap-5 max-md:flex-col max-md:items-center">
+    <div v-else class="p-4 flex gap-5 tight:flex-col tight:items-center">
       <!-- A scanner needs dark on light, in the dark theme too. -->
       <svg v-if="code.qr && !code.only_here" :viewBox="`0 0 ${code.qr.size} ${code.qr.size}`" class="w-56 h-56 p-3 shrink-0 rounded-lg bg-white" role="img" :aria-label="t('remote.pages.qr')" shape-rendering="crispEdges" data-page-qr>
         <path :d="code.qr.path" fill="#000" />
       </svg>
-      <div class="flex-1 min-w-0 flex flex-col gap-3 max-md:w-full">
+      <div class="flex-1 min-w-0 flex flex-col gap-3 tight:w-full">
         <p class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("remote.pages.enter") }}</p>
         <p class="font-mono text-3xl tracking-widest select-all text-warm-800 dark:text-warm-100" data-page-code>{{ code.text }}</p>
         <p class="kt-text-caption text-warm-500">{{ t("remote.pages.left", { time }) }}</p>
@@ -54,10 +54,10 @@ const address = ref("")
 
 const pages = computed(() => remote.status.pages)
 const code = computed(() => pages.value?.code)
-/** A page waits for its answer, which only somebody at the computer can give. */
-const waitsThere = computed(() => remote.status.request?.page && !remote.self.at_computer)
-/** The same at the computer, once the question was put off. */
-const asks = computed(() => (remote.self.at_computer && remote.status.request?.page ? remote.status.request : null))
+/** A page waits for its answer, which this page cannot give. */
+const waitsThere = computed(() => remote.status.request?.page && !remote.mayAnswer)
+/** The same where this page can, once the question was put off. */
+const asks = computed(() => (remote.mayAnswer && remote.status.request?.page ? remote.status.request : null))
 const refusedName = computed(() => (pages.value.refused.name === "null" ? t("remote.pages.nameless") : pages.value.refused.name))
 const left = useSecondsLeft((status) => (status?.pages?.code ?? status?.request)?.seconds_left)
 const time = computed(() => `${Math.floor((left.value || 0) / 60)}:${String((left.value || 0) % 60).padStart(2, "0")}`)

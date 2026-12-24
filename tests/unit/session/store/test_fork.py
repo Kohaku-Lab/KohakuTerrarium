@@ -14,6 +14,7 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
     resolve_branch_view_strict,
 )
+from kohakuterrarium.session.output.text_buffer import cut_off_texts
 from kohakuterrarium.session.store.fork import check_fork_stability, perform_fork
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
@@ -240,6 +241,37 @@ def test_state_and_channels_come_along(source, fork):
     assert child.get_channel_messages("ch")[0]["content"] == "hello world"
 
 
+def test_a_fork_has_the_numbers_and_the_channel_only_up_to_its_cut(source, fork):
+    """With those of the parent it would be compacted at once, and know what came later."""
+
+    def used(agent, turn, prompt):
+        usage = {"prompt_tokens": prompt, "completion_tokens": 1, "cost_usd": 0.5}
+        source.append_event(agent, "token_usage", usage, turn_index=turn)
+        source.save_turn_rollup(agent, turn, {"tokens_in": prompt})
+
+    source.meta["agents"] = ["alice", "bob"]
+    used("bob", 1, 70)
+    used("alice", 1, 9000)
+    source.append_event("alice", "compact_complete", {}, turn_index=1)
+    cut = source.append_event("alice", "text", {"content": "a"}, turn_index=1)[1]
+    source.save_channel_message("team", {"content": "early", "ts": 1.0})
+    used("alice", 2, 4000)
+    source.save_channel_message("team", {"content": "late"})
+    whole = {"total_input_tokens": 13000, "last_prompt_tokens": 4000}
+    source.save_state("alice", token_usage=whole)
+    source.save_state("bob", token_usage={"last_prompt_tokens": 70, "of": "bob"})
+    child = fork(at_event_id=cut)
+    usage = child.load_token_usage("alice")
+    assert usage["last_prompt_tokens"] == 0
+    assert (usage["total_input_tokens"], usage["cost_usd"]) == (9000, 0.5)
+    # Nothing of bob stays behind.
+    assert child.load_token_usage("bob")["of"] == "bob"
+    assert [row["turn_index"] for row in child.list_turn_rollups("alice")] == [1]
+    assert len(child.list_turn_rollups("bob")) == 1
+    told = [row["content"] for row in child.get_channel_messages("team")]
+    assert told == ["early"]
+
+
 def test_a_fork_is_not_of_the_team_on_other_machines(source, fork):
     helper = {"creature_id": "helper", "parent_elsewhere": "lead", "generation": 1}
     plan = {"name": "plan", "creator_elsewhere": "lead"}
@@ -284,11 +316,18 @@ def test_what_exists_once_stays_with_the_original(source, fork):
         plugin.set_state(key, "mine")
     source.state[f"{TYPED_PREFIX}1"] = {"content": "waits for its turn"}
     run_state.set_lifecycle(source, live=True)
+    run_state.write_run(source, "alice", run_state.STARTED)
+    source.state["alice:open_text"] = {"pieces": 1, "tail": "an answer"}
+    source.state["alice:open_text:0"] = "half of "
+    assert cut_off_texts(source) == ["alice"]
     agent.session_store = child = fork()
     assert plugin.get_state("note") == "mine"
     assert plugin.get_state(f"{NOT_IN_FORKS}desk") is None
     assert child.state.get(f"{TYPED_PREFIX}1") is None
     assert run_state.read_lifecycle(child) == {}
+    assert run_state.read_run(child, "alice") is None
+    assert cut_off_texts(child) == []
+    assert child.state.get("alice:open_text:0") is None
     assert run_state.read_lifecycle(source)["live"] is True
 
 

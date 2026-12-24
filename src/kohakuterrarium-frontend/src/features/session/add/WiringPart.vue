@@ -11,7 +11,7 @@
 
     <template v-if="open">
       <div class="flex flex-wrap items-center gap-2">
-        <input v-model="newChannel" class="kt-v2-edge kt-v2-panel px-3 rounded-lg border h-8 w-52 kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('add.newChannel')" data-test="add-new-channel" @keydown.enter.prevent="addNewChannel" />
+        <input v-model="newChannel" class="kt-v2-edge kt-v2-panel px-3 rounded-lg border h-8 w-52 kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('add.newChannel')" data-test="add-new-channel" @keydown.enter.prevent="addNewChannel" @change="addNewChannel" />
         <button type="button" class="kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border kt-text-body font-medium text-iolite dark:text-iolite-light hover:border-iolite/50 disabled:text-warm-400 disabled:cursor-not-allowed" :disabled="!newChannel.trim()" data-test="add-new-channel-btn" @click="addNewChannel">+ {{ t("add.createChannel") }}</button>
         <span v-if="newChannelError || errors.newChannels" class="kt-text-caption text-coral">{{ newChannelError ? t(newChannelError) : errors.newChannels }}</span>
       </div>
@@ -43,6 +43,7 @@ import { computed, nextTick, ref, watch } from "vue"
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
 import { isValidName } from "@/features/session/model/add/addPlan"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { smoothScroll } from "@/platform/device/motion"
 
 /** Whom a new creature talks with: one line that says it, and behind it the channels and the wires. */
 const props = defineProps({
@@ -87,7 +88,7 @@ watch(
 async function toggle() {
   unfolded.value = !open.value
   await nextTick()
-  if (unfolded.value) part.value?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
+  if (unfolded.value) part.value?.scrollIntoView?.({ block: "nearest", behavior: smoothScroll() })
 }
 
 function addNewChannel() {

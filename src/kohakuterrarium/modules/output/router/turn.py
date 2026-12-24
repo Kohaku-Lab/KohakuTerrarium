@@ -4,9 +4,11 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
-from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.utils.deferred import deferred
+
+refusal_from = deferred("kohakuterrarium.utils.refusal:Refusal.of")
 
 # Its ``outage`` tells which service a creature waits for, None when it does not.
 OUTAGE_ACTIVITY = "service_outage"
@@ -25,16 +27,15 @@ def fails_turn(activity_type: str, metadata: dict) -> bool:
     )
 
 
+def is_of_service(metadata: dict) -> bool:
+    """Whether the service of the model gave the error of a turn, by failing or refusing."""
+    refusal = refusal_from(metadata.get("refusal") or {})
+    return bool(metadata.get("passing") or refusal and not refusal.again)
+
+
 def _seconds_between(start: str, end: str) -> float:
     passed = datetime.fromisoformat(end) - datetime.fromisoformat(start)
     return max(0.0, passed.total_seconds())
-
-
-def _why_stopped(metadata: dict, detail: str) -> str:
-    """The reason of the stop, and what the calls that led to it were told."""
-    reason = str(metadata.get("error") or detail)
-    told = (metadata.get("stop_parts") or {}).get("why")
-    return f"{reason}; each was told: {told}" if told else reason
 
 
 class TurnObserver(BaseOutputModule):
@@ -70,6 +71,19 @@ class TurnObserver(BaseOutputModule):
     def _tell(self) -> None:
         if self._on_change is not None:
             self._on_change()
+
+    def recall_failure(
+        self, started_at: float, ended_at: float, service_failed: bool
+    ) -> None:
+        """Take the failed last turn of an earlier run for the last one, until another begins."""
+        if self.started_at is not None:
+            return
+        self.started_at, self.ended_at = (
+            datetime.fromtimestamp(at, timezone.utc).isoformat()
+            for at in (started_at, ended_at)
+        )
+        self.outcome = "failed"
+        self.service_failed = service_failed
 
     async def write(self, content: str) -> None:
         pass
@@ -114,15 +128,15 @@ class TurnObserver(BaseOutputModule):
             return
         if fails_turn(activity_type, metadata):
             self.outcome = "failed"
-            refusal = Refusal.of(metadata.get("refusal") or {})
-            self.service_failed = bool(metadata.get("passing") or refusal)
+            refusal = refusal_from(metadata.get("refusal") or {})
+            self.service_failed = is_of_service(metadata)
             self.why = (
                 refusal.plain() if refusal else str(metadata.get("error") or detail)
             )
         elif activity_type in ("processing_error", "turn_error"):
             if metadata.get("stopped") and self.outcome != "failed":
                 self.outcome = "stopped"
-                self.why = _why_stopped(metadata, detail)
+                self.why = str(metadata.get("error") or detail)
         elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 
@@ -138,8 +152,9 @@ class TurnObserver(BaseOutputModule):
 
     def read(self, agent: Any, *, input_failed_at: str | None = None) -> dict[str, Any]:
         """The turn's ``number``, state and times, the ``job`` it runs now, by name, the
-        ``ask`` it waits with (``WidgetService.pending_question``), the model's service
-        it waits for (``OutageDesk.told``), since when, and how long it waited before.
+        ``ask`` it waits with (``WidgetService.pending_question``), all its open
+        ``questions`` of the tool ``ask``, the model's service it waits for
+        (``OutageDesk.told``), since when, and how long it waited before.
         """
         started_at, ended_at = self.started_at, self.ended_at
         job_name = ask = None
@@ -178,6 +193,7 @@ class TurnObserver(BaseOutputModule):
             "ended_at": ended_at,
             "job": job_name,
             "ask": ask,
+            "questions": agent.output_router.widgets.questions.listed,
             "outage": agent.outage.told() if state == "running" else None,
             "waits_since": self.waits_since if state == "running" else None,
             "waited_s": round(self.waited_s, 1),

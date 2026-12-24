@@ -3,6 +3,7 @@
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.studio import catalog as mod
 from kohakuterrarium.laboratory.adapters.studio.catalog import StudioCatalogAdapter
+from kohakuterrarium.studio.catalog.packages.packages import Installed
 
 
 class _FakeNode:
@@ -63,15 +64,15 @@ class TestWorkerAdapterRunsMutation:
 
         def fake_install(source, *, editable, name):
             captured.append((source, editable, name))
-            return "installed-name"
+            return Installed("installed-name", complete=False)
 
-        monkeypatch.setattr(mod, "install_package_op", fake_install)
+        monkeypatch.setattr(mod, "install_and_tell", fake_install)
         node = _FakeNode()
         adapter = StudioCatalogAdapter(node, is_host=False)
         out = await adapter._dispatch(
             _msg("install", {"source": "git://x", "editable": True})
         )
-        assert out == {"installed": "installed-name"}
+        assert out == {"installed": "installed-name", "complete": False, "notes": []}
         assert captured == [("git://x", True, None)]
 
     async def test_install_validates_name(self, monkeypatch):
@@ -95,7 +96,7 @@ class TestErrorMapping:
         def boom():
             raise KeyError("missing")
 
-        monkeypatch.setattr(mod, "list_installed_packages", boom)
+        monkeypatch.setattr(mod, "packages_with_state", boom)
         node = _FakeNode()
         adapter = StudioCatalogAdapter(node)
         out = await adapter._dispatch(_msg("list"))

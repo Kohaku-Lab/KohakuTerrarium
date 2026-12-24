@@ -15,6 +15,7 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.llm.message import clean_content
 
 
 @dataclass
@@ -34,8 +35,13 @@ class EventEnvelope:
     future: "asyncio.Future | None" = None
     capture: Any = None
     withdrawn: bool = False
+    # Opens the next turn by itself, before everything else that waits.
+    alone: bool = False
     number: int = field(default_factory=itertools.count(1).__next__)
     queued_at: float = field(default_factory=time.monotonic)
+
+    def __post_init__(self) -> None:
+        self.event.content = clean_content(self.event.content)
 
 
 def keeps_own_turn(event: TriggerEvent) -> bool:
@@ -112,7 +118,32 @@ class EventInbox:
 
     def opens_own_turn(self) -> bool:
         """Whether the oldest event keeps the next turn for itself."""
-        return bool(self._dq) and keeps_own_turn(self._dq[0].event)
+        if not self._dq:
+            return False
+        return self._dq[0].alone or keeps_own_turn(self._dq[0].event)
+
+    def send_first(self, pending_id: str) -> bool:
+        """Have a waiting message open the next turn alone; the rest keeps its order.
+
+        False when it does not wait, or a rerun does, which goes before it.
+        """
+        if self.has_event(lambda event: bool((event.context or {}).get("rerun"))):
+            return False
+        for index, env in enumerate(self._dq):
+            if pending_id_of(env.event) == pending_id:
+                del self._dq[index]
+                env.alone = True
+                self._dq.appendleft(env)
+                self._changed()
+                return True
+        return False
+
+    @property
+    def goes_alone(self) -> str:
+        """The pending id of the message that opens the next turn alone, or ""."""
+        if not self._dq or not self._dq[0].alone:
+            return ""
+        return pending_id_of(self._dq[0].event) or ""
 
     def claim_run(self) -> list[EventEnvelope]:
         """Claim what the next turn opens with; the rest stays queued.
@@ -199,7 +230,7 @@ class EventInbox:
         """Rewrite a still-unclaimed event's content by pending id."""
         for env in self._dq:
             if pending_id_of(env.event) == pending_id:
-                env.event.content = content
+                env.event.content = clean_content(content)
                 self._changed()
                 return True
         return False

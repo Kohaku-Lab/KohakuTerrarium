@@ -1,6 +1,10 @@
 <template>
-  <div class="h-full min-h-0 flex flex-col pl-2 pt-1 bg-[var(--kg-code)]">
-    <div ref="termEl" class="flex-1 min-h-0 min-w-0" />
+  <div ref="areaEl" class="h-full min-h-0 flex flex-col pl-2 pt-1 bg-[var(--kg-code)]">
+    <div ref="termEl" class="flex-1 min-h-0 min-w-0" role="button" tabindex="0" :aria-label="`${t('keys.terminal')}. ${t('keys.takes')}`" data-region-start data-test="terminal" @keydown.self="onFrameKey" />
+    <p v-if="told" class="shrink-0 m-0 py-1 kt-text-caption text-warm-600 dark:text-warm-300" role="status" data-test="terminal-told">{{ t("keys.hasThem") }}</p>
+    <div v-if="byFinger" class="shrink-0 flex gap-1 py-1 pr-2 overflow-x-auto scrollbar-none" data-test="terminal-keys">
+      <button v-for="key in KEYS" :key="key.name" type="button" class="shrink-0 h-11 min-w-11 px-3 rounded-lg border kt-v2-line kt-text-body font-mono text-warm-700 dark:text-warm-200 active:bg-warm-200/60 dark:active:bg-warm-800" @pointerdown.prevent @click="press(key)">{{ key.name }}</button>
+    </div>
   </div>
 </template>
 
@@ -13,13 +17,18 @@ import { WebLinksAddon } from "@xterm/addon-web-links"
 import "@xterm/xterm/css/xterm.css"
 
 import { useThemeStore } from "@/platform/theme/theme"
+import { useShellKind } from "@/platform/device/useShellKind"
+import { useI18n } from "@/platform/i18n/i18n"
+import { useTakesKeys } from "@/platform/keyboard/keys/useTakesKeys"
 import { terminalTheme } from "@/features/session/side/terminal/terminalTheme"
+import { useDensity } from "@/platform/device/useDensity"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 /**
  * An xterm bound to one creature's pty WebSocket (`path`, a /ws/... path).
  * Speaks the backend pty protocol: {type: input|resize} out,
- * {type: output|error} in. Reconnects when `path` changes.
+ * {type: output|error} in. Reconnects when `path` changes. For a finger the keys that
+ * its keyboard lacks stand below.
  */
 const props = defineProps({
   path: { type: String, default: "" },
@@ -29,16 +38,40 @@ const emit = defineEmits(["state"])
 
 const FONT = "'Consolas NF', 'CaskaydiaCove NF', 'JetBrainsMono NF', 'FiraCode NF', 'JetBrains Mono', 'Fira Code', Consolas, monospace"
 
+/** What each key sends; an arrow sends the end of its sequence, whose start the program chooses. */
+const KEYS = [
+  { name: "Esc", sends: "\x1b" },
+  { name: "Tab", sends: "\t" },
+  { name: "Ctrl+C", sends: "\x03" },
+  { name: "←", arrow: "D" },
+  { name: "↑", arrow: "A" },
+  { name: "↓", arrow: "B" },
+  { name: "→", arrow: "C" },
+]
+
 const theme = useThemeStore()
+const { isCompact } = useDensity()
+const { byFinger } = useShellKind()
+const { t } = useI18n()
+const areaEl = ref(null)
 const termEl = ref(null)
+const { told, onFrameKey } = useTakesKeys({ area: areaEl, frame: termEl, take: () => term?.focus() })
 let term = null
 let fit = null
 let ws = null
 let observer = null
 let disposed = false
 
+/** Whether keys go into `el` now, which a terminal that opens leaves alone. */
+const writes = (el) => Boolean(el?.matches?.("input, textarea, [contenteditable=true]"))
+
 function send(msg) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
+}
+
+function press({ sends, arrow }) {
+  const start = term?.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b["
+  send({ type: "input", data: sends || start + arrow })
 }
 
 function connect() {
@@ -91,6 +124,7 @@ onMounted(async () => {
   if (document.fonts?.ready) await document.fonts.ready
   if (disposed || !termEl.value) return
   term.open(termEl.value)
+  term.textarea.tabIndex = -1
   fit.fit()
   term.onData((data) => send({ type: "input", data }))
   term.onResize(({ rows, cols }) => send({ type: "resize", rows, cols }))
@@ -99,6 +133,7 @@ onMounted(async () => {
     observer.observe(termEl.value)
   }
   connect()
+  if (!isCompact.value && !writes(document.activeElement)) term.focus()
 })
 
 watch(

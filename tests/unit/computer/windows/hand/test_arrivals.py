@@ -73,6 +73,19 @@ def test_a_program_outside_the_group_is_the_creatures_only_when_certain(
     assert [arrivals.kind(window) for window in (1, 2, 3)] == [USERS, whose, whose]
 
 
+@pytest.mark.parametrize(
+    ("code", "whose"), [(OPEN_NOTES, CREATURES), ("python make.py", USERS)]
+)
+def test_a_mouse_that_moves_opens_nothing_that_the_step_names(api, clock, code, whose):
+    """The program was running already, and nothing was pressed since the step began."""
+    arrivals = Arrivals(api, clock, lambda: BEGAN, untouched_s=lambda: 9.0)
+    arrivals.begin(code)
+    clock.now += 1
+    api.began[20], api.idle = BEGAN - 1, 0
+    api.open(2, "notes.txt - Notepad", (0, 0, 9, 9), 20)
+    assert arrivals.kind(2) == whose
+
+
 def test_an_empty_frame_is_judged_once_the_program_is_in_it(api, arrivals):
     """Until then it is of the step that is being done, and does not get the front."""
     api.files[21], api.began[21] = r"C:\Apps\CalculatorApp.exe", BEGAN + 1
@@ -82,6 +95,27 @@ def test_an_empty_frame_is_judged_once_the_program_is_in_it(api, arrivals):
     assert arrivals.kind(2) == DOUBTFUL and arrivals.just_came(2)
     frame.empty = False
     assert arrivals.kind(2) == CREATURES
+    arrivals.end(step)
+
+
+def test_what_kohakuterrarium_opens_itself_is_the_creatures(
+    api, arrivals, clock, monkeypatch
+):
+    """Its browser is no program of the group, and the user's may be the same one."""
+    kt, driver, browser, users = 70, 71, 72, 73
+    below = {kt: 1, driver: kt, browser: driver, users: 1}
+    monkeypatch.setattr(api, "parents", lambda: below)
+    api.idle = 0
+    step = arrivals.begin(of=kt)
+    api.open(2, "Shop - Chrome", (0, 0, 9, 9), browser)
+    api.open(3, "Mail - Chrome", (0, 0, 9, 9), users)
+    assert [arrivals.kind(window) for window in (2, 3)] == [CREATURES, USERS]
+    arrivals.end(step)
+    clock.now += GRACE_S + 1
+    step = arrivals.begin(on=2)
+    api.open(4, "Popup - Chrome", (0, 0, 9, 9), browser)
+    api.open(5, "News - Chrome", (0, 0, 9, 9), users)
+    assert [arrivals.kind(window) for window in (4, 5)] == [CREATURES, USERS]
     arrivals.end(step)
 
 

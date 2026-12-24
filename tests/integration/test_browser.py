@@ -81,15 +81,15 @@ class StepLLM(ScriptedLLM):
 
     def __init__(self) -> None:
         super().__init__([WRAP_UP])
-        self.queue: deque[NativeToolCall | str] = deque()
+        self.queue: deque[NativeToolCall | list[NativeToolCall] | str] = deque()
         self.last_tool_calls: list[NativeToolCall] = []
 
     async def chat(self, messages, **kwargs):
         self.call_log.append(self._normalize_messages(messages))
         self.call_count += 1
         step = self.queue.popleft() if self.queue else WRAP_UP
-        if isinstance(step, NativeToolCall):
-            self.last_tool_calls = [step]
+        if not isinstance(step, str):
+            self.last_tool_calls = step if isinstance(step, list) else [step]
             yield ""
         else:
             self.last_tool_calls = []
@@ -116,6 +116,21 @@ class Creature:
         call = NativeToolCall(f"call_{self.steps}", tool, json.dumps(args))
         self.llm.queue.extend([call, WRAP_UP])
         return f"step {self.steps}: {tool}"
+
+    async def together(self, *calls: tuple[str, dict]) -> list[str]:
+        """Run one turn with ``calls`` in one answer; the text of each result."""
+        self.steps += 1
+        prompt = f"step {self.steps}: {len(calls)} calls"
+        answer = [
+            NativeToolCall(f"call_{self.steps}_{n}", tool, json.dumps(args))
+            for n, (tool, args) in enumerate(calls)
+        ]
+        self.llm.queue.extend([answer, WRAP_UP])
+        seen = len(self.llm.call_log)
+        result = await within(self.agent.run(prompt), prompt)
+        assert result.ok, (prompt, result.error)
+        told = [m for m in self.llm.call_log[seen + 1] if m.get("role") == "tool"]
+        return [str(message["content"]) for message in told[-len(calls) :]]
 
     async def call(self, tool: str, **args) -> str:
         """Run one turn whose only tool call is ``tool``; the tool result the model saw."""
@@ -269,7 +284,7 @@ class TestBrowserIntegration:
             assert site.hits["/workflow.html"] == 1
             assert '- heading "Team settings" [level=1]' in page
             assert "- main:" in page and "- main [ref=" not in page
-            assert "Page text left out" not in page
+            assert "more lines" not in page
 
             # Snapshot: refs for every control the workflow uses.
             snapshot = await creature.call("browser_snapshot")

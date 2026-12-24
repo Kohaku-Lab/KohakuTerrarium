@@ -68,13 +68,25 @@ def test_a_first_start_with_nothing_to_install_tells_why(offline):
     assert tree_ops.read_active_pointer() is None
 
 
-def test_install_mode_installs_with_text_progress_and_exits(ship, offline, capsys):
+def test_install_mode_installs_with_text_progress_and_exits(
+    ship, offline, capsys, monkeypatch
+):
     """``--install`` is what the one-line installers call."""
     ship("9.9.9")
     result = bootloader.prepare(["--install", "--channel", "nightly"])
     assert result.done and result.exit_code == 0
     assert tree_ops.read_active_pointer().version == "9.9.9"
     assert settings.load().channel == "nightly"
+    err = capsys.readouterr().err
+    assert "100.0%" in err and "9.9.9 is installed" in err
+
+    # A release that lost a file is put in place again.
+    core = paths.site_packages_dir(paths.version_dir("9.9.9")) / "kohakuterrarium"
+    (core / "__init__.py").unlink()
+    monkeypatch.setenv("KT_LAUNCHER_TERMINAL", "1")
+    again = bootloader.prepare(["--reset-runtime"])
+    assert again.done and again.exit_code == 0
+    assert (core / "__init__.py").is_file()
     err = capsys.readouterr().err
     assert "100.0%" in err and "9.9.9 is installed" in err
 
@@ -103,7 +115,9 @@ def test_the_command_runs_on_the_release_and_what_it_ships(
     ship("9.9.9")
     site = bootloader.prepare([]).site_packages
     package = site / "kohakuterrarium"
-    shutil.copytree(Path(bootloader.__file__).parent, package / "launcher")
+    caches = shutil.ignore_patterns("__pycache__")
+    source = Path(bootloader.__file__).parent
+    shutil.copytree(source, package / "launcher", ignore=caches)
     (site / "dependencies.pth").write_text("extra\n", encoding="utf-8")
     (site / "extra").mkdir()
     (site / "extra" / "kt_dep.py").write_text("VALUE = 'release'\n", encoding="utf-8")

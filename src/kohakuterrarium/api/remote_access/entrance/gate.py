@@ -137,12 +137,16 @@ class EntranceGate:
             step is not None
             and scope["type"] == "http"
             and scope["method"] == "POST"
-            and self.pairing_open
+            and self.for_devices
             and self.is_for_here(headers)
             and self._is_own_page(headers)
         ):
-            body = await read_small_json(Request(scope, receive))
-            answer = await step(body, headers)
+            if self.pairing_open:
+                body = await read_small_json(Request(scope, receive))
+                answer = await step(body, headers)
+            else:
+                # the page asks again: the address is only being checked
+                answer = Response(status_code=503)
             answer.headers.update(_COMMON_HEADERS)
         else:
             answer = self._refuse_stranger(scope, headers)

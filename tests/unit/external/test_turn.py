@@ -111,6 +111,27 @@ class TestMidTurnInput:
         [injected] = events_of(store, "user_input_injected")
         assert injected["content"] == "more"
 
+    async def test_a_message_sent_alone_is_not_joined_by_the_queue(self):
+        creature, _ = build(turns=[[("wait",)], [("text", "b")], [("text", "a")]])
+        async with creature:
+            turn = asyncio.create_task(creature.run("first"))
+            await wait_until(lambda: creature._external_turn_active)
+            creature._steer_task.cancel()
+            waiting = [
+                asyncio.create_task(creature.inject_input(text, pending_id=text))
+                for text in ("a", "b")
+            ]
+            await wait_until(lambda: len(creature._event_inbox) == 2)
+            creature.interrupt(send_now="b")
+            await wait_until(lambda: len(creature.received) == 3)
+            creature.release()
+            await asyncio.gather(turn, *waiting)
+        assert [items[-1].text.split("\n")[-1] for items in creature.received] == [
+            "first",
+            "b",
+            "a",
+        ]
+
     async def test_cancelled_steer_closes_the_claimed_capture(self):
         steering = asyncio.Event()
 
@@ -151,6 +172,23 @@ class TestInterrupt:
             result = await turn
         assert "interrupt" in creature.calls and "interrupt" in out.activity_types()
         assert result.interrupted_by_user is True and "late" not in result.text
+
+    @pytest.mark.parametrize("kind", [ScriptedExternalCreature, Plain])
+    async def test_a_stop_while_the_turn_opens_does_not_run_the_harness(self, kind):
+        creature, _ = build(kind)
+        async with creature:
+            show = creature.output_router.emit
+
+            async def stop_on_input(event):
+                await show(event)
+                if event.type == "user_input" and event.content == "one":
+                    creature.interrupt()
+
+            creature.output_router.emit = stop_on_input
+            first = await creature.run("one")
+            second = await creature.run("two")
+        assert first.interrupted_by_user and second.text == "echo: two"
+        assert [[item.text for item in turn] for turn in creature.received] == [["two"]]
 
     async def test_without_interrupt_the_turn_ends_when_the_harness_ends(self):
         creature, _ = build(Plain, turns=[[("wait",), ("text", "late")]])

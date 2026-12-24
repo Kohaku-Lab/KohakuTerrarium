@@ -1,6 +1,7 @@
 """``kt_point``: the steps a manager composes, before a page gets them."""
 
 import asyncio
+import re
 
 import pytest
 
@@ -58,6 +59,7 @@ def _reach(tmp_path, **about) -> Reach:
         ([{**GOOD, "control": "provider.nam"}], "Near it: provider.name"),
         ([{**GOOD, "control": "provider.name:mine"}], "no control"),
         ([{**GOOD, "control": "key.edit:"}], "needs a name behind it"),
+        ([{**GOOD, "control": "way.open"}], "way.open: needs a name behind it"),
         ([{**GOOD, "unless": ["provider.save", "nothing"]}], "no control 'nothing'"),
     ],
 )
@@ -70,11 +72,11 @@ async def test_an_account_is_shown_only_what_its_page_has(tmp_path):
     accounts = {"accounts": {"on": True, "name": "bob"}, "machines": {"takes": True}}
     owner = _reach(tmp_path, runs_host=True, **accounts)
     user = _reach(tmp_path, id=2, runs_host=False, **accounts)
-    whole, own = await look_at_page(_Node(), owner), await look_at_page(_Node(), user)
-    for name in OF_THE_HOST:
-        assert f"- {name} (" in whole
-        assert f"- {name} (" not in own
-    assert "- chat.add (" in own and "- machine.menu: (" in own
+    whole, own = [
+        re.split(r"[\s,]+", await look_at_page(_Node(), who)) for who in (owner, user)
+    ]
+    assert set(OF_THE_HOST) <= set(whole) and not set(OF_THE_HOST) & set(own)
+    assert {"chat.add", "machine.menu:"} <= set(own)
     with pytest.raises(InvalidRequestError, match="whoever runs this KT"):
         await point(
             _Node(), user, {"steps": [{"control": "account.new", "text": "Here."}]}
@@ -85,7 +87,7 @@ async def test_every_setting_can_be_framed_where_its_part_is(tmp_path):
     node, owner = _Node(), _reach(tmp_path, runs_host=True)
     here = Here(node, owner)
     parts = [e for e in ENTRIES if e.page.startswith("settings/") and e.there(here)]
-    for few in (parts[:20], parts[20:]):
+    for few in (parts[i : i + 20] for i in range(0, len(parts), 20)):
         steps = [{"control": f"setting:{e.id}", "text": "Here."} for e in few]
         await point(node, owner, {"steps": steps})
         shown = pages_of(node).last_guide().steps
@@ -111,7 +113,7 @@ async def test_a_step_belongs_to_what_an_earlier_one_opened(tmp_path):
 @pytest.mark.parametrize(
     ("keys", "default", "last", "says"),
     [
-        ((), "", "key.save:deepseek", "Call kt_point again now"),
+        ((), "", "key.save:opencode-go", "Call kt_point again now"),
         ((), "other/m", "key.save:openrouter", "Call kt_point again now"),
         ((), "", "key.save:openrouter", "new creatures start with openrouter/"),
         (("openai",), "openai/m", "key.save:openrouter", "offer to show the rest"),

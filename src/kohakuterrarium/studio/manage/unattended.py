@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.terrarium.creature.modules import (
     agent_toggle_plugin,
@@ -23,11 +24,24 @@ def started_by(store: Any) -> dict[str, Any]:
     return mark if isinstance(mark, dict) else {}
 
 
+def asks_first(creature: Any) -> bool | None:
+    """Whether the approval gate of a creature is on; ``None`` for one without a gate."""
+    plugins = getattr(creature.agent, "plugins", None)
+    if is_guest(creature) or plugins is None or plugins.get_plugin(GATE) is None:
+        return None
+    return bool(plugins.is_enabled(GATE))
+
+
+def mark_of(kind: str, manager: str, call: str, *, name: str = "") -> dict[str, Any]:
+    """What a session keeps of the manager that started it."""
+    return {"kind": kind, "id": manager, "name": name, "call": call, "seen": []}
+
+
 async def mark_started(
     store: Any, kind: str, manager: str, call: str, *, name: str = ""
 ) -> None:
     """Write down who started the session of ``store``."""
-    mark = {"kind": kind, "id": manager, "name": name, "call": call, "seen": []}
+    mark = mark_of(kind, manager, call, name=name)
     await store.run(store.meta.__setitem__, STARTED_BY, mark)
 
 
@@ -68,4 +82,13 @@ async def ungate(service: Any, session_id: str) -> None:
         await store.run(store.meta.__setitem__, STARTED_BY, {**mark, "seen": seen})
 
 
-__all__ = ["STARTED_BY", "clear_started", "mark_started", "started_by", "ungate"]
+__all__ = [
+    "GATE",
+    "STARTED_BY",
+    "asks_first",
+    "clear_started",
+    "mark_of",
+    "mark_started",
+    "started_by",
+    "ungate",
+]

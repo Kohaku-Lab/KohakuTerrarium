@@ -3,6 +3,7 @@
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -172,7 +173,7 @@ def shell(tmp_path, monkeypatch):
     return SimpleNamespace(
         start=start,
         executor=executor,
-        files=lambda: list(tmp_path.glob("kohakuterrarium-bash/*")),
+        files=lambda: list(tmp_path.glob("kohakuterrarium-output-*/*")),
     )
 
 
@@ -188,6 +189,12 @@ async def test_a_file_that_was_read_whole_goes(shell, command, config, output, e
     result = await shell.executor.wait_for(await shell.start(command, **config))
     assert result.output == output and (error or "None") in str(result.error)
     assert "raw_output_path" not in result.metadata and shell.files() == []
+
+
+@pytest.mark.parametrize("asleep, tells", [(0, False), (3600, True)])
+def test_a_limit_met_while_the_computer_slept_says_so(asleep, tells):
+    began = time.monotonic() - 20 - asleep
+    assert ("slept" in bash_module.timed_out("Command", 20, began)) is tells
 
 
 async def test_a_file_that_was_shown_in_part_stays(shell):

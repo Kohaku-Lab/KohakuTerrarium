@@ -1,17 +1,26 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElSwitch } from "element-plus"
+import { ElMessageBox, ElOption, ElSelect, ElSwitch } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const lab = vi.hoisted(() => ({
   listBlocked: vi.fn(),
   unblockClient: vi.fn(),
+  blockClient: vi.fn(async () => ({})),
+  disconnectClient: vi.fn(async () => ({})),
   startsAtLogin: vi.fn(),
   setStartAtLogin: vi.fn(),
 }))
-vi.mock("@/platform/api/api", async (original) => ({ ...(await original()), labAPI: lab }))
+const graph = vi.hoisted(() => ({ snapshot: vi.fn() }))
+vi.mock("@/platform/api/api", async (original) => ({
+  ...(await original()),
+  labAPI: lab,
+  runtimeGraphAPI: graph,
+}))
 const joining = vi.hoisted(() => ({ read: vi.fn(), change: vi.fn(), token: vi.fn() }))
 vi.mock("@/features/settings/lab/joining/api", () => ({ joiningAPI: joining }))
+const users = vi.hoisted(() => ({ listUsers: vi.fn() }))
+vi.mock("@/features/accounts/store/authApi", () => ({ authApi: users }))
 
 import SitesPane from "./SitesPane.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -47,7 +56,7 @@ afterEach(() => useDensity().setOverride("auto"))
 
 const show = async () => {
   const wrapper = mount(SitesPane, {
-    global: { components: { ElSwitch }, stubs: { ElDialog: true } },
+    global: { components: { ElOption, ElSelect, ElSwitch }, stubs: { ElDialog: true } },
   })
   await flushPromises()
   return wrapper
@@ -73,6 +82,51 @@ it("shows each blocked machine once, and unblocks it", async () => {
   expect(lab.unblockClient).toHaveBeenCalledWith("from-before")
   expect(row(wrapper, "from-before").exists()).toBe(false)
   expect(row(wrapper, "thrown-out").exists()).toBe(true)
+})
+
+it("asks before a machine leaves only while a creature works there, and never before a block", async () => {
+  const site = (nodeId, isHost = false) => ({ nodeId, isHost, status: "online", creatures: 1 })
+  useClusterStore().sites = [site("_host", true), site("gpu"), site("nas")]
+  const creatures = [
+    { creature_id: "a", home_node: "gpu", is_processing: true },
+    { creature_id: "b", home_node: "nas" },
+  ]
+  graph.snapshot.mockResolvedValue({ graphs: [{ graph_id: "g", node_id: "_host", creatures }] })
+  const confirm = vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
+  const wrapper = await show()
+  const [gpu, nas] = wrapper.findAllComponents(MachineMenu)
+  const choose = async (menu, command) => {
+    menu.vm.$emit("command", command)
+    await flushPromises()
+  }
+
+  await choose(gpu, "disconnect")
+  expect(confirm.mock.lastCall[0]).toContain("gpu")
+  expect(lab.disconnectClient).not.toHaveBeenCalled()
+  confirm.mockClear()
+  await choose(nas, "disconnect")
+  await choose(gpu, "block")
+  expect(confirm).not.toHaveBeenCalled()
+  expect(lab.disconnectClient.mock.calls).toEqual([["nas"]])
+  expect(lab.blockClient.mock.calls[0][0]).toBe("gpu")
+  confirm.mockRestore()
+})
+
+it("says of a machine with a newer KohakuTerrarium that this one has to be updated", async () => {
+  const cluster = useClusterStore()
+  cluster.away = [
+    { nodeId: "left", since: null, sessions: [] },
+    { nodeId: "updated", since: 1, sessions: ["s1"] },
+  ]
+  cluster.newer = ["updated", "never-here"]
+  for (const layout of ["regular", "compact"]) {
+    useDensity().setOverride(layout)
+    const wrapper = await show()
+    const said = (name) => row(wrapper, name).find("[data-test='site-absent-status']").text()
+    expect(said("left")).toBe("away")
+    for (const name of cluster.newer) expect(said(name)).toContain("Update the one here")
+    wrapper.unmount()
+  }
 })
 
 it("shows the machines where no list can be read", async () => {
@@ -216,4 +270,27 @@ it("writes the command with the pass code, and forgets that when nobody may join
   joining.change.mockResolvedValue(SWITCH)
   await store.change({ on: false })
   expect(store.command()).toBe("")
+})
+
+it("lets an administrator have the command for the machine of somebody else", async () => {
+  const auth = useAuthStore()
+  joining.read.mockResolvedValue(OPEN)
+  joining.token.mockImplementation(async (account) => (account ? `code-${account}` : "code"))
+  users.listUsers.mockResolvedValue([
+    { id: 1, username: "ada", is_active: true },
+    { id: 2, username: "mira", is_active: true },
+    { id: 3, username: "left", is_active: false },
+  ])
+  const wrapper = await show()
+  const choice = () => wrapper.findComponent(ElSelect)
+  expect(choice().exists()).toBe(false)
+  // The page is often there before it knows who is logged in.
+  auth.capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+  auth.sameOriginUser = { id: 1, username: "ada", role: "admin" }
+  await flushPromises()
+  const offered = wrapper.findAllComponents(ElOption).map((one) => one.props("label"))
+  expect(offered).toEqual(["ada", "mira"])
+  choice().vm.$emit("change", 2)
+  await flushPromises()
+  expect(useJoiningStore().command()).toContain("--token=code-2")
 })

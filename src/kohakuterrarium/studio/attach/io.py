@@ -9,7 +9,11 @@ from fastapi import WebSocket
 from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE, bridge_stream
 from kohakuterrarium.studio.attach.held_inputs import ChatPlace
 from kohakuterrarium.studio.attach.inputs import TypedInputs
-from kohakuterrarium.studio.attach.io_cluster import attach_io_cluster
+from kohakuterrarium.studio.attach.io_cluster import (
+    Attached,
+    attach_io_cluster,
+    nobody_waits,
+)
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.terrarium import TerrariumService
@@ -29,18 +33,27 @@ async def attach_io(
     creature_id: str,
     *,
     authority: CommandAuthority = CommandAuthority(),
+    attached: Attached = nobody_waits,
 ) -> None:
     """Serve one client of ``creature_id`` until it leaves.
 
-    Typed commands run with ``authority``; no client frame can change it. A
-    session spread over several nodes gets one stream per node. When a part on
-    another node joins or leaves, the websocket is closed with ``TEAM_CHANGED``,
-    and the client connects again to what is there. Raises ``KeyError`` when the
-    session has no such creature.
+    ``attached`` is awaited when nothing the creature does can be missed any more,
+    before the client's first frame. Typed commands run with ``authority``; no
+    client frame can change it. A session spread over several nodes gets one stream
+    per node. When a part on another node joins or leaves, the websocket is closed
+    with ``TEAM_CHANGED``, and the client connects again to what is there. Raises
+    ``KeyError`` when the session has no such creature.
     """
     parts = _parts(service, session_id)
+    is_attached = False
+
+    async def told() -> None:
+        nonlocal is_attached
+        await attached()
+        is_attached = True
+
     serving = asyncio.create_task(
-        _serve(websocket, service, session_id, creature_id, authority)
+        _serve(websocket, service, session_id, creature_id, authority, told)
     )
     watching = asyncio.create_task(_until_changed(service, session_id, parts))
     try:
@@ -50,6 +63,8 @@ async def attach_io(
             return
         serving.cancel()
         await asyncio.wait({serving})
+        if not is_attached:
+            await attached()
         await websocket.close(NODE_LOST_CLOSE_CODE, TEAM_CHANGED)
     finally:
         watching.cancel()
@@ -81,13 +96,16 @@ async def _serve(
     session_id: str,
     creature_id: str,
     authority: CommandAuthority,
+    attached: Attached,
 ) -> None:
     """Pass frames both ways between the client and the parts of the session."""
     for primary, members in cluster_groups(service).items():
         if session_id != primary and session_id not in members:
             continue
         try:
-            await attach_io_cluster(websocket, service, primary, creature_id, authority)
+            await attach_io_cluster(
+                websocket, service, primary, creature_id, authority, attached
+            )
             return
         except KeyError:
             # A stale view of the cluster degrades to the creature's own graph.
@@ -106,9 +124,11 @@ async def _serve(
         return None if inputs.came(frame) else frame
 
     try:
-        await bridge_stream(
-            websocket, stream, show=show, take=partial(inputs.send, stream, place)
-        )
+        async with stream:
+            await attached()
+            await bridge_stream(
+                websocket, stream, show=show, take=partial(inputs.send, stream, place)
+            )
     finally:
         inputs.close()
 

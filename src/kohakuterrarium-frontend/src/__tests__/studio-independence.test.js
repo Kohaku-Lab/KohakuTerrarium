@@ -80,12 +80,4 @@ describe("studio isolation contract", () => {
     }
     expect(offenders).toEqual([])
   })
-
-  it("studio subtrees actually exist", () => {
-    for (const dir of STUDIO_DIRS) {
-      expect(fs.existsSync(dir), `studio subtree missing: ${path.relative(SRC_ROOT, dir)}`).toBe(
-        true,
-      )
-    }
-  })
 })

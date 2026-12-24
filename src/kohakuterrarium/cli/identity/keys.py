@@ -23,6 +23,11 @@ def _prompt_for_key(prompt: str) -> str | None:
         return None
 
 
+def _say_saved(provider: str) -> None:
+    print(say("The key for {name} is saved.", name=provider))
+    print(say("A KT that runs on this computer takes it at its next turn."))
+
+
 def _unknown_provider(provider: str) -> int:
     unknown = "There is no provider '{name}'. There are: {names}"
     print(say(unknown, name=provider, names=", ".join(key_provider_names())))
@@ -59,7 +64,7 @@ def set_cli(provider: str, value: str | None) -> int:
     except ValueError as e:
         print(str(e))
         return 1
-    print(say("The key for {name} is saved.", name=provider))
+    _say_saved(provider)
     return 0
 
 
@@ -110,7 +115,7 @@ def login_with_api_key(provider: str, env_var: str) -> int:
     except ValueError as e:
         print(str(e))
         return 1
-    print(say("The key for {name} is saved.", name=provider))
+    _say_saved(provider)
     print(say("Its models: {command}", command="kt model list"))
     default = f"kt model default {provider}/<model>"
     print(say("Make one the default: {command}", command=default))

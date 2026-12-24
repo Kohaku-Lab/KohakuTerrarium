@@ -6,13 +6,14 @@ and single-user requests retain the shared configuration-backed behavior.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, save_prefs
 
-router = APIRouter()
+router = Router()
 
 
 class UIPrefsUpdateRequest(BaseModel):

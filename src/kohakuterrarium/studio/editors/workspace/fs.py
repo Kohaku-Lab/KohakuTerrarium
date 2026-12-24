@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.packages.install import changes_on_update
+from kohakuterrarium.packages.installed.record import changes_on_update
+from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.studio.catalog.catalog_sources import load_workspace_manifest
@@ -21,7 +22,7 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_of_module,
-    classes_of,
+    loadable_names,
 )
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
 from kohakuterrarium.studio.editors.utils_paths import (
@@ -35,15 +36,26 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
     detect_class_name,
     find_module_file,
     forget_file,
+    list_creature,
     load_sidecar_doc,
     modules_summary,
     read_sidecar_schema,
     sync_manifest_entry,
 )
+from kohakuterrarium.studio.editors.workspace.package import make_package
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
+
 logger = get_logger(__name__)
+
+
+def _unread(why: Exception) -> dict[str, Any]:
+    """What a list says of a config it cannot read, ``said`` in the page's languages."""
+    error = f"parse failed: {why}"
+    return {"error": error, "said": in_all_languages(error)}
 
 
 @dataclass
@@ -91,7 +103,12 @@ class LocalWorkspace:
         name = (self.ref_prefix() or "")[1:].partition("/")[0]
         if not name:
             return None
-        return {"name": name, "on_update": changes_on_update(name)}
+        linked = read_link(name) is not None
+        return {"name": name, "on_update": changes_on_update(name), "linked": linked}
+
+    def make_package(self, name: str, folder: str, parts: list[str]) -> dict:
+        """Make a package of ``parts``; see :mod:`.package`."""
+        return make_package(self, name, folder, parts)
 
     def ref_for(self, path: Path, prefix: str | None) -> str:
         """The reference a config uses for ``path``: ``@pkg/rel`` or absolute."""
@@ -157,7 +174,7 @@ class LocalWorkspace:
             try:
                 data = load_creature_file(cfg)
             except Exception as e:
-                data = {"error": f"parse failed: {e}"}
+                data = _unread(e)
             body = (
                 data.get("terrarium")
                 if isinstance(data.get("terrarium"), dict)
@@ -172,7 +189,7 @@ class LocalWorkspace:
                     "description": body.get("description")
                     or listed.get("description", ""),
                     "creatures": len(creatures) if isinstance(creatures, list) else 0,
-                    **({"error": data["error"]} if "error" in data else {}),
+                    **{key: data[key] for key in ("error", "said") if key in data},
                 }
             )
         return results
@@ -206,7 +223,7 @@ class LocalWorkspace:
                         "ref": self.ref_for(child, prefix),
                         "description": "",
                         "base_config": None,
-                        "error": f"parse failed: {e}",
+                        **_unread(e),
                     }
                 )
                 continue
@@ -243,6 +260,11 @@ class LocalWorkspace:
     def scaffold_creature(self, name: str, base: str | None, **seed: Any) -> dict:
         """Create a creature; ``seed`` is starter / description / purpose / model."""
         creatures_crud.scaffold_creature(self.creatures_dir, name, base, **seed)
+        return self._listed(name)
+
+    def _listed(self, name: str) -> dict:
+        """A creature that was made just now, once the lists have it."""
+        list_creature(self.root_path, name)
         invalidate_scan_caches()
         return self.load_creature(name)
 
@@ -251,8 +273,7 @@ class LocalWorkspace:
         creatures_crud.fork_creature(
             self.creatures_dir, name, resolve_any_path(source).expanduser().resolve()
         )
-        invalidate_scan_caches()
-        return self.load_creature(name)
+        return self._listed(name)
 
     def take_copy(self, source: "LocalWorkspace", name: str) -> dict:
         """Copy the creature ``name`` of ``source`` in, under a name that is free here."""
@@ -267,6 +288,7 @@ class LocalWorkspace:
 
     def delete_creature(self, name: str) -> None:
         creatures_crud.delete_creature(self.creatures_dir, name)
+        list_creature(self.root_path, name, listed=False)
         invalidate_scan_caches()
 
     def read_prompt(self, creature: str, rel: str) -> str:
@@ -329,6 +351,7 @@ class LocalWorkspace:
         name: str,
         template: str | None,
         plug_into: list[str] | None = None,
+        description: str = "",
     ) -> dict:
         missing = [
             c
@@ -337,7 +360,9 @@ class LocalWorkspace:
         ]
         if missing:
             raise FileNotFoundError(", ".join(missing))
-        modules_crud.scaffold_module(self.module_kind_dir(kind), kind, name, template)
+        modules_crud.scaffold_module(
+            self.module_kind_dir(kind), kind, name, template, description
+        )
         if plug_into:
             self.plug_module(kind, name, plug_into)
         return self.load_module(kind, name)
@@ -464,7 +489,7 @@ class LocalWorkspace:
 
 
 def _class_names(path: Path) -> set[str]:
-    return {klass.name for klass in classes_of(path.read_text(encoding="utf-8"))}
+    return loadable_names(path.read_text(encoding="utf-8"))
 
 
 def _find_config_file(creature_dir: Path) -> Path | None:

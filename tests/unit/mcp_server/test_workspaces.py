@@ -168,6 +168,27 @@ async def test_a_call_that_arrives_after_its_client_was_removed_starts_nothing(
         assert not (tmp_path / "goes.txt").exists()
 
 
+async def test_clients_wait_for_nobody_else_and_write_over_nobody(tmp_path, registry):
+    registry.add("project", tmp_path)
+    (tmp_path / "note.txt").write_text("before")
+    note = {"path": "note.txt"}
+    waits = {"command": "while [ ! -f go ]; do sleep 0.05; done"}
+    async with WorkspacePool(GlobalToolsConfig(), registry) as pool:
+        async with pool.use("project") as runtime:
+            await runtime.call("read", note, caller="one")
+            busy = asyncio.create_task(runtime.call("bash", waits, caller="one"))
+            await runtime.call("read", note, caller="two")
+            by_two = {**note, "content": "by two"}
+            changed = await runtime.call("write", by_two, caller="two")
+            assert changed.success and not busy.done()
+            (tmp_path / "go").touch()
+            await busy
+            by_one = {**note, "content": "by one"}
+            late = await runtime.call("write", by_one, caller="one")
+            assert "modified since last read" in late.error
+    assert (tmp_path / "note.txt").read_text() == "by two"
+
+
 async def test_missing_directory_is_local_failure_and_registration_is_dynamic(
     tmp_path, registry
 ):

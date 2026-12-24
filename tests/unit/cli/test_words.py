@@ -14,6 +14,7 @@ from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.llm.profiles.api_keys import get_api_key, save_api_key
 from kohakuterrarium.studio.audit.texts import TEXTS
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.utils.install.words import WORDS as INSTALL_WORDS
 from kohakuterrarium.utils.language import prefer
 
 # The commands somebody meets who has just installed KT, with all below them.
@@ -45,7 +46,7 @@ def _fields(text: str) -> set[str]:
 
 
 def test_every_sentence_has_its_values_in_every_language():
-    for text, others in (WORDS | GEM_WORDS).items():
+    for text, others in (WORDS | GEM_WORDS | INSTALL_WORDS).items():
         assert len(others) == len(LANGUAGES), text
         if text in HELP:
             continue
@@ -69,6 +70,10 @@ def zh():
             "package path reference (used in configs / kt run), not an install spec. "
             "To install the package, run: kt install @a",
             ("@a/b 是套件裡", "kt install @a"),
+        ),
+        (
+            "C:/x/config.yaml: `tools` must be a list, but it is the number 5",
+            ("C:/x/config.yaml: `tools` 應該是清單", "數字 5"),
         ),
         ("Something else went wrong", ("Something else went wrong",)),
     ],

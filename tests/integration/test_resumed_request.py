@@ -81,6 +81,17 @@ def _openai(answer: Answer) -> str:
     )
 
 
+def _message(at: int, phase: str, text: str) -> list[dict[str, Any]]:
+    part = {"type": "output_text", "text": text, "annotations": []}
+    item = {"type": "message", "id": f"i{at}", "role": "assistant", "phase": phase}
+    place = {"output_index": at, "content_index": 0, "item_id": item["id"]}
+    ended = {"output_index": at, "item": {**item, "content": [part]}}
+    return [
+        {"type": "response.output_text.delta", "delta": text, **place},
+        {"type": "response.output_item.done", **ended},
+    ]
+
+
 def _responses(answer: Answer) -> str:
     summary = [{"type": "summary_text", "text": "Hm."}]
     thought = {
@@ -99,16 +110,15 @@ def _responses(answer: Answer) -> str:
         }
         said = []
     else:
-        part = {"type": "output_text", "text": answer["text"], "annotations": []}
-        item = {"type": "message", "id": "i", "role": "assistant", "content": [part]}
-        place = {"output_index": 1, "content_index": 0, "item_id": "i"}
-        said = [{"type": "response.output_text.delta", "delta": part["text"], **place}]
+        said = _message(1, "commentary", "Looking.")
+        *delta, ended = _message(2, "final_answer", answer["text"])
+        said, item = [*said, *delta], ended["item"]
     done = {"id": "r", "status": "completed", "output": [thought, item]}
     return _events(
         [
             {"type": "response.output_item.done", "output_index": 0, "item": thought},
             *said,
-            {"type": "response.output_item.done", "output_index": 1, "item": item},
+            {"type": "response.output_item.done", "output_index": 2, "item": item},
             {"type": "response.completed", "response": done},
         ],
         named=True,
@@ -145,7 +155,7 @@ async def _provider(name: str, wire: Wire) -> Any:
             provider = CodexOAuthProvider(
                 model="m",
                 api_key="k",
-                base_url="https://responses.test/v1",
+                base_url="https://api.openai.com/v1",
                 extra_body={"responses_reasoning_replay": True},
             )
             await provider.ensure_authenticated()
@@ -212,7 +222,7 @@ async def test_a_resumed_session_sends_the_same_beginning(
 
     before, head = _split(wire.requests[-1])
     after, head_after = _split(later.requests[-1])
-    assert "amber" in json.dumps(before[-3])
+    assert "stones.txt" in json.dumps(before)
     assert head_after == head
     assert json.dumps(after[: len(before)], indent=1) == json.dumps(before, indent=1)
 

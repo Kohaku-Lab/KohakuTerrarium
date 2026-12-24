@@ -1,4 +1,5 @@
-import { historyRow } from "@/features/history/list/historyRows"
+import { historyRow, liveOf } from "@/features/history/list/historyRows"
+import { sessionLabel } from "@/features/shell/store/sessionLabels"
 
 const activityTime = (value) => Date.parse(value) || 0
 
@@ -91,7 +92,7 @@ export function projectSessionRows(
 
   for (const session of saved) {
     if (session.kept_by) continue
-    const open = byName.get(session.name) ?? byId.get(session.conversation_id)
+    const open = liveOf(session, byName) ?? byId.get(session.conversation_id)
 
     if (open?.is_live) {
       if (open.pwd_change_pending && open.project?.id && open.project.id !== projectId) continue
@@ -109,7 +110,9 @@ export function projectSessionRows(
     })
   }
 
-  const indexedNames = new Set(indexed.map((session) => session.name))
+  const indexedNames = new Set(
+    indexed.flatMap(({ name, parts }) => [name, ...(parts || []).map((part) => part.name)]),
+  )
   const indexedIds = new Set(indexed.map((session) => session.conversation_id).filter(Boolean))
   for (const open of conversations) {
     if (
@@ -125,7 +128,7 @@ export function projectSessionRows(
       key: open.saved_name || `live:${open.id}`,
       open,
       live: true,
-      label: open.config_name,
+      label: sessionLabel(open) || open.config_name,
       activity: activityTime(open.last_active),
     })
   }

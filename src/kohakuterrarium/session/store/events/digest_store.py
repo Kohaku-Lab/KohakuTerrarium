@@ -11,6 +11,7 @@ from kohakuterrarium.session.store.events.digest import (
     VERSION,
     EventDigest,
 )
+from kohakuterrarium.session.store.events.digest_shared import SharedDigests
 from kohakuterrarium.session.store.events.paths import share_branch_paths
 from kohakuterrarium.session.store.events.seq_index import EventSeqIndex
 from kohakuterrarium.session.store.events.tally import TurnTally, usage_among
@@ -40,6 +41,7 @@ _TABLES = (
     "turns",
     "usage",
 )
+_SHARED = SharedDigests()
 
 
 def digest_key(agent: str) -> str:
@@ -60,6 +62,7 @@ class EventDigestMixin:
     """Serve event digests and sequence-ranged event reads."""
 
     # Owned by the handle and events append parts.
+    _path: str
     _readonly: bool
     events: Any
     state: Any
@@ -214,8 +217,23 @@ class EventDigestMixin:
             with self._digest_lock:
                 digest = self._digests.get(agent)
             while digest is None:
-                digest = self._load_digest(agent)
+                load = self._shared_digest if self._readonly else self._load_digest
+                digest = load(agent)
             self.persist_digest(agent)
+        return digest
+
+    def _shared_digest(self, agent: str) -> EventDigest | None:
+        """:meth:`_load_digest` once for all that read this file as it is."""
+        digest = _SHARED.get(
+            self._path,
+            agent,
+            lambda: self._load_digest(agent),
+            PERSIST_MIN_EVENTS,
+            self.event_sequence(agent),
+        )
+        if digest is not None:
+            with self._digest_lock:
+                self._digests[agent] = digest
         return digest
 
     def digest_branch_maxima(self, agent: str) -> dict[int, int] | None:
@@ -427,6 +445,20 @@ class EventDigestMixin:
         digest = self.event_digest(agent)
         with self._digest_lock:
             return list(digest.questions)
+
+    def open_question_rows(self, agent: str) -> list[tuple[dict, list[list[int]]]]:
+        """The rows of ``agent``'s open questions, oldest first, with their places.
+
+        A place is a turn and a branch that shows the question.
+        """
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            seqs = dict(digest.questions)
+            places = {key: list(digest.question_places.get(key, ())) for key in seqs}
+        if not seqs:
+            return []
+        found = self.get_events_at_seqs(agent, list(seqs.values()))
+        return [(found[seq], places[key]) for key, seq in seqs.items() if seq in found]
 
     def get_events_in_seq_range(self, agent: str, start: int, stop: int) -> list[dict]:
         """``agent``'s events with ``start <= seq < stop``, in sequence order."""

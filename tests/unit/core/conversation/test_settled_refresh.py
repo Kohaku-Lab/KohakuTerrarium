@@ -25,7 +25,7 @@ from kohakuterrarium.session.store import SessionStore
         (True, True, "bounded"),
         (True, False, "untagged"),
         (True, False, "missing"),
-        (True, False, "retention-drop"),
+        (True, False, "smallest-limit"),
     ],
 )
 def test_refresh_pending_prefix_from_saved_structured_result(
@@ -138,14 +138,14 @@ def test_refresh_pending_prefix_from_saved_structured_result(
             conv.get_messages()[target_index].metadata.clear()
         elif scenario == "missing":
             conv.get_messages()[target_index].metadata["turn_index"] = 99
-        if scenario == "retention-drop":
+        if scenario == "smallest-limit":
             conv.append("system", "second system")
             conv.config.max_messages = 1
         original = conv.to_messages(include_metadata=True)
         if scenario == "bounded":
             agent._turn_index = 11
             agent._parent_branch_path = [(turn, 1) for turn in range(1, 11)]
-        if settled and scenario in {"untagged", "missing", "retention-drop"}:
+        if settled and scenario in {"untagged", "missing"}:
             with pytest.raises(ConflictError):
                 refresh_mutation_prefix(agent, target_index)
             assert conv.to_messages(include_metadata=True) == original
@@ -159,6 +159,11 @@ def test_refresh_pending_prefix_from_saved_structured_result(
         assert index == prepared_index
         assert conv.to_messages(include_metadata=True) == expected
         assert conv.get_messages()[index].get_text_content() == "later"
+        if scenario == "smallest-limit":
+            # The limit leaves the target itself, and no half of the tool round.
+            others = [m for m in conv.get_messages() if m.role != "system"]
+            assert [m.get_text_content() for m in others] == ["later"]
+            return
         tool = next(
             message for message in conv.get_messages() if message.role == "tool"
         )

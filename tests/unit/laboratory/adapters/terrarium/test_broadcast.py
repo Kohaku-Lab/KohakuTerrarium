@@ -173,6 +173,9 @@ class _Peers(_FakeLabNode):
         super().__init__()
         self.answers = {}
         self.old = False
+        # While it is closed, answers that are given arrive later.
+        self.gate = None
+        self.is_asked = False
 
     async def request(self, *, to_node, namespace, type, body, timeout):
         if to_node not in self.answers:
@@ -182,6 +185,9 @@ class _Peers(_FakeLabNode):
         answer = self.answers[to_node]
         if "error" not in answer:
             self.requests.append((to_node, type, body))
+        if self.gate is not None:
+            self.is_asked = True
+            await self.gate.wait()
         return answer
 
     def told(self):
@@ -266,6 +272,25 @@ class TestWaitingMessages:
             await adapter._dispatch(_app_msg("try_now", {}, HOST_NODE_ID))
             await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
 
+    @pytest.mark.parametrize("kind", ["not_running", "not_found"])
+    async def test_who_subscribes_while_an_old_answer_is_on_its_way_hears(
+        self, tmp_path, kind
+    ):
+        """Fault: the answer from before the session ran put the message off for good."""
+        async with self._process(tmp_path) as (adapter, node):
+            await self._hear(adapter, "p")
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            node.gate = asyncio.Event()
+            node.answers |= {
+                "p": {"error": {"kind": kind}},
+                HOST_NODE_ID: {"awaited": False},
+            }
+            await wait_until(lambda: node.is_asked, timeout=5)
+            await self._hear(adapter, "p")
+            node.answers["p"] = {"ok": True}
+            node.gate.set()
+            await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
+
     async def test_a_host_of_an_older_version_loses_nothing(self, tmp_path):
         async with self._process(tmp_path) as (adapter, node):
             await self._hear(adapter, "p")
@@ -283,6 +308,34 @@ class TestWaitingMessages:
             await self._hear(adapter, "q")
             assert adapter.peers_for("g", "news") == {"q"}
             await wait_until(lambda: node.told() == [("q", "one")])
+
+    async def test_they_follow_each_of_two_sessions_of_one_machine(self, tmp_path):
+        async with self._process(tmp_path) as (adapter, node):
+            for session in ("r", "s"):
+                await self._hear(adapter, "p", graph=session)
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            node.answers |= {"q": {"ok": True}, "t": {"ok": True}}
+            await self._hear(adapter, "q", graph="r")
+            await wait_until(lambda: node.told() == [("q", "one")], timeout=5)
+            assert adapter.waiting_of("a") == ["channel news on p"]
+            await self._hear(adapter, "t", graph="s")
+            await wait_until(
+                lambda: node.told() == [("q", "one"), ("t", "one")], timeout=5
+            )
+            await wait_until(lambda: adapter.waiting_of("a") == [], timeout=5)
+            assert adapter.peers_for("g", "news") == {"q", "t"}
+
+    async def test_they_follow_a_session_that_moves_on_before_they_arrive(
+        self, tmp_path
+    ):
+        async with self._process(tmp_path) as (adapter, node):
+            for machine in ("p", "q"):
+                await self._hear(adapter, machine)
+                await self._send(adapter, f"for {machine}")
+            node.answers["t"] = {"ok": True}
+            await self._hear(adapter, "t")
+            await wait_until(lambda: adapter.waiting_of("a") == [], timeout=5)
+            assert sorted(node.told()) == [("t", "for p"), ("t", "for q")]
 
     async def test_they_follow_one_that_moved_while_the_speaker_did_not_run(
         self, tmp_path
@@ -478,7 +531,11 @@ class TestInjectTargets:
                 {
                     "graph_id": graph_id,
                     "channel": "chat",
-                    "message": {"sender": "p", "content": content},
+                    "message": {
+                        "sender": "p",
+                        "content": content,
+                        "message_id": content,
+                    },
                 },
                 sender="w-peer",
             )
@@ -509,9 +566,10 @@ class TestInjectTargets:
         node = _FakeLabNode()
         adapter = TerrariumBroadcastAdapter(engine, node)
         try:
+            # The second was resumed after the first: for it the words come again.
             for gid in (first, second):
                 await adapter.subscribe_remote("w-peer", "g-peer", "chat", gid)
-            await self._inject(adapter, "both")
+                await self._inject(adapter, "both")
             await adapter.unsubscribe_remote("w-peer", "g-peer", "chat", first)
             assert not [r for r in node.requests if r["type"] == "unsubscribe"]
             await self._inject(adapter, "second only")

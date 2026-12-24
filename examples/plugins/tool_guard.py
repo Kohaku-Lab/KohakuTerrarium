@@ -14,10 +14,9 @@ Usage in config.yaml:
         options:
           blocked_tools: [bash, python]
           # An allowlist, when present, takes precedence over the blocklist.
-          # allowed_tools: [read, write, edit, glob, grep, tree, think]
+          # allowed_tools: [read, write, edit, glob, grep, tree]
           blocked_commands: [rm -rf, sudo, shutdown, reboot]
 """
-
 
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -47,7 +46,7 @@ class ToolGuardPlugin(BasePlugin):
         self._blocked_commands = blocked_commands or []
 
     async def on_load(self, context: PluginContext) -> None:
-        mode = "allowlist" if self._allowed else "blocklist"
+        mode = "blocklist" if self._allowed is None else "allowlist"
         logger.info("Tool guard active", mode=mode, agent=context.agent_name)
 
     async def pre_tool_execute(self, args: dict, **kwargs) -> dict | None:

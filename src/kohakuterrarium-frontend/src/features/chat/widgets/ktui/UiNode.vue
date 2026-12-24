@@ -1,21 +1,23 @@
 <template>
   <!-- One kt.ui node; layout nodes recurse into UiNode for their children. -->
   <template v-if="visible">
-    <div v-if="type === 'stack'" class="ktui-stack" :class="[`ktui-gap-${node.gap || 'md'}`, `ktui-align-${node.align || 'stretch'}`, { 'ktui-row': node.direction === 'row', 'ktui-wrap': flag(node.wrap) }]">
+    <MarkdownRenderer v-if="broken" :content="spokenWords(node, scope)" :breaks="true" data-test="ktui-words" />
+    <div v-else-if="type === 'stack'" class="ktui-stack" :class="[`ktui-gap-${shown.gap || 'md'}`, `ktui-align-${shown.align || 'stretch'}`, { 'ktui-row': shown.direction === 'row', 'ktui-wrap': flagValue(shown.wrap) }]">
       <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
     </div>
-    <div v-else-if="type === 'grid'" class="ktui-grid" :class="`ktui-gap-${node.gap || 'md'}`" :style="{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }">
+    <div v-else-if="type === 'grid'" class="ktui-grid" :class="`ktui-gap-${shown.gap || 'md'}`" :style="{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }">
       <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
     </div>
-    <div v-else-if="type === 'card'" class="ktui-card">
-      <div v-if="node.title || node.subtitle" class="ktui-card-header">
-        <span class="font-semibold text-sm">{{ text(node.title) }}</span>
-        <span v-if="node.subtitle" class="text-xs text-warm-500">{{ text(node.subtitle) }}</span>
+    <div v-else-if="type === 'card'" class="ktui-card" :class="{ [`ktui-card-toned ktui-callout-${shown.tone}`]: shown.tone && shown.tone !== 'neutral' }">
+      <div v-if="shown.title || shown.subtitle || shown.icon" class="ktui-card-header">
+        <span v-if="shown.icon" class="ktui-card-icon" :class="ICON_CLASSES[shown.icon]" aria-hidden="true" />
+        <span class="font-semibold text-sm">{{ text(shown.title) }}</span>
+        <span v-if="shown.subtitle" class="text-xs text-warm-500">{{ text(shown.subtitle) }}</span>
       </div>
       <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
     </div>
     <section v-else-if="type === 'section'" class="ktui-section">
-      <div v-if="node.title" class="ktui-section-title">{{ text(node.title) }}</div>
+      <div v-if="shown.title" class="ktui-section-title">{{ text(shown.title) }}</div>
       <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
     </section>
     <el-tabs v-else-if="type === 'tabs'" v-model="activeTab" class="ktui-tabs">
@@ -28,68 +30,68 @@
     <hr v-else-if="type === 'divider'" class="ktui-divider" />
     <details v-else-if="type === 'accordion'" class="ktui-accordion" :open="accordionOpen" data-test="ktui-accordion" @toggle="onAccordionToggle">
       <summary class="ktui-accordion-title">
-        {{ text(node.title) }}<span v-if="node.date" class="ktui-accordion-date"> · {{ dateText(text(node.date), locale) }}</span>
+        {{ text(shown.title) }}<span v-if="shown.date" class="ktui-accordion-date"> · {{ dateText(text(shown.date), locale) }}</span>
       </summary>
       <div class="ktui-accordion-body">
         <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
       </div>
     </details>
 
-    <div v-else-if="type === 'text'" class="ktui-text" :class="[`ktui-text-${node.size || 'md'}`, { 'text-warm-500': flag(node.muted) }]">
-      <MarkdownRenderer :content="text(node.value)" :breaks="true" />
+    <div v-else-if="type === 'text'" class="ktui-text" :class="[`ktui-text-${shown.size || 'md'}`, { 'text-warm-500': flagValue(shown.muted) }]">
+      <MarkdownRenderer :content="text(shown.value)" :breaks="true" />
     </div>
-    <component :is="`h${headingLevel}`" v-else-if="type === 'heading'" class="ktui-heading" :class="`ktui-h${headingLevel}`">{{ text(node.value) }}</component>
-    <span v-else-if="type === 'badge'" class="ktui-badge" :class="`ktui-tone-${node.tone || 'neutral'}`">{{ text(node.value) }}</span>
-    <div v-else-if="type === 'stat'" class="ktui-stat" :class="`ktui-tone-${node.tone || 'neutral'}`">
-      <div v-if="node.label" class="ktui-stat-label">{{ text(node.label) }}</div>
-      <div class="ktui-stat-value" data-test="ktui-stat-value">{{ text(node.value) }}<UiSparkline v-if="node.trend !== undefined" :data="listOf(node.trend)" /></div>
-      <div v-if="node.hint" class="ktui-stat-hint">{{ text(node.hint) }}</div>
+    <component :is="`h${headingLevel}`" v-else-if="type === 'heading'" class="ktui-heading" :class="`ktui-h${headingLevel}`">{{ text(shown.value) }}</component>
+    <span v-else-if="type === 'badge'" class="ktui-badge" :class="`ktui-tone-${shown.tone || 'neutral'}`">{{ text(shown.value) }}</span>
+    <div v-else-if="type === 'stat'" class="ktui-stat" :class="`ktui-tone-${shown.tone || 'neutral'}`">
+      <div v-if="shown.label" class="ktui-stat-label">{{ text(shown.label) }}</div>
+      <div class="ktui-stat-value" data-test="ktui-stat-value">{{ text(shown.value) }}<UiSparkline v-if="shown.trend !== undefined" :data="listOf(shown.trend)" /></div>
+      <div v-if="shown.hint" class="ktui-stat-hint">{{ text(shown.hint) }}</div>
     </div>
     <aside v-else-if="type === 'callout'" class="ktui-callout" :class="`ktui-callout-${calloutTone}`" role="note" data-test="ktui-callout">
-      <div v-if="node.title" class="ktui-callout-title">{{ text(node.title) }}</div>
-      <MarkdownRenderer :content="text(node.value)" :breaks="true" />
+      <div v-if="shown.title" class="ktui-callout-title">{{ text(shown.title) }}</div>
+      <MarkdownRenderer :content="text(shown.value)" :breaks="true" />
     </aside>
     <figure v-else-if="type === 'quote'" class="ktui-quote" data-test="ktui-quote">
-      <blockquote><MarkdownRenderer :content="text(node.value)" :breaks="true" /></blockquote>
-      <figcaption v-if="node.cite" class="ktui-quote-cite">— {{ text(node.cite) }}</figcaption>
+      <blockquote><MarkdownRenderer :content="text(shown.value)" :breaks="true" /></blockquote>
+      <figcaption v-if="shown.cite" class="ktui-quote-cite">— {{ text(shown.cite) }}</figcaption>
     </figure>
-    <UiSteps v-else-if="type === 'steps' || type === 'timeline'" :mode="type" :items="listOf(node.items)" :current="num(node.current, null)" :display="display" />
-    <UiProgress v-else-if="type === 'progress'" :value="num(node.value, 0)" :max="num(node.max, 100)" :label="node.label ? text(node.label) : ''" :tone="node.tone || 'info'" :variant="node.style || 'bar'" />
-    <UiTreeList v-else-if="type === 'tree'" :items="listOf(node.items)" :open="node.open === undefined ? true : flagValue(node.open)" :display="display" :toggled="uiOpen" @toggle="(key, value) => setUi({ open: { ...uiOpen, [key]: value } })" />
-    <dl v-else-if="type === 'kv'" class="ktui-kv">
-      <template v-for="(field, i) in listOf(node.fields)" :key="i">
+    <UiSteps v-else-if="type === 'steps' || type === 'timeline'" :mode="type" :items="listOf(shown.items)" :current="num(shown.current, null)" :display="display" />
+    <UiProgress v-else-if="type === 'progress'" :value="num(shown.value, 0)" :max="num(shown.max, 100)" :label="shown.label ? text(shown.label) : ''" :tone="shown.tone || 'info'" :variant="shown.style || 'bar'" />
+    <UiTreeList v-else-if="type === 'tree'" :items="listOf(shown.items)" :open="shown.open === undefined ? true : flagValue(shown.open)" :display="display" :toggled="uiOpen" @toggle="(key, value) => setUi({ open: { ...uiOpen, [key]: value } })" />
+    <dl v-else-if="type === 'kv'" class="ktui-kv" :style="{ '--ktui-kv-columns': kvColumns }">
+      <template v-for="(field, i) in listOf(shown.fields)" :key="i">
         <dt>{{ display(field?.label) }}</dt>
         <dd>{{ display(field?.value) }}</dd>
       </template>
     </dl>
-    <component :is="flag(node.ordered) ? 'ol' : 'ul'" v-else-if="type === 'list'" class="ktui-list">
-      <li v-for="(item, i) in listOf(node.items)" :key="i">{{ display(item) }}</li>
+    <component :is="flagValue(shown.ordered) ? 'ol' : 'ul'" v-else-if="type === 'list'" class="ktui-list">
+      <li v-for="(item, i) in listOf(shown.items)" :key="i">{{ display(item) }}</li>
     </component>
-    <UiFileData v-else-if="fromFile && type === 'table'" :src="fileSrc" :columns="fileColumns" :sortable="flagValue(node.sortable)" :filter="flagValue(node.filter)" :ui-state="ui" @ui="setUi" />
-    <UiTable v-else-if="type === 'table'" :columns="columns" :rows="listOf(node.rows)" :sortable="flagValue(node.sortable)" :filter="flagValue(node.filter)" :display="display" :ui-state="ui" @ui="setUi" />
-    <UiImage v-else-if="type === 'image'" v-slot="{ url }" :src="fileSrc" :alt="text(node.alt || '')"><img class="ktui-image" :src="url" :alt="text(node.alt || '')" :style="node.width ? { maxWidth: `${node.width}px` } : {}" /></UiImage>
-    <pre v-else-if="type === 'code'" class="ktui-code"><code>{{ text(node.value) }}</code></pre>
+    <UiFileData v-else-if="fromFile && type === 'table'" :src="fileSrc" :columns="fileColumns" :sortable="flagValue(shown.sortable)" :filter="flagValue(shown.filter)" :ui-state="ui" @ui="setUi" />
+    <UiTable v-else-if="type === 'table'" :columns="columns" :rows="listOf(shown.rows)" :sortable="flagValue(shown.sortable)" :filter="flagValue(shown.filter)" :display="display" :ui-state="ui" @ui="setUi" />
+    <UiImage v-else-if="type === 'image'" v-slot="{ url }" :src="fileSrc" :alt="text(shown.alt || '')"><img class="ktui-image" :src="url" :alt="text(shown.alt || '')" :style="shown.width ? { maxWidth: `${shown.width}px` } : {}" /></UiImage>
+    <pre v-else-if="type === 'code'" class="ktui-code"><code>{{ text(shown.value) }}</code></pre>
 
     <UiFileData v-else-if="fromFile && type === 'chart'" v-slot="plot" :src="fileSrc" :chart="fileChart">
-      <UiChart :kind="node.kind" :labels="plot.labels" :series="plot.series" v-bind="chartLook" />
+      <UiChart :kind="shown.kind" :labels="plot.labels" :series="plot.series" v-bind="chartLook" />
     </UiFileData>
-    <UiChart v-else-if="type === 'chart'" :kind="node.kind" :labels="filled(node.labels)" :series="seriesOf(node.series)" v-bind="chartLook" />
-    <UiDiagram v-else-if="type === 'diagram'" :source="text(node.source)" :title="node.title ? text(node.title) : ''" />
-    <UiExtra v-else-if="EXTRA_TYPES.has(type)" :node="node" :scope="scope" :path="path" />
+    <UiChart v-else-if="type === 'chart'" :kind="shown.kind" :labels="filled(shown.labels)" :series="seriesOf(shown.series)" v-bind="chartLook" />
+    <UiDiagram v-else-if="type === 'diagram'" :source="text(shown.source)" :title="shown.title ? text(shown.title) : ''" />
+    <UiExtra v-else-if="EXTRA_TYPES.has(type)" :node="shown" :scope="scope" :path="path" />
 
     <label v-else-if="isInput" class="ktui-field" :class="`ktui-field-${type}`">
-      <span v-if="node.label" class="ktui-label">{{ text(node.label) }}</span>
-      <el-input-number v-if="type === 'number'" :model-value="numberValue" :min="num(node.min, -Infinity)" :max="num(node.max, Infinity)" :step="num(node.step, 1)" :disabled="ctx.disabled" size="small" controls-position="right" @update:model-value="(v) => set(v ?? null)" />
+      <span v-if="shown.label" class="ktui-label">{{ text(shown.label) }}</span>
+      <el-input-number v-if="type === 'number'" :model-value="numberValue" :min="num(shown.min, -Infinity)" :max="num(shown.max, Infinity)" :step="num(shown.step, 1)" :disabled="ctx.disabled" size="small" controls-position="right" @update:model-value="(v) => set(v ?? null)" />
       <div v-else-if="type === 'slider'" class="ktui-slider">
-        <el-slider :model-value="numberValue ?? num(node.min, 0)" :min="num(node.min, 0)" :max="num(node.max, 100)" :step="num(node.step, 1)" :disabled="ctx.disabled" @update:model-value="set" />
+        <el-slider :model-value="numberValue ?? num(shown.min, 0)" :min="num(shown.min, 0)" :max="num(shown.max, 100)" :step="num(shown.step, 1)" :disabled="ctx.disabled" @update:model-value="set" />
         <span class="ktui-slider-value">{{ display(bound) }}</span>
       </div>
-      <el-input v-else-if="type === 'text_input'" :model-value="bound ?? ''" :placeholder="text(node.placeholder || '')" :type="flag(node.multiline) ? 'textarea' : 'text'" :autosize="flag(node.multiline) ? { minRows: 2, maxRows: 8 } : undefined" :disabled="ctx.disabled" size="small" @update:model-value="set" />
+      <el-input v-else-if="type === 'text_input'" :model-value="bound ?? ''" :placeholder="text(shown.placeholder || '')" :type="flagValue(shown.multiline) ? 'textarea' : 'text'" :autosize="flagValue(shown.multiline) ? { minRows: 2, maxRows: 8 } : undefined" :disabled="ctx.disabled" size="small" @update:model-value="set" />
       <el-select v-else-if="type === 'select'" :model-value="bound" :disabled="ctx.disabled" size="small" @update:model-value="set">
-        <el-option v-for="(opt, i) in optionsOf(node.options)" :key="i" :label="opt.label" :value="opt.value" />
+        <el-option v-for="(opt, i) in optionsOf(shown.options)" :key="i" :label="opt.label" :value="opt.value" />
       </el-select>
       <el-radio-group v-else-if="type === 'radio'" :model-value="bound" :disabled="ctx.disabled" @update:model-value="set">
-        <el-radio v-for="(opt, i) in optionsOf(node.options)" :key="i" :value="opt.value">{{ opt.label }}</el-radio>
+        <el-radio v-for="(opt, i) in optionsOf(shown.options)" :key="i" :value="opt.value">{{ opt.label }}</el-radio>
       </el-radio-group>
       <el-switch v-else-if="type === 'toggle'" :model-value="bound === true" :disabled="ctx.disabled" @update:model-value="set" />
       <el-checkbox v-else-if="type === 'checkbox'" :model-value="bound === true" :disabled="ctx.disabled" @update:model-value="set" />
@@ -97,27 +99,28 @@
     </label>
 
     <span v-else-if="type === 'button'" class="ktui-button-wrap" :title="blocked || undefined">
-      <el-button :type="buttonType" :disabled="ctx.disabled || flagValue(node.disabled) || Boolean(blocked)" size="small" data-test="ktui-button" @click="press">{{ text(node.label) }}</el-button>
+      <el-button :type="buttonType" :disabled="ctx.disabled || flagValue(shown.disabled) || Boolean(blocked)" size="small" data-test="ktui-button" @click="press">{{ text(shown.label) }}</el-button>
     </span>
     <form v-else-if="type === 'form'" class="ktui-form" @submit.prevent="submit">
       <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
       <div>
         <span class="ktui-button-wrap" :title="blocked || undefined">
-          <el-button type="primary" native-type="submit" size="small" :disabled="ctx.disabled || Boolean(blocked)" data-test="ktui-submit">{{ text(node.submit) || t("chat.widget.submit") }}</el-button>
+          <el-button type="primary" native-type="submit" size="small" :disabled="ctx.disabled || Boolean(blocked)" data-test="ktui-submit">{{ text(shown.submit) || t("chat.widget.submit") }}</el-button>
         </span>
       </div>
     </form>
 
     <template v-else-if="type === 'each'">
       <div v-if="each.error" class="ktui-note" :title="each.error">⚠ {{ each.error }}</div>
-      <UiNode v-for="(item, i) in each.items" :key="i" :node="node.child" :scope="{ ...scope, [node.as || 'item']: item, index: i }" :path="`${path}.child[${i}]`" />
+      <UiNode v-for="(item, i) in each.items" :key="i" :node="shown.child" :scope="{ ...scope, [shown.as || 'item']: item, index: i }" :path="`${path}.child[${i}]`" />
     </template>
+    <div v-else-if="type === 'left_out'" class="ktui-note" :title="shown.why" data-test="ktui-left-out">{{ t("chat.inlineUi.partFailed", { error: shown.what }) }}</div>
     <div v-else class="ktui-note">{{ t("chat.inlineUi.unknownComponent", { name: type }) }}</div>
   </template>
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, onErrorCaptured, ref, watch } from "vue"
 import { ElButton, ElCheckbox, ElDatePicker, ElInput, ElInputNumber, ElOption, ElRadio, ElRadioGroup, ElSelect, ElSlider, ElSwitch, ElTabPane, ElTabs } from "element-plus"
 
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
@@ -125,6 +128,9 @@ import { useChartLocale } from "./chart/useChartLocale.js"
 import { useKtUi } from "./context.js"
 import { evaluate, toDisplay, truthy } from "./expr.js"
 import { boundNames, dateText, eachItems, isVisible, normalizeOptions, resolve, resolveDeep, resolveText, tableColumns } from "./runtime.js"
+import { ICON_CLASSES } from "./icons.js"
+import { settled } from "./settle.js"
+import { spokenWords } from "./spoken.js"
 import UiDiagram from "./UiDiagram.vue"
 import UiExtra from "./UiExtra.vue"
 import UiFileData from "./UiFileData.vue"
@@ -155,40 +161,54 @@ const CALLOUT_TONES = new Set(["neutral", "info", "tip", "success", "warning", "
 
 const ctx = useKtUi()
 const activeTab = ref("0")
+// A part of this node failed to draw: its words stand in its place.
+const broken = ref(false)
 const locale = useChartLocale()
 
-const type = computed(() => props.node?.type)
-const visible = computed(() => !!props.node && typeof props.node === "object" && isVisible(props.node, props.scope))
-const children = computed(() => (Array.isArray(props.node.children) ? props.node.children : []))
+// The node with its choices and lists worked out in this scope.
+const shown = computed(() => settled(props.node, props.scope))
+const type = computed(() => shown.value?.type)
+const visible = computed(() => !!shown.value && typeof shown.value === "object" && isVisible(shown.value, props.scope))
+const children = computed(() => (Array.isArray(shown.value.children) ? shown.value.children : []))
 const isInput = computed(() => INPUTS.has(type.value))
-const bound = computed(() => (typeof props.node.bind === "string" ? (props.scope[props.node.bind] ?? null) : null))
+const bound = computed(() => (typeof shown.value.bind === "string" ? (props.scope[shown.value.bind] ?? null) : null))
 const numberValue = computed(() => (typeof bound.value === "number" ? bound.value : null))
-const columns = computed(() => tableColumns(valueOf(props.node.columns)))
-const each = computed(() => (type.value === "each" ? eachItems(props.node, props.scope) : { items: [], error: "" }))
-const fromFile = computed(() => "src" in props.node)
-const fileSrc = computed(() => valueOf(props.node.src))
+const columns = computed(() => tableColumns(valueOf(shown.value.columns)))
+const each = computed(() => (type.value === "each" ? eachItems(shown.value, props.scope) : { items: [], error: "" }))
+const fromFile = computed(() => "src" in shown.value)
+const fileSrc = computed(() => valueOf(shown.value.src))
 const fileColumns = computed(() => columns.value.map((c) => ({ ...c, label: display(c.label) })))
 const chartLook = computed(() => ({
-  title: props.node.title ? text(props.node.title) : "",
-  height: num(props.node.height, null),
-  min: num(props.node.min, null),
-  max: num(props.node.max, null),
+  title: shown.value.title ? text(shown.value.title) : "",
+  height: num(shown.value.height, null),
+  min: num(shown.value.min, null),
+  max: num(shown.value.max, null),
 }))
-const fileChart = computed(() => ({ kind: props.node.kind, x: props.node.x ? text(props.node.x) : "", y: listOf(props.node.y).map(display) }))
+const fileChart = computed(() => ({ kind: shown.value.kind, x: shown.value.x ? text(shown.value.x) : "", y: listOf(shown.value.y).map(display) }))
 const headingLevel = computed(() => {
-  const level = num(props.node.level, 2)
+  const level = num(shown.value.level, 2)
   return Math.min(4, Math.max(1, Math.round(level)))
 })
-const gridColumns = computed(() => Math.min(12, Math.max(1, Math.round(num(props.node.columns, 2)))))
+const gridColumns = computed(() => Math.min(12, Math.max(1, Math.round(num(shown.value.columns, 2)))))
+const kvColumns = computed(() => Math.min(4, Math.max(1, Math.round(num(shown.value.columns, 1)))))
 const blocked = computed(() => {
-  if (typeof props.node.message === "string") return ctx.sayBlocked || ""
-  return props.node.type === "form" || typeof props.node.send === "string" ? ctx.sendBlocked || "" : ""
+  if (typeof shown.value.message === "string") return ctx.sayBlocked || ""
+  return shown.value.type === "form" || typeof shown.value.send === "string" ? ctx.sendBlocked || "" : ""
 })
-const calloutTone = computed(() => (CALLOUT_TONES.has(props.node.tone) ? props.node.tone : "info"))
+const calloutTone = computed(() => (CALLOUT_TONES.has(shown.value.tone) ? shown.value.tone : "info"))
 const ui = computed(() => ctx.uiState?.(props.path) || {})
 const uiOpen = computed(() => (ui.value.open && typeof ui.value.open === "object" ? ui.value.open : {}))
-const accordionOpen = computed(() => (typeof ui.value.open === "boolean" ? ui.value.open : flagValue(props.node.open)))
-const buttonType = computed(() => ({ primary: "primary", danger: "danger" })[props.node.style] || "")
+const accordionOpen = computed(() => (typeof ui.value.open === "boolean" ? ui.value.open : flagValue(shown.value.open)))
+const buttonType = computed(() => ({ primary: "primary", danger: "danger" })[shown.value.style] || "")
+
+onErrorCaptured(() => {
+  broken.value = true
+  return false
+})
+watch(
+  () => props.node,
+  () => (broken.value = false),
+)
 
 function valueOf(value) {
   return resolve(value, props.scope).value
@@ -225,10 +245,6 @@ function num(value, fallback) {
   return typeof out === "number" && Number.isFinite(out) ? out : fallback
 }
 
-function flag(value) {
-  return value === true
-}
-
 function flagValue(value) {
   if (value === undefined) return false
   const { value: out, error } = resolve(value, props.scope)
@@ -249,11 +265,11 @@ function isShown(node) {
 }
 
 function set(value) {
-  if (typeof props.node.bind === "string") ctx.setVar(props.node.bind, value)
+  if (typeof shown.value.bind === "string") ctx.setVar(shown.value.bind, value)
 }
 
 function press() {
-  const node = props.node
+  const node = shown.value
   if (node.set && typeof node.set === "object") {
     const updates = {}
     for (const [key, expr] of Object.entries(node.set)) {
@@ -270,13 +286,13 @@ function press() {
 }
 
 function submit() {
-  if (typeof props.node.message === "string") {
-    ctx.say(text(props.node.message))
+  if (typeof shown.value.message === "string") {
+    ctx.say(text(shown.value.message))
     return
   }
   const values = {}
-  for (const name of boundNames(props.node)) values[name] = props.scope[name] ?? null
-  const extra = resolveDeep(props.node.data || {}, props.scope)
-  ctx.send(props.node.send, { ...values, ...(extra && typeof extra === "object" ? extra : {}) })
+  for (const name of boundNames(shown.value)) values[name] = props.scope[name] ?? null
+  const extra = resolveDeep(shown.value.data || {}, props.scope)
+  ctx.send(shown.value.send, { ...values, ...(extra && typeof extra === "object" ? extra : {}) })
 }
 </script>

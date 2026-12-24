@@ -7,6 +7,7 @@ from httpx import ASGITransport, AsyncClient
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity import api_keys, telling
+from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
@@ -53,10 +54,13 @@ class _KeyedLLM(ScriptedLLM):
         return self.key != before
 
 
-async def test_a_running_model_uses_the_key_saved_since():
+async def test_a_running_model_uses_the_key_saved_since(monkeypatch):
+    llm = _KeyedLLM([])
+    monkeypatch.setattr(agent_init, "create_llm_provider", lambda *_args: llm)
     async with Terrarium() as engine:
-        llm = _KeyedLLM([])
-        await engine.add_creature(AgentConfig(name="ann"), llm=llm, session=False)
+        shortens = _KeyedLLM([])
+        ann = await engine.add_creature(AgentConfig(name="ann"), session=False)
+        ann.agent.compact_manager._llm = shortens
         app = FastAPI()
         app.include_router(api_keys.router)
         app.dependency_overrides[get_service] = lambda: LocalTerrariumService(engine)
@@ -65,6 +69,6 @@ async def test_a_running_model_uses_the_key_saved_since():
             asked = {"provider": "openrouter", "key": "new"}
             saved = await client.post("/keys", json=asked)
             assert saved.json()["rotated"] == 1, saved.text
-            assert llm.key == "new"
+            assert (llm.key, shortens.key) == ("new", "new")
             assert (await client.delete("/keys/openrouter")).json()["rotated"] == 1
             assert llm.key != "new"

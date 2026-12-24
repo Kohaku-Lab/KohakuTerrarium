@@ -2,16 +2,17 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.catalog.packages.scan import (
     dedupe_dirs,
     scan_terrariums_in_dirs,
 )
 
-router = APIRouter()
+router = Router()
 
 _terrariums_dirs: list[Path] = []
 

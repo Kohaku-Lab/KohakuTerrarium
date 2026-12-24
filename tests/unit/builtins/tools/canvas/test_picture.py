@@ -92,6 +92,47 @@ async def test_each_new_picture_of_a_path_is_a_version(tmp_path, store):
     assert await after("black", **edit, title="Night") == (4, "Night")
 
 
+LOGO = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
+    '<circle cx="20" cy="20" r="18" fill="#803010"/></svg>'
+)
+
+
+async def test_an_svg_is_drawn_and_edited_as_text(tmp_path, store):
+    agent, tool = RecordedAgent(store), CanvasTool()
+    context = _context(tmp_path, agent)
+    _draw(tmp_path / "leaf.png", "red")
+    logo = LOGO.replace("</svg>", '<image href="leaf.png"/></svg>')
+    made = await tool._execute({**IMAGE, "title": "Hill", "content": logo}, context)
+    # What the model sees is drawn: no provider takes an SVG.
+    (image,) = [p for p in made.output if isinstance(p, ImagePart)]
+    assert image.url.startswith("data:image/png;base64,")
+    await agent.recorder.drain()
+    (pearl,) = list_pearls(store, "alice")
+    change = {"find": "#803010", "replace": "#104020"}
+    edit = {"action": "edit", "pearl": pearl["pearl_id"], "version": 1}
+    assert (await tool._execute({**edit, "edits": [change]}, context)).success
+    await agent.recorder.drain()
+    (pearl,) = list_pearls(store, "alice")
+    texts = [
+        (store.artifacts_dir / version["artifact"]).read_text("utf-8")
+        for version in pearl["versions"]
+    ]
+    assert 'href="data:image/png;base64,' in texts[0], "a picture of the folder"
+    assert texts[1] == texts[0].replace("#803010", "#104020")
+    assert {v["media_type"] for v in pearl["versions"]} == {"image/svg+xml"}
+
+
+@pytest.mark.parametrize("content", ["<svg", "<html></html>", "no picture"])
+async def test_what_is_no_svg_is_said_and_not_kept(tmp_path, store, content):
+    agent = RecordedAgent(store)
+    args = {**IMAGE, "title": "Logo", "content": content}
+    result = await CanvasTool()._execute(args, _context(tmp_path, agent))
+    assert "SVG" in result.error
+    await agent.recorder.drain()
+    assert list_pearls(store, "alice") == []
+
+
 @pytest.mark.parametrize(
     ("path", "says"),
     [

@@ -3,7 +3,7 @@
 The installed app ships three resource directories next to the executable:
 
 * ``python/``          a relocatable CPython (python-build-standalone)
-* ``bootstrap/``       the launcher package plus its two pure-Python dependencies,
+* ``bootstrap/``       the launcher package plus its few dependencies,
                        enough to install and activate a versioned release tree
 * ``bundled-release/`` the release-tree archive the launcher installs on first run
 
@@ -15,6 +15,7 @@ Usage::
 
 import argparse
 import hashlib
+import io
 import json
 import re
 import shutil
@@ -23,6 +24,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Callable
 
@@ -33,9 +35,12 @@ STAGE = HERE / "stage"
 RUNTIME_PIN = HERE / "python-runtime.json"
 TAURI_CONF = HERE / "src-tauri" / "tauri.conf.json"
 
-BOOTSTRAP_DEPENDENCIES = ("zstandard", "packaging")
+BOOTSTRAP_DEPENDENCIES = (
+    *("zstandard", "packaging"),
+    "truststore; sys_platform == 'win32'",
+)
 LAUNCHER_EXCLUDED = frozenset({"android.py"})
-RELEASE_GLOBS = ("kohakuterrarium-*.tar.*",)
+RELEASE_GLOB = "kohakuterrarium-*-py{python}.tar.*"
 
 Fetch = Callable[[str], bytes]
 
@@ -116,7 +121,10 @@ LISTED_PROGRAMS = ("KohakuTerrarium.exe", "KohakuTerrarium worker.exe")
 
 
 def prune_python(root: Path) -> list[Path]:
-    """Remove parts an installed app never runs, static libraries too; return what went."""
+    """Remove parts an installed app never runs, static libraries too; return what went.
+
+    Links go too: an installer stores each as one more copy of the file.
+    """
     removed = []
     for lib in (root / "Lib", *(root / "lib").glob("python3*")):
         for name in PRUNED:
@@ -129,6 +137,16 @@ def prune_python(root: Path) -> list[Path]:
         removed.append(archive)
     for cache in root.rglob("__pycache__"):
         shutil.rmtree(cache, ignore_errors=True)
+    program = root / "bin" / "python3"
+    if program.is_symlink():
+        real = program.resolve()
+        program.unlink()
+        real.rename(program)
+    for folder in (root / "bin", root / "lib"):
+        for link in folder.glob("*"):
+            if link.is_symlink():
+                link.unlink()
+                removed.append(link)
     return removed
 
 
@@ -160,6 +178,36 @@ def extract_python(archive: Path, destination: Path) -> Path:
         for name in LISTED_PROGRAMS:
             shutil.copy2(windowless, destination / name)
     return destination
+
+
+def add_cpp_runtime(
+    pin: dict, platform: str, python: Path, fetch: Fetch = fetch_url
+) -> list[Path]:
+    """Put the C++ libraries of Microsoft beside the interpreter of a Windows app.
+
+    The interpreter brings only those of C, and a new Windows has none; packages such
+    as pymupdf do not load without them.
+    """
+    source = pin.get("cpp_runtime", {}).get(platform)
+    if source is None:
+        return []
+    data = fetch(source["url"])
+    actual = hashlib.sha256(data).hexdigest()
+    if actual != source["sha256"]:
+        raise ValueError(f"C++ runtime: checksum {actual}, not {source['sha256']}")
+    added = []
+    with zipfile.ZipFile(io.BytesIO(data)) as wheel:
+        for name in wheel.namelist():
+            library = name.rpartition("/")[2]
+            if not re.fullmatch(r"msvcp140\w*\.dll", library):
+                continue
+            target = python / library
+            if not target.exists():
+                target.write_bytes(wheel.read(name))
+                added.append(target)
+    if python / "msvcp140.dll" not in added:
+        raise ValueError("C++ runtime: msvcp140.dll is not in the pinned archive")
+    return added
 
 
 def stage_bootstrap(
@@ -201,17 +249,22 @@ def stage_bootstrap(
     return destination
 
 
-def stage_release(release_dir: Path, destination: Path) -> list[Path]:
-    """Copy the release-tree archive (and its manifest) the launcher installs."""
+def python_minor(pin: dict) -> str:
+    """``3.13`` of the pinned interpreter: the Python a release beside it is built for."""
+    return ".".join(pin["python"].split(".")[:2])
+
+
+def stage_release(release_dir: Path, destination: Path, python: str) -> list[Path]:
+    """Copy the release-tree archive (and its manifest) for ``python`` (``3.13``), which
+    the launcher installs."""
     if destination.exists():
         shutil.rmtree(destination)
     destination.mkdir(parents=True)
     copied = []
-    for pattern in RELEASE_GLOBS:
-        for source in sorted(release_dir.glob(pattern)):
-            copied.append(Path(shutil.copy2(source, destination / source.name)))
+    for source in sorted(release_dir.glob(RELEASE_GLOB.format(python=python))):
+        copied.append(Path(shutil.copy2(source, destination / source.name)))
     if not copied:
-        raise FileNotFoundError(f"no release archive in {release_dir}")
+        raise FileNotFoundError(f"no release for Python {python} in {release_dir}")
     return copied
 
 
@@ -229,6 +282,7 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory() as scratch:
             archive = download_python(pin, args.platform, Path(scratch))
             extract_python(archive, args.stage / "python")
+        add_cpp_runtime(pin, args.platform, args.stage / "python")
     shipped = interpreter_path(args.stage / "python", args.platform)
     stage_bootstrap(
         PACKAGE,
@@ -239,7 +293,8 @@ def main(argv: list[str] | None = None) -> int:
         compile_bytecode(
             shipped, args.stage / "python" / "lib", args.stage / "bootstrap"
         )
-    stage_release(args.release_dir, args.stage / "bundled-release")
+    bundled = args.stage / "bundled-release"
+    stage_release(args.release_dir, bundled, python_minor(pin))
     if args.stamp_version:
         print("installer version", stamp_version(TAURI_CONF, project_version()))
     return 0

@@ -120,7 +120,7 @@ def _probes(srcdoc: str) -> list[list[str]]:
             browser.close()
 
 
-def test_app_frame_blocks_network_parent_and_storage(monkeypatch):
+def test_app_frame_blocks_network_and_parent(monkeypatch):
     for name, value in browsers_env().items():
         monkeypatch.setenv(name, value)
     probes = _probes(_srcdoc(["cdn.jsdelivr.net"]))
@@ -131,7 +131,7 @@ def test_app_frame_blocks_network_parent_and_storage(monkeypatch):
     assert seen["fetch"] == "blocked"
     assert seen["offlist"] == "error"
     assert seen["parent"] == "blocked"
-    assert seen["storage"] == "blocked"
+    assert seen["storage"] == "usable", "a stand-in, as the frame has none of its own"
     assert {
         "connect-src",
         "script-src-elem",

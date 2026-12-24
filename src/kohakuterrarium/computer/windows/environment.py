@@ -5,6 +5,15 @@ import sys
 from ctypes import wintypes
 
 _ASK = 0x8
+# Kept from the environment of KohakuTerrarium; the rest may hold keys.
+KEPT = (
+    *("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS"),
+    *("USERPROFILE", "USERNAME", "USERDOMAIN", "HOMEDRIVE", "HOMEPATH", "PUBLIC"),
+    *("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "ALLUSERSPROFILE", "TEMP", "TMP"),
+    *("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "COMMONPROGRAMFILES"),
+    *("COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432", "PSMODULEPATH"),
+    *("COMPUTERNAME", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"),
+)
 # Those that a shell or a virtual environment around KohakuTerrarium changes.
 CHANGED_BY_SHELLS = ("PATH", "PATHEXT", "PSMODULEPATH")
 

@@ -27,7 +27,7 @@ We treat terrarium as a **proposed architecture** for horizontal multi-agent: th
 | Start one | **New session** → **From a recipe** | | `kt run <recipe>`, `kt-ui <recipe>` |
 | Add a creature or a channel to a running session | **+** beside **Creatures** or **Channels** in the session; the graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
 | Change who hears whom | The members of the channel; the graph | The Graph page | `channels` and `output_wiring` in the recipe |
-| Set how far a team may grow | Settings → **Creature runtime**; for one creature, its details in the graph | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
+| Set how far a team may grow | Settings → **Behaviour**; for one creature, its details in the graph | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
 
 ## Config anatomy
 
@@ -265,7 +265,7 @@ async def main():
 asyncio.run(main())
 ```
 
-For more patterns (event subscription, hot-plug, solo + recipe coexistence) see [Programmatic Usage](programmatic-usage.md) and the runnable scripts in [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) (`terrarium_solo.py`, `terrarium_recipe.py`, `terrarium_hotplug.py`).
+For more patterns (event subscription, hot-plug, solo + recipe coexistence) see [Programmatic Usage](programmatic-usage.md) and the runnable scripts in [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) (`terrarium_recipe.py`, `terrarium_hotplug.py`).
 
 For management tasks above the runtime engine (packages, active-session handles, saved-session persistence, attach policies, and editor flows), use [`Studio`](studio.md).
 

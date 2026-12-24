@@ -5,6 +5,7 @@ describe("saved session labels", () => {
   it.each([
     [{ name: "file", terrarium_name: "Team", agents: ["Agent"] }, "Team"],
     [{ name: "file", terrarium_name: "  ", agents: ["My agent"] }, "My agent"],
+    [{ name: "file", agents: ["old name"], creatures: ["new name"] }, "new name"],
     [{ name: "file", session_name: "legacy" }, "legacy"],
     [{ name: "file" }, "file"],
     [null, ""],

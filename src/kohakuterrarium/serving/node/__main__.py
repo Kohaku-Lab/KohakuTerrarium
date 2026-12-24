@@ -8,9 +8,16 @@ import threading
 from collections.abc import Callable
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.builtins.plugin_catalog import import_plugins
+from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
+from kohakuterrarium.builtins.user_commands import list_builtin_user_commands
 from kohakuterrarium.laboratory.node.apart.order import NodeOrder
 from kohakuterrarium.laboratory.node.apart.process import VENV_LAUNCHER
-from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.launcher.trust import trust_as_windows_does
+from kohakuterrarium.serving.interpreter import (
+    end_loading,
+    tune_server_interpreter,
+)
 from kohakuterrarium.serving.node.run import run_node
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -75,6 +82,11 @@ async def _run(order: NodeOrder, pipe: int) -> None:
 
 
 def main() -> int:
+    # Its first session needs them, and the host is still at its own start.
+    import_plugins()
+    list_builtin_tools()
+    list_builtin_user_commands()
+    end_loading()
     # It would send programs that creatures start to the environment of this one.
     os.environ.pop(VENV_LAUNCHER, None)
     # Ctrl+C, a closed terminal and a stopped service reach every process of the server.
@@ -95,6 +107,7 @@ def main() -> int:
     if LOG_STDERR.read(False):
         enable_stderr_logging(order.log_level)
     raise_fd_limit(log=True)
+    trust_as_windows_does()
     tune_server_interpreter()
     logger.info("node process starts", why=order.why, session_dir=order.session_dir)
     try:

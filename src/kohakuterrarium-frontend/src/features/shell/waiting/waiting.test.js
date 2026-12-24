@@ -19,6 +19,7 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 
 import {
   approvalOf,
+  confirmWords,
   askOf,
   callText,
   excerptOf,
@@ -26,7 +27,9 @@ import {
   promptSummary,
   waitLine,
 } from "./approval"
-import { isOpenPrompt, openCount, waitingItems } from "./model"
+import { askedAt, isPatient, openCount, waitingItems } from "./model"
+import { isOpenPrompt } from "../../questions/open"
+import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
 import WaitingRow from "./WaitingRow.vue"
 import { _resetWaitingForTests, useWaiting } from "./useWaiting"
@@ -87,6 +90,22 @@ describe("an approval as the phone shows it", () => {
   })
 })
 
+describe("what an answer for the session covers", () => {
+  const t = (key, params) => [key, params?.tool].filter(Boolean).join(" ")
+  const words = (extra) =>
+    confirmWords(ask("e", [arg("x")], extra).payload, t).options.map(({ label }) => label)
+
+  it.each([
+    [{}, "bash"],
+    [{ tool: "browser_act", always: "browser_*" }, "touch.ask.allBrowser"],
+    [{ tool: "mine_a", always: "mine_*" }, "mine_*"],
+  ])("is said on that answer alone: %o", (extra, covers) => {
+    const [once, always, deny] = words(extra)
+    expect(always).toBe(`touch.ask.always ${covers}`)
+    expect(`${once} ${deny}`).not.toContain(covers === "bash" ? "browser" : covers)
+  })
+})
+
 describe("what is asked, in one line", () => {
   const t = (key, params) => (params ? `${params.who} waits for you` : "waits for you")
   const asked = { tool: "bash", subagent: "", text: "rm -rf build" }
@@ -101,6 +120,12 @@ describe("what is asked, in one line", () => {
   it("names of a call with several values the first, without its label", () => {
     const item = { who: "coder", message: ask("e", [arg("a.md", "path"), arg("hi", "content")]) }
     expect(waitLine(item, "coder", t)).toBe("bash: a.md")
+  })
+
+  it("has the whole first step of a list", () => {
+    const steps = "- kind: click\n  ref: e5 “Pay now”\n- kind: press\n  key: Enter"
+    const item = { who: "coder", message: ask("e", [arg(steps, "actions")]) }
+    expect(waitLine(item, "coder", t)).toBe("bash: kind: click, ref: e5 “Pay now”")
   })
 
   it("names who asks only where the name is not shown already", () => {
@@ -170,6 +195,23 @@ describe("what waits", () => {
     expect(items.map((i) => i.who)).toEqual(["coder"])
   })
 
+  it.each([
+    ["_host", ""],
+    ["desk", "desk"],
+  ])("has the machine of a creature on %s as %j", (home_node, machine) => {
+    setActivePinia(createPinia())
+    const open = { ...chat, machineOfTab: () => machine }
+    const rows = [{ ...row("g2", ["solo"]), creatures: [{ name: "solo", home_node }] }]
+    const targets = [{ scope: "s", tab: "root" }]
+    const items = waitingItems({ targets, rows, chatOf: () => open })
+    expect(items.map((i) => [i.who, i.machine])).toEqual([
+      ["lead", machine],
+      ["solo", machine],
+    ])
+    const title = mount(PromptTitle, { props: { item: items[0], wrap: true } })
+    expect(title.text().includes("desk")).toBe(!!machine)
+  })
+
   it("drops a creature from a list that is older than its answer", () => {
     const at = (time) =>
       waitingItems({ targets: [], rows: [row("g1", ["lead"], time)], chatOf, settledAt: () => 10 })
@@ -185,6 +227,16 @@ describe("what waits", () => {
     const items = waitingItems({ targets: [{ scope: "s", tab: "root" }], rows, chatOf })
     expect(items).toHaveLength(3)
     expect(openCount(items)).toBe(1 + 3 + 1)
+  })
+
+  it("keeps a question that a creature stands still for since a restart, with its time", () => {
+    const asked = { creature: "coder", id: "q", text: "Which?", wait: true, asked_at: 60 }
+    const live = { ...row("g1", []), is_live: true, questions: [asked] }
+    const of = (one) => waitingItems({ targets: [], rows: [one], chatOf })
+    const [item] = of(live)
+    expect([isPatient(item), askedAt(item)]).toEqual([false, new Date(60_000)])
+    expect(isPatient(of({ ...live, is_live: false })[0])).toBe(true)
+    expect(of({ ...live, waiting: ["coder"] })).toHaveLength(1)
   })
 
   it("counts only questions that can still be answered", () => {

@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
@@ -12,11 +12,12 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.door import OpenSession, open_sessions
 from kohakuterrarium.api.link.keys import Link, LinkKeys
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class InvitationPayload(BaseModel):

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
@@ -33,8 +34,17 @@ for line in sys.stdin:
         said |= {"width": 1600, "height": 1000}
     if asked["op"] == "finish":
         said["left"] = []
+    if asked["op"] == "step" and asked["step"]["do"] == "open":
+        text, kept = asked["step"]["text"], asked["step"].get("kept")
+        is_site = kept and text.startswith("https:")
+        site = {"address": text, "bounds": [10, 20, 1280, 900]}
+        note = {"browser": site} if is_site else {"text": f"{text} is open"}
+        said["note"] = note
     if asked["op"] == "picture":
         said["data"] = "%s"
+    if asked["op"] == "view":
+        said |= {"number": 1, "data": None if asked["seen"] == 1 else "%s"}
+        said["slow"] = False
     if asked["op"] == "words":
         word = {"text": "Save", "x": 7, "y": 8, "width": 30, "height": 9}
         said["words"] = [{**word, "parts": [word]}]
@@ -71,7 +81,9 @@ def place(tmp_path, monkeypatch, started, broken):
 
     async def start(folder: Path, environment):
         started.append((folder, environment))
-        return await HandConnection.start([sys.executable, "-c", HAND % PNG], folder)
+        return await HandConnection.start(
+            [sys.executable, "-c", HAND % (PNG, PNG)], folder
+        )
 
     return WindowsPlace(tmp_path / "windows", start)
 
@@ -173,6 +185,49 @@ async def test_it_cannot_keep_programs_from_the_network(place, started, tmp_path
     with pytest.raises(PlaceUnavailableError, match="network"):
         await place.open(Desk("s", "painter", tmp_path, network=False))
     assert not started
+
+
+class Browser:
+    """KohakuTerrarium's own, and its windows as ``address: open``."""
+
+    fresh, fault = False, None
+
+    def __init__(self):
+        self.windows = {}
+
+    async def __call__(self, address, bounds, *, around, downloads):
+        async with around():
+            if self.fault:
+                raise self.fault
+            self.windows[address] = True
+            self.bounds, self.downloads = bounds, downloads
+
+        async def close():
+            self.windows[address] = False
+
+        return SimpleNamespace(close=close)
+
+
+async def test_a_website_opens_in_the_browser_of_kohakuterrarium(place, tmp_path):
+    browser, site = Browser(), {"do": "open", "text": "https://example.com"}
+    parts = [browser]
+    screen = await place.open(Desk("s", "painter", tmp_path, browser=lambda: parts[0]))
+    assert "not the user's" in (await screen.perform(site))["text"]
+    assert browser.windows == {"https://example.com": True}
+    assert browser.bounds == (10, 20, 1280, 900)
+    assert browser.downloads.parent == tmp_path
+    said = await screen.perform({"do": "open", "text": "notepad"})
+    assert said["text"] == "notepad is open" and len(browser.windows) == 1
+
+    # the user is signing in there: their own opens, and the creature knows it
+    browser.fault = BrowserUnavailableError("the user is signing in")
+    said = (await screen.perform(site))["text"]
+    assert "the user is signing in" in said and "browser of the user" in said
+    # the user took the browser from the creature
+    parts[0] = None
+    assert (await screen.perform(site))["text"] == "https://example.com is open"
+    await place.stop(Desk("s", "painter", tmp_path))
+    assert browser.windows == {"https://example.com": False}
 
 
 DRIVER = """

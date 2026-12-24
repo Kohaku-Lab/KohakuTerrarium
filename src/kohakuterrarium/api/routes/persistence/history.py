@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.gems.coming import say_gems_coming
@@ -27,6 +27,7 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
     read_whole,
 )
 from kohakuterrarium.api.routes.persistence.worker_rows import standing
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import (
     ConflictError,
@@ -57,7 +58,7 @@ from kohakuterrarium.studio.persistence.teams import Part
 from kohakuterrarium.studio.sessions.deleting import is_connected
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 def _saved_history_page(
@@ -80,7 +81,7 @@ def _saved_history_page(
         raise SessionNotFoundError(f"Session not found: {path}")
     store: SessionStore | None = None
     try:
-        store = SessionStore(path)
+        store = SessionStore.open_to_read(path)
         return history_page_from_store(
             store,
             session_id=store.session_id,
@@ -108,7 +109,7 @@ def _saved_history_detail(path: Path, target: str, **kwargs) -> dict:
     """Read one full record from a saved session with deterministic closure."""
     if not path.exists():
         raise SessionNotFoundError(str(path))
-    store = SessionStore(path)
+    store = SessionStore.open_to_read(path)
     try:
         return history_detail(store, target, session_id=store.session_id, **kwargs)
     finally:

@@ -7,7 +7,7 @@ a component is defined once. Prop kinds:
 ``literal`` plain string, no templates
 ``expr``    a bare expression string (no braces)
 ``bool`` / ``num`` / ``int``  the value, or a ``{{ expr }}`` string
-``enum``    one of the listed strings
+``enum``    one of the listed strings, or a ``{{ expr }}`` string that yields one
 ``var``     name of a ``state`` entry (``bind`` targets)
 ``name``    a message name (``send``)
 ``src``     image source: ``data:image/...`` or the path of an image file
@@ -121,6 +121,8 @@ COMPONENTS: dict[str, Component] = {
         {
             "title": Prop("text"),
             "subtitle": Prop("text"),
+            "icon": Prop("enum", choices=ICONS),
+            "tone": Prop("enum", choices=_TONE),
             "children": Prop("children", required=True),
         },
         "layout",
@@ -188,7 +190,9 @@ COMPONENTS: dict[str, Component] = {
         }
     ),
     "tree": Component({"items": Prop("list", required=True), "open": Prop("bool")}),
-    "kv": Component({"fields": Prop("list", required=True)}),
+    "kv": Component(
+        {"fields": Prop("list", required=True), "columns": Prop("int", low=1, high=4)}
+    ),
     "list": Component({"items": Prop("list", required=True), "ordered": Prop("bool")}),
     "table": Component(
         {
@@ -331,6 +335,8 @@ COMPONENTS: dict[str, Component] = {
     ),
 }
 
+# The node drawn for a component that cannot be: ``what`` it is and ``why``.
+LEFT_OUT = "left_out"
 INPUT_TYPES = frozenset(t for t, c in COMPONENTS.items() if c.group == "input")
 
 __all__ = [
@@ -341,6 +347,7 @@ __all__ = [
     "Component",
     "ICONS",
     "INPUT_TYPES",
+    "LEFT_OUT",
     "Prop",
     "STEP_STATUS",
     "TIMER_MODES",

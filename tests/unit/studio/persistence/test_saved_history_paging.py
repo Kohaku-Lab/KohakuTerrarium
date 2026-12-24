@@ -82,6 +82,8 @@ def test_index_viewer_agents_are_key_only_and_do_not_expand_history_targets(
     attached = "alice:attached:review:0"
     for name in ["alice", "bob", "worker", attached]:
         store.append_event(name, "user_input", {"content": name})
+        for _ in range(100):
+            store.append_event(name, "text_chunk", {"content": "later"})
     store.save_channel_message("ops", {"sender": "alice", "content": "hello"})
     store.set_viewer_default_agent(attached)
     store.flush()
@@ -112,7 +114,10 @@ def test_index_viewer_agents_are_key_only_and_do_not_expand_history_targets(
     assert index["viewer_agents"] == [attached, "alice", "bob", "worker"]
     assert index["targets"] == ["alice", "bob", "worker", "ch:ops"]
     assert index["meta"]["agents"] == ["alice", "bob", "worker"]
-    assert reads == []
+    # A session without a name is called by what was said first: the beginning of one
+    # conversation is read for it.
+    assert index["preview"] == "alice"
+    assert 0 < len(reads) < 50 and all(key.startswith(b"alice:e") for key in reads)
     assert (
         build_summary_payload(store, "discovery", None)["agents"]
         == index["viewer_agents"]

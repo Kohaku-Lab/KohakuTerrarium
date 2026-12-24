@@ -33,6 +33,7 @@ def test_the_creatures_of_a_folder(tmp_path, workspace):
     assert sorted(rows) == ["alice", "bob", "broken"]
     assert rows["alice"]["description"] == "d"
     assert "error" in rows["broken"] and "error" not in rows["alice"]
+    assert "第 2 行" in rows["broken"]["said"]["zh-TW"] and "said" not in rows["alice"]
 
 
 def test_a_saved_creature_keeps_what_the_page_does_not_show(tmp_path, workspace):

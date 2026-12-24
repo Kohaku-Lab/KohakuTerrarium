@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 
 _RECENCY_BUCKETS = ("1d", "7d", "30d", "older")
@@ -52,7 +53,7 @@ def _status(entry: dict[str, Any]) -> str:
     return _LEFT_RUNNING.get(run_state.saved_stop_reason(entry), status)
 
 
-def aggregate_stats(index: SessionIndex) -> dict[str, Any]:
+def aggregate_stats(index: SessionIndex | JoinedIndex) -> dict[str, Any]:
     """Aggregate session counts and age statistics in one index scan."""
     by_config_type: Counter = Counter()
     by_status: Counter = Counter()

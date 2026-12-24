@@ -23,6 +23,8 @@ from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.notebook.edit import NotebookEditTool
 from kohakuterrarium.builtins.tools.notebook.read import NotebookReadTool
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
+from kohakuterrarium.builtins.tools.web.page import ways
+from kohakuterrarium.builtins.tools.web.page.markdown import PageText
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
 from kohakuterrarium.core.agent.workspace import WorkspaceController
 from kohakuterrarium.core.registry import Registry
@@ -168,10 +170,10 @@ GLOBS = [
     (READS, {"pattern": "../outside/*.txt"}, OUTSIDE),
     (READS, {"pattern": "*/../../*.txt"}, "traversal"),
     (READS, {"pattern": "**/../*.txt"}, "traversal"),
-    (READS, {"pattern": "/tmp/*.txt"}, "relative"),
-    (READS, {"pattern": "C:/outside/*.txt"}, "relative"),
+    (READS, {"pattern": "/tmp/*.txt"}, OUTSIDE),
+    (READS, {"pattern": "C:/outside/*.txt"}, OUTSIDE),
     (READS, {"pattern": "C:*.txt"}, "relative"),
-    (READS, {"pattern": "\\\\server/share/*.txt"}, "relative"),
+    (READS, {"pattern": "\\\\server/share/*.txt"}, OUTSIDE),
     # A bracket in the name of a folder is no wildcard.
     (
         {"fs_deny": ["{base}/work/denied[1]"]},
@@ -229,6 +231,15 @@ async def test_writing_by_a_tool_and_by_whoever_asks(
     for tool, name in ((WriteTool(), "path"), (UPLOAD, "save_to")):
         for said in (asked, await decide(sandbox, tool, {name: path})):
             assert refusal in said and bool(said) is bool(refusal)
+
+
+@pytest.mark.parametrize("tool", [ReadTool, WriteTool])
+async def test_a_path_is_judged_as_the_tool_opens_it(place, decide, tool):
+    """A bracket is written as itself in a path and in other signs in an address."""
+    secret = place / "outside" / "[a]" / "secret.txt"
+    sandbox = await _loaded(place, fs_deny=["{base}/outside"])
+    for path in (secret.as_uri(), "../outside/[a]/secret.txt"):
+        assert DENIED in await decide(sandbox, tool(), {"path": path})
 
 
 @pytest.mark.parametrize("form", ["nested", "a[1]", "$KT_UP", "{base}", "{uri}"])
@@ -303,6 +314,13 @@ NETWORK = [
     (LISTED, _Tool(network_hosts="ok.test"), {}, ""),
     (LISTED, _Tool(network_hosts=("[::1",)), {}, UNREADABLE),
     (CLOSED, WebFetchTool(), {"url": HTTPS}, f"web_fetch: {NO_NETWORK} ({HTTPS})"),
+    # A login in an address is not repeated.
+    (
+        CLOSED,
+        WebFetchTool(),
+        {"url": HTTPS.replace("://", "://kim:tulip@")},
+        f"web_fetch: {NO_NETWORK} ({HTTPS})",
+    ),
     (CLOSED, WebFetchTool(), {}, ""),
     (CLOSED, WebSearchTool(), {"query": "q"}, f"web_search: {NO_NETWORK}"),
     ({"profile": "PURE"}, WebSearchTool(), {"query": "q"}, NO_NETWORK),
@@ -394,13 +412,18 @@ async def test_web_fetch_connects_to_the_host_the_sandbox_judged(
 ):
     fetched = []
 
-    async def record(_self, url):
+    async def ask(url):
         fetched.append(httpx.URL(url).host)
-        return ToolResult(output="page", exit_code=0)
+        return ways.Answer("<script></script>", "text/html")
 
-    monkeypatch.setattr(WebFetchTool, "_fetch_auto", record)
+    async def by_browser(url, context):
+        fetched.append(httpx.URL(url).host)
+        return PageText("page")
+
+    monkeypatch.setattr(ways, "ask", ask)
+    monkeypatch.setattr(ways, "by_browser", by_browser)
     await WebFetchTool().execute({"url": url}, context=None)
-    assert fetched == [host]
+    assert fetched == [host, host], "each way asks the same one"
     for listed, refusal in ((host, ""), ("other.test", f"host '{host}'")):
         sandbox = SandboxPlugin(network_allowlist=[listed])
         assert refusal in (said := await decide(sandbox, WebFetchTool(), {"url": url}))

@@ -1,10 +1,12 @@
-"""WebSocket of the screen a creature works at.
+"""WebSockets of the screen a creature works at, and of the browser to sign in with.
 
-The desktop runs on the node that hosts the creature. Wire format:
+The desktop or browser runs on the node that hosts the creature. Wire format:
 
     Server → Client: { "type": "state", "running": true, "size": [1280, 800],
                        "doing": false, "holder": "creature" | "user",
-                       "in_passing": false, "waiting": false, "returns_in": 90 }
+                       "in_passing": false, "waiting": false, "returns_in": 90,
+                       "step": { "kind": "click", "target": "Send" }, "past": [...] }
+                       and of a browser "tabs", "tab", "dialog" and "field"
     Server → Client: a picture, as the bytes of a JPEG
     Server → Client: { "type": "error", "data": "..." }
     Client → Server: { "type": "start" | "take" | "give_back" | "keep" }
@@ -17,6 +19,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
@@ -46,7 +49,7 @@ async def session_screen_ws(
     place: str = "",
     service: TerrariumService = Depends(get_service),
 ):
-    """The live screen of a creature, with take-over."""
+    """The live screen of a creature, its desktop or its browser, with take-over."""
     await accept_with_auth_echo(websocket)
     try:
         info = await find_session_creature(service, sid, cid)
@@ -64,4 +67,27 @@ async def session_screen_ws(
         pass
     except Exception as e:
         logger.error("screen WS error", error=str(e), exc_info=True)
+        await refuse_client(websocket, data=error_text(e))
+
+
+@router.websocket(
+    "/ws/settings/browser/sign-in", dependencies=[Depends(verify_admin_token)]
+)
+async def sign_in_ws(
+    websocket: WebSocket,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+):
+    """The browser that keeps the logins of the creatures, live, to sign in with."""
+    await accept_with_auth_echo(websocket)
+    try:
+        stream = await service.node_stream(
+            "attach.sign_in", {}, node=node or service.node_id
+        )
+        await websocket.send_json({"type": "places", **stream.setup})
+        await bridge_stream(websocket, stream, show=_shown)
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        logger.error("sign-in WS error", error=str(e), exc_info=True)
         await refuse_client(websocket, data=error_text(e))

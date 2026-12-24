@@ -15,7 +15,6 @@ from kohakuterrarium.llm.codex.rate_limits import (
     UsageSnapshot,
     set_cached,
 )
-from kohakuterrarium.llm.openai.sanitize import strip_surrogates
 from kohakuterrarium.llm.openai.ws import record_ws_assistant_echo
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
@@ -23,10 +22,10 @@ from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
+from kohakuterrarium.llm.responses.wire import event_field
 from kohakuterrarium.llm.responses.ws_recovery import (
     ResponsesWSError,
     WSRecovery,
-    event_field,
 )
 
 FINAL_EVENTS = frozenset(
@@ -136,9 +135,7 @@ def process_codex_event(
         case "response.incomplete" if validate_outcome:
             raise ResponseStreamError("response_incomplete")
         case "response.output_text.delta":
-            piece = strip_surrogates(event.delta)
-            provider._reasoning.consume_output_text(piece)
-            return piece
+            return provider._reasoning.consume_output_text(event)
         case "response.output_item.done":
             item = event.item
             itype = getattr(item, "type", "")

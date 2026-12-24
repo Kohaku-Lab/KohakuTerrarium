@@ -1,14 +1,19 @@
 <template>
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="history-touch">
-    <div class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-2.5 border-b" role="search">
+    <div v-if="choosing" class="kt-v2-line shrink-0 flex items-center gap-1 pl-4 pr-1 py-2.5 border-b" data-test="history-choosing">
+      <label class="flex-1 min-w-0 min-h-11 flex items-center gap-3 text-[15px] text-warm-800 dark:text-warm-100"><input type="checkbox" :class="BOX" :checked="all" :indeterminate="chosenRows.length > 0 && !all" data-test="history-choose-all" @change="toggleAll" />{{ t("history.chosen", { n: chosenRows.length }) }}</label>
+      <button type="button" :class="RETRY" class="!text-coral-shadow dark:!text-coral-light disabled:opacity-50 tabular-nums" :disabled="!chosenRows.length || !!deleting" data-test="history-delete-chosen" @click="deleteChosen()">{{ deleting ? `${deleting.done + 1} / ${deleting.total}` : t("common.delete") }}</button>
+      <button type="button" :class="RETRY" :disabled="!!deleting" data-test="history-choose-end" @click="choosing = false">{{ t("history.chooseEnd") }}</button>
+    </div>
+    <div v-else class="kt-v2-line shrink-0 flex items-center gap-2 pl-4 pr-1 py-2.5 border-b" role="search">
       <label class="kt-v2-edge kt-v2-card !rounded-xl flex-1 min-w-0 h-11 flex items-center gap-2.5 px-3 border focus-within:!border-iolite">
         <span class="i-carbon-search shrink-0 text-lg text-warm-500" />
         <input v-model="search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="hint" :aria-label="hint" data-test="history-search" data-control="history.search" @keydown.enter="$event.target.blur()" @keydown.escape="search = ''" />
       </label>
-      <button type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center text-[19px]" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('history.filter'), projectName].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="history-filter" @click="filtering = true"><span class="i-carbon-settings-adjust" /></button>
+      <button type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center text-[19px]" :class="project || narrowed ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('history.filter'), projectName, monthName, creature].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="history-filter" @click="filtering = true"><span class="i-carbon-settings-adjust" /></button>
     </div>
 
-    <div ref="scroller" class="flex-1 min-h-0 overflow-y-auto overscroll-none" :aria-busy="loading" data-test="history-list" @scroll.passive="onScroll">
+    <div ref="scroller" class="relative flex-1 min-h-0 overflow-y-auto overscroll-none" :aria-busy="loading" data-test="history-list" @scroll.passive="onScroll">
       <div class="flex items-center justify-center overflow-hidden text-lg text-iolite dark:text-iolite-light" :class="held ? '' : 'transition-[height] duration-160 motion-reduce:transition-none'" :style="{ height: `${pull.pulled.value}px` }" data-test="history-pull"><span class="i-carbon-renew" :class="pull.busy.value ? 'animate-spin' : ''" :style="pull.busy.value ? null : { transform: `rotate(${pull.pulled.value * 4}deg)`, opacity: Math.min(1, pull.pulled.value / PULL) }" /></div>
 
       <div v-if="error" class="kt-v2-line px-4 py-3 flex items-center gap-3 border-b" role="alert" data-test="history-error">
@@ -17,16 +22,18 @@
         >
         <button type="button" :class="RETRY" @click="fetchSessions(true)">{{ t("common.retry") }}</button>
       </div>
+      <p v-if="unread" class="m-0 px-4 pt-3 flex items-center gap-2 text-[13px] text-warm-600 dark:text-warm-400 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin shrink-0" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
       <p v-if="!rows.length && loading" :class="NOTE" class="tabular-nums [text-wrap:balance]" data-test="history-loading">{{ line }}</p>
       <div v-else-if="!rows.length && !error" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
-        <p v-if="!filtered && !project" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
-        <button v-if="project" type="button" :class="RETRY" class="mt-2" data-test="history-everywhere" @click="project = ''">{{ t("lab.history.allProjects") }}</button>
+        <p v-if="filtered && !reading && !unread" class="m-0 mt-1 kt-text-caption" data-test="history-covers">{{ t("find.covers") }}</p>
+        <p v-if="!filtered && !project && !narrowed" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
+        <button v-if="project || narrowed" type="button" :class="RETRY" class="mt-2" data-test="history-everywhere" @click="everywhere">{{ t(narrowed ? "history.everywhere" : "lab.history.allProjects") }}</button>
       </div>
 
       <section v-for="section in sections" :key="section.id" :aria-label="section.title">
         <h2 class="m-0 px-4 pt-3.5 pb-1 text-[13px] font-semibold tracking-[0.03em] text-warm-600 dark:text-warm-400 truncate" data-test="history-heading">{{ section.title }}</h2>
-        <HistoryRow v-for="{ row, when } in section.rows" :key="row.key" :row="row" :when="when" :asks="asksOfRow(row)" :project="!grouped && !project" :resuming="resuming === row.key" :current="isOpen(row)" @open="open(row)" @more="chosenKey = row.key" />
+        <HistoryRow v-for="{ row, when } in section.rows" :key="row.key" :row="row" :when="when" :asks="asksOfRow(row)" :project="!grouped && !project" :resuming="resuming === row.key" :current="isOpen(row)" :search="search" :choosing="choosing" :chosen="isChosen(row)" @open="choosing ? pick(row) : open(row)" @more="choosing ? pick(row) : (chosenKey = row.key)" />
       </section>
 
       <div class="min-h-3" data-test="history-foot">
@@ -38,7 +45,7 @@
       </div>
     </div>
 
-    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" />
+    <FilterSheet v-if="filtering" v-model:sort="sort" v-model:project="project" v-model:resume-on="resumeOn" v-model:grouped="grouped" v-model:month="month" v-model:creature="creature" :sorts="sorts" :months="months" :creatures="creatures" :projects="projectOptions" :unassigned="projects.unassigned.session_count" :all="everything" :sites="cluster.showPickers ? cluster.sites : []" @close="filtering = false" @refresh="refresh" @choose="startChoosing" @import="takeIn" />
     <ActionsSheet v-if="chosen" :row="chosen" :takeover="takeoverOf(chosen)" :busy="!!resuming" @close="chosenKey = ''" @act="run" @read="fetchSessions(false, true)" />
     <BuildEmbeddingsModal v-if="embeddings.row" v-model="embeddings.open" :session-name="embeddings.row.key" :rebuild="embeddings.rebuild" @completed="fetchSessions(true)" />
   </div>
@@ -67,7 +74,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Every saved session on a phone or tablet: one line to search with the sheet
- * of order and filter beside it, then the sessions under the day they were
+ * of order and filter beside it (several can be chosen there to delete them together), then the sessions under the day they were
  * last active, or under their project. A tap opens the chat of a running one, what can be
  * done with a damaged one, and the reading view of any other; the rest is behind the three dots. The
  * list grows at its end, is read again when pulled down, and is found as it
@@ -77,6 +84,7 @@ const props = defineProps({ tab: { type: Object, default: null } })
 
 const AHEAD = 600
 const NOTE = "m-0 px-4 py-6 text-center text-sm text-warm-600 dark:text-warm-400"
+const BOX = "shrink-0 w-5 h-5 rounded border-warm-300 dark:border-warm-600 accent-iolite"
 const RETRY = "shrink-0 min-h-11 px-3 border-0 bg-transparent text-sm font-medium text-iolite dark:text-iolite-light"
 
 const { t, locale } = useI18n()
@@ -90,7 +98,9 @@ const places = useHistoryPlaceStore()
 // One who comes with something to search for begins with that.
 const place = props.tab?.search ? null : places.returnTo(props.tab?.project || "")
 const list = useSavedSessions(() => props.tab, { endless: true, place })
-const { rows, total, loading, adding, error, moreError, hasMore, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
+const { rows, total, loading, adding, error, moreError, hasMore, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
+const { month, creature, months, creatures, narrowed } = narrowing
+const { choosing, chosen: chosenRows, all, deleting, isChosen, toggle: pick, toggleAll, remove: deleteChosen } = choice
 const { line } = useIndexReading(() => loading.value)
 
 const scroller = ref(null)
@@ -107,11 +117,16 @@ const sections = computed(() => {
 const projectName = computed(() => {
   if (!project.value) return ""
   if (project.value === NO_PROJECT) return t("lab.history.noProject")
-  return projectOptions.value.find((p) => p.id === project.value)?.name || ""
+  const chosen = projectOptions.value.find((p) => p.id === project.value)
+  // Before the projects are read its id stands for the name.
+  return chosen && chosen.name !== chosen.id ? chosen.name : ""
 })
+const monthName = computed(() => months.value.find(({ value }) => value === month.value)?.label || "")
 const hint = computed(() => (projectName.value ? t("history.searchIn", { name: projectName.value }) : t("history.search")))
 const nothing = computed(() => {
+  if (reading.value) return line.value
   if (filtered.value) return t("sessions.noMatch", { query: search.value.trim() })
+  if (narrowed.value) return t("history.noneHere")
   return t(project.value ? "lab.history.projectEmpty" : "sessions.noSaved")
 })
 
@@ -122,6 +137,21 @@ function open(row) {
   if (row.damage) chosenKey.value = row.key
   else if (row.live) resume(row)
   else view(row)
+}
+
+function everywhere() {
+  narrowing.clear()
+  project.value = ""
+}
+
+function startChoosing() {
+  filtering.value = false
+  choosing.value = true
+}
+
+function takeIn() {
+  filtering.value = false
+  return importFile()
 }
 
 async function run(command) {
@@ -154,7 +184,7 @@ function onScroll() {
 watch([loading, adding, () => rows.value.length], readAhead, { flush: "post" })
 
 watch(loading, (now) => {
-  if (!now && !error.value && !project.value && !filtered.value) everything.value = total.value
+  if (!now && !error.value && !project.value && !filtered.value && !narrowed.value) everything.value = total.value
 })
 watch(filtering, (now) => {
   if (now) void projects.load()

@@ -59,7 +59,10 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 )
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.terrarium.spawn.budget import spawn_facts
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
 
@@ -148,6 +151,8 @@ class Creature:
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
+    # What the recipe that added it and its team says in vain; one of them has it.
+    recipe_notes: list[str] = field(default_factory=list)
     # Names shown before a rename, oldest first; they still resolve to this
     # creature while no other one is called by them.
     former_names: list[str] = field(default_factory=list)
@@ -202,9 +207,9 @@ class Creature:
         default=None, init=False, repr=False, compare=False
     )
     # The number of the turn, whether it ran, whether it asked and which service
-    # it waited for, as last told.
-    _turn_told: tuple[int, bool, bool, dict[str, Any] | None] = field(
-        default=(0, False, False, None), init=False, repr=False, compare=False
+    # it waited for, as last told, with its open questions.
+    _turn_told: tuple[int, bool, bool, dict[str, Any] | None, list[str]] = field(
+        default=(0, False, False, None, []), init=False, repr=False, compare=False
     )
 
     # ------------------------------------------------------------------
@@ -236,17 +241,42 @@ class Creature:
             return str(self._input_loop_error)
         return self._turn_observer.why if self._turn_observer is not None else ""
 
+    @property
+    def config_notes(self) -> list[str]:
+        """What its config, and the recipe it leads, say and KT cannot use."""
+        return [*getattr(self.agent, "config_notes", ()), *self.recipe_notes]
+
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
         in_turn = self._turn_observer.in_turn
-        asks = self.agent.output_router.widgets.has_pending_reply()
+        widgets = self.agent.output_router.widgets
+        if in_turn:
+            widgets.questions.goes_on()
+        asks = widgets.has_pending_reply()
         outage = self.agent.outage.told()
-        now = (self._turn_observer.number, in_turn, asks, outage)
+        open_ones = [question["id"] for question in widgets.questions.listed]
+        now = (self._turn_observer.number, in_turn, asks, outage, open_ones)
         if now == self._turn_told:
             return
         self._turn_told = now
         if self.on_turn is not None:
             self.on_turn(self, in_turn)
+
+    def recall_turn(self, record: dict[str, Any], stands: bool) -> None:
+        """Know the last turn of an earlier boot by its run ``record``: that it failed, or
+        ``stands`` still for an answer of the user.
+        """
+        began, ended = record.get("started_at"), record.get("ended_at")
+        failed = bool(record.get("failed") and ended)
+        if not (began and (failed or stands)) or self._turn_observer is None:
+            return
+        if stands:
+            self.agent.output_router.widgets.questions.stood_still_since(began)
+        if failed:
+            service_failed = bool(record.get("service_failed"))
+            self._turn_observer.recall_failure(began, ended, service_failed)
+        if self.on_turn is not None:
+            self.on_turn(self, False)
 
     def go_on(self) -> bool:
         """Have it go on with what was cut off; whether there was something."""
@@ -836,6 +866,15 @@ class Creature:
             "parent_creature_id": self.parent_creature_id,
             "spawn": spawn_facts(self),
             "recipe_root_id": self.recipe_root_id,
+            # what its config says and KT cannot use, in the languages of the page
+            "config_notes": [
+                {"text": note, "said": in_all_languages(note)}
+                for note in getattr(agent, "config_notes", ())
+            ]
+            + [
+                {"text": note, "said": in_all_languages(note), "of_recipe": True}
+                for note in self.recipe_notes
+            ],
             "capabilities": creature_capabilities(agent),
             **({"guest": agent.presence()} if is_guest(agent) else {}),
             **selection_status(agent),

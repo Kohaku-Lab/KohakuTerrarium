@@ -206,10 +206,18 @@ def test_a_failing_subscriber_does_not_stop_an_event(store):
     assert len(store.get_events("a")) == len(told) == 1
 
 
-def test_all_events_are_in_order_of_time(store):
-    for agent, ts in (("a", 200.0), ("b", 100.0), ("c", 150.0)):
-        store.append_event(agent, "x", {"ts": ts})
-    assert [e["ts"] for _, e in store.get_all_events()] == [100.0, 150.0, 200.0]
+@pytest.mark.parametrize(
+    "rows, order",
+    [
+        ([("a", 200), ("b", 100), ("c", 150)], [100, 150, 200]),
+        # The clock was set back: the events of one creature stay in their order.
+        ([("a", 100), ("b", 101), ("a", 7200), ("a", 102)], [100, 101, 7200, 102]),
+    ],
+)
+def test_all_events_are_in_order_of_time(store, rows, order):
+    for agent, ts in rows:
+        store.append_event(agent, "x", {"ts": float(ts)})
+    assert [e["ts"] for _, e in store.get_all_events()] == order
 
 
 class _CountedEvents:

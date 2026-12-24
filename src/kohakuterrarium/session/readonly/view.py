@@ -14,8 +14,11 @@ from typing import Any
 from kohakuvault import KVault
 
 from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClosedError
+from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents as find_agents,
     discover_namespaces,
@@ -31,7 +34,7 @@ from kohakuterrarium.session.store.joined.names import (
 )
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
+from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.read import AbsentTable, OpenedOnUse, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -40,7 +43,17 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _TABLES = frozenset(
-    {"meta", "events", "state", "conversation", "messages", "channels", "subagents"}
+    {
+        "meta",
+        "events",
+        "state",
+        "conversation",
+        "messages",
+        "channels",
+        "subagents",
+        VECTORS,
+        STATE_TABLE,
+    }
 )
 _LENIENT = frozenset({"meta", "state", "messages"})
 _PATHS = "event_paths"
@@ -88,7 +101,13 @@ class SessionReadView:
             raise ValueError(f"unsupported session table: {table}")
         self._check_open()
         if table not in self._handles:
-            self._handles[table] = open_read_table(self._source, table, snapshot=True)
+            try:
+                opened = open_read_table(self._source, table, snapshot=True)
+            except Exception as exc:
+                if self._source.exists():
+                    raise
+                raise FileNotFoundError(f"Session is gone: {self._source}") from exc
+            self._handles[table] = opened
             if table in _LENIENT and self._handles[table] is not None:
                 self._handles[table] = LenientTable(self._handles[table])
             if table == "events" and self._handles[table] is not None:
@@ -161,8 +180,12 @@ class SessionReadView:
         found = self._table(table)
         return found is not None and next(iter(found.keys()), None) is not None
 
-    def items(self, table: str, *, prefix: str = "") -> Iterator[tuple[str, Any]]:
+    def items(
+        self, table: str, *, prefix: str = "", after: str = ""
+    ) -> Iterator[tuple[str, Any]]:
         """Yield decoded rows in key order, skipping unreadable ones.
+
+        With ``after`` only those behind that key are read.
 
         A generator outliving ``close`` stops instead of reading further.
         """
@@ -178,7 +201,10 @@ class SessionReadView:
                 error=str(exc),
             )
 
-        rows = read_prefix(vault, prefix or None, on_unreadable=unreadable)
+        keys = scan_keys(vault, prefix or None)
+        if after:
+            keys = [key for key in keys if key_text(key) > after]
+        rows = read_values(vault, keys, on_unreadable=unreadable)
         while not self._closed:
             try:
                 key, value = next(rows)
@@ -199,7 +225,7 @@ class SessionReadView:
             found = find_agents(self._namespaces())
             known += [name for name in found if name not in known]
         meta["agents"] = known
-        return self._joined_names().meta(meta)
+        return followed_meta(self._joined_names().meta(meta))
 
     def _namespaces(self) -> list[str]:
         """Every event namespace; a store writing the file here knows them already."""

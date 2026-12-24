@@ -32,7 +32,9 @@ pwd_guard: "off"
 input: {{type: none}}
 output: {{type: stdout}}
 tools:
-  - {{name: ask_user, type: builtin}}
+  - {{name: ask, type: builtin}}
+subagents:
+  - {{name: explore, type: builtin}}
 plugins:
   - {{name: permgate}}
 """
@@ -56,6 +58,8 @@ class Minds:
     def __init__(self) -> None:
         self.gem: list = []
         self.read: list[str] = []
+        # All that the Gem's model was given with its newest call.
+        self.given = ""
         self.prompts: list[str] = []
         # Every call of the Gem's model is refused.
         self.down = False
@@ -66,6 +70,8 @@ class Minds:
         # Whether a call waits for ``hold``.
         self.held = False
         self.hold: asyncio.Event | None = None
+        # Makes every call of another model than the Gem's wait.
+        self.others_hold: asyncio.Event | None = None
 
     def release(self) -> None:
         """Let everybody think on whom ``hold`` stopped."""
@@ -78,6 +84,7 @@ class Minds:
             return self._worker(last)
         self.prompts.append(system)
         self.read.append(last)
+        self.given = "\n".join(str(message["content"]) for message in messages)
         failing = self.fails > 0
         self.fails -= self.fails > 0
         if self.down or failing:
@@ -92,7 +99,11 @@ class Minds:
         if "[direct from" not in last and "call the gem" not in last:
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
-            return call("ask_user", question="Blue or red?")
+            return call("ask", title="Blue or red?", wait=True)
+        if "hand in the fix" in last:
+            return call("ask", title="Take the fix?", yes="It is merged.")
+        if "hand it in" in last:
+            return call("ask", title="Take it in?")
         if "call the gem" in last:
             return call("group_send", to="Ruby", message="please help me")
         return "Work finished: 42."
@@ -112,6 +123,10 @@ class Mind(ScriptedLLM):
             self._minds.held = True
             await hold.wait()
             self._minds.held = False
+        if self._minds.others_hold and "Your life as a Gems" not in str(messages[0]):
+            await self._minds.others_hold.wait()
+        if "take your time" in _last_user(messages):
+            await asyncio.Event().wait()
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
 

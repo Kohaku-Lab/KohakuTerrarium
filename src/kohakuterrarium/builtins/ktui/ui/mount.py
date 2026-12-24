@@ -12,6 +12,7 @@ from kohakutui.ui import Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.components import INPUT_TYPES
 from kohakuterrarium.builtins.kt_ui.fallback import node_text
+from kohakuterrarium.builtins.kt_ui.settle import settled
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.builtins.ktui.ui.values import flag
 
@@ -32,6 +33,7 @@ def mount(parent: Slot, node: Any, scope: dict[str, Any]) -> None:
     """Adds ``node`` (a validated spec node) under ``parent``."""
     if not isinstance(node, dict) or not _visible(node, scope):
         return
+    node = settled(node, scope)
     HANDLERS.get(node.get("type", ""), _fallback)(parent, node, scope)
 
 

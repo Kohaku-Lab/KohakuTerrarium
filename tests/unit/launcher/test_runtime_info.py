@@ -8,7 +8,7 @@ from kohakuterrarium.launcher import paths, repair, runtime_info, tree_ops
 
 
 def _install(version: str, *, active: bool = False) -> None:
-    paths.version_dir(version).mkdir(parents=True)
+    paths.site_packages_dir(paths.version_dir(version)).mkdir(parents=True)
     if active:
         tree_ops.write_active_pointer(version, build_id=f"b-{version}")
 

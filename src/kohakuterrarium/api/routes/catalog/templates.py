@@ -1,8 +1,9 @@
 """Templates route — list + render the scaffolding templates."""
 
-from fastapi import APIRouter, HTTPException
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.utils.deferred import deferred
 
@@ -10,7 +11,7 @@ get_codegen = deferred("kohakuterrarium.studio.editors.codegen.init:get_codegen"
 import_block = deferred("kohakuterrarium.studio.editors.templates:import_block")
 render = deferred("kohakuterrarium.studio.editors.templates:render")
 
-router = APIRouter()
+router = Router()
 
 
 _TEMPLATES = [

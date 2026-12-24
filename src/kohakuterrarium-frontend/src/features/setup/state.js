@@ -23,7 +23,7 @@ export const setup = reactive({ view: null, failed: false })
 /** The session with a bar over it: the practice session, or the first one until it has answered. */
 export const followed = ref(readFollowed())
 
-/** Whether Settings shows the ways to connect a model in place of its setup section. */
+/** Whether Settings shows the ways to connect a model in place of its providers. */
 export const connecting = ref(false)
 
 /** Whether the first session begins with choosing its folder. */
@@ -51,10 +51,10 @@ export function connectModel({ own = false, show = false, from = null, then = nu
   showing.value = show
   connecting.value = true
   ownFolder.value = own
-  openSettingsSection("setup")
+  openSettingsSection("providers")
 }
 
-/** Settings shows its setup section again. */
+/** Settings shows its providers again. */
 export function leaveConnecting() {
   connecting.value = ownFolder.value = false
   before = null
@@ -114,6 +114,14 @@ export function keepView(view) {
 
 /** Whether `view` has a first run that is not over. */
 export const unfinished = (view) => Boolean(view && (view.needed || view.fresh))
+
+/** In a first run, have the creatures that come with KT put in place; whether there may be some now. */
+export async function bringCreatures() {
+  if (!setup.view) await loadSetup()
+  if (!unfinished(setup.view) || setup.view.audience !== "owner") return false
+  if (!setup.view.searched) keepView(await setupAPI.detect())
+  return true
+}
 
 /** Whether setup was over when this browser last asked. */
 export const wasFine = () => readLocalPref(accountKey(FINE)) === "1"

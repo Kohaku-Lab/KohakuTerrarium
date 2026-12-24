@@ -51,6 +51,21 @@ it("keeps what was typed while the session was loading", async () => {
   expect(saved("one", "root")).toBe("hello")
 })
 
+it.each([
+  ["at once when the session is open", "", ["hello"]],
+  ["not when an older draft came back", "from yesterday", []],
+])("sends what was sent off while the session was loading: %s", async (_, before, sent) => {
+  if (before) localStorage.setItem(draftKeyFor("one", "root"), before)
+  chat.awaitsFirstConnection = true
+  vi.spyOn(chat, "send").mockResolvedValue(undefined)
+  text.value = "hello"
+  await composer.send()
+  await open("one", "root")
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(chat.send.mock.calls.map(([[part]]) => part.text)).toEqual(sent)
+  expect(text.value).toBe(before ? "from yesterday\nhello" : "")
+})
+
 it("says that the creature of the open conversation has left", async () => {
   await open("one", "claude")
   const [ada, claude] = [{ name: "ada" }, { name: "claude", guest: {} }]
@@ -104,7 +119,10 @@ it("sends something beside the draft, which stays", async () => {
   const part = { type: "file", file: { name: "a.py", content: "{}" } }
   await composer.sendBeside("Fix this.", [{ name: "a.py", kind: "pointing", existingPart: part }])
   expect(send).toHaveBeenCalledTimes(1)
-  expect(send.mock.calls[0]).toEqual([[{ type: "text", text: "Fix this." }, part], { tab: "root" }])
+  expect(send.mock.calls[0]).toEqual([
+    [{ type: "text", text: "Fix this." }, part],
+    { tab: "root", beside: true },
+  ])
   expect(text.value).toBe("half a thought")
 })
 

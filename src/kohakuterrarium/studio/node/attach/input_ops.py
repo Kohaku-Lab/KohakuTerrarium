@@ -26,6 +26,8 @@ logger = get_logger(__name__)
 CONFIRMS_INPUT = "confirm"
 # The frame that confirms an input to the host.
 INPUT_TAKEN = "input_taken"
+# In an input frame of a client that does not need its pictures and files sent back.
+KNOWS_CONTENT = "knows_content"
 
 
 def _normalize_input_content(data: dict[str, Any]) -> str | list[dict[str, Any]]:

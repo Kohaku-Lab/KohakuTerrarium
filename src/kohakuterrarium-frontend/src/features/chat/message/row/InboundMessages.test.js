@@ -1,13 +1,13 @@
 // What other creatures sent, drawn by the transcript through the real message row.
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { defineComponent, h, nextTick } from "vue"
+import { defineComponent, h, nextTick, ref } from "vue"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import ChatTranscriptSection from "./ChatTranscriptSection.js"
 import InboundMessages from "./InboundMessages.vue"
 import MessageRow from "./MessageRow.vue"
-import { SENDER_SCOPE_KEY } from "./senderScope.js"
+import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "./senderScope.js"
 
 const direct = (id, from, preview) => ({
   id,
@@ -54,15 +54,6 @@ function transcript(messages) {
 
 describe("InboundMessages", () => {
   beforeEach(() => setActivePinia(createPinia()))
-
-  it("shows one message with its text and no count", async () => {
-    const wrapper = transcript([said("a", "alice", "Carol is away.\nUntil noon.")])
-    const [bar, ...more] = wrapper.findAllComponents(InboundMessages)
-    expect(more).toEqual([])
-    expect(words(bar)).toBe("alice #team Carol is away.")
-    await bar.find("[role=button]").trigger("click")
-    expect(bar.find("[data-testid=inbound-list]").text()).toContain("Until noon.")
-  })
 
   it("shows messages taken together as one bar that opens in their order and stays open", async () => {
     const messages = [
@@ -156,4 +147,16 @@ describe("InboundMessages", () => {
     expect(wrapper.findAllComponents(InboundMessages)).toHaveLength(2)
     expect(words(wrapper)).toMatch(/2 messages.*Triggered by clock.*2 messages/)
   })
+})
+
+it("calls who sent it by name when a saved message only has an id", () => {
+  const names = ref(new Map([["scout_9b4f82e2", "scout"]]))
+  const messages = [direct("1", "scout_9b4f82e2", "Seven files."), direct("2", "lead", "Thanks.")]
+  const wrapper = mount(InboundMessages, {
+    props: {
+      messages: messages.map(({ id, from, preview }) => ({ id, from, channel: "", text: preview })),
+    },
+    global: { provide: { [CREATURE_NAMES_KEY]: names } },
+  })
+  expect(words(wrapper)).toContain("scout ×1 lead ×1")
 })

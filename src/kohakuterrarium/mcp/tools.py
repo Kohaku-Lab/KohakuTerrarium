@@ -8,7 +8,6 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.errors import MCPError
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
@@ -21,6 +20,7 @@ from kohakuterrarium.mcp.listing import (
     search_tools,
     server_instructions,
 )
+from kohakuterrarium.mcp.refused import said_no
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -53,16 +53,10 @@ def _refresh_mcp_prompt(context: Any) -> None:
     if agent is None:
         return
     refresh = getattr(agent, "_inject_mcp_tools_into_prompt", None)
-    if callable(refresh):
-        try:
-            refresh()
-        except Exception as e:
-            logger.warning("Failed to refresh MCP prompt", error=str(e))
-        return
-    if not callable(getattr(agent, "set_system_prompt_section", None)):
+    if not callable(refresh):
         return
     try:
-        inject_mcp_tools_into_prompt(agent)
+        refresh()
     except Exception as e:
         logger.warning("Failed to refresh MCP prompt", error=str(e))
 
@@ -448,7 +442,10 @@ class MCPCallTool(BaseTool):
             return ToolResult(error=str(e))
         except Exception as e:
             logger.error("MCP call failed", server=server, tool=tool, error=str(e))
-            return ToolResult(error=f"MCP call failed: {e}")
+            told = said_no(server, e)
+            return ToolResult(
+                error=told if told != str(e) else f"MCP call failed: {told}"
+            )
 
 
 @register_builtin("mcp_list_resources")
@@ -754,7 +751,7 @@ class MCPConnectTool(BaseTool):
                 error="MCP SDK not installed. Install with: pip install mcp"
             )
         except MCPError as e:
-            return ToolResult(error=str(e))
+            return ToolResult(error=said_no(name, e))
         except Exception as e:
             return ToolResult(error=f"Failed to connect to {name}: {e}")
 

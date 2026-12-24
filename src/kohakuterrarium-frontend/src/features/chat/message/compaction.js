@@ -42,24 +42,23 @@ export function writerOf(event) {
   return { ...(name && { writtenBy: name }), ...(failed && { failedModel: failed }) }
 }
 
-/** What the row says about its writer: a model by its name, without provider and variations. */
-export function writerWords(t, row) {
-  const by = shortName(row.writtenBy)
-  if (!row.failedModel) return by && t("chat.row.compactBy", { model: by })
-  const { model, error } = row.failedModel
-  const words = { failed: shortName(model), error: error || "", model: by }
-  return t(by ? "chat.row.compactInstead" : "chat.row.compactModelFailed", words)
-}
-
-function shortName(id) {
-  const base = String(id || "").split("@", 1)[0]
-  return base.slice(base.indexOf("/") + 1)
-}
-
 /** The row that is still running, of `round` if there is one. */
 export function runningRow(rows, round) {
   const running = rows.filter((row) => row.role === "compact" && row.status === "running")
   return running.findLast((row) => row.round === round) || running.at(-1) || null
+}
+
+/** Note on the events of a creature that compacts nothing now that no start of them runs. */
+export function noneRuns(events) {
+  for (const event of events) if (event?.type === "compact_start") event.over = true
+}
+
+/** End the rows whose compaction went away without a word, as when KT was killed. */
+export function endLeftOpen(rows) {
+  for (const row of rows) {
+    if (row.role !== "compact" || !row.over || row.status !== "running") continue
+    Object.assign(row, { status: "skipped", reason: "cancelled" })
+  }
 }
 
 /** The row a start or an end belongs to, or null for a new one. A skipped row keeps its place: the next try has the same round. */

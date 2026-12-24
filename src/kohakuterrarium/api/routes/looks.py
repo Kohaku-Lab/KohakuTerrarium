@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from starlette.requests import Request
@@ -11,9 +11,10 @@ from starlette.requests import Request
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routes.gems import get_gems
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.looks.made import MadeLooks, limits, looks_folder
 
-router = APIRouter()
+router = Router()
 
 WEBP = "image/webp"
 

@@ -19,11 +19,13 @@
       </button>
       <p v-if="loading" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t("touch.session.loading") }}</p>
       <p v-else-if="error" class="m-0 px-4 py-4 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</p>
-      <p v-else-if="!found.length && !typedPath" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(rows.length ? "touch.new.nobody" : auth.mayChangeHost ? "touch.new.none" : "touch.new.askForInstall") }}</p>
+      <p v-else-if="nothing" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(rows.length ? "touch.new.nobody" : auth.mayChangeHost ? "touch.new.none" : "touch.new.askForInstall") }}</p>
+      <button v-if="empty && auth.mayChangeHost" type="button" class="block mx-auto min-h-11 px-4 bg-transparent border-none text-[15px] text-iolite dark:text-iolite-light" data-test="new-who-library" @click="openLibrary">{{ t("setup.library") }}</button>
       <button v-for="r in found" :key="r.path" type="button" class="kt-v2-line" :class="ROW" :data-test="`new-pick-${r.name}`" @click="pick(r.path)">
         <span class="flex-1 min-w-0">
           <span class="block text-[15.5px] leading-[21px] break-words" :class="r.path === picked ? 'font-semibold text-iolite dark:text-iolite-light' : 'text-warm-800 dark:text-warm-100'">{{ r.name }}</span>
           <span class="text-[13px] leading-[18px] text-warm-600 dark:text-warm-400 line-clamp-2 break-words">{{ r.description || r.path }}</span>
+          <span v-if="r.from_here" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" :data-test="`new-brings-${r.name}`">{{ t(r.installs ? "machine.brings.package" : "machine.brings.creature", { package: r.installs, machine: onNode }) }}</span>
         </span>
         <span v-if="r.path === picked" class="i-carbon-checkmark text-iolite dark:text-iolite-light shrink-0" />
       </button>
@@ -35,9 +37,11 @@
 import { computed, ref, watch } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Every creature and recipe of the machine to choose from, by name; a path or
@@ -74,23 +78,36 @@ const found = computed(() => {
   return q ? rows.value.filter((r) => `${r.name} ${r.description || ""} ${r.path}`.toLowerCase().includes(q)) : rows.value
 })
 
+const nothing = computed(() => !loading.value && !error.value && !found.value.length && !typedPath.value)
+const empty = computed(() => nothing.value && !rows.value.length)
+function openLibrary() {
+  useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "browse", machine: props.onNode })
+  emit("close")
+}
+
 const pick = (configPath) => emit("pick", { configPath, kind: shown.value })
+
+async function load() {
+  const kind = shown.value
+  error.value = ""
+  loading.value = !rows.value.length
+  try {
+    const list = kind === "terrarium" ? await configAPI.listTerrariums() : await configAPI.listCreatures({ onNode: props.onNode || "_host" })
+    if (kind === shown.value) rows.value = Array.isArray(list) ? list : []
+  } catch (err) {
+    if (kind === shown.value) error.value = err?.response?.data?.detail || err?.message || String(err)
+  } finally {
+    if (kind === shown.value) loading.value = false
+  }
+}
 
 watch(
   shown,
-  async (kind) => {
+  () => {
     rows.value = []
-    error.value = ""
-    loading.value = true
-    try {
-      const list = kind === "terrarium" ? await configAPI.listTerrariums() : await configAPI.listCreatures({ onNode: props.onNode || "_host" })
-      if (kind === shown.value) rows.value = Array.isArray(list) ? list : []
-    } catch (err) {
-      if (kind === shown.value) error.value = err?.response?.data?.detail || err?.message || String(err)
-    } finally {
-      if (kind === shown.value) loading.value = false
-    }
+    load()
   },
   { immediate: true },
 )
+useServerChanged(["packages"], load)
 </script>

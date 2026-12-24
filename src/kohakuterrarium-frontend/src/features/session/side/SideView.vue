@@ -1,6 +1,5 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-l" :style="{ width: isPinnedWidget ? `${widgetPx}px` : `${widthPct}%`, maxWidth: `${MAX_PCT}%` }" data-test="v2-side">
-    <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="v2-side-grip" @pointerdown="startDrag" />
+  <aside ref="panelEl" class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-l" :style="{ width: isPinnedWidget ? `${widgetPx}px` : `${widthPct}%`, maxWidth: `${MAX_PCT}%` }" data-region :aria-label="showsMembers ? `# ${channel}` : title" data-test="v2-side">
     <!-- The canvas draws its own header line. -->
     <header v-if="side.kind !== 'canvas'" class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200">
       <HelperMark :kind="side.kind === 'subagent' ? 'axolotl' : ''"><span :class="showsMembers ? 'i-carbon-user-multiple' : icon" class="text-warm-500" /></HelperMark>
@@ -16,12 +15,14 @@
       <component :is="dockPanelComponent(side.payload.id)" v-else-if="isPinnedWidget && dockPanelComponent(side.payload.id)" />
       <component :is="SIDES[side.kind]" v-else-if="SIDES[side.kind]" :payload="side.payload" />
     </div>
+    <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :title="it('shell.rail.resize')" :aria-label="it('grip.width', { name: showsMembers ? `# ${channel}` : title })" :aria-description="it('grip.hint')" data-test="v2-side-grip" v-bind="grip" @pointerdown="startDrag" @dblclick="reset" />
   </aside>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue"
 
+import { sideGrip } from "@/design/split/gripKeys"
 import HelperMark from "@/features/looks/helpers/HelperMark.vue"
 import MembersPanel from "@/features/room/members/MembersPanel.vue"
 import { SIDES, WIDGETS } from "@/features/session/model/registry"
@@ -29,6 +30,7 @@ import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/dockPanels"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/session/model/workspace/languageOf"
+import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
@@ -45,11 +47,14 @@ const props = defineProps({
 
 const MIN_PCT = 30
 const MAX_PCT = 60
+const USUAL_PCT = 42
 const WIDTH_KEY = "kt.v2.side.width"
 const MIN_WIDGET_PX = 272
+const USUAL_WIDGET_PX = 352
 const WIDGET_WIDTH_KEY = "kt.v2.window.width"
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 
 const isPinnedWidget = computed(() => props.side.kind === "widget")
 const membersWanted = ref(false)
@@ -70,14 +75,29 @@ const SIDE_ICONS = {
   graph: "i-carbon-network-3",
   widget: "i-carbon-apps",
   widgets: "i-carbon-apps",
+  question: "i-carbon-help",
 }
 const icon = computed(() => SIDE_ICONS[props.side.kind] || "i-carbon-side-panel-open")
 
 const clamp = (v) => Math.max(MIN_PCT, Math.min(MAX_PCT, v))
-const widthPct = ref(clamp(Number(readLocalPref(WIDTH_KEY)) || 42))
-const widgetPx = ref(Math.max(MIN_WIDGET_PX, Number(readLocalPref(WIDGET_WIDTH_KEY)) || 352))
+const widthPct = ref(clamp(Number(readLocalPref(WIDTH_KEY)) || USUAL_PCT))
+const widgetPx = ref(Math.max(MIN_WIDGET_PX, Number(readLocalPref(WIDGET_WIDTH_KEY)) || USUAL_WIDGET_PX))
 const dragging = ref(false)
 let stopDrag = () => {}
+
+function save() {
+  if (isPinnedWidget.value) writeLocalPref(WIDGET_WIDTH_KEY, String(widgetPx.value))
+  else writeLocalPref(WIDTH_KEY, String(Math.round(widthPct.value)))
+}
+function setWidth(size) {
+  if (isPinnedWidget.value) widgetPx.value = Math.round(size)
+  else widthPct.value = clamp(size)
+  save()
+}
+const reset = () => setWidth(isPinnedWidget.value ? USUAL_WIDGET_PX : USUAL_PCT)
+const panelEl = ref(null)
+const mostWidgetPx = () => Math.max(MIN_WIDGET_PX, ((panelEl.value?.parentElement?.offsetWidth || Infinity) * MAX_PCT) / 100)
+const grip = computed(() => sideGrip({ grows: "left", set: setWidth, reset, ...(isPinnedWidget.value ? { now: widgetPx.value, min: MIN_WIDGET_PX, max: Math.min(mostWidgetPx(), 4000) } : { now: widthPct.value, min: MIN_PCT, max: MAX_PCT, step: 2 }) }))
 
 // Pointer capture keeps the drag on the grip even over iframes (HTML artifacts) and ends it on cancel.
 function startDrag(e) {
@@ -96,8 +116,7 @@ function startDrag(e) {
   }
   const onUp = () => {
     dragging.value = false
-    if (pinned) writeLocalPref(WIDGET_WIDTH_KEY, String(widgetPx.value))
-    else writeLocalPref(WIDTH_KEY, String(Math.round(widthPct.value)))
+    save()
     stopDrag()
   }
   stopDrag = () => {

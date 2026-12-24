@@ -133,6 +133,7 @@ export const queueChangeActions = {
       if (!row) return
       row.backendQueued = true
       delete row.waitsFor
+      delete row.awaitsLink
       return
     }
     const entry = this._queueChanges?.get(eventId)

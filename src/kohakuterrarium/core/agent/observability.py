@@ -5,6 +5,7 @@ Route scratchpad writes and plugin timings through agent observability sinks.
 
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
@@ -16,6 +17,8 @@ from kohakuterrarium.core.memory.model import (
 )
 from kohakuterrarium.core.memory.store import NotesHost, notes_of
 from kohakuterrarium.core.memory.team.notes import TeamNotes
+from kohakuterrarium.session.file_note import PLUGIN_FAILED, file_note_text
+from kohakuterrarium.core.shown_name import shown_name as shown_name
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -24,18 +27,14 @@ logger = get_logger(__name__)
 _TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "cached_tokens", "total_tokens")
 
 
-def shown_name(agent: Any) -> str:
-    """What the agent is called; ``config.name`` is what its records are kept under."""
-    executor = getattr(agent, "executor", None)
-    return getattr(executor, "_agent_name", "") or agent.config.name
-
-
 def init_branch_state(agent: Any) -> None:
     """Initialize output wiring, branch lineage, turn text, and token state."""
     agent._wiring_resolver = None
     agent._turn_index = 0
     agent._branch_id = 0
     agent._parent_branch_path = []
+    # Whether the user was told that the working folder is not there.
+    agent._folder_gone_told = False
     agent._last_turn_text = []
     agent._turn_usage_accum = dict.fromkeys(_TOKEN_KEYS, 0)
 
@@ -182,6 +181,22 @@ def wire_plugin_hook_timing(agent: Any) -> None:
             pass
 
     plugins.set_hook_timing_callback(_observe)
+
+
+def wire_plugin_failures(agent: Any) -> None:
+    """Tell the user the first time that a hook of a plugin fails.
+
+    Until the creature takes its first event that is a note of its config.
+    """
+
+    def _tell(plugin: str, hook: str, error: str) -> None:
+        note = {"kind": PLUGIN_FAILED, "plugin": plugin, "hook": hook, "error": error}
+        if agent._consumer_task is not None:
+            tell_note(agent.output_router, note)
+        elif (text := file_note_text(note)) not in agent.config_notes:
+            agent.config_notes.append(text)
+
+    agent.plugins.set_failure_callback(_tell)
 
 
 def build_session_info(agent: Any, tokens_view: str) -> dict[str, Any]:

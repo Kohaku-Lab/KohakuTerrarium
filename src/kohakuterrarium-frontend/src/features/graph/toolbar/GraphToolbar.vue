@@ -7,7 +7,7 @@
       </select>
 
       <div class="flex rounded-md border border-warm-200 dark:border-warm-700 overflow-hidden" role="radiogroup" :aria-label="t('graph.toolbar.view')">
-        <button v-for="m in viewModes" :key="m.id" role="radio" :aria-checked="view.view === m.id" :aria-label="m.label" class="h-7 px-2 kt-text-body flex items-center gap-1" :class="view.view === m.id ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :title="`${m.label}: ${m.hint}`" @click="view.view = m.id">
+        <button v-for="m in viewModes" :key="m.id" role="radio" :aria-checked="view.view === m.id" :aria-label="m.label" class="h-7 px-2 kt-text-body flex items-center gap-1" :class="view.view === m.id ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :title="`${m.label}: ${m.hint}`" @click="view.view = m.id">
           <span :class="m.icon" /><span v-if="!compact" class="whitespace-nowrap" :class="view.view === m.id ? '' : 'kt-graph-toolbar-roomy'">{{ m.label }}</span>
         </button>
       </div>
@@ -22,7 +22,7 @@
           <span v-if="layerDefs.length" class="text-warm-500 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
           <span :class="displayOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
         </button>
-        <div v-if="displayOpen" role="menu" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col" @keydown.escape.stop="displayOpen = false">
+        <div v-if="displayOpen" ref="displayMenuEl" role="menu" :aria-label="t('graph.toolbar.display')" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col">
           <button v-for="layer in layerDefs" :key="layer.id" role="menuitemcheckbox" :aria-checked="!!view.layers[layer.id]" :data-layer="layer.id" class="kt-graph-menu-row" @click="view.toggleLayer(layer.id)">
             <span class="shrink-0" :class="view.layers[layer.id] ? CHECKED : 'i-carbon-checkbox text-warm-400'" />
             <svg width="24" height="10" class="shrink-0" aria-hidden="true">
@@ -49,9 +49,9 @@
         </div>
       </div>
 
-      <div class="relative flex-1 min-w-28 max-w-64">
+      <div class="kt-graph-toolbar-search relative flex-1 min-w-28 max-w-64">
         <span class="i-carbon-search absolute left-2 top-1/2 -translate-y-1/2 kt-text-body text-warm-400" />
-        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full !pl-6.5" :placeholder="t('graph.toolbar.searchShort')" :title="t('graph.toolbar.search')" :aria-label="t('graph.toolbar.search')" @keydown.escape="view.search = ''" />
+        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full !pl-6.5" :placeholder="t('graph.toolbar.searchShort')" :title="t('graph.toolbar.search')" :aria-label="t('graph.toolbar.search')" @keydown.escape="leaveSearch" @keydown.enter="$event.isComposing || $emit('find')" />
       </div>
 
       <div class="ml-auto flex items-center gap-2 shrink-0">
@@ -63,7 +63,7 @@
         <div class="relative">
           <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
           <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
-            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
           </div>
         </div>
       </div>
@@ -74,17 +74,19 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { EDGE_STYLES, GROUP_MODES, VIEW_LAYERS, useGraphViewStore } from "@/features/graph/store/view"
 import { SAMPLE_PRESETS } from "@/features/graph/model/data/sample"
 import { PRIVILEGED_LINK_MODES } from "@/features/graph/model/views/flow"
+import { toCanvas } from "@/features/graph/canvas/opened/toCanvas"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
   storeKey: { type: String, required: true },
   compact: { type: Boolean, default: false },
 })
-const emit = defineEmits(["fit", "relayout", "quick-add", "invite", "new-session"])
+const emit = defineEmits(["fit", "relayout", "quick-add", "invite", "new-session", "find"])
 
 const { t } = useI18n()
 const view = useGraphViewStore(props.storeKey)
@@ -150,6 +152,8 @@ const choices = computed(() => {
 
 const displayOpen = ref(false)
 const displayEl = ref(null)
+const displayMenuEl = ref(null)
+useLayer(displayMenuEl, { close: () => (displayOpen.value = false), menu: true })
 
 function closeOutside(event) {
   if (displayOpen.value && !displayEl.value?.contains(event.target)) displayOpen.value = false
@@ -170,6 +174,12 @@ function pickAdd(id) {
   if (id === "session") emit("new-session")
   else if (id === "guest") emit("invite")
   else emit("quick-add", id)
+}
+
+/** Empty the search and give the keys back to the canvas. */
+function leaveSearch(event) {
+  view.search = ""
+  toCanvas(event.target)
 }
 
 defineExpose({ focusSearch: () => searchEl.value?.focus() })

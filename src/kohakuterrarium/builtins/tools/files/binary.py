@@ -14,4 +14,12 @@ def is_not_text(path: Path) -> bool:
     return is_session_database(path.name) or is_binary_file(path)
 
 
-__all__ = ["is_not_text"]
+def not_text(path: Path) -> str:
+    """What a text tool answers for such a file."""
+    return (
+        f"Binary file: {path.name}. Use python with a library for this format, or a "
+        "program for it with bash."
+    )
+
+
+__all__ = ["is_not_text", "not_text"]

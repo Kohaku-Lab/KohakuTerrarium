@@ -10,12 +10,15 @@ import { desktopCapabilities, hasDesktopHost, onHostReady } from "@/platform/des
 function readPermission() {
   if (hasDesktopHost()) return "desktop"
   if (inEditor()) return "granted"
-  if (typeof Notification === "undefined" || window.isSecureContext === false) return "unsupported"
+  if (window.isSecureContext === false) return "unsupported"
+  // Safari on an iPhone or iPad has notifications only for a page of the home screen.
+  if (typeof Notification === "undefined")
+    return navigator.standalone === false ? "homescreen" : "unsupported"
   return Notification.permission || "default"
 }
 
 /**
- * `permission` is what the browser says, or `desktop`. `mode` is what can be done here:
+ * `permission` is what the browser says, `homescreen` or `desktop`. `mode` is what can be done here:
  * `request` asks the browser, `switch` turns them on or off, `none` leaves nothing to do.
  * `available` says whether they are on and shown. `marks` says whether the desktop app
  * marks its window instead.

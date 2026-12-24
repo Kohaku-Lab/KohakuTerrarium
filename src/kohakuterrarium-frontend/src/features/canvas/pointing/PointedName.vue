@@ -28,6 +28,7 @@ const open = usePointedPlace(
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 button.pointed-name {

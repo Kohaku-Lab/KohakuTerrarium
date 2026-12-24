@@ -16,23 +16,20 @@ Runs a command and returns its combined output and exit status.
 | command | string | yes | Command to run |
 | type | string | no | Shell: bash (default), zsh, sh, fish, pwsh, powershell |
 | timeout | number | no | End it after it ran this many seconds; 0 = never |
-| allow_concurrent | boolean | no | Skip the serial lock when this call is safe to parallelize |
-| run_in_background | boolean | no | Return immediately; the result arrives in a later turn |
+| run_in_background | boolean | no | For a server or a long command: go on once it has started |
 
 ## Behavior
 
 - Commands run through bash on every platform unless `type` says otherwise;
   the ambient `$SHELL` is not consulted.
-- Without `timeout`, a command still running after 60 seconds goes on in the
-  background; its result arrives in a later turn. (In a sub-agent it ends.)
-- A command has no input: a program that asks gets the end of it at once.
-  Answer in the command: `git commit -m …`, `npm init -y`, `echo y | …`.
-- Until it exits, a command holds the lock that `bash`, `write`, `edit` and
-  `multi_edit` calls share, in the background too. Reads do not wait for it.
-- A call that waits 60 seconds for the lock does not start and names the job that
-  holds it: wait, or end that job with `stop_task`.
-- Set `allow_concurrent=true` on independent commands and long-running servers.
-  Keep the lock for edits and builds that use the same files.
+- With `run_in_background=true` you get the job id and what it printed in its
+  first three seconds. `stop_task` ends it.
+- Without `timeout`, a command moves there by itself after 60 seconds. (In a
+  sub-agent it ends.)
+- A command has no input. Answer in the command: `npm init -y`, `echo y | …`.
+- The `bash`, `write`, `edit` and `multi_edit` calls of one answer run in the order
+  they are written. What runs in the background holds back no other call.
+- Of more than 32 KB of output you get both ends and the file with all of it.
 
 ## Reference
 
@@ -55,7 +52,7 @@ installed.
 
 ### Chaining
 
-Separate calls still serialize by default. To run independent commands in
-parallel, set `allow_concurrent=true` on each call. Chain with
-`&&` when a later command depends on an earlier one, `;` when failure is
-acceptable.
+Separate calls of one answer run one after the other, also when an earlier one
+fails. Chain with `&&` when a later command depends on an earlier one, `;` when
+failure is acceptable. To run independent commands side by side, set
+`run_in_background` on them.

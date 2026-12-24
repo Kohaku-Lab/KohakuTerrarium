@@ -151,13 +151,15 @@ class RepeatGuardPlugin(BasePlugin):
         if times < limit:
             return None
         self._refused.clear()
+        why = call.error.partition("\n")[0]
         return StopTurn(
-            f"the same call was refused {times} times ({call.name})",
+            f"the same call was refused {times} times ({call.name})"
+            + (f": {why}" if why else ""),
             parts={
                 "code": "repeat_refused",
                 "count": times,
                 "tool": call.name,
-                "why": call.error,
+                "why": why,
             },
         )
 

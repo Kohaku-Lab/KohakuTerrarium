@@ -235,6 +235,25 @@ def test_a_write_that_never_happens_leaves_a_whole_checkpoint(tmp_path, monkeypa
     assert finished and stop > 2
 
 
+def _refuse(*_):
+    raise _Dies
+
+
+def test_a_removal_that_failed_can_be_done_again(store, monkeypatch):
+    messages = [{"role": "user", "content": f"{i}"} for i in range(70)]
+    for agent in "ab":
+        store.save_conversation(agent, messages)
+    with monkeypatch.context() as patch:
+        patch.setattr(type(store.messages), "put_many", _refuse)
+        with pytest.raises(_Dies):
+            del store.conversation["a"]
+    assert store.load_conversation("a") == messages
+    del store.conversation["a"]
+    assert store.load_conversation("a") is None
+    assert store.load_conversation("b") == messages
+    _assert_exact(store)
+
+
 def test_an_unchanged_conversation_is_not_stored_again(store):
     messages = [{"role": "user", "content": f"{i}", "metadata": {}} for i in range(70)]
     save = {

@@ -65,9 +65,7 @@ def test_live_hook_attaches_during_bootstrap_without_stale_overwrite(
                 store.save_conversation(
                     "alice", [{"role": "user", "content": "new input"}]
                 )
-                attach = pool.submit(
-                    index_hooks.attach, "bootstrap-alice", store, tmp_path
-                )
+                attach = pool.submit(index_hooks.attach, "bootstrap-alice", store)
                 attach.result(timeout=5)
                 index = pkg.open_session_index(tmp_path)
                 assert index.get(path.name)["preview"] == "new input"

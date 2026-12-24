@@ -1,4 +1,4 @@
-import { flushPromises, shallowMount } from "@vue/test-utils"
+import { flushPromises, mount, shallowMount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { reactive } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -48,7 +48,7 @@ vi.mock("@/platform/ws/wsUrl", () => ({
   openSocket: (path) => new WebSocket(`ws://localhost${path}`),
 }))
 vi.mock("@/platform/i18n/i18n", () => ({
-  useI18n: () => ({ t: (key) => key }),
+  useI18n: () => ({ t: (key, values) => (values?.s ? `${values.s} s` : key) }),
 }))
 
 import TraceTab from "./TraceTab.vue"
@@ -235,6 +235,12 @@ describe("TraceTab single-attempt discovery", () => {
       "bob",
       "alice",
     ])
+  })
+
+  it("says how many seconds a turn took", () => {
+    const turn = { turn_index: 1, started_at: 1798121284.4, ended_at: 1798121345.2 }
+    const row = mount(TraceTurnGroup, { props: { turn, sessionName: "s" } })
+    expect(row.text()).toContain("61 s")
   })
 
   it("attaches only to a ready agent and ignores stale socket events after agent changes", async () => {

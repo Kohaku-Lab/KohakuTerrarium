@@ -16,6 +16,8 @@ except ImportError:
 
 LOOK_S = 15.0
 ADDRESS = re.compile(r"^[a-z][a-z0-9+.-]+:(?!\\)", re.IGNORECASE)
+QUOTED = re.compile(r'^"[^"]+"$')
+WEBSITE = re.compile(r"^https?:", re.IGNORECASE)
 # Chrome and those made from it, which keep their entrance shut on the user's profile.
 BROWSERS = frozenset(
     {
@@ -76,6 +78,28 @@ def find(text: str, arguments: str, folder: Path) -> Found | None:
     return Found(APPS + app, name=text) if app else None
 
 
+def address_of(found: Found, folder: Path) -> str | None:
+    """The website or file that a browser shall show, empty for none; ``None`` when no
+    browser is meant, or one with switches of its own."""
+    if found.program is None:
+        return found.thing if WEBSITE.match(found.thing) else None
+    if found.program.name.lower() not in BROWSERS:
+        return None
+    text = found.arguments.strip()
+    if not text:
+        return ""
+    if QUOTED.match(text):
+        text = text.strip('"')
+    elif text.startswith(("-", "/")) or " -" in text:
+        return None
+    if ADDRESS.match(text):
+        return text
+    path = folder / os.path.expandvars(text)
+    if path.exists():
+        return path.resolve().as_uri()
+    return None if " " in text else f"https://{text}"
+
+
 def has_entrance(program: Path) -> bool:
     """Whether it is a browser underneath (Electron) that opens its entrance."""
     if program.name.lower() in BROWSERS:
@@ -96,7 +120,8 @@ def _of_path(path: Path, arguments: str, text: str) -> Found:
         return Found(str(path), path, arguments, path.stem)
     program = None if path.is_dir() else _program_for(path.suffix)
     # others may want more than the file to open it
-    if program and has_entrance(program):
+    is_browser = program and program.name.lower() in BROWSERS
+    if is_browser or program and has_entrance(program):
         arguments = f'"{path}" {arguments}'.strip()
         return Found(str(path), program, arguments, program.stem)
     return Found(str(path), name=text)

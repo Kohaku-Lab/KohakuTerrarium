@@ -178,7 +178,7 @@ class WindowsApi(Programs):
         """The process of the program in a window, 0 while it is not in it yet.
         Windows keeps the frame of some packaged programs in a process of its own."""
         process = self.process_of(window)
-        if self._class_of(window) != _FRAME_OF_PACKAGED:
+        if self.class_of(window) != _FRAME_OF_PACKAGED:
             return process
         inner = self._user.FindWindowExW(window, None, _INSIDE_OF_PACKAGED, None)
         return self.process_of(inner) if inner else 0
@@ -224,7 +224,7 @@ class WindowsApi(Programs):
 
     def button_at(self, window: int, x: float, y: float) -> int:
         """The push button of a dialog of Windows at a point of the monitor, or 0."""
-        if self._class_of(window) != _DIALOG:
+        if self.class_of(window) != _DIALOG:
             return 0
         found: list[int] = []
         kind = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
@@ -275,11 +275,18 @@ class WindowsApi(Programs):
 
     def listens(self, window: int) -> int:
         """The part of a window, or itself, that gets the keys of its program; or 0."""
+        part = self._of_thread(window).listens or 0
+        return part if part == window or self._user.IsChild(window, part) else 0
+
+    def is_chosen(self, window: int) -> bool:
+        """Whether its program takes it for the one that is worked in."""
+        return self._of_thread(window).active == window
+
+    def _of_thread(self, window: int) -> _OfThread:
         about = _OfThread(ctypes.sizeof(_OfThread))
         thread = self._user.GetWindowThreadProcessId(window, None)
         self._user.GetGUIThreadInfo(thread, ctypes.byref(about))
-        part = about.listens or 0
-        return part if part == window or self._user.IsChild(window, part) else 0
+        return about
 
     def let_listen(self, window: int, part: int) -> bool:
         """Give the keys of a program to a part of its window; the front stays."""
@@ -353,7 +360,8 @@ class WindowsApi(Programs):
         """Whether the user holds a mouse button."""
         return any(self._user.GetAsyncKeyState(key) & 0x8000 for key in _BUTTONS)
 
-    def _class_of(self, window: int) -> str:
+    def class_of(self, window: int) -> str:
+        """The kind of window its program calls it."""
         name = ctypes.create_unicode_buffer(256)
         self._user.GetClassNameW(window, name, len(name))
         return name.value
@@ -361,7 +369,7 @@ class WindowsApi(Programs):
     def _is_push_button(self, window: int) -> bool:
         kind = self._user.GetWindowLongW(window, _STYLE) & _KIND_OF_BUTTON
         return (
-            self._class_of(window) == _BUTTON
+            self.class_of(window) == _BUTTON
             and kind in _PUSH_BUTTONS
             and bool(self._user.IsWindowVisible(window))
             and self.is_enabled(window)

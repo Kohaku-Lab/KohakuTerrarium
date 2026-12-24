@@ -168,7 +168,7 @@ class TestDiff:
                 '  - button "Stay" [ref=e3]',
                 '- main [ref=e1]:\n  - button "Stay" [ref=e3]',
                 (0, 0, 2),
-                [],
+                ['Gone: button "Gone" [ref=e2] (2 lines)'],
             ),
             (
                 "- main [ref=e1]:\n  - text: a\n  - text: b",
@@ -181,7 +181,7 @@ class TestDiff:
                 '- button "A" [ref=e1]',
                 '- button "A" [ref=e9]',
                 (1, 0, 1),
-                ['+ - button "A" [ref=e9]'],
+                ['+ - button "A" [ref=e9]', 'Gone: button "A" [ref=e1]'],
             ),
             (
                 "- main:\n  - text: idle",
@@ -189,12 +189,17 @@ class TestDiff:
                 (0, 1, 0),
                 ["~ - text: busy"],
             ),
-            ("- paragraph: a", "- heading: a", (1, 0, 1), ["+ - heading: a"]),
+            (
+                "- paragraph: a",
+                "- heading: a",
+                (1, 0, 1),
+                ["+ - heading: a", "Gone: paragraph: a"],
+            ),
         ],
         ids=[
             "same",
             "added_under_its_context",
-            "removed_is_only_counted",
+            "what_is_gone_is_named_by_its_first_line",
             "one_of_equal_lines",
             "unknown_lines",
             "drawn_again",
@@ -241,15 +246,22 @@ class TestDiff:
             "e5": ("dialog", "Confirm"),
             "e6": ("button", "Yes"),
         }
-        capped = res.diff_snapshots(before, after, max_lines=2)
+        capped = res.diff_snapshots(before, after, max_chars=60)
         assert set(capped.fingerprints) == {"e1", "e2"}
 
-    @pytest.mark.parametrize(
-        "cap,shown", [({"max_lines": 10}, 10), ({"max_chars": 300}, 4)]
-    )
+    def test_many_parts_that_are_gone_are_counted(self):
+        rows = "".join(f'\n  - button "B{n}" [ref=e{n + 2}]' for n in range(9))
+        result = res.diff_snapshots(
+            page("- main [ref=e1]:" + rows), page("- main [ref=e1]")
+        )
+        assert result.gone == 9
+        assert "B4" in result.text and "B5" not in result.text
+        assert result.text.endswith("4 more")
+
+    @pytest.mark.parametrize("cap,shown", [(300, 4), (800, 10)])
     def test_a_long_list_is_cut_between_lines_and_says_so(self, cap, shown):
         after = "\n".join(f'- button "{"x" * 50}{i}" [ref=e{i}]' for i in range(100))
-        result = res.diff_snapshots([], snap.parse(after), **cap)
+        result = res.diff_snapshots([], snap.parse(after), max_chars=cap)
         head, *body, tail = result.text.splitlines()
         assert result.truncated and result.added == 100 and len(body) == shown
         assert all(re.fullmatch(r'\+ - button "x+\d+" \[ref=e\d+\]', b) for b in body)
@@ -305,7 +317,7 @@ def test_two_pages_of_6000_elements_are_compared_quickly(make, counts):
     assert elapsed < 5, f"the comparison took {elapsed:.1f}s"
     assert (result.added, result.changed, result.removed, result.moved) == counts
     assert result.truncated
-    assert len(result.text.splitlines()) <= res.DIFF_MAX_LINES + 2
+    assert len(result.text) <= res.DIFF_MAX_CHARS + 500
 
 
 class TestLines:
@@ -447,3 +459,18 @@ class TestMoves:
             result = res.diff_snapshots(before, after)
             assert (result.moved, result.changed) == (0, 0), result.text
         assert result.added == 0
+
+    @pytest.mark.parametrize("wrapped", ["before", "after"])
+    def test_a_wrapper_around_the_page_moves_nothing(self, wrapped):
+        inside = (
+            '- main [ref=e1]:\n  - button "Go" [ref=e2]\n  - button "No" [ref=e3]\n'
+        )
+        deeper = "- generic [ref=e9]:\n" + "".join(
+            f"  {line}\n" for line in inside.splitlines()
+        )
+        note = "- paragraph [ref=e8]: Sent\n"
+        pages = [deeper + "  - text: x\n", inside]
+        old, new = pages if wrapped == "before" else pages[::-1]
+        result = res.diff_snapshots(page(old), page(new + note))
+        assert result.moved == 0
+        assert "+ - paragraph: Sent" in result.text and '"Go"' not in result.text

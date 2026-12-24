@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from kohakuvault import KohakuVaultError
 
+from kohakuterrarium.session.building import ABANDONED_SECONDS
 from kohakuterrarium.session.migrations import MIGRATORS, ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
 from kohakuterrarium.session.migrations.v4 import conversations, copying
@@ -389,7 +390,7 @@ def test_only_long_abandoned_copies_are_cleared(tmp_path):
     recent = tmp_path / ".other.migrating"
     for path in (stale, stale_wal, recent):
         path.write_bytes(b"partial")
-    old = time.time() - copying.ABANDONED_SECONDS - 60
+    old = time.time() - ABANDONED_SECONDS - 60
     os.utime(stale, (old, old))
     os.utime(stale_wal, (old, old))
     migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
@@ -442,7 +443,7 @@ def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
     _build(source, 2, turns=2)
     before = source.read_bytes()
 
-    def full(_, building):
+    def full(_, building, *_options):
         for name in ("", "-journal"):
             Path(f"{building}{name}").write_bytes(b"partial")
         raise sqlite3.OperationalError("database or disk is full")

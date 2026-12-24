@@ -26,7 +26,7 @@ it.each([
 ])("version %s with %s in the marketplace offers an update: %s", (version, tag, offered) => {
   const list = mount(InstalledPackagesAccordion, {
     props: {
-      packages: [{ name: "p", version }],
+      packages: [{ name: "p", version, updates: true }],
       marketplaceByName: () => ({ versions: [{ tag: "v9.0.0", yanked: true }, { tag }] }),
       updatingSet: new Set(),
     },
@@ -47,7 +47,7 @@ const PACKAGES = [
     local: true,
   },
   { name: "mine", version: "1.0.0", path: "/code/mine", editable: true, local: false },
-  { name: "kept", version: "1.0.0", path: "/kt/packages/kept", editable: false, local: false },
+  { name: "kept", version: "1.0.0", path: "/kt/packages/kept", editable: false, updates: true },
 ]
 
 function rows() {
@@ -102,8 +102,56 @@ it("a linked folder opens in Studio, a package in the packages folder shows its 
   expect(list.emitted("open-studio")).toEqual([[PACKAGES[1]]])
 })
 
-it("offers no Studio where the shell has none", () => {
-  compact.value = true
-  const { sections, has } = rows()
-  expect(sections.map(has)).toEqual([[], ["uninstall"], ["edit-files", "uninstall"]])
+it("shows what was just installed open, and starts its creatures and terrariums", async () => {
+  const pack = {
+    name: "letters",
+    version: "1.0.0",
+    path: "/kt/packages/letters",
+    creatures: ["週報", { name: "kid", path: "crew/kid" }, {}],
+    terrariums: [{ name: "team" }],
+    tools: [{ name: "this_week" }],
+  }
+  const Fold = { props: ["name"], template: "<section><slot name='title' /><slot /></section>" }
+  const list = mount(InstalledPackagesAccordion, {
+    props: { packages: [], marketplaceByName: () => null, updatingSet: new Set() },
+    global: {
+      stubs: {
+        "el-collapse": {
+          props: ["modelValue"],
+          template: "<div :data-open='modelValue.join()'><slot /></div>",
+        },
+        "el-collapse-item": Fold,
+      },
+    },
+  })
+  await list.setProps({ fresh: "letters" })
+  await list.setProps({ packages: [...PACKAGES, pack] })
+  expect(list.find("[data-open]").attributes("data-open")).toBe("/kt/packages/letters")
+
+  for (const button of list.findAll("[data-test^=package-run-]")) await button.trigger("click")
+  expect(list.emitted("run").flat()).toEqual([
+    { mode: "creature", config: "@letters/creatures/週報" },
+    { mode: "creature", config: "@letters/crew/kid" },
+    { mode: "terrarium", config: "@letters/terrariums/team" },
+  ])
+  await list.setProps({ elsewhere: true })
+  expect(list.find("[data-test^=package-run-]").exists()).toBe(false)
+})
+
+it("offers an update only where there is one to ask for, and the libraries that are missing", () => {
+  const copied = { name: "copied", version: "1.0.0", editable: false, updates: false, lacks: [] }
+  const list = mount(InstalledPackagesAccordion, {
+    props: {
+      packages: [copied, { ...copied, name: "half", lacks: ["rapidfuzz"] }],
+      marketplaceByName: () => null,
+      updatingSet: new Set(),
+    },
+    global: {
+      stubs: { "el-collapse": { template: "<div><slot /></div>" }, "el-collapse-item": Row },
+    },
+  })
+  const [whole, half] = list.findAll("section")
+  expect(whole.find("[data-test=update]").exists()).toBe(false)
+  expect(half.find("[data-test=lacks]").exists()).toBe(true)
+  expect(half.find("[data-test=update]").text()).toBe("library.lacks.get")
 })

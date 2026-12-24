@@ -42,11 +42,21 @@ def test_link_actions_of_a_card_are_not_answers():
     assert _rows(_pending("card", title="T", actions=actions)) == ["deny", LATER]
 
 
+def test_a_card_of_a_plugin_says_its_fields_too():
+    fields = [{"label": "Cost", "value": "3 USD"}, {"label": "Runs", "value": 2}]
+    said = _pending("card", title="T", body="**Go** on?", fields=fields).about
+    assert said.startswith("Go on?") and "3 USD" in said and "Runs" in said
+
+
 def test_a_question_the_title_cuts_is_whole_in_the_body():
     long = _pending(prompt="First line\nsecond line", detail="rm -rf build")
     assert long.title == "First line"
-    assert long.body == "First line\nsecond line\nrm -rf build"
+    assert long.body == "second line\nrm -rf build"
     assert _pending(prompt="Allow?", detail="ls").body == "ls"
+    words = " ".join(f"word{n}" for n in range(30))
+    wide = _pending(prompt=words)
+    whole = wide.title.removesuffix("…") + wide.body.removeprefix("…")
+    assert whole.replace(" ", "") == words.replace(" ", "")
 
 
 @pytest.mark.parametrize(

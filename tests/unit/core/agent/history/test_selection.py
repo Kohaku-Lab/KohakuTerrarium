@@ -30,7 +30,8 @@ class _Plugin:
 
 
 class _PluginManager:
-    def __init__(self, plugins):
+    def __init__(self, plugins, by_default=()):
+        self._by_default = set(by_default)
         self._plugins = [p if isinstance(p, _Plugin) else _Plugin(p) for p in plugins]
         self._disabled = set()
 
@@ -42,6 +43,10 @@ class _PluginManager:
 
     def enable(self, name, *, by_hand=True):
         self._disabled.discard(name)
+        self._by_default.discard(name)
+
+    def default_on_names(self):
+        return self._by_default - self._disabled
 
     def disable(self, name):
         self._disabled.add(name)
@@ -144,6 +149,26 @@ class TestRestore:
         restore_selections(agent)
         on = [name for name in names if agent.plugins.is_enabled(name)]
         assert on == ["ui.apps", "persistent", "computer"]
+
+    @pytest.mark.parametrize(
+        "known, on, chosen",
+        [
+            (None, ["browser"], True),
+            (None, [], False),
+            (["browser"], ["browser"], True),
+            (["browser"], [], False),
+        ],
+    )
+    def test_the_browser_of_an_older_session(self, known, on, chosen):
+        """It was off until somebody turned it on, and is on by default today."""
+        store = _Store()
+        store.state["alice:plugin_selection"] = json.dumps(on)
+        if known is not None:
+            store.state["alice:plugins_known"] = json.dumps(known)
+        plugins = _PluginManager(["browser"], by_default=["browser"])
+        restore_selections(_Agent(store=store, plugins=plugins))
+        assert plugins.is_enabled("browser")
+        assert ("browser" not in plugins.default_on_names()) is chosen
 
     def test_restore_no_plugin_snapshot_keeps_defaults(self):
         agent = _Agent(plugins=_PluginManager(["budget"]))

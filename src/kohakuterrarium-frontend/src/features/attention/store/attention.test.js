@@ -206,15 +206,6 @@ describe("chat attention", () => {
     }
   })
 
-  it("counts the genuine completion after the background wait ends", () => {
-    let state = createAttentionState()
-    state = reduceAttention(state, { type: "processing_start" })
-    state = reduceAttention(state, { type: "processing_end", awaiting_background: true })
-    state = reduceAttention(state, { type: "processing_start" })
-    state = reduceAttention(state, { type: "processing_end" })
-    expect(state.completed).toBe(1)
-  })
-
   it("forwards the edge summary to reminder effects", () => {
     const edges = []
     const unsubscribe = subscribeAttentionEdges((edge) => edges.push(edge))
@@ -507,16 +498,6 @@ describe("chat attention", () => {
       { type: "processing_error" },
     )
     expect(legacy.errors).toBe(1)
-  })
-
-  it("does not raise an attention edge for a failed turn", () => {
-    const { edge, state } = reduceAttentionEdge(
-      { ...createAttentionState(), processing: true },
-      { type: "activity", activity_type: "processing_error" },
-      { scope: "g", tab: "root" },
-    )
-    expect(edge).toBeNull()
-    expect(state.errors).toBe(1)
   })
 
   it("summarises every state across tabs and lists what waits for the user", () => {

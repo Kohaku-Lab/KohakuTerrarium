@@ -2,7 +2,6 @@
 
 import asyncio
 import ipaddress
-import time
 
 from websockets.asyncio.client import (
     ClientConnection as _WSClientConnection,
@@ -24,6 +23,7 @@ from kohakuterrarium.laboratory._internal.transport.base import (
     ConnectionRefused,
     Server,
 )
+from kohakuterrarium.utils.clock import awake
 from kohakuterrarium.utils.logging import get_logger
 
 _log = get_logger(__name__)
@@ -73,7 +73,7 @@ class _Heard:
     heard_at = 0.0
 
     def data_received(self, data: bytes) -> None:
-        self.heard_at = time.monotonic()
+        self.heard_at = awake()
         super().data_received(data)
 
 
@@ -131,12 +131,12 @@ class WebSocketConnection:
 
     async def _next_message(self):
         while True:
-            left = self.heard_at + SILENCE_SECONDS - time.monotonic()
+            left = self.heard_at + SILENCE_SECONDS - awake()
             # Messages that wait here are taken even after a long silence.
             try:
                 return await asyncio.wait_for(self._ws.recv(), max(left, 1.0))
             except asyncio.TimeoutError:
-                if self.heard_at + SILENCE_SECONDS <= time.monotonic():
+                if self.heard_at + SILENCE_SECONDS <= awake():
                     raise ConnectionClosed(
                         f"{self._name}: nothing heard for {SILENCE_SECONDS:g} s"
                     ) from None

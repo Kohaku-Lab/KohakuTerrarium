@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 from kohakuterrarium.utils.switches import SUMMARY_SOURCE
 
 SOURCES = (LLM, COMPACTION, HEURISTIC, OFF) = SUMMARY_SOURCE.choices
@@ -61,14 +62,13 @@ def load_settings(*, apply_env: bool = True) -> SummarySettings:
 
 
 def save_settings(values: dict[str, Any]) -> SummarySettings:
-    """Merge ``values`` over the stored settings, validate and persist."""
-    try:
-        stored = json.loads(settings_path().read_text("utf-8"))
-    except (OSError, ValueError):
-        stored = {}
+    """Merge ``values`` over the stored settings, validate and persist.
+
+    Raises ``OSError`` when the file is there and cannot be opened.
+    """
+    path = settings_path()
+    stored = read_json_to_change(path)
     stored = stored if isinstance(stored, dict) else {}
     settings = parse_settings({**asdict(SummarySettings()), **stored, **values})
-    path = settings_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(asdict(settings), indent=2), encoding="utf-8")
+    write_json(path, asdict(settings))
     return settings

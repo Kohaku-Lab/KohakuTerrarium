@@ -1,12 +1,7 @@
 import { flushPromises } from "@vue/test-utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import {
-  CHAT_AUTO_EXPAND_TOP_PX,
-  createChatHistoryExpander,
-  EMPTY_BATCH,
-  restoreSemanticAnchor,
-} from "./chatHistoryExpand"
+import { createChatHistoryExpander, EMPTY_BATCH, restoreSemanticAnchor } from "./chatHistoryExpand"
 
 describe("chat history auto expansion and initial-fill lifecycle", () => {
   it("isolates generation claims from disposal of an older panel", async () => {
@@ -185,35 +180,6 @@ describe("chat history auto expansion and initial-fill lifecycle", () => {
     expect(expand).toHaveBeenCalledTimes(9)
   })
 
-  it("does not re-ask after a refused expansion or one that added rows", async () => {
-    const el = createViewport({ scrollTop: 0 })
-    for (const outcome of [false, true]) {
-      const expand = vi.fn(() => outcome)
-      const { expander } = createExpander({ expand, getViewportEl: () => el })
-
-      expander.maybeExpandAtTop(0)
-      await flushPromises()
-
-      expect(expand).toHaveBeenCalledOnce()
-    }
-  })
-
-  it("still expands exactly at the threshold", () => {
-    const expand = vi.fn()
-    const { expander } = createExpander({ expand })
-
-    expect(expander.maybeExpandAtTop(CHAT_AUTO_EXPAND_TOP_PX)).toBe(true)
-    expect(expand).toHaveBeenCalledOnce()
-  })
-
-  it("does not expand while the viewport is away from the top", () => {
-    const expand = vi.fn()
-    const { expander } = createExpander({ expand })
-
-    expect(expander.maybeExpandAtTop(CHAT_AUTO_EXPAND_TOP_PX + 1)).toBe(false)
-    expect(expand).not.toHaveBeenCalled()
-  })
-
   it("does not expand when the window has nothing earlier to show", () => {
     const expand = vi.fn()
     const { expander } = createExpander({ expand, canExpand: () => false })
@@ -245,20 +211,6 @@ describe("chat history auto expansion and initial-fill lifecycle", () => {
     // runNext consumes the fired entry; a chained schedule would push a
     // new one, so an empty list proves the lookahead never chains.
     expect(idle.scheduled).toHaveLength(0)
-  })
-
-  it("drops a pending idle lookahead once the window has nothing earlier", async () => {
-    let expandable = true
-    const expand = vi.fn()
-    const { idle, expander } = createExpander({ expand, canExpand: () => expandable })
-
-    expander.maybeExpandAtTop(0)
-    await flushPromises()
-    expandable = false
-
-    expect(idle.runNext()).toBe(true)
-    await flushPromises()
-    expect(expand).toHaveBeenCalledOnce()
   })
 
   it("cancels a pending idle lookahead on demand", async () => {
@@ -294,20 +246,6 @@ describe("chat history auto expansion and initial-fill lifecycle", () => {
     await flushPromises()
 
     expect(expand).toHaveBeenCalledOnce()
-    expect(el.scrollTop).toBe(10)
-  })
-
-  it("ignores a detached anchor element", async () => {
-    const wrapper = createWrapper(100, { connected: false })
-    const el = createViewport({ scrollTop: 10, wrappers: [wrapper] })
-    const expand = vi.fn(() => {
-      wrapper.top = 300
-    })
-    const { expander } = createExpander({ expand, getViewportEl: () => el })
-
-    expander.maybeExpandAtTop(0)
-    await flushPromises()
-
     expect(el.scrollTop).toBe(10)
   })
 

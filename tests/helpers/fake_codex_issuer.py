@@ -33,6 +33,8 @@ class FakeIssuer:
                 "expires_in": 3600,
             },
         )
+        # How many renewals from now on find the server out of order.
+        self.down = 0
         self.user_code: tuple[int, Any] = (
             200,
             {"device_auth_id": "device", "user_code": "ABCD-1234", "interval": "1"},
@@ -45,6 +47,9 @@ class FakeIssuer:
         self.requests.append((path, body))
         match path:
             case "/oauth/token":
+                if self.down:
+                    self.down -= 1
+                    return 503, {}
                 return self.token
             case "/api/accounts/deviceauth/usercode":
                 return self.user_code

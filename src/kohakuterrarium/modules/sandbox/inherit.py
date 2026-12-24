@@ -7,14 +7,14 @@ can tighten an axis and never loosen one.
 import os
 from typing import Any, Callable
 
-from kohakuterrarium.modules.sandbox.profile import SandboxProfile
+from kohakuterrarium.modules.sandbox.profile import SYSCALL_LEVELS, SandboxProfile
 
 # Each axis from tightest to loosest.
 LEVELS: dict[str, tuple[str, ...]] = {
     "fs_read": ("deny", "workspace", "broad"),
     "fs_write": ("deny", "workspace", "broad"),
     "network": ("deny", "allow"),
-    "syscall": ("pure", "fs", "shell", "any"),
+    "syscall": SYSCALL_LEVELS,
     "backend": ("auto", "audit", "off"),
     "os_enforce": ("require", "auto", "off"),
     "host_api": ("deny", "allow"),

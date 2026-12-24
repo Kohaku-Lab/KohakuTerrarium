@@ -9,6 +9,8 @@ from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.modules.trigger.context import ContextUpdateTrigger
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
 from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.testing.clock import FakeClock
+from tests.helpers.waiting import wait_until
 
 
 async def _next(trigger):
@@ -22,6 +24,19 @@ async def test_an_immediate_timer_fires_at_once_and_then_at_its_interval():
         event = await _next(timer)
         assert (event.type, event.content) == (EventType.TIMER, "ping")
         assert event.context["interval"] == 0.01
+
+
+async def test_a_sleep_counts_for_a_timer_and_a_clock_that_is_set_does_not():
+    timer = TimerTrigger(interval=3600, prompt="tick")
+    timer.clock = clock = FakeClock(1_000_000)
+    await timer.start()
+    waiting = asyncio.create_task(timer.wait_for_trigger())
+    await wait_until(lambda: clock.waiters)
+    clock.set(1_000_000 + 7200)
+    await clock.advance(60, lambda: asyncio.sleep(0.01))
+    assert not waiting.done()
+    clock.sleep(7200)
+    assert (await asyncio.wait_for(waiting, 5)).content == "tick"
 
 
 async def test_a_change_of_the_context_fires_once():

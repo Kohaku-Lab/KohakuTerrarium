@@ -10,7 +10,6 @@ Root package for the KohakuTerrarium agent framework.
 - `__briefcase__.py`: Briefcase desktop-app bootstrap
 - `errors.py`: typed exception hierarchy (`KTError` base; imports nothing from the framework)
 - `validate.py`: pre-flight validation (`config` / `llm` / `creature` / `ping`; `kt doctor` wraps it)
-- `registry.json`: Bundled curated package registry (used by `kt install`)
 
 ## Runtime hierarchy
 

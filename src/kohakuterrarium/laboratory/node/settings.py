@@ -6,15 +6,20 @@ With accounts, a process that has had nothing to do for ``idle_minutes`` ends un
 account needs it again; 0 lets it run.
 """
 
-import json
 import math
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir, config_path
+from kohakuterrarium.utils.file.atomic import (
+    read_json,
+    read_json_to_change,
+    write_json,
+)
 from kohakuterrarium.utils.switches import NODE_PROCESS
 
 CHOICES = (SAME, SEPARATE) = NODE_PROCESS.choices
@@ -45,12 +50,12 @@ def _parse(raw: Any) -> NodeSettings:
     return NodeSettings(process, minutes)
 
 
-def _chosen() -> dict[str, Any]:
+def _chosen(read: Callable[[Path], Any] = read_json) -> dict[str, Any]:
     """What the file says, without what is left to the defaults; empty when it is bad."""
+    raw = read(settings_path())
     try:
-        raw = json.loads(settings_path().read_text("utf-8"))
         _parse(raw)
-    except (OSError, ValueError):
+    except ValueError:
         return {}
     known = asdict(NodeSettings())
     given = raw if isinstance(raw, dict) else {}
@@ -63,11 +68,14 @@ def load_settings() -> NodeSettings:
 
 
 def save_settings(values: dict[str, Any]) -> NodeSettings:
-    """Store ``values`` over the current settings; ``None`` brings a default back."""
-    merged = {**_chosen(), **values}
+    """Store ``values`` over the current settings; ``None`` brings a default back.
+
+    Raises ``OSError`` when the file is there and cannot be opened.
+    """
+    merged = {**_chosen(read_json_to_change), **values}
     settings = _parse(merged)
     stored = {key: value for key, value in merged.items() if value is not None}
-    (config_dir() / "node.json").write_text(json.dumps(stored, indent=2), "utf-8")
+    write_json(config_dir() / "node.json", stored)
     return settings
 
 

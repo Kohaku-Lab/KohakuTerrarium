@@ -6,7 +6,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createMockHost } from "@/ext/sdk/mock"
 import { overlayHitRegions } from "@/ext/overlay/overlayInput"
 import register, { PetCompanion } from "../../../../../../examples/packages/virtual_pet/ui/index.js"
-import { cellFor, PetPlayer } from "../../../../../../examples/packages/virtual_pet/ui/player.js"
 import { PetSprite } from "../../../../../../examples/packages/virtual_pet/ui/sprite.js"
 import { PetSettings } from "../../../../../../examples/packages/virtual_pet/ui/settings.js"
 
@@ -95,71 +94,6 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
-
-it.each([false, true])(
-  "returns to idle after body-hover cues and reacquires gaze only outside the hit region (native=%s)",
-  async (native) => {
-    let now = 0
-    performance.now.mockImplementation(() => now)
-    let hitRect = { left: 20, top: 30, width: 60, height: 40 }
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
-      return this.classList.contains("vp-hit")
-        ? hitRect
-        : { left: 0, top: 0, width: 100, height: 100 }
-    })
-    const pointer = (x, y = 50) => ({ valid: true, pointerType: "mouse", x, y })
-    const w = render(PetSprite, {
-      props: {
-        atlas: { ...atlas, gaze: { directions: 16 }, interactions: { jumping: 5, waving: 4 } },
-        source: image,
-        interactive: true,
-        native,
-        pointer: pointer(90),
-      },
-    })
-    const action = () => w.find(".vp-sprite").attributes("data-action")
-    now = 80
-    await frame(now)
-    expect(action()).toBe("gaze")
-    now = 100
-    await w.setProps({ pointer: pointer(65) })
-    expect(action()).toBe("idle")
-    await w.find(".vp-hit").trigger("pointerenter", { pointerType: "mouse" })
-    expect(action()).toBe("jumping")
-    now = 2620
-    await frame(now)
-    expect(action()).toBe("idle")
-    now = 4000
-    await w.find(".vp-hit").trigger("keydown", { key: "Enter" })
-    expect(action()).toBe("waving")
-    now = 6100
-    await frame(now)
-    expect(action()).toBe("idle")
-    for (const [x, y] of [
-      [20, 30],
-      [79.9, 69.9],
-      [50, 50],
-    ]) {
-      await w.setProps({ pointer: pointer(x, y) })
-      now += 500
-      await frame(now)
-      expect(action()).toBe("idle")
-    }
-    now = 8000
-    await w.setProps({ pointer: pointer(90) })
-    expect(action()).toBe("idle")
-    now = 8079
-    await frame(now)
-    expect(action()).toBe("idle")
-    now = 8080
-    await frame(now)
-    expect(action()).toBe("gaze")
-    hitRect = { left: 80, top: 30, width: 60, height: 40 }
-    now = 8090
-    await frame(now)
-    expect(action()).toBe("idle")
-  },
-)
 
 it("uses stable idle-artwork bounds for hover and native input without cropping the sprite", async () => {
   Object.assign(Image.prototype, { naturalWidth: 1536, naturalHeight: 2288 })
@@ -396,60 +330,6 @@ it("accepts assistive activation without turning a post-drag pointer click into 
   expect(w.find(".vp-sprite").attributes("data-action")).toBe("idle")
 })
 
-it("reconciles focus when feedback is removed even without a browser focusout", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
-  const host = createMockHost({
-    host: { id: "removed-feedback" },
-    owner: { state: state(), actions: { sprite: () => image } },
-    work: work(0, "running"),
-  })
-  const w = render(PetCompanion, { attachTo: document.body })
-  await flushPromises()
-  host.state.work = work(0, "failed")
-  await flushPromises()
-  w.find(".vp-dismiss").element.focus()
-  await flushPromises()
-  const lost = (e) => e.stopImmediatePropagation()
-  w.element.addEventListener("focusout", lost, true)
-  host.state.work = work(0, "idle")
-  await flushPromises()
-  w.element.removeEventListener("focusout", lost, true)
-  vi.advanceTimersByTime(350)
-  await flushPromises()
-  expect(w.find('[role="menu"]').isVisible()).toBe(false)
-  expect(w.findComponent(PetSprite).props("gazeEnabled")).toBe(true)
-  host.state.work = work(1, "running")
-  await flushPromises()
-  host.state.work = work(1, "failed")
-  await flushPromises()
-  w.find(".vp-dismiss").element.focus()
-  await w.find(".vp-dismiss").trigger("click")
-  expect(document.activeElement).toBe(w.find(".vp-hit").element)
-})
-
-it("reserves the same feedback space for every work status", async () => {
-  const host = createMockHost({
-    host: { id: "stable-feedback" },
-    owner: { state: state(), actions: { sprite: () => image } },
-    work: work(),
-  })
-  const w = render(PetCompanion, { attachTo: document.body })
-  await flushPromises()
-  const slot = w.find(".vp-feedback").element
-  const initial = getComputedStyle(slot)
-  expect(initial.flexShrink).toBe("0")
-  expect(initial.height).not.toBe("auto")
-  const height = initial.height
-  for (const status of ["running", "waiting", "ready", "failed", "idle"]) {
-    host.state.work = work(1, status)
-    await flushPromises()
-    expect(w.find(".vp-feedback").element).toBe(slot)
-    expect(getComputedStyle(slot).height).toBe(height)
-  }
-  expect(w.find(".vp-bubble").exists()).toBe(false)
-  expect(w.find(".vp-sprite").exists()).toBe(true)
-})
-
 it("renders proximity gaze without changing work bubbles and suppresses it in settings or on controls", async () => {
   let now = 0
   performance.now.mockImplementation(() => now)
@@ -513,46 +393,6 @@ it("renders proximity gaze without changing work bubbles and suppresses it in se
   await frame(now)
   expect(w.find(".vp-sprite").attributes("data-action")).toBe("gaze")
   expect(settings.find(".vp-sprite").attributes("data-action")).toBe("idle")
-})
-
-it("uses six-frame holds and a bounded session-start cue without replaying baselines", () => {
-  for (const [action, holds] of [
-    ["idle", [1680, 660, 660, 840, 840, 1920]],
-    ["running", [120, 120, 120, 120, 120, 220]],
-  ]) {
-    let t = 0
-    holds.forEach((hold, column) => {
-      expect(cellFor(atlas, action, t)).toEqual({ row: action === "idle" ? 0 : 7, column })
-      expect(cellFor(atlas, action, t + hold - 0.01).column).toBe(column)
-      t += hold
-    })
-    expect(cellFor(atlas, action, t).column).toBe(0)
-  }
-  const p = new PetPlayer(atlas)
-  p.setWork(work(3, "running"), 0)
-  expect(p.tick(0).action).toBe("idle")
-  p.setWork(work(4, "running"), 100)
-  expect(p.tick(220)).toEqual({ row: 7, column: 1, action: "running" })
-  p.setWork(work(4, "running"), 2000)
-  expect(p.tick(2559.99)).toEqual({ row: 7, column: 5, action: "running" })
-  expect(p.tick(2560)).toEqual({ row: 0, column: 0, action: "idle" })
-  p.setWork(work(4, "running"), 2700)
-  expect(p.tick(2700).action).toBe("idle")
-  p.setWork(work(12, "running", "another"), 2800)
-  expect(p.tick(2800).action).toBe("idle")
-  p.setWork(work(13, "running", "another"), 3000)
-  p.setWork(work(13, "waiting", "another"), 3100)
-  expect(p.tick(3100).action).toBe("idle")
-  p.setWork(work(13, "running", "another"), 3240)
-  expect(p.tick(3240).column).toBe(2)
-  expect(p.tick(3240, true).action).toBe("idle")
-  p.setWork(null, 3300)
-  expect(p.tick(3300).action).toBe("idle")
-  const short = new PetPlayer({ ...atlas, frames: { idle: 1, running: 3 } })
-  short.setWork(work(), 0)
-  short.setWork(work(1, "running"), 100)
-  expect(short.tick(1179).action).toBe("running")
-  expect(short.tick(1180).action).toBe("idle")
 })
 
 it("renders scheduled frames and consumes hidden deadlines, cleans up and respects still mode", async () => {

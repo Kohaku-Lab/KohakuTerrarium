@@ -21,7 +21,7 @@ import sys
 from pydantic import BaseModel
 
 from kohakuterrarium.compose import agent
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import NotDoneError
 
 ROUNDS = 5
@@ -36,31 +36,27 @@ class Review(BaseModel):
 
 def make_writer_config():
     """Build a persistent tool-free writer that emits only revised text."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = "writer"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        "You are a writer. When given a task or feedback, produce "
-        "improved text. Output ONLY the text, no commentary.\n\n"
-        "If you receive feedback, revise your work accordingly."
+    return AgentConfig(
+        name="writer",
+        system_prompt=(
+            "You are a writer. When given a task or feedback, produce "
+            "improved text. Output ONLY the text, no commentary.\n\n"
+            "If you receive feedback, revise your work accordingly."
+        ),
     )
-    return config
 
 
 def make_reviewer_config():
     """Build a persistent reviewer that approves or says what to change."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = "reviewer"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        "You are a strict reviewer. Evaluate the text you receive.\n\n"
-        "Say whether you approve it. In the remarks, explain what's wrong and how "
-        "to fix it, or give a brief compliment.\n\n"
-        "Be demanding — only approve truly good work."
+    return AgentConfig(
+        name="reviewer",
+        system_prompt=(
+            "You are a strict reviewer. Evaluate the text you receive.\n\n"
+            "Say whether you approve it. In the remarks, explain what's wrong and how "
+            "to fix it, or give a brief compliment.\n\n"
+            "Be demanding — only approve truly good work."
+        ),
     )
-    return config
 
 
 async def main(task: str) -> None:

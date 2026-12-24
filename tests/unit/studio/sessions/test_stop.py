@@ -474,8 +474,8 @@ async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
         _cluster_links = {stopped, other}
         _cluster_link_refs = {stopped: 2, other: 1}
         _cross_subs = {
-            ("worker-2", "worker-1", "a", "chat"): 1,
-            ("worker-2", "worker-1", "c", "chat"): 1,
+            ("worker-2", "worker-1", "a", "chat"): frozenset({"b"}),
+            ("worker-2", "worker-1", "c", "chat"): frozenset({"d"}),
         }
 
     service = _Service()
@@ -501,7 +501,7 @@ async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
     assert set(meta) == {"c", "d"}
     assert service._cluster_links == {other}
     assert service._cluster_link_refs == {other: 1}
-    assert service._cross_subs == {("worker-2", "worker-1", "c", "chat"): 1}
+    assert service._cross_subs == {("worker-2", "worker-1", "c", "chat"): {"d"}}
 
 
 @pytest.mark.parametrize("entry", [None, {}, {"on_node": ""}])

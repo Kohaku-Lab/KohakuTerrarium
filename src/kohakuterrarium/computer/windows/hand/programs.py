@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from ctypes import wintypes
 
 _CLOAKED = 14
+_SHADOW = "SysShadow"
 _ALL_PROCESSES = 0x2
 _NO_HANDLE = 2**64 - 1
 MAY_ASK = 0x1000
@@ -78,7 +79,9 @@ class Programs:
         return (
             window
             for window in self.all_windows()
-            if self._user.IsWindowVisible(window) and not self._cloaked(window)
+            if self._user.IsWindowVisible(window)
+            and not self._cloaked(window)
+            and not self._is_shadow(window)
         )
 
     def all_windows(self) -> list[int]:
@@ -101,6 +104,12 @@ class Programs:
     def own_console(self) -> int:
         """The window of the console this process is at, or 0."""
         return self._kernel.GetConsoleWindow() or 0
+
+    def _is_shadow(self, window: int) -> bool:
+        """Whether it is only what Windows draws around a menu."""
+        name = ctypes.create_unicode_buffer(32)
+        self._user.GetClassNameW(window, name, len(name))
+        return name.value == _SHADOW
 
     def _cloaked(self, window: int) -> bool:
         hidden = wintypes.DWORD()

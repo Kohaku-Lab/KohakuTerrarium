@@ -7,6 +7,8 @@ explicit directory and prefers the highest available format version.
 
 import os
 from dataclasses import dataclass
+from fnmatch import fnmatch
+from glob import escape
 from pathlib import Path
 
 from kohakuterrarium.session.files import (
@@ -16,6 +18,7 @@ from kohakuterrarium.session.files import (
 )
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.repair.check import looks_broken
+from kohakuterrarium.utils.file.names import names_starting
 
 # Path -> size and time of a file when it was looked at, and what was found.
 _judged: dict[str, tuple[tuple[int, int], bool]] = {}
@@ -32,6 +35,12 @@ class FoundFile:
     path: Path
     stat: os.stat_result | None
     in_use: bool
+
+
+def listing_folder(path: str | Path) -> Path:
+    """The session folder that lists a file, also one of its copies of other machines."""
+    folder = Path(path).parent
+    return folder.parent if folder.name == MIRROR_FOLDER else folder
 
 
 def scan_session_files(session_dir: Path) -> list[FoundFile]:
@@ -83,11 +92,13 @@ def resolve_session_path(
     if not session_dir.exists() or Path(session_name).name != session_name:
         return None
 
+    begun = names_starting(session_dir, session_name)
     for ending in (".kohakutr", ".kt"):
         versions = [
-            path
-            for path in session_dir.glob(f"{session_name}{ending}[.-]v*")
-            if version_in_name(path)
+            session_dir / name
+            for name in begun
+            if fnmatch(name, f"{escape(session_name)}{ending}[.-]v*")
+            and version_in_name(Path(name))
         ]
         if versions:
             return max(versions, key=version_in_name)
@@ -95,11 +106,7 @@ def resolve_session_path(
         if candidate.exists():
             return candidate
 
-    matches = [
-        p
-        for p in all_session_files(session_dir)
-        if normalize_session_stem(p) == session_name
-    ]
+    matches = all_versions_for_session(session_name, session_dir)
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
@@ -121,9 +128,11 @@ def resolve_session_path(
 def all_versions_for_session(session_name: str, session_dir: Path) -> list[Path]:
     """Return every version and legacy file for one logical session."""
     return [
-        p
-        for p in all_session_files(session_dir)
-        if normalize_session_stem(p) == session_name
+        folder / name
+        for folder in (session_dir, session_dir / MIRROR_FOLDER)
+        for name in names_starting(folder, session_name)
+        if is_session_file_name(name)
+        and normalize_session_stem(Path(name)) == session_name
     ]
 
 

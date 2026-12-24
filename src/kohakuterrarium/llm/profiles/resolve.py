@@ -3,10 +3,11 @@
 Resolve, persist, and list LLM presets against configured provider backends.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import replace
+from difflib import SequenceMatcher
 from typing import Any
 
 from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
@@ -19,6 +20,7 @@ from kohakuterrarium.llm.profiles.api_keys import list_api_keys as list_api_keys
 from kohakuterrarium.llm.profiles.api_keys import save_api_key as save_api_key
 from kohakuterrarium.llm.profiles.backend_registry import (
     exclusive_to,
+    model_fields,
     package_backend,
     provider_title,
 )
@@ -62,6 +64,7 @@ from kohakuterrarium.llm.presets.changes import changes_of
 from kohakuterrarium.llm.presets.store import (
     model_settings,
     load_presets,
+    remote_default,
     shipped_preset,
 )
 from kohakuterrarium.llm.presets.store import preset_from_data as _preset_from_data
@@ -71,12 +74,19 @@ from kohakuterrarium.llm.presets.store import (
 from kohakuterrarium.llm.presets.catalog import ALIASES as ALIASES
 from kohakuterrarium.llm.presets.catalog import PRESETS as PRESETS
 from kohakuterrarium.llm.presets.catalog import (
+    front_presets,
     get_all_presets,
+    own_name,
+    recommended,
     resolve_alias,
-    resolve_deprecated,
+    resolve_retired,
+    successor_of,
 )
+from kohakuterrarium.llm.presets.names import options_left, renewed
+from kohakuterrarium.llm.presets.shipped.shelf import SHELVES
 from kohakuterrarium.llm.profiles.stated import (
     lay_over,
+    offered_effort,
     offered_selections,
     stated_fields,
 )
@@ -97,6 +107,9 @@ from kohakuterrarium.utils.logging import get_logger
 demo_profile = deferred("kohakuterrarium.llm.demo.profile:demo_profile")
 
 logger = get_logger(__name__)
+
+# How alike two names of models are when one may be meant by the other.
+_NEAR_NAME = 0.75
 
 # Stands for the user's default model, unless a preset has this name.
 DEFAULT_SELECTOR = "default"
@@ -233,30 +246,10 @@ def load_profiles() -> dict[tuple[str, str], LLMProfile]:
     }
 
 
-# The first available provider supplies the implicit default model — this is
-# what a fresh install runs on before anyone sets `kt model default`. Each
-# entry names the preset that provider starts with.
-_PROVIDER_DEFAULT_MODELS: list[tuple[str, str]] = [
-    ("codex", "gpt-6-astra"),
-    ("openrouter", "mimo-v2.6-pro"),
-    ("anthropic", "claude-sonnet-5.6"),
-    ("openai", "gpt-5.6-sol"),
-    ("gemini", "gemini-4-carbon"),
-    ("mimo", "mimo-v2.6-pro"),
-    ("kimi-code", "kimi-for-coding"),
-    ("glm-coding", "glm-5.3"),
-]
-
-
-# Legacy raw model ids use stable provider preference; explicit presets stay strict.
-_LEGACY_MODEL_PROVIDER_PREFERENCE: list[str] = [
-    provider for provider, _ in _PROVIDER_DEFAULT_MODELS
-]
-
-
 def get_default_model(with_provider: str = "") -> str:
     """Return an unambiguous default identifier, upgrading legacy bare names.
 
+    Without a choice it is what the first available provider starts with.
     ``with_provider`` counts as available: what the default is once it has its key.
     """
     backends: dict[str, LLMBackend] = {}
@@ -275,11 +268,13 @@ def _default_model(available: Callable[[str], bool]) -> str:
     explicit = data.get("default_model", "")
     if explicit:
         if "/" in explicit:
-            return explicit
-        return _upgrade_bare_default(explicit) or explicit
-    for provider_name, bare_name in _PROVIDER_DEFAULT_MODELS:
-        if available(provider_name):
-            return f"{provider_name}/{bare_name}"
+            return renewed(explicit)
+        return renewed(_upgrade_bare_default(explicit) or explicit)
+    if lent := remote_default():
+        return lent
+    for provider in SHELVES:
+        if available(provider):
+            return f"{provider}/{provider_default(provider)}"
     return ""
 
 
@@ -290,14 +285,25 @@ def _upgrade_bare_default(bare: str) -> str:
         provider, canonical = aliased
         return f"{provider}/{canonical}"
 
-    all_presets = get_all_presets()
-    hits = [prov for (prov, name) in all_presets if name == bare]
-    if not hits:
-        return ""
-    for pref_provider, _ in _PROVIDER_DEFAULT_MODELS:
-        if pref_provider in hits:
-            return f"{pref_provider}/{bare}"
-    return f"{sorted(hits)[0]}/{bare}"
+    live = {prov for (prov, name) in get_all_presets() if name == bare}
+    gone = {prov for prov, _ in resolve_retired(bare)}
+    provider = _preferred_provider(live, gone)
+    return f"{provider}/{bare}" if provider else ""
+
+
+def _preferred_provider(live: set[str], gone: set[str]) -> str:
+    """Who serves a model that is named without a provider, ``""`` for nobody.
+
+    One that can be used comes first, then one of ``live`` before one that has only
+    a successor (``gone``), then the order of the shelves.
+    """
+    order = list(SHELVES)
+
+    def rank(provider: str) -> tuple:
+        place = order.index(provider) if provider in SHELVES else len(order)
+        return (not _is_available(provider), provider not in live, place, provider)
+
+    return min(live | gone, key=rank, default="")
 
 
 @profile_update()
@@ -355,7 +361,20 @@ def find_preset(name: str, provider: str) -> LLMPreset | None:
 
 def provider_default(provider: str) -> str:
     """The preset name ``provider`` starts with, or an empty string."""
-    return dict(_PROVIDER_DEFAULT_MODELS).get(provider, "")
+    return next(iter(recommended(provider)), "")
+
+
+def first_model(provider: str, listed: Iterable[str]) -> str:
+    """The best start among the models an account has at ``provider``.
+
+    The name of a preset; what the provider starts with when none is among them.
+    """
+    there = set(listed)
+    presets = _all_preset_definitions()
+    for name in (*recommended(provider), *SHELVES.get(provider, {})):
+        if presets[(provider, name)].model in there:
+            return name
+    return provider_default(provider)
 
 
 def _store_with(
@@ -566,26 +585,27 @@ def _split_provider_prefix(name: str) -> tuple[str, str]:
     return provider, bare
 
 
-def _deprecated_successor(
+def _successor(
     definitions: dict[tuple[str, str], LLMPreset], name: str, provider: str = ""
 ) -> LLMPreset | None:
-    """Resolve a retired built-in preset name to its successor, with a warning."""
-    successors = resolve_deprecated(name, provider)
-    if not successors:
+    """The preset that the name of a gone model means now, with a warning."""
+    retired = resolve_retired(name, provider)
+    if not retired:
         return None
+    successors = _with_provider([definitions[key] for key in retired])
     if len(successors) > 1:
-        providers = sorted(prov for prov, _ in successors)
+        providers = sorted(preset.provider for preset in successors)
         raise ValueError(
-            f"Deprecated preset {name!r} exists under multiple providers: "
-            f"{', '.join(providers)}. Use 'provider/name' with its successor."
+            f"Preset name {name!r} exists under multiple providers: "
+            f"{', '.join(providers)}. Use 'provider/name'."
         )
-    successor_provider, successor = successors[0]
+    found = successors[0]
     logger.warning(
-        "Preset is deprecated, using its successor",
-        preset=f"{successor_provider}/{name}",
-        successor=f"{successor_provider}/{successor}",
+        "This model is gone, using its successor",
+        preset=f"{found.provider}/{name}",
+        successor=f"{found.provider}/{found.name}",
     )
-    return definitions.get((successor_provider, successor))
+    return found
 
 
 def _get_preset_definition(
@@ -612,13 +632,16 @@ def _get_preset_definition(
         preset = definitions.get((qualified_provider, bare_name))
         if preset is not None:
             return preset
-        return _deprecated_successor(definitions, bare_name, qualified_provider)
+        bare_name = own_name(qualified_provider, bare_name)
+        if (preset := definitions.get((qualified_provider, bare_name))) is not None:
+            return preset
+        return _successor(definitions, bare_name, qualified_provider)
 
     matches = _with_provider(
         [p for (prov, n), p in definitions.items() if n == bare_name]
     )
     if not matches:
-        return _deprecated_successor(definitions, bare_name)
+        return _successor(definitions, bare_name)
     if len(matches) > 1:
         providers = sorted({p.provider or "(none)" for p in matches})
         raise ValueError(
@@ -660,7 +683,49 @@ def unresolved_model(selector: str, provider: str = "") -> LLMNotConfiguredError
             f"The provider {gone!r} of the model {selector!r} is gone. "
             f"Add a provider named {gone!r} again, or choose another model."
         )
-    return LLMNotConfiguredError(f"Model profile not found: {selector}")
+    text = f"Model profile not found: {selector}"
+    if near := near_models(selector):
+        text += f". Did you mean {', '.join(near)}?"
+    return LLMNotConfiguredError(text)
+
+
+def near_models(selector: str, limit: int = 3) -> list[str]:
+    """The models that ``selector`` was probably meant to name.
+
+    Those of the provider it names come first, then the usable ones.
+    """
+    asked = selector.partition("@")[0].strip().lower()
+    owner, _, bare = asked.rpartition("/")
+    usable: dict[str, bool] = {}
+    found = []
+    for provider, name in _all_preset_definitions():
+        full = f"{provider}/{name}" if provider else name
+        close = max(_likeness(asked, full.lower()), _likeness(bare, name.lower()))
+        if len(bare) > 2 and bare in name.lower():
+            close = max(close, _NEAR_NAME)
+        if close < _NEAR_NAME:
+            continue
+        if provider not in usable:
+            usable[provider] = provider_available(provider)
+        elsewhere = bool(owner) and provider.lower() != owner
+        found.append((elsewhere, not usable[provider], -close, full))
+    return [one[-1] for one in sorted(found)[:limit]]
+
+
+def _likeness(first: str, second: str) -> float:
+    return SequenceMatcher(None, first, second).ratio()
+
+
+def check_picked_model(selector: str | None) -> None:
+    """Raise when ``selector`` names no model there is."""
+    if not selector:
+        return
+    try:
+        known = resolve_controller_llm({}, llm=selector) is not None
+    except ValueError:
+        return  # The creature that gets it says what is wrong with it.
+    if not known:
+        raise unresolved_model(selector)
 
 
 def _get_profile_from_selector(
@@ -678,7 +743,15 @@ def _get_profile_from_selector(
             if chosen and parse_variation_selector(chosen)[0] != DEFAULT_SELECTOR:
                 return _get_profile_from_selector(chosen, merged_selections)
         return demo_profile(name) if is_demo(name) else None
+    if _takes_the_place(preset, base_name):
+        merged_selections = options_left(merged_selections, preset)
     return _resolve_preset(preset, load_backends(), merged_selections)
+
+
+def _takes_the_place(preset: LLMPreset, name: str) -> bool:
+    """Whether ``preset`` was found by the name of a model that is gone."""
+    old = own_name(preset.provider, name.rpartition("/")[2])
+    return (preset.provider, preset.name) in resolve_retired(old, preset.provider)
 
 
 def _find_profile_by_model(
@@ -686,24 +759,27 @@ def _find_profile_by_model(
     provider: str = "",
     selections: dict[str, str] | None = None,
 ) -> LLMProfile | None:
-    matches = []
-    for preset in _all_preset_definitions().values():
-        if preset.model != model:
-            continue
-        if provider and preset.provider != provider:
-            continue
-        matches.append(preset)
-
-    matches = _with_provider(matches)
+    definitions = _all_preset_definitions()
+    matches = _with_provider(
+        [
+            preset
+            for preset in definitions.values()
+            if preset.model == model and (not provider or preset.provider == provider)
+        ]
+    )
+    live = {preset.provider: preset for preset in reversed(matches)}
+    gone = {prov for prov, _ in resolve_retired(model, provider)}
+    if gone or (len(live) > 1 and live.keys() & SHELVES.keys()):
+        chosen = _preferred_provider(set(live), gone)
+        found = live.get(chosen)
+        if found is None:
+            found = _successor(definitions, model, chosen)
+            selections = options_left(selections or {}, found)
+        return _resolve_preset(found, load_backends(), selections)
     if not matches:
         return None
-    if len(matches) > 1 and not provider:
-        preferred = {preset.provider: preset for preset in matches if preset.provider}
-        for preferred_provider in _LEGACY_MODEL_PROVIDER_PREFERENCE:
-            chosen = preferred.get(preferred_provider)
-            if chosen is not None:
-                return _resolve_preset(chosen, load_backends(), selections)
-        providers = sorted({preset.provider or "(none)" for preset in matches})
+    if len(live) > 1:
+        providers = sorted(prov or "(none)" for prov in live)
         raise ValueError(
             f"Model '{model}' is ambiguous across multiple providers: {', '.join(providers)}. "
             "Set controller.provider or use a preset name."
@@ -791,8 +867,36 @@ def resolve_controller_llm(
         return None
 
     if stated := stated_fields(controller_config, profile.backend_type):
-        lay_over(profile, _offering(profile), stated, picked)
+        preset = _offering(profile)
+        profile = _at_stated_effort(profile, preset, stated, picked)
+        lay_over(profile, preset, stated, picked)
     return profile
+
+
+def _at_stated_effort(
+    profile: LLMProfile,
+    preset: LLMPreset | None,
+    stated: dict[str, Any],
+    picked: dict[str, str],
+) -> LLMProfile:
+    """``profile`` with the option that the config's effort stands for.
+
+    What is said by the option, or never sent to the provider, leaves ``stated``.
+    """
+    effort = str(stated.get("reasoning_effort") or "")
+    offered = offered_effort(effort, preset) if effort and preset else None
+    if offered is None:
+        if "reasoning_effort" not in model_fields(profile.backend_type):
+            stated.pop("reasoning_effort", None)
+        return profile
+    del stated["reasoning_effort"]
+    group, option = offered
+    if group in normalize_variation_selections(picked, preset):
+        return profile
+    selections = {**profile.selected_variations, group: option}
+    return _profile_with_backend(
+        preset, load_backends().get(preset.provider), selections
+    )
 
 
 def _picked_profile(
@@ -937,9 +1041,11 @@ def list_all() -> list[dict[str, Any]]:
             "background": bool(preset and preset.background),
             # whether KT or a package ships a model of this name, also under a changed one
             "built_in": (profile.provider, profile.name) in catalog,
+            # the model to take instead of one that is kept for old configs
+            "successor": successor_of(profile.provider, profile.name),
         }
 
-    catalog = get_all_presets()
+    catalog, front = get_all_presets(), front_presets()
     for (provider, _), preset in saved.items():
         backend = backends.get(provider)
         effective = _with_builtin_reasoning(preset, backend, catalog, is_user=True)
@@ -971,4 +1077,10 @@ def list_all() -> list[dict[str, Any]]:
             else:
                 is_default = entry["name"] == default or entry["model"] == default
         entry["is_default"] = is_default
+        # whether a list shows it at once, and not only behind "more" or a search
+        entry["front"] = (
+            is_default
+            or entry["source"] == "user"
+            or (entry["provider"], entry["name"]) in front
+        )
     return result

@@ -34,7 +34,8 @@ from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     resolve_selected_branches,
 )
-from kohakuterrarium.session.pearls.deletion import record_hidden
+from kohakuterrarium.session.pearls.deletion import leave_untold, record_hidden
+from kohakuterrarium.session.pearls.read import session_agents
 from kohakuterrarium.session.resume.count import (
     PREPARED,
     READ,
@@ -664,6 +665,7 @@ def inject_saved_state(
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
     rebuild_system_prompt(agent, store)
+    agent.workspace.tell_after_resume()
 
     stage_resume_compact_state(agent, store, agent_name, prepared)
     unread = 0 if clean_checkpoint else saved.unread_events
@@ -799,6 +801,7 @@ def _attach_resumed_agent(
         _mark_conversation_open(store)
         store.update_status("running")
         record_hidden(store)
+        leave_untold(store, session_agents(store, agent_name))
     agent.attach_session_store(store)
 
     logger.info("Agent resumed", agent=agent_name, session=str(session_path))

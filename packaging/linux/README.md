@@ -15,8 +15,9 @@ The package manager alone updates `kt`, and on Linux the desktop app: `installed
 launcher (`src/kohakuterrarium/launcher/package_install.py`). The desktop app from winget and from the
 cask is the file of the release and updates itself: the cask says `auto_updates`, and winget reads the
 version the setup writes. When only the release in the home folder is newer, winget still offers the
-newer app around it. No package has a script of ours that runs at install or removal, and none touches
-`~/.kohakuterrarium`.
+newer app around it. No package touches `~/.kohakuterrarium`, and none has a script of ours that runs at
+install. On Linux `before-removal.sh` runs when the package is removed, not on an update: it ends the
+server and the workers in the background, which save their sessions, and names a KT that is still open.
 
 ## Where things lie
 
@@ -31,6 +32,11 @@ newer app around it. No package has a script of ours that runs at install or rem
 The site holds nothing but the three redirect lines, so building it again changes nothing. apt takes
 only paths below the address of its source, so the redirect of `pool/` is needed. dnf takes the
 address of the release from its list.
+
+GitHub keeps each file of the branch for up to five minutes. apt reads its list and the signature in one
+file and the rest by hash, so it never sees a mix. dnf reads two files, `repomd.xml` and its signature: in
+those minutes it may refuse our list, and `skip_if_unavailable` in the source file lets the rest of the
+system update all the same.
 
 Suites are the channels: `stable`, `beta`, `nightly`. A list keeps the newest five versions.
 

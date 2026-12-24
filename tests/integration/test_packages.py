@@ -30,13 +30,11 @@ loader) goes through it.
 """
 
 import asyncio
-import base64
 import hashlib
 import importlib.util
 import json
 import os
 import sys
-import zipfile
 from copy import deepcopy
 from importlib import import_module
 from pathlib import Path
@@ -127,6 +125,7 @@ from kohakuterrarium.terrarium.drive.registration.registration import (
 )
 from kohakuterrarium.utils.config_dir import config_dir
 from tests.helpers.fake_chat import until
+from tests.helpers.wheels import write_wheel
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -138,41 +137,6 @@ def _write(path: Path, text: str) -> None:
     """Write ``text`` to ``path``, creating parent dirs."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
-
-
-def _write_wheel(
-    wheel_dir: Path,
-    dist_name: str,
-    version: str,
-    files: dict[str, str],
-    *,
-    requires: tuple[str, ...] = (),
-) -> Path:
-    """Write a minimal pure-Python wheel for a fake dependency package."""
-    fn = dist_name.replace("-", "_")
-    distinfo = f"{fn}-{version}.dist-info"
-    meta = ["Metadata-Version: 2.1", f"Name: {dist_name}", f"Version: {version}"]
-    meta += [f"Requires-Dist: {req}" for req in requires]
-    entries = dict(files)
-    entries[f"{distinfo}/METADATA"] = "\n".join(meta) + "\n"
-    entries[f"{distinfo}/WHEEL"] = (
-        "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
-    )
-    records = []
-    path = wheel_dir / f"{fn}-{version}-py3-none-any.whl"
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for name, text in entries.items():
-            data = text.encode("utf-8")
-            digest = (
-                base64.urlsafe_b64encode(hashlib.sha256(data).digest())
-                .rstrip(b"=")
-                .decode()
-            )
-            records.append(f"{name},sha256={digest},{len(data)}")
-            zf.writestr(name, data)
-        records.append(f"{distinfo}/RECORD,,")
-        zf.writestr(f"{distinfo}/RECORD", "\n".join(records) + "\n")
-    return path
 
 
 def _write_dist_info(site_dir: Path, dist_name: str, version: str) -> None:
@@ -1233,20 +1197,20 @@ class TestPackagesIntegration:
         # pinned to the versions the release ships ----
         wheel_dir = tmp_path / "wheels"
         wheel_dir.mkdir()
-        _write_wheel(
+        write_wheel(
             wheel_dir,
             "demo-shipped",
             "1.0.0",
             {"demo_shipped/__init__.py": "VALUE = 'shipped'\n"},
         )
-        _write_wheel(
+        write_wheel(
             wheel_dir,
             "demo-lib",
             "1.0.0",
             {"demo_lib/__init__.py": "VALUE = 'lib'\n"},
             requires=("demo-shipped>=1.0",),
         )
-        _write_wheel(
+        write_wheel(
             wheel_dir,
             "demo-lib",
             "2.0.0",

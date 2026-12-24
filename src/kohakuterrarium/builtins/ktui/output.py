@@ -15,16 +15,20 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
     said_subagent_error,
 )
+from kohakuterrarium.builtins.ktui.asked.card import REPLACED
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
-from kohakuterrarium.builtins.ktui.drawn import Recorded
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.drawn import JOB_ENDS, Call, Recorded
+from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
+    cleared_line,
     delivered_line,
+    headed,
     model_shown,
     one_line,
     parse_detail,
     page_line,
+    stop_line,
     trigger_line,
     written_by,
 )
@@ -34,20 +38,24 @@ from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.turns import (
     RESUME_TURNS,
     Part,
+    in_background,
     part_of,
     shown_branches,
 )
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
+from kohakuterrarium.modules.output.widgets.legacy import (
+    LEGACY_KINDS,
+    render_widget_as_legacy,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -64,7 +72,12 @@ ENDED = {
 INTERACTIVE = {"confirm", "ask_text", "selection"}
 LEVEL_TONE = {"error": "error", "warning": "warning", "success": "success"}
 # why a question left the screen without an answer given here
-CLOSE_WORDS = {"timeout": "timed out", "cancelled": "cancelled"}
+CLOSE_WORDS = {
+    "timeout": "timed out",
+    "cancelled": "cancelled",
+    "replaced": REPLACED,
+    "settled": "answered in the conversation",
+}
 
 
 class KtuiOutput(BaseOutputModule):
@@ -102,10 +115,19 @@ class KtuiOutput(BaseOutputModule):
         """The reply being written, from its beginning, as a server sends it on connecting."""
         await self.write_stream(self.view.drawn.beyond(text))
 
+    async def on_rerun(self, turn: int) -> None:
+        """Another client has ``turn``, which is drawn here, answered again."""
+        entries = self.shell.entries.values()
+        entry = next((e for e in entries if e.output is self), None)
+        if entry is not None:
+            await self.shell.messages.rerun_elsewhere(entry, turn)
+
     async def on_processing_start(self) -> None:
-        self._take_held(self._held.keys() - self.view.waiting_ids)
+        on_the_way = getattr(self.agent, "on_the_way", frozenset())
+        self._take_held(self._held.keys() - self.view.waiting_ids - on_the_way)
         self.view.processing = True
         self.view.turn_began = time.monotonic()
+        self.view.turn_starts()
         self.view.render("status_on")
         self.shell.refresh()
 
@@ -114,6 +136,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("status_off")
         # direct calls finish inside the turn, so a cell still open now never will
         self.view.render("close_open", say("no result"))
+        self.view.turn_ends()
         self.shell.refresh()
         self.shell.turn_finished(self.view)
 
@@ -123,6 +146,14 @@ class KtuiOutput(BaseOutputModule):
         if self.shell.tool_widgets.handles(event):
             self.shell.tool_widgets.handle(event, self._router, self.view.ui, self)
             self.shell.refresh()
+            return
+        if event.type == "widget" and event.update_target:
+            if event.payload.get("left_open"):
+                self.shell.interactions.goes_on(event.update_target)
+                return
+        said = (event.payload.get("state") or {}).get("said")
+        if event.type == "widget_state" and said:
+            self.shell.interactions.remarked(str(event.update_target), said)
             return
         await render_widget_as_legacy(self, event)
 
@@ -190,14 +221,25 @@ class KtuiOutput(BaseOutputModule):
                 branch_view=shown_branches(self.agent),
                 last_turns=RESUME_TURNS,
                 running=getattr(self.agent, "processing", False),
+                background=in_background(self.agent, self.view.jobs),
             )
         self._count_unshown()
         self.shell.refresh()
 
+    def show_open(self) -> None:
+        """What the creature asked the user before this ktui looked."""
+        held = getattr(self.agent, "session_store", None)
+        if (questions := getattr(held, "questions", None)) is None:
+            questions = self.agent.output_router.widgets.questions.open_events()
+        read_at = getattr(held, "questions_at", None)
+        self.shell.interactions.hold(self.view, self._router, questions, read_at)
+
     def on_saved(self, part: Part) -> None:
         """Draws the last turns of a session that was resumed."""
+        running = getattr(self.agent, "processing", False)
+        beside = in_background(self.agent, self.view.jobs)
         with self.shell.app.batch():
-            draw(self.view, part, True, getattr(self.agent, "processing", False))
+            draw(self.view, part, True, running, beside)
         self._count_unshown()
         self.shell.refresh()
 
@@ -215,12 +257,14 @@ class KtuiOutput(BaseOutputModule):
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
+        self.show_open()
         view, running = self.view, self.agent.processing
         before = view.usage
         known = {
             "model": before.model,
             "max_context": before.max_context,
             "context_limit": before.context_limit,
+            "last_prompt": before.last_prompt,
         }
         recorded = Recorded(Usage(**known))
         store = getattr(self.agent, "session_store", None)
@@ -228,7 +272,8 @@ class KtuiOutput(BaseOutputModule):
             "branches": shown_branches(self.agent),
             "unread": getattr(store, "unread", False),
         }
-        draw(recorded, part_of(events, **how), running=running)
+        beside = in_background(self.agent, view.jobs)
+        draw(recorded, part_of(events, **how), running=running, background=beside)
         new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
         for method, args in recorded.calls:
             if method == "user_message" and args[1]:
@@ -241,16 +286,58 @@ class KtuiOutput(BaseOutputModule):
                 view.jobs = {i: job for i, job in view.jobs.items() if job.by_user}
                 self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
+            self._questions(events)
             return True
         view.versions = recorded.versions
         for method, args in new:
             view.render(method, *args)
         view.usage = recorded.usage
-        view.usage.last_prompt = view.usage.last_prompt or before.last_prompt
         self._count_unshown()
         self._keep_children(before)
+        self._ended_meanwhile(recorded.calls)
+        for job_id in beside & view.jobs.keys():
+            self._to_background(job_id)
+        self._questions(events)
         self.shell.refresh()
         return False
+
+    def _ended_meanwhile(self, calls: list[Call]) -> None:
+        """Ends the jobs that the recorded ``calls`` have an end of, and what waited for
+        them goes on."""
+        view = self.view
+        ended = {args[0]: args[3] for method, args in calls if method in JOB_ENDS}
+        for job_id in ended.keys() & view.jobs.keys():
+            view.end_job(job_id, "error" if ended[job_id] else "ok")
+        for job in view.jobs.values():
+            if job.holder in ended:
+                job.now(waiting_for="", holder="")
+                view.render("tool_waits", job.job_id, "")
+
+    def _questions(self, events: list[dict]) -> None:
+        """What was asked while the link was away is asked here, and what was answered or
+        given up meanwhile no more."""
+        asked: dict[str, dict] = {}
+        for event in events:
+            data = event.get("data") if isinstance(event.get("data"), dict) else event
+            question = str(data.get("widget_id"))
+            if event.get("type") == "widget_close":
+                asked.pop(question, None)
+                close = OutputEvent(
+                    type="widget_close", update_target=question, payload=data
+                )
+                self.on_widget_close(close)
+            elif event.get("type") == "widget" and data.get("interactive"):
+                asked[question] = data
+        for question, data in asked.items():
+            kind = LEGACY_KINDS.get(str(data.get("renderer")))
+            if kind is not None and not self.shell.interactions.sent(question):
+                ask = OutputEvent(
+                    type=kind,
+                    id=question,
+                    interactive=True,
+                    payload=dict(data.get("spec") or {}),
+                )
+                self.shell.spawn(self.emit(ask))
 
     def on_assistant_image(self, url: str, **meta: Any) -> None:
         name = str(meta.get("source_name") or meta.get("name") or "")
@@ -323,7 +410,11 @@ class KtuiOutput(BaseOutputModule):
         match kind:
             case "tool_start":
                 self._job_start(
-                    job_id, name, "tool", args_preview(name, md.get("args")), md
+                    job_id,
+                    name,
+                    "tool",
+                    args_preview(name, md.get("args"), view.room(name)),
+                    md,
                 )
             case "tool_done" | "tool_error":
                 error = rest if kind == "tool_error" else ""
@@ -352,8 +443,9 @@ class KtuiOutput(BaseOutputModule):
             case s if s.startswith("subagent_tool_"):
                 activity = s.removeprefix("subagent_tool_")
                 tool = str(md.get("tool", ""))
-                sub_detail = args_preview(tool, md.get("args")) or one_line(
-                    md.get("detail", rest), 60
+                room = view.room(f"  {tool}")
+                sub_detail = args_preview(tool, md.get("args"), room) or one_line(
+                    md.get("detail", rest), room
                 )
                 view.traces.tool(job_id, activity, tool, sub_detail)
                 view.render("subagent_tool", job_id, activity, tool, sub_detail)
@@ -365,16 +457,15 @@ class KtuiOutput(BaseOutputModule):
                 view.traces.cancelled(job_id)
                 view.render("cancelled", job_id, str(label), kind, _took(job))
             case "task_promoted":
-                job = view.jobs.get(job_id)
-                if job is not None:
-                    job.background = True
-                view.traces.promoted(job_id)
-                view.render("promote", job_id, job.name if job else (name or job_id))
+                if job_id in view.jobs:
+                    self._to_background(job_id)
+                else:
+                    view.render("promote", job_id, name or job_id)
             case "tool_waiting":
                 job = view.jobs.get(job_id)
                 if job is not None:
-                    job.waiting_for = _waited_for(md)
-                    job.holder = str(md.get("waiting_for") or "")
+                    holder = str(md.get("waiting_for") or "")
+                    job.now(waiting_for=_waited_for(md), holder=holder)
                     view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
@@ -412,15 +503,8 @@ class KtuiOutput(BaseOutputModule):
                 if "prompt_tokens" in md:
                     view.usage.add_beside(md)
             case "context_cleared":
-                cleared = many(
-                    md.get("messages_cleared", 0), "{n} message", "{n} messages"
-                )
-                view.render(
-                    "notice",
-                    say("context cleared · {messages}", messages=cleared),
-                    "accent",
-                    None,
-                )
+                view.render("notice", cleared_line(md), "accent", None)
+                view.usage.last_prompt = 0
             case "wire_inbound":
                 view.render("inbound", inbound_of(md))
             case "trigger_fired" if md.get("channel"):
@@ -442,8 +526,9 @@ class KtuiOutput(BaseOutputModule):
                     None,
                 )
             case "file_note":
-                note = file_note_line(md["note"]) if md.get("note") else detail
-                view.render("notice", note, "attention", None)
+                note = md.get("note") or {}
+                line = file_note_line(note) if note else detail
+                view.render("notice", line, note_tone(note), None)
             case "session_saved":
                 view.render(
                     "notice", say("This session is saved again."), "muted", None
@@ -457,11 +542,11 @@ class KtuiOutput(BaseOutputModule):
                     md.get("returns_at"),
                     md.get("refusal"),
                 )
-                view.render("error", ": ".join(said))
+                view.render("error", headed(*said))
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")
-                view.render("notice", say("○ interrupted"), "attention", None)
+                view.render("notice", stop_line(md), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
             case "command_error":
@@ -498,6 +583,14 @@ class KtuiOutput(BaseOutputModule):
             self.view.traces.start(job_id, name, detail, background)
         method = "tool_start" if kind == "tool" else "subagent_start"
         self.view.render(method, job_id, name, detail, background)
+
+    def _to_background(self, job_id: str) -> None:
+        """A listed job outlives the turn from now on."""
+        job = self.view.jobs[job_id]
+        if not job.background:
+            job.background = True
+            self.view.traces.promoted(job_id)
+            self.view.render("promote", job_id, job.name)
 
     def _usage(self, md: dict) -> None:
         self.view.usage.add(md)
@@ -538,7 +631,7 @@ def _waited_for(md: dict) -> str:
 
 
 def _took(job: Job | None) -> float:
-    return time.monotonic() - job.started if job is not None else 0.0
+    return job.took() if job is not None else 0.0
 
 
 def _command(md: dict) -> str:

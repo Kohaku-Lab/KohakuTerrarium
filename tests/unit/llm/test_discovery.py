@@ -387,6 +387,24 @@ async def test_the_first_level_a_relay_reports(effort, default):
     assert model.default_reasoning_level == default
 
 
+async def test_a_relay_may_list_its_levels_under_another_name():
+    """``effort.supported_levels`` goes before ``reasoning_efforts``; neither is needed."""
+    _relay()
+    efforts = ["Low", "high", 3, "max"]
+    rows = {
+        ("low", "high", "max"): {"reasoning_efforts": efforts},
+        ("medium",): {
+            "reasoning_efforts": efforts,
+            "effort": {"supported_levels": ["medium"]},
+        },
+        ("low",): {"effort": {"supported_levels": []}, "reasoning_efforts": ["low"]},
+        (): {"reasoning_efforts": "high"},
+    }
+    data = [{"id": f"m{n}", **row} for n, row in enumerate(rows.values())]
+    models, _ = await _ask("relay", {"data": data})
+    assert [model.reasoning_levels for model in models] == list(rows)
+
+
 class TestSubscriptions:
     @pytest.fixture
     def codex(self, config):

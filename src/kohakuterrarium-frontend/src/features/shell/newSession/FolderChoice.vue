@@ -1,12 +1,12 @@
 <template>
-  <FolderSheet v-if="isCompact && open" :initial="initial" :remote="node !== '_host'" @close="open = false" @back="open = false" @pick="choose" />
+  <FolderSheet v-if="isCompact && open" :initial="initial" :node="node" @close="open = false" @back="open = false" @pick="choose" />
   <DirectoryPicker v-else-if="!isCompact && used" v-model="open" :initial-path="initial" :on-node="node" @pick="choose" />
 </template>
 
 <script setup>
 import { useOnce } from "@/design/dom/useOnce"
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
-import { FolderSheet } from "@/features/shell/touch/lazyParts"
+import { FolderSheet } from "@/features/shell/newSession/lazySheets"
 import { useDensity } from "@/platform/device/useDensity"
 
 /** Choose a folder of machine `node`: a dialog, on a phone a sheet. `pick` gives the path. */

@@ -2,16 +2,25 @@ import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
-import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
+import {
+  endLeftOpen,
+  noneRuns,
+  readSummary,
+  rowFor,
+  runningRow,
+  writerOf,
+} from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
+import { guestWordsActions } from "./guestWords"
 import { queueChangeActions } from "./queueChanges"
 import { secondTabActions } from "./secondTab"
 import { shownTabActions } from "./shownTabs"
+import { answerActions } from "./answers"
 import { unansweredActions } from "./unanswered"
 import { ackLiveWidget, closeAllLiveWidgets, closeLiveWidget, openLiveWidget } from "./liveWidgets"
 
@@ -24,6 +33,7 @@ import {
 import { branchPathPairs, pathMatcher, pathMatches, recordSameThing } from "./history/replayRecords"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import {
+  adoptQuestions,
   attentionSummary,
   createAttentionState,
   markAttentionRead,
@@ -44,6 +54,13 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import {
+  channelMessageId,
+  forgetUnsure,
+  idFor,
+  placeIn,
+  sendUnder,
+} from "@/features/chat/store/sentAgain"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -51,6 +68,7 @@ import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useShellKind } from "@/platform/device/useShellKind"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -63,12 +81,19 @@ import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
-import { fileNoteText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
+import { awayText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
+import {
+  askAgain,
+  openBeside,
+  patchQuestion,
+  withQuestionsBeside,
+} from "@/features/chat/store/questions"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
+import { answeredByTyping } from "@/features/questions/model"
 import { dropTypedAnswer } from "@/features/chat/widgets/legacy/typedAnswers"
 import {
   isOpenQuestion,
@@ -80,6 +105,8 @@ import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
 import { nextToolDraft } from "@/features/chat/tools/toolDraft"
+import { doubtServer, linkChecks, serverSilent } from "@/platform/ws/serverSilent"
+import { watchSocket } from "@/platform/ws/socketWatch"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
@@ -134,14 +161,13 @@ function _pageMessage(data, id, timestamp) {
   }
 }
 
-/** Transcript marker for a turn that a Drive delivery started. */
+/** Transcript marker for a turn that a Drive delivery started, called by what the Drive is for. */
 function _driveTurnMessage(data, id, timestamp) {
-  const kind = data.drive_kind || "drive"
-  const reason = data.delivery_reason || ""
+  const [purpose] = (data.objective || "").trim().split("\n")
   return {
     id,
     role: "trigger",
-    content: `drive turn: ${kind} ${data.drive_id || ""}${reason ? ` (${reason})` : ""}`,
+    content: ["Drive", purpose || data.drive_id].filter(Boolean).join(": "),
     triggerContent: data.objective || "",
     channel: "",
     sender: "",
@@ -310,6 +336,15 @@ function _genericWidgetMessage(tab, eventId, payload) {
   }
 }
 
+/** The call `jobId` in the last rows of a replay. */
+function _callOf(rows, jobId) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const call = rows[i].parts?.find((part) => part.type === "tool" && part.jobId === jobId)
+    if (call) return call
+  }
+  return null
+}
+
 /** The chat card of one pearl version; its number comes from the pearl list. */
 function _pearlMessage(evt) {
   return {
@@ -330,6 +365,7 @@ function _applyWidgetPatch(message, patch) {
   if (!patch || typeof patch !== "object") return
   if (message.role === "ui_event") {
     if (patch.spec && typeof patch.spec === "object") message.payload = patch.spec
+    patchQuestion(message, patch)
     return
   }
   if ("spec" in patch) message.spec = patch.spec
@@ -356,6 +392,12 @@ function _rememberSentInput(store, id) {
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
   if (message.role === "ui_event") {
+    if (reason === "settled" || reason === "replaced") {
+      message.ended = reason
+      message.repliedValues = close.values || null
+      message.superseded = true
+      return
+    }
     if (reason === "replied" && close.action_id) {
       _showAnswer(message, close, { recorded })
       return
@@ -433,7 +475,8 @@ function _applyWidgetRow(message, type, evt) {
       _applyWidgetPatch(message, evt.patch)
       break
     case "widget_state":
-      if (message.role === "widget" && evt.state && typeof evt.state === "object") {
+      if (message.role === "ui_event") patchQuestion(message, evt)
+      else if (evt.state && typeof evt.state === "object") {
         message.state = { ...evt.state }
       }
       break
@@ -692,6 +735,7 @@ const LOGGED_ACTIVITIES = new Set([
   "page_message",
   "drive_turn",
   "context_cleared",
+  "interrupt",
   "processing_error",
   "assistant_reasoning",
   "token_usage",
@@ -1576,6 +1620,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
       status,
+      over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
     }
     const existing = rowFor(result, round, status)
@@ -1745,7 +1790,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       }
     } else if (t === "widget") {
       const message = _widgetMessageFromRow(evt, tab)
-      if (!message || widgetMessages.has(message.eventId)) continue
+      if (!message) continue
+      if (widgetMessages.has(message.eventId)) {
+        askAgain(widgetMessages.get(message.eventId), evt.spec)
+        continue
+      }
       const twin = interactiveMessages.get(message.eventId)
       if (twin) {
         twin.viaWidget = true
@@ -1967,9 +2016,15 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       }
 
       // ── SessionStore format (persistent): direct type names ──
+    } else if (t === "activity:screen_kept") {
+      const call = _callOf(result, evt.job_id)
+      if (call) call.screen = evt.screen
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
+    } else if (t === "activity:interrupt" && evt.stopped_by) {
+      cur = null
+      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -2230,6 +2285,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // terminal means *still running*; the backend emits a terminal (real
   // or synthetic) once the job is actually done or interrupted.
 
+  endLeftOpen(result)
+
   // Clean up empty parts
   for (const msg of result) {
     if (msg.parts?.length === 0) delete msg.parts
@@ -2483,6 +2540,8 @@ const _chatStoreOptions = {
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
     unreadCounts: {},
+    /** Conversations with agents outside KT. */
+    guestTabs: [],
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
     /** @type {Object<string, object[]>} What is attached to the draft of each conversation */
@@ -2587,6 +2646,10 @@ const _chatStoreOptions = {
     _machineWatchStop: null,
     /** @type {boolean} No connection was open yet since the session was opened here. */
     awaitsFirstConnection: false,
+    /** @type {ReturnType<typeof watchSocket> | null} Finds out that the connection is dead. */
+    _socketWatch: null,
+    /** @type {(() => void) | null} */
+    _silenceWatchStop: null,
     /** Whether the creature's machine spoke over the present connection. */
     _chatHeard: false,
     /** @type {number | null} Timer that asks again for the messages that wait. */
@@ -2608,6 +2671,10 @@ const _chatStoreOptions = {
      * @type {Object<string, Array<{id: string, content: string, timestamp: string}>>}
      */
     queuedMessagesByTab: {},
+    // Open questions of turns that are not loaded, as messages.
+    questionsBesideByTab: {},
+    /** @type {Object<string, object>} Answers that are not sent yet, by question. */
+    answersOut: {},
     // Events the backend holds for the next round of a tab's creature; see
     // ``features/chat/store/inbound/waitingEvents.js``. Never part of the transcript.
     waitingByTab: {},
@@ -2865,8 +2932,10 @@ const _chatStoreOptions = {
     ...secondTabActions,
     ...queueChangeActions,
     ...shownTabActions,
+    ...guestWordsActions,
     ...awayActions,
     ...unansweredActions,
+    ...answerActions,
     isWorkspaceMovePending(runtimeId) {
       return useConversationsStore().isPwdChangePending(
         runtimeId,
@@ -2956,6 +3025,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.questionsBesideByTab = {}
       this.waitingByTab = {}
       this.unsavedByTab = {}
       this.awayByTab = {}
@@ -3008,6 +3078,7 @@ const _chatStoreOptions = {
       this.capabilitiesByTab = {}
       syncRoster(this, instance, true)
       this.takeKeptMessages()
+      this.takeKeptAnswers()
 
       // Reset status store too. Actions run detached from any Vue
       // setup context, so ``injectScope()`` would return null —
@@ -3063,6 +3134,7 @@ const _chatStoreOptions = {
       this._addTab(tabKey)
       this._keepSecondTabApart(tabKey)
       this.activeTab = tabKey
+      delete this.unreadCounts[tabKey]
       this._saveTabs()
       this.ensureVisibleHistory(tabKey)
     },
@@ -3100,9 +3172,10 @@ const _chatStoreOptions = {
 
     /**
      * Interrupt the active tab's agent. Also stops its streaming flag.
-     * `sendNow` is for a waiting message: the agent is told what it cut off.
+     * `sendNow` is the id of a waiting message that goes alone: the others stay
+     * queued, and the agent is told what it cut off.
      */
-    async interrupt(tab, { sendNow = false } = {}) {
+    async interrupt(tab, { sendNow = "" } = {}) {
       if (!this._instanceId) return
       const target = tab || this.activeTab
       if (!target || target.startsWith("ch:")) return
@@ -3236,9 +3309,10 @@ const _chatStoreOptions = {
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
      * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
-     * creature which file is open beside the chat, empty for none.
+     * creature which file is open beside the chat, empty for none. `beside`: it is not
+     * the draft of the conversation.
      */
-    async send(text, { tab = this.activeTab, replyTo = "", viewing = null } = {}) {
+    async send(text, { tab = this.activeTab, replyTo = "", viewing = null, beside = false } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3262,30 +3336,45 @@ const _chatStoreOptions = {
       }
       const connected = this._ws?.readyState === WebSocket.OPEN
       const away = !!this.awayByTab[tab] || this._isOffSocket(tab)
-      const held = !connected && !away && !this.machineMissing && this.awaitsFirstConnection
-      if (!tab.startsWith("ch:") && !connected && !held && !away && !this.machineMissing) {
+      const linked = connected && !serverSilent.value
+      const waits = !linked && !this.awaitsFirstConnection && this.keepsTrying()
+      const held = !linked && !away && !this.machineMissing && (waits || this.awaitsFirstConnection)
+      if (!tab.startsWith("ch:") && !linked && !held && !away && !this.machineMissing) {
         throw Error("Chat is not connected")
       }
 
+      if ((linked || held) && !away && !slashCommand && this._answerByTyping(tab, text))
+        return { handled: "answer" }
+
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
+      const place = placeIn(this, tab, beside)
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
-        noteDelivery(
-          await terrariumAPI.sendToChannel(
+        const said = [contentParts, replyTo]
+        const id = idFor(place, said, channelMessageId)
+        const post = () =>
+          terrariumAPI.sendToChannel(
             this._instanceGraphId,
             tab.slice(3),
             contentParts,
             "human",
-            ...(replyTo ? [replyTo] : []),
-          ),
-        )
+            replyTo || null,
+            id,
+          )
+        noteDelivery(await sendUnder(id, place, said, post))
         return
       }
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
       // as the pending id; the ``input_queued`` ack confirms the slot.
-      const eventId = `c_${now}_${Math.random().toString(36).slice(2, 8)}`
+      const mint = () => `c_${now}_${Math.random().toString(36).slice(2, 8)}`
+      const eventId = idFor(place, contentParts, mint)
+      if (this._isShown(tab, eventId)) {
+        // Sent again after a missing answer, and there already.
+        forgetUnsure(place)
+        return
+      }
       const msg = { ...inputRow(contentParts, eventId, now), _inputEchoPending: true }
       const target = tab
       const payload = { type: "input", target, content: contentParts, event_id: eventId }
@@ -3297,9 +3386,15 @@ const _chatStoreOptions = {
       payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
-      if ((!connected && !held) || away) return this._sendWithoutChat(tab, msg, payload)
+      if ((!linked && !held) || away) {
+        const post = () => this._sendWithoutChat(tab, msg, payload)
+        return sendUnder(eventId, place, contentParts, post)
+      }
+      // From here on `_unanswered` sends it again.
+      forgetUnsure(place)
 
-      if (this.processingByTab[tab]) {
+      if (waits || this.processingByTab[tab]) {
+        if (waits) msg.awaitsLink = true
         // Don't put in main chat — hold in this tab's queue, shown
         // above the input box. The queue is per-tab so a busy stream
         // on tab A never surfaces a "queued" banner on tab B (Bug 3).
@@ -3314,11 +3409,28 @@ const _chatStoreOptions = {
       this._sendInput(tab, payload)
       _rememberSentInput(this, eventId)
       this._capturePendingBranchPath(target, payload.branch_view)
+      if (waits) return
       // Flip processing optimistically — the backend's
       // processing_start event will confirm it; this ensures the
       // indicator and interrupt button appear immediately on the
       // correct tab even before the first chunk arrives.
       this.processingByTab[target] = true
+    },
+
+    /** Take typed words as the answer to the one question `tab` stands still for; false without one. */
+    _answerByTyping(tab, content) {
+      if (tab.startsWith("ch:") || this._browsedBranchByTab[tab]) return false
+      const parts = typeof content === "string" ? [{ type: "text", text: content }] : content
+      if (parts.some((part) => part.type !== "text")) return false
+      const question = answeredByTyping(withQuestionsBeside(this, tab))
+      const text = parts.map((part) => part.text).join("\n")
+      return !!question && this.submitUIReply(tab, question.eventId, "submit", { text })
+    },
+
+    /** Whether the conversation or its queue has the message `eventId`. */
+    _isShown(tab, eventId) {
+      const rows = [...(this.queuedMessagesByTab[tab] || []), ...(this.messagesByTab[tab] || [])]
+      return rows.some((row) => row.eventId === eventId)
     },
 
     /** What a row holds of a message with this content. */
@@ -3491,6 +3603,8 @@ const _chatStoreOptions = {
           console.warn("Failed to parse WS message:", err)
           return
         }
+        watching.heard()
+        if (data.type === "pong") return
         this._noteAnswer(data)
         if (data.type !== "error") {
           this._reconnectDelay = RECONNECT_MS
@@ -3503,8 +3617,25 @@ const _chatStoreOptions = {
         if (waiting) waiting.push(data)
         else this._onMessage(data)
       }
+      const watching = markRaw(
+        watchSocket(ws, {
+          busy: () => Object.values(this.processingByTab).some(Boolean),
+          lost: (doubted) => {
+            if (!autoReconnect || ws !== this._ws) return
+            if (doubted) doubtServer({ now: true })
+            ws.onclose()
+          },
+        }),
+      )
+      this._socketWatch = watching
+      this._silenceWatchStop ??= markRaw(
+        watch(serverSilent, (silent) => silent && this._holdUnanswered()),
+      )
+      let lost = false
       ws.onclose = (event) => {
-        if (generation !== this._instanceGeneration || ws !== this._ws) return
+        watching.stop()
+        if (lost || generation !== this._instanceGeneration || ws !== this._ws) return
+        lost = true
         this.wsStatus = "reconnecting"
         this._noteClosed(event?.code)
         this._chatHeard = false
@@ -3515,6 +3646,7 @@ const _chatStoreOptions = {
         this.toolArgsProgressByTab = {}
         this.toolDraftByTab = {}
         this._releaseBranchOperations()
+        this._keepAnswers()
         if (event?.reason === "node lost") this._notifyWorkerDisconnect()
         if (!autoReconnect) {
           this.wsStatus = "closed"
@@ -3538,15 +3670,21 @@ const _chatStoreOptions = {
         }
         this._reconnectTimer = setTimeout(again, delay)
         if (this.awayMachine) this._restWhileAway()
-        this._machineWatchStop = markRaw(
+        const stopChecks = watch(linkChecks, again)
+        const stopMachine = markRaw(
           watch(
-            () => [this.machineMissing, this.awayMachine, this.ownNodeReady],
-            ([missing, away, ready]) => {
+            () => [this.machineMissing, this.awayMachine, this.ownNodeReady, useAuthStore().gate],
+            ([missing, away, ready, gate]) => {
+              if (gate) return
               if (!missing && ready) again()
               else if (away) this._restWhileAway()
             },
           ),
         )
+        this._machineWatchStop = markRaw(() => {
+          stopChecks()
+          stopMachine()
+        })
       }
       ws.onerror = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
@@ -3592,12 +3730,19 @@ const _chatStoreOptions = {
       if (generation !== this._instanceGeneration) return
       this._historyLoaded = true
       if (this._wsBuffer) {
-        for (const data of this._wsBuffer) {
-          this._onMessage(data)
-        }
+        const frames = this._wsBuffer
         this._wsBuffer = []
+        for (const data of frames) {
+          try {
+            this._onMessage(data)
+          } catch (err) {
+            console.error("A frame could not be shown:", err)
+          }
+        }
       }
       this._askQueueAgain()
+      // A message that comes before the answer would leave what was asked to the background.
+      this._sendAnswersAgain()
       this._sendUnanswered()
       void this._reviewWaiting()
     },
@@ -3849,6 +3994,11 @@ const _chatStoreOptions = {
         }
         return
       }
+      if (data.type === "attached") {
+        // The connection opened before the server followed the creatures.
+        for (const tab of Object.keys(this.historyPageByTab)) this._readAgain(tab)
+        return
+      }
       if (source) this._updateToolDraft(source, data)
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
@@ -3953,9 +4103,13 @@ const _chatStoreOptions = {
             data.request_id ?? data.requestId ?? null,
           )
         }
-        // Promote queued user messages (agent is now processing them)
-        this._promoteQueuedMessages(source)
+        // Promote queued user messages (agent is now processing them), except
+        // those that go on waiting behind one that was sent alone.
+        const behind = new Set((this.waitingByTab[source] || []).map((item) => item.id))
+        this._promoteQueuedMessages(source, (msg) => behind.has(msg.eventId))
       } else if (data.type === "processing_end") {
+        if (!onScreen && !data.replay && !data.history)
+          this.noteGuestWords(source, this._attentionStreamTextByTab[source])
         if (source) this.branchOperationByTab[source] = null
         // A confirmed queued follow-up starts its own turn right after this
         // frame; hold ``processingByTab`` true (and history snapshots
@@ -4108,15 +4262,13 @@ const _chatStoreOptions = {
       const tab = source || ""
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === data.event_id)
+      this._noteAnswerAck(data.event_id, data.status)
       if (target) _answerAcked(target, data.event_id, data.status)
     },
 
     _findWidgetMessage(tab, eventId) {
-      const list = this.messagesByTab[tab] || []
-      return (
-        list.find((m) => (m.role === "widget" || m.role === "ui_event") && m.eventId === eventId) ||
-        null
-      )
+      const drawn = (m) => (m.role === "widget" || m.role === "ui_event") && m.eventId === eventId
+      return withQuestionsBeside(this, tab).find(drawn) || null
     },
 
     /** A ``widget`` frame: a new widget, or a patch when it has ``update_target``. */
@@ -4144,7 +4296,9 @@ const _chatStoreOptions = {
         if (!payload.renderer) return
       }
       const eventId = data.update_target || data.event_id
-      if (!eventId || this._findWidgetMessage(tab, eventId)) return
+      if (!eventId) return
+      const known = this._findWidgetMessage(tab, eventId)
+      if (known) return askAgain(known, payload.spec)
       const kind = legacyKindOf(payload.renderer)
       if (kind) {
         if (kind === "notification" && data.surface === "toast") {
@@ -4193,7 +4347,8 @@ const _chatStoreOptions = {
 
     _handleWidgetState(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
-      if (target?.role === "widget" && data.state && typeof data.state === "object") {
+      if (target?.role === "ui_event") patchQuestion(target, data)
+      else if (target?.role === "widget" && data.state && typeof data.state === "object") {
         target.state = { ...data.state }
         this._forgetOwnWidgetState(source || "", data.event_id)
         this._keepOwnWidgetStates(source || "")
@@ -4210,6 +4365,7 @@ const _chatStoreOptions = {
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (!target) return
       const kind = data.kind || "message"
+      if (kind === "message") this._noteAnswerAck(data.event_id, data.status)
       if (target.role === "widget") {
         target.lastAck = { kind, status: data.status || "" }
         if (kind === "state") this._forgetOwnWidgetState(source || "", data.event_id)
@@ -4266,52 +4422,6 @@ const _chatStoreOptions = {
       })
     },
 
-    /**
-     * Phase B: send a UIReply over the chat WS.
-     *
-     * Optimistically marks the message replied so the UI clears
-     * immediately. The ``ui_reply_ack`` from the server confirms
-     * (status: accepted / superseded / unknown).
-     */
-    submitUIReply(tab, eventId, actionId, values) {
-      if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
-      if (this.machineAwayAt(tab)) return false
-      const list = this.messagesByTab[tab] || []
-      const target = list.find((m) => m.role === "ui_event" && m.eventId === eventId)
-      if (target?.viaWidget) {
-        if (!this.submitWidgetMessage(tab, eventId, actionId, values || {})) return false
-        target.replied = true
-        target.repliedActionId = actionId
-        target.repliedValues = values || null
-        return true
-      }
-      try {
-        this._ws.send(
-          JSON.stringify({
-            type: "ui_reply",
-            // Route to the creature that raised the prompt — a sibling
-            // that isn't the WS-bound creature would otherwise hang its
-            // tool forever waiting on a reply delivered to the wrong
-            // router (UXI-09). Mirrors the input frame's ``target``.
-            target: tab,
-            event_id: eventId,
-            action_id: actionId,
-            values: values || {},
-            ts: Date.now() / 1000,
-          }),
-        )
-      } catch (err) {
-        console.error("submitUIReply failed:", err)
-        return false
-      }
-      if (target) {
-        target.replied = true
-        target.repliedActionId = actionId
-        target.repliedValues = values || null
-      }
-      return true
-    },
-
     /** Take over the backend's list of events that wait for ``source``. */
     _applyWaiting(source, waiting) {
       if (!source) return
@@ -4334,6 +4444,25 @@ const _chatStoreOptions = {
       const name = this.runningJobs[id]?.name || tool || id
       job.waitingFor = id ? { id, name, about, window } : null
       job.waitChangedAt = Date.now()
+    },
+
+    /** Take what the server says is open (`questions` of a first page); without it nothing changes. */
+    _adoptQuestions(tab, questions) {
+      if (!Array.isArray(questions)) return
+      this.questionsBesideByTab[tab] = openBeside(
+        this.messagesByTab[tab] || [],
+        questions,
+        ({ id, type, payload }) => ({
+          ..._legacyWidgetMessage(tab, id, type, payload, {
+            interactive: true,
+            timestamp: new Date((payload.asked_at || 0) * 1000).toISOString(),
+          }),
+        }),
+      )
+      this.attentionByTab[tab] = adoptQuestions(
+        this.attentionByTab[tab] || createAttentionState(),
+        questions,
+      )
     },
 
     /** Take the waits (`{job: {id, tool, about}}`) of a history read at `fetchedAt`; what the stream said since is newer. */
@@ -4577,13 +4706,17 @@ const _chatStoreOptions = {
         // the agent's flush-after-interrupt) will pick those messages
         // up as fresh inputs.
         const queued = source ? this.queuedMessagesByTab[source] || [] : []
+        const alone = data.goes_alone || ""
         const confirmed = queued
-          .filter((msg) => msg.backendQueued && !msg.unsent)
+          .filter((msg) => msg.backendQueued && !msg.unsent && (!alone || msg.eventId === alone))
           .map((msg) => msg.eventId)
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
         }
-        this._promoteQueuedMessages(source)
+        const rows = this.messagesByTab[source]
+        if (data.stopped_by && rows && !onScreen && this._frameMatchesViewedBranch(source, data))
+          rows.push({ id: "stop_" + Date.now(), role: "stopped", timestamp: "" })
+        this._promoteQueuedMessages(source, (msg) => !!alone && msg.eventId !== alone)
         return
       }
 
@@ -4708,6 +4841,12 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "screen_kept") {
+        const call = this._findToolPart(source, msgs, "", data.job_id)
+        if (call) call.screen = data.screen
+        return
+      }
+
       if (at === "context_cleared") {
         msgs.push({
           id: "clear_" + Date.now(),
@@ -4738,7 +4877,7 @@ const _chatStoreOptions = {
 
       if (at === "file_note" && data.note?.kind === "away") {
         const lang = useLocaleStore().current || "en"
-        const title = fileNoteText((key, params) => translate(lang, key, params), data.note)
+        const title = awayText((key, params) => translate(lang, key, params), data.note)
         useNotificationsStore().push({ level: "info", title, timeoutMs: 8000 })
         this._resyncHistory(source)
         return
@@ -6676,9 +6815,11 @@ const _chatStoreOptions = {
       const queue = this.queuedMessagesByTab[source] || []
       const queuedIndex = this._inputEchoMatch(queue, data, true)
       const row = queue[queuedIndex]
-      if (row && (!(row.waitsFor || row.unsent) || this.processingByTab[source])) {
+      const waited = row?.waitsFor || row?.unsent || row?.awaitsLink
+      if (row && (!waited || this.processingByTab[source])) {
         Object.assign(row, normalized, { _inputEchoConfirmed: true })
         delete row.waitsFor
+        delete row.awaitsLink
         delete row.unsent
         return
       }
@@ -6828,13 +6969,14 @@ const _chatStoreOptions = {
      *  main message list. Other tabs' queues are untouched — they each
      *  flush on their own ``processing_start``. What waits for a machine, and what
      *  was not sent, stays. */
-    _promoteQueuedMessages(source) {
+    /** Move the queued messages of a tab into its conversation; `behind` tells which wait on. */
+    _promoteQueuedMessages(source, behind = () => false) {
       if (!source) return
       const queue = this.queuedMessagesByTab[source]
       if (!queue || !queue.length) return
       const msgs = this.messagesByTab[source]
       if (!msgs) return
-      const stays = (msg) => msg.waitsFor || msg.unsent
+      const stays = (msg) => msg.waitsFor || msg.unsent || behind(msg)
       const waits = queue.filter(stays)
       for (const msg of queue) {
         if (stays(msg)) continue
@@ -7194,6 +7336,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.questionsBesideByTab = {}
       this.waitingByTab = {}
       this.unsavedByTab = {}
       this.processingByTab = {}
@@ -7273,6 +7416,10 @@ const _chatStoreOptions = {
       this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null
+      this._silenceWatchStop?.()
+      this._silenceWatchStop = null
+      this._socketWatch?.stop()
+      this._socketWatch = null
       closeAllLiveWidgets(this)
       this._clearOwnWidgetStates()
       this._clearInlineUiTimers()
@@ -7443,6 +7590,7 @@ const _chatStoreOptions = {
       { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
       if (typeof payload.saving === "boolean") this.unsavedByTab[tab] = !payload.saving
+      if (controller.kind === "saved" || payload.compacting === false) noneRuns(records || [])
       if (older && !legacy && this._readsOlderHistoryLive(tab)) {
         return this._prependOlderHistory(tab, controller, records, older)
       }
@@ -7506,6 +7654,7 @@ const _chatStoreOptions = {
         )
         this._setHistoryDetails(tab, records)
         if (controller.kind !== "saved") {
+          this._adoptQuestions(tab, payload.questions)
           this._reconcileRunningJobs(tab, {}, fetchedAt, payload.live_job_ids)
           this._restoreWaits(tab, payload.waits, fetchedAt)
           this._joinLiveTail(tab, payload.live)
@@ -7538,6 +7687,7 @@ const _chatStoreOptions = {
           events,
           this.attentionByTab[tab] || createAttentionState(),
         )
+        this._adoptQuestions(tab, payload.questions)
         this._publishWorkSnapshot(tab)
       }
       const maxEventId = this._maxEventId(events)

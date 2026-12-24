@@ -4,6 +4,11 @@ from collections.abc import Callable, Iterator
 from os import PathLike
 from typing import Any
 
+from kohakuterrarium.core.config.check.limits import (
+    MODEL_KEYS,
+    compact_mistakes,
+    model_mistakes,
+)
 from kohakuterrarium.core.config.check.wording import (
     A_LIST,
     A_MAPPING,
@@ -145,7 +150,12 @@ def _output(key: str, value: Any) -> Mistakes:
 
 def _controller(key: str, value: Any) -> Mistakes:
     yield from _strictly_mapping(key, value)
-    chosen = value.get("variation_selections") if isinstance(value, dict) else None
+    if not isinstance(value, dict):
+        return
+    for name in MODEL_KEYS:
+        if (given := value.get(name)) is not None:
+            yield from model_mistakes(f"{key}.{name}", given)
+    chosen = value.get("variation_selections")
     if chosen and not isinstance(chosen, dict):
         example = _EXAMPLES["variation_selections"]
         yield wrong_kind(f"{key}.variation_selections", chosen, A_MAPPING, example)
@@ -205,6 +215,8 @@ _RULES: dict[str, Rule] = {
     "base_config": _if_set(_base),
     "system_prompt_file": _if_set(_file),
     "controller": _controller,
+    **dict.fromkeys(MODEL_KEYS, model_mistakes),
+    "compact": compact_mistakes,
     "input": _strictly_mapping,
     "output": _output,
     "triggers": _triggers,
@@ -231,7 +243,7 @@ def _unread(key: str, data: dict[str, Any]) -> bool:
     if key == "framework_hints":
         return bool(data.get("framework_hint_overrides"))
     controller = data.get("controller")
-    return key == "variation_selections" and key in (
+    return key in ("variation_selections", *MODEL_KEYS) and key in (
         controller if isinstance(controller, dict) else ()
     )
 

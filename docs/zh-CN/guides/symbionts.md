@@ -22,14 +22,14 @@ tags:
 |---|---|---|---|
 | 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在关系图页按 `i` | `kt link invite` |
 | 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **整个 KT** | `kt link invite --kt` |
-| 看邀请了谁 | 邀请窗口 → **已邀请** | `/invite` | `kt link list` |
-| 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
+| 看谁在、在哪里、最后做了什么 | 邀请窗口 → **已邀请** | `/invite`，或在关系图页按 `i` | `kt link list` |
+| 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` → **移除** | `kt link remove <name>` |
 
 ## 邀请
 
 KT 必须以服务器运行（`kt serve` 或桌面 app）。
 
-在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。在 ktui 输入 `/invite`，或在关系图页按 `i`；ktui 要接在服务器上（`kt attach`，或 `kt ui --daemon <creature>`）。或在终端：
+在网页打开该会话的图，按**添加**，再选**邀请 Agent**；在聊天里则按 Agent 列表的 **+**，选**外面的 Agent**。在 ktui 输入 `/invite`，或在关系图页按 `i`；Agent 是通过 KT 服务器进来的，所以会话直接在 ktui 里运行时，ktui 会问要不要让它在服务器里继续，并启动服务器。或在终端：
 
 ```
 kt link invite                  # 普通 Creature 的权限
@@ -47,8 +47,8 @@ kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
 先用那个地址打开 KT 再邀请，或用 `kt link invite --at http://my-machine:8001`。没有安装 KT 的机器只需要
 Python；那段文字也写了 Agent 怎么取得程序。
 
-想让 Agent 一直会用这个命令，把 `kt-link skill` 的输出存到它放 skill 的地方。第一次 `kt-link join`
-也会告诉它怎么看这份说明。
+想让 Agent 一直会用这个命令，把 `kt-link skill` 的输出存到它放 skill 的地方。只来一次则不需要：
+`kt-link join` 会打印出它在那个位置要知道的事。
 
 Codex 需要两样东西。它的沙盒不能联网，所以在 `~/.codex/rules/default.rules` 加一行，让这个命令出去：
 
@@ -97,7 +97,7 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 它在的时候，侧边栏有它的一行。打开后是一条时间线：你们说的话、它做的事和它收到的消息，下面可以写给它。30
 分钟没有动静，这一行就会消失，它的下一个命令会让它回来。按**请它离开**就结束；它做过的事仍可从**邀请 Agent**里打开，直到你删除记录；删除后几秒内可以撤销。
 
-只有你愿意让它直接操作那台电脑的 Agent，才这样邀请：它可以通过会话运行任何命令。在 [laboratory](laboratory.md) 的 host 上，它管理 host 上的会话，也管理在各 worker 上运行的。
+只有你愿意让它直接操作那台电脑的 Agent，才这样邀请：它可以通过会话运行任何命令。在 [使用多台机器](laboratory.md) 的 host 上，它管理 host 上的会话，也管理在各 worker 上运行的。
 
 ## Agent 怎么用
 
@@ -106,12 +106,14 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 | `kt-link who` | 谁在这里、有哪些频道 |
 | `kt-link send NAME "text"` | 写给一只生物；也可以写 `'#channel'` 和 `user` |
 | `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回复频道里的某一条消息，会带上引用；编号就在发送者后面 |
-| `kt-link ask NAME "text"` | 同上，并等它回答 |
+| `kt-link ask NAME "text"` | 同上，并等它回答：100 秒，或 `--for` 指定的秒数 |
+| `kt-link ask user "text"` | [问你一件事，或交出做好的东西](#它交给你决定的事)，以卡片出现 |
 | `kt-link wait` | 有人写给它时结束，并打印消息 |
 | `kt-link read --last 20`、`--after 14:30` | 读说过的话，不在时的也读得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 听或不听某个频道 |
 | `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群组工具 |
 | `kt-link spawn CONFIG "task"` | 加入一只自己的生物 |
+| `kt-link status` | 从这台电脑加入的会话；有好几个时，在命令前加上 `--as NAME` 选一个 |
 | `kt-link leave` | 离开 |
 
 管理整个 KT 时，名字是 `SESSION` 或 `SESSION/CREATURE`，工具和 Gems 的相同，另外有这些不同：
@@ -123,8 +125,8 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 | `kt-link read 'SESSION/#channel'` | 读某个频道说过的话；每条的编号可以用 `send 'SESSION/#channel' "text" --reply '#1a2b3c'` 回复 |
 | `kt-link listen SESSION`、`mute SESSION` | 听或不听某个会话 |
 | `kt-link wait --only SESSION` | 只等那里的消息 |
-| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 开一个会话 |
-| `kt-link allow ID`、`deny ID` | 回复一个许可请求 |
+| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 开一个会话；加上 `--machine NAME` 就开在另一台已加入的机器上 |
+| `kt-link allow SESSION/CREATURE`、`deny SESSION/CREATURE` | 回复那只生物正在等的许可 |
 
 `send` 和 `ask` 没有给文字时会从标准输入读。`--json` 输出给程序用。
 
@@ -132,10 +134,28 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 Claude Code 这类工具会注意到后台命令结束了。在 Codex 里，`kt-link wait --wake codex` 会一直运行，
 改用排入提示的方式通知。其他 Agent 则不时用 `kt-link wait --for 0` 看一下。
 
+## 它交给你决定的事
+
+Agent 用 `kt-link ask user` 问你，或把做好的东西交给你点头，用的是和生物相同的[卡片](proposals.md)。卡片在会话的聊天或
+Agent 自己的页面上，也在**等你决定**里；用 `kt attach` 时两种都看得到，上面写着是哪个 Agent 问的；管理 KT 的 Agent 写消息给你时也会显示，要回复就在 `/invite` 选它 → **写消息给它**。你的回答经由 `kt-link wait` 送到它那里。
+
+```
+kt-link ask user "要哪个颜色？" --option "蓝色: 和标志一样" --option "红色"
+kt-link ask user "登录修好了" --show fix.diff --show new.png --yes "我就合并"
+kt-link ask user --id q_1a2b3c --show fix.diff            # 下一版
+kt-link ask user --id q_1a2b3c --close "选蓝色"
+```
+
+`--show` 会送出文件的副本，也可以放链接或珍珠。同一个问题的文件合计最多 10 MB；放不下的文件只看得到名字。
+`--text`、`--until`、`--undo`、`--ran` 用来补充说明。
+
+它提问之后会继续做事，所以卡片可以一直等你，KT 重新启动后也还在。会话里的共生者有问题还没得到回答时，会保留它的位置。
+它离开或你请它离开后，还开着的问题就结束。
+
 ## 它像人一样来去
 
 - 共生者不在时，不会替它存消息。会话照常保留历史，回来的共生者用 `kt-link read` 自己读。
-- 30 分钟完全没有动静，它就离开图。它的下一个命令会让它以同样的名字、同样的聊天回来，KT 重新启动后也一样。
+- 30 分钟完全没有动静，也没有等你回答的问题，它就离开图。它的下一个命令会让它以同样的名字、同样的聊天回来，KT 重新启动后也一样。
 - 它不属于保存的团队：恢复会话时不会等它。
 - 它离开后，它加入的生物会留下。
 - KT 不计算也不限制共生者和生物之间的消息数。两个有消息就回的 Agent 可能会一直聊下去，请告诉它们何时停。

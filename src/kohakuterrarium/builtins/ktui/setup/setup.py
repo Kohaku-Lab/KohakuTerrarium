@@ -98,8 +98,13 @@ class Setup:
                 first = await asyncio.to_thread(self._flow.first_start)
                 free = not (self._shell.dialogs or self._shell.composing.has_draft)
                 choice = await self._offer(items, opened=(first or back) and free)
-                if choice == LATER or (choice and await self._follow(items, choice)):
+                if choice == LATER:
                     break
+                if choice:
+                    async with self._shell.keys_held(self._text("view.title")):
+                        done = await self._follow(items, choice)
+                    if done:
+                        break
                 back = bool(choice)
         finally:
             self._offering = False
@@ -115,15 +120,16 @@ class Setup:
         if self._offering:
             shell.interactions.open(shell.interactions.find(self._question))
             return
-        while True:
-            items = await self._items()
-            rows = [{**item, "value": item["id"]} for item in items]
-            for row in rows:
-                row["detail"] = row.pop("description")
-            title = self._text("view.title")
-            choice = await shell.panel(Picker(items=rows, title=title))
-            if choice in (None, LATER) or await self._follow(items, str(choice)):
-                return
+        items, title = await self._items(), self._text("view.title")
+        async with shell.keys_held(title):
+            while True:
+                rows = [{**item, "value": item["id"]} for item in items]
+                for row in rows:
+                    row["detail"] = row.pop("description")
+                choice = await shell.panel(Picker(items=rows, title=title))
+                if choice in (None, LATER) or await self._follow(items, str(choice)):
+                    return
+                items = await self._items()
 
     async def _offer(
         self, items: list[dict[str, Any]], *, opened: bool = False
@@ -133,7 +139,8 @@ class Setup:
         why = self.missing()
         chosen = not why.startswith(NO_MODEL_CHOSEN)
         title = self._text("ktui.notice" if chosen else "view.title", reason=why)
-        about = self._text("view.intro")
+        back = await asyncio.to_thread(self._flow.way_back, self._lang)
+        about = "\n".join(filter(None, (self._text("view.intro"), back)))
         asking = asyncio.create_task(
             self._shell.interactions.ask(
                 title,

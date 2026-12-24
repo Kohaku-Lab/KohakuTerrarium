@@ -2,6 +2,7 @@
 its name) and the focused creature's registry, listed in the palette and run for the focused
 creature."""
 
+import asyncio
 from typing import Any
 
 from kohakutui.ui import Confirm, Picker
@@ -16,7 +17,12 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     MODEL,
     PLUGINS,
 )
-from kohakuterrarium.builtins.ktui.servers import stop_session
+from kohakuterrarium.builtins.ktui.servers import (
+    forget,
+    someone_works,
+    stop_session,
+)
+from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
@@ -27,7 +33,10 @@ LOCAL_COMMANDS = [
         "desc": "creatures, sub-agents, jobs and approvals (↓ from the input)",
     },
     {"name": "focus", "args": "<name>", "desc": "show another creature"},
-    {"name": "config", "desc": "settings: display, models, keys, providers, MCP"},
+    {
+        "name": "config",
+        "desc": "settings: display, models, creatures, providers, MCP, KT itself",
+    },
     {"name": "theme", "desc": "colour theme (remembered)"},
     {"name": "renderer", "desc": "inline · hybrid · fullscreen (remembered)"},
     {"name": "logs", "desc": "the newest log lines, warnings and stray output"},
@@ -36,6 +45,7 @@ LOCAL_COMMANDS = [
         "args": "<path>",
         "desc": "attach a file to the next message",
     },
+    {"name": "sticker", "args": "[words]", "desc": "send a sticker"},
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
     {"name": "keys", "desc": "every key (also ? or F1)"},
     {
@@ -43,18 +53,22 @@ LOCAL_COMMANDS = [
         "desc": "start another creature or a team in a session of its own (this one is saved)",
     },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
-    {"name": "older", "desc": "load the older turns not shown"},
+    {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",
-        "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
+        "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
     },
     {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
         "desc": "write the conversation to a file · [md|html|jsonl] [path]",
+    },
+    {
+        "name": "logout",
+        "desc": "attached to a server: forget the sign-in to it kept on this computer",
     },
     {"name": "exit", "desc": "leave (attached to a server: the session keeps running)"},
     {
@@ -85,12 +99,12 @@ def registry_of(entry: Any) -> dict:
 
 
 def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
-    """ktui's commands, then the creature's. ``/stop`` is ktui's only for a session in a
-    server (``remote``)."""
+    """ktui's commands, then the creature's. ``/stop`` and ``/logout`` are ktui's only for a
+    session in a server (``remote``)."""
     listed = [
         {key: text if key == "name" else say(text) for key, text in c.items()}
         for c in LOCAL_COMMANDS
-        if remote or c["name"] != "stop"
+        if remote or c["name"] not in ("stop", "logout")
     ]
     known = {c["name"] for c in listed}
     for name, cmd in sorted(registry_of(entry).items()):
@@ -117,16 +131,17 @@ async def stop_remote(shell: Any) -> None:
     """``/stop`` attached to a server: the session stops there (it stays saved), then ktui
     leaves; ``/exit`` would leave it running."""
     session = shell.engine.session
-    sure = await shell.dialog(
-        Confirm(
-            question=say(
-                "Stop {session_id} in the server, then leave?",
-                session_id=session.session_id,
+    if await someone_works(session.base_url, session.session_id):
+        sure = await shell.dialog(
+            Confirm(
+                question=say(
+                    "A creature is still working. Stop {session_id} in the server, then leave?",
+                    session_id=session.session_id,
+                )
             )
         )
-    )
-    if not sure:
-        return
+        if not sure:
+            return
     error, later = await stop_session(session.base_url, session.session_id)
     if error:
         shell.app.notify(say("not stopped: {why}", why=error), "error")
@@ -135,6 +150,18 @@ async def stop_remote(shell: Any) -> None:
         "{session_id} is stopped; it stays saved.", session_id=session.session_id
     )
     shell.exit()
+
+
+async def forget_server(shell: Any) -> None:
+    """``/logout`` attached to a server: this computer asks for the sign-in the next time."""
+    url = shell.engine.session.base_url
+    known = await asyncio.to_thread(forget, url)
+    said = (
+        say("the sign-in to {url} is forgotten here", url=url)
+        if known
+        else say("no sign-in to {url} is kept here", url=url)
+    )
+    shell.app.notify(said, "success" if known else "info")
 
 
 async def run_command(shell: Any, text: str, echo: bool = True) -> None:
@@ -161,6 +188,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "stop" if remote:
             await stop_remote(shell)
             return
+        case "logout" if remote:
+            await forget_server(shell)
+            return
         case "theme":
             await shell.settings.choose_theme(args.strip())
             return
@@ -178,6 +208,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "attach":
             shell.composing.attach(args)
+            return
+        case "sticker":
+            await send_sticker(shell, args.strip())
             return
         case "help" | "h" | "?":
             shown = help_text(entry, remote)
@@ -209,7 +242,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             await show_how(shell)
             return
         case "older":
-            await shell.messages.load_older(entry)
+            await shell.messages.load_older(entry, everything=args.strip() == "all")
             return
         case "rename":
             await shell.sessions.rename(args)

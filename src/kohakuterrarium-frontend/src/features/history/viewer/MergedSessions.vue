@@ -1,7 +1,7 @@
 <template>
   <div v-if="sessions.length" class="flex flex-col gap-0.5" data-test="merged-sessions">
     <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.merged") }}</div>
-    <button v-for="session in sessions" :key="session.id" type="button" class="text-left kt-text-body px-2 py-1 rounded border-0 bg-transparent hover:bg-warm-100 dark:hover:bg-warm-800 flex items-start gap-1.5 text-warm-700 dark:text-warm-300" :class="touch ? 'min-h-11 kt-text-body' : ''" :title="session.about || session.name" @click="open(session)">
+    <button v-for="session in sessions" :key="session.id" type="button" class="text-left kt-text-body px-2 py-1 rounded border-0 bg-transparent hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-start gap-1.5 text-warm-700 dark:text-warm-300" :class="touch ? 'min-h-11 kt-text-body' : ''" :title="session.about || session.name" @click="open(session)">
       <span class="i-carbon-direction-merge shrink-0 mt-0.5 text-warm-400" />
       <span class="min-w-0 flex-1">
         <span class="flex items-baseline gap-1.5"

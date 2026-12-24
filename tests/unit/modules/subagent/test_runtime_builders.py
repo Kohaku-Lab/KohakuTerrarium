@@ -4,6 +4,7 @@ import logging
 
 import pytest
 
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.modules.subagent import model_resolve
@@ -102,16 +103,28 @@ async def test_only_a_fork_is_closed_with_its_sub_agent():
 
 def test_compaction_only_when_asked_for_and_with_its_own_numbers():
     assert build_compact_manager(SubAgentConfig(name="x"), _LLM()) is None
-    compact = {"enabled": False, "threshold": 0.8, "target": 0.3, "cooldown": 5.0}
+    compact = {
+        "enabled": False,
+        "threshold": 0.8,
+        "target": 0.3,
+        "cooldown_seconds": 5.0,
+    }
     manager = build_compact_manager(SubAgentConfig(name="x", compact=compact), _LLM())
     found = manager.config
     assert (found.enabled, found.threshold, found.target) == (False, 0.8, 0.3)
     assert found.cooldown_seconds == 5.0
+    # An empty key keeps the default of a sub-agent.
+    compact = {"threshold": None, "target": 0.3}
+    manager = build_compact_manager(SubAgentConfig(name="x", compact=compact), _LLM())
+    assert (manager.config.threshold, manager.config.target) == (0.75, 0.3)
 
 
 def test_a_plugin_of_the_config_is_there():
     config = SubAgentConfig(
         name="x", plugins=[{"name": "budget", "options": {"max_turns": 3}}]
     )
-    manager = build_plugin_manager(config, ModuleLoader(agent_path=None), [])
+    loader = ModuleLoader(agent_path=None)
+    manager = build_plugin_manager(config, loader, [], init_plugins=init_plugins)
     assert manager.get_plugin("budget") is not None
+    with pytest.raises(RuntimeError, match="nothing here loads them"):
+        build_plugin_manager(config, loader, [])

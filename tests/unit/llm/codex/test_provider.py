@@ -139,7 +139,7 @@ async def test_a_login_that_ends_while_kt_runs(
     later(2)
     backend.renewal = renewal
     if used is None:
-        with pytest.raises(RuntimeError, match="invalid_grant"):
+        with pytest.raises(LLMNotConfiguredError, match="invalid_grant"):
             await turn(provider, ASK)
         assert backend.tokens() == ["old"]
     else:

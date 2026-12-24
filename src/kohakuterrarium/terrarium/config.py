@@ -11,7 +11,6 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.core.config.check.recipe import recipe_notes
 from kohakuterrarium.core.config.check.wording import (
     A_MAPPING,
     A_NAME,
@@ -23,13 +22,20 @@ from kohakuterrarium.core.config.check.wording import (
 from kohakuterrarium.core.config.load import expanded, parsed
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.terrarium.recipe.lineage import generations_of
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
+
+recipe_notes = deferred("kohakuterrarium.core.config.check.recipe:recipe_notes")
 
 logger = get_logger(__name__)
 
 # What the recipe itself reads of a creature entry.
-_MEMBER_KEYS = ("name", "channels", "output_log", "output_log_size", "privileged")
+_MEMBER_KEYS = (
+    *("name", "channels", "output_log", "output_log_size"),
+    *("privileged", "parent", "generation"),
+)
 _MEMBER = "{name: reviewer, base_config: ./creatures/reviewer}"
 
 
@@ -40,6 +46,10 @@ class ChannelConfig:
     name: str
     channel_type: str = "queue"  # "queue" or "broadcast"
     description: str = ""
+    # The creature of the recipe it belongs to; empty leaves it to privileged ones.
+    creator: str = ""
+    # Only the creator's line and privileged creatures add members to it.
+    closed: bool = False
 
 
 @dataclass
@@ -58,6 +68,10 @@ class CreatureConfig:
     output_log: bool = False
     output_log_size: int = 100
     is_privileged: bool = False
+    # The creature of the recipe that it belongs to, as if that one had spawned it.
+    parent: str = ""
+    # Its place in the line of creators; None counts it from ``parent``.
+    generation: int | None = None
     place: str = ""  # The file and entry it was read from, for messages
 
 
@@ -90,6 +104,22 @@ class TerrariumConfig:
     max_creatures: int = 0
     # A sentence for each part of the recipe that has no effect.
     notes: list[str] = field(default_factory=list)
+    place: str = ""  # The file it was read from, for messages
+
+
+def is_recipe(path: str | Path) -> bool:
+    """Whether ``path`` is the file or the folder of a terrarium recipe."""
+    path = Path(path)
+    names = ("terrarium.yaml", "terrarium.yml", "recipe.yaml")
+    if any((path / name).exists() for name in names):
+        return True
+    if not path.is_file() or path.suffix.lower() not in (".yaml", ".yml"):
+        return False
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return False
+    return "creatures:" in text and ("channels:" in text or "root:" in text)
 
 
 def _find_terrarium_config(path: Path) -> Path:
@@ -145,6 +175,27 @@ def _channel_names(key: str, value: Any) -> list[str]:
     return list(value)
 
 
+def _creature_name(key: str, value: Any) -> str:
+    """The creature of the recipe that ``key`` names; empty without one."""
+    if value in (None, ""):
+        return ""
+    if not is_name(value):
+        example = f"{key.rpartition('.')[2]}: lead"
+        raise ConfigError(wrong_kind(key, value, A_NAME, example))
+    return value
+
+
+def _generation(value: Any) -> int | None:
+    """The stated place in the line of creators, 1 for the first."""
+    if value is None:
+        return None
+    count = _whole("generation", value, 1)
+    if count < 1:
+        wanted = "a whole number from 1"
+        raise ConfigError(wrong_kind("generation", value, wanted, "generation: 2"))
+    return count
+
+
 def _as_mapping(key: str, value: Any, example: str) -> dict:
     """``value`` as a mapping; ConfigError when it is something else."""
     try:
@@ -189,6 +240,8 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
     privileged = _flag(data.pop("privileged", False))
     if not isinstance(privileged, bool):
         raise ConfigError("privileged must be true or false")
+    parent = _creature_name("parent", data.pop("parent", None))
+    generation = _generation(data.pop("generation", None))
 
     # Backward compat: if "config" key exists (old path-only format),
     # convert to base_config
@@ -203,6 +256,8 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
         send_channels=_channel_names("can_send", channels.get("can_send")),
         **log,
         is_privileged=privileged,
+        parent=parent,
+        generation=generation,
         place=place,
     )
 
@@ -217,11 +272,20 @@ def _parse_channels(raw: dict) -> list[ChannelConfig]:
     result: list[ChannelConfig] = []
     for ch_name, ch_data in raw.items():
         if isinstance(ch_data, dict):
+            place = f"channels.{ch_name}"
+            closed = _flag(ch_data.get("closed") or False)
+            if not isinstance(closed, bool):
+                wanted, example = "true or false", "closed: true"
+                raise ConfigError(
+                    wrong_kind(f"{place}.closed", closed, wanted, example)
+                )
             result.append(
                 ChannelConfig(
                     name=ch_name,
                     channel_type=ch_data.get("type", "queue"),
                     description=ch_data.get("description", ""),
+                    creator=_creature_name(f"{place}.creator", ch_data.get("creator")),
+                    closed=closed,
                 )
             )
         else:
@@ -257,6 +321,9 @@ def _parse_recipe(raw: Any, base_dir: Path, place: str) -> TerrariumConfig:
         own_place = f"{place}: {shown or f'creatures[{i}]'}"
         with told_with(own_place):
             creatures.append(_parse_creature(entry, base_dir, own_place))
+
+    with told_with(place):
+        generations_of(creatures)
 
     root: RootConfig | None = None
     if root_data := recipe.get("root"):
@@ -312,6 +379,7 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
         text = parsed("YAML", lambda: config_file.read_text(encoding="utf-8"))
         raw = parsed("YAML", lambda: yaml.safe_load(text)) or {}
         config = _parse_recipe(raw, base_dir, place)
+    config.place = place
     config.notes = [f"{place}: {note}" for note in recipe_notes(raw)]
     for note in config.notes:
         logger.warning(note)

@@ -31,8 +31,7 @@ tools:
   - { name: search_history, type: builtin }
   - { name: web_fetch, type: builtin }
   - { name: web_search, type: builtin }
-  - { name: ask_user, type: builtin }
-  - { name: show_card, type: builtin }
+  - { name: ask, type: builtin }
   - { name: stop_task, type: builtin }
 
 subagents:

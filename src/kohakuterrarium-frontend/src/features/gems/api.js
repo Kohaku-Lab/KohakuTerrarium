@@ -1,5 +1,6 @@
 /** The Gems of this account over HTTP. */
 
+import { zoneHere } from "@/features/gems/model/clock"
 import api from "@/platform/api/api"
 
 const one = (id, rest = "") => `/gems/${encodeURIComponent(id)}${rest}`
@@ -15,7 +16,8 @@ export const gemsAPI = {
   list: () => data(api.get("/gems")),
   options: () => data(api.get("/gems/options")),
   get: (id) => data(api.get(one(id))),
-  create: (values) => data(api.post("/gems", values)),
+  /** Its day follows the clock of this device. */
+  create: (values) => data(api.post("/gems", { ...values, page_zone: zoneHere() })),
   change: (id, values) => data(api.patch(one(id), values)),
   remove: (id) => data(api.delete(one(id))),
   /** `{session_id, creature_id}` of the session to talk to it in. */

@@ -57,6 +57,8 @@ class FakePhone:
     mute: bool = False
     # how many times it is asked before its storage is there
     mounting: int = 0
+    # whether its screen is on
+    lit: bool = True
 
     def drop(self, away: int = 0) -> None:
         """End every control connection, as the emulator does now and then."""
@@ -75,6 +77,9 @@ class FakePhone:
                 self.mounting -= 1
                 return 1, ""
             return 0, "1\n"
+        if "keyevent SLEEP" in command or "keyevent WAKEUP" in command:
+            self.lit = "WAKEUP" in command
+            return 0, ""
         if command == "id -un":
             return 0, f"{self.user}\n"
         if command == "[ ! -s /system/xbin/su ]":

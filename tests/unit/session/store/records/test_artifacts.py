@@ -96,6 +96,7 @@ def test_an_upgraded_session_finds_the_files_of_its_older_file(tmp_path):
 
 
 def test_the_older_folder_must_be_a_real_neighbour(tmp_path):
+    (tmp_path / "in").mkdir()
     folder = artifacts_dir_for(tmp_path / "in" / "s.kohakutr.v3")
     write_artifact_bytes(tmp_path / "outside", "secret.txt", b"x")
     try:

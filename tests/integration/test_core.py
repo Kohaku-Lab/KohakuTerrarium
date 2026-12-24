@@ -29,7 +29,6 @@ import copy
 import json
 import re
 import time
-from collections import deque
 from contextlib import closing
 from pathlib import Path
 from typing import Callable
@@ -39,7 +38,8 @@ from PIL import Image
 
 import kohakuterrarium.core.agent.history.message_history as branch_history
 import kohakuterrarium.core.compact.writing as compact_writing
-import kohakuterrarium.core.jobs.serial_lock as serial_lock
+import kohakuterrarium.core.agent.tools.dispatch as tools_dispatch
+import kohakuterrarium.core.jobs.call_order as call_order
 from kohakuterrarium.errors import ConflictError, ShutdownIncompleteError
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -50,6 +50,8 @@ from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.requests import cut_off_slip
+from kohakuterrarium.core.compact.words import with_words
+from kohakuterrarium.core.compact.window import note_request, record_prompt_usage
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
@@ -73,6 +75,7 @@ from kohakuterrarium.core.events import (
     create_user_input_event,
 )
 from kohakuterrarium.core.conversation.pinned import pin_message
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import Activity, TurnCapture
 from kohakuterrarium.llm.message import (
     FilePart,
@@ -142,6 +145,18 @@ from tests.helpers.stable_compact_history import exercise_compact_media_history
 # ---------------------------------------------------------------------------
 # Deterministic tool stubs — real BaseTool subclasses, no faked methods.
 # ---------------------------------------------------------------------------
+
+
+SUMMARIZED = "[Previous context summary (compact round 1)]\n\nsummary "
+
+
+def _said_by_user(rows):
+    """What the user wrote in ``rows`` of role and text, without the news of jobs."""
+    return [
+        row[1]
+        for row in rows
+        if row[0] == "user" and "background-finished" not in row[1]
+    ]
 
 
 class _HistoryReplayLLM(ScriptedLLM):
@@ -1646,7 +1661,6 @@ class TestCoreIntegration:
             # assistant text acknowledges the real background output.
             await _settle(lambda: "background acknowledged" in _assistant_text(agent))
             assert "background acknowledged" in _assistant_text(agent)
-            assert agent.executor._event_queue.qsize() == 0
             assert all(
                 sum(hint in str(m.get("content")) for m in call) == 1
                 for call in agent.llm.call_log[:4]
@@ -1863,7 +1877,7 @@ class TestCoreIntegration:
             assert "elided" in convo7
             # The huge tool's output was byte-capped — the truncation
             # note landed and the full 5000-char blob did not.
-            assert "truncated to 100 bytes" in convo7
+            assert "output truncated: " in convo7
             assert "A" * 5000 not in convo7
             # The executor's job_store recorded the truncation metadata.
             huge_status = next(
@@ -2241,7 +2255,7 @@ class TestCoreIntegration:
             # budget's walltime counts model time only.
             monkeypatch.setattr(agent.output_router, "emit_and_wait", real_ask)
             frames: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("solo", frames, deque(maxlen=200), agent=agent)
+            web = StreamOutput("solo", frames, agent=agent)
             agent.output_router.add_secondary(web)
             patient_cfg = SubAgentConfig(
                 name="patient",
@@ -2255,7 +2269,7 @@ class TestCoreIntegration:
             agent.subagent_manager.register(patient_cfg)
             agent.registry.register_subagent("patient", patient_cfg)
             agent.subagent_manager.llm = ScriptedLLM(
-                [f"[/write]\n@@path={target}\nhello\n[write/]", "patient:done"]
+                [f"I ask.[/write]\n@@path={target}\nhello\n[write/]", "patient:done"]
             )
             pending = agent.output_router._pending_replies
             turn = asyncio.create_task(_drain_chat(creature, "ask the patient one"))
@@ -2265,6 +2279,9 @@ class TestCoreIntegration:
             agent.output_router.submit_reply(UIReply(next(iter(pending)), "allow_once"))
             await turn
             await _settle(lambda: "patient finished" in _assistant_text(agent))
+            conversation = agent.controller.conversation.get_messages()
+            read = [message.get_text_content() for message in conversation]
+            assert any("I ask.\n\npatient:done" in text for text in read)
             assert target.read_text().strip() == "hello"
 
             # --- Turn 7: a sub-agent stopped during its question ---
@@ -2298,16 +2315,16 @@ class TestCoreIntegration:
 
         Mirrors: long-running creature behaviour — ``Agent.start`` builds
         the compact manager and termination checker; the controller loop
-        fires ``_maybe_trigger_compact`` and ``_check_termination`` every
-        iteration.
+        asks for both after every iteration.
         """
+        counted = {"prompt_tokens": 10, "completion_tokens": 2}
         creature, recorder = make_creature(
             script=[
-                ScriptEntry("answer one", match="one"),
-                ScriptEntry("answer two", match="two"),
-                ScriptEntry("answer three", match="three"),
-                ScriptEntry("answer four", match="four"),
-                ScriptEntry("ALL DONE now", match="five"),
+                ScriptEntry("answer one", match="one", usage=counted),
+                ScriptEntry("answer two", match="two", usage=counted),
+                ScriptEntry("answer three", match="three", usage=counted),
+                ScriptEntry("answer four", match="four", usage=counted),
+                ScriptEntry("ALL DONE now", match="five", usage=counted),
             ],
             # Tiny budget so a few hundred tokens trips the threshold.
             compact={
@@ -2330,19 +2347,26 @@ class TestCoreIntegration:
             assert agent._termination_checker.is_active is True
             pin_message(agent, "persona", "user", "PINNED-PERSONA")
             summarizer_inputs: list[str] = []
-            real_summarize = agent.compact_manager._summarize
 
-            async def spy_summarize(text):
-                summarizer_inputs.append(text)
-                summary = await real_summarize(text)
-                if "K12179" in str(conversation_now()) or not summary:
-                    return summary
-                return f"{summary}\n\n### Key Facts\n- Valve serial number K12179"
+            class Summarizer(ScriptedLLM):
+                async def chat(self, messages, **kwargs):
+                    summarizer_inputs.append(messages[-1]["content"])
+                    yield "What was said."
+                    if "K12179" not in str(conversation_now()):
+                        yield "\n\n### Key Facts\n- Valve serial number K12179"
 
             def conversation_now():
                 return agent.controller.conversation.snapshot_messages()
 
-            agent.compact_manager._summarize = spy_summarize
+            def answered(agent, tokens):
+                """The last message answered a request of ``tokens``."""
+                host = agent.controller
+                note_request(host)
+                reply = host.conversation.get_last_message()
+                record_prompt_usage(host, reply, {"prompt_tokens": tokens})
+                agent.compact_manager.compact_if_due()
+
+            agent.compact_manager._llm = Summarizer([])
 
             # Run several turns to build a conversation long enough for
             # the compact manager to have something to summarize.
@@ -2421,11 +2445,9 @@ class TestCoreIntegration:
             assert len(summarizer_inputs) == summaries_before
             assert not manager.is_compacting
 
-            # Force the controller's recorded usage above the 50-token
-            # compact threshold, then fire the turn-end hook.
-            agent.controller._last_usage = {"prompt_tokens": 5000}
+            # A request above the 50-token compact threshold.
             compacts_before = agent.compact_manager._compact_count
-            agent._maybe_trigger_compact(agent.controller)
+            answered(agent, 5000)
             # The compact job runs as a background task — await it.
             await agent.compact_manager.wait_for_current()
             assert agent.compact_manager._compact_count == compacts_before + 1
@@ -2433,6 +2455,9 @@ class TestCoreIntegration:
             # replaced the older turns, so the message count dropped.
             msgs_after = len(agent.controller.conversation.get_messages())
             assert msgs_after < msgs_before
+            # What the user wrote stays, each message in one place.
+            left = str(agent.controller.conversation.to_messages())
+            assert [left.count(f"turn {word}") for word in ("three", "four")] == [1, 1]
             # The pin stayed out of the summary and out of the history.
             assert summarizer_inputs
             assert all("PINNED-PERSONA" not in text for text in summarizer_inputs)
@@ -2444,7 +2469,6 @@ class TestCoreIntegration:
             # A second trigger right after a successful compaction with
             # usage still high fires another compaction (cooldown is 0s),
             # proving the compact path is re-entrant within a session.
-            agent.controller._last_usage = {"prompt_tokens": 5000}
             count_after_first = agent.compact_manager._compact_count
             event_offset = len(compact_events())
             entered, release = asyncio.Event(), asyncio.Event()
@@ -2452,7 +2476,7 @@ class TestCoreIntegration:
 
             async def gated_flush(function, *args, **kwargs):
                 if (
-                    asyncio.current_task() is manager._compact_task
+                    manager.is_compacting
                     and manager._compact_count == count_after_first + 1
                 ):
                     entered.set()
@@ -2461,15 +2485,14 @@ class TestCoreIntegration:
 
             with monkeypatch.context() as patch:
                 patch.setattr(store, "run", gated_flush)
-                agent._maybe_trigger_compact(agent.controller)
-                compact_task = manager._compact_task
+                answered(agent, 5000)
                 try:
                     await asyncio.wait_for(entered.wait(), 3)
                     assert manager.is_compacting
                     await manager.cancel()
                 finally:
                     release.set()
-                    await asyncio.gather(compact_task, return_exceptions=True)
+                    await manager.wait_for_current()
             await store.run(lambda: None)
             assert [
                 (e["type"], e["round"]) for e in compact_events()[event_offset:]
@@ -2505,8 +2528,7 @@ class TestCoreIntegration:
                     ],
                 )
                 conversation.append("tool", "app w_1 shown", tool_call_id=call_id)
-            agent.controller._last_usage = {"prompt_tokens": 5000}
-            agent._maybe_trigger_compact(agent.controller)
+            answered(agent, 5000)
             await agent.compact_manager.wait_for_current()
             app_args = {
                 call["id"]: json.loads(call["function"]["arguments"])
@@ -2517,13 +2539,9 @@ class TestCoreIntegration:
             assert app_args["app_new"]["html"] == "<b>"
             assert app_args["app_old"]["html"].startswith("[canvas content")
 
-            # With usage BELOW the threshold, the turn-end hook is a
-            # no-op — the compact count stays put.
-            agent.controller._last_usage = {"prompt_tokens": 10}
-            steady = agent.compact_manager._compact_count
-            agent._maybe_trigger_compact(agent.controller)
-            await asyncio.sleep(0.05)
-            assert agent.compact_manager._compact_count == steady
+            # A request below the threshold starts none.
+            answered(agent, 10)
+            assert not agent.compact_manager.is_compacting
 
             # The setting for all creatures counts from the next compaction on:
             # its model writes the summary, and the session keeps whose tokens
@@ -2675,7 +2693,7 @@ class TestCoreIntegration:
         # the deadline sealed the conversation: nothing may splice or persist.
         sealed_creature, _ = make_creature(
             script=[
-                ScriptEntry(f"sealed answer {word}", match=word)
+                ScriptEntry(f"sealed answer {word}", match=word, usage=counted)
                 for word in ("one", "two", "three", "four", "five")
             ],
             compact={
@@ -2698,34 +2716,35 @@ class TestCoreIntegration:
             s_conversation = s_agent.controller.conversation
             entered, release = asyncio.Event(), asyncio.Event()
 
-            async def stubborn_summarize(text):
-                entered.set()
-                while not release.is_set():
-                    try:
-                        await release.wait()
-                    except asyncio.CancelledError:
-                        continue
-                return "ABANDONED_SUMMARY"
+            class Stubborn(ScriptedLLM):
+                async def chat(self, messages, **kwargs):
+                    entered.set()
+                    while not release.is_set():
+                        try:
+                            await release.wait()
+                        except asyncio.CancelledError:
+                            continue
+                    yield "ABANDONED_SUMMARY"
 
-            s_manager._summarize = stubborn_summarize
+            s_manager._llm = Stubborn([])
             await s_store.run(lambda: None)
             persisted_before = s_store.load_conversation(s_agent.config.name)
             history_before = s_conversation.snapshot_messages()
             assert persisted_before
-            s_agent.controller._last_usage = {"prompt_tokens": 5000}
-            s_agent._maybe_trigger_compact(s_agent.controller)
-            stubborn_task = s_manager._compact_task
-            assert stubborn_task is not None
+            reads = LocalTerrariumService(engine_s)
+            page = await reads.chat_history_page(sealed_creature.creature_id)
+            assert not page["compacting"]
+            answered(s_agent, 5000)
             await asyncio.wait_for(entered.wait(), 5)
+            page = await reads.chat_history_page(sealed_creature.creature_id)
+            assert page["compacting"]
             with pytest.raises(ShutdownIncompleteError) as sealed_info:
                 await s_agent.stop(grace=0.3)
             assert sealed_info.value.report.abandoned
             assert s_conversation.sealed
             assert s_agent.output_router.revoked
             release.set()
-            await asyncio.wait_for(
-                asyncio.gather(stubborn_task, return_exceptions=True), 5
-            )
+            await asyncio.wait_for(s_manager.wait_for_current(), 5)
             await wait_until(
                 lambda: not s_agent._shutdown_state.live_abandoned(), timeout=5
             )
@@ -2741,7 +2760,6 @@ class TestCoreIntegration:
             )
             assert s_manager._compact_count == 0
             assert not s_manager.is_compacting
-            assert s_manager._compact_task is None
             with pytest.raises(ShutdownIncompleteError) as settled:
                 await s_agent.stop()
             assert settled.value.report.terminated
@@ -2861,6 +2879,14 @@ class TestCoreIntegration:
             ]
         )
         agent = creature.agent
+        stopped = []
+
+        def with_metadata(kind, detail, metadata):
+            recorder.on_activity(kind, detail)
+            if kind == "interrupt" and metadata:
+                stopped.append(metadata["stopped_by"])
+
+        recorder.on_activity_with_metadata = with_metadata
         block = _BlockingTool()
         stop_task = StopTaskTool()
         bgboom = _BackgroundRaisingTool()
@@ -2879,7 +2905,7 @@ class TestCoreIntegration:
                 )
             )
             following = asyncio.create_task(
-                agent.run("discard following", timeout=10, raise_on_error=False)
+                agent.run("held following", timeout=10, raise_on_error=False)
             )
             # Wait until the blocking tool is actually executing.
             await asyncio.wait_for(block.started.wait(), timeout=5.0)
@@ -2902,28 +2928,13 @@ class TestCoreIntegration:
             # inject_input itself returns without raising.
             try:
                 await asyncio.wait_for(inject_task, timeout=5.0)
-                assert agent._active_event_run[0].event.content == "discard following"
+                assert agent._active_event_run[0].event.content == "held following"
                 assert first_frames.empty(), "Previous input marked a claimed run idle"
                 assert agent.is_processing
-                agent.interrupt()
+                agent.interrupt(send_now=True)
+                block.release_cleanup.set()
                 assert (await following).interrupted_by_user
                 assert not agent.is_processing
-                frames = asyncio.Queue()
-                web = asyncio.create_task(
-                    _process_input(
-                        agent, "discard web input", frames, "test", "fenced-id"
-                    )
-                )
-                await wait_until(
-                    lambda: agent._active_event_run
-                    and agent._active_event_run[0].event.content == "discard web input",
-                    timeout=5,
-                )
-                agent.interrupt(send_now=True)
-                await asyncio.wait_for(web, 5)
-                assert [frames.get_nowait()["type"] for _ in range(frames.qsize())] == [
-                    "idle"
-                ]
             finally:
                 block.release_cleanup.set()
                 await asyncio.gather(following, return_exceptions=True)
@@ -2933,6 +2944,8 @@ class TestCoreIntegration:
             assert agent._processing_task is None
             # An interrupt activity was surfaced to the output router.
             assert len(recorder.activities_of_type("interrupt")) >= 1
+            # The stopped turn says so once; "Send now" does not say that the user stopped.
+            assert stopped == ["user"]
             # Only one LLM call happened — the blocked turn never looped.
             assert agent.llm.call_count == 1
 
@@ -2942,7 +2955,8 @@ class TestCoreIntegration:
             assert agent.llm.call_count == 2
             # Only what "Send now" cut off is named; the plain stops say nothing.
             asked = agent.llm.call_log[-1][-1]["content"]
-            assert asked == f'{cut_off_slip(["discard web input"])}\n\nare you ok'
+            assert asked == f'{cut_off_slip(["held following"])}\n\nare you ok'
+            assert any(m["content"] == "held following" for m in agent.llm.call_log[-1])
             assert (
                 sum(
                     "echoed:saved-before-interrupt" in str(message.get("content", ""))
@@ -3044,6 +3058,7 @@ class TestCoreIntegration:
                     ScriptEntry("owned answer one", match="owned input one"),
                     ScriptEntry("owned answer two", match="owned input two"),
                     ScriptEntry("[/block][block/]", match="launch failed settlement"),
+                    ScriptEntry("went on", match="after the fault"),
                 ]
             )
             agent.llm = owned_llm
@@ -3106,14 +3121,10 @@ class TestCoreIntegration:
                 (finalizer,) = agent._interrupt_finalizers
                 finalizer.cancel()
                 await asyncio.gather(finalizer, return_exceptions=True)
-                before = owned_llm.call_count
-                await _process_input(agent, "not queued", frames, "test", "failed-id")
-                error = frames.get_nowait()
-                assert (
-                    error["type"] == "error" and "settlement failed" in error["content"]
-                )
-                assert frames.empty() and not agent.cancel_pending("failed-id")
-                assert owned_llm.call_count == before
+                # A stopped call that was never settled does not lock the creature.
+                block.release_cleanup.set()
+                after = await agent.run("after the fault", timeout=8)
+                assert after.text == "went on"
             finally:
                 block.release_cleanup.set()
                 await asyncio.gather(owner, return_exceptions=True)
@@ -3341,10 +3352,11 @@ class TestCoreIntegration:
             await resumed.stop()
             store.close()
 
-        # A command without a time limit moves to the background and keeps the lock:
-        # a write that waits too long says which job to wait for or stop.
-        monkeypatch.setattr(serial_lock, "SHOW_AFTER_SECONDS", 0.05)
+        # A command without a time limit moves to the background: the call behind it
+        # in the same answer starts then, and one of a later answer at once.
+        monkeypatch.setattr(call_order, "SHOW_AFTER_SECONDS", 0.05)
         build = "while [ ! -f go ]; do sleep 0.05; done; echo built"
+        behind = {"path": "behind.txt", "content": "hi"}
         note = {"path": "note.txt", "content": "hi"}
         workspace = tmp_path / "long_command"
         workspace.mkdir()
@@ -3365,12 +3377,12 @@ class TestCoreIntegration:
                         [
                             NativeToolCall(
                                 "build", "bash", json.dumps({"command": build})
-                            )
+                            ),
+                            NativeToolCall("behind", "write", json.dumps(behind)),
                         ],
                         [NativeToolCall("early", "write", json.dumps(note))],
                         "waiting for the build",
-                        [NativeToolCall("later", "write", json.dumps(note))],
-                        "built and written",
+                        "built",
                     ],
                 ),
                 io="headless",
@@ -3378,7 +3390,6 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = builder.agent
-            agent.executor.lock_wait_seconds = 0.5
             waits = []
             notify = agent.output_router.notify_activity
 
@@ -3397,19 +3408,19 @@ class TestCoreIntegration:
             }
             (job_id,) = agent._active_handles
             assert f"running in background as job {job_id}" in answers["build"]
-            assert f'stop_task(job_id="{job_id}")' in answers["build"]
-            assert f"job {job_id} (bash: while" in answers["early"]
-            assert not (workspace / "note.txt").exists()
+            assert agent.executor.get_status(job_id).is_running
+            assert (workspace / "behind.txt").exists()
+            assert (workspace / "note.txt").exists()
             assert waits == [job_id, ""]
             (workspace / "go").touch()
-            await wait_until(lambda: (workspace / "note.txt").exists(), timeout=15)
-            await wait_until(lambda: agent.llm.call_count == 5, timeout=15)
+            await wait_until(lambda: agent.llm.call_count == 4, timeout=15)
             assert "built" in str(agent.llm.call_log[3])
             recorded = agent.session_store.get_events("builder")
             assert not [e for e in recorded if "tool_waiting" in e["type"]]
 
-        # A server never ends: every edit behind it is answered, none is lost, and
-        # each of the tools gets past the lock when the creature asks for it.
+        # A server in the background never ends and holds back no other tool, in its
+        # own answer or later. Commands of one answer keep their order, also when the
+        # user writes meanwhile and all of them go on in the background.
         notebook = {
             "cells": [
                 {
@@ -3455,19 +3466,33 @@ class TestCoreIntegration:
                 if path.suffix == ".txt"
             }
 
-        serve = {"command": "echo ready; while true; do sleep 0.05; done"}
+        def command(call_id, text, **more):
+            args = json.dumps({"command": text, **more})
+            return NativeToolCall(call_id, "bash", args)
+
+        serve = "echo ready; while true; do sleep 0.05; done"
+        reviewer_llm = ScriptedLLM(["looks good"] * 9)
+        wait_for_go = "while [ ! -f go ]; do sleep 0.05; done"
         async with Terrarium(session_dir=tmp_path / "saved") as engine:
+            reviewer = await engine.add_creature(
+                AgentConfig(name="reviewer", system_prompt="plain"),
+                llm=reviewer_llm,
+                io="headless",
+                start=True,
+            )
             developer = await engine.add_creature(
                 AgentConfig(
                     name="developer",
                     system_prompt="plain",
                     tool_format="native",
                     tools=[
-                        ToolConfigItem(name="bash", options={"background_after": 0.3}),
+                        ToolConfigItem(name="bash"),
                         *(ToolConfigItem(name=name) for name, _ in edits[:-1]),
                         ToolConfigItem(name="read"),
                     ],
+                    output_wiring=[OutputWiringEntry(to=reviewer.creature_id)],
                 ),
+                graph=reviewer.graph_id,
                 llm=_HistoryReplayLLM(
                     True,
                     plan=[
@@ -3475,10 +3500,17 @@ class TestCoreIntegration:
                             NativeToolCall(f"r{i}", "read", json.dumps({"path": name}))
                             for i, name in enumerate(("a.txt", "b.txt", "n.ipynb"))
                         ],
-                        [NativeToolCall("serve", "bash", json.dumps(serve))],
-                        calls("early"),
-                        calls("again", allow_concurrent=True),
+                        [
+                            command("serve", serve, run_in_background=True),
+                            *calls("beside"),
+                        ],
+                        [command("old", "echo ran", allow_concurrent=True)],
                         "all changed",
+                        [
+                            command("one", f"{wait_for_go}; echo one >> order.log"),
+                            command("two", "echo two >> order.log"),
+                        ],
+                        "I see",
                     ],
                 ),
                 io="headless",
@@ -3486,48 +3518,59 @@ class TestCoreIntegration:
                 start=True,
             )
             agent = developer.agent
-            agent.executor.lock_wait_seconds = 0.5
-            unchanged = contents()
-            at_the_fourth_request = []
-            chat = agent.llm.chat
-
-            async def watched(messages, **kwargs):
-                if agent.llm.call_count == 3:
-                    at_the_fourth_request.append(contents())
-                async for chunk in chat(messages, **kwargs):
-                    yield chunk
-
-            monkeypatch.setattr(agent.llm, "chat", watched)
             turn = await developer.run("change them", timeout=60)
             assert turn.text == "all changed"
+            # That goes over the wire although the server runs on.
+            await wait_until(lambda: reviewer_llm.call_count == 1, timeout=15)
+            assert "all changed" in str(reviewer_llm.call_log[0])
             (server,) = agent._active_handles
-            answers = {
-                m["tool_call_id"]: m["content"]
-                for m in agent.controller.conversation.to_messages()
-                if m.get("tool_call_id")
-            }
-            for name, _ in edits:
-                early = answers[f"early_{name}"]
-                assert "Not started." in early and f"job {server} (bash:" in early
-                assert "allow_concurrent=true" in early
-                assert "Not started." not in answers[f"again_{name}"]
-            ended = [
-                event.get("final_state")
+            assert agent.executor.get_status(server).is_running
+            ended = {
+                event["call_id"]: event.get("final_state")
                 for event in agent.session_store.get_events("developer")
                 if event["type"] == "tool_result"
-            ]
-            assert ended.count("not_started") == len(edits) and "error" not in ended
-            assert at_the_fourth_request == [unchanged]
+            }
+            assert len(ended) == 3 + len(edits) + 1
+            assert not {"not_started", "error"} & set(ended.values())
             assert contents() == dict.fromkeys(
                 ("a.txt", "b.txt", "c.txt", "d.txt"), "new"
             )
             changed = json.loads((workspace / "n.ipynb").read_text(encoding="utf-8"))
             assert "".join(changed["cells"][0]["source"]) == "new"
-            # The server still runs and still holds the lock until it is stopped.
+
+            def running():
+                return agent.executor.job_store.get_running_jobs()
+
+            work = asyncio.create_task(developer.run("two steps", timeout=60))
+            await wait_until(lambda: len(running()) == 3, timeout=15)
+            await agent.inject_input("how is it going?")
+            await wait_until(lambda: agent.llm.call_count >= 6, timeout=15)
+            assert not (workspace / "order.log").exists()
+            (workspace / "go").touch()
+            await work
+            order = workspace / "order.log"
+            await wait_until(
+                lambda: order.exists() and "two" in order.read_text(), timeout=15
+            )
+            assert order.read_text().split() == ["one", "two"]
+
+            # The one before never ends: the order holds for a while only.
+            monkeypatch.setattr(tools_dispatch, "ORDER_AFTER_MESSAGE_S", 0.2)
+            await wait_until(
+                lambda: set(agent._active_handles) == {server}
+                and not agent.is_processing,
+                timeout=15,
+            )
+            endless = command("endless", serve, timeout=0)
+            behind = command("after", "echo after > after.log")
+            agent.llm.plan = [[endless, behind], "I see that too"]
+            agent.llm.call_count = 0
+            work = asyncio.create_task(developer.run("serve again", timeout=60))
+            await wait_until(lambda: len(running()) == 3, timeout=15)
+            await agent.inject_input("and now?")
+            await wait_until((workspace / "after.log").exists, timeout=15)
+            await work
             assert agent.executor.get_status(server).is_running
-            assert await agent.executor.cancel(server)
-            await agent.executor.wait_for(server, timeout=15)
-            assert not agent.executor._serial_lock.locked()
 
         # Bounded stop: a cooperative cleanup that never finishes returns at
         # the deadline, reports honestly, and cannot write history late.
@@ -3574,6 +3617,85 @@ class TestCoreIntegration:
             with pytest.raises(ShutdownIncompleteError) as again:
                 await hung_agent.stop()
             assert again.value.report.terminated
+
+    @pytest.mark.timeout(120)
+    async def test_a_server_beside_the_work(self, tmp_path):
+        """A creature starts a server for the background, goes on beside it in the
+        same turn, edits, stops it, and hears nothing more of it.
+        """
+
+        def call(name, call_id, **args):
+            return NativeToolCall(call_id, name, json.dumps(args))
+
+        serve = "echo ready on 8765; while true; do sleep 0.05; done"
+        job = {}
+        plan = [
+            [call("bash", "serve", command=serve, run_in_background=True)],
+            [call("write", "note", path="note.txt", content="beside it")],
+            [call("bash", "brief", command="echo at once", run_in_background=True)],
+            [],
+            "all done",
+        ]
+
+        class _Creature(_HistoryReplayLLM):
+            async def chat(self, messages, **kwargs):
+                if self.call_count == 3:
+                    (job["id"],) = agent._active_handles
+                    plan[3] = [call("stop_task", "stop", job_id=job["id"])]
+                async for chunk in super().chat(messages, **kwargs):
+                    yield chunk
+
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            creature = await engine.add_creature(
+                AgentConfig(
+                    name="server",
+                    system_prompt="plain",
+                    tool_format="native",
+                    tools=[
+                        ToolConfigItem(name=name)
+                        for name in ("bash", "write", "stop_task")
+                    ],
+                ),
+                llm=_Creature(True, plan=plan),
+                io="headless",
+                pwd=str(tmp_path),
+                start=True,
+            )
+            agent = creature.agent
+            agent.executor.start_seconds = 1.0
+            turn = await creature.run("show me the page", timeout=60)
+            assert turn.text == "all done"
+            answers = {
+                m["tool_call_id"]: m["content"]
+                for m in agent.controller.conversation.to_messages()
+                if m.get("tool_call_id")
+            }
+            assert job["id"] in answers["serve"]
+            assert "ready on 8765" in answers["serve"]
+            assert (tmp_path / "note.txt").read_text(encoding="utf-8") == "beside it"
+            assert (
+                "at once" in answers["brief"] and "background" not in answers["brief"]
+            )
+            assert not agent.executor.get_status(job["id"]).is_running
+            # The list of running jobs is told once, not with every result.
+            told = [
+                m
+                for m in agent.controller.conversation.to_messages()
+                if m["role"] == "user" and "## Running Jobs" in str(m["content"])
+            ]
+            assert len(told) <= 1
+            asked = agent.llm.call_count
+            turn = await creature.run("and now?", timeout=30)
+            assert turn.text == "all done" and agent.llm.call_count == asked + 1
+            assert not any(
+                "[Tool " in str(m.get("content")) for m in agent.llm.call_log[-1]
+            )
+            (ended,) = [
+                event
+                for event in agent.session_store.get_events("server")
+                if event["type"] == "tool_result" and event.get("call_id") == job["id"]
+            ]
+            assert ended["final_state"] == "cancelled"
 
     @pytest.mark.timeout(120)
     async def test_history_ops(self, make_creature, tmp_path, monkeypatch):
@@ -3813,7 +3935,6 @@ class TestCoreIntegration:
                     assert failed.status == "error" and failed.text == "partial"
                     assert job_id not in agent._active_handles
                     assert agent.executor.get_result(job_id).output == tool.output
-                    assert not agent._interrupt_finalizer_error
                     if following is not None:
                         assert (await following).text == "continued"
                         assert llm.call_count == 2
@@ -4328,7 +4449,7 @@ class TestCoreIntegration:
                 TriggerEvent(type="note", content="plugin note")
             )
             await _settle(lambda: len(agent.waiting_events) == 5)
-            assert (await run).text == "run answerlast answer"
+            assert (await run).text == "run answer\n\nlast answer"
             await slow
             await _settle(lambda: agent.llm.call_count == calls_before + 4)
             asked = [
@@ -4692,12 +4813,9 @@ class TestCoreIntegration:
                     )
                     if notify:
                         assert [3, 1] not in compact_event["compact_source_path"]
-                    selected = prefix(messages)
-                    assert selected[-3:] == [
-                        (
-                            "assistant",
-                            "[Previous context summary (compact round 1)]\n\nsummary SIBLING",
-                        ),
+                    said, selected = _said_by_user(selected[:-2]), prefix(messages)
+                    assert said and selected[-3:] == [
+                        ("assistant", with_words(SUMMARIZED + "SIBLING", said, 9999)),
                         ("user", "continue sibling"),
                         ("assistant", "sib cont"),
                     ]
@@ -5011,16 +5129,16 @@ class TestCoreIntegration:
                 manager.config.keep_recent_turns = 1
                 summary_llm = ScriptedLLM(["summary OLD_LAUNCH"])
                 manager._llm = summary_llm
+                said = _said_by_user(
+                    prefix(agent.controller.conversation.to_messages())[:-2]
+                )
                 assert manager.trigger_compact()
                 await asyncio.wait_for(manager.wait_for_current(), 8)
                 await agent._session_output.drain()
                 assert manager._compact_count == 1
                 compacted = prefix(agent.controller.conversation.to_messages())
-                assert compacted == [
-                    (
-                        "assistant",
-                        "[Previous context summary (compact round 1)]\n\nsummary OLD_LAUNCH",
-                    ),
+                assert said and compacted == [
+                    ("assistant", with_words(SUMMARIZED + "OLD_LAUNCH", said, 9999)),
                     ("user", "fourth"),
                     ("assistant", "fourth done"),
                 ]
@@ -5029,7 +5147,7 @@ class TestCoreIntegration:
                 compact_event = [
                     event for event in raw if event["type"] == "compact_complete"
                 ][-1]
-                assert compact_event["summary"] == "summary OLD_LAUNCH"
+                assert compact_event["summary"].startswith("summary OLD_LAUNCH")
                 expected_source = (
                     [[t, 1] for t in range(1, 4)] if compact_origin == "known" else None
                 )

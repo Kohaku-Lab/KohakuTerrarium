@@ -2,7 +2,13 @@
 
 import pytest
 
-from kohakuterrarium.utils.secrets import MASKED, MAYBE, find_secret, mask_secrets
+from kohakuterrarium.utils.secrets import (
+    MASKED,
+    MAYBE,
+    find_secret,
+    hide_logins,
+    mask_secrets,
+)
 
 KEYS = [
     "sk-" + "aB3" * 10,
@@ -61,3 +67,30 @@ def test_what_only_looks_like_a_password_stays_and_is_reported(text):
 )
 def test_ordinary_text_is_left_alone(text):
     assert mask_secrets(text) == (text, "")
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("https://user:pw@host/x.git", "https://host/x.git"),
+        ("https://ghp_key@host/x.git", "https://host/x.git"),
+        ("ssh://user:pw@host/x", "ssh://host/x"),
+        ("a https://u:p@one/x, b HTTPS://u:p@two", "a https://one/x, b HTTPS://two"),
+        ("https://u:p@host/@scope/x", "https://host/@scope/x"),
+        # Written without the escapes that an address needs.
+        ("https://user:p@ss@host/x", "https://host/x"),
+        ("https://user:p/a#s?s@host/x", "https://host/x"),
+        (
+            "https://host/x?private_token=abc&b=1",
+            "https://host/x?private_token=****&b=1",
+        ),
+        # Nothing in these opens anything.
+        ("ssh://git@host/x.git", "ssh://git@host/x.git"),
+        ("git@host:x/y.git", "git@host:x/y.git"),
+        ("https://host:8080/@scope/x?mail=a@b", "https://host:8080/@scope/x?mail=a@b"),
+        ("http://[::1]:80/@x", "http://[::1]:80/@x"),
+        ('["https://host","a@b.c"]', '["https://host","a@b.c"]'),
+    ],
+)
+def test_an_address_is_shown_without_its_login(text, shown):
+    assert hide_logins(text) == shown

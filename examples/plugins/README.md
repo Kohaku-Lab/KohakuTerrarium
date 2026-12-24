@@ -22,39 +22,24 @@ plugins:
 | `hello_plugin.py` | `on_load`, `on_agent_start`, `on_agent_stop` | Beginner |
 | `tool_timer.py` | `pre_tool_execute`, `post_tool_execute`, state persistence | Beginner |
 | `tool_guard.py` | `pre_tool_execute`, `PluginBlockError` | Intermediate |
-| `prompt_injector.py` | `pre_llm_call` (message modification) | Intermediate |
+| `prompt_injector.py` | `get_prompt_content`, `pre_llm_call` (message modification) | Intermediate |
 | `response_logger.py` | `post_llm_call`, `on_event`, `on_interrupt`, `on_compact_end` | Intermediate |
-| `budget_enforcer.py` | `post_llm_call`, `pre_llm_call` (blocking), state persistence | Advanced |
+| `budget_enforcer.py` | `post_llm_call`, `on_call_end` (stopping), `pre_llm_call` (blocking), state persistence | Advanced |
 | `subagent_tracker.py` | `pre_subagent_run`, `post_subagent_run`, `on_task_promoted` | Advanced |
-| `webhook_notifier.py` | All callbacks, `inject_event`, `switch_model` | Advanced |
+| `webhook_notifier.py` | `on_turn_end`, `on_interrupt`, `on_compact_start/end`, async HTTP | Intermediate |
 | `turn_journal.py` | `on_turn_end`, `conversation`, `background_model`, `record_usage`, `creature`, `data_dir` | Advanced |
 
-## Plugin Hook Reference
+The folder [`json_tools/`](json_tools/README.md) has two custom tools, which are no plugin.
 
-### Pre/Post Hooks (pipeline: can transform or block)
+## What a plugin can do
 
-- **`pre_llm_call(messages, **kw)`** → modified `messages` or `None`
-- **`post_llm_call(messages, response, usage, **kw)`** → observation only
-- **`pre_tool_execute(args, **kw)`** → modified `args` or `None` (raise `PluginBlockError` to block)
-- **`post_tool_execute(result, **kw)`** → modified `result` or `None`
-- **`pre_subagent_run(task, **kw)`** → modified `task` or `None` (raise `PluginBlockError` to block)
-- **`post_subagent_run(result, **kw)`** → modified `result` or `None`
+| Kind | Hooks | What they may do |
+| --- | --- | --- |
+| Before something | `pre_llm_call`, `pre_tool_dispatch`, `pre_tool_execute`, `pre_subagent_run` | return a changed input, `None` to keep it, or raise `PluginBlockError` to refuse |
+| After something | `post_llm_call`, `post_tool_execute`, `post_subagent_run` | return a changed result, or `None` to keep it |
+| After a call | `on_call_end` | return `StopTurn(reason)` to end the turn |
+| Told about it | `on_agent_start`, `on_agent_stop`, `on_event`, `on_turn_end`, `on_interrupt`, `on_session_attach`, `on_task_promoted`, `on_compact_start`, `on_compact_end` | look on; `on_compact_start` calls the compaction off with `False` |
+| Adding something | `get_prompt_content`, `contribute_tools`, `contribute_commands` | give the model text, tools or commands |
 
-### Callbacks (fire-and-forget: observe only)
-
-- **`on_agent_start()`** / **`on_agent_stop()`**
-- **`on_event(event)`**: every incoming trigger event
-- **`on_interrupt()`**: user pressed Escape
-- **`on_task_promoted(job_id, tool_name)`**: direct task → background
-- **`on_compact_start(context_length)`** / **`on_compact_end(summary, messages_removed)`**
-
-### PluginContext Methods
-
-- `get_state(key)` / `set_state(key, value)`: persist plugin data in session
-- `inject_event(event)`: push a TriggerEvent into the agent's queue
-- `switch_model(name)`: change the LLM model at runtime
-- `conversation()`: what was said and done on the current branch, without tool output
-- `creature`: first name, config, project and working directory of the creature
-- `data_dir()`: a folder for the plugin's files that outlives sessions
-- `background_model()`: a small model of the creature's provider for the plugin's own requests
-- `record_usage(role, usage)`: count the tokens of those requests in the session
+Every hook with its arguments, and everything `PluginContext` offers, is in
+[Plugin hooks](../../docs/en/reference/plugin-hooks.md).

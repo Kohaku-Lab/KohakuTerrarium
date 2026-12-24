@@ -15,9 +15,7 @@ from pathlib import Path
 from kohakuterrarium import Terrarium
 
 SUBMISSIONS = Path(__file__).resolve().parent / "submissions"
-AGENT = (
-    "@kt-biome/creatures/general"  # Config paths and installed package refs both work.
-)
+AGENT = "@kt-biome/creatures/general"  # A config path works too.
 PROMPT = "Read ./report.pdf and ./src, then write score.json with your grade."
 MODEL = "default"  # Profiles resolve before the creature is added.
 CONCURRENCY = 8

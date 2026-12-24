@@ -1,59 +1,42 @@
-# Monitor Agent Configuration
-# Trigger-driven autonomous monitoring agent (no user input)
+# A creature without a user: a timer wakes it, and it reports by itself.
+#
+#   HEALTH_URL=http://localhost:8001/healthz kt run examples/agent-apps/monitor_agent --mode none
+#
+# `--mode none` keeps it running without a terminal, for example as a service. The
+# address above is that of a KT server on this computer.
 
 name: monitor_agent
 version: "1.0"
 
-# It runs on your default model; `--llm NAME` picks another one.
-controller:
-  temperature: 0.3
-
 system_prompt_file: prompts/system.md
 
-# No user input - purely trigger-driven
-# NoneInput blocks forever, agent runs on triggers only
+# Nobody types to it; only its triggers start a turn.
 input:
   type: none
 
 triggers:
   - type: timer
-    prompt: "Run health check on the monitored service."
-    interval: 60
+    prompt: "Run the health check on ${HEALTH_URL:http://localhost:8001/healthz}."
+    interval: 60       # seconds
     immediate: true
-  - type: channel
-    channel: monitor_alerts
-    prompt: "Investigate this alert: {content}"
 
 tools:
-  - name: bash
-    type: builtin
-  - name: web_fetch
-    type: builtin
-  - name: read
-    type: builtin
-  - name: glob
-    type: builtin
-  - name: grep
-    type: builtin
-  - name: tree
-    type: builtin
-  - name: memory
-    type: builtin
-  - name: send_message
-    type: builtin
+  - { name: web_fetch, type: builtin }
+  - { name: bash, type: builtin }
+  - { name: read, type: builtin }
+  - { name: glob, type: builtin }
+  - { name: grep, type: builtin }
+  - name: send_alert
+    type: custom
+    module: ./custom/send_alert.py
+    class: SendAlertTool
+    # Where alerts go. Without an address they are only written into the log.
+    webhook_url: "${ALERT_WEBHOOK_URL:}"
 
 subagents:
   - name: explore
     type: builtin
     extra_prompt: "Focus on log files and configuration."
-  - name: summarize
-    type: builtin
-
 
 output:
   type: stdout
-  named_outputs:
-    alert:
-      type: custom
-      module: ./custom/alert_output.py
-      class: WebhookAlertOutput

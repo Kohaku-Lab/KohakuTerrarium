@@ -265,6 +265,32 @@ class TestComputerIntegration:
             "waiting_for_tool": "",
             "waiting_for_about": "",
         }
+
+        # A list written before the user worked is for another screen: one that waited,
+        place.desktop.steps.clear()
+        await stream.send({"type": "take"})
+        await until(lambda frame: frame.get("holder") == "user")
+        late = [("computer_do", {"steps": [{"do": "type", "text": "late"}]})]
+        scroll = {"do": "scroll", "x": 200, "y": 200, "dy": 1}
+        working = asyncio.create_task(turn(late))
+        await until(lambda frame: frame.get("waiting"))
+        await stream.send({"type": "input", "step": stroke})
+        await stream.send({"type": "give_back"})
+        ((text, pictures),) = await working
+        assert "nothing was done, go on from the screen" in text and pictures == 1
+        assert place.desktop.kinds() == ["drag"]
+        ((text, _),) = await turn(late)
+        assert text.startswith("1 step done")
+        # and one that came when they were done, also behind a look of the same answer.
+        # Scrolling alone changes nothing.
+        for step, done in ((stroke, False), (scroll, True)):
+            await stream.send({"type": "take"})
+            await stream.send({"type": "input", "step": step})
+            await until(lambda frame: frame.get("holder") == "user")
+            await stream.send({"type": "give_back"})
+            await until(lambda frame: frame.get("holder") == "creature")
+            _, (text, _) = await turn([("computer_look", {}), *late])
+            assert text.startswith("1 step done") is done
         await stream.aclose()
 
         # The screen changed at the point the model still believes in.
@@ -525,7 +551,9 @@ class TestComputerIntegration:
             text, pictures = creature.agent.llm.results()[-1]
             assert pictures == 1, text
             session = creature.agent.plugins.get_plugin("computer").session()
-            assert len(place.screens) - seen <= 1
+            # the picture for the conversation is taken over a connection of its own
+            left = [screen for screen in place.screens[seen:] if not screen.closed]
+            assert len(left) <= 1
             return place.desktops[place.desk_id(session.desk)]
 
         def session_id(creature) -> str:

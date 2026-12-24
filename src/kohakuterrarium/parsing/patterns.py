@@ -7,6 +7,8 @@ from kohakuterrarium.parsing.format import BRACKET_FORMAT, ToolCallFormat
 
 # Tools with non-generic body parameters need an explicit content target.
 DEFAULT_CONTENT_ARG_MAP: dict[str, str] = {
+    "ask": "text",
+    "ask_user": "question",
     "bash": "command",
     "python": "code",
     "edit": "diff",

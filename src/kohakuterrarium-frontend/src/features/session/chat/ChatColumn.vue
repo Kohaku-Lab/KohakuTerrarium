@@ -6,8 +6,9 @@
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed && !serverSilent" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || (viewport.hasOlderHistory.value && earlierState !== 'gone')" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="earlierState" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
+    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing && viewport.atEnd.value" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed && !serverSilent" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || (viewport.hasOlderHistory.value && earlierState !== 'gone')" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="earlierState" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
     <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
+      <RoomScreens v-if="room.channel.value" @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
       <RoomPill v-if="room.channel.value && (room.pill.value || newBelow)" :has-new="newBelow" @latest="jumpToLatest" />
       <JumpToLatest v-else :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     </Teleport>
@@ -15,7 +16,7 @@
     <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">
       <EdgeFigure v-if="look && figurePx && $slots.above" :key="tabKey" v-bind="figure" @greeted="wake" />
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
-      <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
+      <div :class="$slots.above ? 'px-4 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
           <div v-if="historyError" class="mb-1.5 flex items-center gap-2 kt-text-caption text-coral" role="alert">
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
@@ -24,7 +25,7 @@
           <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
           <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
-          <ChatComposerBar v-else :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
+          <ChatComposerBar v-else v-model:choosing="choosing" :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
       </div>
     </div>
@@ -38,6 +39,7 @@
 <script setup>
 import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, toRef, useSlots, watch } from "vue"
 
+import { creatureNames } from "@/features/session/model/creatureNames"
 import RoomEmpty from "@/features/room/RoomEmpty.vue"
 import RoomComposer from "@/features/room/composer/RoomComposer.vue"
 import RoomActions from "@/features/room/message/RoomActions.vue"
@@ -46,6 +48,7 @@ import { provideRoom } from "@/features/room/model/room"
 import { isMine, messageId } from "@/features/room/model/rows"
 import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
+import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { situationOf } from "@/features/looks/play/situation"
 import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
@@ -54,10 +57,12 @@ import { lookOf } from "@/features/looks/store/catalog"
 import { PHONE_PX, chatPx, looksShown } from "@/features/looks/store/shown"
 import { helpersOf } from "@/features/looks/helpers/animals"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
+import { startsTurn } from "@/features/chat/message/answers"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
-import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
+import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
-import { provideScreenLink } from "@/features/chat/tools/screenLink"
+import RoomScreens from "@/features/room/RoomScreens.vue"
+import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
 import { recoveryLabel } from "@/features/chat/store/recovery"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
@@ -69,7 +74,7 @@ import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
-import { popupOpen } from "@/design/openPopup"
+import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
@@ -78,10 +83,11 @@ import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
+import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
-import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/sessionModel"
+import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
@@ -90,10 +96,12 @@ import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
 import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
+import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
-import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { useDensity } from "@/platform/device/useDensity"
+import { scopeOfStoreId } from "@/platform/scope/useScope"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -138,7 +146,7 @@ const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || 
 provideConversationFiles(ctx, () => tabKey.value)
 const writer = () => fileScope(ctx, tabKey.value).creature
 provideChanges(writer)
-provideScreenLink(() => ctx.openSide("screen", { creature: fileScope(ctx, tabKey.value).creature }))
+provideSessionScreens(ctx, writer)
 
 watch(
   () => [tabKey.value, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],
@@ -152,6 +160,7 @@ const pictures = useGemSymbols({
   count: () => chat.messagesByTab?.[tabKey.value]?.length || 0,
 })
 provideSymbols(pictures)
+useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
@@ -222,7 +231,9 @@ const outage = useOutage(
   () => chat,
   (tab) => openModel(ctx, tab),
 )
-const showProcessing = computed(() => !!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
+// Nothing is known of the work while the server does not answer.
+const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
+const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value))))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   if (outage.line.value) return outage.line.value
@@ -235,6 +246,16 @@ const processingLabel = computed(() => {
   if (streaming.value) return it("chat.processingStreaming")
   if (n) return it("chat.processingWaitingBg", { n })
   return it("chat.processing")
+})
+
+useSpokenChat({
+  scope: () => scopeOfStoreId(chat.$id) || "default",
+  tabKey: () => tabKey.value,
+  name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
+  rows: () => viewport.messages.value || [],
+  working: () => streaming.value,
+  isChannel: () => Boolean(room.channel.value),
+  t: it,
 })
 
 // What is being written for the canvas can be watched there.
@@ -258,7 +279,10 @@ const { asleep, wake } = useSleep(() => workState.value === "idle")
 const situation = computed(() => situationOf(workState.value, asleep.value))
 const figurePx = computed(() => props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value))
 const greetingEl = ref(null)
+// Whether something lies open over the message box.
+const choosing = ref(false)
 const figure = computed(() => ({
+  covered: choosing.value,
   look: look.value,
   situation: situation.value,
   helpers: helpers.value,
@@ -294,9 +318,17 @@ async function loadHistoryDetail(key) {
 }
 
 provide(SENDER_SCOPE_KEY, SenderFiles)
+provide(
+  CREATURE_NAMES_KEY,
+  computed(() => creatureNames(ctx.instance.value)),
+)
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
+
+// The last answer is one only when it is finished.
+const lastTurnAt = computed(() => (viewport.messages.value || []).findLastIndex(startsTurn))
+const isWritten = (index) => !streaming.value || index < lastTurnAt.value
 
 function renderMessage(message, context) {
   if (answeredBelow(message)) return h(WaitsBelow)
@@ -308,7 +340,7 @@ function renderMessage(message, context) {
       isFirst: context.isFirst,
       messageIdx: context.absoluteIndex,
       isLastAssistant: context.isLastAssistant,
-      endsAnswer: context.endsAnswer,
+      endsAnswer: context.endsAnswer && isWritten(context.absoluteIndex),
       tabId: tabKey.value,
     }),
   )
@@ -374,7 +406,10 @@ useDesktopFileDrop(columnEl, {
 })
 
 function onGlobalKeydown(e) {
-  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
+  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) {
+    e.preventDefault()
+    chat.interrupt(tabKey.value)
+  }
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.
@@ -442,7 +477,7 @@ onUnmounted(unlisten)
   }
   .kt-v2-transcript--room :deep(.kt-conversation-list) {
     --slide-most: 0rem;
-    padding-inline: 0.875rem;
+    padding-inline: 1rem;
   }
 }
 </style>

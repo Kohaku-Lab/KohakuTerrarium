@@ -20,17 +20,15 @@ import sys
 
 from kohakuterrarium import Terrarium, TextChunk
 from kohakuterrarium.compose import FlowEnded, StepEvent, step
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 
 
 def make_config(name: str, prompt: str):
     """Build a tool-free creature with one task."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = name
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = prompt
-    return config
+    return AgentConfig(
+        name=name,
+        system_prompt=prompt,
+    )
 
 
 async def main(task: str) -> None:

@@ -1,10 +1,10 @@
 """Creatures of a session in a server whose machine is away."""
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.studio.persistence.listed.reach import left_at
 
 MARK = "–"
 LATER = {
@@ -60,11 +60,7 @@ class Absence:
         return say("{machine} is away", machine=self.machine)
 
     def _left(self) -> str:
-        if not self.since:
-            return ""
-        left = datetime.fromtimestamp(self.since)
-        today = left.date() == datetime.now().date()
-        return f"{left:%H:%M}" if today else f"{left:%m-%d %H:%M}"
+        return left_at(self.since)
 
     def __str__(self) -> str:
         return (

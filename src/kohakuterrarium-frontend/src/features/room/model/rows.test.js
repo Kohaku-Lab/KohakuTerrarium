@@ -12,6 +12,7 @@ import {
   opensTime,
   quoteOf,
   readableOf,
+  saidAt,
   textOf,
 } from "./rows"
 
@@ -21,6 +22,36 @@ const at = (time, extra = {}) => ({
   senderId: "ann_1",
   timestamp: new Date(time).toISOString(),
   ...extra,
+})
+
+describe("where a turn said something", () => {
+  const said = (turnIndex, role, content) => ({
+    id: `${turnIndex}${role}`,
+    turnIndex,
+    role,
+    content,
+  })
+  const rows = [
+    said(1, "user", "Which tea?"),
+    said(1, "assistant", "| tea | grams |\n| --- | --- |\n| **Oolong** | 40 |"),
+    said(2, "user", "Which tea?"),
+    {
+      id: "2b",
+      turnIndex: 2,
+      role: "assistant",
+      parts: [{ type: "text", content: "`Oolong`, 40" }],
+    },
+  ]
+  it.each([
+    [1, "Which tea?", "1user"],
+    [2, "Which tea?", "2user"],
+    [1, "Oolong 40", "1assistant"],
+    [2, "Oolong, 40", "2b"],
+    [2, "what a tool said", "2user"],
+    [9, "Which tea?", undefined],
+  ])("turn %i, %s", (turn, text, id) => {
+    expect(saidAt(rows, { turn, text })?.id).toBe(id)
+  })
 })
 
 describe("who joined and left", () => {

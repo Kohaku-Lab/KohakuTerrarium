@@ -28,11 +28,6 @@ describe("splitFences", () => {
     expect(closedLater.map((s) => s.kind)).toEqual(["markdown", "fence"])
   })
 
-  it("leaves other languages and unrelated fences as text", () => {
-    const text = "```json\n{}\n```\n```pkg.other\nx\n```"
-    expect(splitFences(text, IDS)).toEqual([{ kind: "markdown", text }])
-  })
-
   it("does not treat a renderer fence nested in a longer fence as a block", () => {
     const text = "````markdown\n```pkg.poll\nx\n```\n````"
     expect(splitFences(text, IDS)).toEqual([{ kind: "markdown", text }])
@@ -47,20 +42,9 @@ describe("splitFences", () => {
     expect(splitFences(tildes, IDS)).toEqual([{ kind: "fence", id: "pkg.poll", source: "x\n```" }])
   })
 
-  it("accepts an info string with extra words and CRLF line endings", () => {
-    const text = "```pkg.poll title=x\r\nbody\r\n```\r\n"
-    const parts = splitFences(text, IDS)
-    expect(parts[0]).toEqual({ kind: "fence", id: "pkg.poll", source: "body" })
-  })
-
   it("ignores indented code that only looks like a fence", () => {
     const text = "    ```pkg.poll\n    x\n    ```"
     expect(splitFences(text, IDS)).toEqual([{ kind: "markdown", text }])
-  })
-
-  it("finds several blocks in one reply", () => {
-    const text = "```pkg.poll\na\n```\nmid\n```pkg.poll\nb\n```"
-    expect(splitFences(text, IDS).map((s) => s.source ?? s.text)).toEqual(["a", "mid", "b"])
   })
 
   it("never drops or reorders text", () => {

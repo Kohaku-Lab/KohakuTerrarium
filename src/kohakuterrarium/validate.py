@@ -6,11 +6,12 @@ first failure, allowing scripts and CI to use validation as a gate::
     import kohakuterrarium as kt
 
     kt.validate.config("./scoring-agent")          # config parses + base resolves
-    kt.validate.llm("openai/gpt-5@reasoning=high") # profile + credentials resolve
+    kt.validate.llm("openai/gpt-6.2-sol@high")  # profile + credentials resolve
     report = kt.validate.creature("./scoring-agent")  # full build dry-run
-    await kt.validate.ping("openai/gpt-5")         # one real round-trip
+    kt.validate.package("./scoring-pack")       # a package and all it lists
+    await kt.validate.ping("openai/gpt-6.2-sol")   # one real round-trip
 
-``kt doctor`` is the CLI wrapper over the same functions.
+``kt doctor`` and ``kt validate`` are the CLI wrappers over the same functions.
 """
 
 import asyncio
@@ -23,7 +24,7 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     create_llm_provider,
 )
-from kohakuterrarium.bootstrap.subagents import unavailable_builtin, unused_settings
+from kohakuterrarium.bootstrap.tools import removed_tools
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -31,30 +32,44 @@ from kohakuterrarium.errors import (
     ConfigError,
     ExternalBackendBindingError,
     LLMNotConfiguredError,
+    PackageError,
     UnusableResponseError,
 )
-from kohakuterrarium.core.compact.manager import compact_config
+from kohakuterrarium.core.compact.config import compact_config
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
-from kohakuterrarium.llm.base import BaseLLMProvider
+from kohakuterrarium.llm.base import BaseLLMProvider, ToolSchema
 from kohakuterrarium.llm.profiles.backend_registry import (
     bound_backend,
     ensure_unbound,
     load_creature_class,
 )
+from kohakuterrarium.llm.profiles.backends import check_profiles_readable
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
-    missing_provider,
     profile_to_identifier,
     resolve_controller_llm,
     unresolved_model,
 )
+from kohakuterrarium.package_check import Checked, check as check_package
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
+from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_TRIAL_TOOL = ToolSchema(
+    "note",
+    "Write a line into the notes. Use it when the user asks for a note.",
+    {
+        "type": "object",
+        "properties": {"line": {"type": "string"}},
+        "required": ["line"],
+    },
+)
 
 
 @dataclass
@@ -70,6 +85,21 @@ class ValidationReport:
     tools: list[str] = field(default_factory=list)
     plugins: list[str] = field(default_factory=list)
     subagents: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TeamReport:
+    """Result of a successful :func:`terrarium` dry-run build.
+
+    ``warnings`` names what the recipe and the configs of its members say and KT
+    does not use.
+    """
+
+    name: str
+    config_path: str
+    creatures: list[ValidationReport] = field(default_factory=list)
+    channels: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -104,13 +134,11 @@ def llm(selector: str | None = None) -> str:
     """
     profile = resolve_controller_llm({}, llm=selector)
     if profile is None:
-        named = selector or get_default_model()
-        if missing_provider(named):
+        if named := selector or get_default_model():
             raise unresolved_model(named)
+        check_profiles_readable()
         raise LLMNotConfiguredError(
-            f"No LLM profile resolves for {selector!r}"
-            if selector
-            else f"No model is connected yet — run: {to_run('kt setup')}"
+            f"No model is connected yet — run: {to_run('kt setup')}"
         )
     if bound_backend(profile.backend_type) is not None:
         cls = load_creature_class(profile.backend_type)
@@ -155,6 +183,55 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         output_module=NoneOutput(),
         strict=True,
     )
+    return _report_of(agent)
+
+
+async def terrarium(path: "str | Path", *, llm_binding: Any = None) -> TeamReport:
+    """Build but do not start the team of a recipe, wired as it would run.
+
+    Args:
+        path: Recipe file, its folder, or a package reference.
+        llm_binding: Optional provider, selector, or profile for every member.
+
+    Returns:
+        A :class:`TeamReport` with one :class:`ValidationReport` for each member.
+    """
+    recipe = load_terrarium_config(path)
+    async with Terrarium() as engine:
+        await engine.apply_recipe(
+            recipe, llm=llm_binding, start=False, session=False, io="headless"
+        )
+        members = engine.list_creatures()
+        for member in members:
+            _check_native_tool_support(member.agent.config, llm_binding)
+        return TeamReport(
+            name=recipe.name,
+            config_path=recipe.place,
+            creatures=[_report_of(member.agent) for member in members],
+            channels=[channel.name for channel in recipe.channels],
+            warnings=notes_of_team(members),
+        )
+
+
+def package(path: "str | Path" = ".") -> Checked:
+    """Check a package folder, all it lists, and its creatures and recipes; blocking.
+
+    It need not be installed, and no model is asked. Its code is imported. See
+    :func:`kohakuterrarium.package_check.check` for a check that does not raise.
+
+    Raises:
+        PackageError: names every fault with its file and line.
+    """
+    checked = check_package(path)
+    if checked.faults:
+        told = (f"{one.file}:{one.line}: {one.text}" for one in checked.faults)
+        raise PackageError("\n".join(told))
+    return checked
+
+
+def _report_of(agent: Agent) -> ValidationReport:
+    """What was built for ``agent``; raises for what would fail at its first turn."""
+    cfg = agent.config
     _check_credentials(agent.llm)
     if not isinstance(agent, ExternalCreature):
         with told_with(cfg.config_place):
@@ -169,13 +246,7 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
-        warnings=cfg.notes
-        + [
-            note
-            for item in cfg.subagents
-            for note in (unavailable_builtin(item), *unused_settings(item))
-            if note
-        ],
+        warnings=[*agent.config_notes, *removed_tools(cfg, agent.registry)],
     )
 
 
@@ -200,21 +271,26 @@ def _check_native_tool_support(cfg: AgentConfig, llm_binding: Any) -> None:
     )
 
 
-async def answers(selector: str, *, timeout: float = 20.0) -> str:
+async def answers(selector: str, *, timeout: float = 20.0, tool: bool = False) -> str:
     """Send one short request to ``selector`` and return the first text it says.
 
-    The request carries no tools and is not repeated on failure; the rest of the
-    reply is not awaited.
+    The request is not repeated on failure, and the rest of the reply is not awaited.
+    With ``tool`` it brings one, and a call of it counts as an answer without text.
     """
     provider = create_llm_provider(AgentConfig(name="_kt_answers"), selector)
     if isinstance(provider, BaseLLMProvider):
         provider.stop_retrying()
-    replies = provider.chat([{"role": "user", "content": "Reply with exactly: ok"}])
+    replies = provider.chat(
+        [{"role": "user", "content": "Reply with exactly: ok"}],
+        **({"tools": [_TRIAL_TOOL]} if tool else {}),
+    )
 
     async def first() -> str:
         async for piece in replies:
             if isinstance(piece, str) and piece.strip():
                 return piece
+        if tool and provider.last_tool_calls:
+            return ""
         raise UnusableResponseError("The model returned no text.", reason="empty")
 
     try:

@@ -275,6 +275,29 @@ def test_the_installer_knows_what_starts_at_login_from_the_app(kind):
     assert re.search(removes, f"{kind.PREFIX}0123456789ab")
 
 
+def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():
+    """Under another name the .msi installs into the folder of a removed setup.exe."""
+    conf = _json("tauri.conf.json")
+    maker = conf["identifier"].split(".")[1]
+    place = rf"Software\{maker}\{conf['productName']}"
+    built = (TAURI / "Cargo.toml").read_text(encoding="utf-8").split("[[bin]]")[1]
+    program = re.search(r'name = "([^"]+)"', built).group(1)
+    fragment = TAURI / conf["bundle"]["windows"]["wix"]["fragmentPaths"][0]
+    names = fragment.read_text(encoding="utf-8")
+    assert set(re.findall(r'Key="([^"]+)"', names)) == {place}
+    assert re.findall(r'FileSearch [^>]*Name="([^"]+)"', names) == [f"{program}.exe"]
+    assert f"'{place}'" in (TAURI / "installer.ps1").read_text(encoding="utf-8")
+
+
+def test_the_words_of_the_installer_are_those_of_the_bundler_in_use():
+    """A newer bundler may ask for words that this copy of its file does not have."""
+    windows = _json("tauri.conf.json")["bundle"]["windows"]
+    words = TAURI / windows["nsis"]["customLanguageFiles"]["English"]
+    tools = (ROOT / "src/kohakuterrarium-frontend/package.json").read_text("utf-8")
+    bundler = json.loads(tools)["devDependencies"]["@tauri-apps/cli"]
+    assert f"@tauri-apps/cli {bundler}," in words.read_text(encoding="utf-8")
+
+
 def test_every_package_names_a_manager_the_launcher_knows():
     """A mark the launcher does not read makes it update a package behind its back."""
     marks = [

@@ -25,6 +25,8 @@ export function pinched(from, before, now, clamp = (zoom) => zoom) {
 export function usePinch({ el, getViewport, setViewport, limits, began }) {
   // The two fingers and the viewport they began with; `over` once one of them has left.
   let pinch = null
+  // What the fingers came down on: a finger is told to that alone once it has left the page, as words do while they are written.
+  let touched = []
   const clamp = (zoom) => Math.max(limits.min, Math.min(limits.max, zoom))
 
   function pointsOf(event) {
@@ -40,13 +42,12 @@ export function usePinch({ el, getViewport, setViewport, limits, began }) {
   }
 
   function onStart(event) {
-    if (event.touches.length < 2) {
-      pinch = null
-      return
-    }
+    if (event.touches.length < 2) return letGo()
     take(event)
     if (pinch) return
     pinch = { points: pointsOf(event), viewport: getViewport() }
+    touched = [...event.touches].map((touch) => touch.target).filter((t) => t !== el.value)
+    for (const target of touched) hear(target, "addEventListener", FOLLOWS)
     began()
   }
 
@@ -59,14 +60,24 @@ export function usePinch({ el, getViewport, setViewport, limits, began }) {
   function onEnd(event) {
     if (!pinch) return
     pinch.over = true
-    if (!event.touches.length) pinch = null
+    if (!event.touches.length) letGo()
   }
 
-  const HEARS = { touchstart: onStart, touchmove: onMove, touchend: onEnd, touchcancel: onEnd }
-  const each = (does) => {
-    for (const [name, hear] of Object.entries(HEARS))
-      el.value?.[does](name, hear, { capture: true, passive: false })
+  function letGo() {
+    pinch = null
+    for (const target of touched) hear(target, "removeEventListener", FOLLOWS)
+    touched = []
   }
-  onMounted(() => each("addEventListener"))
-  onBeforeUnmount(() => each("removeEventListener"))
+
+  const FOLLOWS = { touchmove: onMove, touchend: onEnd, touchcancel: onEnd }
+  const HEARS = { touchstart: onStart, ...FOLLOWS }
+  function hear(target, does, events) {
+    for (const [name, heard] of Object.entries(events))
+      target?.[does](name, heard, { capture: true, passive: false })
+  }
+  onMounted(() => hear(el.value, "addEventListener", HEARS))
+  onBeforeUnmount(() => {
+    letGo()
+    hear(el.value, "removeEventListener", HEARS)
+  })
 }

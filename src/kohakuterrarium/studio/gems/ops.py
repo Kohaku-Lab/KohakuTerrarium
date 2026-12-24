@@ -2,15 +2,21 @@
 
 import asyncio
 import base64
+import time
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio.chat.apps import chat_apps
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.host.host import GemHost
-from kohakuterrarium.studio.gems.rhythm.times import parse_wake, zone_of
+from kohakuterrarium.studio.gems.rhythm.times import (
+    parse_wake,
+    zone_of,
+    zone_to_keep,
+)
 from kohakuterrarium.studio.manage.hosts import Hosts, Operation
 
 hosts = Hosts("gems", GemHost)
@@ -46,7 +52,13 @@ async def options(host: GemHost) -> dict[str, Any]:
 
 
 @hosts.op("create")
-async def create(host: GemHost, *, values: dict[str, Any]) -> dict[str, Any]:
+async def create(
+    host: GemHost, *, values: dict[str, Any], zone: str = ""
+) -> dict[str, Any]:
+    """A new Gems; its day follows ``zone`` unless its settings name another."""
+    if kept := zone_to_keep(zone, time.time()):
+        settings = {"timezone": kept, **(values.get("settings") or {})}
+        values = {**values, "settings": settings}
     return view.whole(await host.create(values))
 
 
@@ -93,6 +105,19 @@ async def wake(gem: LivingGem) -> dict[str, Any]:
 async def rest(gem: LivingGem, *, until: float | None, end: bool) -> dict[str, Any]:
     await gem.rest(until, end=end)
     return view.row(gem)
+
+
+@_gem_op("user_answers")
+async def user_answers(
+    gem: LivingGem, *, question: str, action: str, values: dict[str, Any]
+) -> dict[str, str]:
+    """The answer of the user to a question of the Gem, as pressed in its session."""
+    creature = gem.session.creature
+    if question not in {one["id"] for one in view.questions(gem)}:
+        raise ConflictError("This has been answered or replaced already.")
+    reply = UIReply(question, action, values, timestamp=time.time())
+    _taken, status = creature.agent.output_router.submit_reply_with_status(reply)
+    return {"status": status}
 
 
 @_gem_op("diary")

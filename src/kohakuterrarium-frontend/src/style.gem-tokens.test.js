@@ -83,7 +83,7 @@ describe("gem colour variables", () => {
   })
 
   it("declares no stone-scale or custom rgb colour in shared chat css", () => {
-    // Production image-border fallbacks pinned by mediaImageParity.test.js.
+    // Production image-border fallbacks.
     const pinned = new Set(["rgb(231 223 211 / 1)", "rgb(89 75 61 / 1)"])
     for (const file of SHARED_CSS) {
       const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")

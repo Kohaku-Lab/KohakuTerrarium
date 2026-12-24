@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from types import SimpleNamespace
 
 import pytest
 from kohakutui import App
@@ -10,6 +11,7 @@ from kohakutui.ui import Composer
 import kohakuterrarium.builtins.ktui.interactions as mod
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.pending import REPORTS_DRAFT
+from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from tests.helpers.waiting import wait_until
 
@@ -51,8 +53,16 @@ class _Shell:
         self.composer.focus()
         self.interactions = Interactions(self)
 
-    async def dialog(self, spec, on_open=None):
-        return await self.app.run_dialog_async(spec, on_open=on_open)
+    async def dialog(self, spec, on_open=None, unseen=0.0):
+        self.dialogs += 1
+        try:
+            return await self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
+        finally:
+            self.dialogs -= 1
+
+    dialogs = 0
+    # of the input
+    composing = SimpleNamespace(has_draft=False)
 
     def refresh(self) -> None:
         pass
@@ -77,6 +87,7 @@ class _Shell:
 @pytest.fixture
 async def shell(monkeypatch):
     monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.0)
+    monkeypatch.setattr(mod, "FOLLOWS_SECONDS", 0.0)
     app = App(backend="test", size=(90, 30), interrupt="event")
     app.start()
     yield _Shell(app)
@@ -126,6 +137,49 @@ async def test_the_notice_says_how_to_answer_in_the_language(shell, monkeypatch)
     await wait_until(lambda: hint in _screen(shell), what="the notice")
     shell.interactions.open_current()
     await wait_until(lambda: "unten antworten" in _screen(shell), what="the opened one")
+
+
+async def test_with_a_message_begun_the_next_one_is_only_announced(shell):
+    shell.composing = SimpleNamespace(has_draft=True)
+    first, second = _ask(shell, "a"), _ask(shell, "b")
+    shell.interactions.open_current()
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
+    shell.app.inject({"key": "enter"})
+    await wait_until(lambda: first.replies, what="the reply")
+    await wait_until(lambda: "│ > " in _screen(shell), what="the input box back")
+    assert shell.interactions.current.id == "b" and second.replies == []
+
+
+async def test_what_a_creature_goes_on_without_never_opens_by_itself(
+    shell, monkeypatch
+):
+    """Neither as the next one in the list nor as one that comes soon after an answer."""
+    monkeypatch.setattr(mod, "FOLLOWS_SECONDS", 600)
+    interactions, router = shell.interactions, _Router()
+
+    def handed_in(number: int) -> None:
+        asked = {"question_id": f"q_{number}", "title": f"Lamp {number}?"}
+        event = OutputEvent(
+            type="ask_text", interactive=True, id=f"q_{number}-1", payload=asked
+        )
+        interactions.add(event, router, shell.view)
+
+    handed_in(1)
+    _ask(shell, "a", router)
+    interactions.open_current()
+    await wait_until(
+        lambda: "Allow a?" in _screen(shell) and shell.dialogs, what="the dialog"
+    )
+    assert "of 2" not in _screen(shell)
+    shell.app.inject({"key": "enter"})
+    await wait_until(lambda: router.replies and not shell.dialogs, what="answered")
+    handed_in(2)
+    await asyncio.sleep(0.05)
+    assert shell.dialogs == 0 and interactions.count == 2
+    # One that is waited for still does.
+    _ask(shell, "b", router)
+    await wait_until(lambda: shell.dialogs == 1, what="opened by itself")
+    interactions.close()
 
 
 async def test_an_open_one_answered_elsewhere_gives_the_keys_back(shell):
@@ -198,6 +252,35 @@ async def test_f2_right_after_the_item_changed_is_not_taken_for_it(shell, monkey
     await asyncio.sleep(0.25)
     shell.interactions.open_current()
     assert shell.interactions._open is not None
+
+
+async def test_what_follows_can_be_answered(shell):
+    """Not one whose machine is away; from the Work page it is shown there."""
+    routers = [_ask(shell, name) for name in "abc"]
+    routers[1].away_at = "desk"
+    shell.reading = "ask:a"
+    shell.interactions.open_current()
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
+    shell.app.inject({"key": "enter"})
+    third = "Allow c?  (probe) · 3 of 3"
+    await wait_until(lambda: third in _screen(shell), what="the third")
+    assert shell.chosen == "ask:c" and routers[2].replies == []
+
+
+async def test_one_settled_by_the_answer_before_it_makes_way_for_the_next(shell):
+    routers = [_ask(shell, name) for name in "abc"]
+    shell.interactions.open_current()
+    await wait_until(lambda: "› ✗  Deny" in _screen(shell), what="the dialog")
+    shell.app.inject({"key": "enter"})
+    second, third = "Allow b?  (probe) · 2 of 3", "Allow c?  (probe) · 2 of 2"
+    await wait_until(lambda: second in _screen(shell), what="the second")
+    shell.interactions.answered("b", "allow", {LET_THROUGH: True})
+    await wait_until(lambda: third in _screen(shell), what="the third")
+    # one that is settled from elsewhere gives the keys back
+    _ask(shell, "d")
+    shell.interactions.supersede("c")
+    await wait_until(lambda: "│ > " in _screen(shell), what="the input box back")
+    assert [len(router.replies) for router in routers] == [1, 0, 0]
 
 
 async def test_a_long_one_says_what_is_hidden_and_shows_all_of_it(shell):

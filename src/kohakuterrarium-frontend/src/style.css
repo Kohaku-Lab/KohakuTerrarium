@@ -125,13 +125,13 @@ html
   font-size: var(--kt-fs-body);
 }
 
-/* The default is 16px; "smaller" is the compact 14px scale. */
+/* Of the size of text set in the browser, 16px in most: "smaller" is the compact scale of 14px. */
 html[data-reading-size="smaller"] {
-  --kt-reading-root-size: 14px;
+  --kt-reading-root-size: 87.5%;
 }
 
 html:not([data-reading-size="smaller"]):not([data-reading-size="larger"]) {
-  --kt-reading-root-size: 16px;
+  --kt-reading-root-size: 100%;
 }
 
 /* On the graph a written size is a size of the drawing, which has a zoom of its own. */
@@ -141,7 +141,7 @@ html:not([data-reading-size="smaller"]):not([data-reading-size="larger"]) {
 }
 
 html[data-reading-size="larger"] {
-  --kt-reading-root-size: 18px;
+  --kt-reading-root-size: 112.5%;
 }
 
 html.dark {
@@ -163,6 +163,10 @@ html.dark {
 /* A field with a border width draws it flat, not as the browser's inset frame. */
 :where(input, textarea, select) {
   border-style: solid;
+}
+/* A field is written in the font of the page, unless a class gives it one. */
+:where(input, textarea, select) {
+  font-family: inherit;
 }
 /* The browser's own check boxes and sliders are iolite, and follow the dark page. */
 :where(input) {
@@ -188,9 +192,16 @@ button {
   -webkit-appearance: none;
 }
 
+/* A cut name keeps its beginning, also one that is written from right to left. */
+.truncate:not([dir]),
+[class*="line-clamp-"]:not([dir]) {
+  unicode-bidi: plaintext;
+}
+
 html {
+  text-align: left;
   font-family: var(--font-sans);
-  font-size: var(--kt-reading-root-size, 16px);
+  font-size: var(--kt-reading-root-size, 100%);
   line-height: 1.6;
   color: var(--color-text);
   background: var(--color-bg);
@@ -220,6 +231,12 @@ html {
      enabled via the viewport meta.  This stops a fast double-tap on
      buttons from accidentally zooming the whole viewport. */
   touch-action: manipulation;
+}
+/* A browser that puts its bar away leaves the page more height. */
+@media (pointer: coarse) {
+  html {
+    height: 100dvh;
+  }
 }
 
 body {
@@ -381,13 +398,17 @@ body {
       [class*="i-carbon-"],
       .kt-tap-around,
       .kt-choice,
-      .kt-choice > *
+      .kt-choice > *,
+      .kt-graph-port
     ) {
     min-width: 44px;
     min-height: 44px;
   }
   .kt-tap :is(.kt-chat-composer__shell.is-stacked, .kt-chat-composer__toolbar) {
     column-gap: 0;
+  }
+  .kt-tap .kt-chat-composer__primary.is-stop + .kt-chat-composer__primary {
+    margin-left: 8px;
   }
   .kt-tap .el-input {
     --el-input-height: 44px;
@@ -567,6 +588,24 @@ body {
       border-radius: 0 var(--el-border-radius-base) var(--el-border-radius-base) 0;
     }
   }
+  /* A dialog stands above the keyboard. */
+  .el-overlay-dialog,
+  .el-overlay-message-box {
+    bottom: var(--kt-keyboard, 0px);
+  }
+  /* One that asks for words opens where its field stays in view: a browser that has to
+     bring the field up moves the whole page. */
+  .el-message-box:has(.el-message-box__input:not([style*="none"])) {
+    margin-top: 2.5rem;
+    vertical-align: top;
+  }
+  .el-message-box__btns .el-button {
+    min-width: 72px;
+    min-height: 44px;
+  }
+  .el-message-box__input .el-input {
+    --el-input-height: 44px;
+  }
   .el-select-dropdown__item {
     height: auto;
     padding-block: 5px;
@@ -598,6 +637,21 @@ body {
     min-height: 44px;
     align-content: center;
   }
+}
+
+/* One look for every native list box: Safari paints a gloss and an arrow of its own. */
+select:not([multiple], [size], .appearance-none) {
+  appearance: none;
+  background-image: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"%3E%3Cpath fill="%238a8178" d="M16 22 6 12l1.4-1.4 8.6 8.6 8.6-8.6L26 12z"/%3E%3C/svg%3E');
+  background-repeat: no-repeat;
+  background-position: right 0.4rem center;
+  background-size: 0.9em;
+  padding-right: 1.75rem !important;
+}
+
+/* No sheet to save a picture that is part of KT's look, when a finger rests on it. */
+[data-kt-decor] {
+  -webkit-touch-callout: none;
 }
 
 /* Safari on iPhone and iPad zooms into a field with smaller text. */
@@ -899,6 +953,22 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 .el-checkbox {
   --el-checkbox-input-border: 1px solid var(--kg-mark-off);
 }
+/* A button that is itself an icon shows the keyboard's focus as the icon cut out
+ * of a filled square: a ring around it would be masked away. */
+:is(button, a, [role="button"])[class*="i-carbon-"]:focus-visible {
+  color: var(--kg-ink-iolite);
+  mask-image: var(--un-icon), linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  outline: none;
+}
+input[type="search"]::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+.el-dialog__title,
+.el-drawer__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .el-radio {
   --el-radio-input-border: 1px solid var(--kg-mark-off);
 }
@@ -911,6 +981,7 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 }
 input:placeholder-shown {
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 
 /* Element Plus specific component overrides */
@@ -1027,4 +1098,40 @@ button.i-carbon-renew:active:enabled {
 html.kt-tab-dragging,
 html.kt-tab-dragging * {
   cursor: grabbing !important;
+}
+
+/* The ground of a picture, seen through where the picture is transparent. */
+.kt-see-through {
+  background: repeating-conic-gradient(#b3aea6 0 25%, #c3beb6 0 50%) 0 0 / 16px 16px;
+}
+
+/* A whole panel or page that got the focus shows no ring; the control in it that gets it next does. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.el-dialog__headerbtn:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: -8px;
+}
+
+/* The way past the rail and the tabs, there while it has the focus. */
+.kt-skip {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--kg-mark-iolite);
+  border-radius: 0.5rem;
+  background: var(--v2-card, var(--kt-color-warm-50));
+  color: var(--kt-color-warm-800);
+}
+html.dark .kt-skip {
+  background: var(--kt-color-warm-900);
+  color: var(--kt-color-warm-100);
+}
+.kt-skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
 }

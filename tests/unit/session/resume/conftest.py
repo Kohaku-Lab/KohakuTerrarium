@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.core.agent.workspace import WorkspaceController
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.scratchpad import Scratchpad
@@ -34,6 +35,7 @@ class BareCreature:
         self.compact_manager = compact or _Named(config=CompactConfig())
         self.native_tool_options = None
         self.tool_options = None
+        self.workspace = WorkspaceController(self)
 
     def refresh_system_prompt(self):
         pass

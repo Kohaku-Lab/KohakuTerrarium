@@ -8,12 +8,15 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.launcher import paths, sidecar
 from kohakuterrarium.launcher.bootloader import PrepareResult
 from tests.unit.launcher.conftest import release_members, write_archive
+
+SOURCE = Path(sidecar.__file__).resolve().parents[2]
 
 SERVER = """
 import json, os
@@ -54,7 +57,8 @@ def test_the_first_start_installs_reports_progress_and_serves_from_the_release(
     bootstrap = tmp_path / "bootstrap"
     bootstrap.mkdir()
     (bootstrap / "kt_release_dependency.py").write_text("VALUE = 'bootstrap'\n")
-    monkeypatch.setenv("PYTHONPATH", str(bootstrap))
+    before = [str(bootstrap), str(SOURCE)]
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(before))
     deps = paths.scheme_site_dirs(paths.package_deps_prefix())
     deps[0].mkdir(parents=True)
     (deps[0] / "kt_package_dep.py").write_text("VALUE = 'package'\n")
@@ -70,13 +74,16 @@ def test_the_first_start_installs_reports_progress_and_serves_from_the_release(
     progress = [json.loads(line) for line in result.stdout.splitlines()]
     assert all({"phase", "percent", "message"} == set(line) for line in progress)
     assert progress[-1]["phase"] == "Starting"
+    percents = [line["percent"] for line in progress]
+    assert percents == sorted(percents) and percents[-1] < 100
+    assert sum(line["phase"] == "extract" for line in progress) > 3
     site = paths.version_dir("9.9.9") / "site-packages"
     served = json.loads(state.read_text(encoding="utf-8"))
     assert served.pop("module_file").startswith(str(site))
     assert served == {
         "port": 8123,
         "parent_pid": 77,
-        "pythonpath": [str(site), *map(str, deps), str(bootstrap)],
+        "pythonpath": [str(site), *map(str, deps), *before],
         "launcher_exec": "1",
         "dependencies": ["release", "package"],
     }
@@ -85,12 +92,12 @@ def test_the_first_start_installs_reports_progress_and_serves_from_the_release(
 def test_a_runtime_that_cannot_be_prepared_is_told_in_the_state_file(
     monkeypatch, tmp_path
 ):
-    failed = PrepareResult(exit_code=5, error="offline")
+    failed = PrepareResult(exit_code=5, said="No network.", error="offline")
     monkeypatch.setattr(sidecar, "prepare", lambda *_a, **_k: failed)
     state = tmp_path / "state.json"
     assert sidecar.main(["--state-path", str(state)]) == 5
     told = json.loads(state.read_text(encoding="utf-8"))
-    assert told == {"status": "error", "error": "offline"}
+    assert told == {"status": "error", "error": "No network.\n\noffline"}
 
 
 @pytest.mark.parametrize("inherited", ["", "boot"])

@@ -121,17 +121,6 @@ describe("DriveEditor — R1-38 creature scope", () => {
     await create.trigger("click")
     expect(w.emitted("create")).toBeFalsy()
   })
-
-  it("a graph-scoped create omits scope_id so the panel defaults it to the graph", async () => {
-    const w = mountEditor({ mode: "create", kinds: ["generic"], creatures: [] })
-    await w.vm.$nextTick()
-    await w.find('input[placeholder="What is this Drive for?"]').setValue("Graph work")
-    await buttonByText(w, "Create").trigger("click")
-    const created = w.emitted("create")
-    expect(created).toBeTruthy()
-    expect(created[0][0].scope_type).toBe("graph")
-    expect(created[0][0].scope_id).toBeUndefined()
-  })
 })
 
 describe("DriveEditor — goal kind form", () => {

@@ -69,6 +69,26 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it("waits behind a dialog, and goes on when that is answered", async () => {
+  put('<button data-control="history.delete" id="delete">Delete</button>')
+  const row = put('<button data-control="history.more:two" id="two">More</button>')
+  const steps = [
+    { control: "history.delete", text: "Delete one" },
+    { control: "history.more:two", text: "Now the other" },
+  ]
+  expect(point(steps)).toBe(true)
+  await nextTick()
+  await show()
+  const dialog = put('<div role="dialog" aria-modal="true"><button id="yes">Yes</button></div>')
+  await click("#delete")
+  expect([step.value.text, shown("point-note")]).toEqual(["Now the other", false])
+  await click("#yes")
+  dialog.remove()
+  await show()
+  expect([step.value?.text, shown("point-note")]).toEqual(["Now the other", true])
+  row.remove()
+})
+
 it("leads through a setup that waits for the server, where the user already is", async () => {
   put('<button data-control="setup.way:address">Address</button>', false)
   put(

@@ -5,9 +5,10 @@ from typing import Any, ClassVar
 
 from kohakuterrarium.builtins.tools.media.image_inputs import (
     ImageInputError,
-    file_data_url,
-    file_digest,
+    file_picture,
     inline_url,
+    is_pearl,
+    pearl_picture,
     recent_image_references,
 )
 from kohakuterrarium.builtins.tools.network import policy_of, refusal
@@ -21,25 +22,32 @@ from kohakuterrarium.llm.codex.image.client import (
     CodexImageClient,
     CodexImageError,
 )
+from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
+from kohakuterrarium.llm.profiles.types import model_identity_for
+from kohakuterrarium.llm.recovery.service import service_refusal, told_of
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
+    ExecutionMode,
     ToolContext,
     ToolResult,
     resolve_tool_path,
 )
-from kohakuterrarium.session.pearls.generated import MADE_OF, content_digest
+from kohakuterrarium.session.pearls.generated import MADE_OF, Made, content_digest
 from kohakuterrarium.utils.limits import is_open
+from kohakuterrarium.utils.refusal import Refusal
 
 _GUIDANCE = (
-    "For a new image call image_gen with only prompt. To edit, list the target "
-    "files in referenced_image_paths; use num_last_images_to_include only for "
-    "conversation images that have no file. If you have not seen a local image yet, "
-    "read it first. Each image takes a minute or more: generate directly, without "
+    "For a new image call image_gen with prompt and a short title. To change an image "
+    "you made, pass its id as pearl and say only what changes: that is its next "
+    "version. Other images, such as a logo or a style to keep to, go into "
+    "referenced_image_paths; use num_last_images_to_include only for conversation "
+    "images without id or file. If you have not seen a local image yet, read it "
+    "first. Each image takes a minute or more: generate directly, without "
     "asking to confirm. Always edit images with image_gen, never with python or bash."
 )
 _NO_IMAGE_HINT = (
-    "To create a new image, call image_gen again with only prompt (omit "
-    "num_last_images_to_include); to edit a file, pass referenced_image_paths."
+    "To create a new image, call image_gen again without "
+    "num_last_images_to_include; to edit a file, pass referenced_image_paths."
 )
 
 
@@ -47,6 +55,7 @@ _NO_IMAGE_HINT = (
 class ImageGenTool(BaseTool):
     """Text-to-image and image editing with the model Codex uses."""
 
+    execution_mode = ExecutionMode.BACKGROUND
     needs_context = True
     network_access = True
     path_arguments: ClassVar[dict[str, str]] = {"referenced_image_paths": "read"}
@@ -96,6 +105,17 @@ class ImageGenTool(BaseTool):
                 "type": "string",
                 "description": "Image instructions: a scene to create, or the changes to make",
             },
+            "title": {
+                "type": "string",
+                "description": "A new image's short name, also of its file: 'Cart icon'",
+            },
+            "pearl": {
+                "type": "string",
+                "description": (
+                    "The image to change, by the id its result gave (i_...; "
+                    "i_...@1 from version 1)"
+                ),
+            },
             "transparent_background": {
                 "type": "boolean",
                 "description": "Transparent background, for cutouts and stickers (default false)",
@@ -104,15 +124,15 @@ class ImageGenTool(BaseTool):
                 "type": "array",
                 "items": {"type": "string"},
                 "maxItems": MAX_EDIT_IMAGES,
-                "description": "Edit only: local images to edit. Omit for a new image",
+                "description": "Images to work from: files or ids (i_..., i_...@1)",
             },
             "num_last_images_to_include": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": MAX_EDIT_IMAGES,
                 "description": (
-                    "Edit only: how many recent conversation images to edit, "
-                    "newest first. Omit for a new image"
+                    "How many recent conversation images to work from, newest "
+                    "first. Omit for a new image"
                 ),
             },
         }
@@ -159,12 +179,9 @@ class ImageGenTool(BaseTool):
                 parts = await client.edit(prompt, images, **options)
             else:
                 parts = await client.generate(prompt, **options)
-        except (
-            ImageInputError,
-            ValueError,
-            CodexImageError,
-            LLMNotConfiguredError,
-        ) as exc:
+        except (CodexImageError, LLMNotConfiguredError) as exc:
+            return ToolResult(error=told_of(_refusal_of(exc, context), exc))
+        except (ImageInputError, ValueError) as exc:
             return ToolResult(error=str(exc))
         return ToolResult(
             output=parts,
@@ -172,7 +189,12 @@ class ImageGenTool(BaseTool):
                 "image_count": len(parts),
                 "edited_images": len(images),
                 "_image_artifact_subdir": "generated_images",
-                MADE_OF: {"title": prompt, "sources": sources},
+                MADE_OF: Made(
+                    prompt,
+                    title=str(args.get("title") or ""),
+                    sources=tuple(sources),
+                    pearl=str(args.get("pearl") or "").strip().partition("@")[0],
+                ),
             },
         )
 
@@ -180,44 +202,61 @@ class ImageGenTool(BaseTool):
         self, args: dict[str, Any], context: ToolContext | None
     ) -> tuple[list[str], list[str]]:
         """The images to edit as inline URLs, and the content hash of each."""
+        pearl = str(args.get("pearl") or "").strip()
         paths = args.get("referenced_image_paths") or []
         last = args.get("num_last_images_to_include")
-        if paths and last is not None:
-            raise ImageInputError(
-                "provide only one of referenced_image_paths or num_last_images_to_include"
-            )
-        if paths:
-            if len(paths) > MAX_EDIT_IMAGES:
-                raise ImageInputError(
-                    f"referenced_image_paths takes at most {MAX_EDIT_IMAGES} paths"
-                )
-            resolved = [resolve_tool_path(str(path), context) for path in paths]
-            for path in resolved:
-                if not is_open(path):
-                    raise ImageInputError(f"{path} is outside the folders you may use")
-            images = [await asyncio.to_thread(file_data_url, p) for p in resolved]
-            return images, [await asyncio.to_thread(file_digest, p) for p in resolved]
-        if last is not None:
-            if isinstance(last, bool) or not isinstance(last, int):
-                raise ImageInputError(
-                    "num_last_images_to_include must be a whole number"
-                )
-            if not 1 <= last <= MAX_EDIT_IMAGES:
-                raise ImageInputError(
-                    f"num_last_images_to_include must be from 1 to {MAX_EDIT_IMAGES}"
-                )
-            conversation = getattr(
-                getattr(getattr(context, "agent", None), "controller", None),
-                "conversation",
-                None,
-            )
-            if conversation is None:
-                raise ImageInputError("the conversation is not available to this tool")
-            urls = recent_image_references(
-                conversation.get_messages(), last, none_hint=_NO_IMAGE_HINT
-            )
-            return [inline_url(u) for u in urls], [content_digest(u) for u in urls]
-        return [], []
+        paths = list(dict.fromkeys(str(path) for path in paths))
+        if len(paths) > MAX_EDIT_IMAGES:
+            raise ImageInputError(f"an edit takes at most {MAX_EDIT_IMAGES} images")
+        found: list[tuple[str, str]] = []
+        if pearl:
+            found.append(await pearl_picture(pearl, context))
+        for path in paths:
+            if is_pearl(path):
+                found.append(await pearl_picture(path, context))
+                continue
+            file = resolve_tool_path(path, context)
+            if not is_open(file):
+                raise ImageInputError(f"{file} is outside the folders you may use")
+            found.append(await asyncio.to_thread(file_picture, file))
+        # Some models send every argument, the unused ones as nothing.
+        if last not in (None, 0):
+            found += _recent(last, context)
+        # The same picture may be named in two ways.
+        images = {digest or url: (url, digest) for url, digest in found}
+        if len(images) > MAX_EDIT_IMAGES:
+            raise ImageInputError(f"an edit takes at most {MAX_EDIT_IMAGES} images")
+        return [u for u, _ in images.values()], [d for _, d in images.values() if d]
+
+
+def _recent(last: Any, context: ToolContext | None) -> list[tuple[str, str]]:
+    """The ``last`` images of the conversation and the content hash of each."""
+    if isinstance(last, bool) or not isinstance(last, int):
+        raise ImageInputError("num_last_images_to_include must be a whole number")
+    if not 1 <= last <= MAX_EDIT_IMAGES:
+        raise ImageInputError(
+            f"num_last_images_to_include must be from 1 to {MAX_EDIT_IMAGES}"
+        )
+    controller = getattr(getattr(context, "agent", None), "controller", None)
+    conversation = getattr(controller, "conversation", None)
+    if conversation is None:
+        raise ImageInputError("the conversation is not available to this tool")
+    urls = recent_image_references(
+        conversation.get_messages(), last, none_hint=_NO_IMAGE_HINT
+    )
+    return [(inline_url(url), content_digest(url)) for url in urls]
+
+
+def _refusal_of(exc: Exception, context: ToolContext | None) -> Refusal | None:
+    """Who refused the image: the agent's own Codex backend, else ChatGPT."""
+    llm = getattr(getattr(context, "agent", None), "llm", None)
+    _, api_key = getattr(llm, "image_endpoint", None) or (None, None)
+    if not api_key:
+        return service_refusal(exc, info("codex").name, "codex", signed_in=True)
+    provider = model_identity_for(llm).provider or "codex"
+    return service_refusal(
+        exc, info(provider).name, provider, own=provider not in PROVIDERS
+    )
 
 
 def _client_for(context: ToolContext | None) -> CodexImageClient:

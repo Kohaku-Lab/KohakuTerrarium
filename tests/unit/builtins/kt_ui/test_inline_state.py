@@ -143,7 +143,7 @@ async def test_a_block_beside_a_broken_one_and_in_parts_of_a_message(session):
     session.reply([{"type": "text", "text": REPLY + broken}], turn=3)
     assert session.states.submit(3, 1, FIRST, {"people": 2}) == "accepted"
     broken_id = f"{block_hash(broken)}.0"
-    assert session.states.submit(3, 1, broken_id, {"x": 1}) == "unknown"
+    assert session.states.submit(3, 1, broken_id, {"x": 1}) == "dropped"
 
 
 async def test_the_last_recorded_state_comes_back(session):

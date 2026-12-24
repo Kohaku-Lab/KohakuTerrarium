@@ -19,6 +19,8 @@ export function tabTitle(tab, t) {
       return t("lab.history.title")
     case "pearls":
       return t("pearl.list.title")
+    case "waiting":
+      return t("question.list")
     case "pearl":
       return tab.name || t("pearl.name")
     case "studio-editor":

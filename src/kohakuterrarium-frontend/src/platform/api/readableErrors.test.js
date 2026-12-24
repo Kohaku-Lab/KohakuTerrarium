@@ -1,7 +1,9 @@
 import axios, { AxiosError } from "axios"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, expect, it } from "vitest"
 
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
+import { useLocaleStore } from "@/platform/i18n/locale"
 
 afterEach(() => document.documentElement.removeAttribute("lang"))
 
@@ -30,6 +32,15 @@ it("says in the page's language that nothing answered", async () => {
   document.documentElement.lang = "zh-TW"
   expect((await failure(undefined, "ERR_NETWORK")).message).toBe("連不到伺服器。")
   expect((await failure(undefined, "ECONNABORTED")).message).toBe("伺服器太久沒有回應。")
+})
+
+it("says a reason in the page's language and keeps its code", async () => {
+  setActivePinia(createPinia())
+  useLocaleStore().setLocale("ja")
+  const detail = { code: "invalid_config", message: "not valid YAML" }
+  const error = await failure({ status: 400, data: { detail, said: { ja: "YAML では" } } })
+  expect(error.message).toBe("YAML では")
+  expect(error.response.data.detail.code).toBe("invalid_config")
 })
 
 it("leaves a cancelled request as it is", async () => {

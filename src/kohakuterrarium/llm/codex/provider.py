@@ -27,7 +27,13 @@ from kohakuterrarium.llm.base import (
 )
 from kohakuterrarium.llm.cache_lifetime import openai_lifetime
 from kohakuterrarium.llm.client_slot import import_sdk, sdk_imported
-from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
+from kohakuterrarium.llm.codex.auth import (
+    CodexTokens,
+    LoginExpiredError,
+    LoginServiceError,
+    refresh_tokens,
+    renewal_fault,
+)
 from kohakuterrarium.llm.codex.effort import wire_effort
 from kohakuterrarium.llm.codex.format import (
     extract_instructions,
@@ -46,10 +52,12 @@ from kohakuterrarium.llm.codex.rate_limits import (
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
 from kohakuterrarium.llm.profiles.login_consent import unread_hint
+from kohakuterrarium.llm.responses.messages import host_takes_phases
 from kohakuterrarium.llm.responses.models import model_caches_only_input
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
+from kohakuterrarium.llm.responses.sealed import INCLUDE_SEALED, refuses_sealed
 from kohakuterrarium.llm.recovery.errors import (
     ErrorClass,
     RetryPolicy,
@@ -92,7 +100,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
     def __init__(
         self,
-        model: str = "gpt-6-sol",
+        model: str = "gpt-6.2-sol",
         *,
         reasoning_effort: str = "medium",
         service_tier: str | None = None,
@@ -139,6 +147,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         self._last_assistant_extra_fields: dict[str, Any] = {}
         self._reasoning = ResponsesReasoningCollector()
         self._outcome = ResponsesOutcome()
+        self.sealed_refused = False
         self.prompt_cache_key: str | None = None
 
     @property
@@ -164,7 +173,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
         Raises:
             LLMNotConfiguredError: Nobody is signed in, or the sign-in ran out
-                and could not be renewed. Only an explicit login signs in.
+                and is refused. Only an explicit login signs in.
+            LoginServiceError: The server that renews it does not answer.
         """
         if self._api_key:
             self._rebuild_client()
@@ -179,10 +189,9 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             except Exception as e:
                 logger.warning("Token refresh failed", error=str(e))
                 self._tokens = None
-                raise LLMNotConfiguredError(
-                    f"The Codex sign-in has expired and could not be renewed ({e}). "
-                    f"{_sign_in_hint()}"
-                ) from e
+                if isinstance(e, LLMNotConfiguredError):
+                    raise
+                raise renewal_fault(e) from e
 
         self._rebuild_client()
 
@@ -249,10 +258,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             else:
                 try:
                     self._tokens = await refresh_tokens(self._tokens)
-                except Exception:
+                except Exception as exc:
                     reloaded = CodexTokens.load()
                     if reloaded is None or reloaded.is_expired():
-                        raise
+                        if isinstance(exc, LLMNotConfiguredError):
+                            raise
+                        raise renewal_fault(exc) from exc
                     self._tokens = reloaded
             await self._reset_ws_session()
             self._rebuild_client()
@@ -281,6 +292,9 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                     logger.warning("Token refresh failed", error=str(exc))
                     recovered = CodexTokens.load()
                     if recovered is None or recovered.access_token == previous_access:
+                        fault = renewal_fault(exc)
+                        if isinstance(fault, (LoginServiceError, LoginExpiredError)):
+                            raise fault from exc
                         return False
                     self._tokens = recovered
             if self._tokens.access_token == previous_access:
@@ -319,6 +333,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         )
         clone._tokens = self._tokens
         clone._request_image_limit = self._request_image_limit
+        clone.sealed_refused = self.sealed_refused
         self.share_request_ceiling(clone)
         clone.extra_body = dict(self.extra_body)
         clone._token_lock = self._token_lock
@@ -376,6 +391,16 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                         raise
                     if declined := declined_by_error(exc, self.model):
                         raise declined from exc
+                    if not (emitted or self.sealed_refused) and refuses_sealed(exc):
+                        self.sealed_refused = True
+                        logger.warning(
+                            "Reasoning of earlier answers refused; going on without it",
+                            error=str(exc),
+                        )
+                        recovery = fresh_recovery(recovery, self._retry_policy)
+                        if recovery is not None:
+                            kwargs["_ws_recovery"] = recovery
+                        continue
                     refused = isinstance(exc, ResponseStreamError)
                     if refused and not exc.context_overflow:
                         raise
@@ -477,12 +502,21 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
         requested = await asyncio.to_thread(global_image_count)
         image_limit = min(requested, self._request_image_limit or requested)
-        echo_options = dict(model=self.model, extra_body=deepcopy(self.extra_body))
+        phases = not self._api_key or host_takes_phases(self._base_url)
+        sealed = phases and not self.sealed_refused
+        echo_options = dict(
+            model=self.model,
+            extra_body=deepcopy(self.extra_body),
+            phases=phases,
+            sealed=sealed,
+        )
         api_input = await asyncio.to_thread(
             to_responses_input,
             limit_codex_images(input_messages, image_limit),
             model=self.model,
             replay_reasoning=self.extra_body.get("responses_reasoning_replay"),
+            phases=phases,
+            sealed=sealed,
         )
         api_input = (await self._fit_request({"input": api_input}, "codex"))["input"]
 
@@ -671,7 +705,11 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     def _wire_extra_body(self) -> dict[str, Any]:
         """Return extra_body wire fields (framework knobs and reasoning removed)."""
         knobs = ws_options.FRAMEWORK_KNOBS | {"reasoning"}
-        return {k: v for k, v in self.extra_body.items() if k not in knobs}
+        wire = {k: v for k, v in self.extra_body.items() if k not in knobs}
+        if not self._api_key:
+            include = list(wire.get("include") or [])
+            wire["include"] = list(dict.fromkeys([*include, INCLUDE_SEALED]))
+        return wire
 
     def _process_stream_event(
         self,

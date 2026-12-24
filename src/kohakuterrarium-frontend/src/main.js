@@ -23,6 +23,7 @@ import { tabKindRegistry } from "@/features/shell/tabs/store/tabKindRegistry"
 import { useThemeStore } from "@/platform/theme/theme"
 import { registerViewWidgetRenderer } from "@/features/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
+import { registerSetupSection } from "@/features/setup/section"
 import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { takePlace } from "@/features/shell/places/places"
 import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
@@ -41,6 +42,12 @@ import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
+import { installLayers } from "@/platform/keyboard/focus/layers"
+import { installRegions } from "@/platform/keyboard/focus/regions"
+import { installInputMethodGuard } from "@/platform/keyboard/inputMethod"
+import { installArrowKeys } from "@/platform/keyboard/keys/arrowKeys"
+import { installOnePress } from "@/platform/keyboard/keys/onePress"
+import { installPlainFields } from "@/platform/keyboard/plainFields"
 import { popoutScopeFromSearch } from "@/features/shell/popout/popout"
 import { returnPopoutWindow } from "@/platform/desktop/hostBridge"
 import { ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
@@ -50,6 +57,8 @@ import "uno.css"
 import "./style.css"
 import "./print.css"
 import "./features/session/surfaces.css"
+import "./platform/theme/less-motion.css"
+import "./platform/theme/forced-colors.css"
 
 meetBrowser()
 const invitation = takeInvitation()
@@ -64,6 +73,7 @@ async function bootstrap() {
   const popoutScope = popoutScopeFromSearch(location.search)
   const secondary = Boolean(overlayKey || popoutScope)
   registerBuiltinTabKinds()
+  registerSetupSection()
   // The tab this window opens on starts loading now, not once the shell is up.
   const opening = secondary
     ? null
@@ -109,6 +119,12 @@ async function bootstrap() {
     useLocaleStore().init()
     installExternalLinkGuard()
   }
+  installInputMethodGuard()
+  installOnePress()
+  installLayers()
+  installRegions()
+  installArrowKeys()
+  installPlainFields()
   installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()

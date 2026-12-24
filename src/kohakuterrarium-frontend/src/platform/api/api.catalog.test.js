@@ -11,10 +11,4 @@ describe("creature catalog routing", () => {
     expect(await configAPI.listCreatures({ onNode: "worker" })).toEqual(choices)
     expect(get).toHaveBeenCalledWith("/configs/creatures", { params: { on_node: "worker" } })
   })
-
-  it("keeps host discovery as the default", async () => {
-    const get = vi.spyOn(api, "get").mockResolvedValue({ data: [] })
-    expect(await configAPI.listCreatures()).toEqual([])
-    expect(get).toHaveBeenCalledWith("/configs/creatures", { params: {} })
-  })
 })

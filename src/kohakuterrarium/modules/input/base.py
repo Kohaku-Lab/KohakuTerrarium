@@ -37,6 +37,8 @@ class BaseInputModule(ABC):
 
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None
+    # The keys ``/help`` lists: "plain", "cli" or "tui"; "" for those of every terminal.
+    surface = ""
     supports_busy_commands = False
     # Every line read is a turn of its own instead of joining the running one.
     serial_turns = False

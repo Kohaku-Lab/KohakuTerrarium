@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.packages.install import note_on_change
+from kohakuterrarium.packages.installed.record import note_on_change
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.editors.yaml.creature import (

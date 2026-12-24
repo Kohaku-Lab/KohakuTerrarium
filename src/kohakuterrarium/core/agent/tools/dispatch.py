@@ -33,6 +33,20 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Seconds a stopped tool or sub-agent has to end before its call is answered without it.
+STOP_WAIT_S = 5.0
+# Seconds that calls of one answer keep their order once a message moved all of them on.
+ORDER_AFTER_MESSAGE_S = 60.0
+# How often a call that nobody has stopped yet is looked at again.
+_LOOK_S = 0.5
+# What a call ends with that goes on in spite of its stop.
+_GOES_ON = object()
+
+
+def _was_interrupted(result: Any) -> bool:
+    metadata = getattr(result, "metadata", None) or {}
+    return bool(getattr(result, "interrupted", False) or metadata.get("interrupted"))
+
 
 def _is_interactive_user_input(event: Any) -> bool:
     return getattr(event, "type", "") == "user_input" and not (
@@ -44,16 +58,20 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
     """Provide tool execution, result handling, and background job management."""
 
     async def _start_tool_async(
-        self, tool_call: ToolCallEvent
+        self, tool_call: ToolCallEvent, beside: bool = False
     ) -> tuple[str, asyncio.Task, bool]:
         """Start a tool asynchronously and return its ID, task, and wait mode.
 
+        One ``beside`` the turn moves to the background once it has started.
         A call to a tool that the model may not use now is a job that has failed.
         """
         if (refusal := self._call_refusal(tool_call.name)) is not None:
             return failed_tool_task(tool_call.name, refusal)
         return await start_tool_task(
-            self.executor, tool_call, foreground=not self.config.background_jobs
+            self.executor,
+            tool_call,
+            foreground=not self.config.background_jobs,
+            beside=beside,
         )
 
     async def _wait_handles(
@@ -80,14 +98,16 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         had_promotions = False
         pending = dict(handles)
         waiters = {
-            jid: asyncio.create_task(handle.wait()) for jid, handle in pending.items()
+            jid: asyncio.create_task(self._outcome_of(jid, handle))
+            for jid, handle in pending.items()
         }
 
         while waiters:
             if self._event_inbox.has_event(_is_interactive_user_input):
-                for handle in pending.values():
-                    if not handle.promoted:
-                        handle.promote()
+                for jid, handle in pending.items():
+                    if not handle.promoted and handle.promote():
+                        # `git add` still ends before the `git commit` behind it.
+                        self.executor.let_go_later(jid, ORDER_AFTER_MESSAGE_S)
             arrival = asyncio.create_task(self._event_inbox.wait_put())
             try:
                 try:
@@ -144,6 +164,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     self._handle_promotion(jid, controller, tool_call_ids, native_mode)
                     self._direct_job_meta.pop(jid, None)
                     had_promotions = True
+                elif result is _GOES_ON:
+                    results[jid] = self._answer_without(jid, handles[jid].task)
+                    self._emit_interrupted_activity(jid, results[jid])
+                    self._clear_direct_job_tracking(jid)
                 else:
                     results[jid] = result
                     self._end_call(jid, result)
@@ -151,6 +175,42 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     self._clear_direct_job_tracking(jid)
 
         return results, had_promotions
+
+    async def _outcome_of(self, job_id: str, handle: BackgroundifyHandle) -> Any:
+        """What a direct job ends with, or ``_GOES_ON``."""
+        waiting = asyncio.create_task(handle.wait())
+        try:
+            ended = await self._ended_after_stop(
+                waiting, self._direct_job_meta.get(job_id, {})
+            )
+            return waiting.result() if ended else _GOES_ON
+        finally:
+            waiting.cancel()
+            await asyncio.gather(waiting, return_exceptions=True)
+
+    def _answer_without(self, job_id: str, task: asyncio.Task) -> JobResult:
+        """The answer to a stopped call that has not ended.
+
+        The job stays a running one. Its store keeps what it still returns.
+        """
+        logger.warning("Stopped job does not end", job_id=job_id)
+        status = self.executor.job_store.get_status(
+            job_id
+        ) or self.subagent_manager.get_status(job_id)
+        if status is not None:
+            status.answered = True
+        task.add_done_callback(
+            lambda _: logger.info(
+                "Stopped job has ended",
+                job_id=job_id,
+                state=status.state.value if status is not None else "",
+            )
+        )
+        return JobResult(
+            job_id=job_id,
+            error=f"{USER_STOPPED} It has not ended yet and may still run.",
+            metadata={"interrupted": True, "final_state": "interrupted"},
+        )
 
     def _handle_promotion(
         self,
@@ -175,10 +235,12 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             and tool_call_id
             and controller.conversation.unanswered_tool_call(tool_call_id) is not None
         ):
+            waits = self.executor.waits_for_user(job_id)
+            state = "not done yet; it is" if waits else "running in background as"
             controller.conversation.append(
                 "tool",
-                f"[{tool_name} running in background as job {job_id}. "
-                "The result will arrive as a separate message."
+                f"[{tool_name} {state} job {job_id}. "
+                "The result will arrive as a separate message when it ends."
                 f"{self.executor.background_note(job_id)}]",
                 tool_call_id=tool_call_id,
                 name=tool_name,
@@ -219,8 +281,9 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             job = self.subagent_manager._jobs.get(job_id)
             if job and hasattr(job, "subagent"):
                 job.subagent.cancel()
-        meta["cancel_requested"] = True
+        self._note_stop_asked(job_id)
         request_cancellation(handle.task)
+        self.executor.let_go_later(job_id, STOP_WAIT_S)
         if needs_finalizer:
             self._start_interrupt_finalizer(job_id)
         return True
@@ -232,28 +295,37 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 continue
             meta["settlement_owner"] = "unclaimed"
             handle = self._active_handles.get(job_id)
-            if (
-                (settle_uncollected or meta.get("cancel_requested"))
-                and handle is not None
-                and not handle.promoted
-            ):
+            if handle is None or handle.promoted:
+                continue
+            if settle_uncollected or meta.get("cancel_requested"):
                 self._start_interrupt_finalizer(job_id)
+            else:
+                handle.task.add_done_callback(
+                    lambda _, jid=job_id, own=meta: self._settle_unclaimed(jid, own)
+                )
+
+    def _settle_unclaimed(self, job_id: str, meta: dict[str, Any]) -> None:
+        """Give a job that no turn waits for any more its end."""
+        handle = self._active_handles.get(job_id)
+        if (
+            self._direct_job_meta.get(job_id) is meta
+            and meta.get("settlement_owner") == "unclaimed"
+            and handle is not None
+            and not handle.promoted
+        ):
+            self._start_interrupt_finalizer(job_id)
 
     def _start_interrupt_finalizer(self, job_id: str) -> None:
         meta = self._direct_job_meta[job_id]
         if meta.get("settlement_owner") == "finalizer":
             return
         meta["settlement_owner"] = "finalizer"
-        task = asyncio.create_task(self._finalize_interrupted_direct_job(job_id))
+        task = asyncio.create_task(self._settle_interrupted_job(job_id))
         self._interrupt_finalizers.add(task)
         task.add_done_callback(self._finish_interrupt_finalizer)
 
     def _finish_interrupt_finalizer(self, task: asyncio.Task) -> None:
         self._interrupt_finalizers.discard(task)
-        if task.cancelled():
-            self._interrupt_finalizer_error = "Interrupted job finalizer was cancelled"
-        elif task.exception() is not None:
-            self._interrupt_finalizer_error = repr(task.exception())
         self._interrupt_fence_wakeup.set()
 
     def _register_direct_job(
@@ -336,6 +408,37 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             metadata=activity_meta,
         )
 
+    async def _settle_interrupted_job(self, job_id: str) -> None:
+        """Finalize a stopped job; its call gets an answer even when that fails."""
+        meta = self._direct_job_meta.get(job_id)
+        try:
+            await self._finalize_interrupted_direct_job(job_id)
+        except Exception as exc:
+            logger.error(
+                "Stopped job not settled in full",
+                job_id=job_id,
+                error=str(exc),
+                exc_info=True,
+            )
+            if meta is not None and self._direct_job_meta.get(job_id) is meta:
+                result = JobResult(job_id=job_id, error=USER_STOPPED)
+                try:
+                    self._append_interrupted_tool_message(job_id, meta, result)
+                finally:
+                    self._clear_direct_job_tracking(job_id)
+
+    async def _ended_after_stop(self, task: asyncio.Task, meta: dict[str, Any]) -> bool:
+        """Wait for ``task``; false when it goes on in spite of being stopped."""
+        while not task.done():
+            asked_at = meta.get("stop_asked_at")
+            left = _LOOK_S
+            if asked_at is not None:
+                left = asked_at + STOP_WAIT_S - time.monotonic()
+                if left <= 0:
+                    return False
+            await asyncio.wait({task}, timeout=left)
+        return True
+
     async def _finalize_interrupted_direct_job(self, job_id: str) -> None:
         """Wait for cancellation to settle, then emit a terminal interrupted event."""
         handle = self._active_handles.get(job_id)
@@ -354,8 +457,9 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             )
         )
         if task is not None:
-            await asyncio.wait({task})
-            if not task.cancelled():
+            if not await self._ended_after_stop(task, meta):
+                result = self._answer_without(job_id, task)
+            elif not task.cancelled():
                 try:
                     result = task.result()
                 except Exception as exc:
@@ -398,6 +502,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         if not getattr(result, "cancelled", False) and not getattr(
             result, "metadata", {}
         ).get("interrupted", False):
+            self._end_call(job_id, result)
             self._emit_direct_completion_activity(job_id, result)
             if (
                 call_id := meta.get("tool_call_id")
@@ -451,9 +556,12 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             return
         tool_name = meta.get("name") or _make_job_label(job_id)[0]
         error_text = getattr(result, "error", None) or "User cancelled this job."
+        content = f"Interrupted: {error_text}"
+        if output := render_content_text(getattr(result, "output", None) or ""):
+            content += f"\n{output}"
         conversation.append(
             "tool",
-            f"Interrupted: {error_text}",
+            content,
             tool_call_id=tool_call_id,
             name=tool_name,
             metadata={"job_id": job_id, "tool_result_phase": "final"},
@@ -713,7 +821,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 content = f"{prefix}: {error_text}"
             elif result is not None and hasattr(result, "error") and result.error:
                 output = render_content_text(result.output or "")
-                interrupted = bool(getattr(result, "interrupted", False))
+                interrupted = _was_interrupted(result)
                 cancelled = bool(getattr(result, "cancelled", False))
                 prefix = (
                     "Interrupted"
@@ -762,7 +870,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 )
                 error = getattr(result, "error", None)
                 if error:
-                    interrupted = bool(getattr(result, "interrupted", False))
+                    interrupted = _was_interrupted(result)
                     cancelled = bool(getattr(result, "cancelled", False))
                     state = (
                         "INTERRUPTED"

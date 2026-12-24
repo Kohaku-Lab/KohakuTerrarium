@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
+import { answerGiven } from "@/features/questions/answerGiven"
 import { terrariumAPI } from "@/platform/api/api"
 
 const ALICE = {
@@ -95,9 +96,15 @@ it("holds what is said before the first connection and sends it once, in order",
   await chat.send("three", { tab: "alice" })
   open()
   await vi.waitFor(() => expect(carried(last())).toEqual(["one", "two", "three"]))
-  // From here on a lost connection is told.
+  // Also after a connection that worked; until the next one it can be taken back.
   lose()
-  await expect(chat.send("four", { tab: "alice" })).rejects.toThrow("not connected")
+  await chat.send("four", { tab: "alice" })
+  await chat.send("five", { tab: "alice" })
+  const waiting = queue().slice(-2)
+  expect(waiting).toMatchObject([{ content: "four", awaitsLink: true }, { content: "five" }])
+  expect(await chat.cancelQueuedMessage("alice", waiting[1].eventId)).toBe(true)
+  open()
+  await vi.waitFor(() => expect(carried(last()).at(-1)).toBe("four"))
 })
 
 describe("a message whose connection ends before the server answers it", () => {
@@ -119,6 +126,37 @@ describe("a message whose connection ends before the server answers it", () => {
     lose()
     open()
     expect(carried(last())).toEqual(["two"])
+  })
+
+  it("goes over another one when its own never says anything", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}")),
+    )
+    const [mute] = sockets
+    await chat.send("one")
+    expect(carried(mute)).toEqual(["one"])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(last()).not.toBe(mute)
+    open()
+    expect(carried(last())).toEqual(["one"])
+  })
+
+  it("waits no more once the history has it, though the server's word for it was lost", async () => {
+    lose()
+    await chat.send("one")
+    expect(queue()).toMatchObject([{ content: "one", awaitsLink: true }])
+    const [{ eventId }] = queue()
+    open()
+    // The answer comes while the page reads the history, and the connection ends before it is shown.
+    chat._heldFramesByTab.alice = []
+    const answer = { type: "user_input", source: "alice", content: "one", event_id: eventId }
+    last().onmessage({ data: JSON.stringify(answer) })
+    lose()
+    chat.messagesByTab.alice = [{ id: "u1", role: "user", content: "one", eventId }]
+    open()
+    expect(queue()).toEqual([])
+    expect(carried(last())).toEqual([])
   })
 
   it("stands as not sent when it is too large, and is not tried again by itself", async () => {
@@ -299,5 +337,110 @@ describe("a change of a queued message whose connection is gone", () => {
     back()
     expect(asked(type)).toEqual([])
     expect(await outcome()).toBe(false)
+  })
+})
+
+describe("an answer given without a connection", () => {
+  const GREEN = { repliedActionId: "submit", repliedValues: { text: "Green" } }
+  const question = () => ({
+    id: "w1",
+    role: "ui_event",
+    eventId: "ev_1",
+    interactive: true,
+    payload: { prompt: "Which colour?" },
+  })
+  const answers = (socket) =>
+    socket.send.mock.calls
+      .map(([frame]) => JSON.parse(frame))
+      .filter((frame) => frame.type === "ui_reply")
+  /** Answer in the session of `ALICE` while nothing is connected. */
+  const answerWithoutConnection = () => {
+    chat.initForInstance(ALICE)
+    chat.messagesByTab.alice = [question()]
+    expect(chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })).toBe(true)
+    expect(chat.answersOut).toMatchObject({ ev_1: { tab: "alice", ended: false } })
+  }
+  const historyHas = (message) =>
+    vi.spyOn(chat, "_loadHistory").mockImplementation(async () => {
+      chat.messagesByTab.alice = message ? [message] : []
+      return true
+    })
+  async function connected() {
+    open()
+    await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
+  }
+  const ack = (status) => {
+    const frame = { type: "ui_reply_ack", source: "alice", event_id: "ev_1", status }
+    last().onmessage({ data: JSON.stringify(frame) })
+  }
+
+  afterEach(() => vi.restoreAllMocks())
+
+  describe.each([
+    ["the page stays open", () => {}],
+    ["the page is closed and opened again", openAgain],
+  ])("when %s", (_, meanwhile) => {
+    it.each([
+      ["is sent when the question is open", {}, 1, false],
+      ["is not sent twice when it had arrived", { replied: true, ...GREEN }, 0, false],
+      [
+        "is not sent when another answer counted",
+        { replied: true, repliedActionId: "no" },
+        0,
+        true,
+      ],
+      ["is not sent when the question is withdrawn", { cancelled: true }, 0, true],
+    ])("%s", async (_, state, times, ended) => {
+      answerWithoutConnection()
+      meanwhile()
+      historyHas({ ...question(), ...state })
+      await connected()
+      expect(answers(last())).toHaveLength(times)
+      expect(chat.answersOut).toEqual(ended ? { ev_1: expect.objectContaining({ ended }) } : {})
+    })
+  })
+
+  it("that nobody waits for any more is told until the user closes it", async () => {
+    answerWithoutConnection()
+    openAgain()
+    // The question is older than the part of the history that is read.
+    historyHas(null)
+    await connected()
+    expect(answers(last())).toMatchObject([{ target: "alice", values: { text: "Green" } }])
+    ack("unknown")
+    const told = { ev_1: { ended: true, about: "Which colour?", ...GREEN } }
+    expect(chat.answersOut).toMatchObject(told)
+
+    openAgain()
+    expect(chat.answersOut).toMatchObject(told)
+    historyHas(null)
+    await connected()
+    expect(answers(last())).toEqual([])
+    chat.takeAnswerBack("ev_1")
+    openAgain()
+    expect(chat.answersOut).toEqual({})
+  })
+
+  it.each([
+    ["submit", { text: "Green" }, {}, "Green"],
+    ["submit", { selected: ["b"] }, { options: [{ id: "b", label: "Blue" }] }, "Blue"],
+    ["allow", {}, { options: [{ id: "allow", label: "Allow once" }] }, "Allow once"],
+    ["save", { name: "Ada", age: 7 }, {}, "Ada"],
+    ["submit", {}, {}, "your answer"],
+  ])("is named as the user said it: %s %j", (action, values, payload, words) => {
+    const said = (key) => (key === "question.yourAnswer" ? "your answer" : key)
+    const answer = { repliedActionId: action, repliedValues: values }
+    expect(answerGiven(payload, answer, said)).toBe(words)
+  })
+
+  it("is forgotten by the device once the server has it", async () => {
+    answerWithoutConnection()
+    historyHas(question())
+    await connected()
+    ack("accepted")
+    openAgain()
+    historyHas(question())
+    await connected()
+    expect(answers(last())).toEqual([])
   })
 })

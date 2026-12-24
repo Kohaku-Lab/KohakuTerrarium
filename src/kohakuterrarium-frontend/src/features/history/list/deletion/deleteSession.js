@@ -3,14 +3,12 @@
 import { h } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
 import DeleteSessionQuestion from "@/features/history/list/deletion/DeleteSessionQuestion.vue"
-import { dropDrafts } from "@/features/session/chat/drafts"
-import { sessionAPI } from "@/platform/api/api"
+import { removeSaved } from "@/features/history/list/deletion/removeSaved"
 import "@/platform/i18n/deletionTexts"
 
 /**
- * Resolves to whether the session kept as `name` was deleted; says itself how it went.
+ * Resolves to whether the session kept as `name` was deleted, closes its tabs and takes it off the lists; says itself how it went.
  * `label` is what the row that was pressed calls it.
  */
 export async function deleteSession(t, name, label = name) {
@@ -30,9 +28,7 @@ export async function deleteSession(t, name, label = name) {
     return false
   }
   try {
-    const done = await sessionAPI.delete(name, { artifacts })
-    for (const key of Object.keys(readTexts(name))) keepText(name, key, null)
-    dropDrafts(name)
+    const done = await removeSaved(name, artifacts)
     ElMessage.success(outcome(t, done))
     return true
   } catch (err) {

@@ -45,15 +45,15 @@
         <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           <dt class="text-warm-400">{{ t("field.owner") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">
-            {{ actorLabel(record.owner) }} <span class="text-warm-400">({{ words.word("scope", record.owner_scope) }})</span>
+            {{ words.who(record.owner, names) }} <span class="text-warm-400">({{ words.word("scope", record.owner_scope) }})</span>
           </dd>
           <dt class="text-warm-400">{{ t("field.assignee") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">
-            {{ record.assignee_creature_id || t("unassigned") }} <span v-if="record.assignment_state && record.assignment_state !== 'unassigned'" class="text-warm-400">· {{ words.word("assignment", record.assignment_state) }}</span>
+            {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }} <span v-if="record.assignment_state && record.assignment_state !== 'unassigned'" class="text-warm-400">· {{ words.word("assignment", record.assignment_state) }}</span>
           </dd>
           <dt class="text-warm-400">{{ t("field.scope") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">
-            {{ words.word("scope", record.scope_type) }} / <span class="font-mono">{{ record.scope_id }}</span>
+            {{ words.word("scope", record.scope_type) }}<template v-if="scoped"> / {{ scoped }}</template>
           </dd>
           <dt class="text-warm-400">{{ t("field.priority") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ record.priority }}</dd>
@@ -70,7 +70,7 @@
             <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.expires_at) }}</dd>
           </template>
           <dt class="text-warm-400">{{ t("field.created") }}</dt>
-          <dd class="text-warm-700 dark:text-warm-300">{{ actorLabel(record.created_by) }} · {{ ago(record.created_at) }}</dd>
+          <dd class="text-warm-700 dark:text-warm-300">{{ words.who(record.created_by, names) }} · {{ ago(record.created_at) }}</dd>
           <dt class="text-warm-400">{{ t("field.updated") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.updated_at) }}</dd>
           <template v-if="record.dependency_ids?.length">
@@ -143,7 +143,7 @@
     <div v-if="!readonly" class="shrink-0 border-t border-warm-200 dark:border-warm-700 px-3 py-2 flex flex-col gap-2">
       <!-- Progress input -->
       <div v-if="has('report_progress')" class="flex items-center gap-2">
-        <el-input v-model="progressText" size="small" :placeholder="t('do.report')" @keyup.enter="submitProgress" />
+        <el-input v-model="progressText" size="small" :placeholder="t('do.report')" @keydown.enter="submitProgress" />
         <el-button size="small" :disabled="!progressText.trim()" @click="submitProgress">{{ t("do.add") }}</el-button>
       </div>
       <div class="flex flex-wrap gap-1.5">
@@ -180,7 +180,7 @@ import DriveDeliveryList from "@/features/drives/DriveDeliveryList.vue"
 import DriveJsonBlock from "@/features/drives/DriveJsonBlock.vue"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useNow } from "@/platform/time/useNow"
-import { availabilityDisplay, canMove, isAttention, statusDisplay, actorLabel, TONE_TEXT } from "@/features/drives/store/driveStatus"
+import { availabilityDisplay, canMove, isAttention, statusDisplay, TONE_TEXT } from "@/features/drives/store/driveStatus"
 
 const props = defineProps({
   record: { type: Object, required: true },
@@ -218,6 +218,8 @@ const status = computed(() => statusDisplay(props.record.status))
 const availability = computed(() => availabilityDisplay(props.record.availability))
 const attention = computed(() => isAttention(props.record, props.flags))
 const progress = computed(() => props.detail?.progress || [])
+/** What the scope is called; the graph of a session needs no name. */
+const scoped = computed(() => props.names.get(props.record.scope_id) || (props.record.scope_type === "graph" ? "" : props.record.scope_id))
 const change = computed(() => words.change(props.record, props.names, now.value))
 const audit = computed(() => props.detail?.audit || [])
 

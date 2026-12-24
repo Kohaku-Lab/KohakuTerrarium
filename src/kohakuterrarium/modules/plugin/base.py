@@ -14,14 +14,11 @@ from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
 from kohakuterrarium.modules.plugin.usage import record_usage
-from kohakuterrarium.plugins_context import (
-    spawn_child_agent as _default_spawn_child_agent_helper,
-)
 from kohakuterrarium.session.history.conversation_log import ConversationRecord
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
@@ -106,8 +103,9 @@ class PluginContext:
         self.model = model
         self._host_agent = _host_agent
         self._plugin_name = _plugin_name
-        self._spawn_child_agent_helper = (
-            _spawn_child_agent_helper or _default_spawn_child_agent_helper
+        # A running agent brings its own, so that every context of it has one.
+        self._spawn_child_agent_helper = _spawn_child_agent_helper or getattr(
+            _host_agent, "spawn_for_plugin", None
         )
 
     def __repr__(self) -> str:
@@ -368,6 +366,11 @@ class PluginContext:
         read = getattr(self._host_agent, "conversation_records", None)
         return await read() if read is not None else []
 
+    async def memory(self) -> list[MemoryNote]:
+        """The notes the creature has now, the kept and the shared ones too."""
+        read = getattr(self._host_agent, "memory_notes", None)
+        return await read() if read is not None else []
+
     @property
     def creature(self) -> CreatureInfo:
         """The creature this plugin runs in: its name, config and project."""
@@ -403,8 +406,9 @@ class PluginContext:
         role: str = "child",
     ) -> "Agent":
         """Build a child agent attached to the host session under the plugin role."""
-        helper = self._spawn_child_agent_helper
-        return helper(self, config_path_or_dict, role)
+        if self._spawn_child_agent_helper is None:
+            raise RuntimeError("A child agent needs a plugin of a running agent.")
+        return self._spawn_child_agent_helper(self, config_path_or_dict, role)
 
 
 class BasePlugin(UIOwnerMixin):
@@ -417,6 +421,8 @@ class BasePlugin(UIOwnerMixin):
     runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
+    # False while it is on only because it is on by default.
+    chosen: bool = True
 
     # An empty applicability filter enables the plugin for every context.
     applies_to: dict[str, list[str]] = {}
@@ -424,6 +430,12 @@ class BasePlugin(UIOwnerMixin):
     prompt_renderers: frozenset[str] = frozenset()
     # Names ``<doc_prefix>:<topic>`` that ``info`` resolves through doc_topic.
     doc_prefix: str = ""
+
+    def __new__(cls, *args: Any, **kwargs: Any) -> "BasePlugin":
+        """Make a plugin whole also when its own ``__init__`` does not call this one."""
+        plugin = super().__new__(cls)
+        BasePlugin.__init__(plugin)
+        return plugin
 
     def __init__(self) -> None:
         # Compile once because applicability is evaluated for every hook.
@@ -455,6 +467,11 @@ class BasePlugin(UIOwnerMixin):
         """Return the schema used to validate and render runtime options."""
         return {}
 
+    @classmethod
+    def current_options(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """``values`` in today's names; override it to read an option of before."""
+        return dict(values)
+
     def _options_dict(self) -> dict[str, Any]:
         """Return an option store even for subclasses that skip base initialization."""
         opts = getattr(self, "options", None)
@@ -471,7 +488,9 @@ class BasePlugin(UIOwnerMixin):
         """Validate and merge option overrides before refreshing derived state."""
         schema = type(self).option_schema()
         cleaned = validate_plugin_options(
-            getattr(self, "name", "?"), values or {}, schema or {}
+            getattr(self, "name", "?"),
+            self.current_options(values or {}),
+            schema or {},
         )
         opts = self._options_dict()
         for key, value in cleaned.items():
@@ -490,6 +509,11 @@ class BasePlugin(UIOwnerMixin):
     def turned_on_by_hand(self) -> None:
         """A user switched this plugin on in a running creature; ``on_load`` follows."""
         return None
+
+    def standing(self) -> str:
+        """What a page says beside this plugin of its state now: a key that it has
+        words for, or nothing."""
+        return ""
 
     def keeps_awake(self) -> bool:
         """Whether something of this plugin would be missed or lost if KT ended the

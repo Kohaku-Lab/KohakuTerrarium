@@ -6,6 +6,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import TextIO
 
+from kohakuterrarium.builtins.prompt_line import prompt_line
+from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
@@ -60,12 +62,15 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
     live_ids = select_live_event_ids(events)
     turns: list[dict] = []
     current: dict = {"user": "", "text": "", "tools": []}
+    said = SpokenText()
 
     for evt in map(as_shown, events):
         etype = evt.get("type", "")
         eid = evt.get("event_id")
         if isinstance(eid, int) and eid not in live_ids:
             continue
+        if etype in ("user_input", "trigger_fired"):
+            said = SpokenText()
         if etype == "user_input":
             if current["user"] or current["text"]:
                 turns.append(current)
@@ -90,8 +95,10 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
             }
         elif etype in ("text", "text_chunk"):
             # Persisted full text and streamed chunks share one preview buffer.
-            current["text"] += evt.get("content", "")
-        elif etype == "tool_call":
+            current["text"] += said.add(evt.get("content", ""))
+            continue
+        said.note(etype, evt)
+        if etype == "tool_call":
             name = evt.get("name", "tool")
             if name not in current["tools"]:
                 current["tools"].append(name)
@@ -129,11 +136,22 @@ class StdoutOutput(BaseOutputModule):
         """Log that stdout output has stopped."""
         logger.debug("Stdout output stopped")
 
+    def _begin(self) -> None:
+        with _full_disk_is_no_error():
+            prompt_line.leave()
+
+    async def on_processing_end(self) -> None:
+        """Show the prompt again under what a turn wrote while it stood."""
+        await self.flush()
+        with _full_disk_is_no_error():
+            prompt_line.again()
+
     async def write(self, content: str) -> None:
         """Write one complete output message."""
         if not content:
             return
 
+        self._begin()
         output = ""
         if not self._has_output and self.prefix:
             output += self.prefix
@@ -151,6 +169,7 @@ class StdoutOutput(BaseOutputModule):
         if not chunk:
             return
 
+        self._begin()
         if not self._streaming and not self._has_output and self.prefix:
             _write_safe(sys.stdout, self.prefix)
 
@@ -179,14 +198,17 @@ class StdoutOutput(BaseOutputModule):
     ) -> None:
         """Present side-conversation notices independently of assistant framing."""
         if activity_type == FILE_NOTE:
+            self._begin()
             _write_safe(sys.stderr, f"\n{detail}\n")
         if activity_type not in ("btw_started", "btw_result"):
             return
         job_id = metadata.get("job_id", "")
         status = "error" if metadata.get("error") else "side conversation"
         text = detail or str(metadata.get("error") or "")
+        self._begin()
         _write_safe(sys.stdout, f"\n[btw {job_id} · {status}]\n{text}\n[/btw]\n")
         _flush_safe(sys.stdout)
+        prompt_line.again()
 
     async def on_resume(self, events: list[dict]) -> None:
         """Render a bounded summary of live session history after resume."""
@@ -197,6 +219,7 @@ class StdoutOutput(BaseOutputModule):
         if not turns:
             return
 
+        self._begin()
         _write_safe(sys.stdout, f"\n--- Resumed session ({len(turns)} turns) ---\n")
         for turn in turns:
             if turn["user"]:

@@ -67,6 +67,10 @@ class Registry:
         former = {old for old, new in RENAMED_TOOLS.items() if new in self._tools}
         return former.union(self._tools)
 
+    def known_names(self) -> set[str]:
+        """Every name a call may carry: of a tool or of a sub-agent."""
+        return self.callable_names().union(self._subagents)
+
     def unregister_tool(self, tool_name: str) -> bool:
         """Remove a tool and report whether it was registered."""
         tool_name = self.current_name(tool_name)

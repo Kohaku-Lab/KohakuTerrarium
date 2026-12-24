@@ -39,7 +39,10 @@ async function pageHtml({ folder, fileUri, source, told }) {
   const head = `<meta http-equiv="Content-Security-Policy" content="${escapeHtml(policy(files))}">
     <script type="application/json" id="kt-editor">${scriptJson(told)}</script>
     <script src="${escapeHtml(fileUri('bridge.js'))}"></script>`
-  return built.replace(/(["'(])\.?\/(?=(?:assets|ext-shared|favicon)[/.-])/g, `$1${at}`).replace('<head>', `<head>\n    ${head}`)
+  return built
+    .replace(/<link rel="manifest"[^>]*>/, '')
+    .replace(/(["'(])\.?\/(?=(?:assets|ext-shared|favicon)[/.-])/g, `$1${at}`)
+    .replace('<head>', `<head>\n    ${head}`)
 }
 
 const NOTE_STYLE = `body{margin:0;padding:32px 20px;font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);line-height:1.5;color:var(--vscode-foreground)}

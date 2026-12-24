@@ -16,10 +16,15 @@ from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.dependencies import (
     get_auth_config,
     get_optional_user,
+    login_required_error,
     refuse_anonymous,
 )
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
+from kohakuterrarium.api.auth.scopes import (
+    AccountShutError,
+    Scopes,
+    _user_session_dir,
+)
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.laboratory.node.host import HostNode
@@ -150,7 +155,10 @@ def get_service(
     state = conn_info.app.state
     if conn_info.scope["type"] == "websocket" and has_accounts(state):
         state.scopes.visited(user.id if user is not None else None, conn_info)
-    return service_of(state, user)
+    try:
+        return service_of(state, user)
+    except AccountShutError:
+        raise login_required_error() from None
 
 
 def get_node(

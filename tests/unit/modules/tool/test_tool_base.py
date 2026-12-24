@@ -29,13 +29,14 @@ class _Tool(BaseTool):
     [
         (lambda kwargs: ToolResult(output="hello"), "hello", None),
         (lambda kwargs: "a bare text", "a bare text", None),
-        (lambda kwargs: 1 / 0, "", "division by zero"),
+        (lambda kwargs: 1 / 0, "", "ZeroDivisionError: division by zero"),
         (lambda kwargs: str(kwargs), "{}", None),
     ],
 )
 async def test_whatever_a_tool_does_is_a_result(answer, output, error):
     result = await _Tool(answer).execute({}, context="not asked for")
-    assert (result.output, result.error) == (output, error)
+    assert result.output == output
+    assert str(result.error).startswith(str(error))
     assert result.success is (error is None)
 
 

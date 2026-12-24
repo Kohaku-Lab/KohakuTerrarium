@@ -15,12 +15,11 @@ from kohakuterrarium.core.agent.mcp import (
     register_tools_for_servers,
 )
 from kohakuterrarium.core.agent.mcp_start import McpStart
+from kohakuterrarium.core.agent.observability import wire_plugin_failures
+from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.channel import quoted
-from kohakuterrarium.core.compact.manager import (
-    CompactConfig,
-    CompactManager,
-    compact_config,
-)
+from kohakuterrarium.core.compact.config import CompactConfig, compact_config
+from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
@@ -41,6 +40,7 @@ class AgentStartupMixin:
     """Bring a built agent's modules up: ``start`` and the steps it runs."""
 
     _mcp_start: McpStart | None = None
+    spawn_for_plugin = staticmethod(spawn_child_agent)
 
     async def start(self) -> None:
         """Start all agent modules."""
@@ -188,6 +188,7 @@ class AgentStartupMixin:
             )
 
         self.subagent_manager._on_tool_activity = _on_sa_tool_activity
+        self.subagent_manager.on_note = lambda note: tell_note(self.output_router, note)
 
     def _inject_mcp_tools_into_prompt(self) -> None:
         """Offer the connected servers: their meta-tools and the prompt section."""
@@ -271,8 +272,8 @@ class AgentStartupMixin:
             working_dir=wd,
             model=getattr(self.llm, "model", ""),
             _host_agent=self,
-            _spawn_child_agent_helper=spawn_child_agent,
         )
+        wire_plugin_failures(self)
         await self.plugins.load_all(ctx)
         # Pluggable ##xxx## commands (cluster C.1) — after on_load so
         # plugins can lazy-build their command handlers.

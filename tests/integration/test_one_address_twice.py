@@ -27,7 +27,7 @@ BASE = "/api/remote-access"
 TUNNEL = "tunnel_" + "0123456789abcdef" * 2
 OTHER_TUNNEL = "tunnel_" + "fedcba9876543210" * 2
 # How the user finds the other program, said by each side.
-THE_PAGE, THE_COMMAND = "Use from outside", "kt mcp-serve stop"
+THE_PAGE, THE_COMMAND = "Phone and remote", "kt mcp-serve stop"
 
 
 @pytest.fixture

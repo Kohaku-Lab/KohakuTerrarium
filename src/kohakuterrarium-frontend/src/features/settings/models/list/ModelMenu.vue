@@ -1,5 +1,5 @@
 <template>
-  <el-dropdown trigger="click" @command="run">
+  <el-dropdown trigger="click" :persistent="false" @command="run">
     <button type="button" class="btn-icon !w-7 !h-7" :aria-label="t('settings.models.actions')" data-model-menu><span class="i-carbon-overflow-menu-horizontal" /></button>
     <template #dropdown>
       <el-dropdown-menu>

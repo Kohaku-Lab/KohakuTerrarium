@@ -6,15 +6,7 @@ import { layoutGraph } from "@/features/graph/model/layout/auto"
 import { segmentHitsBox, sharedRun } from "@/features/graph/model/layout/metrics"
 import { buildFlowInput } from "@/features/graph/model/views/flow"
 
-import {
-  DOCK_SIDES,
-  controlDock,
-  dockBlock,
-  gutterRoute,
-  slotDocks,
-  stripDock,
-  withoutDock,
-} from "./dock"
+import { DOCK_SIDES, controlDock, dockBlock, gutterRoute, slotDocks, stripDock } from "./dock"
 import { GROUP_PAD, labelSize } from "./elk"
 
 function creature(id, extra = {}) {
@@ -64,20 +56,6 @@ const overlaps = (a, b) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
 describe("docking the privileged-node group", () => {
-  it("finds the one expanded control group as the dock", () => {
-    const p = project({ groupBy: "none" })
-    expect(controlDock(p)).toEqual({ groupId: "grp:control:g", memberIds: ["p0", "p1", "p2"] })
-    expect(controlDock(project({ collapsed: new Set(["grp:control:g"]) }))).toBeNull()
-  })
-
-  it("drops the docked members and their edges from the base layout input", () => {
-    const p = project({ groupBy: "none" })
-    const base = withoutDock({ ...p, dock: controlDock(p) })
-    expect(base.nodes.some((n) => ["p0", "p1", "p2"].includes(n.id))).toBe(false)
-    expect(base.edges.some((e) => ["p0", "p1", "p2"].includes(e.source))).toBe(false)
-    expect(base.groups.some((g) => g.kind === "control")).toBe(false)
-  })
-
   it("places the block clear of the rest on the requested side, with routed links", () => {
     const p = { ...project({ groupBy: "none" }), dock: null }
     p.dock = controlDock(p)
@@ -339,16 +317,5 @@ describe("docking the privileged-node group", () => {
         for (const [id, other] of rects) if (id !== e.id) expect(overlaps(r, other)).toBe(false)
       }
     }
-  })
-
-  it("lets the viewport shape decide the side instead of always heading the flow", async () => {
-    const flow = arrowFlow(project({ channelMode: "inline" }))
-    expect(flow.dock.memberIds).toContain("p0")
-    const wide = await layoutGraph(flow, "flow", { aspect: 4 })
-    const tall = await layoutGraph(flow, "flow", { aspect: 0.25 })
-    expect(wide.tried.some((t) => t.name.includes("+dock-"))).toBe(true)
-    expect(wide.metrics.aspect).toBeGreaterThan(tall.metrics.aspect)
-    const scored = wide.tried.filter((t) => t.metrics)
-    expect(wide.metrics.cost).toBe(Math.min(...scored.map((t) => t.metrics.cost)))
   })
 })

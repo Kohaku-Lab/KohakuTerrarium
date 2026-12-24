@@ -33,7 +33,7 @@ class _Engine:
         self.open_ = [{"guest_id": "i1", "privileged": True, "expires_at": time.time()}]
         self.manageable = True
 
-    async def guests(self):
+    async def guests(self, everywhere=False):
         if self.error:
             raise self.error
         return {
@@ -57,8 +57,11 @@ class _Engine:
     async def remove_manager(self, guest_id):
         self.calls.append(("remove from KT", guest_id))
 
-    async def remove_guest(self, guest_id):
+    async def remove_guest(self, guest_id, session_id=""):
         self.calls.append(("remove", guest_id))
+
+    async def outside_record(self, symbiont_id):
+        return []
 
     async def refresh_creatures(self):
         self.calls.append("read again")
@@ -70,6 +73,7 @@ class _Shell:
     def __init__(self, *answers, engine=None):
         self.engine = engine or _Engine()
         self.answers = list(answers)
+        self.entries = {}
         self.asked, self.said, self.copied = [], [], []
         self.app = self
         self.guests = mod.Guests(self)
@@ -95,20 +99,23 @@ def _quick(monkeypatch):
     monkeypatch.setattr(mod, "LOOKS_EVERY", 0.01)
 
 
-async def test_a_session_without_a_server_says_what_is_needed():
+async def test_a_session_that_is_not_saved_is_not_offered_to_the_server():
     shell = _Shell("close", engine=SimpleNamespace())
+    shell.focused = SimpleNamespace(agent=None)
     await shell.guests.open()
     (card,) = shell.asked
     assert "kt ui --daemon" in card.body
+    assert [action["id"] for action in card.actions] == ["close"]
 
 
 async def test_the_list_has_both_kinds_and_who_was_invited():
     shell = _Shell(None)
     await shell.guests.open()
     rows = {i["value"]: (i["label"], i["detail"]) for i in shell.asked[0].items}
-    assert list(rows)[:2] == ["invite:normal", "invite:privileged"]
+    assert list(rows)[:3] == ["guest:g1", "guest:g2", "invitation:i1"]
+    assert list(rows)[3:5] == ["invite:normal", "invite:privileged"]
     assert rows["guest:g1"][0] == "◇ claude"
-    assert "normal · waits for messages" in rows["guest:g1"][1]
+    assert "in this session · normal · waits for messages" in rows["guest:g1"][1]
     assert "away" in rows["guest:g2"][1]
     assert "privileged · until" in rows["invitation:i1"][1]
     assert shell.engine.calls == []
@@ -136,11 +143,11 @@ async def test_a_server_nobody_can_manage_offers_only_the_session():
     shell.engine.manageable = False
     await shell.guests.open()
     values = [i["value"] for i in shell.asked[0].items]
-    assert values[:3] == ["invite:normal", "invite:privileged", "guest:g1"]
+    assert values[-2:] == ["invite:normal", "invite:privileged"]
 
 
 async def test_one_that_manages_kt_is_taken_out_of_kt():
-    shell = _Shell("guest:m1")
+    shell = _Shell("guest:m1", "remove")
     row = {"guest_id": "m1", "name": "claude", "here": False, "whole_kt": True}
     shell.engine.guests_.append(row)
     await shell.guests.open()

@@ -6,7 +6,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 
 OPEN_STATES = ("idea", "open", "waiting")
 STATES = (*OPEN_STATES, "done", "dropped", "stopped_by_user")
@@ -40,7 +40,10 @@ class WorkItem:
 
 
 class WorkList:
-    """The entries of one manager and their file; every change is saved at once."""
+    """The entries of one manager and their file; every change is saved at once.
+
+    Raises ``OSError`` when the file cannot be opened.
+    """
 
     def __init__(self, path: Path) -> None:
         self._path = path
@@ -119,7 +122,7 @@ class WorkList:
         item.changed, item.changed_by = now, by
 
     def _load(self) -> None:
-        saved = read_json(self._path)
+        saved = read_json_to_change(self._path)
         if not isinstance(saved, dict):
             return
         self._last = int(saved.get("last") or 0)

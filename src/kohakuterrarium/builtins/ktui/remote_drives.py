@@ -1,6 +1,6 @@
 """Drives of a session in a KT server, through its drive routes (``/api/sessions/{sid}/drives``,
 as the web uses them), shaped like the local drive service's results so the Work
-page and goal creation work the same attached. :func:`drive_service` picks this or the
+page and making drives work the same attached. :func:`drive_service` picks this or the
 local service for the shell's engine.
 """
 
@@ -171,7 +171,7 @@ class RemoteDrives:
         return await self.session.post(self._path(f"deliveries/{delivery_id}/replay"))
 
     async def create_goal(self, objective: str, assignee: str) -> SimpleNamespace:
-        """A goal drive for ``assignee`` (what ``/config`` → new goal does locally)."""
+        """A goal drive for ``assignee`` (what ``/config`` → new drive does locally)."""
         body = {
             "kind": "goal",
             "title": objective[:120],

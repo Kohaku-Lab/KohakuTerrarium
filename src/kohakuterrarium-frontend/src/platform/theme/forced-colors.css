@@ -1,0 +1,120 @@
+/* The colours of the system (Windows contrast themes). The browser takes every background and
+   every shadow away; what is told by one alone is told here by the system's own colours. */
+@media (forced-colors: active) {
+  /* Icons are a mask over a background. */
+  [class*="i-carbon-"] {
+    forced-color-adjust: none;
+    color: CanvasText !important;
+  }
+  :is(button, a, [role="button"])[class*="i-carbon-"] {
+    color: ButtonText !important;
+  }
+  :disabled[class*="i-carbon-"],
+  :disabled [class*="i-carbon-"] {
+    color: GrayText !important;
+  }
+
+  /* Dots, bars and lines that are nothing but a colour keep their own. */
+  :is([class*="bg-"], [class*="ring-"], .kg-dot):empty:not([class*="i-carbon-"]),
+  .kt-transcript-processing__dot,
+  .kt-conversation-compact__status,
+  .room-fresh::before,
+  .room-fresh::after,
+  .kt-v2-grip::after,
+  .el-progress-bar__inner,
+  .el-switch__action,
+  .el-radio__inner::after {
+    forced-color-adjust: none;
+  }
+  .kt-v2-grip::after,
+  .el-switch__action {
+    background: ButtonText !important;
+  }
+  .el-progress-bar__inner,
+  .el-radio__inner::after,
+  .el-switch.is-checked .el-switch__core {
+    forced-color-adjust: none;
+    background: Highlight !important;
+  }
+
+  /* What is chosen, open or pressed. */
+  :is(
+    [aria-selected="true"],
+    [aria-pressed="true"],
+    [aria-checked="true"]:not(input),
+    [aria-current]:not([aria-current="false"]),
+    .is-chosen,
+    .is-active,
+    .kt-mentions__row.is-on
+  ):not([class*="i-carbon-"], tr, td) {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+  :is(
+      [aria-selected="true"],
+      [aria-pressed="true"],
+      [aria-checked="true"]:not(input),
+      [aria-current]:not([aria-current="false"]),
+      .is-chosen,
+      .is-active,
+      .kt-mentions__row.is-on
+    )
+    *:not(:empty[class*="bg-"]) {
+    color: inherit !important;
+  }
+  :is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"])[class*="i-carbon-"] {
+    color: Highlight !important;
+  }
+
+  /* Many fields and rows show the focus by a border or a shade. */
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px;
+  }
+  :is([aria-selected="true"], [aria-pressed="true"], [aria-current]):focus-visible {
+    outline-color: HighlightText !important;
+    box-shadow: 0 0 0 2px Highlight !important;
+  }
+
+  /* Surfaces that lie over the page or stand out from it by their shade. */
+  :is(
+    [role="dialog"],
+    [role="menu"],
+    [role="listbox"],
+    .kt-sheet-card,
+    .kt-v2-float,
+    .room-body,
+    .kt-conversation-user-bubble:not(.is-sticker)
+  ) {
+    border: 1px solid CanvasText;
+  }
+
+  /* Fields and buttons whose edge is a shade or a filled ground. */
+  :is(.el-input__wrapper, .el-select__wrapper, .el-textarea__inner, .bg-iolite.text-white) {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+
+  /* Nodes of the graph, whose frame tells the state by its colour. */
+  .kt-graph-creature,
+  .kt-graph-channel {
+    outline: 1px solid CanvasText;
+  }
+  .vue-flow__node.selected :is(.kt-graph-creature, .kt-graph-channel),
+  .vue-flow__node:focus-visible :is(.kt-graph-creature, .kt-graph-channel) {
+    outline: 3px solid Highlight;
+  }
+
+  /* Shapes drawn by a border with a clear side. */
+  .animate-spin,
+  .kt-transcript-top__spinner,
+  .kt-editor-gone-edge::after {
+    forced-color-adjust: none;
+  }
+
+  /* The strip the chosen tab opens into is part of the page below. */
+  .kt-v2-tabbar {
+    border-bottom-color: Canvas;
+  }
+}

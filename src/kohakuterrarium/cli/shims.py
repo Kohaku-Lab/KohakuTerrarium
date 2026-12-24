@@ -1,4 +1,4 @@
-"""``kt shims`` — expose ``kt`` and its companion commands on the terminal.
+"""Expose ``kt`` and its companion commands on the terminal.
 
 Two installation environments require different shim strategies:
 
@@ -19,7 +19,6 @@ unit-tests across (console|bundle)×(posix|windows) without touching the
 filesystem; :func:`apply_plan` performs the writes.
 """
 
-import argparse
 import os
 import platform
 import re
@@ -27,9 +26,6 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from kohakuterrarium.cli.installs import kt_commands
-from kohakuterrarium.cli.words import say
-from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.interpreter import (
     bundled_runtime,
@@ -173,7 +169,8 @@ def build_plan(
     runtime = bundled_runtime() if runtime is _FROM_ENVIRONMENT else runtime
     executable = executable or sys.executable
     bundle = in_bundle() if bundle is None else bundle
-    scripts_dir = scripts_dir or Path(executable).resolve().parent
+    # The interpreter of a virtual environment links to one that has no scripts.
+    scripts_dir = scripts_dir or Path(os.path.abspath(executable)).parent
     target_dir = target_dir or _default_target_dir(system)
     path_env = os.environ.get("PATH", "") if path_env is None else path_env
 
@@ -297,42 +294,6 @@ def is_ours(dest: Path) -> bool:
     return False
 
 
-def install_shims() -> int:
-    """Install terminal shims for the current runtime."""
-    plan = build_plan()
-    for line in apply_plan(plan):
-        print(line)
-    if plan.mode != MODE_DEFER_PIPX and not plan.on_path:
-        print()
-        print(f"Note: {plan.target_dir} is not on your PATH. Add it, e.g.:")
-        if plan.system == "Windows":
-            print(
-                "  [Environment]::SetEnvironmentVariable('Path', "
-                f"[Environment]::GetEnvironmentVariable('Path', 'User') + ';{plan.target_dir}', "
-                "'User')"
-            )
-        else:
-            print("  in your shell's startup file (~/.bashrc, ~/.zshrc, ...):")
-            print(f'  export PATH="{plan.target_dir}:$PATH"')
-    return 0
-
-
-def shims_status() -> int:
-    """Print shim installation and PATH status."""
-    plan = build_plan()
-    print(f"mode:       {plan.mode}")
-    print(
-        f"target dir: {plan.target_dir}  ({'on PATH' if plan.on_path else 'NOT on PATH'})"
-    )
-    if plan.note:
-        print(f"note:       {plan.note}")
-    for name in SHIM_SUBCOMMANDS:
-        dest = _dest_for(plan.target_dir, name, plan.system)
-        state = "installed" if (dest.exists() and is_ours(dest)) else "missing"
-        print(f"  {name:<7} {state}  ({dest})")
-    return 0
-
-
 def _runs_another_install(current: str, ours: str) -> bool:
     """Whether the wrapper text ``current`` runs an interpreter that is there and not
     the one of ``ours``."""
@@ -368,61 +329,3 @@ def refresh_installed_shims() -> list[str]:
         return []
     plan.items = stale
     return apply_plan(plan)
-
-
-def shims_uninstall() -> int:
-    """Remove only shims recognized as owned by KohakuTerrarium."""
-    plan = build_plan()
-    removed = 0
-    for name in SHIM_SUBCOMMANDS:
-        dest = _dest_for(plan.target_dir, name, plan.system)
-        if dest.exists() or dest.is_symlink():
-            if is_ours(dest):
-                try:
-                    dest.unlink()
-                    print(f"removed {dest}")
-                    removed += 1
-                except OSError as exc:
-                    print(f"FAILED to remove {dest}: {exc}")
-            else:
-                print(f"skip {dest}: not a kohakuterrarium shim")
-    if removed == 0:
-        print("No shims to remove.")
-    return 0
-
-
-def shims_summary() -> str:
-    """One-line status for ``kt doctor`` (never raises)."""
-    own = package_install()
-    for command in kt_commands() if own else ():
-        if command.package == own:
-            return f"{command.path} ({own.manager})"
-    try:
-        plan = build_plan()
-    except Exception as exc:  # pragma: no cover - defensive
-        return say("unavailable ({reason})", reason=exc)
-    installed = [
-        name
-        for name in SHIM_SUBCOMMANDS
-        if (lambda d: d.exists() and is_ours(d))(
-            _dest_for(plan.target_dir, name, plan.system)
-        )
-    ]
-    if not installed:
-        return say("not installed (run `kt shims install`)")
-    where = "on PATH" if plan.on_path else "NOT on PATH"
-    return say(
-        f"{{names}} -> {{folder}} ({where})",
-        names=", ".join(installed),
-        folder=plan.target_dir,
-    )
-
-
-def shims_cli(args: argparse.Namespace) -> int:
-    """Dispatch shim management commands."""
-    command = getattr(args, "shims_command", None)
-    if command == "install":
-        return install_shims()
-    if command == "uninstall":
-        return shims_uninstall()
-    return shims_status()

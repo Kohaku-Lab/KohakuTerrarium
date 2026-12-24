@@ -1,0 +1,67 @@
+# KT's own stickers: who is in each, its words in every language, and the moods of moods.yaml
+# it is found by, the best first. The words stand in a message, so no two are the same.
+kohaku-fish: {who: [kohaku], moods: [content, happy, hug], en: "Kohaku hugs a fish, content", zh-TW: 琥珀抱著魚，很滿足, zh-CN: 琥珀抱着鱼，很满足, ja: 琥珀が魚を抱いて満足, ko: "코하쿠가 물고기를 안고 만족", de: "Kohaku umarmt einen Fisch, zufrieden"}
+kohaku-axolotl: {who: [kohaku], moods: [daze, content, hug], en: "Kohaku holds an axolotl and stares into space", zh-TW: 琥珀抱著六角恐龍放空, zh-CN: 琥珀抱着六角恐龙放空, ja: 琥珀がウーパールーパーを抱いてぼーっとする, ko: "코하쿠가 아홀로틀을 안고 멍", de: "Kohaku hält einen Axolotl und starrt ins Leere"}
+kohaku-both: {who: [kohaku], moods: [hug, content, daze], en: "Kohaku holds both pets", zh-TW: 琥珀把兩隻一起抱, zh-CN: 琥珀把两只一起抱, ja: 琥珀が二匹とも抱っこ, ko: "코하쿠가 둘 다 안기", de: "Kohaku hält beide Tiere im Arm"}
+kohaku-both-2: {who: [kohaku], moods: [content, daze, careful], en: "Kohaku with a fish on her head", zh-TW: 琥珀頭上頂著魚, zh-CN: 琥珀头上顶着鱼, ja: 琥珀の頭に魚, ko: "코하쿠 머리 위에 물고기", de: "Kohaku mit einem Fisch auf dem Kopf"}
+kohaku-pile: {who: [kohaku], moods: [sleep, content], en: "Kohaku and the pets sleep in a pile", zh-TW: 琥珀和牠們疊在一起睡, zh-CN: 琥珀和它们叠在一起睡, ja: 琥珀たちが重なって眠る, ko: "코하쿠와 친구들이 포개져 자는 중", de: "Kohaku und die Tiere schlafen auf einem Haufen"}
+kohaku-hello: {who: [kohaku], moods: [hello, back, happy], en: "Kohaku says hi", zh-TW: 琥珀說嗨, zh-CN: 琥珀说嗨, ja: 琥珀がやあと挨拶, ko: "코하쿠가 안녕", de: "Kohaku sagt hallo"}
+kohaku-peek: {who: [kohaku], moods: [peek, shy], en: "Kohaku peeks over the edge", zh-TW: 琥珀偷看, zh-CN: 琥珀偷看, ja: 琥珀がのぞき見, ko: "코하쿠가 빼꼼", de: "Kohaku späht über den Rand"}
+kohaku-bowl: {who: [kohaku], moods: [hungry, please, food], en: "Kohaku wants to be fed", zh-TW: 琥珀說餵我, zh-CN: 琥珀说喂我, ja: 琥珀がごはんちょうだい, ko: "코하쿠가 밥 줘", de: "Kohaku will gefüttert werden"}
+kohaku-squish: {who: [kohaku], moods: [squished, helpless], en: "Kohaku gets her cheeks pinched", zh-TW: 琥珀被捏臉, zh-CN: 琥珀被捏脸, ja: 琥珀がほっぺをむにっとされる, ko: "코하쿠 볼 꼬집히기", de: "Kohaku werden die Backen gekniffen"}
+kohaku-lifted: {who: [kohaku], moods: [helpless, sulking], en: "Kohaku gets picked up", zh-TW: 琥珀被拎起來, zh-CN: 琥珀被拎起来, ja: 琥珀がつまみ上げられる, ko: "코하쿠가 들려 올라감", de: "Kohaku wird hochgehoben"}
+kohaku-bin: {who: [kohaku], moods: [trash, sad, lazy], en: "Kohaku in the bin, leave her alone", zh-TW: 琥珀在垃圾桶裡，別管我, zh-CN: 琥珀在垃圾桶里，别管我, ja: 琥珀がゴミ箱の中でほっといて, ko: "코하쿠가 쓰레기통 속에서 내버려 둬", de: "Kohaku im Mülleimer, lass sie in Ruhe"}
+kohaku-type: {who: [kohaku], moods: [angryTyping, angry, working], en: "Kohaku types in a rage", zh-TW: 琥珀氣到敲鍵盤, zh-CN: 琥珀气到敲键盘, ja: 琥珀が怒ってキーボードを叩く, ko: "코하쿠의 분노의 타이핑", de: "Kohaku tippt voller Wut"}
+kohaku-run: {who: [kohaku], moods: [panic, shocked], en: "Kohaku runs in panic", zh-TW: 琥珀好慌張, zh-CN: 琥珀好慌张, ja: 琥珀が大慌て, ko: "코하쿠가 허둥지둥", de: "Kohaku rennt in Panik"}
+kohaku-cry: {who: [kohaku], moods: [crying, sad, sorry], en: "Kohaku cries her eyes out", zh-TW: 琥珀大哭, zh-CN: 琥珀大哭, ja: 琥珀が大泣き, ko: "코하쿠가 엉엉", de: "Kohaku weint bitterlich"}
+kohaku-pout: {who: [kohaku], moods: [sulking, angry], en: "Kohaku sulks", zh-TW: 琥珀生悶氣, zh-CN: 琥珀生闷气, ja: 琥珀がすねる, ko: "코하쿠가 삐짐", de: "Kohaku schmollt"}
+kohaku-heart: {who: [kohaku], moods: [love, happy], en: "Kohaku loves you", zh-TW: 琥珀愛你, zh-CN: 琥珀爱你, ja: 琥珀が大好きと言う, ko: "코하쿠가 사랑해", de: "Kohaku hat dich lieb"}
+kohaku-taiyaki: {who: [kohaku], moods: [food, content, shocked], en: "Kohaku eats a fish-shaped cake, the fish is horrified", zh-TW: 琥珀吃鯛魚燒，魚嚇壞了, zh-CN: 琥珀吃鲷鱼烧，鱼吓坏了, ja: 琥珀がたい焼きを食べて魚がびっくり, ko: "코하쿠가 붕어빵을 먹자 물고기가 깜짝", de: "Kohaku isst einen Fischkuchen, der Fisch ist entsetzt"}
+kohaku-bread: {who: [kohaku], moods: [bread, sleep, content], en: "Kohaku, fresh from the oven", zh-TW: 琥珀剛出爐, zh-CN: 琥珀刚出炉, ja: 焼きたての琥珀, ko: "갓 구운 코하쿠", de: "Kohaku, ofenfrisch"}
+kohaku-fan: {who: [kohaku], moods: [smug, gossip], en: "Kohaku giggles behind her fan", zh-TW: 琥珀拿著扇子呵呵, zh-CN: 琥珀拿着扇子呵呵, ja: 琥珀が扇子でふふふ, ko: "코하쿠가 부채 뒤에서 후후", de: "Kohaku kichert hinter dem Fächer"}
+kohaku-roll: {who: [kohaku], moods: [lazy, sleep, cold], en: "Kohaku does not want to get up", zh-TW: 琥珀不想起床, zh-CN: 琥珀不想起床, ja: 琥珀が起きたくない, ko: "코하쿠가 일어나기 싫어", de: "Kohaku will nicht aufstehen"}
+kohaku-kt-cuddle: {who: [kohaku, kt], moods: [hug, love, happy], en: "Kohaku and KT cuddle", zh-TW: 琥珀和 KT 貼貼, zh-CN: 琥珀和 KT 贴贴, ja: 琥珀とKTがくっつく, ko: "코하쿠와 KT가 꼭 붙기", de: "Kohaku und KT kuscheln"}
+obsidian-celestite-calm: {who: [obsidian, celestite], moods: [calmDown, angry], en: "Celestite calms Obsidian down", zh-TW: 天青石要黑曜石冷靜一點, zh-CN: 天青石要黑曜石冷静一点, ja: セレスタイトが黒曜石を落ち着かせる, ko: "셀레스타이트가 흑요석을 진정시키기", de: "Coelestin beruhigt Obsidian"}
+rubellite-sapphire-cling: {who: [sapphire, rubellite], moods: [clingy, love, hug], en: "Sapphire clings to Rubellite", zh-TW: 藍寶石黏著紅碧璽, zh-CN: 蓝宝石黏着红碧玺, ja: サファイアがルベライトにべったり, ko: "사파이어가 루벨라이트에게 달라붙기", de: "Saphir hängt an Rubellit"}
+jade-coral-feed: {who: [jade, coral], moods: [food, offer, happy], en: "Jade feeds Coral, say aah", zh-TW: 翡翠餵珊瑚，啊——, zh-CN: 翡翠喂珊瑚，啊——, ja: 翡翠が珊瑚にあーん, ko: "비취가 산호에게 아 해봐", de: "Jade füttert Koralle, sag Aah"}
+lapis-taaffeite-five: {who: [lapis, taaffeite], moods: [team, done, happy], en: "Lapis lazuli and Taaffeite high five", zh-TW: 青金石和塔菲石擊掌, zh-CN: 青金石和塔菲石击掌, ja: ラピスラズリとターフェアイトがハイタッチ, ko: "라피스 라줄리와 타페아이트의 하이파이브", de: "Lapislazuli und Taaffeit klatschen ab"}
+opal-iolite-nap: {who: [opal, iolite], moods: [sleep, content, helpless], en: "Opal naps on the shoulder of Iolite", zh-TW: 蛋白石借菫青石的肩膀睡, zh-CN: 蛋白石借堇青石的肩膀睡, ja: オパールがアイオライトの肩で昼寝, ko: "오팔이 아이올라이트 어깨에서 낮잠", de: "Opal schläft an der Schulter von Iolith"}
+shell-sunstone-hug: {who: [shell, sunstone], moods: [hug, praise, shy], en: "Sunstone gives Shell a hug", zh-TW: 日光石抱抱貝殼, zh-CN: 日光石抱抱贝壳, ja: サンストーンが貝殻をぎゅっ, ko: "선스톤이 조개를 안아주기", de: "Sonnenstein umarmt Muschel"}
+kt-work: {who: [kt], moods: [working, panic], en: "KT works hard", zh-TW: KT 拚命工作, zh-CN: KT 拼命工作, ja: KTが必死に作業中, ko: "KT가 열심히 일하는 중", de: "KT arbeitet fieberhaft"}
+kt-puzzled: {who: [kt], moods: [puzzled, daze], en: "KT is puzzled", zh-TW: KT 聽不懂, zh-CN: KT 听不懂, ja: KTがわからない, ko: "KT가 어리둥절", de: "KT ist verwirrt"}
+kt-dead: {who: [kt], moods: [exhausted, sleep], en: "KT is out of battery", zh-TW: KT 沒電了, zh-CN: KT 没电了, ja: KTが電池切れ, ko: "KT 방전", de: "KT hat keinen Akku mehr"}
+sapphire-yay: {who: [sapphire], moods: [done, happy], en: "Sapphire cheers, hooray", zh-TW: 藍寶石說太好了, zh-CN: 蓝宝石说太好了, ja: サファイアがやったー, ko: "사파이어가 만세", de: "Saphir jubelt, hurra"}
+sapphire-bug: {who: [sapphire], moods: [searching], en: "Sapphire found a bug", zh-TW: 藍寶石找到 bug, zh-CN: 蓝宝石找到 bug, ja: サファイアがバグを見つけた, ko: "사파이어가 버그를 찾았다", de: "Saphir hat einen Bug gefunden"}
+rubellite-hmph: {who: [rubellite], moods: [sulking, smug], en: "Rubellite says hmph", zh-TW: 紅碧璽哼了一聲, zh-CN: 红碧玺哼了一声, ja: ルベライトがふん, ko: "루벨라이트가 흥", de: "Rubellit macht pah"}
+obsidian-rage: {who: [obsidian], moods: [angry], en: "Obsidian is furious", zh-TW: 黑曜石氣炸了, zh-CN: 黑曜石气炸了, ja: 黒曜石が激怒, ko: "흑요석이 폭발", de: "Obsidian ist außer sich vor Wut"}
+celestite-cold: {who: [celestite], moods: [cold, gossip], en: "Celestite freezes at a bad joke", zh-TW: 天青石聽到好冷的笑話, zh-CN: 天青石听到好冷的笑话, ja: セレスタイトがさむいギャグに凍る, ko: "셀레스타이트가 썰렁한 농담을 들음", de: "Coelestin friert bei einem Flachwitz"}
+celestite-kotatsu: {who: [celestite], moods: [lazy, cold, content], en: "Celestite under a warm blanket, not moving", zh-TW: 天青石冷到不想動, zh-CN: 天青石冷到不想动, ja: セレスタイトがこたつから出ない, ko: "셀레스타이트가 추워서 꼼짝 안 함", de: "Coelestin unter der warmen Decke rührt sich nicht"}
+black-jade-tea: {who: [black-jade], moods: [gossip, relax], en: "Black jade drinks tea and enjoys the show", zh-TW: 墨玉喝茶看戲, zh-CN: 墨玉喝茶看戏, ja: 墨翠がお茶を飲んで高みの見物, ko: "흑옥이 차를 마시며 구경", de: "Schwarze Jade trinkt Tee und genießt das Schauspiel"}
+black-jade-melon: {who: [black-jade], moods: [gossip, food], en: "Black jade eats melon and watches", zh-TW: 墨玉吃瓜, zh-CN: 墨玉吃瓜, ja: 墨翠がスイカを食べながら見物, ko: "흑옥이 수박을 먹으며 구경", de: "Schwarze Jade isst Melone und schaut zu"}
+onyx-melt: {who: [onyx], moods: [exhausted, lazy], en: "Onyx is already dead", zh-TW: 縞瑪瑙已經死了, zh-CN: 缟玛瑙已经死了, ja: オニキスがもう死んでる, ko: "오닉스는 이미 죽었다", de: "Onyx ist schon tot"}
+onyx-boo: {who: [onyx], moods: [boo], en: "Onyx says boo", zh-TW: 縞瑪瑙嚇你, zh-CN: 缟玛瑙吓你, ja: オニキスがばあ, ko: "오닉스가 놀래키기", de: "Onyx macht buh"}
+fluorite-steal: {who: [fluorite], moods: [mischief, smug], en: "Fluorite took it, mine now", zh-TW: 螢石嘿嘿，我的, zh-CN: 萤石嘿嘿，我的, ja: フローライトがへへ、もらった, ko: "플루오라이트가 헤헤 내 거야", de: "Fluorit hat es geklaut, meins"}
+fluorite-bonk: {who: [fluorite], moods: [bonk, mischief], en: "Fluorite says bonk", zh-TW: 螢石敲一下, zh-CN: 萤石敲一下, ja: フローライトがぽかっ, ko: "플루오라이트가 콩", de: "Fluorit macht bonk"}
+taaffeite-shades: {who: [taaffeite], moods: [cool, ok], en: "Taaffeite in sunglasses, so cool", zh-TW: 塔菲石戴墨鏡，太帥了, zh-CN: 塔菲石戴墨镜，太帅了, ja: ターフェアイトがサングラスでかっこいい, ko: "타페아이트가 선글라스 쓰고 멋져", de: "Taaffeit mit Sonnenbrille, so cool"}
+taaffeite-cheer: {who: [taaffeite], moods: [cheer, happy], en: "Taaffeite cheers you on", zh-TW: 塔菲石幫你加油, zh-CN: 塔菲石帮你加油, ja: ターフェアイトが頑張れと応援, ko: "타페아이트가 힘내라고 응원", de: "Taaffeit feuert dich an"}
+lapis-music: {who: [lapis], moods: [music, content], en: "Lapis lazuli listens to music, do not disturb", zh-TW: 青金石在聽歌，勿擾, zh-CN: 青金石在听歌，勿扰, ja: ラピスラズリが音楽に集中, ko: "라피스 라줄리가 음악 듣는 중, 방해 금지", de: "Lapislazuli hört Musik, bitte nicht stören"}
+lapis-night: {who: [lapis], moods: [lateNight], en: "Lapis lazuli is still awake", zh-TW: 青金石還沒睡, zh-CN: 青金石还没睡, ja: ラピスラズリがまだ起きてる, ko: "라피스 라줄리는 아직 안 자", de: "Lapislazuli ist noch wach"}
+iolite-shh: {who: [iolite], moods: [secret, smug], en: "Iolite says shh", zh-TW: 菫青石噓, zh-CN: 堇青石嘘, ja: アイオライトがしーっ, ko: "아이올라이트가 쉿", de: "Iolith macht psst"}
+iolite-read: {who: [iolite], moods: [reading, searching], en: "Iolite looks it up", zh-TW: 菫青石說我查一下, zh-CN: 堇青石说我查一下, ja: アイオライトが調べもの, ko: "아이올라이트가 찾아보는 중", de: "Iolith schlägt nach"}
+jade-pat: {who: [jade], moods: [praise, hug], en: "Jade pats a head, well done", zh-TW: 翡翠摸摸頭, zh-CN: 翡翠摸摸头, ja: 翡翠がよしよし, ko: "비취가 쓰담쓰담", de: "Jade streichelt den Kopf, gut gemacht"}
+jade-serve: {who: [jade], moods: [offer, food], en: "Jade serves, help yourself", zh-TW: 翡翠說請用, zh-CN: 翡翠说请用, ja: 翡翠がどうぞ召し上がれ, ko: "비취가 드세요", de: "Jade serviert, bitte schön"}
+moss-agate-grow: {who: [moss-agate], moods: [patience, relax], en: "Moss agate waters a sprout, take your time", zh-TW: 苔瑪瑙說慢慢來, zh-CN: 苔玛瑙说慢慢来, ja: モスアゲートがゆっくりでいいよ, ko: "모스 아게이트가 천천히 해", de: "Moosachat gießt einen Keim, lass dir Zeit"}
+moss-agate-stack: {who: [moss-agate], moods: [careful, helpless], en: "Moss agate must not move", zh-TW: 苔瑪瑙頭上疊高高，別動, zh-CN: 苔玛瑙头上叠高高，别动, ja: モスアゲートが動けない, ko: "모스 아게이트 움직이지 마", de: "Moosachat darf sich nicht bewegen"}
+opal-wow: {who: [opal], moods: [wow, happy], en: "Opal says wow", zh-TW: 蛋白石哇, zh-CN: 蛋白石哇, ja: オパールがわあ, ko: "오팔이 와", de: "Opal sagt wow"}
+opal-moved: {who: [opal], moods: [moved, crying], en: "Opal is so moved", zh-TW: 蛋白石好感動, zh-CN: 蛋白石好感动, ja: オパールが感動, ko: "오팔이 감동", de: "Opal ist ganz gerührt"}
+shell-please: {who: [shell], moods: [please, sorry], en: "Shell says please", zh-TW: 貝殼拜託你, zh-CN: 贝壳拜托你, ja: 貝殻がお願い, ko: "조개가 부탁해", de: "Muschel sagt bitte bitte"}
+shell-hide: {who: [shell], moods: [shy, peek], en: "Shell hides, so shy", zh-TW: 貝殼害羞, zh-CN: 贝壳害羞, ja: 貝殻が恥ずかしくて隠れる, ko: "조개가 부끄러워 숨기", de: "Muschel versteckt sich vor Scham"}
+sunstone-ok: {who: [sunstone], moods: [ok, happy, praise], en: "Sunstone says no problem", zh-TW: 日光石說沒問題, zh-CN: 日光石说没问题, ja: サンストーンが任せて, ko: "선스톤이 문제없어", de: "Sonnenstein sagt kein Problem"}
+sunstone-morning: {who: [sunstone], moods: [morning, sleep], en: "Sunstone says morning, half asleep", zh-TW: 日光石說早，還沒醒, zh-CN: 日光石说早，还没醒, ja: サンストーンが寝ぼけておはよう, ko: "선스톤이 비몽사몽 좋은 아침", de: "Sonnenstein sagt verschlafen guten Morgen"}
+coral-throw: {who: [coral], moods: [love, happy, moved], en: "Coral throws lots of hearts", zh-TW: 珊瑚撒好多愛心, zh-CN: 珊瑚撒好多爱心, ja: 珊瑚がハートをたくさん投げる, ko: "산호가 하트를 잔뜩 던지기", de: "Koralle wirft viele Herzen"}
+coral-burger: {who: [coral], moods: [food, wow, hungry], en: "Coral and a burger bigger than she is", zh-TW: 珊瑚的漢堡比她還大, zh-CN: 珊瑚的汉堡比她还大, ja: 珊瑚より大きいハンバーガー, ko: "산호보다 큰 햄버거", de: "Koralle und ein Burger, größer als sie"}
+aquamarine-float: {who: [aquamarine], moods: [relax, content], en: "Aquamarine floats, relaxed", zh-TW: 海藍寶漂著放鬆, zh-CN: 海蓝宝漂着放松, ja: アクアマリンがぷかぷかのんびり, ko: "아콰마린이 둥둥 느긋", de: "Aquamarin lässt sich treiben"}
+aquamarine-rain: {who: [aquamarine], moods: [sad, sorry], en: "Aquamarine in the rain, a little sad", zh-TW: 海藍寶在雨裡，小小難過, zh-CN: 海蓝宝在雨里，有点难过, ja: アクアマリンが雨の中でしょんぼり, ko: "아콰마린이 비를 맞으며 조금 슬퍼", de: "Aquamarin im Regen, ein bisschen traurig"}
+pets-hug: {who: [pets], moods: [hug, love, happy], en: "The axolotl and the fish hug tight", zh-TW: 六角恐龍和魚抱緊緊, zh-CN: 六角恐龙和鱼抱紧紧, ja: ウーパールーパーと魚がぎゅっ, ko: "아홀로틀과 물고기가 꼭 안기", de: "Axolotl und Fisch umarmen sich fest"}
+pets-flat: {who: [pets], moods: [lazy, exhausted], en: "The axolotl and the fish lie flat", zh-TW: 六角恐龍和魚攤平, zh-CN: 六角恐龙和鱼摊平, ja: ウーパールーパーと魚がぺたんこ, ko: "아홀로틀과 물고기가 납작", de: "Axolotl und Fisch liegen platt da"}
+axolotl-shock: {who: [pets], moods: [shocked, panic], en: "The axolotl is shocked", zh-TW: 六角恐龍震驚, zh-CN: 六角恐龙震惊, ja: ウーパールーパーが衝撃を受ける, ko: "아홀로틀이 충격", de: "Der Axolotl ist schockiert"}

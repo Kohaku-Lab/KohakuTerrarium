@@ -21,6 +21,7 @@ engine.
 | `deps.py`     | `get_service()`: the `MultiNodeTerrariumService` of the account a request comes from                                          |
 | `node.py`     | `make_node()`: a `HostNode` (engine, service, workers) for one account, or for a server without accounts                      |
 | `lifespan.py` | What a server starts and stops, in one order: nodes, the address for workers, restored sessions, Gems, remote access          |
+| `routing.py` | `Router` and `Api`: every module of `routes/` declares a `Router`, whose routes FastAPI analyses at their first request, not at the start |
 | `schemas.py`  | Pydantic request/response models (`TerrariumCreate`, `AgentChat`, `ChannelSend`, `FileWrite`, ...)                            |
 | `routes/`     | REST endpoints (one file per resource); see `routes/README.md`                                                                |
 | `ws/`         | WebSocket handlers for streaming events; see `ws/README.md`                                                                   |

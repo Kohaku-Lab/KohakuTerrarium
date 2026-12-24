@@ -46,6 +46,19 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
 | Remove it | Its row → **Settings** → **Remove** | | `kt gems remove <name>` |
 
+## Setting one up
+
+Three short steps, each filled in already, and **Start now** in every one: its name and its
+picture; what it does, its rhythm with a price for a day, and its model; and how it tells you.
+Everything else is in its settings and has a value that works. Where KT knows no project
+yet, give it a folder to begin with.
+
+It wakes at once. **Watch it** opens the conversation in which it works. Its first diary entry
+says what it found and what comes next. What you write into its list, it begins within a
+minute or two. An entry of the diary opens to what that wake took: minutes, money where the
+price is known, and tokens, with those that came from the cache apart. Its sub-agents are
+counted; sessions it started count for themselves.
+
 ## When a Gems wakes
 
 There is always a next time, at the latest on the following day. The rhythm
@@ -53,9 +66,9 @@ decides the usual times:
 
 | Rhythm | Usual times |
 |---|---|
-| `day` (default) | Morning and evening: it plans its day and closes it. |
+| `day` (default) | 09:00 and 21:00: it plans its day and closes it. |
 | `patrol` | 09:00, 13:00, 17:00 and 21:00. |
-| `steady` | Morning and evening, and about once an hour while its list has open entries. |
+| `steady` | 09:00 and 21:00, and about once an hour while its list has open entries. |
 
 It also wakes when
 
@@ -78,13 +91,20 @@ lets it sleep until the next morning.
 ## What it can do
 
 A Gems has seven tools for the whole KT: `kt_look` (what runs, what is saved, what
-waits for an answer, the documentation, the settings, the tokens used, and which page
-you have open), `kt_start` (start or continue a session), `kt_send` (write to a
-creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
-creatures, channels and wires), `kt_set` (change a setting you asked for),
+waits for an answer, the documentation, the settings, the tokens used, the warnings and
+errors in KT's log, and which page you have open), `kt_start` (start or continue a session), `kt_send` (write to a
+creature, a channel or you), `kt_change` (interrupt, stop, end, rename, change the
+model, switch a tool or plugin of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
 `kt_point` (show you in the page where to press) and `kt_work` (its list and its
 next time).
 Besides them it has the tools of the creature it is made from.
+
+When other [machines](laboratory.md) have joined, it can start a session on one of them:
+"run the tests on gpu-box, in /srv/app". The folder is one of that machine. The package
+of a creature is installed there if that machine lacks it, where the account may install
+packages; the files of any other creature are sent along.
+Without your word for it, a session starts on this computer, and one of a project on
+another machine starts there.
 
 Nothing in a Gems waits for you. Tool approval is off in its own session and in
 those it starts; if you switch the `permgate` plugin on in one of them, it stays
@@ -99,7 +119,7 @@ minutes after the first tries, unless you switched waiting off for that
 Changes it thought of itself go to a branch `gem/<name>`. It works on them in its own
 folder, `gems/<id>/changes`, so nothing new appears next to your projects; with an
 account that is kept to its folder, in `.gems/<id>` there. This is an instruction
-in its prompt, not a lock.
+in its prompt, not a lock. When you have taken a change over, it removes the branch.
 
 ## Ask it about KT
 
@@ -114,7 +134,8 @@ with a line of text, and moves on when you have done that step, into another par
 page too. Try "show me how to add my own provider". You do every step yourself; Esc,
 Close or a click beside the frame ends it. With no page open you get a link that
 begins it. Your Gems sees which part of KT is open and which of these controls are in
-view, never what you type.
+view, never what you type. Saved sessions you delete yourself: it frames their menu in
+History.
 
 Tell it to change a setting, and it does: theme, language, zoom, notifications, the
 default model, the model for compaction, who writes summaries, how long log files stay,
@@ -164,8 +185,9 @@ each Gems that had it gets one of KT's pictures. Live2D models cannot be used ye
 
 What a Gems found out always stands in its diary. While KT is open or in the tray, a
 result also rings as a notification of the app on every device that allows them; a
-click opens the Gems. Quiet hours hold results back until they are over. Both are in the
-last step of the setup and in its settings, and so are the chat apps.
+click opens the Gems. The last step of the setup asks for these notifications and for a
+chat app. Quiet hours, from 22:00 to 08:00 unless you change them in its settings, hold
+results back until they are over.
 
 In the installed desktop app, closing the window leaves KT in the tray as long as a Gems
 lives there. The setup also offers to start KT with the computer; later that is
@@ -272,27 +294,28 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 ## Settings
 
 `kt gems set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
-`looks_after` (folders to pay special attention to), `creature` and `model`:
+`looks_after` (folders to pay special attention to), `creature`, `model` and `look`:
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `rhythm` | `day` | See above. |
 | `slots` | those of the rhythm | Usual times, such as `09:00,21:00`. |
-| `timezone` | this computer's | IANA name. |
+| `timezone` | of the browser that made it | IANA name; empty: this computer's. |
 | `steady_minutes` | 60 | Pause between two wakes of `steady`. |
 | `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
+| `stickers` | `on` | It may end an answer with a [sticker](stickers.md) when KT has some. `off`: never. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
-| `compact_at` | 100000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. 0: only when its model needs it. |
+| `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. A model that holds less compacts earlier. 0: only when its model needs it. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
 | `longest_collect_seconds` | 300 | up to this one. |
 | `merge_minutes` | 15 | Times this close together are one wake. |
 | `retry_minutes` | `5,30,120` | Pauses after failed wakes. |
 | `longest_turn_hours` | 12 | A longer turn is stopped and tried again. |
-| `unopened_results` | 3 | With this many unread results, new ones wait for the evening. |
+| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. Writing to it counts as having read them. |
 | `keep_done_days` | 14 | How long finished entries stay in the list. |
 | `quote_chars` | 600 | How much of a session's answer it reads when it wakes. |
 

@@ -15,14 +15,18 @@ from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.session.files import (
-    newest_sessions,
-    normalize_session_stem,
-    same_session,
-)
+from kohakuterrarium.session.files import normalize_session_stem, same_session
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
-from kohakuterrarium.session.resume.joined import listed_files
+from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
+from kohakuterrarium.studio.persistence.listed.rows import (
+    Row,
+    listed,
+    row_in,
+    saved_files,
+)
+from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
@@ -51,18 +55,21 @@ def session_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
 
 
-def saved_sessions(limit: int = RECENT) -> list[Entry]:
-    """The newest sessions, read from their files: what each is about, who and how far, when.
-    One that was merged into another is found under that one. Blocking."""
+def saved_sessions(limit: int | None = None) -> list[Entry]:
+    """The sessions, the newest first: what each is about, who and how far, on which other
+    machine, when. One that was merged into another is found under that one. Blocking.
+    """
     root = session_dir()
-    if not root.exists():
+    files = saved_files(root) if root.exists() else []
+    if not files:
         return []
-    files = newest_sessions(root)
-    now = time.time()
+    now, known = time.time(), CurrentEntries(root)
     entries = []
-    for path, inside in listed_files(files, files, limit).items():
-        entry = _entry(path, read_entry_from_disk(path), now - path.stat().st_mtime)
-        more = [_words(saved) for p in inside if (saved := read_entry_from_disk(p))]
+    for row in listed(files, files, limit, known.alone):
+        seconds = now - max(path.stat().st_mtime for path in row.parts)
+        entry = _entry(row, seconds, known)
+        inside = (*row.parts[1:], *row.joined)
+        more = [_words(saved) for p in inside if (saved := known.of(p))]
         entries.append(replace(entry, words=" ".join((entry.words, *more))))
     return entries
 
@@ -73,16 +80,21 @@ def _words(saved: SessionIndexEntry) -> str:
     return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
-def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry:
-    if saved is None:
+def _entry(row: Row, seconds: float, known: CurrentEntries) -> Entry:
+    path, where = row.path, ", ".join(row.machines)
+    where = say("on {machine}", machine=where) if where else ""
+    parts = [saved for part in row.parts if (saved := known.of(part))]
+    if not parts:
         name = normalize_session_stem(path)
-        return Entry(name=name, kind=_age(seconds), action=str(path))
+        return Entry(name=name, about=where, kind=_age(seconds), action=str(path))
+    saved = next((one for one in parts if one.shown), parts[0])
     about = saved.shown
-    who = saved.terrarium_name or ", ".join(saved.agents[:3])
+    agents = [name for one in parts for name in one.creatures or one.agents]
+    who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
-    said = (who, turns if about else say("nothing said yet"))
+    said = (who, turns if about else say("nothing said yet"), where)
     if saved.damage:
-        said = (say(ROWS[saved.damage]), who)
+        said = (say(ROWS[saved.damage]), who, where)
     return Entry(
         name=one_line(about, 60) or normalize_session_stem(path),
         about=" · ".join(p for p in said if p),
@@ -93,15 +105,51 @@ def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry
 
 
 def recent_sessions() -> list[dict]:
-    """:func:`saved_sessions` as picker items (the launcher). Blocking."""
+    """The newest of :func:`saved_sessions` as picker items (the launcher). Blocking."""
     return [
         {
             "label": e.name,
             "detail": " · ".join(p for p in (e.about, e.kind) if p),
             "value": e.action,
         }
-        for e in saved_sessions()
+        for e in saved_sessions(RECENT)
     ]
+
+
+def _called(row: Row) -> str:
+    parts = (saved for part in row.parts if (saved := read_entry_from_disk(part)))
+    shown = next(filter(None, (saved.shown for saved in parts)), "")
+    return one_line(shown, 60) or normalize_session_stem(row.path)
+
+
+def saved_name(session: str) -> str:
+    """The name of the one saved session that is called ``session``: by its name, its title,
+    or what the lists show in place of a title; "" when there is none. Blocking."""
+    root = session_dir()
+    files = saved_files(root) if root.exists() else []
+    if session in map(normalize_session_stem, files):
+        return session
+    if not files:
+        return ""
+    wanted, titled, shown = _plain(session), [], []
+    entries = CurrentEntries(root)
+
+    def fits(saved: SessionIndexEntry | None) -> bool:
+        said = (saved.shown, one_line(saved.shown, 60)) if saved else ()
+        return wanted in map(_plain, said)
+
+    for row in listed([file for file in files if fits(entries.of(file))], files):
+        parts = [saved for part in row.parts if (saved := entries.of(part))]
+        about = next((one for one in parts if one.shown), None)
+        if fits(about):
+            same = titled if about.title.strip() else shown
+            same.append(normalize_session_stem(row.path))
+    found = titled or shown
+    return found[0] if len(found) == 1 else ""
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.split()).casefold()
 
 
 def damage_in(path: str) -> str:
@@ -133,6 +181,11 @@ class Sessions:
     def _store(self) -> Any:
         return getattr(self.shell.focused.agent, "session_store", None)
 
+    def _there(self) -> Any:
+        """The session as its server holds it; None for one of this process."""
+        engine = self.shell.engine
+        return engine.session if getattr(engine, "keeps_running", False) else None
+
     async def resume(self) -> None:
         shell = self.shell
         current = str(getattr(self._store(), "path", None) or "")
@@ -154,11 +207,30 @@ class Sessions:
             shell.app.notify(damaged_line(picked), "error")
             return
         if getattr(shell.engine, "keeps_running", False):
-            name = quote(normalize_session_stem(Path(picked)), safe="")
-            await shell.starting.in_server(f"/api/sessions/{name}/resume")
+            await self._resume_there(Path(picked))
             return
         shell.next_session = str(picked)
         shell.exit()
+
+    async def _resume_there(self, path: Path) -> None:
+        """Has the server resume a session where it lives, and shows it."""
+        shell, body = self.shell, None
+        row = await asyncio.to_thread(row_in, session_dir(), path)
+        if row is not None and row.machines:
+            try:
+                status = await shell.engine.session.get("/api/lab/status")
+            except RemoteError as exc:
+                said = say("not started: {why}", why=one_line(str(exc), 90))
+                shell.app.notify(said, "error")
+                return
+            if away := out_of_reach(row, status or {}):
+                name = await asyncio.to_thread(_called, row)
+                shell.app.notify(away_words(say, name, away), "warning", 8)
+                return
+            if len(row.parts) == 1:
+                body = {"on_node": row.machines[0]}
+        name = quote(normalize_session_stem(path), safe="")
+        await shell.starting.in_server(f"/api/sessions/{name}/resume", body)
 
     async def rename(self, title: str) -> None:
         shell = self.shell
@@ -167,13 +239,21 @@ class Sessions:
         if store is None:
             shell.app.notify(say("this session is not saved"), "warning")
             return
-        if not title:
-            name = getattr(store, "meta", {}).get("name") or say("(untitled)")
-            shell.app.notify(
-                say("title: {name} · /rename <new title>", name=name), "info"
-            )
+        there = self._there()
+        try:
+            if not title:
+                name = await there.title() if there else store.meta.get("name")
+                said = say(
+                    "title: {name} · /rename <new title>",
+                    name=name or say("(untitled)"),
+                )
+                shell.app.notify(said, "info")
+                return
+            await (there.rename(title) if there else set_title(store, title))
+        except RemoteError as exc:
+            why = one_line(str(exc), 90)
+            shell.app.notify(say("not saved: {why}", why=why), "error")
             return
-        await set_title(store, title)
         shell.app.notify(say("session renamed: {title}", title=title), "success")
 
     async def export(self, args: str) -> None:

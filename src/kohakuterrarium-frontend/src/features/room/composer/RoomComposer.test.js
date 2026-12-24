@@ -41,8 +41,8 @@ describe("the composer of a channel", () => {
     const inside = wrapper
       .findAll("button")
       .map((b) => b.attributes("data-test") || b.attributes("aria-label"))
-    expect(inside).toHaveLength(3)
-    expect(inside).toContain("room-at")
+    expect(inside).toHaveLength(4)
+    expect(inside).toEqual(expect.arrayContaining(["room-at", "stickers-open"]))
     expect(wrapper.find("[role=listbox]").exists()).toBe(false)
   })
 

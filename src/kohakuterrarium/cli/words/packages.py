@@ -1,12 +1,41 @@
 """What ``kt install`` and the other commands about packages say."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "KohakuTerrarium {version} needs another Python than the one installed here. "
+    "Install it from {site} over this one: sessions, settings and packages stay.": (
+        "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} "
+        "直接安裝在現有的上面；工作階段、設定和套件都會保留。",
+        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} "
+        "直接安装在现有的上面；会话、设置和包都会保留。",
+        "KohakuTerrarium {version} には、ここに入っているものとは別の Python が必要です。"
+        "{site} から上書きで入れ直してください。セッション、設定、パッケージは残ります。",
+        "KohakuTerrarium {version}에는 여기에 설치된 것과 다른 Python이 필요합니다. "
+        "{site}에서 지금 것 위에 다시 설치하세요. 세션, 설정, 패키지는 그대로 남습니다.",
+        "KohakuTerrarium {version} braucht ein anderes Python als das hier "
+        "installierte. Installiere es von {site} über das vorhandene: Sitzungen, "
+        "Einstellungen und Pakete bleiben erhalten.",
+    ),
     "Error: {error}": (
         "錯誤：{error}",
         "错误：{error}",
         "エラー: {error}",
         "오류: {error}",
         "Fehler: {error}",
+    ),
+    # at the start of a command, after KT came with another Python
+    "Installing the Python libraries of these packages again: {names}": (
+        "正在重新安裝這些套件的 Python 函式庫：{names}",
+        "正在重新安装这些包的 Python 库：{names}",
+        "次のパッケージの Python ライブラリを入れ直しています: {names}",
+        "다음 패키지의 Python 라이브러리를 다시 설치하는 중: {names}",
+        "Die Python-Bibliotheken dieser Pakete werden neu installiert: {names}",
+    ),
+    "The Python libraries of {name} are missing; KT tries again at its next start.": (
+        "{name} 的 Python 函式庫沒裝起來，KT 下次啟動時會再試一次。",
+        "{name} 的 Python 库没有装上，KT 下次启动时会再试一次。",
+        "{name} の Python ライブラリを入れられませんでした。次に KT を起動したときにもう一度試します。",
+        "{name}의 Python 라이브러리를 설치하지 못했습니다. KT를 다음에 시작할 때 다시 시도합니다.",
+        "Die Python-Bibliotheken von {name} fehlen; KT versucht es beim nächsten Start noch einmal.",
     ),
     # kt install, kt uninstall, kt update, kt edit
     "{name} is installed.": (
@@ -30,19 +59,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "시작하려면:",
         "So geht es los:",
     ),
+    "Repair that, and install it once more: {command}": (
+        "排除問題後，再安裝一次：{command}",
+        "排除问题后，再安装一次：{command}",
+        "問題を直してから、もう一度インストールしてください: {command}",
+        "문제를 고친 뒤 다시 설치하세요: {command}",
+        "Behebe das und installiere es noch einmal: {command}",
+    ),
     "See what there is: {command}": (
         "看看有哪些：{command}",
         "看看有哪些：{command}",
         "一覧を見るには: {command}",
         "목록을 보려면: {command}",
         "Ansehen, was da ist: {command}",
-    ),
-    "The author of {name} has not tried {version} with KohakuTerrarium {here} (they name {range}).": (
-        "{name} 的作者還沒有用 KohakuTerrarium {here} 試過 {version}（作者寫的是 {range}）。",
-        "{name} 的作者还没有用 KohakuTerrarium {here} 试过 {version}（作者写的是 {range}）。",
-        "{name} の作者は KohakuTerrarium {here} で {version} を試していません（指定は {range}）。",
-        "{name}의 제작자는 KohakuTerrarium {here}에서 {version}을(를) 시험하지 않았습니다(표기: {range}).",
-        "Der Autor von {name} hat {version} nicht mit KohakuTerrarium {here} ausprobiert (angegeben ist {range}).",
     ),
     "{name} is removed.": (
         "{name} 已移除。",
@@ -72,40 +101,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "패키지 이름을 쓰거나 모두 업데이트하세요: {command}",
         "Nenne ein Paket oder aktualisiere alle: {command}",
     ),
-    "Skipped editable package: {name}": (
-        "略過 {name}：它直接使用原本的資料夾",
-        "略过 {name}：它直接使用原来的文件夹",
-        "{name} は元のフォルダーをそのまま使っているため、更新しません",
-        "{name}은(는) 원래 폴더를 그대로 쓰므로 건너뜁니다",
-        "{name} übersprungen: Es wird dort benutzt, wo es liegt",
-    ),
-    "Skipped non-git package: {name}": (
-        "略過 {name}：它不是從 git 安裝的",
-        "略过 {name}：它不是从 git 安装的",
-        "{name} は git から入れたものではないため、更新しません",
-        "{name}은(는) git에서 설치한 것이 아니어서 건너뜁니다",
-        "{name} übersprungen: Es kommt nicht aus git",
-    ),
     "Failed to update {name}: {error}": (
         "無法更新 {name}：{error}",
         "无法更新 {name}：{error}",
         "{name} を更新できませんでした: {error}",
         "{name}을(를) 업데이트하지 못했습니다: {error}",
         "{name} ließ sich nicht aktualisieren: {error}",
-    ),
-    "Updated: {name}": (
-        "已更新：{name}",
-        "已更新：{name}",
-        "更新しました: {name}",
-        "업데이트함: {name}",
-        "Aktualisiert: {name}",
-    ),
-    "Already the newest: {name}": (
-        "已是最新：{name}",
-        "已是最新：{name}",
-        "すでに最新です: {name}",
-        "이미 최신입니다: {name}",
-        "Bereits aktuell: {name}",
     ),
     "Opening: {path}": (
         "正在開啟：{path}",
@@ -178,34 +179,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{source}이(가) 응답하지 않고 저장된 목록도 없습니다.",
         "{source} hat nicht geantwortet, und eine gespeicherte Liste gibt es nicht.",
     ),
-    "Cannot install from: {source}. Provide a git URL or local directory path.": (
-        "無法從「{source}」安裝。請用 @名稱、git 位址，或一個資料夾",
-        "无法从“{source}”安装。请用 @名称、git 地址，或一个文件夹",
-        "「{source}」からはインストールできません。@名前、git のアドレス、フォルダーのどれかを指定してください",
-        "'{source}'에서는 설치할 수 없습니다. @이름, git 주소 또는 폴더를 쓰세요",
-        "Aus '{source}' lässt sich nichts installieren. Nutze @Name, eine git-Adresse oder einen Ordner",
-    ),
-    "Cannot install a marketplace spec as editable; use `kt install -e <local-path>` instead": (
-        "-e 只能用在這台電腦上的資料夾：kt install -e <資料夾>",
-        "-e 只能用在这台电脑上的文件夹：kt install -e <文件夹>",
-        "-e はこのコンピューターのフォルダーにだけ使えます: kt install -e <フォルダー>",
-        "-e는 이 컴퓨터의 폴더에만 쓸 수 있습니다: kt install -e <폴더>",
-        "-e geht nur mit einem Ordner auf diesem Computer: kt install -e <Ordner>",
-    ),
-    "Git clone failed: {error}": (
-        "用 git 下載失敗：{error}",
-        "用 git 下载失败：{error}",
-        "git でのダウンロードに失敗しました: {error}",
-        "git으로 내려받지 못했습니다: {error}",
-        "Das Herunterladen mit git ist fehlgeschlagen: {error}",
-    ),
-    "Dependency install failed ({what}). The package files are installed but its Python dependencies are not — install them manually or re-run with the issue fixed.\npip stderr: {error}": (
-        "套件已經放好，但它需要的 Python 套件（{what}）沒有裝成。排除問題後再執行一次。\npip：{error}",
-        "包已经放好，但它需要的 Python 包（{what}）没有装成。排除问题后再执行一次。\npip：{error}",
-        "パッケージは入りましたが、必要な Python パッケージ（{what}）を入れられませんでした。問題を直してもう一度実行してください。\npip: {error}",
-        "패키지는 들어왔지만 필요한 Python 패키지({what})를 설치하지 못했습니다. 문제를 고친 뒤 다시 실행하세요.\npip: {error}",
-        "Das Paket ist da, aber seine Python-Pakete ({what}) fehlen. Behebe die Ursache und führe den Befehl noch einmal aus.\npip: {error}",
-    ),
     "Package not installed: {name}": (
         "沒有安裝 {name}",
         "没有安装 {name}",
@@ -265,12 +238,42 @@ WORDS: dict[str, tuple[str, ...]] = {
     "tools": ("工具", "工具", "ツール", "도구", "Werkzeuge"),
     "sub-agents": (
         "子代理",
-        "子智能体",
+        "子代理",
         "サブエージェント",
         "하위 에이전트",
         "Sub-Agenten",
     ),
+    "plugins": ("外掛", "插件", "プラグイン", "플러그인", "Plugins"),
     "files": ("檔案", "文件", "ファイル", "파일", "Dateien"),
+    # kt extension new
+    "{folder} is there, with {count} files.": (
+        "{folder} 建好了，裡面有 {count} 個檔案。",
+        "{folder} 建好了，里面有 {count} 个文件。",
+        "{folder} を作りました（ファイル {count} 個）。",
+        "{folder}을(를) 만들었습니다(파일 {count}개).",
+        "{folder} ist angelegt, mit {count} Dateien.",
+    ),
+    "Install it, then start:": (
+        "安裝它，然後開始：",
+        "安装它，然后开始：",
+        "インストールして、始めます:",
+        "설치한 다음 시작하세요:",
+        "Installieren und starten:",
+    ),
+    "invalid package name {name} (use a-z, 0-9, - and _)": (
+        "{name} 不能當套件名稱（只用 a-z、0-9、- 和 _）",
+        "{name} 不能作为包名称（只用 a-z、0-9、- 和 _）",
+        "{name} はパッケージ名に使えません（a-z、0-9、-、_ だけを使ってください）",
+        "{name}은(는) 패키지 이름으로 쓸 수 없습니다(a-z, 0-9, -, _만 쓰세요)",
+        "{name} geht nicht als Paketname (nur a-z, 0-9, - und _)",
+    ),
+    "{path} already exists and is not empty": (
+        "{path} 已經存在，而且裡面有東西",
+        "{path} 已经存在，而且里面有东西",
+        "{path} はすでにあり、空ではありません",
+        "{path}이(가) 이미 있고 비어 있지 않습니다",
+        "{path} gibt es schon, und der Ordner ist nicht leer",
+    ),
     # kt marketplace search
     "Nothing fits.": (
         "沒有符合的。",

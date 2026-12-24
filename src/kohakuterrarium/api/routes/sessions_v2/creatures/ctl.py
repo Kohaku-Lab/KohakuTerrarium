@@ -4,11 +4,12 @@ Service routing reaches remote home workers and retries once when home-node rout
 is stale.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import (
     ConflictError,
     HistoryMutationConflictError,
@@ -17,13 +18,14 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.studio.sessions.creature import ctl as creature_ctl
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class InterruptBody(BaseModel):
-    """``send_now``: the turn makes way for a message of the user."""
+    """``send_now``: the turn makes way for the messages of the user that wait, or for
+    the one of that ``event_id`` alone."""
 
-    send_now: bool = False
+    send_now: bool | str = False
 
 
 @router.post("/{session_id}/creatures/{creature_id}/interrupt")
@@ -35,7 +37,7 @@ async def interrupt_creature(
 ):
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
-        send_now = body is not None and body.send_now
+        send_now = body.send_now if body is not None else False
         await creature_ctl.interrupt(service, session_id, cid, send_now=send_now)
         return {"status": "interrupted"}
     except HistoryMutationConflictError as exc:

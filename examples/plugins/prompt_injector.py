@@ -1,9 +1,12 @@
-"""Prompt Injector Plugin — inject context into every LLM call.
+"""Prompt Injector Plugin — tell the model more than its prompt file does.
 
 Demonstrates:
-  - pre_llm_call: modify the messages list before it reaches the LLM
-  - Dynamic context: inject timestamps, scratchpad data, or environment info
-  - Message format: how to add system messages to the conversation
+  - get_prompt_content: text for the system prompt; when it changes, KT tells the
+    model the difference beside the newest message
+  - pre_llm_call: change the messages of one request
+
+Providers cache a conversation from its beginning, so whatever changes often must
+stand at the end. That is why the time is not part of the prompt.
 
 Usage in config.yaml:
     plugins:
@@ -15,72 +18,45 @@ Usage in config.yaml:
           rules:
             - "Always respond in formal English."
             - "Include source references when making factual claims."
+          rules_file: RULES.md      # read again before each request
           inject_timestamp: true
-          inject_cwd: true
 """
 
 import time
+from pathlib import Path
 
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
 
 
 class PromptInjectorPlugin(BasePlugin):
-    """Inject configured rules and runtime context into each LLM request."""
+    """Add rules to the prompt and the time to each request."""
 
     name = "prompt_injector"
-    priority = 90  # Late execution places this context after earlier plugin additions.
+    priority = 90  # Late execution places this text after that of other plugins.
 
     def __init__(
         self,
         rules: list[str] | None = None,
+        rules_file: str = "",
         inject_timestamp: bool = False,
-        inject_cwd: bool = False,
     ):
         super().__init__()
         self._rules = rules or []
+        self._rules_file = rules_file
         self._inject_timestamp = inject_timestamp
-        self._inject_cwd = inject_cwd
-        self._ctx: PluginContext | None = None
 
-    async def on_load(self, context: PluginContext) -> None:
-        self._ctx = context
+    def get_prompt_content(self, context: PluginContext) -> str | None:
+        """The rules as they are now; the same text while nothing changed."""
+        lines = [f"- {rule}" for rule in self._rules]
+        if self._rules_file:
+            path = Path(context.working_dir) / self._rules_file
+            if path.is_file():
+                lines.append(path.read_text(encoding="utf-8").strip())
+        return "## Rules\n\n" + "\n".join(lines) if lines else None
 
     async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
-        """Insert one system message containing enabled static and dynamic context."""
-        parts: list[str] = []
-
-        if self._rules:
-            parts.append("Rules:\n" + "\n".join(f"- {r}" for r in self._rules))
-
-        if self._inject_timestamp:
-            parts.append(f"Current time: {time.strftime('%Y-%m-%d %H:%M:%S %Z')}")
-        if self._inject_cwd and self._ctx:
-            parts.append(f"Working directory: {self._ctx.working_dir}")
-
-        if not parts:
+        """Add the time behind the newest message, for this request only."""
+        if not self._inject_timestamp:
             return None
-
-        injection = {
-            "role": "system",
-            "content": "[Plugin: prompt_injector]\n" + "\n".join(parts),
-        }
-
-        # Keep the primary system prompt first so agent identity remains authoritative.
-        insert_idx = 1
-        for i, msg in enumerate(messages):
-            if msg.get("role") == "system":
-                insert_idx = i + 1
-                break
-
-        modified = list(messages)
-        modified.insert(insert_idx, injection)
-
-        logger.debug(
-            "Injected context",
-            parts=len(parts),
-            insert_at=insert_idx,
-        )
-        return modified
+        now = time.strftime("%Y-%m-%d %H:%M:%S %Z")
+        return [*messages, {"role": "user", "content": f"[Current time: {now}]"}]

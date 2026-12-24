@@ -10,13 +10,18 @@ from kohakuterrarium.bootstrap.agent_init import AgentInitMixin
 from kohakuterrarium.bootstrap.problems import noting
 from kohakuterrarium.core.agent.construct import AgentConstructMixin
 from kohakuterrarium.core.agent.extensions import AgentExtensionsMixin
+from kohakuterrarium.core.agent.given import check_plugins, check_tools
 from kohakuterrarium.core.agent.helpers import attach_session_helpers
 from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.model import AgentModelMixin
-from kohakuterrarium.core.agent.observability import init_branch_state, wire_memory
+from kohakuterrarium.core.agent.observability import (
+    init_branch_state,
+    wire_memory,
+    wire_plugin_failures,
+)
 from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
@@ -212,6 +217,8 @@ class Agent(
         # Extra slash commands merged in by _init_user_commands.
         self._extra_user_commands = dict(user_commands or {})
 
+        check_tools(tools or ())
+        check_plugins(plugins or ())
         # Initialize components (methods from AgentInitMixin)
         # Order matters: output before controller (need known_outputs for parser)
         with (
@@ -251,6 +258,7 @@ class Agent(
             self._init_triggers()
             if self.plugins is not None:
                 self.plugins.bind_host(self)
+                wire_plugin_failures(self)
 
         logger.info(
             "Agent initialized",

@@ -87,7 +87,9 @@ def _id(result):
 
 
 async def test_a_user_leads_their_goals(room):
-    assert (await room.goal("list")).output == "No live goals in this graph."
+    assert (
+        await room.goal("list")
+    ).output == "No live drives with a goal in this graph."
     first = await room.goal("set Fix the auth race")
     assert "note: autonomy=manual" in first.output
     old = _id(first)
@@ -99,7 +101,7 @@ async def test_a_user_leads_their_goals(room):
         "set autonomy=continue_when_ready policy=user_confirm criteria=a;b Port it"
     )
     new = _id(second)
-    assert f"1 other live goal stays assigned here: {old} [active]" in second.output
+    assert f"1 other live drive stays assigned here: {old} [active]" in second.output
     assert "autonomy=manual" not in second.output
     spec = (await room.look(new)).record.spec
     assert spec["objective"] == "Port it" and spec["success_criteria"] == ["a", "b"]
@@ -117,10 +119,12 @@ async def test_a_user_leads_their_goals(room):
         assert result.success, (line, result.error)
         assert f"{chosen} [status: {status}]" in result.output
         assert (await room.look(chosen)).record.status.value == status
-    assert "no goal eligible to complete" in (await room.goal("complete")).error
+    assert "no drive eligible to complete" in (await room.goal("complete")).error
 
     # What is over is gone from the list and still shown when named.
-    assert (await room.goal("list")).output == "No live goals in this graph."
+    assert (
+        await room.goal("list")
+    ).output == "No live drives with a goal in this graph."
     assert "[status: completed]" in (await room.goal(f"show {old}")).output
 
 
@@ -135,10 +139,10 @@ async def test_a_goal_goes_on_after_it_was_active_or_cancelled(room):
             await asyncio.sleep(0.005)
 
     await asyncio.wait_for(turns(1), 10)
-    assert (await room.goal("resume")).output.startswith(f"Goal resumed: {goal_id}")
+    assert (await room.goal("resume")).output.startswith(f"Drive resumed: {goal_id}")
     await asyncio.wait_for(turns(2), 10)
     assert (await room.look(goal_id)).record.status is DriveStatus.ACTIVE
-    assert (await room.goal("cancel")).output.startswith(f"Goal cancelled: {goal_id}")
+    assert (await room.goal("cancel")).output.startswith(f"Drive cancelled: {goal_id}")
     assert (await room.goal("resume")).error, "only by its id"
     assert (await room.goal(f"resume {goal_id}")).success
     assert (await room.look(goal_id)).record.status is DriveStatus.ACTIVE
@@ -187,8 +191,8 @@ async def test_the_goal_of_a_creature_is_led_by_an_operator_only(room):
 async def test_only_goals_are_reached(room):
     drive_id = await room.make("Something else", kind="generic")
     for verb in ("show", "pause", "resume", "cancel", "complete"):
-        assert "is not a goal" in (await room.goal(f"{verb} {drive_id}")).error, verb
-    assert "is not a goal" in (await room.goal(f"assign {drive_id} other")).error
+        assert "has no goal" in (await room.goal(f"{verb} {drive_id}")).error, verb
+    assert "has no goal" in (await room.goal(f"assign {drive_id} other")).error
     view = await room.look(drive_id)
     assert view.record.status is DriveStatus.ACTIVE
     assert view.assignee_creature_id == "worker"
@@ -199,7 +203,7 @@ async def test_the_limit_of_live_goals_says_what_to_do(room):
         result = await room.goal(f"set Goal {number}")
         if result.error:
             break
-    assert "at the goal limit" in result.error and "/goal pause|cancel" in result.error
+    assert "at the drive limit" in result.error and "/goal pause|cancel" in result.error
 
 
 @pytest.mark.parametrize(

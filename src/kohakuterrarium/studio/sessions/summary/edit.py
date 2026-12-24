@@ -59,7 +59,10 @@ async def set_user_summary(store: Any, text: str) -> dict:
 
 
 async def regenerate(store: Any) -> dict:
-    """Write a fresh summary from the configured source, replacing any summary."""
+    """Write a fresh summary from the configured source, replacing any summary.
+
+    ``failed`` of the answer, which is not stored, says why the model did not write it.
+    """
     settings = load_settings()
     hook = hook_of(store)
     if hook is not None:
@@ -74,7 +77,10 @@ async def regenerate(store: Any) -> dict:
         def factory() -> Any:
             return summary_llm(None, settings)
 
-    record = await summarize(store, settings, llm_factory=factory, reason=MANUAL)
+    why: list[str] = []
+    record = await summarize(
+        store, settings, llm_factory=factory, reason=MANUAL, failed=why.append
+    )
     if record is None:
-        return read_summary(await store.run(store.load_meta))
-    return record
+        record = read_summary(await store.run(store.load_meta))
+    return {**record, "failed": why[0]} if why else record

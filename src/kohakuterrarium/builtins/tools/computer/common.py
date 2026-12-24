@@ -1,18 +1,17 @@
 """What both computer tools share: finding the session, and the shape of an answer."""
 
-import asyncio
-import base64
 from collections.abc import Callable
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import ArgumentError
+from kohakuterrarium.builtins.tools.computer.pictures import NOW, Reader, shown
+from kohakuterrarium.builtins.tools.waiting import tell_waiting
 from kohakuterrarium.computer.access import ComputerAccess, computer_access
 from kohakuterrarium.computer.errors import ComputerError
-from kohakuterrarium.computer.pictures import enlarged, fitted
 from kohakuterrarium.computer.places.protocol import AtWork, Region
 from kohakuterrarium.computer.steps.beside import Tell
-from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
+from kohakuterrarium.llm.message import ContentPart, TextPart
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -29,9 +28,6 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 PLACE_ARG = "place"
-# The size a request's image preparation leaves alone, so points stay points.
-PICTURE_BYTES = 500_000
-ENLARGED_SIDE = 1280
 SHOWN_WORDS = 120
 SHOWN_OTHERS = 30
 MEDIA_POLICY = MediaPolicy(persist=True, pinned=False, inline_fallback=True)
@@ -52,6 +48,8 @@ class ComputerTool(BaseTool):
     """One computer tool; ``places`` tells how many places its schema offers."""
 
     needs_context = True
+    runs_in_folder = False
+    allowed_as = "computer_*"
     media_policy = MEDIA_POLICY
     arguments: tuple[str, ...] = ()
 
@@ -77,7 +75,7 @@ class ComputerTool(BaseTool):
         self,
         session: "ComputerSession",
         args: dict[str, Any],
-        sees: bool,
+        reader: Reader,
         tell: Tell,
     ) -> ToolResult:
         """Do the call at ``session``."""
@@ -102,24 +100,15 @@ class ComputerTool(BaseTool):
             self._check_names(args)
             session = access.session(str(args.get(PLACE_ARG) or ""))
             tell = Tell(
-                partial(self._tell_waiting, context),
+                partial(tell_waiting, self.tool_name, context),
                 partial(self._tell_window, context),
             )
-            return await self.work(session, args, access.sees, tell)
+            # a sub-agent and an agent outside have not seen what the creature saw
+            own = context.agent is not None and not context.subagent
+            reader = Reader(access.sees, remembers=own)
+            return await self.work(session, args, reader, tell)
         except (ArgumentError, ComputerError) as exc:
             return ToolResult(error=f"{self.tool_name}: {exc}")
-
-    def _tell_waiting(
-        self, context: ToolContext | None, about: str, window: str
-    ) -> None:
-        """Say in the chat what this call waits for; nothing means that it goes on."""
-        waiting = {
-            "waiting_for": "user" if about else "",
-            "waiting_for_tool": "you" if about else "",
-            "waiting_for_about": about,
-            "waiting_for_window": window,
-        }
-        self._notify(context, "tool_waiting", about or "goes on", waiting)
 
     def _tell_window(self, context: ToolContext | None, window: AtWork) -> None:
         """Say in the chat in which window of the user's desktop this call works."""
@@ -152,19 +141,19 @@ class ComputerTool(BaseTool):
 
     async def answer(
         self,
+        session: "ComputerSession",
         lines: list[str],
         look: "Look",
-        sees: bool,
+        reader: Reader,
         *,
         extra: list[tuple[str, bytes, Region | None]] | None = None,
     ) -> ToolResult:
         """``lines``, what the look tells in words, and the pictures of a seeing model."""
         parts: list[ContentPart] = []
-        if sees:
-            for where, png, _ in extra or []:
-                parts.append(TextPart(text=f"Picture of step {where}:"))
-                parts.append(await _image(png, where))
-            parts.append(await _image(look.picture, "now", look.region is not None))
+        if reader.sees:
+            now = (NOW, look.picture, look.region)
+            for name, png, region in [*(extra or []), now]:
+                parts += await shown(session, reader, name, png, region)
         elif not self._told_blind:
             self._told_blind = True
             lines = [*lines, BLIND]
@@ -212,15 +201,3 @@ def _in_words(look: "Look") -> list[str]:
         if (more := len(look.words) - SHOWN_WORDS) > 0:
             lines.append(f"and {more} more lines; give a region to see them")
     return lines
-
-
-async def _image(png: bytes, name: str, part: bool = False) -> ImagePart:
-    if part:
-        png = await asyncio.to_thread(enlarged, png, ENLARGED_SIDE)
-    data, mime = await asyncio.to_thread(fitted, png, PICTURE_BYTES)
-    return ImagePart(
-        url=f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}",
-        detail="high",
-        source_type="computer",
-        source_name=f"screen {name}",
-    )

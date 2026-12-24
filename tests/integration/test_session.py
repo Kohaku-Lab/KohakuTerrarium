@@ -99,6 +99,7 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
 )
 from kohakuterrarium.session.search.async_search import live_history_for_store
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.rebuild import rebuild_history_index
@@ -113,6 +114,10 @@ from kohakuterrarium.session.resume.resume import detect_session_type, resume_ag
 from kohakuterrarium.session.store.events import branch_index as _branch_index_mod
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_frame
+from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    read_entry_from_disk,
+)
+from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
@@ -561,7 +566,7 @@ class TestSessionIntegration:
             renderer_changes = []
             router.add_renderers_listener(lambda old, new: renderer_changes.append(new))
             web_frames = asyncio.Queue()
-            web = StreamOutput("scribe", web_frames, [], agent=agent)
+            web = StreamOutput("scribe", web_frames, agent=agent)
             router.add_secondary(web)
             with pytest.raises(RendererUnavailable):
                 await router.widgets.open("kt.ui", {"root": {}})
@@ -631,7 +636,7 @@ class TestSessionIntegration:
             address = (first["turn_index"], first["branch_id"])
             ((block, _),) = block_ids(INLINE_BLOCK)
             other_frames = asyncio.Queue()
-            other = StreamOutput("scribe", other_frames, [], agent=agent)
+            other = StreamOutput("scribe", other_frames, agent=agent)
             router.add_secondary(other)
             acks = []
             frame = {
@@ -1630,9 +1635,10 @@ class TestSessionIntegration:
                 assert native_pair[1]["tool_call_id"] == "echo-1"
                 assert "echoed: retained result" in native_pair[1]["content"]
             expected_context = initial_context
+            # Opening a file reads the last event, for its id.
             historical_keys = {
                 f"plain:e{index:06d}"
-                for index in range(clean_store._event_seq["plain"])
+                for index in range(clean_store._event_seq["plain"] - 1)
             }
             full_reads = []
             get_events = SessionStore.get_events
@@ -1722,7 +1728,9 @@ class TestSessionIntegration:
                         await continued.stop()
                         historical_keys.update(
                             f"plain:e{index:06d}"
-                            for index in range(continuation_store._event_seq["plain"])
+                            for index in range(
+                                continuation_store._event_seq["plain"] - 1
+                            )
                         )
                         continuation_store.close(update_status=False)
                 if next_turn < 4:
@@ -2098,6 +2106,7 @@ class TestSessionIntegration:
         # already covers them, so no duplicate blocks land.
         assert fts_memory.index_events("seeker", events) == 0
         # FTS-only memory reports no vector index.
+        assert not read_entry_from_disk(session_path).has_vector_index
         fts_stats = fts_memory.get_stats()
         assert fts_stats["has_vectors"] is False
         assert fts_stats["vec_blocks"] == 0
@@ -2143,6 +2152,8 @@ class TestSessionIntegration:
         vector_count = sem_memory.get_stats()["vec_blocks"]
         sem_memory.close()
         fts_memory.close()
+        # The list of saved sessions offers to build the vectors again.
+        assert read_entry_from_disk(session_path).has_vector_index
         reopened_mem = HistoryIndex(str(session_path))
         try:
             assert reopened_mem.has_vectors
@@ -2276,8 +2287,8 @@ class TestSessionIntegration:
         try:
             # Verify the persisted index before any live refresh can repair it.
             saved_config = store.state["embedding_config"]
-            index = HistoryIndex(
-                str(session_path), configured_embedder(saved_config), store=store
+            index = history_beside(
+                session_path, store, configured_embedder(saved_config)
             )
             try:
                 for mode in ("fts", "semantic", "hybrid"):
@@ -2351,12 +2362,12 @@ class TestSessionIntegration:
         finally:
             await agent.stop()
 
-        # Seed the other tables so the fork's wholesale-copy paths are
-        # exercised: channels, jobs, sub-agent runs all cross into the
-        # child verbatim.
-        store.save_channel_message(
-            "team", {"sender": "brancher", "content": "a message in the team channel"}
-        )
+        # Seed the other tables: jobs and sub-agent runs cross into the child
+        # verbatim, a channel up to the fork.
+        for said, when in (("before the fork", {"ts": 1.0}), ("after the fork", {})):
+            store.save_channel_message(
+                "team", {"sender": "brancher", "content": said, **when}
+            )
         store.save_job("job-fork-1", {"tool": "echo", "status": "completed"})
         run = store.next_subagent_run("brancher", "helper")
         store.save_subagent(
@@ -2414,10 +2425,9 @@ class TestSessionIntegration:
             # Child got a fresh, distinct session id.
             child_session_id = child_meta["session_id"]
             assert child_session_id != parent_session_id
-            # The non-event tables were copied wholesale into the child,
-            # and the child's counters were re-derived so it can append.
+            # The child's counters were re-derived so it can append.
             assert [m["content"] for m in child.get_channel_messages("team")] == [
-                "a message in the team channel"
+                "before the fork"
             ]
             assert child.load_job("job-fork-1")["status"] == "completed"
             assert child.load_subagent_meta("brancher", "helper", 0)["success"] is True
@@ -2530,28 +2540,19 @@ class TestSessionIntegration:
 
         # A mutate callable that RAISES is wrapped into a RuntimeError —
         # the partial child file is cleaned up, not left half-written.
+        listed_meanwhile = []
+
         def boom(event: dict) -> dict:
+            listed_meanwhile.extend(all_session_files(tmp_path))
             raise RuntimeError("mutator blew up")
 
         boom_path = tmp_path / "brancher-boom.kohakutr.v2"
-        original_unlink = Path.unlink
-        cleanup_paths = []
-
-        def guarded_unlink(path, *args, **kwargs):
-            if path == boom_path:
-                admission = try_fast(path, eligible=True)
-                if admission.lease is not None:
-                    admission.lease.finish(source_released=True)
-                assert admission.reason == "legacy_enrolled"
-                cleanup_paths.append(path)
-            return original_unlink(path, *args, **kwargs)
-
-        with monkeypatch.context() as cleanup:
-            cleanup.setattr(Path, "unlink", guarded_unlink)
-            with pytest.raises(RuntimeError, match="mutate callable raised"):
-                store.fork(str(boom_path), at_event_id=fork_point_id, mutate=boom)
-        assert cleanup_paths == [boom_path]
-        assert not boom_path.exists()  # partial output removed
+        before = sorted(tmp_path.iterdir())
+        with pytest.raises(RuntimeError, match="mutate callable raised"):
+            store.fork(str(boom_path), at_event_id=fork_point_id, mutate=boom)
+        # Half a fork is no session, also when KT ends in the middle of it.
+        assert session_path in listed_meanwhile and boom_path not in listed_meanwhile
+        assert sorted(tmp_path.iterdir()) == before
 
         # A mutate callable that returns a NON-dict is a TypeError, and
         # again leaves no partial file behind.
@@ -3056,31 +3057,24 @@ class TestSessionIntegration:
         snap_v1.close()
 
         partial_path = path_for_version(snap_v1_path, 2)
-        original_flush, original_unlink = SessionStore.flush, Path.unlink
-        cleanup_paths = []
+        original_flush, listed_meanwhile = SessionStore.flush, []
 
         def failed_flush(store):
-            if Path(store.path) == partial_path:
+            if store.meta.get("migrated_from"):
+                listed_meanwhile.extend(all_session_files(tmp_path))
                 raise OSError("migration output failure")
             return original_flush(store)
 
-        def guarded_unlink(path, *args, **kwargs):
-            if path == partial_path:
-                admission = try_fast(path, eligible=True)
-                if admission.lease is not None:
-                    admission.lease.finish(source_released=True)
-                assert admission.reason == "legacy_enrolled"
-                cleanup_paths.append(path)
-            return original_unlink(path, *args, **kwargs)
-
+        before = snap_v1_path.read_bytes()
         with monkeypatch.context() as cleanup:
             cleanup.setattr(SessionStore, "flush", failed_flush)
-            cleanup.setattr(Path, "unlink", guarded_unlink)
             with pytest.raises(RuntimeError, match="migration output failure"):
                 ensure_latest_version(snap_v1_path)
-        assert cleanup_paths == [partial_path]
-        assert snap_v1_path.exists() and not partial_path.exists()
+        # A kill at that point would not leave half a session as the newest file.
+        assert snap_v1_path in listed_meanwhile and partial_path not in listed_meanwhile
+        assert not partial_path.exists() and not list(tmp_path.glob(".*.migrating*"))
         snap_migrated_path = ensure_latest_version(snap_v1_path)
+        assert snap_v1_path.read_bytes() == before
         assert snap_migrated_path == path_for_version(snap_v1_path, 4)
         snap_migrated = SessionStore(str(snap_migrated_path))
         try:

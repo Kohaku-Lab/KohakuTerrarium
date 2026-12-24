@@ -1,20 +1,21 @@
 <template>
   <div class="kt-overlay" :class="{ 'kt-overlay--through': overlay.options.clickThrough }" :style="style" :data-overlay="overlay.key" data-test="overlay-frame">
     <div v-if="!overlay.options.clickThrough" class="kt-overlay__bar" :class="{ 'kt-overlay__bar--drag': overlay.options.draggable !== false }" data-test="overlay-bar" @pointerdown="beginDrag(overlay.key, $event, 'move')">
-      <span class="kt-overlay__title">{{ overlay.label }}</span>
+      <span class="kt-overlay__title" v-bind="overlay.options.draggable === false ? {} : { ...place, 'aria-label': t('grip.place', { name: overlay.label }), 'aria-description': t('grip.placeHint') }" data-test="overlay-title">{{ overlay.label }}</span>
       <button type="button" class="kt-overlay__close" :aria-label="t('overlay.hide', { name: overlay.label })" data-test="overlay-close" @pointerdown.stop @click="hideOverlay(overlay.key)">×</button>
     </div>
     <div class="kt-overlay__body">
       <component :is="overlay.component" />
     </div>
-    <div v-if="overlay.options.resizable && !overlay.options.clickThrough" class="kt-overlay__resize" data-test="overlay-resize" @pointerdown="beginDrag(overlay.key, $event, 'resize')" />
+    <div v-if="overlay.options.resizable && !overlay.options.clickThrough" class="kt-overlay__resize" :aria-label="t('grip.size', { name: overlay.label })" :aria-description="t('grip.hint')" v-bind="corner" data-test="overlay-resize" @pointerdown="beginDrag(overlay.key, $event, 'resize')" />
   </div>
 </template>
 
 <script setup>
 import { computed, provide } from "vue"
 
-import { beginDrag, hideOverlay, overlayBounds } from "@/ext/overlay/overlays"
+import { cornerGrip, placeGrip } from "@/design/split/gripKeys"
+import { beginDrag, hideOverlay, moveOverlay, overlayBounds, placeOverlayBack, resizeOverlay, SMALLEST, usualSize, viewport } from "@/ext/overlay/overlays"
 import { OVERLAY_INJECT_KEY } from "@/ext/sdk/keys"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -34,6 +35,17 @@ const style = computed(() => {
     width: `${box.width}px`,
     height: `${box.height}px`,
   }
+})
+
+const corner = computed(() => {
+  const { key } = props.overlay
+  const set = ({ width, height }) => resizeOverlay(key, width, height)
+  return cornerGrip({ now: overlayBounds(key), min: SMALLEST, max: viewport, set, reset: () => set(usualSize(key)) })
+})
+const place = computed(() => {
+  const { key } = props.overlay
+  const { left, top } = overlayBounds(key)
+  return placeGrip({ move: (x, y) => moveOverlay(key, left + x, top + y), reset: () => placeOverlayBack(key) })
 })
 </script>
 
@@ -76,6 +88,7 @@ const style = computed(() => {
 .kt-overlay__title {
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .kt-overlay__close {

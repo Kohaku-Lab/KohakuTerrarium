@@ -3,6 +3,7 @@
 Through the HTTP API and the ``kt`` command on one configuration folder.
 """
 
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -244,6 +245,24 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
         rows = _done(client.get(f"{SETTINGS}/backends"))["backends"]
         assert {one["name"]: one["backend_type"] for one in rows}["any"] == kind
 
+    # A key typed here is the one that the page has.
+    kt("config", "key", "set", "acme", "k-9876")
+    rows = _done(client.get(f"{SETTINGS}/keys"))["providers"]
+    assert [row["has_key"] for row in rows if row["provider"] == "acme"] == [True]
+
+    # Defaults of the sandbox saved by another version: they stay editable.
+    old = {"env": "filtered", "tmp": "private", "syscall": "any", "network": "deny"}
+    saved = {"plugin": {"sandbox": {"options": old}}}
+    (home / "module-defaults.json").write_text(json.dumps(saved), encoding="utf-8")
+    default = f"{SETTINGS}/module-defaults/plugin/sandbox"
+    _done(client.put(default, json={"values": {"fs_read": "workspace"}}))
+    rows = _done(client.get(f"{SETTINGS}/module-defaults"))["modules"]
+    [sandbox] = [row for row in rows if row["name"] == "sandbox"]
+    own = sandbox["options"]
+    assert (own["network"], own["fs_read"]) == ("deny", "workspace")
+    assert own["syscall"] == "shell" and not {"env", "tmp"} & set(own)
+    assert "any" not in sandbox["schema"]["syscall"]["values"]
+
     # Drives: one field, and one that is wrong.
     kt("config", "drive", "set", "max_active_per_creature", "8")
     kt("config", "drive", "set", "registration:goal", "off")
@@ -254,6 +273,20 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
         "generic": True,
         "goal": False,
     }
+    kt("config", "drive", "set", "retry.max_attempts", "3")
+    kt("config", "drive", "set", "retry.jitter", "0.5")
+    for name in ("retention.max_events", "retry.often", "max_activ"):
+        kt("config", "drive", "set", name, "3", ends=1)
+    # A value that KT does not have, in the file of another version, does no harm.
+    file = home / "drive-settings.yaml"
+    written = yaml.safe_load(file.read_text("utf-8"))
+    written["runtime"]["retention"] = "soon"
+    file.write_text(yaml.safe_dump(written), encoding="utf-8")
+    now = _done(client.get(f"{SETTINGS}/drives"))
+    assert not now["parse_error"]
+    assert now["runtime"]["retry"] | {"max_attempts": 3, "jitter": 0.5} == (
+        now["runtime"]["retry"]
+    )
     assert "generic" in kt("config", "drive", "apply")
     # A file that somebody broke by hand is said, and is not written over.
     broken = home / "drive-settings.yaml"

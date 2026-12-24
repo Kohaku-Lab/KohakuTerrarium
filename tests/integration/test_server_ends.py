@@ -54,6 +54,19 @@ runpy.run_module("kohakuterrarium.api.main", run_name="__main__")
 """
 
 
+# The Java service of the app, when it is opened again while its host ends.
+PHONE_TWICE = """
+import os
+from pathlib import Path
+from kohakuterrarium.launcher import android
+
+for _ in range(2):
+    for name in ("port.txt", "shutdown"):
+        Path(os.environ["KT_CONFIG_DIR"], name).unlink(missing_ok=True)
+    android.main()
+"""
+
+
 def _free_port() -> int:
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
@@ -94,6 +107,8 @@ class _AppServer:
 class _PhoneHost:
     """The server inside the Android app, ended by the marker of its Java service."""
 
+    code = ("-m", "kohakuterrarium.launcher.android")
+
     def __init__(self, log) -> None:
         self._folder = Path(os.environ["KT_CONFIG_DIR"])
         self._port_file = self._folder / "port.txt"
@@ -101,7 +116,7 @@ class _PhoneHost:
             "KT_PORT_FILE": str(self._port_file),
             "KT_SERVE_PORT": str(_free_port()),
         }
-        command = [sys.executable, "-m", "kohakuterrarium.launcher.android"]
+        command = [sys.executable, *self.code]
         self.process = subprocess.Popen(
             command, stdout=log, stderr=log, env={**os.environ, **told}
         )
@@ -113,6 +128,12 @@ class _PhoneHost:
 
     def end(self) -> None:
         (self._folder / "shutdown").touch()
+
+
+class _PhoneOpenedAgain(_PhoneHost):
+    """The same app, whose process serves a second time after the first end."""
+
+    code = ("-c", PHONE_TWICE)
 
 
 def _answers(server) -> bool:
@@ -146,10 +167,9 @@ def _cut_off(browser) -> None:
     browser.socket.close()
 
 
-@pytest.mark.parametrize("start", [_ApiMain, _AppServer, _PhoneHost])
-def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(
-    tmp_path, monkeypatch, start
-):
+@pytest.fixture
+def sessions(tmp_path, monkeypatch) -> Path:
+    """The session folder of a KT with one creature and a scripted model."""
     sessions = tmp_path / "sessions"
     script = tmp_path / "script.json"
     script.write_text(json.dumps({"script": [LONG, LONG]}), encoding="utf-8")
@@ -163,7 +183,11 @@ def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "worker").mkdir()
     (tmp_path / "worker" / "config.yaml").write_text(CREATURE, encoding="utf-8")
+    return sessions
 
+
+@pytest.mark.parametrize("start", [_ApiMain, _AppServer, _PhoneHost])
+def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(tmp_path, sessions, start):
     log_path = tmp_path / "server.log"
     with log_path.open("w", encoding="utf-8") as log:
         server = start(log)
@@ -179,20 +203,26 @@ def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(
                 made = client.post("/active/agents", json=body).json()
                 return f"/{made['session_id']}/creatures/{made['agent_id']}/chat"
 
+            told = []
+
             def ask(chat):
                 with suppress(httpx.HTTPError):
-                    client.post(chat, json={"message": "work"})
+                    told.append(client.post(chat, json={"message": "work"}).status_code)
 
             watched, asked = begin(), begin()
             pages = f"ws://{site}/ws/sessions"
             with connect(pages + watched) as browser, connect(pages + asked) as page:
                 browser.send(json.dumps({"type": "input", "content": "work"}))
-                threading.Thread(target=ask, args=(asked,), daemon=True).start()
+                asking = threading.Thread(target=ask, args=(asked,), daemon=True)
+                asking.start()
                 heard = [_hears_it_work(browser), _hears_it_work(page)]
                 _cut_off(browser)
                 server.end()
                 server.process.wait(MAY_TAKE)
             assert server.process.returncode == 0
+            asking.join(10)
+            # Whoever still waits is told to come back, not that something broke.
+            assert told == [503]
         finally:
             if server.process.poll() is None:
                 server.process.kill()
@@ -210,3 +240,30 @@ def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(
         assert "activity:interrupt" in kinds
         said = "".join(e["content"] for e in events if e["type"] == "text_chunk")
         assert any(said.startswith(part) for part in heard)
+
+
+def test_the_phone_app_opened_again_at_once_has_its_session_open(tmp_path, sessions):
+    with (tmp_path / "server.log").open("w", encoding="utf-8") as log:
+        server = _PhoneOpenedAgain(log)
+        try:
+            wait_until_sync(lambda: _answers(server))
+            site = f"http://127.0.0.1:{server.port}/api/sessions/active"
+            body = {"config_path": str(tmp_path / "worker"), "pwd": str(tmp_path)}
+            with httpx.Client(trust_env=False, timeout=60) as client:
+                made = client.post(f"{site}/agents", json=body).json()
+                server.end()
+                marker = tmp_path / "kt" / "shutdown"
+                wait_until_sync(lambda: not marker.exists() and _answers(server))
+
+                def opened():
+                    found = client.get(site).json()
+                    return [session["session_id"] for session in found]
+
+                wait_until_sync(lambda: opened() == [made["session_id"]])
+                server.end()
+                server.process.wait(MAY_TAKE)
+            assert server.process.returncode == 0
+        finally:
+            if server.process.poll() is None:
+                server.process.kill()
+            server.process.wait()

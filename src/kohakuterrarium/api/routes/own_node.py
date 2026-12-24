@@ -6,14 +6,15 @@ It is a process of its own or a part of this server, by the ``node.process`` set
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_node
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.laboratory.node.apart.keeper import READY
 from kohakuterrarium.laboratory.node.apart.node import ApartNode
 from kohakuterrarium.laboratory.node.host import HostNode
 
-router = APIRouter()
+router = Router()
 
 
 def node_state(node: HostNode | None) -> dict[str, Any]:

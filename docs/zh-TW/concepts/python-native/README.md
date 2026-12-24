@@ -1,17 +1,17 @@
 ---
-title: Python 原生整合
-summary: Agent 作為一等公民的 async Python 值，以及把它們串成 pipeline 的代數。
+title: Python 原生
+summary: agent 就是一般的 Python 物件，可以放進你的程式，也可以用運算子串起來。
 tags:
   - concepts
   - python
   - overview
 ---
 
-# Python 原生整合
+# Python 原生
 
-這一節回答一個問題：「我想直接在 Python 裡跑 agent，而不是跑 CLI 或連 HTTP，要怎麼做？」
+想在自己的 Python 程式裡執行 agent，而不是用命令列或 HTTP，看這兩篇：
 
-- [Agent 作為 Python 物件](agent-as-python-object.md)：為什麼每一個 agent 都是一個 Python 物件，這個特性解鎖了什麼，以及嵌入和跑 CLI 有什麼不一樣。
-- [Compose 代數](composition-algebra.md)：四個運算子 (`>>`、`&`、`|`、`*`) 加上幾個 combinator，把 agent 與 async callable 當成可組合的單元。
+- [Agent 作為 Python 物件](agent-as-python-object.md)：agent 在程式裡是什麼，能做到哪些命令列做不到的事。
+- [組合代數](composition-algebra.md)：用四個運算子（`>>`、`&`、`|`、`*`）把 agent 和 async 函式串起來。
 
-這兩份文件不是互斥的，而是同一件事的兩個層次：agent 物件是低階單元，compose 代數是把多個物件串起來的高階語法。
+先看第一篇。只有一隻 agent 時，用不到第二篇。

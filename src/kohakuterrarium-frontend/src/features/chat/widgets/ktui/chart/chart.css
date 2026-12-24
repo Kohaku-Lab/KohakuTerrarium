@@ -273,6 +273,7 @@
   color: var(--kg-muted);
   text-align: center;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .ktui-heatmap-row {

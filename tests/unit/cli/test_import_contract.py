@@ -67,7 +67,7 @@ for line in {SHORT.splitlines()!r}:
     before = set(sys.modules)
     sys.argv, said = ["kt", *line.split()], io.StringIO()
     try:
-        with contextlib.redirect_stdout(said):
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
             cli.main()
     except SystemExit:
         pass

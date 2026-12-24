@@ -3,7 +3,12 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 
-from kohakuterrarium.laboratory._internal.handshake import read_hello, refuse_token
+from kohakuterrarium.laboratory._internal.handshake import (
+    NotYetError,
+    put_off,
+    read_hello,
+    refuse_token,
+)
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.protocol import HelloPayload
 from kohakuterrarium.laboratory._internal.transport.base import (
@@ -76,7 +81,11 @@ class Door:
             hello = await read_hello(conn)
             if hello is None:
                 return
-            host = await self._find_host(hello.token)
+            try:
+                host = await self._find_host(hello.token)
+            except NotYetError as why:
+                await put_off(conn, hello, why)
+                return
             if host is None:
                 await refuse_token(conn, hello)
             else:

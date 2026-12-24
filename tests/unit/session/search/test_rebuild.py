@@ -1,6 +1,7 @@
 """Offline rebuild: preservation, explicit vector policy, admission and recovery."""
 
 import hashlib
+import os
 import sqlite3
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.history import rebuild_index_cli
 from kohakuterrarium.errors import SessionLockedError
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.rebuild import (
@@ -74,6 +76,14 @@ def seed(path, *, vectors=False):
                 index.index_events(agent, store.get_events(agent))
 
 
+@contextmanager
+def opened_index(path, embedder=None):
+    """The index beside the session, as it is, with the store it is of."""
+    with opened_store(path, readonly=True) as store:
+        with closing(history_beside(path, store, embedder)) as index:
+            yield store, index
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -103,10 +113,7 @@ def test_cli_rebuilds_all_agents_preserves_history_and_preferences(tmp_path, cap
     (backup,) = backups(path)
     assert events(path) == events(backup) == original
     assert inspect_index(backup).fts_rows == 2
-    with (
-        opened_store(path, readonly=True) as store,
-        closing(HistoryIndex(str(path))) as index,
-    ):
+    with opened_index(path) as (store, index):
         assert store.state["embedding_config"] == preferences
         assert not index.has_vectors
         for marker in ("SOURCE_ALICE_MEMORY", "SOURCE_BOB_MEMORY", "MIRRORED_REPLY"):
@@ -126,8 +133,9 @@ def test_vector_choice_dry_run_and_drop_all_dimensions(tmp_path, capsys, monkeyp
     )
     original = events(path)
     before = digest(path)
-    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
-    assert rebuild_index_cli(str(path)) == 1
+    with open(os.devnull, encoding="utf-8") as nobody:
+        monkeypatch.setattr(sys, "stdin", nobody)
+        assert rebuild_index_cli(str(path)) == 1
     assert "--vectors rebuild" in capsys.readouterr().out
     assert rebuild_index_cli(str(path), dry_run=True) == 0
     assert digest(path) == before and not backups(path)
@@ -137,15 +145,11 @@ def test_vector_choice_dry_run_and_drop_all_dimensions(tmp_path, capsys, monkeyp
     assert events(path) == events(result.backup) == original
     assert inspect_index(result.backup).vector_rows == ((3, 1), (4, 2))
     assert not inspect_index(path).vectors_present
-    with (
-        opened_store(path, readonly=True) as store,
-        closing(HistoryIndex(str(path))) as index,
-    ):
+    with opened_index(path) as (store, index):
         assert store.state["embedding_config"] == {"provider": "none"}
         assert not index.has_vectors
         assert not index.search("OLD_UNSELECTED_TOOL_RESULT", mode="fts")
         assert index.search("SOURCE_BOB_MEMORY", mode="fts")[0].source_ref
-        assert not index._previous.exists
     assert inspect_index(result.backup).fts_rows == 4
     assert inspect_index(path).fts_rows == 2
 
@@ -177,12 +181,12 @@ def test_interrupted_keyword_rebuild_keeps_authority_and_recovers(
     assert "backup is restored" in str(exc.value)
     assert events(path) == events(backup) == original
     assert inspect_index(backup).fts_rows == 2
-    with closing(HistoryIndex(str(path))) as index:
+    with opened_index(path) as (_, index):
         assert index.search("SOURCE_ALICE_MEMORY", mode="fts")
         assert not index.search("SOURCE_BOB_MEMORY", mode="fts")
     rebuild_history_index(path)
     assert events(path) == original
-    with closing(HistoryIndex(str(path))) as index:
+    with opened_index(path) as (_, index):
         assert index.search("SOURCE_BOB_MEMORY", mode="fts")
 
 
@@ -225,13 +229,13 @@ def test_model_load_and_encode_failures_are_retryable(tmp_path, monkeypatch, cap
     assert "backup is restored" in output
     assert events(path) == original
     assert inspect_index(path).vector_rows == ((4, 0),)
-    with closing(HistoryIndex(str(path), Embedder())) as index:
+    with opened_index(path, Embedder()) as (_, index):
         assert index.search("SOURCE_ALICE_MEMORY", mode="fts")
         assert not index.search("SOURCE_ALICE_MEMORY", mode="semantic")
     result = rebuild_history_index(path, vectors="rebuild")
     assert result.fts_rows == result.vector_rows == 2
     assert events(result.backup) == events(path) == original
-    with closing(HistoryIndex(str(path), Embedder())) as index:
+    with opened_index(path, Embedder()) as (_, index):
         (hit,) = index.search("SOURCE_BOB_MEMORY", mode="semantic", agent="bob")
         assert hit.content == "SOURCE_BOB_MEMORY" and hit.source_ref
 
@@ -429,10 +433,7 @@ def test_offline_embedding_builder_produces_source_bound_hits(tmp_path, monkeypa
         store.append_event("alice", "user_input", {"content": "SOURCE_ALICE_MEMORY"})
     monkeypatch.setattr(builder, "create_embedder", lambda *_args: Embedder())
     builder.build_index(path, provider="model2vec")
-    with (
-        opened_store(path, readonly=True) as store,
-        closing(HistoryIndex(str(path), Embedder())) as index,
-    ):
+    with opened_index(path, Embedder()) as (store, index):
         for mode in ("fts", "semantic"):
             (hit,) = index.search("SOURCE_ALICE_MEMORY", mode=mode)
             assert store.events[hit.source_ref]["content"] == hit.content

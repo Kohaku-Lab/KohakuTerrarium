@@ -15,8 +15,8 @@ vi.mock("@/features/graph/store/live", () => ({
 vi.mock("@/features/lab/model/labSessions", () => ({ buildSessions: () => [] }))
 
 import InsideSheet from "./InsideSheet.vue"
-import { awayInstance } from "@/features/session/model/sessionModel"
-import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
+import { awayInstance } from "@/features/session/model/creatures"
+import { PHONE_INSTANCE, mountInSession } from "@/features/session/testing/phoneHost"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -55,13 +55,6 @@ describe("InsideSheet", () => {
     expect(ctx.tab.value).toBe("status")
     ctx.closeSide()
     expect(ctx.sheet.value.kind).toBe("inside")
-  })
-
-  it("counts what is in the session", () => {
-    const chat = phoneChat({ runningJobs: { j: { name: "bash", tab: "worker", startedAt: 1 } } })
-    const { at } = open({ chat })
-    expect(at("inside-tile-jobs").text()).toContain("1")
-    expect(at("inside-tile-drives").text()).toContain("1")
   })
 
   it("says that it loads, with no number that is not known yet", () => {

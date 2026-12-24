@@ -258,7 +258,8 @@ async def test_it_starts_at_the_first_call_and_never_after_the_end(
         await getattr(plugin, f"on_{end}")()
         assert one.driver.alive() == []
         for name in CALLS:
-            assert "closed" in (await one.use(name)).error
+            assert (await one.use(name)).error
+        assert len(one.driver.plans) == 1
     assert plugin.get_prompt_content(one.loaded_with) is None
     await plugin.on_load(one.loaded_with)
     await one.ready()

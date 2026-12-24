@@ -16,12 +16,18 @@ from kohakuterrarium.session.store.joined.store import JoinedNamesMixin
 from kohakuterrarium.session.store.lifecycle.affinity import StoreAffinityMixin
 from kohakuterrarium.session.store.lifecycle.handle import StoreHandleMixin
 from kohakuterrarium.session.store.lifecycle.resources import StoreResourceMixin
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    detect_format_version,
+)
 from kohakuterrarium.session.store.meta import StoreMetaMixin
 from kohakuterrarium.session.store.records.channels import ChannelRecordsMixin
 from kohakuterrarium.session.store.records.conversation import (
     ConversationRecordsMixin,
 )
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
+from kohakuterrarium.session.store.records.pearls import PearlDeletionsMixin
+from kohakuterrarium.session.store.records.questions import QuestionRecordsMixin
 from kohakuterrarium.session.store.records.resume_point import open_point
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
@@ -43,6 +49,8 @@ class SessionStore(
     SubagentRecordsMixin,
     StateRowsMixin,
     JobRecordsMixin,
+    QuestionRecordsMixin,
+    PearlDeletionsMixin,
     StoreMetaMixin,
     JoinedNamesMixin,
     StoreDerivedMixin,
@@ -63,12 +71,14 @@ class SessionStore(
         flush_every_n_seconds: float | None = None,
         writer_lock: bool = False,
         read_only: bool = False,
+        snapshot: bool = False,
         table_policy: Mapping[str, TablePolicy] | None = None,
     ) -> None:
         self._init_affinity()
         self._init_handle(
             path,
             read_only=read_only,
+            snapshot=snapshot,
             writer_lock=writer_lock,
             table_policy=table_policy,
         )
@@ -96,6 +106,7 @@ class SessionStore(
         self._restore_event_counters()
         if self._join_names():
             self._restore_event_counters()
+        self._begin_pearls_deleted()
         self._restore_channel_counters()
         self._restore_subagent_counters()
 
@@ -107,9 +118,21 @@ class SessionStore(
             )
 
     @classmethod
-    def open_readonly(cls, path: "str | Path") -> "SessionStore":
-        """Open an existing session read-only: no writes, no sidecars on close.
+    def open_readonly(
+        cls, path: "str | Path", *, snapshot: bool = False
+    ) -> "SessionStore":
+        """Open an existing session read-only: no writes, and it stays as recent.
 
-        Listing and viewer consumers use this mode to preserve recency.
+        ``snapshot`` is for a read that is over at once, of many files: it leaves no
+        ``-wal`` and ``-shm`` beside a file at rest, and sees no writer that starts.
         """
-        return cls(path, read_only=True)
+        return cls(path, read_only=True, snapshot=snapshot)
+
+    @classmethod
+    def open_to_read(cls, path: "str | Path") -> "SessionStore":
+        """Open an existing session for a view of it.
+
+        A file of an older format stays as it is, for the KT that wrote it. One of the
+        present format keeps what the view had to work out.
+        """
+        return cls(path, read_only=detect_format_version(path) < FORMAT_VERSION)

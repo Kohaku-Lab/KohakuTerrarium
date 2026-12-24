@@ -1,10 +1,12 @@
 ---
 title: Use from outside
-summary: Use the KT on your computer from a phone or tablet, or let an agent such as ChatGPT use the computer. A switch opens a guarded address, a QR code pairs the device, and you allow it at the computer.
+summary: Use the KT on your computer from a phone or tablet, or let an agent such as ChatGPT use the computer. A switch opens a guarded address, a QR code pairs the device, and you allow it by comparing a number.
 tags:
   - guides
   - deployment
   - mobile
+  - phone
+  - remote
 ---
 
 # Use from outside
@@ -13,6 +15,9 @@ This page is for using your KT on a phone, a tablet or another computer, and for
 [letting an agent such as ChatGPT use this computer](#let-an-agent-use-this-computer).
 The creatures stay on this computer; to let them run on a second one too, see
 [Laboratory](laboratory.md).
+
+At home it goes over your own network, on the way over Cloudflare or ngrok; see
+[The ways in](#the-ways-in).
 
 A switch at the computer opens an address for other devices. You scan a QR code with the
 phone, compare a number, and allow the phone. No password is involved.
@@ -24,19 +29,20 @@ was open opens again by itself.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Open or close it | Settings → **Use from outside** | | `kt serve tunnel`, `kt serve tunnel close` |
-| Choose another way in | Settings → **Use from outside** | | `kt serve tunnel --way <way>` |
-| Allow a new device | The question on the computer | | The question of `kt serve tunnel` |
-| See and remove devices | Settings → **Use from outside** → **Paired devices** | | `kt serve tunnel status`, `kt serve tunnel remove <id>` |
-| Let an agent such as ChatGPT in, see what it did, remove it | Settings → **Use from outside** → **Agents** | | [`kt mcp-serve`](mcp-server.md) |
+| Open or close it | Settings → **Phone and remote** | | `kt serve tunnel`, `kt serve tunnel close` |
+| Choose another way in | Settings → **Phone and remote** | | `kt serve tunnel --way <way>` |
+| Allow a new device | The question on the computer or on a paired device | | The question of `kt serve tunnel` |
+| See and remove devices | Settings → **Phone and remote** → **Paired devices** | | `kt serve tunnel status`, `kt serve tunnel remove <id>` |
+| Let an agent such as ChatGPT in, see what it did, remove it | Settings → **Phone and remote** → **Agents** | | [`kt mcp-serve`](mcp-server.md) |
 
 ## Turn it on
 
-1. At the computer, open **Settings → Use from outside** and press **Open** next to
+1. At the computer, open **Settings → Phone and remote** and press **Open** next to
    **Home network**. KT checks that nobody gets in without pairing, then shows a QR code.
 2. Scan the code with the camera of the phone. The phone shows a number.
-3. The computer asks whether to allow the phone. Compare the number and allow it. If you
-   close the question, the phone keeps waiting for up to five minutes; answer it in the same
+3. The computer asks whether to allow the phone. Compare the number and allow it. A paired
+   device and the page of an administrator who signed in ask the same, so you can add one
+   while you are out. If you close the question, the phone keeps waiting for up to five minutes; answer it in the same
    place in the settings.
 
 In a terminal, for example over SSH:
@@ -57,6 +63,18 @@ for a login too: they use a key file in the config folder that only you can read
 
 A code is valid for 5 minutes and for one device. After five wrong codes it is void.
 
+### On the home screen
+
+Add KT to the home screen of the phone or tablet, and it opens without the bars of the browser:
+
+- **iPhone, iPad**: in Safari tap **Share**, then **Add to Home Screen**. KT on the home screen is
+  a device of its own, so it asks for a code once when you open it. Press **Show a code** at the
+  computer and type the eight characters. Notifications of KT need this way too.
+- **Android**: in the menu of Chrome tap **Add to Home screen**. It uses the pairing of Chrome.
+
+Do this with a [fixed address](#the-ways-in) or in the home network. A temporary address is another
+one after each opening, and the icon would lead nowhere.
+
 ## The ways in
 
 | Way | Address | Encrypted |
@@ -74,7 +92,7 @@ the computer lets Python accept connections on private networks.
 **Temporary Cloudflare address** works from anywhere and needs no account. In a terminal:
 `kt serve tunnel --way cloudflare-quick`.
 
-- It needs `cloudflared`, a program by Cloudflare. KT asks before it downloads it from
+- It needs `cloudflared`, a program by Cloudflare. KT downloads it from
   Cloudflare's releases on GitHub (20 to 56 MB) and starts it only when its fingerprint is
   the published one. A `cloudflared` you installed yourself is used as it is.
 - The address is a new one every time. Closing it, a restart of KT, or the end of
@@ -123,8 +141,7 @@ For both fixed addresses:
 ## What a paired device can do
 
 Everything you do at the computer: the terminal, API keys, accounts, MCP servers, updates, and
-this switch itself. Only one thing stays at the computer: allowing a new device. So allow only
-devices you would hand your keyboard to.
+this switch itself, allowing a new device included. So allow only devices you would hand your keyboard to.
 
 A device that closes the address it uses, or opens another way, cuts itself off until somebody
 opens it again. A page that is still open says so when its address was closed; after a lost
@@ -136,13 +153,13 @@ If KT has [user accounts](authentication.md), pairing comes first and the login 
 
 The list shows each device and when it was here last. **Remove** disconnects it at once. A
 device stays paired until you remove it; one that was not used for 90 days is marked. On the device itself,
-**Settings → Use from outside → Unpair** does the same.
+**Settings → Phone and remote → Unpair** does the same.
 
 ## Let an agent use this computer
 
 ChatGPT, Claude, Claude Code and other agents that speak MCP can work in folders on this
 computer: read and change files, and run commands. Everything is under
-**Settings → Use from outside → Agents**; no terminal is needed.
+**Settings → Phone and remote → Agents**; no terminal is needed.
 
 1. Choose one or more folders. Commands an agent runs can also reach the rest of the computer;
    a folder is where it works, not a wall around it.
@@ -223,7 +240,7 @@ comes from the internet, for example `https://kt.example.com`, and the KT you ad
 login, that KT does not answer it until you allow the page. Otherwise any website you visit
 could use your computer. Pages on your own network need nothing.
 
-1. At the computer of the KT you want to use, open **Settings → Use from outside** and press
+1. At the computer of the KT you want to use, open **Settings → Phone and remote** and press
    **Show a code** at **Allow another page** (`kt serve tunnel page` in a terminal).
 2. On the other page, add this KT as a server and enter the code.
 3. The computer asks whether to allow the website. Compare the number and allow it.
@@ -274,6 +291,6 @@ Without a login, KT refuses requests that arrive from the internet, for example 
 own `cloudflared` or `ngrok`. Otherwise anybody with the address could use your computer. See
 [Requests from the internet](authentication.md#requests-from-the-internet).
 
-If your tunnel or proxy already checks who gets in, open **Settings → Use from outside** at the
+If your tunnel or proxy already checks who gets in, open **Settings → Phone and remote** at the
 computer after such a request was refused, and press **I protect it myself**. On a server
 without a screen, run `kt serve tunnel allow-public`. **Refuse again** undoes it.

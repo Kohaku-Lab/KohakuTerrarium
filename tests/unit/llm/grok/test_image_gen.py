@@ -42,7 +42,7 @@ async def test_a_new_picture_comes_back_with_the_prompt_that_was_used():
 @pytest.fixture
 def places(tmp_path, monkeypatch):
     """Pictures of this computer by the name a test gives them."""
-    monkeypatch.setattr(artifacts, "_session_dir", lambda: tmp_path)
+    monkeypatch.setattr(artifacts, "saved_sessions_dir", lambda: tmp_path)
     kept = tmp_path / "sid.artifacts" / "source.png"
     kept.parent.mkdir()
     for path in (tmp_path / "image%20name.png", kept):

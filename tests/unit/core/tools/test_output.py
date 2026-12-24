@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import re
 import types
 from copy import deepcopy
 from pathlib import Path
@@ -24,7 +25,7 @@ from kohakuterrarium.llm.message import (
     TextPart,
     content_part_from_dict,
 )
-from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT, ToolResult
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.session.store import SessionStore
 
@@ -71,20 +72,41 @@ class TestTruncateUtf8:
         assert meta["omitted_text_bytes"] >= 990
         assert meta["max_output_bytes"] == 10
 
-    def test_truncation_note_suggests_narrower_scope_for_read(self):
-        text = "x" * 1000
-        out, _ = truncate_text_utf8(text, 10, tool_name="read")
-        assert "offset/limit" in out
-        assert "omitted sections" in out
+    @pytest.mark.parametrize(
+        "text, most_chars",
+        [
+            ("The quick brown fox jumps over it. " * 9_000, 100_000),
+            ("水面下的生態瓶裡有許多小生物。" * 9_000, 28_000),
+            ("0.0.0.0:135 7268\n" * 9_000, 35_000),
+        ],
+        ids=["english", "chinese", "numbers"],
+    )
+    def test_the_default_limit_is_about_the_same_number_of_tokens(
+        self, text, most_chars
+    ):
+        """What holds more tokens per byte is cut sooner; a stated limit counts bytes."""
+        whole, facts = truncate_text_utf8(text, 1_000_000)
+        assert whole == text and not facts["truncated"]
+        cut, facts = truncate_text_utf8(text, DEFAULT_MAX_OUTPUT)
+        assert facts["truncated"] and most_chars * 0.7 < len(cut) < most_chars * 1.05
 
-    def test_truncation_note_points_at_saved_output_file(self):
-        text = "x" * 1000
-        out, _ = truncate_text_utf8(
-            text, 10, tool_name="bash", saved_to="/tmp/kohakuterrarium-bash/bash_1.log"
-        )
-        assert "Full output saved to /tmp/kohakuterrarium-bash/bash_1.log" in out
-        assert "use read to view it" in out
-        assert "offset/limit" not in out
+    def test_a_cut_text_is_whole_in_the_file_the_note_names(self):
+        text = "\n".join(f"第 {i} 行" for i in range(1000))
+        cut, facts = truncate_text_utf8(text, 500, tool_name="mcp_call")
+        kept = Path(facts["raw_output_path"])
+        assert kept.read_text("utf-8") == text and kept.as_posix() in cut
+        goes_on = int(re.search(r"offset=(\d+)", cut)[1])
+        shown = cut.split("\n... [")[0].split("\n")
+        assert text.split("\n")[goes_on - 1].startswith(shown[-1])
+
+    def test_a_printed_output_keeps_its_end(self):
+        # The fault: the error at the end of a long build log is cut off.
+        text = "first line\n" + "x" * 5000 + "\nlast: 3 failed 池"
+        out, meta = truncate_text_utf8(text, 400, tool_name="bash", saved_to="all.log")
+        assert out.startswith("first line") and out.endswith("3 failed 池")
+        assert "all.log" in out and len(out) < 900
+        kept = len(text.encode()) - meta["omitted_text_bytes"]
+        assert 390 < kept <= 400
 
     def test_multibyte_safe_decode(self):
         # 3-byte chars — split position cannot fall mid-character.
@@ -175,7 +197,7 @@ class TestNormalizeMultimodal:
         url = _png_data_url(b"SNAPSHOT")
         result = ToolResult(output=[ImagePart(url=url, source_type="file")])
         normalized, metadata = normalize_tool_result(
-            ReadTool(), result, max_output=100, artifact_store=store
+            ReadTool(), result, artifact_store=store
         )
         image = normalized.output[0]
         if storage == "available":
@@ -279,7 +301,7 @@ class TestNormalizeMultimodal:
             metadata={"media_policy": {"pinned": False}, "_image_artifact_subdir": "x"},
         )
         normalized, metadata = normalize_tool_result(
-            tool, result, max_output=10_000, job_id="j1", artifact_store=store
+            tool, result, job_id="j1", artifact_store=store
         )
         assert normalized.output[0].url.startswith("data:image/png;base64,")
         assert store.written == {}
@@ -650,3 +672,10 @@ class TestTruncateRemainingFitsWithinBudget:
 
 
 # ── _render_image_placeholder no-URL description-only (line 320) ──
+
+
+@pytest.mark.parametrize(("tool", "end_kept"), [("bash", True), ("read", False)])
+def test_the_end_of_a_long_command_output_is_kept(tool, end_kept):
+    text = "first line\n" + "progress\n" * 5000 + "3 failed: test_box\n"
+    output = normalize_tool_output(text, max_output=2000, tool_name=tool).output
+    assert "first line" in output and ("3 failed: test_box" in output) is end_kept

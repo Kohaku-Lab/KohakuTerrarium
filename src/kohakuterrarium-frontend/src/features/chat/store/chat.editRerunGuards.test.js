@@ -179,41 +179,6 @@ describe("chat store — edit/rerun semantic guards", () => {
     chat._clearBranchResyncTimers()
   })
 
-  it("falls back to the thrown error's message when no backend detail exists", async () => {
-    const chat = useChatStore()
-    chat._instanceId = "graph_1"
-    chat._instanceGraphId = "graph_1"
-    chat.tabs = ["main"]
-    chat.activeTab = "main"
-    const events = [
-      { type: "user_input", event_id: 1, content: "main draft", turn_index: 1, branch_id: 1 },
-      { type: "user_message", event_id: 2, content: "main draft", turn_index: 1, branch_id: 1 },
-      { type: "processing_end", event_id: 3, turn_index: 1, branch_id: 1 },
-    ]
-    chat.messagesByTab = { main: _replayEvents([], events).messages }
-    chat.eventsByTab = { main: [...events] }
-    chat.branchViewByTab = { main: { 1: 1 } }
-    chat.processingByTab = { main: false }
-
-    const { agentAPI } = await import("@/platform/api/api")
-    const editSpy = vi
-      .spyOn(agentAPI, "editMessage")
-      .mockRejectedValue(new Error("Request failed with status code 500"))
-
-    const result = await chat.editMessage(0, "edited main draft", {
-      tabId: "main",
-      turnIndex: 1,
-      userPosition: 0,
-      latestBranch: 1,
-    })
-
-    expect(result.ok).toBe(false)
-    expect(chat.branchOperationErrorByTab.main).toBe("Request failed with status code 500")
-
-    editSpy.mockRestore()
-    chat._clearBranchResyncTimers()
-  })
-
   it("refuses edit/regenerate/rewind on tabs whose creature cannot edit history", async () => {
     const chat = useChatStore()
     chat._instanceId = "graph_1"

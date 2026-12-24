@@ -23,6 +23,10 @@ class UnknownTokenError(LookupError):
     """A token that no account has."""
 
 
+class NoOwnerError(UnknownTokenError):
+    """The main token, while there is no administrator whom it belongs to."""
+
+
 class WorkerTokens:
     """Finds the account of a worker, and makes new tokens."""
 
@@ -44,7 +48,9 @@ class WorkerTokens:
                 return None
             raise UnknownTokenError
         users = active_users()
-        if is_main and (first := first_admin(users)) is not None:
+        if is_main:
+            if (first := first_admin(users)) is None:
+                raise NoOwnerError
             return first
         for user in users:
             if _same(token, _read(user.id)):
@@ -106,4 +112,4 @@ def _same(shown: str, kept: str) -> bool:
     return bool(kept) and hmac.compare_digest(shown.encode(), kept.encode())
 
 
-__all__ = ["UnknownTokenError", "WorkerTokens"]
+__all__ = ["NoOwnerError", "UnknownTokenError", "WorkerTokens"]

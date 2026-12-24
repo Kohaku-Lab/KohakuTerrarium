@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { defineComponent, h, nextTick, reactive, ref } from "vue"
 
 const sockets = vi.hoisted(() => [])
@@ -16,6 +16,9 @@ const settings = vi.hoisted(() => ({ openSettingsSection: vi.fn() }))
 vi.mock("@/features/settings/store/settingsNav", () => settings)
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { _resetSoftKeyboardForTests } from "@/platform/device/useSoftKeyboard"
+import { useDensity } from "@/platform/device/useDensity"
+import { useHostsStore } from "@/platform/hosts/hosts"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 
 import ScreenSide from "./ScreenSide.vue"
@@ -24,7 +27,7 @@ let wrapper
 let session
 
 /** `screens` gives the places of a creature by its name. */
-function open(payload = {}, names = ["alice", "bob"], screens = {}) {
+function open(payload = {}, names = ["alice", "bob"], screens = {}, chat = {}) {
   const Host = defineComponent({
     setup() {
       session = provideSessionV2(
@@ -35,7 +38,7 @@ function open(payload = {}, names = ["alice", "bob"], screens = {}) {
             channels: [],
           }),
           instanceId: ref("g1"),
-          chat: reactive({ activeTab: "alice", _rootSourceName: "alice" }),
+          chat: reactive({ activeTab: "alice", _rootSourceName: "alice", ...chat }),
         }),
       )
       return () => h(ScreenSide, { payload })
@@ -97,6 +100,21 @@ afterEach(() => {
 })
 
 describe("ScreenSide", () => {
+  it("names a program on the slower graphics card, and a seat only the user can open", async () => {
+    open()
+    const cards = [{ program: "krita.exe", card: "Slow", better: "Fast" }]
+    await say(PLACES, state({ cards }), FRAME)
+    expect(part("screen-card").text()).toBe("krita runs on Slow, not on the stronger Fast.")
+    await say(state({ cards: [] }))
+    expect(part("screen-card").exists()).toBe(false)
+    expect(part("screen-slow").exists()).toBe(false)
+    await say(state({ slow: true }))
+    expect(part("screen-slow").exists()).toBe(true)
+    const error = "the second Windows seat is not open; only the user can open it"
+    await say(state({ running: false, error }))
+    expect(wrapper.text()).toContain("Open it in the settings")
+  })
+
   it("shows the screen of the creature it was opened for and starts it once by itself", async () => {
     open({ creature: "bob" })
     expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen")
@@ -104,6 +122,7 @@ describe("ScreenSide", () => {
     expect(part("screen-picture").exists()).toBe(false)
     expect(sent()).toEqual([{ type: "start" }])
     expect(part("screen-said").text()).toContain("starts")
+    expect(part("[data-action='start']").exists()).toBe(false)
     await say(state(), FRAME)
     expect(part("screen-picture").exists()).toBe(true)
     expect(part("screen-picture").attributes("data-shown")).toBe("1")
@@ -140,11 +159,8 @@ describe("ScreenSide", () => {
     expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen")
     await say(PLACES, state())
     const tabs = wrapper.findAll("[data-test='screen-tab']")
-    expect(tabs.map((tab) => tab.text())).toEqual([
-      "bob",
-      "carol · Linux desktop in Docker",
-      "carol · Android phone",
-    ])
+    expect(tabs.map((tab) => tab.text())).toEqual(["bob", "carol · Desktop", "carol · Phone"])
+    expect(tabs[1].attributes("title")).toBe("carol · Linux desktop in Docker")
     expect(tabs.map((tab) => tab.attributes("aria-selected"))).toEqual(["true", "false", "false"])
     await tabs[2].trigger("click")
     expect(socket().path).toBe("/ws/sessions/g1/creatures/carol/screen?place=android")
@@ -164,6 +180,8 @@ describe("ScreenSide", () => {
     expect(sent().map((one) => one.step.do)).toEqual(["down", "up"])
     await say(state({ holder: "user", in_passing: true }))
     expect(part("screen-held").exists()).toBe(false)
+    // while the creature rests too, the screen can be taken for longer than one click
+    expect(part("[data-action='take']").exists()).toBe(true)
     await say(state({ holder: "user", in_passing: true, waiting: true }))
     expect(part("screen-held").text()).toContain("alice waits")
 
@@ -191,6 +209,166 @@ describe("ScreenSide", () => {
     ])
     await part("[data-action='give-back']").trigger("click")
     expect(sent().at(-1)).toEqual({ type: "give_back" })
+  })
+
+  it("opens the screen used last, and says that the creature is at work until that turn ends", async () => {
+    const call = (name, args = {}) => ({ role: "assistant", parts: [{ type: "tool", name, args }] })
+    const user = { role: "user" }
+    const both = ["linux.docker", "linux.wsl", "browser"]
+    const chat = {
+      processingByTab: { root: true },
+      messagesByTab: { root: [user, call("computer_do"), user, call("browser_act")] },
+    }
+    open({}, ["alice"], { alice: both }, chat)
+    expect(socket().path).toContain("?place=browser")
+    // two desktops of one creature need their long names
+    expect(wrapper.findAll("[data-test='screen-tab']").map((tab) => tab.text())).toEqual([
+      "Linux desktop in Docker",
+      "Linux desktop in WSL",
+      "Browser",
+    ])
+    await say({ ...PLACES, places: both }, state({ place: "browser" }), FRAME)
+    // the creature thinks between two lists; the picture can be used meanwhile
+    expect(part("screen-busy").text()).toContain("alice is at work")
+    await part("screen-picture").trigger("pointerdown", { clientX: 1, clientY: 1, button: 0 })
+    await part("[data-action='take']").trigger("click")
+    expect(sent().map((one) => one.type)).toEqual(["input", "take"])
+    await say(state({ place: "browser", holder: "user" }))
+    expect(part("screen-busy").exists()).toBe(false)
+    expect(part("[data-action='take']").exists()).toBe(false)
+    await say(state({ place: "browser" }))
+    // the next turn has not come here yet
+    session.chat.messagesByTab.root.push(user)
+    await nextTick()
+    expect(part("screen-busy").exists()).toBe(false)
+  })
+
+  it("lets a finger tap, scroll, and drag once it was held", async () => {
+    open()
+    await say(PLACES, state(), FRAME)
+    const picture = part("screen-picture")
+    picture.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1280, height: 800 })
+    const touch = (kind, clientX, clientY, pointerId = 1) =>
+      picture.trigger(`pointer${kind}`, { pointerType: "touch", pointerId, clientX, clientY })
+    const steps = () =>
+      sent()
+        .splice(0)
+        .map((one) => one.step)
+    const clear = () => (socket().sent.length = 0)
+
+    await touch("down", 100, 300)
+    expect(steps()).toEqual([])
+    await touch("up", 102, 301)
+    const at = { x: 100, y: 300, button: "left" }
+    expect(steps()).toEqual([
+      { do: "down", ...at },
+      { do: "up", ...at },
+    ])
+    clear()
+    await touch("down", 100, 300)
+    // a second finger is no part of it
+    await touch("down", 500, 500, 2)
+    await touch("move", 100, 190)
+    await touch("move", 100, 40)
+    await touch("up", 500, 500, 2)
+    await touch("up", 100, 40)
+    vi.advanceTimersByTime(1000)
+    expect(steps()).toEqual([
+      { do: "scroll", x: 100, y: 300, dx: 0, dy: 1 },
+      { do: "scroll", x: 100, y: 300, dx: 0, dy: 1 },
+    ])
+    clear()
+    await touch("down", 100, 300)
+    vi.advanceTimersByTime(500)
+    await touch("move", 200, 300)
+    await touch("up", 200, 300)
+    expect(steps().map((one) => [one.do, one.x])).toEqual([
+      ["down", 100],
+      ["move", 200],
+      ["up", 200],
+    ])
+  })
+
+  it("leaves a finger on a phone a finger", async () => {
+    open({}, ["alice"], { alice: ["android"] })
+    await say({ ...PLACES, places: ["android"] }, state({ place: "android" }), FRAME)
+    for (const [kind, clientY] of [
+      ["down", 300],
+      ["move", 100],
+      ["up", 100],
+    ])
+      await part("screen-picture").trigger(`pointer${kind}`, {
+        pointerType: "touch",
+        pointerId: 1,
+        clientX: 100,
+        clientY,
+      })
+    expect(sent().map((one) => one.step.do)).toEqual(["down", "move", "up"])
+  })
+
+  it("gives a phone's picture the room of the words and the address while its keyboard types", async () => {
+    let keyboard
+    window.KohakuBridge = { addKeyboardListener: (told) => (keyboard = told) }
+    _resetSoftKeyboardForTests()
+    useDensity().setOverride("compact")
+    onTestFinished(() => {
+      delete window.KohakuBridge
+      _resetSoftKeyboardForTests()
+      useDensity().setOverride("auto")
+    })
+    open({ creature: "alice" }, ["alice"], { alice: ["browser"] })
+    const tabs = [{ id: "t1", title: "Shop", url: "https://shop.test/" }]
+    const browser = { place: "browser", tabs, tab: "t1", doing: true, step: { kind: "wait" } }
+    await say({ ...PLACES, places: ["browser"] }, state(browser), FRAME)
+    expect(part("screen-doing").exists()).toBe(true)
+    await part("[data-action='take']").trigger("click")
+    expect(sent()).toContainEqual({ type: "take" })
+    // the next list begins while the user still types
+    part("screen-keys").element.focus()
+    keyboard(true)
+    await nextTick()
+    const others = () =>
+      ["screen-doing", "[data-action='take']", "screen-page"].filter((name) => part(name).exists())
+    expect(others()).toEqual([])
+    keyboard(false)
+    await nextTick()
+    expect(others()).toHaveLength(3)
+  })
+
+  it("shows the browser before any screen was used, which is there at once", () => {
+    open({}, ["alice"], { alice: ["linux.docker", "browser"] })
+    expect(socket().path).toContain("?place=browser")
+  })
+
+  it("shows the only picture of a new connection that comes while an old one is drawn", async () => {
+    open({ creature: "alice" }, ["alice", "bob"], { alice: ["linux.docker"], bob: ["android"] })
+    await say(PLACES, state())
+    let finish
+    decoded.mockImplementationOnce(() => new Promise((done) => (finish = done)))
+    await say(FRAME)
+    await wrapper.findAll("[data-test='screen-tab']")[1].trigger("click")
+    await say(
+      { type: "places", place: "android", places: ["android"] },
+      state({ place: "android" }),
+    )
+    await say(FRAME)
+    expect(part("screen-picture").exists()).toBe(false)
+    finish({ width: 640, height: 400, close() {} })
+    await vi.advanceTimersByTimeAsync(40)
+    expect(part("screen-picture").exists()).toBe(true)
+  })
+
+  it("shows the kept picture of an earlier turn and starts nothing, unless it runs", async () => {
+    const payload = { creature: "alice", place: "linux.docker", kept: "/files/screens/a.jpg" }
+    open(payload)
+    await say(PLACES, state({ running: false, size: [] }))
+    expect(sent()).toEqual([])
+    expect(wrapper.find("img").attributes("src")).toBe(payload.kept)
+    await part("[data-action='start']").trigger("click")
+    expect(sent()).toEqual([{ type: "start" }])
+    await say(state(), FRAME)
+    expect(wrapper.find("img").exists()).toBe(false)
+    expect(part("screen-picture").exists()).toBe(true)
   })
 
   it("types what an input method or a paste gives, once", async () => {
@@ -234,6 +412,143 @@ describe("ScreenSide", () => {
     expect(sent()).toEqual([{ type: "keep" }])
   })
 
+  const PAGE = {
+    place: "browser",
+    tab: "t1",
+    tabs: [
+      { id: "t1", title: "Shop", url: "https://shop.example/a" },
+      { id: "t2", title: "", url: "about:blank" },
+    ],
+    dialog: null,
+    field: null,
+    step: null,
+    past: [],
+  }
+  const steps = () => sent().map((one) => one.step)
+
+  it("has the tabs and the address of a browser, and what its page asks", async () => {
+    open({ creature: "bob", place: "browser" })
+    expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen?place=browser")
+    await say({ ...PLACES, place: "browser", places: ["browser"] }, state(PAGE), FRAME)
+    const line = part("page-address")
+    expect(line.element.value).toBe("https://shop.example/a")
+    await line.trigger("focus")
+    await line.setValue("example.org ")
+    // a state that comes meanwhile leaves alone what is being typed
+    await say(state({ ...PAGE, waiting: true }))
+    expect(line.element.value).toBe("example.org ")
+    await wrapper.find("form").trigger("submit")
+    await wrapper.findAll("[data-test='page-tab']")[1].trigger("click")
+    await wrapper.findAll("[data-test='page-close']")[0].trigger("click")
+    await part("[data-action='back']").trigger("click")
+    expect(steps()).toEqual([
+      { do: "go", url: "example.org" },
+      { do: "tab", id: "t2" },
+      { do: "close_tab", id: "t1" },
+      { do: "history", step: "back" },
+    ])
+
+    socket().sent.length = 0
+    await say(state({ ...PAGE, dialog: { kind: "prompt", message: "Name?", default: "Ann" } }))
+    expect(part("page-dialog").text()).toContain("Name?")
+    await part("page-answer").setValue("Eve")
+    await part("page-dialog").find("form").trigger("submit")
+    await part("[data-action='page-cancel']").trigger("click")
+    await say(state({ ...PAGE, field: { kind: "select", choices: ["A", "B"], index: 0 } }))
+    await wrapper.findAll("[data-test='page-choice']")[1].trigger("click")
+    expect(steps()).toEqual([
+      { do: "answer", accept: true, text: "Eve" },
+      { do: "answer", accept: false },
+      { do: "choose", index: 1 },
+    ])
+    // what was refused stays to be read, though the next state comes at once
+    await say(state({ ...PAGE, error: "not allowed there" }), state({ ...PAGE, waiting: true }))
+    expect(part("screen-missed").text()).toBe("not allowed there")
+    await vi.advanceTimersByTimeAsync(6100)
+    expect(part("screen-missed").exists()).toBe(false)
+  })
+
+  it("says where a download went that ended while it is open", async () => {
+    open({ creature: "bob", place: "browser" })
+    const saved = (id, path, reason = "") =>
+      state({ ...PAGE, saved: { id, name: "a.csv", path, reason } })
+    await say(PLACES, saved(1, "/w/old.csv"), FRAME)
+    expect(part("screen-saved").exists()).toBe(false)
+    await say(saved(2, "/w/a.csv"))
+    expect(part("screen-saved").text()).toContain("/w/a.csv")
+    await part("[data-action='open-saved']").trigger("click")
+    await nextTick()
+    expect(session.side.value).toMatchObject({ kind: "file", payload: { path: "/w/a.csv" } })
+    await part("[data-action='saved-ok']").trigger("click")
+    await say(saved(2, "/w/a.csv"))
+    expect(part("screen-saved").exists()).toBe(false)
+    await say(saved(3, "", "refused: over the limit"))
+    expect(part("screen-saved").text()).toContain("over the limit")
+    expect(part("[data-action='open-saved']").exists()).toBe(false)
+  })
+
+  it("sends the page of a browser the files it asks for, in pieces that wait for the line", async () => {
+    open({ creature: "bob", place: "browser" })
+    await say(PLACES, state({ ...PAGE, files: { multiple: true } }), FRAME)
+    expect(part("page-file").element.multiple).toBe(true)
+    await part("[data-action='no-files']").trigger("click")
+    expect(steps()).toEqual([{ do: "files", sizes: [] }])
+
+    socket().sent.length = 0
+    const large = new File(["x".repeat(256 * 1024), "end"], "large.txt")
+    const input = part("page-file")
+    Object.defineProperty(input.element, "files", { value: [large, new File([], "none.txt")] })
+    socket().bufferedAmount = 1024 * 1024 * 2
+    await input.trigger("change")
+    await vi.waitFor(() => expect(part("page-files").text()).toContain("large.txt"))
+    expect(steps()).toEqual([])
+    // the creature began a list of steps while the user looked for the file
+    await say(state({ ...PAGE, files: { multiple: true }, doing: true }))
+    socket().bufferedAmount = 0
+    await vi.advanceTimersByTimeAsync(200)
+    expect(steps()).toEqual([])
+    await say(state({ ...PAGE, files: { multiple: true } }))
+    await vi.waitFor(() => expect(steps().at(-1)?.do).toBe("files"))
+    const [first, second, empty, last] = steps()
+    expect(atob(first.data)).toBe("x".repeat(256 * 1024))
+    expect([second, empty, last]).toEqual([
+      { do: "file", file: 0, at: 256 * 1024, name: "large.txt", data: btoa("end") },
+      { do: "file", file: 1, at: 0, name: "none.txt", data: "" },
+      { do: "files", sizes: [256 * 1024 + 3, 0] },
+    ])
+    // it is over once the page has them
+    expect(part("page-file").exists()).toBe(false)
+    await say(state({ ...PAGE, files: { multiple: true }, error: "not whole" }))
+    expect(part("page-file").exists()).toBe(true)
+    await say(state({ ...PAGE, files: null }))
+    expect(part("page-files").exists()).toBe(false)
+  })
+
+  it("says what the creature does, and keeps the page's controls still meanwhile", async () => {
+    open({ creature: "bob", place: "browser" })
+    const doing = { ...PAGE, doing: true, past: [{ kind: "type", target: "Name", length: 3 }] }
+    await say(PLACES, state({ ...doing, step: { kind: "click", target: "Send" } }), FRAME)
+    expect(part("screen-busy").text()).toContain("bob: clicks “Send”")
+    expect(part("screen-before").text()).toContain("types into “Name”")
+    expect(part("page-new").element.disabled).toBe(true)
+    expect(part("page-address").element.readOnly).toBe(true)
+    // a kind of a newer server has no words
+    await say(state({ ...doing, step: { kind: "levitate" } }))
+    expect(part("screen-busy").text()).toContain("bob is at work")
+  })
+
+  it.each([
+    ["http://192.168.1.20:8001", true],
+    ["https://some.example", false],
+    ["http://127.0.0.1:8001", false],
+  ])("at %s says that a password can be read on the way: %s", async (url, said) => {
+    const hosts = useHostsStore()
+    vi.spyOn(hosts, "loginHost", "get").mockReturnValue({ url })
+    open()
+    await say(PLACES, state({ ...PAGE, field: { kind: "password" } }), FRAME)
+    expect(part("screen-open-line").exists()).toBe(said)
+  })
+
   it("leads to the settings when no place is chosen, and looks again afterwards", async () => {
     open()
     await say({ type: "places", place: "", places: [] })
@@ -267,7 +582,8 @@ describe("ScreenSide", () => {
   it("says why a desktop did not start", async () => {
     open()
     await say(PLACES, state({ running: false, size: [] }))
-    await part("[data-action='start']").trigger("click")
+    // it starts by itself, so there is nothing to press meanwhile
+    expect(part("[data-action='start']").exists()).toBe(false)
     await say(state({ running: false, size: [], error: "Docker does not run" }))
     expect(wrapper.find("[role='alert']").text()).toBe("Docker does not run")
     expect(part("[data-action='start']").element.disabled).toBe(false)

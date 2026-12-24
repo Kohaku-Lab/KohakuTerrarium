@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.format import reason_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import say
@@ -20,6 +20,8 @@ logger = get_logger(__name__)
 
 TEAM = "terrarium"
 START_SECONDS = 120
+# How long a reason stays that takes a while to read.
+REASON_SECONDS = 10
 
 
 def runnables() -> list[Entry]:
@@ -78,8 +80,8 @@ class Starting:
         try:
             made = await shell.engine.session.post(path, body, timeout=START_SECONDS)
         except RemoteError as exc:
-            said = say("not started: {why}", why=one_line(str(exc), 90))
-            shell.app.notify(said, "error")
+            said = say("not started: {why}", why=reason_line(exc.detail))
+            shell.app.notify(said, "error", ttl=REASON_SECONDS)
             return
         shell.next_attach = (made.get("session", made)["session_id"], "", "")
         shell.exit()

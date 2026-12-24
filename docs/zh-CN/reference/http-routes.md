@@ -41,7 +41,7 @@ tags:
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change how many creatures may live below a creature or in its line. | `{limit, first, ratio}` |
 | `POST /api/sessions/active/{session_id}/end` | Explicitly end a conversation and remove its runtime. | `?wait, operation` |
 | `POST /api/sessions/active/{session_id}/keep` | Take back that a session stops or ends once its machine is back. |  |
-| `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*}` |
+| `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*, watched}` |
 | `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. | `?running` |
 | `POST /api/sessions/open/{conversation_id}/end` | End a live or dormant conversation without implicitly resuming it. | `?wait, operation` |
 | `GET /api/sessions/restore-state` |  |  |
@@ -59,7 +59,7 @@ tags:
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel in a local live session. | `{name*}` |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to}` |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Add a creature's listen or send edge on an existing channel. | `{channel*, direction*, enabled}` |
@@ -93,13 +93,14 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output` | What a job has written from byte `after` on (without it: its last lines). | `?after` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/memory` | The notes; while its machine is away, those this server has of it. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory` |  | `{name*, text, base, where}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/memory/take-over` | Go on with the kept notes of a project whose folder was renamed or moved. | `{folder*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/messages/{msg_idx}/edit` |  | `{content*, turn_index, user_position, branch_view, request_id, target, on_busy}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/messages/{msg_idx}/rewind` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/model` |  | `{model*}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/modules` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options` |  | `{values}` |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle` |  |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle` | Turn a module on or off: to `enabled`, or to the other state without it. | `{enabled}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  | `{tool*, values}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/outage` | End the wait of a creature for the service of its model. | `{stop}` |
@@ -118,6 +119,9 @@ tags:
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/regenerate` |  | `{turn_index, branch_view, request_id, target, on_busy}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` | Its entries by name; while its machine is away, the notes this server has. |  |
 | `PATCH /api/sessions/{session_id}/creatures/{creature_id}/scratchpad` |  | `{updates*}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/shell-lines` | Start a line; the `machine` and the `folder` it runs in. | `{id*, line*}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/shell-lines/{line_id}` | End the line and what it started. |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/shell-lines/{line_id}` | What the line wrote from character `after` on; waits some seconds for news. | `?after` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/start` | Start a creature; on a machine that is away only take back a stop that waits. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/stop` | Stop a creature; `waiting` names it when its machine is away: it stops then. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/subagents/conversation` | Return a live or persisted sub-agent conversation. | `?job_id, name, run` |
@@ -168,24 +172,26 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
-| `GET /api/sessions/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
+| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read` |
+| `GET /api/sessions/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
+| `GET /api/sessions/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
+| `POST /api/sessions/import` | Save the session in the body: a session file, or the archive of one with pictures. | `?name` |
 | `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/sessions/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/sessions/reading` | How far the first look at the session files after a start is. |  |
-| `GET /api/sessions/stats` | Return aggregations from the cached session-index sidecar. |  |
+| `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
-| `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. |  |
+| `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
 | `GET /api/sessions/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
 | `GET /api/sessions/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/sessions/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/sessions/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
 | `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
-| `GET /api/sessions/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. |  |
-| `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id` into a new `.kohakutr` store. | `{at_event_id*, mutate, name}` |
+| `GET /api/sessions/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. | `?whole` |
+| `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id`, or after `at_turn`, into a new store. | `{at_event_id, at_turn, agent, branch, mutate, name}` |
 | `GET /api/sessions/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
@@ -223,7 +229,7 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/gems` |  |  |
-| `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings}` |
+| `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings, page_zone}` |
 | `GET /api/gems/options` |  |  |
 | `DELETE /api/gems/{gem_id}` |  |  |
 | `GET /api/gems/{gem_id}` |  |  |
@@ -238,6 +244,7 @@ tags:
 | `GET /api/gems/{gem_id}/chat/symbols/picture` |  | `?key*` |
 | `GET /api/gems/{gem_id}/diary` |  | `?limit, before` |
 | `POST /api/gems/{gem_id}/open` | The session to talk to it in, loaded if needed. |  |
+| `POST /api/gems/{gem_id}/questions/{question}` | The answer of the user to one version of a question it put. | `{action*, values}` |
 | `POST /api/gems/{gem_id}/rest` |  | `{until, end}` |
 | `GET /api/gems/{gem_id}/results` |  | `?limit` |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` |  |  |
@@ -254,6 +261,15 @@ tags:
 | `DELETE /api/looks/{look}` | Remove a look; `gems` names the new one of each Gems that had it. |  |
 | `GET /api/looks/{look}/{picture}.webp` | One picture of a look or a draft: `still`, `face` or the sheet of a loop. |  |
 
+## 贴纸
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/stickers` | The packs and their stickers, and what KT's own pack needs. |  |
+| `POST /api/stickers/download` | Get KT's own pack; answers with the new list. |  |
+| `POST /api/stickers/match` | The key of the sticker for each mark of a Gems with the figure `look`. | `{look, words*}` |
+| `GET /api/stickers/{pack}/{sticker}` |  |  |
+
 ## 共生者
 
 | Route | Purpose | Takes |
@@ -261,7 +277,9 @@ tags:
 | `GET /api/symbionts` | Those with a key, those that left, and the invitations still open. |  |
 | `POST /api/symbionts/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{at}` |
 | `DELETE /api/symbionts/{symbiont_id}` | Take back an invitation or a key; its timeline is kept. |  |
+| `GET /api/symbionts/{symbiont_id}/files/{path}` | The copy of a file it showed with a question. |  |
 | `POST /api/symbionts/{symbiont_id}/messages` | Words of the user; they wake it if it waits, else it reads them later. | `{text*}` |
+| `POST /api/symbionts/{symbiont_id}/questions/{question}` | The answer of the user to one version of a question it put. | `{action*, values}` |
 | `POST /api/symbionts/{symbiont_id}/read` |  | `{seq*}` |
 | `DELETE /api/symbionts/{symbiont_id}/record` | Delete the timeline and the list of one that has left. |  |
 | `GET /api/symbionts/{symbiont_id}/timeline` |  | `?limit, before` |
@@ -271,7 +289,7 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/files/browse` | Return browsable directories, with the caller's own folder first among the roots. | `?path` |
+| `GET /api/files/browse` | Return browsable directories, on this server with the caller's own folder first. | `?path, node` |
 | `POST /api/files/delete` | Delete a file, or a directory with all it holds. | `?node` `{path*}` |
 | `GET /api/files/find` | Find files below a folder by a part of their name, the best match first. | `?root*, query, node` |
 | `POST /api/files/mkdir` | Create a directory, including parent directories. | `?node` `{path*}` |
@@ -308,7 +326,7 @@ tags:
 | `GET /api/catalog/commands` | List builtin slash commands with aliases and access layers. |  |
 | `GET /api/catalog/creatures` |  |  |
 | `POST /api/catalog/creatures` |  | `{name*, base_config, description, starter, purpose, model, fork_from}` |
-| `GET /api/catalog/creatures-scan` | Discover configurations on the selected execution node. | `?on_node` |
+| `GET /api/catalog/creatures-scan` | Discover configurations for the selected execution node. | `?on_node` |
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
 | `PUT /api/catalog/creatures/{name}` |  | `{config, prompts}` |
@@ -316,7 +334,8 @@ tags:
 | `GET /api/catalog/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
 | `POST /api/catalog/manifest/sync` |  | `{kind*, name*}` |
-| `POST /api/catalog/marketplace/install` | Resolve and install a package spec, blocking until completion. | `{spec*, name, editable}` |
+| `POST /api/catalog/marketplace/install` | Resolve and install a package spec, blocking until completion. | `{spec*, name, editable, on_node}` |
+| `POST /api/catalog/marketplace/install-file` | Install the package in a zip file, which is the body of the request, on this machine or `on_node`. | `?filename*, on_node` |
 | `GET /api/catalog/marketplace/packages` | List packages using first-source-wins deduplication. |  |
 | `GET /api/catalog/marketplace/packages/{name}` | Detail view for a single package (resolves to newest non-yanked version). |  |
 | `POST /api/catalog/marketplace/refresh` | Refetch every source and replace the on-disk cache. |  |
@@ -325,8 +344,9 @@ tags:
 | `GET /api/catalog/marketplace/sources` | Configured source list (in lookup order). |  |
 | `POST /api/catalog/marketplace/sources` |  | `{url*, alias}` |
 | `GET /api/catalog/models` | Load profile availability without blocking the event loop on config reads. |  |
+| `POST /api/catalog/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/catalog/modules/{kind}` |  |  |
-| `POST /api/catalog/modules/{kind}` |  | `{name*, template, plug_into}` |
+| `POST /api/catalog/modules/{kind}` |  | `{name*, template, description, plug_into}` |
 | `DELETE /api/catalog/modules/{kind}/{name}` |  | `?confirm` |
 | `GET /api/catalog/modules/{kind}/{name}` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
@@ -339,16 +359,16 @@ tags:
 | `POST /api/catalog/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/catalog/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
 | `GET /api/catalog/packages` | List installed catalog entries without blocking the event loop. |  |
-| `POST /api/catalog/packages/install` | Install a package from a git URL. | `{url*, name}` |
-| `POST /api/catalog/packages/uninstall` | Uninstall a package by name. | `{name*}` |
+| `POST /api/catalog/packages/bring` | Install a package of this computer on `on_node`, as it is here. | `{name*, on_node*}` |
+| `POST /api/catalog/packages/install` | Install a package; `notes` are what there is to tell about it. | `{url*, name}` |
+| `POST /api/catalog/packages/uninstall` | Uninstall a package by name, from this machine or `on_node`; `notes` say where changed files of it are kept. | `{name*, on_node}` |
 | `POST /api/catalog/packages/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/catalog/packages/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
 | `GET /api/catalog/packages/{name}/files` |  |  |
 | `GET /api/catalog/packages/{name}/files/{path}` |  |  |
 | `PUT /api/catalog/packages/{name}/files/{path}` |  | `{content*, sha256_expected}` |
 | `GET /api/catalog/packages/{name}/parts` | The creatures and modules of a package, and what a change of them means. |  |
-| `POST /api/catalog/packages/{name}/update` | Update one installed package and surface updater failures. |  |
-| `GET /api/catalog/registry` | List remote repositories declared in the bundled registry. |  |
+| `POST /api/catalog/packages/{name}/update` | Update a package of this machine or `on_node` and surface updater failures. | `?on_node` |
 | `POST /api/catalog/schema` |  | `{kind*, name, type, module, class_name}` |
 | `GET /api/catalog/server-info` | Return server environment info (cwd, platform, etc.). | `?on_node` |
 | `GET /api/catalog/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
@@ -362,6 +382,7 @@ tags:
 | `GET /api/catalog/workspace` |  |  |
 | `POST /api/catalog/workspace/close` |  |  |
 | `POST /api/catalog/workspace/open` |  | `{path*, unless_open}` |
+| `POST /api/catalog/workspace/package` | Make a package of parts of the open workspace, and link it as an installed one. | `{name*, folder*, parts}` |
 | `GET /api/catalog/workspace/project` |  |  |
 | `GET /api/registry/extensions` |  |  |
 | `GET /api/registry/extensions/{kind}/{name}` | Return the first extension matching `(kind, name)`. |  |
@@ -372,7 +393,7 @@ tags:
 |---|---|---|
 | `GET /api/studio/meta/health` | Liveness probe. |  |
 | `GET /api/studio/meta/version` | Component versions, whether workers may connect, and how many machines there are. |  |
-| `GET /api/studio/packages` | Return a summary of every installed kt package. |  |
+| `GET /api/studio/packages` | Return a summary of every kt package installed on this or another machine, with whether it `updates` and the Python libraries it `lacks`. | `?on_node, with_missing` |
 | `GET /api/studio/packages/{name}` | Return package metadata and extension counts for one Studio card. |  |
 | `GET /api/studio/packages/{name}/creatures` | List config-backed creatures exported by an installed package. |  |
 | `GET /api/studio/packages/{name}/io` | Input / output modules declared in the package's `kohaku.yaml`. |  |
@@ -392,8 +413,17 @@ tags:
 | `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
+| `POST /api/settings/backends/{name}/look` | Say whether the address, the key and a model of a provider are right. | `?lang` `{model}` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
 | `PUT /api/settings/backends/{name}/outage` | Change how a provider that does not answer is asked again. | `{enabled, tries, first_wait}` |
+| `GET /api/settings/browser` | The switch, the state of the program, and what is kept of logins. | `?node` |
+| `PUT /api/settings/browser` | Open the browser for every creature, or close it. | `?node` `{open*}` |
+| `DELETE /api/settings/browser/logins` | Forget every login that is kept. | `?node` |
+| `DELETE /api/settings/browser/program` | Delete the Chromium that was fetched. | `?node` |
+| `PUT /api/settings/browser/program` | Take another browser from now on; logins of one are not in another. | `?node` `{program*}` |
+| `POST /api/settings/browser/set-up` | Begin to fetch what is missing; `GET` tells the stage and how it ended. | `?node` `{chromium}` |
+| `DELETE /api/settings/browser/sign-in` | Close that window. | `?node` |
+| `POST /api/settings/browser/sign-in` | Open a window with the kept logins on the screen of that machine. | `?node` |
 | `POST /api/settings/codex-login` | Run the Codex OAuth flow on the targeted node. | `?node` |
 | `POST /api/settings/codex-login-stream` | Run a Codex sign-in as a line-delimited JSON event stream. | `?node, way` |
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
@@ -406,6 +436,7 @@ tags:
 | `GET /api/settings/computer/desks` |  | `?node` |
 | `DELETE /api/settings/computer/desks/{place}/{desk}` |  | `?node` |
 | `DELETE /api/settings/computer/places/{place}` | Delete all desks of a place and what was set up for it. | `?node` |
+| `POST /api/settings/computer/places/{place}/control` | Use a control that only this place has. | `?node` `{name*, value*}` |
 | `GET /api/settings/computer/places/{place}/licences` | The licences of others that have to be accepted before the place is set up. | `?node` |
 | `POST /api/settings/computer/places/{place}/set-up` | Begin to set a place up; `GET` tells its stage and how it ended. | `?node` `{accepted}` |
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
@@ -429,7 +460,7 @@ tags:
 | `GET /api/settings/mcp` | Return all registered MCP server configurations. |  |
 | `POST /api/settings/mcp` | Validate and persist a complete MCP server registration. | `{name*, transport, command, args, env, url, headers, connect_timeout}` |
 | `DELETE /api/settings/mcp/{name}` | Delete a registered MCP server by immutable name. |  |
-| `PATCH /api/settings/mcp/{name}` | Overlay explicitly supplied fields onto an existing MCP server. | `{transport, command, args, env, url, headers, connect_timeout}` |
+| `PATCH /api/settings/mcp/{name}` | Overlay explicitly supplied fields onto an existing MCP server. | `{transport, command, args, env, url, headers, connect_timeout, based_on}` |
 | `POST /api/settings/mcp/{name}/test` | Connect, list advertised tools, and disconnect. |  |
 | `GET /api/settings/mcp/{name}/usage` | List installed creatures and terrariums that reference this server. |  |
 | `GET /api/settings/models` | Return the combined model catalog across configured backends. |  |
@@ -479,6 +510,9 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/auth/access` | Whether the caller's account is limited, and then the folders open to it. |  |
+| `GET /api/auth/accounts` | Whether people have accounts here, and the administrators, the oldest first. |  |
+| `POST /api/auth/accounts/off` | Have nobody log in any more. |  |
+| `POST /api/auth/accounts/on` | Have everybody log in from now on, and log the administrator in. | `{username*, password*, client_kind}` |
 | `PUT /api/auth/admin/registration` | Choose who may make an account, from the next request on. | `{mode*}` |
 | `POST /api/auth/admin/rotate-admin-token` | Rotate the admin token and require it for subsequent mutations. |  |
 | `POST /api/auth/admin/rotate-host-token` | Rotate the host token and require it on every subsequent request. |  |
@@ -544,7 +578,7 @@ tags:
 | `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
 | `GET /api/lab/joining` | Whether other machines may join, where, what is in the way, and who is here. |  |
 | `PUT /api/lab/joining` | Open, close or move the address for other machines; it holds at once. | `{on, place, port, address}` |
-| `GET /api/lab/joining/token` | The token the caller's machines join with, for the command on the page. |  |
+| `GET /api/lab/joining/token` | The token machines of the caller, or of `account`, join with. | `?account` |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |
 | `GET /api/node` | Whether the process that runs the creatures is ready, busy or stopped. |  |
@@ -561,7 +595,9 @@ tags:
 | `GET /api/app/at-login` | Whether it can start at login, whether it does, and whether the caller may switch it. |  |
 | `PUT /api/app/at-login` | Switch it; the server itself runs on. | `{on*}` |
 | `POST /api/app/check` | Probe what would be installed without doing it. |  |
-| `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first. |  |
+| `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first; for a package those for every Python, as it brings its own. |  |
+| `GET /api/app/old-copies` | Releases of KT and libraries for another Python that this KT no longer uses. |  |
+| `POST /api/app/old-copies/delete` | Delete them; the new list, with the ids of those a program uses in `kept`. | `{ids*}` |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |
 | `POST /api/app/rollback` | Roll a launcher-managed installation back to its previous pointer. |  |
 | `GET /api/app/runtime` | Return the active release, the installed ones and the shipped one. |  |
@@ -614,34 +650,36 @@ tags:
 | `WS /ws/sessions/{session_name}/memory/build` | Build the index of a session; a session takes one build at a time. |  |
 | `WS /ws/sessions/{session_name}/search/build` | Build the index of a session; a session takes one build at a time. |  |
 | `WS /ws/sessions/{sid}/creatures/{cid}/pty` | Interactive terminal in the working directory of a creature. |  |
-| `WS /ws/sessions/{sid}/creatures/{cid}/screen` | The live screen of a creature, with take-over. |  |
+| `WS /ws/sessions/{sid}/creatures/{cid}/screen` | The live screen of a creature, its desktop or its browser, with take-over. |  |
+| `WS /ws/settings/browser/sign-in` | The browser that keeps the logins of the creatures, live, to sign in with. |  |
 
 ## 第二个地址
 
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/configs/commands` | List builtin slash commands with aliases and access layers. |  |
-| `GET /api/configs/creatures` | Discover configurations on the selected execution node. | `?on_node` |
+| `GET /api/configs/creatures` | Discover configurations for the selected execution node. | `?on_node` |
 | `GET /api/configs/models` | Load profile availability without blocking the event loop on config reads. |  |
 | `GET /api/configs/server-info` | Return server environment info (cwd, platform, etc.). | `?on_node` |
 | `GET /api/configs/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
 | `GET /api/configs/terrariums` | Scan configured roots without blocking the event loop on filesystem I/O. |  |
 | `GET /api/persistence/artifacts/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
-| `GET /api/persistence/artifacts/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. |  |
-| `POST /api/persistence/fork/{session_name}/fork` | Fork a session at `at_event_id` into a new `.kohakutr` store. | `{at_event_id*, mutate, name}` |
+| `GET /api/persistence/artifacts/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
+| `POST /api/persistence/fork/{session_name}/fork` | Fork a session at `at_event_id`, or after `at_turn`, into a new store. | `{at_event_id, at_turn, agent, branch, mutate, name}` |
 | `GET /api/persistence/history/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/persistence/history/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/persistence/history/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `POST /api/persistence/resume/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
-| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
-| `GET /api/persistence/saved/disk-usage` | Return separate session, retained-artifact, and total disk usage. |  |
+| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read` |
+| `GET /api/persistence/saved/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
+| `GET /api/persistence/saved/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/persistence/saved/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/persistence/saved/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/persistence/saved/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/persistence/saved/reading` | How far the first look at the session files after a start is. |  |
-| `GET /api/persistence/saved/stats` | Return aggregations from the cached session-index sidecar. |  |
+| `GET /api/persistence/saved/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
 | `GET /api/persistence/viewer/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
@@ -649,22 +687,22 @@ tags:
 | `GET /api/persistence/viewer/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/persistence/viewer/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
-| `GET /api/persistence/viewer/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. |  |
+| `GET /api/persistence/viewer/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. | `?whole` |
 | `GET /api/persistence/viewer/{session_name}/summary` | Totals and hot turns; `only=subagents` gives just what those used, at once. | `?agent, only` |
 | `GET /api/persistence/viewer/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |
 | `GET /api/persistence/viewer/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
 | `GET /api/registry` | List installed catalog entries without blocking the event loop. |  |
-| `POST /api/registry/install` | Install a package from a git URL. | `{url*, name}` |
-| `GET /api/registry/remote` | List remote repositories declared in the bundled registry. |  |
-| `POST /api/registry/uninstall` | Uninstall a package by name. | `{name*}` |
+| `POST /api/registry/bring` | Install a package of this computer on `on_node`, as it is here. | `{name*, on_node*}` |
+| `POST /api/registry/install` | Install a package; `notes` are what there is to tell about it. | `{url*, name}` |
+| `POST /api/registry/uninstall` | Uninstall a package by name, from this machine or `on_node`; `notes` say where changed files of it are kept. | `{name*, on_node}` |
 | `POST /api/registry/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/registry/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
 | `GET /api/registry/{name}/files` |  |  |
 | `GET /api/registry/{name}/files/{path}` |  |  |
 | `PUT /api/registry/{name}/files/{path}` |  | `{content*, sha256_expected}` |
 | `GET /api/registry/{name}/parts` | The creatures and modules of a package, and what a change of them means. |  |
-| `POST /api/registry/{name}/update` | Update one installed package and surface updater failures. |  |
+| `POST /api/registry/{name}/update` | Update a package of this machine or `on_node` and surface updater failures. | `?on_node` |
 | `GET /api/studio/catalog/embedding_presets` | List embedding presets grouped by provider family. |  |
 | `GET /api/studio/catalog/inputs` |  |  |
 | `GET /api/studio/catalog/models` | List configured LLM profiles. |  |
@@ -685,8 +723,9 @@ tags:
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |
 | `POST /api/studio/module_schema` |  | `{kind*, name, type, module, class_name}` |
+| `POST /api/studio/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/studio/modules/{kind}` |  |  |
-| `POST /api/studio/modules/{kind}` |  | `{name*, template, plug_into}` |
+| `POST /api/studio/modules/{kind}` |  | `{name*, template, description, plug_into}` |
 | `DELETE /api/studio/modules/{kind}/{name}` |  | `?confirm` |
 | `GET /api/studio/modules/{kind}/{name}` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
@@ -708,6 +747,7 @@ tags:
 | `POST /api/studio/workspace/close` |  |  |
 | `POST /api/studio/workspace/manifest/sync` |  | `{kind*, name*}` |
 | `POST /api/studio/workspace/open` |  | `{path*, unless_open}` |
+| `POST /api/studio/workspace/package` | Make a package of parts of the open workspace, and link it as an installed one. | `{name*, folder*, parts}` |
 | `GET /api/studio/workspace/project` |  |  |
 
 ## `/api/pearls`

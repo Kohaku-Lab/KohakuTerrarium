@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.models.sources import ModelSource
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 
 NO_LIST = "this provider lists no models"
 
@@ -23,7 +23,8 @@ class ProviderList:
 
 
 def reason(exc: BaseException) -> str:
-    return say(str(getattr(exc, "detail", "") or exc or type(exc).__name__))
+    detail = str(getattr(exc, "detail", "") or "")
+    return say(detail) if detail else say(reason_of(exc))
 
 
 async def read_lists(

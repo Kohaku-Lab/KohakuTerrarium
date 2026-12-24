@@ -15,6 +15,7 @@ from typing import Any
 from kohakuterrarium.core.config.check.wording import PlacedConfigError
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.handles import has_session
+from kohakuterrarium.studio.sessions.module_defaults import asking_first
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
@@ -25,11 +26,16 @@ from kohakuterrarium.terrarium.service.node.registry import node_op
 
 @node_op("sessions.apply_recipe")
 async def apply_recipe(
-    service: Any, *, session_id: str, config_path: str, apart: Sequence[str] = ()
+    service: Any,
+    *,
+    session_id: str,
+    config_path: str,
+    apart: Sequence[str] = (),
+    watched: bool = False,
 ) -> list[str]:
     """Apply ``config_path``'s recipe into ``session_id``; return the added creature ids.
 
-    No creature gets an id of ``apart``.
+    No creature gets an id of ``apart``. With ``watched`` they ask as this KT does.
 
     A relative ``config_path`` resolves against the session's working
     folder. Raises ``NotFoundError`` for an unknown session;
@@ -70,6 +76,7 @@ async def apply_recipe(
                 service, engine.get_creature(creature_id), config_type="agent"
             )
         for creature_id in added:
+            await engine.settle(creature_id)
             await engine.start(creature_id)
 
     created: list[str] = []
@@ -84,6 +91,7 @@ async def apply_recipe(
             io="hosted",
             created_ids=created,
             on_applied=bind_and_start,
+            settings=asking_first() if watched else None,
         )
     await engine.enroll_members(session_id)
     return created

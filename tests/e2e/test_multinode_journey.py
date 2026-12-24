@@ -32,6 +32,7 @@ do NOT add more test functions.
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -43,6 +44,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
+from websockets.exceptions import ConnectionClosed
 
 from tests.e2e._lab_harness import (
     OP_TIMEOUT,
@@ -94,6 +96,7 @@ def _write_creature_config(
     *,
     subagents: list[str] | None = None,
     extra_tools: list[str] | None = None,
+    plugins: list[str] | None = None,
 ) -> Path:
     """Write a realistic on-disk creature config dir."""
     cdir = root / f"creature_{name}"
@@ -116,6 +119,8 @@ def _write_creature_config(
         text += "subagents:\n"
         for sa in subagents:
             text += f"  - name: {sa}\n    type: builtin\n"
+    if plugins:
+        text += "plugins:\n" + "".join(f"  - name: {one}\n" for one in plugins)
     (cdir / "config.yaml").write_text(text, encoding="utf-8")
     return cdir
 
@@ -128,7 +133,9 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
     channel_message, subagent_*, idle, error, ....  Behavior asserts
     can then key on specific frame types.
     """
-    await ws.send(json.dumps({"type": "input", "content": message}))
+    # A refusal closes the socket by itself; what it said still waits to be read.
+    with contextlib.suppress(ConnectionClosed):
+        await ws.send(json.dumps({"type": "input", "content": message}))
     chunks: list[str] = []
     frames: list[dict] = []
     loop = asyncio.get_event_loop()
@@ -136,7 +143,7 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
     while loop.time() < deadline:
         try:
             raw = await asyncio.wait_for(ws.recv(), timeout=idle)
-        except asyncio.TimeoutError:
+        except (asyncio.TimeoutError, ConnectionClosed):
             break
         try:
             frame = json.loads(raw)
@@ -402,6 +409,7 @@ class TestMultinodeJourney:
             "alpha",
             "You are alpha.",
             extra_tools=["send_message"],
+            plugins=["browser"],
         )
         cfg_bravo = _write_creature_config(tmp_path, "bravo", "You are bravo.")
         bugs = _BugLog()
@@ -754,6 +762,11 @@ async def _drive_journey(
             bugs.check(
                 "B3: session GET creature dict carries non-empty llm_name field",
                 bool(sess_creature.get("llm_name")),
+                f"creature dict: {sess_creature!r}",
+            )
+            bugs.check(
+                "3a the page hears which screens a worker's creature has",
+                sess_creature.get("screens") == ["browser"],
                 f"creature dict: {sess_creature!r}",
             )
             model_str = str(sess_creature.get("model") or "")
@@ -3541,8 +3554,9 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
             if not asked and graph_id in str((args, kwargs)):
                 asked.append(asyncio.create_task(host.http.delete(url, timeout=60)))
                 # A deletion ends the building; a stop waits for it.
-                never = asyncio.wait_for(asyncio.Event().wait(), 30)
-                await (never if ends else asyncio.sleep(0.5))
+                if ends:
+                    await asyncio.wait_for(asyncio.Event().wait(), 30)
+                await asyncio.sleep(0.5)
             return await adopt(*args, **kwargs)
 
         return patch.object(Terrarium, "adopt_session", built)

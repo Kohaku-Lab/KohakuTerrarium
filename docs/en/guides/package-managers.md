@@ -71,7 +71,7 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 ## Update and remove
 
 The package manager that installed `kt` also updates it, and on Linux the desktop app too: `kt self-update`
-and Settings → **Software** tell you whether there is a newer version and which command installs it.
+and Settings → **Version and updates** tell you whether there is a newer version and which command installs it.
 
 The desktop app from winget or Homebrew is the same as the one from the release page: it
 [updates itself](app-update.md), and `winget upgrade` or `brew upgrade` does not take it back to an older version.
@@ -86,11 +86,16 @@ The desktop app from winget or Homebrew is the same as the one from the release 
 A KT server that runs in the background goes on with the version it was started with: run
 `kt serve restart` after an update.
 
-Removing a package leaves `~/.kohakuterrarium` as it is. To delete your sessions and settings too, remove
-that folder yourself.
+Run `kt self-uninstall` first: it takes away the background server, the start at login and what KT downloaded,
+and ends with the command of this table. Your sessions, settings and keys stay in `~/.kohakuterrarium`;
+`--purge` deletes them too. [More about it](terminal-commands.md#remove-kt-and-come-back).
 
-A `.deb` or `.rpm` you downloaded from the release page works too, but nothing updates it until you add the
-source above.
+A `.deb` or `.rpm` you downloaded from the release page works too. Nothing updates it until you add the
+source above, which takes one command; from then on KT is updated together with your system. The package never
+adds the source by itself: `kt self-update` and Settings → **Version and updates** show the command.
+
+The desktop app of KT 2 kept its updates in your home folder. Once KT comes from apt or dnf these copies are
+not used any more: Settings → **Files** → **Old copies of KT** shows their size and deletes them.
 
 An older version can be installed by its number, for example `sudo apt install --allow-downgrades kt=3.0.0`
 or `sudo dnf downgrade kt-3.0.0`. The source keeps the newest five.

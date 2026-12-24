@@ -1,16 +1,19 @@
 """Which backend ``web_fetch`` reads a page with, and when it takes the next one."""
 
 import asyncio
+import re
 import subprocess
 import sys
-from types import ModuleType
 
 import httpx
 import pytest
 
 from kohakuterrarium.builtins.tools.web import missing
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
+from kohakuterrarium.builtins.tools.web.page import ways
+from kohakuterrarium.builtins.tools.web.page.markdown import page_text
 from kohakuterrarium.modules.tool.base import ToolConfig
+from kohakuterrarium.utils.refusal import told_apart
 
 
 async def _fetch(args=None, **options):
@@ -26,47 +29,118 @@ def _site(deepseek_status):
             return httpx.Response(deepseek_status)
         if request.url.host == "r.jina.ai":
             return httpx.Response(503)
-        return httpx.Response(200, text="<p>the page itself</p>")
+        return httpx.Response(200, html="<p>the page itself</p>")
 
     return reply
 
 
-async def test_a_page_of_deepseek_is_cut_and_named(web):
-    page = {"title": "Article", "content": "# Page\n" + "x" * 200}
-    web.says(json=page)
-    result = await _fetch({"url": "example.com", "max_length": 30}, backend="deepseek")
+async def test_a_long_page_is_read_on_and_its_source_recorded(web):
+    web.says(json={"title": "Article", "content": "# Page\n" + "x" * 200})
+    call = {"url": "example.com", "max_length": 30}
+    result = await _fetch(call, backend="deepseek")
     assert web.bodies == [{"url": "https://example.com"}]
-    assert len(result.output) == 30 and result.output.endswith("[truncated]")
+    assert result.output.splitlines()[:2] == ["# Page", "x" * 23]
+    further = int(re.search(r"offset=(\d+) goes on", result.output)[1])
+    more = {**call, "offset": further, "max_length": 1000}
+    rest = await _fetch(more, backend="deepseek")
+    assert rest.output.splitlines()[0] == "x" * 177
     assert result.metadata["session_metadata"]["title"] == "Article"
     assert "test-secret" not in repr(result)
 
 
-async def test_each_backend_is_tried_until_one_reads_the_page(web, monkeypatch):
-    web.answer = _site(200)
-    result = await _fetch()
-    assert "the page itself" in result.output
-    assert result.metadata["backend"] == "httpx"
-    trafilatura = ModuleType("trafilatura")
-    trafilatura.extract = lambda _html, **_kw: "the article"
-    monkeypatch.setitem(sys.modules, "trafilatura", trafilatura)
-    result = await _fetch()
-    assert (result.output, result.metadata["backend"]) == ("the article", "trafilatura")
+ARTICLE = "<p>" + "A long article about terrariums. " * 40 + "</p>"
+APP = "<p>Loading</p><script>draw()</script>"
+READER = "read by a third party " * 10
+PDF = {"content": b"%PDF", "headers": {"content-type": "application/pdf"}}
 
 
 @pytest.mark.parametrize(
-    ("status", "passes"),
-    [(503, True), (400, False), (401, False), (402, False), (403, False), (404, False)],
+    ("answer", "shown", "backend", "text", "browsers"),
+    [
+        ({"html": ARTICLE + "<script>1</script>"}, None, "trafilatura", "article", 0),
+        ({"html": "<p>Short, and done</p>"}, None, "trafilatura", "Short, and done", 0),
+        ({"json": {"stars": 7}}, None, "httpx", '"stars"', 0),
+        ({"html": APP}, "Drawn by its script", "browser", "Drawn by its script", 1),
+        ({"html": APP}, None, "trafilatura", "Loading", 1),
+        ({"status_code": 403}, "Shown to a browser", "browser", "Shown to", 1),
+        ({"status_code": 403}, None, "jina", READER, 1),
+        (PDF, None, "jina", READER, 0),
+    ],
 )
-async def test_a_failure_that_passes_may_fall_back(web, status, passes):
+async def test_a_page_is_read_by_the_first_way_that_shows_it(
+    web, monkeypatch, answer, shown, backend, text, browsers
+):
+    """A page that a later way would show is not lost, and no browser starts in vain."""
+    opened = []
+
+    async def by_browser(url, context):
+        opened.append(url)
+        if shown is None:
+            raise ways.NotReadError("there is no browser here")
+        return page_text(f"<p>{shown}</p>", shown)
+
+    def reply(request):
+        if request.url.host == "r.jina.ai":
+            return httpx.Response(200, text=READER)
+        return httpx.Response(**{"status_code": 200, **answer})
+
+    web.answer = reply
+    monkeypatch.setattr(ways, "by_browser", by_browser)
+    result = await _fetch()
+    assert text in result.output and len(opened) == browsers
+    assert result.metadata["requested_backend"] == "auto"
+    assert result.metadata["backend"] == backend
+
+
+async def test_the_error_page_of_a_site_is_not_the_page(web):
+    """The reader service gives the menus of a site around its "not found"."""
+    head = "Title: Gone\n\nWarning: Target URL returned error 404: Not Found\n\n"
+    menus = "[Home](https://example.com/home)\n" * 300
+
+    def reply(request):
+        if request.url.host != "r.jina.ai":
+            return httpx.Response(404)
+        return httpx.Response(200, text=head + menus)
+
+    web.answer = reply
+    result = await _fetch()
+    assert not result.success and "404" in result.error and len(result.error) < 600
+    web.says(403)
+    refused = await _fetch()
+    assert "403" in refused.error and "no browser" in refused.error
+
+
+def test_a_page_is_read_as_a_browser_holds_it():
+    """Links of tables without a body stay, words for browsers without scripts do not."""
+    row = '<tr><td><a href="https://a.test/{0}">Story {0}</a></td><td>{0} points</td>'
+    rows = "".join(row.format(number) + "</tr>" for number in range(30))
+    html = f"<body><noscript>Turn on scripts</noscript><table>{rows}</table></body>"
+    text = page_text(html).text
+    assert "(https://a.test/7)" in text and "Turn on scripts" not in text
+
+
+@pytest.mark.parametrize(
+    ("status", "kind", "passes"),
+    [
+        (503, "away", True),
+        (400, "refused", False),
+        (401, "key", False),
+        (402, "credit", False),
+        (403, "refused", False),
+        (404, "empty", False),
+    ],
+)
+async def test_a_failure_that_passes_may_fall_back(web, status, kind, passes):
     web.answer = _site(status)
-    assert str(status) in (await _fetch(backend="deepseek")).error
+    alone = await _fetch(backend="deepseek")
+    assert told_apart(alone.error)[0].kind == kind
     assert web.asked == ["api.deepseek.com"]
     result = await _fetch(backend="deepseek", fallback="auto")
     if passes:
         assert "the page itself" in result.output
         assert result.metadata["fallback_from"] == "deepseek"
     else:
-        assert str(status) in result.error and len(web.asked) == 2
+        assert told_apart(result.error)[0].kind == kind and len(web.asked) == 2
 
 
 async def test_a_cancelled_fetch_does_not_fall_back(web):
@@ -107,10 +181,11 @@ def test_deepseek_is_offered_with_a_key_only(monkeypatch):
         WebFetchTool().validate_runtime_options({"backend": "deepseek"})
 
 
-def test_the_heavy_extractors_are_loaded_at_their_first_use():
+def test_what_reads_a_page_is_loaded_at_its_first_use():
     script = (
         "import sys, kohakuterrarium.builtins.tools.web.fetch\n"
-        "print({'crawl4ai', 'trafilatura'} & set(sys.modules))"
+        "heavy = {'trafilatura', 'lxml', 'playwright'}\n"
+        "print((heavy | {'kohakuterrarium.browser.program.here'}) & set(sys.modules))"
     )
     done = subprocess.run(
         [sys.executable, "-c", script], check=True, capture_output=True, text=True

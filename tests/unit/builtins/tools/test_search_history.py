@@ -18,8 +18,10 @@ from kohakuterrarium.builtins.tools.search_history import (
     RESULT_CHARS,
     SearchHistoryTool,
 )
+from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.search.results import SearchResult
+from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.loop_witness import LoopWitness
 
 
@@ -37,6 +39,7 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
         is_processing=False,
         conversation_history=[],
         executor=None,
+        output_router=OutputRouter(OutputRecorder()),
     )
     context = ToolContext(
         agent_name="alice", session=Session(key="s"), agent=agent, working_dir=None

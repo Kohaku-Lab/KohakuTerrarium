@@ -19,6 +19,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
 | `piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |
 | `resume.py`      | `kt resume`: resume an agent or terrarium from a `.kohakutr` session file                                               |
+| `resume_there.py` | `kt resume` of a session that another machine has: the running KT resumes it there, ktui shows it |
 | `session_file.py` | Which session file `kt resume`, `kt history` and `kt drive` mean: by path, name, part of a name, or picked from a list |
 | `entry/command.py` | `kt run` / `resume` / `attach` / `web` / `app` as called from the table; `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |
 | `doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
@@ -42,7 +43,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `service.py`     | Multi-node service runner (+ `lab_client.py`)                                                                            |
 | `login_service.py` | `kt service --client` on Windows and macOS: workers that start at login (`serving/at_login/`) |
 | `self_update.py` | Launcher-managed self-update                                                                                             |
-| `self_uninstall.py` | `kt self-uninstall`: remove the commands and the runtime the one-line installer put here |
+| `uninstall/`     | `kt self-uninstall` (`command.py`): what of this computer belongs to this KT (`own.py`), its commands, downloads, window files, system services and keychain logins, and what removes the program itself |
 | `version.py`     | `kt --version` report (Python, git, platform, install source)                                                            |
 
 The top-level `kt run` entry point invokes `cli/__init__.py:main()` via the

@@ -1,0 +1,96 @@
+"""What a command says when it cannot run because its install is not whole."""
+
+import traceback
+from collections.abc import Iterator, Sequence
+
+from kohakuterrarium.launcher.package_install import SITE
+from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
+from kohakuterrarium.utils.install.health import (
+    DAMAGED,
+    MISSING,
+    MOVED,
+    UNFIT,
+    Fault,
+    faults,
+)
+from kohakuterrarium.utils.install.kind import repair_command
+from kohakuterrarium.utils.install.words import INSTALL_AGAIN, NOT_WHOLE, say
+
+# More of them say no more than that everything is to be installed again.
+_NAMED = 6
+
+_SAID = {
+    MISSING: "{package} is missing",
+    UNFIT: "{package} {version} does not fit, {needs} is needed",
+    MOVED: "the kt command was made for {needs}, which is gone",
+    DAMAGED: "files of {package} are missing or not its own",
+}
+
+
+def fault_lines(found: Sequence[Fault]) -> list[str]:
+    """What is wrong, one line for each package."""
+    lines = []
+    for fault in found[:_NAMED]:
+        values = {"package": fault.package, "version": fault.version}
+        lines.append(say(_SAID[fault.kind], **values, needs=fault.needs))
+    if len(found) > _NAMED:
+        lines.append(say("and {number} more", number=len(found) - _NAMED))
+    return lines
+
+
+def repair_lines(found: Sequence[Fault]) -> list[str]:
+    """The one command that repairs all of ``found``."""
+    damaged = [
+        f"{fault.package}=={fault.version}"
+        for fault in found
+        if fault.kind in (DAMAGED, MOVED) and fault.version
+    ]
+    only_files = len(damaged) == len(found) <= _NAMED
+    if command := repair_command(damaged, only_files):
+        return [say("Repair it with:"), f"  {command}"]
+    return [say(INSTALL_AGAIN, site=SITE)]
+
+
+def _causes(error: BaseException | None) -> Iterator[BaseException]:
+    while error is not None:
+        yield error
+        error = error.__cause__ or error.__context__
+
+
+def _while_importing(error: BaseException) -> bool:
+    """Whether ``error`` came up while a module was loaded, not while it did its work."""
+    frames = traceback.walk_tb(error.__traceback__)
+    return isinstance(error, ImportError) or any(
+        frame.f_code.co_filename.startswith("<frozen importlib") for frame, _ in frames
+    )
+
+
+def install_lines(reason: str = "") -> list[str]:
+    """What is wrong with this install and the command that repairs it; empty when whole."""
+    if not (found := faults()):
+        return []
+    wrong = [f"  {line}" for line in (*fault_lines(found), reason) if line]
+    return [say(NOT_WHOLE), *wrong, *repair_lines(found)]
+
+
+def explained(error: BaseException) -> list[str]:
+    """What to tell the user when ``error`` comes from an install that is not whole.
+
+    Empty when the install has no part in it: then it is a fault in the code.
+    """
+    if not any(_while_importing(one) for one in _causes(error)):
+        return []
+    reason = f"{type(error).__name__}: {error}"
+    if lines := install_lines(reason):
+        return lines
+    if isinstance(error, ImportError) and (missing := missing_cpp_runtime(say)):
+        return [say(NOT_WHOLE), f"  {reason}", missing]
+    return []
+
+
+__all__ = [
+    "explained",
+    "fault_lines",
+    "install_lines",
+    "repair_lines",
+]

@@ -215,5 +215,5 @@ async def test_the_same_refused_call_ends_the_turn(limit, calls, ends_at):
     for number in ends_at:
         parts = {"code": "repeat_refused", "count": limit, "tool": "bash"}
         parts["why"] = "no"
-        said = f"the same call was refused {limit} times (bash)"
+        said = f"the same call was refused {limit} times (bash): no"
         assert answers[number] == StopTurn(said, parts=parts)

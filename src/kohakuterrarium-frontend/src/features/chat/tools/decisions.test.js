@@ -89,3 +89,12 @@ it("an approval without a row for its call keeps its own", () => {
   const wrapper = transcript([call("a"), ofSubagent, approval("gone", answered("deny"))])
   expect([asked(wrapper), notes(wrapper)]).toEqual([2, []])
 })
+
+it("an answered question of ask keeps its card beside the call that waited for it", () => {
+  const question = approval("ask_1", answered("yes"))
+  question.uiEventType = "ask_text"
+  question.payload = { job_id: "ask_1", question_id: "q_1a2b3c", title: "Merge?", wait: true }
+  const wrapper = transcript([call("ask_1"), question])
+  expect(asked(wrapper)).toBe(1)
+  expect(notes(wrapper)).toEqual([])
+})

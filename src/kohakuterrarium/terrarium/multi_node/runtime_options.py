@@ -152,8 +152,11 @@ class MultiNodeRuntimeOptionsMixin:
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]:
         return await self._route_per_creature(
             creature_id,
-            lambda svc: svc.toggle_module(creature_id, module_type, module_name),
+            lambda svc: svc.toggle_module(
+                creature_id, module_type, module_name, enabled
+            ),
         )

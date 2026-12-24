@@ -91,7 +91,7 @@ curl http://YOUR_LAN_IP:8001/api/sessions/active
 With the right token:
 
 ```bash
-TOKEN=$(kt admin show-host-token --yes)
+TOKEN=$(kt admin show-host-token)
 curl -H "Authorization: Bearer $TOKEN" http://YOUR_LAN_IP:8001/api/sessions/active
 # → 200 OK
 ```
@@ -157,7 +157,7 @@ unaffected):
 ### Step 3: verify
 
 ```bash
-HOST=$(kt admin show-host-token --yes)
+HOST=$(kt admin show-host-token)
 ADMIN="..."   # admin_token in ~/.kohakuterrarium/config.toml
 
 # Friend trying to set a key → 401
@@ -189,6 +189,9 @@ Now each person logs in with their own username + password.  Their
 chat sessions, tabs, and UI prefs are scoped to their account.
 Shared resources (LLM keys, profiles, MCP servers, installed
 packages) stay shared because the admin manages them once.
+
+**Settings** → **Account** → **Several people use this KT** does steps 1 and 2 in the page, without a restart: see
+[Switching accounts on in the page](../guides/authentication.md#switching-accounts-on-in-the-page). In files:
 
 ### Step 1: edit config.toml
 
@@ -467,7 +470,7 @@ and the frontend's connection state machine.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `401 unauthorized` on every call | Wrong / missing host token | Re-run `kt admin show-host-token --yes`, double-check the header |
+| `401 unauthorized` on every call | Wrong / missing host token | Re-run `kt admin show-host-token`, double-check the header |
 | `401 admin_required` on a setting save | L3 enabled, no `X-Admin-Token` | Add the admin token header |
 | Browser shows endless reconnect after toggling auth | Token in localStorage doesn't match new config | Clear browser storage / re-paste token |
 | `multi_user_disabled` on `/me` | L4 is off; `/me` makes no sense | Either enable L4 or stop calling `/me` |

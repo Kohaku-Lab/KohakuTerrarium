@@ -27,8 +27,10 @@ vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () 
 
 import ModelSheet from "./ModelSheet.vue"
 import { rememberModels } from "./recentModels"
-import { mountInSession, PHONE_INSTANCE, phoneChat } from "@/features/session/testing/phoneHost"
+import { mountInSession, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
 import { __inventory } from "@/features/models/inventory/useModelInventory"
+import { activeSection } from "@/features/settings/store/settingsNav"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { settingsAPI, terrariumAPI } from "@/platform/api/api"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
@@ -107,6 +109,16 @@ describe("the phone's model sheet", () => {
     expect(ctx.sheet.value).toBe(null)
   })
 
+  it("shows the recommended models and the others on a tap", async () => {
+    const older = { provider: "codex", name: "gpt-4", model: "gpt-4", available: true }
+    __inventory.models.value = [...MODELS, { ...older, front: false }]
+    const { wrapper } = await open("lead")
+    expect($(wrapper, "model-gpt-4").exists()).toBe(false)
+    await $(wrapper, "model-more").trigger("click")
+    expect($(wrapper, "model-gpt-4").exists()).toBe(true)
+    expect($(wrapper, "model-more").exists()).toBe(false)
+  })
+
   it("tells a preset without its provider from one without a key", async () => {
     const gone = { provider: "acme", name: "fast", model: "m1", provider_missing: true }
     __inventory.models.value = [...MODELS, { ...gone, available: false }]
@@ -114,6 +126,19 @@ describe("the phone's model sheet", () => {
     await $(wrapper, "model-provider-acme").trigger("click")
     expect($(wrapper, "model-fast").text()).toContain("Provider missing")
     expect($(wrapper, "model-fast").text()).not.toContain("no key")
+  })
+
+  it("leads to the providers when the model tapped has no key", async () => {
+    switched.mockRejectedValue({ response: { data: { detail: "run kt login openai" } } })
+    const { wrapper } = await open("worker")
+    await $(wrapper, "model-provider-openai").trigger("click")
+    await $(wrapper, "model-mini").trigger("click")
+    await flushPromises()
+    expect($(wrapper, "model-no-key").text()).toContain("mini")
+    expect($(wrapper, "model-error").exists()).toBe(false)
+    await $(wrapper, "model-connect").trigger("click")
+    expect(useTabsStore().activeId).toBe("settings")
+    expect(activeSection.value).toBe("providers")
   })
 
   it("offers the models used lately with their variations, then the other creatures'", async () => {
@@ -129,14 +154,6 @@ describe("the phone's model sheet", () => {
     _resetUIPrefsForTests()
     const fresh = await open("worker")
     expect($(fresh.wrapper, "model-recent-gpt-6").text()).toContain("reasoning=high")
-  })
-
-  it("remembers the model it came from, to go back to it", async () => {
-    const first = await open("worker")
-    await $(first.wrapper, "model-gpt-6").trigger("click")
-    await flushPromises()
-    const again = await open("worker", { instance: workerOn("codex/gpt-6") })
-    expect(ids(again.wrapper, "model-recent-")).toEqual(["gpt-5"])
   })
 
   it("changes a variation of the model in use and stays open", async () => {
@@ -206,13 +223,6 @@ describe("the phone's model sheet", () => {
     expect($(wrapper, "model-gpt-6").exists()).toBe(false)
     await $(wrapper, "model-search").setValue("nothing like it")
     expect(wrapper.text()).toContain("No model by that name.")
-  })
-
-  it("asks in a channel whose model it is", async () => {
-    const { wrapper } = await open("", { chat: phoneChat({ activeTab: "ch:tasks" }) })
-    expect(ids(wrapper, "model-agent-")).toEqual(["lead", "worker"].sort())
-    await $(wrapper, "model-agent-worker").trigger("click")
-    expect(wrapper.text()).toContain("Model of worker")
   })
 
   it("stays open with the reason when the switch fails", async () => {

@@ -35,6 +35,7 @@ from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.search import build as build_mod
 
 pytestmark = pytest.mark.timeout(120)
@@ -383,8 +384,32 @@ class TestLists:
             assert [total for _, total in pages] == [5, 5]
             assert listed(client, ann, "search=marker") == (names, 5)
             assert listed(client, ann, "search=only") == (["only-ann"], 1)
-            # A name that is not listed still opens the session.
-            assert _owners(client, ann, "by-ben", "only-shared") == ["ben", "shared"]
+            # What names no owner opens by its full name; another account's by none.
+            names = ("only-shared", "only-shar", "by-ben", "by-be", "by-tw")
+            assert _owners(client, ann, *names) == ["shared", "", "", "", "two"]
+            for name in ("by-ben", "by-be"):
+                art = client.get(f"/api/sessions/{name}/artifacts/a.png", headers=ann)
+                assert art.status_code == 404
+                gone = client.delete(f"/api/sessions/{name}", headers=ann)
+                assert gone.status_code == 404
+            art = client.get("/api/sessions/by-ann/artifacts/a.png", headers=ann)
+            assert art.status_code == 200
+            for name in ("by-ann", "by-ben", "only-shared"):
+                row = {"session_id": name, "session_dir": host.shared, "boot_id": "b"}
+                live_sessions().add(host.shared / f"{name}.kohakutr", **row)
+
+            def were_open(headers):
+                answer = client.get("/api/sessions/restore-state", headers=headers)
+                return sorted(row["session_id"] for row in answer.json()["rows"])
+
+            # What runs from the shared folder is of the first administrator.
+            assert were_open(ann) == []
+            assert were_open(_bearer(BOSS)) == ["by-ann", "by-ben", "only-shared"]
+            theirs = str(host.shared / "by-ben.kohakutr")
+            for action in ("retry", "dismiss"):
+                url = f"/api/sessions/restore-state/{action}"
+                refused = client.post(url, json={"path": theirs}, headers=ann)
+                assert refused.status_code == 403
             everything = ["by-ann", "by-ben", "by-two", "only-shared"]
             assert listed(client, _bearer(BOSS)) == (
                 sorted([*everything, "only-boss", "same"]),
@@ -453,13 +478,14 @@ class TestLists:
                 answer = client.get(url, headers=ann)
                 assert answer.status_code == 200, url
                 assert not re.search(r"(of|only)-(ben|boss|shared)", answer.text), url
-            for base in ("/api/sessions", "/api/persistence/saved"):
-                stats = client.get(f"{base}/stats", headers=ann).json()
-                assert stats["count"] == 3
-                usage = client.get(f"{base}/disk-usage", headers=ann).json()
-                assert usage["count"] == 3
-                usage = client.get(f"{base}/disk-usage", headers=_bearer(BOSS)).json()
-                assert usage["count"] == 2
+            # The list of the administrator shows one of two files with the same name.
+            for user, listed, files in ((ANN, 3, 3), (BOSS, 3, 4)):
+                login = _bearer(user)
+                assert client.get(lists[0], headers=login).json()["total"] == listed
+                for base in ("/api/sessions", "/api/persistence/saved"):
+                    for sums, count in (("stats", listed), ("disk-usage", files)):
+                        told = client.get(f"{base}/{sums}", headers=login).json()
+                        assert told["count"] == count, (user, sums)
 
 
 class TestWithoutAccounts:
@@ -502,6 +528,7 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
         if "_session_dir()" in path.read_text(encoding="utf-8")
     }
     assert knowing == {
+        "account_mode.py",
         "auth/first_admin.py",
         "auth/namespace.py",
         "boot_restore.py",

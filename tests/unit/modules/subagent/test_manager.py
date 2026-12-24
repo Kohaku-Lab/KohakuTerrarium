@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.core.budget import IterationBudget
-from kohakuterrarium.core.jobs.job import JobState
+from kohakuterrarium.core.jobs.job import JobState, JobStore
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -188,7 +188,7 @@ def _explorer(llm, **config):
 
 
 class TestJobs:
-    async def test_a_finished_run_leaves_its_result_and_can_be_forgotten(self):
+    async def test_a_finished_run_leaves_its_result_and_its_conversation(self):
         manager = _explorer(ScriptedLLM(["the answer"]))
         job_id = await manager.spawn("explore", "find the bug", background=False)
         assert manager.get_result(job_id).output == "the answer"
@@ -196,9 +196,18 @@ class TestJobs:
         assert manager.get_running_jobs() == []
         spoken = str(manager.get_subagent_conversation(job_id))
         assert "find the bug" in spoken and "the answer" in spoken
-        assert manager.cleanup_all_completed() == 1
-        assert manager.get_subagent_conversation(job_id) is None
-        assert manager.get_result(job_id).output == "the answer"
+
+    async def test_runs_the_job_store_forgot_are_let_go(self):
+        """Each holds its whole conversation, for as long as the creature lives."""
+        manager = _explorer(ScriptedLLM(["x"]))
+        manager.job_store = JobStore(max_completed=2)
+        ids = [
+            await manager.spawn("explore", "task", background=False) for _ in range(5)
+        ]
+        known = [manager.get_subagent_conversation(one) is not None for one in ids]
+        assert known == [False, False, True, True, True]
+        assert [manager.get_result(one) is not None for one in ids] == known
+        assert set(await manager.wait_all()) == set(ids[2:])
 
     async def test_a_run_that_fails_is_an_error(self):
         class Boom(ScriptedLLM):

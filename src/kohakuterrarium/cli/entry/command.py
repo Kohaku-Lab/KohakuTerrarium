@@ -13,11 +13,14 @@ run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+forget_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:forget_cli")
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 native_window_available = deferred(
     "kohakuterrarium.serving.desktop.webview_probe:native_window_available"
 )
+installed_app = deferred("kohakuterrarium.cli.entry.window:installed_app")
 window_missing = deferred("kohakuterrarium.cli.entry.window:window_missing")
+open_cli = deferred("kohakuterrarium.cli.open_in_app:open_cli")
 launch_desktop_app = deferred(
     "kohakuterrarium.serving.desktop.desktop:launch_desktop_app"
 )
@@ -83,6 +86,7 @@ def resume_command(args: argparse.Namespace) -> int:
             llm=args.llm,
             log_stderr=args.log_stderr,
             missing_images=args.missing_images,
+            here=args.here,
         )
 
     return run_and_follow(
@@ -95,6 +99,8 @@ def attach_command(args: argparse.Namespace) -> int:
     if reason := ktui_unavailable():
         print(reason, file=sys.stderr)
         return 1
+    if args.forget:
+        return forget_cli(args.url)
     return attach_cli(args.session, args.url, args.creature, args.mode)
 
 
@@ -119,6 +125,8 @@ def app_command(args: argparse.Namespace) -> int:
     """``kt app``."""
     if args.quit:
         return _quit_app()
+    if installed_app():
+        return open_cli([])
     # Without a system webview the page opens in the browser, which needs no pywebview.
     if native_window_available() and (reason := window_missing()):
         print(reason, file=sys.stderr)

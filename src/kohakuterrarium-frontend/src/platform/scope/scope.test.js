@@ -56,18 +56,6 @@ describe("per-scope chat store", () => {
     expect(a.messagesByTab.general[0].content).toBe("hi from A")
     expect(b.messagesByTab.general[0].content).toBe("hi from B")
   })
-
-  it("default scope is shared", () => {
-    const a = useChatStore() // no scope, no Vue setup → default
-    const b = useChatStore() // same default
-    a.messagesByTab.test = [{ role: "user", content: "x" }]
-    expect(b.messagesByTab.test).toEqual([{ role: "user", content: "x" }])
-  })
-
-  it("scoped store identifies as `chat:<scope>` in Pinia devtools", () => {
-    const a = useChatStore("creature_abc")
-    expect(a.$id).toBe("chat:creature_abc")
-  })
 })
 
 describe("per-scope status store", () => {

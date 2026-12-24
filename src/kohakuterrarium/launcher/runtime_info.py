@@ -2,18 +2,15 @@
 
 from typing import Any
 
-from kohakuterrarium.launcher.package_install import (
-    HOW_TO_ADD_SOURCE,
-    PackageInstall,
-    package_install,
-)
-from kohakuterrarium.launcher.paths import runtime_dir
+from kohakuterrarium.launcher.package_install import PackageInstall, package_install
+from kohakuterrarium.launcher.paths import runtime_dir, version_dir
 from kohakuterrarium.launcher.tree_ops import (
     ActivePointer,
     TreeOpError,
     list_installed_versions,
     read_active_pointer,
     read_manifest,
+    runs_here,
 )
 from kohakuterrarium.launcher.update_runner import bundled_version, package_release
 from kohakuterrarium.launcher.versions import is_newer
@@ -29,13 +26,13 @@ def _public(pointer: ActivePointer) -> dict[str, str]:
 
 def describe_package(package: PackageInstall) -> dict[str, Any]:
     """Who installed KT and the commands that update or repair it; ``add_source`` is the
-    page that says how to add our source, when the package manager does not have it."""
+    one that adds our source, when the package manager does not have it."""
     return {
         "manager": package.manager,
         "package": package.package,
         "update": package.update_command(),
         "repair": package.repair_command() if package.in_place else None,
-        "add_source": None if package.has_source else HOW_TO_ADD_SOURCE,
+        "add_source": package.add_source_command(),
     }
 
 
@@ -82,7 +79,11 @@ def describe() -> dict[str, Any]:
         ],
         "bundled": shipped,
         "bundled_newer": shipped is not None
-        and (active is None or is_newer(shipped, active.version)),
+        and (
+            active is None
+            or is_newer(shipped, active.version)
+            or not runs_here(version_dir(active.version))
+        ),
         "runtime_dir": str(runtime_dir()),
         "package": None,
     }

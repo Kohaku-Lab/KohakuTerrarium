@@ -19,7 +19,8 @@ import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
  * the transcript, at the right end, with its helpers beside it. The pointer
  * goes through all of them. The conversation ends above her. She stands left of the dock
  * and of its open window, and goes below the edge while there is no room beside them, the
- * reader is further up, the composer is tall or a greeting reaches behind her.
+ * reader is further up, the composer is tall, a panel on it covers her, a greeting reaches behind her or the
+ * conversation is too low for her, as above a keyboard.
  */
 const props = defineProps({
   look: { type: Object, required: true },
@@ -31,11 +32,15 @@ const props = defineProps({
   // What stands there instead while the conversation is empty.
   greeting: { type: Object, default: null },
   reading: { type: Boolean, default: false },
+  // Whether a panel stands open on the composer.
+  covered: { type: Boolean, default: false },
 })
 defineEmits(["greeted"])
 
 // The height of the largest loop, in sizes of the leaning picture.
 const TALLEST = 1.4
+// The part of a conversation's height that she may take from its lines.
+const SHARE = 2 / 3
 // The air around her that lines keep free, in the same sizes.
 const AIR = 0.05
 const MARGIN = 12
@@ -54,11 +59,13 @@ const covers = ref(false)
 // The width at the right end that the dock and its window take while they lie on the composer.
 const docked = ref(0)
 const squeezed = ref(false)
+const low = ref(false)
+const under = ref(false)
 const right = computed(() => MARGIN + docked.value)
 const animals = computed(() => Math.round(props.size * 0.36))
 const beside = computed(() => Math.min(3, props.helpers.subagents.length) + Math.min(3, props.helpers.commands.length))
 const further = ref(false)
-const up = computed(() => !further.value && !grown.value && !covers.value && !squeezed.value)
+const up = computed(() => !further.value && !grown.value && !covers.value && !squeezed.value && !low.value && !under.value)
 // The end of the conversation leaves the view for a moment when rows change.
 watch(
   () => props.reading,
@@ -82,6 +89,7 @@ function measure() {
   if (!edge.value) return
   const place = edge.value.getBoundingClientRect()
   makeWay(place)
+  under.value = props.covered && liesUnder()
   if (!list && !props.greeting) return
   // Rects are zoomed px under the UI zoom.
   const zoom = place.width / edge.value.offsetWidth || 1
@@ -91,13 +99,14 @@ function measure() {
   const tall = Math.max(1, props.look.loops.work?.tall || 1) + AIR
   const boxes = [{ left: her - side, right: her + size * zoom + side, height: size * tall * zoom }]
   if (beside.value) boxes.push({ left: her - beside.value * animals.value * 1.6 * zoom, right: her, height: (animals.value + 12) * zoom })
+  low.value = !!list && boxes[0].height / zoom > view.clientHeight * SHARE
   if (!list) {
     const words = props.greeting.lastElementChild?.getBoundingClientRect().bottom
     return (covers.value = behind(props.greeting, boxes, place.bottom, words) > 0)
   }
   const end = view.getBoundingClientRect().bottom - parseFloat(getComputedStyle(view).paddingBottom) * zoom
   const over = end - place.bottom + boxes[0].height
-  const room = Math.max(0, Math.ceil(over / zoom))
+  const room = low.value ? 0 : Math.max(0, Math.ceil(over / zoom))
   if (room !== kept) {
     view.style.setProperty(`${ROOM}-ease`, room > kept && !fresh ? "0.3s" : "0s")
     view.style.setProperty(ROOM, `${room}px`)
@@ -105,6 +114,8 @@ function measure() {
     fresh = false
   }
 
+  // With the reader further up she is down whatever stands there.
+  if (props.reading) return (since = 0)
   const last = list.lastElementChild
   const covered = !!last && view.scrollHeight - view.scrollTop - view.clientHeight > 2 && behind(list, boxes, place.bottom, last.getBoundingClientRect().bottom) > 2
   if (!covered) return (covers.value = !!(since = 0))
@@ -115,7 +126,7 @@ function measure() {
 function measureSoon() {
   frame ||= requestAnimationFrame(measure)
 }
-watch([() => props.size, () => props.greeting, right, beside], measureSoon, { flush: "post" })
+watch([() => props.size, () => props.greeting, () => props.reading, () => props.covered, right, beside], measureSoon, { flush: "post" })
 
 // Holds the dock and, while one is open, the window above it.
 let stack = null
@@ -132,6 +143,14 @@ function makeWay(place) {
   }
   docked.value = taken
   squeezed.value = taken > 0 && MARGIN + taken + props.size > place.width / zoom
+}
+
+/** Whether the panel on the composer reaches over her place. */
+function liesUnder() {
+  const panel = edge.value.parentElement.querySelector("[data-over-composer]")?.getBoundingClientRect()
+  const place = edge.value.getBoundingClientRect()
+  const zoom = place.width / edge.value.offsetWidth || 1
+  return !!panel && panel.right > place.right - (right.value + props.size) * zoom
 }
 
 let sizes = null

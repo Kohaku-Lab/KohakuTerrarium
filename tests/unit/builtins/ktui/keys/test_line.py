@@ -70,6 +70,8 @@ def test_what_the_line_begins_with(state, starts):
 
 def test_stopping_is_offered_only_where_it_works():
     assert "esc esc stop" in _line(working="coder")
+    assert "ctrl+s send now" in _line(working="coder", queued=1)
+    assert "send now" not in _line(working="coder") + _line(queued=1)
     assert "enter queue   ctrl+s send now" in _line(draft=True, working="coder")
     for elsewhere in (GRAPH, {"opened": True}, {"dialog": True}, {"editing": True}):
         assert "stop" not in _line(working="coder", **elsewhere), elsewhere

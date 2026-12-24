@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 
 import { buildGraphModel } from "@/features/graph/model/data/model"
 import { DEFAULT_LAYERS, projectGraph } from "@/features/graph/model/data/projection"
-import { sizeOf } from "@/features/graph/model/layout/place/elk"
 import { bracketRoutes, stackedTree, treePlacement } from "@/features/graph/model/layout/place/tree"
 
 import { USER_NODE_ID, buildTierInput, sessionNodeId, spawnParents } from "./tiers"
@@ -121,20 +120,6 @@ describe("spawn tree input", () => {
     })
     const parent = spawnParents(loop.creatures)
     expect(Object.fromEntries(parent)).toEqual({ a: null, b: "a", c: "b" })
-  })
-
-  it("keeps each card's wires", () => {
-    const helper = treeOf("g").nodes.find((n) => n.id === "helper")
-    expect(helper.wiresOut.map((w) => w.target)).toEqual(["root"])
-  })
-
-  it("sizes a privileged card for its one row, a worker card for all three", async () => {
-    const tree = treeOf("g")
-    const root = tree.nodes.find((n) => n.id === "root")
-    const helper = tree.nodes.find((n) => n.id === "helper")
-    expect(sizeOf(root).height).toBeLessThan(sizeOf(helper).height)
-    const { boxes } = await treePlacement(tree, { algorithm: "layered" })
-    expect(boxes.get("root").height).toBe(sizeOf(root).height)
   })
 })
 

@@ -6,7 +6,15 @@
  */
 
 export const HOME = "dashboard"
-const ROOTS = new Set(["settings", "catalog", "saved-sessions", "pearls", "stats", "graph"])
+const ROOTS = new Set([
+  "settings",
+  "catalog",
+  "saved-sessions",
+  "pearls",
+  "waiting",
+  "stats",
+  "graph",
+])
 
 /** 0 the Lab, 1 the other main pages, 2 a session or editor, 3 a page about one session or of one pearl. */
 export function pageLevel(id) {

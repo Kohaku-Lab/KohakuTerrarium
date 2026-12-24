@@ -58,7 +58,7 @@ export default {
     "hosts.status.page": "Does not know this page",
     "hosts.gate.page": "{name} does not know this page",
     "hosts.page.where":
-      "On the computer of that KohakuTerrarium, open Settings > Use from outside, press “Show a code” at “Allow another page”, and enter the code here.",
+      "On the computer of that KohakuTerrarium, open Settings > Phone and remote, press “Show a code” at “Allow another page”, and enter the code here.",
     "hosts.page.label": "Code",
     "hosts.page.otherWays":
       "A server token or a required login there works too, and so does “I protect it myself” in the same place.",
@@ -80,6 +80,10 @@ export default {
     "hosts.login.noAdmin":
       "This server has no administrator yet. Create one on its computer, then log in here:",
     "hosts.login.wrong": "User name or password is not right.",
+    "hosts.login.wait": ({ seconds }) =>
+      seconds === 1
+        ? "Several wrong passwords in a row. You can try again in 1 second."
+        : `Several wrong passwords in a row. You can try again in ${seconds} seconds.`,
     "hosts.login.noAnswer": "The server does not answer.",
     "hosts.login.failed": "The login failed.",
     "hosts.add.title": "Add a server",
@@ -153,7 +157,7 @@ export default {
     "hosts.status.page": "不认识这个网页",
     "hosts.gate.page": "{name}不认识这个网页",
     "hosts.page.where":
-      "在运行那个 KohakuTerrarium 的电脑上，打开“设置 > 在外面使用”，在“允许另一个网页”按“显示代码”，再把代码输入到这里。",
+      "在运行那个 KohakuTerrarium 的电脑上，打开“设置 > 手机与远程”，在“允许另一个网页”按“显示代码”，再把代码输入到这里。",
     "hosts.page.label": "代码",
     "hosts.page.otherWays":
       "在那里设置服务器令牌或必须登录也可以，或在同一个地方按“我自己有保护”。",
@@ -172,6 +176,7 @@ export default {
     "hosts.login.firstAdmin": "账号已开启，但还没有管理员。这个账号会成为管理员。",
     "hosts.login.noAdmin": "这台服务器还没有管理员。请在它的电脑上创建一个，再从这里登录：",
     "hosts.login.wrong": "用户名或密码不正确。",
+    "hosts.login.wait": "连续几次密码不正确。{seconds} 秒后可以再试。",
     "hosts.login.noAnswer": "服务器没有回应。",
     "hosts.login.failed": "登录失败。",
     "hosts.add.title": "添加服务器",
@@ -244,7 +249,7 @@ export default {
     "hosts.status.page": "不認得這個網頁",
     "hosts.gate.page": "{name}不認得這個網頁",
     "hosts.page.where":
-      "在執行那個 KohakuTerrarium 的電腦上，打開「設定 > 在外面使用」，在「允許另一個網頁」按「顯示代碼」，再把代碼輸入到這裡。",
+      "在執行那個 KohakuTerrarium 的電腦上，打開「設定 > 手機與遠端」，在「允許另一個網頁」按「顯示代碼」，再把代碼輸入到這裡。",
     "hosts.page.label": "代碼",
     "hosts.page.otherWays":
       "在那裡設定伺服器權杖或必須登入也可以，或在同一個地方按「我自己有擋」。",
@@ -263,6 +268,7 @@ export default {
     "hosts.login.firstAdmin": "帳號已開啟，但還沒有管理員。這個帳號會成為管理員。",
     "hosts.login.noAdmin": "這台伺服器還沒有管理員。請在它的電腦上建立一個，再從這裡登入：",
     "hosts.login.wrong": "使用者名稱或密碼不正確。",
+    "hosts.login.wait": "連續幾次密碼不正確。{seconds} 秒後可以再試。",
     "hosts.login.noAnswer": "伺服器沒有回應。",
     "hosts.login.failed": "登入失敗。",
     "hosts.add.title": "新增伺服器",
@@ -338,7 +344,7 @@ export default {
     "hosts.status.page": "このページを知りません",
     "hosts.gate.page": "{name}はこのページを知りません",
     "hosts.page.where":
-      "その KohakuTerrarium が動いているコンピューターで「設定 > 外出先で使う」を開き、「別のページを許可」の「コードを表示」を押して、そのコードをここに入力してください。",
+      "その KohakuTerrarium が動いているコンピューターで「設定 > スマホとリモート」を開き、「別のページを許可」の「コードを表示」を押して、そのコードをここに入力してください。",
     "hosts.page.label": "コード",
     "hosts.page.otherWays":
       "そこでサーバートークンか必須のログインを設定しても使えます。同じ場所の「自分で保護している」でもかまいません。",
@@ -361,6 +367,7 @@ export default {
     "hosts.login.noAdmin":
       "このサーバーにはまだ管理者がいません。サーバーのコンピューターで作成してから、ここでログインしてください:",
     "hosts.login.wrong": "ユーザー名またはパスワードが正しくありません。",
+    "hosts.login.wait": "パスワードの間違いが続きました。{seconds} 秒後にもう一度試せます。",
     "hosts.login.noAnswer": "サーバーが応答しません。",
     "hosts.login.failed": "ログインできませんでした。",
     "hosts.add.title": "サーバーを追加",
@@ -435,7 +442,7 @@ export default {
     "hosts.status.page": "이 페이지를 모름",
     "hosts.gate.page": "{name}: 이 페이지를 모릅니다",
     "hosts.page.where":
-      "그 KohakuTerrarium이 실행되는 컴퓨터에서 ‘설정 > 밖에서 사용’을 열고 ‘다른 페이지 허용’의 ‘코드 표시’를 누른 뒤 그 코드를 여기에 입력하세요.",
+      "그 KohakuTerrarium이 실행되는 컴퓨터에서 ‘설정 > 휴대폰과 원격’을 열고 ‘다른 페이지 허용’의 ‘코드 표시’를 누른 뒤 그 코드를 여기에 입력하세요.",
     "hosts.page.label": "코드",
     "hosts.page.otherWays":
       "그곳에 서버 토큰이나 필수 로그인을 설정해도 되고, 같은 곳의 ‘내가 직접 보호함’을 눌러도 됩니다.",
@@ -457,6 +464,7 @@ export default {
     "hosts.login.noAdmin":
       "이 서버에는 아직 관리자가 없습니다. 서버 컴퓨터에서 만든 다음 여기서 로그인하세요:",
     "hosts.login.wrong": "사용자 이름이나 비밀번호가 맞지 않습니다.",
+    "hosts.login.wait": "비밀번호가 여러 번 틀렸습니다. {seconds}초 후에 다시 시도할 수 있습니다.",
     "hosts.login.noAnswer": "서버가 응답하지 않습니다.",
     "hosts.login.failed": "로그인하지 못했습니다.",
     "hosts.add.title": "서버 추가",
@@ -529,7 +537,7 @@ export default {
     "hosts.status.page": "Kennt diese Seite nicht",
     "hosts.gate.page": "{name} kennt diese Seite nicht",
     "hosts.page.where":
-      "Öffne auf dem Computer dieses KohakuTerrariums „Einstellungen > Von außen nutzen“, drücke bei „Weitere Seite erlauben“ auf „Code anzeigen“ und gib den Code hier ein.",
+      "Öffne auf dem Computer dieses KohakuTerrariums „Einstellungen > Handy und Fernzugriff“, drücke bei „Weitere Seite erlauben“ auf „Code anzeigen“ und gib den Code hier ein.",
     "hosts.page.label": "Code",
     "hosts.page.otherWays":
       "Ein Server-Token oder eine Pflicht-Anmeldung dort geht auch, ebenso „Ich schütze es selbst“ an derselben Stelle.",
@@ -552,6 +560,10 @@ export default {
     "hosts.login.noAdmin":
       "Dieser Server hat noch keinen Administrator. Lege ihn auf dem Computer des Servers an und melde dich dann hier an:",
     "hosts.login.wrong": "Benutzername oder Passwort stimmt nicht.",
+    "hosts.login.wait": ({ seconds }) =>
+      seconds === 1
+        ? "Mehrmals hintereinander ein falsches Passwort. In 1 Sekunde geht der nächste Versuch."
+        : `Mehrmals hintereinander ein falsches Passwort. In ${seconds} Sekunden geht der nächste Versuch.`,
     "hosts.login.noAnswer": "Der Server antwortet nicht.",
     "hosts.login.failed": "Die Anmeldung ist fehlgeschlagen.",
     "hosts.add.title": "Server hinzufügen",

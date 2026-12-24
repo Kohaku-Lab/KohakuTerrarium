@@ -2,13 +2,17 @@
 
 The view asks :meth:`ToolRuns.parent` where each call goes: the open run's batch cell (made on
 demand) or, with batching off (``size`` 0, verbosity high), the creature's document. The engine shows a
-batch as its calls below ``size`` and folds it into "N tool calls" from there on. Anything that is
-not a tool call closes the run (:meth:`end`); a closed run seals once its last call is done,
-because an unsealed cell holds back every transcript line after it.
+batch as its calls below ``size`` and folds it into "N tool calls" from there on, with the files
+they changed or else the names of the tools. Anything that is not a tool call closes the run
+(:meth:`end`); a closed run seals once its last call is done, because an unsealed cell holds
+back every transcript line after it.
 """
+
+from typing import Any
 
 from kohakutui.ui import Cell, Code, Node, Scroll
 
+from kohakuterrarium.builtins.ktui.edited import Edited
 from kohakuterrarium.builtins.ktui.format import BATCH_TITLE
 from kohakuterrarium.builtins.ktui.words import say
 
@@ -28,6 +32,7 @@ class ToolRuns:
         self._batches: dict[int, tuple[Node, int]] = {}
         self._batch_of: dict[str, int] = {}
         self._not_started: dict[int, int] = {}
+        self._edited: dict[int, Edited] = {}
 
     def parent(self, job_id: str) -> Node:
         """Where the call ``job_id`` goes; it counts as running until :meth:`done`."""
@@ -48,6 +53,7 @@ class ToolRuns:
         run, self._open = self._open, None
         if run is not None and self._batches.get(run.id, (run, 0))[1] == 0:
             self._batches.pop(run.id, None)
+            self._edited.pop(run.id, None)
             run.seal()
 
     def done(self, job_id: str) -> None:
@@ -61,6 +67,7 @@ class ToolRuns:
         if running == 0 and (self._open is None or self._open.id != batch_id):
             del self._batches[batch_id]
             self._not_started.pop(batch_id, None)
+            self._edited.pop(batch_id, None)
             node.seal()
 
     def not_started(self, job_id: str) -> None:
@@ -70,6 +77,15 @@ class ToolRuns:
             count = self._not_started[batch_id] = self._not_started.get(batch_id, 0) + 1
             node = self._batches[batch_id][0]
             node.update(title=say("tool calls, {count} not started", count=count))
+
+    def succeeded(self, job_id: str, tool: str, args: Any) -> None:
+        """The folded run of the call ``job_id`` names the files its calls changed."""
+        batch_id = self._batch_of.get(job_id)
+        if batch_id not in self._batches:
+            return
+        edited = self._edited.setdefault(batch_id, Edited())
+        if edited.add(tool, args):
+            self._batches[batch_id][0].update(summary=edited.said())
 
     def open_ids(self) -> set[int]:
         """The batch cells that still change."""
@@ -83,6 +99,7 @@ class ToolRuns:
         self._batches.clear()
         self._batch_of.clear()
         self._not_started.clear()
+        self._edited.clear()
 
 
 def output_box(output: str) -> Scroll:

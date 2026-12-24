@@ -4,7 +4,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "usage: ": ("用法：", "用法：", "使い方: ", "사용법: ", "Aufruf: "),
     "positional arguments": ("參數", "参数", "引数", "인수", "Argumente"),
     "options": ("選項", "选项", "オプション", "옵션", "Optionen"),
-    "commands": ("命令", "命令", "コマンド", "명령", "Befehle"),
+    "commands": ("指令", "命令", "コマンド", "명령", "Befehle"),
     "show this help message and exit": (
         "顯示這份說明",
         "显示这份说明",
@@ -27,15 +27,15 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Version und Laufzeitumgebung von KohakuTerrarium zeigen",
     ),
     "Show additional details for commands that support verbose output": (
-        "顯示更多細節（命令支援時）",
+        "顯示更多細節（指令支援時）",
         "显示更多细节（命令支持时）",
         "詳しく表示（対応するコマンドのみ）",
         "더 자세히 표시(지원하는 명령만)",
         "Mehr Einzelheiten zeigen, wo der Befehl das kann",
     ),
     "Run a creature": (
-        "啟動一個生物",
-        "启动一个生物",
+        "啟動一隻生物",
+        "启动一只生物",
         "クリーチャーを動かす",
         "크리처 실행",
         "Eine Kreatur starten",
@@ -77,7 +77,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Invite an agent outside KT (Claude Code, Codex, ...) into a session": (
         "邀請 KT 外面的 agent（如 Claude Code、Codex）加入工作階段",
-        "邀请 KT 外面的 agent（如 Claude Code、Codex）加入会话",
+        "邀请 KT 外面的 Agent（如 Claude Code、Codex）加入会话",
         "KT の外のエージェント（Claude Code、Codex など）をセッションに招待",
         "KT 밖의 에이전트(Claude Code, Codex 등)를 세션에 초대",
         "Einen Agenten außerhalb von KT (Claude Code, Codex, ...) in eine Sitzung einladen",
@@ -97,8 +97,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Verfügbare Kreaturen auflisten",
     ),
     "Show creature info": (
-        "顯示一個生物的資料",
-        "显示一个生物的资料",
+        "顯示一隻生物的資料",
+        "显示一只生物的资料",
         "クリーチャーの情報を表示",
         "크리처 정보 표시",
         "Angaben zu einer Kreatur zeigen",
@@ -131,6 +131,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 서버(kt serve / kt web)에서 실행 중인 세션을 ktui로 열기",
         "Eine Sitzung, die in einem KT-Server läuft (kt serve / kt web), in ktui öffnen",
     ),
+    "Forget the sign-in kept on this computer for the server at --url": (
+        "忘記這台電腦為 --url 的伺服器記住的登入",
+        "忘记这台电脑为 --url 的服务器记住的登录",
+        "--url のサーバー用にこのコンピューターに保存したサインインを消す",
+        "이 컴퓨터에 저장된 --url 서버의 로그인 정보 지우기",
+        "Die auf diesem Computer gemerkte Anmeldung beim Server unter --url vergessen",
+    ),
     "Authenticate with a provider": (
         "登入一個供應商",
         "登录一个供应商",
@@ -145,12 +152,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처나 테라리움 패키지 설치",
         "Ein Paket mit Kreaturen oder Terrarien installieren",
     ),
-    "Remove an installed package": (
-        "移除已安裝的套件",
-        "移除已安装的包",
-        "インストール済みのパッケージを削除",
-        "설치된 패키지 제거",
-        "Ein installiertes Paket entfernen",
+    "Remove an installed package (KT itself: kt self-uninstall)": (
+        "移除已安裝的套件（移除 KT 本身：kt self-uninstall）",
+        "移除已安装的包（卸载 KT 本身：kt self-uninstall）",
+        "インストール済みのパッケージを削除（KT 自体は kt self-uninstall）",
+        "설치된 패키지 제거(KT 자체는 kt self-uninstall)",
+        "Ein installiertes Paket entfernen (KT selbst: kt self-uninstall)",
     ),
     "Update installed package repositories": (
         "更新已安裝的套件",
@@ -230,8 +237,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "MCP-Server verwalten",
     ),
     "Inspect + administer Drive records in a saved session": (
-        "查看並管理已儲存工作階段裡的驅動",
-        "查看并管理已保存会话里的驱动",
+        "查看並管理已儲存工作階段裡的驅力",
+        "查看并管理已保存会话里的驱力",
         "保存済みセッションのドライブを確認・管理",
         "저장된 세션의 드라이브 확인 및 관리",
         "Drives einer gespeicherten Sitzung ansehen und verwalten",
@@ -299,11 +306,11 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KohakuTerrarium 업데이트",
         "KohakuTerrarium aktualisieren",
     ),
-    "Remove the kt commands and the launcher runtime the installer put here": (
-        "移除安裝程式放在這裡的 kt 命令和執行環境",
-        "移除安装程序放在这里的 kt 命令和运行环境",
-        "インストーラーが入れた kt コマンドと実行環境を削除",
-        "설치 프로그램이 넣은 kt 명령과 실행 환경 제거",
-        "Die vom Installer angelegten kt-Befehle und ihre Laufzeit entfernen",
+    "Remove KohakuTerrarium from this computer; sessions and settings stay": (
+        "從這台電腦移除 KohakuTerrarium，工作階段和設定會留下",
+        "从这台电脑卸载 KohakuTerrarium，会话和设置会留下",
+        "このコンピューターから KohakuTerrarium を削除（セッションと設定は残る）",
+        "이 컴퓨터에서 KohakuTerrarium 제거(세션과 설정은 남음)",
+        "KohakuTerrarium von diesem Computer entfernen; Sitzungen und Einstellungen bleiben",
     ),
 }

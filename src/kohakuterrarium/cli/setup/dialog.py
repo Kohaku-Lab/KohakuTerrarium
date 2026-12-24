@@ -110,6 +110,8 @@ class Dialog:
         say()
         say(texts["title"]["text"])
         say(texts["intro"]["text"])
+        if back := self._flow.way_back(self._lang):
+            say(back)
         sources = [*view["found"], *view["other"]]
         for number, source in enumerate(sources, start=1):
             if number == 1 or number == len(view["found"]) + 1:

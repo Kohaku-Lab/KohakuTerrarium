@@ -5,7 +5,7 @@
   <CommandResultMessage v-else-if="message.role === 'command_result'" :message="message" />
 
   <!-- Context cleared banner -->
-  <ConversationMessage v-else-if="message.role === 'clear'" :message="message" />
+  <ConversationMessage v-else-if="message.role === 'clear' || message.role === 'stopped'" :message="message" />
 
   <!-- What happened to the session's file, or to the session on another machine -->
   <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null" />
@@ -59,9 +59,9 @@
   <!-- User message -->
   <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'max-w-[80%]'">
     <MessageDecorators position="header" :message="messageInfo" />
-    <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }" @click="onBubbleTap">
-      <div class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
-        <span>{{ t("chat.you") }}</span>
+    <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing, 'is-sticker': sticker }" @click="onBubbleTap">
+      <div v-if="!sticker || message.queued" class="kt-text-caption text-warm-500 mb-1 flex items-center gap-1.5">
+        <span v-if="!sticker">{{ t("chat.you") }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded kt-text-micro font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <!-- Edit mode -->
@@ -91,12 +91,12 @@
               <span class="i-carbon-image kt-text-body sm:kt-text-body" />
             </button>
           </div>
-          <textarea ref="editTextareaEl" v-model="editText" class="message-edit-textarea message-edit-inline" :rows="Math.min(16, Math.max(6, editText.split('\n').length))" :disabled="editSaving" :readonly="editTextRestricted" @keydown.meta.enter="confirmEdit" @keydown.ctrl.enter="confirmEdit" @keydown.esc="cancelEdit" />
+          <textarea ref="editTextareaEl" v-model="editText" :aria-label="t('common.edit')" class="message-edit-textarea message-edit-inline" :rows="Math.min(16, Math.max(6, editText.split('\n').length))" :disabled="editSaving" :readonly="editTextRestricted" @keydown.meta.enter="confirmEdit" @keydown.ctrl.enter="confirmEdit" @keydown.esc="cancelEdit" />
         </div>
         <div class="flex flex-wrap items-center gap-2 kt-text-caption">
           <span v-if="awayAt" class="text-warm-500 mr-auto" data-test="edit-away">{{ t("machine.rerunThen", { machine: awayAt }) }}</span>
           <span v-else class="text-warm-400 dark:text-warm-500 mr-auto">{{ t("chat.row.editHint") }}</span>
-          <button class="px-2.5 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="editSaving" @click="cancelEdit">{{ t("common.cancel") }}</button>
+          <button class="px-2.5 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="editSaving" @click="cancelEdit">{{ t("common.cancel") }}</button>
           <button class="px-2.5 py-1 rounded bg-sapphire text-white hover:bg-sapphire-shadow disabled:opacity-60" :aria-label="t('chat.row.saveRerunLabel')" :disabled="!canSaveEdit || branchOperationBusy || !!awayAt" @click="confirmEdit">
             {{ editSaving ? t("chat.row.starting") : t("chat.row.saveRerun") }}
           </button>
@@ -111,6 +111,10 @@
         <div v-if="expandedTools['skill_' + message.id]" class="mt-1 max-h-64 overflow-y-auto kt-text-caption">
           <MarkdownRenderer :content="skillTurn.instructions" :breaks="true" :origin="markdownOrigin" />
         </div>
+      </div>
+      <div v-else-if="givenAnswer" data-test="given-answer">
+        <p class="m-0 mb-0.5 kt-text-caption text-warm-500">{{ givenAnswer.title }}</p>
+        <div class="whitespace-pre-wrap break-words">→ {{ givenAnswer.text }}</div>
       </div>
       <ConversationMessage v-else :message="message" :render-text="renderSharedText" :render-content-part="renderSharedContentPart" bare />
       <p v-if="editError || branchOperationError" class="mt-1 kt-text-body text-coral-shadow dark:text-coral-light" role="alert">{{ editError || branchOperationError }}</p>
@@ -150,9 +154,9 @@
        parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
-  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
+  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="kt-answer-width max-w-[90%] group relative">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
-      <NoModelRow v-if="noModel !== null" :reason="noModel" />
+      <NoModelRow v-if="noModel !== null" :reason="noModel" :machine="chat.machineOfTab?.(messageTab) || ''" />
       <RefusedRow v-else-if="refused" :message="message" />
       <div v-else-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
         <span v-if="message.stopped" class="i-carbon-stop-outline kt-text-body shrink-0 self-center" />
@@ -163,8 +167,8 @@
       <div v-else role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none" data-test="error-row" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
         <span v-if="message.stopped" class="i-carbon-stop-outline kt-text-body shrink-0 self-center" />
         <span v-else class="font-bold kt-text-body">&#x2717;</span>
-        <span class="font-semibold kt-text-body flex-1">{{ errorTitle(t, message) }}</span>
-        <span v-if="errorFirstLine" class="kt-text-caption font-mono truncate max-w-[60%]" :class="errorDetailTone">{{ errorFirstLine }}</span>
+        <span class="font-semibold kt-text-body flex-1 shrink-0">{{ errorTitle(t, message) }}</span>
+        <span v-if="errorFirstLine" class="kt-text-caption font-mono" :class="[errorDetailTone, message.stopped ? 'min-w-0 break-words' : 'truncate max-w-[60%]']">{{ errorFirstLine }}</span>
         <span class="i-carbon-chevron-down opacity-60 transition-transform kt-text-micro" :class="{ 'rotate-180': errorExpanded }" />
       </div>
       <div v-if="noModel === null && !refused && errorHasMore && errorExpanded" class="px-3 pb-2 kt-text-caption font-mono whitespace-pre-wrap" :class="errorDetailTone">
@@ -204,6 +208,9 @@
       <button v-if="canRerun" class="msg-action-btn" :title="t('chat.row.regenerate')" :aria-label="t('chat.row.regenerateLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
         <span class="i-carbon-renew kt-text-body" />
       </button>
+      <button v-if="canContinueApart" class="msg-action-btn" :title="t('chat.row.apart')" :aria-label="t('chat.row.apart')" :disabled="apart.busy.value" :aria-busy="apart.busy.value" data-test="continue-apart" @click="continueApart">
+        <span class="i-carbon-branch kt-text-body" />
+      </button>
       <ActionButtons v-if="message.role === 'assistant'" target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
     </div>
   </div>
@@ -212,7 +219,7 @@
   <ConversationMessage v-else-if="message.role === 'assistant'" :message="message" :render-text="renderSharedText" :render-content-part="renderSharedAssistantPart" />
 
   <!-- Channel message (group chat style) -->
-  <div v-else-if="message.role === 'channel'" class="max-w-[90%] chat-cv">
+  <div v-else-if="message.role === 'channel'" class="kt-answer-width max-w-[90%] chat-cv">
     <div v-if="showSenderHeader" class="flex items-center gap-2 mb-1" :class="{ 'mt-2': !isFirst }">
       <span class="w-5 h-5 rounded-md flex items-center justify-center kt-text-micro font-bold text-white" :style="{ background: `var(--kt-color-${senderGem})` }">
         {{ message.sender.charAt(0).toUpperCase() }}
@@ -265,8 +272,11 @@ import CommandResultMessage from "@/features/chat/message/CommandResultMessage.v
 import ConversationMessage from "./ConversationMessage.js"
 import InboundMessages from "./InboundMessages.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
+import ScreenCard from "@/features/chat/tools/screen/ScreenCard.vue"
+import { screenCards, useScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import { answerIn } from "@/features/questions/model"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
 import PointingChip from "@/features/canvas/pointing/PointingChip.vue"
@@ -281,10 +291,12 @@ import { copyText } from "@/platform/clipboard/clipboard.js"
 import { useCodePin } from "@/features/chat/markdown/codePin.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
-import { useMessageActions } from "@/features/chat/message/messageActions.js"
+import { isSticker, useStickers } from "@/features/chat/markdown/stickers"
+import { CONTINUE_APART, useMessageActions } from "@/features/chat/message/messageActions.js"
 import { contentToText, useMessageRowActions } from "@/features/chat/message/useMessageRowActions.js"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import MessageDecorators from "@/ext/kinds/MessageDecorators.vue"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/features/chat/message/backgroundResult"
@@ -330,6 +342,10 @@ const props = defineProps({
   tabId: { type: String, default: "" },
 })
 
+// A sticker stands alone, without the bubble.
+const stickers = useStickers()
+const sticker = computed(() => !editing.value && isSticker(stickers, props.message))
+
 const expandedTools = reactive({})
 const inbound = computed(() => (props.message.role === "inbound_group" ? props.message.messages : [props.message]).map(inboundOf).filter(Boolean))
 const triggerText = computed(() => around(t, "chat.row.triggeredBy"))
@@ -352,16 +368,20 @@ const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shad
 const errorHasMore = computed(() => errorText.value !== errorFirstLine.value)
 const errorFirstLine = computed(() => {
   const firstLine = errorText.value.split("\n")[0]
-  return firstLine.length > 80 ? firstLine.slice(0, 80) + "…" : firstLine
+  const most = props.message.stopped ? 200 : 80
+  return firstLine.length > most ? firstLine.slice(0, most) + "…" : firstLine
 })
 
 function toggleTool(id) {
   expandedTools[id] = !expandedTools[id]
 }
 
+// An answer to a question the creature did not wait with reaches it as a message.
+const givenAnswer = computed(() => (props.message.role === "user" ? answerIn(props.message.content, t) : null))
+
 function renderSharedText(content, breaks = false, options = null) {
   if (options?.assistant) {
-    return h(AssistantText, { content, breaks, origin: markdownOrigin, streaming: options.streaming === true, canOpenCanvas: hasCanvas, uiStore: chat, uiAddress: uiAddress.value, onSay: sendUiMessage, onOpenCanvas: openUiInCanvas })
+    return h(AssistantText, { answers: true, content, breaks, origin: markdownOrigin, streaming: options.streaming === true, canOpenCanvas: hasCanvas, uiStore: chat, uiAddress: uiAddress.value, onSay: sendUiMessage, onOpenCanvas: openUiInCanvas })
   }
   return h(MarkdownRenderer, { content, breaks, origin: markdownOrigin })
 }
@@ -375,6 +395,14 @@ function renderSharedTool(tool) {
 }
 
 function renderSharedAssistantPart(part) {
+  const calls = part.type === "tool" ? [part] : part.type === "tool-batch" ? part.tools : []
+  const content = renderPart(part)
+  const cards = calls.length ? screensHere.value.filter((card) => calls.some((call) => call.id === card.id)) : []
+  if (!cards.length) return content
+  return h("div", { class: "contents" }, [...cards.map((card) => h(ScreenCard, { key: `screen_${card.id}`, place: card.place, kept: card.kept })), content])
+}
+
+function renderPart(part) {
   if (part.type === "tool") return renderSharedTool(part)
   if (part.type === "tool-batch") {
     return h(ToolCallBatch, {
@@ -389,7 +417,8 @@ function renderSharedAssistantPart(part) {
 }
 
 function renderSharedUIEvent(message, reply) {
-  return h(UIEventBlock, { message, awayAt: awayAt.value, onReply: reply })
+  const machine = chat.machineOfTab?.(messageTab.value) || ""
+  return h(UIEventBlock, { message, awayAt: awayAt.value, machine, onReply: reply })
 }
 
 function renderSharedContentPart(part) {
@@ -416,6 +445,15 @@ const canvasStore = inject("canvasStore", null) || useCanvasStore()
 const hasCanvas = hostActions?.canvas !== false && Boolean(useCodePin())
 const messageTab = computed(() => props.tabId || chat.activeTab)
 provide("messageTab", messageTab)
+const screenLink = useScreenLink()
+const screensHere = computed(() =>
+  screenLink && props.message.parts
+    ? screenCards(chat.messagesByTab?.[messageTab.value] || [], props.message, {
+        running: !!chat.processingByTab?.[messageTab.value],
+        named: screenLink.named,
+      })
+    : [],
+)
 // History-mutating affordances (Edit & rerun, Regenerate) require a creature
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.
@@ -423,6 +461,9 @@ const historyEditSupported = computed(() => chat.historyEditSupported?.(messageT
 // The machine that the creature of this conversation is on, while that is away: nothing reruns or is answered then.
 const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
 const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
+const apart = inject(CONTINUE_APART, null)
+const canContinueApart = computed(() => Boolean(apart?.offered() && props.message.turnIndex && !messageTab.value?.startsWith("ch:")))
+const continueApart = () => apart.from({ turn: props.message.turnIndex, branch: props.message.branchId, agent: creatureNameFor(messageTab.value, chat._rootSourceName) })
 const noteSettled = computed(() => isSettled(chat.messagesByTab[messageTab.value], props.messageIdx))
 const answerAgain = (turnIndex) => chat.regenerateLastResponse({ turnIndex, tabId: messageTab.value })
 const uiAddress = computed(() => ({ tab: messageTab.value, turn: props.message.turnIndex, branch: props.message.branchId }))

@@ -3,11 +3,12 @@
 # analyst synthesizes findings into a report.
 #
 # Topology: star with coordinator
-#   questions -> coordinator -> search_tasks -> searcher -> findings -> analyst -> reports
-#   coordinator manages the flow and decides when enough research is done
+#   questions -> coordinator -> search_tasks -> searcher -> findings -> coordinator
+#   coordinator -> analysis_tasks -> analyst -> reports -> coordinator -> results
+#   The coordinator searches on until it has enough for the analysis.
 #
 # Usage:
-#   kt run examples/terrariums/research_assistant/ --mode tui
+#   kt ui examples/terrariums/research_assistant
 
 terrarium:
   name: research_assistant

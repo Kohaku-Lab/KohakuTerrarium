@@ -53,9 +53,11 @@ WORDS = {
     "Fork the current session into a new file": "今のセッションを新しいファイルに分岐",
     "Show available commands": "使えるコマンドを表示",
     "List running jobs for the focused creature": "フォーカス中のクリーチャーの実行中ジョブを一覧",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "メモリを表示・変更：[name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
+        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | clear | from <プロジェクト>"
     ),
+    "<name>": "<名前>",
+    "<text>": "<内容>",
     "List models or switch: /model [name]": "モデルを一覧・切り替え：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "モジュールの設定を実行中に一覧・確認・有効化／無効化・編集（プラグイン、ツール、プロバイダー標準ツール）。/module enable|disable|set|edit|reset <name> …"
@@ -90,9 +92,7 @@ WORDS = {
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "クリーチャーの作業ディレクトリを表示・切り替え：/workspace [<path>]"
     ),
-    "Manage durable Goal drives (set/show/list/pause/…)": (
-        "持続する目標ドライブを管理（set/show/list/pause/…）"
-    ),
+    "Manage drives with a goal (set/show/list/pause/…)": "目標のあるドライブを管理（set/show/list/pause/…）",
     "Desktops of the creatures: list, reset, delete <id>": (
         "クリーチャーのデスクトップ：list、reset、delete <id>"
     ),
@@ -265,6 +265,13 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "メモリは空です",
+    "There is no former project '{name}' here": "ここに以前のプロジェクト「{name}」はありません",
+    "{name} had {n} kept notes, and its folder is gone. If it is this project "
+    "under its former name: /memory from {name}": (
+        "{name} には長期メモが {n} 件ありましたが、フォルダーがなくなっています。このプロジェクトの以前の名前なら: /memory from {name}"
+    ),
+    "[{n} characters in all: /memory {name}]": "[全部で {n} 文字: /memory {name}]",
+    "Not read, too large or no text: {files}": "読めませんでした（大きすぎるか、テキストではありません）: {files}",
     "There is no note '{name}'": "「{name}」というノートはありません",
     "What should '{name}' say?": "「{name}」に何と書きますか？",
     "Not done: '{name}' says something else already:\n{text}": (
@@ -292,15 +299,16 @@ WORDS = {
     "kept": "長期",
     "you": "あなた",
     "sub-agent {name}": "サブエージェント {name}",
-    "someone outside KT": "KT の外の誰か",
+    "someone who opened its file": "ファイルを直接開いた人",
     "a program": "プログラム",
     # /model
     "Current model: {name}": "今のモデル：{name}",
     "Available models:": "使えるモデル：",
+    "{count} more. To list all: {command}": "ほか {count} 個。すべて表示：{command}",
     "No models with API keys configured.": "API キーが設定されたモデルがありません。",
     "Run: {command}": "実行してください：{command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "切り替え：/model <provider>/<name>（例：/model codex/gpt-6-sol、/model openai/gpt-5.6-sol@reasoning=high）"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "切り替え：/model <provider>/<name>（例：/model codex/gpt-6.2-sol、/model openai/gpt-6.2-sol@reasoning=high）"
     ),
     "Switch Model": "モデルを切り替え",
     "No agent context for model switching.": "モデルを切り替えるクリーチャーがありません。",
@@ -498,19 +506,11 @@ WORDS = {
     "objective": "目標",
     "autonomy": "自律性",
     "completion": "完了の決め方",
-    "Goal": "目標",
-    "Goals": "目標",
-    "Goal created": "目標を作成しました",
-    "Goal paused": "目標を一時停止しました",
-    "Goal resumed": "目標を再開しました",
-    "Goal cancelled": "目標を取り消しました",
-    "Goal completed": "目標を達成しました",
-    "Goal assigned to {name}": "目標を {name} に渡しました",
-    "No live goals in this graph.": "このグラフに進行中の目標はありません。",
-    "No active goal for this creature.": "このクリーチャーに進行中の目標はありません。",
-    "list shows live goals in the graph; show <id> can display terminal history; actions without an id select an eligible live goal on the focused creature; resume wakes a manual goal for its next turn, and resume <id> starts a cancelled one again": (
-        "list はグラフの進行中の目標を表示し、show <id> は終わった目標も表示します。id を省くと、フォーカス中のクリーチャーの該当する目標が選ばれます。resume は手動の目標を次の 1 ターン進め、resume <id> は取り消した目標を再び始めます"
-    ),
+    "Drive completed": "ドライブが完了しました",
+    "Drive assigned to {name}": "ドライブを {name} に渡しました",
+    "No live drives with a goal in this graph.": "このグラフに、目標のある進行中のドライブはありません。",
+    "No live drive with a goal for this creature.": "このクリーチャーに、目標のある進行中のドライブはありません。",
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list はグラフにある、目標のある進行中のドライブを表示し、show <id> は終わったものも表示します。id を省くと、フォーカス中のクリーチャーの該当するドライブが選ばれます。resume は手動のドライブを次の 1 ターン進め、resume <id> は取り消したドライブを再び始めます",
     "/goal needs a running terrarium; none is available in this context": (
         "/goal には実行中のテラリウムが必要ですが、ここにはありません"
     ),
@@ -521,32 +521,16 @@ WORDS = {
         "autonomy=manual：今 1 ターン進みます。次は /goal resume で進めます"
     ),
     "(+{n} more)": "（ほか {n} 件）",
-    "{n} other live goal stays assigned here: {goals}; pause or cancel it with /goal pause|cancel <id>": (
-        "ほかに進行中の目標が {n} 件あります：{goals}。/goal pause|cancel <id> で一時停止・取り消しできます"
-    ),
-    "{n} other live goals stay assigned here: {goals}; pause or cancel them with /goal pause|cancel <id>": (
-        "ほかに進行中の目標が {n} 件あります：{goals}。/goal pause|cancel <id> で一時停止・取り消しできます"
-    ),
-    "drive {name} is not a goal (kind={kind!r}); use /drives for it": (
-        "ドライブ {name} は目標ではありません（kind={kind!r}）。/drives を使ってください"
-    ),
-    "cannot {action} goal {name}: status is {status}; eligible statuses: {allowed}": (
-        "目標 {name} に {action} はできません。状態は {status}、可能な状態：{allowed}"
-    ),
-    "no goal eligible to {action} (statuses: {allowed}; give an id)": (
-        "{action} できる目標がありません（状態：{allowed}。id を指定してください）"
-    ),
+    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・取り消しできます",
+    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "ほかに進行中のドライブが {n} 件あります：{drives}。/goal pause|cancel <id> で一時停止・取り消しできます",
+    "drive {name} has no goal (kind={kind!r}); use /drives for it": "ドライブ {name} には目標がありません（kind={kind!r}）。/drives を使ってください",
+    "cannot {action} drive {name}: status is {status}; eligible statuses: {allowed}": "ドライブ {name} に {action} はできません。状態は {status}、可能な状態：{allowed}",
+    "no drive eligible to {action} (statuses: {allowed}; give an id)": "{action} できるドライブがありません（状態：{allowed}。id を指定してください）",
     "completion rejected: {error}": "完了にできません：{error}",
     "invalid goal: {error}": "目標が正しくありません：{error}",
-    "no such goal: {name}": "その目標はありません：{name}",
-    "the Goal drive registration is not enabled on this terrarium; enable it in Drive settings": (
-        "このテラリウムでは目標が有効になっていません。ドライブの設定で有効にしてください"
-    ),
-    "at the goal limit: {error}; pause or cancel a live goal (/goal list, then /goal pause|cancel <id>) before setting another": (
-        "目標の数が上限です：{error}。先に 1 つ一時停止するか取り消してください（/goal list、次に /goal pause|cancel <id>）"
-    ),
+    "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "このテラリウムでは目標のあるドライブが有効になっていません。ドライブの設定で有効にしてください",
+    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "ドライブの数が上限です：{error}。先に 1 つ一時停止するか取り消してください（/goal list、次に /goal pause|cancel <id>）",
     "conflict: {error}; refresh and retry": "競合：{error}。更新してからもう一度試してください",
-    "goal error: {error}": "目標のエラー：{error}",
     "Started by {who}": "{who}が開始",
     "Resumed by {who}": "{who}が再開",
     "Started again by {who}": "{who}が再び開始",
@@ -576,6 +560,12 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list] は残っているデスクトップを表示、/computer reset はこのクリーチャーのデスクトップを最初から、/computer delete <id> は 1 つ削除"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
+    ): (
+        "このデスクトップはあなたのもので、最初からにはなりません。設定の「コンピューターとブラウザー」でサインアウトしてください。"
+    ),
     "The next use starts a new desktop.": "次に使うと新しいデスクトップで始まります。",
     "No desktop is kept.": "残っているデスクトップはありません。",
     "There is no desktop {name!r}.": "{name!r} というデスクトップはありません。",
@@ -583,14 +573,10 @@ WORDS = {
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
     "No model is connected": "モデルがつながっていません",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "「{name}」というモデルはありません。{names} のことですか？"
+    ),
     "Model profile not found: {name}": "「{name}」というモデルはありません。",
-    "Unknown built-in tool: '{name}'": ("「{name}」という組み込みツールはありません"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}：`system_prompt_file` に書かれた {path} がありません"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}: `{key}` は KT にない設定です。`{meant}` のことですか？"
-    ),
     "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
@@ -600,5 +586,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",
     "Trying again at {time} ({nth} of {of}).": "{time} に再試行します（{of} 回中 {nth} 回目）。",
     "Trying again at {time} (try {nth}).": "{time} に再試行します（{nth} 回目）。",
+    "The conversation could not be compacted; it is unchanged": "会話を圧縮できませんでした。内容は変わっていません",
     "The service answers again at {time}.": "サービスは {time} に再開します。",
 }

@@ -23,7 +23,9 @@ const row = (id, more = {}) => ({
 const listOf = (...items) => ({ items, files: items.length, bytes: 10 * items.length })
 let server
 let old
+let copies
 const oldList = () => ({ items: old, bytes: 10 * old.length })
+const copiesList = () => ({ items: copies, bytes: 10 * copies.length })
 const show = async () => {
   const wrapper = mount(LeftFilesGroup, { global: { components: { ElButton } } })
   await flushPromises()
@@ -39,10 +41,19 @@ beforeEach(() => {
   setActivePinia(createPinia())
   server = [row("0/one"), row("0/two"), row("0/three")]
   old = []
-  api.get.mockImplementation(async (url) => ({
-    data: url.endsWith("old-files") ? oldList() : listOf(...server),
-  }))
+  copies = []
+  const lists = {
+    "/sessions/old-files": oldList,
+    "/sessions/left-files": () => listOf(...server),
+    "/app/old-copies": copiesList,
+  }
+  api.get.mockImplementation(async (url) => ({ data: lists[url]() }))
   api.post.mockImplementation(async (url, { ids }) => {
+    if (url.includes("old-copies")) {
+      const kept = copies.filter((item) => ids.includes(item.id) && item.used)
+      copies = copies.filter((item) => !ids.includes(item.id) || item.used)
+      return { data: { ...copiesList(), kept: kept.map((item) => item.id) } }
+    }
     if (url.includes("old-files")) {
       const kept = old.filter((item) => ids.includes(item.id) && item.reason)
       old = old.filter((item) => !ids.includes(item.id) || item.reason)
@@ -141,4 +152,29 @@ it("shows old files of upgraded sessions while there are any, and says which sta
   old = []
   await press(again, "stored-one", 1)
   expect(deletable(again)).toEqual([false, false])
+})
+
+it("shows what KT itself no longer uses, and says when a program still uses one", async () => {
+  server = []
+  const copy = (kind, version, more = {}) => ({
+    id: `${kind}/${version}`,
+    kind,
+    version,
+    path: `/home/ann/${kind}/${version}`,
+    bytes: 10,
+    ...more,
+  })
+  copies = [copy("release", "2.2.7"), copy("libraries", "3.12", { used: true })]
+  const wrapper = await show()
+  await press(wrapper, "stored-list")
+  const rows = wrapper.findAll('[data-test="stored-item"]')
+  expect(rows.map((one) => /2\.2\.7|3\.12/.exec(one.text())[0])).toEqual(["2.2.7", "3.12"])
+  const warn = vi.spyOn(ElMessage, "warning").mockReturnValue({})
+  vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
+  await press(wrapper, "stored-one", 0)
+  expect(copies.map((item) => item.version)).toEqual(["3.12"])
+  expect(warn).not.toHaveBeenCalled()
+  await press(wrapper, "stored-all")
+  expect(copies).toHaveLength(1)
+  expect(warn).toHaveBeenCalledTimes(1)
 })

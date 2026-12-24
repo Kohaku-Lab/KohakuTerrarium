@@ -21,8 +21,8 @@ Does any number of actions on one tab in order and stops at the first failure.
 
 - Put the steps of one intent in one call: later actions run only if earlier
   ones succeeded.
-- The result is a delta (`+` added, `~` changed, `(moved)`), or the text of a
-  new page. Read it instead of taking a new snapshot.
+- The result says what changed (`+` added, `~` changed, `Gone:`), or shows a new
+  page. Read it instead of taking a snapshot.
 - `role` and `name` in place of `ref` find a control on pages not seen yet, with
   `row` for one of many; `repeat` does its `steps` until something holds:
 
@@ -46,24 +46,21 @@ Does any number of actions on one tab in order and stops at the first failure.
 
 ## Reference
 
-A page change the delta would hide shows the page text; nothing new shows as
-`No change in the page snapshot.`
-
 ### Action kinds
 
 | kind | Fields |
 | --- | --- |
 | open | `url`, as `browser_navigate` does |
 | click | target, or `x`/`y`; `button`, `double`, `modifiers` |
-| type | target; `text` or `secret` (a configured secret name); `submit`; `slowly` (with `text`) |
+| type | target, or none to type at the focus; `text` or `secret` (a configured name); `submit`; `slowly` |
 | select | target, `values` (option labels) |
 | check | target, `checked` (default true): ticks a box |
 | press | `key` such as `Enter` or `Control+A`; optional target |
 | hover | target, or `x`/`y` |
-| scroll | target to scroll into view, or `dx` / `dy` pixels |
+| scroll | target to scroll into view, or `dx` / `dy` pixels; `x`/`y` in the area to scroll |
 | drag | start `ref` or `x`/`y`; end `to` (a ref) or `to_x`/`to_y` |
-| upload | target, `files` (indexes into the `files` argument) |
-| wait | `until` a condition, `seconds` or `timeout` at most; or only `seconds` (up to 10) |
+| upload | target, or `x`/`y`; `files` (indexes into the `files` argument) |
+| wait | `until` a condition, `seconds` or `timeout` at most; or only `seconds` |
 | repeat | `steps`; `times` (100), `until` a condition |
 | dialog | `accept` (default true), `text` for a prompt |
 
@@ -91,7 +88,9 @@ and it does not hold, the action fails. `at 1.3.2` in a status is action 1,
 round 3, step 2.
 
 Coordinates are viewport CSS pixels, as in a screenshot or a
-`browser_snapshot` with `boxes`, for elements without refs (canvas, hover areas).
+`browser_snapshot` with `boxes`, for what has no ref. On a canvas, click the
+place, then `type` without a target. `upload` at `x`/`y`, or to a target that
+opens no file dialog, drops the files there.
 
 ### Statuses and what they mean
 
@@ -107,11 +106,10 @@ Coordinates are viewport CSS pixels, as in a screenshot or a
   action is accepted until you answer it; `alert` dialogs are accepted for you
   and reported. If `not started`, answer it and send the action again.
 - **failed — it led to host:port, which the browser network policy
-  blocked**: the action's page did not load, the actions after it are not
-  executed. Other refused requests are listed under `Blocked N requests`; a
+  blocked**: its page did not load. Other refused requests are listed under `Blocked N requests`; a
   form that posts to a blocked host does not submit.
-- Downloads are saved under `browser-downloads/` in the working directory and
-  listed with their path (or as refused, when the sandbox forbids the write); new tabs a click opened become active and are named.
+- Downloads are listed with their path, or as refused when the sandbox forbids
+  the write; a new tab that a click opened becomes active.
 
 ### Secrets
 

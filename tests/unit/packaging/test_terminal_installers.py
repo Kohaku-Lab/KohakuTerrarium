@@ -235,7 +235,7 @@ class TestInstallSh:
         machine.command("ldd", ldd)
         result = machine()
         assert result.returncode == 1
-        assert said in result.stderr and "pip install --user" in result.stderr
+        assert said in result.stderr and "pip install kohakuterrarium" in result.stderr
         assert "Downloading" not in result.stdout
         assert not (machine.home / ".kohakuterrarium").exists()
 

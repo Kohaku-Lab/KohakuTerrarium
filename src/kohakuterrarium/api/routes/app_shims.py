@@ -7,11 +7,12 @@ the user's PATH, on the machine of the server wherever the request comes from.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import verify_admin_token
 from kohakuterrarium.api.routes._local import is_source_development
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.user_path import (
     add_to_user_path,
@@ -21,7 +22,7 @@ from kohakuterrarium.utils.user_path import (
 
 shims = deferred_module("kohakuterrarium.cli.shims")
 
-router = APIRouter()
+router = Router()
 
 
 class InstallRequest(BaseModel):

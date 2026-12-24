@@ -7,6 +7,7 @@ the model's selector or preset brings along.
 from copy import deepcopy
 from typing import Any
 
+from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, nearest_level
 from kohakuterrarium.llm.profiles.types import LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.variations import (
     CONTEXT_SELECTION_KEY,
@@ -25,6 +26,7 @@ _FIELDS = {
     "retry_policy": "retry_policy",
     "extra_body": "extra_body",
 }
+STATED_KEYS = frozenset(_FIELDS)
 _ABSENT = object()
 
 
@@ -69,6 +71,28 @@ def offered_selections(
             continue
         chosen = own | chosen
     return chosen
+
+
+def offered_effort(effort: str, preset: LLMPreset) -> tuple[str, str] | None:
+    """The group and option of ``preset`` for a written ``reasoning_effort``.
+
+    That level, else the nearest lower one, else the lowest there is. None when the
+    model offers no level, or the word is none.
+    """
+    level = effort.strip().lower()
+    for group in REASONING_GROUPS:
+        options = (preset.variation_groups or {}).get(group)
+        if not options:
+            continue
+        try:
+            exact = normalize_variation_selections({group: level}, preset)
+        except ValueError:
+            exact = {}
+        if exact:
+            return group, exact[group]
+        found = nearest_level(level, options)
+        return (group, found) if found else None
+    return None
 
 
 def lay_over(
@@ -137,4 +161,11 @@ def _at(tree: dict[str, Any], path: str) -> Any:
     return found
 
 
-__all__ = ["body_with_tier", "lay_over", "offered_selections", "stated_fields"]
+__all__ = [
+    "STATED_KEYS",
+    "body_with_tier",
+    "lay_over",
+    "offered_effort",
+    "offered_selections",
+    "stated_fields",
+]

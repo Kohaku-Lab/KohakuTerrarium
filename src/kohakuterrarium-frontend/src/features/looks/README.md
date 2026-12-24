@@ -8,7 +8,7 @@ A look is the small dragon girl that stands for a creature or a Gems and acts ou
 | `store/`    | the set (`catalog.js`, fetched after the first screen), what the account has made (`madeLooks.js`), the switch and the sizes (`shown.js`)                           |
 | `own/`      | where a user makes one for a Gems: `useMaker.js` holds the draft, `example/` is what `scripts/looks/example.py` makes                                               |
 | `play/`     | what a figure acts (`situation.js`), when it plays which loop (`tempo.js`), when it notices the pointer (`visit.js`), how many of a crowd move at once (`stage.js`) |
-| `figure/`   | the figure itself, the face for small places, the one clock all of them move by                                                                                     |
+| `figure/`   | the figure itself, the face for small places, the clock all of them move by; it sleeps until a picture is due                                                       |
 | `chat/`     | the figure leaning on the composer                                                                                                                                  |
 | `graph/`    | the figure on or in a card of the graph                                                                                                                             |
 | `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                                                            |
@@ -45,12 +45,14 @@ desktop app and of the VS Code extension.
 ## Where they stand
 
 - In the chat the figure leans on the composer and the conversation ends above it. It goes below the
-  edge while the reader is further up or the composer is tall. The pointer goes through it: she looks where it is
+  edge while the reader is further up, the composer is tall or she would take more than two thirds of the
+  conversation, as above the keyboard of a tablet on its side. The pointer goes through it: she looks where it is
   (`figure/pointer.js`) and whether that is on what is drawn of her (`figure/shape.js`).
 - In the graph it is there while its creature works or waits, or while the pointer is on the card or on her. It
-  stands on the card where all of it has room, else in the card with its feet on the lower edge.
+  stands on the card where all of it has room, above the head of a group on the edge of the group, else in the
+  card with its feet on the lower edge.
   Nothing marked `data-words` is covered; what is marked `data-soft` fades while it stands there. It
-  never touches the card of another, a port or the end of a line, and is never smaller than 64 px.
+  never touches the card of another, the head of a group, a port or the end of a line, and is never smaller than 64 px.
 
 ## Looks a user makes
 

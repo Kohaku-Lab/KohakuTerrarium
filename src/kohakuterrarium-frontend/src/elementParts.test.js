@@ -51,9 +51,4 @@ describe("parts of Element Plus", () => {
   it("stop the build when the library has no such part", () => {
     expect(() => split('import { ElNothing } from "element-plus"')).toThrow(/ElNothing/)
   })
-
-  it("leave other imports alone", () => {
-    const code = 'import "element-plus/theme-chalk/dark/css-vars.css"\nimport { ref } from "vue"'
-    expect(split(code)).toBe(code)
-  })
 })

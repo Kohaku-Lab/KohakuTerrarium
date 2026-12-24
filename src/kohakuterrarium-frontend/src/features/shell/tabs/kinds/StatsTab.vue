@@ -1,9 +1,9 @@
 <template>
-  <div class="h-full overflow-y-auto bg-warm-50 dark:bg-warm-950">
-    <div class="max-w-5xl mx-auto py-4 sm:py-6 px-4 sm:px-6 space-y-6">
+  <div class="kt-pane h-full overflow-y-auto bg-warm-50 dark:bg-warm-950">
+    <div class="max-w-5xl mx-auto p-6 tight:p-4 space-y-6">
       <!-- Header -->
-      <header class="flex items-end justify-between">
-        <div>
+      <header class="flex items-end justify-between gap-3">
+        <div class="min-w-0">
           <h1 v-if="!isCompact" class="text-2xl font-bold text-warm-800 dark:text-warm-200">{{ t("shell.stats.title") }}</h1>
           <p class="kt-text-body text-warm-500 mt-1">{{ t("shell.stats.subtitle") }}</p>
         </div>
@@ -17,17 +17,17 @@
       <section class="card p-5">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.storage") }}</h2>
         <div v-if="diskLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
-        <div v-else class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+        <div v-else class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
           <Metric :label="t('shell.stats.savedSessions')" :value="String(disk.count ?? 0)" />
           <Metric :label="t('shell.stats.sessionData')" :value="formatBytes(disk.session_bytes ?? 0)" />
+          <Metric v-if="disk.old_bytes" :label="t('shell.stats.oldFiles')" :value="formatBytes(disk.old_bytes)" />
+          <Metric v-if="disk.search_bytes" :label="t('shell.stats.searchIndexes')" :value="formatBytes(disk.search_bytes)" />
           <Metric :label="t('shell.stats.generatedMedia')" :value="formatBytes(disk.artifacts_bytes ?? 0)" />
           <Metric :label="t('shell.stats.totalOnDisk')" :value="formatBytes(disk.total_bytes ?? 0)" />
           <Metric :label="t('shell.stats.oldest')" :value="formatRelative(disk.oldest_at)" />
           <Metric :label="t('shell.stats.newest')" :value="formatRelative(disk.newest_at)" />
         </div>
-        <div v-if="disk.session_dir" class="kt-text-micro font-mono text-warm-400 mt-3 truncate" :title="disk.session_dir">
-          {{ disk.session_dir }}
-        </div>
+        <PathText v-if="disk.session_dir" class="kt-text-micro font-mono text-warm-400 mt-3" :path="disk.session_dir" />
       </section>
 
       <!-- ── Sessions overview ────────────────────────── -->
@@ -35,13 +35,13 @@
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.sessionsOverview") }}</h2>
         <div v-if="sessionStatsLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
         <template v-else>
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-test="stats-recency">
+          <div class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4" data-test="stats-recency">
             <Metric :label="t('shell.stats.last24h')" :value="String(sessionStats.by_recency?.['1d'] ?? 0)" />
             <Metric :label="t('shell.stats.last7d')" :value="String(activeWithin('1d', '7d'))" />
             <Metric :label="t('shell.stats.last30d')" :value="String(activeWithin('1d', '7d', '30d'))" />
             <Metric :label="t('shell.stats.older')" :value="String(sessionStats.by_recency?.['older'] ?? 0)" />
           </div>
-          <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-6 kt-text-caption">
+          <div class="mt-4 grid grid-cols-3 lt-lg:grid-cols-1 narrow:grid-cols-1 gap-6 kt-text-caption">
             <div>
               <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byType") }}</div>
               <ul v-if="hasAny(sessionStats.by_config_type)" class="space-y-1">
@@ -80,7 +80,7 @@
       <!-- ── Live activity ─────────────────────────────── -->
       <section class="card p-5">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.liveActivity") }}</h2>
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
           <Metric :label="t('shell.stats.running')" :value="String(running)" />
           <Metric :label="t('shell.stats.creatures')" :value="String(creatureCount)" />
           <Metric :label="t('shell.stats.terrariums')" :value="String(terrariumCount)" />
@@ -92,7 +92,7 @@
       <section class="card p-5">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.workspace") }}</h2>
         <div v-if="workspaceLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
-        <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div v-else class="grid grid-cols-4 lt-lg:grid-cols-2 narrow:grid-cols-2 gap-4">
           <Metric :label="t('shell.stats.localCreatures')" :value="String(workspace.creatures)" />
           <Metric :label="t('shell.stats.localTerrariums')" :value="String(workspace.terrariums)" />
           <Metric :label="t('shell.stats.presets')" :value="String(workspace.profiles ?? '?')" />
@@ -138,11 +138,11 @@
       <!-- ── System ─────────────────────────────── -->
       <section class="card p-5">
         <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.system") }}</h2>
-        <dl v-if="serverInfo" class="grid grid-cols-[140px_1fr] gap-y-1 kt-text-body">
+        <dl v-if="serverInfo" class="grid grid-cols-[140px_minmax(0,1fr)] tight:grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1 kt-text-body">
           <dt class="text-warm-500">{{ t("shell.stats.platform") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.platform ?? "—" }}</dd>
           <dt class="text-warm-500">{{ t("shell.stats.workingDir") }}</dt>
-          <dd class="font-mono kt-text-caption truncate" :title="serverInfo.cwd">{{ serverInfo.cwd ?? "—" }}</dd>
+          <dd class="min-w-0 font-mono kt-text-caption"><PathText :path="serverInfo.cwd ?? '—'" /></dd>
           <template v-if="serverInfo.python">
             <dt class="text-warm-500">Python</dt>
             <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.python }}</dd>
@@ -157,11 +157,11 @@
 
       <!-- ── Process metrics: live throughput ────── -->
       <section class="card p-5">
-        <div class="flex items-baseline justify-between mb-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.liveThroughput") }}</h2>
           <span class="kt-text-micro text-warm-400">{{ t("shell.stats.liveThroughputCaveat") }}</span>
         </div>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="grid grid-cols-4 narrow:grid-cols-2 gap-3">
           <ThroughputRow :label="t('shell.stats.llmCalls')" :rate="rateFor('llm')" :series="metrics.rates?.llm" />
           <ThroughputRow :label="t('shell.stats.toolCalls')" :rate="rateFor('tool')" :series="metrics.rates?.tool" />
           <ThroughputRow :label="t('shell.stats.subagents')" :rate="rateFor('subagent')" :series="metrics.rates?.subagent" />
@@ -171,7 +171,7 @@
 
       <!-- ── Process metrics: latency (p50 / p95 over 5 min) ────── -->
       <section class="card p-5">
-        <div class="flex items-baseline justify-between mb-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.latency") }}</h2>
           <span class="kt-text-micro text-warm-400">{{ t("shell.stats.latencyWindow") }}</span>
         </div>
@@ -202,7 +202,7 @@
 
       <!-- ── Process metrics: tokens ────── -->
       <section class="card p-5">
-        <div class="flex items-baseline justify-between mb-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.tokens") }}</h2>
           <span class="kt-text-micro text-warm-400">{{ t("shell.stats.tokensSinceUptime", { uptime: fmtUptime(metrics.uptime_s) }) }}</span>
         </div>
@@ -237,7 +237,7 @@
 
       <!-- ── Process metrics: errors ────── -->
       <section v-if="errorRows.length > 0" class="card p-5">
-        <div class="flex items-baseline justify-between mb-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-3">
           <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.errorsTitle") }}</h2>
           <span class="kt-text-micro text-warm-400">{{ t("shell.stats.errorsAccumulated") }}</span>
         </div>
@@ -256,6 +256,7 @@
 import { computed, h, onMounted, onUnmounted, ref } from "vue"
 
 import Metric from "@/design/Metric.vue"
+import PathText from "@/design/PathText.vue"
 import Sparkline from "@/design/Sparkline.vue"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { configAPI, settingsAPI, statsAPI } from "@/platform/api/api"

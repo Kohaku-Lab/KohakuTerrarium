@@ -39,14 +39,6 @@ class _FakeSender:
 
 class TestDeployCreatureToNode:
 
-    async def test_conflict_raises(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("x")
-        sender = _FakeSender(
-            response={"conflicts": ["config.yaml"], "target_path": "/x"}
-        )
-        with pytest.raises(deploy_mod.DeployError, match="conflicts"):
-            await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
-
     async def test_remote_error_raises(self, tmp_path):
         (tmp_path / "config.yaml").write_text("x")
         sender = _FakeSender(
@@ -113,6 +105,19 @@ class TestSentAgain:
             assert len(set(seen.values())) == 2
             for text, folder in seen.items():
                 assert (Path(folder) / "config.yaml").read_text() == text
+
+    async def test_a_creature_that_wrote_into_its_folder_starts_again(
+        self, tmp_path, monkeypatch
+    ):
+        source = tmp_path / "src" / "ann"
+        source.mkdir(parents=True)
+        (source / "facts.md").write_text("none yet")
+        async with host_and_worker(tmp_path, monkeypatch) as one:
+            for learned in ("the first", "the second", "the third"):
+                sent = await deploy_mod.deploy_creature_to_node(
+                    one.service.host, "w1", source
+                )
+                (Path(sent) / "facts.md").write_text(learned)
 
     async def test_two_recipes_whose_files_are_called_the_same(
         self, tmp_path, monkeypatch

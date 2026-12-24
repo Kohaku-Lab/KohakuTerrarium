@@ -14,16 +14,18 @@ from typing import Any
 import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as run_state
 import kohakuterrarium.session.typed_inputs as typed_inputs
+from kohakuterrarium.modules.output.questions.model import named
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
 
 INTERRUPTED = "interrupted"
+ASK = "ask"
 # Cut off mid-turn too, but it goes on only when the user says so.
 LEFT_TO_USER = "left_to_user"
 CONTINUE_NUDGE = (
-    "[The server restarted while you were in the middle of your last turn, so "
+    "[KT, which runs you, restarted in the middle of your last turn, so "
     "that turn was cut off. Pick up where you left off and keep working on the "
     "task.]"
 )
@@ -38,17 +40,21 @@ def read_run_classes(path: str | Path, *, of_boot: str = "") -> dict[str, str]:
     try:
         agents = list(store.meta.get("agents") or [])
         runs = run_state.read_runs(store, agents)
+        shut = run_state.read_lifecycle(store).get("stop_reason")
     finally:
         store.close(update_status=False)
     return {
-        name: _class_of(record)
+        name: _class_of(record, shut == run_state.STOP_SHUTDOWN)
         for name, record in runs.items()
         if not of_boot or (record or {}).get("boot_id") == of_boot
     }
 
 
-def _class_of(record: dict | None) -> str:
+def _class_of(record: dict | None, was_shut: bool) -> str:
+    """``was_shut``: whoever hosted the session went down, in this boot or before."""
     found = run_state.classify(record)
+    if was_shut and run_state.is_open(record):
+        found = INTERRUPTED
     left = found == INTERRUPTED and record.get("left_to_user")
     return LEFT_TO_USER if left else found
 
@@ -97,21 +103,33 @@ def read_waiting_inputs(path: str | Path) -> dict[str, list[dict]]:
     return {agent: inputs for agent, inputs in found.items() if inputs}
 
 
-def nudge_text(interrupted: bool, jobs: list[dict]) -> str:
-    """The message a restored creature gets about its cut-off turn and killed jobs."""
+def nudge_text(interrupted: bool, jobs: list[dict], asks: str = "") -> str:
+    """The message a restored creature gets about its cut-off turn and killed jobs.
+
+    ``asks`` names the question to the user that it still waits for.
+    """
     if not jobs:
         return CONTINUE_NUDGE
     lead = (
-        "The server restarted while you were in the middle of your last turn, so "
+        "KT, which runs you, restarted in the middle of your last turn, so "
         "that turn was cut off."
         if interrupted
-        else "The server restarted."
+        else "KT, which runs you, restarted."
     )
     return (
         f"[{lead} These jobs you started were killed and did not finish; their "
         f"results are lost:\n{job_reaper.describe(jobs)}\n"
-        "Rerun any you still need, or carry on without them.]"
+        "Rerun any you still need, or carry on without them."
+        f"{f' Your question {asks} is still open.' if asks else ''}]"
     )
+
+
+def _still_asks(creature: Any, jobs: list[dict]) -> str:
+    """The question ``creature`` stood still for when the server went, if it did."""
+    if not any(job["name"] == ASK for job in jobs):
+        return ""
+    questions = creature.agent.output_router.widgets.questions.own()
+    return named(questions[-1].id, questions[-1].spec) if questions else ""
 
 
 def _reaper(store: Any, agent: str, jobs: list[dict]):
@@ -137,9 +155,11 @@ async def apply_run_classes(
 
     A creature cut off mid-turn, or whose jobs (``jobs``) the restart killed,
     is told so once its saved state is restored; reported jobs are recorded
-    so a later restart does not report them again. Without ``nudge`` it waits until
-    the user has the creature go on. ``inputs`` are given to their creatures either way;
+    so a later restart does not report them again. One that only stood still for the
+    user's answer is not told: the answer starts its next turn. Without ``nudge`` it
+    waits until the user has the creature go on. ``inputs`` are given to their creatures either way;
     without ``send_inputs``, or in a stopped creature, they wait for the user to send them.
+    A creature whose last turn failed, or that asked and stood still, is still told so.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -160,7 +180,15 @@ async def apply_run_classes(
             put_back(creature, waiting, send=False)
             continue
         cut_off = verdict in (INTERRUPTED, LEFT_TO_USER)
+        record = await store.run(run_state.read_run, store, key) if store else None
         lost = jobs.get(key, [])
+        if asks := _still_asks(creature, lost):
+            lost = [job for job in lost if job["name"] != ASK]
+            if not lost and store is not None:
+                await store.run(run_state.leave_standing, store, key)
+            cut_off = cut_off and bool(lost)
+        if record:
+            creature.recall_turn(record, bool(asks or record.get("stands")))
         if cut_off:
             interrupted.append(creature.name)
         if lost:
@@ -170,7 +198,7 @@ async def apply_run_classes(
             ]
         if cut_off or lost:
             reaper = _reaper(store, key, lost) if lost else None
-            creature.cut_off = CutOff(nudge_text(cut_off, lost), reaper)
+            creature.cut_off = CutOff(nudge_text(cut_off, lost, asks), reaper)
             if nudge and verdict != LEFT_TO_USER:
                 creature.go_on()
             elif verdict == INTERRUPTED and store is not None:

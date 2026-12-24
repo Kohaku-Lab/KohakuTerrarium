@@ -14,6 +14,9 @@ from kohakuterrarium.terrarium.creature.modules import (
     agent_toggle_plugin,
 )
 from kohakuterrarium.terrarium.tools.inherit import take_options
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class ModuleSettings(Protocol):
@@ -51,8 +54,10 @@ async def apply_defaults(
         options = {
             key: value
             for key, value in saved.get("options", {}).items()
-            if key not in configured
+            if key not in configured and key in module.get("schema", saved["options"])
         }
+        if left := saved.get("options", {}).keys() - options.keys() - configured.keys():
+            logger.info("a default is not known there", of=name, options=sorted(left))
         if kind == "native_tool" and options:
             options = {**options, **configured}
         if options:

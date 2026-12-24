@@ -18,6 +18,7 @@ from kohakuterrarium.studio.identity.session_summary import (
     SummarySettings,
 )
 from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
+from kohakuterrarium.studio.persistence.session_index.first_said import first_said_in
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.studio.sessions.summary.record import (
     USER,
@@ -30,8 +31,10 @@ from kohakuterrarium.studio.sessions.summary.sources import (
     heuristic_text,
     llm_text,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 TURN = "turn"
@@ -68,22 +71,32 @@ async def compose(
     messages: list | None,
     compaction: str,
     llm_factory: Callable[[], Any],
+    first: str = "",
+    failed: Callable[[str], None] | None = None,
 ) -> tuple[str, str]:
-    """``(text, source)`` from the configured source, falling back toward heuristic."""
+    """``(text, source)`` from the configured source, falling back toward heuristic.
+
+    ``first`` is what was said first in the session; ``failed`` hears why the model
+    did not write it.
+    """
     if configured == LLM:
+        llm = None
         try:
             llm = llm_factory()
-            text = await llm_text(llm, messages, compaction) if llm else ""
+            text = await llm_text(llm, messages, compaction, first) if llm else ""
         except Exception as exc:  # noqa: BLE001 - a failed call falls back
             logger.warning("summary llm call failed", error=str(exc))
             text = ""
+            if failed is not None:
+                refusal = refusal_of(exc, llm) if llm else None
+                failed(refusal.plain() if refusal else str(exc) or type(exc).__name__)
         if text:
             return text, LLM
     if configured in (LLM, COMPACTION) and compaction:
         text = compaction_text(compaction)
         if text:
             return text, COMPACTION
-    return heuristic_text(messages), HEURISTIC
+    return heuristic_text(messages, first), HEURISTIC
 
 
 async def summarize(
@@ -95,12 +108,14 @@ async def summarize(
     agent: str | None = None,
     compaction: str = "",
     new_turns: int = 0,
+    failed: Callable[[str], None] | None = None,
 ) -> dict | None:
     """Refresh ``store``'s summary if due; returns the written record or None.
 
     ``agent`` is the agent whose event fired; only the primary agent's turns
     count, ``new_turns`` of them finished since the last call. ``MANUAL``
-    regenerates even over a user summary or with the source ``off``.
+    regenerates even over a user summary or with the source ``off``. ``failed`` hears
+    why the model did not write it.
     """
     meta = await store.run(store.load_meta)
     primary = primary_agent(meta)
@@ -123,7 +138,15 @@ async def summarize(
         quick = heuristic_text(messages)
         if quick:
             current = await store.run(write_summary, store, quick, HEURISTIC, turns)
-    text, source = await compose(configured, messages, compaction, llm_factory)
+    first = await store.run(
+        first_said_in,
+        store,
+        meta,
+        lambda name: messages if name == primary else said_with(store, name),
+    )
+    text, source = await compose(
+        configured, messages, compaction, llm_factory, first, failed
+    )
     if not text:
         return None
     if reason != MANUAL and not should_replace(current, source, configured):

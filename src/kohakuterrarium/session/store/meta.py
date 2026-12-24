@@ -4,6 +4,7 @@ import platform
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.store.identity import (
     legacy_conversation_id,
     new_conversation_id,
@@ -77,10 +78,12 @@ class StoreMetaMixin:
         self.meta.update(values)
 
     def update_status(self, status: str) -> None:
-        """Update session status (running, paused, completed, crashed)."""
+        """Update session status (running, paused, completed, crashed).
+
+        It is no use of the session: a restart of the computer changes it too.
+        """
 
         self.meta["status"] = status
-        self.meta["last_active"] = datetime.now(timezone.utc).isoformat()
 
     def set_conversation_open(self, is_open: bool) -> None:
         """Persist whether the user still considers this conversation open."""
@@ -116,7 +119,7 @@ class StoreMetaMixin:
         self.meta["viewer_default_agent"] = namespace
 
     def touch(self) -> None:
-        """Update last_active timestamp."""
+        """Note that the session is used now: the user opened it, or a turn began or ended."""
 
         self.meta["last_active"] = datetime.now(timezone.utc).isoformat()
 
@@ -136,4 +139,4 @@ class StoreMetaMixin:
             if name not in known:
                 known.append(name)
         result["agents"] = known
-        return self.joined.meta(result)
+        return followed_meta(self.joined.meta(result))

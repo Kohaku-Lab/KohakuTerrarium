@@ -340,6 +340,7 @@ class OutputRouter(
 
     async def on_processing_start(self) -> None:
         """Notify all output modules that processing is starting."""
+        self.widgets.questions.look()
         await self.default_output.on_processing_start()
         for output in self.named_outputs.values():
             await output.on_processing_start()
@@ -347,13 +348,21 @@ class OutputRouter(
             await secondary.on_processing_start()
 
     async def on_processing_end(self) -> None:
-        """Notify all output modules that processing has ended."""
+        """Tell every output that processing has ended, then raise the first fault."""
+        self.widgets.questions.look()
         await self._clear_model_recovery()
-        await self.default_output.on_processing_end()
-        for output in self.named_outputs.values():
-            await output.on_processing_end()
-        for secondary in self._secondary_outputs:
-            await secondary.on_processing_end()
+        fault = None
+        for output in (
+            self.default_output,
+            *self.named_outputs.values(),
+            *self._secondary_outputs,
+        ):
+            try:
+                await output.on_processing_end()
+            except Exception as exc:
+                fault = fault or exc
+        if fault is not None:
+            raise fault
 
     async def _clear_model_recovery(self) -> None:
         """Keep a terminal sequence marker so stale queued frames cannot revive it."""

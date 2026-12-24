@@ -2,9 +2,9 @@
 
 They stay in the team, and are resumed on their machine once it is back. So is a
 member that ended with the process of its machine while its team runs on, and every
-session that ran on a machine which went down together with this host. Why one did not
-come back is kept in :mod:`~kohakuterrarium.terrarium.multi_node.returns`; what may
-work a little later is tried again a few times.
+other session that ended so. Why one did not come back is kept in
+:mod:`~kohakuterrarium.terrarium.multi_node.returns`; what may work a little later is
+tried again a few times.
 """
 
 import asyncio
@@ -34,6 +34,7 @@ from kohakuterrarium.studio.sessions.cluster.members import (
     saved_creatures,
 )
 from kohakuterrarium.terrarium.multi_node.absent import expect_back, not_removed
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -254,11 +255,26 @@ async def _bring_one_back(service: Any, place: Place, *, again: bool = False) ->
 async def bring_members_back(service: Any, node: str) -> None:
     """Resume on a machine that is back what the running teams miss of it."""
     record = record_of(service)
-    for place in sorted(one for one in record.awaited if one[0] == node):
-        if place in record.returns.given_up or not _is_missed_by_team(service, place):
-            continue
-        if not await stays_away(service, service.mirror.path_of(place[1]), node):
-            await _bring_one_back(service, place)
+    rejoining = record.returns.rejoining
+    due = sorted(
+        one
+        for one in record.awaited - record.returns.given_up
+        if one[0] == node and _is_missed_by_team(service, one)
+    )
+    rejoining.update(due)
+    try:
+        for place in due:
+            missed = _is_missed_by_team(service, place)
+            if missed and place not in record.returns.given_up:
+                path = service.mirror.path_of(place[1])
+                if not await stays_away(service, path, node):
+                    await _bring_one_back(service, place)
+            rejoining.discard(place)
+    finally:
+        rejoining.difference_update(due)
+    # What the first of them hear waited for the others.
+    if record.unheard:
+        await hear_again(service)
 
 
 async def _comes_by_itself(service: Any, place: Place) -> bool:
@@ -281,17 +297,20 @@ async def _comes_by_itself(service: Any, place: Place) -> bool:
 
 
 async def bring_sessions_back(service: Any, node: str) -> None:
-    """Resume on a machine what ended with its last process while this host was down.
+    """Resume on a machine what ended with its last process.
 
     A team with a session of this computer comes back with that one. What does not come
     back is ``cut off`` until it is resumed or ended; what a new connection interrupts
     waits.
     """
     returns = record_of(service).returns
-    for place in {o for o in returns.cut_off - returns.given_up if o[0] == node}:
-        by_team = _is_missed_by_team(service, place)
-        if not by_team and await _comes_by_itself(service, place):
-            returns.coming.add(place)
+    try:
+        for place in {o for o in returns.cut_off - returns.given_up if o[0] == node}:
+            by_team = _is_missed_by_team(service, place)
+            if not by_team and await _comes_by_itself(service, place):
+                returns.coming.add(place)
+    finally:
+        returns.settling.discard(node)
     for place in sorted(one for one in returns.coming if one[0] == node):
         if await _comes_by_itself(service, place):
             await _bring_one_back(service, place)

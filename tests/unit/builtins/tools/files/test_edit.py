@@ -11,7 +11,7 @@ from kohakuterrarium.builtins.tools.files.edit import (
 )
 from kohakuterrarium.builtins.tools.files.multi_edit import MultiEditTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
-from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 
 
 @pytest.fixture
@@ -104,16 +104,14 @@ async def test_a_line_end_in_the_new_text_is_not_doubled(change):
     assert written == b"one\r\n2\r\nII\r\n"
 
 
-@pytest.mark.parametrize(
-    "content,expected",
-    [
-        (b"a\r\nb\n", CRLF),
-        (b"a\nb\r\n", LF),
-        (b"no line break", LF),
-        (b"x" * (70 * 1024) + b"\r\nsecond\r\n", CRLF),
-    ],
-)
-def test_the_first_line_decides(tmp_path, content, expected):
-    target = tmp_path / "probe.bin"
-    target.write_bytes(content)
-    assert detect_newline(target) == expected
+async def test_an_svg_is_read_and_changed_as_text(run, tmp_path):
+    icon = tmp_path / "icon.svg"
+    icon.write_text("<svg>\n<circle r='4'/>\n</svg>\n", encoding="utf-8")
+    whole = {"path": "icon.svg", "content": "<svg/>\n"}
+    assert (await run(WriteTool(), **whole)).error, "it exists and was not read"
+    assert "<circle r='4'/>" in (await run(ReadTool(), path="icon.svg")).output
+    diff = "@@ -2,1 +2,1 @@\n-<circle r='4'/>\n+<circle r='9'/>\n"
+    assert (await run(EditTool(), path="icon.svg", diff=diff)).error is None
+    assert "r='9'" in icon.read_text(encoding="utf-8")
+    assert (await run(WriteTool(), **whole)).error is None
+    assert icon.read_text(encoding="utf-8") == "<svg/>\n"

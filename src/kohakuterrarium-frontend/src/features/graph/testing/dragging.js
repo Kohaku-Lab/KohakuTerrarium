@@ -17,8 +17,7 @@ import { buildFlowInput } from "@/features/graph/model/views/flow"
 
 const OPEN = { width: 460, height: 560 }
 
-/** @param {"network"|"flow"} view */
-export async function stage(team, view, aspect = 1.6) {
+async function laidOut(team, view, aspect) {
   const network = view === "network"
   const shown = projectGraph(buildGraphModel(team), {
     sessionId: "g",
@@ -32,7 +31,22 @@ export async function stage(team, view, aspect = 1.6) {
     ? { ...shown, dock: controlDock(shown), ports: true }
     : buildFlowInput(shown, { privilegedLinks: "chips" })
   const laid = throughPorts(input, await layoutGraph(input, view, { aspect }), { aspect })
+  return { input, laid }
+}
 
+/** Team → Map(view and shape → its arrangement), which every stage of it starts from. */
+const arranged = new WeakMap()
+
+function arrangementOf(team, view, aspect) {
+  if (!arranged.has(team)) arranged.set(team, new Map())
+  const [known, key] = [arranged.get(team), `${view} ${aspect}`]
+  if (!known.has(key)) known.set(key, laidOut(team, view, aspect))
+  return known.get(key)
+}
+
+/** @param {"network"|"flow"} view */
+export async function stage(team, view, aspect = 1.6) {
+  const { input, laid } = await arrangementOf(team, view, aspect)
   const closed = shallowRef(laid.boxes)
   const opened = ref({})
   const heldId = ref(null)

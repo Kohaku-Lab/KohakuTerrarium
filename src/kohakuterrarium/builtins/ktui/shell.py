@@ -10,19 +10,22 @@ context for ``needs_engine`` commands.
 """
 
 import asyncio
+import os
 import shutil
-from collections.abc import Callable, Coroutine
+from collections.abc import AsyncIterator, Callable, Coroutine, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
 from kohakutui import App, Event
-from kohakutui.ui import Button, Component, Composer, Node
+from kohakutui.ui import Button, Card, Component, Composer, Node
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
+from kohakuterrarium.builtins.ktui.frame import ground
 from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
@@ -33,6 +36,7 @@ from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
 from kohakuterrarium.builtins.ktui.guests import Guests
 from kohakuterrarium.builtins.ktui.interactions import Interactions
+from kohakuterrarium.builtins.ktui.kept import Kept
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT
 from kohakuterrarium.builtins.ktui.models.book import ModelBook
@@ -51,13 +55,14 @@ from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
-from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
 from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
-from kohakuterrarium.builtins.ktui.words import say, tell
+from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.page_links import page_address
 
 logger = get_logger(__name__)
 
@@ -79,6 +84,19 @@ class Entry:
         return self.creature.agent
 
 
+def wide_lines(env: Mapping[str, str]) -> str:
+    """What to do about a terminal that draws lines two columns wide."""
+    if env.get("STY") and not env.get("TMUX"):
+        return say(
+            "GNU screen counts lines and dots as two columns, so nothing stands in its "
+            "place. Put `cjkwidth off` into ~/.screenrc and start screen again."
+        )
+    return say(
+        "This terminal draws lines and dots two columns wide, so nothing stands in its "
+        "place. Set its characters of ambiguous width to narrow."
+    )
+
+
 def _modes() -> list[dict]:
     """What a first character makes of the input."""
     return [{"prefix": "!", "label": say("shell command")}]
@@ -97,6 +115,7 @@ class KtuiShell(ShellInput):
     ):
         self.engine = engine
         self.config = config
+        config.on_unsaved = self._tell_unsaved
         full_screen = full_screen or config.renderer == "fullscreen"
         mode = "fullscreen" if full_screen else "inline"
         self.app = app or App(
@@ -112,6 +131,7 @@ class KtuiShell(ShellInput):
         self.tool_widgets = ToolWidgets(self.app)
         self.board = Board(self)
         self.chrome = Chrome(self)
+        self.kept = Kept(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
@@ -124,6 +144,10 @@ class KtuiShell(ShellInput):
         self.splits = Splits(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
+        # this session, when it goes on in the KT server after this
+        self.next_in_server: str | None = None
+        # said once the screen is there
+        self.opening_note = ""
         # the session of the same server to attach to after this one, the creature to show
         # and what stands in the input box there
         self.next_attach: tuple[str, str, str] | None = None
@@ -163,6 +187,10 @@ class KtuiShell(ShellInput):
         # what became of a session in a server that was stopped from here
         self.stopped = ""
 
+    def _tell_unsaved(self, error: Exception) -> None:
+        why = reason_of(error)
+        self.app.notify(say("The settings could not be saved: {why}", why=why), "error")
+
     def _models_read(self) -> None:
         self.chrome.pages.settings.models_changed()
         self.palette.reread()
@@ -177,14 +205,17 @@ class KtuiShell(ShellInput):
             cid,
             creature.name,
             self.refresh,
-            collapse_tools=self.config.verbosity != "high",
-            batch_size=0 if self.config.verbosity == "high" else BATCH_SIZE,
+            **self.config.calls,
             ui=self._ui_context(creature),
             focused=cid == self.focus_id,
             row=self.chrome.live,
+            columns=self.chat_columns,
         )
         view.headed = self.follows_another and view.focused
         view.usage.model = model_id(creature.agent)
+        if not getattr(self.engine, "keeps_running", False):
+            # what the agent told of itself when it started, before ktui was its output
+            view.usage.take_sizes(context_figures(creature.agent))
         store = getattr(creature.agent, "session_store", None)
         view.saved = store is not None
         if getattr(self.engine, "keeps_running", False):
@@ -197,6 +228,13 @@ class KtuiShell(ShellInput):
         router.default_output = entry.output
         self.entries[cid] = entry
         return entry
+
+    def chat_columns(self) -> int:
+        """How wide the conversation is drawn."""
+        columns = self.size[0]
+        if self.mode != "fullscreen":
+            return columns
+        return columns - self.chrome.beside_chat(columns)
 
     def _ui_context(self, creature: Any) -> UiContext:
         cid, agent = creature.creature_id, creature.agent
@@ -228,8 +266,9 @@ class KtuiShell(ShellInput):
         if not getattr(self.engine, "keeps_running", False):
             return None
         session = self.engine.session
-        tab = quote(f"attach:{session.session_id}", safe="")
-        return f"{session.base_url}/?tabs={tab}&active=0"
+        return session.base_url + page_address(
+            f"session/{quote(session.session_id, safe='')}"
+        )
 
     def sync_creatures(self) -> None:
         """Follows the focus creature's graph: creatures that joined it are attached, creatures
@@ -245,7 +284,7 @@ class KtuiShell(ShellInput):
             if joined and cid not in self.entries:
                 self.attach(creature)
                 self.app.notify(
-                    say("{name} joined · @{name} or ↓", name=creature.name), "info"
+                    say("{name} joined · @{name} or alt+↓", name=creature.name), "info"
                 )
         if self.focus_id in self.entries and self.focus_id not in alive:
             # the focus is leaving: back to its chat first (a shown channel or page gives
@@ -350,6 +389,7 @@ class KtuiShell(ShellInput):
     ) -> None:
         """Takes the terminal, replays ``resume_events`` or draws the ``saved`` turns into
         the focus view, serves events."""
+        typed = await asyncio.to_thread(ground.ask)
         self.app.start()
         tell(self.app)
         paint(self.app, self.config.theme)
@@ -357,16 +397,22 @@ class KtuiShell(ShellInput):
             # nothing may print over the UI from here on: it goes to the Logs tab
             self.chrome.capture()
             self._mount()
+            if typed:
+                self.composer.update(value=typed)
             self.mounted.set()
+            if self.opening_note:
+                self.app.notify(self.opening_note, "error", ttl=10)
             if resume_events:
                 await self.focused.output.on_resume(resume_events)
             if saved is not None:
                 self.focused.output.on_saved(saved)
-            for entry in self.entries.values():
-                for note in getattr(entry.agent, "config_notes", ()):
-                    entry.view.render(
-                        "notice", f"! {said_reason(note)}", "attention", None
-                    )
+            if not getattr(self.engine, "keeps_running", False):
+                for entry in self.entries.values():
+                    entry.output.show_open()
+                    self.tell_config_notes(entry)
+            if ground.draws_lines_wide():
+                note = wide_lines(os.environ)
+                self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
@@ -396,6 +442,11 @@ class KtuiShell(ShellInput):
             self.app.stop()
             # last: until the terminal is given back, stray output still goes to the Logs tab
             self.chrome.close()
+
+    def tell_config_notes(self, entry: Entry) -> None:
+        """What its config says in vain, below what its transcript shows."""
+        for note in getattr(entry.creature, "config_notes", ()):
+            entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
 
     def exit(self) -> None:
         self._done.set()
@@ -514,15 +565,18 @@ class KtuiShell(ShellInput):
         if page in self.chrome.pages.all:
             self.chrome.pages.key(page, key)
             return
-        if name not in ("escape", "palette"):
+        if name not in ("escape", "palette", "leave"):
             self.palette.close()
         match name:
             case "palette":
                 self.palette.toggle(focus)
             case "escape":
                 self.keys.escape()
+            case "leave" if self.keys.state().empty:
+                self.exit()
             case "jobs":
-                self.spawn(self.board.open(jobs_only=True))
+                running = any(e.view.jobs for e in self.entries.values())
+                self.spawn(self.board.open("jobs" if running else None))
             case "answer":
                 # an open choice, such as one of setup, is what waits
                 if self.interactions.current or not self.dialogs:
@@ -535,6 +589,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.stop_trying()
             case "unqueue":
                 self._unqueue()
+            case "send_queued":
+                self._send_queued()
             case "paste_image":
                 self.composing.paste_image()
             case "help":
@@ -578,12 +634,35 @@ class KtuiShell(ShellInput):
         finally:
             self._picker_open = False
 
+    @asynccontextmanager
+    async def keys_held(self, title: str) -> AsyncIterator[None]:
+        """Keeps what is typed between two panels of one way out of the message below."""
+        released = False
+
+        async def hold() -> None:
+            while self.app.running and not released:
+                await self.app.run_dialog_async(Card(title=title, dock="input"))
+
+        holding = asyncio.create_task(hold())
+        await asyncio.sleep(0)
+        try:
+            yield
+        finally:
+            released = True
+            holding.cancel()
+            await asyncio.gather(holding, return_exceptions=True)
+
     async def dialog(
-        self, spec: Component, on_open: Callable[[Node], Any] | None = None
+        self,
+        spec: Component,
+        on_open: Callable[[Node], Any] | None = None,
+        unseen: float = 0.0,
     ) -> Any:
-        """Opens a dialog and waits for its answer; the key line knows what is open."""
+        """Opens a dialog and waits for its answer; the key line knows what is open. It
+        takes no key before it was on screen for ``unseen`` seconds."""
         self.palette.close(refocus=False)
-        task = asyncio.create_task(self.app.run_dialog_async(spec, on_open=on_open))
+        opened = self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
+        task = asyncio.create_task(opened)
         self._dialogs.append(task)
         self.refresh()
         try:
@@ -601,6 +680,11 @@ class KtuiShell(ShellInput):
     def dialogs(self) -> int:
         """How many are open."""
         return len(self._dialogs)
+
+    def close_dialog(self) -> None:
+        """Closes the topmost dialog as esc would."""
+        if self._dialogs:
+            self._dialogs.pop().cancel()
 
     async def close_dialogs(self) -> None:
         """Closes what is open as esc would; one that opens another in answer is closed too."""

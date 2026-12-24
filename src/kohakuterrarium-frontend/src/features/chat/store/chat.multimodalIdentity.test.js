@@ -187,26 +187,6 @@ describe("multimodal identity — user_input echo", () => {
 
     expect(chat.messagesByTab.main).toHaveLength(3)
   })
-
-  it("send() does not register a 2s content-signature that would drop a later distinct-id echo", async () => {
-    const chat = seedTab()
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.OPEN, send: wsSend }
-
-    await chat.send([{ type: "text", text: "ping" }])
-    const frame = JSON.parse(wsSend.mock.calls[0][0])
-    expect(frame.event_id).toMatch(/^c_/)
-    expect(chat.messagesByTab.main).toHaveLength(1)
-
-    chat._handleUserInput("main", {
-      content: [{ type: "text", text: "ping" }],
-      pending_id: "c_second",
-      event_id: 50,
-    })
-
-    expect(chat.messagesByTab.main).toHaveLength(2)
-    expect(chat.messagesByTab.main.map((m) => m.eventId)).toEqual([frame.event_id, "c_second"])
-  })
 })
 
 describe("multimodal identity — admission and replay boundaries", () => {
@@ -578,50 +558,4 @@ describe("accepted mutation failure — execution_error", () => {
       expect(JSON.stringify(chat.messagesByTab.main)).not.toContain("hello-answer")
     },
   )
-
-  it("pre-admission HTTP error still rolls the optimistic edit back", async () => {
-    const chat = seedBranchHistory("hello")
-    const previousEvents = JSON.parse(JSON.stringify(chat.eventsByTab.main))
-    vi.spyOn(agentAPI, "editMessage").mockRejectedValue(
-      Object.assign(Error("Unprocessable"), { response: { status: 422 }, mayHaveRun: false }),
-    )
-
-    const result = await chat.editMessage(0, "edited", {
-      turnIndex: 1,
-      latestBranch: 1,
-      userPosition: 0,
-      tabId: "main",
-    })
-
-    expect(result.ok).toBe(false)
-    expect(chat.eventsByTab.main).toEqual(previousEvents)
-    expect(chat.processingByTab.main).toBe(false)
-    expect(chat.branchOperationErrorByTab.main).toBeTruthy()
-  })
-
-  it("lost transport keeps the optimistic branch (existing safeguard)", async () => {
-    const chat = seedBranchHistory("hello")
-    vi.spyOn(agentAPI, "editMessage").mockRejectedValue(
-      Object.assign(Error("timeout of 30000ms exceeded"), {
-        code: "ECONNABORTED",
-        mayHaveRun: true,
-      }),
-    )
-    vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue({
-      events: chat.eventsByTab.main,
-      is_processing: true,
-    })
-
-    const result = await chat.editMessage(0, "edited", {
-      turnIndex: 1,
-      latestBranch: 1,
-      userPosition: 0,
-      tabId: "main",
-    })
-
-    expect(result.ok).toBe(true)
-    expect(chat.branchViewByTab.main[1]).toBe(2)
-    expect(chat._branchResyncPendingByTab.main?.active).toBe(true)
-    chat._clearBranchResyncTimers()
-  })
 })

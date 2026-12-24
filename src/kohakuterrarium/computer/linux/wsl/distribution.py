@@ -15,7 +15,7 @@ from kohakuterrarium.computer.linux.names import home_name
 from kohakuterrarium.computer.linux.wsl.command import WslError, run_inside, wsl
 from kohakuterrarium.computer.linux.wsl.entries import hide
 from kohakuterrarium.computer.places.protocol import Report
-from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.utils.fetching.once import SetUp
 from kohakuterrarium.utils.config_dir import config_path
 
 NAME = "KohakuTerrarium"

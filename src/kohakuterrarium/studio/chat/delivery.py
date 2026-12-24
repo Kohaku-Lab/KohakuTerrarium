@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any
 
+from kohakuterrarium.modules.chat_app.abilities import FILES
 from kohakuterrarium.modules.chat_app.base import (
     ChatApp,
     ChatProblem,
@@ -11,6 +12,8 @@ from kohakuterrarium.modules.chat_app.base import (
     NotNow,
     Outgoing,
 )
+from kohakuterrarium.stickers import shelf
+from kohakuterrarium.stickers.picture import file_to_send
 from kohakuterrarium.studio.chat.pieces import outgoing
 from kohakuterrarium.studio.chat.record import ChatRecord, Link, Place
 from kohakuterrarium.studio.chat.texts import NOT_ACCEPTED, language_of
@@ -108,11 +111,12 @@ class Delivery:
             place.sent, place.parts = seq, 0
             self._record.save()
             return
+        text, pictures = await self._stickers(entry)
         messages = outgoing(
             self._app,
-            entry["text"],
+            text,
             speaker=self._link.owner_name or "You" if entry["user"] else "",
-            files=entry.get("files"),
+            files=[*(entry.get("files") or ()), *pictures],
             quiet=entry.get("quiet", False),
             reply_to=entry.get("reply_to", ""),
             whole=self._record.path.parent / "long" / f"message-{seq}.md",
@@ -136,6 +140,26 @@ class Delivery:
             self._record.save()
         place.sent, place.parts = seq, 0
         self._record.save()
+
+    async def _stickers(self, entry: dict[str, Any]) -> tuple[str, list[str]]:
+        """The text and the pictures of its stickers.
+
+        An app without files gets the words of the user's, and nothing of a Gems'.
+        """
+        text = entry["text"]
+        if not (keys := entry.get("stickers")):
+            return text, []
+        known = (await asyncio.to_thread(shelf)).stickers
+        stickers = [known[key] for key in keys if key in known]
+        if FILES not in self._app.can:
+            words = [one.token(self._link.language) for one in stickers]
+            return "\n".join([text, *words] if entry["user"] else [text]).strip(), []
+        folder = self._record.path.parent / "stickers"
+        made = [
+            await asyncio.to_thread(file_to_send, sticker, folder)
+            for sticker in stickers
+        ]
+        return text, [str(path) for path in made]
 
     async def _react(self, reaction: dict[str, str]) -> None:
         try:

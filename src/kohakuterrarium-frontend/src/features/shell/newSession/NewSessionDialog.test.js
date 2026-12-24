@@ -110,29 +110,15 @@ describe("NewSessionDialog: creature", () => {
     w.unmount()
   })
 
-  it("stays where it is when the user picks to open nothing", async () => {
-    const w = mount(NewSessionDialog, {
-      props: { initialConfig: "/my/creature" },
-      attachTo: document.body,
-    })
-    await flushPromises()
-    await w.find('[data-test="new-open-none"]').trigger("click")
-    await submit(w).trigger("click")
-    await flushPromises()
-    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ attachMode: "none" }))
-    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: false }]])
-    w.unmount()
-  })
-
-  it("prefills configuration, name and chat opening without starting until submitted", async () => {
+  it("asks only for name, machine and folder of a given creature, and starts it when submitted", async () => {
     const w = mount(NewSessionDialog, {
       props: { initialConfig: "/my/creature", initialName: "alice", initialAttachMode: "chat" },
       attachTo: document.body,
     })
     await flushPromises()
     expect(createSession).not.toHaveBeenCalled()
-    expect(configInput(w).element.value).toBe("/my/creature")
-    expect(w.find('[data-test="new-open-chat"]').attributes("aria-checked")).toBe("true")
+    expect(configInput(w).exists()).toBe(false)
+    expect(w.find('[data-test="new-open-chat"]').exists()).toBe(false)
     await submit(w).trigger("click")
     await flushPromises()
     expect(createSession).toHaveBeenCalledWith(

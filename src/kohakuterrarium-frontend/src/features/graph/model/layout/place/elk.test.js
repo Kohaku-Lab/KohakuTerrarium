@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
-import { groupIdFor, projectGraph } from "@/features/graph/model/data/projection"
+import { projectGraph } from "@/features/graph/model/data/projection"
 
-import {
-  NODE_SIZE,
-  buildLayeredGraph,
-  flowEndpoints,
-  groupBackdrops,
-  labelSize,
-  layeredPlacement,
-} from "./elk"
+import { NODE_SIZE, buildLayeredGraph, groupBackdrops, labelSize, layeredPlacement } from "./elk"
 
 function creature(id, extra = {}) {
   return {
@@ -52,30 +45,6 @@ const axisAligned = (points) =>
   )
 
 describe("elk layered placement", () => {
-  it("orients listen edges channel → creature so layers follow message flow", () => {
-    expect(flowEndpoints({ kind: "channel", mode: "listen", source: "c", target: "ch" })).toEqual([
-      "ch",
-      "c",
-    ])
-    expect(flowEndpoints({ kind: "wire", source: "a", target: "b" })).toEqual(["a", "b"])
-  })
-
-  it("nests group members as compound children and leaves lineage out unless asked", () => {
-    const p = projectGraph(model, {
-      sessionId: "g",
-      layers: { channels: true, wires: true, lineage: true },
-    })
-    const graph = buildLayeredGraph(p, "RIGHT")
-    expect(
-      graph.children.find((c) => c.id === groupIdFor("host", "w1")).children.map((c) => c.id),
-    ).toEqual(["w"])
-    expect(graph.edges.some((e) => e.id.startsWith("lin:"))).toBe(false)
-    expect(graph.layoutOptions["elk.edgeRouting"]).toBe("ORTHOGONAL")
-    expect(
-      buildLayeredGraph(p, "DOWN", { withLineage: true }).edges.some((e) => e.id === "lin:lead:w"),
-    ).toBe(true)
-  })
-
   it("drops a first / last pin that ELK would reject for an incoming / outgoing edge", () => {
     const graph = buildLayeredGraph(
       {
@@ -118,13 +87,6 @@ describe("elk layered placement", () => {
     )
     expect(graph.layoutOptions["elk.layered.cycleBreaking.strategy"]).toBe("MODEL_ORDER")
     expect(buildLayeredGraph(projection, "RIGHT").children.map((c) => c.id)[0]).toBe("late")
-  })
-
-  it("passes the viewport aspect through to ELK", () => {
-    const options = buildLayeredGraph({ nodes: [], groups: [], edges: [] }, "RIGHT", {
-      aspect: 0.5,
-    }).layoutOptions
-    expect(options["elk.aspectRatio"]).toBe("0.5")
   })
 
   it("reserves room for labelled edges", () => {

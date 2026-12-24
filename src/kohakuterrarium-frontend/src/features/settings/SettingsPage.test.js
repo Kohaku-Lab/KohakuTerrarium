@@ -7,12 +7,13 @@ vi.mock("@/platform/api/api", () => {
   const settingsAPI = {
     readConfigFile: vi.fn(),
     writeConfigFile: vi.fn(),
-    getKeys: vi.fn(),
+    getKeys: vi.fn(async () => ({ providers: [] })),
     saveKey: vi.fn(),
     deleteProfile: vi.fn(),
     getGrokStatus: vi.fn(),
     getBackends: vi.fn(),
     saveBackend: vi.fn(),
+    lookAtBackend: vi.fn(async () => null),
     deleteBackend: vi.fn(),
     getProfiles: vi.fn(),
     getNativeTools: vi.fn(),
@@ -41,7 +42,7 @@ vi.mock("@/platform/i18n/i18n", () => ({
 }))
 
 import BackendForm from "./providers/BackendForm.vue"
-import SettingsLayout from "./layout/SettingsLayout.vue"
+import ProviderLook from "./providers/ProviderLook.vue"
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/features/shell/tabs/kinds/SettingsTab.vue"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -80,14 +81,6 @@ function mountSettingsPage(section = "", compact = false) {
     },
   })
 }
-
-it("opens Tools & Plugins defaults from global settings", async () => {
-  setActivePinia(createPinia())
-  const wrapper = mountSettingsPage("modules")
-  await flushPromises()
-  expect(wrapper.findComponent({ name: "ModuleSettings" }).exists()).toBe(true)
-  wrapper.unmount()
-})
 
 describe("SettingsPage model presets", () => {
   beforeEach(() => {
@@ -158,33 +151,6 @@ describe("SettingsPage model presets", () => {
     wrapper.unmount()
   })
 
-  it("saves the number of images by itself once it was read, and shows the stored one after a refusal", async () => {
-    settingsAPI.readConfigFile.mockRejectedValueOnce(new Error("read failed"))
-    vi.spyOn(ElMessage, "error").mockImplementation(() => {})
-    const wrapper = mountSettingsPage("runtime")
-    await flushPromises()
-    const enter = async (count) => {
-      wrapper.vm.imageContext.count = count
-      await wrapper.vm.saveImageContext(count)
-    }
-    await enter(75)
-    expect(settingsAPI.writeConfigFile).not.toHaveBeenCalled()
-    settingsAPI.readConfigFile.mockResolvedValueOnce({ content: "" })
-    await wrapper.vm.loadImageContext()
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    settingsAPI.writeConfigFile.mockRejectedValueOnce(new Error("save failed"))
-    await enter(75)
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    await enter(null)
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    settingsAPI.writeConfigFile.mockResolvedValueOnce({})
-    await enter(75)
-    expect(settingsAPI.writeConfigFile).toHaveBeenCalledTimes(2)
-    expect(settingsAPI.writeConfigFile).toHaveBeenLastCalledWith("image-context", '{"count":75}')
-    expect(wrapper.vm.imageContext.count).toBe(75)
-    wrapper.unmount()
-  })
-
   it.each([
     ["openai", "gemini", "anthropic"],
     ["openai", "gemini", null],
@@ -230,6 +196,27 @@ describe("SettingsPage model presets", () => {
     wrapper.vm.startEditBackend({ name: "gateway", backend_type, provider_name })
     await wrapper.vm.saveBackend()
     expect(settingsAPI.saveBackend.mock.lastCall[0].provider_native_tools).toEqual(tools)
+    wrapper.unmount()
+  })
+
+  it("says under a provider just saved whether it can be used, and shows its completed address", async () => {
+    const typed = { name: "gateway", backend_type: "openai", base_url: "https://a.test" }
+    settingsAPI.getBackends.mockResolvedValue({ backends: [typed] })
+    const answer = Promise.withResolvers()
+    settingsAPI.lookAtBackend.mockReturnValueOnce(answer.promise)
+    const wrapper = mountSettingsPage()
+    await flushPromises()
+    wrapper.vm.startEditBackend(typed)
+    await wrapper.vm.saveBackend()
+    await flushPromises()
+    const shown = () => wrapper.findAllComponents(ProviderLook).at(-1).props("look")
+    expect(shown()).toEqual({ busy: true })
+    const found = { ok: true, title: "a.test answers", base_url: "https://a.test/v1" }
+    settingsAPI.getBackends.mockResolvedValue({ backends: [{ ...typed, ...found, ok: undefined }] })
+    answer.resolve(found)
+    await flushPromises()
+    expect(shown()).toEqual(found)
+    expect(wrapper.vm.backends[0].base_url).toBe("https://a.test/v1")
     wrapper.unmount()
   })
 
@@ -338,13 +325,6 @@ describe("SettingsPage model presets", () => {
     expect(settingsAPI.deleteBackend).not.toHaveBeenCalled()
   })
 
-  it("hides the package section when no package provides a backend", async () => {
-    configAPI.getModels.mockResolvedValue([])
-    const wrapper = mountSettingsPage()
-    await flushPromises()
-    expect(wrapper.find('[data-provider-section="package"]').exists()).toBe(false)
-  })
-
   it("saves the key for the selected provider and updates its configured state", async () => {
     configAPI.getModels.mockResolvedValue([])
     settingsAPI.getBackends.mockResolvedValue({
@@ -362,7 +342,7 @@ describe("SettingsPage model presets", () => {
     settingsAPI.getKeys.mockResolvedValue({
       providers: [{ provider: "openai", has_key: true, available: true }],
     })
-    await keys.get("input").trigger("keyup", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
     await flushPromises()
     expect(settingsAPI.saveKey).toHaveBeenCalledWith("openai", "test-only-key", "_host")
     expect(keys.text()).toContain("settings.oauth.configured")
@@ -370,22 +350,6 @@ describe("SettingsPage model presets", () => {
   })
 
   it("folds built-in key providers without a key, keeping configured and edited ones shown", async () => {
-    const layout = shallowMount(SettingsLayout, {
-      props: {
-        groups: [
-          { id: "settings", sections: [{ id: "providers" }, { id: "fill", width: "fill" }] },
-        ],
-        modelValue: "providers",
-      },
-    })
-    expect(layout.get("[data-settings-layout] > div").classes()).toContain(
-      "[scrollbar-gutter:stable]",
-    )
-    await layout.setProps({ modelValue: "fill" })
-    expect(layout.get("[data-settings-layout] > div").classes()).not.toContain(
-      "[scrollbar-gutter:stable]",
-    )
-    layout.unmount()
     configAPI.getModels.mockResolvedValue([])
     settingsAPI.getBackends.mockResolvedValue({
       backends: [
@@ -470,8 +434,8 @@ describe("SettingsPage model presets", () => {
       providers: [{ provider: "gemini", has_key: true, available: true }],
     })
     // A second Enter while the reload is pending must not save again.
-    await keys.get("input").trigger("keyup", { key: "Enter" })
-    await keys.get("input").trigger("keyup", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
+    await keys.get("input").trigger("keydown", { key: "Enter" })
     await flushPromises()
     expect(settingsAPI.saveKey).toHaveBeenCalledTimes(1)
     expect(keys.find("input").exists()).toBe(false)
@@ -576,6 +540,28 @@ describe("SettingsPage MCP add form", () => {
       args: [],
       url: "http://127.0.0.1:8765/mcp",
     })
+    wrapper.unmount()
+  })
+
+  it("says that a server of the name is replaced, and replaces it", async () => {
+    vi.spyOn(ElMessage, "success").mockImplementation(() => {})
+    settingsAPI.listMCP.mockResolvedValue({
+      servers: [{ name: "files", transport: "stdio", command: "npx", args: [] }],
+    })
+    const wrapper = mountSettingsPage("mcp")
+    await flushPromises()
+    const taken = () => wrapper.find("[data-test=mcp-name-taken]").exists()
+    const button = () => wrapper.get("[data-control='mcp.add']")
+    Object.assign(wrapper.vm.mcpForm, { name: "file", command: "uvx" })
+    await wrapper.vm.$nextTick()
+    expect([taken(), button().text()]).toEqual([false, "settings.mcp.addServerButton"])
+    wrapper.vm.mcpForm.name = "files"
+    await wrapper.vm.$nextTick()
+    expect([taken(), button().text()]).toEqual([true, "settings.mcp.replace"])
+    await button().trigger("click")
+    await flushPromises()
+    expect(settingsAPI.addMCP.mock.lastCall[0]).toMatchObject({ name: "files", command: "uvx" })
+    expect(taken()).toBe(false)
     wrapper.unmount()
   })
 

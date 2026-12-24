@@ -28,7 +28,7 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.utils.fetching.once import SetUp
 from kohakuterrarium.computer.shared.reader_package import (
     ReaderPackage,
     runtime_for_here,
@@ -92,7 +92,7 @@ class DirectPlace:
         if missing:
             packages = " ".join(dict.fromkeys(PROGRAMS[name] for name in missing))
             detail = (
-                f"programs are missing: {', '.join(missing)}. On Debian and Ubuntu: "
+                f"{', '.join(missing)}. Debian, Ubuntu: "
                 f"sudo apt-get install -y {packages}"
             )
             return PlaceState(NOT_HERE, "programs_missing", detail)

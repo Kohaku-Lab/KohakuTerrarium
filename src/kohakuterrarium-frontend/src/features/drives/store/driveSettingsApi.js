@@ -4,7 +4,7 @@
  *
  * The Settings surface is a Studio control-plane concern (design §12.2):
  * whether the Drive runtime is enabled, which installed registrations are
- * enabled + their options, scheduler/retry/retention tuning. It is
+ * enabled + their options, scheduler/retry tuning. It is
  * deliberately separate from the live Drives record panel (drivesApi.js).
  *
  * Every endpoint takes an optional target node. Absent / "_host" means the
@@ -46,15 +46,6 @@ export const driveSettingsAPI = {
   /** The *running* Drive runtime snapshot on the target node (saved != running). */
   async runtimeStatus(node = "_host") {
     const { data } = await api.get(`${PREFIX}/runtime-status`, nodeParams(node))
-    return data
-  },
-
-  /**
-   * Validate a candidate settings mapping without persisting. Resolves to
-   * ``{ok: true}`` or rejects with the typed validation error (HTTP 400).
-   */
-  async validate(settings, node = "_host") {
-    const { data } = await api.post(`${PREFIX}/validate`, { settings }, nodeParams(node))
     return data
   },
 

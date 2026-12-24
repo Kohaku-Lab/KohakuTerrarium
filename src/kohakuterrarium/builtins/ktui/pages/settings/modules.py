@@ -15,7 +15,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.options import (
     plain,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import reason_of, say
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -122,10 +122,13 @@ class Modules:
     async def toggle(self, entry: "Entry", what: str) -> None:
         shell, cid = self.shell, entry.creature.creature_id
         kind, _, name = what.partition(":")
+        shown = self._find(cid, what)
+        wanted = None if shown is None else not shown.get("enabled")
         try:
-            result = await module_service(shell).toggle_module(cid, kind, name) or {}
+            service = module_service(shell)
+            result = await service.toggle_module(cid, kind, name, wanted) or {}
         except Exception as exc:
-            shell.app.notify(f"{name}: {one_line(str(exc), 120)}", "error")
+            shell.app.notify(f"{name}: {one_line(reason_of(exc), 300)}", "error")
         else:
             state = "on" if result.get("enabled") else "off"
             said = say(

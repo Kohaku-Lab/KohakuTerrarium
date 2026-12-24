@@ -4,8 +4,8 @@ use tauri::menu::{
     Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, HELP_SUBMENU_ID, WINDOW_SUBMENU_ID,
 };
 use tauri::{AppHandle, Manager, Wry};
-use tauri_plugin_opener::OpenerExt;
 
+use crate::os::image;
 use crate::window;
 
 /// Page event carrying the chosen menu action in `detail.action`.
@@ -135,7 +135,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
 pub fn on_event(app: &AppHandle, event: &MenuEvent) {
     let id = event.id().as_ref();
     if id == format!("{ID_PREFIX}docs") {
-        let _ = app.opener().open_url(DOCS_URL, None::<&str>);
+        image::open(app, DOCS_URL);
         return;
     }
     let Some(action) = action_of(id) else {

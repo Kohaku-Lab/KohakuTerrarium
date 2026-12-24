@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-2">
+  <div class="flex items-center gap-2 empty:hidden">
     <SitePicker :model-value="modelValue" :label="t('settings.providers.targetNode')" @update:model-value="$emit('update:modelValue', $event)" />
     <span v-if="modelValue && modelValue !== '_host'" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("settings.providers.targetNodeHint") }}</span>
   </div>

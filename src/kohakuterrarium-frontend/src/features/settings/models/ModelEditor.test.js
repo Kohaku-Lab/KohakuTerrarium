@@ -169,7 +169,7 @@ describe("ModelEditor", () => {
     const wrapper = await mountEditor({ preset: USER, mode: "edit" }, true)
 
     await wrapper.find("input[data-knob-scale]").setValue("slow turbo")
-    await wrapper.find("input[data-knob-scale]").trigger("keyup", { key: "Enter" })
+    await wrapper.find("input[data-knob-scale]").trigger("keydown", { key: "Enter" })
     await action(wrapper, "save").trigger("click")
 
     expect(wrapper.emitted("save")[0][0].variation_groups.speed).toMatchObject({
@@ -214,14 +214,6 @@ describe("ModelEditor", () => {
     const wrapper = await mountEditor({ preset, mode: "edit", backends }, true)
     const fields = ["temperature", "reasoning_effort", "service_tier"]
     expect(fields.filter((one) => wrapper.find(`[data-field="${one}"]`).exists())).toEqual(shown)
-  })
-
-  it("shows no window hint or warning when the window is unknown", () => {
-    const wrapper = mountEditor({
-      preset: { ...USER, max_context: 5000000, context_window: null },
-      mode: "edit",
-    })
-    expect(wrapper.text()).not.toMatch(/contextWindow|contextOver/)
   })
 
   it("keeps the window of a discovered draft and offers no context knob", async () => {

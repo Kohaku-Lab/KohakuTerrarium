@@ -18,10 +18,13 @@ from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words
 from kohakuterrarium.session.store.owners import owners_of
+from kohakuterrarium.session.store.records.questions import open_questions_in
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
+from kohakuterrarium.studio.persistence.kin import Relations
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 
 
 def _max_mtime_with_wal(path: Path, *, fallback: float | None = None) -> float:
@@ -62,7 +65,24 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 11 finds words by their beginning, and Chinese, Japanese and Korean
 # ones inside a sentence.
 # Version 12 has the latest exchange of sessions that ran on another machine.
-SCHEMA_VERSION = 12
+# Version 13 has what was said first as the preview.
+# Version 14 has who is in the session now.
+# Version 15 has only words of the user as what was said first and last.
+# Version 16 has the vectors of the present history index.
+# Version 17 has the sessions that one records.
+SCHEMA_VERSION = 17
+
+
+def _present(meta: dict[str, Any]) -> list[str]:
+    """The names of who is in the session now; ``agents`` also has who left it."""
+    graph = meta.get(MANIFEST_KEY)
+    there = graph.get("creatures") if isinstance(graph, dict) else None
+    names = [
+        str(one.get("display_name") or one.get("name") or "")
+        for one in there or ()
+        if isinstance(one, dict)
+    ]
+    return names or list(meta.get("agents") or [])
 
 
 def starter_name(meta: dict[str, Any]) -> str:
@@ -91,6 +111,7 @@ class SessionIndexEntry:
     file_mtime: float
     file_size: int
 
+    # What was said first.
     preview: str
     config_path: str
     agents: list[str]
@@ -117,6 +138,7 @@ class SessionIndexEntry:
     # The sessions this one names as its team, each with its machine.
     team: dict[str, str] = field(default_factory=dict)
     migrated_from_version: int | None = None
+    creatures: list[str] = field(default_factory=list)
     title: str = ""
     summary: str = ""
     summary_source: str = ""
@@ -134,10 +156,15 @@ class SessionIndexEntry:
     started_by: str = ""
     # Name and mark of the older file this one was converted from.
     converted_from: dict = field(default_factory=dict)
+    # What it asks the user, each with its creature; an older row has none.
+    questions: list[dict] = field(default_factory=list)
     # The machines that have a copy, the one that continues it first; an older row has none.
     workers: list[str] = field(default_factory=list)
     # How the file is damaged (``session.repair.damage``); empty for a readable one.
     damage: str = ""
+
+    # The sessions it records, by ``Relations.to_dict``; of a damaged file only its name.
+    kin: dict[str, list[str]] = field(default_factory=dict)
 
     _search_rowid: int = 0
 
@@ -217,6 +244,7 @@ class SessionIndexEntry:
             migrated_from_version=(
                 (migration or {}).get("source_version") if migration else None
             ),
+            creatures=_present(meta),
             title=str(meta.get("name") or ""),
             summary=summary["text"],
             summary_source=summary["source"],
@@ -230,7 +258,9 @@ class SessionIndexEntry:
             owners=owners_of(meta),
             started_by=starter_name(meta),
             converted_from=_older_files_of(meta),
+            questions=open_questions_in(meta),
             workers=workers_of(meta),
+            kin=Relations.of(path, meta).to_dict(),
         )
 
     @classmethod
@@ -262,8 +292,9 @@ class SessionIndexEntry:
 
     @property
     def shown(self) -> str:
-        """What a list calls the session: its title, else what it is about; "" when new."""
-        said = (self.title, self.summary, self.last_user, self.preview)
+        """What a list calls the session: its title, else what it is about, else what was
+        said first in it; "" when new."""
+        said = (self.title, self.summary, self.preview)
         return next((text for text in said if text.strip()), "")
 
     @classmethod
@@ -304,6 +335,7 @@ class SessionIndexEntry:
             "merged_into",
             "team",
             "migrated_from_version",
+            "creatures",
             "title",
             "summary",
             "summary_source",
@@ -317,8 +349,10 @@ class SessionIndexEntry:
             "owners",
             "started_by",
             "converted_from",
+            "questions",
             "workers",
             "damage",
+            "kin",
             "_search_rowid",
         ):
             if f in d:
@@ -357,6 +391,7 @@ class SessionIndexEntry:
         d.pop("converted_from", None)
         d.pop("team", None)
         d.pop("workers", None)
+        d.pop("kin", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

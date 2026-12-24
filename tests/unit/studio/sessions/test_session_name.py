@@ -49,7 +49,18 @@ async def test_names_persist_on_create_and_rename_and_drive_resume(
         await lifecycle.rename_creature(
             service, unnamed.creatures[0]["creature_id"], "renamed-probe"
         )
-        assert stores[unnamed.session_id].meta.get("name") == "renamed-probe"
+        # One without a name is shown under that of its creature, and stays without.
+        shown = lifecycle.get_session(service, unnamed.session_id)
+        assert shown.name == "renamed-probe"
+        assert stores[unnamed.session_id].meta.get("name") is None
+        scout = named.creatures[0]["creature_id"]
+        await lifecycle.rename_creature(service, scout, "ranger")
+        assert stores[named.session_id].meta.get("name") == "ranger"
+        # A session with a name of its own and the creature alone in it are apart.
+        await lifecycle.rename_session(service, named.session_id, "Night watch")
+        assert engine.get_creature(scout).name == "ranger"
+        await lifecycle.rename_creature(service, scout, "owl")
+        assert stores[named.session_id].meta.get("name") == "Night watch"
         member = team.creatures[0]["creature_id"]
         await lifecycle.rename_creature(service, member, "gamma-2")
         assert stores[team.session_id].meta.get("name") == "Pair night run"
@@ -89,7 +100,7 @@ async def test_a_renamed_creature_resumes_with_its_whole_history(
     engine = Terrarium(session_dir=str(tmp_path / "sessions"))
     try:
         resumed = await resume_session(LocalTerrariumService(engine), path)
-        assert resumed.creatures[0]["name"] == "gamma"
+        assert resumed.name == resumed.creatures[0]["name"] == "gamma"
         assert _dialogue(engine, cid) == ["before the rename", "after the rename"]
         assert engine._session_stores[resumed.session_id].load_meta()["agents"] == [key]
     finally:

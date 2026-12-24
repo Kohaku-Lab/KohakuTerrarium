@@ -174,15 +174,16 @@ class _Unreadable:
 @pytest.mark.parametrize(
     "state, configured, chosen",
     [
-        ({"embedding_config": {"provider": "x"}}, True, "x"),
-        ({}, True, "y"),
+        ({"embedding_config": {"provider": "x"}}, True, "y"),
+        ({"embedding_config": {"provider": "x"}}, False, "x"),
         (_Unreadable(), True, "y"),
         ({}, False, "auto"),
     ],
-    ids=["made-with", "config", "unreadable", "nothing"],
+    ids=["config", "made-with", "unreadable", "nothing"],
 )
-def test_what_the_vectors_were_made_with_comes_first(state, configured, chosen):
+def test_the_config_of_the_creature_comes_first(state, configured, chosen):
     history = {"embedding": {"provider": "y"}}
     config = SimpleNamespace(history=history) if configured else None
-    found = session_embedding(SimpleNamespace(state=state), config)
+    store = SimpleNamespace(state=state, path="no-such-session.kohakutr")
+    found = session_embedding(store, config)
     assert found == {"provider": chosen}

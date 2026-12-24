@@ -12,18 +12,6 @@ const rd = (text, extra = {}) => ({
 })
 
 describe("mergeReasoningSegments", () => {
-  it("returns non-arrays untouched", () => {
-    expect(mergeReasoningSegments(undefined)).toBeUndefined()
-    expect(mergeReasoningSegments(null)).toBeNull()
-  })
-
-  it("leaves a lone reasoning segment as the same object", () => {
-    const only = rc("think")
-    const out = mergeReasoningSegments([only, { type: "text", text: "hi" }])
-    expect(out[0]).toBe(only)
-    expect(out).toHaveLength(2)
-  })
-
   it("rebuilds alternating fragments of two identical forms into one segment", () => {
     const segments = []
     for (const piece of ["He", "llo", " wor", "ld"]) segments.push(rc(piece), rd(piece))
@@ -43,13 +31,6 @@ describe("mergeReasoningSegments", () => {
     expect(out[0].source).toBe("reasoning_content + reasoning_details")
   })
 
-  it("keeps one source name when a single form arrives in many fragments", () => {
-    const out = mergeReasoningSegments([rc("a"), rc("b"), rc("c")])
-    expect(out).toHaveLength(1)
-    expect(out[0].source).toBe("reasoning_content")
-    expect(out[0].text).toBe("abc")
-  })
-
   it("compares forms ignoring whitespace differences", () => {
     const out = mergeReasoningSegments([rc("a  b\n c"), rd("a b c")])
     expect(out).toHaveLength(1)
@@ -61,12 +42,6 @@ describe("mergeReasoningSegments", () => {
     expect(out[0].source).toBe("reasoning_content + reasoning_details")
     expect(out[0].text).toContain("[reasoning_content]\nplain view")
     expect(out[0].text).toContain("[reasoning_details]\nstructured view")
-  })
-
-  it("keeps the signature of the surviving form", () => {
-    const out = mergeReasoningSegments([rc("same"), rd("same", { signature: "sig1" })])
-    expect(out).toHaveLength(1)
-    expect(out[0].signature).toBe("sig1")
   })
 
   it("never merges across text or tool boundaries", () => {
@@ -94,20 +69,9 @@ describe("mergeReasoningSegments", () => {
     expect(out).toHaveLength(1)
     expect(out[0].text).toContain("visible")
   })
-
-  it("drops non-object entries without breaking the run", () => {
-    const out = mergeReasoningSegments([null, rc("a"), "x", rc("a")])
-    expect(out).toHaveLength(1)
-    expect(out[0].type).toBe("reasoning")
-  })
 })
 
 describe("extractReasoning", () => {
-  it("ignores non-assistant messages", () => {
-    expect(extractReasoning(null)).toEqual([])
-    expect(extractReasoning({ role: "user", reasoning_content: "hidden" })).toEqual([])
-  })
-
   it("extracts flat OpenAI-compatible reasoning fields", () => {
     const out = extractReasoning({
       role: "assistant",

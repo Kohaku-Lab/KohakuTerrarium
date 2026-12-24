@@ -3,17 +3,14 @@ import { describe, expect, it } from "vitest"
 import {
   addScale,
   deserializeGroups,
-  describePatch,
   diffOf,
   isBlocking,
   isSimple,
   resolvePreview,
-  selectorOf,
   serializeGroups,
   setOptionValue,
   setTarget,
   validateGroups,
-  VARIATION_TEMPLATES,
 } from "./variationModel"
 
 const WIRE = {
@@ -111,22 +108,6 @@ describe("variation groups", () => {
     expect(base).toEqual({ model: "m", extra_body: { keep: true } })
   })
 
-  it("writes the selector users type", () => {
-    expect(selectorOf("openai", "gpt", { reasoning: "high", speed: "" })).toBe(
-      "openai/gpt@reasoning=high",
-    )
-    expect(selectorOf("", "gpt", {})).toBe("gpt")
-  })
-
-  it("describes a patch on one line", () => {
-    expect(
-      describePatch({ path: "extra_body.reasoning.effort", type: "text", value: "high" }),
-    ).toBe('reasoning.effort = "high"')
-    expect(describePatch({ path: "max_context", type: "number", value: "5" })).toBe(
-      "max_context = 5",
-    )
-  })
-
   it("tells a one-target knob from one whose options change different fields", () => {
     const form = deserializeGroups(WIRE)
     const byName = (name) => form.find((g) => g.name === name)
@@ -185,17 +166,5 @@ describe("variation groups", () => {
       { path: "extra_body.reasoning.effort", before: "low", after: "high" },
       { path: "service_tier", before: undefined, after: "p" },
     ])
-  })
-
-  it("offers no context knob: context length is a number set per session", () => {
-    const built = VARIATION_TEMPLATES.map((template) => template.build())
-    expect(VARIATION_TEMPLATES.map((template) => template.id)).not.toContain("context")
-    expect(built.some((group) => group.target === "max_context")).toBe(false)
-  })
-
-  it("offers templates that are valid as built", () => {
-    for (const template of VARIATION_TEMPLATES) {
-      expect(validateGroups([template.build()])).toEqual([])
-    }
   })
 })

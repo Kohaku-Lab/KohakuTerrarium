@@ -6,7 +6,8 @@ stopped creatures are stopped again, the ones cut off mid-turn are told to
 keep working, what was typed and waited for a turn is given to its creature, and
 any whose tool or sub-agent jobs the restart killed are told which. Drive
 work recovers through the Drive runtime's own reconcile on creature start. A
-row that fails keeps its error for the Lab to show with a Retry.
+row that fails keeps its error for the Lab to show with a Retry, also one whose
+folder is not there.
 """
 
 import asyncio
@@ -27,7 +28,11 @@ from kohakuterrarium.session.resume.target import (
 )
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.persistence.resume import resume_session
-from kohakuterrarium.studio.sessions.live.registry import live_sessions, path_key
+from kohakuterrarium.studio.sessions.live.registry import (
+    hosted_by_another_server,
+    live_sessions,
+    path_key,
+)
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
@@ -36,6 +41,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
 )
 from kohakuterrarium.studio.sessions.live.unfinished import remove_unfinished
 from kohakuterrarium.studio.sessions.registry import release_stale_store
+from kohakuterrarium.utils.file.computer import file_gone
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -49,6 +55,30 @@ RefusalFor = Callable[[str, Path], str]
 async def _target_of(path: str) -> Path:
     """The file a row resumes: the row's file, or the session a merge moved it into."""
     return Path(await asyncio.to_thread(resolve_resume_path, path))
+
+
+def folder_is_away(path: str | Path) -> bool:
+    """Whether the folder of a session is missing, or empty as one with nothing mounted.
+
+    A session that is not in it was not deleted alone (requires blocking).
+    """
+    try:
+        found = os.listdir(Path(path).parent)
+    except OSError:
+        return True
+    # What KT itself makes there when it starts.
+    return all(name.startswith(".kt-") for name in found)
+
+
+async def _without_file(row: dict) -> dict:
+    """What becomes of a row whose file is not there: it goes, unless a drive is away."""
+    path = row["path"]
+    if not await asyncio.to_thread(folder_is_away, path):
+        live_sessions().remove(path)
+        return {"path": path, "status": "missing"}
+    why = str(file_gone(path))
+    live_sessions().update(path, failed=why, claimed_by=run_state.BOOT_ID)
+    return {"path": path, "status": "failed", "error": why, "away": True}
 
 
 async def restore_row(
@@ -71,14 +101,12 @@ async def restore_row(
         try:
             target = await _target_of(path)
         except FileNotFoundError:
-            registry.remove(path)
-            return {"path": path, "status": "missing"}
+            return await _without_file(row)
         except Exception as exc:  # noqa: BLE001
             registry.update(path, failed=str(exc), claimed_by=run_state.BOOT_ID)
             return {"path": path, "status": "failed", "error": str(exc)}
     if not target.is_file():
-        registry.remove(path)
-        return {"path": path, "status": "missing"}
+        return await _without_file(row)
     boot = run_state.BOOT_ID
     registry.update(path, claimed_by=boot, coming=boot, starting=None, failed=None)
     try:
@@ -124,12 +152,6 @@ async def restore_row(
         "session_id": session.session_id,
         **applied,
     }
-
-
-def hosted_by_another_server(row: dict) -> bool:
-    """Whether ``row`` belongs to a different server sharing this config dir."""
-    server = row.get("server")
-    return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
 
 
 def _held_elsewhere(path: str) -> bool:
@@ -240,6 +262,9 @@ async def restore_live_sessions(
     ]
     left, outcomes = await asyncio.to_thread(drop_merged, left)
     for row in left:
+        if await asyncio.to_thread(folder_is_away, row["path"]):
+            outcomes.append(await _without_file(row))
+            continue
         if _held_elsewhere(row["path"]):
             continue
         if await _cleared_up(row):
@@ -248,8 +273,7 @@ async def restore_live_sessions(
         try:
             target = await _target_of(row["path"])
         except FileNotFoundError:
-            registry.remove(row["path"])
-            outcomes.append({"path": row["path"], "status": "missing"})
+            outcomes.append(await _without_file(row))
             continue
         except Exception as exc:  # noqa: BLE001
             registry.update(row["path"], failed=str(exc), claimed_by=run_state.BOOT_ID)

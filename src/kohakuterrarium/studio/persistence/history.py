@@ -16,7 +16,9 @@ from kohakuterrarium.errors import NotFoundError, SessionError, SessionNotFoundE
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.records import history_page
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.member_names import member_names
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
+from kohakuterrarium.studio.persistence.session_index.first_said import first_said_in
 from kohakuterrarium.studio.persistence.store import (
     session_history_payload,
     session_targets,
@@ -29,12 +31,16 @@ def history_index_from_store(store: SessionStore, session_name: str) -> dict[str
     try:
         meta = store.load_meta()
         targets = session_targets(store, meta)
+        summary = saved_summary(meta)["text"]
+        named = bool(meta.get("name") or summary)
         return {
             "session_name": session_name,
             "meta": meta,
-            "summary": saved_summary(meta)["text"],
+            "summary": summary,
+            "preview": "" if named else first_said_in(store, meta),
             "targets": targets,
             "viewer_agents": viewer_agent_names(meta, store),
+            "names": member_names(store, meta),
         }
     except Exception as e:
         raise SessionError(f"History index load failed: {e}") from e
@@ -51,7 +57,7 @@ def history_index_payload(path: Path) -> dict[str, Any]:
         raise SessionNotFoundError(f"Session not found: {path}")
     store: SessionStore | None = None
     try:
-        store = SessionStore(path)
+        store = SessionStore.open_to_read(path)
         return history_index_from_store(store, normalize_session_stem(path))
     except SessionError:
         raise
@@ -101,7 +107,7 @@ def history_payload(
         raise SessionNotFoundError(f"Session not found: {path}")
     store: SessionStore | None = None
     try:
-        store = SessionStore(path)
+        store = SessionStore.open_to_read(path)
         return history_from_store(
             store, normalize_session_stem(path), target, live_job_ids
         )

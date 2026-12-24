@@ -31,7 +31,7 @@ of the sandbox plugin, see
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
 | [`computer`](#computer) | 0 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
-| `goal` | 50 | `contribute_user_commands`, `get_prompt_content` | `/goal`: a piece of work the creature keeps at over many turns. See [Goal](../guides/goal.md). |
+| `goal` | 50 | `contribute_user_commands`, `get_prompt_content` | `/goal`: a piece of work the creature keeps at over many turns. See [Drives and /goal](../guides/goal.md). |
 | `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gems](../guides/gems.md). The KT server switches it on for a Gems; in any other creature it adds nothing. |
 
 Lower priority runs earlier on `pre_*` hooks. The order above is the
@@ -75,9 +75,7 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 | `fs_read` | enum | `default` / `deny` / `workspace` / `broad` | from profile | File-read scope override. |
 | `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | from profile | File-write scope override. |
 | `network` | enum | `default` / `deny` / `allow` | from profile | Network access override. |
-| `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | from profile | Subprocess capability level. |
-| `env` | enum | `default` / `filtered` / `inherit` | from profile | Recorded only: commands get every environment variable. |
-| `tmp` | enum | `default` / `private` / `shared` | from profile | Recorded only: commands use the system's temporary directory. |
+| `syscall` | enum | `default` / `pure` / `fs` / `shell` | from profile | Which commands run: `pure` = none, `fs` = none while `fs_write=deny`, `shell` = every one. |
 | `fs_deny` | list[str] | paths | `[]` | Paths denied in addition to the built-in list (env-var expansion supported). |
 | `network_allowlist` | list[str] | hostnames | `[]` | Allowed hosts when `network=allow`. Empty list = allow all when network is allowed. |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | Kernel write confinement for subprocesses (macOS `sandbox-exec`, Linux Landlock). `auto` = confine where the OS supports it, `require` = refuse to spawn where it does not, `off` = policy checks only. |
@@ -88,13 +86,13 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 
 ### Profile presets
 
-| Profile     | fs_read | fs_write   | network | syscall | env      |
-|-------------|---------|------------|---------|---------|----------|
-| `PURE`      | deny    | deny       | deny    | pure    | filtered |
-| `READ_ONLY` | broad   | deny       | deny    | fs      | filtered |
-| `WORKSPACE` | broad   | workspace  | allow   | fs      | filtered |
-| `NETWORK`   | deny    | deny       | allow   | pure    | filtered |
-| `SHELL`     | broad   | workspace  | allow   | shell   | filtered |
+| Profile     | fs_read | fs_write   | network | syscall |
+|-------------|---------|------------|---------|---------|
+| `PURE`      | deny    | deny       | deny    | pure    |
+| `READ_ONLY` | broad   | deny       | deny    | fs      |
+| `WORKSPACE` | broad   | workspace  | allow   | fs      |
+| `NETWORK`   | deny    | deny       | allow   | pure    |
+| `SHELL`     | broad   | workspace  | allow   | shell   |
 
 ### Behaviour
 
@@ -124,7 +122,7 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   | `image_gen` | `chatgpt.com`, or the host of the Codex backend's own `base_url` |
   | `grok_image_gen`, `video_gen` | `api.x.ai` (results are downloaded from xAI's own hosts) |
 
-  `web_fetch` judges every redirect as well, and its browser (`crawl4ai`)
+  `web_fetch` judges every redirect as well, and its browser
   runs behind a filtering proxy, so scripts and embedded files follow the
   policy too. DuckDuckGo search asks further engines only when their hosts
   are listed.
@@ -225,8 +223,8 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
     Launchers and control sockets are not refused on Linux: a command can
     still reach `systemd-run --user`, Docker or tmux through their sockets.
   Reads and network are not confined by the kernel, so secrets stay
-  readable. The `env` option is recorded but does not strip variables,
-  so API keys in the server's environment reach every command. The
+  readable. A command gets every environment variable of the server, API
+  keys included, and the temporary directory of the system. The
   confinement targets accidental damage (a misdirected `rmtree`, a stray
   `open`); it is not a boundary against a program that deliberately
   escapes, for example by submitting a launchd or systemd job or logging in
@@ -338,7 +336,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 
 - **Same call**: the tool name plus the arguments, compared as canonical JSON
   (key order does not matter). The call-control arguments `run_in_background`
-  and `allow_concurrent` are ignored.
+  and the older `allow_concurrent` are ignored.
 - **Failure**: the tool result has an error or a non-zero exit code. A
   failure counts toward the streak only when its error and output are the
   same as the previous failure of that call; a different failure starts the
@@ -371,8 +369,8 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
   requests never ends the turn. Any successful call and every new turn set all
   counts to 0; a call that ran and failed does not.
 - **End of the turn**: at `repeat_refusals` the model is not asked again. The
-  user reads `Stopped: the same call was refused 10 times (bash)`, `agent.run()`
-  returns a result with `status == "stopped"`, and the agent waits for the next
+  user reads `Stopped: the same call was refused 10 times (bash): ` and what refused it,
+  `agent.run()` returns a result with `status == "stopped"`, and the agent waits for the next
   input. The model reads the refused results together with that input. A
   sub-agent ends its run, and its parent reads the reason. `/persistent` pauses
   until the user's next message.
@@ -431,7 +429,7 @@ the creature that received the command, and it is saved with the session.
 - **Interrupt**: interrupting the agent pauses the mode, and so does a turn that a
   plugin ended (see [`repeat_guard`](#repeat_guard)). Pending wakes are
   kept and nothing fires until the user's next message, which resumes it. This
-  is the same rule a [goal](../guides/goal.md) follows.
+  is the same rule a [Drive](../guides/goal.md) follows.
 - **Resume**: on a resumed session the mode comes back as it was. A wake that
   became due while the session was closed fires once the agent is running, and
   its message says by how much it is overdue.
@@ -494,7 +492,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`, `show_card`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 
@@ -504,13 +502,16 @@ New installs turn it on for sessions a person watches; see
 configured `surface` and waits for the reply. Its payload names the `tool`,
 the sub-agent that asks (`subagent`, empty for the creature itself),
 the folder it runs in (`cwd`) and every argument: as text in `detail`, and
-as `args`, a list of `{name, value}`. Invisible and control characters are
+as `args`, a list of `{name, value}`; a list of objects, such as the `edits` of
+`multi_edit`, has `items` too, the same list for each of them. Invisible and control characters are
 written as escapes. A value over 64 KB is cut: its entry then has
 `truncated: true` and `size`, the bytes of the whole value, `detail` says so
 at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
 ("Always allow"), `deny` and `never_ask` ("Allow everything, never ask again"). `allow_session`
 stops asking about that tool in this session: for every creature and
-sub-agent of it, after a resume too. `never_ask` ends all questions, in
+sub-agent of it, after a resume too, and lets through what they ask about it already.
+The payload's `always` says what it covers: the tool, or the pattern in the tool's
+`allowed_as`, as `browser_*` for each browser tool. `never_ask` ends all questions, in
 [the whole KT](../guides/asking-before-changes.md). Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)
 raises `PluginBlockError`, so the agent sees the rejection as a tool failure.
@@ -565,7 +566,7 @@ and `src/kohakuterrarium/builtins/tools/canvas/tool.py`.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `allowed_hosts` | str / list[str] | `common` | Hosts a page may load scripts, styles, fonts and images from: preset names (`common`, `fonts`, `tailwind`) and bare host names. `[]` = no network. `connect-src` is always `'none'`. |
+| `allowed_hosts` | str / list[str] | `common` | Hosts a page may load scripts, styles, fonts and images from: preset names (`common`, `fonts`, `tailwind`) and bare host names. `[]` = none. Data is requested only from hosts that the user allows above a page. |
 | `default_surface` | `canvas` / `chat` | `canvas` | Where a new page opens. |
 | `max_document_kb` | int | 256 | Largest page, document or code. |
 
@@ -586,7 +587,7 @@ and compaction behaviour.
 Inline UI: the model writes `kt.ui` components (tables, charts, diagrams,
 stats, tabs, inputs, buttons) as `<ui>` blocks inside its normal replies.
 Implementation: `src/kohakuterrarium/builtins/plugins/ui_declarative/` and
-`src/kohakuterrarium/builtins/kt_ui/markup.py`.
+`src/kohakuterrarium/builtins/kt_ui/markup/`.
 
 ### Behaviour
 
@@ -599,9 +600,11 @@ Implementation: `src/kohakuterrarium/builtins/plugins/ui_declarative/` and
   `info("ui:<name>")` returns their props and an example. When the model
   cannot call `info`, every component is written out. Headless creatures
   never get the part.
-- A block that fails to convert or validate is drawn as an error box; the
-  next model request carries one note naming the block and its errors, with
-  the props (and an example) of each component the errors name.
+- Blocks are read forgivingly, and a mistake costs only the part it is in (see
+  [What a block may look like](../guides/chat-widgets.md#what-a-block-may-look-like)).
+  When a part did not reach the user, or a block has no `</ui>`, the next model
+  request carries one note that names it, with the props (and an example) of the
+  components concerned.
 - A button or form `send` posts its text as the user's next message.
 
 The plugin has no options (an old `default_surface` option is accepted and
@@ -680,11 +683,11 @@ plugins:
 
 A desktop for each creature, with `computer_look` and `computer_do`. The plugin is on
 for every creature and shows nothing until a place is turned on in **Settings >
-Computer use**.
+Computer and browser**.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`, `android`, `windows.background`. Empty means those of the settings. |
+| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`, `android`, `windows.background`, `windows.seat`. Empty means those of the settings. |
 
 The slash command `/computer` lists the desktops that are kept, `/computer reset`
 starts this creature's desktop over, and `/computer delete <id>` removes one. See the
@@ -697,7 +700,8 @@ An interactive Chromium per creature, driven by six tools (`browser_navigate`,
 `browser_eval`; see [built-ins](builtins.md#browser)). The plugin contributes
 the tools, owns the browser session (shared with the creature's sub-agents),
 and closes it when the creature stops, the plugin unloads, or it is disabled
-at runtime. Needs the `browser-use` extra and `playwright install chromium`.
+at runtime. On for every creature, and visible once the browser is opened under
+**Settings > Computer and browser**; see [Browser](../guides/browser.md#open-it).
 Implementation: `src/kohakuterrarium/builtins/plugins/browser/plugin.py`;
 the runtime is `src/kohakuterrarium/browser/`.
 
@@ -705,16 +709,18 @@ the runtime is `src/kohakuterrarium/browser/`.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
+| `use` | enum | `settings` | `settings`, `on` or `off`: whether this creature has the browser. |
+| `fresh` | bool | false | A browser of its own, empty at every start, without the kept logins. |
 | `headless` | bool | true | Run without a window. |
 | `channel` | str | null | Installed browser channel, e.g. `chrome` or `msedge`. |
 | `executable_path` | str | null | Path of a Chromium-based browser. |
 | `viewport` | `"WxH"` / `[w, h]` | `1280x800` | Page size in CSS pixels (width 320–7680, height 200–4320). |
-| `profile_dir` | str | null | Persistent profile directory; null = throwaway profile per launch. |
+| `profile_dir` | str | null | Profile directory for this creature alone; null = the shared, kept one. |
 | `allow_hosts` | list[str] | `[]` | If not empty, the only hosts pages may reach. Patterns: `host`, `*.host`, `host:port`, `[v6]:port`. |
 | `block_hosts` | list[str] | `[]` | Hosts pages may never reach; checked first. An IP address here also blocks names that resolve to it. |
 | `allow_loopback` | bool | true | Allow loopback addresses (local dev servers). |
 | `allow_private` | bool | true | Allow private, carrier-grade NAT and IPv6 unique-local addresses. |
-| `allow_host_api` | bool | false | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
+| `allow_host_api` | bool | true | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
 | `secrets` | dict | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}` (a non-empty list of `scheme://host[:port]`), for `type` actions; typed only into those origins, values redacted from results. |
 | `nav_timeout_s` | float | 30 | Navigation timeout in seconds. |
 | `action_timeout_s` | float | 5 | Per-action timeout in seconds; an action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when longer. |
@@ -735,8 +741,8 @@ Unknown option names are rejected.
 - **Network.** All traffic goes through a filtering proxy owned by the
   session, which judges every hop, subresource, popup and WebSocket. Loopback
   and private addresses are open unless turned off; the ports of
-  KohakuTerrarium's own servers on this machine are refused unless
-  `allow_host_api`; link-local addresses (cloud metadata included) are always
+  KohakuTerrarium's own servers on this machine are open unless `allow_host_api`
+  is off or a sandbox without `host_api: allow` is on; link-local addresses (cloud metadata included) are always
   refused.
 - **sandbox.** The proxy consults the sandbox's `network_policy` service as
   the host publishes it at that moment, for every new connection, and judges

@@ -84,11 +84,11 @@ def _when(word: str, test: Callable[[KeyState], bool]) -> Hint:
 
 
 def _empty(s: KeyState) -> bool:
-    return s.typing and not (s.draft or s.picking)
+    return s.empty
 
 
 def _drafting(s: KeyState) -> bool:
-    return s.typing and s.draft and not s.picking
+    return s.typing and s.draft and not (s.picking or s.completing)
 
 
 def _free(s: KeyState) -> bool:
@@ -101,7 +101,8 @@ def _in_block(key: str, s: KeyState, word: str = "") -> str:
 
 
 def _pick(s: KeyState) -> str:
-    return _in_block("↑↓", s, "move") or ("pick" if s.picking or s.paging else "")
+    lists = s.picking or s.paging or (s.completing and s.typing)
+    return _in_block("↑↓", s, "move") or ("pick" if lists else "")
 
 
 def _change(s: KeyState) -> str:
@@ -125,6 +126,8 @@ def _enter(s: KeyState) -> str:
         return "create"
     if not s.typing:
         return ""
+    if s.completing:
+        return "fill in"
     if s.editing:
         return "send again from here"
     return ("queue" if s.working else "send") if s.draft else ""
@@ -152,7 +155,7 @@ def _step_back(s: KeyState) -> str:
         return "close"
     if s.form:
         return "cancel"
-    if s.picking:
+    if s.picking or (s.completing and s.typing):
         return "close"
     if s.writing:
         return "cancel"
@@ -347,7 +350,7 @@ KEYS = (
     ),
     Key(
         "p",
-        "pause or resume the goal",
+        "pause or resume the drive",
         WORK,
         (("p", "work_pause"),),
         _pause,
@@ -355,7 +358,7 @@ KEYS = (
     ),
     Key(
         "e",
-        "edit the goal or the note",
+        "edit the drive or the note",
         WORK,
         (("e", "work_edit"),),
         _can("edit", "edit"),
@@ -371,10 +374,10 @@ KEYS = (
     ),
     Key(
         "n",
-        "a new goal",
+        "a new drive",
         WORK,
         (("n", "work_new_goal"),),
-        _can("new_goal", "new goal"),
+        _can("new_goal", "new drive"),
         page="work",
     ),
     Key(
@@ -454,9 +457,12 @@ KEYS = (
     ),
     Key(
         "ctrl+s",
-        "send now, ahead of the running turn (ctrl+enter)",
+        "send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message",
         WRITING,
-        hint=_when("send now", lambda s: _drafting(s) and bool(s.working)),
+        hint=_when(
+            "send now",
+            lambda s: bool(s.working) and (_drafting(s) or (s.empty and s.queued > 0)),
+        ),
     ),
     Key(
         "shift+enter",
@@ -505,7 +511,12 @@ KEYS = (
         EVERYWHERE,
         hint=_when("what is running", lambda s: _empty(s) and s.active > 0),
     ),
-    Key("ctrl+b", "jobs", EVERYWHERE, (("ctrl+b", "jobs"),)),
+    Key(
+        "ctrl+b",
+        "creatures, sub-agents, jobs and approvals",
+        EVERYWHERE,
+        (("ctrl+b", "jobs"),),
+    ),
     Key(
         "ctrl+t",
         "full screen on, off",
@@ -543,6 +554,7 @@ KEYS = (
         "clear the draft, else stop at once; twice when idle: leave",
         EVERYWHERE,
     ),
+    Key("ctrl+d", "leave (in an empty input)", EVERYWHERE, (("ctrl+d", "leave"),)),
     Key(
         "F1",
         "these keys (? in an empty input, /keys)",

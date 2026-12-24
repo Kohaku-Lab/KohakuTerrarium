@@ -7,7 +7,7 @@ rotated or fallback credentials can take effect without restarting creatures.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
@@ -18,6 +18,7 @@ from kohakuterrarium.api.routes.identity.node_routing import (
     is_host_target,
 )
 from kohakuterrarium.api.routes.identity.telling import tell_nodes
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.identity.api_keys import (
     keys_place,
@@ -28,7 +29,7 @@ from kohakuterrarium.studio.identity.api_keys import (
 from kohakuterrarium.studio.persistence.live import files_node
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 async def _reload_provider_credentials(

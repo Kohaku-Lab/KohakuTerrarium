@@ -217,6 +217,10 @@ class Cdp:
         pass
 
 
+async def no_script(_script: str) -> None:
+    pass
+
+
 async def nothing() -> None:
     pass
 
@@ -462,7 +466,11 @@ class TestFailedLaunch:
 
         async def opened(self, api, playwright, plan):
             return None, SimpleNamespace(
-                pages=[], on=lambda *_: None, close=close, new_page=hang
+                pages=[],
+                on=lambda *_: None,
+                add_init_script=no_script,
+                new_page=hang,
+                close=close,
             )
 
         monkeypatch.setattr(PlaywrightDriver, "_open", opened)

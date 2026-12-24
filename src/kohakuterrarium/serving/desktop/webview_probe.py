@@ -15,6 +15,8 @@ INSTALL_HINT = (
     "or Qt WebEngine (`pip install pywebview[qt]`)."
 )
 
+WINDOW = "native window available"
+
 _QT_ENGINES = (
     "PyQt6.QtWebEngineWidgets",
     "PyQt5.QtWebEngineWidgets",
@@ -63,5 +65,5 @@ def native_window_available() -> bool:
 def describe() -> str:
     """One line for ``kt doctor``."""
     if native_window_available():
-        return "native window available"
+        return WINDOW
     return f"browser fallback. {INSTALL_HINT}"

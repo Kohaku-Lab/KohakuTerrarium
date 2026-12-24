@@ -1,10 +1,14 @@
 """``studio/manage/send.py``, ``change/`` and ``targets.py``."""
 
 import asyncio
+import json
+import re
 
 import pytest
 
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.studio.manage.targets import main_creature
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.service.direct import question_of
 
 from tests.helpers.waiting import wait_until
@@ -135,6 +139,50 @@ async def test_name_model_and_end(desk):
     assert ended.did == {"do": "end", "session": word, "title": "Better", "at": sid}
     assert desk.book.follows == {}, "it does not hear of what it did itself"
     assert desk.life.engine._session_stores == {}
+
+
+async def _taken_back(desk, text):
+    """Make the call that an answer names as the way back."""
+    call = re.search(r"Back: kt_change\(action='(.+)', at='(.+)', args=(.+)\)$", text)
+    action, at, args = call.groups()
+    return await desk("kt_change", action=action, at=at, args=json.loads(args))
+
+
+async def test_a_change_of_model_names_the_old_one_and_the_way_back(desk):
+    save_api_key("openai", "k")
+    creature = await desk.life.creature("helper", "Lead")
+    word = desk.life.file_of(creature)
+    for model in ("openai/gpt-5.4", "openai/gpt-5.4-nano"):
+        done = await desk("kt_change", action="model", at=word, args={"model": model})
+        assert not done.failed, done.text
+    assert "Lead (openai/gpt-5.4-nano)" in (await desk("kt_look", at=word)).text
+    changed = [done.did[key] for key in ("creature", "was", "now")]
+    assert changed == ["Lead", "openai/gpt-5.4", "openai/gpt-5.4-nano"]
+    await _taken_back(desk, done.text)
+    assert "Lead (openai/gpt-5.4)" in (await desk("kt_look", at=word)).text
+
+
+async def test_who_goes_on_without_asking_is_named_and_can_be_switched(desk):
+    approvals.choose(False)
+    creature = await desk.life.creature("helper", "Lead")
+    word, at = desk.life.file_of(creature), "settings/approvals"
+    if creature.agent.plugins.is_enabled("permgate"):
+        args = {"name": "permgate", "on": False}
+        await desk("kt_change", action="switch", at=word, args=args)
+        approvals.choose(False)
+    done = await desk("kt_set", setting="approvals", values={"ask": "on"})
+    assert f'"Lead" ({word}/Lead)' in done.text
+    done = await desk("kt_change", action="switch", at=word, args={"name": "permgate"})
+    assert not done.failed, done.text
+    assert "go on without asking" not in (await desk("kt_look", at=at)).text
+    service, one = desk.life.service, creature.creature_id
+    gate = await service.get_module_options(one, "plugin", "permgate")
+    assert gate["options"]["skip_unchanging"], "reading needs no answer"
+    await _taken_back(desk, done.text)
+    assert f"{word}/Lead" in (await desk("kt_look", at=at)).text
+    args = {"name": "permgat"}
+    done = await desk("kt_change", action="switch", at=word, args=args)
+    assert done.failed and "near it: permgate" in done.text
 
 
 @pytest.mark.parametrize(

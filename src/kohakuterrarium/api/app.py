@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 
 from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
@@ -17,6 +18,7 @@ from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
 from kohakuterrarium.api.auth.first_admin import MissingAdmin
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
+    is_shut,
     user_is_admin,
     user_is_limited,
 )
@@ -33,8 +35,10 @@ from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
+from kohakuterrarium.api.auth.switch_routes import router as switch_router
 from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
+from kohakuterrarium.api.cut_requests import CutRequestMiddleware
 from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
@@ -47,6 +51,7 @@ from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
+from kohakuterrarium.api.routing import Api
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
@@ -66,6 +71,7 @@ from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import gem_chat as gem_chat_route
 from kohakuterrarium.api.routes import looks as looks_route
+from kohakuterrarium.api.routes import stickers as stickers_route
 from kohakuterrarium.api.routes import gems as gems_route
 from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
@@ -89,7 +95,6 @@ from kohakuterrarium.api.routes.catalog import marketplace as catalog_marketplac
 from kohakuterrarium.api.routes.catalog import models as catalog_models
 from kohakuterrarium.api.routes.catalog import modules as catalog_modules
 from kohakuterrarium.api.routes.catalog import packages as catalog_packages
-from kohakuterrarium.api.routes.catalog import registry as catalog_registry
 from kohakuterrarium.api.routes.catalog import schema as catalog_schema
 from kohakuterrarium.api.routes.catalog import server_info as catalog_server_info
 from kohakuterrarium.api.routes.catalog import skills as catalog_skills
@@ -103,6 +108,7 @@ from kohakuterrarium.api.routes.identity import api_keys as identity_api_keys
 from kohakuterrarium.api.routes.identity import audit as identity_audit
 from kohakuterrarium.api.routes.identity import codex as identity_codex
 from kohakuterrarium.api.routes.identity import grok as identity_grok
+from kohakuterrarium.api.routes.identity import browser as identity_browser
 from kohakuterrarium.api.routes.identity import computer as identity_computer
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
 from kohakuterrarium.api.routes.identity import llm as identity_llm
@@ -121,6 +127,7 @@ from kohakuterrarium.api.routes.identity import ui_prefs as identity_ui_prefs
 from kohakuterrarium.api.routes.persistence import artifacts as persistence_artifacts
 from kohakuterrarium.api.routes.persistence import fork as persistence_fork
 from kohakuterrarium.api.routes.persistence import history as persistence_history
+from kohakuterrarium.api.routes.persistence import imported as persistence_imported
 from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
@@ -171,6 +178,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    shell_lines as sessions_creatures_shell_lines,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     state as sessions_creatures_state,
@@ -255,7 +265,7 @@ def create_app(
             the host uses the token it made at its first start.
     """
     _install_access_log_filter()
-    app = FastAPI(
+    app = Api(
         title="KohakuTerrarium API",
         description="HTTP API for managing agents and terrariums",
         version=__version__,
@@ -305,10 +315,12 @@ def create_app(
         limits_resolver=partial(creature_limits, app),
         rights_resolver=partial(rights_now, app),
         folders_resolver=partial(account_folders, app),
+        shut_resolver=is_shut,
     )
 
     app.state.gem_keeper = GemKeeper(app)
     app.state.symbiont_keeper = SymbiontKeeper(app)
+    app.state.account_mode = AccountMode(app)
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -353,6 +365,8 @@ def create_app(
     # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
+    app.add_middleware(CutRequestMiddleware)
+
     # Configure config discovery directories on the new catalog scan routers.
     app.state.config_roots = [
         *(creatures_dirs or []),
@@ -366,6 +380,7 @@ def create_app(
     # Authentication endpoints share one namespace for capabilities, identity,
     # sessions, invitations, and API tokens.
     app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+    app.include_router(switch_router, prefix="/api/auth/accounts", tags=["auth"])
     app.include_router(
         remote_access_router, prefix="/api/remote-access", tags=["remote-access"]
     )
@@ -389,6 +404,9 @@ def create_app(
     )
     app.include_router(
         persistence_fork.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_imported.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_history.router, prefix="/api/sessions", tags=["sessions"]
@@ -426,9 +444,6 @@ def create_app(
     app.include_router(
         catalog_packages.router, prefix="/api/registry", tags=["registry"]
     )
-    app.include_router(
-        catalog_registry.router, prefix="/api/registry/remote", tags=["registry"]
-    )
     # Extensions — aggregated view of plugin / tool / trigger / etc.
     # modules contributed by installed packages. Pure read-only over
     # ``packages.walk.list_packages``; no separate state.
@@ -462,6 +477,7 @@ def create_app(
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(looks_route.router, prefix="/api/looks", tags=["gems"])
+    app.include_router(stickers_route.router, prefix="/api/stickers", tags=["stickers"])
     app.include_router(
         symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
     )
@@ -550,13 +566,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         catalog_packages.router, prefix="/api/catalog/packages", tags=["catalog"]
     )
-    app.include_router(
-        catalog_registry.router, prefix="/api/catalog/registry", tags=["catalog"]
-    )
     # Marketplace — TerrariumMarket-backed browse + install + source mgmt.
-    # Separate from /api/catalog/registry (which is the legacy bundled
-    # static index) — this one hits live remote sources via
-    # ``packages/marketplace/marketplace.py``.
     app.include_router(
         catalog_marketplace.router,
         prefix="/api/catalog/marketplace",
@@ -635,6 +645,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(identity_logs.router, prefix="/api/settings", tags=["identity"])
     app.include_router(own_node.router, prefix="/api/node", tags=["system"])
     app.include_router(
+        identity_browser.router, prefix="/api/settings", tags=["identity"]
+    )
+    app.include_router(
         identity_computer.router, prefix="/api/settings", tags=["identity"]
     )
     app.include_router(
@@ -675,6 +688,11 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_undo.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_shell_lines.router,
+        prefix="/api/sessions",
+        tags=["sessions"],
     )
     app.include_router(
         sessions_creatures_subagents.router, prefix="/api/sessions", tags=["sessions"]

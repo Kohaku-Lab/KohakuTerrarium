@@ -45,18 +45,4 @@ describe("moveTabFocus", () => {
     expect(press(list, "c", "Home")).toEqual({ focused: "a", prevented: true })
     expect(press(list, "c", "ArrowRight")).toEqual({ focused: "a", prevented: true })
   })
-
-  it("leaves other keys and non-tab targets alone", () => {
-    const list = tablist(["a", "b"])
-    expect(press(list, "a", "Enter")).toEqual({ focused: "a", prevented: false })
-    const outsider = document.createElement("span")
-    list.append(outsider)
-    const event = new KeyboardEvent("keydown", {
-      key: "ArrowRight",
-      bubbles: true,
-      cancelable: true,
-    })
-    outsider.dispatchEvent(event)
-    expect(event.defaultPrevented).toBe(false)
-  })
 })

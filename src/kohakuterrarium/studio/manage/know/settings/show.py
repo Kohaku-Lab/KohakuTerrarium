@@ -47,10 +47,15 @@ def visible(here: Here) -> list[Entry]:
     return [entry for entry in ENTRIES if here.runs_host or not entry.host]
 
 
-async def show(here: Here, name: str = "", search: str = "") -> str:
-    """All groups, those that fit ``search``, or the one called ``name``."""
+async def show(
+    here: Here, name: str = "", search: str = "", *, table: bool = True
+) -> str:
+    """All groups, those that fit ``search``, or the one called ``name``.
+
+    With ``table`` the last one ends with every way to it: page, ktui and command.
+    """
     if name:
-        return await _one(here, name)
+        return await _one(here, name, table)
     entries = visible(here)
     if search:
         entries = (
@@ -109,7 +114,7 @@ def find(here: Here, name: str) -> list[Entry]:
     return fitting
 
 
-async def _one(here: Here, name: str) -> str:
+async def _one(here: Here, name: str, table: bool) -> str:
     group, _, part = name.partition("/")
     for entry in visible(here):
         if part and entry.id == group and entry.part is not None:
@@ -125,7 +130,10 @@ async def _one(here: Here, name: str) -> str:
         parts.append("\n".join(lines))
     language = guide.language_of_user(here.reach.user_id)
     for page in dict.fromkeys(entry.guide for entry in fitting):
-        parts.append(await asyncio.to_thread(where, language, page))
+        if table:
+            parts.append(await asyncio.to_thread(where, language, page))
+        else:
+            parts.append(f"In ktui and by command: guide/{page}")
     return "\n\n".join(parts)
 
 

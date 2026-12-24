@@ -48,6 +48,7 @@ export function usePlaces() {
     ),
     page("history", "i-carbon-recently-viewed", t("lab.history.title"), ["history"]),
     page("pearls", "i-carbon-paint-brush", t("pearl.list.title"), ["pearls"]),
+    page("waiting", "i-carbon-help", t("question.list"), ["waiting"]),
     page("library", "i-carbon-catalog", t("lab.library.title"), ["library"]),
     entry(
       "graph",

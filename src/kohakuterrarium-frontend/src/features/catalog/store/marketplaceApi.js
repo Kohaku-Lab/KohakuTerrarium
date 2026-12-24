@@ -69,7 +69,7 @@ export const marketplaceAPI = {
   },
 
   /**
-   * Install by spec (@name / @name@version / @source/name / git URL / local path).
+   * Install by spec (@name / @name@version / @source/name / git URL / zip / local path).
    *
    * Routes through ``install_package_spec`` on the backend, which
    * dispatches by spec shape: ``@``-form goes through the marketplace
@@ -77,12 +77,26 @@ export const marketplaceAPI = {
    * ``install_package``.  ``editable`` is honored only for local
    * paths (backend rejects ``editable`` on marketplace specs).
    *
+   * `onNode` is the machine that gets it, this one without.
+   *
    * Blocks until the install completes; the caller is expected to
    * show its own progress indicator.
    */
-  async install({ spec, name = null, editable = false }) {
+  async install({ spec, name = null, editable = false, onNode = "_host" }) {
     // This POST blocks through the whole dependency install — no client timeout.
-    const { data } = await api.post(`${PREFIX}/install`, { spec, name, editable }, { timeout: 0 })
+    const body = { spec, name, editable }
+    if (onNode !== "_host") body.on_node = onNode
+    const { data } = await api.post(`${PREFIX}/install`, body, { timeout: 0 })
+    return data
+  },
+
+  /** Install the package in a zip file of this device on the machine `onNode`, this one without. */
+  async installFile(file, { onNode = "_host" } = {}) {
+    const { data } = await api.post(`${PREFIX}/install-file`, file, {
+      params: { filename: file.name, ...(onNode !== "_host" && { on_node: onNode }) },
+      headers: { "Content-Type": "application/zip" },
+      timeout: 0,
+    })
     return data
   },
 }

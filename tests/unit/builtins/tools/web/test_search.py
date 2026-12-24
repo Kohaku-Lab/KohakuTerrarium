@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.tools.web.search import (
     _unwrap_ddg_redirect,
 )
 from kohakuterrarium.modules.tool.base import ToolConfig
+from kohakuterrarium.utils.refusal import told_apart
 
 DDG_PAGE = """
 <div class="result">
@@ -92,7 +93,7 @@ async def test_the_search_package_comes_before_the_page(web, monkeypatch):
     Package.fails = True
     assert "First snippet body." in (await _search()).output
     web.says(500)
-    assert "the package is down" in (await _search()).error
+    assert told_apart((await _search()).error)[0].kind == "away"
 
 
 async def test_nothing_to_search_for_asks_nobody(web):
@@ -154,11 +155,11 @@ def _failed(code):
     [
         (200, [], "invalid response", True),
         (200, _failed("rate_limit_error"), "rate_limit_error", True),
-        (503, {}, "HTTP 503", True),
+        (503, {}, "does not answer", True),
         (200, _failed("authentication_error"), "authentication_error", False),
         (200, _incomplete("content_filter"), "content_filter", False),
         (200, {"output": [_said("Invented")]}, "no web search call", False),
-        (401, {}, "authentication failed", False),
+        (401, {}, "does not accept the key", False),
     ],
 )
 async def test_a_failure_that_passes_may_fall_back(web, status, answer, said, passes):
@@ -188,16 +189,16 @@ async def test_what_the_user_has_to_repair_does_not_fall_back(web, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("status", "fallback", "said"),
+    ("status", "fallback", "said", "kind"),
     [
-        (200, "none", "Body"),
-        (429, "none", None),
-        (429, "duckduckgo", "First snippet body."),
-        (401, "duckduckgo", None),
-        (402, "duckduckgo", None),
+        (200, "none", "Body", ""),
+        (429, "none", "", "busy"),
+        (429, "duckduckgo", "First snippet body.", ""),
+        (401, "duckduckgo", "", "key"),
+        (402, "duckduckgo", "", "credit"),
     ],
 )
-async def test_the_direct_search_of_deepseek(web, status, fallback, said):
+async def test_the_direct_search_of_deepseek(web, status, fallback, said, kind):
     found = {"summary": "Summary", "snippet": "Snippet", "content": "Body", **SOURCE}
 
     def reply(request):
@@ -213,7 +214,10 @@ async def test_the_direct_search_of_deepseek(web, status, fallback, said):
         need_content=True,
         localization="203.0.113.1",
     )
-    assert (said or str(status)) in (result.output if said else result.error)
+    if said:
+        assert said in result.output
+    else:
+        assert told_apart(result.error)[0].kind == kind
     assert web.requests[0].url.path == "/v1/tools/search"
     assert len(web.requests) == (2 if (status, fallback) == (429, "duckduckgo") else 1)
 
@@ -265,7 +269,8 @@ async def test_a_running_search_keeps_the_fallback_it_began_with(web):
     await entered.wait()
     tool.refresh_runtime_options({"backend": "duckduckgo", "fallback": "duckduckgo"})
     release.set()
-    assert "503" in (await task).error and web.asked == ["api.deepseek.com"]
+    assert told_apart((await task).error)[0].kind == "away"
+    assert web.asked == ["api.deepseek.com"]
 
 
 async def test_the_codex_search_and_its_failure(web, monkeypatch):
@@ -285,12 +290,12 @@ async def test_the_codex_search_and_its_failure(web, monkeypatch):
     monkeypatch.setattr(web_search, "CodexSubscriptionSearchBackend", Codex)
     monkeypatch.setattr(missing, "codex_search_available", lambda: True)
     chosen = WebSearchTool().validate_runtime_options(
-        {"backend": "codex", "codex_model": "gpt-5.6-terra"}
+        {"backend": "codex", "codex_model": "gpt-6.2-sol"}
     )
     result = await _search(**chosen)
     assert (result.output, result.metadata["model"]) == (
         "codex result",
-        "gpt-5.6-terra",
+        "gpt-6.2-sol",
     )
     Codex.fails = True
     assert (await _search(backend="codex")).error == "rate limited"
@@ -304,6 +309,13 @@ def test_what_the_settings_offer(monkeypatch):
     assert tool.validate_runtime_options() == {"deepseek_model": "deepseek-flash"}
     with pytest.raises(ValueError, match="must be one of"):
         tool.validate_runtime_options({"codex_model": "unrecognized-model"})
+    # An option saved for a model that is gone or has a newer one means that one.
+    for saved, now in (
+        ("gpt-5.6-terra", "gpt-6.1-terra"),
+        ("gpt-6-sol", "gpt-6.2-sol"),
+    ):
+        options = ToolConfig(extra={"codex_model": saved})
+        assert WebSearchTool(options).codex_model == now
     monkeypatch.setattr(missing, "has_api_key", lambda _provider: False)
     monkeypatch.setattr(missing, "codex_search_available", lambda: False)
     backend = tool.runtime_option_schema()["backend"]

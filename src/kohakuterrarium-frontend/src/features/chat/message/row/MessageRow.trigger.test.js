@@ -65,6 +65,8 @@ it("names another trigger, and says that one without a name fired", () => {
 
 it.each([
   ["timer_builtin", "", "Triggered by timer"],
+  ["timer_builtin_2", "", "Triggered by timer 2"],
+  ["custom_RainTrigger_12", "", "Triggered by RainTrigger 12"],
   ["rain_builtin", "", "Triggered by rain"],
   ["custom_RainTrigger", "", "Triggered by RainTrigger"],
   ["trigger_3fa9c1de", "timer", "Triggered by timer"],

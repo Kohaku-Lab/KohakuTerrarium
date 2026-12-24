@@ -135,6 +135,32 @@ async def test_a_message_reaches_a_creature_of_another_machine_once():
         assert "is not running" in stopped.error
 
 
+async def test_a_team_over_three_machines_hears_everybody_on_its_channel():
+    """Each connection names two of them; the third hears both all the same."""
+    async with two_workers() as (service, engines, _w1, _w2):
+        here = await service.add_creature(AgentConfig(name="here"))
+        ids = {"here": here.creature_id}
+        for name, node in (("one", "w1"), ("two", "w2")):
+            info = await service.add_creature(AgentConfig(name=name), on_node=node)
+            ids[name] = info.creature_id
+        pairs = (("here", "one"), ("one", "two"), ("two", "here"), ("one", "here"))
+        for sender, hearer in pairs:
+            await service.connect(ids[sender], ids[hearer], channel="team")
+        team = [
+            service.engine.get_creature(ids["here"]),
+            engines["w1"].get_creature(ids["one"]),
+            engines["w2"].get_creature(ids["two"]),
+        ]
+        for sender in team:
+            await send_channel(sender, "team", f"words of {sender.name}")
+            for hearer in team:
+                if hearer is sender:
+                    continue
+                words = f"words of {sender.name}"
+                await wait_until(lambda: words in read_by(hearer), timeout=10)
+                assert read_by(hearer).count(words) == 1
+
+
 async def test_a_privileged_creature_sends_on_a_channel_of_another_machine():
     async with two_workers() as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
@@ -249,12 +275,16 @@ async def test_a_message_waits_until_a_machine_started_again_has_its_session(
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
     async with two_workers() as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
+        # Another team has a creature of the same name there, which is removed.
+        others = await team_of_two(service, engines)
         await service.list_creatures()
         await service.leave()
         assert json.loads((await send(b, "a", "for later")).output)["held_for"] == "w1"
-        # Another process of w1 is there now, which runs nothing yet.
+        # Another process of w1 is there when it is back, which runs nothing yet.
         service._record.processes["w1"] = "the process before"
-        await engines["w1"].remove_creature(a.creature_id)
+        await service.group.remove(others[0].creature_id)
+        for one in (a, others[0]):
+            await engines["w1"].remove_creature(one.creature_id)
         await service.come_back()
         await service.list_creatures()
         await asyncio.sleep(1)

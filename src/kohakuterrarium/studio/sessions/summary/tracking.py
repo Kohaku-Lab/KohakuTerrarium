@@ -3,7 +3,8 @@
 The ``llm`` source uses a separate provider instance built from the summary
 model setting, else from the session creature's own model, so a summary call
 never shares connection state with the creature's turns. One instance is kept
-per store and rebuilt when the model setting or the creature's provider changes.
+per store and rebuilt when the model setting or the creature's provider changes;
+it reads its key again for every summary.
 """
 
 import asyncio
@@ -86,6 +87,8 @@ def attach(engine: Any, store: Any) -> SummaryHook | None:
         if key not in providers:
             providers.clear()
             providers[key] = summary_llm(agent, settings)
+        elif (held := providers[key]) is not None:
+            held.reload_credentials()
         return providers[key]
 
     hook = SummaryHook(store, loop=loop, llm_for=llm_for)

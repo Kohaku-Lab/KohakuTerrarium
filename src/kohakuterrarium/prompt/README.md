@@ -18,7 +18,7 @@ section.
 | `aggregator.py`   | `aggregate_system_prompt`, `build_context_message`: compose the gated framework sections                                                                                                        |
 | `framework_hints.py` | Six canonical, overrideable prose blocks (execution model, call syntax, output model, untrusted content, group model, group growth)                                                          |
 | `tool_contributions.py` | `build_tool_guidance_section`: deterministic `## Tool guidance` from `BaseTool.prompt_contribution()`                                                                                     |
-| `skill_loader.py` | Markdown skill/documentation loader with YAML frontmatter support                                                                                                                              |
+| `skill_loader.py` | The names of `skill_docs.py` (Markdown documents with YAML frontmatter), for packages that import them here |
 
 ## Dependencies
 

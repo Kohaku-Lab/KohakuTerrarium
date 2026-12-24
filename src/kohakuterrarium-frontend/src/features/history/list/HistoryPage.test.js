@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   setSummaryText: vi.fn(),
   refreshSummary: vi.fn(),
   indexReading: vi.fn(),
+  choices: vi.fn(async () => ({ oldest: "", creatures: [] })),
 }))
 const instances = vi.hoisted(() => ({ fetchOne: vi.fn(), fetchAll: vi.fn() }))
 const cluster = vi.hoisted(() => ({
@@ -37,7 +38,10 @@ vi.mock("@/platform/api/api", () => ({
   projectsAPI: projectsApi,
 }))
 vi.mock("@/features/shell/store/instances", () => ({ useInstancesStore: () => instances }))
-vi.mock("@/features/cluster/store/cluster", () => ({ useClusterStore: () => cluster }))
+vi.mock("@/features/cluster/store/cluster", () => ({
+  readsRunning: () => {},
+  useClusterStore: () => cluster,
+}))
 vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({
     t: (key, { done, total } = {}) => (total ? `${key} ${done}/${total}` : key),
@@ -168,6 +172,62 @@ describe("HistoryPage: a server that reads its session files first", () => {
   })
 })
 
+describe("HistoryPage: a search for what was said", () => {
+  it("goes on while the server reads, says what it could not read, and opens at the place", async () => {
+    vi.useFakeTimers()
+    const found = { name: "saved", title: "Proxy", said: { text: "the lantern cookie", turn: 2 } }
+    const w = mountPage()
+    await flushPromises()
+    const answers = [
+      { sessions: [], total: 0, unread: 5 },
+      { sessions: [found], total: 1, unread: 2 },
+      { sessions: [found], total: 1, unread: 2 },
+    ]
+    api.list.mockClear()
+    api.list.mockImplementation(async () => answers.shift())
+    await w.find('[data-test="history-search"]').setValue("lantern")
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+    const asked = api.list.mock.calls.map(([params]) => [params.search, Boolean(params.read)])
+    expect(asked).toEqual([
+      ["lantern", false],
+      ["lantern", true],
+      ["lantern", true],
+    ])
+    expect(w.find('[data-test="history-unread"]').text()).toContain("history.notSearched")
+    expect(w.find('[data-test="history-said"] mark').text()).toBe("lantern")
+    await row(w, "saved").find('[data-test="history-view"]').trigger("click")
+    expect(useTabsStore().byId["session:saved"].search).toBe("lantern")
+  })
+})
+
+describe("HistoryPage: several sessions at once", () => {
+  it("deletes the chosen ones after one question and keeps what failed chosen", async () => {
+    const all = ["one", "two", "three"].map((name) => ({ name, title: name }))
+    api.list.mockResolvedValue({ sessions: all, total: 3 })
+    const w = mountPage()
+    await flushPromises()
+    await w.find('[data-test="history-choose"]').trigger("click")
+    for (const name of ["one", "three"])
+      await row(w, name).find('[data-test="history-pick"]').trigger("change")
+    messages.confirm.mockResolvedValueOnce()
+    api.delete.mockImplementation(async (name) => {
+      if (name === "three") throw new Error("in use")
+      return {}
+    })
+    api.list.mockResolvedValue({ sessions: all.slice(1), total: 2 })
+    await w.find('[data-test="history-delete-chosen"]').trigger("click")
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(messages.confirm).toHaveBeenCalledTimes(1)
+    expect(api.delete.mock.calls.map(([name]) => name)).toEqual(["one", "three"])
+    expect(row(w, "one").exists()).toBe(false)
+    const picked = (name) => row(w, name).find('[data-test="history-pick"]').element.checked
+    expect([picked("two"), picked("three")]).toEqual([false, true])
+    expect(messages.error).toHaveBeenCalled()
+  })
+})
+
 describe("HistoryPage: a session that runs", () => {
   it("offers Open, which goes to the running one and resumes nothing", async () => {
     useConversationsStore().rows = [liveRow()]
@@ -192,6 +252,21 @@ describe("HistoryPage: a session that runs", () => {
     conversations.rows = [liveRow({ is_live: false, runtime_id: null })]
     await w.vm.$nextTick()
     expect(row(w, "saved").find('[data-test="history-resume"]').text()).toBe("common.resume")
+  })
+
+  it("no longer says that it runs once it ended", async () => {
+    const conversations = useConversationsStore()
+    const saved = (more) => ({ sessions: [{ name: "saved", ...more }], total: 1 })
+    api.list.mockResolvedValue(saved({ lifecycle: { live: true } }))
+    conversations.rows = [liveRow()]
+    const w = mountPage()
+    await flushPromises()
+    const running = () => row(w, "saved").find('[data-test="history-status-running"]').exists()
+    expect(running()).toBe(true)
+    api.list.mockResolvedValue(saved({ stop_reason: "user", lifecycle: { live: false } }))
+    conversations.rows = []
+    await flushPromises()
+    expect(running()).toBe(false)
   })
 })
 

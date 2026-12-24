@@ -19,7 +19,6 @@ from kohakuterrarium.studio.sessions.naming import persist_session_name
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
-    session_dir,
 )
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -28,6 +27,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.autosession import (
     announce_opening,
+    default_session_dir,
     end_failed_session,
 )
 from kohakuterrarium.terrarium.session.joined_name import write_name
@@ -202,8 +202,7 @@ async def _start_terrarium(
 
     # Recipe sessions persist Studio-specific topology metadata.
     try:
-        sess_dir = session_dir()
-        path = Path(sess_dir) / f"{sid}.kohakutr"
+        path = default_session_dir(engine) / f"{sid}.kohakutr"
         if is_new := not path.exists():
             announce_opening(engine, sid, path)
         store = await _recipe_store(
@@ -217,7 +216,7 @@ async def _start_terrarium(
         engine._owned_sessions.add(sid)
         created = str(store.path) if is_new else None
         stores_for(service)[sid] = store
-        _index_hooks.attach(sid, store, sess_dir)
+        _index_hooks.attach(sid, store)
         for cid in graph.creature_ids:
             await engine.settle(cid)
     except Exception as exc:

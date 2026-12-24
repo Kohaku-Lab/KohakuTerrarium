@@ -1,15 +1,15 @@
 """Options of ``kt run``, the terminal doors, ``kt resume`` and ``kt attach``."""
 
 import argparse
-import math
 from typing import Any
 
 from kohakuterrarium.cli.parser.base import help_with
-from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
+from kohakuterrarium.cli.select.args import (
+    add_attach_args,
+    add_here_arg,
+    add_missing_images_arg,
+)
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
-
-# Seconds ``kt run --task`` waits while only background jobs are running.
-TASK_BACKGROUND_WAIT = math.inf
 
 
 def _wait_seconds(text: str) -> float:
@@ -63,7 +63,7 @@ def add_run(subparsers: Any) -> None:
         "--llm",
         default=None,
         help=(
-            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "The model to use, for example codex/gpt-6.2-sol, gemini or "
             "anthropic/claude-sonnet-5.6"
         ),
     )
@@ -117,11 +117,12 @@ def add_run(subparsers: Any) -> None:
     run_parser.add_argument(
         "--task-background-wait",
         type=_wait_seconds,
-        default=TASK_BACKGROUND_WAIT,
+        default=None,
         metavar="SECONDS",
         help=(
             "Give up when only background jobs have been running for this "
-            "long (default: no limit; 0 = exit after the first turn)."
+            "long (0 = exit after the first turn, inf = no limit). Default: "
+            "wait for all of them but servers without any work."
         ),
     )
     run_parser.add_argument(
@@ -170,6 +171,7 @@ def add_resume(subparsers: Any) -> None:
         help="Title, name or path of the session; without it the recent ones are listed",
     )
     parser.add_argument("--pwd", help="Work in this folder instead of the one it had")
+    add_here_arg(parser)
     add_missing_images_arg(parser)
     parser.add_argument(
         "--last",
@@ -190,7 +192,7 @@ def add_resume(subparsers: Any) -> None:
         "--llm",
         default=None,
         help=(
-            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "The model to use, for example codex/gpt-6.2-sol, gemini or "
             "anthropic/claude-sonnet-5.6"
         ),
     )
@@ -216,6 +218,11 @@ def add_attach(subparsers: Any) -> None:
         help="Open a session running in a KT server (kt serve / kt web) in ktui",
     )
     add_attach_args(parser)
+    parser.add_argument(
+        "--forget",
+        action="store_true",
+        help="Forget the sign-in kept on this computer for the server at --url",
+    )
     parser.add_argument(
         "--mode",
         choices=["inline", "hybrid", "fullscreen"],

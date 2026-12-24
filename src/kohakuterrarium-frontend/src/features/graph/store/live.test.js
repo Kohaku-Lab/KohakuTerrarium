@@ -105,6 +105,24 @@ describe("graph live store", () => {
     live.release()
   })
 
+  it("reconnects at once after the login it was refused for", async () => {
+    const live = useGraphLiveStore()
+    live.acquire()
+    for (let i = 0; i < 6; i++) {
+      FakeSocket.instances.at(-1).onclose()
+      await vi.advanceTimersByTimeAsync(10_000)
+    }
+    const auth = useAuthStore()
+    auth.statusByHost = { _same_origin: "login" }
+    FakeSocket.instances.at(-1).onclose()
+    await vi.advanceTimersByTimeAsync(0)
+    const before = FakeSocket.instances.length
+    auth.statusByHost = { _same_origin: "ok" }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(FakeSocket.instances).toHaveLength(before + 1)
+    live.release()
+  })
+
   it("records channel messages against the owning session, even from a cluster member graph", async () => {
     const live = useGraphLiveStore()
     live.handleEvent({ type: "snapshot", snapshot })

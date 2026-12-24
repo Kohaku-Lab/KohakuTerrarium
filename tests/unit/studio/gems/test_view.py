@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
-from kohakuterrarium.llm.recovery.refusal import Refusal
+from kohakuterrarium.utils.refusal import Refusal
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.manage.record.work import WorkItem

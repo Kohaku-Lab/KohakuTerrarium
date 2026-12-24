@@ -6,6 +6,7 @@
  */
 
 import api from "@/platform/api/api"
+import { OUTLIVES_PAGE } from "@/platform/api/outlivesPage"
 import { imageUrl } from "@/platform/api/workspaceFiles"
 
 const base = ({ session, creature, pearl }) =>
@@ -17,15 +18,15 @@ const saved = ({ session, creature, pearl }) =>
 const one = (scope, pearlId, versionId) =>
   `${base(scope)}/${encodeURIComponent(pearlId)}/versions/${encodeURIComponent(versionId)}`
 
-// A deletion arrives even when the page is closed right after it.
-const OUTLIVES_PAGE = { adapter: "fetch", fetchOptions: { keepalive: true } }
-
 // The contents being read, by address.
 const onTheWay = new Map()
 
-/** Where the picture of an image pearl of a saved session is. */
+/** Where the picture or video of a pearl of a saved session is. */
 export const savedPicture = ({ session, artifact }) =>
   `/api/sessions/${encodeURIComponent(session)}/artifacts/${artifact.split("/").map(encodeURIComponent).join("/")}`
+
+/** The same picture no larger than a card shows it. */
+export const smallPicture = (pearl) => `${savedPicture(pearl)}?small=true`
 
 export const pearlsAPI = {
   /** `{recorded, pearls}` by creature id for a whole session; a creature that could not be read soon is left out. */

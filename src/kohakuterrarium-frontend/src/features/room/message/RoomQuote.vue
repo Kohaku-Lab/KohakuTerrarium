@@ -37,7 +37,7 @@ const line = computed(() => inLanguage(quoteOf({ content: props.quote.text || ""
   font: inherit;
   font-size: var(--kt-fs-caption);
   line-height: 1.5;
-  text-align: start;
+  text-align: left;
 }
 .room-quote--line {
   grid-template-columns: auto minmax(0, 1fr);

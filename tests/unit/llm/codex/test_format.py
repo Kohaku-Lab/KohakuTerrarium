@@ -100,6 +100,24 @@ def test_a_message_becomes_these_items(message, items):
     assert message == before
 
 
+@pytest.mark.parametrize(
+    ("words", "takes", "sent"),
+    [
+        ("On it.\n\nDone.", True, [("commentary", "On it."), ("final", "Done.")]),
+        ("On it.\n\nDone.", False, [(None, "On it.\n\nDone.")]),
+        # Changed since: the lengths no longer say where a message ends.
+        ("On it.\n\nDone, all.", True, [("final", "On it.\n\nDone, all.")]),
+        ("Done.", True, [("final", "Done.")]),
+        ("On it now. Done.", True, [("final", "On it now. Done.")]),
+    ],
+)
+def test_an_answer_is_parted_only_where_its_messages_end(words, takes, sent):
+    marks = [{"phase": "commentary", "chars": 6}, {"phase": "final", "chars": 5}]
+    message = assistant(words, _kt_message_phases=marks)
+    items = to_responses_input([message], phases=takes)
+    assert [(i.get("phase"), i["content"][0]["text"]) for i in items] == sent
+
+
 THINKING = {"reasoning_content": "Think", "reasoning_summary": "Summary"}
 
 
@@ -149,7 +167,7 @@ def test_an_unclear_replay_setting_is_refused(flag):
 def test_a_missing_picture_is_an_error_and_not_left_out(
     tmp_path, monkeypatch, role, bare, kind
 ):
-    monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
+    monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
     url = "/api/sessions/sid/artifacts/missing.png"
     if kind == "file":
         url = (tmp_path / "missing 頁.png").as_uri()

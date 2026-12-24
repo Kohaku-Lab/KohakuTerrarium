@@ -30,7 +30,7 @@ def inline(data, mime="image/png"):
 @pytest.fixture
 def folder(tmp_path, monkeypatch):
     """Studio's folder of sessions, with the artifacts of ``sid123``."""
-    monkeypatch.setattr(artifacts, "_session_dir", lambda: tmp_path / "default")
+    monkeypatch.setattr(artifacts, "saved_sessions_dir", lambda: tmp_path / "default")
     kept = tmp_path / "default" / "sid123.artifacts"
     kept.mkdir(parents=True)
     return kept

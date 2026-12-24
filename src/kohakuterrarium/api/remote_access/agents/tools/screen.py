@@ -8,7 +8,7 @@ from mcp.types import CallToolResult, ImageContent, TextContent, Tool
 
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.places.protocol import Desk
+from kohakuterrarium.computer.places.protocol import Desk, steps_of
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
@@ -58,6 +58,9 @@ class AgentScreen:
             self._sessions[place] = open_session(known_places()[place], self._desk())
         return self._sessions[place]
 
+    def _steps(self) -> frozenset[str]:
+        return steps_of(known_places(), self.places())
+
     def _desk(self) -> Desk:
         network = load_settings().network
         return Desk(self._key, self._name, network=network, key=self._key)
@@ -77,7 +80,10 @@ class AgentScreen:
 
     def _own_tools(self) -> list[BaseTool]:
         if not self._tools:
-            self._tools = [look_tool(self.places), do_tool(self.places)]
+            self._tools = [
+                look_tool(self.places),
+                do_tool(self.places, kinds=self._steps),
+            ]
         return self._tools
 
     async def call(self, name: str, args: dict[str, Any]) -> CallToolResult | None:
@@ -99,6 +105,8 @@ class AgentScreen:
     async def stop(self) -> None:
         """Shut its desks down; what is on them stays for the next use."""
         sessions, self._sessions = list(self._sessions.values()), {}
+        for session in sessions:
+            session.closed = True
         results = await asyncio.gather(
             *(session.stop() for session in sessions), return_exceptions=True
         )

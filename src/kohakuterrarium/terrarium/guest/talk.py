@@ -3,10 +3,14 @@
 import asyncio
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.tools.ask.outside import ask_from_outside
+from kohakuterrarium.builtins.tools.ask.shown import shelf_of
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.events import create_creature_output_event
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import in_full
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import (
@@ -64,6 +68,20 @@ async def send(
         await guest.agent._process_event(guests.guest_says(text))
         return {"id": message_id, "to": "user"}
     return await _to_creature(engine, guest, name, text, ask=ask)
+
+
+async def ask_user(guest: "Creature", body: dict[str, Any]) -> dict[str, Any]:
+    """Put a question or finished work to the user, in the guest's own chat."""
+    agent = guest.agent
+
+    async def put(question: OutputEvent) -> None:
+        spec = question.payload
+        asks = f"asks {spec['question_id']}: {in_full(spec)}"
+        _record(guest, guests.TO_USER, asks)
+        await agent.put_question(question)
+
+    desk = agent.output_router.widgets.questions
+    return await ask_from_outside(body, desk, shelf_of(agent), put)
 
 
 def _record(guest: "Creature", to: str, text: str) -> str:
@@ -147,6 +165,7 @@ async def _to_creature(
 
 
 def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
+    """By its name or id, or by that of its config when only one here has it."""
     try:
         found = resolve_local_graph_target(
             engine._topology,
@@ -155,8 +174,11 @@ def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
             target=name,
         )
     except GraphIdentityError as exc:
-        members = graph_members(engine, guest.graph_id)
-        names = ", ".join(c.name for c in members if c is not guest)
+        others = [c for c in graph_members(engine, guest.graph_id) if c is not guest]
+        made_of = [c for c in others if c.config_name == name]
+        if len(made_of) == 1:
+            return made_of[0]
+        names = ", ".join(c.name for c in others)
         raise NotFoundError(f"There is no creature {name}. Here: {names}") from exc
     if found.target_id == guest.creature_id:
         raise InvalidRequestError("This is your own name.")

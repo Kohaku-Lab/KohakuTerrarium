@@ -15,6 +15,7 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatProblem,
     ChatRefused,
 )
+from kohakuterrarium.stickers import has_mark, shelf, take_out
 from kohakuterrarium.studio.chat.apps import chat_app_class, title_of
 from kohakuterrarium.studio.chat.inbox import Clock, Inbox, Resident
 from kohakuterrarium.studio.chat.record import (
@@ -42,6 +43,7 @@ class ChatDoor:
 
     def __init__(self, folder: Path, resident: Resident, clock: Clock) -> None:
         self._folder = folder
+        self._resident = resident
         self.record = ChatRecord.load(folder / "door.json")
         self._outbox = EntryLog(folder / "outbox.jsonl", keep=OUTBOX_KEPT)
         self._sources = {
@@ -232,12 +234,15 @@ class ChatDoor:
 
         ``source`` names where it comes from; what was sent once is not sent again.
         ``reply_to`` is the message it answers, in the one place of ``to``.
-        Returns whether it goes anywhere.
+        Returns whether it goes anywhere; a mark that names no sticker is nothing.
         """
         places = to if to is not None else [p.key for p in self.record.mine()]
         places = [key for key in places if key != not_to]
         if not places or source in self._sources:
             return bool(places)
+        text, stickers = self._without_stickers(text, places, user=user)
+        if not (text or files or stickers):
+            return False
         self._sources.add(source)
         self.symbols.used_in(text)
         self._put_out(
@@ -246,10 +251,27 @@ class ChatDoor:
             user=user,
             places=places,
             files=files or [],
+            stickers=stickers,
             quiet=quiet,
             reply_to=reply_to,
         )
         return True
+
+    def _without_stickers(
+        self, text: str, places: list[str], *, user: bool
+    ) -> tuple[str, list[str]]:
+        """The text without its stickers of KT, and those; one an app knows stays."""
+        if not has_mark(text):
+            return text, []
+        there = [p for key in places if (p := self.record.place(key)) is not None]
+        text, stickers = take_out(
+            text,
+            shelf(),
+            chosen=not user,
+            look=self._resident.figure,
+            keeps=lambda mark: any(self.symbols.can_write(p, mark) for p in there),
+        )
+        return text, [sticker.key for sticker in stickers]
 
     def react(self, place: Place, emoji: str, message: str = "") -> None:
         """Put an emoji on ``message``, else on the last one read from ``place``."""

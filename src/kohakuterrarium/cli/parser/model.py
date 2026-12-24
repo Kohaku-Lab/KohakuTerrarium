@@ -85,7 +85,8 @@ def add_doctor_subparser(subparsers) -> None:
         "target",
         nargs="?",
         default=None,
-        help="Also check this creature: a folder, or @package/creatures/name",
+        help="Also check this package, creature or recipe: a folder, or "
+        "@package/creatures/name",
     )
     p.add_argument(
         "--llm",
@@ -98,6 +99,22 @@ def add_doctor_subparser(subparsers) -> None:
         help="Also ask the model one real question (it may cost a little)",
     )
     add_home_dir(p)
+
+
+def add_validate(subparsers: Any) -> None:
+    parser = subparsers.add_parser(
+        "validate",
+        help="Check a package before you share it: one line for each fault",
+        description="Check a package, a creature or a recipe without a model. It need "
+        "not be installed, and its code is imported. Each fault is one line, "
+        "file:line: what is wrong. The exit code is 0 without faults, else 1.",
+    )
+    parser.add_argument(
+        "target",
+        nargs="?",
+        default=".",
+        help="A folder, or @package/creatures/name (default: this folder)",
+    )
 
 
 def add_login(subparsers: Any) -> None:

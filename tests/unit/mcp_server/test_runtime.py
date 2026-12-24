@@ -126,8 +126,6 @@ async def test_a_waiter_that_leaves_does_not_end_or_repeat_the_job(tmp_path):
         (tmp_path / "release").touch()
         assert (await runtime.wait(job.job_id, 60))["state"] == "done"
         assert (tmp_path / "marker").read_text() == "once"
-        # Nobody reads completion events here, so none may pile up.
-        assert runtime.executor.get_next_event_nowait() is None
 
 
 async def test_close_cancels_call_waiting_in_dispatch_and_unloads_once(tmp_path):

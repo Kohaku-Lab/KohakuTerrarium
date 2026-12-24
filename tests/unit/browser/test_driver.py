@@ -148,12 +148,12 @@ def ref_of(text: str, role: str, name: str) -> str:
     return match.group(1)
 
 
-def test_a_missing_playwright_says_how_to_install_it(monkeypatch):
+async def test_without_playwright_there_is_no_browser(monkeypatch):
     monkeypatch.setitem(sys.modules, "playwright", None)
-    with pytest.raises(BrowserUnavailableError) as info:
+    with pytest.raises(BrowserUnavailableError):
         load_playwright()
-    assert "kohakuterrarium[browser-use]" in str(info.value)
-    assert "playwright install chromium" in str(info.value)
+    with pytest.raises(BrowserUnavailableError):
+        await PlaywrightDriver().launch(None, None)
 
 
 class Error(Exception):
@@ -218,7 +218,7 @@ def test_what_a_page_wrote_is_only_in_the_detail_of_an_error(
         (
             "Executable doesn't exist at /x",
             BrowserUnavailableError,
-            "playwright install chromium",
+            "no usable browser was found.*Settings > Computer and browser",
         ),
         ("Target crashed", BrowserLaunchError, "Target crashed"),
     ],
@@ -445,7 +445,7 @@ async def test_boxes_coordinates_moves_dialog_chain_popups_and_navigation(live, 
     assert '["Gamma","Alpha","Beta"]' in order.replace(" ", "").replace("\n", "")
     _, (mx, my, mw, mh) = boxes_of(boxed, "generic")[0]
     hovered = await live.act([{"kind": "hover", "x": mx + 5, "y": my + mh / 2}])
-    assert 'link "Billing"' in hovered.text, hovered.text
+    assert '"Billing" [ref=' in hovered.text, hovered.text
 
     text = (await live.snapshot()).text
     started = time.perf_counter()
@@ -1150,7 +1150,7 @@ async def test_a_launch_that_started_no_browser_frees_its_profile_at_once(
         BrowserSession(BrowserOptions.from_mapping(options), downloads_dir=downloads)
     )
     try:
-        with pytest.raises(BrowserUnavailableError, match="no usable Chromium"):
+        with pytest.raises(BrowserUnavailableError, match="no usable browser"):
             await session.snapshot()
         (await profiles_module.claim_profile(profile)).drop()
     finally:

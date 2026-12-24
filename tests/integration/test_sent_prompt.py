@@ -138,6 +138,17 @@ async def test_changes_are_told_beside_the_messages_until_the_next_compaction(
         history = json.dumps(keeper.agent.session_store.get_events("keeper"))
         assert joined.removesuffix("three").strip()[:40] in history
 
+        # One more: only what is new about its place is told, not again how groups work.
+        assert "## Working with the group" in joined
+        ivy = await engine.add_creature(
+            config, llm=Mind(["ok"]), pwd=tmp_path, name="ivy"
+        )
+        await engine.connect(keeper, ivy, channel="to-ivy")
+        await wait_until(lambda: "to-ivy" in agent.get_system_prompt())
+        joined = await turn("one more")
+        assert "to-ivy" in joined and "## Working with the group" not in joined
+        assert "## Your team" not in joined and _goes_on(llm)
+
         # Off and on again before the model hears of it: there is nothing to tell.
         agent.plugins.disable("house")
         agent.plugins.enable("house")

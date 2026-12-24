@@ -37,7 +37,7 @@ WORDS = {
         "enter absenden · alt+enter neue Zeile · esc {esc}",
     ),
     "no matches": (
-        "沒有相符的項目",
+        "沒有符合的項目",
         "没有匹配的项目",
         "一致するものがありません",
         "일치하는 항목 없음",
@@ -220,7 +220,7 @@ WORDS = {
         "(ctrl+o 펼치기)",
         "(ctrl+o klappt auf)",
     ),
-    "running…": ("執行中…", "执行中…", "実行中…", "실행 중…", "läuft…"),
+    "running…": ("執行中…", "运行中…", "実行中…", "실행 중…", "läuft…"),
     "no data": ("沒有資料", "没有数据", "データなし", "데이터 없음", "keine Daten"),
     "no data yet": (
         "還沒有資料",
@@ -235,5 +235,26 @@ WORDS = {
         "（変更なし）",
         "(변경 없음)",
         "(keine Änderungen)",
+    ),
+    "copied {n} characters": (
+        "已複製 {n} 個字元",
+        "已复制 {n} 个字符",
+        "{n} 文字をコピーしました",
+        "{n}자를 복사했습니다",
+        "{n} Zeichen kopiert",
+    ),
+    "copied {n} characters to tmux and sent them to the terminal": (
+        "已複製 {n} 個字元到 tmux，也送到終端機",
+        "已复制 {n} 个字符到 tmux，也发送到终端",
+        "{n} 文字を tmux にコピーし、端末にも送りました",
+        "{n}자를 tmux에 복사하고 터미널에도 보냈습니다",
+        "{n} Zeichen nach tmux kopiert und an das Terminal geschickt",
+    ),
+    "sent {n} characters to the terminal's clipboard": (
+        "已把 {n} 個字元送到終端機的剪貼簿",
+        "已把 {n} 个字符发送到终端的剪贴板",
+        "{n} 文字を端末のクリップボードに送りました",
+        "{n}자를 터미널의 클립보드로 보냈습니다",
+        "{n} Zeichen an die Zwischenablage des Terminals geschickt",
     ),
 }

@@ -92,6 +92,22 @@ def test_a_changed_field_is_written_and_the_rest_stays(kind, field, value):
     compile(written, kind, "exec")
 
 
+@pytest.mark.parametrize("line", ["execution_mode = ", "execution_mode: Any = "])
+def test_a_mode_written_as_an_attribute_is_shown_and_changed(line):
+    """The form does not call a tool direct that runs in the background."""
+    cg = get_codegen("tools")
+    source = (
+        f"class Slow(BaseTool):\n    {line}ExecutionMode.BACKGROUND\n\n"
+        "    async def _execute(self, args):\n        return 1\n"
+    )
+    read = cg.parse_back(source)
+    assert read["form"]["execution_mode"] == "background"
+    form = {**read["form"], "execution_mode": "direct"}
+    written = cg.update_existing(source, form, read["execute_body"])
+    assert cg.parse_back(written)["form"] == form
+    assert "BACKGROUND" not in written
+
+
 @pytest.mark.parametrize("kind", ["tools", "triggers", "inputs", "outputs"])
 def test_a_body_is_written_with_its_comments_and_can_be_emptied(kind):
     source, cg = _source(kind), get_codegen(kind)

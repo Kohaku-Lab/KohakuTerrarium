@@ -12,7 +12,7 @@ from kohakuterrarium.builtins.tools.files.read import (
     ReadTool,
     encode_page,
 )
-from kohakuterrarium.modules.tool.base import ToolConfig
+from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT, ToolConfig
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 
 TOP = MAX_DEFAULT_LINES
@@ -78,13 +78,13 @@ def test_only_a_grey_page_loses_its_colours(pixel, mode):
 @pytest.mark.parametrize(
     ("args", "first", "shown", "says"),
     [
-        ({}, 0, TOP, f"showing lines 1-{TOP} of {TOP + 500}"),
-        ({"limit": 50}, 0, 50, f"showing lines 1-50 of {TOP + 500}"),
+        ({}, 0, TOP, f"1-{TOP} of {TOP + 500}; offset={TOP + 1} goes on"),
+        ({"limit": 50}, 0, 50, f"1-50 of {TOP + 500}; offset=51 goes on"),
         (
             {"offset": TOP, "limit": 100},
-            TOP,
+            TOP - 1,
             100,
-            f"showing lines {TOP + 1}-{TOP + 100} of {TOP + 500}",
+            f"{TOP}-{TOP + 99} of {TOP + 500}; offset={TOP + 100} goes on",
         ),
     ],
 )
@@ -95,15 +95,13 @@ async def test_a_part_of_a_long_file_says_which(
     (tmp_path / "big.txt").write_text(lines, encoding="utf-8")
     result = (await run(ReadTool(), path="big.txt", **args)).output
     assert result.count("line ") == shown and f"line {first}\n" in result
-    assert says in result
-    assert ("Use offset/limit to read more." in result) is (not args)
+    assert says in result.splitlines()[-1]
 
 
 async def test_a_short_file_is_whole_and_a_wide_one_is_cut(run, tmp_path):
     (tmp_path / "small.txt").write_text("a\nb", encoding="utf-8")
-    assert "showing" not in (await run(ReadTool(), path="small.txt")).output
+    assert "offset=" not in (await run(ReadTool(), path="small.txt")).output
     wide = "\n".join(f"row {i} " + "x" * 400 for i in range(1000))
     (tmp_path / "wide.txt").write_text(wide, encoding="utf-8")
-    assert (
-        "truncated at 262144 bytes" in (await run(ReadTool(), path="wide.txt")).output
-    )
+    cut = (await run(ReadTool(), path="wide.txt")).output
+    assert len(cut.encode()) <= DEFAULT_MAX_OUTPUT and "of 1000; offset=" in cut

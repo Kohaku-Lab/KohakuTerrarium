@@ -8,8 +8,6 @@ PURE = SandboxProfile(
     fs_write="deny",
     network="deny",
     syscall="pure",
-    tmp="private",
-    env="filtered",
     risk="safe",
 )
 
@@ -19,8 +17,6 @@ READ_ONLY = SandboxProfile(
     fs_write="deny",
     network="deny",
     syscall="fs",
-    tmp="private",
-    env="filtered",
     risk="low",
 )
 
@@ -30,8 +26,6 @@ WORKSPACE = SandboxProfile(
     fs_write="workspace",
     network="allow",
     syscall="fs",
-    tmp="private",
-    env="filtered",
     risk="medium",
 )
 
@@ -41,8 +35,6 @@ NETWORK = SandboxProfile(
     fs_write="deny",
     network="allow",
     syscall="pure",
-    tmp="private",
-    env="filtered",
     risk="medium",
 )
 
@@ -52,8 +44,6 @@ SHELL = SandboxProfile(
     fs_write="workspace",
     network="allow",
     syscall="shell",
-    tmp="private",
-    env="filtered",
     risk="high",
 )
 
@@ -63,8 +53,6 @@ UNKNOWN_PROFILE = SandboxProfile(
     fs_write="deny",
     network="deny",
     syscall="pure",
-    tmp="private",
-    env="filtered",
     risk="high",
 )
 

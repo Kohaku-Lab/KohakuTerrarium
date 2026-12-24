@@ -39,7 +39,8 @@ An interpreter, the launcher, and one release of KohakuTerrarium. On first start
 unpacks that release into `~/.kohakuterrarium/runtime` and shows the progress in
 the window. Later starts reuse it; updates swap in a newer release without
 reinstalling the app. Tools that start Python (the `python` tool, MCP servers,
-package installs) use the bundled interpreter.
+package installs) use the bundled interpreter. An `.AppImage` is only open while the
+app runs, so there the interpreter is a copy in `~/.kohakuterrarium/runtime/image`.
 
 ## Updates
 
@@ -109,7 +110,9 @@ provider keys out of `api_keys.yaml` into it. Each key is written and read back 
 file is emptied, so a failure leaves everything as it was; turning the switch off moves
 the keys back. The installed app ships with the needed library; with pip, install
 `kohakuterrarium[keychain]`. If the keychain later becomes unavailable the app falls back
-to the key file and your environment variables instead of failing.
+to the key file and your environment variables instead of failing. `KT_SECRET_STORE`
+(`file` or `keychain`) in the environment of KT decides the place itself; the switch is
+then locked and names the variable.
 
 ## Session windows
 
@@ -264,8 +267,21 @@ Release builds are not signed with a paid developer certificate.
 
 Release assets list SHA-256 sums so you can verify the download.
 
+## Uninstalling
+
+Remove the app the way your system removes apps. On Windows its uninstaller also takes
+away the terminal commands, the start at login, the releases the app unpacked and what KT
+downloaded, such as Chromium, unless another KT on the computer uses them. On macOS and
+Linux, run [`kt self-uninstall`](terminal-commands.md#remove-kt-and-come-back) first, which
+does the same.
+
+Your sessions, settings, keys and packages stay in `~/.kohakuterrarium`, also when the
+Windows uninstaller deletes "the application data": that is only what the window itself
+remembers. Installed again, the app finds them. To remove them too, run
+`kt self-uninstall --purge` before you remove the app, or delete that folder.
+
 ## `kt app` on Linux
 
 `kt app` needs a webview backend: GTK with WebKit2GTK, or Qt. Without one it opens
 the interface in your default browser instead, and `kt doctor` names the missing
-system packages.
+system packages. The `kt` of the installed app opens that app instead.

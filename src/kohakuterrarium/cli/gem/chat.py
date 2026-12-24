@@ -13,6 +13,7 @@ import httpx
 from kohakuterrarium.cli.parser.gem import KINDS
 from kohakuterrarium.cli.gem.server import Refused, ask, typed
 from kohakuterrarium.cli.gem.words import linked, problem, say
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.language import system_language
 
 LOOK_EVERY_S = 2
@@ -28,7 +29,7 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     steps = app.get("steps_i18n", {}).get(system_language()) or app["steps"]
     for number, step in enumerate(steps, 1):
         _tell(f"{number}. {_plain(step)}")
-    if sys.stdin.isatty():
+    if is_terminal(sys.stdin):
         token = getpass.getpass(say("Token (it is not shown): "))
     else:
         token = sys.stdin.readline()
@@ -125,7 +126,7 @@ def _choose(apps: list[dict[str, Any]], name: str | None) -> dict[str, Any]:
     if name is None:
         if len(apps) == 1:
             return apps[0]
-        if not sys.stdin.isatty():
+        if not is_terminal(sys.stdin):
             raise Refused(say("Choose the chat app with --app: {names}", names=names))
         name = _asked(apps)
     for app in apps:

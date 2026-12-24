@@ -50,6 +50,7 @@ def stage(platform: str, root: Path, python_archive: Path | None = None) -> Path
             pin, platform, Path(scratch)
         )
         stage_runtime.extract_python(archive, root / "python")
+    stage_runtime.add_cpp_runtime(pin, platform, root / "python")
     python = stage_runtime.interpreter_path(root / "python", platform)
     stage_runtime.stage_bootstrap(
         stage_runtime.PACKAGE, root / "bootstrap", python=python
@@ -65,7 +66,9 @@ def pack(root: Path, out: Path, platform: str) -> Path:
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
             for path in sorted(root.rglob("*")):
                 if path.is_file():
-                    zf.write(path, f"{ARCHIVE_ROOT}/{path.relative_to(root).as_posix()}")
+                    zf.write(
+                        path, f"{ARCHIVE_ROOT}/{path.relative_to(root).as_posix()}"
+                    )
     else:
         with tarfile.open(target, "w:gz") as tar:
             tar.add(root, arcname=ARCHIVE_ROOT)

@@ -10,7 +10,10 @@ from kohakuterrarium.session.history.paging import page_channels
 from kohakuterrarium.session.history.records import history_detail, history_page
 from kohakuterrarium.terrarium.channels.answers import add_answers
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
+from kohakuterrarium.terrarium.creature.ops import (
+    agent_background_job_ids,
+    agent_live_job_ids,
+)
 from kohakuterrarium.terrarium.session.reading import readable_store
 
 
@@ -45,6 +48,15 @@ def _live_tail(agent) -> dict | None:
     return read() if callable(read) else None
 
 
+def _open_questions(agent) -> list[dict]:
+    """What the creature asks the user, also in turns that a page leaves out."""
+    desk = agent.output_router.widgets.questions
+    return [
+        {"id": event.id, "type": event.type, "payload": event.payload}
+        for event in desk.open_events()
+    ]
+
+
 class LocalHistoryServiceMixin:
     async def chat_history_page(self, creature_id: str, **kwargs) -> dict:
         creature, store = self._history_source(creature_id)
@@ -59,9 +71,15 @@ class LocalHistoryServiceMixin:
         }
         envelope["saving"] = getattr(store, "unsaved_since", None) is None
         # Taken in the same step that queues the read, so both describe one moment.
-        if kwargs.get("before") is None and (tail := _live_tail(creature.agent)):
-            envelope["live"] = tail
-        read_waits = getattr(creature.agent.executor, "lock_waits", None)
+        compaction = getattr(creature.agent, "compact_manager", None)
+        envelope["compacting"] = compaction is not None and compaction.is_compacting
+        if kwargs.get("before") is None:
+            if tail := _live_tail(creature.agent):
+                envelope["live"] = tail
+            envelope["questions"] = _open_questions(creature.agent)
+            if beside := agent_background_job_ids(creature.agent):
+                envelope["background_job_ids"] = sorted(beside)
+        read_waits = getattr(creature.agent.executor, "call_waits", None)
         if read_waits is not None and (waits := read_waits()):
             envelope["waits"] = waits
         return await store.run(

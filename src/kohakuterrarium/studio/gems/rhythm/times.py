@@ -36,6 +36,22 @@ def zone_of(name: str) -> tzinfo | None:
         return None
 
 
+def offset_of(at: float, zone: tzinfo | None) -> timedelta:
+    """How far the clock of ``zone`` is ahead of UTC at ``at``."""
+    moment = local(at, zone)
+    return (moment if zone else moment.astimezone()).utcoffset() or timedelta()
+
+
+def zone_to_keep(name: str, now: float) -> str:
+    """``name``, or empty where the clock of this computer shows the same all year."""
+    zone = zone_of(name)
+    if zone is None:
+        return ""
+    year = (now, now + 91 * 86400, now + 182 * 86400, now + 273 * 86400)
+    same = all(offset_of(at, zone) == offset_of(at, None) for at in year)
+    return "" if same else name
+
+
 def local(at: float, zone: tzinfo | None) -> datetime:
     """``at`` as the clock on the wall shows it."""
     return datetime.fromtimestamp(min(max(at, 86400), _FAR), zone)

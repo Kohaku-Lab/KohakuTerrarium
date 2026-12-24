@@ -4,10 +4,11 @@ Resolve and register configured sub-agents.
 
 import copy
 import difflib
-from dataclasses import fields
+from dataclasses import fields, replace
 from typing import Any
 
-from kohakuterrarium.bootstrap.problems import config_problem
+from kohakuterrarium.bootstrap.problems import config_note, config_problem
+from kohakuterrarium.bootstrap.unknown import no_package_subagent
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_list
 from kohakuterrarium.core.config.files import config_folders
@@ -21,6 +22,7 @@ from kohakuterrarium.modules.subagent.config import (
     output_to_ignored,
     return_as_context_ignored,
 )
+from kohakuterrarium.packages.resolve import resolve_package_subagent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -101,6 +103,22 @@ def _with_found_prompts(
     return config
 
 
+def _note_missing_prompts(config: SubAgentConfig, loader: ModuleLoader | None) -> None:
+    """Note each prompt file of a sub-agent that is not there."""
+    folder = loader.agent_path if loader is not None else None
+    if folder is None:
+        return
+    keys = ["extra_prompt_file"] + ([] if config.system_prompt else ["prompt_file"])
+    for key in keys:
+        file = getattr(config, key)
+        if file and not (folder / file).is_file():
+            config_note(
+                f"Sub-agent {config.name!r} sets `{key}` to {file}, which is not "
+                "there; it runs without that text",
+                subagent_name=config.name,
+            )
+
+
 def unused_settings(item: Any) -> list[str]:
     """One sentence for each key of a sub-agent entry that changes nothing."""
     name, options = item.name, item.options
@@ -129,6 +147,8 @@ def unused_settings(item: Any) -> list[str]:
         ("module", item.module, item.config_name),
         ("config", item.config_name, item.module),
     ):
+        if key == "module" and item.type == "package":
+            continue
         if value and item.type == "builtin":
             note(key, "has no effect on a built-in one: add `type: custom` for it")
         elif value and not other:
@@ -191,7 +211,7 @@ def create_subagent_config(
     is None otherwise. The bare name of an unknown builtin is None in both.
     """
     for note in unused_settings(item):
-        logger.warning(note, subagent_name=item.name)
+        config_note(note, subagent_name=item.name)
     match item.type:
         case "builtin":
             config = get_builtin_subagent_config(item.name)
@@ -204,14 +224,23 @@ def create_subagent_config(
                         subagent_name=item.name,
                     )
                     return None
-                logger.warning(unavailable_builtin(item), subagent_name=item.name)
+                config_note(unavailable_builtin(item), subagent_name=item.name)
                 return None
 
             return _with_entry(config, item)
 
         case "custom" | "package":
-            # Module-backed entries use their named config object as the base.
-            if item.module and item.config_name:
+            listed = item.type == "package" and not item.module
+            if listed and not _own_definition(item):
+                found = resolve_package_subagent(item.name)
+                if found is None:
+                    config_problem(
+                        strict, no_package_subagent(item.name), subagent_name=item.name
+                    )
+                    return None
+                item = replace(item, module=found[0], config_name=found[1])
+            # Module-backed entries use their config object as the base.
+            if item.module and (item.config_name or item.type == "package"):
                 if loader is None:
                     config_problem(
                         strict,
@@ -225,6 +254,8 @@ def create_subagent_config(
                         module_path=item.module,
                         object_name=item.config_name,
                         module_type=item.type,
+                        kind=SubAgentConfig,
+                        named=item.name,
                     )
                     config = _with_found_prompts(config, item, loader)
                 except CodeLeftOutError as e:
@@ -282,6 +313,7 @@ def init_subagents(
             continue
         sa_config = create_subagent_config(subagent_item, loader, strict=strict)
         if sa_config:
+            _note_missing_prompts(sa_config, loader)
             subagent_manager.register(sa_config)
 
     if subagent_manager.list_subagents():

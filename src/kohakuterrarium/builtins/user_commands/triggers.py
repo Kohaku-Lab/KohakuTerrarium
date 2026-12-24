@@ -44,6 +44,6 @@ class TriggersCommand(BaseUserCommand):
             created = info.created_at.isoformat(timespec="seconds")
             name = trigger_name(info.trigger_id, info.trigger_type, say)
             kind = trigger_kind(info.trigger_type, say)
-            shown = name if name == kind else f"{name} · {kind}"
+            shown = name if name.startswith(kind) else f"{name} · {kind}"
             lines.append(f"  {status:<10} {set_cell_size(shown, 40)} {created}")
         return UserCommandResult(output="\n".join(lines))

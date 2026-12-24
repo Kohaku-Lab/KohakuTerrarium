@@ -12,6 +12,9 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     mcp_rows,
     model_rows,
 )
+from kohakuterrarium.builtins.ktui.forms import Forms
+from kohakuterrarium.llm.profiles.outage import outage_policy
+from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     load_presets,
@@ -19,12 +22,17 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.recovery.outage import OutagePolicy
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
 
 
-@pytest.mark.parametrize("confirm", [False, True])
-async def test_catalog_action_respects_confirmation_and_preserves_existing(
-    monkeypatch, confirm
+def _left(work):
+    """Nobody waits for what a form leaves running."""
+    work.close()
+
+
+async def test_a_model_chosen_from_the_catalog_is_saved_and_an_own_one_stays(
+    monkeypatch,
 ):
     async def upstream(self, request):
         assert request.url.path == "/inference/go/v1/models"
@@ -44,8 +52,9 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", upstream)
     row = next(r for r in model_rows() if r["label"] == "Browse provider models")
     shell = SimpleNamespace(
-        panel=AsyncMock(side_effect=["opencode-go", "catalog-model", confirm]),
+        panel=AsyncMock(side_effect=["opencode-go", "catalog-model"]),
         app=Mock(),
+        spawn=_left,
     )
     edit = ConfigEdit(shell)
     await edit.act(row["value"].removeprefix("cfg:"))
@@ -54,9 +63,6 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
         "catalog-model" in model_item["label"] and "Pretty name" in model_item["label"]
     )
     saved = load_presets().get(("opencode-go", "catalog-model"))
-    if not confirm:
-        assert saved is None
-        return
     assert saved.max_context == 64000
     assert any(
         i["value"] == "cfg:model:opencode-go/catalog-model" for i in model_rows()
@@ -64,7 +70,7 @@ async def test_catalog_action_respects_confirmation_and_preserves_existing(
 
     saved.max_context = 1000
     save_profile(saved)
-    shell.panel.side_effect = ["opencode-go", "catalog-model", True]
+    shell.panel.side_effect = ["opencode-go", "catalog-model"]
     await edit.act(row["value"].removeprefix("cfg:"))
     assert load_presets()[("opencode-go", "catalog-model")].max_context == 1000
 
@@ -115,12 +121,82 @@ async def test_model_edit_keeps_fields_the_form_does_not_show(
             )
         ),
         app=Mock(),
+        spawn=_left,
     )
     await ConfigEdit(shell).model("openai/wide")
     saved = load_presets()[(destination, new_name)]
     assert (saved.max_context, saved.context_window) == (350000, 400000)
     assert list(saved.variation_groups) == ["reasoning"]
     assert saved.api_dialect == expected
+
+
+@pytest.mark.parametrize(
+    ("provider", "asked"),
+    [
+        ("openai", {"max_output", "temperature", "service_tier"}),
+        ("codex", {"reasoning_effort", "service_tier"}),
+        ("grok-subscription", {"max_output", "temperature"}),
+    ],
+)
+async def test_the_model_form_asks_for_what_the_chosen_provider_sends(provider, asked):
+    kept = LLMPreset(
+        "mine", "m", "openai", max_output=7000, temperature=0.3, reasoning_effort="low"
+    )
+    save_profile(kept)
+    answers = {
+        "provider": provider,
+        "max_output": "8000",
+        "temperature": "0.7",
+        "reasoning_effort": "high",
+        "service_tier": "flex",
+    }
+    labels = {
+        "Provider": "provider",
+        "Max output": "max_output",
+        "Temperature": "temperature",
+        "Reasoning effort": "reasoning_effort",
+        "Service tier": "service_tier",
+    }
+    questions = []
+
+    async def panel(spec):
+        title = getattr(spec, "question", None) or spec.title
+        if " · " not in title:
+            return "edit"
+        name = labels.get(title.split(" · ")[1], "")
+        questions.append(name)
+        return answers.get(name, "")
+
+    shell = SimpleNamespace(
+        mode="inline", panel=panel, app=Mock(), spawn=_left, size=(100, 30)
+    )
+    shell.forms = Forms(shell)
+    await ConfigEdit(shell).model("openai/mine")
+    shown = {"max_output", "temperature", "reasoning_effort", "service_tier"}
+    assert set(questions) & shown == asked
+    saved = load_presets()[(provider, "mine")]
+    for field in shown:
+        wanted = answers[field] if field in asked else getattr(kept, field)
+        assert str(getattr(saved, field)) == str(wanted), field
+
+
+async def test_a_model_whose_provider_is_gone_gets_another_one():
+    save_backend(LLMBackend("shop", "openai"))
+    save_profile(LLMPreset("mine", "m", "shop", max_output=7000))
+    delete_backend("shop")
+
+    async def ask(title, fields, check):
+        values = {f["name"]: f["value"] for f in fields}
+        shown = [f for f in fields if f.get("when", lambda _: True)(values)]
+        assert "max_output" in [f["name"] for f in shown]
+        return {f["name"]: f["value"] for f in shown} | {"provider": "openai"}
+
+    shell = SimpleNamespace(
+        panel=AsyncMock(return_value="edit"), app=Mock(), spawn=_left
+    )
+    shell.forms = SimpleNamespace(ask=ask)
+    await ConfigEdit(shell).model("shop/mine")
+    assert load_presets()[("openai", "mine")].max_output == 7000
 
 
 @pytest.mark.parametrize("transport", ["openai", "anthropic", "codex"])
@@ -140,6 +216,7 @@ async def test_provider_edit_preserves_compatible_dialect(transport):
             )
         ),
         app=Mock(),
+        spawn=_left,
     )
     await ConfigEdit(shell).provider("relay")
     saved = load_backends()["relay"]
@@ -172,7 +249,7 @@ async def test_what_a_form_cannot_take_is_said_beside_its_field():
         {"name": "two words"}, {"name": "openai"}, {"name": "mine", "base_url": "x"}
     )
     shell = SimpleNamespace(
-        forms=forms, app=Mock(), sign_in=SimpleNamespace(key=AsyncMock())
+        forms=forms, app=Mock(), spawn=_left, sign_in=SimpleNamespace(key=AsyncMock())
     )
     edit = ConfigEdit(shell)
     assert await edit.provider("") == "mine"
@@ -210,7 +287,9 @@ async def test_what_a_form_cannot_take_is_said_beside_its_field():
 async def test_deleting_a_provider_offers_its_presets_too(answer, there, kept):
     save_backend(LLMBackend("relay", "openai"))
     save_profile(LLMPreset("fast", "m1", "relay"))
-    shell = SimpleNamespace(panel=AsyncMock(side_effect=["delete", answer]), app=Mock())
+    shell = SimpleNamespace(
+        panel=AsyncMock(side_effect=["delete", answer]), app=Mock(), spawn=_left
+    )
     await ConfigEdit(shell).act("provider:relay")
     asked = shell.panel.await_args_list[1].args[0]
     assert "Its models: fast" in asked.title
@@ -224,7 +303,21 @@ async def test_deleting_a_provider_offers_its_presets_too(answer, there, kept):
 
 async def test_a_provider_without_presets_is_a_plain_question():
     save_backend(LLMBackend("relay", "openai"))
-    shell = SimpleNamespace(panel=AsyncMock(side_effect=["delete", True]), app=Mock())
+    shell = SimpleNamespace(
+        panel=AsyncMock(side_effect=["delete", True]), app=Mock(), spawn=_left
+    )
     await ConfigEdit(shell).act("provider:relay")
     assert shell.panel.await_args_list[1].args[0].question == "Delete provider relay?"
     assert "relay" not in load_backends()
+
+
+async def test_what_a_creature_does_while_a_provider_is_silent():
+    tries = ({"tries": "-1", "first_wait": "soon"}, {"tries": "0", "first_wait": "90"})
+    shell = SimpleNamespace(panel=AsyncMock(return_value="outage"), app=Mock())
+    shell.forms = _Tries(*tries)
+    await ConfigEdit(shell).act("provider:openai")
+    assert len(shell.forms.wrong) == 1
+    assert outage_policy("openai") == OutagePolicy(tries=0, first_wait=90)
+    shell.forms = _Tries({"enabled": "off"})
+    await ConfigEdit(shell).act("provider:openai")
+    assert not outage_policy("openai").enabled

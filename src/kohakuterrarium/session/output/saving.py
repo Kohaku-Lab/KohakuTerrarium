@@ -10,7 +10,11 @@ from kohakuterrarium.session.file_note import (
     SAVED_AGAIN,
     file_note_text,
 )
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
 
@@ -79,10 +83,13 @@ class SavingWatchMixin:
         if self._told_unsaved:
             return
         if self._loop is None:
-            self._untold = str(error)
+            self._untold = self._why(error)
             return
         self._told_unsaved = True
-        self._soon(self._tell_unsaved, str(error))
+        self._soon(self._tell_unsaved, self._why(error))
+
+    def _why(self, error: Exception) -> str:
+        return str(computer_refusal(error, self._store.path) or error)
 
     def _line_is_over(self) -> None:
         if self._told_unsaved:
@@ -97,7 +104,9 @@ class SavingWatchMixin:
             logger.warning("Nobody left to tell whether a session is saved")
 
     def _tell_unsaved(self, error: str) -> None:
-        note = {"kind": NOT_SAVED, "error": error}
+        note: dict[str, Any] = {"kind": NOT_SAVED, "error": error.rstrip(".")}
+        if said := in_all_languages(error):
+            note["said"] = {one: text.rstrip(".。") for one, text in said.items()}
         self._tell(FILE_NOTE, file_note_text(note), {"note": note})
 
     def _tell(self, activity: str, detail: str, metadata: dict[str, Any]) -> None:

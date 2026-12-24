@@ -9,7 +9,6 @@ import shutil
 import sys
 from pathlib import Path
 
-from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.paths import (
     active_pointer_path,
     legacy_venv_dir,
@@ -25,9 +24,7 @@ def wipe_legacy_venv() -> Path | None:
     """Idempotently remove the obsolete venv and return its path if found."""
     if not legacy_venv_present():
         return None
-    log = get_logger()
     target = legacy_venv_dir()
-    log.info("migration: wiping legacy 06 venv at %s", target)
     shutil.rmtree(target, ignore_errors=True)
     return target
 

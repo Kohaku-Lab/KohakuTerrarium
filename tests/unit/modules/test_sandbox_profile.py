@@ -106,6 +106,11 @@ def test_what_a_setting_names(value, name):
     assert parse_profile(value).name == name
 
 
+def test_words_of_another_version_still_load():
+    old = {"env": "filtered", "tmp": "private", "syscall": "any", "network": "deny"}
+    assert parse_profile(old) == parse_profile({"syscall": "shell", "network": "deny"})
+
+
 def test_the_presets_are_as_strict_as_their_names():
     with pytest.raises(ValueError, match="teleport"):
         get_profile("teleport")

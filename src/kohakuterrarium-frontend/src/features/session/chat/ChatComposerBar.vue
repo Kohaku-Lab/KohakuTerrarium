@@ -1,21 +1,26 @@
 <template>
-  <div class="kt-tap flex flex-col gap-1.5">
+  <div class="kt-tap relative flex flex-col gap-1.5">
+    <AnswersOut :chat="chat" :tab="tabKey || ''" />
     <div v-if="queue.length" class="flex flex-col gap-1.5">
       <template v-for="qm in visibleQueue" :key="qm.id">
         <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
-        <div v-else class="flex items-center gap-2 [@media(pointer:coarse)]:gap-7 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': qm.cancelling }">
+        <div v-else class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': qm.cancelling }">
           <span class="i-carbon-time text-amber/60 kt-text-body shrink-0" />
           <QueueEdit v-if="editingId === qm.eventId" :message="qm" :save-file="attachmentSaver(chat, tabKey)" @save="(parts) => saveEdit(qm, parts)" @cancel="editingId = null" />
           <template v-else>
             <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
             <span v-if="qm.undelivered" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
             <span v-else-if="qm.waitsFor" class="text-warm-500 kt-text-caption shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
+            <span v-else-if="qm.awaitsLink" class="text-warm-500 kt-text-caption shrink-0" :title="it('chat.awaitsLinkHint')" data-test="queue-awaits-link">{{ it("chat.awaitsLink") }}</span>
             <span v-else-if="qm.unsent" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="it('chat.unsentHint')" data-test="queue-unsent">{{ it("chat.unsent") }}</span>
             <span v-else class="text-warm-500 kt-text-caption shrink-0">{{ it("chat.queued") }}</span>
-            <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />
-            <button v-else-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
-            <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="editingId = qm.eventId" />
-            <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="it(qm.waitsFor || qm.unsent ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+            <!-- For a finger each of the buttons is as large as the room around it. -->
+            <span class="shrink-0 flex items-center gap-2 [@media(pointer:coarse)]:gap-7 [@media(pointer:coarse)]:pl-3">
+              <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />
+              <button v-else-if="reachable(qm) && !qm.awaitsLink" class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: qm.eventId })" />
+              <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="editingId = qm.eventId" />
+              <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="it(qm.waitsFor || qm.unsent || qm.awaitsLink ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+            </span>
           </template>
         </div>
       </template>
@@ -34,15 +39,16 @@
     <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
-        <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" />
-        <PhoneModelChip v-else-if="isCompact" />
+        <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 text-warm-500" :disabled="movePending" />
+        <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" @stop="stopGuest" @leave="removeGuest" />
+        <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
         <span class="flex-1" />
         <ComposerContextMeter v-if="!guest" :tab-key="tabKey" />
       </template>
       <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /><MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" :list-id="mentionsId" @choose="pick.choose" @select="pick.selected.value = $event" /></template>
-      <template #attachment-icon="{ attachment }"><span class="shrink-0" :class="attachmentIcon(attachment)" /></template>
+      <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
       <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
       <template #remove-icon><span class="i-carbon-close" /></template>
       <template #file-icon><span class="i-carbon-add" /></template>
@@ -51,15 +57,16 @@
       <template #compact-icon><span class="i-carbon-collapse-all" /></template>
       <template #clear-icon><span class="i-carbon-clean" /></template>
       <template #stop-icon><span class="i-carbon-stop-filled" /></template>
-      <template #send-icon><span class="i-carbon-send" /></template>
+      <template #send-icon><span class="i-carbon-send points-right" /></template>
     </ChatComposer>
+    <StickerPicker v-if="choosing" @send="(text) => composer.sendBeside(text, [])" @close="choosing = false" />
     <AttachSheet v-if="attaching" project :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" />
   </div>
 </template>
 
 <script setup>
 import { ElMessage } from "element-plus"
-import { computed, nextTick, ref, useId } from "vue"
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, useId, watch } from "vue"
 
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
@@ -67,30 +74,37 @@ import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vu
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 import { sayNotTakenBack } from "@/features/cluster/away/notTakenBack"
 import GuestPresence from "@/features/guests/GuestPresence.vue"
+import { guestsAPI } from "@/features/guests/guestsApi"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import AnswersOut from "@/features/questions/AnswersOut.vue"
 import ComposerContextMeter from "@/features/session/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue"
-import { attachmentIcon } from "@/features/session/chat/composerAttachments"
+import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
 import MentionList from "@/features/session/chat/mention/MentionList.vue"
 import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
 import QueueEdit from "@/features/session/chat/QueueEdit.vue"
 import ViewingLine from "@/features/session/chat/ViewingLine.vue"
+import { findSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import StickerButton from "@/features/stickers/StickerButton.vue"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import PhoneModelChip from "@/features/session/phone/PhoneModelChip.vue"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useDensity } from "@/platform/device/useDensity"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
-import { ChatComposer, handleSlashKeydown, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
+import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
+import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { handleSlashKeydown } from "@/features/chat/composer/slash/slashKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"
 import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { waitingCount, waitingRows } from "@/features/chat/store/inbound/waitingEvents"
 
 /**
  * The v2 composer: queued messages and other events that wait for the creature, the pending-question banner, and the
- * chat-ui composer with the slash menu, the model pill and the context
+ * chat composer with the slash menu, the model pill and the context
  * meter in its toolbar. On phones the pill is the model chip and compact /
  * clear live in the session menu. State and actions come from the
  * column's `useComposerSend` (the `composer` prop). Emits `show-pending`
@@ -104,12 +118,27 @@ const props = defineProps({
   tabKey: { type: String, default: null },
 })
 const emit = defineEmits(["show-pending", "pick-file"])
+// Whether the stickers are open.
+const choosing = defineModel("choosing", { type: Boolean, default: false })
 
+const StickerPicker = defineAsyncComponent(() => import("@/features/stickers/StickerPicker.vue"))
 const QUEUE_VISIBLE = 5
 const { t: it, locale } = useI18n()
 const t = useV2T()
 const { isCompact, byFinger } = useDensity()
 const guest = computed(() => props.composer.guest?.value || null)
+const session = findSessionV2()
+const guestCall = (work) => work.catch((err) => ElMessage.error(apiErrorDetail(err)))
+const stopGuest = () => guestCall(props.chat.send(it("guests.stopText"), { tab: props.tabKey, beside: true }))
+const removeGuest = () =>
+  guestCall(
+    (async () => {
+      const tab = props.tabKey
+      await guestsAPI.remove(props.chat._instanceGraphId || props.chat._instanceId, guest.value.creature_id)
+      session?.leaveConversation(tab)
+      await session?.refresh()
+    })(),
+  )
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
 const attaching = ref(false)
@@ -127,6 +156,11 @@ const pick = useMentionPick({
 })
 const queueExpanded = ref(false)
 const editingId = ref(null)
+watch(editingId, (now, before) => {
+  if (before) props.chat.holdUnsent(before, false)
+  if (now) props.chat.holdUnsent(now, true)
+})
+onBeforeUnmount(() => editingId.value && props.chat.holdUnsent(editingId.value, false))
 
 const queue = computed(() => waitingRows(props.chat.queuedMessagesByTab[props.tabKey], props.chat.waitingByTab?.[props.tabKey]))
 const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.value.slice(0, QUEUE_VISIBLE)))

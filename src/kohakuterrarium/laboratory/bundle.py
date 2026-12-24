@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
@@ -29,7 +30,11 @@ class DeployError(RuntimeError):
 
 
 class BundleConflictError(DeployError):
-    """The folder there holds other files under the same names."""
+    """The folder ``target`` there holds other files under the same names."""
+
+    def __init__(self, message: str, target: str) -> None:
+        super().__init__(message)
+        self.target = target
 
 
 def read_folder(root: Path) -> dict[str, bytes]:
@@ -67,6 +72,13 @@ def wire_files(files: Mapping[str, bytes]) -> WireFiles:
     }
 
 
+def name_of_files(name: str, files: WireFiles) -> str:
+    """A folder name for these files, another one whenever one of them changed."""
+    plain = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-") or "creature"
+    marks = "\n".join(f"{rel} {files[rel][0]}" for rel in sorted(files))
+    return f"{plain}-{hashlib.sha256(marks.encode()).hexdigest()[:12]}"
+
+
 def in_requests(files: WireFiles) -> Iterator[WireFiles]:
     """The files in groups that one request can carry each."""
     group: WireFiles = {}
@@ -86,17 +98,24 @@ async def push_bundle(
     name: str,
     files: WireFiles,
     *,
+    keep_changed: bool = False,
     timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
 ) -> str:
     """Put a bundle into the folder ``name`` of a machine; returns its path there.
 
     The machine rejects files that differ from what the folder holds already.
     They surface as :class:`BundleConflictError`, partial commits and errors there as
-    another :class:`DeployError`.
+    another :class:`DeployError`. With ``keep_changed`` the folder is used as it is
+    then: ``name`` stands for these files only, and a creature there changed some.
     """
     target = ""
     for group in in_requests(files):
-        target = await _push(sender, target_node, name, group, timeout)
+        try:
+            target = await _push(sender, target_node, name, group, timeout)
+        except BundleConflictError as exc:
+            if not keep_changed:
+                raise
+            target = exc.target
     return target
 
 
@@ -119,7 +138,8 @@ async def _push(
     conflicts = response.get("conflicts", [])
     if conflicts:
         raise BundleConflictError(
-            f"deploy to {target_node!r} aborted; hash conflicts on: {conflicts}"
+            f"deploy to {target_node!r} aborted; hash conflicts on: {conflicts}",
+            str(response.get("target_path") or ""),
         )
     # A partially committed directory is not a valid creature snapshot.
     if response.get("partial"):
@@ -146,6 +166,7 @@ __all__ = [
     "DeployError",
     "WireFiles",
     "in_requests",
+    "name_of_files",
     "push_bundle",
     "read_folder",
     "wire_files",

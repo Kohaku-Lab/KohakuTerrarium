@@ -161,7 +161,7 @@ def test_the_class_of_a_provider_and_its_own_check(kt_home):  # noqa: F811
     with pytest.raises(RuntimeError, match="not logged in"):
         backend_doctor("Bad")
     for name, words in (
-        ("ghost", "No installed package"),
+        ("ghost", "none that is"),
         ("Nope", "Class not found"),
         ("NoFactory", "from_profile"),
     ):

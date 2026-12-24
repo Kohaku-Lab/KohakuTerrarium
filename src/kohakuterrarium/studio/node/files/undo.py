@@ -18,6 +18,8 @@ from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.change import CannotTakeBack, hunk_count, take_back
+from kohakuterrarium.utils.file.encoding import Encoding, load_text
+from kohakuterrarium.utils.file.look import file_key
 
 
 @node_op("files.undo")
@@ -64,13 +66,12 @@ class _File:
         self.path = path
         self.unsaved = unsaved
         self.saved: str | None = None
+        self._encoding = Encoding()
         self.changed = False
         try:
-            self.saved = path.read_bytes().decode("utf-8")
+            self.saved, self._encoding = load_text(path)
         except FileNotFoundError:
             pass
-        except UnicodeDecodeError:
-            raise CannotTakeBack("changed") from None
 
     def take_back(self, change: dict[str, Any], number: int, again: bool) -> None:
         saved = take_back(self.saved, change, number, again=again)
@@ -86,7 +87,7 @@ class _File:
         if self.saved is None:
             self.path.unlink()
         else:
-            data = self.saved.encode("utf-8")
+            data = self._encoding.encode(self.saved)
             write_atomic(self.path, data, keep_access=self.path.exists())
 
 
@@ -96,9 +97,11 @@ class _Work:
     def __init__(
         self, texts: dict[str, str], check: Callable[[Path], None], again: bool
     ) -> None:
-        self._texts = texts
+        self._names = {name: file_key(name) for name in texts}
+        self._texts = {self._names[name]: text for name, text in texts.items()}
         self._check = check
         self._again = again
+        # By file, whichever way a change spells its path.
         self._files: dict[str, _File] = {}
         self.done: list[Undone] = []
         self.refused: list[dict[str, str]] = []
@@ -114,7 +117,7 @@ class _Work:
         for change, path, number in steps if self._again else reversed(steps):
             key = f"{change['id']}:{number}"
             try:
-                file = self._file(change["path"], path)
+                file = self._file(path)
                 file.take_back(change, number, self._again)
             except CannotTakeBack as problem:
                 self._refuse(key, change["path"], problem.reason)
@@ -125,22 +128,22 @@ class _Work:
             hunk = change["hunks"][number] if "hunks" in change else None
             by = str(change.get("by") or "")
             place = describe(key, change["path"], hunk, by, again=self._again)
-            waiting.setdefault(change["path"], []).append(place)
+            waiting.setdefault(file_key(path), []).append(place)
         for name, places in waiting.items():
             try:
                 self._files[name].write()
-            except OSError:
+            except (OSError, UnicodeEncodeError):
                 self._files[name].changed = False
                 for place in places:
-                    self._refuse(place.key, name, "denied")
+                    self._refuse(place.key, place.path, "denied")
             else:
                 self.done += places
 
     def shown(self) -> dict[str, str | None]:
         return {
-            name: file.unsaved
-            for name, file in self._files.items()
-            if file.changed and name in self._texts
+            name: self._files[key].unsaved
+            for name, key in self._names.items()
+            if key in self._files and self._files[key].changed
         }
 
     def _real(self, change: dict[str, Any]) -> Path:
@@ -151,7 +154,8 @@ class _Work:
         self._check(path)
         return path
 
-    def _file(self, name: str, path: Path) -> _File:
+    def _file(self, path: Path) -> _File:
+        name = file_key(path)
         if name not in self._files:
             self._files[name] = _File(path, self._texts.get(name))
         return self._files[name]

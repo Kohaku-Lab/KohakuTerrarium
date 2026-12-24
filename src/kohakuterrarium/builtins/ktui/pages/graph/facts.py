@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.absence import absence_of
-from kohakuterrarium.builtins.ktui.format import clock, one_line, tokens
+from kohakuterrarium.builtins.ktui.format import clock, headed, one_line, tokens
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
@@ -99,12 +99,16 @@ def _note_name(note: dict) -> str:
     return note["name"] if place == SESSION else f"{note['name']} ({say(place)})"
 
 
+def _in_a_line(rows: list[tuple[str, str]]) -> str:
+    return "  ·  ".join(headed(name, value) for name, value in rows)
+
+
 def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
     """:func:`about` in a few lines."""
     lines = []
     if at.channel is not None:
         rows = channel_rows(team, at.channel)
-        lines.append(f"#{at.channel}  " + "  ·  ".join(f"{k}: {v}" for k, v in rows))
+        lines.append(f"#{at.channel}  {_in_a_line(rows)}")
     entry = shell.entries.get(at.column or at.direct or "")
     if entry is not None:
         usage, pct = entry.view.usage, entry.view.usage.context_pct()
@@ -124,9 +128,9 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
         lines.append(" · ".join(parts))
         if at.row is None:
             wired = _wired(team, at.column)
-            lines.append("  ·  ".join(f"{k}: {v}" for k, v in wired))
+            lines.append(_in_a_line(wired))
             origin = _origin(shell, team, at.column)
-            lines.append("  ·  ".join(f"{k}: {v}" for k, v in origin))
+            lines.append(_in_a_line(origin))
     return lines
 
 

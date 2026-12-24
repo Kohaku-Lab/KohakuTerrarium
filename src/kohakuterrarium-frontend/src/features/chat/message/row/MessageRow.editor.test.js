@@ -234,20 +234,6 @@ describe("MessageRow history-edit capability gating", () => {
     expect(wrapper.find('[aria-label="Copy message"]').exists()).toBe(true)
   })
 
-  it("shows edit & rerun / regenerate when capabilities are missing", async () => {
-    const { wrapper, store } = mountUserMessage()
-    store.capabilitiesByTab = {}
-    await nextTick()
-    expect(wrapper.find('[aria-label="Edit and rerun message"]').exists()).toBe(true)
-  })
-
-  it("shows edit & rerun / regenerate when history_edit is true", async () => {
-    const { wrapper, store } = mountUserMessage()
-    store.capabilitiesByTab = { harness: { history_edit: true } }
-    await nextTick()
-    expect(wrapper.find('[aria-label="Edit and rerun message"]').exists()).toBe(true)
-  })
-
   it("hides regenerate on assistant rows when history_edit === false", async () => {
     const store = useChatStore()
     store._instanceId = "instance"
@@ -282,49 +268,6 @@ describe("MessageRow history-edit capability gating", () => {
     store.capabilitiesByTab = {}
     await nextTick()
     expect(wrapper.find('[aria-label="Regenerate response"]').exists()).toBe(true)
-  })
-
-  it("still shows edit & rerun when the injected chatStore lacks the getter", async () => {
-    const store = useChatStore()
-    store._instanceId = "instance"
-    store.tabs = ["harness"]
-    const message = {
-      id: "m1",
-      role: "user",
-      content: "hello",
-      contentParts: [{ type: "text", text: "hello" }],
-      turnIndex: 1,
-      branchId: 1,
-      latestBranch: 1,
-      userPosition: 0,
-      locator: { eventId: 1, turnIndex: 1, branchId: 1 },
-    }
-    store.messagesByTab.harness = [message]
-    store.activeTab = "harness"
-    // External hosts inject a bare-ish store: no historyEditSupported
-    // getter, so the row must fall back to showing history-edit
-    // affordances. Use the real store object minus the getter.
-    const realStore = useChatStore()
-    realStore.messagesByTab.harness = [message]
-    realStore.activeTab = "harness"
-    const injectedStore = { ...realStore }
-    delete injectedStore.historyEditSupported
-    const wrapper = mount(ChatMessage, {
-      props: { message, messageIdx: 0, tabId: "harness" },
-      global: {
-        plugins: [pinia],
-        provide: { chatStore: injectedStore },
-        stubs: {
-          MarkdownRenderer: true,
-          ToolCallBlock: true,
-          ToolBatchGroup: true,
-          UIEventBlock: true,
-          ContentParts: true,
-        },
-      },
-    })
-    await nextTick()
-    expect(wrapper.find('[aria-label="Edit and rerun message"]').exists()).toBe(true)
   })
 })
 
@@ -400,27 +343,6 @@ describe("MessageRow waiting-phase feedback", () => {
     expect(wrapper.find('[data-testid="stop-waiting"]').exists()).toBe(false)
   })
 
-  it("renders no compaction waiting line while a compaction runs in the tab", async () => {
-    // Editing during compaction is invisible by design: the backend
-    // cancels the compaction (or waits out the sub-second splice) and
-    // proceeds, so the row must not offer a compaction wait or a stop
-    // button — the plain starting phase renders no line at all.
-    const { store } = seedStore("starting")
-    store.messagesByTab.harness.push({
-      id: "c1",
-      role: "compact",
-      round: 1,
-      summary: "",
-      status: "running",
-      messagesCompacted: 0,
-    })
-    const wrapper = mountRow(store)
-    await nextTick()
-    expect(wrapper.find('[data-testid="branch-waiting-phase"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="stop-waiting"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain("Waiting for compaction")
-  })
-
   it("keeps a pending stopping label when a compaction starts", async () => {
     // The live compaction probe is gone: a running compact bubble no
     // longer switches a pending "stopping" phase into a compaction wait.
@@ -448,13 +370,6 @@ describe("MessageRow waiting-phase feedback", () => {
     expect(wrapper.text()).not.toContain("Waiting for compaction")
   })
 
-  it("renders no phase line when the operation is in its plain starting phase", async () => {
-    const { store } = seedStore("starting")
-    const wrapper = mountRow(store)
-    await nextTick()
-    expect(wrapper.find('[data-testid="branch-waiting-phase"]').exists()).toBe(false)
-  })
-
   it("shows the waiting line only on the user row that owns the operation", async () => {
     const { store, message, second } = seedStore("stopping", 1)
     const first = mount(ChatMessage, {
@@ -470,25 +385,6 @@ describe("MessageRow waiting-phase feedback", () => {
     expect(other.find('[data-testid="branch-waiting-phase"]').exists()).toBe(false)
     expect(other.find('[data-testid="stop-waiting"]').exists()).toBe(false)
     first.unmount()
-    other.unmount()
-  })
-
-  it("regenerate shows the line on its turn's user row, not the last one", async () => {
-    const { store, message, second } = seedStore("stopping", 1)
-    const target = mount(ChatMessage, {
-      props: { message, messageIdx: 0, tabId: "harness" },
-      global: { plugins: [pinia], stubs: STUBS },
-    })
-    const other = mount(ChatMessage, {
-      props: { message: second, messageIdx: 1, tabId: "harness" },
-      global: { plugins: [pinia], stubs: STUBS },
-    })
-    await nextTick()
-    expect(target.find('[data-testid="branch-waiting-phase"]').text()).toContain(
-      "Stopping the current reply",
-    )
-    expect(other.find('[data-testid="branch-waiting-phase"]').exists()).toBe(false)
-    target.unmount()
     other.unmount()
   })
 

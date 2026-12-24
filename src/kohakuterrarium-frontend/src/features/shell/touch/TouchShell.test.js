@@ -130,6 +130,16 @@ describe("on a tablet", () => {
     expect(marked()).toBe("touch-nav-dashboard")
   })
 
+  it("marks Pearls while one of them is open, whichever list is on the left", async () => {
+    const tabs = startTablet("g1")
+    await tap("saved-sessions")
+    await tap("pearls")
+    tabs.openTab({ kind: "pearl", id: "pearl:maker/pond/p1", target: "maker/pond/p1" })
+    await nextTick()
+    expect(marked()).toBe("touch-nav-pearls")
+    expect(listTitle()).toBe("History")
+  })
+
   it("asks to pick a session when only a list is open", async () => {
     startTablet()
     expect(wrapper.find("[data-test=touch-none]").exists()).toBe(true)

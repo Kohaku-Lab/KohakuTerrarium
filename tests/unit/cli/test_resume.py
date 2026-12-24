@@ -162,8 +162,8 @@ def test_a_resume_that_failed_is_not_told_as_saved(
 
     opened.act = fail
     assert kt(monkeypatch, session, "--mode", "cli") == 1
-    said = capsys.readouterr().out
-    assert "the terminal is gone" in said and "saved" not in said
+    out, err = capsys.readouterr()
+    assert "the terminal is gone" in err and "saved" not in out + err
 
 
 class TestTheFolderIsGone:

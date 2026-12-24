@@ -125,6 +125,20 @@ def test_the_exact_id_is_known_only_after_a_clean_close(
     )
 
 
+def test_events_committed_before_a_kill_keep_their_ids(store, open_store):
+    """Events reach the file before the counters that cover them."""
+    store.append_event("alpha", "user_message", {"content": "one"})
+    store.append_event("beta", "user_message", {"content": "two"})
+    store.close()
+    with closing(KVault(store.path, table="events")) as events:
+        events.enable_auto_pack()
+        events["alpha:e000001"] = {"type": "user_message", "event_id": 3}
+    store = open_store()
+    store.append_event("beta", "user_message", {"content": "four"})
+    ids = [event["event_id"] for _, event in store.get_all_events()]
+    assert sorted(ids) == [1, 2, 3, 4]
+
+
 def test_a_foreign_watermark_stays(state):
     reserve_event_ids(state, 64)
     persist_event_counter(state, 3, reserved=0)

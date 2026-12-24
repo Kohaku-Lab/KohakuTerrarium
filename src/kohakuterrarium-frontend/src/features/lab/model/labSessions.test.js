@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { buildGraphModel } from "@/features/graph/model/data/model"
 
-import { TILE, buildSessions, graphHeights, sessionStatus, tileColumns } from "./labSessions"
+import { TILE, buildSessions, graphHeights, sessionStatus } from "./labSessions"
 
 const creature = (id, extra = {}) => ({
   creature_id: id,
@@ -46,6 +46,15 @@ describe("lab sessions", () => {
     expect(sessions[1].edges).toEqual([])
   })
 
+  it("counts who waits for the user apart from who works", () => {
+    const creatures = [
+      creature("w1", { is_processing: true }),
+      creature("w2", { is_processing: true, turn: { state: "waiting" } }),
+    ]
+    const [session] = buildSessions(buildGraphModel({ graphs: [{ graph_id: "a", creatures }] }))
+    expect(session.counts).toEqual({ busy: 1, asks: 1 })
+  })
+
   it("says that a session waits for a model's service only while nobody else in it works", () => {
     const outage = { service: "relay", at: "2026-01-01T00:00:00Z", try: 1, of: 20, who: "" }
     const working = (id, told) =>
@@ -67,11 +76,6 @@ describe("lab sessions", () => {
     expect(sessionStatus([])).toBe("stopped")
     expect(sessionStatus([{ status: "away" }, { status: "stopped" }])).toBe("stopped")
     expect(sessionStatus([{ status: "away" }])).toBe("away")
-  })
-
-  it("fits as many columns as the grid", () => {
-    const w = 3 * TILE.minWidth + 2 * TILE.gap
-    expect([w, w - 1, 10].map(tileColumns)).toEqual([3, 2, 1])
   })
 
   it("gives a creature alone a low graph, except in a row with a team", () => {

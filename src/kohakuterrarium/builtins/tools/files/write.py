@@ -5,10 +5,12 @@ import os
 import secrets
 import stat
 import time
+from codecs import BOM_UTF8
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.builtins.tools.files.missing import other_files
+from kohakuterrarium.builtins.tools.files.binary import is_not_text
+from kohakuterrarium.builtins.tools.files.missing import not_allowed, other_files
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -17,18 +19,18 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
-from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.atomic import replace_file
-from kohakuterrarium.utils.file.change import lost_change, text_change
-from kohakuterrarium.utils.file.guard import check_read_before_write
+from kohakuterrarium.utils.file.change import lost_change, split_lines, text_change
+from kohakuterrarium.utils.file.encoding import Encoding, encoding_of
+from kohakuterrarium.utils.file.guard import FileReadState, check_read_before_write
+from kohakuterrarium.utils.file.text_form import CRLF, LF, TextForm, newline_of
 from kohakuterrarium.utils.logging import get_logger
-
-aiofiles = deferred_module("aiofiles")
 
 logger = get_logger(__name__)
 
 # An older text larger than this is not compared with the new one.
 _MAX_COMPARED_BYTES = 4 * 1024 * 1024
+_MARK = "\ufeff"
 
 
 def _change_to(path: Path, content: str) -> dict[str, Any]:
@@ -36,12 +38,57 @@ def _change_to(path: Path, content: str) -> dict[str, Any]:
     try:
         if path.stat().st_size > _MAX_COMPARED_BYTES:
             return lost_change(path, "size")
-        before = path.read_bytes().decode("utf-8")
+        if is_not_text(path):
+            return lost_change(path, "text")
+        before = encoding_of(path).decode(path.read_bytes())
     except FileNotFoundError:
         before = None
-    except (OSError, UnicodeDecodeError):
+    except OSError:
         return lost_change(path, "text")
     return text_change(path, before, content)
+
+
+def _bytes_of(path: Path, content: str) -> tuple[bytes, str]:
+    """``content`` as the bytes for ``path``, in the form of the file there (blocking).
+
+    A new file, and content with CRLF of its own, keep the line endings given. The
+    second value is what to say when the file changes its encoding.
+    """
+    encoding, newline = Encoding(), LF
+    if path.exists() and not is_not_text(path):
+        encoding = encoding_of(path)
+        with open(
+            path, encoding=encoding.codec, errors="surrogateescape", newline=LF
+        ) as file:
+            newline = newline_of(file.readline())
+    if content.startswith(_MARK):
+        content = content[1:]
+        encoding = Encoding(bom=BOM_UTF8) if encoding.usual else encoding
+    newline = LF if CRLF in content else newline
+    try:
+        return TextForm(encoding, newline).to_bytes(content), ""
+    except ValueError:
+        said = (
+            f"\nThe file is UTF-8 now: {encoding.label} does not have all characters."
+        )
+        return TextForm(newline=newline).to_bytes(content), said
+
+
+def _replace_unchanged(
+    source: Path, target: Path, reads: FileReadState | None
+) -> str | None:
+    """Put ``source`` in the place of ``target``, or say why not (blocking).
+
+    ``target`` may have changed while ``source`` was written. What is written counts
+    as read.
+    """
+    if refusal := check_read_before_write(reads, str(target)):
+        return refusal
+    written = source.stat().st_mtime_ns
+    replace_file(source, target)
+    if reads is not None:
+        reads.record_read(str(target), written, False, time.time())
+    return None
 
 
 @register_builtin("write")
@@ -50,7 +97,7 @@ class WriteTool(BaseTool):
 
     needs_context = True
     path_arguments = {"path": "write"}
-    # Serial execution prevents related paths from being mutated concurrently.
+    # An answer may change a file and then use it: its calls keep their order.
     is_concurrency_safe = False
 
     @property
@@ -92,26 +139,39 @@ class WriteTool(BaseTool):
         if msg:
             return ToolResult(error=msg)
 
+        if "content" not in args and file_path.exists():
+            return ToolResult(
+                error=f"Nothing was written: `content` is missing, and {path} has text. "
+                'Give the whole new text, or "" to empty the file.'
+            )
+
         temp_path: Path | None = None
         try:
             file_path.parent.mkdir(parents=True, exist_ok=True)
 
             exists = file_path.exists()
-            existing_mode = stat.S_IMODE(file_path.stat().st_mode) if exists else None
+            before = file_path.stat() if exists else None
+            existing_mode = stat.S_IMODE(before.st_mode) if before else None
 
+            data, form_note = await asyncio.to_thread(_bytes_of, file_path, content)
             temp_path = file_path.parent / f".kt-write-{secrets.token_hex(12)}.tmp"
-            async with aiofiles.open(temp_path, "x", encoding="utf-8") as f:
-                await f.write(content)
-            bytes_written = temp_path.stat().st_size
+            await asyncio.to_thread(temp_path.write_bytes, data)
 
             if existing_mode is not None:
                 os.chmod(temp_path, existing_mode)
-            change = await asyncio.to_thread(_change_to, file_path, content)
-            await asyncio.to_thread(replace_file, temp_path, file_path)
+            change = await asyncio.to_thread(
+                _change_to, file_path, content.removeprefix(_MARK)
+            )
+            reads = context.file_read_state if context else None
+            refusal = await asyncio.to_thread(
+                _replace_unchanged, temp_path, file_path, reads
+            )
+            if refusal:
+                return ToolResult(error=refusal)
             temp_path = None
 
             action = "Updated" if exists else "Created"
-            lines = content.count("\n") + 1 if content else 0
+            lines = len(split_lines(content))
 
             logger.debug(
                 "File written",
@@ -120,14 +180,9 @@ class WriteTool(BaseTool):
                 lines=lines,
             )
 
-            # The completed write becomes the new read baseline for later guards.
-            if context and context.file_read_state:
-                mtime_ns = os.stat(file_path).st_mtime_ns
-                context.file_read_state.record_read(
-                    str(file_path), mtime_ns, False, time.time()
-                )
-
-            said = f"{action} {file_path} ({lines} lines, {bytes_written} bytes)"
+            had = f"; it had {before.st_size} bytes" if before else ""
+            said = f"{action} {file_path} ({lines} lines, {len(data)} bytes{had})"
+            said += form_note
             if not exists:
                 said += other_files(path, file_path, context)
             return ToolResult(
@@ -137,7 +192,7 @@ class WriteTool(BaseTool):
             )
 
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Write failed", error=str(e))
             return ToolResult(error=str(e))

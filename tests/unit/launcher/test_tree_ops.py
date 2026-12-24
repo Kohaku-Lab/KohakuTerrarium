@@ -15,7 +15,7 @@ def _install(*versions: str) -> None:
     """Release trees without a date in their manifest, each newer than the one before."""
     for age, version in enumerate(versions):
         root = paths.version_dir(version)
-        root.mkdir(parents=True)
+        (root / "site-packages").mkdir(parents=True)
         (root / "manifest.json").write_text(json.dumps({"version": version}))
         os.utime(root, (1_000_000 + age, 1_000_000 + age))
 
@@ -103,3 +103,11 @@ def test_a_release_tree_needs_the_framework_in_it(tmp_path, folder, init, versio
             tree_ops.smoke_test_tree(root)
     else:
         assert tree_ops.smoke_test_tree(root) == version
+
+
+def test_a_compiled_release_starts_without_compiling(tmp_path):
+    package = tmp_path / "v1" / "site-packages" / "kohakuterrarium" / "core"
+    package.mkdir(parents=True)
+    (package / "agent.py").write_text("NAME = 1\n", encoding="utf-8")
+    tree_ops.compile_release(tmp_path / "v1")
+    assert list(package.glob("__pycache__/agent.*.pyc"))

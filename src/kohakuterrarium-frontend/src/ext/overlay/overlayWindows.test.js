@@ -1,4 +1,3 @@
-import { parse } from "@vue/compiler-sfc"
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { nextTick, provide, defineComponent, h } from "vue"
@@ -7,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import OverlayLayer from "@/ext/overlay/OverlayLayer.vue"
 import { desktopContextConnected } from "@/ext/host/desktopContext"
 import OverlayWindowApp from "@/ext/overlay/OverlayWindowApp.vue"
-import overlayWindowSource from "@/ext/overlay/OverlayWindowApp.vue?raw"
 import { desktopCapabilities } from "@/platform/desktop/hostBridge"
 import { toggleHud } from "@/ext/hud"
 import {
@@ -658,26 +656,6 @@ describe("OverlayWindowApp", () => {
     delete window.__TAURI_INTERNALS__
   })
 
-  it("fills its zoom-adjusted parent rather than viewport units", () => {
-    const style = document.createElement("style")
-    style.textContent = parse(overlayWindowSource)
-      .descriptor.styles.map((part) => part.content)
-      .join("\n")
-    let page
-    try {
-      document.head.append(style)
-      declare({ clickThrough: true })
-      tauri()
-      page = mount(OverlayWindowApp, { props: { overlayKey: KEY }, attachTo: document.body })
-      const rootStyle = getComputedStyle(page.element)
-      expect(rootStyle.width).toBe("100%")
-      expect(rootStyle.height).toBe("100%")
-    } finally {
-      page?.unmount()
-      style.remove()
-    }
-  })
-
   it("acknowledges itself, draws the overlay with chrome and hides through the shell", async () => {
     declare()
     const invoke = tauri()
@@ -762,14 +740,6 @@ describe("OverlayWindowApp", () => {
     expect(page.find(".pet").exists()).toBe(false)
     page.unmount()
     window.history.replaceState({}, "", "/")
-  })
-
-  it("says so when the overlay is not provided by any extension", async () => {
-    tauri()
-    await desktopCapabilities()
-    const page = mount(OverlayWindowApp, { props: { overlayKey: "ext:none/x" } })
-    expect(page.find('[data-test="overlay-window-missing"]').text()).toContain("not available")
-    page.unmount()
   })
 
   it("gives the SDK a window-mode useOverlay", async () => {

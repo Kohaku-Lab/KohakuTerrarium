@@ -84,6 +84,12 @@ LIST = {"picking": True, "covered": True}
                 (ctrl_c, IDLE, 5.0, "leave"),
             ),
             (
+                "ctrl+c closes a dialog with nothing to stop",
+                (ctrl_c, KeyState(dialog=True, draft=True), 0.0, "unanswered"),
+                (ctrl_c, IDLE, 0.1, "arm"),
+                (ctrl_c, KeyState(dialog=True, working="coder"), 0.2, "stop"),
+            ),
+            (
                 "esc and ctrl+c do not count for each other",
                 (ctrl_c, IDLE, 0.0, "arm"),
                 (escape, BUSY, 0.1, "arm"),

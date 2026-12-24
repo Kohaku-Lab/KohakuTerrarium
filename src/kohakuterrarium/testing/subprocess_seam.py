@@ -3,8 +3,8 @@
 The variable names a ``{"script": [...]}`` file, read again whenever a provider
 is created, so a test can change the replies of a running process. An entry is
 a reply string or a :class:`ScriptEntry` field mapping (``response``,
-``match``, ``delay_per_chunk``, ``chunk_size``, ``breaks``). ``llm.scripted_model`` puts
-the factory in place.
+``calls``, ``match``, ``find``, ``delay_per_chunk``, ``chunk_size``, ``breaks``).
+``llm.scripted_model`` puts the factory in place.
 """
 
 import json

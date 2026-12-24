@@ -122,6 +122,7 @@ async function remove() {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .look-choice__one > .look-choice__add {

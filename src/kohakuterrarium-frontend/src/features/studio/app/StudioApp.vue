@@ -14,7 +14,7 @@
     <StudioOverview v-else-if="route.view === 'overview'" />
     <StudioCreaturePage v-else-if="route.view === 'creature'" :key="`c:${route.name}`" :creature-name-prop="route.name" />
     <StudioModulePage v-else-if="route.view === 'module'" :key="`m:${route.kind}:${route.name}`" :module-kind-prop="route.kind" :module-name-prop="route.name" />
-    <StudioCreate v-else-if="route.view === 'new'" :key="`n:${route.kind || ''}:${route.mode || ''}`" :kind="route.kind || null" :starter="route.starter || null" :mode="route.mode || 'starter'" />
+    <StudioCreate v-else-if="route.view === 'new'" :key="`n:${route.kind || ''}:${route.mode || ''}:${route.into || ''}`" :kind="route.kind || null" :starter="route.starter || null" :mode="route.mode || 'starter'" :into="route.into || ''" />
   </div>
 </template>
 

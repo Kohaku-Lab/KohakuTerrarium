@@ -5,12 +5,13 @@ wiring. Frontend layout remains separate UI state and is never inferred or
 persisted here.
 """
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/graph")

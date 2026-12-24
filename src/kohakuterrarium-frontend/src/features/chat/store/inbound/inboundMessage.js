@@ -4,6 +4,7 @@ export const RESTARTED = "server_restart"
 const NOTICES = {
   [RESTARTED]: "chat.row.serverRestarted",
   service_back: "chat.row.answerBrokeOff",
+  screen_returned: "chat.row.screenReturned",
 }
 
 /** The text key of a notice that has a creature go on where it was, "" for any other trigger. */

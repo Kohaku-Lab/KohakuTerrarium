@@ -1,4 +1,7 @@
+# `tools:` adds to what is inherited. With no_inherit the list below is all there is,
+# so the reviewer cannot repair the code instead of sending it back.
 base_config: "@kt-biome/creatures/swe"
+no_inherit: [tools, subagents]
 
 name: reviewer
 
@@ -9,4 +12,3 @@ tools:
   - { name: glob, type: builtin }
   - { name: grep, type: builtin }
   - { name: bash, type: builtin }
-  - { name: send_message, type: builtin }

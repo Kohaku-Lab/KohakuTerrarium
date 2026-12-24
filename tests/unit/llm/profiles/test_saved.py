@@ -173,11 +173,12 @@ class TestTheWindowOfAModel:
     def test_it_is_kept_beside_the_size_that_is_used(self):
         sizes = {"max_context": 300_000, "context_window": 400_000}
         save_profile(LLMPreset(name="wide", model="m", provider="openai", **sizes))
+        save_profile(LLMPreset(name="untold", model="m", provider="openai"))
         listed = _listed()
         row = listed["openai", "wide"]
         assert {name: row[name] for name in sizes} == sizes
         assert listed["codex", "gpt-6-astra"]["context_window"] == 1_000_000
-        assert listed["openai", "gpt-5.4"]["context_window"] is None
+        assert listed["openai", "untold"]["context_window"] is None
         profile = get_profile("openai/wide")
         profile.max_context = 5000
         save_profile(profile)

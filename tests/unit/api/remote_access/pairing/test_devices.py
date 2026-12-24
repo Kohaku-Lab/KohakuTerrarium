@@ -1,6 +1,8 @@
 import json
 import os
 import stat
+import time
+from pathlib import Path
 
 import pytest
 
@@ -55,6 +57,28 @@ def test_two_servers_of_one_folder_share_the_list(store, tmp_path, clock):
     assert [d.id for d in store.all()] == [device.id, mine.id]
     assert beside.remove(device.id) and not beside.remove(device.id)
     assert store.find(cookie, "home") is None
+
+
+def test_a_list_that_could_not_be_read_once_is_not_written_over(
+    store, tmp_path, clock, monkeypatch
+):
+    path = tmp_path / "remote" / "devices.json"
+    phone, cookie = store.add("iPhone, Safari", "home")
+    beside, read = DeviceStore(path, clock), Path.open
+
+    def held(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError(13, "in use", str(self))
+        return read(self, *args, **kwargs)
+
+    with monkeypatch.context() as while_held:
+        while_held.setattr(Path, "open", held)
+        while_held.setattr(time, "sleep", lambda _seconds: None)
+        with pytest.raises(PermissionError):
+            beside.find(cookie, "home")
+    mine, _ = beside.add("iPad, Safari", "home")
+    assert [d.id for d in store.all()] == [phone.id, mine.id]
+    assert beside.find(cookie, "home") == phone
 
 
 def test_a_device_never_expires_and_long_unused_ones_are_marked(store, clock):

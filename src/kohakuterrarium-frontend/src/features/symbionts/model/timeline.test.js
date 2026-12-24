@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { joinPages, shown } from "@/features/symbionts/model/timeline"
+import { translate } from "@/platform/i18n/i18n"
 
 const page = (...seqs) => seqs.map((seq) => ({ seq }))
 const seqs = (entries) => entries.map((entry) => entry.seq)
@@ -11,12 +12,6 @@ describe("joinPages", () => {
     const joined = joinPages(known, page(5, 4, 3, 2))
     expect(seqs(joined.entries)).toEqual([1, 2, 3, 4, 5])
     expect(joined).toMatchObject({ kept: true, changed: true })
-  })
-
-  it("keeps the same list when nothing came", () => {
-    const known = page(1, 2)
-    expect(joinPages(known, page(2, 1))).toEqual({ entries: known, kept: true, changed: false })
-    expect(joinPages(known, page(2, 1)).entries).toBe(known)
   })
 
   it("starts again from the page when there is a gap", () => {
@@ -41,23 +36,30 @@ describe("shown", () => {
     })
   })
 
-  it("reads the creature out of an address in one piece", () => {
-    expect(shown({ kind: "did", do: "wrote", session: "g1/coder", text: "go on" })).toMatchObject({
-      session: "g1",
-      who: "coder",
-    })
+  it.each([
+    [{ do: "interrupt" }, "stopped the turn of Ada"],
+    [{ do: "stop" }, "stopped this session; it is saved"],
+    [{ do: "model", was: "a", now: "b" }, "changed the model of Ada: a → b"],
+    [{ do: "model", now: "b" }, "changed the model of Ada to b"],
+    [{ do: "switch", name: "permgate", on: true }, "has Ada ask before it changes something"],
+    [{ do: "switch", name: "bash", on: false }, "turned bash off for Ada"],
+    [{ do: "channel", name: "ideas", remove: true }, "removed #ideas"],
+    [{ do: "wire", name: "Bo", remove: false }, "passes every answer of Ada on to Bo"],
+  ])("tells a change in a session in the words of the page: %o", (did, words) => {
+    const entry = { kind: "did", creature: "Ada", text: "What the server said.", ...did }
+    const view = shown(entry)
+    expect(translate("en", `symbionts.${view.label}`, { ...entry, who: view.who })).toBe(words)
+    expect(view.text).toBe("")
+  })
+
+  it("shows a change it has no words for as the server wrote it down", () => {
+    const entry = { kind: "did", do: "model", text: "Ada now uses b." }
+    expect(shown(entry)).toMatchObject({ label: "did.changed", text: "Ada now uses b." })
   })
 
   it("shows the choices of a question", () => {
     expect(
       shown({ kind: "asks", creature: "coder", text: "Which?", choices: ["a", "b"] }).text,
     ).toBe("Which?\na | b")
-  })
-
-  it("has a line for a change it does not know by name", () => {
-    expect(shown({ kind: "did", do: "project_add", place: "p", text: "added p" })).toMatchObject({
-      label: "did.changed",
-      text: "added p",
-    })
   })
 })

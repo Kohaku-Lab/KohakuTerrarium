@@ -361,9 +361,10 @@ src/kohakuterrarium/
 │   │                         #   (controller, context, messages, metrics, plugins, recovery)
 │   ├── conversation/         # Context management (multimodal aware): conversation, elide,
 │   │                         #   sanitize, snapshot, branch, continuation, pinned, ...
-│   ├── compact/              # Non-blocking context compaction (manager, branch, splice, text)
+│   ├── compact/              # Non-blocking context compaction (manager = when, round = one from
+│   │                         #   start to end, window, splice, writing, branch; see README.md)
 │   ├── config/               # load (parsing), types (AgentConfig, ...), merge, serde, resolve
-│   ├── jobs/                 # Background job runner: executor, job, label, single_flight,
+│   ├── jobs/                 # Background job runner: executor, job, label,
 │   │                         #   backgroundify (mid-flight direct→background promotion)
 │   ├── tools/                # Tool-call plumbing: dispatch, output (normalization),
 │   │                         #   gate, native_validation, provider_tools, execution_context
@@ -439,9 +440,10 @@ src/kohakuterrarium/
 │   ├── tools/                # ~30 general tool classes, families as sub-packages:
 │   │                         # files/ (read, write, edit, multi_edit, glob, grep, tree),
 │   │                         # bash/, notebook/ (read, edit), web/ (fetch, search),
-│   │                         # media/ (image_gen, video_gen), canvas/ (pages, docs, code, images);
-│   │                         # singles: python, info, ask_user, scratchpad_tool,
-│   │                         # send_message, stop_task, search_history, skill, show_card, …
+│   │                         # media/ (image_gen, video_gen), canvas/ (pages, docs, code, images),
+│   │                         # ask/ (questions and work handed in to the user);
+│   │                         # singles: python, info, scratchpad_tool,
+│   │                         # send_message, stop_task, search_history, skill, …
 │   │                         #: group_* terrarium tools live in terrarium/tools/
 │   ├── subagents/            # Built-in sub-agent configs
 │   │                         # (critic, explore, fork, summarize,
@@ -557,7 +559,8 @@ src/kohakuterrarium/
 │   │                         #   coord (merge/split across graphs), event_copy, successor,
 │   │                         #   unload, observers
 │   ├── recipe/               # Apply a TerrariumConfig recipe to an engine: loader, apply,
-│   │                         #   discard, identity, transaction, remote
+│   │                         #   lineage (who created whom), discard, identity, transaction,
+│   │                         #   remote; written/ = the recipe of a live graph
 │   ├── resume/               # Engine-level resume: adopt a saved session (resume, manifest,
 │   │                         #   workspace)
 │   ├── root.py               # assign_root: privileged-node promotion + root wiring
@@ -594,6 +597,8 @@ src/kohakuterrarium/
 │   ├── gems/                 # Gems: creatures that wake by themselves and look after KT
 │   └── symbionts/            # agents outside KT that manage it through kt-link
 │
+├── stickers/                 # sticker packs: reading, finding one by a mood, KT's own to download
+│
 ├── link/                     # client of kt-link: an outside agent joins a session or KT
 │
 ├── laboratory/               # Network layer between a host and its workers (see README.md):
@@ -628,6 +633,9 @@ src/kohakuterrarium/
 │   # Operators: a >> b (sequence), a & b (parallel), a | b (fallback), a * N (retry)
 │   # Imported by user code only: nothing inside the framework imports it.
 │
+├── screen/                   # A creature's desktop or browser, live for the user: control
+│                             #   (who has it), steps (what goes on), panel, source protocol
+│
 ├── mcp/                      # Model Context Protocol client integration
 │   ├── client.py             # MCPClientManager, MCPServerConfig, MCPServerInfo
 │   └── tools.py              # Six meta-tools: mcp_list / mcp_call / mcp_{list_resources,read_resource,connect,disconnect}
@@ -642,7 +650,8 @@ src/kohakuterrarium/
 │   └── terrarium.py          # Engine test helpers (+ subprocess_seam.py)
 │
 ├── utils/                    # Shared utilities (logging, async helpers, config_dir,
-│                             #   mobile_sandbox) + file/ (guard, ignore, lock, walk, path)
+│                             #   mobile_sandbox) + file/ (guard, ignore, lock, walk, path),
+│                             #   install/ (what a KT says that is not whole)
 │
 ├── packages/                 # Package install / resolve / git-backend / marketplace
 │   ├── __init__.py           # Lazy public façade (PEP 562): packages.ensure(),
@@ -666,6 +675,7 @@ src/kohakuterrarium/
 │                             #   dep graph (imports nothing from kohakuterrarium)
 ├── validate.py               # kt.validate.config/llm/creature/ping: pre-flight checks
 │                             #   that raise typed errors; `kt doctor` wraps these
+├── doors.py                  # Console commands; an install that is not whole is told here
 ├── __briefcase__.py          # Briefcase desktop entry: delegates to launcher.main
 ├── app_icons/                # Icons of the apps, made by packaging/icons/make_icons.py
 └── web_dist/                 # Built Vue frontend (output of `npm run build`)
@@ -757,9 +767,11 @@ is worse than a missing one — it teaches the model something false.
 4. **`## Tool guidance`** — `BaseTool.prompt_contribution()`, cache-stable order.
 5. **Plugin contributions** — `modules/plugin/manager/manager.py`.
 6. **`## Skills`** — byte-budgeted procedural-skill index.
-7. **`## Working with the group`** / **`## Your team`** — injected by
+7. **`## Working with the group`** / **`## Your place in the group`** (what changes with
+   each channel or wire) / **`## Your team`** — injected by
    `terrarium/runtime_prompt.py` only when the creature is on channels or wires /
-   shares its graph with others. A solo creature costs zero bytes for both.
+   shares its graph with others. A solo creature costs zero bytes for them; what the
+   descriptions of the group tools say is not repeated there.
 8. **`## Untrusted content`**, **`## Calling functions`** (text formats only),
    **`## Output format`** (text formats only), **`## Execution model`**.
 

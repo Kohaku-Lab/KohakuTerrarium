@@ -19,8 +19,9 @@ The built-in `browser` plugin gives a creature one long-lived Chromium and six
 and acts on those refs, and every request the page makes goes through a
 filtering proxy that keeps it away from your private network.
 
-It is different from `web_fetch`, which renders one page and returns its text
-with no session and no interaction. Use `web_fetch` to read; use the browser
+It is different from `web_fetch`, which returns the text of one address with no
+session and no interaction. That tool needs no switch: it reads the page plainly, and
+in an empty browser that closes again when the page shows its text only there. Use `web_fetch` to read; use the browser
 plugin when the creature has to do something on a site.
 
 Concept primer: [plugins](../concepts/modules/plugin.md) and
@@ -31,32 +32,73 @@ contributes the tools; nothing about it is built into the framework core.
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Install what it needs | | | `pip install "kohakuterrarium[browser-use]"`, `playwright install chromium` |
+| Open the browser for every creature | Settings → **Computer and browser** → **Browser** | | |
+| Get Chromium, or delete it | the same place | | |
+| Sign in to websites, forget the logins | the same place | | |
 | Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → `browser` | `/plugin` → `browser` | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `browser` | | |
 | Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Watch it, work in it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 
-## Install
+## Open it
 
-The browser is an optional extra. A framework install without it starts
-normally; only the browser tools fail, with a message saying what to install.
+Open **Settings > Computer and browser** and turn on **Creatures have a browser**.
+Every creature has the six tools from its next answer on, those that run too; with
+the switch off no creature sees them, except one that has the browser by its own
+config.
 
-```bash
-pip install "kohakuterrarium[browser-use]"
-playwright install chromium
-```
+The page says which browser there is and gets what is missing:
 
-The first line installs Playwright. The second downloads the Chromium build
-Playwright drives. Without that download the plugin falls back to an installed
-Google Chrome, then Microsoft Edge (see [Launch](#launch)), except for a
-creature without host resources, which only ever runs the bundled Chromium. The
-`kohakuterrarium[full]` extra includes `browser-use`; the older `browser` extra
-is the Crawl4AI renderer behind `web_fetch` and does not install Playwright.
+- **Download Chromium** fetches it into the configuration folder, about 330 MB on
+  Windows and 220 MB elsewhere. A download that breaks off goes on where it was. On
+  Linux the page also names the one command an administrator runs when libraries of
+  the system are missing.
+- An installed **Google Chrome** or **Microsoft Edge** is used when there is no
+  Chromium. Only what drives it is fetched then, about 40 MB.
+- **Browser that is used** chooses between several. Logins belong to one browser: in
+  another one you sign in again, and the old ones stay until you empty them. The page
+  says so, also when a browser was uninstalled and another takes its place.
 
-## Enable it on a creature
+It works the same in the packaged apps and needs no `pip`. Who manages their own
+Python environment can bring both by hand: `pip install "kohakuterrarium[browser-use]"`
+and `playwright install chromium`. There is no browser for Android.
 
-The plugin is registered in the built-in catalog and **off by default**: a
-creature gets no browser tools until the plugin is on.
+### Logins
+
+Creatures share one browser with one kept profile, each with its own tabs. Where one
+creature signs in, the others are signed in too, and it stays so after a restart.
+
+- **Sign in in a window** opens a window of that browser on the computer
+  KohakuTerrarium runs on. Sign in there and close it; creatures wait with the
+  browser meanwhile. Tick "stay signed in" where a website offers it: a login that
+  a website keeps only until the browser closes ends with the window.
+- **Sign in here** shows a tab of that browser on the settings page instead, also from a
+  phone and for another machine. Work in it as in the live view below, then press **Done**;
+  creatures go on with the browser meanwhile. The settings then name the websites you
+  signed in to, until KohakuTerrarium restarts. They are recognised by a filled password
+  field that is gone, or by a new login cookie, so one may be missing; nothing you typed
+  is kept.
+- **Empty it** forgets every login and everything websites stored there.
+
+It is not your own browser: KohakuTerrarium never copies logins out of it and never
+closes it. With accounts on, each administrator has a profile of their own; for the
+others see [Multi-user hosts](#multi-user-hosts).
+
+The switch and the logins are those of one machine. For a creature on another machine,
+choose that machine at the top of the page. **Tools & Plugins** of a session says
+beside `browser` what holds for the creature: the shared browser with the logins, or an
+empty one of its own and why.
+
+A creature has a browser to itself, empty at every start, when it asks for that with
+`fresh: true`, and also when one shared browser cannot keep its rules: with options
+about the browser itself or about hosts, while its sandbox limits the network, and
+when it may not use the resources of the host (see [Multi-user hosts](#multi-user-hosts)).
+
+## For one creature
+
+A creature can have the browser whatever the settings say. The option `use` decides:
+`settings` (the default) follows the switch, `on` and `off` do not. Naming the plugin
+in the config, or enabling it for the creature, counts as `on` as well.
 
 ### In config
 
@@ -85,8 +127,8 @@ enabled again; no browser starts in between.
 
 Disabling the plugin starts closing the browser at once. The tools disappear
 from the creature, and enabling the plugin again starts a fresh browser on the
-next call, after the old one has closed (no tabs, cookies or logins carried
-over).
+next call, after the old one has closed. Its tabs are gone; the logins of the shared
+browser are not.
 
 ### From Python
 
@@ -109,12 +151,12 @@ the same way.
 
 | Tool | Kind | What it is for |
 |---|---|---|
-| `browser_navigate` | egress | Open a `url` (`action` `goto`, the default), or go `back` / `forward` / `reload`, which ignore `url`. Returns the page header and the page text with refs (only the interactive elements when the page is longer than 8000 characters). |
-| `browser_snapshot` | read | Read the current page as an accessibility tree with refs. Narrow it with `ref` (one subtree), `depth` (0 for no limit), `query` (lines matching a text, with their ancestors) or `interactive` (controls only); `boxes` adds each element's position in viewport pixels. |
+| `browser_navigate` | egress | Open a `url` (`action` `goto`, the default), or go `back` / `forward` / `reload`, which ignore `url`. Returns the page header and the page text with refs (a page longer than 8000 characters shows its dialogs, the beginning of its main part and its controls). |
+| `browser_snapshot` | read | Read the current page as an accessibility tree with refs. Narrow it with `ref` (one subtree), `depth` (0 for no limit), `query` (lines matching a text, with their ancestors; a heading brings the part under it), `interactive` (controls only) or `start` (the line to begin at); `boxes` adds each element's position in viewport pixels. |
 | `browser_act` | mutate | Run an ordered batch of `actions` on one tab. Returns one status line per action and what changed on the page. `files` lists the paths that upload actions use. |
 | `browser_screenshot` | read, file write | The viewport, one element (`ref`, which wins over `full_page`) or the whole page (`full_page`) as an image; `path` also saves it to a file. |
 | `browser_tabs` | session, egress | `list` (the default), `new` (optionally with a `url`, which it opens), `select` or `close` a tab, or `close_browser`. |
-| `browser_eval` | script | Run a JavaScript expression or function in the page, optionally on one element `ref`, and return its JSON result. |
+| `browser_eval` | script | Run a JavaScript expression or function in the page, optionally on one element `ref`, and return its JSON result; `path` writes all of it to a file. |
 
 Every tool except `browser_tabs` takes an optional `tab` (a tab id such as
 `t2`; default the active tab). The tools are split by risk so that name-based
@@ -143,14 +185,14 @@ below.
 |---|---|
 | `open` | `url`, an address to load in this tab as `browser_navigate` does |
 | `click` | target, or `x` / `y` in viewport pixels; `button`, `double`, `modifiers` |
-| `type` | target; `text`, or `secret` (a configured secret name); `submit`; `slowly` (with `text` only) |
+| `type` | target, or none to type where the focus is; `text`, or `secret` (a configured secret name); `submit`; `slowly` (with `text` only) |
 | `select` | target, `values` (option labels) |
 | `check` | target, `checked` (default true) |
 | `press` | `key` such as `Enter` or `Control+A`; optional target |
 | `hover` | target, or `x` / `y` |
-| `scroll` | target to scroll into view, or `dx` / `dy` pixels |
+| `scroll` | target to scroll into view, or `dx` / `dy` pixels; `x` / `y` in the area that is to scroll |
 | `drag` | start `ref` or `x` / `y`; end `to` (a ref) or `to_x` / `to_y` |
-| `upload` | target, `files` (indexes into the call's `files` list) |
+| `upload` | target, or `x` / `y` to drop the files there; `files` (indexes into the call's `files` list) |
 | `wait` | `until` a condition, for at most `seconds` or `timeout`; or `seconds` alone |
 | `repeat` | `steps`; `times` (default 100), `until` a condition |
 | `dialog` | `accept` (default true), `text` for a prompt |
@@ -209,11 +251,16 @@ batches, read the result.**
 
 1. **Open a page.** `browser_navigate` returns a header line (`[t1]` and the
    URL) and the page text, the same cleaned tree `browser_snapshot` gives,
-   with a ref on each control. A page longer than 8000 characters shows only
-   its interactive elements, with a note saying the text was left out.
+   with a ref on each control. A page longer than 8000 characters shows
+   its open dialogs, the beginning of its main part and the controls around
+   it, and names the line at which `browser_snapshot` with `start` goes on.
+   A PDF shows its text by pages, and `#page=8` at the end of the address
+   opens it at page 8 (a browser without a PDF viewer downloads the file).
 2. **Read more when needed.** `browser_snapshot` gives the whole page:
-   headings, text, controls. On a large page narrow it with `query` or
-   `interactive` instead of reading everything. Refs look like `e12`; after
+   headings, text, controls. On a large page narrow it with `query` (a word, or
+   a heading for the part under it) or `interactive` instead of reading
+   everything. A table row is one line with its cells (`Anna | 41 | Tokyo`),
+   and a link in a sentence stands in it with its ref. Refs look like `e12`; after
    the tab loads a new page they carry a prefix such as `f1e12` or `f2e12`,
    and elements inside a frame carry their frame's prefix. Use refs exactly
    as shown. Refs sit where they can be used: on interactive elements
@@ -236,11 +283,11 @@ batches, read the result.**
    express "click, then type, and stop if the click failed", and every round
    trip to the model is the slow part of a browsing task.
 4. **Read the result.** After a batch on the same page the result is a
-   delta: the lines added (`+`) or changed (`~`) since the snapshot before
-   the batch, elements that changed place (marked `(moved)`), URL and title
+   delta: the lines added (`+`) or changed (`~`) since the page was last read,
+   what is `Gone:`, elements that changed place (marked `(moved)`), URL and title
    changes, tabs opened, dialogs, downloads and blocked requests, or `No
    change in the page snapshot.` When the delta would hide more than it shows
-   (a filter that removed most rows, a closed overlay, a cut delta), the
+   (a filter that removed most rows, a page that is mostly new), the
    result shows the whole page instead. A batch that lands on a new page, or
    opens a tab, shows that page's text the way `browser_navigate` does. Check
    it for the outcome you wanted before reporting success.
@@ -250,8 +297,9 @@ batches, read the result.**
    that shows no content yet says it may still be loading; `wait` for the
    text you expect, then read it again.
 6. **Fall back to pixels.** When something has no ref (a canvas, a chart, a
-   custom drag area), `browser_screenshot` shows it, and `click`, `hover` and
-   `drag` take `x` / `y` coordinates. Screenshot pixels are CSS pixels at a
+   custom drag area), `browser_screenshot` shows it, and `click`, `hover`,
+   `drag`, `scroll` and `upload` take `x` / `y` coordinates; `type` without a
+   target writes where the last click put the focus. Screenshot pixels are CSS pixels at a
    device scale of 1, so a coordinate read off the image is the coordinate to
    click. `browser_snapshot` with `boxes` gives the same coordinates as text.
 
@@ -289,16 +337,19 @@ the same role and name. Take a new snapshot and use the new refs.
   the working directory), so the sandbox checks them like any other file read.
   A file input that is hidden behind a styled button has no ref of its own;
   aim the `upload` at the visible button and the session goes through the file
-  chooser.
+  chooser. Where no chooser opens, or at `x` / `y`, the files are dropped on the
+  page; one that takes no files there fails the action.
 
 ### What the browser keeps, and when it starts over
 
 The browser starts on the first browser call (`browser_tabs` with `list` does
-not start it). It closes after `idle_close_s` without use, when it crashes,
+not start it). It closes after `idle_close_s` without use, unless you are
+watching it, when it crashes,
 or on `close_browser`; a browser that stops answering is killed together with
 every process it started. The next call starts a fresh one and says that state
-was lost. A fresh browser has a throwaway profile unless `profile_dir` is set,
-so logins do not survive a restart.
+was lost; the logins of the shared browser stay. The shared browser itself closes
+when the last creature has left it. A browser of a creature's own has a throwaway
+profile unless `profile_dir` is set, so its logins do not survive a restart.
 
 With `profile_dir`, a browser starts only once every browser that ran on that
 profile in this process is known to have exited: the processes it was started
@@ -319,6 +370,49 @@ new one behind your back.
 The creature's sub-agents share its browser. Calls from the creature and its
 sub-agents queue on the browser one at a time.
 
+## Watch it and work in it
+
+As soon as a creature of the session has a browser, the chat has **Screen** at its bottom
+right, and a phone has it at the end of the strip above the composer. It shows the browser
+live beside the chat, with its tabs and address, and starts it if it does not run. With
+several screens, the one used last in the conversation is shown.
+
+While the creature works there, the conversation shows a card with the screen as it is
+and what the creature does; a click opens the view. When the turn is over, the last picture
+stays on the card, unless a password field had the keyboard or a value of `secrets` could be
+read on the page: then the card has words only.
+
+- **Work in it.** Click, type, scroll, open an address or a tab: it goes to the page at
+  once. Until five seconds after your last input the creature leaves the browser to you,
+  and it is told that you worked there. A list of actions it wrote without having seen what
+  you did is not done: the creature gets the page as you left it and decides anew. On a touch screen,
+  tap to click and move the finger to scroll. Hold it still for a moment and lift it for a
+  right click, or move it then to drag.
+- **Take over.** From the moment the creature works in the browser until its turn ends, the
+  picture says what it does now. The button **Take over** is always above the picture, also
+  while the creature rests. It ends a list of actions before
+  its next action; the next call waits until you press **Give back**. After three minutes without input the
+  panel offers the return, after five it happens by itself, and ten seconds after you
+  close the panel. When the creature ended its turn while you had the browser, **Give back**
+  wakes it with one line on what you did.
+- **What a picture does not show** stands beside it: a dialog of the page, and the choices
+  of a list you clicked. When the page wants a file, you choose it from the device you sit
+  at, also when the browser runs on another machine. The copy the browser gets is deleted
+  when it closes.
+- **Downloads.** A file you or the creature download is saved in
+  `browser-downloads/` of the creature's working directory; a line under the address says where.
+- **Search.** Words in the address line open DuckDuckGo, the engine `web_search` starts
+  with. An address is opened as it is.
+- **What it did** is one line below the picture. It names the field that was typed into,
+  never the text, and never a secret.
+
+It works the same from a phone, and for a creature on another machine. When you click a
+password field and the connection to KohakuTerrarium is not encrypted, the view says so.
+
+A download of yours goes where those of the creature go. The
+[network policy](#network-policy) holds for you as for the creature. A limited account has
+no such view.
+
 ## Options
 
 Every option, with its default. Unknown option names are rejected when the
@@ -326,16 +420,18 @@ creature is built.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
+| `use` | `settings`, `on`, `off` | `settings` | Whether this creature has the browser: as **Settings > Computer and browser** says, always, or never. |
+| `fresh` | bool | `false` | A browser of its own, empty at every start, without the kept logins. |
 | `headless` | bool | `true` | Run without a window. Set `false` to watch the browser work. |
 | `channel` | string | none | Use an installed browser channel such as `chrome` or `msedge`. |
 | `executable_path` | string | none | Path of a Chromium-based browser to run. |
 | `viewport` | `"WIDTHxHEIGHT"` or `[w, h]` | `1280x800` | Page size in CSS pixels; width 320–7680, height 200–4320. |
-| `profile_dir` | string | none | Persistent profile directory. None means a fresh throwaway profile each launch. |
+| `profile_dir` | string | none | A profile directory for this creature alone. None means the shared one. |
 | `allow_hosts` | list | `[]` | If not empty, the only hosts pages may reach. |
 | `block_hosts` | list | `[]` | Hosts pages may never reach. Checked before `allow_hosts`. |
 | `allow_loopback` | bool | `true` | Allow `localhost` and other loopback addresses (local dev servers). |
 | `allow_private` | bool | `true` | Allow private-network addresses (10/8, 172.16/12, 192.168/16, carrier-grade NAT, IPv6 unique-local). |
-| `allow_host_api` | bool | `false` | Allow the KohakuTerrarium servers on this machine: the web UI and its API, the multi-node port, the MCP server. |
+| `allow_host_api` | bool | `true` | Allow the KohakuTerrarium servers on this machine: the web UI and its API, the multi-node port, the MCP server. |
 | `secrets` | map | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}`: the environment variable that holds it and the web origins it may be typed into, for `type` actions. See [Secrets](#secrets). |
 | `nav_timeout_s` | number | `30` | Navigation timeout, in seconds (above 0, at most 3600). |
 | `action_timeout_s` | number | `5` | Timeout of each action and page read, in seconds (above 0, at most 3600). An action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when that is longer. |
@@ -344,9 +440,11 @@ creature is built.
 
 ### Launch
 
-With `executable_path`, only that browser is tried; with `channel`, only that
-channel. With neither, the plugin tries Playwright's bundled Chromium, then an
-installed Google Chrome, then Microsoft Edge. A creature without host resources
+The shared browser is the one chosen under **Browser that is used** in the settings. A
+browser of the creature's own is chosen here: with `executable_path`, only that one is
+tried; with `channel`, only that channel. With neither, the plugin tries the Chromium that
+KohakuTerrarium fetched, then the one bundled with Playwright, then an installed Google
+Chrome, then Microsoft Edge. A creature without host resources
 (see [Multi-user hosts](#multi-user-hosts)) tries the bundled Chromium only.
 Pages always get a fixed viewport at a device scale factor of 1.
 
@@ -368,7 +466,7 @@ For each connection the proxy:
 4. resolves the host and refuses special addresses: loopback when
    `allow_loopback` is off; private, carrier-grade NAT and IPv6 unique-local when
    `allow_private` is off; the ports of KohakuTerrarium's own servers on this
-   machine unless `allow_host_api`; and always link-local (which includes the
+   machine when `allow_host_api` is off or the sandbox closes them; and always link-local (which includes the
    `169.254.169.254` cloud metadata address), unspecified, multicast and
    reserved ranges. An IPv4 address carried inside an IPv6 one is judged as
    the IPv4 address;
@@ -382,13 +480,20 @@ the URL and the reason. When a `browser_act` action leads to a blocked page
 (a link or form that redirects to a blocked host), that action is reported
 as failed, naming the host and the reason, the actions after it are not
 run, and the result says `Navigation blocked` and that the page did not
-load. `browser_navigate` also refuses non-web schemes
-(`file:`, `javascript:` …) and URLs with embedded credentials up front.
+load. `browser_navigate` refuses schemes such as `javascript:` up front.
 
-**Local dev servers.** Local apps can be opened without any option. Only
-KohakuTerrarium's own servers stay closed, so a page cannot drive them; to test the
-web UI itself set `allow_host_api: true`. To keep the rest of the internet out,
-set `allow_hosts`:
+**Local files and addresses with a login.** `file:` URLs of this computer open, network
+shares do not. In a URL such as `https://user:password@site.example/` the user name and
+the password are left out of what the tools answer, of the live view and of the log; the
+call itself stays in the conversation as the creature wrote it. For a creature with the
+sandbox plugin, and for an account that is limited to its own folder, neither opens.
+
+**Local dev servers.** Local apps can be opened without any option, and so can
+KohakuTerrarium itself: a creature that may not run commands can still press its buttons
+in the browser. `allow_host_api: false` closes it. With the sandbox plugin it is closed
+until the sandbox has `host_api: allow`; while such a creature works in the browser with
+the kept logins, the others cannot open KohakuTerrarium there either. To keep the rest of
+the internet out, set `allow_hosts`:
 
 ```yaml
 plugins:
@@ -588,7 +693,7 @@ creature whose options ask for more (`headless: false`, `profile_dir`,
 `executable_path`, `channel` or `secrets`) gets an error on every browser
 call naming the refused options, before any browser starts. Such a creature
 never falls back to an installed Chrome or Edge: without the bundled Chromium
-the error says to run `playwright install chromium`, and a browser started
+the error says where to get it, and a browser started
 before the restriction applied is closed at the next call. Single-user hosts,
 `kt run` and the CLI are not restricted.
 
@@ -695,13 +800,12 @@ signature.
 
 ## Limits and known gaps
 
-- A `browser_act` runs for at most 10 minutes, with any number of actions. A
-  `wait` with nothing but `seconds` lasts at most 10.
+- A `browser_act` runs for at most 10 minutes, with any number of actions.
 - At most 20 open tabs; `browser_tabs` refuses to open another, and tabs a
   page opens (or a restored profile brings) beyond that are closed and
   reported.
-- `browser_eval` results are cut at 10000 characters, and the script must
-  finish within `action_timeout_s`.
+- `browser_eval` results are cut at 10000 characters (with `path` the file has
+  all of them), and the script must finish within `nav_timeout_s`.
 - Screenshots are PNG, or JPEG when a PNG would exceed about 500 KB. An
   image still too big is downscaled, and the result gives the factor that
   turns image coordinates back into CSS pixels; one that would need a side
@@ -718,7 +822,8 @@ signature.
 - A secret is set in one step with `input` and `change` events and no key
   events, so a field that needs key events cannot take a secret. It goes only
   into `input` and `textarea` fields, never into a rich-text editor.
-- One browser per creature; its calls run one at a time.
+- The calls of one creature and its sub-agents run one at a time. Creatures that share the
+  browser work side by side, each in its own tabs.
 - Chromium only, through Playwright.
 - The download caps bound the files a session keeps. A download is fetched in
   full before a file over the cap is deleted, so they do not bound disk use or
@@ -755,20 +860,22 @@ kt run examples/agent-apps/web_tester --llm <model>
 
 ## Troubleshooting
 
-- **"the browser tools need Playwright, which is not installed".** Install
-  the extra: `pip install "kohakuterrarium[browser-use]"`, then
-  `playwright install chromium`.
-- **"no usable Chromium was found".** Run `playwright install chromium`, or
-  point `executable_path` or `channel` at an installed Chromium-based
-  browser.
+- **"there is no browser here that can be used" or "no usable browser was found".** Press
+  the button under **Settings > Computer and browser**, or point `executable_path` or
+  `channel` at an installed Chromium-based browser.
+- **"the user is signing in to websites in the browser right now".** The window opened
+  by **Sign in in a window** is still open. Close it, or press **Done** on the page.
+- **"a browser window with the kept logins is still open on this computer".** Close
+  that window first; two browsers on one profile would damage it.
 - **"the browser needs the Proactor event loop on Windows".** Playwright starts
   its driver as a subprocess, which only the Proactor loop supports. Something
   in the process set the selector loop: most often a server started with
   `--reload` (uvicorn runs the reloaded app on a selector loop on Windows), or
   code that sets `WindowsSelectorEventLoopPolicy`. Start the server without
   `--reload`, or remove the policy.
-- **A navigation is blocked.** The error names the URL and the reason. For a
-  KohakuTerrarium server of your own set `allow_host_api: true`; for a host missing from `allow_hosts`, add it; check
+- **A navigation is blocked.** The error names the URL and the reason. When a
+  KohakuTerrarium server of your own does not open, see whether `allow_host_api` is off or the
+  sandbox lacks `host_api: allow`; for a host missing from `allow_hosts`, add it; check
   the sandbox's `network_allowlist` too. Link-local addresses cannot be
   allowed.
 - **"dialog pending" on every call.** A `confirm` or `prompt` dialog is open. Answer it with a `dialog` action in `browser_act` (`accept`

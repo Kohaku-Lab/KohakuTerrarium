@@ -162,7 +162,7 @@ async def test_an_approval_is_found_by_its_creature(life, host):
     with pytest.raises(InvalidRequestError, match=f"{session}/One, {session}/Two"):
         await one.handle("decide", {"to": session, "allow": False})
     said = await one.handle("decide", {"to": f"{session}/Two", "allow": False})
-    assert said["text"] == f"ask_user of {session}/Two is denied."
+    assert said["text"] == f"ask of {session}/Two is denied."
     await wait_until(lambda: second.turn_status()["state"] == "completed")
     assert first.turn_status()["state"] == "waiting"
     await one.handle("decide", {"to": session, "allow": False})
@@ -180,7 +180,7 @@ async def test_a_gem_never_sees_or_gives_an_approval(life, host, tmp_path):
     refused = await ruby.desk.call("kt_send", {"to": asked, "text": "allow_once"})
     assert refused.failed and "for the user to give" in refused.text
     seen = await one.handle("call", {"tool": "kt_look", "args": {"at": "waiting"}})
-    assert "waits for approval of ask_user" in seen["text"]
+    assert "waits for approval of ask" in seen["text"]
 
 
 async def test_requests_that_make_no_sense(host):

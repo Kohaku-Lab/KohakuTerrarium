@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { readsRunning, useClusterStore } from "@/features/cluster/store/cluster"
 import { resumeNode } from "@/features/history/list/historyRows"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -46,8 +46,11 @@ export const useConversationsStore = defineStore("conversations", {
   getters: {
     isResuming: (state) => (id) => Boolean(state._resumePromises[`${state._hostScope}:${id}`]),
     liveRows: (state) => state.rows.filter((row) => row.is_live),
-    /** Without the sessions a Gem lives in: its own row stands for those. */
-    ownRows: (state) => state.rows.filter((row) => !row.kept_by),
+    /**
+     * Without the sessions a Gem lives in, whose own row stands for those, and without the parts
+     * of a running team on machines that are away: the row of the team shows them.
+     */
+    ownRows: (state) => state.rows.filter((row) => !row.kept_by && !row.part_of),
     ownLiveRows: (state) => state.rows.filter((row) => row.is_live && !row.kept_by),
     keptRuntimeIds: (state) =>
       new Set(state.rows.filter((row) => row.is_live && row.kept_by).map((row) => row.runtime_id)),
@@ -104,6 +107,8 @@ export const useConversationsStore = defineStore("conversations", {
             return false
           this.rows = conversations.map((row) => mapConversation(row, hostScope))
           this.runningKnown = true
+          for (const { runtime_id, saved_name } of this.liveRows)
+            useTabsStore().updateSurfaceMeta(runtime_id, { saved_name })
           this._warnMoveErrors(hostScope)
           return true
         } catch (err) {
@@ -220,7 +225,7 @@ export const useConversationsStore = defineStore("conversations", {
       const snapshot = { scope, row, token: Symbol(id) }
       this._workspaceMove = snapshot.token
       this.applyWorkspaceMove(id, {
-        project: { id: project.id, name: project.name },
+        project: { id: project.id, name: project.name, above: project.above },
         pwd: project.path,
       })
       return snapshot
@@ -400,6 +405,8 @@ export const useConversationsStore = defineStore("conversations", {
   },
 })
 
+readsRunning(() => useConversationsStore().fetchAll({ force: true }))
+
 function mapConversation(data, hostScope) {
   return {
     id: data.id,
@@ -407,6 +414,8 @@ function mapConversation(data, hostScope) {
     runtime_id: data.runtime_id || null,
     saved_name: data.saved_name || null,
     title: data.title,
+    summary: data.summary || "",
+    summary_source: data.summary_source || "",
     config_name: data.config_name || data.saved_name || data.id,
     type: data.type,
     status: data.status,
@@ -417,10 +426,12 @@ function mapConversation(data, hostScope) {
     last_active: data.last_active || null,
     project: data.project || null,
     kept_by: data.kept_by || null,
+    part_of: data.part_of || null,
     started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],
     asks: data.asks || [],
+    questions: data.questions || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

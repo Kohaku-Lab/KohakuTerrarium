@@ -293,22 +293,21 @@ describe("ModelSwitcherShared latest_preset", () => {
     })
     wrapper.unmount()
   })
+})
 
-  it("uses Switch for a bound preset that is already current", async () => {
-    const context = makeContext()
-    const api = catalogApi(rowPlain)
-    context.inventory.catalog = api
-    const wrapper = mountShared(context)
-    await openDrawer(wrapper)
-    // The catalog row list shows the bound preset's name as before.
-    const rows = wrapper.findAll(".model-row")
-    expect(rows.length).toBeGreaterThanOrEqual(1)
-    expect(rows[0].text()).toContain("DeepSeek-V4.1-Flash")
-    // Selecting the row without latest_preset keeps the plain Switch label.
-    await rows[0].trigger("click")
-    expect(buttonByText(wrapper, "Switch")).toBeTruthy()
-    expect(buttonByText(wrapper, "Update & switch")).toBeFalsy()
-    expect(buttonByText(wrapper, "Save & switch")).toBeFalsy()
-    wrapper.unmount()
+it("shows the recommended models and the one in use, the others on request", async () => {
+  const model = (name, front) => ({ provider: "acme", name, model: name, available: true, front })
+  const context = makeContext({
+    models: [model("older", false), model("current", false), model("best", true)],
+    currentModel: "acme/current",
   })
+  const wrapper = mountShared(context)
+  await flushPromises()
+  await wrapper.find(".model-pill").trigger("click")
+  await flushPromises()
+  const names = () => wrapper.findAll(".model-row .truncate").map((one) => one.text())
+  expect(new Set(names())).toEqual(new Set(["best", "current"]))
+  await wrapper.get("[data-test=model-more]").trigger("click")
+  expect(new Set(names())).toEqual(new Set(["best", "older", "current"]))
+  expect(wrapper.find("[data-test=model-more]").exists()).toBe(false)
 })

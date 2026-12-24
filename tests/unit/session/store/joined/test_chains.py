@@ -20,6 +20,13 @@ from tests.unit.session.store.joined.conftest import said
             id="renamed-once",
         ),
         pytest.param(
+            [("alpha", turn, str(turn)) for turn in range(1, 41)]
+            + [("gamma", 41, "last")],
+            [("alpha_0011aabb", "gamma", "alpha")],
+            {"alpha": ["gamma"]},
+            id="renamed-after-a-long-talk",
+        ),
+        pytest.param(
             [("alpha", 1, "a"), ("beta", 2, "b"), ("gamma", 3, "c")],
             [("alpha_0011aabb", "gamma", "alpha")],
             {"alpha": ["beta", "gamma"]},

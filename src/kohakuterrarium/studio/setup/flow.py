@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 new_attempt = deferred("kohakuterrarium.studio.setup.connect.attempt:Attempt")
+way_back = deferred("kohakuterrarium.studio.setup.tutorial.kept:way_back")
 
 
 class SetupFlow:
@@ -26,6 +27,7 @@ class SetupFlow:
 
     def __init__(self) -> None:
         self._sources: Sources | None = None
+        self._beginning = asyncio.Lock()
 
     def needed(self) -> bool:
         """Whether setup should open by itself."""
@@ -63,8 +65,9 @@ class SetupFlow:
     ) -> dict[str, Any]:
         """The current state for a screen; ``search`` looks for sources again."""
         if search:
-            if await asyncio.to_thread(self.begin):
-                await asyncio.to_thread(self._bring_creatures)
+            async with self._beginning:
+                if await asyncio.to_thread(self.begin):
+                    await asyncio.to_thread(self._bring_creatures)
             self._sources = await find_sources()
         return await asyncio.to_thread(
             lambda: view.build(state.load(), self._sources, lang=lang, here=here)
@@ -100,6 +103,10 @@ class SetupFlow:
     def chosen_start(self) -> str:
         """How this first run begins when the user has said so already, or empty."""
         return state.load().start if self.fresh() else ""
+
+    def way_back(self, lang: str) -> str:
+        """One line that leads back to the demo; empty without one, or with a model."""
+        return "" if self.answers() else way_back(lang)
 
     def choose_approvals(self, choice: str) -> None:
         """Whether creatures ask before they change something, in the whole KT.

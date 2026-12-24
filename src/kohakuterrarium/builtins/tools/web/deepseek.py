@@ -10,11 +10,24 @@ from urllib.parse import urlsplit
 from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY
 from kohakuterrarium.builtins.tools.web.search_types import SearchResponse
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
+from kohakuterrarium.llm.profiles.companies import info
+from kohakuterrarium.llm.recovery.service import (
+    ServiceAnswer,
+    service_refusal,
+    told_of,
+)
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.refusal import Refusal
 
 httpx = deferred_module("httpx")
 
 DEEPSEEK_HOST = "api.deepseek.com"
+PROVIDER = "deepseek"
+NAME = info(PROVIDER).name
+_MEANS = {
+    400: "invalid request",
+    403: "request rejected by security policy",
+}
 BASE_URL = f"https://{DEEPSEEK_HOST}/v1/tools"
 REQUEST_TIMEOUT = 30.0
 MAX_ATTEMPTS = 3
@@ -30,6 +43,23 @@ class DeepSeekWebError(RuntimeError):
 
 class DeepSeekWebTransientError(DeepSeekWebError):
     """A transient failure eligible for an explicitly configured fallback."""
+
+
+def no_key() -> str:
+    """The error text without a key."""
+    return f"{Refusal('no_key', NAME, PROVIDER).plain()}\n{DEEPSEEK_KEY}"
+
+
+def said_no(status: int | None, said: str = "") -> str:
+    """The error text for the HTTP ``status`` of an answer; None is no answer.
+
+    What the service wrote stays out of it: it may repeat the key.
+    """
+    if status is None:
+        refusal = Refusal("away", NAME, PROVIDER)
+        return told_of(refusal, TimeoutError())
+    answer = ServiceAnswer(status, {"message": said} if said else None)
+    return told_of(service_refusal(answer, NAME, PROVIDER), answer)
 
 
 def integer_argument(value: Any, name: str, maximum: int | None = None) -> int:
@@ -158,13 +188,13 @@ class DeepSeekWebClient:
     async def _request(self, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
         key = get_api_key("deepseek")
         if not key:
-            raise DeepSeekWebError(str(DEEPSEEK_KEY))
+            raise DeepSeekWebError(no_key())
         try:
             return await asyncio.wait_for(
                 self._attempts(endpoint, payload, key), REQUEST_TIMEOUT
             )
         except asyncio.TimeoutError:
-            raise DeepSeekWebTransientError("DeepSeek request timed out") from None
+            raise DeepSeekWebTransientError(said_no(None)) from None
 
     async def _attempts(
         self, endpoint: str, payload: dict[str, Any], key: str
@@ -184,8 +214,8 @@ class DeepSeekWebClient:
                             "Content-Type": "application/json",
                         },
                     )
-                except (httpx.TimeoutException, httpx.TransportError):
-                    error = "DeepSeek network request failed"
+                except (httpx.TimeoutException, httpx.TransportError) as exc:
+                    error = told_of(service_refusal(exc, NAME, PROVIDER), exc)
                 else:
                     status = response.status_code
                     if status == 200:
@@ -201,18 +231,11 @@ class DeepSeekWebClient:
                             )
                         return data
                     if status not in {408, 429} and not 500 <= status < 600:
-                        details = {
-                            400: "invalid request",
-                            401: "API key missing or invalid",
-                            402: "insufficient balance",
-                            403: "request rejected by security policy",
-                            404: "no usable page content",
-                            413: "request too large",
-                        }
-                        raise DeepSeekWebError(
-                            f"DeepSeek {endpoint} HTTP {status}: {details.get(status, 'request rejected')}"
-                        )
-                    error = f"DeepSeek {endpoint} failed with HTTP {status}"
+                        if status == 404 and endpoint == "fetch":
+                            host = urlsplit(payload["url"]).hostname or NAME
+                            raise DeepSeekWebError(Refusal("empty", host).plain())
+                        raise DeepSeekWebError(said_no(status, _MEANS.get(status, "")))
+                    error = said_no(status)
                     try:
                         retry_after = max(
                             0.0,
@@ -226,7 +249,7 @@ class DeepSeekWebClient:
                 if attempt + 1 == MAX_ATTEMPTS:
                     raise DeepSeekWebTransientError(error)
                 await asyncio.sleep(max(0.5 * 2**attempt, retry_after))
-        raise DeepSeekWebTransientError("DeepSeek request failed")
+        raise DeepSeekWebTransientError(said_no(None))
 
 
 def bounded_text(text: str, limit: int) -> str:

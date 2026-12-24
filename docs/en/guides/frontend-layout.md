@@ -108,6 +108,10 @@ its own. The desktop app has more ways, see [its guide](desktop-app.md#session-w
 The same pages in a shell made for touch: one page at a time, a strip of creatures above the composer,
 and a header with a way back.
 
+The first page shows what waits for you and what runs, then the projects used last and a few recent
+sessions, each with a row to all of them. A project opens its own sessions; the plus beside it starts a
+new one in its folder.
+
 History lists every saved session under the day it was last active. A tap opens the chat of a running
 session, and any other one for reading, with **Resume** below it. The three dots hold everything else.
 Order, project and the machine to resume on are behind the button beside the search line; pulling the
@@ -120,6 +124,13 @@ list down reads it again.
 | Ctrl+K | Search KT and run commands |
 | Ctrl+1..6 | Go to a page of the session |
 | Esc | Stop the turn |
+| F6, Shift+F6 | Go to the next or the previous part of the window: rail, tabs, conversation, what stands beside it |
+| Arrow keys | Move along tabs, menus, the file tree and, on the graph, from node to node |
+| Arrow keys, Home, End, Enter on the grip of a pane | Make it narrower or wider, narrowest, widest, back to the usual width |
+| Enter on a graph node or line | Open the conversation in the node, or the card of the line |
+| Enter on a port of a node, an arrow key, Enter | Connect the two nodes |
+| F2, Delete on a tab | Rename it, close it |
+| Ctrl+Alt, pressed and let go | Take the keys back from a terminal or a live screen |
 | Ctrl+Shift+> / < / 0 | Zoom in, out, reset |
 | Ctrl with +, - or 0, or Ctrl and the mouse wheel | Text size of the pane under the pointer: chat, file tree, file, document |
 | ? | List the keys that work on this page |

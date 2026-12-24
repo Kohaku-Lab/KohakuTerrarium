@@ -76,23 +76,26 @@ provider-side prompt caching sees a stable prefix:
 | --- | --- | --- |
 | 1 | Creature base prompt | always |
 | 2 | `## Presenting your answer` | a plugin returns a `presentation_contribution()` |
-| 3 | `## Available Functions` | `tool_format != "native"` or `tool_doc_mode == "full"` |
+| 3 | `## Available Functions` | `tool_format != "native"` |
 | 4 | `## Function Documentation` | any tool resolves to `full` |
 | 5 | `## Tool guidance` | some tool returns a `prompt_contribution()` |
 | 6 | Plugin contributions | a registered plugin returns content |
 | 7 | `## Skills` | the skill registry is non-empty |
 | 8 | `## Working with the group` | the creature is in a graph with channels or wires |
-| 9 | `## Your team` | the creature shares its graph with others |
-| 10 | `## Untrusted content` | `include_hints_in_prompt` |
-| 11 | `## Calling functions` | `tool_format != "native"` |
-| 12 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
-| 13 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
-| 14 | The working folder, one line | `include_hints_in_prompt`, a visible tool that works in it, and a base prompt that does not name it |
+| 9 | `## Your place in the group` | as 8: its name, channels and output wires |
+| 10 | `## Your team` | the creature shares its graph with others |
+| 11 | `## Untrusted content` | `include_hints_in_prompt` |
+| 12 | `## Calling functions` | `tool_format != "native"` |
+| 13 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
+| 14 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
+| 15 | The working folder, one line | `include_hints_in_prompt`, a visible tool that works in it, and a base prompt that does not name it |
 
-Sections 8 and 9 are rendered by `terrarium/runtime_prompt.py` into a
+Sections 8 to 10 are rendered by `terrarium/runtime_prompt.py` into a
 sentinel-bounded block and composed again on every topology change, so they cannot
-go stale. A solo creature costs zero bytes for both; the moment it is wired, the
-block appears.
+go stale. A solo creature costs zero bytes for them; the moment it is wired, the
+block appears. They do not repeat what the descriptions of the group tools say, and
+what changes with each channel or wire stands in a section of its own, so that such a
+change is told without the rest.
 
 ### Changes during a conversation
 
@@ -132,7 +135,8 @@ states nothing). A resumed session goes on with the prompt it was saved with.
 
 - `run_in_background` appears only on tools declaring `supports_background`.
   Mid-flight promotion (`core/jobs/backgroundify.py`) covers a direct call that turns
-  out to be slow.
+  out to be slow, and a command that was started for the background: that one is
+  promoted once it has started, so the model reads its first output.
 - Sub-agent context isolation is explained in `## Execution model`, not inside
   every `task` parameter.
 - A tool `description` is capped at 160 characters and carries a "Not for …"
@@ -158,8 +162,8 @@ renderers and turned-off tools):
 | Tool results arrive in the next invocation; the call-discipline line | always (while the section exists) |
 | Sub-agents run in the background by default | a visible sub-agent |
 | Tools that accept `run_in_background` | a visible tool declaring `supports_background` |
-| Background work gives no extra turn; do not poll or duplicate it | either of the two above |
-| Servers, watchers and daemons may never finish | a visible background-capable tool |
+| Background work reports once; say what was started, do not poll or duplicate it | either of the two above |
+| Servers, watchers and daemons may never finish; start them in the background | a visible background-capable tool |
 | Sub-agent calls are context-isolated | a visible sub-agent |
 
 A `framework.execution_model` override is literal text. It replaces all of

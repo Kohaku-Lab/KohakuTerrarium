@@ -98,9 +98,10 @@ const initialFills = new WeakMap()
  *
  * `topDistance` is how far from the top (px) an automatic expansion starts.
  * With `continuous` it goes on until the reader is farther than that from the
- * top. `initialFill.required` names a part of the first fill that has no page
- * or time limit. `captureAnchor` / `restoreAnchor` replace the row anchor, and
- * `onBusy` / `onError` report a load the reader is waiting for.
+ * top; `between` runs the next batch of these, at once or after a frame is drawn.
+ * `initialFill.required` names a part of the first fill that has no page or time
+ * limit. `captureAnchor` / `restoreAnchor` replace the row anchor, and `onBusy` /
+ * `onError` report a load the reader is waiting for.
  */
 export function createChatHistoryExpander({
   canExpand,
@@ -112,6 +113,7 @@ export function createChatHistoryExpander({
   onCompensated,
   topDistance = () => CHAT_AUTO_EXPAND_TOP_PX,
   continuous = false,
+  between = (next) => next(),
   captureAnchor = () => captureSemanticAnchor(getViewportEl, getMessages),
   restoreAnchor = (anchor) => restoreSemanticAnchor(getViewportEl, getMessages, anchor),
   onBusy,
@@ -275,7 +277,12 @@ export function createChatHistoryExpander({
       if (continuous) {
         if (outcome === true || outcome === EMPTY_BATCH) {
           refusedRetries = 0
-          if (typeof top === "number" && maybeExpandAtTop(top)) return
+          between(() => {
+            if (disposed || (getContext && getContext() !== context)) return
+            const now = getViewportEl()?.scrollTop
+            if (typeof now !== "number" || !maybeExpandAtTop(now)) scheduleIdleExpand()
+          })
+          return
         } else if (outcome === false) {
           retryRefused()
           return

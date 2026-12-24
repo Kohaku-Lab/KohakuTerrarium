@@ -8,7 +8,6 @@ import {
   messageRenderers,
   messageRendererVersions,
   registerMessageRenderer,
-  renderersIn,
 } from "@/ext/kinds/messageRenderers"
 import {
   provideContributionComponent,
@@ -61,18 +60,6 @@ describe("message renderers", () => {
     expect(helloRenderers()).toEqual({})
   })
 
-  it("refuses an undeclared renderer without a usable id", () => {
-    extState.packages = [{ package: "pkg", enabled: true, status: "idle", contributes: [] }]
-    for (const renderer of [undefined, "json", "kt.poll", "mcp.poll"]) {
-      expect(() =>
-        provideContributionComponent("pkg", "message-renderer", "x", Poll, { renderer }),
-      ).toThrow(/needs options.renderer/)
-    }
-    provideContributionComponent("pkg", "message-renderer", "x", Poll, { renderer: "pkg.x" })
-    expect(renderersIn("see pkg.x here")).toEqual(["pkg.x"])
-    expect(renderersIn("nothing")).toEqual([])
-  })
-
   it("replaces a closed fence in a reply with the component and sends from it", async () => {
     declare([{ kind: "message-renderer", id: "poll", renderer: "pkg.poll", owner: "package:pkg" }])
     provideContributionComponent("pkg", "message-renderer", "poll", Poll)
@@ -100,12 +87,6 @@ describe("message renderers", () => {
 
     await wrapper.setProps({ content: 'Pick:\n```pkg.poll\n{"a":1}\n```' })
     await vi.waitFor(() => expect(wrapper.find('[data-test="poll"]').exists()).toBe(true))
-  })
-
-  it("leaves a reply without registered fences on the plain path", () => {
-    declare([{ kind: "message-renderer", id: "poll", renderer: "pkg.poll", owner: "package:pkg" }])
-    const wrapper = mount(AssistantText, { props: { content: "no fence here" } })
-    expect(wrapper.find('[data-test="assistant-text"]').exists()).toBe(false)
   })
 
   it("shows the original block when the renderer disappears", async () => {

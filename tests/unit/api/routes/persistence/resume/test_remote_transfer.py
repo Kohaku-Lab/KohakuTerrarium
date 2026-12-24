@@ -120,6 +120,20 @@ async def test_source_close_error_is_404_and_aborts_before_commit(
     source.unlink()
 
 
+async def test_a_worker_that_cannot_read_the_file_is_not_sent_it(tmp_path):
+    source, host = tmp_path / "s.kohakutr", _Host()
+    source.write_bytes(b"archive")
+    host.lab_version_of = {"desk": "1.0"}.get
+    with pytest.raises(HTTPException, match="'desk'.*`kt self-update`") as refused:
+        await transfer_mod.push_and_resume_member(
+            host=host,
+            request=_request_without_mirror(),
+            path=source,
+            on_node="desk",
+        )
+    assert refused.value.status_code == 409
+
+
 _WRITE_AND_DIE = """
 import os, sqlite3, sys
 db = sqlite3.connect(sys.argv[1])

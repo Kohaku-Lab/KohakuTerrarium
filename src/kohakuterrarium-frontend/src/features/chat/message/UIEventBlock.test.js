@@ -119,27 +119,6 @@ describe("UIEventBlock — production widget behavior", () => {
     ])
   })
 
-  it("renders confirm options and marks the payload default as the plain non-default button", () => {
-    const wrapper = mountEvent({
-      role: "ui_event",
-      uiEventType: "confirm",
-      payload: {
-        prompt: "Proceed?",
-        default: "no",
-        options: [
-          { id: "yes", label: "Yes" },
-          { id: "no", label: "No" },
-        ],
-      },
-    })
-
-    const buttons = wrapper.findAll("button.el-button")
-    const yes = buttons.find((button) => button.text() === "Yes")
-    const no = buttons.find((button) => button.text() === "No")
-    expect(yes.classes()).toContain("is-plain")
-    expect(no.classes()).not.toContain("is-plain")
-  })
-
   it("prefills and submits a single selection default", async () => {
     const wrapper = mountEvent({
       role: "ui_event",

@@ -2,7 +2,7 @@
   <button class="w-full text-left flex items-start gap-2 kt-text-body py-0.5 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50 cursor-pointer" :class="[selected ? 'bg-iolite/10 ring-1 ring-iolite/30' : '', dimmed ? 'opacity-40' : '']" :data-event-id="event.event_id" :data-member-sid="event.member_sid" @click="onClick">
     <span class="font-mono text-warm-400 w-16 shrink-0">{{ formatTime(event.ts) }}</span>
     <span class="w-4 shrink-0 mt-0.5" :class="iconClass" />
-    <span class="font-mono w-32 shrink-0 truncate" :class="typeClass">{{ event.type }}</span>
+    <span class="font-mono w-40 tight:w-32 shrink-0 truncate" :class="typeClass">{{ event.type }}</span>
     <span class="flex-1 min-w-0 truncate text-warm-700 dark:text-warm-300">{{ summary }}</span>
     <span v-if="tokenStr" class="font-mono text-taaffeite shrink-0">{{ tokenStr }}</span>
     <span v-if="durationMs != null" class="font-mono text-warm-400 shrink-0">⏱ {{ formatDuration(durationMs) }}</span>

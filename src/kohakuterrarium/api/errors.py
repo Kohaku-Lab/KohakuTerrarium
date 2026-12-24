@@ -1,10 +1,15 @@
 """The HTTP answers to the typed errors of the framework."""
 
+from typing import Any
+
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import JSONResponse, Response
+from starlette.exceptions import HTTPException
 
 import kohakuterrarium.terrarium.service.node.unanswered as unanswered
 from kohakuterrarium.errors import (
+    ComputerRefusedError,
     ConflictError,
     KTError,
     NotFoundError,
@@ -30,6 +35,15 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.fetching.errors import UnreachableError
+from kohakuterrarium.utils.file.computer import FULL, computer_refusal
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 # Errors whose answer says more than a text.
 _WITH_CODE = (
@@ -72,27 +86,61 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
+    if isinstance(exc, ComputerRefusedError):
+        return 507 if exc.code == FULL else 503
     if isinstance(exc, UnansweredError):
         return _UNANSWERED_STATUS.get(exc.code, 502)
-    if isinstance(exc, NodeLostError):
+    if isinstance(exc, (NodeLostError, UnreachableError)):
         return 502
     if isinstance(exc, NodeStoppedError):
         return 503
     if isinstance(exc, WorkspaceFileError):
         return _FILE_ERROR_STATUS.get(exc.code, 400)
-    if isinstance(exc, ConflictError):
+    if isinstance(exc, (ConflictError, NodeOperationError)):
         return 409
     if isinstance(exc, ValueError):
         return 400
     return 500
 
 
+def _content(detail: Any) -> dict[str, Any]:
+    """The body of a refusal: ``detail`` in English, and ``said`` for a config error.
+
+    ``said`` maps each language of the page to the same sentence.
+    """
+    text = detail.get("message") if isinstance(detail, dict) else detail
+    said = in_all_languages(text) if isinstance(text, str) else {}
+    return {"detail": detail} | ({"said": said} if said else {})
+
+
+async def http_error_handler(request: Request, exc: HTTPException) -> Response:
+    """The usual answer to an ``HTTPException``, with ``said`` when it has one."""
+    content = _content(exc.detail)
+    if "said" not in content:
+        return await http_exception_handler(request, exc)
+    return JSONResponse(content, status_code=exc.status_code, headers=exc.headers)
+
+
 async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
-    _ = request
     exc = unanswered.told(exc) or exc
-    content = exc.payload() if isinstance(exc, _WITH_CODE) else {"detail": str(exc)}
-    return JSONResponse(status_code=kt_error_status(exc), content=content)
+    content = exc.payload() if isinstance(exc, _WITH_CODE) else _content(str(exc))
+    if isinstance(exc, ComputerRefusedError):
+        content["code"] = exc.code
+    status = kt_error_status(exc)
+    if status == 500:
+        asked = f"{request.method} {request.url.path}"
+        logger.error("Request failed", asked=asked, error=str(exc), exc_info=exc)
+    return JSONResponse(status_code=status, content=content)
+
+
+async def file_error_handler(request: Request, exc: OSError) -> JSONResponse:
+    """Say why this computer refused a file; any other ``OSError`` stays a fault of KT."""
+    refusal = computer_refusal(exc)
+    if refusal is None:
+        raise exc
+    logger.warning("This computer refused a file", error=str(exc), exc_info=exc)
+    return await kt_error_handler(request, refusal)
 
 
 def drive_error_status(exc: DriveError) -> int:
@@ -147,8 +195,10 @@ async def lab_transport_error_handler(
 
 def add_error_handlers(app: FastAPI) -> None:
     """Answer the typed errors of routes of ``app`` with their HTTP status."""
+    app.add_exception_handler(HTTPException, http_error_handler)
     app.add_exception_handler(KTError, kt_error_handler)
     app.add_exception_handler(DriveError, drive_error_handler)
+    app.add_exception_handler(OSError, file_error_handler)
     # Also for RequestEndedError, which is one of them.
     app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 
@@ -157,6 +207,8 @@ __all__ = [
     "add_error_handlers",
     "drive_error_handler",
     "drive_error_status",
+    "file_error_handler",
+    "http_error_handler",
     "kt_error_handler",
     "kt_error_status",
     "lab_transport_error_handler",

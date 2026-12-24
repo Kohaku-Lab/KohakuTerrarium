@@ -4,7 +4,6 @@ Each live SessionStore receives a debounced :class:`SessionIndexHook`, allowing
 activity, preview, and status fields to update without explicit reconciliation.
 """
 
-from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.store import SessionStore
@@ -12,6 +11,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     SessionIndexHook,
     open_session_index,
 )
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -21,8 +21,8 @@ logger = get_logger(__name__)
 _session_index_hooks: dict[str, SessionIndexHook] = {}
 
 
-def attach(sid: str, store: SessionStore, sess_dir: str | Path) -> None:
-    """Bind a debounced index-update hook to ``store``.
+def attach(sid: str, store: SessionStore) -> None:
+    """Bind a debounced hook to ``store`` for the index of the folder its file is in.
 
     Best-effort: a failure here doesn't break the session — the
     startup reconcile + ``?refresh=true`` paths still keep the
@@ -39,7 +39,7 @@ def attach(sid: str, store: SessionStore, sess_dir: str | Path) -> None:
                 logger.warning(
                     "prior index-hook detach failed", error=str(exc), exc_info=True
                 )
-        index = open_session_index(Path(sess_dir))
+        index = open_session_index(listing_folder(store.path))
         _session_index_hooks[sid] = SessionIndexHook(store, index)
     except Exception as exc:  # noqa: BLE001
         logger.warning(

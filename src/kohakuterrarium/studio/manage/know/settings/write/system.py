@@ -181,6 +181,12 @@ def _save_computer(here: Any, new: dict[str, Any]) -> None:
 COMPUTER = group(
     [
         Value(
+            "browser",
+            "on or off: every creature has the browser",
+            lambda here: computer.load_settings().browser,
+            switch,
+        ),
+        Value(
             "places",
             "the whole list of places that are on, the usual one first, of: "
             + ", ".join(known_places()),
@@ -203,7 +209,8 @@ COMPUTER = group(
     _save_computer,
     "Running creatures follow at their next answer. A place that is not ready yet is set "
     "up by the user on the page, which may ask to accept a licence; "
-    "settings/computer-places of kt_look says which are ready.",
+    "settings/computer-places of kt_look says which are ready. Only the user downloads "
+    "a browser, signs in to websites and forgets those logins, on the page.",
 )
 
 _DRIVE_TAKES = {

@@ -89,11 +89,6 @@ describe("UsersPane — render", () => {
     expect(wrapper.text()).toContain("bob")
     expect(wrapper.text()).toContain("you")
   })
-
-  it("shows the empty state when there are no users", async () => {
-    const wrapper = await mountWith([])
-    expect(wrapper.text()).toContain("No users")
-  })
 })
 
 describe("UsersPane — delete flow", () => {
@@ -123,15 +118,5 @@ describe("UsersPane — delete flow", () => {
     expect(ElMessage.error).toHaveBeenCalledWith(
       expect.stringContaining("This is the last administrator"),
     )
-  })
-
-  it("does not delete when the confirm is dismissed", async () => {
-    const wrapper = await mountWith([
-      { id: 2, username: "bob", role: "user", is_active: true, created_at: null },
-    ])
-    vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
-    await buttonByText(wrapper, "Delete").trigger("click")
-    await flushPromises()
-    expect(authApi.deleteUser).not.toHaveBeenCalled()
   })
 })

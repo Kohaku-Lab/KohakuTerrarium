@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import shutil
+import time
 from contextlib import asynccontextmanager, nullcontext
 from functools import partial
 from pathlib import Path
@@ -887,6 +888,13 @@ class TestWorkerSessionResume:
             assert fourth.session_id == graph_id
             [mine] = here.list_creatures()
             assert there.list_graphs() == []
+            # The worker keeps the newest of the copies it was sent.
+            kept = tmp_path / "config" / "resume"
+            await wait_until(
+                lambda: len(list(kept.glob(f"*/{graph_id}.kohakutr"))) == 1,
+                timeout=10,
+                what="the older copy to be gone",
+            )
             assert (await mine.run("four", timeout=5)).ok
             said.append("four")
             assert_one_conversation(said, tmp_path / "sessions")
@@ -1167,6 +1175,11 @@ class TestWorkerSessionResume:
                 told.append(text)
                 graph_id = moved.json()["session"]["session_id"]
                 assert await say("w1", graph_id, text) == told
+                opened = (await http.get("/sessions/open")).json()
+                [live] = [row for row in opened if row["is_live"]]
+                # Nobody named it: the lists call it by what was said first.
+                assert live["title"] == ""
+                assert (live["summary"] or live["preview"]) == "at home"
                 await lifecycle.stop_session(service, graph_id)
                 assert saved()[sid][0] == told
                 async with await Terrarium.resume(
@@ -1182,8 +1195,9 @@ class TestWorkerSessionResume:
             title = {"title": "Meeting notes"}
             renamed = await http.put(f"/sessions/{sid}/title", json=title)
             assert renamed.json() == title
-            # Renaming the creature renames it, and the session it is alone in, for good.
-            for title, called in (("Meeting notes", "own"), ("Other", "Other")):
+            # A creature that gets another name leaves the session its own.
+            title = "Meeting notes"
+            for called in ("own", "Other"):
                 moved = await http.post(
                     f"/sessions/{sid}/resume", json={"on_node": "w1"}
                 )
@@ -1211,7 +1225,7 @@ class TestWorkerSessionResume:
                 status = await lifecycle.rename_creature(service, creature_id, "Other")
                 assert status["name"] == "Other"
                 assert workers["w1"][1].get_creature(creature_id).name == "Other"
-                assert lifecycle.get_session(service, graph_id).name == "Other"
+                assert lifecycle.get_session(service, graph_id).name == title
                 await lifecycle.stop_session(service, graph_id)
 
             # It goes on on the other worker and then here, and knows where it was.
@@ -1241,7 +1255,8 @@ class TestWorkerSessionResume:
     async def test_a_machine_that_died_ends_only_what_nobody_took_over(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
     ):
-        """It is back, and its own files lack the last events that it had sent."""
+        """It is back, and its own files lack the last events that it had sent. What
+        nobody took over runs there again."""
         monkeypatch.setattr(run_state, "BOOT_ID", "first process of w1")
         async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
             service, sessions = cluster.service, cluster.sessions
@@ -1254,11 +1269,14 @@ class TestWorkerSessionResume:
                 assert resumed.status_code == 200, resumed.text
                 return resumed.json()["session"]["session_id"]
 
+            async def listed():
+                rows = await http.get("/sessions?refresh=true&full_rescan=true")
+                return {row["agents"][0]: row for row in rows.json()["sessions"]}
+
             async def ends():
                 """Why each saved session does not run; None for one that does."""
-                rows = await http.get("/sessions?refresh=true&full_rescan=true")
                 found = {}
-                for row in rows.json()["sessions"]:
+                for row in (await listed()).values():
                     page = await http.get(f"/sessions/{row['name']}/history")
                     assert page.json()["stop_reason"] == row["stop_reason"], row
                     found[row["agents"][0]] = row["stop_reason"]
@@ -1305,8 +1323,12 @@ class TestWorkerSessionResume:
                     timeout=10,
                     what="the end of the last one",
                 )
+                deadline = time.monotonic() + 20
+                while (await listed())["left"]["stop_reason"] == "coming":
+                    assert time.monotonic() < deadline, "the last one stays away"
+                    await asyncio.sleep(0.05)
                 now = await ends()
-                assert now == {**before, "left": "crash"}
+                assert now == {**before, "left": None}
                 on = ("own", "here", "moved", "terminal")
                 assert [now[name] for name in on] == [None] * 4
                 assert now["closed"] == "user"
@@ -1726,7 +1748,7 @@ class TestWorkerSessionResume:
             await all_have_it(ask(on_node="w1"))
             await say("eight")
 
-            # Named while it comes back, it has that name; so has its creature.
+            # Named while it comes back, it has that name; its creature has its own.
             [alpha] = [one["creature_id"] for one in started.creatures]
             of_creature = f"/active/agents/{alpha}/rename"
             for method, url, body in (
@@ -1744,7 +1766,7 @@ class TestWorkerSessionResume:
                 assert named.status_code == 200, named.text
                 await all_have_it(ask())
                 [row] = (await http.get("/sessions/open")).json()
-                assert row["config_name"] == [*body.values()][0]
+                assert row["config_name"] == "Harbour"
             assert [one.name for one in engine().list_creatures()] == ["pilot"]
             assert (await http.post(of_creature, json={"name": "alpha"})).is_success
 
@@ -2218,7 +2240,16 @@ class TestWorkerSessionResume:
             assert json.loads(sent)["held_for"] == "w3"
             sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
             assert json.loads(sent)["held_for"] == ["w3"]
+
+        def on_disk():
+            shelf = workers["w1"][2].shelf
+            return [
+                len(shelf.line(line).everything())
+                for line in ("direct", "channel", "output")
+            ]
+
         assert (await creature.run("finish a turn", timeout=5)).ok
+        await wait_until(lambda: on_disk() == [2, 2, 1])
         # Its process ends before the host has the last thing it recorded.
         with monkeypatch.context() as unsent:
             unsent.setattr(SessionEventTee, "_send_item", _never_sent)
@@ -2233,13 +2264,6 @@ class TestWorkerSessionResume:
         for name in ("w1", "w3"):
             await cluster.start_worker(name)
         await service.list_creatures()
-
-        def on_disk():
-            shelf = workers["w1"][2].shelf
-            return [
-                len(shelf.line(line).everything())
-                for line in ("direct", "channel", "output")
-            ]
 
         # Neither session runs yet, so nothing is given up.
         await asyncio.sleep(0.5)
@@ -2980,7 +3004,9 @@ class TestStudioCatalogAdapter:
                 # absent one reports that nothing was removed.
                 assert await call("list", {}) == {"packages": []}
                 assert await call("uninstall", {"name": "@nonexistent/pkg"}) == {
-                    "removed": False
+                    "removed": False,
+                    "complete": True,
+                    "notes": [],
                 }
 
                 # install names its missing argument.
@@ -3176,7 +3202,9 @@ class TestTerrariumBroadcastAdapter:
                 assert (gid, "chat") not in adapter._subs
 
                 # An unknown verb is rejected by name.
-                with pytest.raises(ServiceNotAvailableError, match="broadcast/bogus"):
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
                     await call(host, "bogus", where)
             finally:
                 await peer_client.stop()

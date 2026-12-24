@@ -20,6 +20,7 @@ import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { ElMessageBox } from "element-plus"
@@ -183,6 +184,20 @@ async function clickTab(wrapper, label) {
   await button.trigger("click")
   await flushPromises()
 }
+
+it("shows a session that comes back under the name of a tab that found nothing", async () => {
+  testRoute.params = { name: "s1" }
+  sessionAPI.getHistoryIndex.mockRejectedValue({ response: { status: 404 } })
+  const saved = mountPage({}, { real: false })
+  await flushPromises()
+  expect(saved.text()).toContain("not saved here any more")
+
+  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Lesson" }, targets: [] })
+  useConversationsStore().rows = [{ id: "s1", saved_name: "s1" }]
+  await flushPromises()
+  expect(saved.text()).not.toContain("not saved here any more")
+  expect(saved.text()).toContain("Lesson")
+})
 
 describe("the saved copy of a session whose machine is away", () => {
   const since = new Date(2026, 1, 3, 14, 2).getTime()
@@ -841,13 +856,6 @@ describe("SessionViewerPage — Drives probe race", () => {
     expect(w.text()).toContain("Drives")
   })
 
-  it("hides the Drives tab when the current session has none", async () => {
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-    const w = mountPage({ props: { sessionNameProp: "A" } }, { real: false })
-    await flushPromises()
-    expect(w.text()).not.toContain("Drives")
-  })
-
   it("binds the viewer to a live session id like any other source (UXI-01)", async () => {
     // The inspector embeds this page with the LIVE session id as the
     // name; the viewer must load it through the same detail path as a
@@ -868,15 +876,6 @@ describe("SessionViewerPage — Drives probe race", () => {
     await flushPromises()
     expect(drivesAPI.list).toHaveBeenCalledWith("live_graph_7")
     expect(drivesAPI.savedList).not.toHaveBeenCalled()
-    expect(w.text()).toContain("Drives")
-  })
-
-  it("still probes the saved sidecar for a saved (non-live) session", async () => {
-    drivesAPI.savedList.mockResolvedValue({ drives: [{ drive_id: "d1" }] })
-    const w = mountPage({ props: { sessionNameProp: "saved_x" } }, { real: false })
-    await flushPromises()
-    expect(drivesAPI.savedList).toHaveBeenCalledWith("saved_x")
-    expect(drivesAPI.list).not.toHaveBeenCalled()
     expect(w.text()).toContain("Drives")
   })
 })

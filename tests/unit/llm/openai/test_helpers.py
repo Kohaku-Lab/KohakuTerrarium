@@ -58,13 +58,13 @@ def test_tokens_and_dollars_a_server_reports(reported, counted):
     assert extract_usage(usage) == {**COUNTED, **counted}
 
 
-def test_missing_counts_are_zero():
+def test_a_missing_count_is_zero_and_the_total_a_sum():
     assert extract_usage(None) == {}
     usage = SimpleNamespace(prompt_tokens=None, completion_tokens=2, total_tokens=None)
     assert extract_usage(usage) == {
         **COUNTED,
         "prompt_tokens": 0,
-        "total_tokens": 0,
+        "total_tokens": 2,
     }
 
 

@@ -172,7 +172,7 @@ describe("messages", () => {
   it("sends what an inline UI says as an answer to its message", async () => {
     const { room, chat } = mountInRoom(null, { rows: rows() })
     await room.say("North", rows()[1])
-    expect(chat.sent).toEqual([["North", { tab: "ch:tasks", replyTo: "m2" }]])
+    expect(chat.sent).toEqual([["North", { tab: "ch:tasks", replyTo: "m2", beside: true }]])
     chat.send = () => Promise.reject(new Error("offline"))
     await room.say("North", rows()[1])
     expect(toasts()[0]).toMatchObject({ level: "error", title: "Not sent: offline" })

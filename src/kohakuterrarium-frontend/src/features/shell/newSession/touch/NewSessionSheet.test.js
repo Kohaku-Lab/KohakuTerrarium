@@ -18,7 +18,10 @@ vi.mock("@/platform/api/api", () => ({
   settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }) },
 }))
 vi.mock("@/features/shell/tabs/store/tabs", () => ({ useTabsStore: () => ({ createSession }) }))
-vi.mock("@/features/cluster/store/cluster", () => ({ useClusterStore: () => cluster }))
+vi.mock("@/features/cluster/store/cluster", () => ({
+  readsRunning: () => {},
+  useClusterStore: () => cluster,
+}))
 vi.mock("@/features/shell/newSession/randomName", () => ({ randomNameFor: () => "amber-tide" }))
 vi.mock("@/platform/navigation/useBackClose", () => ({ useBackClose: vi.fn() }))
 vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () => {} }))
@@ -29,6 +32,7 @@ import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 import { useAuthStore } from "@/platform/hosts/auth"
+import FolderSheet from "./FolderSheet.vue"
 import NewSessionSheet from "./NewSessionSheet.vue"
 
 const $ = (id) => document.querySelector(`[data-test='${id}']`)
@@ -226,5 +230,34 @@ describe("the phone's New session sheet", () => {
     expect($("new-project-Docs")).not.toBeNull()
     await click($("new-dir-srv"))
     expect($("new-folder-error").textContent).toContain("not allowed")
+  })
+
+  it("keeps a path that is typed while the first folder is still being read", async () => {
+    let answer
+    filesAPI.browseDirectories.mockReturnValue(new Promise((done) => (answer = done)))
+    w = mount(FolderSheet, { props: { initial: "/srv" }, attachTo: document.body })
+    await flushPromises()
+    await type($("new-folder-path"), "/srv/other")
+    answer({ current: { path: "/srv", name: "srv" }, parent: "/", directories: [] })
+    await flushPromises()
+    await click($("new-folder-use"))
+    expect(w.emitted("pick")).toEqual([["/srv/other"]])
+  })
+
+  it("looks into the folders of another machine", async () => {
+    filesAPI.browseDirectories.mockImplementation(async (path, { node }) => {
+      if (node !== "gpu-box") throw new Error("wrong machine")
+      return path
+        ? { current: { path }, parent: null, directories: [{ name: "data", path: `${path}/data` }] }
+        : { roots: [{ name: "srv", path: "/srv" }] }
+    })
+    const sheet = mount(FolderSheet, { props: { node: "gpu-box" }, attachTo: document.body })
+    await flushPromises()
+    expect($("new-folder-sheet").textContent).toContain("gpu-box")
+    await click($("new-dir-srv"))
+    await click($("new-dir-data"))
+    await click($("new-folder-use"))
+    expect(sheet.emitted("pick")).toEqual([["/srv/data"]])
+    sheet.unmount()
   })
 })

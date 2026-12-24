@@ -1,20 +1,27 @@
 """Validation routes — dry-run schema + reference validation."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_to_read
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.bootstrap.subagents import unused_settings
 from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.core.config.load import parse_subagent_config
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.tool_names import current_tool_name
+from kohakuterrarium.utils.tool_names import REMOVED_TOOLS, current_tool_name
 
 AgentConfigIn = deferred("kohakuterrarium.studio.editors.validators:AgentConfigIn")
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
-router = APIRouter()
+router = Router()
+
+
+def _said(rows: list[dict]) -> list[dict]:
+    """``rows`` with their message in the languages of the page as ``said``."""
+    return [row | {"said": in_all_languages(row["message"])} for row in rows]
 
 
 class ValidateCreatureBody(BaseModel):
@@ -48,12 +55,14 @@ async def validate_creature(
                     "message": err["msg"],
                 }
             )
-        return {"ok": False, "errors": errors, "warnings": []}
+        return {"ok": False, "errors": _said(errors), "warnings": []}
 
     builtin_tools = set(list_builtin_tools())
     builtin_subagents = set(list_builtin_subagents())
 
     for i, t in enumerate(cfg.tools):
+        if t.type == "builtin" and t.name in REMOVED_TOOLS:
+            continue
         if t.type == "builtin" and current_tool_name(t.name) not in builtin_tools:
             errors.append(
                 {
@@ -109,7 +118,7 @@ async def validate_creature(
         for item in [parse_subagent_config(entry)]
         for note in unused_settings(item)
     ]
-    return {"ok": not errors, "errors": errors, "warnings": warnings}
+    return {"ok": not errors, "errors": _said(errors), "warnings": _said(warnings)}
 
 
 @router.post("/module")

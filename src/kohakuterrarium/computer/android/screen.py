@@ -14,6 +14,8 @@ from PIL import Image
 from kohakuterrarium.computer.android.hand.control import Control
 from kohakuterrarium.computer.android.hand.fingers import LONG_MS, TAP_MS, Fingers
 from kohakuterrarium.computer.android.hand.keys import split
+from kohakuterrarium.computer.android.live.call import CallError
+from kohakuterrarium.computer.android.live.view import PhoneView
 from kohakuterrarium.computer.android.phone.running import RunningPhone
 from kohakuterrarium.computer.errors import (
     ScreenError,
@@ -24,14 +26,18 @@ from kohakuterrarium.computer.places.protocol import Region, Window, Words
 from kohakuterrarium.computer.shared.picture import for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 DRAG_MS, MOVE_MS = 500, 300
-SCRIPT_S = 60
 OUTPUT_BYTES = 20_000
 HOME = "/sdcard"
 RGBA, HEAD_BYTES = 1, 16
 READ_S, READ_TIMES = 30.0, 3
 BACK_S = 15.0
+# Pictures one by one for this long, before the emulator is asked for a stream again.
+WITHOUT_STREAM_S = 10.0
 ENDED = "the phone has ended"
 INTERRUPTED = (
     "the connection to the phone broke off during this step; the phone goes on, so "
@@ -67,6 +73,9 @@ class PhoneScreen:
         self._fingers = Fingers(control)
         self._size = (0, 0)
         self._seen: bytes | None = None
+        self._stream = PhoneView(running)
+        self._stream_from = 0.0
+        self.slow = False
         self._ended = False
         # whether a connection ended while the finger or a key was down
         self._cut = False
@@ -112,6 +121,20 @@ class PhoneScreen:
         quality: int = VIEW_QUALITY,
         wait: float = 0.0,
     ) -> bytes | None:
+        now = asyncio.get_running_loop().time
+        if now() >= self._stream_from:
+            try:
+                jpeg = await self._stream.next(
+                    fresh=fresh, fit=fit, quality=quality, wait=wait
+                )
+                self._size = _turned(self._size, self._stream.turned)
+                self.slow = False
+                return jpeg
+            except CallError as exc:
+                logger.debug("The phone gives pictures one by one", reason=str(exc))
+                self._stream_from = now() + WITHOUT_STREAM_S
+                self.slow = True
+
         async def look() -> bytes | None:
             raw = await self._pixels()
             if raw == self._seen and not fresh:
@@ -149,8 +172,10 @@ class PhoneScreen:
                 return _words(said[start : end + len(b"</hierarchy>")], region)
         raise ScreenError("the words cannot be read while the screen keeps moving")
 
-    async def exists(self, path: str) -> bool:
-        said = await self._read(f"[ -e {shlex.quote(path)} ] && echo there")
+    async def exists(self, path: str, text: str = "") -> bool:
+        path = shlex.quote(path)
+        there = f"grep -qF -e {shlex.quote(text)} {path}" if text else f"[ -e {path} ]"
+        said = await self._read(f"{there} && echo there")
         return bool(said.strip())
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
@@ -229,6 +254,7 @@ class PhoneScreen:
         self._ended = True
         self._keeping.cancel()
         await asyncio.wait({self._keeping})
+        await self._stream.close()
         await self._control.close()
 
     async def _keep(self) -> None:
@@ -287,7 +313,7 @@ class PhoneScreen:
     async def _run(self, step: dict[str, Any]) -> dict[str, Any]:
         if step.get("language", "bash") != "bash":
             raise ScreenError("the phone has no Python; write the script for its shell")
-        seconds = step.get("timeout", SCRIPT_S)
+        seconds = step["timeout"]
         code = shlex.quote(step["code"])
         # the phone ends the script itself, a little after nobody waits any more
         command = f"cd {HOME}; timeout -s KILL {seconds + 1:g} sh -c {code}"
@@ -308,6 +334,12 @@ class PhoneScreen:
                 self._size = (width, height)
                 return raw
         raise ScreenError("the pictures of the phone break off again and again")
+
+
+def _turned(size: tuple[int, int], degrees: int) -> tuple[int, int]:
+    """The size of a phone that is turned; upright it is higher than wide."""
+    short, long = sorted(size)
+    return (long, short) if degrees % 180 else (short, long)
 
 
 def _image(raw: bytes, size: tuple[int, int]) -> Image.Image:

@@ -82,6 +82,18 @@ def test_a_long_list_is_cut_and_says_so(notes):
     assert text.count("- `") == 2 and "truncated" in text
 
 
+def test_a_written_text_takes_the_place_of_the_list(notes, tmp_path):
+    text = tmp_path / "en.md"
+    code = "\n```\na\nb\n```\n"
+    written = "# What is new\n\nMuch, on\ntwo lines.\n\n- one\n  more\n- two\n"
+    text.write_text(written + code, encoding="utf-8")
+    said = notes("--text", str(text), "--github-repo", "o/r")
+    # The page of a release shows every line break.
+    shown = "# What is new\n\nMuch, on two lines.\n\n- one more\n- two\n"
+    assert said.startswith(shown + code)
+    assert "fix: last" not in said and "/compare/v2.1.0...HEAD" in said
+
+
 @pytest.mark.parametrize(
     ("subject", "shown"),
     [

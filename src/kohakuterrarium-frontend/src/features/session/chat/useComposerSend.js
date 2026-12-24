@@ -1,6 +1,6 @@
 /**
  * Composer state and actions of the v2 chat column: the draft (persisted
- * per conversation under the same key as `ChatPanel`), attachments,
+ * per conversation), attachments,
  * the slash-command menu, and sending — slash commands, inline command
  * results, compact, clear and confirm flows — through the chat store.
  *
@@ -17,11 +17,12 @@ import { computed, nextTick, onScopeDispose, ref, watch } from "vue"
 
 import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
-import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
+import { guestOfTab, hasCreatureTab } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
 import { runsAsCommand } from "@/features/chat/store/commandResults"
+import { forgetUnsure, placeIn } from "@/features/chat/store/sentAgain"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { terrariumAPI } from "@/platform/api/api"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
@@ -72,13 +73,19 @@ export function useComposerSend({
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
   const ownerKey = () => chat.creatureIdsByTab?.[tabKey.value] || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
-  // What was typed while the session was still loading goes on in the conversation that opens.
+  // What was typed while the session was still loading goes on in the conversation that opens,
+  // and is sent there when Send was pressed already.
+  let sendOnceOpen = false
   function restoreDraft([key, session], [before, sessionBefore] = []) {
     const early = !before && (!sessionBefore || sessionBefore === session) ? inputText.value : ""
     const saved = (key && readLocalPref(key)) || ""
     inputText.value = saved && early ? `${saved}\n${early}` : saved || early
     if (early) persistDraft()
     nextTick(() => composerEl.value?.resize?.())
+    if (!key || !sendOnceOpen) return
+    sendOnceOpen = false
+    // An older draft that comes back is looked at first.
+    if (early && !saved) void nextTick(send)
   }
   function persistDraft() {
     const key = draftKey()
@@ -86,7 +93,14 @@ export function useComposerSend({
   }
   watch([draftKey, instanceKey, ownerKey], restoreDraft, { immediate: true })
   // At once, so that text never lands in the draft of a conversation that opens in the same moment.
-  watch(inputText, persistDraft, { flush: "sync" })
+  watch(
+    inputText,
+    (text) => {
+      persistDraft()
+      if (!text && !attachments.value.length) forgetUnsure(placeIn(chat, tabKey.value))
+    },
+    { flush: "sync" },
+  )
 
   const processing = computed(() => {
     if (!tabKey.value?.startsWith("ch:") && _parseSlashCommand(inputText.value)?.command === "btw")
@@ -239,8 +253,9 @@ export function useComposerSend({
   const said = (tab) =>
     viewing && !tab.startsWith("ch:") && !guest.value ? { viewing: viewing.said(tab) } : {}
 
-  // Before the first connection is open, a message waits for it.
-  const connects = () => chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection
+  // Without a connection a message waits for the next one.
+  const connects = () =>
+    chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection || chat.keepsTrying?.()
 
   /** Send `text` with `files` at once; the draft stays as it is. */
   async function sendBeside(text, files) {
@@ -252,7 +267,7 @@ export function useComposerSend({
     }
     try {
       const parts = await buildMessageParts(text, files)
-      const pending = chat.send(parts, { tab, ...said(tab) })
+      const pending = chat.send(parts, { tab, beside: true, ...said(tab) })
       onSent?.()
       await pending
     } catch (err) {
@@ -275,6 +290,10 @@ export function useComposerSend({
     }
     try {
       const sendTab = tabKey.value
+      if (!sendTab && !chat._instanceId) {
+        sendOnceOpen = true
+        return
+      }
       if (!sendTab) {
         ElMessage.error(v2t("composer.noTab"))
         return

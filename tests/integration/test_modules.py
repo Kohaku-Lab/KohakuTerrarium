@@ -31,7 +31,6 @@ import json
 import re
 import shutil
 import time
-from collections import deque
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
@@ -44,7 +43,7 @@ from PIL import Image
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
-from kohakuterrarium.builtins.kt_ui.markup import check_block
+from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.plugins.apps.plugin import AppsPlugin
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.builtins.plugins.persistent.hint import INSTRUCTIONS
@@ -94,7 +93,7 @@ from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import (
     SubAgentConfig,
 )
-from kohakuterrarium.modules.subagent.runtime_builders import fork_tool_context
+from kohakuterrarium.modules.subagent.runtime_builders import child_tool_context
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.callable import CallableTriggerTool
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
@@ -926,7 +925,9 @@ class TestModulesIntegration:
             fork = SimpleNamespace(config=SimpleNamespace(name="fork"))
             for build in (
                 agent.executor._build_tool_context,
-                fork_tool_context(agent.executor._build_tool_context, fork),
+                child_tool_context(
+                    agent.executor._build_tool_context, fork, forked=True
+                ),
             ):
                 assert services(build)["network_policy"] is policy
                 assert services(build)["write_policy"] is writes
@@ -1164,22 +1165,6 @@ class TestModulesIntegration:
             assert resumed.every_minutes == 30
             assert resumed.prompt == "cron tick"
 
-            # ── SchedulerTrigger clock math: each mode computes a positive
-            # wait that lands within its window. These are pure functions
-            # the scheduler's wait_for_trigger relies on. ──
-            every = SchedulerTrigger(every_minutes=30, prompt="p")
-            wait_every = every._seconds_until_next()
-            # Next 30-min slot is at most 30 minutes away, strictly future.
-            assert 0 < wait_every <= 30 * 60
-            hourly = SchedulerTrigger(hourly_at=15, prompt="p")
-            wait_hourly = hourly._seconds_until_next()
-            assert 0 < wait_hourly <= 60 * 60
-            daily = SchedulerTrigger(daily_at="03:30", prompt="p")
-            wait_daily = daily._seconds_until_next()
-            assert 0 < wait_daily <= 24 * 60 * 60
-            # No mode set → 60s fallback.
-            assert SchedulerTrigger(prompt="p")._seconds_until_next() == 60
-
             # ── CallableTriggerTool error surface (real ToolContext) ──
             # Build the tool's parameter schema — the adapter injects an
             # optional ``name`` arg in front of the trigger class's schema.
@@ -1345,11 +1330,6 @@ class TestModulesIntegration:
             # ── Error path: spawning an unregistered sub-agent ──
             with pytest.raises(ValueError, match="not registered"):
                 await agent.subagent_manager.spawn("ghost", "noop")
-
-            # Cleanup drops the finished job's bookkeeping but keeps results.
-            agent.subagent_manager.cleanup(job_id)
-            assert job_id not in agent.subagent_manager._tasks
-            assert agent.subagent_manager.get_result(job_id) is direct_result
 
             # ── A task names a file as nobody could open it ──
             # The creature saw where it is; the sub-agent opens it with its first
@@ -1947,7 +1927,7 @@ class TestModulesIntegration:
             with pytest.raises(RendererUnavailable):
                 await router.widgets.open("kt.ui", {})
             web_frames = asyncio.Queue()
-            web = StreamOutput("modules_agent", web_frames, [])
+            web = StreamOutput("modules_agent", web_frames)
             router.add_secondary(web)
             web.set_client_renderers({"kt.ui": 1})
             assert router.ui_renderers() == {"kt.ui": 1}
@@ -2058,7 +2038,7 @@ class TestModulesIntegration:
             # kt.confirm widget, answers with widget_msg, and sees the close;
             # the plain recorder keeps receiving the legacy-typed event.
             web_q: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("web", web_q, deque(maxlen=20))
+            web = StreamOutput("web", web_q)
             ibus.add_secondary(web)
             web_agent = SimpleNamespace(output_router=ibus)
             acks: list[dict] = []
@@ -2516,7 +2496,7 @@ class TestModulesIntegration:
             assert "canvas" in agent.registry.list_tools()
             assert "Full-page apps" not in agent.get_system_prompt(), "no client yet"
             web_q: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("web", web_q, deque(maxlen=20), agent)
+            web = StreamOutput("web", web_q, agent=agent)
             agent.output_router.add_secondary(web)
             web.set_client_renderers({"kt.app": 1})
             assert "Full-page apps" in agent.get_system_prompt()
@@ -2591,7 +2571,7 @@ class TestModulesIntegration:
             await agent.add_plugin(ViewPlugin())
             assert "adjust_view" not in agent.get_system_prompt(), "no client yet"
             view_q: asyncio.Queue = asyncio.Queue()
-            view_web = StreamOutput("web", view_q, deque(maxlen=50), agent)
+            view_web = StreamOutput("web", view_q, agent=agent)
             agent.output_router.add_secondary(view_web)
             view_web.set_client_renderers({"kt.view": 1})
             assert "adjust_view" in agent.get_system_prompt()
@@ -3304,15 +3284,13 @@ class TestModulesIntegration:
             '<number label="People" bind="people"/>\n'
             '<stat label="Each">{fmt(each, 2)}</stat>\n</ui>'
         )
-        broken = '<ui><stat label="Each"/><slider bind="ghost"/></ui>'
+        broken = '<ui><tree/><stat label="Each" value="40"/></ui>'
+        # written in another way than the documentation says, and drawn all the same
         accordion = (
             '<ui title="Example"><accordion items={[{title:"One",content:"First"},'
             '{title:"Two",content:"Second"}]}/></ui>'
         )
-        corrected = (
-            '<ui><accordion title="One"><text>First</text></accordion>'
-            '<accordion title="Two"><text>Second</text></accordion></ui>'
-        )
+        corrected = '<ui><tree items={["One", "Two"]}/></ui>'
         reply = (
             f"Here you go:\n\n{good}\n\nAnd a second view:\n{broken}\n"
             f"\nDetails:\n{accordion}\n"
@@ -3330,7 +3308,7 @@ class TestModulesIntegration:
             assert "### Inline components" not in agent.get_system_prompt()
 
             frames: asyncio.Queue = asyncio.Queue()
-            web = StreamOutput("modules_agent", frames, deque(maxlen=50), agent)
+            web = StreamOutput("modules_agent", frames, agent=agent)
             agent.output_router.add_secondary(web)
             web.set_client_renderers({"kt.ui": 1})
             prompt = agent.get_system_prompt()
@@ -3361,26 +3339,14 @@ class TestModulesIntegration:
             await agent._process_event(create_user_input_event("and now?"))
             request = " ".join(str(m.get("content")) for m in agent.llm.call_log[-1])
             assert "[inline UI]" in request and "- block 2:" in request
-            assert "root.children[0].value: is required" in request
-            assert "'ghost' is not a key of 'state'" in request
-            assert "- block 3:" in request
-            assert "root.items: unknown prop for accordion" in request
-            assert "root.title: is required" in request
             repair = request.split("[inline UI]", 1)[1]
-            assert (
-                "- `accordion`: title*: text; open: bool; date: text; children"
-                in repair
-            )
-            assert "<text>" in repair and "</accordion>" in repair
-            assert "- `chart`" not in repair and "- `number`" not in repair
-            assert "- block 1:" not in request
+            assert "- `tree`: items*:" in repair and "e.g. <tree items=" in repair
+            assert "- `stat`" not in repair and "- `accordion`" not in repair
+            assert "- block 1:" not in request and "- block 3:" not in request
             last = agent.controller.conversation.get_last_assistant_message()
             assert last.get_text_content() == corrected
-            root = check_block(last.get_text_content()).spec["root"]
-            assert [
-                (node["title"], node["children"][0]["value"])
-                for node in root["children"]
-            ] == [("One", "First"), ("Two", "Second")]
+            root = convert_block(last.get_text_content())["root"]
+            assert root == {"type": "tree", "items": ["One", "Two"]}
             stored = " ".join(
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()

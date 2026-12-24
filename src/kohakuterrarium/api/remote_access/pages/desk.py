@@ -1,10 +1,9 @@
-"""Pairing a page: a short code that somebody types, bound to one website.
+"""Pairing a page: a code that somebody types, bound to one website.
 
 The steps are those of a device: code, number to compare, answer. Wrong codes count for
 the website that sent them, so that no website can use up the code meant for another.
 """
 
-import secrets
 from collections import Counter
 from typing import Any
 
@@ -17,16 +16,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Without signs that are easily taken for one another.
-_SIGNS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-_CODE_CHARS = 8
 _MAX_WEBSITES = 1000
 _MAX_NAME = 253
-
-
-def shown(code: str) -> str:
-    """A code as people read it: two groups of four."""
-    return f"{code[:4]}-{code[4:]}"
 
 
 class PageDesk(PairingDesk):
@@ -38,14 +29,13 @@ class PageDesk(PairingDesk):
 
     def _new_value(self) -> str:
         self._wrong = Counter()
-        return "".join(secrets.choice(_SIGNS) for _ in range(_CODE_CHARS))
+        return super()._new_value()
 
     def claim(self, value: str, agent: str, page: str = "") -> PairingRequest | None:
         """Use the code up for a page; a website with too many wrong ones gets no more."""
         if self._wrong[page] >= MAX_WRONG_CODES:
             return None
-        typed = "".join(sign for sign in value.upper() if sign.isalnum())
-        return super().claim(typed, agent, page)
+        return super().claim(value, agent, page)
 
     def _note_wrong(self, page: str) -> None:
         if len(self._wrong) >= _MAX_WEBSITES:
@@ -54,4 +44,4 @@ class PageDesk(PairingDesk):
         logger.warning("A website brought a wrong code", website=page[:_MAX_NAME])
 
 
-__all__ = ["PageDesk", "shown"]
+__all__ = ["PageDesk"]

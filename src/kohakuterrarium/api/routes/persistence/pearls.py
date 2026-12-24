@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
@@ -21,6 +21,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures.pearls import OwnVersion
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import NotFoundError, SessionLockedError
 from kohakuterrarium.studio.persistence.session_index import (
@@ -47,7 +48,7 @@ session_row = deferred(
     "kohakuterrarium.studio.persistence.session_index.pearls.search:session_row"
 )
 
-router = APIRouter()
+router = Router()
 
 _PEARL = "/{session_name}/{creature}/{pearl_id}"
 _VERSION = _PEARL + "/versions/{version_id}"

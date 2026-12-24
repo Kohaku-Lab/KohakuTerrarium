@@ -371,6 +371,21 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
+def _environment_as_before():
+    """Take back the variables that the code under test gave its own process.
+
+    ``monkeypatch.delenv`` of a name that is not set takes back nothing that is set later.
+    """
+    before = dict(os.environ)
+    yield
+    for name in os.environ.keys() - before.keys():
+        del os.environ[name]
+    for name, value in before.items():
+        if os.environ.get(name) != value:
+            os.environ[name] = value
+
+
+@pytest.fixture(autouse=True)
 def _logging_as_before():
     """Undo the logging that a test which ran a command left on.
 
@@ -393,13 +408,16 @@ def _fresh_model_registry():
     """Isolate the models.dev registry cache around every test.
 
     A cached success or failure from one test must not change what another
-    test (unit or integration) sees from ``load_index``.
+    test (unit or integration) sees from ``load_index``. Nor does the default model
+    that the host of a worker lent it.
     """
     from kohakuterrarium.llm import model_registry
+    from kohakuterrarium.llm.presets.store import set_remote_default
 
     model_registry.reset()
     yield
     model_registry.reset()
+    set_remote_default("")
 
 
 @pytest.fixture(autouse=True)

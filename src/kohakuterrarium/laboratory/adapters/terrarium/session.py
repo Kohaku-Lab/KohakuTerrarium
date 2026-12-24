@@ -138,7 +138,7 @@ class TerrariumSessionAdapter:
 
     ``session_attacher`` mirrors the engine's sessions to the controller.
     ``prepare_model`` gets what a model selector needs before a resume builds it,
-    ``prepare_compactions`` what the model for compactions needs.
+    ``prepare_shared_models`` what the default model and compactions need.
     """
 
     NAMESPACE = "terrarium.session"
@@ -150,11 +150,11 @@ class TerrariumSessionAdapter:
         *,
         session_attacher: Any = None,
         prepare_model: Callable[[str], Awaitable[None]] | None = None,
-        prepare_compactions: Callable[[], Awaitable[None]] | None = None,
+        prepare_shared_models: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._engine = engine
         self._prepare_model = prepare_model
-        self._prepare_compactions = prepare_compactions
+        self._prepare_shared_models = prepare_shared_models
         self._session_attacher = session_attacher
         self._node = lab_node
         self._resume_tokens: dict[str, tuple[str, str, float]] = {}
@@ -631,8 +631,8 @@ class TerrariumSessionAdapter:
         if self._prepare_model is not None:
             for selector in dict.fromkeys(body.get("models") or ()):
                 await self._prepare_model(selector)
-        if self._prepare_compactions is not None:
-            await self._prepare_compactions()
+        if self._prepare_shared_models is not None:
+            await self._prepare_shared_models()
         attacher, cut = self._session_attacher, body.get("cut")
         ran_in = attacher.left_in(body.get("graph_id")) if attacher else None
         left = await asyncio.to_thread(_last_run, local, ran_in, cut)

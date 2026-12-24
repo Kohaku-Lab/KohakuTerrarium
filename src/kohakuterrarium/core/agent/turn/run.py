@@ -7,10 +7,15 @@ intended for other sinks. Timed-out turns are interrupted rather than abandoned.
 import asyncio
 import math
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Set
 from typing import Any
 
-from kohakuterrarium.errors import AgentNotRunningError, TurnError, TurnTimeoutError
+from kohakuterrarium.errors import (
+    AgentNotRunningError,
+    TurnError,
+    TurnTimeoutError,
+    WrongLoopError,
+)
 from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.turn import (
@@ -27,6 +32,8 @@ logger = get_logger(__name__)
 
 # Grace period for the interrupted turn to unwind after a timeout.
 _INTERRUPT_GRACE_S = 10.0
+# How often a waiting caller is asked whether it has waited enough.
+_ASK_EVERY_S = 5.0
 
 
 def _event_correlation(event: TriggerEvent) -> str | None:
@@ -212,6 +219,7 @@ class AgentTurnMixin:
         idle_timeout: float | None = None,
         on_wait: Callable[[list[str]], None] | None = None,
         wait_notice_every: float | None = None,
+        enough: Callable[[], Awaitable[bool]] | None = None,
         source: str = "programmatic",
         raise_on_error: bool = True,
     ) -> TurnResult:
@@ -231,6 +239,8 @@ class AgentTurnMixin:
                 background jobs are left running, and when they change.
             wait_notice_every: Seconds after which ``on_wait`` is called again
                 for jobs that did not change.
+            enough: Asked every few seconds while only background jobs run;
+                ``True`` ends the wait and leaves them running.
             source, raise_on_error: As for :meth:`run`.
         """
         started = time.monotonic()
@@ -251,6 +261,7 @@ class AgentTurnMixin:
                         idle_timeout,
                         on_wait,
                         wait_notice_every,
+                        enough,
                     )
                     result = follow_up.fold_into(result, failure)
         finally:
@@ -266,20 +277,30 @@ class AgentTurnMixin:
     @property
     def settled(self) -> bool:
         """Whether no turn runs, none is queued and no background job reports back."""
+        return self.settled_but_for(frozenset())
+
+    def settled_but_for(self, jobs: Set[str]) -> bool:
+        """Whether nothing is left to do or to wait for but background ``jobs``."""
         if not self._running:
             return True
         parked = self._consumer_quiescent.is_set()
-        return parked and not self._event_inbox and not self._awaited_background
+        return parked and not self._event_inbox and self._awaited_background <= jobs
+
+    @property
+    def awaited_background(self) -> frozenset[str]:
+        """The background jobs whose result comes back to the model."""
+        return frozenset(self._awaited_background)
 
     async def wait_until_settled(
         self,
         *,
         on_wait: Callable[[list[str]], None] | None = None,
         wait_notice_every: float | None = None,
+        enough: Callable[[], Awaitable[bool]] | None = None,
     ) -> None:
         """Wait out the running turn, what is queued and the background jobs.
 
-        ``on_wait`` and ``wait_notice_every`` are those of :meth:`run_until_settled`.
+        ``on_wait``, ``wait_notice_every`` and ``enough`` are those of :meth:`run_until_settled`.
         """
         over = TurnCapture()
         over.ended = True
@@ -287,7 +308,7 @@ class AgentTurnMixin:
         self.output_router.add_secondary(follow_up)
         try:
             await self._wait_until_settled(
-                follow_up, WorkClock(), None, None, on_wait, wait_notice_every
+                follow_up, WorkClock(), None, None, on_wait, wait_notice_every, enough
             )
         finally:
             self.output_router.remove_secondary(follow_up)
@@ -300,6 +321,7 @@ class AgentTurnMixin:
         idle_timeout: float | None,
         on_wait: Callable[[list[str]], None] | None,
         wait_notice_every: float | None,
+        enough: Callable[[], Awaitable[bool]] | None,
     ) -> str | None:
         """Wait out awaited background jobs and their turns; return what expired.
 
@@ -333,7 +355,12 @@ class AgentTurnMixin:
                     announced = set(self._awaited_background)
                     notice_at = time.monotonic() + (wait_notice_every or math.inf)
                     if on_wait is not None:
-                        on_wait(self._describe_jobs(announced))
+                        on_wait(self.describe_jobs(announced))
+                ask_left = None
+                if idle_since is not None and enough is not None:
+                    if await enough() and self.settled_but_for(self.awaited_background):
+                        return None
+                    ask_left = _ASK_EVERY_S
                 work_left = None
                 if timeout is not None and not clock.paused:
                     work_left = timeout - clock.spent
@@ -348,7 +375,7 @@ class AgentTurnMixin:
                 ):
                     idle_left = idle_since + idle_timeout - idle.spent
                     if idle_left <= 0:
-                        jobs = ", ".join(self._describe_jobs(self._awaited_background))
+                        jobs = ", ".join(self.describe_jobs(self._awaited_background))
                         return (
                             "background work still running after "
                             f"{idle_timeout:g}s idle: {jobs}"
@@ -358,7 +385,7 @@ class AgentTurnMixin:
                     notice_left = max(notice_at - time.monotonic(), 0.0)
                 limits = [
                     left
-                    for left in (work_left, idle_left, notice_left)
+                    for left in (work_left, idle_left, notice_left, ask_left)
                     if left is not None
                 ]
                 try:
@@ -398,7 +425,14 @@ class AgentTurnMixin:
         self, event: TriggerEvent, capture: TurnCapture
     ) -> EventEnvelope:
         """Enqueue one owned request, or settle rejected admission immediately."""
-        future = asyncio.get_running_loop().create_future()
+        loop = asyncio.get_running_loop()
+        if self._running and getattr(self, "_loop", loop) is not loop:
+            raise WrongLoopError(
+                f"Agent {self.config.name!r} runs in another event loop. From another "
+                "thread use asyncio.run_coroutine_threadsafe(agent.run(...), loop) with "
+                "the loop that started it; asyncio.run() makes a new loop each time"
+            )
+        future = loop.create_future()
         env = EventEnvelope(event, future=future, capture=capture)
         if not self._running:
             if event.type == "user_input" and getattr(self, "_strict", True):
@@ -410,7 +444,7 @@ class AgentTurnMixin:
         elif getattr(self, "_paused", False):
             future.set_result(TurnOutcome(status="rejected", was_primary=False))
         else:
-            self._event_inbox.put(env)
+            self._put_in_inbox(env)
         return env
 
     async def _withdraw_awaiting(self, env: EventEnvelope) -> None:
@@ -477,7 +511,7 @@ class AgentTurnMixin:
             if env is not None and not env.withdrawn:
                 await self._withdraw_awaiting(env)
             raise
-        except AgentNotRunningError:
+        except (AgentNotRunningError, WrongLoopError):
             # Caller misuse, not a turn failure — keep the type.
             raise
         except Exception as exc:

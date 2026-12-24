@@ -370,6 +370,23 @@ async def test_agents_come_in_work_are_removed_and_find_kt_again(tmp_path, monke
             async with computer.browser() as browser:
                 await browser.get(address)
 
+        # An address that lets strangers in closes by itself, and what an agent left
+        # running ends as when the user closes it.
+        assert await computer.open_for_agents("ngrok") == address
+        async with computer.agent(address, computer.signs_in(address, claude)) as one:
+            its = await _starts_beating(one, project, "last.txt")
+        computer.remote._check = _finds_an_open_door
+        line = computer.remote.agents.opening._line
+        await asyncio.to_thread(computer.page.portal.call, line.changed.set)
+        await computer.until(lambda status: status["agents"]["state"] == "closed")
+        ended = its.stat().st_size
+        await asyncio.sleep(0.3)
+        assert its.stat().st_size == ended
+
+
+async def _finds_an_open_door(_origin, _proof):
+    return "open"
+
 
 async def _phone_gets_in(computer):
     """Open the same address for a phone, pair it, and look at KT with it; its cookies."""

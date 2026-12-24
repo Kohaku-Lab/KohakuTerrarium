@@ -92,6 +92,9 @@ class _FakeEngine:
             raise
         kw["created_ids"].extend(added)
 
+    async def settle(self, cid):
+        self.calls.append(("settle", cid))
+
     async def start(self, cid):
         if self.fail_start:
             raise RuntimeError("start failed")
@@ -150,7 +153,9 @@ class TestApplyRecipeToSession:
         assert created == ["c-rex", "c-sam"]
         assert engine.calls == [
             ("apply", "merge-team", "/work/team", False, False, 0),
+            ("settle", "c-rex"),
             ("start", "c-rex"),
+            ("settle", "c-sam"),
             ("start", "c-sam"),
             ("enroll", "g1"),
         ]
@@ -162,7 +167,7 @@ class TestApplyRecipeToSession:
         call, engine, _ = merge(fail_start=True)
         with pytest.raises(RuntimeError, match="start failed"):
             await call(_write(tmp_path, "r", _RECIPE))
-        assert [c[0] for c in engine.calls] == ["apply", "rollback"]
+        assert [c[0] for c in engine.calls] == ["apply", "settle", "rollback"]
         assert set(engine.graph.channels) == {"team"}
         assert engine.graph.creature_ids == {"c-old"}
 

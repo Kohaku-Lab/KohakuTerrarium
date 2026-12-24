@@ -1,11 +1,10 @@
 """Changes of the graph of a session: creatures, channels and wires."""
 
-import asyncio
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.laboratory.bundle import push_bundle
+from kohakuterrarium.studio.manage.afar.brought import brought_to
 from kohakuterrarium.studio.manage.change.subject import Action, Subject
 from kohakuterrarium.studio.node.sessions.here import is_session_here
 from kohakuterrarium.studio.sessions import lifecycle, topology
@@ -13,7 +12,6 @@ from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.tools.across import later_text
-from kohakuterrarium.terrarium.tools.spawn_elsewhere import packed_config
 
 
 async def add_creature(service: Any, subject: Subject, args: dict[str, Any]) -> str:
@@ -31,26 +29,19 @@ async def add_creature(service: Any, subject: Subject, args: dict[str, Any]) -> 
         )
         await lifecycle.add_creature(service, graph_id, config)
     else:
-        place = await _brought_to(service, graph_homes(service)[graph_id], args["ref"])
+        place = await brought_to(service, graph_homes(service)[graph_id], args["ref"])
         config = CreatureConfig(
             name=name,
-            config_data={"name": name, "base_config": place},
+            config_data={"name": name, "base_config": place.config},
             base_dir=Path.cwd(),
         )
-        added = await lifecycle.add_creature(service, graph_id, config)
+        added = await lifecycle.add_creature(
+            service, graph_id, config, sent=place.folder
+        )
         for way, names in channels.items():
             for channel in names:
                 await topology.wire_creature(service, graph_id, added, channel, way)
     return f"{name} has joined {subject.session}. Write to it to give it work."
-
-
-async def _brought_to(service: Any, node: str, ref: str) -> str:
-    """Where the machine ``node`` finds the creature ``ref`` of this computer."""
-    packed = await asyncio.to_thread(packed_config, ref)
-    if "ref" in packed:
-        return packed["ref"]
-    root = await push_bundle(service.host, node, packed["folder"], packed["files"])
-    return "/".join(filter(None, (root, packed["path"])))
 
 
 async def remove_creature(service: Any, subject: Subject, args: dict[str, Any]) -> str:

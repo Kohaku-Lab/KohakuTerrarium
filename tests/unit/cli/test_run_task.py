@@ -3,12 +3,16 @@
 import asyncio
 import io
 import logging
+import socket
+import sys
+from pathlib import Path
 
 import pytest
 import yaml
 
 from kohakuterrarium.bootstrap import agent_init
-from kohakuterrarium.cli import main, run
+from kohakuterrarium.cli import main, run, task_end
+from kohakuterrarium.core.agent.turn import run as turn_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -86,6 +90,14 @@ def test_the_answer_is_all_there_is_on_the_output(
     code, out, err = kt(folder, "--session", session, "--task", "say hi")
     assert (code, out) == (0, "OK\n")
     assert "saved. To resume:" in err and session.exists()
+
+
+def test_a_task_runs_though_its_web_search_has_no_key(creature, kt, monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    search = {"name": "web_search", "options": {"backend": "deepseek"}}
+    code, out, err = kt(creature(tools=[search]), "--no-session", "--task", "say hi")
+    assert (code, out) == (0, "OK\n")
+    assert "'web_search'" in err and "kt config key set deepseek" in err
 
 
 def test_a_task_comes_from_a_file_or_the_input_too(
@@ -232,7 +244,7 @@ def test_a_task_is_for_one_creature(kt, tmp_path):
     ("stop", "task", "code", "stream", "words"),
     [
         (RuntimeError("no model"), True, 1, 2, "Error: no model"),
-        (RuntimeError("no model"), False, 1, 1, "Error: no model"),
+        (RuntimeError("no model"), False, 1, 2, "Error: no model"),
         (KeyboardInterrupt(), True, 130, 2, "Interrupted"),
         (KeyboardInterrupt(), False, 0, 1, "Interrupted"),
     ],
@@ -272,3 +284,43 @@ def test_creatures_and_channels_are_added_by_options(
             ("worker", "reviews"),
             ("helper", "reviews"),
         }
+
+
+SERVER = """
+import http.server
+from pathlib import Path
+server = http.server.HTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+Path(__file__).with_name("port").write_text(str(server.server_port))
+print("Serving", flush=True)
+server.serve_forever()
+"""
+BUILD = "import time; time.sleep(2); print('built', flush=True)"
+
+
+@pytest.mark.parametrize("beside", [False, True])
+def test_a_server_left_running_is_ended_with_the_run(
+    creature, kt, model, monkeypatch, beside
+):
+    monkeypatch.setattr(task_end, "QUIET_SECONDS", 0.3)
+    monkeypatch.setattr(turn_run, "_ASK_EVERY_S", 0.1)
+    folder = creature(tool_format="bracket", tools=["bash"])
+    calls = ""
+    for name, code in (("server", SERVER), ("build", BUILD))[: 1 + beside]:
+        (folder / f"{name}.py").write_text(code, encoding="utf-8")
+        script = (folder / f"{name}.py").as_posix()
+        command = f"'{Path(sys.executable).as_posix()}' '{script}'"
+        calls += f"\n[/bash]\n@@run_in_background=true\n{command}\n[bash/]"
+    replies = [
+        ScriptEntry(f"Starting.{calls}", match="go"),
+        ScriptEntry("It is built and serves.", match="built"),
+        ScriptEntry("It is started."),
+    ]
+    model(ScriptedLLM(replies))
+    code, out, err = kt(folder, "--no-session", "--task", "go")
+    assert code == 0
+    assert out.rstrip().endswith("built and serves." if beside else "started.")
+    assert "only waiting for requests: bash" in err
+    assert "--task-background-wait inf" in err
+    port = int((folder / "port").read_text())
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", port), timeout=5).close()

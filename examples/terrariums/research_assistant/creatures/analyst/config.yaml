@@ -1,8 +1,8 @@
 base_config: "@kt-biome/creatures/general"
+no_inherit: [tools, subagents]
 
 name: analyst
 system_prompt_file: prompts/system.md
 
 tools:
   - { name: write, type: builtin }
-  - { name: send_message, type: builtin }

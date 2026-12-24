@@ -61,8 +61,8 @@ PATH 裡；不在的話，安裝程式會在你的 shell 啟動檔加上一行�
 ```sh
 kt self-update             # 你的頻道裡最新的版本，裝在目前版本的旁邊
 kt self-update --rollback  # 回到上一個版本
-kt self-uninstall          # 移除指令與執行環境，設定與工作階段會留下
-kt self-uninstall --purge  # 移除 ~/.kohakuterrarium 裡的所有內容
+kt self-uninstall          # 移除 KT，工作階段、設定與金鑰會留下
+kt self-uninstall --purge  # 連這些也移除
 ```
 
 有新版本時，`kt-ui` 會告訴你。新舊版本並排安裝，一次切換過去。
@@ -75,6 +75,29 @@ pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrariu
 
 `ktui` 這個選用套件會帶來 `kt-ui` 需要的 kohakutui；沒有它時，`kt-cli` 與 `kt-tui` 會執行較早的前端。
 `kt self-update` 只用於啟動器管理的安裝；用 pip 安裝的請用 pip 更新。
+
+### 移除 KT，以後再回來
+
+不管 KT 是怎麼安裝的，都用 `kt self-uninstall`。它會列出要移除和要留下的東西，問你一次；如果程式本身是 pip、uv、pipx、套件管理工具或桌面應用程式裝的，最後會告訴你移除程式的那一行指令。
+
+| | `kt self-uninstall` | 加上 `--purge` |
+|---|---|---|
+| 背景伺服器，以及伺服器與 worker 的登入啟動 | 移除 | 移除 |
+| KT 做的指令、它們在 `PATH` 裡的位置、一行安裝的執行環境 | 移除 | 移除 |
+| KT 下載的東西：Chromium、`cloudflared`、`computer` 用的程式 | 移除；需要時 KT 會再下載 | 移除 |
+| 工作階段、設定、金鑰、套件、保留瀏覽器的登入 | 留在 `~/.kohakuterrarium` | 移除 |
+| 生物的桌面 | 留下 | 移除 |
+| 系統鑰匙圈裡的金鑰與登入 | 留下 | 移除 |
+
+再裝一次 KT，用同樣或別的方式都行，它會接著用留下的東西。原本有登入啟動的話，請再打開一次。
+
+請在 `pip uninstall`、`uv tool uninstall`、`apt remove` 之類的指令之前執行：那些只移除程式。程式已經移除的話，再裝一次並執行 `kt self-uninstall`，或自己刪除 `~/.kohakuterrarium/browser/program`、`~/.kohakuterrarium/computer` 和 `~/.kohakuterrarium/remote-access/programs`。
+
+- `apt remove` 和 `dnf remove` 也會結束背景的伺服器與 worker，更新時不會。
+- 開在終端機裡的 KT 會繼續執行，直到你關掉它；指令會寫出它的程序編號。
+- pip 會留下它為 KT 安裝的函式庫。KT 有自己的虛擬環境時，刪除那個資料夾即可。
+- 同一台電腦上還有別的 KT 時，兩者共用的東西會留下。
+- `sudo kt service install` 建立的服務只會列出來，並附上給管理員的指令。
 
 ## `kt-ui`
 
@@ -110,6 +133,25 @@ kt-ui --daemon @kt-biome/creatures/general
 停止。伺服器比目前安裝的版本舊時（啟動之後更新過），會在沒有工作階段時重新啟動。連著這台機器上的伺服器時，除錯
 頁面的日誌也會顯示伺服器的日誌。
 
+### 別處的伺服器
+
+```sh
+kt-ui attach --url https://kt.example.org
+```
+
+會打開另一台電腦上的 KT 裡的工作階段。那個 KT 要求 host 權杖或帳號時，ktui 會問你，並把登入和
+API 金鑰一起記在這台電腦上。要忘記它：在 ktui 裡用 `/logout`，或執行 `kt attach --forget --url https://kt.example.org`。
+伺服器不再接受時，ktui 會忘記它、說明原因，再問一次。
+
+生物在伺服器那台電腦上工作，所以 `@` 補全的是那裡的檔案，`!` 指令也在那裡、在生物的資料夾執行，那一行會寫出是哪台電腦。
+不能執行指令的帳號會看到說明。`/attach`、貼上的路徑和 `alt+v` 用的是你面前這台電腦的檔案，ktui 會隨訊息一起送過去。
+
+網頁和其他終端機可以同時打開同一個工作階段。別人送出、回答、停止和選擇的，每一邊都會馬上顯示；還沒送出的文字只有你自己有。
+
+連線中斷時可以繼續輸入。輸入框上方有一行會說連線中斷了，還有幾則訊息沒有到伺服器。訊息、對詢問的回答、小工具裡的點擊和頻道裡的發言
+都會等著，連線恢復後依順序送出，每則只送一次；`ctrl+x` 把最後一則等著的訊息拿回輸入框。離開時，ktui 會印出始終沒有
+到達伺服器的內容，方便你複製。
+
 ### 第一次執行
 
 單獨執行 `kt` 會打開 `kt-ui`。還沒有連接模型時，它會啟動你的第一隻生物，並列出在這台電腦上找到的登入、金鑰與本機模型
@@ -140,7 +182,7 @@ shell 設定檔：資料夾不在 PATH 上時，它會印出要加的那一行�
 
 ### 安裝桌面應用程式時
 
-打開 **設定 → 桌面應用程式 → 終端機指令**。這個開關會把指令寫進使用者的資料夾並加進 PATH（Windows 是使用者的登錄值，
+打開 **設定 → 桌面應用程式 → 終端機指令**。這個開關會把指令寫進使用者的資料夾並加進 PATH（Windows 是使用者的登入值，
 macOS 是 `~/.zprofile` 裡一段有標記的設定），不需要管理員權限；關掉就會把兩者移除。這些指令使用應用程式內建的直譯器與
 版本，所以會跟著應用程式更新。在 Windows 上解除安裝應用程式時，這些指令、它們的 PATH 設定和由應用程式在登入時
 啟動的 worker 會一起移除；一行安裝的指令保持不變。`kt shims install` / `uninstall` 做同樣的事，但不動 PATH。

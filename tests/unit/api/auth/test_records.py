@@ -65,7 +65,10 @@ class TestUsers:
         users.set_password(conn, alice.id, "new", bcrypt_rounds=4)
         assert check(conn, "alice", "pw") is None and check(conn, "alice", "new")
         users.set_active(conn, alice.id, False)
-        assert check(conn, "alice", "new") is None
+        # Only who knows the password hears that the account is there and off.
+        assert check(conn, "alice", "pw") is None
+        with pytest.raises(users.UserInactiveError):
+            check(conn, "alice", "new")
 
     @pytest.mark.parametrize("stored", ["", "not-a-bcrypt-hash"])
     def test_a_broken_hash_lets_nobody_in(self, stored):

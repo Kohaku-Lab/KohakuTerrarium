@@ -1,11 +1,12 @@
 """Forms: several fields filled at once (add or edit a provider, a model, an MCP server, a
-goal; a module's options). Full screen draws a form where the chat or a page's detail is: the
+drive; a module's options). Full screen draws a form where the chat or a page's detail is: the
 fields one under another (tab, ↓ or enter moves on, ←/→ changes a choice), then Save /
 Cancel; esc cancels. Inline asks the fields one at a time at the input (enter keeps the shown value, esc
 cancels).
 
 A field is ``{"name", "label", "value", "control": "text" | "select", "options", "hint"}``; an option is
-a value or ``{"label", "value"}``.
+a value or ``{"label", "value"}``. ``"when"`` takes the values so far and says whether the field is
+shown; one that is not shown is not in the answer.
 """
 
 import asyncio
@@ -16,6 +17,7 @@ from kohakutui import Event
 from kohakutui.ui import Button, Cell, Field, Node, Picker, Prompt, Text
 from rich.cells import cell_len, set_cell_size
 
+from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -26,8 +28,15 @@ if TYPE_CHECKING:
 Save = Callable[[dict[str, str]], Awaitable[dict[str, str]]]
 
 
+def _shown(field: dict, values: dict[str, str]) -> bool:
+    when = field.get("when")
+    return when is None or when(values)
+
+
 # a longer hint reads like a value inside an empty field; all of them are below the form
 PLACEHOLDER_MAX = 40
+# a shorter list has no row to filter it until something is typed
+UNFILTERED = 10
 
 
 def _placeholder(hint: str) -> str:
@@ -84,33 +93,48 @@ class Forms:
     async def _inline(
         self, title: str, fields: list[dict], save: Save | None
     ) -> dict | None:
+        """The values once ``save`` took them; what it refuses is asked again."""
         values: dict[str, str] = {}
-        for f in fields:
-            label = f"{title} · {f['label']}"
-            current = str(f.get("value", "") or "")
-            if f.get("control") == "select":
-                items = [{**o, "current": o["value"] == current} for o in _choices(f)]
-                answer = await self.shell.panel(Picker(items=items, title=label))
-            else:
-                hint = f.get("hint") or ""
-                answer = await self.shell.panel(
-                    Prompt(
-                        question=f"{label}" + (f" · {hint}" if hint else ""),
-                        placeholder=current or None,
-                    )
+        asked = fields
+        while asked:
+            for f in asked:
+                if not _shown(f, values):
+                    continue
+                answer = await self._field(title, f, values.get(f["name"]))
+                if answer is None:
+                    return None
+                values[f["name"]] = answer
+            wrong = await save(dict(values)) if save is not None else {}
+            if not wrong:
+                return values
+            labels = {f["name"]: f["label"] for f in fields}
+            for name, why in wrong.items():
+                said = say(
+                    "not saved: {name} {why}", name=labels.get(name, ""), why=why
                 )
-                if answer is not None and not str(answer).strip():
-                    answer = current
-            if answer is None:
-                return None
-            values[f["name"]] = str(answer)
-        wrong = await save(dict(values)) if save is not None else {}
-        for name, why in wrong.items():
-            self.shell.app.notify(
-                say("not saved: {name} {why}", name=name, why=why).replace("  ", " "),
-                "error",
+                self.shell.app.notify(said.replace("  ", " "), "error")
+            asked = [f for f in fields if f["name"] in wrong]
+        return None
+
+    async def _field(self, title: str, f: dict, refused: str | None) -> str | None:
+        """What is chosen or typed for one field; ``refused``: what was typed before."""
+        hint = f.get("hint") or ""
+        label = " · ".join(filter(None, (title, f["label"], hint)))
+        current = str(f.get("value", "") or "") if refused is None else refused
+        if f.get("control") == "select":
+            items = [{**o, "current": o["value"] == current} for o in _choices(f)]
+            filtered = None if len(items) > UNFILTERED else " "
+            titled = one_line(label, self.shell.size[0] - 4)
+            answer = await self.shell.panel(
+                Picker(items=items, title=titled, placeholder=filtered)
             )
-        return None if wrong else values
+            return None if answer is None else str(answer)
+        answer = await self.shell.panel(
+            Prompt(question=label, placeholder=current or None, value=refused)
+        )
+        if answer is None:
+            return None
+        return str(answer) if str(answer).strip() else current
 
 
 class _Page:
@@ -119,7 +143,7 @@ class _Page:
     def __init__(
         self, shell: "KtuiShell", title: str, fields: list[dict], save: Save | None
     ):
-        self.shell, self._save = shell, save
+        self.shell, self._save, self._fields = shell, save, fields
         self.done: asyncio.Future = asyncio.get_running_loop().create_future()
         self.values = {f["name"]: str(f.get("value", "") or "") for f in fields}
         self.doc: Node = shell.app.add_document()
@@ -143,7 +167,9 @@ class _Page:
         )
         self._cells[""] = self.doc.add(Cell(role="output"))
         self._buttons = self._cells[""].add(buttons)
-        self._explain([f for f in fields if f.get("hint")])
+        # what each field is for, below the form: beside it there is no room
+        self._hints = self.doc.add(Text("", tone="faint"))
+        self._arrange()
         shell.app.show_document(self.doc, top=True)
 
     def _add(self, f: dict, width: int) -> None:
@@ -168,11 +194,16 @@ class _Page:
         if len(self._names) == 1:
             self.first = node
 
-    def _explain(self, fields: list[dict]) -> None:
-        """What each field is for, below the form: beside it there is no room."""
-        if fields:
-            lines = [f"{f['label']}: {f['hint']}" for f in fields]
-            self.doc.add(Text("\n" + "\n".join(lines), tone="faint"))
+    def _arrange(self) -> None:
+        """Draw the fields that the values ask for, with their hints."""
+        asked = [f for f in self._fields if _shown(f, self.values)]
+        self._asked = {f["name"] for f in asked}
+        for name, cell in self._cells.items():
+            if name:
+                cell.update(hidden=name not in self._asked)
+        lines = [f"{f['label']}: {f['hint']}" for f in asked if f.get("hint")]
+        text = "\n" + "\n".join(lines) if lines else ""
+        self._hints.update(value=text, hidden=not lines)
 
     def close(self, values: dict | None) -> None:
         if not self.done.done():
@@ -183,6 +214,8 @@ class _Page:
             if ev.kind == "change" and ev.value is not None:
                 typed = str(ev.value)
                 self.values[self._names[ev.id]] = self._values[ev.id].get(typed, typed)
+                with self.shell.app.batch():
+                    self._arrange()
             elif ev.kind == "submit":
                 self._next(ev.id)
             return True
@@ -199,7 +232,7 @@ class _Page:
 
     def _next(self, node_id: int) -> None:
         """Enter in a field: on to the next one, out of the last one saves."""
-        ids = list(self._nodes)
+        ids = [i for i, name in self._names.items() if name in self._asked]
         at = ids.index(node_id) + 1
         if at < len(ids):
             self._nodes[ids[at]].focus()
@@ -207,7 +240,7 @@ class _Page:
             self.shell.spawn(self._submit())
 
     async def _submit(self) -> None:
-        values = dict(self.values)
+        values = {k: v for k, v in self.values.items() if k in self._asked}
         wrong = await self._save(values) if self._save is not None else {}
         if not wrong:
             self.close(values)

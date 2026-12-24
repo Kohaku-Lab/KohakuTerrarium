@@ -3,11 +3,14 @@
 import asyncio
 import time
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import MCPError
 from kohakuterrarium.mcp.client import (
     DEFAULT_MCP_CONNECT_TIMEOUT,
@@ -24,11 +27,25 @@ from kohakuterrarium.studio.identity.mcp.servers import (
 from kohakuterrarium.studio.identity.mcp.usage import find_creatures_using_server
 from kohakuterrarium.utils.deferred import deferred
 
+said_no = deferred("kohakuterrarium.mcp.refused:said_no")
+Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
 leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 
-router = APIRouter()
+router = Router()
 
 _PROBE_GRACE_SECONDS = 5.0
+# The fields of a server that never hold a key.
+_WITHOUT_KEYS = ("name", "transport", "command", "connect_timeout", "probe_timeout")
+
+
+class MCPServerEdit(MCPServerPatch):
+    """A change of an MCP server.
+
+    ``based_on`` is the row of the list it was made from: when the server is another
+    one by now, nothing is saved.
+    """
+
+    based_on: dict[str, Any] | None = None
 
 
 class MCPTestResult(BaseModel):
@@ -49,17 +66,14 @@ class CreatureRef(BaseModel):
 
 
 @router.get("/mcp")
-async def list_mcp_servers():
+async def list_mcp_servers(paths: HostPaths = Depends(get_host_paths)):
     """Return all registered MCP server configurations.
 
     ``probe_timeout`` on each row is the longest its test route can take, in seconds.
+    An account that is no administrator's gets them without what signs in to them.
     """
-    return {
-        "servers": [
-            {**server, "probe_timeout": _probe_limit(server)}
-            for server in load_servers()
-        ]
-    }
+    rows = [_row(server) for server in load_servers()]
+    return {"servers": rows if paths.everything else [_without_keys(r) for r in rows]}
 
 
 @router.post("/mcp", dependencies=[Depends(verify_admin_token)])
@@ -73,15 +87,18 @@ async def add_mcp_server(req: MCPServerRequest):
 
 
 @router.patch("/mcp/{name}", dependencies=[Depends(verify_admin_token)])
-async def patch_mcp_server(name: str, body: MCPServerPatch):
+async def patch_mcp_server(name: str, body: MCPServerEdit):
     """Overlay explicitly supplied fields onto an existing MCP server.
 
-    Unknown servers return 404, and invalid merged configurations return 400.
+    Unknown servers return 404, invalid merged configurations 400, and a server that
+    changed since ``based_on`` was read 409.
     """
     existing = find_server(name)
     if existing is None:
         raise HTTPException(404, f"MCP server not found: {name}")
-    patch = body.model_dump(exclude_unset=True)
+    if body.based_on is not None and body.based_on != _row(existing):
+        raise HTTPException(409, f"MCP server changed since it was read: {name}")
+    patch = body.model_dump(exclude_unset=True, exclude={"based_on"})
     merged = {**existing, **patch}
     # The path identity is authoritative even if model behavior changes later.
     merged["name"] = name
@@ -122,13 +139,14 @@ async def test_mcp_server(name: str) -> MCPTestResult:
     except MCPError as e:
         return MCPTestResult(
             ok=False,
-            error=str(e),
+            error=said_no(name, e),
             elapsed_ms=int((time.monotonic() - start) * 1000),
         )
     except asyncio.TimeoutError:
+        late = Refusal("away", f"{name} (MCP)").plain()
         return MCPTestResult(
             ok=False,
-            error=f"probe timed out after {limit:g}s",
+            error=f"{late}\nprobe timed out after {limit:g}s",
             elapsed_ms=int((time.monotonic() - start) * 1000),
         )
     except Exception as e:
@@ -169,6 +187,22 @@ async def _probe_server(server: dict[str, Any]) -> dict[str, Any]:
             await mgr.shutdown()
         except Exception:  # pragma: no cover - defensive
             pass
+
+
+def _row(server: dict[str, Any]) -> dict[str, Any]:
+    """A server as the list shows it."""
+    return {**server, "probe_timeout": _probe_limit(server)}
+
+
+def _without_keys(row: dict[str, Any]) -> dict[str, Any]:
+    """A row without the fields that may hold a key; of the address the host stays."""
+    try:
+        address = urlsplit(str(row.get("url") or ""))
+    except ValueError:
+        address = urlsplit("")
+    host = address.netloc.rpartition("@")[2]
+    shown = {key: row[key] for key in _WITHOUT_KEYS if key in row}
+    return {**shown, "url": f"{address.scheme}://{host}" if host else ""}
 
 
 def _probe_timeout(server: dict[str, Any]) -> float:

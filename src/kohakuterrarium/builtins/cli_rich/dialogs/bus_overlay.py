@@ -188,24 +188,32 @@ class BusInteractiveOverlay:
                 return True
         return False
 
+    def _own_words(self) -> bool:
+        """Whether a choice also takes what stands in the composer."""
+        return bool((self._current.payload or {}).get("question_id"))
+
+    def _submit_text(self) -> bool:
+        """Answer with the text of the shared composer; False when it is empty."""
+        text = ""
+        if self._get_textarea_text:
+            try:
+                text = self._get_textarea_text() or ""
+            except Exception:
+                text = ""
+        if not text.strip():
+            return False
+        if self._clear_textarea:
+            try:
+                self._clear_textarea("")
+            except Exception:
+                pass
+        if self._submit("submit", values={"text": text}):
+            self.close(dismiss_current=False)
+        return True
+
     def _handle_ask_text_key(self, key: str) -> bool:
         if key == "enter":
-            # Enter submits the shared composer text to the pending event.
-            text = ""
-            if self._get_textarea_text:
-                try:
-                    text = self._get_textarea_text() or ""
-                except Exception:
-                    text = ""
-            if not text.strip():
-                return True
-            if self._clear_textarea:
-                try:
-                    self._clear_textarea("")
-                except Exception:
-                    pass
-            if self._submit("submit", values={"text": text}):
-                self.close(dismiss_current=False)
+            self._submit_text()
             return True
         if key == "escape":
             if self._clear_textarea:
@@ -223,6 +231,8 @@ class BusInteractiveOverlay:
         if not options:
             return False
         multi = bool((self._current.payload or {}).get("multi", False))
+        if self._own_words() and key in ("j", "k", "space"):
+            return False
         if key in ("up", "k"):
             self._option_index = (self._option_index - 1) % len(options)
             return True
@@ -237,6 +247,8 @@ class BusInteractiveOverlay:
                 self._multi_selected.add(opt_id)
             return True
         if key == "enter":
+            if self._own_words() and self._submit_text():
+                return True
             if multi:
                 # Preserve the event's option order in submitted values.
                 selected = [
@@ -450,6 +462,8 @@ class BusInteractiveOverlay:
             hint.append(" toggle  ", style="dim")
         hint.append("Enter", style="cyan")
         hint.append(" submit  ", style="dim")
+        if self._own_words():
+            hint.append("or write your own answer below  ", style="dim")
         hint.append("Esc", style="cyan")
         hint.append(" cancel", style="dim")
         rows.append(hint)

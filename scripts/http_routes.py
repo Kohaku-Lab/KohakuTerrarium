@@ -70,6 +70,7 @@ FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
     ),
     (("/api/projects",), {"en": "Projects", "zh-TW": "專案", "zh-CN": "项目"}),
     (("/api/gems", "/api/looks"), {"en": "Gems", "zh-TW": "Gems", "zh-CN": "Gems"}),
+    (("/api/stickers",), {"en": "Stickers", "zh-TW": "貼圖", "zh-CN": "贴纸"}),
     (("/api/symbionts",), {"en": "Symbionts", "zh-TW": "共生者", "zh-CN": "共生者"}),
     (("/api/files",), {"en": "Files", "zh-TW": "檔案", "zh-CN": "文件"}),
     (("/api/jobs",), {"en": "Long work", "zh-TW": "長時間工作", "zh-CN": "长时间工作"}),

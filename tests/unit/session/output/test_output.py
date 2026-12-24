@@ -386,6 +386,7 @@ class TestEndOfATurn:
         log = record(_talking_agent())
         with monkeypatch.context() as patched:
             _fail_on(patched, log.store, method)
+            log.store.meta["last_active"] = "2020-01-01T00:00:00+00:00"
             await log.out.on_processing_start()
             await log.out.write_stream("said")
             await log.out.on_processing_end()
@@ -397,6 +398,8 @@ class TestEndOfATurn:
         }
         others = {name: kept for name, kept in saved.items() if name != failing}
         assert all(others.values()), others
+        # The list of saved sessions puts the one used last on top.
+        assert log.store.load_meta()["last_active"] > "2021"
 
 
 async def test_rows_wait_in_order_for_a_busy_file_and_outlast_a_cancelled_turn(

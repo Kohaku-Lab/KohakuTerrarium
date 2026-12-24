@@ -8,12 +8,14 @@ layout component keeps its children under that node. The model gets the strict r
 import re
 from typing import Any
 
-from kohakuterrarium.builtins.kt_ui.components import COMPONENTS
+from kohakuterrarium.builtins.kt_ui.components import COMPONENTS, LEFT_OUT
 from kohakuterrarium.builtins.kt_ui.expr import template_expressions
-from kohakuterrarium.builtins.kt_ui.spec import ValidatedSpec, examine
+from kohakuterrarium.builtins.kt_ui.spec import (
+    SpecError,
+    ValidatedSpec,
+    examine,
+)
 
-# the node type drawn for a component that is left out: ``what`` it is and ``why``
-LEFT_OUT = "left_out"
 _NAMED_BY = ("label", "title")
 # problems of the block itself, not of one of its components
 _OF_BLOCK = re.compile(r"(?!root\b)")
@@ -36,6 +38,16 @@ def salvage_spec(spec: Any) -> ValidatedSpec:
         root = {"type": "stack", "gap": "md", "children": [*notes, root]}
     validated.spec = {**_sound(validated.spec), "root": root}
     return validated
+
+
+def drawable(spec: dict[str, Any]) -> ValidatedSpec | None:
+    """What of the spec of an inline block can be drawn, or ``None`` when that is nothing."""
+    if "root" not in spec:
+        return None
+    try:
+        return salvage_spec(spec)
+    except SpecError:
+        return None
 
 
 def _declared(path: str) -> str:
@@ -101,4 +113,4 @@ def _name(node: dict, kind: Any) -> str:
     return shown
 
 
-__all__ = ["LEFT_OUT", "salvage_spec"]
+__all__ = ["LEFT_OUT", "drawable", "salvage_spec"]

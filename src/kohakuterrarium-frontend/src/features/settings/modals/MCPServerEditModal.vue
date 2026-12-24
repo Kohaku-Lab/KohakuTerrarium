@@ -3,13 +3,13 @@
     <div v-if="server" class="space-y-3 kt-text-body">
       <div>
         <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.name") }}</label>
-        <el-input :model-value="server.name" size="small" disabled />
+        <el-input :aria-label="t('settings.mcp.name')" :model-value="server.name" size="small" disabled />
         <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.nameImmutable") }}</p>
       </div>
 
       <div>
         <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.transport") }}</label>
-        <el-select v-model="form.transport" size="small" class="w-full">
+        <el-select :aria-label="t('settings.mcp.transport')" v-model="form.transport" size="small" class="w-full">
           <el-option v-for="option in transportOptions" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
         </el-select>
         <p class="kt-text-caption text-warm-400 mt-1" data-test="mcp-transport-hint">{{ t(transportOption(form.transport).hintKey) }}</p>
@@ -18,16 +18,16 @@
       <template v-if="form.transport === 'stdio'">
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.command") }}</label>
-          <el-input v-model="form.command" size="small" placeholder="npx" />
+          <el-input :aria-label="t('settings.mcp.command')" v-model="form.command" size="small" placeholder="npx" />
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.args") }}</label>
-          <el-input v-model="form.argsStr" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
+          <el-input :aria-label="t('settings.mcp.args')" v-model="form.argsStr" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
           <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.argsHint") }}</p>
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.env") }}</label>
-          <el-input v-model="form.envStr" size="small" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" placeholder="KEY=value" />
+          <el-input :aria-label="t('settings.mcp.env')" v-model="form.envStr" size="small" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" placeholder="KEY=value" />
           <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.envHint") }}</p>
         </div>
       </template>
@@ -35,18 +35,18 @@
       <template v-else>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.url") }}</label>
-          <el-input v-model="form.url" size="small" placeholder="https://mcp.example.com/mcp" data-test="mcp-url" />
+          <el-input :aria-label="t('settings.mcp.url')" v-model="form.url" size="small" placeholder="https://mcp.example.com/mcp" data-test="mcp-url" />
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.headers") }}</label>
-          <el-input v-model="form.headersStr" size="small" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" placeholder="Authorization: Bearer ..." />
+          <el-input :aria-label="t('settings.mcp.headers')" v-model="form.headersStr" size="small" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" placeholder="Authorization: Bearer ..." />
           <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.headersHint") }}</p>
         </div>
       </template>
 
       <div>
         <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.connectTimeout") }}</label>
-        <el-input-number v-model="form.connectTimeout" size="small" :min="0" :step="1" :controls="false" :placeholder="t('settings.mcp.connectTimeoutPlaceholder')" />
+        <el-input-number :aria-label="t('settings.mcp.connectTimeout')" v-model="form.connectTimeout" size="small" :min="0" :step="1" :controls="false" :placeholder="t('settings.mcp.connectTimeoutPlaceholder')" />
       </div>
 
       <!-- Test connection block -->
@@ -62,9 +62,10 @@
           </span>
           <span v-else-if="testResult && !testResult.ok" class="kt-text-caption text-coral">
             <span class="i-carbon-warning-alt-filled mr-1 align-middle" />
-            {{ testResult.error || t("settings.mcp.testFailed") }}
+            {{ testRefused ? t("settings.mcp.testFailed") : testResult.error || t("settings.mcp.testFailed") }}
           </span>
         </div>
+        <p v-if="testRefused" class="m-0 mt-1 kt-text-caption break-words whitespace-pre-line text-warm-600 dark:text-warm-300" data-test="mcp-refused">{{ testRefused }}</p>
       </div>
 
       <!-- Usage block -->
@@ -78,11 +79,12 @@
             {{ t("common.refresh") }}
           </el-button>
         </div>
-        <ul v-if="usage.length" class="mt-2 space-y-1 kt-text-caption font-mono">
-          <li v-for="u in usage" :key="u.path" class="text-warm-500 truncate">
-            <span v-if="u.kind === 'creature'" class="i-carbon-bot mr-1 align-middle" />
-            <span v-else class="i-carbon-network-4 mr-1 align-middle" />
-            {{ u.name }} <span class="text-warm-400">— {{ u.path }}</span>
+        <ul v-if="usage.length" class="list-none mt-2 space-y-1 kt-text-caption font-mono">
+          <li v-for="u in usage" :key="u.path" class="flex items-center gap-1 text-warm-500">
+            <span v-if="u.kind === 'creature'" class="i-carbon-bot shrink-0" />
+            <span v-else class="i-carbon-network-4 shrink-0" />
+            <span class="max-w-[50%] shrink-0 truncate">{{ u.name }}</span
+            ><PathText class="text-warm-400" :path="u.path" />
           </li>
         </ul>
         <p v-else-if="!loadingUsage" class="mt-2 kt-text-caption text-warm-400">{{ t("settings.mcp.usageNone") }}</p>
@@ -90,6 +92,11 @@
     </div>
 
     <template #footer>
+      <div v-if="newer" class="mb-3 flex items-center gap-2 text-left px-3 py-1.5 rounded-md kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="alert" data-test="mcp-newer">
+        <span class="i-carbon-warning-alt shrink-0" />
+        <span class="flex-1 min-w-0">{{ t("settings.mcp.newer") }}</span>
+        <button class="shrink-0 hover:underline" data-test="mcp-load-newer" @click="reset(newer)">{{ t("settings.mcp.loadNewer") }}</button>
+      </div>
       <el-button @click="visible = false">{{ t("common.cancel") }}</el-button>
       <el-button type="primary" :loading="saving" @click="save">{{ t("common.save") }}</el-button>
     </template>
@@ -100,6 +107,8 @@
 import { computed, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
+import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
@@ -131,6 +140,7 @@ const transportOptions = MCP_TRANSPORT_OPTIONS
 const saving = ref(false)
 const testing = ref(false)
 const testResult = ref(null)
+const testRefused = computed(() => (testResult.value?.ok ? "" : saidOfService(t, testResult.value?.error)))
 const usage = ref([])
 const loadingUsage = ref(false)
 
@@ -172,8 +182,14 @@ function headersStrToObject(text) {
   return out
 }
 
+// The row the form was made from, and the server as another window saved it meanwhile.
+const basedOn = ref(null)
+const newer = ref(null)
+
 function reset(srv) {
   if (!srv) return
+  basedOn.value = srv
+  newer.value = null
   form.transport = transportChoice(srv.transport)
   form.command = srv.command || ""
   form.argsStr = argsText(srv.args)
@@ -217,15 +233,23 @@ async function save() {
       patch.env = {}
     }
     patch.connect_timeout = form.connectTimeout || null
+    patch.based_on = newer.value || basedOn.value
     await settingsAPI.patchMCP(props.server.name, patch)
     ElMessage.success(t("settings.mcp.saved", { name: props.server.name }))
     emit("saved")
     visible.value = false
   } catch (err) {
-    ElMessage.error(err?.response?.data?.detail || t("settings.mcp.saveFailed"))
+    if (err?.response?.status !== 409 || !(await readNewer())) ElMessage.error(err?.response?.data?.detail || t("settings.mcp.saveFailed"))
   } finally {
     saving.value = false
   }
+}
+
+/** Read the server as it is now; false when it cannot be read. */
+async function readNewer() {
+  const { servers = [] } = await settingsAPI.listMCP().catch(() => ({}))
+  newer.value = servers.find((one) => one.name === props.server.name) || null
+  return !!newer.value
 }
 
 async function testConnection() {

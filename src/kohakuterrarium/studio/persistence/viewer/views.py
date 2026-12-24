@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.known_as import file_name_of, title_in
 from kohakuterrarium.studio.persistence.viewer.events import build_events_payload
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.export import build_export
@@ -34,6 +35,7 @@ class View:
 
 def _export(store: SessionStore, name: str, *, format: str, agent: str | None) -> dict:
     content_type, body = build_export(store, name, format, agent)
+    name = file_name_of(title_in(store), name)
     return {"name": name, "content_type": content_type, "body": body}
 
 
@@ -61,7 +63,7 @@ def view_named(name: str) -> View:
 def read_view(path: Path, name: str, args: dict[str, Any]) -> dict[str, Any]:
     """Build a view of a saved session; opens and closes the file (blocking)."""
     view = view_named(name)
-    store = SessionStore(path)
+    store = SessionStore.open_to_read(path)
     try:
         return view.build(store, normalize_session_stem(path), **args)
     finally:

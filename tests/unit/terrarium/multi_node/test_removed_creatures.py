@@ -29,7 +29,7 @@ def test_the_next_process_reads_the_same_note(tmp_path):
     notes.add(ANN)
     later.keep_on(shelf.line("creatures"))
     assert later.everything() == [ANN]
-    assert later.names() == {"ann", "ann_2"} and later.graphs() == {"g1"}
+    assert later.names({"g1"}) == {"ann", "ann_2"} and later.graphs() == {"g1"}
     shelf.close()
 
 
@@ -67,7 +67,7 @@ def test_a_creature_that_is_only_held_back_is_not_gone():
     notes = RemovedCreatures()
     held = replace(ANN, action="stop")
     notes.add(held)
-    assert notes.names() == notes.graphs() == set()
+    assert notes.names({"g1"}) == notes.graphs() == set()
     assert notes.held_back("g1") == {"ann_2": "stop"} and notes.held_back("g2") == {}
     assert RemovedCreature.from_data(held.to_data()) == held
     notes.add(ANN)

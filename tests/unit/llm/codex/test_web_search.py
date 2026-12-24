@@ -95,7 +95,7 @@ async def test_a_live_search_is_forced_and_its_answer_told(backend):
     ]
     result = await backend.search("KT latest", 3, "CN")
     [asked] = backend.asked
-    assert asked["model"] == "gpt-5.6-luna"
+    assert asked["model"] == "gpt-6-luna"
     assert asked["tools"] == [{"type": "web_search", "external_web_access": True}]
     assert asked["tool_choice"] == {"type": "web_search"}
     assert asked["include"] == ["web_search_call.action.sources"]

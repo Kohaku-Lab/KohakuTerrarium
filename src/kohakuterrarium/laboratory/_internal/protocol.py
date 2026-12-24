@@ -41,6 +41,9 @@ _SERVICES_SINCE_1_1 = frozenset(
     {"terrarium.directory", "terrarium.group", "terrarium.node", "terrarium.team"}
 )
 
+SEGMENTED_SESSIONS_SINCE = "1.1"
+"""From this laboratory version on a worker reads the session files of this one."""
+
 SHARED_PATHS_SINCE = "1.1"
 """From this laboratory version on a worker sends each branch path of a page once."""
 
@@ -85,6 +88,15 @@ def may_answer(worker: str, namespace: str) -> bool:
     One older than 1.1 says nothing when it does not have a service.
     """
     return namespace not in _SERVICES_SINCE_1_1 or not host_can_serve(worker, "1.0")
+
+
+def too_old(node: str) -> str:
+    """What to tell a person when a machine does not know what it is asked for."""
+    where = "on the host" if node == HOST_NODE_ID else f"on machine {node!r}"
+    return (
+        f"KohakuTerrarium {where} is too old for this. Update it there with "
+        "`kt self-update`, then start it again."
+    )
 
 
 def _numbers(version: str) -> tuple[int, ...]:

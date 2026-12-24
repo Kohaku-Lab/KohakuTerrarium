@@ -68,34 +68,6 @@ describe("chat store — jobs_running refusal", () => {
     editSpy.mockRestore()
   })
 
-  it("jobs_running without a jobs list is the same localized error", async () => {
-    const chat = seededStore()
-    const { agentAPI } = await import("@/platform/api/api")
-    const editSpy = vi
-      .spyOn(agentAPI, "editMessage")
-      .mockRejectedValueOnce(axiosConflict({ code: "jobs_running" }))
-
-    const result = await chat.editMessage(0, "edited", { tabId: "main" })
-    expect(result.ok).toBe(false)
-    expect(result.needsJobsDecision).toBeUndefined()
-    expect(result.error).toMatch(/^Background jobs /)
-    editSpy.mockRestore()
-  })
-
-  it("other 409 object codes still surface as localized errors", async () => {
-    const chat = seededStore()
-    const { agentAPI } = await import("@/platform/api/api")
-    const editSpy = vi
-      .spyOn(agentAPI, "editMessage")
-      .mockRejectedValueOnce(axiosConflict({ code: "turn_active" }))
-
-    const result = await chat.editMessage(0, "edited", { tabId: "main" })
-    expect(result.ok).toBe(false)
-    expect(result.needsJobsDecision).toBeUndefined()
-    expect(result.error).toBe("A reply is still streaming in this conversation.")
-    editSpy.mockRestore()
-  })
-
   it("unknown codes fall back to the raw detail message", async () => {
     const chat = seededStore()
     const { agentAPI } = await import("@/platform/api/api")

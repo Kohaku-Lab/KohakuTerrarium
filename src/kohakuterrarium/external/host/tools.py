@@ -21,6 +21,7 @@ from kohakuterrarium.core.tools.gate import (
     visible_tool_names,
 )
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalTool, ExternalToolResult
 from kohakuterrarium.llm.message import ImagePart, normalize_content_parts
@@ -130,6 +131,7 @@ class HostToolsMixin:
             "settlement_owner": "external",
             "started_at": time.monotonic(),
         }
+        self._turn_text.part()
 
     async def _settle(self, job_id: str, task: asyncio.Task) -> Any:
         """Await a job without letting its cancellation cancel the caller."""
@@ -175,6 +177,9 @@ class HostToolsMixin:
             )
             return ExternalToolResult(text=message, is_error=True)
         event = ToolCallEvent(name=name, args=dict(args or {}))
+        event = settled_call(event, creature.registry)
+        if event.fault:
+            return ExternalToolResult(text=event.fault, is_error=True)
         try:
             event = await dispatch_tool_hooks(
                 creature.plugins,

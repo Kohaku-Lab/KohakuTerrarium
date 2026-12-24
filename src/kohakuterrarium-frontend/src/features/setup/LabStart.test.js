@@ -60,7 +60,7 @@ describe("LabStart", () => {
     expect(start.get('[data-test="lab-setup"]').classes()).toContain("bg-iolite")
     expect(start.get('[data-test="lab-hero-new"]').classes()).not.toContain("bg-iolite")
     await start.get('[data-test="lab-setup"]').trigger("click")
-    expect(activeSection.value).toBe("setup")
+    expect(activeSection.value).toBe("providers")
   })
 
   it("stays usable with a server that knows no setup", async () => {

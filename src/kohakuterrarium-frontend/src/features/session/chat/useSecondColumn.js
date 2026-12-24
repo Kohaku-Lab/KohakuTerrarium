@@ -10,7 +10,7 @@
 
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 
-import { conversationOptions } from "@/features/session/model/sessionModel"
+import { conversationOptions } from "@/features/session/model/creatures"
 
 export const MIN_WINDOW_PX = 1100
 export const MIN_COLUMN_PX = 320

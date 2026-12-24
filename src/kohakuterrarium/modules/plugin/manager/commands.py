@@ -5,6 +5,7 @@ Plugin membership changes must update command and prompt inventories together.
 
 from typing import Any
 
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.user_command.aggregate import (
     CommandContribution,
     CommandProvenance,
@@ -24,12 +25,7 @@ class PluginCommandRefreshMixin:
             try:
                 contributed = plugin.contribute_user_commands() or {}
             except Exception as e:
-                logger.warning(
-                    "Plugin contribute_user_commands raised",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
+                self.hook_failed(plugin, "contribute_user_commands", e)
                 continue
             origin = getattr(plugin, "name", "?")
             for name, cmd in contributed.items():
@@ -45,7 +41,14 @@ class PluginCommandRefreshMixin:
 
     def mark_default_on(self, name: str) -> None:
         """Record that ``name`` is enabled only by default, not by the user's config."""
-        self._default_on.add(name)
+        self._set_default_on(name, True)
+
+    def _set_default_on(self, name: str, by_default: bool) -> None:
+        change = self._default_on.add if by_default else self._default_on.discard
+        change(name)
+        plugin = self.get_plugin(name)
+        if isinstance(plugin, BasePlugin):
+            plugin.chosen = not by_default
 
     def default_on_names(self) -> set[str]:
         """Enabled plugins that are on only by default."""
@@ -72,12 +75,7 @@ class PluginCommandRefreshMixin:
                 try:
                     tools = list(plugin.contribute_tools() or [])
                 except Exception as e:
-                    logger.warning(
-                        "Plugin contribute_tools raised",
-                        plugin_name=origin,
-                        error=str(e),
-                        exc_info=True,
-                    )
+                    self.hook_failed(plugin, "contribute_tools", e)
                     tools = []
                 cached = (plugin, tools)
                 cache[id(plugin)] = cached

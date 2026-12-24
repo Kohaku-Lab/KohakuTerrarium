@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from collections import deque
 from types import SimpleNamespace
 
 import pytest
@@ -126,12 +125,12 @@ async def test_an_answer_of_anthropic_reports_it_too():
 
 async def test_progress_reaches_the_page_and_is_never_recorded(tmp_path):
     provider = await answering(*canvas_call("z" * 2500, "z" * 2000))
-    queue, log = asyncio.Queue(), deque()
+    queue = asyncio.Queue()
     store = SessionStore(tmp_path / "s.kohakutr")
     try:
         controller = Controller(provider, ControllerConfig(), registry=Registry())
         agent = SimpleNamespace(_turn_index=1, _branch_id=1)
-        router = OutputRouter(StreamOutput("w", queue, log, agent=agent))
+        router = OutputRouter(StreamOutput("w", queue, agent=agent))
         router.add_secondary(SessionOutput("w", store, None))
         controller.output_router = router
         async for _ in controller._run_native_completion(ASK, []):
@@ -145,7 +144,7 @@ async def test_progress_reaches_the_page_and_is_never_recorded(tmp_path):
             ("canvas", 2500),
         ]
         assert all(f["type"] != "activity" for f in frames)
-        kept = [*store.get_events("w"), *log]
-        assert not any(e.get("type") == "tool_args_progress" for e in kept)
+        kept = [event.get("type") for event in store.get_events("w")]
+        assert "tool_args_progress" not in kept
     finally:
         store.close()

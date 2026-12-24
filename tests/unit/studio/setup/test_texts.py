@@ -12,6 +12,7 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     UnusableResponseError,
 )
+from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.studio.setup import problems, texts
 
 LANGS = ("en", "zh-CN", "zh-TW", "ja", "ko", "de")
@@ -65,7 +66,19 @@ def _caused(cause: Exception) -> Exception:
     return error
 
 
+def _stated(kind: str, **more: str) -> Exception:
+    """An error of a package that says itself what it is, as KT wraps it."""
+    error = RuntimeError("the package failed")
+    error.refusal = {"kind": kind, **more}
+    wrapped = ModelDiscoveryError("The package could not read its model list.")
+    wrapped.__cause__ = error
+    return wrapped
+
+
 FAILURES = {
+    "signed_out": (_stated("sign_in", command="claude auth login"), {}),
+    "program_failed": (_stated("program", note="too old"), {"provider": "agy"}),
+    "limit_used": (_status(429, "usage_limit_reached"), {}),
     "key_rejected": (_status(401, f"Incorrect API key provided: {KEY}"), {}),
     "sign_in_expired": (_status(401), {"signed_in": True}),
     "no_credit": (_status(400, "Your credit balance is too low"), {}),
@@ -90,7 +103,8 @@ FAILURES = {
 def test_a_failure_becomes_a_problem_with_a_cause_and_a_way_out(expected, monkeypatch):
     monkeypatch.setattr(problems, "getproxies", dict)
     error, context = FAILURES[expected]
-    found = problems.explain(error, provider="openai", secrets=(KEY,), **context)
+    context = {"provider": "openai", **context}
+    found = problems.explain(error, secrets=(KEY,), **context)
     assert found.id == expected
     for lang in LANGS:
         view = found.view(lang)
@@ -98,6 +112,16 @@ def test_a_failure_becomes_a_problem_with_a_cause_and_a_way_out(expected, monkey
         assert view["actions"] and all(entry["label"] for entry in view["actions"])
         assert "{" not in view["title"]["text"] + view["cause"]["text"]
     assert KEY not in str(view)
+
+
+@pytest.mark.parametrize(
+    "kind, found", [("credit", "no_credit"), ("model", "model_unavailable")]
+)
+def test_a_package_is_believed_about_its_own_error(kind, found):
+    view = problems.explain(_stated(kind), provider="claude-code", model="m").view("en")
+    assert view["id"] == found
+    urls = [entry["url"] for entry in view["actions"] if "url" in entry]
+    assert urls == (["https://claude.ai/settings/billing"] if kind == "credit" else [])
 
 
 def test_a_proxy_is_named_without_its_password(monkeypatch):

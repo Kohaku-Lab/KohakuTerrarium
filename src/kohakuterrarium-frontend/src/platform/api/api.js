@@ -60,10 +60,12 @@ import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
+import { keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/platform/api/resumeProgress"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
+import { doubtServer, heardServer } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 function encodeTarget(target) {
@@ -176,6 +178,29 @@ const api = axios.create({
   baseURL: "",
   timeout: 30000,
 })
+
+/** A request without an answer after this lets the page look whether the server is there. */
+const LATE_MS = 6000
+const LATE_KEY = "__kt_late"
+
+api.interceptors.request.use((config) => {
+  config[LATE_KEY] = setTimeout(doubtServer, LATE_MS)
+  return config
+})
+const settled = (config, answer) => {
+  clearTimeout(config?.[LATE_KEY])
+  if (answer) heardServer()
+}
+api.interceptors.response.use(
+  (answer) => {
+    settled(answer.config, answer)
+    return answer
+  },
+  (error) => {
+    settled(error.config, error.response)
+    return Promise.reject(error)
+  },
+)
 
 /** The path a request was asked for, which a retry starts from again. */
 const PATH_KEY = "__kt_path"
@@ -436,14 +461,18 @@ export const terrariumAPI = {
     return data
   },
 
-  /** `replyTo` is the id of the message in the channel that this one answers. */
-  async sendToChannel(id, channelName, content, sender = "human", replyTo = null) {
+  /**
+   * Send a message to a channel; one that is sent again with the same `messageId` counts
+   * once. `replyTo` is the id of the message in the channel that this one answers.
+   */
+  async sendToChannel(id, channelName, content, sender = "human", replyTo = null, messageId = "") {
     const { data } = await api.post(
       `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channelName)}/send`,
       {
         content,
         sender,
         ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(messageId ? { message_id: messageId } : {}),
       },
     )
     return data
@@ -512,10 +541,10 @@ export const terrariumAPI = {
     return withBranchPaths(data)
   },
 
-  /** `sendNow`: the turn makes way for a waiting message, so the creature returns to it. */
-  async interruptCreature(id, name, { sendNow = false } = {}) {
+  /** `sendNow`: the turn makes way for the waiting message of that id; the creature returns to it. */
+  async interruptCreature(id, name, { sendNow = "" } = {}) {
     const url = `/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`
-    const { data } = await (sendNow ? api.post(url, { send_now: true }) : api.post(url))
+    const { data } = await (sendNow ? api.post(url, { send_now: sendNow }) : api.post(url))
     return data
   },
 
@@ -708,13 +737,6 @@ export const terrariumAPI = {
     return data
   },
 
-  async togglePlugin(id, target, pluginName) {
-    const { data } = await api.post(
-      `/sessions/${id}/creatures/${encodeTarget(target)}/plugins/${encodeURIComponent(pluginName)}/toggle`,
-    )
-    return data
-  },
-
   async listTriggers(id, target) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/triggers`)
     return data
@@ -897,10 +919,11 @@ export const moduleAPI = {
     return data
   },
 
-  /** Toggle a plugin, tool or native tool on or off; tool responses carry a `warning` string. */
-  async toggle(sessionId, creatureId, moduleType, name) {
+  /** Turn a plugin, tool or native tool on or off; tool responses carry a `warning` string. */
+  async toggle(sessionId, creatureId, moduleType, name, enabled) {
     const { data } = await api.post(
       `/sessions/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/modules/${encodeURIComponent(moduleType)}/${encodeURIComponent(name)}/toggle`,
+      { enabled },
     )
     return data
   },
@@ -997,9 +1020,11 @@ export const filesAPI = {
   /** The same calls for the files of a connected machine. */
   at: (node) => fileCalls(node),
 
-  async browseDirectories(path = null, { signal } = {}) {
+  /** The folders in `path`, or where to begin without one, on the machine `node`. */
+  async browseDirectories(path = null, { signal, node = "" } = {}) {
     const params = {}
     if (path) params.path = path
+    if (node && node !== "_host") params.node = node
     const { data } = await api.get("/files/browse", { params, signal })
     return data
   },
@@ -1159,8 +1184,18 @@ export const sessionAPI = {
     sort = "last_active",
     order = "",
     project = "",
+    after = "",
+    before = "",
+    creature = "",
+    gems = true,
+    read = false,
   } = {}) {
     const params = { limit, offset }
+    if (after) params.after = after
+    if (before) params.before = before
+    if (creature) params.creature = creature
+    if (!gems) params.gems = false
+    if (read) params.read = true
     if (search) params.search = search
     if (refresh) params.refresh = true
     if (configType) params.config_type = configType
@@ -1171,6 +1206,32 @@ export const sessionAPI = {
       params,
       ...(refresh ? { timeout: SLOW_READ_TIMEOUT_MS } : {}),
     })
+    return data
+  },
+
+  /** What the list can be narrowed to: `{ oldest, creatures: [{ name, count }] }`. */
+  async choices() {
+    const { data } = await api.get("/sessions/choices")
+    return data
+  },
+
+  /** Save a session file, or the archive of one with its pictures; resolves to `{ name }`. */
+  async importFile(file) {
+    const { data } = await api.post("/sessions/import", file, {
+      params: { name: file.name },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data
+  },
+
+  /** Copy a session up to the end of `turn` of `agent` into a new one; resolves to its `{ name }`. */
+  async forkAfter(sessionName, { turn, agent, branch }) {
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sessionName)}/fork`,
+      { at_turn: turn, agent, branch },
+      { timeout: SLOW_READ_TIMEOUT_MS },
+    )
     return data
   },
 
@@ -1480,6 +1541,11 @@ export const sessionAPI = {
     return `/api/sessions/${encodeURIComponent(sessionName)}/export?${params.toString()}`
   },
 
+  /** The address of a session to give to somebody: its file, with its pictures if it has any. */
+  wholeFileUrl(sessionName) {
+    return `/api/sessions/${encodeURIComponent(sessionName)}/file?whole=true`
+  },
+
   /** The address of a saved session's file as it is, also when it is damaged. */
   fileUrl(sessionName) {
     return `/api/sessions/${encodeURIComponent(sessionName)}/file`
@@ -1646,6 +1712,16 @@ export const settingsAPI = {
     invalidateProviderModels(backend?.name)
     return data
   },
+  /** Whether the address and key of a provider, and its `model`, are right; null when it has no address. */
+  async lookAtBackend(name, model = "") {
+    const url = `/settings/backends/${encodeURIComponent(name)}/look`
+    const { data } = await api.post(
+      url,
+      { model },
+      { params: { lang: useLocaleStore().locale }, timeout: LLM_CALL_TIMEOUT_MS },
+    )
+    return data.look
+  },
   /** Delete a user's provider, with `presets` its presets too; the answer says what lost its model. */
   async deleteBackend(name, { presets = false } = {}) {
     const { data } = await api.delete(`/settings/backends/${encodeURIComponent(name)}`, {
@@ -1736,7 +1812,8 @@ export const settingsAPI = {
   },
   /**
    * Partial in-place edit of an existing MCP server.
-   * Send only the fields you want to change.
+   * Send only the fields you want to change. With ``based_on``, the row it
+   * was made from, a server that changed since answers 409 and saves nothing.
    * @param {string} name
    * @param {object} patch
    */
@@ -1811,34 +1888,38 @@ export const settingsAPI = {
 const DEPENDENCY_INSTALL = { timeout: 0 }
 
 /** Registry browser */
+/** `on_node` of a machine that is not the one KT runs on. */
+const elsewhere = (node) => (node && node !== "_host" ? { on_node: node } : {})
+
 export const registryAPI = {
   async listLocal() {
     const { data } = await api.get("/registry")
-    return data
-  },
-  async listRemote() {
-    const { data } = await api.get("/registry/remote")
     return data
   },
   async install(url, name) {
     const { data } = await api.post("/registry/install", { url, name }, DEPENDENCY_INSTALL)
     return data
   },
-  async uninstall(name) {
+  async uninstall(name, { onNode } = {}) {
     const { data } = await api.post(
       "/registry/uninstall",
-      { name },
+      { name, ...elsewhere(onNode) },
       { timeout: SLOW_READ_TIMEOUT_MS },
     )
     return data
   },
+  /** Install a package of this KT on the machine `onNode`, as it is here. */
+  async bring(name, onNode) {
+    const body = { name, on_node: onNode }
+    const { data } = await api.post("/registry/bring", body, DEPENDENCY_INSTALL)
+    return data
+  },
   /** Update a single git-backed installed package. */
-  async update(name) {
-    const { data } = await api.post(
-      `/registry/${encodeURIComponent(name)}/update`,
-      undefined,
-      DEPENDENCY_INSTALL,
-    )
+  async update(name, { onNode } = {}) {
+    const { data } = await api.post(`/registry/${encodeURIComponent(name)}/update`, undefined, {
+      ...DEPENDENCY_INSTALL,
+      params: elsewhere(onNode),
+    })
     return data
   },
   /** Aggregated list of plugin / tool / trigger / etc. extensions
@@ -1908,8 +1989,10 @@ export const registryAPI = {
  *  Backend: ``/api/studio/packages`` (wraps ``packages.walk.list_packages``).
  */
 export const packagesAPI = {
-  async list() {
-    const { data } = await api.get("/studio/packages")
+  /** The packages of this machine, or of `onNode`, with the linked ones whose folder is not there, marked ``missing``. */
+  async list({ onNode } = {}) {
+    const params = { with_missing: true, ...elsewhere(onNode) }
+    const { data } = await api.get("/studio/packages", { params })
     return data
   },
   async summary(name) {
@@ -1949,8 +2032,8 @@ export const labAPI = {
     const { data } = await api.put(`/lab/clients/${encodeURIComponent(nodeId)}/at-login`, { on })
     return data
   },
-  async rotatePairingToken() {
-    const { data } = await api.post("/lab/pairing-tokens/rotate")
+  async rotatePairingToken(account) {
+    const { data } = await api.post("/lab/pairing-tokens/rotate", null, { params: { account } })
     return data
   },
 }
@@ -1974,7 +2057,7 @@ export const extensionsAPI = {
 
 /** Process-wide stats surface (Stats tab). */
 export const statsAPI = {
-  /** @returns {Promise<{count, session_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
+  /** @returns {Promise<{count, session_bytes, old_bytes, search_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
   async diskUsage() {
     const { data } = await api.get("/sessions/disk-usage")
     return data
@@ -2127,5 +2210,7 @@ export const nodesAPI = {
     return data
   },
 }
+
+keepPrefsOn(settingsAPI)
 
 export default api

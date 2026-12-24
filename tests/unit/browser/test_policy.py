@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.browser.policy import (
+    EVERYTHING,
     HostPattern,
     NetworkPolicy,
     classify_address,
@@ -279,6 +280,26 @@ URL_CASES = [
 def test_check_url(url, allowed, code):
     decision = NetworkPolicy().check_url(url)
     assert (decision.allowed, decision.code) == (allowed, code)
+
+
+@pytest.mark.parametrize(
+    "url, code",
+    [
+        ("file:///C:/notes/a.html", "ok"),
+        ("file:///home/kim/a.html", "ok"),
+        ("file://localhost/home/kim/a.html", "ok"),
+        ("file://C:/notes/a.html", "ok"),
+        ("http://kim:pw@example.com/", "ok"),
+        ("file://server/share/a.html", "share"),
+        ("file:////server/share/a.html", "share"),
+        ("file:///%5C%5Cserver/share/a.html", "share"),
+        ("file:\\\\server\\share\\a.html", "share"),
+        ("https://evil.test\\@example.com/", "malformed"),
+        ("ftp://kim:pw@example.com/", "scheme"),
+    ],
+)
+def test_files_of_this_computer_and_logins_where_they_are_open(url, code):
+    assert NetworkPolicy(reach=lambda: EVERYTHING).check_url(url).code == code
 
 
 @pytest.mark.parametrize(

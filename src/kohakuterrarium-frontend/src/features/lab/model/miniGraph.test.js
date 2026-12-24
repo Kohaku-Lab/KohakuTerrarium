@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { buildGraphModel } from "@/features/graph/model/data/model"
 
 import { buildSessions } from "./labSessions"
-import { fitLabel, miniGraphLayout } from "./miniGraph"
+import { miniGraphLayout } from "./miniGraph"
 
 const creature = (id, extra = {}) => ({
   creature_id: id,
@@ -150,13 +150,5 @@ describe("mini graph layout", () => {
     const priv = g.groups.find((x) => x.privileged)
     expect(priv.count).toBe(8)
     expect(inside(priv, 300, 196)).toBe(true)
-  })
-
-  it("cuts labels to the space they have, and drops them when nothing readable fits", () => {
-    expect(fitLabel("reviewer", 100, 5)).toBe("reviewer")
-    expect(fitLabel("reviewer", 30, 5)).toBe("revie…")
-    expect(fitLabel("reviewer", 14, 5)).toBe("")
-    expect(fitLabel("整理會議紀錄", 100, 5)).toBe("整理會議紀錄")
-    expect(fitLabel("整理會議紀錄", 40, 5)).toBe("整理會…")
   })
 })

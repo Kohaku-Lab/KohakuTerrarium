@@ -27,6 +27,9 @@ def scripted_plugin(setup=shop, **options: Any) -> tuple[BrowserPlugin, Scripted
     plugin.session_factory = functools.partial(
         BrowserSession, driver=driver, close_stage_timeout=0.1, settle_grace=0.001
     )
+    plugin.kept_factory = lambda _account, _may_share, *args, **parts: (
+        plugin.session_factory(*args, **parts)
+    )
     return plugin, driver
 
 

@@ -49,6 +49,16 @@ async function searched(search, prepare = async () => ({})) {
 
 const chip = (tab, name) => tab.findAll("button").find((b) => b.text() === name)
 
+it("says beside the results why the search went by words only", async () => {
+  setActivePinia(createPinia())
+  const why = "No key for my.host is saved.\nSet the environment variable MY_KEY."
+  const warning = `Embedding unavailable; using keyword search: ${why}`
+  const tab = await searched(async () => ({ results: [hit("user")], warning }))
+  expect(tab.text()).toContain("hit user")
+  const said = tab.get("[data-test=search-reading]").text()
+  expect(said).toMatch(/No key for my\.host is saved[\s\S]*variable MY_KEY\./)
+})
+
 describe("FindTab event types", () => {
   beforeEach(() => setActivePinia(createPinia()))
 

@@ -109,8 +109,8 @@ WORDS = {
         "{machine} braucht lange, um diese Sitzung zu starten. Sie kann noch starten; dann erscheint sie in der Liste.",
     ),
     ADD_SLOW: (
-        "{machine} 加入這個生物花了很久。它可能還會加入；加入後就會出現在工作階段裡。",
-        "{machine} 添加这个生物花了很久。它可能还会添加；添加后就会出现在会话里。",
+        "{machine} 加入這隻生物花了很久。它可能還會加入；加入後就會出現在工作階段裡。",
+        "{machine} 添加这只生物花了很久。它可能还会添加；添加后就会出现在会话里。",
         "{machine} でのクリーチャーの追加に時間がかかっています。まだ追加される可能性があり、追加されればセッションに表示されます。",
         "{machine}에서 이 크리처를 추가하는 데 오래 걸립니다. 아직 추가될 수 있으며, 추가되면 세션에 나타납니다.",
         "{machine} braucht lange, um diese Kreatur hinzuzufügen. Sie kann noch hinzukommen; dann erscheint sie in der Sitzung.",

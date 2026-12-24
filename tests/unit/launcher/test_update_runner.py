@@ -37,7 +37,7 @@ def feed(cfg_home, web, tmp_path):
 
 
 def _activate(version: str) -> None:
-    paths.version_dir(version).mkdir(parents=True)
+    paths.site_packages_dir(paths.version_dir(version)).mkdir(parents=True)
     tree_ops.write_active_pointer(version, build_id="before")
 
 

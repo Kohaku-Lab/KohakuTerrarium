@@ -4,13 +4,14 @@ Sync is idempotent for each ``(kind, name)``, and the workspace owns the YAML
 round trip so manifest writes remain centralized.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.editors.workspace.manifest import KNOWN_KINDS, Workspace
 
-router = APIRouter()
+router = Router()
 
 
 class ManifestSyncBody(BaseModel):

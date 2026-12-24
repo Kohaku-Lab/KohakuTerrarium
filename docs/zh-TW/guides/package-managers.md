@@ -69,7 +69,7 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 
 ## 更新與移除
 
-`kt` 用哪個套件管理工具安裝，就由它更新；Linux 上的桌面應用程式也一樣。`kt self-update` 與 設定 → **軟體** 會告訴你有沒有新版本，以及該執行哪一行指令。
+`kt` 用哪個套件管理工具安裝，就由它更新；Linux 上的桌面應用程式也一樣。`kt self-update` 與 設定 → **版本與更新** 會告訴你有沒有新版本，以及該執行哪一行指令。
 
 用 winget 或 Homebrew 安裝的桌面應用程式和發佈頁面上的是同一個，會[自己更新](app-update.md)；`winget upgrade` 與 `brew upgrade` 不會把它換回較舊的版本。
 
@@ -82,9 +82,11 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 
 在背景執行的 KT 伺服器會繼續使用啟動時的版本：更新後請執行 `kt serve restart`。
 
-移除套件不會動到 `~/.kohakuterrarium`。如果連工作階段與設定也要刪除，請自行刪除那個資料夾。
+請先執行 `kt self-uninstall`：它會移除背景伺服器、登入啟動和 KT 下載的東西，最後寫出這張表裡的指令。工作階段、設定與金鑰留在 `~/.kohakuterrarium`；加上 `--purge` 會連它們一起移除。[詳細說明](terminal-commands.md#移除-kt以後再回來)。
 
-從發佈頁面下載的 `.deb` 或 `.rpm` 也能用，但要先加入上面的來源，才會得到更新。
+從發佈頁面下載的 `.deb` 或 `.rpm` 也能用，但要先加入上面的來源，才會得到更新。只需要一個指令，之後 KT 就會跟著系統一起更新。套件不會自己加入來源：`kt self-update` 與設定 → **版本與更新** 會顯示這個指令。
+
+KT 2 的桌面應用程式把更新放在你的家目錄裡。改由 apt 或 dnf 安裝之後，這些副本就不再使用了：設定 → **檔案** → **KT 的舊副本** 會顯示它們的大小，並可以刪除。
 
 可以用版本號安裝較舊的版本，例如 `sudo apt install --allow-downgrades kt=3.0.0` 或 `sudo dnf downgrade kt-3.0.0`。來源會保留最新的五個版本。
 

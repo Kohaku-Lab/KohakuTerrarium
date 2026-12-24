@@ -60,7 +60,7 @@ docker compose -f examples/deployment/compose-all.yml up -d
 docker compose -f examples/deployment/compose-all.yml logs -f kt
 ```
 
-The first log line shows the generated token (or echoes your env var):
+The log begins with the token:
 
 ```
 [aio] Lab token: 8a3f7c…
@@ -221,10 +221,10 @@ encrypt the channel.
 
 ## Health probes
 
-Every image exposes `/healthz` and `/readyz` on the HTTP port. Use
-them for:
+The host image and the AIO image expose `/healthz` and `/readyz` on the
+HTTP port; the worker image has no HTTP port. Use them for:
 
-- Docker `HEALTHCHECK` (already wired in the official Dockerfiles).
+- Docker `HEALTHCHECK` (already wired in these two images).
 - Kubernetes liveness / readiness probes.
 - Reverse-proxy upstream health checks (so nginx withdraws traffic
   during a rolling restart).
@@ -309,6 +309,9 @@ The command line does the same:
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
 
+The embedded worker of the AIO image waits until there is an administrator and then
+belongs to them.
+
 See [Authentication](authentication.md) for the full four-layer
 model, all CLI verbs (``kt admin set-host-token`` /
 ``set-admin-token`` / ``invitations create`` / etc.), and how the
@@ -316,18 +319,16 @@ frontend's connection state machine discovers what's enabled.
 
 ## Troubleshooting
 
-- **Workers stay `unreachable`** in `/api/nodes` → check the worker
+- **A worker is missing** from `/api/nodes` → check the worker
   container logs for `lab-client: missing required configuration`
   (no token) or `connection refused` (wrong `KT_HOST_URL`).
-- **Host logs show repeated `auth_failed`** → worker tokens diverge
+- **Host logs show repeated `rejecting client: auth failed`** → worker tokens diverge
   from the host's. Re-generate, re-distribute the file secret.
 - **`/healthz` returns 200 but `/readyz` returns 503** → host is
   still booting the Lab transport. Wait or check the host logs.
-- **Browser sees 401 on every request** → ``host_token`` is set but
-  ``loopback_bypass = false`` AND the browser is on a non-loopback
-  origin.  Provide the token via ``Authorization: Bearer`` (the
-  frontend's connection state machine prompts for it when L2 is
-  enabled).
+- **Browser sees 401 on every request** → ``host_token`` is set and
+  this browser has not sent it yet.  Enter it when the page asks; a
+  program sends it as ``Authorization: Bearer <token>``.
 
 ## See also
 

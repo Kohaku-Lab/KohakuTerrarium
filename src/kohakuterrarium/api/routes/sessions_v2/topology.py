@@ -2,10 +2,11 @@
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ChannelRenameError, error_text
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
@@ -22,7 +23,7 @@ from kohakuterrarium.studio.sessions import topology as topology_lib
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class ConnectPayload(BaseModel):
@@ -256,6 +257,7 @@ async def send_session_channel(
             content,
             req.sender,
             reply_to=req.reply_to,
+            message_id=req.message_id,
         )
         return {**sent.to_dict(), "status": "sent"}
     except KeyError as e:

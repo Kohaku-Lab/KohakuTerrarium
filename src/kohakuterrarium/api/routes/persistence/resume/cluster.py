@@ -40,12 +40,13 @@ from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.session.unanswered import cut_short
 from kohakuterrarium.studio.node.sessions.here import paths_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.cluster.fold import home_member
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
-from kohakuterrarium.terrarium.multi_node.record import cut_off_on, resumed_on
+from kohakuterrarium.terrarium.multi_node.record import goes_on_at, resumed_on
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
@@ -501,7 +502,7 @@ async def resume_cluster(
                     models=models,
                     mirror=service.mirror,
                     cut=cut,
-                    goes_on=cut_off_on(service, graph_of(member)) == member.on_node,
+                    goes_on=goes_on_at(service, graph_of(member), member.on_node),
                     bring=bringing_pictures(
                         service, service.mirror, work, paths[member.sid], member.on_node
                     ),
@@ -628,6 +629,7 @@ async def resume_cluster(
                     ),
                     "config_path": new_meta.get("config_path", ""),
                     "pwd": new_meta.get("pwd", ""),
+                    "created_at": new_meta.get("created_at"),
                     "on_node": node,
                     "resumed_from": str(paths[original_sid]),
                     "remote_session_path": remote_paths[original_sid],
@@ -700,6 +702,11 @@ async def resume_cluster(
         ) from exc
 
     primary_new_sid, primary_meta, _ = resumed[primary_member.sid]
+    home_sid = home_member(service, primary_new_sid)
+    home_meta, home_node = next(
+        ((meta, node) for sid, meta, node in resumed.values() if sid == home_sid),
+        (primary_meta, primary_member.on_node),
+    )
     name = name_in_meta(
         primary_meta,
         session_name,
@@ -734,21 +741,21 @@ async def resume_cluster(
         name=name,
         creatures=creatures_payload,
         channels=[],
-        has_root=bool(primary_meta.get("terrarium_creatures")),
-        pwd=primary_meta.get("pwd", ""),
+        has_root=bool(home_meta.get("terrarium_creatures")),
+        pwd=home_meta.get("pwd", ""),
         created_at=now_iso(),
-        config_path=primary_meta.get("config_path", ""),
-        home_node=primary_member.on_node,
+        config_path=home_meta.get("config_path", ""),
+        home_node=home_node,
     )
     instance_type = (
-        "terrarium" if primary_meta.get("config_type") == "terrarium" else "agent"
+        "terrarium" if home_meta.get("config_type") == "terrarium" else "agent"
     )
     return {
         "instance_id": primary_new_sid,
         "type": instance_type,
         "session_name": name,
         "session": asdict(synthetic),
-        "on_node": primary_on_node,
+        "on_node": home_node,
         "cluster_members": [
             {"sid": new_sid, "on_node": node}
             for new_sid, _meta, node in resumed.values()

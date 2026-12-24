@@ -6,6 +6,7 @@ from typing import Any
 from kohakuvault import KVault
 from kohakuvault.errors import KohakuVaultError
 
+from kohakuterrarium.session.moved import followed_meta, keys_to_follow, only
 from kohakuterrarium.session.occupancy.gate import ResourceReleaseError, acquire_legacy
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix
@@ -194,12 +195,16 @@ def read_session_meta(
 
     A damaged row is left out, or raises with ``strict_values`` when selected.
     A failed handle close is logged and leaves the file's occupancy uncertain.
+    Paths in it are where they are now, also after KT was moved.
     """
     validate_metadata_keys(keys)
     source = coerce_fs_path(path).expanduser().resolve(strict=True)
     lease = acquire_legacy(source, "read_meta")
     read = MetaTableRead(
-        source, missing_ok=True, strict_values=strict_values, keys=keys
+        source,
+        missing_ok=True,
+        strict_values=strict_values,
+        keys=keys_to_follow(keys),
     )
     try:
         meta = read.run()
@@ -208,6 +213,6 @@ def read_session_meta(
                 "Failed to close read-only session metadata",
                 error=str(read.close_error),
             )
-        return meta
+        return only(followed_meta(meta), keys)
     finally:
         lease.finish(source_released=read.released)

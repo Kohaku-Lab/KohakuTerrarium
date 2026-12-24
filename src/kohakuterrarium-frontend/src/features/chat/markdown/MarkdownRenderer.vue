@@ -1,26 +1,25 @@
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div ref="rootEl" class="md-content" @click="onClick" @keydown.enter="onEnter" v-html="rendered" />
+  <div ref="rootEl" class="md-content" @click="onClick" @keydown.enter="onEnter" @keydown.space="onSpace" v-html="rendered" />
 </template>
 
 <script setup>
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
-import MarkdownIt from "markdown-it"
-import markdownItKatex from "@vscode/markdown-it-katex"
-import markdownItCjkFriendly from "markdown-it-cjk-friendly"
 
 import { useChatLabels } from "../message/chatLabels.js"
 import { copyText } from "../../../platform/clipboard/clipboard.js"
-import { codeLanguages, highlightCode } from "./codeHighlight.js"
+import { codeLanguages } from "./codeHighlight.js"
 import { useCodePin } from "./codePin.js"
-import { applyExternalLinkRule, resolvePlatformLink } from "../../../platform/links/externalLinks.js"
-import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
+import { resolvePlatformLink } from "../../../platform/links/externalLinks.js"
+import { openDrawing, openImageLightbox } from "../../../platform/links/imageLightbox.js"
+import { fileLinkTarget, useFileLinks } from "./fileLinks.js"
+import { markdownEngine } from "./markdownEngine.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
-import { applyMentionRule, mentionTarget, useMentions } from "./mentions.js"
-import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
-import { applySymbolRule, useSymbols } from "./symbols.js"
-import { applyTaskListRule } from "./taskList.js"
+import { mentionTarget, useMentions } from "./mentions.js"
+import { hydrateMermaid, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
+import { useStickers } from "./stickers.js"
+import { useSymbols } from "./symbols.js"
 import "../message/code-theme.css"
 
 const props = defineProps({
@@ -40,149 +39,46 @@ const pinHandler = props.canPin ? useCodePin() : null
 const openFile = useFileLinks()
 const mentions = useMentions()
 const symbols = useSymbols()
+const stickers = useStickers()
 const label = useChatLabels()
+
+/** The pictures that open large. */
+const PICTURE = "img:not(.kt-symbol, a img)"
 
 // Pictures inside the text take their address from the media resolver, like every other picture.
 const mediaImages = createMarkdownMediaResolver(useMediaResolver())
 function syncMedia() {
   nextTick(() => {
     mediaImages.resolve(rootEl.value)
-    hydrateMermaid(rootEl.value)
+    for (const image of rootEl.value?.querySelectorAll(PICTURE) || []) {
+      image.tabIndex = 0
+      image.setAttribute("role", "button")
+    }
+    hydrateMermaid(rootEl.value, label("chat.drawing"))
   })
 }
 
-function codeBlockHtml(lang, fenceHtml) {
-  const displayLang = md.utils.escapeHtml(lang || "text")
-  const styledFenceHtml = fenceHtml.replace("<pre>", '<pre class="hljs">')
-  const copy = md.utils.escapeHtml(label("chat.copy"))
-  const pin = md.utils.escapeHtml(label("chat.openInCanvas"))
-  return `<div class="code-block">` + `<div class="code-header">` + `<span class="code-lang">${displayLang}</span>` + (pinHandler ? `<button class="code-pin-btn" title="${pin}">${pin}</button>` : "") + `<button class="code-copy-btn" title="${copy}">${copy}</button>` + `</div>` + styledFenceHtml + `</div>`
-}
-
-const md = new MarkdownIt({
-  html: false,
-  linkify: true,
-  typographer: false,
-  breaks: props.breaks,
-  highlight(str, lang) {
-    try {
-      return highlightCode(str, lang) ?? md.utils.escapeHtml(str)
-    } catch {
-      return md.utils.escapeHtml(str)
-    }
-  },
-})
-
-// Keep this scan in lockstep with markdown-it 14.3's rules_block/fence.mjs.
-// It deliberately uses StateBlock's container-relative offsets and indentation;
-// raw source regexes cannot distinguish real closers inside nested containers.
-function fenceHasEndMarker(state, startLine, endLine) {
-  let pos = state.bMarks[startLine] + state.tShift[startLine]
-  let max = state.eMarks[startLine]
-
-  if (state.sCount[startLine] - state.blkIndent >= 4 || pos + 3 > max) return false
-
-  const marker = state.src.charCodeAt(pos)
-  if (marker !== 0x7e && marker !== 0x60) return false
-
-  const markerStart = pos
-  pos = state.skipChars(pos, marker)
-  const markerLength = pos - markerStart
-  if (markerLength < 3) return false
-
-  const params = state.src.slice(pos, max)
-  if (marker === 0x60 && params.indexOf(String.fromCharCode(marker)) >= 0) return false
-
-  let nextLine = startLine
-  for (;;) {
-    nextLine++
-    if (nextLine >= endLine) return false
-
-    pos = state.bMarks[nextLine] + state.tShift[nextLine]
-    const lineStart = pos
-    max = state.eMarks[nextLine]
-
-    if (pos < max && state.sCount[nextLine] < state.blkIndent) return false
-    if (state.src.charCodeAt(pos) !== marker) continue
-    if (state.sCount[nextLine] - state.blkIndent >= 4) continue
-
-    pos = state.skipChars(pos, marker)
-    if (pos - lineStart < markerLength) continue
-
-    pos = state.skipSpaces(pos)
-    if (pos < max) continue
-
-    return true
-  }
-}
-
-const fenceBlockRule = md.block.ruler.__rules__.find((rule) => rule.name === "fence")
-if (!fenceBlockRule) throw new Error("markdown-it fence block rule not found")
-const originalFenceBlock = fenceBlockRule.fn
-const fenceBlockAlt = [...fenceBlockRule.alt]
-md.block.ruler.at(
-  "fence",
-  (state, startLine, endLine, silent) => {
-    const closed = !silent && fenceHasEndMarker(state, startLine, endLine)
-    const tokenCount = state.tokens.length
-    const matched = originalFenceBlock(state, startLine, endLine, silent)
-    if (matched && !silent) {
-      const token = state.tokens[tokenCount]
-      token.meta = { ...token.meta, unclosedFence: !closed }
-    }
-    return matched
-  },
-  { alt: fenceBlockAlt },
-)
-
-const originalFenceRule = md.renderer.rules.fence
-md.renderer.rules.fence = (tokens, idx, options, env, renderer) => {
-  const token = tokens[idx]
-  const lang =
-    md.utils
-      .unescapeAll(token.info || "")
-      .trim()
-      .split(/[ \t]+/, 1)[0] || ""
-  if (lang === "mermaid" && !token.meta?.unclosedFence && token.content.trim()) {
-    const source = token.content.replace(/\n$/, "")
-    const theme = pageTheme(globalThis.document)
-    const svg = cachedMermaid(source, theme)
-    const attr = md.utils.escapeHtml(source)
-    if (svg) return `<div class="kt-mermaid" data-state="done" data-source="${attr}">${svg}</div>`
-    if (!mermaidFailure(source, theme)) {
-      return `<div class="kt-mermaid" data-source="${attr}">${codeBlockHtml(lang, originalFenceRule(tokens, idx, options, env, renderer))}</div>`
-    }
-  }
-  let fenceHtml
-  if (token.meta?.unclosedFence) {
-    fenceHtml = originalFenceRule(tokens, idx, { ...options, highlight: null }, env, renderer)
-  } else {
-    fenceHtml = originalFenceRule(tokens, idx, options, env, renderer)
-  }
-  return codeBlockHtml(lang, fenceHtml)
-}
-
-// CJK text puts punctuation right inside emphasis ("**重點：**正文"), which plain
-// CommonMark flanking rules leave unrendered.
-md.use(markdownItCjkFriendly)
-applyTaskListRule(md)
-
-const katexPlugin = typeof markdownItKatex === "function" ? markdownItKatex : markdownItKatex?.default
-if (typeof katexPlugin === "function") {
-  md.use(katexPlugin)
-}
-
-// Model-authored links must not navigate the shell away from the app.
-applyExternalLinkRule(md, props.origin)
-if (openFile) applyFileLinkRule(md)
-if (mentions) applyMentionRule(md, mentions)
-if (symbols) applySymbolRule(md, symbols)
+const md = markdownEngine({ breaks: props.breaks, pinnable: !!pinHandler, origin: props.origin, openFile, mentions, symbols, stickers, label })
 
 function onEnter(e) {
   const file = openFile && fileLinkTarget(e.target)
   const name = mentions && mentionTarget(e.target)
   if (file) openFile(file)
   else if (name) mentions.open(name)
+  else openPicture(e.target)
+}
+
+function onSpace(e) {
+  if (openPicture(e.target)) e.preventDefault()
+}
+
+/** Shows the picture or drawing at `target` over the page; false where there is none. */
+function openPicture(target) {
+  const drawing = target.closest?.('.kt-mermaid[data-state="done"]')?.querySelector("svg")
+  if (drawing) openDrawing(drawing)
+  else if (target.matches?.(PICTURE)) openImageLightbox(target.src)
+  else return false
+  return true
 }
 
 function onClick(e) {
@@ -227,7 +123,10 @@ function onClick(e) {
   // replacing the page.
   if (e.defaultPrevented) return
   const anchor = e.target.closest?.("a[href]")
-  if (!anchor) return
+  if (!anchor) {
+    openPicture(e.target)
+    return
+  }
   const href = anchor.getAttribute("href")
   if (resolvePlatformLink(href, props.origin).unavailable) {
     e.preventDefault()
@@ -394,7 +293,7 @@ watch(
 
 // Code blocks get the colors of a language that has just loaded, and new labels;
 // names get their pictures.
-watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value], () => {
+watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value, () => stickers?.shown.value], () => {
   incremental.reset()
   doRender(props.content)
 })
@@ -402,7 +301,7 @@ watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () 
 // The blocks kept by `incremental` hold diagrams in the old colours.
 const stopThemeWatch = watchPageTheme(globalThis.document, () => {
   incremental.reset()
-  redrawMermaid(rootEl.value)
+  redrawMermaid(rootEl.value, label("chat.drawing"))
 })
 
 onBeforeUnmount(() => {
@@ -549,6 +448,12 @@ html.dark .md-content code {
   max-width: 100%;
   height: auto;
 }
+.md-content :is(.kt-mermaid[data-state="done"], img:not(.kt-symbol)) {
+  cursor: zoom-in;
+}
+.md-content a img {
+  cursor: inherit;
+}
 .md-content .code-block {
   margin: 0.6em 0;
   border-radius: 8px;
@@ -561,7 +466,7 @@ html.dark .md-content code {
   flex-wrap: wrap;
   row-gap: 0.3em;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 0.35em 0.8em;
   border-bottom: 1px solid var(--kg-line);
   font-size: var(--kt-chat-code-meta-size);
@@ -569,12 +474,12 @@ html.dark .md-content code {
   font-family: var(--font-mono);
 }
 .md-content .code-lang {
-  margin-right: 0.8em;
+  margin-right: auto;
+  padding-right: 0.8em;
   text-transform: lowercase;
   letter-spacing: 0.02em;
 }
 .md-content .code-pin-btn {
-  margin-left: auto;
   margin-right: 0.4em;
 }
 .md-content .code-copy-btn,
@@ -680,6 +585,18 @@ html.dark .md-content code {
   border-radius: 8px;
   vertical-align: bottom;
 }
+.md-content .kt-sticker {
+  width: 10rem;
+  height: 10rem;
+  max-width: 100%;
+  max-height: none;
+  margin: 0.25rem 0;
+  border-radius: 0;
+  object-fit: contain;
+}
+.md-content p:empty {
+  display: none;
+}
 .md-content .kt-file-link {
   cursor: pointer;
 }
@@ -709,6 +626,9 @@ html.dark .md-content code {
 .md-content td {
   border: 1px solid var(--color-border);
   padding: 0.3em 0.6em;
+}
+.md-content .md-cell-long {
+  min-width: 9em;
 }
 .md-content th {
   background: rgba(0, 0, 0, 0.04);

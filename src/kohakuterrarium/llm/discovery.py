@@ -12,11 +12,14 @@ from kohakuterrarium.llm.catalog_endpoints import (
     looks_like_bearer_endpoint,
 )
 from kohakuterrarium.errors import LLMNotConfiguredError
-from kohakuterrarium.llm.codex.auth import valid_subscription_tokens
+from kohakuterrarium.llm.codex.auth import (
+    LoginServiceError,
+    valid_subscription_tokens,
+)
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.effort import CODEX_CLIENT_MODES
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
-from kohakuterrarium.llm.endpoint import is_local_endpoint
+from kohakuterrarium.llm.endpoint import is_local_endpoint, is_near, listens
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.model_registry import (
     _BACKGROUND_TASKS,
@@ -25,7 +28,7 @@ from kohakuterrarium.llm.model_registry import (
     lookup,
 )
 from kohakuterrarium.llm.presets.drafts import suggest_drafts
-from kohakuterrarium.llm.presets.groups import REASONING_ORDER
+from kohakuterrarium.llm.profiles.efforts import REASONING_ORDER
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -33,8 +36,10 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backend,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+
+stated_refusal = deferred("kohakuterrarium.llm.recovery.refusal:stated_refusal")
 
 httpx = deferred_module("httpx")
 
@@ -45,6 +50,15 @@ class ModelDiscoveryError(ValueError):
     def __init__(self, message: str, status: int = 502):
         super().__init__(message)
         self.status = status
+
+
+class NothingAnswers(ModelDiscoveryError):
+    """No server listens at an address on this computer or in its network."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Nothing answers at the address of this provider. Start its model server, then try again."
+        )
 
 
 class _CatalogUnauthorized(ModelDiscoveryError):
@@ -336,12 +350,16 @@ async def _fetch_catalog(client, kind, base_url):
         DiscoveredModel(
             id=_model_id(row),
             name=row.get("name") or row["id"],
-            max_context=_positive(row.get("context_window")),
+            max_context=next(
+                filter(None, (_positive(row.get(name)) for name in _CONTEXT_FIELDS)),
+                None,
+            ),
             max_output=_positive(row.get("max_output_tokens")),
-            input_modalities=_strings(row.get("input_modalities")),
+            input_modalities=_taken_in(row),
             output_modalities=_strings(row.get("output_modalities")),
-            reasoning_levels=_strings(
-                _object(row.get("effort")).get("supported_levels")
+            reasoning_levels=(
+                _strings(_object(row.get("effort")).get("supported_levels"))
+                or _strings(row.get("reasoning_efforts"))
             ),
             default_reasoning_level=_reasoning_level(
                 _object(row.get("effort")).get("default_level")
@@ -349,6 +367,30 @@ async def _fetch_catalog(client, kind, base_url):
         )
         for row in rows
     ]
+
+
+# The context size by OpenAI-style services, Kimi, Mistral and vLLM.
+_CONTEXT_FIELDS = (
+    "context_window",
+    "context_length",
+    "max_context_length",
+    "max_model_len",
+)
+
+
+def _taken_in(row: dict) -> tuple[str, ...]:
+    """What a model reads, in the words of its service; empty when it says nothing."""
+    architecture = _object(row.get("architecture"))
+    told = _strings(row.get("input_modalities") or architecture.get("input_modalities"))
+    if told:
+        return told
+    for sees in (
+        row.get("supports_image_in"),
+        _object(row.get("capabilities")).get("vision"),
+    ):
+        if isinstance(sees, bool):
+            return ("text", "image") if sees else ("text",)
+    return ()
 
 
 # Efforts OpenRouter accepts for a reasoning model whose own it does not list.
@@ -402,6 +444,8 @@ def is_chat_model(row: dict[str, Any]) -> bool:
     outputs = _strings(row.get("output_modalities"))
     if outputs:
         return "text" in outputs
+    if _object(row.get("capabilities")).get("completion_chat") is False:
+        return False
     capabilities = _strings(row.get("capabilities"))
     if _CHAT_CAPABILITIES.intersection(capabilities):
         return True
@@ -482,6 +526,8 @@ async def _catalog_connection(backend, kind, base_url):
             tokens = await valid_subscription_tokens()
         except LLMNotConfiguredError as exc:
             raise ModelDiscoveryError(str(exc), 409) from None
+        except LoginServiceError as exc:
+            raise ModelDiscoveryError(str(exc), 503) from exc
         headers["Authorization"] = f"Bearer {tokens.access_token}"
         account = tokens.account_id or account_id_from_id_token(tokens.id_token)
         if account:
@@ -657,10 +703,12 @@ async def discover_models(
         try:
             cls = await asyncio.to_thread(load_backend_class, backend.backend_type)
             models = await cls.discover_models(backend)
-        except Exception:
-            raise ModelDiscoveryError(
-                "The package could not read its model list."
-            ) from None
+        except Exception as exc:
+            said = "The package could not read its model list."
+            # Only an error that states what it is has a text meant for the user.
+            if stated_refusal(exc):
+                said = f"{said} {exc}"
+            raise ModelDiscoveryError(said) from None
         if not isinstance(models, list) or not all(
             isinstance(model, DiscoveredModel)
             and isinstance(model.id, str)
@@ -674,6 +722,8 @@ async def discover_models(
         base_url, headers = await _catalog_connection(
             backend, kind, base_url.rstrip("/")
         )
+        if transport is None and is_near(base_url) and not await listens(base_url):
+            raise NothingAnswers()
         # Start the models.dev download concurrently with the catalog read
         # so the ~3 s cold registry fetch overlaps the provider round trip
         # instead of running after it. The flag threads a user-initiated

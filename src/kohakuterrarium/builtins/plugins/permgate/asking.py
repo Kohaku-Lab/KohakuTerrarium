@@ -9,7 +9,7 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -28,9 +28,11 @@ logger = get_logger(__name__)
 # left to the options of each permgate
 DEFAULT, ASK, FREE, OWN = "default", "ask", "free", "own"
 
+# in the values of an answer that nobody gave: an earlier one counts for this too
+LET_THROUGH = "let_through"
 _NAME = "approvals.json"
-# questions on screen: event id -> (the asking creature's file, its output router)
-_open: dict[str, tuple[Path, Any]] = {}
+# questions on screen: event id -> (whether it still needs an answer, its output router)
+_open: dict[str, tuple[Callable[[], bool], Any]] = {}
 
 
 def host_file() -> Path:
@@ -83,13 +85,13 @@ def turn_off(file: Path) -> None:
 
 def let_through() -> None:
     """Allow what is being asked in this process and needs no answer any more."""
-    for event_id, (asked_by, router) in list(_open.items()):
-        if is_off(asked_by):
+    for event_id, (still_asks, router) in list(_open.items()):
+        if not still_asks():
             router.submit_reply(
                 UIReply(
                     event_id=event_id,
                     action_id="allow_once",
-                    values={},
+                    values={LET_THROUGH: True},
                     timestamp=time.time(),
                 )
             )
@@ -102,10 +104,11 @@ def turned_on_by_hand(file: Path | None) -> None:
 
 
 @contextmanager
-def on_screen(event_id: str, file: Path | None, router: Any) -> Iterator[None]:
-    """A question that :func:`turn_off` may answer while the block runs."""
-    if file is not None:
-        _open[event_id] = (file, router)
+def on_screen(
+    event_id: str, still_asks: Callable[[], bool], router: Any
+) -> Iterator[None]:
+    """A question that :func:`let_through` answers once ``still_asks`` is false."""
+    _open[event_id] = (still_asks, router)
     try:
         yield
     finally:
@@ -116,6 +119,7 @@ __all__ = [
     "ASK",
     "DEFAULT",
     "FREE",
+    "LET_THROUGH",
     "OWN",
     "file_for",
     "host_file",

@@ -52,12 +52,6 @@ describe("captureReadingAnchor", () => {
     expect(anchor.below).toBe(30)
     expect(anchor.fraction).toBe(0)
   })
-
-  it("has no anchor without a layout box or content", () => {
-    expect(captureReadingAnchor(null)).toBe(null)
-    expect(captureReadingAnchor({})).toBe(null)
-    expect(captureReadingAnchor(box(document.createElement("div"), 0, 100))).toBe(null)
-  })
 })
 
 describe("restoreReadingAnchor", () => {

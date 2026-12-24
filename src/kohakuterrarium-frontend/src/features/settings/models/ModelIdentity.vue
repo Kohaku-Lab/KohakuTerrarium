@@ -1,5 +1,5 @@
 <template>
-  <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] max-md:grid-cols-1">
+  <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] tight:grid-cols-1">
     <label class="flex flex-col gap-1" data-control="model.provider">
       <span :class="LABEL">{{ t("settings.models.field.provider") }}</span>
       <el-select :model-value="provider" size="small" class="w-full" :placeholder="t('settings.models.field.providerPlaceholder')" data-field="provider" @update:model-value="(value) => emit('provider', value)">
@@ -8,7 +8,7 @@
     </label>
     <label class="flex flex-col gap-1" data-control="model.id">
       <span :class="LABEL">{{ t("settings.models.field.model") }}</span>
-      <el-input v-model="model" size="small" placeholder="gpt-5.6" data-field="model" />
+      <el-input v-model="model" size="small" placeholder="gpt-6.2-sol" data-field="model" />
     </label>
     <label v-if="!named" class="flex flex-col gap-1" data-control="model.name">
       <span :class="LABEL">{{ t("settings.models.field.name") }}</span>

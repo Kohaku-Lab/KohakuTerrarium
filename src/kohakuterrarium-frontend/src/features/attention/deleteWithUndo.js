@@ -13,7 +13,8 @@ const running = new Set()
 /**
  * Say `title` and `body` with an Undo button. `remove` deletes `name` once the notice is
  * gone; `back` shows it again when the user takes that back, before `onUndo`, or when
- * `remove` fails. The caller hides it before.
+ * `remove` fails. The caller hides it before. A page that closes carries it out too, so
+ * `remove` starts its requests at once and with `OUTLIVES_PAGE`.
  */
 export function deleteWithUndo({ name, title, body = "", remove, back, onUndo = () => {} }) {
   const notifications = useNotificationsStore()

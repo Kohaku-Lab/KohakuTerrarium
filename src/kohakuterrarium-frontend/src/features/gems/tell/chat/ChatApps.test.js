@@ -208,7 +208,7 @@ it("installs the package with the chat apps where it stands and goes on to conne
     .find('[data-control="package.confirm"]')
     .trigger("click")
   await flushPromises()
-  expect(market.install).toHaveBeenCalledWith({ spec: "@kt-biome" })
+  expect(market.install).toHaveBeenCalledWith({ spec: "@kt-biome", onNode: "_host" })
   expect(part("gem-chat-connect").text()).toContain("Reset Token")
 })
 

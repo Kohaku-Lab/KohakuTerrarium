@@ -9,12 +9,18 @@ from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.guest.record import next_messages
 from kohakuterrarium.terrarium.guest.seat import hear_channels, leave, record_of
-from kohakuterrarium.terrarium.guest.talk import find_channel, may_join, send
+from kohakuterrarium.terrarium.guest.talk import (
+    ask_user,
+    find_channel,
+    may_join,
+    send,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+USER = "user"
 #: Longest time one ``wait`` request stays open; the client asks again.
 WAIT_AT_MOST = 25.0
 
@@ -59,6 +65,7 @@ def _describe(creature: "Creature") -> dict[str, Any]:
         state = "idle"
     return {
         "name": creature.name,
+        "config": creature.config_name,
         "privileged": creature.is_privileged,
         "guest": is_guest(creature),
         "state": state,
@@ -66,14 +73,26 @@ def _describe(creature: "Creature") -> dict[str, Any]:
 
 
 async def _send(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
-    return await send(
+    to, text = str(body.get("to") or ""), str(body.get("text") or "")
+    sent = await send(
         engine,
         guest,
-        str(body.get("to") or ""),
-        str(body.get("text") or ""),
+        to,
+        text,
         ask=bool(body.get("ask")),
         reply_to=str(body.get("reply_to") or ""),
     )
+    guest.agent.did("wrote", sent.get("to") or to, text)
+    return sent
+
+
+async def _ask_user(
+    engine: "Terrarium", guest: "Creature", body: dict
+) -> dict[str, Any]:
+    asked = await ask_user(guest, body)
+    if title := str(body.get("title") or ""):
+        guest.agent.did("asked", USER, title)
+    return asked
 
 
 async def _wait(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
@@ -129,6 +148,7 @@ async def _call(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
         raise NotFoundError(f"There is no tool {tool!r}. See `kt-link tools`.")
     _follow_folder(engine, guest)
     result = await guest.agent.host.execute_tool(tool, args)
+    guest.agent.did("used", "", tool)
     return {"text": result.text, "failed": result.is_error}
 
 
@@ -142,6 +162,7 @@ def _follow_folder(engine: "Terrarium", guest: "Creature") -> None:
 
 
 async def _leave(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
+    guest.agent.output_router.widgets.questions.cancel_all()
     await leave(engine, guest)
     return {"left": True}
 
@@ -151,6 +172,7 @@ _Handler = Callable[["Terrarium", "Creature", dict], Awaitable[dict[str, Any]]]
 GUEST_VERBS: dict[str, _Handler] = {
     "who": _who,
     "send": _send,
+    "ask_user": _ask_user,
     "wait": _wait,
     "read": _read,
     "listen": _listen,

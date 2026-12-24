@@ -14,7 +14,8 @@ describe("recent row", () => {
 
   it.each([
     ["its title", { title: "Nightly", preview: "Why is CI red?" }, "Nightly", "Why is CI red?"],
-    ["its recipe", { terrarium_name: "swe_team", preview: "Hi" }, "swe_team", "Hi"],
+    ["what was said first", { terrarium_name: "swe_team", preview: "Hi" }, "Hi", ""],
+    ["its recipe", { terrarium_name: "swe_team", last_user: "" }, "swe_team", ""],
     [
       "the prompt already",
       { title: "Why is CI red", preview: "why is CI  red?" },

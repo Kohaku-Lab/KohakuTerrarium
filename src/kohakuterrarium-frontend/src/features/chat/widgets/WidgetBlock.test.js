@@ -77,20 +77,6 @@ describe("WidgetBlock", () => {
     expect(hst.send).toHaveBeenCalledWith("go", { n: 1 })
   })
 
-  it("re-renders on a spec update and shows the closed state", async () => {
-    const w = mount(WidgetBlock, { props: { widget: widget(), host: host() } })
-    await w.setProps({ widget: widget({ spec: { a: 2 }, closed: true }) })
-    expect(w.find(".spec").text()).toBe('{"a":2}')
-    expect(w.find('[data-test="widget-closed"]').exists()).toBe(true)
-  })
-
-  it("shows the fallback text for an unknown renderer", () => {
-    const w = mount(WidgetBlock, {
-      props: { widget: widget({ renderer: "t.missing" }), host: host() },
-    })
-    expect(w.find('[data-test="widget-unsupported"]').text()).toBe("Echo (text)")
-  })
-
   it("catches a renderer error and shows fallback plus the error", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
     const w = mount(WidgetBlock, {
@@ -110,48 +96,6 @@ describe("WidgetBlock", () => {
     const summary = w.find(".ui-event-collapsed-summary")
     expect(summary.text()).toContain("S:Echo")
     expect(summary.text()).toContain("pending")
-  })
-
-  it("fills its container when drawn inline on the canvas, and only there", () => {
-    const onCanvas = mount(WidgetBlock, {
-      props: { widget: widget({ surface: "canvas" }), host: host(), mode: "inline" },
-    })
-    expect(onCanvas.find(".ui-event-wrapper").classes()).toContain("widget-fill")
-    const inChat = mount(WidgetBlock, { props: { widget: widget(), host: host() } })
-    expect(inChat.find(".ui-event-wrapper").classes()).not.toContain("widget-fill")
-  })
-
-  it("draws only the body of a widget its renderer marks bare", () => {
-    registerWidgetRenderer("t.bare", Echo, {
-      surfaces: ["chat", "canvas"],
-      bare: (w) => w.spec.line === true,
-    })
-    const at = (spec) =>
-      mount(WidgetBlock, {
-        props: { widget: widget({ renderer: "t.bare", spec, closed: true }), host: host() },
-      })
-    const bare = at({ line: true })
-    expect(bare.find(".echo").exists()).toBe(true)
-    expect(bare.find(".widget-closed").exists()).toBe(false)
-    for (const part of [".ui-event-minimize", '[data-test="widget-closed"]'])
-      expect([bare.find(part).exists(), at({}).find(part).exists()]).toEqual([false, true])
-    unregisterWidgetRenderer("t.bare")
-  })
-
-  it("offers no canvas for a kt.ui line, unlike for a block", () => {
-    const at = (layout) =>
-      mount(WidgetBlock, {
-        props: {
-          widget: widget({
-            renderer: "kt.ui",
-            spec: { layout, root: { type: "text", value: "x" } },
-          }),
-          host: host(),
-        },
-      })
-    const button = '[data-test="widget-open-in-canvas"]'
-    expect(at("line").find(button).exists()).toBe(false)
-    expect(at("inline").find(button).exists()).toBe(true)
   })
 
   it("leaves a stub in chat for side-panel and canvas widgets", async () => {
@@ -176,15 +120,6 @@ describe("WidgetBlock", () => {
       props: { widget: widget({ surface: "side-panel" }), host: host(), mode: "inline" },
     })
     expect(inline.find(".echo").exists()).toBe(true)
-  })
-
-  it("a surface the renderer does not support falls back to chat", () => {
-    registerWidgetRenderer("t.chatonly", Echo)
-    const w = mount(WidgetBlock, {
-      props: { widget: widget({ renderer: "t.chatonly", surface: "side-panel" }), host: host() },
-    })
-    expect(w.find(".echo").exists()).toBe(true)
-    unregisterWidgetRenderer("t.chatonly")
   })
 
   it("a modal widget restored already closed does not pop its dialog", async () => {

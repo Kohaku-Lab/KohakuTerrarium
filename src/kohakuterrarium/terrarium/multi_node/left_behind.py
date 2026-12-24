@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.terrarium.multi_node.channel_edits import drop_deleted_channels
+from kohakuterrarium.terrarium.multi_node.group.limits import give_waiting_limits
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.record import (
     HostRecord,
@@ -34,6 +35,7 @@ def is_due(service: "MultiNodeTerrariumService") -> bool:
     left = (
         record.removed_creatures,
         record.deleted_channels,
+        record.line_limits,
         record.unheard,
         record.unended,
     )
@@ -45,7 +47,7 @@ def is_due(service: "MultiNodeTerrariumService") -> bool:
         for graph, node in graph_homes(service).items()
         if node in answering and not is_being_resumed(service, graph)
     }
-    if record.deleted_channels.of(graphs):
+    if record.deleted_channels.of(graphs) or record.line_limits.of(graphs):
         return True
     if any(answering.issuperset(key[:2]) for key in record.unended):
         return True
@@ -60,7 +62,8 @@ def is_due(service: "MultiNodeTerrariumService") -> bool:
 
 
 async def carry_out(service: "MultiNodeTerrariumService") -> bool:
-    """Do to channels and creatures what is noted; whether anything changed."""
+    """Do to channels and creatures what is noted; whether a team changed by it."""
+    await give_waiting_limits(service)
     changed = await drop_deleted_channels(service)
     notes = record_of(service).removed_creatures
     if not notes:

@@ -158,6 +158,10 @@ def test_the_documentation_answers_what_newcomers_ask(asked, page):
     assert any(line[2:].split(":")[0].split("#")[0] == page for line in first), first
 
 
+def test_the_page_whose_settings_follow_is_the_one_tagged_with_the_word():
+    assert guide.search("en", "connect my phone")[1] == "use-from-outside"
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_every_page_has_a_title_and_a_summary(language):
     for page in guide.pages(language).values():

@@ -5,17 +5,20 @@ mounted under ``/api/sessions``.
 """
 
 import asyncio
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import ForkRequest, ForkResponse
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.fork import fork_session_handler
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 @router.post("/{session_name}/fork", status_code=201)
@@ -25,7 +28,7 @@ async def fork_session(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> ForkResponse:
-    """Fork a session at ``at_event_id`` into a new ``.kohakutr`` store.
+    """Fork a session at ``at_event_id``, or after ``at_turn``, into a new store.
 
     Invalid fork points or mutations return 400, splitting an in-flight job
     returns 409, and an unknown source returns 404. The fork of a running session
@@ -34,6 +37,9 @@ async def fork_session(
     mutate = payload.mutate
     at = {
         "at_event_id": payload.at_event_id,
+        "at_turn": payload.at_turn,
+        "agent": payload.agent,
+        "branch": payload.branch,
         "mutate_kind": mutate.kind if mutate is not None else None,
         "mutate_args": mutate.args if mutate is not None else None,
     }
@@ -50,4 +56,5 @@ async def fork_session(
         session_id=result["session_id"],
         fork_point=result["fork_point"],
         path=result["path"],
+        name=normalize_session_stem(Path(result["path"])),
     )

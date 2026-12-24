@@ -26,7 +26,7 @@ import { ElMessage } from "element-plus"
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
 import { followed, isDemo } from "@/features/setup/state"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
-import { loadSessionShell } from "@/features/shell/touch/lazyParts"
+import { loadSessionShell } from "@/features/session/loadShell"
 import ConfirmStopDialog from "@/features/shell/tabs/kinds/ConfirmStopDialog.vue"
 import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
 import { useArtifactDetector } from "@/features/canvas/store/useArtifactDetector"
@@ -57,7 +57,7 @@ const instances = useInstancesStore()
 const conversations = useConversationsStore()
 
 // Provide the scope for every per-instance store before resolving any
-// of them. ChatPanel + descendants will inject this scope and land on
+// of them. The chat and its descendants inject this scope and land on
 // the per-attach Pinia store rather than the legacy singleton — so two
 // attach tabs for two creatures of the same config (e.g. two
 // ``general`` instances) don't share state, WS, or messages.
@@ -192,7 +192,7 @@ async function showAsKnownLast(id) {
 
 async function isUnsaved() {
   try {
-    await sessionAPI.describeDeletion(sessionName.value)
+    await sessionAPI.describeDeletion(props.tab.saved_name || sessionName.value)
     return false
   } catch (err) {
     // Another failure tells nothing.

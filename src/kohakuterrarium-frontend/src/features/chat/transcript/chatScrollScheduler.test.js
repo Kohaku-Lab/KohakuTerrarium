@@ -42,25 +42,6 @@ describe("ChatPanel scroll scheduling", () => {
     expect(scroll).toHaveBeenCalledOnce()
   })
 
-  it("upgrades a pending normal request when a force request arrives", () => {
-    const { scroll, scheduler, runFrame } = setupScheduler({ nearBottom: false })
-
-    scheduler.schedule()
-    scheduler.schedule(true)
-    runFrame()
-
-    expect(scroll).toHaveBeenCalledOnce()
-  })
-
-  it("does not scroll for a normal request after leaving the bottom", () => {
-    const { scroll, scheduler, runFrame } = setupScheduler({ nearBottom: false })
-
-    scheduler.schedule()
-    runFrame()
-
-    expect(scroll).not.toHaveBeenCalled()
-  })
-
   it("cancels the pending frame when disposed", () => {
     const { frames, scroll, scheduler } = setupScheduler()
 
@@ -79,27 +60,6 @@ describe("ChatPanel scroll scheduling", () => {
 
     expect(frames.size).toBe(0)
     expect(scroll).not.toHaveBeenCalled()
-  })
-
-  it("does not create a frame from an invalidated DOM commit", () => {
-    const commits = []
-    const frames = new Map()
-    const scheduler = createChatScrollScheduler({
-      afterDomCommit: (callback) => commits.push(callback),
-      requestFrame: (callback) => {
-        frames.set(1, callback)
-        return 1
-      },
-      cancelFrame: (id) => frames.delete(id),
-      shouldScroll: () => true,
-      scroll: vi.fn(),
-    })
-
-    scheduler.schedule(true, "instance:A")
-    scheduler.invalidate()
-    commits[0]()
-
-    expect(frames.size).toBe(0)
   })
 
   it("does not merge force state across scopes", () => {

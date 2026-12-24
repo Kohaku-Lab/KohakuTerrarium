@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.events import EventNotice, create_creature_output_event
 from kohakuterrarium.core.output_wiring import (
+    NOTHING_SAID,
     ROOT_TARGET,
     OutputWiringEntry,
     render_prompt,
@@ -87,6 +88,19 @@ class TerrariumOutputWiringResolver:
                 self._warn_once(target, "no such creature in the source graph")
             return None
         return handle.agent
+
+    def reaches(self, target: str, source: str, *, elsewhere: bool = True) -> bool:
+        """Whether a wire of ``source`` to ``target`` ends at a creature now.
+
+        With ``elsewhere``, one that may be on another machine counts too.
+        """
+        if target == ROOT_TARGET:
+            found = self._resolve_graph_root_agent(source)
+        else:
+            found = self._resolve_handle(target, source=source)
+        if found is not None or not elsewhere:
+            return found is not None
+        return self._has_cross_node_peer(target, source)
 
     def _has_cross_node_peer(self, target: str, source: str | None) -> bool:
         """Return True iff a cross-node forwarder claims this target.
@@ -221,12 +235,19 @@ class TerrariumOutputWiringResolver:
     ) -> None:
         """Dispatch one event per entry into the resolved target's queue.
 
+        The receiver reads the name of ``source``; the event has its id.
+
         ``failed`` names the creatures whose turns failed on the way to this one.
 
         A local target has the event when this returns; a remote one gets it
         from a task of its own. No turn of a target is awaited.
         """
+        sender = self._creatures.get(source)
+        shown = str(getattr(sender, "name", "") or source)
+        unfinished = note
         for entry in entries:
+            silent = entry.with_content and not content.strip()
+            note = unfinished or (NOTHING_SAID if silent else "")
             target_agent = self._resolve_target(entry.to, source=source)
             if target_agent is None:
                 # Cross-node fallback: a remote forwarder may know
@@ -243,7 +264,7 @@ class TerrariumOutputWiringResolver:
                         delivered_content = content if entry.with_content else ""
                         prompt_text = render_prompt(
                             entry,
-                            source=source,
+                            source=shown,
                             target=entry.to,
                             content=delivered_content,
                             turn_index=turn_index,
@@ -258,6 +279,7 @@ class TerrariumOutputWiringResolver:
                                     "content": delivered_content,
                                     "context": {
                                         "source": source,
+                                        "source_name": shown,
                                         "target": entry.to,
                                         "with_content": bool(entry.with_content),
                                         "source_event_type": source_event_type,
@@ -297,7 +319,7 @@ class TerrariumOutputWiringResolver:
             delivered_content = content if entry.with_content else ""
             prompt_text = render_prompt(
                 entry,
-                source=source,
+                source=shown,
                 target=entry.to,
                 content=delivered_content,
                 turn_index=turn_index,
@@ -315,8 +337,9 @@ class TerrariumOutputWiringResolver:
                 note=note,
                 failed=failed,
             )
+            event.context["source_name"] = shown
             event.notice = inbound_notice(
-                source=source,
+                source=shown,
                 to=entry.to,
                 content=delivered_content,
                 with_content=entry.with_content,

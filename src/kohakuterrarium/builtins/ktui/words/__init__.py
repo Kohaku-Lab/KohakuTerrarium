@@ -11,6 +11,7 @@ import kohakutui
 
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.ktui.words import (
+    asked,
     blocks,
     chat,
     debug,
@@ -20,20 +21,25 @@ from kohakuterrarium.builtins.ktui.words import (
     graph,
     keys,
     providers,
+    server,
     settings,
     states,
     work,
 )
+from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.session.repair import words as damage_words
 from kohakuterrarium.studio.gems.talk import kinds
+from kohakuterrarium.session import machine_words
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
 
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
+    asked,
     states,
     keys,
     chat,
@@ -46,13 +52,16 @@ TABLES = (
     blocks,
     engine,
     files,
+    server,
     kinds,
     damage_words,
     node_words,
     unanswered_words,
+    machine_words,
 )
 # what the server says by itself
 OF_THE_SERVER = (
+    *server.ANSWERS,
     *damage_words.WORDS,
     *node_words.WORDS,
     *unanswered_words.WORDS,
@@ -81,7 +90,12 @@ def said_by_server(detail: str) -> str:
     for known in OF_THE_SERVER:
         if (values := values_of(known, detail)) is not None:
             return say(known, **values)
-    return detail
+    return config_words.translated(detail)
+
+
+def reason_of(error: BaseException) -> str:
+    """Why something did not work, in the language of the user where that is known."""
+    return said_by_server(str(computer_refusal(error) or error) or type(error).__name__)
 
 
 def many(n: int, one: str, more: str, /, **values: Any) -> str:
@@ -95,4 +109,4 @@ def tell(app: kohakutui.App) -> None:
         app.set_words({sentence: say(sentence) for sentence in kohakutui.WORDS})
 
 
-__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "say", "tell"]
+__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "said_by_server", "say", "tell"]

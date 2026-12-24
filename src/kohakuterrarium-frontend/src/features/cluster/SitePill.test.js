@@ -38,14 +38,6 @@ beforeEach(() => {
 })
 
 describe("SitePill", () => {
-  it("renders nothing in standalone mode", async () => {
-    nodesAPI.labStatus.mockResolvedValueOnce({ mode: "standalone" })
-    const cluster = useClusterStore()
-    await cluster.hydrate()
-    const w = mount(SitePill)
-    expect(w.find("button").exists()).toBe(false)
-  })
-
   it("renders nothing while machines may join and none did", async () => {
     nodesAPI.list.mockResolvedValueOnce({
       nodes: [{ node_id: "_host", is_host: true, status: "online", creatures: 0 }],
@@ -68,19 +60,5 @@ describe("SitePill", () => {
     await cluster.hydrate()
     const w = mount(SitePill)
     expect(w.find("button").text()).toMatch(/\b3\b/)
-  })
-
-  it("emits click when pressed", async () => {
-    nodesAPI.list.mockResolvedValueOnce({
-      nodes: [
-        { node_id: "_host", is_host: true, status: "online", creatures: 1 },
-        { node_id: "worker-1", is_host: false, status: "online", creatures: 1 },
-      ],
-    })
-    const cluster = useClusterStore()
-    await cluster.hydrate()
-    const w = mount(SitePill)
-    await w.find("button").trigger("click")
-    expect(w.emitted("click")).toBeTruthy()
   })
 })

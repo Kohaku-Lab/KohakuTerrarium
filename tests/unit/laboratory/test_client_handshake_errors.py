@@ -135,7 +135,7 @@ class TestRejectParsing:
         c = _client(_FakeTransport(conn))
         with pytest.raises(
             ProtocolMismatchError,
-            match=r"update KohakuTerrarium on the host \(host needs 2.0\)",
+            match=r"update KohakuTerrarium on the host .*\(host needs 2.0\)",
         ):
             await c._connect_once()
 

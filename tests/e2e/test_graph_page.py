@@ -88,7 +88,7 @@ WORDS = """(e) => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClient
 WRITER = """name: writer
 system_prompt: You write.
 tool_format: bracket
-tools: [{name: ask_user, type: builtin}, {name: canvas, type: builtin}]
+tools: [{name: ask, type: builtin}, {name: canvas, type: builtin}]
 """
 
 JOINS = {"say": "in", "out": "hear", "give": "take"}
@@ -134,7 +134,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             {"match": "How long", "response": "One page is enough."},
             {
                 "match": "Which colour",
-                "response": "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+                "response": "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
             },
             {
                 "match": "Draw us a map",
@@ -237,7 +237,8 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
     lab = ("--mode", "lab-host", "--lab-bind", f"127.0.0.1:{free_port()}")
     with kt.serve(*lab, "--lab-token", "for-this-test") as server:
         start("terrariums", "team")
-        # The team has one name, its own, in the Lab, the list beside it and its tab.
+        # Before anything is said the team has its own name, in the Lab, the list beside
+        # it and its tab.
         look = browser.new_page(
             viewport={"width": 1440, "height": 900}, locale="en-US", color_scheme="dark"
         )
@@ -247,7 +248,8 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         in_lab.wait_for(timeout=SHOWN)
         assert in_lab.inner_text() == "writers"
         look.locator("[data-test=rail-view-running]").click()
-        look.locator("aside").get_by_text("writers", exact=True).wait_for(timeout=SHOWN)
+        in_rail = look.locator("[draggable]", has_text="writers")
+        in_rail.get_by_text("writers", exact=True).wait_for(timeout=SHOWN)
         look.locator("[data-test=lab-tile-open]").click()
         its_tab = look.locator("[data-tab-id^='attach:']")
         its_tab.get_by_text("writers", exact=True).wait_for(timeout=SHOWN)
@@ -352,8 +354,9 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         node("Mika").wait_for(timeout=SHOWN)
         now = {member("Mika"), member("Otto"), member("Ren"), answer("Otto", "Ren")}
         shows(now, "opened")
+        # What was said first is its name now, here as in the lists.
         picked = page.locator("#graph-scope option:nth-child(2)")
-        assert picked.inner_text().startswith("writers ")
+        wait_until_sync(lambda: picked.inner_text().startswith("Draw us a map "))
         places = {name: node(name).bounding_box() for name in ("Mika", "Otto", "Ren")}
 
         # Onto a card, which has one port that fits.
@@ -431,11 +434,15 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         beats["heard"] = False
         say("Otto", "Which colour?")
         head.get_by_text("waits for you").wait_for(timeout=SHOWN)
-        reply = node("Otto").locator(".ui-event-card").get_by_role("textbox")
+        # Closed again, it is found by the count of those that wait.
+        node("Otto").locator("[data-test=graph-opened-close]").click()
+        page.locator("[data-test=graph-asks-next]").click()
+        reply = node("Otto").locator("[data-test=question-words]")
         reply.fill("Blue")
         reply.press("Enter")
         node("Otto").get_by_text("Blue it is.").wait_for(timeout=SHOWN)
         head.get_by_text("idle").wait_for(timeout=SHOWN)
+        page.locator("[data-test=graph-asks-next]").wait_for(state="hidden")
         beats["heard"] = True
         shows(now, "answered a question")
 
@@ -493,9 +500,28 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.mouse.wheel(0, 240)
         page.wait_for_timeout(400)
         shows(now, "zoomed")
+        search = page.locator("#graph-search")
+        search.fill("ren")
+        search.press("Enter")
+        page.locator(".vue-flow__node.selected").get_by_text("Ren").wait_for()
+        search.press("Escape")
+        assert search.input_value() == ""
+        assert not search.evaluate("box => box === document.activeElement")
+
+        # The session that was picked is still picked after a reload, and a
+        # conversation that was open in its node is open again.
+        scope = page.locator("#graph-scope")
+        scope.select_option(index=1)
         page.reload()
-        node("Mika").wait_for(timeout=SHOWN)
+        chat = node("Otto").locator("[data-test=graph-node-chat] textarea")
+        chat.wait_for(timeout=SHOWN)
+        assert not chat.evaluate("box => box === document.activeElement")
+        node("Otto").locator("[data-test=graph-opened-close]").click()
         shows(now, "loaded again")
+        label = scope.evaluate("box => box.selectedOptions[0].text")
+        assert label.startswith("Draw us a map "), label
+        scope.select_option(index=0)
+        shows(now, "all sessions again")
 
         # A finger on a small screen, with the desktop layout: it pulls a line,
         # and what it opens is as wide as the screen can show.
@@ -506,8 +532,26 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         phone.goto(server.url)
         its_row = phone.locator("[data-test=lab-headline]")
         its_row.wait_for(timeout=SHOWN)
-        assert its_row.inner_text() == "writers"
+        assert its_row.inner_text() == "Draw us a map"
         phone.close()
+        # A tablet has room for the graph itself: a tap opens a creature's own chat in it,
+        # whose model button is about that creature.
+        tablet = browser.new_context(
+            viewport={"width": 1270, "height": 627},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+        )
+        page = tablet.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(server.url)
+        page.locator("[data-test=lab-graph]:visible").tap(timeout=SHOWN)
+        node("Otto").locator(".kt-graph-head").tap(timeout=SHOWN)
+        model = node("Otto").locator("[data-test=phone-model-chip]")
+        model.wait_for(timeout=SHOWN)
+        assert "Otto" in model.inner_text()
+        shows(now, "opened on a tablet")
+        tablet.close()
         small = browser.new_context(
             viewport={"width": 390, "height": 844},
             has_touch=True,
@@ -563,10 +607,18 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert words_px > 11, "the chat is too small to read"
         node("Otto").locator("[data-test=graph-opened-close]").tap()
         zoom_buttons.wait_for(timeout=SHOWN)
-        # Two fingers zoom the graph, also when both come down on creatures.
+        # A finger takes a creature by its place on the card, and it stays there.
         page.get_by_title("Fit to view").tap()
         page.wait_for_timeout(400)
         before = node("Otto").bounding_box()
+        x, y = _middle(before)
+        fingers([(x + 5 * i, y + 5 * i) for i in range(9)])
+        page.wait_for_timeout(300)
+        after = node("Otto").bounding_box()
+        gone = (after["x"] - before["x"], after["y"] - before["y"])
+        assert all(abs(way - 40) < 3 for way in gone), f"it trails the finger: {gone}"
+        # Two fingers zoom the graph, also when both come down on creatures.
+        before = after
         (ax, ay), (bx, by) = _middle(before), _middle(node("Mika").bounding_box())
         dx, dy = (ax - bx) / 6, (ay - by) / 6
         apart = [(ax + dx * i, ay + dy * i) for i in range(3)]
@@ -576,6 +628,33 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert after["width"] > before["width"] * 1.3, "two fingers do not zoom"
         assert not page.locator("[data-test=graph-opened]").count()
         shows(now, "zoomed with two fingers")
+        # Dropped partly on another, a creature lies on top and takes its own taps, whichever it is.
+        page.get_by_title("Fit to view").tap()
+        page.wait_for_timeout(400)
+        for name, other in (("Otto", "Mika"), ("Mika", "Otto")):
+            was, lies = node(name).bounding_box(), node(other).bounding_box()
+            x, y = was["x"] + was["width"] / 8, was["y"] + was["height"] / 4
+            dx, dy = lies["x"] - was["x"], lies["y"] - was["y"] + lies["height"] / 1.5
+            fingers([(x + dx * i / 8, y + dy * i / 8) for i in range(9)])
+            page.wait_for_timeout(300)
+            gone = node(name).bounding_box()
+            assert abs(gone["y"] - was["y"] - dy) < 3, f"{name} was not taken"
+            on_top = """(e) => { const r = e.getBoundingClientRect()
+                return [0.25, 0.5, 0.75].every((part) => e.contains(document.elementFromPoint(
+                    r.x + r.width * part, r.y + r.height / 5))) }"""
+            assert node(name).evaluate(on_top), f"{name} was dropped under {other}"
+        # A group opens under the finger, and nothing in it is left faint.
+        page.locator("#graph-group-by").select_option("session")
+        page.get_by_title("Collapse group").first.wait_for(timeout=SHOWN)
+        page.wait_for_timeout(400)
+        page.get_by_title("Fit to view").tap()
+        page.wait_for_timeout(400)
+        page.get_by_title("Collapse group").first.tap()
+        page.get_by_title("Expand group").tap()
+        page.get_by_title("Expand group").wait_for(state="detached")
+        page.wait_for_timeout(400)
+        assert not page.locator(".kt-graph-creature.opacity-25").count()
+        page.locator("#graph-group-by").select_option("auto")
         small.close()
         page = desk
         shows(now, "back on the desktop")
@@ -585,6 +664,13 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.wait_for_timeout(400)
         page.get_by_title("Fit to view").click()
         page.get_by_text("The view is fitted already").wait_for(timeout=SHOWN)
+
+        # The picture the network view is left with is there again after the others.
+        moved = "() => getComputedStyle(document.querySelector('%s')).transform"
+        moved %= ".vue-flow__transformationpane"
+        page.locator(".vue-flow__controls-zoomin").click()
+        page.wait_for_timeout(500)
+        left = page.evaluate(moved)
 
         # In every other view a click opens the same conversation below the head
         # of the creature, which stays as it is, and a line opens its card.
@@ -638,6 +724,10 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
 
         page.get_by_role("radio", name="Network").click()
         node("Otto").wait_for(timeout=SHOWN)
+        page.wait_for_timeout(700)
+        assert page.evaluate(moved) == left, "the picture was moved"
+        page.get_by_title("Fit to view").click()
+        page.wait_for_timeout(400)
         shows(now, "back in the network view")
 
         # A click in the Bus puts a creature of another session on the channel, as a
@@ -660,12 +750,10 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.get_by_role("radio", name="Network").click()
         node("Otto").wait_for(timeout=SHOWN)
 
-        # The session is stopped from the empty canvas, after a question.
+        # The session is stopped from the empty canvas, at once: no creature works.
         canvas = page.locator(".kt-graph-canvas").bounding_box()
         page.mouse.click(canvas["x"] + 40, canvas["y"] + 40, button="right")
         page.get_by_role("menuitem", name="Stop session").click()
-        assert graph()["creatures"], "stopped before the question was answered"
-        page.locator("[data-test=confirm-run]").click()
         wait_until_sync(
             lambda: not server.get("/api/runtime/graph")["graphs"],
             what="the session is stopped",

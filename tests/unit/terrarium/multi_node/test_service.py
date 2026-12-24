@@ -134,7 +134,7 @@ class _FakeService:
         self.calls.append(("shutdown",))
 
     # Per-creature ops
-    async def interrupt(self, cid, *, send_now=False):
+    async def interrupt(self, cid, *, send_now=False, by_user=True):
         self.calls.append(("interrupt", cid, send_now))
 
     async def list_jobs(self, cid):
@@ -330,12 +330,6 @@ class TestLifecycle:
         svc = _make_service()
         with pytest.raises(KeyError):
             await svc.add_creature(None)
-
-    async def test_a_spawn_budget_goes_to_the_creatures_node(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        await svc.set_spawn_budget("c1", ratio=0.25)
-        call = ("set_spawn_budget", "c1", {"ratio": 0.25})
-        assert call in svc._remotes["w1"].calls
 
     async def test_shutdown_leaves_the_workers_alone(self):
         # Workers end with the process they run in.

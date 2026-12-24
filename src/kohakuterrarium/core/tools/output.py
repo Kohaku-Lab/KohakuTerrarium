@@ -9,22 +9,27 @@ import hashlib
 import re
 import time
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 from kohakuterrarium.core.constants import TOOL_OUTPUT_PREVIEW_CHARS
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
+from kohakuterrarium.core.tools.output_size import beginning, ending, output_size
+from kohakuterrarium.core.tools.whole_output import keep_whole, shown_file
 from kohakuterrarium.llm.message import (
     ContentPart,
     FilePart,
     ImagePart,
     TextPart,
+    content_part_from_dict,
     normalize_content_parts,
 )
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import clean_text
+from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT, BaseTool
 from kohakuterrarium.modules.tool.media_policy import (
     METADATA_KEY as MEDIA_POLICY_KEY,
     MediaPolicy,
@@ -32,6 +37,9 @@ from kohakuterrarium.modules.tool.media_policy import (
 )
 
 logger = get_logger(__name__)
+
+# Tools that write their whole output to a file, which is kept when it is cut.
+RECORDED_TOOLS = ("bash", "python")
 
 _DATA_URL_RE = re.compile(
     r"^data:(?P<mime>image/(?P<ext>[\w.+-]+));base64,(?P<b64>.*)$",
@@ -105,6 +113,27 @@ def discard_raw_output_file(metadata: dict[str, Any]) -> None:
         )
 
 
+def cut_error(error: str, tool: Any) -> str:
+    """The error of a call as text that UTF-8 can hold, cut like its output."""
+    name = getattr(tool, "tool_name", "")
+    return truncate_text_utf8(
+        clean_text(str(error)), most_output(tool), tool_name=name
+    )[0]
+
+
+def _with_text_items(output: Any) -> Any:
+    """A list a tool gave back, with everything that is no content part as text."""
+    if not isinstance(output, list):
+        return output
+    return [part if _is_part(part) else TextPart(text=str(part)) for part in output]
+
+
+def _is_part(value: Any) -> bool:
+    if isinstance(value, dict):
+        return content_part_from_dict(value) is not None
+    return isinstance(value, (TextPart, ImagePart, FilePart))
+
+
 def with_note(output: Any, note: str) -> Any:
     """Tool output of text or content parts with ``note`` in front of it."""
     if isinstance(output, str):
@@ -114,19 +143,25 @@ def with_note(output: Any, note: str) -> Any:
     return output
 
 
+def noted(normalized: "NormalizedToolOutput", note: str) -> "NormalizedToolOutput":
+    """A finished output with ``note`` in front of it."""
+    output = with_note(normalized.output, note)
+    return replace(normalized, output=output, stats=output_stats(output))
+
+
 def normalize_tool_result(
     tool: Any,
     result: Any,
     *,
-    max_output: int,
     job_id: str | None = None,
     artifact_store: Any = None,
+    image_name: str = "",
 ) -> tuple["NormalizedToolOutput", dict[str, Any]]:
     """Normalize a finished ``ToolResult`` into output plus its metadata envelope.
 
     The tool's ``media_policy`` (overridable per result) and the private
     ``_image_artifact_subdir`` hint are consumed here; neither reaches the
-    stored metadata.
+    stored metadata. ``image_name`` names the files of its images.
     """
     result_metadata = dict(result.metadata) if isinstance(result.metadata, dict) else {}
     image_subdir = result_metadata.pop("_image_artifact_subdir", "tool_outputs")
@@ -134,76 +169,74 @@ def normalize_tool_result(
     result_metadata.pop(MEDIA_POLICY_KEY, None)
     normalized = normalize_tool_output(
         result.output,
-        max_output=max_output,
+        max_output=most_output(tool),
         job_id=job_id,
         tool_name=tool.tool_name,
         artifact_store=artifact_store,
         image_subdir=image_subdir,
+        image_name=image_name,
         saved_to=result_metadata.get("raw_output_path"),
         media_policy=media_policy,
     )
     metadata = merge_tool_metadata(result_metadata, normalized.metadata)
-    if tool.tool_name == "bash" and not normalized.metadata.get("truncated"):
+    if tool.tool_name in RECORDED_TOOLS and not normalized.metadata.get("truncated"):
         discard_raw_output_file(metadata)
     return normalized, metadata
 
 
+def most_output(tool: Any) -> int:
+    """How much output of ``tool`` its caller gets; 0 for all of it."""
+    return tool.output_limit if isinstance(tool, BaseTool) else DEFAULT_MAX_OUTPUT
+
+
 def truncate_text_utf8(
     text: str,
-    max_bytes: int,
+    max_output: int,
     *,
     tool_name: str = "",
     saved_to: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Truncate tool text at a valid UTF-8 boundary.
+    """``text`` cut to ``max_output``, and what is known about the cut.
 
-    The byte limit applies to retained source text; the explanatory truncation note
-    may make the final rendered value slightly larger.
+    Of a command mostly the end is kept: that is where errors stand. The whole text is
+    in the file ``saved_to``, or in a new one, which the note in the text names.
     """
-    raw = text.encode("utf-8")
-    original_bytes = len(raw)
-    if max_bytes <= 0 or original_bytes <= max_bytes:
-        return text, {"truncated": False, "original_text_bytes": original_bytes}
-
-    prefix = raw[:max_bytes].decode("utf-8", errors="ignore")
-    kept_bytes = len(prefix.encode("utf-8"))
-    omitted = max(0, original_bytes - kept_bytes)
-    note = _truncation_note(max_bytes, omitted, tool_name=tool_name, saved_to=saved_to)
+    size = len(text.encode("utf-8", "replace"))
+    if max_output <= 0 or output_size(text, max_output) <= max_output:
+        return text, {"truncated": False, "original_text_bytes": size}
+    saved_to = saved_to or keep_whole(text, tool_name)
+    last = max_output * 3 // 4 if tool_name in RECORDED_TOOLS else 0
+    first = beginning(text, max_output - last, max_output)
+    rest = ending(text[len(first) :], last, max_output) if last else ""
+    omitted = size - len((first + rest).encode("utf-8", "replace"))
+    note = _truncation_note(omitted, size, first.count("\n") + 1, saved_to)
     return (
-        prefix + note,
-        {
-            "truncated": True,
-            "original_text_bytes": original_bytes,
-            "max_output_bytes": max_bytes,
-            "omitted_text_bytes": omitted,
-        },
+        first + note + (f"\n...\n{rest}" if rest else ""),
+        _cut_facts(size, max_output, omitted, saved_to),
     )
 
 
-def _truncation_note(
-    max_bytes: int,
-    omitted: int,
-    *,
-    tool_name: str = "",
-    saved_to: str | None = None,
-) -> str:
-    """Build the truncation hint appropriate to the tool and its fallback path."""
+def _cut_facts(
+    size: int, max_output: int, omitted: int, saved_to: str
+) -> dict[str, Any]:
+    facts = {
+        "truncated": True,
+        "original_text_bytes": size,
+        "max_output_bytes": int(max_output),
+        "omitted_text_bytes": omitted,
+    }
+    return {**facts, "raw_output_path": saved_to} if saved_to else facts
+
+
+def _truncation_note(omitted: int, size: int, line: int, saved_to: str) -> str:
+    """How much is left out behind ``line``, and how to see it."""
+    how = "Ask for less at once to see the rest."
     if saved_to:
-        return (
-            f"\n... [tool output truncated to {max_bytes} bytes; "
-            f"{omitted} bytes omitted. Full output saved to {saved_to}; "
-            f"use read to view it]"
+        how = (
+            f"All of it is in {shown_file(saved_to)}: search it with grep, or read it "
+            f"from offset={line} on."
         )
-    if tool_name == "read":
-        return (
-            f"\n... [tool output truncated to {max_bytes} bytes; "
-            f"{omitted} bytes omitted. Re-run the tool with a smaller scope "
-            f"(e.g. offset/limit) to read the omitted sections]"
-        )
-    return (
-        f"\n... [tool output truncated to {max_bytes} bytes; "
-        f"{omitted} bytes omitted. Re-run the tool with a smaller scope]"
-    )
+    return f"\n... [output truncated: {omitted} of {size} bytes left out here. {how}]"
 
 
 def output_stats(
@@ -249,6 +282,7 @@ def normalize_tool_output(
     tool_name: str = "",
     artifact_store: Any = None,
     image_subdir: str = "tool_outputs",
+    image_name: str = "",
     preview_chars: int = TOOL_OUTPUT_PREVIEW_CHARS,
     saved_to: str | None = None,
     media_policy: MediaPolicy | None = None,
@@ -264,7 +298,7 @@ def normalize_tool_output(
     """
     policy = media_policy or MediaPolicy()
     metadata: dict[str, Any] = {}
-    normalized = normalize_content_parts(output)
+    normalized = normalize_content_parts(_with_text_items(output))
     if normalized is None:
         normalized = ""
 
@@ -291,7 +325,8 @@ def normalize_tool_output(
                 part,
                 artifact_store,
                 subdir=image_subdir,
-                stem_hint=_artifact_stem(tool_name, job_id, idx, part.source_name),
+                stem_hint=image_name
+                or _artifact_stem(tool_name, job_id, idx, part.source_name),
                 elide_without_store=not policy.inline_fallback,
             )
             if isinstance(replacement, ImagePart) and replacement.url != part.url:
@@ -361,7 +396,7 @@ def materialize_image_part(
             return TextPart(text=_data_url_placeholder(part, ext, len(b64)))
         return part
 
-    safe_stem = _safe_name(
+    safe_stem = safe_name(
         stem_hint or part.source_name or f"img_{int(time.time() * 1000)}"
     )
     safe_ext = re.sub(r"[^\w]", "", ext) or "png"
@@ -422,51 +457,35 @@ def _truncate_text_parts(
     tool_name: str = "",
     saved_to: str | None = None,
 ) -> tuple[list[ContentPart], dict[str, Any]]:
-    text_bytes = sum(
-        len(part.text.encode("utf-8")) for part in parts if isinstance(part, TextPart)
-    )
-    if max_output <= 0 or text_bytes <= max_output:
-        return parts, {"truncated": False, "original_text_bytes": text_bytes}
+    """The parts with their text cut to ``max_output`` together; media stay."""
+    text = "\n".join(part.text for part in parts if isinstance(part, TextPart))
+    size = len(text.encode("utf-8", "replace"))
+    if max_output <= 0 or output_size(text, max_output) <= max_output:
+        return parts, {"truncated": False, "original_text_bytes": size}
 
-    remaining = max_output
-    omitted = 0
+    left = max_output
+    kept: list[str] = []
     out: list[ContentPart] = []
-    note_added = False
     for part in parts:
         if not isinstance(part, TextPart):
             out.append(part)
             continue
-        raw = part.text.encode("utf-8")
-        if remaining <= 0:
-            omitted += len(raw)
+        if left <= 0:
             continue
-        if len(raw) <= remaining:
-            out.append(part)
-            remaining -= len(raw)
-            continue
-        prefix = raw[:remaining].decode("utf-8", errors="ignore")
-        kept = len(prefix.encode("utf-8"))
-        omitted += len(raw) - kept
-        out.append(TextPart(text=prefix))
-        remaining = 0
+        piece = beginning(part.text, left, max_output)
+        left -= output_size(piece, max_output)
+        if piece != part.text:
+            left = 0
+        if piece:
+            kept.append(piece)
+            out.append(part if piece == part.text else TextPart(text=piece))
 
-    if not note_added:
-        out.append(
-            TextPart(
-                text=_truncation_note(
-                    max_output, omitted, tool_name=tool_name, saved_to=saved_to
-                )
-            )
-        )
-    return (
-        out,
-        {
-            "truncated": True,
-            "original_text_bytes": text_bytes,
-            "max_output_bytes": max_output,
-            "omitted_text_bytes": omitted,
-        },
-    )
+    saved_to = saved_to or keep_whole(text, tool_name)
+    shown = "\n".join(kept)
+    omitted = size - len(shown.encode("utf-8", "replace"))
+    note = _truncation_note(omitted, size, shown.count("\n") + 1, saved_to)
+    out.append(TextPart(text=note))
+    return out, _cut_facts(size, max_output, omitted, saved_to)
 
 
 def _render_image_placeholder(part: ImagePart) -> str:
@@ -512,5 +531,6 @@ def _artifact_stem(
     return "_".join(pieces) or f"tool_image_{int(time.time() * 1000)}"
 
 
-def _safe_name(value: str) -> str:
+def safe_name(value: str) -> str:
+    """``value`` as the name of a file, without its suffix."""
     return re.sub(r"[^\w.-]", "_", value.strip()) or "artifact"

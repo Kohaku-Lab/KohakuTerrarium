@@ -1,64 +1,40 @@
 """One streamed assistant reply cut into Markdown and inline ``<ui>`` blocks.
 
 ``ReplyStream.feed`` takes the reply chunk by chunk. The text is split with
-``kt_ui.markup_lex.split_message`` (re-run only when a line completes, because a block can
+``kt_ui.markup.split_message`` (re-run only when a line completes, because a block can
 only start at a line start); each segment gets a view in the reply's cell, in order:
 
 - Markdown streams into a ``Markdown(streaming=True)`` node as before. A line that may still
   turn out to open a block (``<ui``, ``<callout``, …) is held back until that is decided, so
   nothing is ever drawn as text and then taken back.
 - A ``<ui>`` block is a ``block.BlockView``: validated and drawn through ``draw``. While
-  it streams it shows what has arrived plus "building UI…"; a block that fails shows the
-  reason, as other terminals do (the ``ui.declarative`` plugin tells the model on its next
-  call). Closed blocks with controls take input until they freeze (D26).
+  it streams it shows what has arrived plus "building UI…"; what could not be drawn the
+  ``ui.declarative`` plugin tells the model on its next call. Closed blocks with controls take input until they freeze (D26).
 """
 
-import re
 from typing import Any
 
 from kohakutui import App
 from kohakutui.ui import Markdown, Node, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.inline_state import block_hash
-from kohakuterrarium.builtins.kt_ui.markup_lex import IMPLICIT_COMPONENTS, split_message
+from kohakuterrarium.builtins.kt_ui.markup import may_open_block, split_message
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.utils.page_links import links_as_words
-
-# a line that opens a block, or may still grow into one
-_TAGS = ("ui", *IMPLICIT_COMPONENTS)
-_COMPLETE = re.compile(rf" {{0,3}}<(?:{'|'.join(_TAGS)})(?=[\s>/]|$)")
-_PARTIAL = re.compile(r" {0,3}<[a-z]*$")
-
-
-def _may_open_block(line: str) -> bool:
-    if _COMPLETE.match(line):
-        return True
-    partial = _PARTIAL.match(line)
-    if not partial:
-        return False
-    name = line.strip()[1:]
-    return any(tag.startswith(name) for tag in _TAGS)
 
 
 def _safe_prefix(text: str) -> str:
     """``text`` up to the first line that might still open a block (held until decided)."""
     lines = text.split("\n")
     for i, line in enumerate(lines):
-        if _may_open_block(line):
+        if may_open_block(line):
             return "".join(kept + "\n" for kept in lines[:i])
     return text
 
 
-def _spacer(cell: Node, after_other: bool) -> None:
-    # one blank line between a block and the text around it, as between paragraphs
-    if after_other:
-        cell.add(Text(""))
-
-
 class _MarkdownView:
-    def __init__(self, cell: Node, after_other: bool):
-        _spacer(cell, after_other)
-        self.node = cell.add(Markdown(streaming=True))
+    def __init__(self, node: Node):
+        self.node = node
         self.shown = ""
 
     def update(self, text: str, final: bool) -> None:
@@ -88,11 +64,13 @@ class ReplyStream:
         self.text = ""
         self.segments: list[dict[str, Any]] = []
         self.views: list[_MarkdownView | BlockView | None] = []
+        # what each view stands on in the cell, a blank line before it included
+        self.nodes: list[list[Node]] = []
 
     def feed(self, chunk: str) -> None:
         self.text += chunk
         if "\n" in chunk or not self.segments:
-            self.segments = split_message(self.text)
+            self.segments = split_message(self.text, final=False)
         else:  # the last segment grew within its last line
             last = self.segments[-1]
             last["text" if last["kind"] == "markdown" else "source"] += chunk
@@ -125,18 +103,26 @@ class ReplyStream:
     def _sync(self, final: bool) -> None:
         seen: dict[str, int] = {}
         with self.app.batch():
+            self._drop_from(len(self.segments))
             for i, segment in enumerate(self.segments):
                 done = final or i < len(self.segments) - 1
+                kind = _MarkdownView if segment["kind"] == "markdown" else BlockView
+                if i < len(self.views) and not isinstance(
+                    self.views[i], (kind, type(None))
+                ):
+                    self._drop_from(i)
                 if i == len(self.views):
                     self.views.append(None)
+                    self.nodes.append([])
                 view = self.views[i]
-                if segment["kind"] == "markdown":
+                if kind is _MarkdownView:
                     shown = segment["text"] if done else _safe_prefix(segment["text"])
                     if view is None and not shown.strip():
                         continue  # nothing visible yet (blank, or held back): no view
-                    if not isinstance(view, _MarkdownView):
+                    if view is None:
                         self._freeze_before(i)
-                        view = self.views[i] = _MarkdownView(self.cell, self._drawn())
+                        node = self._place(i, Markdown(streaming=True))
+                        view = self.views[i] = _MarkdownView(node)
                     view.update(segment["text"].lstrip("\n"), done)
                 else:
                     closed = segment["closed"] or done
@@ -144,12 +130,28 @@ class ReplyStream:
                     occurrence = seen.get(digest, 0)
                     if closed:
                         seen[digest] = occurrence + 1
-                    if not isinstance(view, BlockView):
+                    if view is None:
                         self._freeze_before(i)
-                        _spacer(self.cell, self._drawn())
-                        holder = self.cell.add(Stack())
+                        holder = self._place(i, Stack())
                         view = self.views[i] = BlockView(holder, self.ctx, self.turn)
                     view.update(segment["source"], closed, occurrence)
+
+    def _place(self, index: int, node: Any) -> Node:
+        """Adds what a view stands on, one blank line after what is already there."""
+        if any(view is not None for view in self.views):
+            self.nodes[index].append(self.cell.add(Text("")))
+        self.nodes[index].append(self.cell.add(node))
+        return self.nodes[index][-1]
+
+    def _drop_from(self, index: int) -> None:
+        """Takes away the views from ``index`` on: the reply is cut in another way than it
+        was before its last chunk."""
+        for view, nodes in zip(self.views[index:], self.nodes[index:]):
+            if isinstance(view, BlockView):
+                view.freeze()
+            for node in nodes:
+                node.remove()
+        del self.views[index:], self.nodes[index:]
 
     def _freeze_before(self, index: int) -> None:
         """Inline, what precedes a new part of the reply goes to scrollback: its blocks stop
@@ -159,6 +161,3 @@ class ReplyStream:
         for view in self.views[:index]:
             if isinstance(view, BlockView):
                 view.freeze()
-
-    def _drawn(self) -> bool:
-        return any(view is not None for view in self.views)

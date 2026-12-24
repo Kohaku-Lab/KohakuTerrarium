@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
-import { ExprError, evaluate, freeNames, interpolate, parse, toDisplay } from "./expr.js"
+import {
+  ExprError,
+  evaluate,
+  freeNames,
+  interpolate,
+  parse,
+  parseLoose,
+  toDisplay,
+} from "./expr.js"
 
 // The same file the Python evaluator runs; vitest runs from the frontend root.
 const DATA = JSON.parse(readFileSync("../../tests/fixtures/kt_ui_expressions.json", "utf-8"))
@@ -33,9 +41,16 @@ describe("kt.ui expression conformance (shared with Python)", () => {
   }
 })
 
+describe("kt.ui lists with a mistake in them (shared with Python)", () => {
+  it.each(DATA.loose.map((c) => [c.expr, c.value]))("%s", (source, value) => {
+    expect(evaluate(parseLoose(source))).toEqual(value)
+  })
+})
+
 describe("kt.ui expression limits and helpers", () => {
   it("refuses long and deeply nested expressions", () => {
-    expect(() => parse("1+".repeat(1100) + "1")).toThrow(/longer than/)
+    expect(() => parse("1+".repeat(33000) + "1")).toThrow(/longer than/)
+    expect(() => parse("1+".repeat(9000) + "1")).toThrow(/nests too deeply/)
     expect(() => parse("(".repeat(70) + "1" + ")".repeat(70))).toThrow(/nests too deeply/)
   })
 

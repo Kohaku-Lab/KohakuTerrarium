@@ -5,9 +5,11 @@ an agent tab in ``test_session_read.py``.
 """
 
 import asyncio
+import base64
 import dataclasses
 import json
 
+import pymupdf
 import pytest
 
 from kohakuterrarium.browser import profiles as profiles_module
@@ -22,9 +24,11 @@ from kohakuterrarium.browser.errors import (
     BrowserUnavailableError,
     DriverDisconnectedError,
     DriverError,
+    DriverTimeoutError,
     NavigationBlockedError,
     NavigationError,
     NoTabError,
+    NotFileInputError,
     PageClosedError,
 )
 from kohakuterrarium.browser.images import image_size
@@ -32,6 +36,7 @@ from kohakuterrarium.browser.protocol import NavResponse, ProbeFrames
 from kohakuterrarium.browser.proxy import FilteringProxy
 from kohakuterrarium.browser.session import lifecycle as lifecycle_module
 from kohakuterrarium.browser.session.types import PAGE_TEXT_MAX_CHARS
+from kohakuterrarium.browser.shown.pdf import FETCH_JS, PDF_TYPE, TYPE_JS
 from tests.helpers.browser_driver import (
     ScriptedBrowser,
     ScriptedDialog,
@@ -321,7 +326,7 @@ class TestTimeoutsAndCancellation:
         "hangs,call,says",
         [
             ("snapshot", lambda s: s.snapshot(), "taking the page snapshot"),
-            ("evaluate", lambda s: s.evaluate("loop()"), "did not finish within 0.3 s"),
+            ("evaluate", lambda s: s.evaluate("loop()"), "did not finish within 0.5 s"),
             ("goto", lambda s: s.navigate("http://a.test/"), "finish within 0.5 s"),
             ("bring_to_front", lambda s: s.tab_select("t1"), "showing the tab timed"),
         ],
@@ -712,22 +717,41 @@ class TestObservation:
         assert f"Hidden-text {note}" in outside(result.text)
         assert "text-field values are withheld" in outside(result.text)
 
-    async def test_a_page_over_the_cap_shows_only_its_controls(self, shown):
+    async def test_a_page_over_the_cap_shows_its_beginning_and_goes_on(self, shown):
         session, page = shown
-        long = long_page(PAGE_TEXT_MAX_CHARS // 60 + 20)
-        page.snapshot_text = long + '\n- button "Subscribe" [ref=e9]'
+        page.snapshot_text = long_page(PAGE_TEXT_MAX_CHARS // 60 + 20)
         result = await session.navigate("http://shop.test/")
-        assert "Paragraph 3 of" not in result.text
-        assert 'button "Subscribe" [ref=e9]' in result.text
-        left_out = f"Page text left out: the page has more than {PAGE_TEXT_MAX_CHARS} "
-        assert left_out in outside(result.text)
-        page.snapshot_text = long
-        result = await session.navigate("http://shop.test/")
-        assert "(no interactive elements)" in result.text and left_out in result.text
-        assert "may still be loading" not in result.text
+        assert "Paragraph 3 of" in result.text
+        assert len(result.text) < PAGE_TEXT_MAX_CHARS + 1000
+        start = int(result.text.split("start=")[1].split(" ")[0])
+        rest = await session.snapshot(start=start)
+        first = next(n for n in range(999) if f"Paragraph {n} of" not in result.text)
+        assert f"Paragraph {first} of" in rest.text
+        assert f"Paragraph {first - 1} of" not in rest.text
+        assert "none at 9999" in (await session.snapshot(start=9999)).text
+        controls = await session.snapshot(interactive=True)
+        assert "(no interactive elements)" in controls.text
         page.snapshot_text = long_page(PAGE_TEXT_MAX_CHARS // 80)
         result = await session.navigate("http://shop.test/")
-        assert "Paragraph 3 of" in result.text and left_out not in result.text
+        assert "Paragraph 3 of" in result.text and "start=" not in result.text
+
+    async def test_a_pdf_is_read_by_its_pages(self, shown):
+        session, page = shown
+        with pymupdf.open() as document:
+            for number in range(1, 13):
+                document.new_page().insert_text((50, 50), f"Chapter {number} is here")
+            encoded = base64.b64encode(document.tobytes()).decode()
+        page.eval_values = {TYPE_JS: PDF_TYPE, FETCH_JS: encoded}
+        page.load("http://a.test/x.pdf", "")
+        book = await session.navigate("http://a.test/x.pdf")
+        assert 'document "PDF, 12 pages"' in book.text
+        assert "Chapter 1 is here" in book.text and "Chapter 12 is" in book.text
+        assert "still be loading" not in book.text
+        page.load("http://a.test/x.pdf#page=7", "")
+        seventh = await session.navigate("http://a.test/x.pdf#page=7")
+        assert "Chapter 7 is" in seventh.text and "Chapter 1 is" not in seventh.text
+        found = await session.snapshot(query="Chapter 11")
+        assert "Page 11 of 12" in found.text and "Chapter 10" not in found.text
 
     @pytest.mark.parametrize("url", ["http://shop.test/", "about:blank"])
     async def test_an_empty_page_may_still_be_loading_but_not_a_blank_tab(
@@ -818,6 +842,25 @@ class TestAct:
         assert "Page changes" not in result.text
         page.handlers["click"] = lambda **_: page.load(page.url)
         assert "Reloaded: http://shop.test/cart" in (await session.act([CLICK])).text
+
+    async def test_what_a_script_loaded_is_told_by_the_next_act(self, shown):
+        session, page = shown
+        await session.evaluate("more()")
+        page.snapshot_text = PAGE + "\n- paragraph: Loaded by the script"
+        result = await session.act([{"kind": "press", "key": "Tab"}])
+        assert "+ - paragraph: Loaded by the script" in result.text
+
+    async def test_upload_drops_where_no_file_dialog_opens(self, shown, tmp_path):
+        session, page = shown
+        page.raises["set_input_files"] = NotFileInputError("e2 is not a file input")
+        page.raises["choose_files"] = DriverTimeoutError("timed out")
+        upload = [{"kind": "upload", "ref": "e2", "files": [0]}]
+        files = [str(tmp_path / "cv.pdf")]
+        assert "1 file dropped" in (await session.act(upload, files=files)).text
+        page.raises["drop_files"] = NotFileInputError("the page takes no files there")
+        refused = await session.act(upload, files=files)
+        assert refused.is_error
+        assert "opened no file dialog, and it takes no dropped files" in refused.text
 
     async def test_an_action_that_closes_its_own_tab(self, shown):
         session, page = shown
@@ -1121,9 +1164,9 @@ class TestTabs:
 
 
 REFUSED_URLS = [
-    ("file:///etc/passwd", "only http and https"),
+    ("ftp://shop.test/", "only http and https"),
     ("javascript:alert(1)", "only http and https"),
-    ("http://user:pw@shop.test/", "embedded credentials"),
+    ("file://server/share/a.html", "network shares"),
     ("http://127.0.0.1:8080/", "loopback"),
     ("http://10.0.0.5/", "private"),
     ("http://exa mple.com:99999/", "port"),
@@ -1317,7 +1360,7 @@ class TestScreenshotAndEvaluate:
         page.eval_value = float("nan")
         assert "not JSON-serialisable" in (await session.evaluate("NaN")).text
         page.eval_value = "x" * 20000
-        assert "more characters cut" in (await session.evaluate("big")).text
+        assert "more characters" in (await session.evaluate("big")).text
         page.raises["evaluate"] = DriverError("ReferenceError: nope is not defined")
         thrown = await session.evaluate("nope")
         assert thrown.is_error

@@ -32,6 +32,16 @@ def test_results_nobody_opens_wait_for_the_evening(tmp_path):
     assert results.add("z", now=at(13), settings=SETTINGS)["ring_at"] == at(13)
 
 
+def test_what_the_user_asked_for_waits_for_no_evening(tmp_path):
+    results = Results(tmp_path / "r.json")
+    for _ in range(3):
+        results.add("x", now=at(10), settings=SETTINGS)
+    asked = results.add("y", now=at(11), settings=SETTINGS, awaited=True)
+    assert asked["ring_at"] == at(11)
+    late = results.add("z", now=at(23), settings=SETTINGS, awaited=True)
+    assert late["ring_at"] == at(32), "the night stays quiet"
+
+
 def test_a_result_rings_from_its_time_until_it_is_opened(tmp_path):
     results = Results(tmp_path / "r.json")
     results.add("a", now=at(12), settings=SETTINGS)

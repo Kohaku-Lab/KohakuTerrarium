@@ -16,6 +16,7 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.machines import TEAM_KEY, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Reach
@@ -167,7 +168,9 @@ class Targets:
         if not link.reaches_others(as_engine(self._service)):
             return False
         keys = ("on_node", TEAM_KEY)
-        meta = await asyncio.to_thread(read_session_meta, path, keys=keys)
+        meta = await once_open(
+            lambda: asyncio.to_thread(read_session_meta, path, keys=keys)
+        )
         return is_of_worker(meta) or bool(meta.get(TEAM_KEY))
 
 

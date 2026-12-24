@@ -86,7 +86,7 @@ SECTIONS = {
         (
             ("read",),
             {"tool_doc_mode": "full"},
-            [INVENTORY, DOCS, UNTRUSTED, EXECUTION],
+            [DOCS, UNTRUSTED, EXECUTION],
         ),
         (("read", _tool("grep", doc_mode="full")), {}, [DOCS, UNTRUSTED, EXECUTION]),
         (("read",), {"tool_format": "bracket", "include_hints": False}, [INVENTORY]),
@@ -170,18 +170,18 @@ RESULTS = "Tool results are delivered after your response ends"
 DISPATCH = "Sub-agents run in the background"
 ALONE = "Tools that accept `run_in_background` start in the background"
 BOTH = "Tools that accept `run_in_background` start the same way"
-NOTHING_BACK = "Starting background work returns no result"
+REPORTS_ONCE = "Background work reports once"
 DAEMON = "server, watcher, or daemon"
 ISOLATED = "context-isolated"
-PARTS = {RESULTS, DISPATCH, ALONE, BOTH, NOTHING_BACK, DAEMON, ISOLATED}
+PARTS = {RESULTS, DISPATCH, ALONE, BOTH, REPORTS_ONCE, DAEMON, ISOLATED}
 
 
 @pytest.mark.parametrize(
     "tools, subagents, options, told",
     [
         (["read"], [], {}, {RESULTS}),
-        (["read"], ["explore"], {}, {RESULTS, DISPATCH, NOTHING_BACK, ISOLATED}),
-        (["read", BASH], [], {}, {RESULTS, ALONE, NOTHING_BACK, DAEMON}),
+        (["read"], ["explore"], {}, {RESULTS, DISPATCH, REPORTS_ONCE, ISOLATED}),
+        (["read", BASH], [], {}, {RESULTS, ALONE, REPORTS_ONCE, DAEMON}),
         ([BASH], ["explore"], {}, PARTS - {ALONE}),
         ([BASH], ["explore"], {"background_jobs": False}, {RESULTS, ISOLATED}),
         # hidden from the model, or run by the provider: nothing starts here
@@ -274,7 +274,7 @@ def test_the_working_folder_is_told_where_a_tool_works_in_it():
     assert line not in build(visibility=hidden)
 
 
-SPAWN, OWN = "Spawn a creature when", "are your team"
+SPAWN, OWN = "Use a sub-agent for one-shot work", "are your team"
 UP_TO, EACH_CHILD = "Up to 8 creatures", "may have up to 4"
 CHILDLESS, ASK = "children cannot spawn", "`maker` created you"
 ALL, NOT_YOURS = "every creature and channel of the group", "not yours to change"

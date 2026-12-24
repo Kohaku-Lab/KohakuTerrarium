@@ -353,6 +353,16 @@ def creature_limits(app: Any, user_id: int | None) -> Limits:
     return Limits(folders)
 
 
+def caller_limits(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> Limits | None:
+    """Dependency: the limits for code that runs for the caller, ``None`` without any."""
+    if user is None or not get_host_paths(conn_info, user).limited:
+        return None
+    return creature_limits(conn_info.app, user.id)
+
+
 def checked_paths(scope: Scope) -> HostPaths | None:
     """The :class:`HostPaths` the middleware found for a request, if it looked."""
     return scope.get(_SCOPE_KEY)
@@ -406,15 +416,16 @@ class HostPathMiddleware:
             or not scope.get("path", "").startswith(("/api/", "/ws/"))
             # Checked with the rights of the account behind the invitation or key.
             or scope["path"] in LINK_PATHS
-            or not get_auth_config(HTTPConnection(scope)).multi_user_enabled
         ):
             await self._app(scope, receive, send)
             return
         conn = HTTPConnection(scope)
-        paths = await run_in_threadpool(self._paths_of, conn)
-        user = scope[USER_SCOPE_KEY]
-        if scope["type"] == "websocket" and user is not None:
-            with open_sockets(conn.app).of(user.id) as socket:
+        paths, user = HostPaths(everything=True), None
+        if get_auth_config(conn).multi_user_enabled:
+            paths = await run_in_threadpool(self._paths_of, conn)
+            user = scope[USER_SCOPE_KEY]
+        if scope["type"] == "websocket":
+            with open_sockets(conn.app).of(user.id if user else None) as socket:
                 await self._checked(conn, paths, *socket.wrap(receive, send))
             return
         await self._checked(conn, paths, receive, send)
@@ -510,6 +521,7 @@ def _checked_frames(paths: HostPaths, receive: Receive, send: Send) -> Receive:
 
 __all__ = [
     "PROSE_KEYS",
+    "caller_limits",
     "HostPathMiddleware",
     "HostPaths",
     "get_host_paths",

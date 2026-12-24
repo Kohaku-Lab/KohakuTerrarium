@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate, interpolate
+from kohakuterrarium.builtins.kt_ui.expr import (
+    ExprError,
+    evaluate,
+    interpolate,
+    parse_loose,
+)
 
 FIXTURE = Path(__file__).parents[3] / "fixtures" / "kt_ui_expressions.json"
 DATA = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -29,6 +34,11 @@ def test_case(case):
         assert info.value.code == case["error"]
     else:
         assert run() == case["value"]
+
+
+@pytest.mark.parametrize("case", DATA["loose"], ids=[c["expr"] for c in DATA["loose"]])
+def test_a_list_with_a_mistake_in_it(case):
+    assert evaluate(parse_loose(case["expr"])) == case["value"]
 
 
 def test_every_error_code_is_covered():

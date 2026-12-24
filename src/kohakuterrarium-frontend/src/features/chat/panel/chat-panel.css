@@ -60,6 +60,17 @@
   transition: border-color 0.15s ease;
 }
 
+/* The words start where the drawing of the first button starts, which is 0.6rem wide in a
+ * button of --kc-hit. The filled button is as far from the side as from the bottom. */
+:deep(.kt-chat-composer__shell.is-stacked) {
+  --kc-hit: 1.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.375rem;
+}
+
+:deep(.kt-chat-composer__shell.is-stacked textarea) {
+  padding: 0 0.5rem 0 calc((var(--kc-hit) - 0.6rem) / 2);
+}
+
 :deep(.kt-chat-composer__shell:focus-within) {
   border-color: var(--kc-focus);
 }
@@ -144,8 +155,13 @@
 
 @media (pointer: coarse) {
   :deep(.kt-chat-composer__shell > button) {
-    min-width: 2.5rem;
-    min-height: 2.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  :deep(.kt-chat-composer__shell.is-stacked) {
+    --kc-hit: 2.75rem;
+    padding: 0.5rem 0.25rem 0.25rem 0;
   }
 
   :deep(.kt-chat-composer__shell > .kt-chat-composer__primary) {

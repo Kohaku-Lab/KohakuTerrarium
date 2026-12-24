@@ -19,7 +19,6 @@ import {
   ensurePackageLoaded,
   reloadUiExtensions,
   setLoaderDeps,
-  setUiExtensionEnabled,
   unloadUiExtensions,
 } from "@/ext/host/loader"
 import { refreshAssetTokens } from "@/ext/host/loader"
@@ -41,7 +40,7 @@ import {
   petSelectionKey,
 } from "@/ext/overlay/overlays"
 import { resetStartupChecks } from "@/ext/overlay/overlayStartup"
-import { _resetUIPrefsForTests, ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
+import { _resetUIPrefsForTests, ensureUIPrefsLoaded, keepPrefsOn } from "@/platform/prefs/uiPrefs"
 
 const Comp = { template: "<div>x</div>" }
 
@@ -77,6 +76,7 @@ describe("ui extension loader", () => {
     unloadUiExtensions()
     vi.clearAllMocks()
     _resetUIPrefsForTests()
+    keepPrefsOn(settingsAPI)
     resetStartupChecks()
     imported = []
     api.post.mockResolvedValue({ data: { token: "TOK", expires_at: Date.now() / 1000 + 3600 } })
@@ -314,14 +314,6 @@ describe("ui extension loader", () => {
     expect(assetUrlFor("p q", "a b/c.js", "T")).toBe(
       "https://remote.example/api/ext/p%20q/ui/T/a%20b/c.js",
     )
-  })
-
-  it("toggles a package through the admin route and reloads", async () => {
-    listing([pkg("alpha")])
-    api.put.mockResolvedValue({ data: {} })
-    await setUiExtensionEnabled("alpha", false)
-    expect(api.put).toHaveBeenCalledWith("/extensions/ui/alpha", { enabled: false })
-    expect(api.get).toHaveBeenCalled()
   })
 
   it("asks for a token per package and refreshes it before expiry", async () => {

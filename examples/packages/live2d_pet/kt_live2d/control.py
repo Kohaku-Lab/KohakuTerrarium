@@ -7,7 +7,7 @@ import math
 import time
 import uuid
 
-from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 
 from .actions import ACTION_SETS, validate_action_set
 
@@ -24,6 +24,7 @@ class Live2DControl(BaseTool):
     """Dispatch finite gestures while an attached UI grants a live lease."""
 
     request_replay = "forbid"
+    execution_mode = ExecutionMode.DIRECT
 
     def __init__(self, config=None, purpose="expression"):
         super().__init__(config)

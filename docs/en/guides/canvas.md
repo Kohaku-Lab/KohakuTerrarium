@@ -10,7 +10,7 @@ tags:
 # Canvas
 
 The canvas is the space beside the chat for what your creatures make. One thing a creature made is
-called a **pearl**: a page that runs, a document, a piece of code or an image. Every change to it is a
+called a **pearl**: a page that runs, a document, a piece of code, an image or a video. Every change to it is a
 version, and you can go back to any of them.
 
 ## Where to set it
@@ -39,7 +39,8 @@ KT server, or `kt serve` and then the page **Pearls**.
 | Page | HTML that runs: a calculator, a chart you can change, a small game. |
 | Document | Text with headings, lists and tables. |
 | Code | Code with line numbers and colours. |
-| Image | A picture the creature took from a file or generated. |
+| Image | A picture the creature generated, drew as SVG or took from a file. Ask for a change ("the same in green", "with our logo") and it is the next version, so you can compare the two. Pictures that belong together, such as a set of icons, are one pearl each. |
+| Video | A video the creature generated. |
 
 Files of your project are not pearls. The creature writes those into the folder, and the change shows
 in the chat.
@@ -75,11 +76,16 @@ The line at the top of the canvas holds:
 | **Open by itself** | [Shows the pearl on a tab of its own](#open-one-by-itself). |
 | **More** → **Delete** | [Deletes the pearl](#delete-one) with all its versions. |
 
-A page cannot reach the internet on its own, your files or the rest of KT. A creature whose page asks for a
-file is told so when it makes the page. A page loads scripts, styles and
-fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
-creature as a message, only after you click in the page. The chat then has a line with the name of the page
-and of the message; click it to see what was sent.
+A page cannot reach the rest of KT, and it asks the internet for data only where you allow it. Of your files it shows only pictures from the
+creature's working folder that it names itself, read while the session runs; a download takes them along.
+When a page asks for something that will not load, the creature is told so as it makes the page. Links open
+in your browser. What a page stores, such as a high score or a list, is kept with it. A page loads
+scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). When it wants something
+from another host, such as the tiles of a map or the weather of now, a line above it names the host: **Allow here** lets
+this pearl load from it and send to it, **Always allow** every page; the hosts of all pages can be removed under Settings → Security check. A page can offer
+files to download. What you do in
+it can reach the creature as a message, only after you click in the page. The chat then has a line with the
+name of the page and of the message; click it to see what was sent.
 
 When a page does not work, a line above it says so; click it for the errors. You need not copy them: the
 creature reads them with your next message.
@@ -128,14 +134,17 @@ canvas**: it is shown there, but is not a pearl and has no versions. **Remove fr
 ## Where pearls are kept
 
 Pearls are kept in the [session](sessions.md), each creature's with that creature. Other creatures of the
-session can read them; only the creature that made one, and you, change it. A fork has its own copies, and
+session can read them. You can change every one, a creature its own and those of the creatures it spawned, and a
+privileged creature those of the whole team; the maker then reads what was changed. A fork has its own copies, and
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
 
-The page **Pearls** lists the pearls of every session, running or not and on every machine, and finds
+The page **Pearls** shows the pearls of every session, running or not and on every machine, each as a small
+picture of what it looks like now: pages with their data and what is kept in them, documents, code and pictures. Pictures
+from the working folder are there while the session runs. The page finds
 them by name, project, creature, what the session is about, or the words of a page, document or code
-(the first 200,000 characters of each); then the card shows the line with your words. A click on the
+(the first 200,000 characters of each); then the card shows the line with your words. What has the words in its title comes first. A click on the
 name of a project keeps to that project. The same unchanged pearl in several sessions, as after a fork,
-is one card. A click opens the pearl by itself; **Open in its session** opens the newest of these
+is one card. A click opens the pearl by itself; **Open in its session** (on a phone behind **⋯**) opens the newest of these
 sessions with the pearl on the canvas. Back on the page you are where you left it. The search of KT
 (Ctrl+K) finds pearls by title, and the list on the canvas has a search of its own from eleven pearls on.
 

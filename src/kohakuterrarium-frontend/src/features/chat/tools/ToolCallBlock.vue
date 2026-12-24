@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${name}`" class="flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${name}`" class="kt-tap flex items-center gap-2 kt-text-caption px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono truncate min-w-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[sub] ${name}` : name }}
@@ -18,7 +18,7 @@
       <span v-if="tc.notStarted" class="kt-text-caption text-warm-500 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="away" class="kt-text-micro text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="kt-text-micro text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
-      <button v-if="showScreen" type="button" class="i-carbon-screen kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="openScreen()" @keydown.stop />
+      <button v-if="showScreen" type="button" class="i-carbon-screen kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="showIt" @keydown.stop />
       <button v-if="canPromote" type="button" class="i-carbon-send-to-back kt-text-body shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" data-testid="tool-promote" @click.stop="chat.promoteTask(tc.jobId || tc.id)" @keydown.stop />
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform kt-text-micro shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
@@ -30,7 +30,7 @@
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
     <div v-if="tc.kind !== 'subagent' && pinnedMediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-pinned">
       <template v-for="(part, i) in pinnedMediaParts" :key="i">
-        <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+        <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url.url)" />
         <VideoFilePreview v-else :file="part.file" />
       </template>
     </div>
@@ -49,7 +49,7 @@
               <div class="flex flex-col gap-2">
                 <template v-for="(part, i) in tc.resultParts" :key="i">
                   <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :origin="markdownOrigin" />
-                  <MediaImage v-else-if="part.type === 'image_url'" :src="part.image_url?.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url?.url)" />
+                  <MediaImage v-else-if="part.type === 'image_url'" :src="part.image_url?.url" image-class="tool-inline-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url?.url)" />
                   <VideoFilePreview v-else-if="part.type === 'file' && part.file?.mime?.startsWith('video/')" :file="part.file" />
                 </template>
               </div>
@@ -79,13 +79,14 @@
           <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :away="awayAt" :depth="depth" :live="conversationLive" />
         </div>
       </template>
+      <RefusedRow v-else-if="refusedCall" :message="refusedCall" :tool="tc.name" class="bg-sapphire/4 dark:bg-sapphire/6 text-warm-600 dark:text-warm-300" />
       <!-- A UI extension owning this tool renders its body. -->
       <component :is="toolRenderer.component" v-else-if="toolRenderer" :call="tc" />
       <template v-else>
         <!-- Collapsible media: shown only while the block is expanded. -->
         <div v-if="collapsibleMediaParts.length" class="flex flex-col gap-2 p-2 border-b border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-collapsible">
           <template v-for="(part, i) in collapsibleMediaParts" :key="i">
-            <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+            <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url.url)" />
             <VideoFilePreview v-else :file="part.file" />
           </template>
         </div>
@@ -131,21 +132,22 @@ import { safeArtifactUrl } from "@/features/chat/markdown/mediaRefs.js"
 import { useMediaParts } from "@/features/chat/markdown/mediaResolver.js"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useI18n } from "@/platform/i18n/i18n"
-import { holdsTurn } from "@/features/shell/waiting/model"
-import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
+import { holdsTurn } from "@/features/questions/open"
+import { SubagentConversationPanel } from "@/features/chat/subagent/lazyPanel"
 import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
 import { plainEnd } from "./callEnd.js"
-import { saidInResult } from "@/features/chat/message/row/refusal.js"
+import RefusedRow from "@/features/chat/message/row/RefusedRow.vue"
+import { refusalInResult, refusalTitle, saidInResult } from "@/features/chat/message/row/refusal.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
-import { useScreenLink, worksAtScreen } from "./screenLink.js"
+import { placeOf, useScreenLink, worksAtScreen } from "./screen/screenLink.js"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -163,8 +165,9 @@ const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinT
 const { t } = useI18n()
 const decision = useDecision(() => props.tc.jobId, t)
 const openFile = useFileLinks()
-const openScreen = useScreenLink()
-const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc))
+const screenLink = useScreenLink()
+const showScreen = computed(() => worksAtScreen(props.tc) && Boolean(screenLink?.pathOf(placeOf(props.tc))))
+const showIt = () => screenLink.open(placeOf(props.tc))
 const shownMedia = useMediaParts()
 const pearlHost = usePearlHost()
 const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearlHost) }))
@@ -198,7 +201,7 @@ function toggleChild(index) {
 }
 
 // ── Follow-mode auto-scroll for the two internal scroll containers. ──
-// Logic mirrors ChatPanel's outer scroller: we auto-stick to the bottom
+// Logic mirrors the transcript's own scroller: we auto-stick to the bottom
 // while the user hasn't manually scrolled up. Once they do, we stop
 // following until they scroll back within ~32 px of the bottom.
 const NEAR_BOTTOM_PX = 32
@@ -274,7 +277,7 @@ watch(
 )
 
 // The call stands still until the user answers what it asks.
-const asks = computed(() => (chat.messagesByTab?.[unref(messageTab) || chat.activeTab] || []).some((message) => holdsTurn(message) && (message.payload?.tool || "ask_user") === name.value))
+const asks = computed(() => (chat.messagesByTab?.[unref(messageTab) || chat.activeTab] || []).some((message) => holdsTurn(message) && (message.payload?.tool || "ask") === name.value))
 
 // Offer the background to running direct tasks after 1 second. We
 // re-read elapsed.value so this computed is invalidated whenever the
@@ -295,9 +298,13 @@ const ended = computed(() => {
 
 const refusedChild = computed(() => (props.tc.kind === "subagent" && props.tc.status === "error" ? saidInResult(t, props.tc.result) : ""))
 
+/** A tool call that a service or a server refused: `{refusal, rest}`. */
+const refusedCall = computed(() => (props.tc.kind !== "subagent" && props.tc.status === "error" ? refusalInResult(props.tc.result) : null))
+
 /** Why the call failed, in its first line; the opened row says it whole. */
 const failure = computed(() => {
   if (refusedChild.value || props.tc.status !== "error" || ended.value || props.expanded || typeof props.tc.result !== "string") return ""
+  if (refusedCall.value) return refusalTitle(t, refusedCall.value.refusal)
   return props.tc.result
     .trim()
     .replace(/^ERROR: /, "")
@@ -317,6 +324,7 @@ const statusIcon = computed(() => {
 <style scoped>
 .tool-inline-image {
   display: block;
+  align-self: flex-start;
   max-width: min(65%, 42vw);
   max-height: 35vh;
   width: auto;

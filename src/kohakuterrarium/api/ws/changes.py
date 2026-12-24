@@ -5,8 +5,8 @@ the functions below the HTTP routes, for the same user, and sends the kinds
 whose answer differs. It carries no content: the page asks the normal route.
 Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
 The lists of running sessions are also read when a session of the user began, ended or
-changed members, and the open conversations when an engine tells of a turn:
-that it began, asks the user, goes on or ended.
+changed members; one session and the open conversations also when an engine tells of
+a turn: that it began, asks the user, goes on or ended.
 
 Wire format:
 
@@ -186,7 +186,7 @@ KINDS: dict[str, Kind] = {
     "runtime_graph": Kind(_runtime_graph, news=True),
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
-    "session": Kind(_session, of_session=True, news=True),
+    "session": Kind(_session, of_session=True, news=True, turns=True),
     # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.
     "pearl": Kind(_pearl, of_session=True, news=True, turns=True),
     "drives": Kind(_drives, beats=2, of_session=True),

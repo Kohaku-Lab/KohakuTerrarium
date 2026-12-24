@@ -18,28 +18,16 @@
     "reason": "entry-point dispatch: cli loaded only after the briefcase branch is ruled out"
   },
   {
-    "file": "src/kohakuterrarium/bootstrap/llm.py",
+    "file": "src/kohakuterrarium/llm/create.py",
     "function": "_create_from_profile",
     "target": "kohakuterrarium.llm.litellm_provider",
     "reason": "LiteLLM is an optional extra (`kohakuterrarium[litellm]`); LiteLLMProvider imported lazily on the litellm backend branch so a minimal install without that extra keeps `kt --help` and core imports working"
   },
   {
-    "file": "src/kohakuterrarium/bootstrap/llm.py",
+    "file": "src/kohakuterrarium/llm/create.py",
     "function": "_create_from_profile",
     "target": "kohakuterrarium.testing.fake_llm_provider",
     "reason": "test-only fake_test backend; FakeLLMProvider imported lazily so production runtime never loads the testing package"
-  },
-  {
-    "file": "src/kohakuterrarium/builtins/tools/web/fetch.py",
-    "function": "_fetch_crawl4ai",
-    "target": "trafilatura",
-    "reason": "trafilatura is invoked only when the crawl4ai backend produced HTML to parse"
-  },
-  {
-    "file": "src/kohakuterrarium/builtins/tools/web/fetch.py",
-    "function": "_fetch_trafilatura",
-    "target": "trafilatura",
-    "reason": "trafilatura backend imported only when the user picked it"
   },
   {
     "file": "src/kohakuterrarium/builtins/tui/app.py",
@@ -252,25 +240,25 @@
     "reason": "Skill implementation is loaded only when an Agent registers the skill tool."
   },
   {
-    "file": "src/kohakuterrarium/bootstrap/llm.py",
+    "file": "src/kohakuterrarium/llm/create.py",
     "function": "_create_from_profile",
     "target": "kohakuterrarium.llm.codex.provider",
     "reason": "Provider implementation is loaded only for a selected Codex profile."
   },
   {
-    "file": "src/kohakuterrarium/bootstrap/llm.py",
+    "file": "src/kohakuterrarium/llm/create.py",
     "function": "_create_from_profile",
     "target": "kohakuterrarium.llm.grok.provider",
     "reason": "Provider implementation is loaded only for a selected Grok profile."
   },
   {
-    "file": "src/kohakuterrarium/bootstrap/llm.py",
+    "file": "src/kohakuterrarium/llm/create.py",
     "function": "_create_from_profile",
     "target": "kohakuterrarium.llm.anthropic.provider",
     "reason": "Provider implementation is loaded only for a selected Anthropic profile."
   },
   {
-    "file": "src/kohakuterrarium/bootstrap/llm.py",
+    "file": "src/kohakuterrarium/llm/create.py",
     "function": "_create_from_profile",
     "target": "kohakuterrarium.llm.openai.provider",
     "reason": "Provider implementation is loaded only for an OpenAI-compatible profile."
@@ -294,28 +282,10 @@
     "reason": "Provider implementation is loaded only for inline OpenAI-compatible auth."
   },
   {
-    "file": "src/kohakuterrarium/core/controller/controller.py",
-    "function": "_resolve_file_part",
-    "target": "kohakuterrarium.builtins.tools.files.read",
-    "reason": "Read tool implementation is loaded only for inline file-part fallback."
-  },
-  {
-    "file": "src/kohakuterrarium/serving/desktop/server.py",
-    "function": "create_app",
-    "target": "kohakuterrarium.api.app",
-    "reason": "Desktop child defers the complete API route graph until server startup."
-  },
-  {
     "file": "src/kohakuterrarium/serving/web.py",
     "function": "create_app",
     "target": "kohakuterrarium.api.app",
     "reason": "Web module import remains lightweight until the server constructs its app."
-  },
-  {
-    "file": "src/kohakuterrarium/builtins/tools/web/fetch.py",
-    "function": "_fetch_crawl4ai",
-    "target": "crawl4ai",
-    "reason": "Optional extractor is loaded only when the web_fetch tool executes the Crawl4AI backend."
   },
   {
     "file": "src/kohakuterrarium/cli/run.py",
@@ -334,12 +304,6 @@
     "function": "_run",
     "target": "kohakuterrarium.studio.identity.drive_settings",
     "reason": "Drive settings are loaded only when constructing the runtime engine."
-  },
-  {
-    "file": "src/kohakuterrarium/cli/run.py",
-    "function": "_run",
-    "target": "kohakuterrarium.terrarium.config",
-    "reason": "Recipe parsing is loaded only when terminal runtime startup begins."
   },
   {
     "file": "src/kohakuterrarium/cli/run.py",
@@ -376,12 +340,6 @@
     "function": "_dispatch_linux",
     "target": "gi.repository",
     "reason": "PyGObject/GLib is supplied by the GTK pywebview backend and must remain lazy so non-GTK and non-Linux installs can import desktop support."
-  },
-  {
-    "file": "src/kohakuterrarium/modules/subagent/runtime_builders.py",
-    "function": "build_plugin_manager",
-    "target": "kohakuterrarium.bootstrap.plugins",
-    "reason": "cycle break: bootstrap.plugins imports the builtin catalog, whose sub-agent configs import modules.subagent, which imports this module. Importing init_plugins at module top makes `import kohakuterrarium.bootstrap.plugins` fail outright as the first import of a process. Latent before 3.0 and reachable only through certain entry points; deferring to call time is the smallest fix that does not move plugin bootstrapping out of bootstrap/."
   },
   {
     "file": "src/kohakuterrarium/serving/desktop/chrome.py",

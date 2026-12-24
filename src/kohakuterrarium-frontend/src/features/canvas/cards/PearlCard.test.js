@@ -27,6 +27,15 @@ const versions = [
     made_by: "user",
     change: { kind: "edited" },
   },
+  {
+    version_id: "v4",
+    ids: ["v4"],
+    number: 4,
+    title: "Plan B",
+    made_by: "creature",
+    by: "boss",
+    change: { kind: "edited" },
+  },
 ]
 const artifact = { ...versions[1], artifact: "pearls/w1/v2.png" }
 const pearl = { pearl_id: "w1", versions, latest: versions[1] }
@@ -58,8 +67,8 @@ describe("PearlCard", () => {
   it("says what changed and which version it is, and opens that version", async () => {
     const { wrapper, open } = card({ versionId: "e_1" })
     expect(wrapper.text()).toContain("Plan")
-    expect(wrapper.text()).toContain("First version · Version 1")
-    expect(wrapper.find(".pearl-card-old").exists()).toBe(true)
+    expect(wrapper.text()).toContain("First version")
+    expect(wrapper.find(".chat-card-old").exists()).toBe(true)
     await wrapper.find("[data-test='pearl-card']").trigger("click")
     expect(open).toHaveBeenCalledWith("lead", "w1", "v1")
   })
@@ -67,8 +76,9 @@ describe("PearlCard", () => {
   it("stands for the latest version without an id, and speaks before the list arrives", () => {
     const latest = card({}).wrapper
     expect(latest.text()).toContain("3 changes · Version 2")
-    expect(latest.find(".pearl-card-old").exists()).toBe(false)
+    expect(latest.find(".chat-card-old").exists()).toBe(false)
     expect(card({ versionId: "v3" }).wrapper.text()).toContain("Changed · you · Version 3")
+    expect(card({ versionId: "v4" }).wrapper.text()).toContain("Changed · boss · Version 4")
     const early = card({ pearlId: "w7", versionId: "v9", title: "New", change: { kind: "data" } })
     expect(early.wrapper.text()).toContain("New data")
     expect(early.wrapper.text()).not.toContain("Version")
@@ -78,7 +88,7 @@ describe("PearlCard", () => {
     const gone = { pearlId: "gone", versionId: "v7", title: "Map", kind: "image" }
     const { wrapper, open } = card(gone)
     expect(wrapper.text()).toBe("MapDeleted")
-    expect(wrapper.find(".pearl-card-picture").exists()).toBe(false)
+    expect(wrapper.find(".chat-card-picture").exists()).toBe(false)
     await wrapper.find("[data-test='pearl-card']").trigger("click")
     expect(open).not.toHaveBeenCalled()
     expect(card({ ...gone, pearlId: "new" }).wrapper.text()).not.toContain("Deleted")

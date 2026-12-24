@@ -9,13 +9,13 @@ import re
 from typing import Any
 
 from kohakuterrarium.studio.persistence.session_index.exchange import (
-    is_user_prompt,
-    prompt_text,
+    first_prompt,
     recent_exchanges,
 )
 
 HEURISTIC_LIMIT = 80
 SUMMARY_LIMIT = 140
+_PROMPT_LIMIT = 2000
 # The cap covers the model's reasoning as well as the line it writes.
 LLM_MAX_TOKENS = 2048
 LLM_MARKER = "Write the one-line summary of this session."
@@ -40,17 +40,9 @@ def one_line(text: str, limit: int = SUMMARY_LIMIT) -> str:
     return cut.rstrip(" ,;:") + "…"
 
 
-def first_prompt(messages: list | None) -> str:
-    for message in messages or []:
-        if is_user_prompt(message):
-            text = prompt_text(message.get("content"), 2000)
-            if text:
-                return text
-    return ""
-
-
-def heuristic_text(messages: list | None) -> str:
-    return one_line(first_prompt(messages), HEURISTIC_LIMIT)
+def heuristic_text(messages: list | None, first: str = "") -> str:
+    """``first`` is what was said first, where the messages have it no more."""
+    return one_line(first or first_prompt(messages, _PROMPT_LIMIT), HEURISTIC_LIMIT)
 
 
 def compaction_text(summary: str) -> str:
@@ -64,14 +56,18 @@ def compaction_text(summary: str) -> str:
     return one_line(_SENTENCE_END.split(text, 1)[0])
 
 
-def llm_request(messages: list | None, compaction: str = "") -> list[dict]:
+def llm_request(
+    messages: list | None, compaction: str = "", first: str = ""
+) -> list[dict]:
     """The chat request ``llm_text`` sends: opening prompt, latest exchanges, compaction."""
-    parts = [f"Opening request:\n{one_line(first_prompt(messages), 600)}"]
+    opening = first or first_prompt(messages, _PROMPT_LIMIT)
+    parts = [f"Opening request:\n{one_line(opening, 600)}"]
     if compaction:
         parts.append(f"Summary of earlier context:\n{one_line(compaction, 1200)}")
     for item in recent_exchanges(messages, 3, 600):
+        who = "User" if "by" not in item else item["by"] or "Event"
         parts.append(
-            f"User: {item['user']}\nAssistant: {item['reply'] or '(no reply)'}"
+            f"{who}: {item['user']}\nAssistant: {item['reply'] or '(no reply)'}"
         )
     parts.append(LLM_MARKER)
     return [
@@ -80,13 +76,17 @@ def llm_request(messages: list | None, compaction: str = "") -> list[dict]:
     ]
 
 
-async def llm_text(llm: Any, messages: list | None, compaction: str = "") -> str:
+async def llm_text(
+    llm: Any, messages: list | None, compaction: str = "", first: str = ""
+) -> str:
     """One line from ``llm`` (anything with the provider ``chat`` stream)."""
-    if not first_prompt(messages):
+    if not (first or first_prompt(messages)):
         return ""
     out = ""
     async for chunk in llm.chat(
-        llm_request(messages, compaction), stream=True, max_tokens=LLM_MAX_TOKENS
+        llm_request(messages, compaction, first),
+        stream=True,
+        max_tokens=LLM_MAX_TOKENS,
     ):
         out += chunk
     lines = [line for line in out.strip().splitlines() if line.strip()]

@@ -1,7 +1,6 @@
 """``external/host/policy.py``: plugin verdicts for built-ins and user approvals."""
 
 import asyncio
-from collections import deque
 
 import pytest
 
@@ -92,9 +91,7 @@ async def test_the_time_limit_of_a_turn_stands_still_while_the_user_is_asked():
     """The harness asks from a task of its own, outside the turn's."""
     creature, _ = build(turns=[[("wait",), ("text", "done")]])
     async with creature:
-        creature.output_router.add_secondary(
-            StreamOutput("web", asyncio.Queue(), deque())
-        )
+        creature.output_router.add_secondary(StreamOutput("web", asyncio.Queue()))
         turn = asyncio.create_task(creature.run("x", timeout=0.5))
         await wait_until(lambda: creature.received, what="harness turn")
         ask = asyncio.create_task(creature.host.request_approval("t", "d", ["ok"]))

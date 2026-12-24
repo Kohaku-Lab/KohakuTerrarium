@@ -19,6 +19,8 @@ class KeyState:
     # the palette is open; ``covered``: in place of the input box, not under it
     picking: bool = False
     covered: bool = False
+    # what completes the word being typed (``@``) is listed under the input box
+    completing: bool = False
     # a page is open over the conversation
     opened: bool = False
     draft: bool = False
@@ -48,6 +50,11 @@ class KeyState:
         """The input box has the keys."""
         taken = self.dialog or self.form or self.covered or self.block
         return self.page == "chat" and not taken
+
+    @property
+    def empty(self) -> bool:
+        """The input box has the keys and nothing is written in it."""
+        return self.typing and not (self.draft or self.picking)
 
     @property
     def inside(self) -> bool:

@@ -13,7 +13,9 @@ from kohakuterrarium.terrarium.service.direct import (
     answer_approval,
     answer_question,
     close_question,
+    open_questions_of,
     question_of,
+    waits_with,
 )
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
@@ -68,7 +70,7 @@ async def write(
     asks = question is not None and not question.is_approval
     return {
         "busy": busy,
-        "asks": {"id": question.id, "text": question.text} if asks else None,
+        "asks": waits_with(question) if asks else None,
     }
 
 
@@ -84,8 +86,9 @@ async def answer(
     close: bool = False,
 ) -> None:
     """Answer a question in words, decide an approval with ``allow``, or ``close`` it."""
-    question = question_of(service.engine.get_creature(creature_id))
-    if question is None or question.id != question_id:
+    asked = open_questions_of(service.engine.get_creature(creature_id))
+    question = next((one for one in asked if one.id == question_id), None)
+    if question is None:
         if close:
             return
         raise NotFoundError("The question has been answered or closed already")

@@ -16,6 +16,9 @@ export const computerAPI = {
   licences: (node, place) => send("get", `${placePath(place)}/licences`, node),
   setUp: (node, place, accepted = []) =>
     send("post", `${placePath(place)}/set-up`, node, { accepted }),
+  /** A control only this place has, by its name in the place's `controls`. */
+  control: (node, place, name, value) =>
+    send("post", `${placePath(place)}/control`, node, { name, value }),
   clear: (node, place) => send("delete", placePath(place), node),
   desks: (node) => send("get", "/desks", node),
   deleteDesk: (node, desk) =>

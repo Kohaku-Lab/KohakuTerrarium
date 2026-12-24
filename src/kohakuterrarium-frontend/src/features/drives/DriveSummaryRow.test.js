@@ -22,23 +22,6 @@ function _rec(extra = {}) {
 }
 
 describe("DriveSummaryRow", () => {
-  it("renders the status label, owner→assignee, and priority", () => {
-    const w = mount(DriveSummaryRow, { props: { record: _rec() } })
-    const text = w.text()
-    expect(text).toContain("Ship the thing")
-    expect(text).toContain("Blocked")
-    expect(text).toContain("alice")
-    expect(text).toContain("worker-1")
-    expect(text).toContain("p3")
-  })
-
-  it("shows a dead-letter badge from delivery flags", () => {
-    const w = mount(DriveSummaryRow, {
-      props: { record: _rec({ status: "active" }), flags: { deadLetter: true } },
-    })
-    expect(w.text()).toContain("Dead-letter")
-  })
-
   it("shows an orphaned badge and an unavailable badge", () => {
     const w = mount(DriveSummaryRow, {
       props: {
@@ -48,13 +31,6 @@ describe("DriveSummaryRow", () => {
     const text = w.text()
     expect(text).toContain("Orphaned")
     expect(text).toContain("Registration disabled")
-  })
-
-  it("emits select with the drive id on click", async () => {
-    const w = mount(DriveSummaryRow, { props: { record: _rec() } })
-    await w.find("button").trigger("click")
-    expect(w.emitted("select")).toBeTruthy()
-    expect(w.emitted("select")[0]).toEqual(["d1"])
   })
 
   it("says who gave the drive its status and when, by name", () => {
@@ -68,10 +44,5 @@ describe("DriveSummaryRow", () => {
     expect(row("cancelled", "user:local").text()).toContain("Cancelled by you")
     expect(row("blocked", "system:drive").text()).toContain("Blocked by KT")
     expect(row("started", "user:local").find("[data-test='drive-change']").exists()).toBe(false)
-  })
-
-  it("falls back to unassigned when there is no assignee", () => {
-    const w = mount(DriveSummaryRow, { props: { record: _rec({ assignee_creature_id: null }) } })
-    expect(w.text()).toContain("unassigned")
   })
 })

@@ -282,8 +282,8 @@ class TestWithoutAFamily:
                 "thinking",
                 {"extra_body.extra_body.google.thinking_config.thinking_level": "HIGH"},
             ),
+            ("qwen", "reasoning", {"extra_body.reasoning_effort": "high"}),
             ("", None, None),
-            ("qwen", None, None),
         ],
     )
     def test_the_levels_are_written_the_way_the_provider_reads_them(
@@ -369,7 +369,7 @@ class TestAModelOfKtBehindARelay:
     @pytest.mark.parametrize(
         "model, group, option",
         [
-            ("GOOGLE/GEMINI-4-ARGON", "reasoning", "low"),
+            ("GOOGLE/GEMINI-4-CARBON", "reasoning", "low"),
             ("qwen3.8-max-2026-11-01", "reasoning", "high"),
             ("mimo-v2.6-flash", "thinking", "off"),
         ],

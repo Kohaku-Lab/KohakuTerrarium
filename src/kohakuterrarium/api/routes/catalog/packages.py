@@ -6,9 +6,9 @@ The same router serves both ``/api/catalog/packages`` and the compatible
 
 import hashlib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
@@ -16,19 +16,36 @@ from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog._deps import about_package
+from kohakuterrarium.api.routes.catalog.elsewhere import (
+    HOST_NODE,
+    INSTALL_SECONDS,
+    ask_catalog,
+    package_answer,
+)
+from kohakuterrarium.api.routes.catalog.bring import bring_package
 from kohakuterrarium.api.routes.catalog.install_flight import (
     InstallConflictError,
     install_flight,
     install_identity,
 )
-from kohakuterrarium.packages.locations import packages_dir, project_dir
+from kohakuterrarium.api.routing import Router
+from kohakuterrarium.packages.installed.report import Report
+from kohakuterrarium.packages.locations import (
+    is_package_name,
+    packages_dir,
+    project_dir,
+)
 from kohakuterrarium.studio.catalog.packages.packages import (
     NEWEST,
-    install_package_op,
+    SKIPPED,
+    Installed,
+    install_and_tell,
+    install_failed,
     uninstall_package_op,
     update_all_packages_op,
-    update_package_op,
+    update_and_tell,
 )
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.utils.deferred import deferred
@@ -39,9 +56,11 @@ _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
+
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 class InstallRequest(BaseModel):
@@ -55,6 +74,14 @@ class UninstallRequest(BaseModel):
     """Request body for uninstalling a package."""
 
     name: str
+    on_node: str = HOST_NODE
+
+
+class BringRequest(BaseModel):
+    """Request body for installing a package of this computer on another machine."""
+
+    name: str
+    on_node: str
 
 
 class FileEntry(BaseModel):
@@ -113,47 +140,90 @@ async def list_local():
 
 @router.post("/install", dependencies=[Depends(verify_admin_token)])
 async def install(req: InstallRequest):
-    """Install a package from a git URL."""
+    """Install a package; ``notes`` are what there is to tell about it."""
     try:
-        name = await install_flight.run(
+        done = await install_flight.run(
             install_identity(req.url, req.name),
             req.url,
-            lambda: run_in_io_executor(
-                install_package_op, source=req.url, name=req.name
-            ),
+            lambda: run_in_io_executor(install_and_tell, source=req.url, name=req.name),
         )
-        return {"status": "installed", "name": name}
+        return installed_answer(done)
     except InstallConflictError as e:
         raise HTTPException(409, f"Install failed: {e}")
     except Exception as e:
         logger.error("Install failed", url=req.url, error=str(e))
-        raise HTTPException(400, f"Install failed: {e}")
+        raise HTTPException(400, install_failed(e))
+
+
+def installed_answer(done: Installed) -> dict:
+    """What the page gets for a package installed on this machine."""
+    told = {"complete": done.complete, "notes": done.told(running=True)}
+    return package_answer(done.name, told)
 
 
 @router.post("/uninstall", dependencies=[Depends(verify_admin_token)])
-async def uninstall(req: UninstallRequest):
-    """Uninstall a package by name."""
-    removed = await run_in_io_executor(uninstall_package_op, req.name)
+async def uninstall(req: UninstallRequest, service: Any = Depends(get_service)):
+    """Uninstall a package by name, from this machine or ``on_node``; ``notes`` say
+    where changed files of it are kept."""
+    if req.on_node != HOST_NODE:
+        body = {"name": req.name}
+        done = await ask_catalog(service, req.on_node, "uninstall", body, 60.0)
+        removed, answer = done.get("removed"), package_answer(req.name, done)
+    else:
+        report = Report()
+        removed = await run_in_io_executor(
+            uninstall_package_op, req.name, report=report
+        )
+        answer = installed_answer(Installed(req.name, report.notes))
     if not removed:
         raise HTTPException(404, f"Package not found: {req.name}")
-    return {"status": "uninstalled", "name": req.name}
+    return {**answer, "status": "uninstalled"}
+
+
+@router.post("/bring", dependencies=[Depends(verify_admin_token)])
+async def bring(req: BringRequest, service: Any = Depends(get_service)):
+    """Install a package of this computer on ``on_node``, as it is here."""
+    await bring_package(service, req.on_node, req.name)
+    return {"status": "installed", "name": req.name, "on_node": req.on_node}
 
 
 @router.post("/{name}/update", dependencies=[Depends(verify_admin_token)])
-async def update_one(name: str):
-    """Update one installed package and surface updater failures."""
-    rc, msg = await run_in_io_executor(update_package_op, name)
-    if rc == 0:
-        status = "newest" if msg.startswith(NEWEST) else "ok"
-        return {"status": status, "name": name, "message": msg}
-    raise HTTPException(500, msg)
+async def update_one(
+    name: str, on_node: str = HOST_NODE, service: Any = Depends(get_service)
+):
+    """Update a package of this machine or ``on_node`` and surface updater failures."""
+    if on_node != HOST_NODE:
+        done = await ask_catalog(
+            service, on_node, "update", {"name": name}, INSTALL_SECONDS
+        )
+        rc, message, answer = done["code"], done["message"], package_answer(name, done)
+    else:
+        rc, message, updated = await run_in_io_executor(update_and_tell, name)
+        answer = installed_answer(updated)
+    if rc and answer["complete"]:
+        raise HTTPException(500, message)
+    status = "newest" if message.startswith(NEWEST) else "ok"
+    if message.startswith(SKIPPED):
+        status = "skipped"
+    return {**answer, "status": status, "message": message}
 
 
 @router.post("/update-all", dependencies=[Depends(verify_admin_token)])
 async def update_all():
-    """Update every git-backed installed package; returns a summary."""
+    """Update every git-backed installed package; returns a summary.
+
+    ``lines`` are the ``messages`` line by line, in every language of the page.
+    """
     rc, messages, updated, skipped = await run_in_io_executor(update_all_packages_op)
+    lines = [
+        {"text": text, "said": in_all_languages(text)}
+        for message in messages
+        for text in (
+            [message] if message.startswith("Failed ") else message.split("\n")
+        )
+    ]
     return {
+        "lines": lines,
         "ok": rc == 0,
         "updated": updated,
         "skipped": skipped,
@@ -164,7 +234,8 @@ async def update_all():
 def _resolve_pkg_root(name: str) -> Path:
     """Find ``<packages_dir()>/<name>``, or the local project for ``@``; else 404."""
     root = project_dir() if name == LOCAL_PROJECT else packages_dir() / name
-    if not root.is_dir():
+    is_named = name == LOCAL_PROJECT or is_package_name(name)
+    if not is_named or not root.is_dir():
         raise HTTPException(404, f"Package not found: {name}")
     return root
 

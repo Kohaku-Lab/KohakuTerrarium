@@ -18,6 +18,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::os::image;
 use crate::overlay;
 use crate::popout::{self, PopoutRegistry};
 use crate::smoke;
@@ -30,6 +31,10 @@ pub const REQUESTED_PORT: u16 = 8001;
 const READY_TIMEOUT: Duration = Duration::from_secs(1800);
 const STALL_TIMEOUT: Duration = Duration::from_secs(180);
 const POLL: Duration = Duration::from_millis(100);
+/// While somebody looks at the loading page.
+const START_POLL: Duration = Duration::from_millis(20);
+/// How long the page of the shell may take before the start goes on without it.
+const SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 /// The backend saves the sessions first: `END_SECONDS` in `serving/ending.py`.
 const END_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -239,10 +244,10 @@ impl Backend {
         self.shell_loaded.store(true, Ordering::SeqCst);
     }
 
-    fn wait_for_shell(&self, limit: Duration) {
-        let deadline = Instant::now() + limit;
+    fn wait_for_shell(&self) {
+        let deadline = Instant::now() + SHELL_TIMEOUT;
         while !self.shell_loaded.load(Ordering::SeqCst) && Instant::now() < deadline {
-            thread::sleep(POLL);
+            thread::sleep(START_POLL);
         }
     }
 
@@ -350,7 +355,7 @@ pub fn config_dir(app: &AppHandle) -> PathBuf {
         return config.data.clone();
     }
     match std::env::var_os("KT_CONFIG_DIR") {
-        Some(dir) => PathBuf::from(dir),
+        Some(dir) => std::path::absolute(&dir).unwrap_or_else(|_| PathBuf::from(dir)),
         None => app
             .path()
             .home_dir()
@@ -364,7 +369,7 @@ pub fn python_command(app: &AppHandle, args: &[&str]) -> Result<Command, String>
     if crate::development::active() {
         return Err("runtime maintenance is unavailable in source mode".into());
     }
-    let layout = Layout::from_root(&resource_root(app)?);
+    let layout = layout(app)?;
     if !layout.python.is_file() {
         return Err(format!(
             "bundled Python not found at {}",
@@ -372,6 +377,7 @@ pub fn python_command(app: &AppHandle, args: &[&str]) -> Result<Command, String>
         ));
     }
     let mut command = Command::new(&layout.python);
+    image::leave(&mut command);
     command
         .args(args)
         .envs(environment(&layout, ""))
@@ -391,6 +397,17 @@ fn resource_root(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .resource_dir()
         .map_err(|error| format!("resource directory unavailable: {error}"))
+}
+
+/// The interpreter and launcher to run: those shipped, or their copy when an AppImage has them.
+fn layout(app: &AppHandle) -> Result<Layout, String> {
+    let shipped = Layout::from_root(&resource_root(app)?);
+    if crate::development::active() {
+        return Ok(shipped);
+    }
+    let version = app.package_info().version.to_string();
+    image::keep_python(shipped, &config_dir(app), &version)
+        .map_err(|error| format!("cannot copy Python out of the AppImage: {error}"))
 }
 
 fn spawn(
@@ -418,6 +435,14 @@ fn spawn(
         Some(config) => crate::development::command(config, port, state_path, token),
         None => {
             let mut command = Command::new(&layout.python);
+            image::leave(&mut command);
+            // a new session is offered this folder; the one of the app is not a place to work
+            if let Ok(home) = app.path().home_dir() {
+                command.current_dir(home);
+            }
+            if std::env::var_os("KT_CONFIG_DIR").is_some() {
+                command.env("KT_CONFIG_DIR", &config);
+            }
             command
                 .args(arguments(port, state_path, std::process::id()))
                 .envs(environment(layout, token));
@@ -443,6 +468,7 @@ fn forward_progress(app: AppHandle, child: &mut Child, activity: Arc<AtomicU64>,
         return;
     };
     thread::spawn(move || {
+        app.state::<Backend>().wait_for_shell();
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if let Some(progress) = parse_progress(&line) {
                 activity.store(clock.elapsed().as_millis() as u64, Ordering::SeqCst);
@@ -488,7 +514,7 @@ fn wait_ready(
         if elapsed > READY_TIMEOUT || idle > STALL_TIMEOUT {
             return Err("backend did not start in time".into());
         }
-        thread::sleep(POLL);
+        thread::sleep(START_POLL);
     }
 }
 
@@ -524,7 +550,7 @@ fn fail(app: &AppHandle, message: &str) {
 /// Start the backend process on `port` (or the next free one) and wait until it serves.
 fn start_child(app: &AppHandle, token: &str, port: u16) -> Result<u16, String> {
     let backend = app.state::<Backend>();
-    let layout = Layout::from_root(&resource_root(app)?);
+    let layout = layout(app)?;
     let unique = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());
@@ -557,6 +583,7 @@ fn launch(app: &AppHandle) -> Result<(), String> {
         .map(|c| c.port)
         .unwrap_or(REQUESTED_PORT);
     let port = start_child(app, &token, requested)?;
+    backend.wait_for_shell();
 
     let window = app
         .get_webview_window("main")
@@ -708,12 +735,11 @@ fn watch(app: AppHandle) {
     });
 }
 
-/// Start the backend on a background thread once the loading page is visible.
+/// Start the backend on a background thread; the page of the shell hears of it once loaded.
 pub fn start(app: AppHandle) {
     thread::spawn(move || {
-        app.state::<Backend>()
-            .wait_for_shell(Duration::from_secs(5));
         if let Err(message) = launch(&app) {
+            app.state::<Backend>().wait_for_shell();
             fail(&app, &message);
         }
     });

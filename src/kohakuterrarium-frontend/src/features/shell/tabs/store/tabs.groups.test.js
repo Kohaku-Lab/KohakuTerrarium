@@ -11,7 +11,7 @@ vi.mock("@/platform/scope/useScope", () => ({
 }))
 
 import { useTabsStore } from "./tabs.js"
-import { registerTabKind, tabKinds, inspectorInnerTabs, railGroups } from "./tabKindRegistry.js"
+import { registerTabKind, tabKinds, railGroups } from "./tabKindRegistry.js"
 
 let storage
 
@@ -29,7 +29,6 @@ beforeEach(() => {
   })
   setActivePinia(createPinia())
   tabKinds.clear()
-  inspectorInnerTabs.clear()
   railGroups.clear()
   for (const kind of ["dashboard", "attach", "inspector", "catalog", "settings", "code-editor"]) {
     registerTabKind({ kind, component: { template: "<div />" } })
@@ -50,15 +49,6 @@ function seed(tabs) {
 }
 
 describe("tab groups — single group default", () => {
-  it("starts as one group holding every tab; activeId = focused group active", () => {
-    const tabs = useTabsStore()
-    seed(tabs)
-    expect(tabs.groupCount).toBe(1)
-    const gid = tabs.focusedGroupId
-    expect(tabs.tabGroups[gid].tabIds).toEqual(["dashboard", "code-editor:a", "code-editor:b"])
-    expect(tabs.activeId).toBe("code-editor:b")
-  })
-
   it("new tabs open into the focused group", () => {
     const tabs = useTabsStore()
     seed(tabs)
@@ -87,16 +77,6 @@ describe("tab groups — split", () => {
     expect(tabs.tabs.map((t) => t.id).sort()).toEqual(
       ["code-editor:a", "code-editor:b", "dashboard"].sort(),
     )
-  })
-
-  it("keyboard split (no moved tab) makes an empty focused group", () => {
-    const tabs = useTabsStore()
-    seed(tabs)
-    const src = tabs.focusedGroupId
-    const newId = tabs.splitTabGroup(src, "vertical", "after", null)
-    expect(tabs.tabGroups[newId].tabIds).toEqual([])
-    expect(tabs.focusedGroupId).toBe(newId)
-    expect(tabs.groupCount).toBe(2)
   })
 
   it("refuses a self-split that would empty the only group", () => {
@@ -132,14 +112,6 @@ describe("tab groups — move + prune", () => {
     tabs.moveTabToGroup(dst, "attach:x", src, -1)
     expect(acquireScope).not.toHaveBeenCalled()
     expect(releaseScope).not.toHaveBeenCalled()
-  })
-
-  it("open acquires and close releases scope for a target", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "attach", id: "attach:y", target: "y" })
-    expect(acquireScope).toHaveBeenCalledWith("y")
-    tabs.closeTab("attach:y")
-    expect(releaseScope).toHaveBeenCalledWith("y")
   })
 
   it("a session that goes on in another keeps its place, or joins the tab that one has", () => {

@@ -20,7 +20,7 @@
       </dl>
       <button v-if="row.damage !== 'unreadable'" type="button" class="w-full min-h-12 px-4 py-1.5 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow flex items-center justify-center gap-2 text-[15.5px] font-semibold" :disabled="busy" data-test="history-resume" @click="$emit('act', 'resume')"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : row.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, row.key) : t(row.live ? "common.open" : "common.resume") }}</button>
     </div>
-    <button v-for="entry in entries" :key="entry.id" type="button" :class="[SHEET_ROW, entry.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :disabled="busy" :data-test="`history-act-${entry.id}`" @click="$emit('act', entry.id)"><span :class="[SHEET_ICON, entry.icon, entry.red ? '!text-coral' : '']" />{{ t(entry.text) }}</button>
+    <button v-for="entry in entries" :key="entry.id" type="button" :class="[SHEET_ROW, entry.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :disabled="busy" :data-control="{ delete: 'history.delete' }[entry.id]" :data-test="`history-act-${entry.id}`" @click="$emit('act', entry.id)"><span :class="[SHEET_ICON, entry.icon, entry.red ? '!text-coral' : '']" />{{ t(entry.text) }}</button>
   </AppSheet>
 </template>
 
@@ -30,11 +30,13 @@ import { computed } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { plainLine } from "@/features/chat/message/plainText"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
+import { EXPORTS } from "@/features/history/list/exports"
 import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
-import { machineOf } from "@/features/history/list/historyRows"
+import { machineText } from "@/features/history/list/historyRows"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import { resumeLabel } from "@/platform/api/resumeProgress"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -56,9 +58,8 @@ const { t, locale } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
 const about = computed(() => {
   const { row } = props
-  const machine = machineOf(row)
   const what = [recentTitle(row), row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
-  const where = [row.projectName || row.pwd, machine && t("lab.rail.projects.onNode", { node: machine }), row.lastActive && momentLabel(row.lastActive, locale.value)]
+  const where = [row.projectName || row.pwd, machineText(row, t), row.lastActive && momentLabel(row.lastActive, locale.value)]
   const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.migratedFrom && t("lab.history.migrated")]
   return [what, where, from].map((line) => [...new Set(line.filter(Boolean))].join(" · ")).filter(Boolean)
 })
@@ -70,5 +71,5 @@ const note = computed(() => {
 })
 const DELETE = { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true }
 const OF_DAMAGED = [{ id: "download", icon: "i-carbon-download", text: "history.damage.download" }, DELETE]
-const entries = computed(() => (props.row.damage ? OF_DAMAGED : [{ id: "view", icon: "i-carbon-view", text: props.row.live ? "common.view" : "history.read" }, { id: "resumeInspector", icon: "i-carbon-radar", text: props.row.live ? "lab.history.openInspector" : "lab.history.resumeInspector" }, { id: "rename", icon: "i-carbon-edit", text: "lab.history.rename" }, { id: "editSummary", icon: "i-carbon-text-short-paragraph", text: "lab.history.editSummary" }, { id: "regenerate", icon: "i-carbon-magic-wand", text: "lab.history.regenerate" }, props.row.hasVectorIndex ? { id: "rebuildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.rebuildEmbeddings" } : { id: "buildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.buildEmbeddings" }, DELETE]))
+const entries = computed(() => (props.row.damage ? OF_DAMAGED : [{ id: "view", icon: "i-carbon-view", text: props.row.live ? "common.view" : "history.read" }, { id: "resumeInspector", icon: "i-carbon-radar", text: props.row.live ? "lab.history.openInspector" : "lab.history.resumeInspector" }, { id: "rename", icon: "i-carbon-edit", text: "lab.history.rename" }, { id: "editSummary", icon: "i-carbon-text-short-paragraph", text: "lab.history.editSummary" }, { id: "regenerate", icon: "i-carbon-magic-wand", text: "lab.history.regenerate" }, props.row.hasVectorIndex ? { id: "rebuildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.rebuildEmbeddings" } : { id: "buildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.buildEmbeddings" }, ...EXPORTS, DELETE]))
 </script>

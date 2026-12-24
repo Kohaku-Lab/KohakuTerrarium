@@ -19,6 +19,7 @@ from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.serving.ending import REQUESTS_SECONDS
 from kohakuterrarium.serving.running_server import RunningServer
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -50,7 +51,11 @@ class _Server:
         await self.life.begin()
         set_service(self.life.service)
         config = uvicorn.Config(
-            app := create_app(), host="127.0.0.1", port=self.port, log_level="error"
+            app := create_app(),
+            host="127.0.0.1",
+            port=self.port,
+            log_level="critical",
+            timeout_graceful_shutdown=REQUESTS_SECONDS,
         )
         # How ``kt serve`` was started, which only the server knows.
         home, options = self.life.folder / "home", ["--port", "9000"]
@@ -138,7 +143,9 @@ class TestSymbionts:
             here = life.file_of(mine)
             await mine.agent.run("hello")
             assert await kt_link("wait", "--for", NO_NEWS_S) == "No new messages.\n"
-            assert f'{here} "Mine"' in await kt_link("who")
+            assert f"ready, its last turn is done\n    in commands: {here}\n" in (
+                await kt_link("who")
+            )
 
             # The user is asked there. That wakes it not, and it may answer.
             for answer in ("allow", "deny"):
@@ -148,12 +155,12 @@ class TestSymbionts:
                 )
                 assert await kt_link("wait", "--for", NO_NEWS_S) == "No new messages.\n"
                 waiting = await kt_link("call", "kt_look", '{"at": "waiting"}')
-                assert f"{here}/Mine waits for approval of ask_user" in waiting
+                assert f"{here}/Mine waits for approval of ask" in waiting
                 assert "Blue or red?" in waiting
                 code, said = await agent.run("send", _approval(mine), "yes")
                 assert code == 1 and "for the user to give" not in said
                 said = await kt_link(answer, here)
-                assert f"ask_user of {here}/Mine is" in said
+                assert f"ask of {here}/Mine is" in said
                 said = await kt_link("wait", "--json", "--for", "30")
                 news = json.loads(said.splitlines()[-1])
                 if answer == "allow":
@@ -171,7 +178,9 @@ class TestSymbionts:
             change = {"action": "add_creature", "at": here}
             change["args"] = {"with": helper, "name": "second"}
             await kt_link("call", "kt_change", json.dumps(change))
-            assert "second idle" in await kt_link("who")
+            running = await kt_link("who")
+            assert '"Mine" in ' in running and "second idle" in running
+            assert f"in commands: {here}\n" in running
             said = await kt_link("read", "--last", "1")
             assert f"Ruby -> {here}: second has joined {here}." in said
             await kt_link("call", "kt_work", json.dumps({"what": "x", "session": here}))
@@ -223,6 +232,8 @@ class TestSymbionts:
             [link] = re.findall(r"open=settings/providers&point=([\w-]+)", said)
             at_page = ("call", "kt_look", "at=page")
             assert "It has not been opened." in await kt_link(*at_page)
+            pointed = "Ruby -> the page of the user: Press here"
+            assert pointed in await kt_link("read", "--last", "3")
             guide = ("call", "kt_look", "at=guide/models-and-keys")
             assert "kt_point" not in await kt_link(*guide)
             async with connect(server.url.replace("http", "ws") + "/ws/page") as tab:
@@ -258,7 +269,13 @@ class TestSymbionts:
                 assert "looks at KT on a phone" in said and "at history." in said
                 assert "library.search \"Find 'it'\"\n" in said
                 assert "is at step 2 of 2: Put the key in here" in said
-                assert "- way.open: (click): " in said
+                assert "- history.more: (click)" in said, "the part they look at"
+                assert "ways: way.open:, " in said and "- way.open:" not in said
+                looking = asyncio.create_task(
+                    kt_link(*at_page, "search=tunnel address")
+                )
+                await says(type="answer", ask=(await hears())["ask"], controls=[])
+                assert "- way." in await looking
                 showing = asyncio.create_task(kt_link("call", "kt_point", *steps[2:]))
                 shown = await hears()
                 assert [step["text"] for step in shown["steps"]] == [
@@ -267,6 +284,10 @@ class TestSymbionts:
                 await says(type="answer", ask=shown["ask"], shown=True)
                 assert "It is shown now" in await showing
                 await says(type="guide", guide=shown["guide"], at=0, ended="done")
+                keys = "[keys](/?open=settings/providers/keys)"
+                said = await kt_link("send", "user", f"Set it at {keys}.")
+                assert "kt_point frames the very control" in said
+                assert "key.edit:, " in said and "mcp." not in said
                 await says(type="here", place="", layout="computer", visible=False)
                 looking = asyncio.create_task(kt_link(*at_page))
                 await says(type="answer", ask=(await hears())["ask"], controls=[])
@@ -276,7 +297,7 @@ class TestSymbionts:
             code, said = await agent.run(
                 "call", "kt_point", "steps.1.control=key.edit", "steps.1.text=x"
             )
-            assert code == 1 and "Near it: key.edit:" in said
+            assert code == 1 and "key.edit: needs a name behind it" in said
 
             # The user writes to it, and a creature by its name; it answers the user.
             waiting = asyncio.create_task(kt_link("wait"))
@@ -296,8 +317,60 @@ class TestSymbionts:
             did = {e["do"] for e in entries if e["kind"] == "did"}
             wanted = {"started", "asked", "wrote", "allowed", "denied", "answered"}
             assert wanted | {"add_creature", "noted"} <= did
+            joined = next(e for e in entries if e.get("do") == "add_creature")
+            assert (joined["name"], joined["title"]) == ("second", "Mine")
             shown = await page("POST", f"/{row['id']}/read", seq=told["seq"])
             assert shown["unread"] == 0
+
+            # It hands in work: the user looks at a copy, says what to change, says yes.
+            async def answers(action: str, **values) -> None:
+                (asked,) = (await page("GET"))["symbionts"][0]["questions"]
+                path = f"/{row['id']}/questions/{asked['id']}"
+                await page("POST", path, action=action, values=values)
+
+            diff = agent.folder / "fix.diff"
+            diff.write_text("+ one\n")
+            fix = ("ask", "user", "The fix is ready", "--show", "fix.diff")
+            said = await kt_link(*fix, "--yes", "I merge it")
+            fix_id = re.search(r"q_[0-9a-f]{6}", said)[0]
+            diff.write_text("+ two\n")
+            (asked,) = (await page("GET"))["symbionts"][0]["questions"]
+            (shown,) = asked["spec"]["show"]
+            async with httpx.AsyncClient(timeout=30) as http:
+                copy = await http.get(server.url + shown["url"])
+                wrong = shown["url"].rsplit("/", 1)[0] + "/..%2f..%2f..%2fsymbiont.json"
+                assert (await http.get(server.url + wrong)).status_code >= 400
+            assert copy.content.split() == [b"+", b"one"]
+            remark = {"place": "fix.diff:1", "text": "say why"}
+            await answers("submit", remarks=[remark])
+            said = await kt_link("wait", "--for", "30")
+            assert f'[answer to {fix_id} "The fix is ready"]' in said
+            assert "- fix.diff:1: say why" in said
+            waiting = asyncio.create_task(
+                kt_link(
+                    "ask", "user", "--id", fix_id, "--show", "fix.diff", "--for", "30"
+                )
+            )
+            await _is_waiting(page)
+            await answers("yes")
+            told, answer = (await waiting).splitlines()
+            assert fix_id in told and "wait" in told
+            assert answer == f'[answer to {fix_id} "The fix is ready"] yes'
+
+            # The user answers another one in words, which ends it; one more stays open.
+            choice = ("--option", "Red: warm", "--option", "Blue")
+            await kt_link("ask", "user", "Which colour?", *choice)
+            await page("POST", f"/{row['id']}/messages", text="blue, please")
+            said = await kt_link("wait", "--for", "30")
+            [close] = re.findall(r'kt-link (ask user --id \S+ --close) "', said)
+            await kt_link(*close.split(), "blue")
+            await kt_link("ask", "user", "Shall I go on?")
+            await answers("submit", text="yes, but slowly")
+            assert "yes, but slowly" in await kt_link("wait", "--for", "30")
+            await kt_link("ask", "user", "And then?")
+            missing = ("--show", "no.such", "--yes", "I send it")
+            code, said = await agent.run("ask", "user", "x", *missing)
+            assert code == 1 and "no.such" in said
 
             # KT restarts while it waits: it goes on waiting, and nothing is lost.
             await kt_link("wait", "--for", NO_NEWS_S)
@@ -309,7 +382,12 @@ class TestSymbionts:
             await page("POST", f"/{row['id']}/messages", text="still there?")
             said = await waiting
             assert said.count("->") == 1 and "still there?" in said
-            assert "how is it going?" in await kt_link("read", "--last", "50")
+            assert "how is it going?" in await kt_link("read", "--last", "60")
+            await answers("no")
+            assert '"And then?"] no, or not now' in await kt_link("wait", "--for", "30")
+            said = await kt_link("ask", "user", "Never answered?")
+            again = re.search(r"q_[0-9a-f]{6}", said)[0]
+            await kt_link("ask", "user", "Still not?", "--id", again)
 
             # The user goes on with the session its list names: it still hears from it.
             await resume_session(life.service, tmp_path / f"sessions/{here}.kohakutr")
@@ -327,11 +405,13 @@ class TestSymbionts:
             assert (await user("remove", "Ruby")).endswith("Ruby is out.\n")
             out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
             assert stand_in.returncode == 1
-            assert b"Ask the user for a new invitation" in out
+            assert b"you need a new invitation" in out
             assert (await user("list")).endswith("Nobody was invited.\n")
             (row,) = (await page("GET"))["symbionts"]
-            assert row["left"] and not row["here"]
-            assert (await page("GET", f"/{row['id']}/timeline"))["entries"]
+            assert row["left"] and not row["here"] and row["questions"] == []
+            entries = (await page("GET", f"/{row['id']}/timeline"))["entries"]
+            ended = [e["reason"] for e in entries if e["kind"] == "closed"]
+            assert ended == ["cancelled", "replaced", "settled"]
             await page("DELETE", f"/{row['id']}/record")
             assert (await page("GET"))["symbionts"] == []
         finally:

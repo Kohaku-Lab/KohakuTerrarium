@@ -19,8 +19,6 @@ class SandboxConfig:
     fs_write: str | None = None
     network: str | None = None
     syscall: str | None = None
-    env: str | None = None
-    tmp: str | None = None
     fs_deny: tuple[str, ...] = field(default_factory=tuple)
     network_allowlist: tuple[str, ...] = field(default_factory=tuple)
     blocked_tools: tuple[str, ...] = field(default_factory=tuple)
@@ -35,8 +33,6 @@ class SandboxConfig:
             "fs_write": self.fs_write or self.profile.fs_write,
             "network": self.network or self.profile.network,
             "syscall": self.syscall or self.profile.syscall,
-            "env": self.env or self.profile.env,
-            "tmp": self.tmp or self.profile.tmp,
             "risk": self.profile.risk,
             "fs_deny": tuple(self.profile.fs_deny) + tuple(self.fs_deny),
             "network_allowlist": (

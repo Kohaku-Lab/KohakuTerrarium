@@ -26,6 +26,9 @@ class TestSummarizeQuestion:
         two = summarize_question("w", several)
         assert (two["text"], two["subagent"]) == ("a.py", "explore")
         assert summarize_question("w", _call())["text"] == ""
+        steps = "- kind: click\n  ref: e5 “Pay now”\n- kind: press\n  key: Enter"
+        third = summarize_question("w", _call(("actions", steps)))
+        assert third["text"] == "kind: click, ref: e5 “Pay now”"
 
     def test_another_question_has_its_first_line_and_no_tool(self):
         spec = {"prompt": "Which one?\nPick a branch."}

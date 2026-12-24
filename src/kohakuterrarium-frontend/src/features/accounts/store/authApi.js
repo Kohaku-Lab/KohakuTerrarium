@@ -25,6 +25,17 @@ import api from "@/platform/api/api"
 const PREFIX = "/auth"
 
 export const authApi = {
+  // ── Whether there are accounts, for whoever runs the server ────
+  /** `{ on, given, administrators }`; `given`: the start of the server decides. */
+  readAccounts: async () => (await api.get(`${PREFIX}/accounts`)).data,
+
+  /** Have everybody log in; answers like a login. What runs is moved first, which may take long. */
+  turnAccountsOn: async (administrator) =>
+    (await api.post(`${PREFIX}/accounts/on`, administrator, { timeout: 0 })).data,
+
+  turnAccountsOff: async () =>
+    (await api.post(`${PREFIX}/accounts/off`, null, { timeout: 0 })).data,
+
   // ── Account self-service (current user) ────────────────────────
   /** Change the current user's password.  Backend verifies ``current``
    *  before honouring the change; a wrong current password 401s. */

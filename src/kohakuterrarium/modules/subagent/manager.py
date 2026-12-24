@@ -17,6 +17,7 @@ from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.known_files.record import KnownFiles
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.tools.output import truncate_text_utf8
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.modules.subagent.base import SubAgent, SubAgentJob, SubAgentResult
 from kohakuterrarium.modules.subagent.config import SubAgentConfig, SubAgentInfo
@@ -25,14 +26,16 @@ from kohakuterrarium.modules.subagent.live import LiveChildrenMixin
 from kohakuterrarium.modules.subagent.runtime_builders import (
     build_compact_manager,
     build_plugin_manager,
-    fork_tool_context,
+    child_tool_context,
     load_and_wrap_plugins,
     resolve_llm,
 )
 from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
+from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import says_yes
 
 logger = get_logger(__name__)
 
@@ -52,8 +55,10 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         working_dir: Path | None = None,
         *,
         subagent_models: dict[str, str] | None = None,
+        init_plugins: Callable[..., Any] | None = None,
     ):
         """Initialize parent resources, depth limits, and job tracking."""
+        self._init_plugins = init_plugins
         self._subagent_models = subagent_models
         self.parent_registry = parent_registry
         self.llm = llm
@@ -68,6 +73,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
         self._on_complete: Callable[[Any], None] | None = None
         self._on_tool_activity: Callable[[str, str, str, str], None] | None = None
+        self.on_note: Callable[[dict[str, Any]], None] | None = None
         self._parent_executor: Any = None
         self._host_agent: Any = None
         self._capture_context: Any = None
@@ -237,7 +243,11 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         effective_tool_format = config.tool_format or self._tool_format
 
         plugin_manager = build_plugin_manager(
-            config, self._loader, self._child_plugin_specs(), strict=self._strict
+            config,
+            self._loader,
+            self._child_plugin_specs(),
+            strict=self._strict,
+            init_plugins=self._init_plugins,
         )
         llm = self._resolve_subagent_llm(config)
         if snapshot is not None and llm is self.llm:
@@ -295,6 +305,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
             subagent.on_tool_activity = _forward_activity
 
+        subagent.on_note = self.on_note
+
         known = getattr(self._host_agent, "known_files", None)
         if snapshot is None:
             task = with_note(task, task_note(task, known))
@@ -309,10 +321,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 subagent.working_folder,
                 known,
             )
-            subagent._build_tool_context = (
-                fork_tool_context(builder, subagent)
-                if snapshot is not None
-                else builder
+            subagent._build_tool_context = child_tool_context(
+                builder, subagent, forked=snapshot is not None
             )
 
         if self._session_store:
@@ -327,6 +337,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         if audience == "user":
             subagent._side_title = side_title(task)
             subagent.on_checkpoint = lambda: self._persist_side(job_id, subagent)
+        self._let_go_of_finished()
         job = SubAgentJob(subagent, job_id)
         self._jobs[job_id] = job
 
@@ -356,7 +367,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
     async def spawn_from_event(self, event: SubAgentCallEvent) -> tuple[str, bool]:
         """Spawn from a parsed call while preserving the model's wait intent."""
         task = event.args.get("task", event.args.get("content", ""))
-        is_background = event.args.pop("run_in_background", True)
+        is_background = says_yes(event.args.pop("run_in_background", True))
         job_id = await self.spawn(event.name, task, background=True)
         return job_id, is_background
 
@@ -433,8 +444,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
     ) -> None:
         """Save how a run ended, with its conversation and what it cost."""
         self._stamp_model_metadata(result, job.subagent)
-        if callable(keep := getattr(job.subagent, "keep", None)):
-            keep(result)
+        job.subagent.keep(result)
         self._update_persisted_result(job_id, result)
 
     async def _tell_plugins(
@@ -472,6 +482,12 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             await commit_records(self._session_store)
             result = await self._tell_plugins(job_id, job, await job.run(task))
             self._keep_result(job_id, job, result)
+            if job.subagent._audience == "controller" and result.output:
+                result.output, _ = truncate_text_utf8(
+                    result.output,
+                    DEFAULT_MAX_OUTPUT,
+                    tool_name=job.subagent.config.name,
+                )
             self._results[job_id] = result
 
             if result.interrupted or result.cancelled:
@@ -509,11 +525,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             error_msg = reason or "Background sub-agent was cancelled by user."
             logger.info("Sub-agent cancelled", job_id=job_id, reason=error_msg)
             how = {"interrupted": True} if reason else {"cancelled": True}
-            current = getattr(job.subagent, "_build_partial_result", None)
-            if callable(current):
-                result = current(error_msg, **how)
-            else:
-                result = SubAgentResult(success=False, error=error_msg, **how)
+            result = job.subagent.build_result(error_msg, **how)
             self._keep_result(job_id, job, result)
             self._results[job_id] = result
             self.job_store.update_status(
@@ -526,11 +538,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
         except Exception as e:
             logger.error("Sub-agent failed", job_id=job_id, error=str(e))
-            current = getattr(job.subagent, "_build_partial_result", None)
-            if callable(current):
-                result = current(str(e))
-            else:
-                result = SubAgentResult(success=False, error=str(e))
+            result = job.subagent.build_result(str(e))
             self._keep_result(job_id, job, result)
             self._results[job_id] = result
             self.job_store.update_status(
@@ -637,15 +645,18 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             await asyncio.gather(*pending, return_exceptions=True)
         return len(pending)
 
-    async def cancel(self, job_id: str) -> bool:
-        """Request cooperative cancellation and cancel the backing task."""
+    async def cancel(self, job_id: str, reason: str = "") -> bool:
+        """Request cooperative cancellation and cancel the backing task.
+
+        ``reason`` is what its result says when the user did not ask for it.
+        """
         task = self._tasks.get(job_id)
         if task is None or task.done():
             return False
 
         job = self._jobs.get(job_id)
         if job and hasattr(job, "subagent"):
-            job.subagent.cancel()
+            job.subagent.cancel(reason)
 
         request_cancellation(task)
         logger.debug("Cancelled sub-agent", job_id=job_id)
@@ -667,17 +678,20 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             if status.job_type == JobType.SUBAGENT
         ]
 
-    def cleanup(self, job_id: str) -> None:
-        """Remove completed job and task handles while retaining its result."""
-        self._jobs.pop(job_id, None)
-        self._tasks.pop(job_id, None)
-        logger.debug("Cleaned up sub-agent", job_id=job_id)
+    def _let_go_of_finished(self) -> None:
+        """Forget the runs that are over and that the job store has forgotten.
 
-    def cleanup_all_completed(self) -> int:
-        """Clean up completed job handles and return their count."""
-        completed = [job_id for job_id, task in self._tasks.items() if task.done()]
-
-        for job_id in completed:
-            self.cleanup(job_id)
-
-        return len(completed)
+        A side conversation that no session keeps stays.
+        """
+        for job_id, task in list(self._tasks.items()):
+            if not task.done() or self.job_store.get_status(job_id) is not None:
+                continue
+            job = self._jobs.get(job_id)
+            if (
+                job is not None
+                and job.subagent._audience == "user"
+                and self._session_store is None
+            ):
+                continue
+            for kept in (self._tasks, self._jobs, self._results):
+                kept.pop(job_id, None)

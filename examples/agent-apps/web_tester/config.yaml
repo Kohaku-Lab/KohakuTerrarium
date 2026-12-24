@@ -1,8 +1,7 @@
 # Web tester: checks a web app running on this machine in a real browser.
 #
-# Needs the browser extra and Chromium:
-#   pip install "kohakuterrarium[browser-use]"
-#   playwright install chromium
+# Needs a browser: get one under Settings > Computer and browser, or use the
+# Chrome or Edge of this computer, which the same page prepares.
 #
 # Start your app (for example on http://localhost:5173), then:
 #   kt run examples/agent-apps/web_tester --llm <your preset>

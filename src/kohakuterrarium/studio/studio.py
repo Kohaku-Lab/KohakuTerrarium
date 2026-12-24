@@ -39,7 +39,6 @@ from kohakuterrarium.studio.catalog import (
     modules as _catalog_modules,
 )
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages
-from kohakuterrarium.studio.catalog.packages import remote as _catalog_remote
 from kohakuterrarium.studio.catalog.packages import scan as _catalog_scan
 from kohakuterrarium.studio.editors import creatures_crud as _editor_creatures
 from kohakuterrarium.studio.editors import modules_crud as _editor_modules
@@ -260,9 +259,6 @@ class _CatalogPackages:
 
     def show(self, agent_path: str) -> tuple[int, dict | str]:
         return _catalog_packages.load_agent_info(agent_path)
-
-    def remote(self) -> list[dict[str, Any]]:
-        return _catalog_remote.load_remote_registry()
 
     def list(self) -> list[dict[str, Any]]:
         return _catalog_packages.list_installed_packages()

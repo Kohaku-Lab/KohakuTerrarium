@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium import Agent
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
@@ -63,7 +64,9 @@ async def test_every_child_read_obeys_parent_policy(tmp_path, forked, policy_kin
     conversation = Conversation()
     conversation.append("user", "parent conversation must not change")
     before = conversation.to_json()
-    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager = SubAgentManager(
+        registry, llm, working_dir=tmp_path, init_plugins=init_plugins
+    )
     manager._parent_plugins = parent
     manager._capture_context = lambda: capture_context(conversation)
     ledger = FileReadState()
@@ -347,7 +350,9 @@ def _host(tmp_path, *policies, router=None, llm=None):
     parent = PluginManager()
     for policy in policies:
         parent.register(policy)
-    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager = SubAgentManager(
+        registry, llm, working_dir=tmp_path, init_plugins=init_plugins
+    )
     manager._parent_plugins = parent
     context = ToolContext("parent", None, tmp_path, file_read_state=FileReadState())
     manager._parent_executor = SimpleNamespace(_build_tool_context=lambda: context)
@@ -475,3 +480,24 @@ async def test_permgate_without_an_output_says_once_that_it_refuses(caplog):
     (warning,) = caplog.records
     assert warning.levelno == logging.WARNING
     assert "set it on the parent" in warning.getMessage()
+
+
+@pytest.mark.asyncio
+async def test_what_a_child_changed_is_not_read_by_its_parent(tmp_path):
+    """Else the parent writes over the work of its child with what it read before."""
+    target = tmp_path / "x.txt"
+    target.write_text("before", encoding="utf-8")
+    read = f"[/read]\n@@path={target}\n[read/]"
+    script = ForkableScript([read, _write(target, "by the child"), "done"])
+    manager, parent, context = _host(tmp_path, llm=script)
+    manager.parent_registry.register_tool(ReadTool())
+    await parent.load_all(context)
+    parents = manager._parent_executor._build_tool_context()
+    await ReadTool().execute({"path": str(target)}, context=parents)
+    manager.register(SubAgentConfig(name="writer", tools=["read", "write"]))
+    await manager.spawn("writer", "write", background=False)
+    assert target.read_text(encoding="utf-8").strip() == "by the child"
+    args = {"path": str(target), "content": "by the parent"}
+    refused = await WriteTool().execute(args, context=parents)
+    assert "modified since last read" in refused.error
+    assert target.read_text(encoding="utf-8").strip() == "by the child"

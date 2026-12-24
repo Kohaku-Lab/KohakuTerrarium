@@ -1,6 +1,7 @@
 """Setup inside ktui: what waits, what is asked, and what leaving means."""
 
 import asyncio
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -57,6 +58,7 @@ class _Shell:
         self.draft = ""
         self.left = False
         self.opened, self.dialogs, self.has_draft = [], 0, False
+        self.holds = False
 
     async def ask(self, title, options, *, about, question_id, opened=False):
         self.notices.append(title)
@@ -69,6 +71,12 @@ class _Shell:
         if busy or not self.answers:
             await asyncio.Event().wait()
         return self.answers.pop(0)
+
+    @asynccontextmanager
+    async def keys_held(self, title):
+        self.holds = True
+        yield
+        self.holds = False
 
     def content(self, text, entry):
         return f"<{text}>"
@@ -199,6 +207,7 @@ async def test_a_way_that_was_left_leads_back_to_the_open_list(
     view, monkeypatch, begun_to_type
 ):
     async def connect(self, source):
+        assert shell.holds, "what is typed between its panels is no message"
         return None
 
     monkeypatch.setattr(Steps, "connect", connect)
@@ -210,6 +219,7 @@ async def test_a_way_that_was_left_leads_back_to_the_open_list(
     while len(shell.opened) < 2:
         await asyncio.sleep(0.01)
     assert shell.opened == [False, not begun_to_type]
+    assert not shell.holds, "a message can be written while the offer waits"
     task.cancel()
 
 

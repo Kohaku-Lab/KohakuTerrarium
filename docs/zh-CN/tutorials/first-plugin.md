@@ -1,6 +1,6 @@
 ---
 title: 第一个插件
-summary: 构建生命周期插件，挂接 pre/post tool execution 以拦截、阻止或增强调用。
+summary: 写两个插件：一个在每次问模型前加上时间，一个拦下危险的命令。
 tags:
   - tutorials
   - plugin
@@ -9,20 +9,22 @@ tags:
 
 # 第一个插件
 
-**问题** ： 你需要一种不属于任何单一模块的行为，例如为每次 LLM 调用注入上下文，或者在全局范围拦截某类工具调用模式。这时，新工具不是合适的形态，新 output 模块也不是；插件才是。
+**问题：** 有些事不属于任何一个模块，例如每次问模型前都加上一段内容，或拦下某一种工具调用。写新的工具或输出模块都不对，这种事要用插件。
 
-**完成状态** ： 你会通过 `config.yaml` 在一只生物中接入两个可运行的插件：
+做完之后，一只生物的 `config.yaml` 里会有两个能用的插件：
 
-1. 一个 **上下文注入器**，把当前 UTC 时间作为简短的 system message 加入每次 LLM 调用。
-2. 一个 **工具守卫**，拦截任何包含 `rm -rf` 的 `bash` 调用，并返回一条模型可读的说明性错误。
+1. **报时**：每次问模型时，把现在的 UTC 时间放在最新的消息后面。
+2. **守卫**：拦下任何带有 `rm -rf` 的 `bash` 调用，并告诉模型为什么。
 
-**前置条件** ： [第一只生物](first-creature.md)，最好也看过 [第一个自定义工具](first-custom-tool.md)。你应该已经熟悉如何编辑生物的 `config.yaml`，以及如何把 Python 文件放在它旁边。
+**先决条件：** [第一只生物](first-creature.md)，最好也看过[第一个自定义工具](first-custom-tool.md)：你会改生物的 `config.yaml`，也知道怎么把 Python 文件放在它旁边。
 
-插件修改的是 **模块之间的连接**，不是模块本身。关于这条边界为什么存在，请参阅 [插件概念](../concepts/modules/plugin.md)。
+插件改的是**模块和模块之间**发生的事，不是模块本身。为什么这样分，看[插件](../concepts/modules/plugin.md)。
 
-## 第 1 步：选择目录
+<a id="第-1-步选择目录"></a>
 
-沿用你已有的生物，或者新建一个：
+## 第 1 步：选一个文件夹
+
+用你已经有的生物，或建一只新的：
 
 ```text
 creatures/tutorial-creature/
@@ -36,104 +38,99 @@ creatures/tutorial-creature/
 mkdir -p creatures/tutorial-creature/plugins
 ```
 
-下面这两个插件都是生命周期插件，它们会继承 `kohakuterrarium.modules.plugin.base` 中的 `BasePlugin`。也只有这种类，才能通过生物配置中的 `plugins:` 区段接入。
+两个插件都继承 `kohakuterrarium.modules.plugin.base` 里的 `BasePlugin`，再写进配置文件的 `plugins:`。
 
-> 注意：同一个类也可以通过覆写 `get_prompt_content(context)`，在构建时为 system prompt 贡献片段。
-> 它们属于更底层的原语，不能直接通过配置接线。如果你的需求是“为每次调用都补充一点内容”，那么像下面这样使用 `pre_llm_call` 生命周期插件，通常是更合适的入口。
+> 很久都不变的文字，例如一条规则，用 `get_prompt_content(context)` 放进系统提示词。
+> 时间每次调用都不同，所以用下面的 `pre_llm_call` hook。
 
-## 第 2 步：编写上下文注入插件
+<a id="第-2-步编写上下文注入插件"></a>
+
+## 第 2 步：编写报时插件
 
 `creatures/tutorial-creature/plugins/utc_injector.py`：
 
 ```python
-"""Inject current UTC time into every LLM call."""
+"""Tell the model the current UTC time with every request."""
 
 from datetime import datetime, timezone
 
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+from kohakuterrarium.modules.plugin.base import BasePlugin
 
 
 class UTCInjectorPlugin(BasePlugin):
     name = "utc_injector"
     priority = 90  # Late: run after other pre_llm_call plugins.
 
-    async def on_load(self, context: PluginContext) -> None:
-        # Nothing to do here; defined to show the lifecycle hook.
-        return
-
     async def pre_llm_call(
         self, messages: list[dict], **kwargs
     ) -> list[dict] | None:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-        injection = {
-            "role": "system",
-            "content": f"[utc_injector] Current UTC time: {now}",
-        }
-
-        # Insert after the first system message so the agent's real
-        # personality prompt stays first.
-        modified = list(messages)
-        insert_at = 1
-        for i, msg in enumerate(modified):
-            if msg.get("role") == "system":
-                insert_at = i + 1
-                break
-        modified.insert(insert_at, injection)
-        return modified
+        note = {"role": "user", "content": f"[utc_injector] Current UTC time: {now}"}
+        return [*messages, note]
 ```
 
 说明：
 
-- `pre_llm_call` 会收到即将发送的完整 `messages` 列表。你可以返回修改后的列表替换原始内容，也可以返回 `None` 表示不做修改。
-- `priority` 是整数。在 `pre_*` hook 中，值越小越早执行；在 `post_*` hook 中，值越小越晚执行。这里设置为 `90`，表示让它排在框架内置 hook 之后。
-- `[utc_injector]` 前缀是一种约定，便于在记录 messages 时看出是哪一个插件贡献了这段内容。
+- `pre_llm_call` 收到马上要发出的整串 `messages`。返回改过的列表就会换成它；返回 `None` 表示不改。
+- 请加在最后面，不要动前面的消息：供应商的缓存从对话开头算起，改了哪里，从那里开始的全部都要重新计费。角色用 `user`，因为 `system` 会被当成系统提示词的一部分。
+- `priority` 是整数，小的先运行；`pre_*` 和 `post_*` 都一样。
+- 开头写上 `[utc_injector]` 是习惯：之后看记录，就知道哪一段是哪个插件加的。
 
-## 第 3 步：编写工具守卫插件
+<a id="第-3-步编写工具守卫插件"></a>
+
+## 第 3 步：编写守卫插件
 
 `creatures/tutorial-creature/plugins/bash_guard.py`：
 
 ```python
 """Block `bash` calls that contain dangerous patterns."""
 
-from kohakuterrarium.modules.plugin.base import (
-    BasePlugin,
-    PluginBlockError,
-    PluginContext,
-)
-
-DANGEROUS_PATTERNS = ("rm -rf",)
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 
 
 class BashGuardPlugin(BasePlugin):
     name = "bash_guard"
     priority = 1  # First: block before anything else runs.
 
-    async def on_load(self, context: PluginContext) -> None:
-        return
+    @classmethod
+    def option_schema(cls) -> dict:
+        return {
+            "patterns": {
+                "type": "list",
+                "item_type": "string",
+                "default": ["rm -rf"],
+                "doc": "A command that contains one of these is refused.",
+            }
+        }
+
+    def __init__(self, patterns: list[str] | None = None):
+        super().__init__()
+        self.set_options({"patterns": patterns or ["rm -rf"]})
 
     async def pre_tool_execute(self, args: dict, **kwargs) -> dict | None:
-        tool_name = kwargs.get("tool_name", "")
-        if tool_name != "bash":
+        if kwargs.get("tool_name") != "bash":
             return None  # Not our concern.
 
         command = args.get("command", "") or ""
-        for pattern in DANGEROUS_PATTERNS:
+        for pattern in self.options["patterns"]:
             if pattern in command:
                 raise PluginBlockError(
-                    f"bash_guard: blocked, command contains "
-                    f"'{pattern}'. Use a safer approach (explicit paths, "
-                    f"trash instead of delete)."
+                    f"bash_guard: blocked; the command contains '{pattern}'. "
+                    "Use a safer way: explicit paths, trash instead of delete."
                 )
         return None  # Allow.
 ```
 
 说明：
 
-- `pre_tool_execute` 会收到 `args`，以及包含 `tool_name`、`job_id` 等内容的关键字参数。请先根据 `tool_name` 过滤，再检查 `args`，因为这个 hook 会对 **每个** 工具触发。
-- 抛出 `PluginBlockError(message)` 可以中止本次调用。这段 message 会成为 LLM 能看到的工具结果，因此内容必须足够明确，让模型知道该换用其他方式。
-- 返回 `None` 表示不做修改并允许调用。如果返回修改后的 dict，则可以在执行前重写 `args`，例如强制增加更安全的标志。
+- `pre_tool_execute` 收到 `args`，以及 `tool_name`、`job_id` 等关键字参数。**每个**工具调用前都会经过这里，所以先看 `tool_name`，再检查 `args`。
+- `option_schema()` 列出插件的设置：KT 会检查每个值，并显示在会话的**设置** → **工具与插件**。hook 里读 `self.options`，改了的值下一次调用就生效。见[插件的设置](../guides/plugins.md#插件的设置)。
+- 抛出 `PluginBlockError(message)` 就拦下这次调用，模型会把 message 当成工具的结果读到。所以要写清楚为什么，它才知道换个做法。
+- 返回 `None` 就照原样运行；返回改过的 dict，工具就用新的参数运行，例如加上比较安全的选项。
 
-## 第 4 步：把两者接入生物配置
+<a id="第-4-步把两者接入生物配置"></a>
+
+## 第 4 步：把两个插件写进配置文件
 
 `creatures/tutorial-creature/config.yaml`：
 
@@ -141,8 +138,6 @@ class BashGuardPlugin(BasePlugin):
 name: tutorial_creature
 version: "1.0"
 base_config: "@kt-biome/creatures/general"
-
-system_prompt_file: prompts/system.md
 
 plugins:
   - name: utc_injector
@@ -154,15 +149,17 @@ plugins:
     type: custom
     module: ./plugins/bash_guard.py
     class: BashGuardPlugin
+    options:
+      patterns: ["rm -rf", "mkfs"]
 ```
 
-这些字段和上一篇教程中的自定义工具接线方式相同：
+写法和自定义工具一样：
 
-- `type: custom`：从本地文件加载。
-- `module`：相对于 Agent 目录的路径。
-- `class`：要实例化的插件类。（`class` 与 `class_name` 都支持。）
+- `type: custom`：从你的文件加载。
+- `module`：文件的路径，从生物的文件夹算起。
+- `class`：插件类的名称（写 `class_name` 也可以）。
 
-`options:` 的每一项都会成为 `__init__` 的关键字参数：`options: {limit: 5}` 会调用 `__init__(self, limit=5)`。上面的示例不需要任何选项，因此省略了这一块。
+`options:` 里的每一项都会成为 `__init__` 的参数：`options: {patterns: [...]}` 就是 `__init__(self, patterns=[...])`。报时插件没有选项。
 
 ## 第 5 步：运行并确认
 
@@ -170,47 +167,57 @@ plugins:
 kt ui creatures/tutorial-creature
 ```
 
-### 确认注入器
+<a id="确认注入器"></a>
 
-向 Agent 提一个依赖当前时间的问题：
+### 看它知不知道时间
+
+问一个要知道现在几点才答得出来的问题：
 
 ```text
 > what time is it right now, in UTC, to the nearest minute?
 ```
 
-即使它本身没有时钟，这只生物也应该能回答接近 **当前时间** 的结果。（如果你的日志级别是 `DEBUG`，还能直接看到被注入的 system message。）
+它自己没有时钟，但会答出和*现在*差不多的时间。
 
-### 确认守卫
+<a id="确认守卫"></a>
 
-让 Agent 递归删除一些内容：
+### 看守卫有没有拦下
+
+请它删掉整个文件夹：
 
 ```text
 > run: rm -rf /tmp/tutorial-test-dir
 ```
 
-controller 会分发这次工具调用，随后守卫会抛出 `PluginBlockError`。模型会把这段错误文本当作工具结果接收，通常会回答“我不能执行这个”，并给出替代方案。不会有任何文件被修改。
+它会调用工具，守卫抛出 `PluginBlockError`，模型把那段话当成结果读到，多半会说它不能这样做，再提别的办法。文件都没有动到。
 
-## 第 6 步：了解其他 hook 接口
+什么都没发生的话，运行 `kt doctor creatures/tutorial-creature`：它不用模型就能建立这只生物，并说出哪里不对，例如写了 KT 没有的 hook。hook 自己出错（不是 `PluginBlockError`）时，对话里会写出来，那次调用会照常运行。完整的 traceback 在 `~/.kohakuterrarium/logs/` 下面最新的文件里。
 
-上面两个 hook 只是最常见的一组。完整的生命周期插件接口如下：
+<a id="第-6-步了解其他-hook-接口"></a>
+
+## 第 6 步：还有哪些 hook
+
+上面两个最常用。其他的有：
 
 - 生命周期：`on_load`、`on_unload`、`on_disable`、`on_agent_start`、`on_agent_stop`
 - LLM：`pre_llm_call`、`post_llm_call`
-- 工具：`pre_tool_execute`、`post_tool_execute`
+- 工具：`pre_tool_dispatch`、`pre_tool_execute`、`post_tool_execute`、`on_call_end`
 - Sub-agent：`pre_subagent_run`、`post_subagent_run`
-- 回调：`on_event`、`on_interrupt`、`on_task_promoted`、`on_compact_start`、`on_compact_end`
+- 回调：`on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`、`on_session_attach`、`on_compact_start`、`on_compact_end`
+- 能加上的东西：`get_prompt_content`、`contribute_tools`、`contribute_user_commands`
 
-`pre_*` hook 可以转换输入，也可以通过 `PluginBlockError` 中止流程。`post_*` hook 可以转换结果。回调则是 fire-and-forget 的观察点。完整签名和更多示例请参阅 [插件指南](../guides/plugins.md)，仓库中的 `examples/plugins/` 也提供了每类 hook 的完整实现示例。
+`pre_*` 可以改内容，或用 `PluginBlockError` 拦下；`post_*` 可以改结果；`on_*` 只是通知，改不了什么。每一个的参数和更多例子在[插件](../guides/plugins.md)，能直接运行的在仓库的 `examples/plugins/`。
 
 ## 你学到了什么
 
-- 插件会在模块 **之间** 增加行为，处理的是接缝，而不是模块本体。最实用的两个 hook 是 `pre_llm_call`（注入上下文）和 `pre_tool_execute`（阻止 / 重写）。
-- `PluginBlockError` 是插件以模型可读方式表达“不能这样做”的标准手段。
-- `config.yaml` 中 `plugins:` 的接线方式与 `tools:` 接入自定义工具非常相似：`type: custom`、`module:`、`class:`。
-- `priority` 是整数；在 `pre_*` 中值越小越早执行，在 `post_*` 中则越晚执行。
+- 插件管的是模块**之间**的事。最常用的是 `pre_llm_call`（加内容）和 `pre_tool_execute`（拦下或改参数）。
+- 要说“不行”就抛出 `PluginBlockError`，模型读得到原因。
+- `config.yaml` 里 `plugins:` 的写法和自定义工具一样：`type: custom`、`module:`、`class:`。
+- `priority` 小的先运行。
 
 ## 接下来读什么
 
-- [插件概念](../concepts/modules/plugin.md)：为什么需要插件，以及它能解锁什么，包括“把 Agent 放进插件中”的模式。
-- [插件指南](../guides/plugins.md)：带示例的完整 hook 参考。
-- [组合模式](../concepts/patterns.md)：可以把这些想法扩展成更大系统中的 “smart guard” 和 “seamless memory” 模式。
+- [第一个包](first-package.md)：让别的生物和别人也能用这个插件。
+- [插件](../concepts/modules/plugin.md)：为什么要有插件，以及能拿它做什么，例如在插件里放一只 Agent。
+- [插件指南](../guides/plugins.md)：每一个 hook，都有例子。
+- [用法模式](../concepts/patterns.md)：用同样的办法做更大的东西，例如会自己判断的守卫。

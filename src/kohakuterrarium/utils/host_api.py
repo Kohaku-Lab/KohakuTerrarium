@@ -13,7 +13,7 @@ from pathlib import Path
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.lan_address import is_own_address
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.process_identity import is_running
+from kohakuterrarium.utils.process_identity import identity, is_running
 
 logger = get_logger(__name__)
 
@@ -43,7 +43,7 @@ def announce(port: int, kind: str = API) -> None:
     _announced[port] = kind
     try:
         _announcements().mkdir(parents=True, exist_ok=True)
-        _entry(port, kind).touch()
+        _entry(port, kind).write_text(identity(os.getpid()) or "", encoding="utf-8")
     except OSError as exc:
         logger.warning("Host API port not announced", port=port, error=str(exc))
         return
@@ -77,6 +77,15 @@ def _alive(pid: int) -> bool:
     return True
 
 
+def _is_of(entry: Path, pid: int) -> bool:
+    """Whether the process ``pid`` wrote ``entry``, and not one that has its number now."""
+    try:
+        recorded = entry.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return True
+    return not recorded or identity(pid) in (None, recorded)
+
+
 def ports(*kinds: str) -> tuple[int, ...]:
     """Every port a live server of ``kinds`` (default: the API) has announced."""
     wanted = kinds or (API,)
@@ -90,7 +99,7 @@ def ports(*kinds: str) -> tuple[int, ...]:
         port, _, kind = rest.partition("-")
         if not (pid.isdigit() and port.isdigit()):
             continue
-        if _alive(int(pid)):
+        if _alive(int(pid)) and _is_of(entry, int(pid)):
             if (kind or API) in wanted:
                 found.add(int(port))
         else:

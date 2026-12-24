@@ -10,7 +10,7 @@ const PREFIX = "kt.chat.draft."
 // The unsaved edits of files and pages, by name.
 const UNSAVED = /^kt\..*\.drafts\./
 
-/** The draft key shared with `ChatPanel`, or "" without a session or conversation. */
+/** The key of a draft, or "" without a session or conversation. */
 export function draftKeyFor(instanceId, tab) {
   return instanceId && tab ? `${PREFIX}${instanceId}.${tab}` : ""
 }

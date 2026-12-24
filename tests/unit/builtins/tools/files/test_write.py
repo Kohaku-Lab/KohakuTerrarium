@@ -5,6 +5,7 @@ import stat
 
 import pytest
 
+from kohakuterrarium.builtins.tools.files import read as read_module
 from kohakuterrarium.builtins.tools.files import write as write_module
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
@@ -14,13 +15,14 @@ from kohakuterrarium.builtins.tools.files.write import WriteTool
 @pytest.mark.parametrize("content", ["中文🙂\nnext\n", "中文🙂\r\nnext\r\n", ""])
 async def test_the_answer_names_the_size_on_the_disk(run, tmp_path, content, existing):
     path, reference = tmp_path / "target.txt", tmp_path / "reference.txt"
-    reference.write_text(content, encoding="utf-8")
+    reference.write_bytes(expected := content.encode())
     if existing:
         path.write_text("original", encoding="utf-8")
         await run(ReadTool(), path="target.txt")
     result = await run(WriteTool(), path="target.txt", content=content)
-    expected = reference.read_bytes()
-    assert result.error is None and f", {len(expected)} bytes)" in result.output
+    assert result.error is None and f", {len(expected)} bytes" in result.output
+    # The fault: an existing file is emptied and nobody notices.
+    assert ("had 8 bytes" in result.output) is existing
     assert path.read_bytes() == expected
     modes = [stat.S_IMODE(file.stat().st_mode) for file in (path, reference)]
     assert modes[0] == modes[1]
@@ -40,6 +42,47 @@ async def test_a_failure_keeps_the_old_file(run, tmp_path, monkeypatch):
     assert result.error == "replace failed"
     assert path.read_text(encoding="utf-8") == "original"
     assert not list(tmp_path.glob(".kt-write-*"))
+
+
+@pytest.mark.parametrize("existing", [True, False])
+async def test_what_a_command_wrote_meanwhile_is_not_lost(
+    run, tmp_path, monkeypatch, existing
+):
+    path = tmp_path / "target.txt"
+    if existing:
+        path.write_text("original", encoding="utf-8")
+        await run(ReadTool(), path="target.txt")
+    change = write_module.text_change
+
+    def with_a_command_beside(*args):
+        path.write_text("by the command", encoding="utf-8")
+        return change(*args)
+
+    monkeypatch.setattr(write_module, "text_change", with_a_command_beside)
+    result = await run(WriteTool(), path="target.txt", content="replacement")
+    said = "modified since last read" if existing else "has not been read yet"
+    assert said in result.error
+    assert path.read_text(encoding="utf-8") == "by the command"
+    assert not list(tmp_path.glob(".kt-write-*"))
+
+
+async def test_what_changed_while_it_was_read_counts_as_not_read(
+    run, tmp_path, monkeypatch
+):
+    path = tmp_path / "target.txt"
+    path.write_text("original", encoding="utf-8")
+    os.utime(path, (1, 1))
+    lines_of = read_module._lines_of
+
+    def with_a_command_beside(*args):
+        found = lines_of(*args)
+        path.write_text("by the command", encoding="utf-8")
+        return found
+
+    monkeypatch.setattr(read_module, "_lines_of", with_a_command_beside)
+    assert "original" in (await run(ReadTool(), path="target.txt")).output
+    result = await run(WriteTool(), path="target.txt", content="replacement")
+    assert "modified since last read" in result.error
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no such permissions")

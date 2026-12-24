@@ -9,7 +9,7 @@ import { computed, inject, provide, reactive, ref, watch } from "vue"
 
 import { provideMentions } from "@/features/chat/markdown/mentions"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { isCreatureBusy } from "@/features/session/model/sessionModel"
+import { isCreatureBusy } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import {
   answerTo,
@@ -19,6 +19,7 @@ import {
   findRow,
   isMine,
   messageId,
+  saidAt,
 } from "@/features/room/model/rows"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
@@ -72,7 +73,7 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   /** Send what a `<ui>` block of `row` says, as the user's answer to that message. */
   async function say(text, row) {
     try {
-      await chat.send(text, { tab: tabKey.value, replyTo: messageId(row) })
+      await chat.send(text, { tab: tabKey.value, replyTo: messageId(row), beside: true })
       viewport?.followAfterSend()
     } catch (error) {
       notes.push({
@@ -145,10 +146,13 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
     async (landing) => {
       if (!landing) return
       chat.landing = null
-      const { tab, message, answerTo: asked } = landing
-      if (!message && !asked) return
+      const { tab, message, answerTo: asked, said } = landing
+      if (!message && !asked && !said) return
       const now = ++trip
-      const rowOf = (all) => (message ? findRow(all, message) : answerTo(all, asked))
+      const rowOf = (all) => {
+        if (said) return saidAt(all, said)
+        return message ? findRow(all, message) : answerTo(all, asked)
+      }
       const row = await viewport
         .openAt(() => rowOf(chat.messagesByTab[tab] || []))
         .catch(() => null)

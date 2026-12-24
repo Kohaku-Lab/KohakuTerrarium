@@ -24,13 +24,17 @@ from kohakutui.ui import (
     Stack,
     Text,
 )
+from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
+from kohakuterrarium.builtins.ktui.asked.card import shown_message
+from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
+    args_preview,
     duration,
     one_line,
     tokens,
@@ -51,6 +55,7 @@ from kohakuterrarium.builtins.ktui.view_state import (
     Message,
     named,
 )
+from kohakuterrarium.builtins.ktui.view_times import TimeLines
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
 from kohakuterrarium.builtins.ktui.transcript import Transcript
@@ -68,17 +73,20 @@ logger = get_logger(__name__)
 # finished tool calls kept for the Work page: those that ran in the background or this long
 KEEP_FINISHED = 40
 WORTH_LISTING = 1.0
+# the marks before and after the text of a call's line, and the least that is left for it
+LINE_MARKS = 7
+LINE_MIN = 40
 # rows in the shared live region: only the focused creature shows them
 LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 # a new transcript entry (or turn) freezes the live <ui> blocks above it, inline (D26)
 FREEZE_ON = {
     "divider", "user_message", "text", "notice", "markdown_notice", "error", "card",
     "status_on", "compact_start", "tool_start", "subagent_start", "inbound",
-    "command_start",
+    "command_start", "tool_runs", "subagent_runs",
 }  # fmt: skip
 
 
-class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
+class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeLines):
     """Draws one creature into its own document and, while focused, the live region."""
 
     def __init__(
@@ -93,6 +101,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         focused: bool = True,
         row: LiveRow | None = None,
         doc: "Transcript | PlaceAbove | None" = None,
+        columns: Callable[[], int] = lambda: 80,
     ):
         self.app = app
         self.creature_id = creature_id
@@ -100,6 +109,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self.on_change = on_change
         self.collapse_tools = collapse_tools
         self.batch_size = batch_size
+        # how wide the conversation is drawn now
+        self.columns = columns
         self.usage = Usage()
         self.jobs: dict[str, Job] = {}
         # tool calls that took a while, newest last
@@ -140,8 +151,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
+        # those of them that the server is not known to have
+        self._unsent: set[str] = set()
         self._init_inbound()
         self._init_commands()
+        self._init_times()
         # cells that finished while a reply was being written: they follow it
         self._after_reply: list[Any] = []
         self._runs = ToolRuns(self.doc, batch_size)
@@ -184,6 +198,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
                 self.finished.append(job)
         return job
 
+    def _known_job(self, job: Job, began: float | None) -> None:
+        """A job that the history tells of, running since ``began``."""
+        if began is not None:
+            job.started -= max(0.0, time.time() - began)
+        self.jobs.setdefault(job.job_id, job)
+
     # -- dispatch -------------------------------------------------------
 
     def render(self, method: str, *args: Any) -> None:
@@ -199,6 +219,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             self._commands_to_background()
         if method in FREEZE_ON:
             self._question_passed(method, args, self._inline())
+        self._tell_time(method, args)
         self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
 
@@ -319,8 +340,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self.messages.clear()
         self.artifacts.clear()
         self.drawn = Drawn()
+        self._at(None, None)
         self.begins = None
         self._turn = None
+
+    def show_calls(self, collapse_tools: bool, batch_size: int) -> None:
+        """How the tool calls that are still to come are drawn."""
+        self.collapse_tools, self.batch_size = collapse_tools, batch_size
+        self._runs.size = batch_size
 
     def heading(self) -> str | None:
         """The line with its name if it is still to be written, for ``show_document``: it
@@ -346,9 +373,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             focused=False,
             row=self._row,
             doc=place,
+            columns=self.columns,
         )
         view.media = self.media
         return Above(self, view, place)
+
+    def room(self, beside: str = "") -> int:
+        """The cells one line of a call has for its text, with ``beside`` in the same line."""
+        return max(LINE_MIN, self.columns() - LINE_MARKS - cell_len(beside))
 
     def take_open(self, other: "CreatureView") -> None:
         """Take over the ``<ui>`` blocks and lines of ``other`` that can still be used."""
@@ -428,7 +460,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
                 "version {shown}/{count} · [ ] switch", shown=shown, count=count
             )
         return Cell(
-            role="user", children=[Text(text)], actions=named(actions), trailer=trailer
+            role="user",
+            children=[Text(shown_message(text))],
+            actions=named(actions),
+            trailer=trailer,
         )
 
     def adopt_turn(self, turn: int) -> None:
@@ -535,22 +570,39 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
     # -- queued input ---------------------------------------------------
 
     def queue(self, pending_id: str, text: str) -> None:
-        self._queue_remove(pending_id)
+        """Shows a message as waiting; one that stands there keeps its place."""
+        if pending_id in self._queued:
+            self._queued[pending_id] = (text, self._queued[pending_id][1])
+            self.mark_sent(pending_id)
+            return
         self._queued[pending_id] = (text, None)
         if self.focused:
             self._queue_add(pending_id, text)
 
-    def _queue_add(self, pending_id: str, text: str) -> None:
-        row = Text(
-            say(
-                "  queued · {text}  (ctrl+x cancels the last)", text=one_line(text, 70)
-            ),
-            tone="faint",
+    def mark_sent(self, pending_id: str, sent: bool = True) -> None:
+        """Whether the server has a message that stands in the queue."""
+        if pending_id not in self._queued:
+            return
+        (self._unsent.discard if sent else self._unsent.add)(pending_id)
+        text, node = self._queued[pending_id]
+        if node is not None:
+            node.update(value=self._queue_line(pending_id, text))
+
+    def _queue_line(self, pending_id: str, text: str) -> str:
+        said = (
+            "  not sent yet · {text}  (ctrl+x cancels the last)"
+            if pending_id in self._unsent
+            else "  queued · {text}  (ctrl+x cancels the last)"
         )
+        return say(said, text=one_line(shown_message(text), 70))
+
+    def _queue_add(self, pending_id: str, text: str) -> None:
+        row = Text(self._queue_line(pending_id, text), tone="faint")
         node = self.app.live.add(row) if self.focused else None
         self._queued[pending_id] = (text, node)
 
     def _queue_remove(self, pending_id: str) -> None:
+        self._unsent.discard(pending_id)
         _, node = self._queued.pop(pending_id, ("", None))
         if node is not None:
             node.remove()
@@ -569,6 +621,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         pending_id = next(reversed(self._queued))
         self._queue_remove(pending_id)
         return pending_id
+
+    @property
+    def last_queued(self) -> str:
+        """The id of the newest message that waits for the creature, or ""."""
+        sent = [one for one in self._queued if one not in self._unsent]
+        return sent[-1] if sent else ""
 
     @property
     def cancellable(self) -> int:
@@ -590,7 +648,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         if background:
             self._notice(
                 say(
-                    "⏵ {name}  {detail} · running in background (ctrl+b)",
+                    "⏵ {name}  {detail} · in the background (ctrl+b)",
                     name=name,
                     detail=detail,
                 ),
@@ -607,18 +665,33 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         )
         self._cells[job_id] = self._runs.parent(job_id).add(spec)
 
+    def _tool_runs(
+        self,
+        job_id: str,
+        name: str,
+        detail: str,
+        background: bool,
+        began: float | None,
+        args: Any,
+    ) -> None:
+        """A call of the history that has not ended."""
+        self._known_job(Job(job_id, name, "tool", detail, background, args=args), began)
+        self._tool_start(job_id, name, detail, False)
+        if background:
+            self._promote(job_id, name)
+
     def _tool_waits(self, job_id: str, waiting_for: str) -> None:
         """The call waits for another job, or goes on when ``waiting_for`` is empty."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
+            note = say("waiting for {name}", name=waiting_for) if waiting_for else None
             cell.update(summary=note)
 
     def _tool_asks(self, job_id: str, asks: bool) -> None:
         """The call waits for the user, or goes on."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            cell.update(summary=say("waiting for your answer") if asks else "")
+            cell.update(summary=say("waiting for your answer") if asks else None)
 
     def _tool_end(
         self,
@@ -635,24 +708,28 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             return
         cell = self._cells.pop(job_id, None)
         plain = plain_end(error)
-        error = plain or error
+        error = plain or said_service_error(error, name)
         status = "error" if error else "ok"
         if plain:
             status = "interrupted"
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
+        room = self.room(name if cell is None else "")
         summary = (
-            one_line(error, 70)
+            one_line(error, room)
             if error
-            else tool_summary(name, args, output, self.media)
+            else tool_summary(name, args, output, self.media, room)
         )
         if cell is None:
             self._runs.done(job_id)
         if cell is None:
             # backgrounded: the call's cell was never opened
+            about = args_preview(name, args, room // 2)
+            left = room - cell_len(about) - 3 if about else room
+            told = " · ".join(p for p in (about, one_line(summary, left)) if p)
             spec = Cell(
-                role="tool", title=name, status=status, tone="tool", detail=summary
+                role="tool", title=name, status=status, tone="tool", detail=told
             )
             self._seal_late(spec)
             return
@@ -667,6 +744,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             cell.add(output_box(output))
         cell.update(status=status, summary=summary, trailer=duration(took))
         cell.seal()
+        if status == "ok":
+            self._runs.succeeded(job_id, name, args)
         self._runs.done(job_id)
 
     def _promote(self, job_id: str, name: str) -> None:

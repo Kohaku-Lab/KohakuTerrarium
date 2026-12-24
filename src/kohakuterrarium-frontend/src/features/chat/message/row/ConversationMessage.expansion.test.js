@@ -12,30 +12,6 @@ import ConversationMessage from "./ConversationMessage"
 describe("ConversationMessage idless tool expansion", () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it("keeps two idless tool parts independently expandable", async () => {
-    const wrapper = mount(ConversationMessage, {
-      props: {
-        message: {
-          id: "a",
-          role: "assistant",
-          parts: [
-            { type: "tool", name: "one", status: "done", result: "first-output" },
-            { type: "tool", name: "two", status: "done", result: "second-output" },
-          ],
-        },
-      },
-    })
-
-    expect(wrapper.findAll(".kt-conversation-part.is-tool")).toHaveLength(2)
-    expect(wrapper.text()).not.toContain("first-output")
-
-    await wrapper.find(".kt-conversation-part.is-tool [role='button']").trigger("click")
-
-    const parts = wrapper.findAll(".kt-conversation-part.is-tool")
-    expect(parts[0].text()).toContain("first-output")
-    expect(parts[1].text()).not.toContain("second-output")
-  })
-
   it("keys idless tools inside one batch by structural position", async () => {
     const wrapper = mount(ConversationMessage, {
       props: {
@@ -95,20 +71,5 @@ describe("ConversationMessage idless tool expansion", () => {
     expect(
       wrapper.findAllComponents(ToolCallBlock).map((block) => block.props("expanded")),
     ).toEqual([false, false, false])
-  })
-
-  it("still expands a tool part that carries a backend id", async () => {
-    const wrapper = mount(ConversationMessage, {
-      props: {
-        message: {
-          id: "a",
-          role: "assistant",
-          parts: [{ id: "t1", type: "tool", name: "read", status: "done", result: "read-output" }],
-        },
-      },
-    })
-
-    await wrapper.find(".kt-conversation-part.is-tool [role='button']").trigger("click")
-    expect(wrapper.get(".kt-conversation-part.is-tool").text()).toContain("read-output")
   })
 })

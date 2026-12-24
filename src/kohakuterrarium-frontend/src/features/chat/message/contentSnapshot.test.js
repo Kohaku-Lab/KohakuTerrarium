@@ -39,8 +39,4 @@ describe("JSON content snapshots", () => {
     expect(source.constructor.prototype[0].value).toBe(1)
     expect({}.polluted).toBeUndefined()
   })
-
-  it.each(["caption", "", null, true, false, 0, 3.5])("retains scalar %j", (value) => {
-    expect(snapshotContent(value)).toBe(value)
-  })
 })

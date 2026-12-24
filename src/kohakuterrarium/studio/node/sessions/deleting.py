@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.staged import STAGING_FOLDER
+from kohakuterrarium.session.resume.staged import STAGING_FOLDER, without_file
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.artifact_use import count_files
@@ -46,6 +46,8 @@ async def delete_saved(
         files |= {*await asyncio.to_thread(files_of, engine, session_ids)}
         if artifacts:
             await delete_desks_of(session_ids)
+            for folder in await asyncio.to_thread(without_file, session_ids):
+                await asyncio.to_thread(shutil.rmtree, folder, ignore_errors=True)
         return {"files": await asyncio.to_thread(_delete, files, artifacts)}
 
 

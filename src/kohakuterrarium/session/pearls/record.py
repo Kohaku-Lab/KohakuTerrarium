@@ -16,10 +16,13 @@ IMAGE_TYPES = {
     "jpeg": "image/jpeg",
     "gif": "image/gif",
     "webp": "image/webp",
+    "svg": "image/svg+xml",
 }
 
-Kind = Literal["page", "doc", "code", "image"]
+Kind = Literal["page", "doc", "code", "image", "video"]
 Maker = Literal["creature", "user"]
+# Kinds whose content is looked at, not read as text.
+PICTURES = frozenset(("image", "video"))
 
 DELETED = "deleted"
 
@@ -51,12 +54,16 @@ def new_version(
     media_type: str,
     size: int | None = None,
     made_by: Maker = "creature",
+    by: str = "",
     change: dict[str, Any] | None = None,
     data: Any = None,
     allowed_hosts: list[str] | None = None,
     surface: str = "canvas",
 ) -> dict[str, Any]:
-    """The record of one version; ``artifact`` is relative to the session's artifacts."""
+    """The record of one version; ``artifact`` is relative to the session's artifacts.
+
+    ``by`` names the creature that made it when that is not the maker of the pearl.
+    """
     version = {
         "pearl_id": pearl_id,
         "version_id": new_version_id(),
@@ -68,6 +75,8 @@ def new_version(
         "made_by": made_by,
         "change": dict(change or {"kind": "made"}),
     }
+    if by:
+        version["by"] = by
     if kind == "page":
         version["data"] = data
         version["allowed_hosts"] = list(allowed_hosts or [])

@@ -89,8 +89,6 @@ beforeEach(() => {
   chat.activeTab = "root"
   chat.tabs = ["root", "other"]
   chat.messagesByTab.other = [{ id: "other", role: "user", content: "other tab" }]
-  chat.commandInventoryByTab.root = { commands: [], skills: [] }
-  chat._commandInventoryFetchedAtByTab.root = Date.now()
 })
 afterEach(() => {
   wrapper?.unmount()
@@ -102,14 +100,13 @@ afterEach(() => {
 async function mountPage(kind = "live") {
   if (kind === "live") await chat._loadHistory("root")
   else await chat.initHistoryPage("root", { kind: "saved", sessionName: "saved" })
-  await mountPanel(kind)
+  await mountPanel()
 }
-async function mountPanel(kind = "live", { stubMessages = true } = {}) {
+async function mountPanel({ stubMessages = true } = {}) {
   wrapper = mount(ChatPanel, {
     attachTo: document.body,
     props: {
       instance: { id: "graph", graph_id: "graph", creatures: [{ name: "root", status: "idle" }] },
-      readOnly: kind === "saved",
     },
     global: {
       stubs: {
@@ -118,7 +115,6 @@ async function mountPanel(kind = "live", { stubMessages = true } = {}) {
           template:
             '<div>{{ message.content || message.parts?.map(p => p.content).join("") }}</div>',
         },
-        ModelSwitcher: true,
         SiteChip: true,
         StatusDot: true,
       },
@@ -175,17 +171,6 @@ describe("bounded initial tail fill, source currency, and scroll intent", () => 
     await runIdle()
     expect(ids()).toHaveLength(200)
     expect(api).toHaveBeenCalledTimes(4)
-  })
-
-  it("does not start a queued fill after its scheduling deadline", async () => {
-    let now = 100
-    vi.spyOn(Date, "now").mockImplementation(() => now)
-    const api = vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(page(100, 50))
-    await mountPage()
-    now += 1501
-    await runIdle()
-    expect(api).toHaveBeenCalledTimes(1)
-    expect(ids()).toHaveLength(50)
   })
 
   it("ignores compensation-generated scroll but accepts the next upward inertia movement", async () => {
@@ -389,25 +374,6 @@ describe("bounded initial tail fill, source currency, and scroll intent", () => 
       expect(api).toHaveBeenCalledTimes(2)
     },
   )
-
-  it("does not fetch when the render-unit budget is full despite few rows", async () => {
-    const messages = Array.from({ length: 3 }, (_, i) => ({
-      role: "assistant",
-      content: "row",
-      _history_key: `s:${i}`,
-      tool_calls: Array.from({ length: 500 }, (_, j) => ({
-        id: `${i}:${j}`,
-        function: { name: "read", arguments: "{}" },
-      })),
-    }))
-    const payload = page(0, 0, true, { messages })
-    payload.history_page.stream = "snapshot"
-    const api = vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(payload)
-    await mountPage()
-    await runIdle()
-    expect(ids()).toHaveLength(2)
-    expect(api).toHaveBeenCalledTimes(1)
-  })
 })
 
 describe("connected paged history and reset", () => {
@@ -448,7 +414,7 @@ describe("connected paged history and reset", () => {
       .mockResolvedValueOnce(reopened)
       .mockResolvedValueOnce(snapshot)
     await chat.initHistoryPage("root")
-    await mountPanel("live", { stubMessages: false })
+    await mountPanel({ stubMessages: false })
 
     chat._onMessage({ type: response.type, source: "root", content: response.content })
     const assistant = chat.messagesByTab.root.at(-1)

@@ -28,6 +28,15 @@ class TestPackageBackendLogin:
         out = capsys.readouterr().out
         assert "pkg-x" in out and "signed in" in out
 
+    def test_a_program_with_its_own_sign_in_is_named_with_its_command(
+        self, kt_home, monkeypatch, capsys
+    ):
+        entry = echo_backend("claude-code", credentials="external")
+        install_backend_package(kt_home, "kt-claude-code", [entry])
+        monkeypatch.setattr(auth_mod, "login_with_api_key", _no_key_prompt)
+        assert login_cli("claude-code") == 1
+        assert "claude auth login" in capsys.readouterr().out
+
     def test_api_key_package_backend_uses_the_key_flow(self, kt_home, monkeypatch):
         install_backend_package(kt_home, "pkg-x", [echo_backend()])
         calls = []

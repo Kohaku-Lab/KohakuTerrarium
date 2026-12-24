@@ -9,7 +9,6 @@ import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.common import (
     class_members,
-    has_method,
     module_class,
     parse,
     read_class_attr_bool,
@@ -18,7 +17,6 @@ from kohakuterrarium.studio.editors.codegen.common import (
     replace_class_attr_bool,
     set_class_value,
     string_node,
-    with_members,
 )
 from kohakuterrarium.studio.editors.codegen.edits import (
     close_class,
@@ -94,7 +92,8 @@ def update_existing(
             klass = set_class_value(klass, key, string_node(edits[key]))
     mode = str(edits.get("execution_mode") or "").lower()
     if mode in _MODES and mode != read["form"]["execution_mode"]:
-        klass = _set_execution_mode(klass, mode)
+        value = cst.parse_expression(f"ExecutionMode.{mode.upper()}")
+        klass = set_class_value(klass, "execution_mode", value)
         tree = ensure_import(tree, _TOOL_BASE, "ExecutionMode")
     for flag in ("needs_context", "require_manual_read"):
         if flag in edits:
@@ -106,22 +105,6 @@ def update_existing(
         klass = set_method_body(klass, "_execute", execute_body)
 
     return close_class(tree, klass, form.get("class_name")).code
-
-
-def _set_execution_mode(klass: cst.ClassDef, mode: str) -> cst.ClassDef:
-    value = f"ExecutionMode.{mode.upper()}"
-    if has_method(klass, "execution_mode"):
-        return set_class_value(klass, "execution_mode", cst.parse_expression(value))
-    method = cst.parse_statement(
-        "@property\ndef execution_mode(self) -> ExecutionMode:\n"
-        f"    return {value}\n"
-    ).with_changes(leading_lines=[cst.EmptyLine(indent=False)])
-    members = class_members(klass)
-    at = next(
-        (i for i, n in enumerate(members) if isinstance(n, cst.FunctionDef)),
-        len(members),
-    )
-    return with_members(klass, [*members[:at], method, *members[at:]])
 
 
 def parse_back(source: str, class_name: str = "") -> dict:
@@ -203,23 +186,26 @@ def _raw_mode_envelope(source: str, reason: str) -> dict:
 
 
 def _read_execution_mode(klass: cst.ClassDef) -> str | None:
-    """Read a literal ``ExecutionMode`` member returned by the property."""
-    for node in klass.body.body:
-        if not (
-            isinstance(node, cst.FunctionDef) and node.name.value == "execution_mode"
-        ):
-            continue
-        if not isinstance(node.body, cst.IndentedBlock):
-            continue
-        for stmt in node.body.body:
-            if not isinstance(stmt, cst.SimpleStatementLine):
-                continue
-            for s in stmt.body:
-                if isinstance(s, cst.Return) and isinstance(s.value, cst.Attribute):
-                    attr = s.value.attr
-                    if isinstance(attr, cst.Name):
-                        return attr.value.lower()
-    return None
+    """The ``ExecutionMode`` member that the property or class attribute names."""
+    name, values = "execution_mode", []
+    for node in class_members(klass):
+        match node:
+            case cst.FunctionDef(
+                name=cst.Name(value=method), body=cst.IndentedBlock(body=lines)
+            ) if (method == name):
+                parts = [
+                    p
+                    for line in lines
+                    if isinstance(line, cst.SimpleStatementLine)
+                    for p in line.body
+                ]
+                values += [p.value for p in parts if isinstance(p, cst.Return)]
+            case cst.SimpleStatementLine(body=[cst.Assign() | cst.AnnAssign() as one]):
+                targets = getattr(one, "targets", None) or [one]
+                if any(getattr(t.target, "value", "") == name for t in targets):
+                    values.append(one.value)
+    named = [v.attr.value.lower() for v in values if isinstance(v, cst.Attribute)]
+    return named[-1] if named else None
 
 
 def _to_class_name(name: str) -> str:

@@ -1,6 +1,7 @@
 """The files of one Gem, and the lock of the process that lets it live."""
 
 import shutil
+from functools import cached_property
 from pathlib import Path
 
 from kohakuterrarium.studio.gems.record.model import Gem
@@ -18,10 +19,16 @@ class GemFolder:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.lock = FileLock(path / "lock")
-        self.work = WorkList(path / "work.json")
-        self.results = Results(path / "results.json")
         self.diary = EntryLog(path / "diary.jsonl")
         self.news = EntryLog(path / "news.jsonl", keep=2000)
+
+    @cached_property
+    def work(self) -> WorkList:
+        return WorkList(self.path / "work.json")
+
+    @cached_property
+    def results(self) -> Results:
+        return Results(self.path / "results.json")
 
     def load(self) -> Gem | None:
         """The stored Gem; ``None`` when its file cannot be read."""

@@ -8,7 +8,11 @@ creature (startup picker when omitted) and a leading ``resume`` verb.
 import sys
 
 from kohakuterrarium.cli.select.args import parse_standalone_args
-from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.launcher.trust import trust_as_windows_does
+from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    ktui_too_old,
+    ktui_unavailable,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.log_files import keep_log_folder_small
@@ -23,6 +27,8 @@ resolve_then_run = deferred("kohakuterrarium.cli.run:resolve_then_run")
 def main(argv: list[str] | None = None) -> int:
     """``kt-tui``: ktui (full screen); the full-screen Textual TUI when kohakutui is not installed."""
     if ktui_unavailable():
+        if too_old := ktui_too_old():
+            print(too_old, file=sys.stderr)
         return legacy_main(argv, prog="kt-tui")
     return ui_main(argv, prog="kt-tui", preset=fullscreen)
 
@@ -31,6 +37,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
     """Run the standalone TUI entry point."""
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
+    trust_as_windows_does()
     keep_log_folder_small()
     args = parse_standalone_args(prog=prog, argv=argv)
     mark_startup("parser_ready", surface="tui")

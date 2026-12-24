@@ -37,10 +37,9 @@ Let other machines join when:
 
 - You want to run creatures on a different machine than the one
   serving the UI (a GPU box, a sandbox VM, a cloud node).
-- You need each creature to have its **own** OAuth login (Codex,
-  ChatGPT subscription); OAuth is process-bound so it cannot be
-  shared, and the local-first identity model on a worker means each
-  worker can hold its own tokens.
+- You want a machine to use a login of its **own** (another Codex or
+  ChatGPT subscription, say). A worker without one borrows
+  [the logins of the host](#per-worker-provider-credentials).
 - You want a creature's filesystem actions (workspace files,
   subprocess shells, MCP servers) to land on a different host than
   the dashboard.
@@ -67,9 +66,10 @@ address may be:
 - the `ws://` or `wss://` address of your proxy or tunnel: only the command names it.
 
 **Add a machine** → **Copy command** gives one line for the terminal of the other
-computer, with address and pass code in it. KT must be installed there. The machine is
-named after that computer; **Name and start…** sets another name, or makes a command
-that also [starts it when you log in](#start-a-worker-when-you-log-in).
+computer, with address and pass code in it. KT must be installed there; **Name and start…** shows the
+line that installs it. The machine is named after that computer; the same window sets
+another name, takes another account, or makes a command that also
+[starts it when you log in](#start-a-worker-when-you-log-in).
 
 - **Switching it off** disconnects the machines. Their creatures go on there, and the
   page says beforehand how many there are. The machines show as away until you switch
@@ -92,7 +92,7 @@ that also [starts it when you log in](#start-a-worker-when-you-log-in).
   address when it finds nothing at `127.0.0.1`.
 
 With user accounts only an administrator sees the switch and may change it. Settings →
-**Check** lists an address that is open in your network, with a button that closes it.
+**Security check** lists an address that is open in your network, with a button that closes it.
 
 A KT started with `--mode lab-host` is open as its flags say until it starts without
 them, and the page shows no switch.
@@ -122,6 +122,7 @@ Flags:
 - `--lab-bind host:port`: the WebSocket endpoint workers connect
   to. Use a bind address reachable from your workers; for
   production put it behind nginx / Cloudflare with TLS termination.
+  Default: `127.0.0.1:8100`, which only this computer reaches.
 - `--lab-token`: shared secret. Every worker presents this in its
   Hello handshake; mismatched tokens are rejected. Without it the
   host makes one, keeps it in `<KT_CONFIG_DIR>/host-token` and shows
@@ -135,6 +136,12 @@ Flags:
 The web UI still serves on `--host:--port` (default `127.0.0.1:8001`)
 exactly as in standalone mode; `--lab-bind` is a *second* listener for
 worker connections.
+
+`kt host` is the short form for a server that other machines reach at once: it stays in
+the foreground, with the web page at `0.0.0.0:8001` and the workers' port at
+`0.0.0.0:8100`. The flags of `kt serve start`, and port, token and config folder of
+`kt host`, can also stand in environment variables or in `host.yaml`: see
+[Settings of a server without flags](../reference/cli.md#settings-of-a-server-without-flags).
 
 ## Connect a worker
 
@@ -163,20 +170,27 @@ Flags:
   Codex from a worker.
 - `--session-dir`: optional override; defaults to
   `<home-dir>/sessions`.
+- `--heartbeat-interval`: seconds between two signs of life, by default 5.
+- `--log-level`: what the worker writes to its log, by default `INFO`.
+
+`kt client` is the same command. Address, token, name and the rest can also come from
+environment variables or `client.yaml`: see
+[Settings of a server without flags](../reference/cli.md#settings-of-a-server-without-flags).
 
 When the worker connects, it appears under Settings → **Machines** and in
 every **Run on** list.
 
 A worker refused on its first attempt stops with the reason. One that
 has been connected keeps trying after every loss, also while the host
-refuses it: after a changed token it logs the refusal, and joins again
+refuses it, at most ten seconds apart: after a changed token it logs the refusal, and joins again
 as soon as its token is accepted. To give it another token, restart it.
 
 The host and its workers may run different KohakuTerrarium versions. Only the
 laboratory version counts, a number of its own: a worker's may be the same as
 the host's or lower. A worker with a higher one is refused and says "the host
 is older than this machine: update KohakuTerrarium on the host". So when you
-update, update the host first. `GET /api/lab/status` gives `lab_version` and
+update, update the host first. On the host, Settings > **Machines** names a
+machine that could not join for this reason. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
 A worker that still runs KohakuTerrarium 2 connects and its sessions can be
@@ -188,7 +202,8 @@ On Windows, macOS and Linux a worker can come back by itself whenever you log in
 computer. It is off until you switch it on, in one of three ways:
 
 - Settings → **Machines**: a switch for each connected machine.
-- The **Spawn client…** dialog: tick the box, and it writes the command below.
+- Settings → **Machines** → **Add a machine** → **Name and start…**: tick **Join again
+  whenever you log in to that computer**, and the command you copy does it.
 - On the worker's computer:
 
 ```bash
@@ -258,8 +273,8 @@ node whose credential store you're editing.
 - **Host**: keys + Codex tokens land on the host (the lab-host
   process's `--home-dir`).
 - **A worker name**: keys + Codex login route to that worker via
-  Lab APP; the worker writes to its OWN `--home-dir/api_keys.yaml`
-  and starts its OWN OAuth browser flow.
+  Lab APP; the worker writes to its OWN `--home-dir`. For
+  [Codex](#codex-on-a-worker) the page shows an address and a code of the worker.
 
 The local-first lookup means a creature on `worker-gpu-1` looks up
 its OpenAI key in:
@@ -273,9 +288,10 @@ The host lends a login while it starts a creature, applies a recipe,
 resumes a session or switches a model on that worker: the logins of the models
 named there, those of sub-agents and of compaction included. If the host cannot
 read the config of a creature, because it lies on the worker, it lends the logins
-the worker asks for, at most eight. The login of the model for compaction serves
-every creature: a worker that has started one gets it, also when the model is
-chosen later.
+the worker asks for, at most eight. The logins of the default model
+and of the model for compaction serve every creature: a worker that has started one
+gets them, also when the model is chosen later. A creature without a model of its own
+uses the default model of the worker, and that of the host if the worker has none.
 
 A worker gets a login it was lent again at any time, so a sub-agent with a model
 of its own can start hours later. A key you remove or change on the host is
@@ -298,14 +314,18 @@ host start a child on another worker, but not on the host itself.
 In **New session**, **Run on** shows
 the host and the connected workers. The host is selected at first. If the
 selected worker disconnects, choose a site again before
-starting. Pick a worker, choose the creature, click **Start**.
+starting. Pick a worker, choose the creature, click **Start**. **Browse…** shows the
+folders of that worker, from its home folder on.
 Creature choices reload from the selected worker's installed
 packages and local configuration roots (`KT_CREATURES_DIRS`, `./creatures`, and
-`./agents` on that worker). Switching workers clears the previous choice.
+`./agents` on that worker). What this KT has and the worker lacks follows, and says what a
+start brings there: a package of this KT is installed in the version it has here, a
+creature from a folder is sent. Switching workers clears the previous choice.
 If that fails, the window says why and shows no choices.
 
 The same list is available through `GET /api/configs/creatures?on_node=<worker>`.
-Without `on_node` it is the list of the host. The page posts:
+Without `on_node` it is the list of the host. In the list for a worker `from_here` marks
+what comes from this KT, and `installs` names the package a start installs. The page posts:
 
 ```http
 POST /api/sessions/active/creature
@@ -319,11 +339,19 @@ Without `on_node`, or with `_host`, the creature runs on the host.
 
 `config_path` can also be a package reference such as
 `@kt-biome/creatures/general`. The selected worker resolves it using its own
-installed packages; the host does not need the same package or directory layout.
-Install the package on that worker with `kt install @kt-biome`, using the same
-`KT_CONFIG_DIR` as the worker's `--home-dir` when a custom home is configured.
-Starting a creature does not install missing packages automatically. Ordinary
-filesystem paths must still be absolute paths on the worker.
+installed packages; the host does not need the same package or directory layout. A
+package that only this KT has is installed on the worker first, also for a team, if the
+account may install packages. `POST /api/registry/bring` with `name` and `on_node` does
+only that. In the Library the machine list chooses where packages are shown,
+installed, updated and removed. On the worker itself it is `kt install @kt-biome`, with
+the same `KT_CONFIG_DIR` as the worker's `--home-dir` when a custom home is configured.
+Other filesystem paths must be absolute paths on the worker. When the model of a creature
+needs a package that its machine lacks, the chat names it and has a button that installs
+it there.
+
+**Add creature** in a running session has **Run on** too. A creature on another machine
+than the session starts there in the folder you choose and joins the session by a channel,
+one of the session or a new one, `team`.
 
 ### From the HTTP API
 
@@ -463,7 +491,7 @@ cfg = AgentConfig(
     system_prompt="You are a tiny SWE agent.",
     input=InputConfig(type="cli"),
     output=OutputConfig(type="stdout"),
-    llm_profile="openai/gpt-5.4-mini",
+    llm_profile="openai/gpt-6-luna",
 )
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```
@@ -617,11 +645,12 @@ again by itself. Until then the host remembers what it runs:
   sender is told when the receiver was removed or no longer listens. `group_status` shows a creature how many of its messages
   wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
-  worker is back they are running again. If its process was killed while the host
-  ran on, they are `cut off`, and you resume the ones you want. If the host was
-  down too, as after a power cut, they come back by themselves like those of the
-  host: a creature that was in the middle of a turn goes on, and one you had
-  stopped stays stopped. `kt serve start --no-resume` turns both off.
+  worker is back they are running again, also when its process was started again
+  meanwhile. Until each one runs, the page says that it is being resumed, and `returning`
+  in `GET /api/lab/status` names it. A creature whose turn was cut off then waits for
+  **Continue**, with what it had answered so far. If the
+  host was down too, as after a power cut, such a creature goes on by itself like
+  those of the host. One you had stopped stays stopped. `kt serve start --no-resume` turns both off.
 - A session that does not come back says why: on the first page, in History, and for a
   creature of a team also on the graph and in its chat (`did not come back`). After a
   failure that may pass, such as a lost connection or a file that is still open, it is
@@ -660,9 +689,10 @@ session is stopped by then:
   place where the two parted says what happened (`bay went on by itself from 14:02 to
   14:40: 6 messages.`) and leads to the other branch and back: **Show them** and **Back**
   in the browser, the `/branch` command it names in a terminal.
-- `kt resume` in a terminal of the host does not reach the workers. It goes on with the
-  session on the host, and a line says on which worker it was running. To work with it
-  there, open it in the app or on the page.
+- `kt resume` in a terminal of the host lists the sessions of the workers too, each with its
+  machine, and resumes one on its worker. While that worker is away it says so. `kt resume
+  NAME --here` goes on with it on the host instead, and a line says on which worker it was
+  running.
 - When nothing was said since, the conversation simply goes on with what the worker did,
   with the same line before it.
 - Every absence gets its own line and branch, each creature its own. A worker that has a
@@ -749,9 +779,10 @@ won't appear in the host's logs.
 | Symptom | Likely cause |
 |---------|--------------|
 | A creature runs on the host instead of a worker | The request named no `on_node`. Pick the worker under **Run on**. A recipe runs wholly on the machine you pick; it is not split across machines automatically. |
-| Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
+| Worker connects then immediately disconnects | Token mismatch. The host's log has a line `rejecting client: auth failed`. |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The saved file does not say which creature it belongs to. Start the creature again. |
-| Codex `re-login due to process mismatch` errors | The worker's own Codex login was renewed elsewhere. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
+| `The host has no valid Codex login to lend to this machine` | The worker has no Codex login of its own, and the one of the host is missing or has expired. Log in on the host (`kt login codex`), then choose the model again; or [log in on the worker](#codex-on-a-worker). |
+| `Codex subscription login expired. Run: kt login codex` | The worker's own login ended. [Log in on the worker](#codex-on-a-worker) again. |
 | `worker 'X' is not a connected lab node` (resume) | Worker disconnected. Reconnect via `kt lab-client …` and retry. |
 | Path-form `add_creature("./creature/")` fails on a remote spawn | The worker can't see that path. Either share the filesystem or `studio.deploy.deploy_creature_to_node(...)` first. |
 

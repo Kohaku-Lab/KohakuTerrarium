@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.packages.walk import manifest_entry_rel_path
 from kohakuterrarium.studio.catalog.catalog_sources import (
     MANIFEST_KEYS,
     classify_io,
@@ -25,6 +26,9 @@ from kohakuterrarium.studio.editors.yaml.manifest import (
     load_manifest,
     save_manifest,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 KNOWN_KINDS = ("tools", "subagents", "triggers", "plugins", "inputs", "outputs")
 
@@ -169,6 +173,36 @@ def _entry_of(seq: Any, kind: str, name: str) -> dict | None:
             if want is None or classify_io(entry) == want:
                 return entry
     return None
+
+
+def list_creature(root_path: Path, name: str, *, listed: bool = True) -> None:
+    """Keep the creature list of the manifest true after one is made or deleted.
+
+    A manifest without such a list needs none: every folder below ``creatures/`` counts.
+    """
+    manifest_path = _manifest_path(root_path)
+    try:
+        doc = load_manifest(manifest_path)
+        entries = doc.get("creatures")
+    except Exception as e:
+        logger.warning(
+            "Cannot read the manifest", path=str(manifest_path), error=str(e)
+        )
+        return
+    if not entries:
+        return
+    here = [
+        entry
+        for entry in entries
+        if manifest_entry_rel_path(entry, "creatures") == f"creatures/{name}"
+    ]
+    if listed == bool(here):
+        return
+    if listed:
+        append_entry(ensure_list(doc, "creatures"), {"name": name})
+    for entry in here:
+        entries.remove(entry)
+    save_manifest(manifest_path, doc)
 
 
 def forget_file(root_path: Path, path: Path) -> None:

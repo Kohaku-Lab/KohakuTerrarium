@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { acceleratorFromEvent, displayAccelerator } from "@/platform/desktop/accelerator"
+import { acceleratorFromEvent } from "@/platform/desktop/accelerator"
 
 const press = (code, mods = {}) => ({
   code,
@@ -37,14 +37,5 @@ describe("acceleratorFromEvent", () => {
     expect(acceleratorFromEvent(press("Escape", { ctrlKey: true }), false)).toBe("")
     expect(acceleratorFromEvent(press("Backquote", { ctrlKey: true }), false)).toBe("")
     expect(acceleratorFromEvent({}, false)).toBe("")
-  })
-})
-
-describe("displayAccelerator", () => {
-  it("reads naturally on each platform", () => {
-    expect(displayAccelerator("CommandOrControl+Shift+Space", false)).toBe("Ctrl+Shift+Space")
-    expect(displayAccelerator("CommandOrControl+Shift+Space", true)).toBe("⌘+Shift+Space")
-    expect(displayAccelerator("Super+1", false)).toBe("Win+1")
-    expect(displayAccelerator("", false)).toBe("")
   })
 })

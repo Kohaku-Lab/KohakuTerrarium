@@ -7,15 +7,19 @@ for the features ktui uses rather than a version, so any source checkout that ha
 
 import importlib
 import re
+import sys
 from inspect import signature
 from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
 
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.install.words import say as say_install
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.switches import RENDERER
 
+add_command = deferred("kohakuterrarium.utils.install.kind:add_command")
 Say = deferred("kohakuterrarium.builtins.command_words:Say")
 normalize_session_stem = deferred(
     "kohakuterrarium.session.files:normalize_session_stem"
@@ -23,10 +27,6 @@ normalize_session_stem = deferred(
 
 # what ktui uses of kohakutui: names, and parameters of ``App``
 REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url", "App(report_keys)")
-INSTALL = (
-    'ktui needs a newer kohakutui: pip install -U "kohakuterrarium[ktui]", or '
-    "KohakuTUI from source: pip install -e <path to KohakuTUI>."
-)
 
 
 def _has(module: ModuleType, name: str) -> bool:
@@ -43,15 +43,22 @@ def ktui_unavailable() -> str | None:
     try:
         module = importlib.import_module("kohakutui")
     except ImportError:
-        return f"--mode ktui: kohakutui is not installed. {INSTALL}"
-    missing = [name for name in REQUIRED if not _has(module, name)]
-    if missing:
-        version = getattr(module, "__version__", "?")
-        return (
-            f"--mode ktui: the installed kohakutui {version} is too old "
-            f"(no {', '.join(missing)}). {INSTALL}"
+        needed = (
+            "The terminal UI needs kohakutui, which is not installed. Install it with:"
         )
-    return None
+        return f"{say_install(needed)}\n  {add_command('kohakutui', 'ktui')}"
+    return ktui_too_old(module)
+
+
+def ktui_too_old(module: ModuleType | None = None) -> str | None:
+    """Why the kohakutui that is installed cannot run ktui; None without one."""
+    module = module or sys.modules.get("kohakutui")
+    if module is None or all(_has(module, name) for name in REQUIRED):
+        return None
+    needed = "The terminal UI needs a newer kohakutui than {version}. Install it with:"
+    version = getattr(module, "__version__", "?")
+    command = add_command("kohakutui", "ktui")
+    return f"{say_install(needed, version=version)}\n  {command}"
 
 
 # A title that every shell takes between double quotes as it is written.
@@ -59,16 +66,21 @@ _TYPED_AS_IT_IS = re.compile(r"""(?![-@\s])[^"“”„$`\\!%^\r\n]{1,60}(?<!\s)
 _ONE_WORD = re.compile(r"[\w./\\:@~-]+")
 
 
+def typed_session(path: Path, root: Path, title: str = "") -> str:
+    """How the saved session at ``path`` is typed in a command: its title when it is in the
+    session folder ``root``, else its path."""
+    session = str(path)
+    if path.parent.resolve() in (root.resolve(), (root / MIRROR_FOLDER).resolve()):
+        typed = _TYPED_AS_IT_IS.fullmatch(title)
+        session = title if typed else normalize_session_stem(path)
+    return session if _ONE_WORD.fullmatch(session) else f'"{session}"'
+
+
 def resume_note(path: Path, root: Path, title: str = "", shown: str = "") -> str:
     """What is said about a saved session on the way out: what it is called and the
     command that resumes it, by title when it is in the session folder ``root``, else by
     path. ``shown`` is what the lists call a session without a title."""
-    session = str(path)
-    if path.parent.resolve() == root.resolve():
-        typed = _TYPED_AS_IT_IS.fullmatch(title)
-        session = title if typed else normalize_session_stem(path)
-    if not _ONE_WORD.fullmatch(session):
-        session = f'"{session}"'
+    session = typed_session(path, root, title)
     say = Say(system_language())
     kept = 'Session "{title}" saved. To resume:'
     called = title or (shown if len(shown) <= 60 else f"{shown[:59]}…")
@@ -81,12 +93,23 @@ RENDERER_ENV = RENDERER.name
 
 # a session ktui's /resume chose: the launcher that started ktui resumes it once ktui left
 _next_session: str | None = None
+_next_note = ""
 
 
-def request_session(path: str) -> None:
-    """Asks the launcher to resume ``path`` after the current session ends."""
-    global _next_session
-    _next_session = path
+def request_session(path: str, note: str = "") -> None:
+    """Asks the launcher to resume ``path`` after the current session ends; ``note`` is
+    said there."""
+    global _next_session, _next_note
+    _next_session, _next_note = path, note
+
+
+# a session that goes on in the KT server, where agents outside KT can join it
+_next_in_server: str | None = None
+
+
+def request_in_server(path: str) -> None:
+    global _next_in_server
+    _next_in_server = path
 
 
 # a creature ktui's setup chose, started by the same launcher
@@ -128,6 +151,20 @@ def take_next_folder() -> str:
     return folder
 
 
+def take_next_note() -> str:
+    """What the session that starts now says first (once)."""
+    global _next_note
+    note, _next_note = _next_note, ""
+    return note
+
+
+def take_next_in_server() -> str | None:
+    """The session that ktui asked to go on in the KT server (once), or None."""
+    global _next_in_server
+    path, _next_in_server = _next_in_server, None
+    return path
+
+
 def take_next_draft() -> str:
     """The text for the input box of the session that starts now (once)."""
     global _next_draft
@@ -152,13 +189,18 @@ def take_next_session() -> str | None:
 __all__ = [
     "RENDERER_ENV",
     "resume_note",
+    "typed_session",
     "keep_full_screen",
+    "ktui_too_old",
     "ktui_unavailable",
     "request_creature",
+    "request_in_server",
     "request_session",
     "take_next_creature",
     "take_full_screen",
     "take_next_draft",
     "take_next_folder",
+    "take_next_in_server",
+    "take_next_note",
     "take_next_session",
 ]

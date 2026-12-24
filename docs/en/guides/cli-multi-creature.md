@@ -25,7 +25,7 @@ When more than one creature is loaded, a row appears just above the input
 box, the focused creature first:
 
 ```
-  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ⚠ ask_user
+  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ⚠ ask
 ──────────────────────────────────────────────────────────────────────
 › _
 ──────────────────────────────────────────────────────────────────────
@@ -37,7 +37,7 @@ Each slot is `<focus-marker><name> <new> <glyph> <activity>`:
 |---|---|---|
 | `●` | working | LLM generating or a tool/sub-agent is running |
 | `○` | idle | nothing in flight |
-| `⚠` | waiting | the creature is asking you (`ask_user`, permgate) |
+| `⚠` | waiting | the creature is asking you (`ask`, permgate) |
 | `✗` | failed | last turn ended with an exception |
 | `■` | stopped | explicitly stopped |
 
@@ -51,7 +51,7 @@ If there's no room for every creature, idle / stopped ones collapse
 to a count:
 
 ```
-  ▸power-up ⚠ ask_user   clawd ● Edit src...   collision ● bash...
+  ▸power-up ⚠ ask   clawd ● Edit src...   collision ● bash...
   +2 idle  +1 stopped
 ```
 
@@ -127,7 +127,7 @@ the **focused** creature. For the graph:
 | `/spawn <creature>` | Start a new creature from a folder or an `@package/creatures/…` name (privileged focus only) |
 | `/jobs` | List the focused creature's running jobs |
 | `/channels` | List channels the focused creature participates in |
-| `/memory` | Show the notes in the focused creature's memory; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too |
+| `/memory` | Show the notes in the focused creature's memory, the newest last; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too, and `from <project>` takes over the kept notes of a project whose folder was renamed |
 
 ## Ctrl+A: creature overlay
 
@@ -138,7 +138,7 @@ Press `Ctrl+A` to open a full-list overlay grouped by state:
 │  Filter: (none)                    ││ Last 30s of output:              │
 │                                    ││                                  │
 │  Needs input                       ││   The box is hit from below.     │
-│    ⚠  power-up   ask_user          ││                                  │
+│    ⚠  power-up   ask               ││                                  │
 │                                    ││ What you type below goes to this │
 │  Working                           ││ creature.                        │
 │    ●  clawd      Edit src/sprite.py│╰──────────────────────────────────╯

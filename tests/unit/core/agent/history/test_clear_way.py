@@ -28,6 +28,7 @@ from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     InvalidRequestError,
 )
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 pytestmark = pytest.mark.asyncio
@@ -121,11 +122,12 @@ class TestHoldDiscipline:
             real_manager = agent.compact_manager
 
             class _ParkManager:
-                _splicing = True
-
                 @property
                 def is_compacting(self):
                     return not gate.is_set()
+
+                async def cancel_compaction(self):
+                    return gate.is_set()
 
                 async def wait_for_current(self):
                     await gate.wait()
@@ -205,11 +207,12 @@ class TestHoldDiscipline:
             real_manager = agent.compact_manager
 
             class _StubbornManager:
-                _splicing = True
-
                 @property
                 def is_compacting(self):
                     return not stubborn.is_set()
+
+                async def cancel_compaction(self):
+                    return stubborn.is_set()
 
                 async def wait_for_current(self):
                     await stubborn.wait()
@@ -446,25 +449,14 @@ class TestPostTurnCompaction:
                 def __init__(self):
                     self.rounds = 0
                     self.settled = 0
-                    self.cancelled = 0
-                    self.waited = 0
-
-                @property
-                def _splicing(self):
-                    return False
 
                 @property
                 def is_compacting(self):
                     return self.rounds > self.settled
 
                 async def cancel_compaction(self):
-                    self.cancelled += 1
                     self.settled = self.rounds
-                    return "cancelled"
-
-                async def wait_for_current(self):
-                    self.waited += 1
-                    self.settled = self.rounds
+                    return True
 
             fake = _FakeManager()
             agent.compact_manager = fake
@@ -519,7 +511,6 @@ class _FakeCompactManager:
         self._active = True
         self.cancelled = 0
         self.waited = 0
-        self.cancel_delay = 0.0
         self.wait_delay = 0.0
 
     @property
@@ -527,16 +518,11 @@ class _FakeCompactManager:
         return self._active
 
     async def cancel_compaction(self):
-        if self._splicing:
-            raise HistoryMutationConflictError(
-                "Compaction is finishing its splice and cannot be cancelled",
-                code="compaction_finishing",
-            )
-        if self.cancel_delay:
-            await asyncio.sleep(self.cancel_delay)
-        self.cancelled += 1
+        if self._active and self._splicing:
+            return False
+        self.cancelled += self._active
         self._active = False
-        return "cancelled"
+        return True
 
     async def wait_for_current(self):
         if self.wait_delay:
@@ -877,13 +863,14 @@ class TestPR3ResumeAfterBackground:
         from kohakuterrarium.core.agent.history.message_history import (
             replay_with_settled_tools,
         )
-        from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
         from kohakuterrarium.session.store import SessionStore
 
         store = SessionStore(str(tmp_path / "session.kohakutr"))
         release = asyncio.Event()
 
         class SlowTool(BaseTool):
+            execution_mode = ExecutionMode.BACKGROUND
+
             @property
             def tool_name(self) -> str:
                 return "slow_echo"
@@ -970,13 +957,14 @@ class TestPR3ResumeAfterBackground:
         from kohakuterrarium.core.agent.history.message_history import (
             replay_with_settled_tools,
         )
-        from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
         from kohakuterrarium.session.store import SessionStore
 
         store = SessionStore(str(tmp_path / "session2.kohakutr"))
         release = asyncio.Event()
 
         class SlowTool(BaseTool):
+            execution_mode = ExecutionMode.BACKGROUND
+
             @property
             def tool_name(self) -> str:
                 return "slow_echo"
@@ -1173,35 +1161,5 @@ class TestRunningJobIdsLive:
             # Drop the status: a done-unpromoted handle alone is invisible.
             agent.executor.get_running_jobs = lambda: []
             assert agent._running_job_ids() == {"tool_6", "tool_7"}
-        finally:
-            await agent.stop()
-
-
-class TestCancelledCompactionDoesNotBlockNextAuto:
-    async def test_cancelled_round_does_not_start_cooldown(self, tmp_path):
-        """Cancelling a round must not delay the next auto-compaction (2).
-
-        _last_compact_time is only set by completed rounds; a cancelled one
-        leaves it untouched, so should_compact stays purely on the cooldown
-        that existed before the round started."""
-        from kohakuterrarium.core.compact.manager import CompactManager
-
-        agent = Agent(_cfg(tmp_path), llm=ScriptedLLM(["ok"]))
-        await agent.start()
-        try:
-            real_manager = agent.compact_manager
-            assert isinstance(real_manager, CompactManager)
-            real_manager._last_compact_time = time.time() - 10_000.0
-            before = real_manager.should_compact(prompt_tokens=10**9)
-            assert before, "fixture must be over threshold and off cooldown"
-
-            real_manager._last_compact_time = time.time() - 10_000.0
-            real_manager._compact_task = asyncio.ensure_future(_async_noop0())
-            await real_manager.cancel()
-            assert (
-                real_manager._last_compact_time < time.time() - 9_000.0
-            ), "cancel must not refresh the last-compact timestamp"
-            after = real_manager.should_compact(prompt_tokens=10**9)
-            assert after, "next auto-compaction still allowed after a cancel"
         finally:
             await agent.stop()

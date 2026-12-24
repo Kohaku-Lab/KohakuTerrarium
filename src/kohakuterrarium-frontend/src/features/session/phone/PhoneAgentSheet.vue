@@ -1,5 +1,5 @@
 <template>
-  <AppSheet :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
+  <AppSheet :title="name" :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <template #title>
       <span class="flex-1 min-w-0 flex items-center gap-2">
         <CreatureMark :state="row?.state || 'stopped'" />
@@ -63,7 +63,8 @@ import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { agentRows, formatTokens, STATE_TONE } from "@/features/session/model/status/statusModel"
+import { agentRows, STATE_TONE } from "@/features/session/model/status/statusModel"
+import { formatTokens } from "@/design/format/usage"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"

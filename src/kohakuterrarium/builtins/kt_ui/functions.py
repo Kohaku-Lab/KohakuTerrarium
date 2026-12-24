@@ -5,7 +5,6 @@ already-evaluated arguments.
 """
 
 import math
-import re
 from collections.abc import Callable
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -13,21 +12,21 @@ from typing import Any
 from kohakuterrarium.builtins.kt_ui.values import (
     ExprError,
     finite,
-    is_num,
     number_text,
+    numeric,
     power,
     to_display,
     type_name,
 )
 
 MAX_RANGE = 1000
-_NUMBER_TEXT = re.compile(r"\s*-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*")
 
 
 def _num_arg(name: str, value: Any) -> float:
-    if not is_num(value):
+    number = numeric(value)
+    if number is None:
         raise ExprError("type", f"{name}() expects a number, got {type_name(value)}")
-    return value
+    return number
 
 
 def _int_arg(name: str, value: Any) -> int:
@@ -204,12 +203,8 @@ def _fn_str(ev: Any, *args: Any) -> str:
 
 def _fn_num(ev: Any, *args: Any) -> float | None:
     _arity("num", args, 1, 1)
-    value = args[0]
-    if is_num(value):
-        return value
-    if isinstance(value, str) and _NUMBER_TEXT.fullmatch(value):
-        return finite(float(value))
-    return None
+    known = args[0] is not None and not isinstance(args[0], bool)
+    return numeric(args[0]) if known else None
 
 
 FUNCTIONS: dict[str, Callable[..., Any]] = {
@@ -233,4 +228,25 @@ FUNCTIONS: dict[str, Callable[..., Any]] = {
     "str": _fn_str,
     "sum": _fn_sum,
     "values": _fn_values,
+}
+# Other names for a function, and the methods of JavaScript that one of them stands for.
+ALIASES = {
+    "Number": "num",
+    "String": "str",
+    "average": "avg",
+    "count": "len",
+    "format": "fmt",
+    "float": "num",
+    "int": "num",
+    "length": "len",
+    "mean": "avg",
+    "parseFloat": "num",
+    "parseInt": "num",
+    "percent": "pct",
+}
+METHODS = {
+    "join": "join",
+    "toFixed": "fmt",
+    "toLocaleString": "str",
+    "toString": "str",
 }

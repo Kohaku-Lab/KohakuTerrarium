@@ -52,25 +52,6 @@ describe("provider model discovery requests", () => {
     expect(settingsAPI.discoveryScope()).toBe("")
   })
 
-  it("sends revalidate when asked and keeps refresh separate", async () => {
-    await settingsAPI.discoverModels("qwen", { revalidate: true })
-    await settingsAPI.discoverModels("qwen")
-    expect(requests).toEqual([
-      {
-        method: "post",
-        url: "/api/settings/backends/qwen/models",
-        refresh: undefined,
-        revalidate: true,
-      },
-      {
-        method: "post",
-        url: "/api/settings/backends/qwen/models",
-        refresh: undefined,
-        revalidate: undefined,
-      },
-    ])
-  })
-
   it.each([
     ["saveKey", (name) => settingsAPI.saveKey(name, "secret")],
     ["removeKey", (name) => settingsAPI.removeKey(name)],

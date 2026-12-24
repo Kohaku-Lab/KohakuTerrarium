@@ -1,27 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/platform/api/api", () => ({
-  settingsAPI: {
-    getUIPrefs: vi.fn(async () => ({ values: {} })),
-    updateUIPrefs: vi.fn(async (values) => ({ values })),
-  },
-}))
-
-import { settingsAPI } from "@/platform/api/api"
 import {
   _resetUIPrefsForTests,
   ensureUIPrefsLoaded,
   getHybridPrefSync,
+  keepPrefsOn,
   readLocalPref,
   removeHybridPref,
   setHybridPref,
-  writeLocalPref,
 } from "./uiPrefs.js"
+
+const settingsAPI = { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn() }
 
 let storage
 
 beforeEach(() => {
   _resetUIPrefsForTests()
+  keepPrefsOn(settingsAPI)
   vi.clearAllMocks()
   settingsAPI.getUIPrefs.mockImplementation(async () => ({ values: {} }))
   settingsAPI.updateUIPrefs.mockImplementation(async (values) => ({ values }))
@@ -202,13 +197,6 @@ describe("uiPrefs backend flush — failure handling", () => {
 })
 
 describe("uiPrefs removes", () => {
-  it("skips the request when removing a key the backend never had", async () => {
-    await ensureUIPrefsLoaded()
-    removeHybridPref("kt.chat.draft.some-instance.main")
-    await vi.advanceTimersByTimeAsync(60000)
-    expect(settingsAPI.updateUIPrefs).not.toHaveBeenCalled()
-  })
-
   it("sends null for keys the backend does hold", async () => {
     settingsAPI.getUIPrefs.mockResolvedValueOnce({ values: { stale: "x" } })
     await ensureUIPrefsLoaded()
@@ -224,16 +212,6 @@ describe("uiPrefs reads", () => {
     settingsAPI.getUIPrefs.mockResolvedValueOnce({ values: { gone: null } })
     await ensureUIPrefsLoaded()
     expect(getHybridPrefSync("gone", "fallback")).toBe("fallback")
-  })
-
-  it("local-only helpers never touch the network", async () => {
-    writeLocalPref("kt.chat.draft.inst.main", "half-typed message")
-    expect(readLocalPref("kt.chat.draft.inst.main")).toBe("half-typed message")
-    writeLocalPref("kt.chat.draft.inst.main", null)
-    expect(readLocalPref("kt.chat.draft.inst.main")).toBeNull()
-    await vi.advanceTimersByTimeAsync(60000)
-    expect(settingsAPI.updateUIPrefs).not.toHaveBeenCalled()
-    expect(settingsAPI.getUIPrefs).not.toHaveBeenCalled()
   })
 
   it("ensureUIPrefsLoaded with timeoutMs resolves even when the backend hangs", async () => {

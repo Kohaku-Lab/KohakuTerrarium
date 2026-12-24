@@ -3,16 +3,17 @@
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.deps import awake_services
 from kohakuterrarium.api.routes.identity.telling import tell_nodes
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium.spawn.settings import load_settings, save_settings
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/spawn")

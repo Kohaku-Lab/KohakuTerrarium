@@ -1,18 +1,18 @@
 <template>
-  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 max-sm:px-0">
+  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 tight:px-0">
     <!-- Search bar + filters -->
     <div class="flex flex-wrap items-center gap-2">
       <el-input v-model="query" :placeholder="t('sessionViewer.find.placeholder')" size="small" clearable style="flex: 1; min-width: 180px" @keydown.enter="runSearch" @clear="onClear">
         <template #prefix><div class="i-carbon-search" /></template>
       </el-input>
-      <el-select v-model="mode" size="small" style="width: 120px">
+      <el-select v-model="mode" :aria-label="t('sessionViewer.find.search')" size="small" style="width: 120px">
         <el-option value="auto" :label="t('sessionViewer.find.mode.auto')" />
         <el-option value="fts" :label="t('sessionViewer.find.mode.fts')" />
         <el-option value="semantic" :label="t('sessionViewer.find.mode.semantic')" />
         <el-option value="hybrid" :label="t('sessionViewer.find.mode.hybrid')" />
       </el-select>
-      <el-select v-if="agents.length > 1" v-model="agent" size="small" clearable style="width: 140px" :placeholder="t('sessionViewer.find.allAgents')">
-        <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
+      <el-select v-if="agents.length > 1" v-model="agent" :aria-label="t('sessionViewer.find.allAgents')" size="small" clearable style="width: 140px" :placeholder="t('sessionViewer.find.allAgents')">
+        <el-option v-for="a in agents" :key="a" :value="a" :label="detail.labelOf(a)" />
       </el-select>
       <el-button size="small" type="primary" :loading="loading" :disabled="!query.trim()" @click="runSearch">{{ t("sessionViewer.find.search") }}</el-button>
     </div>
@@ -34,7 +34,7 @@
 
     <!-- Results -->
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <SearchReading :reading="reading" :meaning="meaning" :found="!!results.length" class="pb-2" />
+      <SearchReading :reading="reading" :meaning="meaning" :words-only="wordsOnly" :found="!!results.length" class="pb-2" />
       <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light kt-text-body">{{ t("sessionViewer.find.failed") }}: {{ error }}</div>
       <template v-else-if="(reading !== null || meaning !== null) && !results.length" />
       <div v-else-if="loading && !results.length" class="card p-4 text-secondary kt-text-body">{{ t("common.loading") }}</div>
@@ -44,13 +44,13 @@
         <div class="kt-text-caption text-warm-400">{{ t("sessionViewer.find.foundN", { n: filteredResults.length }) }}</div>
         <button v-for="r in filteredResults" :key="`${r.agent || ''}-${r.round}-${r.block}`" class="text-left card p-2 flex flex-col gap-1 enabled:hover:bg-warm-50 dark:enabled:hover:bg-warm-800/40 transition-colors" :disabled="r.round == null" @click="openTurn(r)">
           <div class="flex items-center gap-2 kt-text-caption text-warm-400 font-mono">
-            <span v-if="r.agent">{{ r.agent }}</span>
+            <span v-if="r.agent">{{ detail.labelOf(r.agent) }}</span>
             <span v-if="r.block_type" :class="badgeClass(r.block_type)">{{ r.block_type }}</span>
             <span v-if="r.tool_name">{{ t("sessionViewer.find.inTool", { name: r.tool_name }) }}</span>
             <span v-if="r.channel">{{ t("sessionViewer.find.inChannel", { name: r.channel }) }}</span>
             <span v-if="r.round != null" class="ml-auto">{{ t("sessionViewer.turn", { n: r.round }) }}</span>
           </div>
-          <div class="kt-text-body text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words line-clamp-3">{{ formatContent(r.content) }}</div>
+          <SaidHere class="kt-text-body text-warm-700 dark:text-warm-300 line-clamp-3" :text="partOf(r.content)" :search="asked" />
         </button>
       </div>
     </div>
@@ -62,19 +62,28 @@
 import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import SaidHere from "@/features/history/list/SaidHere.vue"
+import { wordsOf } from "@/features/history/list/searchedWords"
 import SearchReading from "@/features/history/search/SearchReading.vue"
 import { useHistorySearch } from "@/features/history/search/useHistorySearch"
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 
-function formatContent(c) {
-  // Search hits sometimes carry multi-modal ``content`` as a list of
-  // parts; flatten so we never render ``[object Object]`` or a base64
-  // image blob in the result row.
-  return extractTextPreview(c, 600)
+// The words the shown results were searched by.
+const asked = ref("")
+const BEFORE = 80
+
+/** The text of a result, a string or a list of parts, from shortly before the first word. */
+function partOf(content) {
+  const text = extractTextPreview(content, 50000)
+  const places = wordsOf(asked.value).map((word) => text.toLowerCase().indexOf(word.toLowerCase()))
+  const first = Math.min(...places.filter((at) => at >= 0))
+  const from = Number.isFinite(first) && first > 2 * BEFORE ? text.indexOf(" ", first - BEFORE) + 1 : 0
+  return (from ? "…" : "") + text.slice(from, from + 600)
 }
 
 const { t } = useI18n()
@@ -99,7 +108,7 @@ const activeChip = ref("")
 const hasIndex = ref(false)
 const buildModalOpen = ref(false)
 const search = useHistorySearch(() => detail.name)
-const { results, loading, error, searched, reading, meaning } = search
+const { results, loading, error, searched, reading, meaning, wordsOnly } = search
 
 const agents = computed(() => detail.agents || [])
 
@@ -152,6 +161,7 @@ function badgeClass(type) {
 }
 
 function runSearch() {
+  asked.value = query.value.trim()
   return search.run({
     q: query.value.trim(),
     mode: mode.value,
@@ -179,6 +189,19 @@ watch(
     onClear()
     query.value = ""
     refreshIndexStatus()
+  },
+  { immediate: true },
+)
+
+// The words the session was found by are searched for at once.
+const openTabs = useTabsStore()
+const tabId = computed(() => `session:${detail.name}`)
+watch(
+  () => openTabs.byId[tabId.value]?.search,
+  (words) => {
+    if (!words) return
+    query.value = openTabs.takeSearch(tabId.value)
+    runSearch()
   },
   { immediate: true },
 )

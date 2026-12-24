@@ -6,7 +6,7 @@ view."""
 
 from typing import Any
 
-from kohakutui.ui import Card, Cell, Markdown, Node, Progress, Status, Text
+from kohakutui.ui import Card, Cell, Component, Markdown, Node, Progress, Status, Text
 from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.format import one_line
@@ -21,10 +21,20 @@ from kohakuterrarium.builtins.ktui.words import say
 
 # How long a line that waits for the end of a reply is shown as a passing notice.
 TOLD_SECONDS = 12.0
+FINDS_SHOWN = "ctrl+f finds only what is loaded here"
 
 
 # What a creature is told or does, after which a question of before is not open any more.
-SAID = {"user_message", "status_on", "text", "tool_start", "subagent_start", "inbound"}
+SAID = {
+    "user_message",
+    "status_on",
+    "text",
+    "tool_start",
+    "subagent_start",
+    "tool_runs",
+    "subagent_runs",
+    "inbound",
+}
 
 
 def _marked(text: str) -> tuple[str | None, str]:
@@ -80,6 +90,11 @@ class NoticeCells:
             self.app.notify(text, "info", ttl=TOLD_SECONDS)
         self._seal_late(Cell(role="system", children=[Text(text, tone="muted")]))
 
+    def _parts_notice(self, title: str, parts: list[Component]) -> None:
+        """Whatever it is made of, under a title."""
+        self._assistant_end()
+        self._seal(Cell(role="system", title=title, tone="accent", children=parts))
+
     def _markdown_notice(
         self, title: str, body: str, collapsed: bool = False, late: bool = False
     ) -> None:
@@ -89,7 +104,7 @@ class NoticeCells:
             title=title,
             tone="accent",
             collapsed=collapsed or None,
-            summary=one_line(body, 70) if collapsed else None,
+            summary=one_line(body, self.room()) if collapsed else None,
             children=[Markdown(source=body)],
         )
         if late:
@@ -114,10 +129,9 @@ class NoticeCells:
                 if self.goes_back
                 else say("{turns} older turns not shown", turns=turns)
             ),
-            detail=say(
-                "/older (or a click, or ctrl+↑ then l) loads more · /export saves all"
-            ),
+            detail=say("/older (or a click) loads more, /older all everything"),
             actions=[{"key": "l", "label": say("load older"), "value": "msg:older"}],
+            children=[] if self._inline() else [Text(say(FINDS_SHOWN), tone="muted")],
         )
         node = self.doc.add_mark(spec, turns, index)
         node.seal()

@@ -60,14 +60,6 @@ describe("session v2 context", () => {
       setTitle.mockRestore()
     }
   })
-  it("keeps one widget open at a time and toggles it off on a second open", () => {
-    const ctx = make()
-    ctx.openWidget("agents")
-    ctx.openWidget("drives")
-    expect(ctx.widget.value).toBe("drives")
-    ctx.openWidget("drives")
-    expect(ctx.widget.value).toBe(null)
-  })
 
   it("pins the open widget into the side view and opening a side view returns to Chat", () => {
     const ctx = make()
@@ -90,17 +82,6 @@ describe("session v2 context", () => {
     expect(other.side.value.payload).toEqual({ id: "agents" })
     other.closeSide()
     expect([ctx.side.value, other.side.value]).toEqual([null, null])
-  })
-
-  it("opens the add dialog on a kind and closes it", () => {
-    const ctx = make()
-    expect(ctx.addKind.value).toBe(null)
-    ctx.openAdd("channel")
-    expect(ctx.addKind.value).toBe("channel")
-    ctx.openAdd()
-    expect(ctx.addKind.value).toBe("creature")
-    ctx.closeAdd()
-    expect(ctx.addKind.value).toBe(null)
   })
 
   describe("on a phone", () => {

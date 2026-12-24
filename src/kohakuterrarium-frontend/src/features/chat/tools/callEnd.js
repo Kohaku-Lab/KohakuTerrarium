@@ -8,7 +8,13 @@ const REFUSED = [
 ]
 const STOPPED = {
   "Agent stopped while this job was still running.": "chat.call.stoppedWithCreature",
+  "The creature stopped this job.": "chat.call.stoppedByCreature",
   "User manually interrupted this job.": "chat.call.stoppedByYou",
+}
+
+/** Whether `result` says that the call was refused, so that it never ran. */
+export function wasRefused(result) {
+  return Boolean(plainEnd(result)?.values.tool)
 }
 
 /** The `key` and `values` of one line for the user, or null when `result` is something else. */

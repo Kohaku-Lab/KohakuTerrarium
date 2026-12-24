@@ -75,6 +75,10 @@ export const workspaceAPI = {
   open: (path, { unlessOpen = false } = {}) =>
     run(http.post("/workspace/open", unlessOpen ? { path, unless_open: true } : { path })),
   close: () => run(http.post("/workspace/close")),
+  /** Make the package `name` in `folder` of `parts` (paths in the workspace) and link it:
+   *  `{name, root, needs}`. */
+  makePackage: (body) =>
+    run(http.post("/workspace/package", body, { timeout: SLOW_READ_TIMEOUT_MS })),
   project: () => run(http.get("/workspace/project")),
 }
 
@@ -127,6 +131,9 @@ export const moduleAPI = {
         timeout: SLOW_READ_TIMEOUT_MS,
       }),
     ),
+  /** Call the saved tool once with `{args, pwd}`: `{ok, output, error, line, seconds}`. */
+  tryTool: (name, body) =>
+    run(http.post(`/modules/tools/${encodeURIComponent(name)}/try`, body, { timeout: 0 })),
   plug: (kind, name, creatures) =>
     run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/plug`, { creatures })),
   unplug: (kind, name, creatures) =>

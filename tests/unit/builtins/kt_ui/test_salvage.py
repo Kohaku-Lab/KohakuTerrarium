@@ -3,7 +3,6 @@
 import pytest
 
 from kohakuterrarium.builtins.kt_ui.components import COMPONENTS
-from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT, salvage_spec
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, build_scope, validate_spec
 
@@ -62,9 +61,9 @@ def test_the_reason_is_a_sentence(node, said):
 
 
 def test_a_wrong_layout_component_keeps_its_children():
-    card = {"type": "card", "tone": "x", "title": "Plan", "children": [BEFORE, AFTER]}
+    card = {"type": "card", "glow": "x", "title": "Plan", "children": [BEFORE, AFTER]}
     note, *kept = salvage_spec(_stack(card)).spec["root"]["children"][1]["children"]
-    assert _left(note) == "card Plan left out: it has no “tone”"
+    assert _left(note) == "card Plan left out: it has no “glow”"
     assert kept == [BEFORE, AFTER]
 
 
@@ -107,6 +106,7 @@ def test_what_is_no_block_is_refused(spec):
 
 
 def test_a_wrong_component_inside_each_is_said_there():
-    block = '<ui><each items="[1, 2]"><chart kind="donut" series={[]}/></each></ui>'
-    root = salvage_spec(convert_block(block)).spec["root"]
+    chart = {"type": "chart", "kind": "donut", "series": []}
+    each = {"type": "each", "items": "[1, 2]", "child": chart}
+    root = salvage_spec({"root": each}).spec["root"]
     assert root["type"] == "each" and root["child"]["type"] == LEFT_OUT

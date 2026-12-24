@@ -31,6 +31,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   page.unmount()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -46,6 +47,35 @@ it("lets the waiting request go on after the login, and says when it is wrong", 
   post.mockResolvedValueOnce({ data: { user: { username: "ann" } } })
   await submit()
   await expect(waiting).resolves.toBeUndefined()
+})
+
+it("holds only the name with too many wrong passwords back, for as long as the server says", async () => {
+  vi.useFakeTimers()
+  useAuthStore().requestLogin()
+  open(LoginPromptModal)
+  await enter("login-username", "ann")
+  await enter("login-password", "x")
+  const refused = (status, detail) => ({ response: { status, data: { detail } } })
+  const post = vi
+    .spyOn(axios, "post")
+    .mockRejectedValueOnce(refused(401, { error: "invalid_credentials", wait_seconds: 5 }))
+    .mockRejectedValueOnce(refused(429, { error: "login_wait", wait_seconds: 30 }))
+  await submit()
+  expect(at("login-wait").textContent).toContain("5")
+  expect(at("login-submit").disabled).toBe(true)
+  await enter("login-password", "right")
+  expect(at("login-submit").disabled).toBe(true)
+  await enter("login-username", "bob")
+  expect(at("login-submit").disabled).toBe(false)
+  await enter("login-username", "Ann")
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(at("login-wait").textContent).toContain("2")
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(at("login-wait")).toBeNull()
+  await submit()
+  expect(post).toHaveBeenCalledTimes(2)
+  expect(at("login-wait").textContent).toContain("30")
+  expect(at("login-error")).toBeNull()
 })
 
 it("gives the waiting request up when it is closed", async () => {

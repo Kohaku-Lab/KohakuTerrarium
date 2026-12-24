@@ -26,7 +26,6 @@ runs a *real* turn through a ``ScriptedLLM``. The LLM is the only seam.
 
 import asyncio
 import textwrap
-from collections import deque
 from pathlib import Path
 
 import pytest
@@ -295,7 +294,7 @@ class TestPromptIntegration:
             assert "## Calling functions" in system_prompt
             assert "[/function_name" in system_prompt
             assert "[/info]" in system_prompt
-            assert "returns no result and gives you no extra turn" in system_prompt
+            assert "Background work reports once" in system_prompt
             assert "server, watcher, or daemon" in system_prompt
             assert "controller round" not in system_prompt
             # The builtin ``fork`` sub-agent and ``bash`` are both visible.
@@ -330,12 +329,12 @@ class TestPromptIntegration:
             # embedded. The static-mode-only header must be absent, and
             # the SAFETY section heading from read.md must not be inlined.
             assert "## Function Documentation" not in system_prompt
-            assert "Returns text with `line->content` numbering" not in system_prompt
+            assert "Returns text with the number of each line" not in system_prompt
             assert "## Reference" not in system_prompt
 
             # 3a. Before the turn, the conversation has only the system
             # message — no read docs anywhere.
-            assert "Returns text with `line->content` numbering" not in (
+            assert "Returns text with the number of each line" not in (
                 _conversation_text(agent)
             )
 
@@ -346,7 +345,7 @@ class TestPromptIntegration:
             convo = _conversation_text(agent)
             # The full doc body (not just the one-line description) is now
             # in the conversation, delivered on demand.
-            assert "Returns text with `line->content` numbering" in convo
+            assert "Returns text with the number of each line" in convo
             # ``info`` delivers both tiers in one round-trip, including the
             # reference material no prompt mode inlines.
             assert "## Reference" in convo
@@ -366,7 +365,7 @@ class TestPromptIntegration:
             # with the plugin, but absent from every prompt section until an
             # attached output reports ``kt.app``, and gone again on detach or
             # when the plugin is disabled.
-            web = StreamOutput("web", asyncio.Queue(), deque(maxlen=50), agent)
+            web = StreamOutput("web", asyncio.Queue(), agent=agent)
             await agent.add_plugin(AppsPlugin(allowed_hosts=["esm.sh"]))
             assert "canvas" in agent.registry.list_tools()
             live = agent.get_system_prompt()
@@ -376,9 +375,9 @@ class TestPromptIntegration:
             assert "`canvas`" not in agent.get_system_prompt(), "no hello yet"
             web.set_client_renderers({"kt.app": 1})
             live = agent.get_system_prompt()
-            assert "- `canvas`: Put a page (HTML app), document, code or image" in live
+            assert "- `canvas`: Put a page (HTML app), document, code, image" in live
             assert "load only from esm.sh" in live
-            guidance = live.index("call `kt.send(name, data)`")
+            guidance = live.index("`kt.send(name, data)`")
             assert live.index("## Available Functions") < guidance
             assert "PERSONALITY-MARKER" in live and "SAFETY-BANNER" in live
 

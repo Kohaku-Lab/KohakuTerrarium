@@ -4,28 +4,32 @@
  * tells who waits and the start of the question. Pure functions.
  */
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { withQuestionsBeside } from "@/features/chat/store/questions"
+import { goesOn } from "@/features/questions/model"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
+import { otherMachine } from "@/features/session/model/creatures"
+import { isOpenPrompt } from "@/features/questions/open"
 
-const PROMPTS = new Set(["confirm", "ask_text", "selection", "card"])
+/** Whether the creature of `item` goes on without its answer. */
+export const isPatient = (item) =>
+  item.message ? goesOn(item.message) : item.asked?.wait === false
 
-/** Whether `message` is a question that still waits for its answer. */
-export function isOpenPrompt(message) {
-  return !!message && PROMPTS.has(message.uiEventType) && isOpenQuestion(message)
+/** When `item` was asked, or null when nobody says. */
+export function askedAt({ message, asked }) {
+  const seconds = message ? message.payload?.asked_at : asked?.asked_at
+  return seconds ? new Date(seconds * 1000) : message?.timestamp || null
 }
-
-/** Whether the turn stands still until `message` is answered; a card only offers something. */
-export const holdsTurn = (message) => isOpenPrompt(message) && message.uiEventType !== "card"
 
 export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`
 
-/** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, message }]`. */
+/** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, machine, message }]`, `machine` "" for the server's. */
 export function promptsOf(chat, scope, tab) {
   const sessionId = chat?._instanceGraphId || scope
   const who = creatureNameFor(tab, chat?._rootSourceName)
-  return (chat?.messagesByTab?.[tab] || [])
+  const machine = chat?.machineOfTab?.(tab) || ""
+  return withQuestionsBeside(chat, tab)
     .filter(isOpenPrompt)
-    .map((message) => ({ key: message.eventId, sessionId, scope, tab, who, message }))
+    .map((message) => ({ key: message.eventId, sessionId, scope, tab, who, machine, message }))
 }
 
 /** How many questions wait in all: an item known only from the server can stand for several. */
@@ -37,15 +41,24 @@ export const openCount = (items) =>
  * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
  * What a creature asks whose machine is away can be answered only later, and is left out.
  * An item without its `message` has what the server says of it as `asked`.
- * A row read before `settledAt(waiterKey)` is out of date for that creature.
+ * A row read before `settledAt(waiterKey)` is out of date for that creature; one that is
+ * `answered(waiterKey)` has an answer of this page on its way.
+ * Questions whose creature goes on come last, also those of sessions that do not run:
+ * such an item has its `row`.
  */
-export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
+export function waitingItems({
+  targets,
+  rows,
+  chatOf,
+  settledAt = () => 0,
+  answered = () => false,
+}) {
   const items = []
   const later = []
   const askedBy = (sessionId, who) =>
     rows.find((row) => row.runtime_id === sessionId)?.asks?.find((ask) => ask.creature === who) ||
     null
-  for (const { scope, tab } of targets) {
+  for (const { scope, tab, pending } of targets) {
     const chat = chatOf(scope)
     if (chat?.machineAwayAt?.(tab)) {
       const who = creatureNameFor(tab, chat._rootSourceName)
@@ -54,12 +67,13 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
     }
     const prompts = promptsOf(chat, scope, tab)
     if (prompts.length) items.push(...prompts)
-    else {
+    else if (pending !== 0) {
       const sessionId = chat?._instanceGraphId || scope
       const who = creatureNameFor(tab, chat?._rootSourceName)
       const key = waiterKey(sessionId, who)
       const asked = askedBy(sessionId, who)
-      items.push({ key, sessionId, scope, tab, who, message: null, asked })
+      const machine = chat?.machineOfTab?.(tab) || ""
+      items.push({ key, sessionId, scope, tab, who, machine, message: null, asked })
     }
   }
   const known = new Set([...later, ...items.map((item) => waiterKey(item.sessionId, item.who))])
@@ -69,8 +83,42 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
       const sessionId = row.runtime_id
       const asked = askedBy(sessionId, who)
-      items.push({ key, sessionId, scope: null, tab: null, who, message: null, asked })
+      const machine = otherMachine(row.creatures?.find((one) => one.name === who))
+      items.push({ key, sessionId, scope: null, tab: null, who, machine, message: null, asked })
+    }
+    // Those a turn waits with are counted above.
+    for (const { creature: who, ...asked } of row.questions || []) {
+      if (asked.wait && row.waiting?.includes(who)) continue
+      const sessionId = row.runtime_id || row.saved_name
+      const key = waiterKey(sessionId, who)
+      if (known.has(key) || row._receivedAt <= settledAt(key)) continue
+      const question = { ...asked, wait: !!(row.is_live && asked.wait) }
+      const machine = otherMachine(row.creatures?.find((one) => one.name === who))
+      items.push({
+        key: asked.id,
+        sessionId,
+        scope: null,
+        tab: null,
+        who,
+        machine,
+        message: null,
+        asked: question,
+        row,
+      })
     }
   }
-  return items
+  const open = items.filter(
+    ({ message, sessionId, who }) => message || !answered(waiterKey(sessionId, who)),
+  )
+  return [...open.filter((item) => !isPatient(item)), ...open.filter(isPatient)]
+}
+
+/** `items` by session, each `{id, items}`, in the order of its first item. */
+export function bySession(items) {
+  const groups = new Map()
+  for (const item of items) {
+    if (!groups.has(item.sessionId)) groups.set(item.sessionId, { id: item.sessionId, items: [] })
+    groups.get(item.sessionId).items.push(item)
+  }
+  return [...groups.values()]
 }

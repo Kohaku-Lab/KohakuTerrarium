@@ -7,8 +7,6 @@ import ConversationMessage from "@/features/chat/message/row/ConversationMessage
 import {
   registerToolRenderer,
   registerTriggerRenderer,
-  toolRenderers,
-  triggerRenderers,
   unregisterRenderers,
 } from "@/ext/kinds/renderers"
 
@@ -89,11 +87,5 @@ describe("in-chat renderers", () => {
     expect(mount(ConversationMessage, { props: { message } }).find(".ext-trigger").text()).toBe(
       "via ui_name",
     )
-  })
-
-  it("unregisters by contribution key", () => {
-    unregisterRenderers(["ext:p/r"])
-    expect(toolRenderers.has("qq_send")).toBe(false)
-    expect(triggerRenderers.has("qq_feed")).toBe(true)
   })
 })

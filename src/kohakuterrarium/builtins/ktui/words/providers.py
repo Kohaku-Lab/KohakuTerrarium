@@ -3,7 +3,6 @@
 WORDS = {
     # the lists
     "providers": ("供應商", "供应商", "プロバイダー", "제공자", "Anbieter"),
-    "built in": ("內建", "内置", "内蔵", "내장", "ab Werk"),
     "+ add a provider": (
         "+ 新增供應商",
         "+ 添加供应商",
@@ -242,7 +241,7 @@ WORDS = {
     ),
     "The model of the sub-agent {name}": (
         "子代理 {name} 的模型",
-        "子智能体 {name} 的模型",
+        "子代理 {name} 的模型",
         "サブエージェント {name} のモデル",
         "하위 에이전트 {name}의 모델",
         "Das Modell des Sub-Agent {name}",
@@ -331,13 +330,6 @@ WORDS = {
         "名前か ID で絞り込み",
         "이름이나 ID로 필터",
         "Nach Name oder ID filtern",
-    ),
-    "Add {provider}/{selected} to your models?": (
-        "要把 {provider}/{selected} 加入你的模型嗎？",
-        "要把 {provider}/{selected} 加入你的模型吗？",
-        "{provider}/{selected} を自分のモデルに追加しますか？",
-        "{provider}/{selected}을(를) 내 모델에 추가할까요?",
-        "{provider}/{selected} zu deinen Modellen hinzufügen?",
     ),
     "Saved {provider}/{name}": (
         "已儲存 {provider}/{name}",
@@ -433,6 +425,13 @@ WORDS = {
         "空欄：プロバイダーの値",
         "비워 두면 제공자 값",
         "leer: die des Anbieters",
+    ),
+    "Service tier": (
+        "服務層級",
+        "服务层级",
+        "サービス階層",
+        "서비스 등급",
+        "Dienststufe",
     ),
     "Reasoning effort": (
         "推理強度",
@@ -591,7 +590,7 @@ WORDS = {
         "MCP-Server hinzufügen",
     ),
     "Transport": ("傳輸方式", "传输方式", "接続方式", "전송 방식", "Transport"),
-    "Command": ("命令", "命令", "コマンド", "명령", "Befehl"),
+    "Command": ("指令", "命令", "コマンド", "명령", "Befehl"),
     "stdio: the program to run": (
         "stdio：要執行的程式",
         "stdio：要运行的程序",
@@ -635,6 +634,13 @@ WORDS = {
         "不明なプロバイダー：{name}",
         "알 수 없는 제공자: {name}",
         "unbekannter Anbieter: {name}",
+    ),
+    "{name} has a sign-in of its own: run {command} in a terminal": (
+        "{name} 有自己的登入：在終端機執行 {command}",
+        "{name} 有自己的登录：在终端运行 {command}",
+        "{name} には独自のサインインがあります：端末で {command} を実行してください",
+        "{name}에는 자체 로그인이 있습니다: 터미널에서 {command}을(를) 실행하세요",
+        "{name} hat eine eigene Anmeldung: Führe {command} in einem Terminal aus",
     ),
     "{name} keeps its own sign-in: KT stores no key for it": (
         "{name} 自己管理登入：KT 不儲存它的金鑰",
@@ -783,6 +789,13 @@ WORDS = {
         "プロバイダーに接続できません。もう一度試してください。",
         "제공자에 연결할 수 없습니다. 다시 시도하세요.",
         "Der Anbieter ist nicht erreichbar. Versuch es noch einmal.",
+    ),
+    "Nothing answers at the address of this provider. Start its model server, then try again.": (
+        "這個供應商的位址沒有回應。請先啟動它的模型伺服器，再試一次。",
+        "这个供应商的地址没有回应。请先启动它的模型服务器，再试一次。",
+        "このプロバイダーのアドレスから応答がありません。モデルサーバーを起動してから、もう一度試してください。",
+        "이 제공자의 주소에서 응답이 없습니다. 모델 서버를 시작한 뒤 다시 시도하세요.",
+        "Unter der Adresse dieses Anbieters antwortet nichts. Starte seinen Modellserver und versuch es noch einmal.",
     ),
     "The provider returned an invalid model list.": (
         "供應商傳回的模型清單無效。",

@@ -17,6 +17,7 @@ from kohakuterrarium.llm.codex.auth import (
 )
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
 from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.recovery.service import answer_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -29,7 +30,17 @@ IMAGEGEN_REQUEST_ID_HEADER = "x-codex-imagegen-request-id"
 
 
 class CodexImageError(RuntimeError):
-    """An image request the backend refused or could not complete."""
+    """An image request the backend refused or could not complete.
+
+    ``status_code`` and ``body`` are those of its answer, if there was one.
+    """
+
+    def __init__(
+        self, message: str, status_code: int | None = None, body: Any = None
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.body = body
 
 
 def image_request(
@@ -143,7 +154,11 @@ class CodexImageClient:
                 tokens = await refresh_subscription_tokens(tokens)
                 response = await self._send(client, path, body, tokens)
         if response.status_code >= 400:
-            raise CodexImageError(_failure(operation, response))
+            raise CodexImageError(
+                _failure(operation, response),
+                response.status_code,
+                answer_of(response).body,
+            )
         return _image_parts(operation, response)
 
     async def _send(

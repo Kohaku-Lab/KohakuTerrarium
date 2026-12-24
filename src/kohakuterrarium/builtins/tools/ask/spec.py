@@ -1,0 +1,194 @@
+"""A question of ``ask`` as every client gets it, made from the words of who asks."""
+
+import contextlib
+import json
+from collections.abc import Callable
+from typing import Any
+
+from kohakuterrarium.builtins.plugins.permgate.arguments import (
+    describe_args,
+    shown_args,
+)
+from kohakuterrarium.builtins.tools.arguments import bool_arg
+from kohakuterrarium.builtins.tools.ask.shown import Shelf, is_diff, shown_items
+from kohakuterrarium.core.tools.settle import settled_call
+from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
+from kohakuterrarium.modules.output.questions.desk import OpenQuestion
+from kohakuterrarium.modules.output.questions.model import (
+    MAX_TITLE,
+    as_text,
+    is_proposal,
+    new_question_id,
+    split_version_id,
+    takes_yes,
+    version_id,
+)
+from kohakuterrarium.parsing import ToolCallEvent
+
+_TEXTS = ("text", "yes", "undo", "until")
+
+
+async def question_event(
+    args: dict[str, Any], former: OpenQuestion | None, shelf: Shelf
+) -> OutputEvent:
+    """A new question, or the version after ``former``, ready to be put to the user.
+
+    Raises ``ValueError`` with a reason for the asker.
+    """
+    question_id, number = new_question_id(), 1
+    if former is not None:
+        question_id, number = former.question_id, split_version_id(former.id)[1] + 1
+        if not (args.get("yes") or args.get("then")):
+            args = args | {"yes": former.spec.get("yes")}
+    spec = await _spec(args, shelf, question_id, number)
+    spec["title"] = title_of(args) or (former.spec["title"] if former else "")
+    spec["prompt"] = as_text(spec)
+    return OutputEvent(
+        type="selection" if spec.get("options") else "ask_text",
+        interactive=True,
+        id=version_id(question_id, number),
+        payload=spec,
+    )
+
+
+def title_of(args: dict[str, Any]) -> str:
+    """The question in one line, "" when none was given."""
+    return _line(args.get("title") or args.get("question") or args.get("body"))
+
+
+async def _spec(
+    args: dict[str, Any], shelf: Shelf, question_id: str, number: int
+) -> dict[str, Any]:
+    options = await _options(args.get("options"), shelf, question_id)
+    then = _calls(args.get("then"), shelf)
+    if then and options:
+        raise ValueError("`then` runs after a yes, and picking an option is no yes")
+    spec: dict[str, Any] = {
+        "question_id": question_id,
+        "number": number,
+        # A sub-agent is gone before a message could reach it.
+        "wait": bool_arg(args, "wait") or bool(getattr(shelf.context, "subagent", "")),
+        "multiline": True,
+        "placeholder": str(args.get("placeholder") or ""),
+        **{
+            name: text for name in _TEXTS if (text := str(args.get(name) or "").strip())
+        },
+    }
+    shown = _entries(args.get("show"))
+    handed_in = is_proposal({"show": shown, "options": options})
+    if handed_in and not (then or spec.get("yes")):
+        raise ValueError("`yes` is missing: what happens after the user's yes")
+    if args.get("then") is None and any(map(is_diff, shown)):
+        raise ValueError(
+            "`then` is missing: the commands that bring this change in after a yes, "
+            "commit and merge; none runs before it"
+        )
+    if show := await shown_items(shown, shelf, question_id):
+        spec["show"] = show
+    if options:
+        spec["options"] = options
+    if then:
+        spec["then"] = then
+    if ran := [str(one) for one in _entries(args.get("ran"))]:
+        spec["ran"] = ran
+        spec["ran_worked"] = await _which_worked(ran, shelf.agent)
+    spec["takes_yes"] = takes_yes(spec)
+    return spec
+
+
+async def _which_worked(ran: list[str], agent: Any) -> list[bool | None]:
+    """Whether the recorded run of each command worked, None where there is none."""
+    store = getattr(agent, "session_store", None)
+    if not hasattr(store, "runs_worked"):
+        return [None] * len(ran)
+    return await store.run(store.runs_worked, agent.config.name, ran)
+
+
+async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, Any]]:
+    found = []
+    for number, one in enumerate(_entries(raw), 1):
+        one = one if isinstance(one, dict) else {"name": one}
+        name = _line(one.get("name") or one.get("label"))
+        if not name:
+            raise ValueError("Every option needs a `name`")
+        option = {"id": str(number), "label": name}
+        if note := str(one.get("note") or one.get("description") or "").strip():
+            option["description"] = note
+        if show := await shown_items(_entries(one.get("show")), shelf, question_id):
+            option["show"] = show
+        found.append(option)
+    if len(found) == 1:
+        raise ValueError("one option is no choice: leave `options` out, a yes is there")
+    return found
+
+
+def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
+    entries = _entries(raw)
+    if len(entries) > MAX_CALLS:
+        raise ValueError(f"`then` takes up to {MAX_CALLS} calls")
+    registry = getattr(shelf.agent, "registry", None)
+
+    def current_call(name: str, args: dict[str, Any]) -> tuple[str, dict] | None:
+        if registry is None or registry.get_tool(name) is None:
+            return None
+        # As the call itself will arrive, which is compared with this one.
+        call = settled_call(ToolCallEvent(name, args), registry)
+        if call.fault:
+            raise ValueError(f"`then`: {call.fault}")
+        return call.name, call.args
+
+    cwd = str(getattr(shelf.context, "working_dir", "") or "")
+    return [
+        read_call(
+            _written(one, current_call),
+            cwd,
+            current_call,
+            lambda args: describe_args(shown_args(args)),
+        )
+        for one in entries
+    ]
+
+
+def _written(entry: Any, is_call: Callable[[str, dict[str, Any]], Any]) -> str:
+    """An entry of ``then`` as text, also when it is given as an object.
+
+    Raises ``ValueError`` for an object that is no whole call of a tool there is.
+    """
+    if isinstance(entry, str):
+        return entry
+    rest = dict(entry) if isinstance(entry, dict) else {}
+    if rest.keys() == {"command"} and isinstance(rest["command"], str):
+        return rest["command"]
+    tool = rest.pop("tool", None) or rest.pop("name", None)
+    if inner := rest.keys() & {"args", "arguments"}:
+        args = rest.pop(inner.pop())
+        # What stands beside the arguments would be lost.
+        args = None if rest else args
+    else:
+        args = rest
+    if isinstance(args, str):
+        with contextlib.suppress(ValueError):
+            args = json.loads(args)
+    if isinstance(tool, str) and isinstance(args, dict) and is_call(tool, args):
+        return f"{tool} {json.dumps(args)}"
+    raise ValueError(
+        f"an entry of `then` cannot be read: {json.dumps(entry, default=str)}. Give a "
+        'command, "git merge x", or a tool you have and its arguments, '
+        '{"tool": "write", "args": {"path": "a.txt", "content": "..."}}'
+    )
+
+
+def _entries(raw: Any) -> list[Any]:
+    """The entries of a list; a call written as text gives it as JSON."""
+    if isinstance(raw, str) and raw.lstrip().startswith("["):
+        with contextlib.suppress(ValueError):
+            raw = json.loads(raw)
+    return raw if isinstance(raw, list) else [raw] if raw else []
+
+
+def _line(raw: Any) -> str:
+    return " ".join(str(raw or "").split())[:MAX_TITLE]
+
+
+__all__ = ["question_event", "title_of"]

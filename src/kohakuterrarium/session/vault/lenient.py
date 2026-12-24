@@ -41,7 +41,8 @@ def is_file_damage(error: BaseException) -> bool:
 
 def is_busy(error: BaseException) -> bool:
     """Whether something failed because another program uses the file."""
-    return isinstance(error, _errors.DatabaseBusy)
+    # SQLite says the second of a file whose locks it cannot take at all.
+    return isinstance(error, _errors.DatabaseBusy) or "locking protocol" in str(error)
 
 
 def cannot_write(error: BaseException) -> bool:

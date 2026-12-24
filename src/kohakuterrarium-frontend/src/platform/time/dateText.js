@@ -8,7 +8,34 @@ export function dateLanguage(shown = document.documentElement.lang) {
   return (shown && regional) || shown || undefined
 }
 
+// A format is slow to make and quick to use, and a list of rows asks for the same few.
+const formats = new Map()
+const DAY = { year: "numeric", month: "numeric", day: "numeric" }
+const WHOLE = { ...DAY, hour: "numeric", minute: "numeric", second: "numeric" }
+// Options that name something to show; without one of them date and time are shown whole.
+const SHOWS = [
+  ...Object.keys(WHOLE),
+  "weekday",
+  "dayPeriod",
+  "fractionalSecondDigits",
+  "dateStyle",
+  "timeStyle",
+]
+
+function formatOf(language, options = {}) {
+  // The offset changes when the computer comes to another time zone.
+  const key = `${language} ${new Date().getTimezoneOffset()} ${JSON.stringify(options)}`
+  let format = formats.get(key)
+  if (!format) {
+    const some = SHOWS.some((part) => options[part] !== undefined)
+    format = new Intl.DateTimeFormat(language, some ? options : { ...options, ...WHOLE })
+    formats.set(key, format)
+  }
+  return format
+}
+
 /** `date` in the language the page is shown in, or in `shown`. */
 export function dateText(date, options, shown) {
-  return date.toLocaleString(dateLanguage(shown), options)
+  if (Number.isNaN(date.getTime())) return String(date)
+  return formatOf(dateLanguage(shown), options).format(date)
 }

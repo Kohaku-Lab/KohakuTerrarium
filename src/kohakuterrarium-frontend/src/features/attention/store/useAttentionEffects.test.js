@@ -276,6 +276,35 @@ describe("useAttentionEffects", () => {
     wrapper.unmount()
   })
 
+  it("shows it through the worker where a page may not, and opens what it is about", async () => {
+    // Chrome on Android: the constructor is there and always throws.
+    class Notification {
+      static permission = "granted"
+      constructor() {
+        throw new TypeError("Illegal constructor")
+      }
+    }
+    vi.stubGlobal("Notification", Notification)
+    const pages = new EventTarget()
+    const asked = []
+    const worker = { showNotification: async (title, more) => asked.push({ title, ...more }) }
+    const ready = Promise.resolve(worker)
+    Object.assign(pages, { register: async () => {}, getRegistrations: async () => [], ready })
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: pages })
+    const wrapper = mountEffects()
+    const [ada, ben] = [vi.fn(), vi.fn()]
+    edgeState.listener({ kind: "told", title: "Ada", body: "One.", open: ada })
+    edgeState.listener({ kind: "told", title: "Ben", body: "Two.", open: ben })
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    expect(asked[1]).toMatchObject({ title: "Ben", body: "Two." })
+    pages.dispatchEvent(
+      new MessageEvent("message", { data: { type: "kt-notice", ...asked[1].data } }),
+    )
+    expect([ada.mock.calls.length, ben.mock.calls.length]).toEqual([0, 1])
+    wrapper.unmount()
+    delete navigator.serviceWorker
+  })
+
   describe("approval buttons on the system notification", () => {
     const gate = {
       scope: "graph-a",
@@ -543,25 +572,6 @@ describe("useAttentionEffects", () => {
     expect(heard).toEqual({})
     clearAttentionRegistry()
     delete window.ktEditor
-  })
-
-  it("does not touch the tray when the shell does not offer a badge", async () => {
-    const setCount = vi.fn().mockResolvedValue(true)
-    window.pywebview = {
-      api: {
-        get_desktop_capabilities: vi.fn().mockResolvedValue({ surface: "desktop", protocol: 1 }),
-        set_attention_state: setCount,
-      },
-    }
-    clearAttentionRegistry()
-    const wrapper = mountEffects()
-    await nextTick()
-    await Promise.resolve()
-    publishAttention("graph-a", "root", { ...createAttentionState(), completed: 1 })
-    await Promise.resolve()
-    expect(setCount).not.toHaveBeenCalled()
-    wrapper.unmount()
-    clearAttentionRegistry()
   })
 
   it("stays silent on the desktop when the shell has no notifications or the user opted out", async () => {

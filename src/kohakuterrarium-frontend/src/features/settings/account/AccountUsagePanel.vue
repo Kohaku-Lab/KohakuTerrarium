@@ -1,7 +1,7 @@
 <template>
-  <div class="flex flex-col gap-4">
-    <CodexUsageCard :usage="codex.usage.value" :loading="codex.loading.value" :initial="codex.initial.value" :error="codex.error.value" :stale="codex.stale.value" :stale-at="codex.staleAt.value" :redeeming-id="redeemingId" @login="emit('login')" @refresh="codex.refresh(props.node)" @redeem="redeemResetCredit" />
-    <GrokUsageCard :usage="grok.usage.value" :loading="grok.loading.value" :initial="grok.initial.value" :error="grok.error.value" :stale="grok.stale.value" :stale-at="grok.staleAt.value" @refresh="grok.refresh(props.node)" />
+  <div class="flex flex-col gap-4 empty:hidden">
+    <CodexUsageCard v-if="codexShown" :usage="codex.usage.value" :loading="codex.loading.value" :initial="codex.initial.value" :error="codex.error.value" :stale="codex.stale.value" :stale-at="codex.staleAt.value" :redeeming-id="redeemingId" @login="emit('login')" @refresh="codex.refresh(props.node)" @redeem="redeemResetCredit" />
+    <GrokUsageCard v-if="grokShown" :usage="grok.usage.value" :loading="grok.loading.value" :initial="grok.initial.value" :error="grok.error.value" :stale="grok.stale.value" :stale-at="grok.staleAt.value" @refresh="grok.refresh(props.node)" />
   </div>
 </template>
 
@@ -32,6 +32,22 @@ const grok = useProviderUsage((node) => settingsAPI.getGrokUsage(node), {
   t,
   fallbackKey: "settings.account.grok.loadFailed",
 })
+
+/** Whether there is something to say of a subscription: it is signed in, or its usage could not be read. While it is asked again, that stays. */
+function useShown({ usage, error, loading }) {
+  const shown = ref(false)
+  watch(
+    [usage, error, loading],
+    () => {
+      if (loading.value) return
+      shown.value = Boolean(error.value || (usage.value && !["not_logged_in", "unsupported"].includes(usage.value.status)))
+    },
+    { immediate: true },
+  )
+  return shown
+}
+const codexShown = useShown(codex)
+const grokShown = useShown(grok)
 
 const redeemingId = ref("")
 let redeemGeneration = 0

@@ -11,6 +11,7 @@ from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
 from kohakuterrarium.studio.manage.know.settings.show import NOT_YOURS, find, where
 from kohakuterrarium.studio.manage.know.settings.write.kinds import Changed
+from kohakuterrarium.studio.manage.point.point import has_page, ways_to_show
 
 _PASS_ON = "Tell the user what it was, what it is now and how to change it back."
 
@@ -47,13 +48,16 @@ async def adjust(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
         "changes": [{"name": c.name, "was": c.was, "now": c.now} for c in changes],
         "page": entry.page,
     }
-    return Outcome("\n".join(_told(here, entry, changes)), did=did)
+    left = await entry.untouched(here)
+    return Outcome("\n".join(_told(here, entry, changes, left)), did=did)
 
 
-def _told(here: Here, entry: Entry, changes: list[Changed]) -> list[str]:
+def _told(
+    here: Here, entry: Entry, changes: list[Changed], left: list[str]
+) -> list[str]:
     lines = [change.text for change in changes]
     lines += dict.fromkeys(change.note for change in changes if change.note)
-    lines.append(entry.write.holds)
+    lines += [entry.write.holds, *left]
     for back in _together([change.back for change in changes if change.back]):
         values = json.dumps(back, ensure_ascii=False)
         lines.append(f"Back: kt_set(setting={entry.id!r}, values={values})")
@@ -91,7 +95,9 @@ def _joined(one: dict[str, Any], other: dict[str, Any]) -> dict[str, Any] | None
 
 
 async def _way(here: Here, entry: Entry) -> str:
-    """Where the user does it."""
+    """Where the user does it: what can be framed in their page, or every way there."""
+    if has_page(here.service) and (ways := await ways_to_show(here, [entry])):
+        return f"[words]({entry.address(here)}) opens it.\n\n{ways}"
     language = await asyncio.to_thread(guide.language_of_user, here.reach.user_id)
     table = await asyncio.to_thread(where, language, entry.guide)
     address = entry.address(here)

@@ -61,6 +61,11 @@
   background: var(--kt-conversation-surface);
 }
 
+.kt-conversation-user-bubble.is-sticker {
+  padding: 0;
+  background: none;
+}
+
 .kt-conversation-author {
   color: var(--kt-conversation-muted);
   font-size: var(--kt-fs-caption);
@@ -324,6 +329,12 @@
   content: "";
   flex: 1;
   border-top: 1px dashed var(--kt-conversation-border);
+}
+
+.kt-conversation-stopped {
+  padding-inline: 0.5rem;
+  color: var(--kt-conversation-muted);
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-conversation-file-note {

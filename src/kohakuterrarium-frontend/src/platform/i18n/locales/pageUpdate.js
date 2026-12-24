@@ -29,7 +29,7 @@ export default {
     "update.unsaved.messageEdit": "正在編輯的訊息",
     "update.unsaved.files": "已修改的檔案",
     "update.unsaved.studio": "Studio 中的變更",
-    "update.unsaved.drives": "驅動設定",
+    "update.unsaved.drives": "驅力設定",
     "update.unsaved.form": "表單中的文字",
   },
   "zh-CN": {
@@ -45,7 +45,7 @@ export default {
     "update.unsaved.messageEdit": "正在编辑的消息",
     "update.unsaved.files": "已修改的文件",
     "update.unsaved.studio": "Studio 中的更改",
-    "update.unsaved.drives": "驱动设置",
+    "update.unsaved.drives": "驱力设置",
     "update.unsaved.form": "表单中的文字",
   },
   ja: {

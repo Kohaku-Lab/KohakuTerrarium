@@ -353,7 +353,7 @@ class AgentClearWayMixin:
         in_flight = self._turn_in_flight()
         if not in_flight:
             return
-        self.interrupt()
+        self.interrupt(by_user=False)
         if (
             completion is not None
             or getattr(self, "_turn_completion", None) is not None
@@ -372,29 +372,20 @@ class AgentClearWayMixin:
         ``interrupt_settling``, so the clear flow must wait them out."""
         if not getattr(self, "_interrupt_finalizers", ()):
             return
-        wakeup = getattr(self, "_interrupt_fence_wakeup", None)
+        wakeup = self._interrupt_fence_wakeup
         deadline = asyncio.get_running_loop().time() + _SETTLE_TIMEOUT_S
         while self._interrupt_finalizers:
-            error = getattr(self, "_interrupt_finalizer_error", None)
-            if error:
-                raise HistoryMutationConflictError(
-                    "Interrupted job settlement failed while clearing the way",
-                    code="interrupt_settling",
-                )
             remaining = deadline - asyncio.get_running_loop().time()
             if remaining <= 0:
                 raise HistoryMutationConflictError(
                     "Interrupted job settlement failed while clearing the way",
                     code="interrupt_settling",
                 )
-            if wakeup is not None:
-                wakeup.clear()
-                try:
-                    await asyncio.wait_for(wakeup.wait(), timeout=remaining)
-                except asyncio.TimeoutError:
-                    pass
-            else:
-                await asyncio.sleep(min(remaining, 0.05))
+            wakeup.clear()
+            try:
+                await asyncio.wait_for(wakeup.wait(), timeout=remaining)
+            except asyncio.TimeoutError:
+                pass
 
     async def _settle_compaction(self) -> None:
         """Cancel a running compaction round; wait only for an active splice.
@@ -406,16 +397,8 @@ class AgentClearWayMixin:
         that one, bounded; a splice that outlives the bound refuses with
         ``compaction_running`` (the default reject behaviour)."""
         manager = getattr(self, "compact_manager", None)
-        if manager is None or not manager.is_compacting:
+        if manager is None or await manager.cancel_compaction():
             return
-        if not getattr(manager, "_splicing", False):
-            try:
-                await manager.cancel_compaction()
-                return
-            except HistoryMutationConflictError as exc:
-                if exc.code != "compaction_finishing":
-                    raise
-                # The splice started between the check and the cancel.
         try:
             await asyncio.wait_for(
                 manager.wait_for_current(), timeout=_COMPACT_SPLICE_TIMEOUT_S

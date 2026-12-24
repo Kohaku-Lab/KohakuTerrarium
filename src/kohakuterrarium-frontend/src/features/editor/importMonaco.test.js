@@ -27,6 +27,18 @@ describe("importMonaco", () => {
     }
   })
 
+  it("keeps quiet about work a closing editor calls off, and about nothing else", async () => {
+    await importMonaco()
+    const quiet = (reason) => {
+      const event = Object.assign(new Event("unhandledrejection", { cancelable: true }), { reason })
+      return !window.dispatchEvent(event)
+    }
+    const calledOff = Object.assign(new Error("Canceled"), { name: "Canceled" })
+    expect(quiet(calledOff)).toBe(true)
+    expect(quiet(new Error("Canceled"))).toBe(false)
+    expect(quiet(undefined)).toBe(false)
+  })
+
   it("speaks each language of the page, English without a file", async () => {
     const heard = {}
     for (const code of LANGUAGES) {

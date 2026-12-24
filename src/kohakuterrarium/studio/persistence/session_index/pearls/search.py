@@ -1,5 +1,6 @@
 """The pearls that a search finds, one row for all copies of each (blocking)."""
 
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -103,6 +104,8 @@ def _find(
 
     ``in_sessions`` names the sessions with an unchanged copy; the row is that of the
     newest one that fits. ``in_text`` has the words that only the pearl's text holds.
+    Those with the words in the title come first, then around it, then in the text,
+    and a word before a part of one; else the newest first.
     """
     words = search.casefold().split()
     copies: dict[str, dict[str, None]] = {}
@@ -132,7 +135,28 @@ def _find(
                 cut |= {same} if is_cut else set()
                 continue
         found[same] = {**pearl, "in_sessions": list(copies[same]), "in_text": in_text}
-    return _Found(list(found.values()), len(cut - found.keys()))
+    rows = list(found.values())
+    if words:
+        whole = [re.compile(rf"(?<![a-z0-9]){re.escape(word)}") for word in words]
+        rows.sort(key=lambda row: _rank(row, whole, shelf, read))
+    return _Found(rows, len(cut - found.keys()))
+
+
+def _rank(
+    pearl: dict[str, Any],
+    words: list[re.Pattern[str]],
+    shelf: Shelf,
+    read: dict[str, tuple[str, bool]],
+) -> int:
+    """How far from its title the last of ``words`` first begins one; 3 for a part of one."""
+    title = _title_of(pearl)
+    said = _said_of(pearl, shelf.sessions[pearl["session"]])
+    text, _ = read.get(pearl["same_as"], ("", False))
+    places = (title, said, text)
+    return max(
+        next((i for i, place in enumerate(places) if word.search(place)), len(places))
+        for word in words
+    )
 
 
 def _with_passages(
@@ -164,6 +188,7 @@ def _said_of(pearl: dict[str, Any], row: dict[str, Any]) -> str:
         row.get("preview"),
         row.get("terrarium_name"),
         (row.get("project") or {}).get("name"),
+        (row.get("project") or {}).get("above"),
     )
     return "\n".join(str(part or "") for part in parts).casefold()
 
@@ -174,16 +199,18 @@ def _project_id(row: dict[str, Any]) -> str:
 
 def _projects(shelf: Shelf) -> list[dict[str, str]]:
     """The projects with pearls by name; those of no project count as the last one."""
-    names = {
-        _project_id(row): (row.get("project") or {}).get("name") or ""
+    none = {"id": UNASSIGNED, "name": "", "above": ""}
+    known = {
+        project["id"]: project
         for row in shelf.sessions.values()
+        for project in [row.get("project") or none]
     }
-    return [
-        {"id": key, "name": name}
-        for key, name in sorted(
-            names.items(), key=lambda one: (one[0] == UNASSIGNED, one[1].casefold())
-        )
-    ]
+
+    def order(project: dict[str, str]) -> tuple[bool, str, str]:
+        name = project["name"].casefold()
+        return project["id"] == UNASSIGNED, name, project.get("above") or ""
+
+    return sorted(known.values(), key=order)
 
 
 __all__ = ["MAX_LIST_LIMIT", "session_row", "search_pearls"]

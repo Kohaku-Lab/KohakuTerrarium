@@ -14,7 +14,7 @@ import kohakuterrarium
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.builtins import tool_catalog, tools
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
-from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode
 
 PACKAGE = Path(kohakuterrarium.__file__).parent
 CATALOG = "from kohakuterrarium.builtins import tool_catalog as catalog\n"
@@ -199,3 +199,14 @@ def test_the_former_name_of_a_renamed_tool_finds_it():
     assert get_builtin_tool_doc("search_memory") == get_builtin_tool_doc(
         "search_history"
     )
+
+
+def test_the_turn_waits_for_every_tool_but_those_that_take_minutes():
+    """A picture or a video does not hold up the conversation."""
+    tools_there = {name: tool_catalog.get_builtin_tool(name) for name in TOOL_MODULES}
+    slow = {
+        name
+        for name, tool in tools_there.items()
+        if tool.execution_mode is not ExecutionMode.DIRECT
+    }
+    assert slow == {"image_gen", "grok_image_gen", "video_gen"}

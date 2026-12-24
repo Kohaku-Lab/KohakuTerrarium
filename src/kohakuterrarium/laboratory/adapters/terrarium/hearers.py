@@ -1,5 +1,6 @@
 """The machines that heard the channels of the sessions here, saved with each."""
 
+from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.session.machines import HEARD_BY_KEY
@@ -22,16 +23,23 @@ class Hearers:
     def of(self, graph_id: str, channel: str) -> set[str]:
         return set(self._of(graph_id).get(channel, {}))
 
-    def only_in(self, graph_id: str, channel: str, session: str) -> set[str]:
-        """The machines where ``session`` alone heard a channel."""
+    def sessions(self, graph_id: str, channel: str) -> dict[str, set[str]]:
+        """The machines that heard a channel -> their sessions that did."""
         heard = self._of(graph_id).get(channel, {})
-        return {node for node, sessions in heard.items() if sessions == [session]}
+        return {node: set(sessions) for node, sessions in heard.items()}
 
-    def note(self, graph_id: str, channel: str, node: str, session: str | None) -> None:
-        """A session of a machine hears a channel from now on; an older host names none."""
+    def note(
+        self,
+        graph_id: str,
+        channel: str,
+        node: str,
+        now_in: Collection[str],
+        not_in: Collection[str] = (),
+    ) -> None:
+        """Sessions of a machine hear a channel from now on, others do not any more."""
         heard = self._of(graph_id).setdefault(channel, {})
         known = heard.get(node)
-        now = sorted({*(known or ()), *([session] if session else ())})
+        now = sorted({*(known or ()), *now_in} - set(not_in))
         if now != known:
             heard[node] = now
             self._save(graph_id)

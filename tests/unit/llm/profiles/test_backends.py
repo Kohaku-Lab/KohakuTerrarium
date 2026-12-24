@@ -58,7 +58,7 @@ class TestTheFile:
             assert caught.value is error
             assert store.read_bytes() == original
         assert len(tried) == tries if tries else len(tried) > 1
-        assert not list(store.parent.glob(".llm_profiles.yaml.*"))
+        assert not list(store.parent.glob("*.kt-tmp"))
 
     def test_a_missing_or_broken_file_is_empty(self, store):
         assert load_yaml_store() == {}

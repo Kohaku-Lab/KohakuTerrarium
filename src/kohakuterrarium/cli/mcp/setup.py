@@ -7,6 +7,7 @@ from pathlib import Path
 from kohakuterrarium.cli.parser.mcp import MODE_NAMES
 from kohakuterrarium.mcp_server.endpoint import NO_ORIGIN
 from kohakuterrarium.mcp_server.setup import SetupSession
+from kohakuterrarium.utils.console import is_terminal
 
 # Every way in, by what it needs, in the order they are offered.
 _WAYS = (
@@ -163,7 +164,7 @@ def setup_cli(args, store) -> int:
         "clear_ngrok_config": args.clear_ngrok_config,
         "import_connection": args.import_connection,
     }
-    interactive = sys.stdin.isatty() and not args.non_interactive and not args.json
+    interactive = is_terminal(sys.stdin) and not args.non_interactive and not args.json
     try:
         if interactive:
             options = _wizard(store, session.original, options)

@@ -11,6 +11,8 @@ import { setHybridPref } from "@/platform/prefs/uiPrefs"
 
 export const OVERLAY_MARGIN = 16
 const MIN_SIZE = 48
+export const SMALLEST = Object.freeze({ width: MIN_SIZE, height: MIN_SIZE })
+const USUAL = Object.freeze({ width: 320, height: 240 })
 const STORAGE_PREFIX = "kt.overlays."
 
 export const overlays = reactive(new Map())
@@ -108,13 +110,6 @@ export function registerOverlay({ key, pkg, id, label, component, options }) {
     component: markRaw(component),
     options: { ...options },
   })
-}
-
-export function unregisterOverlays(keys) {
-  for (const key of keys) {
-    overlays.delete(key)
-    interactionRegions.delete(key)
-  }
 }
 
 export function clearOverlays() {
@@ -257,8 +252,8 @@ export function clampBox(box, viewport, regions) {
 
 /** The pixel box of an overlay: the saved position, else its anchor in ``viewport``. */
 export function resolveBounds(options, saved, viewport) {
-  const width = saved.width ?? options.width ?? 320
-  const height = saved.height ?? options.height ?? 240
+  const width = saved.width ?? options.width ?? USUAL.width
+  const height = saved.height ?? options.height ?? USUAL.height
   let left
   let top
   if (Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
@@ -312,6 +307,17 @@ export function resizeOverlay(key, width, height, vp = viewport) {
   patch(key, { width: next.width, height: next.height, left: next.left, top: next.top })
 }
 
+/** The size an overlay has before it is resized. */
+export function usualSize(key) {
+  const { width, height } = overlays.get(key)?.options || {}
+  return { width: width ?? USUAL.width, height: height ?? USUAL.height }
+}
+
+/** Put an overlay back to its anchor; its size stays. */
+export function placeOverlayBack(key) {
+  patch(key, { left: null, top: null })
+}
+
 /** Follow the pointer from a ``pointerdown`` until release; ``mode`` is ``move`` or ``resize``. */
 export function beginDrag(key, event, mode = "move") {
   if (typeof window === "undefined" || event.button > 0) return
@@ -350,8 +356,4 @@ export function resetOverlay(key, native = false) {
 /** Acknowledge a native reset only if its placement request is still current. */
 export function completeNativeReset(key, requested) {
   if (placements[key]?.nativeReset === requested) patch(key, { nativeReset: false })
-}
-
-export function resetAllOverlays() {
-  for (const key of overlays.keys()) resetOverlay(key)
 }

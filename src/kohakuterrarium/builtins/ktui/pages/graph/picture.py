@@ -1,7 +1,6 @@
 """The graph as a matrix: a column for each creature, a row for each channel and for each
 creature that messages others without one."""
 
-import time
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.ktui.absence import MARK as AWAY, absence_of
@@ -118,7 +117,7 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
         jobs = [job for job in entry.view.jobs.values() if not job.by_user]
         if not jobs:
             return "⚙", "running", say("working")
-        ran = clock(time.monotonic() - jobs[-1].started)
+        ran = clock(jobs[-1].so_far())
         return "⚙", "running", f"{one_line(jobs[-1].name, 12)} {ran}"
     return resting(entry)
 

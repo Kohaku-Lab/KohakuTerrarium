@@ -10,8 +10,10 @@ import { computed, reactive, ref, shallowRef, watch } from "vue"
 
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { runtimeGraphAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { serverSilent } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 /** Engine events after which the snapshot is re-read. */
@@ -187,14 +189,26 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
         return
       }
       wsStatus.value = "reconnecting"
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = null
-        connect()
-        refresh()
-      }, backoff)
+      reconnectTimer = setTimeout(connectAgain, backoff)
       backoff = Math.min(backoff * 2, BACKOFF_MAX_MS)
     }
   }
+
+  function connectAgain() {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+    connect()
+    refresh()
+  }
+
+  // A socket that outlived a silence of the server may be dead without telling.
+  watch(serverSilent, (silent) => silent || ws?.close())
+
+  // The login that a refused socket waited for is there.
+  watch(
+    () => useAuthStore().gate,
+    (gate) => !gate && reconnectTimer && connectAgain(),
+  )
 
   function acquire() {
     refs += 1

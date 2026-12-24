@@ -6,10 +6,22 @@ export default {
     "chat.noModel.ask":
       "Ask whoever runs this KT to connect one, then send the message again. The conversation is kept.",
     "chat.noModel.open": "Connect a model",
+    "chat.noModel.package.title": "{machine} lacks {package}",
+    "chat.noModel.package.text":
+      "The model of this creature needs it. Install it, then send the message again. The conversation is kept.",
+    "chat.noModel.package.ask":
+      "The model of this creature needs it. Ask whoever runs this KT to install it there, then send the message again.",
+    "chat.noModel.package.install": "Install on {machine}",
+    "chat.noModel.package.running": "Installing…",
+    "chat.noModel.package.done": "Installed. Send the message again.",
     "chat.row.inboundFrom": "Inbound from {name}",
     "chat.row.inboundCount": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.you": "You",
     "chat.row.inboundDirect": "direct",
+    "chat.row.sender.nothing": "(finished without a written answer)",
+    "chat.row.sender.failed": "(did not finish: {why})",
+    "chat.row.sender.stopped": "(was stopped: {why})",
+    "chat.row.sender.interrupted": "(was interrupted)",
     "chat.row.ping": "· ping (no content)",
     "chat.row.triggered": "A trigger fired",
     "chat.row.triggeredBy": "Triggered by {name}",
@@ -32,6 +44,9 @@ export default {
     "chat.row.nextRegen": "Next regen",
     "chat.row.regenerate": "Regenerate",
     "chat.row.regenerateLabel": "Regenerate response",
+    "chat.row.apart": "Go on from here in a new session",
+    "chat.row.apartDone": "This is a copy up to that answer; the first session stays as it is.",
+    "chat.row.apartFailed": "Could not go on from here: {message}",
     "chat.row.compacting": "Compacting context...",
     "chat.row.compactAway": "Was compacting context when the machine went away",
     "chat.row.compactSkipped": "Compaction skipped",
@@ -65,11 +80,23 @@ export default {
     "chat.fileNote.damagedWithOld":
       "The file of this session was damaged. What could still be read, and what the older file has, is here.",
     "chat.fileNote.notSaved":
-      "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are lost.",
+      "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are kept in another folder if there is room, and are back when KT opens the session again.",
     "chat.fileNote.newElsewhere":
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
       "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.",
+    "chat.fileNote.pictureLeftOut": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
+      `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.folderGone":
+      "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
+    "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
+    "chat.fileNote.pluginFailed":
+      "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
+    "chat.row.notCompacted": "Not compacted",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
     "chat.fileNote.entries": ({ count }) =>
       `${count} ${count === 1 ? "entry of the history" : "entries of the history"}`,
@@ -78,6 +105,7 @@ export default {
     "chat.fileNote.conversation": "the saved conversation, put together again from the history",
     "chat.fileNote.file": "Untouched file:",
     "chat.row.cleared": "Context Cleared",
+    "chat.row.stoppedByYou": "Stopped by you",
     "chat.row.messagesCleared": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.thinking": "Thinking",
     "chat.row.generatedImage": "generated image",
@@ -86,6 +114,12 @@ export default {
     "chat.row.stopped": "Stopped",
     "chat.row.error": "Error",
     "chat.stopped.repeat_refused": "The same call was refused {count} times ({tool})",
+    "chat.stopped.budget.model_calls":
+      "The limit of model calls ({count}) is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.budget.tool_calls":
+      "The limit of tool calls ({count}) is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.budget.seconds":
+      "The limit of seconds ({count}) is reached (session → Settings → Tools & Plugins → budget)",
     "chat.stopped.max_turns": "The creature has ended: it reached the limit of its turns ({count})",
     "chat.stopped.max_tokens": "The creature has ended: it reached its limit of {limit} tokens",
     "chat.stopped.max_duration":
@@ -99,17 +133,28 @@ export default {
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.ask": "請管理這個 KT 的人接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.open": "連接模型",
+    "chat.noModel.package.title": "{machine} 還沒有 {package}",
+    "chat.noModel.package.text": "這隻生物的模型需要它。裝好後再把訊息送一次，對話都還在。",
+    "chat.noModel.package.ask":
+      "這隻生物的模型需要它。請管理這個 KT 的人裝到那台機器，再把訊息送一次。",
+    "chat.noModel.package.install": "安裝到 {machine}",
+    "chat.noModel.package.running": "安裝中…",
+    "chat.noModel.package.done": "裝好了，把訊息再送一次吧。",
     "chat.row.inboundFrom": "來自 {name}",
     "chat.row.inboundCount": "{count} 則訊息",
     "chat.row.you": "你",
     "chat.row.inboundDirect": "私訊",
+    "chat.row.sender.nothing": "（做完了，沒有寫下回答）",
+    "chat.row.sender.failed": "（沒有做完：{why}）",
+    "chat.row.sender.stopped": "（被停下：{why}）",
+    "chat.row.sender.interrupted": "（被中斷）",
     "chat.row.ping": "· 只有通知（無內容）",
     "chat.row.triggered": "觸發器觸發了",
     "chat.row.triggeredBy": "由 {name} 觸發",
     "trigger.kind.timer": "計時器",
     "trigger.kind.schedule": "排程",
     "trigger.kind.channel": "頻道",
-    "trigger.kind.context": "情境變化",
+    "trigger.kind.context": "上下文變化",
     "chat.row.queued": "排隊中",
     "chat.row.editHint": "Ctrl/Cmd+Enter 重新執行 · Esc 取消",
     "chat.row.saveRerun": "儲存並重新執行",
@@ -125,6 +170,9 @@ export default {
     "chat.row.nextRegen": "下一個回覆版本",
     "chat.row.regenerate": "重新產生",
     "chat.row.regenerateLabel": "重新產生回覆",
+    "chat.row.apart": "從這裡在新的工作階段繼續",
+    "chat.row.apartDone": "這是到那則回答為止的副本，原來的工作階段保持不變。",
+    "chat.row.apartFailed": "無法從這裡繼續：{message}",
     "chat.row.compacting": "正在壓縮上下文…",
     "chat.row.compactAway": "機器離線時正在壓縮上下文",
     "chat.row.compactSkipped": "已略過壓縮",
@@ -155,17 +203,28 @@ export default {
     "chat.fileNote.damagedWithOld":
       "這個工作階段的檔案損壞了。還能讀取的內容，加上舊檔案裡的內容，都在這裡。",
     "chat.fileNote.notSaved":
-      "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，最近的對話會遺失。",
+      "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，只要還有空間，最近的對話會放在另一個資料夾，下次開啟這個工作階段時就會回來。",
     "chat.fileNote.newElsewhere":
-      "這個生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
+      "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
-      "這個生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
+      "這隻生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
+    "chat.fileNote.pictureLeftOut": "{service} 拒絕了 {count} 張圖片，所以生物略過繼續做下去。",
+    "chat.fileNote.pictureLeftOutBy":
+      "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過繼續做下去。",
+    "chat.fileNote.folderGone":
+      "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
+    "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
+    "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
+    "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
     "chat.fileNote.others": "{count} 筆其他紀錄",
     "chat.fileNote.conversation": "儲存的對話，已從歷史紀錄重新組成",
     "chat.fileNote.file": "未更動的檔案：",
     "chat.row.cleared": "上下文已清除",
+    "chat.row.stoppedByYou": "你停止了",
     "chat.row.messagesCleared": "{count} 則訊息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "產生的圖片",
@@ -174,22 +233,39 @@ export default {
     "chat.row.stopped": "已停止",
     "chat.row.error": "錯誤",
     "chat.stopped.repeat_refused": "同一個呼叫被拒絕了 {count} 次（{tool}）",
-    "chat.stopped.max_turns": "生物已結束：到了 {count} 個回合的上限",
-    "chat.stopped.max_tokens": "生物已結束：到了 {limit} 個 token 的上限",
+    "chat.stopped.budget.model_calls":
+      "模型呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.budget.tool_calls":
+      "工具呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.budget.seconds":
+      "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.max_turns": "生物已結束：到了 {count} 輪的上限",
+    "chat.stopped.max_tokens": "生物已結束：到了 {limit} 個 Token 的上限",
     "chat.stopped.max_duration": "生物已結束：到了工作 {seconds} 秒的上限",
     "chat.stopped.idle_timeout": "生物已結束：{seconds} 秒內沒有任何事發生",
     "chat.stopped.keyword": "生物已結束：它說了「{keyword}」",
-    "chat.stopped.max_iterations": "生物已結束：模型呼叫的預算用完了",
+    "chat.stopped.max_iterations": "生物已結束：模型呼叫的額度用完了",
   },
   "zh-CN": {
     "chat.noModel.title": "还没有连接模型",
     "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.ask": "请管理这个 KT 的人接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.open": "连接模型",
+    "chat.noModel.package.title": "{machine} 还没有 {package}",
+    "chat.noModel.package.text": "这只生物的模型需要它。装好后再把消息发一次，对话都还在。",
+    "chat.noModel.package.ask":
+      "这只生物的模型需要它。请管理这个 KT 的人装到那台机器，再把消息发一次。",
+    "chat.noModel.package.install": "安装到 {machine}",
+    "chat.noModel.package.running": "安装中…",
+    "chat.noModel.package.done": "装好了，把消息再发一次吧。",
     "chat.row.inboundFrom": "来自 {name}",
     "chat.row.inboundCount": "{count} 条消息",
     "chat.row.you": "你",
     "chat.row.inboundDirect": "私信",
+    "chat.row.sender.nothing": "（做完了，没有写下回答）",
+    "chat.row.sender.failed": "（没有做完：{why}）",
+    "chat.row.sender.stopped": "（被停下：{why}）",
+    "chat.row.sender.interrupted": "（被中断）",
     "chat.row.ping": "· 仅通知（无内容）",
     "chat.row.triggered": "触发器触发了",
     "chat.row.triggeredBy": "由 {name} 触发",
@@ -212,6 +288,9 @@ export default {
     "chat.row.nextRegen": "下一个回复版本",
     "chat.row.regenerate": "重新生成",
     "chat.row.regenerateLabel": "重新生成回复",
+    "chat.row.apart": "从这里在新的会话继续",
+    "chat.row.apartDone": "这是到那条回答为止的副本，原来的会话保持不变。",
+    "chat.row.apartFailed": "无法从这里继续：{message}",
     "chat.row.compacting": "正在压缩上下文…",
     "chat.row.compactAway": "机器离线时正在压缩上下文",
     "chat.row.compactSkipped": "已跳过压缩",
@@ -241,31 +320,48 @@ export default {
     "chat.fileNote.damagedWithOld":
       "这个会话的文件损坏了。还能读取的内容，加上旧文件里的内容，都在这里。",
     "chat.fileNote.notSaved":
-      "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，最近的对话会丢失。",
+      "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，只要还有空间，最近的对话会放在另一个文件夹，下次打开这个会话时就会回来。",
     "chat.fileNote.newElsewhere":
-      "这个生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
+      "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
-      "这个生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
+      "这只生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
+    "chat.fileNote.pictureLeftOut": "{service} 拒绝了 {count} 张图片，所以生物跳过继续做下去。",
+    "chat.fileNote.pictureLeftOutBy":
+      "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过继续做下去。",
+    "chat.fileNote.folderGone":
+      "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",
+    "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
+    "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
+    "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
     "chat.fileNote.entries": "{count} 条历史记录",
     "chat.fileNote.others": "{count} 条其他记录",
     "chat.fileNote.conversation": "保存的对话，已从历史记录重新组成",
     "chat.fileNote.file": "未改动的文件：",
     "chat.row.cleared": "上下文已清除",
+    "chat.row.stoppedByYou": "你停止了",
     "chat.row.messagesCleared": "{count} 条消息",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成的图片",
-    "chat.row.subagentResult": "子智能体结果 · {label}",
+    "chat.row.subagentResult": "子代理结果 · {label}",
     "chat.row.toolResult": "工具结果 · {label}",
     "chat.row.stopped": "已停止",
     "chat.row.error": "错误",
     "chat.stopped.repeat_refused": "同一个调用被拒绝了 {count} 次（{tool}）",
-    "chat.stopped.max_turns": "生物已结束：到了 {count} 个回合的上限",
-    "chat.stopped.max_tokens": "生物已结束：到了 {limit} 个 token 的上限",
+    "chat.stopped.budget.model_calls":
+      "模型调用已达上限 {count} 次（会话的“设置”→ 工具与插件 → budget）",
+    "chat.stopped.budget.tool_calls":
+      "工具调用已达上限 {count} 次（会话的“设置”→ 工具与插件 → budget）",
+    "chat.stopped.budget.seconds":
+      "运行时间已达上限 {count} 秒（会话的“设置”→ 工具与插件 → budget）",
+    "chat.stopped.max_turns": "生物已结束：到了 {count} 轮的上限",
+    "chat.stopped.max_tokens": "生物已结束：到了 {limit} 个 Token 的上限",
     "chat.stopped.max_duration": "生物已结束：到了工作 {seconds} 秒的上限",
     "chat.stopped.idle_timeout": "生物已结束：{seconds} 秒内没有任何事发生",
     "chat.stopped.keyword": "生物已结束：它说了“{keyword}”",
-    "chat.stopped.max_iterations": "生物已结束：模型调用的预算用完了",
+    "chat.stopped.max_iterations": "生物已结束：模型调用的额度用完了",
   },
   ja: {
     "chat.noModel.title": "モデルがつながっていません",
@@ -274,10 +370,22 @@ export default {
     "chat.noModel.ask":
       "この KT を管理している人にモデルをつないでもらい、メッセージをもう一度送ってください。会話はそのまま残っています。",
     "chat.noModel.open": "モデルをつなぐ",
+    "chat.noModel.package.title": "{machine} に {package} がありません",
+    "chat.noModel.package.text":
+      "このクリーチャーのモデルに必要です。インストールしてから、もう一度メッセージを送ってください。会話は残っています。",
+    "chat.noModel.package.ask":
+      "このクリーチャーのモデルに必要です。この KT の管理者にインストールを頼み、もう一度メッセージを送ってください。",
+    "chat.noModel.package.install": "{machine} にインストール",
+    "chat.noModel.package.running": "インストール中…",
+    "chat.noModel.package.done": "インストールしました。もう一度メッセージを送ってください。",
     "chat.row.inboundFrom": "{name} から受信",
     "chat.row.inboundCount": "メッセージ {count} 件",
     "chat.row.you": "あなた",
     "chat.row.inboundDirect": "直接",
+    "chat.row.sender.nothing": "（回答を書かずに終わりました）",
+    "chat.row.sender.failed": "（最後まで終わりませんでした：{why}）",
+    "chat.row.sender.stopped": "（停止されました：{why}）",
+    "chat.row.sender.interrupted": "（中断されました）",
     "chat.row.ping": "· 通知のみ（内容なし）",
     "chat.row.triggered": "トリガーが起動しました",
     "chat.row.triggeredBy": "{name} により起動",
@@ -300,6 +408,9 @@ export default {
     "chat.row.nextRegen": "次の回答",
     "chat.row.regenerate": "再生成",
     "chat.row.regenerateLabel": "回答を再生成",
+    "chat.row.apart": "ここから新しいセッションで続ける",
+    "chat.row.apartDone": "その回答までのコピーです。元のセッションはそのままです。",
+    "chat.row.apartFailed": "ここから続けられませんでした: {message}",
     "chat.row.compacting": "コンテキストを圧縮しています…",
     "chat.row.compactAway": "マシンの接続が切れたとき、コンテキストを圧縮中でした",
     "chat.row.compactSkipped": "圧縮をスキップしました",
@@ -332,17 +443,30 @@ export default {
     "chat.fileNote.damagedWithOld":
       "このセッションのファイルは破損していました。読み取れた内容と、古いファイルの内容がここにあります。",
     "chat.fileNote.notSaved":
-      "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、最近の会話は失われます。",
+      "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、空きがあれば最近の会話は別のフォルダーに置かれ、次にこのセッションを開くと戻ります。",
     "chat.fileNote.newElsewhere":
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
       "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
+    "chat.fileNote.pictureLeftOut":
+      "{service} が画像 {count} 枚を拒否したため、クリーチャーはそれなしで続けます。",
+    "chat.fileNote.pictureLeftOutBy":
+      "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} が画像 {count} 枚を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.folderGone":
+      "作業フォルダー {folder} がありません。戻るか別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
+    "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
+    "chat.fileNote.pluginFailed":
+      "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
+    "chat.row.notCompacted": "圧縮できませんでした",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
     "chat.fileNote.entries": "履歴 {count} 件",
     "chat.fileNote.others": "その他の記録 {count} 件",
     "chat.fileNote.conversation": "保存された会話（履歴から組み立て直しました）",
     "chat.fileNote.file": "元のままのファイル：",
     "chat.row.cleared": "コンテキストを消去しました",
+    "chat.row.stoppedByYou": "あなたが停止しました",
     "chat.row.messagesCleared": "{count} 件のメッセージ",
     "chat.row.thinking": "思考",
     "chat.row.generatedImage": "生成された画像",
@@ -351,6 +475,12 @@ export default {
     "chat.row.stopped": "停止しました",
     "chat.row.error": "エラー",
     "chat.stopped.repeat_refused": "同じ呼び出しが {count} 回拒否されました（{tool}）",
+    "chat.stopped.budget.model_calls":
+      "モデル呼び出しが上限の {count} 回に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.budget.tool_calls":
+      "ツール呼び出しが上限の {count} 回に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.budget.seconds":
+      "実行時間が上限の {count} 秒に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
     "chat.stopped.max_turns": "クリーチャーは終了しました：{count} ターンの上限に達しました",
     "chat.stopped.max_tokens": "クリーチャーは終了しました：{limit} トークンの上限に達しました",
     "chat.stopped.max_duration":
@@ -366,10 +496,22 @@ export default {
     "chat.noModel.ask":
       "이 KT를 관리하는 사람에게 모델 연결을 부탁한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
     "chat.noModel.open": "모델 연결",
+    "chat.noModel.package.title": "{machine}에 {package}이(가) 없습니다",
+    "chat.noModel.package.text":
+      "이 크리처의 모델에 필요합니다. 설치한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
+    "chat.noModel.package.ask":
+      "이 크리처의 모델에 필요합니다. 이 KT의 관리자에게 설치를 부탁한 뒤 메시지를 다시 보내세요.",
+    "chat.noModel.package.install": "{machine}에 설치",
+    "chat.noModel.package.running": "설치 중…",
+    "chat.noModel.package.done": "설치했습니다. 메시지를 다시 보내세요.",
     "chat.row.inboundFrom": "{name}에서 받음",
     "chat.row.inboundCount": "메시지 {count}개",
     "chat.row.you": "나",
     "chat.row.inboundDirect": "직접",
+    "chat.row.sender.nothing": "(답을 쓰지 않고 끝남)",
+    "chat.row.sender.failed": "(끝내지 못함: {why})",
+    "chat.row.sender.stopped": "(중지됨: {why})",
+    "chat.row.sender.interrupted": "(중단됨)",
     "chat.row.ping": "· 알림만(내용 없음)",
     "chat.row.triggered": "트리거가 실행되었습니다",
     "chat.row.triggeredBy": "{name}에 의해 시작됨",
@@ -392,6 +534,9 @@ export default {
     "chat.row.nextRegen": "다음 답변",
     "chat.row.regenerate": "다시 생성",
     "chat.row.regenerateLabel": "답변 다시 생성",
+    "chat.row.apart": "여기서부터 새 세션에서 이어가기",
+    "chat.row.apartDone": "그 답변까지의 사본입니다. 원래 세션은 그대로입니다.",
+    "chat.row.apartFailed": "여기서부터 이어갈 수 없습니다: {message}",
     "chat.row.compacting": "컨텍스트를 압축하는 중…",
     "chat.row.compactAway": "컴퓨터 연결이 끊겼을 때 컨텍스트를 압축하는 중이었습니다",
     "chat.row.compactSkipped": "압축을 건너뜀",
@@ -424,17 +569,30 @@ export default {
     "chat.fileNote.damagedWithOld":
       "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
     "chat.fileNote.notSaved":
-      "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 최근 대화가 사라집니다.",
+      "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
     "chat.fileNote.newElsewhere":
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
       "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
+    "chat.fileNote.pictureLeftOut":
+      "{service}에서 사진 {count}장을 거부해 크리처가 그것 없이 계속합니다.",
+    "chat.fileNote.pictureLeftOutBy":
+      "{service}에서 사진 {count}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service}에서 사진 {count}장을 거부해 곁가지 질문이 그것 없이 계속합니다.",
+    "chat.fileNote.folderGone":
+      "작업 폴더 {folder}이(가) 없습니다. 돌아오거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
+    "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
+    "chat.fileNote.pluginFailed":
+      "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
+    "chat.row.notCompacted": "압축하지 못함",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
     "chat.fileNote.entries": "기록 {count}개",
     "chat.fileNote.others": "기타 기록 {count}개",
     "chat.fileNote.conversation": "저장된 대화 (기록에서 다시 구성함)",
     "chat.fileNote.file": "그대로 둔 파일:",
     "chat.row.cleared": "컨텍스트 지워짐",
+    "chat.row.stoppedByYou": "직접 멈췄습니다",
     "chat.row.messagesCleared": "메시지 {count}개",
     "chat.row.thinking": "생각",
     "chat.row.generatedImage": "생성된 이미지",
@@ -443,6 +601,12 @@ export default {
     "chat.row.stopped": "중지됨",
     "chat.row.error": "오류",
     "chat.stopped.repeat_refused": "같은 호출이 {count}번 거부되었습니다({tool})",
+    "chat.stopped.budget.model_calls":
+      "모델 호출이 한도 {count}회에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.budget.tool_calls":
+      "도구 호출이 한도 {count}회에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.budget.seconds":
+      "실행 시간이 한도 {count}초에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
     "chat.stopped.max_turns": "크리처가 종료되었습니다: 턴 상한 {count}에 도달했습니다",
     "chat.stopped.max_tokens": "크리처가 종료되었습니다: 토큰 상한 {limit}에 도달했습니다",
     "chat.stopped.max_duration":
@@ -458,10 +622,22 @@ export default {
     "chat.noModel.ask":
       "Bitte wer dieses KT betreibt, eins zu verbinden, und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
     "chat.noModel.open": "Modell verbinden",
+    "chat.noModel.package.title": "{machine} fehlt {package}",
+    "chat.noModel.package.text":
+      "Das Modell dieser Kreatur braucht es. Installiere es und sende die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
+    "chat.noModel.package.ask":
+      "Das Modell dieser Kreatur braucht es. Bitte wer dieses KT betreibt, es dort zu installieren, und sende die Nachricht noch einmal.",
+    "chat.noModel.package.install": "Auf {machine} installieren",
+    "chat.noModel.package.running": "Wird installiert…",
+    "chat.noModel.package.done": "Installiert. Sende die Nachricht noch einmal.",
     "chat.row.inboundFrom": "Eingang von {name}",
     "chat.row.inboundCount": ({ count }) => `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.you": "Du",
     "chat.row.inboundDirect": "direkt",
+    "chat.row.sender.nothing": "(fertig, ohne geschriebene Antwort)",
+    "chat.row.sender.failed": "(nicht fertig geworden: {why})",
+    "chat.row.sender.stopped": "(angehalten: {why})",
+    "chat.row.sender.interrupted": "(unterbrochen)",
     "chat.row.ping": "· nur Signal (ohne Inhalt)",
     "chat.row.triggered": "Ein Auslöser hat ausgelöst",
     "chat.row.triggeredBy": "Ausgelöst von {name}",
@@ -484,6 +660,10 @@ export default {
     "chat.row.nextRegen": "Nächste Antwort",
     "chat.row.regenerate": "Neu erzeugen",
     "chat.row.regenerateLabel": "Antwort neu erzeugen",
+    "chat.row.apart": "Ab hier in einer neuen Sitzung weitermachen",
+    "chat.row.apartDone":
+      "Das ist eine Kopie bis zu dieser Antwort; die erste Sitzung bleibt, wie sie ist.",
+    "chat.row.apartFailed": "Von hier ging es nicht weiter: {message}",
     "chat.row.compacting": "Kontext wird verdichtet…",
     "chat.row.compactAway": "Kontext wurde verdichtet, als die Maschine wegging",
     "chat.row.compactSkipped": "Verdichtung übersprungen",
@@ -519,11 +699,23 @@ export default {
     "chat.fileNote.damagedWithOld":
       "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
     "chat.fileNote.notSaved":
-      "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, gehen die letzten Nachrichten verloren.",
+      "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     "chat.fileNote.newElsewhere":
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
       "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
+    "chat.fileNote.pictureLeftOut": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
+      `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Subagent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum geht die Nebenfrage ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.folderGone":
+      "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
+    "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
+    "chat.fileNote.pluginFailed":
+      "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    "chat.row.notCompacted": "Nicht verdichtet",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
     "chat.fileNote.entries": ({ count }) =>
       `${count} ${count === 1 ? "Eintrag des Verlaufs" : "Einträge des Verlaufs"}`,
@@ -532,6 +724,7 @@ export default {
     "chat.fileNote.conversation": "das gespeicherte Gespräch, aus dem Verlauf neu zusammengesetzt",
     "chat.fileNote.file": "Unveränderte Datei:",
     "chat.row.cleared": "Kontext geleert",
+    "chat.row.stoppedByYou": "Von dir gestoppt",
     "chat.row.messagesCleared": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.thinking": "Überlegung",
@@ -541,6 +734,12 @@ export default {
     "chat.row.stopped": "Gestoppt",
     "chat.row.error": "Fehler",
     "chat.stopped.repeat_refused": "Derselbe Aufruf wurde {count}-mal abgelehnt ({tool})",
+    "chat.stopped.budget.model_calls":
+      "Die Grenze von {count} Modellaufrufen ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.budget.tool_calls":
+      "Die Grenze von {count} Werkzeugaufrufen ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.budget.seconds":
+      "Die Grenze von {count} Sekunden ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
     "chat.stopped.max_turns": "Die Kreatur ist beendet: Rundengrenze ({count}) erreicht",
     "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Token erreicht",
     "chat.stopped.max_duration":

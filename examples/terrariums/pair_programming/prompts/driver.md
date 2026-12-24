@@ -23,8 +23,7 @@ as you build.
 - `tasks` (listen): new coding tasks from root. Acknowledge non-trivial
   scope on `pair_chat` before diving in.
 - **Draft hand-off is your turn-end text.** Every turn's final message
-  auto-delivers to the navigator via output wiring — there is no `draft`
-  channel to send on. Each turn describes:
+  auto-delivers to the navigator via output wiring. Each turn describes:
   - What changed in this chunk (file:line if helpful)
   - Why you did it that way
   - What you plan to do next, or that this was the last chunk

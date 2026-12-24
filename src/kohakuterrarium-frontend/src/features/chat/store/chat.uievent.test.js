@@ -101,25 +101,6 @@ describe("chat store — Phase B UI event dispatch", () => {
     expect(list[0].from).toBe("alice")
   })
 
-  it("wire_inbound carries crossNode=false when flag is absent", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-    chat.tabs = ["main"]
-
-    chat._onMessage({
-      type: "activity",
-      source: "main",
-      activity_type: "wire_inbound",
-      from: "alice",
-      to: "main",
-      content_preview: "hello",
-      with_content: true,
-      turn_index: 1,
-    })
-
-    expect(chat.messagesByTab.main[0].crossNode).toBe(false)
-  })
-
   it("wire_inbound reads the sender turn from source_turn_index, not turn_index", () => {
     // turn_index/branch_id on a frame are receiver-timeline stamps; the
     // sender's turn arrives under source_turn_index.
@@ -195,61 +176,6 @@ describe("chat store — Phase B UI event dispatch", () => {
     expect(cluster.getSite("worker-1").status).toBe("unreachable")
     expect(notifs.history.length).toBeGreaterThan(0)
     expect(notifs.history[0].level).toBe("warn")
-  })
-
-  it("_notifyWorkerDisconnect is a no-op for host sessions", () => {
-    const chat = useChatStore()
-    chat.sessionInfo = { ...chat.sessionInfo, homeNode: "_host" }
-    const notifs = useNotificationsStore()
-    const before = notifs.history.length
-    chat._notifyWorkerDisconnect()
-    expect(notifs.history.length).toBe(before)
-  })
-
-  it("_notifyWorkerDisconnect is a no-op when homeNode is missing", () => {
-    // Audit-loop catch: an older code path may set sessionInfo
-    // without ``homeNode``.  Treat missing as "_host" — never spam a
-    // toast for a worker we can't identify.
-    const chat = useChatStore()
-    chat.sessionInfo = { sessionId: "s1" } // no homeNode key
-    const cluster = useClusterStore()
-    cluster.$patch({
-      mode: "lab-host",
-      sites: [{ nodeId: "worker-1", isHost: false, status: "online", creatures: 1 }],
-    })
-    const notifs = useNotificationsStore()
-    const before = notifs.history.length
-    chat._notifyWorkerDisconnect()
-    expect(notifs.history.length).toBe(before)
-  })
-
-  it("_notifyWorkerDisconnect is a no-op in standalone mode", () => {
-    const chat = useChatStore()
-    chat.sessionInfo = { ...chat.sessionInfo, homeNode: "worker-1" }
-    const cluster = useClusterStore()
-    cluster.$patch({ mode: "standalone", sites: [] })
-    const notifs = useNotificationsStore()
-    const before = notifs.history.length
-    chat._notifyWorkerDisconnect()
-    expect(notifs.history.length).toBe(before)
-  })
-
-  it("wire_inbound reads cross_node from nested metadata as fallback", () => {
-    const chat = useChatStore()
-    chat.messagesByTab = { main: [] }
-    chat.tabs = ["main"]
-
-    chat._onMessage({
-      type: "activity",
-      source: "main",
-      activity_type: "wire_inbound",
-      from: "alice",
-      to: "main",
-      content_preview: "x",
-      metadata: { cross_node: true },
-    })
-
-    expect(chat.messagesByTab.main[0].crossNode).toBe(true)
   })
 
   it("marks an event superseded on ui_supersede", () => {

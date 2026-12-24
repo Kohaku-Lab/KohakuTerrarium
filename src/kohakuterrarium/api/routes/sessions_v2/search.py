@@ -4,10 +4,11 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import Depends, Query
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -23,7 +24,7 @@ prepare_search = deferred(
 # The longest a client may ask a search to wait for the index.
 _LONGEST_WAIT = 30.0
 
-router = APIRouter()
+router = Router()
 
 
 def _merge_member_results(
@@ -130,6 +131,8 @@ async def search_session_route(
         key: _joined_reading([one.get(key) or {} for one in per_member])
         for key in ("reading", "meaning")
     }
+    warned = dict.fromkeys(filter(None, (one.get("warning") for one in per_member)))
+    behind["warning"] = "\n".join(warned)
     return {
         "session_name": session_name,
         "query": q,

@@ -18,6 +18,7 @@ from kohakuterrarium.laboratory.delivery.shelf import ShelfLine
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -209,7 +210,7 @@ class MessagesToWorkers:
             message.answer = await while_heard(self._sender, node, trying)
         except (RequestAbortedError, NodeLostError):
             return self._wait(message, ask=True)
-        except (KeyError, ServiceNotAvailableError) as exc:
+        except (KeyError, NodeOperationError, ServiceNotAvailableError) as exc:
             if message.waited or self._is_missed(message.target):
                 return self._wait(message)
             message.failure = exc

@@ -7,19 +7,24 @@ and the package's git repository are local; the only seam is the model
 """
 
 import json
+import sqlite3
+from contextlib import closing
 from functools import partial
 
 import httpx
 import pytest
 
+from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, free_port
 from tests.helpers.market import market
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
 HELPER = "@helpers/creatures/helper"
 SCRIPT = [
     {"match": "What is new", "response": "The meeting moved to Friday."},
+    {"match": "Are you both there", "response": "Both of us."},
     {"match": "Which day", "response": "Friday, as I said."},
     {"match": "Are you asleep", "response": "", "breaks": True},
     {"match": "Are you asleep", "response": "Only dozing."},
@@ -75,7 +80,8 @@ def saved(installed, said, kt):
 
 def test_a_package_is_found_used_and_removed(helpers, said, kt):
     assert "All checks passed" in said("doctor")
-    assert "not installed" in said("run", HELPER, ends=1)
+    missing = kt.run("run", HELPER)
+    assert missing.returncode == 1 and "kt install @helpers" in missing.stderr
 
     # From the marketplace to an answer.
     assert "helps with meetings" in said("marketplace", "search", "meetings")
@@ -134,7 +140,11 @@ def test_a_script_talks_to_a_creature(saved, said):
 
 
 def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
-    # A server in the background goes on with it.
+    def answers_saved() -> list[str]:
+        with closing(SessionStore.open_readonly(saved)) as store:
+            events = store.get_resumable_events("helper")
+        return [e["content"] for e in events if e["type"] == "text_chunk"]
+
     port = free_port()
     kt.env["KT_AUTH_MULTI_USER"] = "requierd"
     assert "KT_AUTH_MULTI_USER=requierd" in said("serve", "start", "--port", str(port))
@@ -146,18 +156,29 @@ def test_a_server_in_the_background_goes_on_with_a_session(saved, said, kt):
             assert resumed.status_code == 200, resumed.text
             session = resumed.json()["instance_id"]
             [creature] = http.get(f"/api/sessions/active/{session}/creatures").json()
-            replied = http.post(
-                f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat",
-                json={"message": "Which day?"},
-            )
+            at = f"/api/sessions/{session}/creatures/{creature['creature_id']}"
+            replied = http.post(f"{at}/chat", json={"message": "Which day?"})
             assert replied.json() == {"response": "Friday, as I said."}
-            history = http.get(
-                f"/api/sessions/{session}/creatures/{creature['creature_id']}/history",
-                params={"stream": "snapshot"},
-            ).json()
+            history = http.get(f"{at}/history", params={"stream": "snapshot"}).json()
             assert "The meeting moved to Friday." in json.dumps(history)
+            before = answers_saved()
+            # Another program has the file while something is said and KT is stopped.
+            with closing(sqlite3.connect(saved, isolation_level=None)) as other:
+                other.execute("BEGIN IMMEDIATE")
+                replied = http.post(f"{at}/chat", json={"message": "Which day?"})
+                late = replied.json()["response"]
+                stopped = said("serve", "stop")
     finally:
         said("serve", "stop")
+    [kept] = (kt.home / "kt" / "unsaved").iterdir()
+    assert str(saved) in stopped and str(kept) in stopped
+    # The next start puts it into the session.
+    said("serve", "start", "--port", str(port))
+    try:
+        assert late and not kept.exists()
+        assert answers_saved() == [*before, late]
+    finally:
+        assert str(saved) not in said("serve", "stop")
     with pytest.raises(httpx.ConnectError):
         httpx.get(f"http://127.0.0.1:{port}/healthz")
 
@@ -169,6 +190,10 @@ def test_a_server_in_a_terminal_is_found_by_the_same_commands(said, kt):
         with kt.serve() as beside:
             shown = said("serve", "status")
             assert server.url in shown and beside.url not in shown
+        # On a port that is taken it runs on the next one, and says why.
+        with kt.start("serve", "start", "-f", "--port", str(server.port)) as moved:
+            told = f"Port {server.port} is used"
+            wait_until_sync(lambda: told in moved.said(), what=told, timeout=90)
         said("serve", "stop")
         assert server.process.wait(20) == 0
     assert server.url not in said("serve", "status")
@@ -195,6 +220,30 @@ def test_what_stops_a_run_is_said_with_its_place(tmp_path, said, kt):
         assert str(config) in there and "triggers[1]" in there
     config.write_text("name: broken\ntriggers: [timer]\ntols: [read]\n")
     assert "`tools`" in said("doctor", str(broken))
+
+    # A task without one of its servers has its answer, and beside it what is missing.
+    config.write_text(
+        "name: broken\nmcp_servers:\n"
+        "  - {name: files, transport: stdio, command: no-such-program}\n"
+    )
+    done = kt.run("run", str(broken), "--no-session", "--task", "Which day?")
+    assert (done.returncode, done.stdout) == (0, "Friday, as I said.\n"), done.stderr
+    assert "no-such-program" in done.stderr
+
+    # A recipe is checked as a team: what its members name in vain, and whose config it is.
+    team = tmp_path / "team"
+    team.mkdir()
+    (team / "terrarium.yaml").write_text(
+        "terrarium:\n  name: pair\n  channels: {tasks: To do}\n  creatures:\n"
+        "    - {name: ann, privileged: true, output_wiring: [bem]}\n"
+        "    - {name: ben, tols: [read], channels: {listen: [taks]}}\n"
+    )
+    checked = said("doctor", str(team))
+    ran = kt.run("run", str(team), "--no-session", lines="Are you both there?\n")
+    assert "Both of us." in ran.stdout, ran.stderr
+    for there in (checked, ran.stderr):
+        assert "'bem'" in there and "'taks'" in there and "`tools`" in there
+        assert there.count("terrarium.yaml") == 3
 
     # A creature with an input of its own shows its errors there too.
     (broken / "config.yaml").write_text(

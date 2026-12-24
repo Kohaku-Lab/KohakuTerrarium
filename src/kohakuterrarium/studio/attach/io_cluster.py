@@ -7,12 +7,13 @@ Creatures of other sessions on the same nodes take no part.
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
 from fastapi import WebSocket
 
-from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE
+from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE, next_frame
 from kohakuterrarium.studio.attach.held_inputs import ChatPlace
 from kohakuterrarium.studio.attach.inputs import TypedInputs
 from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
@@ -26,6 +27,13 @@ from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Awaited once a client is attached to a creature, before its first frame.
+Attached = Callable[[], Awaitable[None]]
+
+
+async def nobody_waits() -> None:
+    """For a client whose connection is open from the start."""
 
 
 @dataclass(frozen=True)
@@ -131,6 +139,7 @@ async def attach_io_cluster(
     primary_sid: str,
     bound_creature_id: str,
     authority: CommandAuthority = CommandAuthority(),
+    attached: Attached = nobody_waits,
 ) -> None:
     """Serve one client of a cluster until it leaves.
 
@@ -139,8 +148,8 @@ async def attach_io_cluster(
     the event. A lost member ends the connection, so that the client comes back to
     what is left.
 
-    Raises :class:`KeyError` when the cluster does not hold the creature or its node
-    cannot be reached.
+    ``attached`` is awaited once every stream is open. Raises :class:`KeyError` when
+    the cluster does not hold the creature or its node cannot be reached.
     """
     members_fn = getattr(service, "_cluster_members_for", None)
     members: list[tuple[str, str]] = []
@@ -167,6 +176,11 @@ async def attach_io_cluster(
     if default is None:
         await _close_members(opened)
         raise KeyError(bound_creature_id)
+    try:
+        await attached()
+    except BaseException:
+        await _close_members(opened)
+        raise
     routes = _routes(roster, opened)
 
     queue: asyncio.Queue = asyncio.Queue()
@@ -196,7 +210,7 @@ async def attach_io_cluster(
     tasks.append(asyncio.create_task(_forward_queue(queue, websocket)))
     try:
         while True:
-            frame = await websocket.receive_json()
+            frame = await next_frame(websocket)
             for member in _receivers(frame, routes, default, opened, queue):
                 await _send(inputs, member, frame)
     finally:
@@ -216,7 +230,8 @@ def _receivers(
     """The members a client frame goes to; an unknown target is answered at once."""
     kind = frame.get("type")
     if kind in ("ui_reply", "ui_dismiss") or kind in WIDGET_CLIENT_FRAMES:
-        return opened
+        home = routes.get(str(frame.get("target") or "").strip())
+        return [home] if home is not None else opened
     if kind not in ("input", "input_edit", "input_cancel", "input_send"):
         return []
     target = (frame.get("target") or "").strip()
@@ -247,4 +262,4 @@ async def _send(inputs: TypedInputs, member: _Member, frame: dict[str, Any]) -> 
         )
 
 
-__all__ = ["attach_io_cluster"]
+__all__ = ["Attached", "attach_io_cluster", "nobody_waits"]

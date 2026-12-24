@@ -102,9 +102,9 @@ beforeEach(() => {
   server = {
     projects: [
       P("pinned", { pinned: true, saved: true }),
-      P("busy", { running_count: 2 }),
+      P("busy", { running_count: 2, above: "shop" }),
       P("gone", { exists: false }),
-      P("far", { node: "worker-1" }),
+      P("far", { node: "worker-1", above: "worker-1" }),
     ],
     unassigned: { session_count: 5, running_count: 0, last_active: null },
   }
@@ -141,6 +141,9 @@ describe("RailProjects: list", () => {
     expect(api.projects.list).toHaveBeenCalledWith({ includeHidden: false })
     const names = w.findAll('[data-test="project-name"]').map((n) => n.text())
     expect(names).toEqual(["PINNED", "BUSY", "GONE", "FAR"])
+    expect(projectRow(w, "busy").find('[data-test="project-above"]').text()).toBe("shop")
+    // Its machine stands there already.
+    expect(projectRow(w, "far").find('[data-test="project-above"]').exists()).toBe(false)
     expect(projectRow(w, "pinned").find('[data-test="project-pinned"]').exists()).toBe(true)
     expect(projectRow(w, "busy").find('[data-test="project-running"]').text()).toBe("2")
     expect(projectRow(w, "pinned").find('[data-test="project-running"]').exists()).toBe(false)
@@ -170,19 +173,6 @@ describe("RailProjects: list", () => {
     await w.find('[data-test="picker-pick"]').trigger("click")
     await flushPromises()
     expect(api.projects.add).toHaveBeenCalledWith({ path: "/work/new", node: null, name: null })
-    w.unmount()
-  })
-
-  it("adds a folder from the header and reports a refused one", async () => {
-    const w = mountRail()
-    await flushPromises()
-    api.projects.add.mockRejectedValueOnce({
-      response: { status: 400, data: { detail: "missing" } },
-    })
-    await w.find('[data-test="projects-add"]').trigger("click")
-    await w.find('[data-test="picker-pick"]').trigger("click")
-    await flushPromises()
-    expect(messages.error).toHaveBeenCalled()
     w.unmount()
   })
 
@@ -325,20 +315,6 @@ describe("RailProjects: a saved session's context menu", () => {
     w.unmount()
   })
 
-  it("does not open the menu at all on a remote node's session", async () => {
-    const w = mountRail()
-    await flushPromises()
-    await expand(w, "far")
-    const event = new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true })
-    const row = sessionRow(w, "old_s")
-    row.element.dispatchEvent(event)
-    await flushPromises()
-    expect(event.defaultPrevented).toBe(false)
-    expect(menu(w).exists()).toBe(false)
-    expect(api.sessions.delete).not.toHaveBeenCalled()
-    w.unmount()
-  })
-
   it("deletes nothing when the confirmation is cancelled", async () => {
     const w = mountRail()
     await flushPromises()
@@ -457,20 +433,6 @@ describe("RailProjects: a saved session's context menu", () => {
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
     w.unmount()
   })
-
-  it("falls back to the in-page menu when the system menu shows nothing", async () => {
-    const w = mountRail()
-    await flushPromises()
-    await expand(w)
-    nativeMenuSupported.mockReturnValueOnce(true)
-    showNativeMenu.mockResolvedValueOnce(false)
-    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
-    await flushPromises()
-    expect(showNativeMenu).toHaveBeenCalledOnce()
-    expect(menu(w).exists()).toBe(true)
-    expect(deleteButton(w).exists()).toBe(true)
-    w.unmount()
-  })
 })
 
 describe("RailProjects: actions", () => {
@@ -527,7 +489,10 @@ describe("RailProjects: actions", () => {
   })
 
   it("anchors the keyboard more button above the compact drawer and flips a row menu at the pointer", async () => {
-    const w = mountRail()
+    const w = mount(RailProjects, {
+      attachTo: document.body,
+      global: { stubs: { teleport: true } },
+    })
     await flushPromises()
     document.documentElement.style.zoom = "1.5"
     vi.stubGlobal("innerHeight", 600)

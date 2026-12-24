@@ -119,6 +119,22 @@ export function freePlace(card, figure, taken, now = "") {
   return null
 }
 
+// How far below the upper edge of its group a card of the first row lies, at most.
+export const FIRST_ROW = 72
+
+/** How far above `card` the upper edge of its group lies when only the head of the group is between them, else 0. */
+export function edgeAbove(card, groups) {
+  const own = groups.find(
+    (g) =>
+      g.x <= card.x &&
+      g.x + g.width >= card.x + card.width &&
+      g.y < card.y &&
+      g.y + g.height >= card.y + card.height,
+  )
+  const lift = own ? card.y - own.y : 0
+  return lift <= FIRST_ROW ? lift : 0
+}
+
 // Between the words of a card and the figure in it.
 const GAP = 4
 const STEP = 2

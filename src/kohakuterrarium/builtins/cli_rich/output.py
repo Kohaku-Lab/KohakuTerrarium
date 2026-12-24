@@ -9,7 +9,10 @@ The agent's output router calls into this module:
 
 from typing import Any
 
-from kohakuterrarium.builtins.command_words.turn_error import said_subagent_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_service_error,
+    said_subagent_error,
+)
 
 from kohakuterrarium.builtins.kt_ui.terminal import TEXT_PROFILE, TerminalUiRenderer
 from kohakuterrarium.builtins.terminal_attention import set_attention
@@ -17,6 +20,7 @@ from kohakuterrarium.core.compact.shown import writer_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import as_card, left_open
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -141,6 +145,8 @@ class RichCLIOutput(BaseOutputModule):
                 )
             case "resume_batch":
                 await self.on_resume(event.payload.get("events", []))
+            case "ask_text" | "selection" if (card := as_card(event)) is not None:
+                self._render_card(card)
             case "ask_text" | "confirm" | "selection":
                 self._open_bus_overlay(event)
                 self._refresh_attention()
@@ -181,6 +187,9 @@ class RichCLIOutput(BaseOutputModule):
             self._kt_ui.on_widget(event)
             if self.app is not None:
                 self.app._invalidate()
+            return
+        if left_open(event):
+            self.on_supersede(event.update_target)
             return
         await render_widget_as_legacy(self, event)
 
@@ -327,7 +336,7 @@ class RichCLIOutput(BaseOutputModule):
 
         if activity_type == "subagent_tool_error":
             tool_name = metadata.get("tool", "") or name_from_label
-            error_text = metadata.get("detail", "") or ""
+            error_text = said_service_error(metadata.get("detail") or "", tool_name)
             self.app.on_subagent_tool_error(
                 parent_id=job_id, tool_name=tool_name, error=error_text
             )
@@ -402,6 +411,8 @@ class RichCLIOutput(BaseOutputModule):
             error_text = str(metadata.get("error") or detail)
             if activity_type == "subagent_error":
                 error_text = said_subagent_error(error_text)
+            else:
+                error_text = said_service_error(error_text, job_id.rsplit("_", 1)[0])
             self.app.on_tool_error(job_id=job_id, error=error_text)
             return
 

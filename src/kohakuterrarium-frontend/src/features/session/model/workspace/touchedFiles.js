@@ -5,6 +5,8 @@
  * commands are entries too: `command` (first line) set, `path` empty.
  */
 
+import { wasRefused } from "@/features/chat/tools/callEnd"
+
 const READ_TOOLS = new Set(["read"])
 const WRITE_TOOLS = new Set(["write", "edit", "multi_edit"])
 const EXEC_TOOLS = new Set(["bash"])
@@ -79,6 +81,7 @@ function failed(part) {
 
 /** {action, path, command} for a tool part, or null when it touches nothing. */
 function touchOf(part) {
+  if (part.notStarted || wasRefused(part.result)) return null
   if (EXEC_TOOLS.has(part.name)) {
     const command = toolCommand(part)
     return command ? { action: failed(part) ? "errored" : "exec", path: "", command } : null

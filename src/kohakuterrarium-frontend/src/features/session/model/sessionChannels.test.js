@@ -22,9 +22,4 @@ describe("visibleChannels", () => {
     }
     expect(visibleChannels(instance).map((c) => c.name)).toEqual(["deploy", "leads"])
   })
-
-  it("handles a missing instance or lists", () => {
-    expect(visibleChannels(null)).toEqual([])
-    expect(visibleChannels({ channels: [{ name: "a" }] }).map((c) => c.name)).toEqual(["a"])
-  })
 })

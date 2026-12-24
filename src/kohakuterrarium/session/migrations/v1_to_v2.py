@@ -6,13 +6,20 @@ ranges, and migrated events receive turn and branch attribution.
 """
 
 import json
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
+from kohakuterrarium.session.building import (
+    building_name,
+    copy_artifacts,
+    discard,
+    discard_abandoned,
+    fold_in,
+    place,
+)
 from kohakuterrarium.session.history.message_events import events_of_message
-from kohakuterrarium.session.migrations.artifacts import copy_artifacts
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import copy_rows, key_text, read_prefix
 from kohakuterrarium.utils.logging import get_logger
@@ -339,7 +346,7 @@ def migrate(source_path: str, target_path: str) -> None:
     """Produce a v2 session at ``target_path`` from the v1 ``source_path``.
 
     The v1 event log is authoritative; snapshots are fallback input and a resume
-    cache.
+    cache. The caller holds the source, so nothing else builds this ``target_path``.
     """
     src_path = Path(source_path)
     dst_path = Path(target_path)
@@ -348,13 +355,25 @@ def migrate(source_path: str, target_path: str) -> None:
     if dst_path.exists():
         raise FileExistsError(dst_path)
 
+    discard_abandoned(dst_path)
+    building = building_name(dst_path)
+    with ExitStack() as cleanup:
+        cleanup.callback(discard, building)
+        _rewrite(src_path, building)
+        fold_in(building)
+        copy_artifacts(src_path, dst_path, Path(f"{building}.artifacts"))
+        place(building, dst_path)
+
+
+def _rewrite(src_path: Path, building: Path) -> None:
+    """Write everything of the v1 session at ``src_path`` to ``building`` as v2."""
     migrated_at = datetime.now(timezone.utc).isoformat()
 
-    source = SessionStore(str(src_path))
+    source = SessionStore.open_readonly(src_path)
     try:
         agents = _iter_agents(source, source.load_meta())
         preserve_structured = _preserve_structured_session(source, agents)
-        dest = SessionStore(str(dst_path))
+        dest = SessionStore(building)
         try:
             source_meta = _copy_meta_fields(source, dest)
             dest.meta["format_version"] = 2
@@ -445,5 +464,3 @@ def migrate(source_path: str, target_path: str) -> None:
             dest.close(update_status=False)
     finally:
         source.close(update_status=False)
-
-    copy_artifacts(src_path, dst_path, dst_path.with_name(f".{uuid4().hex}.migrating"))

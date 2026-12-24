@@ -61,9 +61,11 @@ WORDS = {
     "List running jobs for the focused creature": (
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "Gedächtnis anzeigen oder ändern: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear | from <Projekt>"
     ),
+    "<name>": "<Name>",
+    "<text>": "<Text>",
     "List models or switch: /model [name]": (
         "Modelle auflisten oder wechseln: /model [name]"
     ),
@@ -108,9 +110,7 @@ WORDS = {
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "Arbeitsordner der Kreatur anzeigen oder wechseln: /workspace [<path>]"
     ),
-    "Manage durable Goal drives (set/show/list/pause/…)": (
-        "Dauerhafte Ziel-Drives verwalten (set/show/list/pause/…)"
-    ),
+    "Manage drives with a goal (set/show/list/pause/…)": "Drives mit einem Ziel verwalten (set/show/list/pause/…)",
     "Desktops of the creatures: list, reset, delete <id>": (
         "Desktops der Kreaturen: list, reset, delete <id>"
     ),
@@ -307,6 +307,13 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "Das Gedächtnis ist leer",
+    "There is no former project '{name}' here": "Es gibt hier kein früheres Projekt „{name}“",
+    "{name} had {n} kept notes, and its folder is gone. If it is this project "
+    "under its former name: /memory from {name}": (
+        "{name} hatte {n} dauerhafte Notizen, und sein Ordner ist weg. Falls es dieses Projekt unter seinem früheren Namen ist: /memory from {name}"
+    ),
+    "[{n} characters in all: /memory {name}]": "[{n} Zeichen insgesamt: /memory {name}]",
+    "Not read, too large or no text: {files}": "Nicht gelesen, zu groß oder kein Text: {files}",
     "There is no note '{name}'": "Es gibt keine Notiz „{name}“",
     "What should '{name}' say?": "Was soll in „{name}“ stehen?",
     "Not done: '{name}' says something else already:\n{text}": (
@@ -334,17 +341,18 @@ WORDS = {
     "kept": "dauerhaft",
     "you": "du",
     "sub-agent {name}": "Subagent {name}",
-    "someone outside KT": "jemand außerhalb von KT",
+    "someone who opened its file": "jemand, der ihre Datei geöffnet hat",
     "a program": "ein Programm",
     # /model
     "Current model: {name}": "Aktuelles Modell: {name}",
     "Available models:": "Verfügbare Modelle:",
+    "{count} more. To list all: {command}": "Weitere: {count}. Alle zeigt: {command}",
     "No models with API keys configured.": (
         "Kein Modell mit eingerichtetem API-Schlüssel."
     ),
     "Run: {command}": "Ausführen: {command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "Wechseln: /model <provider>/<name>  (z. B. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "Wechseln: /model <provider>/<name>  (z. B. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)"
     ),
     "Switch Model": "Modell wechseln",
     "No agent context for model switching.": (
@@ -560,19 +568,11 @@ WORDS = {
     "objective": "Ziel",
     "autonomy": "Eigenständigkeit",
     "completion": "Abschluss",
-    "Goal": "Ziel",
-    "Goals": "Ziele",
-    "Goal created": "Ziel angelegt",
-    "Goal paused": "Ziel pausiert",
-    "Goal resumed": "Ziel fortgesetzt",
-    "Goal cancelled": "Ziel abgebrochen",
-    "Goal completed": "Ziel erreicht",
-    "Goal assigned to {name}": "Ziel an {name} gegeben",
-    "No live goals in this graph.": "Keine offenen Ziele in diesem Graphen.",
-    "No active goal for this creature.": "Diese Kreatur hat kein offenes Ziel.",
-    "list shows live goals in the graph; show <id> can display terminal history; actions without an id select an eligible live goal on the focused creature; resume wakes a manual goal for its next turn, and resume <id> starts a cancelled one again": (
-        "list zeigt die offenen Ziele des Graphen, show <id> auch beendete; ohne id gilt der Befehl einem passenden Ziel der ausgewählten Kreatur; resume weckt ein manuelles Ziel für die nächste Runde, resume <id> beginnt ein abgebrochenes erneut"
-    ),
+    "Drive completed": "Drive abgeschlossen",
+    "Drive assigned to {name}": "Drive an {name} gegeben",
+    "No live drives with a goal in this graph.": "Keine offenen Drives mit einem Ziel in diesem Graphen.",
+    "No live drive with a goal for this creature.": "Diese Kreatur hat keinen offenen Drive mit einem Ziel.",
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list zeigt die offenen Drives mit einem Ziel im Graphen, show <id> auch beendete; ohne id gilt der Befehl einem passenden Drive der ausgewählten Kreatur; resume weckt einen manuellen Drive für die nächste Runde, resume <id> beginnt einen abgebrochenen neu",
     "/goal needs a running terrarium; none is available in this context": (
         "/goal braucht ein laufendes Terrarium; hier gibt es keines"
     ),
@@ -583,34 +583,18 @@ WORDS = {
         "autonomy=manual: jetzt eine Runde; die nächste weckt /goal resume"
     ),
     "(+{n} more)": "(und {n} weitere)",
-    "{n} other live goal stays assigned here: {goals}; pause or cancel it with /goal pause|cancel <id>": (
-        "{n} weiteres offenes Ziel bleibt hier: {goals}; pausieren oder abbrechen mit /goal pause|cancel <id>"
-    ),
-    "{n} other live goals stay assigned here: {goals}; pause or cancel them with /goal pause|cancel <id>": (
-        "{n} weitere offene Ziele bleiben hier: {goals}; pausieren oder abbrechen mit /goal pause|cancel <id>"
-    ),
-    "drive {name} is not a goal (kind={kind!r}); use /drives for it": (
-        "Drive {name} ist kein Ziel (kind={kind!r}); nimm dafür /drives"
-    ),
-    "cannot {action} goal {name}: status is {status}; eligible statuses: {allowed}": (
-        "{action} geht bei Ziel {name} nicht: Status ist {status}; möglich bei: {allowed}"
-    ),
-    "no goal eligible to {action} (statuses: {allowed}; give an id)": (
-        "kein Ziel für {action} (Status: {allowed}; gib eine id an)"
-    ),
+    "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "{n} weiterer offener Drive bleibt hier: {drives}; pausieren oder abbrechen mit /goal pause|cancel <id>",
+    "{n} other live drives stay assigned here: {drives}; pause or cancel them with /goal pause|cancel <id>": "{n} weitere offene Drives bleiben hier: {drives}; pausieren oder abbrechen mit /goal pause|cancel <id>",
+    "drive {name} has no goal (kind={kind!r}); use /drives for it": "Drive {name} hat kein Ziel (kind={kind!r}); nimm dafür /drives",
+    "cannot {action} drive {name}: status is {status}; eligible statuses: {allowed}": "{action} geht bei Drive {name} nicht: Status ist {status}; möglich bei: {allowed}",
+    "no drive eligible to {action} (statuses: {allowed}; give an id)": "kein Drive für {action} (Status: {allowed}; gib eine id an)",
     "completion rejected: {error}": "Abschluss abgelehnt: {error}",
     "invalid goal: {error}": "ungültiges Ziel: {error}",
-    "no such goal: {name}": "kein solches Ziel: {name}",
-    "the Goal drive registration is not enabled on this terrarium; enable it in Drive settings": (
-        "Ziele sind in diesem Terrarium nicht eingeschaltet; das geht in den Drive-Einstellungen"
-    ),
-    "at the goal limit: {error}; pause or cancel a live goal (/goal list, then /goal pause|cancel <id>) before setting another": (
-        "mehr Ziele gehen nicht: {error}; pausiere oder beende zuerst eines (/goal list, dann /goal pause|cancel <id>)"
-    ),
+    "drives with a goal are not enabled on this terrarium; enable them in Drive settings": "Drives mit einem Ziel sind in diesem Terrarium nicht eingeschaltet; das geht in den Drive-Einstellungen",
+    "at the drive limit: {error}; pause or cancel a live drive (/goal list, then /goal pause|cancel <id>) before setting another": "mehr Drives gehen nicht: {error}; pausiere oder beende zuerst einen (/goal list, dann /goal pause|cancel <id>)",
     "conflict: {error}; refresh and retry": (
         "Konflikt: {error}; neu laden und noch einmal versuchen"
     ),
-    "goal error: {error}": "Fehler beim Ziel: {error}",
     "Started by {who}": "Gestartet von {who}",
     "Resumed by {who}": "Fortgesetzt von {who}",
     "Started again by {who}": "Neu begonnen von {who}",
@@ -642,6 +626,12 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list] zeigt die behaltenen Desktops, /computer reset beginnt den Desktop dieser Kreatur neu, /computer delete <id> entfernt einen"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
+    ): (
+        "Dieser Desktop gehört dir und beginnt nicht von vorn; melde ihn in den Einstellungen unter „Computer und Browser“ ab."
+    ),
     "The next use starts a new desktop.": (
         "Beim nächsten Mal beginnt ein neuer Desktop."
     ),
@@ -651,14 +641,10 @@ WORDS = {
     "size unknown": "Größe unbekannt",
     "session {id}": "Sitzung {id}",
     "No model is connected": "Kein Modell ist verbunden",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "Kein Modell heißt „{name}“. Ist {names} gemeint?"
+    ),
     "Model profile not found: {name}": "Kein Modell heißt „{name}“.",
-    "Unknown built-in tool: '{name}'": ("Kein eingebautes Werkzeug heißt „{name}“"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}: {path} aus `system_prompt_file` gibt es nicht"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}: `{key}` kennt KT nicht; ist `{meant}` gemeint?"
-    ),
     "The service of the model cannot be reached": "Der Dienst des Modells ist nicht erreichbar",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
@@ -668,5 +654,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",
     "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
     "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
+    "The conversation could not be compacted; it is unchanged": "Das Gespräch ließ sich nicht verdichten; es ist unverändert",
     "The service answers again at {time}.": "Der Dienst antwortet wieder ab {time}.",
 }

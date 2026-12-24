@@ -13,6 +13,7 @@ class Program:
     package: str
     repo: str
     sign_in: str
+    update: str
     page: str
     model: str = ""
     creature: str = ""
@@ -26,6 +27,7 @@ CLAUDE_CODE = Program(
     package="kt-claude-code",
     repo="https://github.com/Kohaku-Lab/kt-claude-code",
     sign_in="claude auth login",
+    update="claude update",
     page="https://code.claude.com/docs/en/setup",
     model="claude-code-sonnet",
     status=("auth", "status", "--json"),
@@ -37,6 +39,7 @@ ANTIGRAVITY = Program(
     package="kt-agy",
     repo="https://github.com/Kohaku-Lab/kt-agy",
     sign_in="agy acp --login",
+    update="agy update",
     page="https://antigravity.google/docs/getting-started/?tab=cli",
     creature="@kt-agy/creatures/agy",
 )

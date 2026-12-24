@@ -19,6 +19,15 @@ function percentOf(left) {
   return left?.total ? Math.min(99, Math.floor((left.done * 100) / left.total)) : null
 }
 
+// How the server says that the model for meaning cannot be used (session/search/results.py).
+const WORDS_ONLY = "Embedding unavailable; using keyword search: "
+
+/** Why a search went by words only, "" when its `warning` says nothing of it. */
+function whyWordsOnly(warning) {
+  const [, why = ""] = (warning || "").split(WORDS_ONLY)
+  return why.trim()
+}
+
 /**
  * Searches one session's history. What a long session has not read yet is read
  * from `prepare()` on; a search until then shows what it finds so far, and again
@@ -35,6 +44,8 @@ export function useHistorySearch(sessionName) {
   const reading = ref(null)
   /** Percent of the history the search by meaning has seen; null when it has all. */
   const meaning = ref(null)
+  /** Why the search went by words only; "" when it did not have to. */
+  const wordsOnly = ref("")
   // The latest search or reset; everything of an earlier one is dropped.
   let latest = 0
 
@@ -60,11 +71,13 @@ export function useHistorySearch(sessionName) {
     searched.value = true
     error.value = ""
     reading.value = meaning.value = null
+    wordsOnly.value = ""
     try {
       for (;;) {
         const data = await ask()
         if (mine !== latest) return
         const waits = meaning.value !== null
+        wordsOnly.value = whyWordsOnly(data?.warning)
         meaning.value = percentOf(data?.meaning)
         // What is found by words stays on the screen until the rest is there too.
         if (!waits || meaning.value === null) results.value = data?.results || []
@@ -104,11 +117,11 @@ export function useHistorySearch(sessionName) {
     loading.value = false
     results.value = []
     searched.value = false
-    error.value = ""
+    error.value = wordsOnly.value = ""
     reading.value = meaning.value = null
   }
 
   onScopeDispose(() => latest++)
 
-  return { results, loading, error, searched, reading, meaning, prepare, run, reset }
+  return { results, loading, error, searched, reading, meaning, wordsOnly, prepare, run, reset }
 }

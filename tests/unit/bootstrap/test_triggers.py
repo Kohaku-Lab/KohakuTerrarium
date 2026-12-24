@@ -64,20 +64,39 @@ class TestCreateTriggerCustom:
 # ── init_triggers ───────────────────────────────────────────────
 
 
-class TestInitTriggers:
+def _registered(*entries):
+    async def proc(evt):
+        pass
 
-    def test_auto_id_when_no_name(self):
-        async def proc(evt):
-            pass
+    manager = TriggerManager(proc)
+    config = AgentConfig(name="a", triggers=list(entries))
+    init_triggers(config, manager, session=None, loader=None)
+    return {info.trigger_id: info.trigger_type for info in manager.list()}
 
-        mgr = TriggerManager(proc)
-        cfg = AgentConfig(
-            name="a",
-            triggers=[TriggerConfig(type="timer", options={"interval": 60})],
-        )
-        init_triggers(cfg, mgr, session=None, loader=None)
-        # The auto-id is built as ``timer_builtin`` (no class_name).
-        assert "timer_builtin" in mgr._triggers
+
+def _timer(name=None):
+    return TriggerConfig(type="timer", name=name)
+
+
+def test_every_trigger_without_a_name_runs_under_an_id_of_its_own():
+    context = TriggerConfig(type="context")
+    ids = _registered(_timer(), context, _timer(), _timer("tick"), _timer(), context)
+    assert list(ids) == [
+        "timer_builtin",
+        "context_builtin",
+        "timer_builtin_2",
+        "tick",
+        "timer_builtin_3",
+        "context_builtin_2",
+    ]
+
+
+def test_a_name_that_somebody_gave_is_never_taken_or_changed(caplog):
+    ids = _registered(_timer(), _timer(), _timer("timer_builtin_2"))
+    assert list(ids) == ["timer_builtin", "timer_builtin_3", "timer_builtin_2"]
+    assert "timer_builtin_2" not in caplog.text
+    ids = _registered(_timer("tick"), TriggerConfig(type="context", name="tick"))
+    assert ids == {"tick": "ContextUpdateTrigger"} and "'tick'" in caplog.text
 
 
 # ── strict mode ─────────────────────────────────────────────────

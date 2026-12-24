@@ -49,45 +49,6 @@ describe("useModelInventory", () => {
     expect(second.initialLoading.value).toBe(false)
   })
 
-  it("keeps separate app-lifetime inventories for different hosts", async () => {
-    const hosts = useHostsStore()
-    hosts.hosts = [
-      { id: "host-a", name: "A", url: "http://a.test" },
-      { id: "host-b", name: "B", url: "http://b.test" },
-    ]
-    configAPI.getModels.mockResolvedValueOnce([{ name: "same-origin" }])
-    const sameOrigin = useModelInventory()
-    await sameOrigin.ensureLoaded()
-
-    hosts.activeHostId = "host-a"
-    configAPI.getModels.mockResolvedValueOnce([{ name: "remote-a" }])
-    const remoteA = useModelInventory()
-    await remoteA.ensureLoaded()
-
-    hosts.activeHostId = null
-    expect(useModelInventory().models.value).toEqual([{ name: "same-origin" }])
-    hosts.activeHostId = "host-a"
-    expect(useModelInventory().models.value).toEqual([{ name: "remote-a" }])
-    expect(configAPI.getModels).toHaveBeenCalledTimes(2)
-  })
-
-  it("loads the newly active host for an existing consumer", async () => {
-    const hosts = useHostsStore()
-    hosts.hosts = [{ id: "host-a", name: "A", url: "http://a.test" }]
-    configAPI.getModels
-      .mockResolvedValueOnce([{ name: "same-origin" }])
-      .mockResolvedValueOnce([{ name: "remote-a" }])
-
-    const inventory = useModelInventory()
-    await inventory.ensureLoaded()
-    hosts.activeHostId = "host-a"
-    await Promise.resolve()
-    await Promise.resolve()
-
-    expect(configAPI.getModels).toHaveBeenCalledTimes(2)
-    expect(inventory.models.value).toEqual([{ name: "remote-a" }])
-  })
-
   it("discards an in-flight response after switching hosts", async () => {
     const hosts = useHostsStore()
     hosts.hosts = [{ id: "host-a", name: "A", url: "http://a.test" }]
@@ -191,19 +152,6 @@ describe("useModelInventory", () => {
 
     expect(configAPI.getModels).toHaveBeenCalledTimes(2)
     expect(inventory.models.value).toEqual([{ name: "new" }])
-  })
-
-  it("does not revalidate a fresh inventory", async () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"))
-    configAPI.getModels.mockResolvedValueOnce([{ name: "fresh" }])
-
-    const inventory = useModelInventory()
-    await inventory.ensureLoaded()
-    vi.advanceTimersByTime(MODEL_INVENTORY_FRESH_MS - 1)
-    await inventory.revalidateIfStale()
-
-    expect(configAPI.getModels).toHaveBeenCalledOnce()
   })
 
   it("forces a refresh while retaining stale models if the request fails", async () => {

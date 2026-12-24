@@ -4,7 +4,8 @@ A new place is one more :class:`Place`. Lists of steps, waiting, checks, the
 live view and take-over are built on :class:`Screen` and are the same everywhere.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -29,6 +30,7 @@ class PlaceState:
 
     A place that is ready with a reason works, and ``set_up`` brings it what is newer.
     ``usable`` is true while that happens beside the desks, which go on.
+    ``told_creature`` is what a creature hears that wants to work there now.
     """
 
     status: str
@@ -36,6 +38,7 @@ class PlaceState:
     detail: str = ""
     size_mb: int | None = None
     usable: bool = False
+    told_creature: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,7 +50,8 @@ class Features:
     computer it is. ``walled`` is false where programs reach the user's own files.
     ``installs`` is false where nothing is set up that could be deleted, ``keeps`` where
     nothing of a desk stays when it ends. ``with_user`` marks a desktop the user works
-    at too; its screens are a :class:`SharedScreen`.
+    at too; its screens are a :class:`SharedScreen`. ``resets`` is false where a
+    creature cannot start its desk over, as the user keeps it.
     """
 
     steps: frozenset[str]
@@ -60,6 +64,34 @@ class Features:
     installs: bool = True
     keeps: bool = True
     with_user: bool = False
+    resets: bool = True
+
+
+def steps_of(known: dict[str, "Place"], places: tuple[str, ...]) -> frozenset[str]:
+    """The kinds of steps that one or more of ``places`` can do."""
+    return frozenset().union(*(known[place].features.steps for place in places))
+
+
+class BrowserWindow(Protocol):
+    """A window of KohakuTerrarium's own browser."""
+
+    async def close(self) -> None: ...
+
+
+class OpenBrowser(Protocol):
+    """Opens such a window; ``around`` is entered while one comes. ``fresh`` says that
+    it starts without the logins that are kept."""
+
+    fresh: bool
+
+    def __call__(
+        self,
+        address: str,
+        bounds: Region,
+        *,
+        around: Callable[[], AbstractAsyncContextManager[None]],
+        downloads: Path,
+    ) -> Awaitable[BrowserWindow]: ...
 
 
 def usual_key(session: str, creature: str) -> str:
@@ -72,7 +104,8 @@ class Desk:
     """The computer of one creature in one session, and what it may reach.
 
     ``session`` and ``creature`` say whose it is now. ``key`` stays the same when
-    these change; without one it is made of both.
+    these change; without one it is made of both. ``browser`` gives what opens windows
+    of KohakuTerrarium's own browser, if the creature has a part in it at that moment.
     """
 
     session: str
@@ -81,6 +114,9 @@ class Desk:
     network: bool = True
     options: dict[str, Any] = field(default_factory=dict)
     key: str = ""
+    browser: Callable[[], OpenBrowser | None] | None = field(
+        default=None, compare=False
+    )
 
     @property
     def identity(self) -> str:
@@ -157,8 +193,14 @@ class Screen(Protocol):
         ...
 
     @property
+    def slow(self) -> bool:
+        """Whether ``view`` has to get its pictures in a slower way than usual."""
+        ...
+
+    @property
     def note(self) -> str:
-        """What the creature should know of this very desk, shown with a look."""
+        """What the creature should know of this very desk: shown with a look, and after
+        steps when it is new."""
         ...
 
     async def picture(
@@ -187,7 +229,9 @@ class Screen(Protocol):
 
     async def words(self, region: Region | None = None) -> list[Words]: ...
 
-    async def exists(self, path: str) -> bool: ...
+    async def exists(self, path: str, text: str = "") -> bool:
+        """Whether the file is there and, with ``text``, has that in it."""
+        ...
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         """Do one checked step; ``run`` answers with ``exit``, ``text`` and ``cut``."""
@@ -248,6 +292,19 @@ class Licensed(Protocol):
         ...
 
     async def accept(self, fingerprints: list[str]) -> None: ...
+
+
+@runtime_checkable
+class Controlled(Protocol):
+    """A :class:`Place` with controls of its own in the settings."""
+
+    async def controls(self) -> dict[str, Any]:
+        """What they show now, by name."""
+        ...
+
+    async def control(self, name: str, value: Any) -> None:
+        """Use one of them; a wrong name or value raises ``InvalidRequestError``."""
+        ...
 
 
 @runtime_checkable

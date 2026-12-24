@@ -116,7 +116,7 @@ async def test_a_new_goal_is_for_the_creature_in_view(graph):
     await panel.press("n", "x", "escape", "n", "enter", "escape")
     assert panel.overlay._rows == []
     await panel.press("m", "n", *"ship itt", "backspace", "enter")
-    assert "goal created" in panel.text() and "ship it" in panel.text()
+    assert "drive created" in panel.text() and "ship it" in panel.text()
     (row,) = panel.overlay._rows
     goal = await graph.drive(row["drive_id"])
     assert (goal.record.kind, goal.assignee_creature_id) == ("goal", "bob")

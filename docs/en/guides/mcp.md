@@ -254,6 +254,9 @@ marker); a server that sent none adds nothing.
 
 ## Troubleshooting
 
+A creature starts without a server that cannot be connected, and a line in its chat names the
+server, the reason and what helps.
+
 A failed connect raises one typed error (`kohakuterrarium.errors.MCPConnectionError`,
 `MCPTimeoutError` or `MCPCommandNotFoundError`, all `MCPError`) whose message
 names the server, its URL (without query string or credentials) and the cause.

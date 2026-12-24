@@ -15,8 +15,36 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설치된 패키지",
         "installierte Pakete",
     ),
+    "package works ({name})": (
+        "套件可以使用（{name}）",
+        "包可以使用（{name}）",
+        "パッケージが使える（{name}）",
+        "패키지를 쓸 수 있음({name})",
+        "Paket funktioniert ({name})",
+    ),
+    "note: {said}": (
+        "提醒：{said}",
+        "提醒：{said}",
+        "注意: {said}",
+        "참고: {said}",
+        "Hinweis: {said}",
+    ),
+    "{name}: faults: {count}": (
+        "{name}：{count} 個錯誤",
+        "{name}：{count} 个错误",
+        "{name}: 問題 {count} 件",
+        "{name}: 문제 {count}개",
+        "{name}: Fehler: {count}",
+    ),
+    "{name}: no faults": (
+        "{name}：沒有錯誤",
+        "{name}：没有错误",
+        "{name}: 問題なし",
+        "{name}: 문제 없음",
+        "{name}: keine Fehler",
+    ),
     "terminal shims": (
-        "終端機命令",
+        "終端機指令",
         "终端命令",
         "ターミナルのコマンド",
         "터미널 명령",
@@ -28,6 +56,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "デスクトップウィンドウ",
         "데스크톱 창",
         "Desktopfenster",
+    ),
+    "libraries of packages": (
+        "套件需要的函式庫",
+        "包需要的库",
+        "パッケージが使うライブラリ",
+        "패키지가 쓰는 라이브러리",
+        "Bibliotheken der Pakete",
+    ),
+    "libraries of KT": (
+        "KT 的函式庫",
+        "KT 的库",
+        "KT のライブラリ",
+        "KT의 라이브러리",
+        "Bibliotheken von KT",
     ),
     "compiled packages": (
         "編譯過的函式庫",
@@ -56,6 +98,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "クリーチャーを組み立てられる（{name}）",
         "크리처를 만들 수 있음({name})",
         "Kreatur lässt sich bauen ({name})",
+    ),
+    "recipe builds ({name})": (
+        "建得起配方的團隊（{name}）",
+        "建得起配方的团队（{name}）",
+        "レシピのチームを組み立てられる（{name}）",
+        "레시피의 팀을 만들 수 있음({name})",
+        "Team des Rezepts lässt sich bauen ({name})",
+    ),
+    "{name} [creatures: {creatures}, channels: {channels}]": (
+        "{name}［生物：{creatures}，頻道：{channels}］",
+        "{name}［生物：{creatures}，频道：{channels}］",
+        "{name} [クリーチャー: {creatures}、チャンネル: {channels}]",
+        "{name} [크리처: {creatures}, 채널: {channels}]",
+        "{name} [Kreaturen: {creatures}, Kanäle: {channels}]",
     ),
     "llm ping ({name})": (
         "模型有回答（{name}）",
@@ -134,12 +190,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처에 지정된 모델도 기본 모델도 없습니다. 터미널에서 {command}을(를) 실행해 연결하고 기본값으로 두거나, 크리처 설정에 'llm: <profile>'을 추가하세요.",
         "Die Kreatur nennt kein Modell und es gibt kein Standardmodell. Führe {command} im Terminal aus, um eines zu verbinden und zum Standard zu machen, oder ergänze 'llm: <profile>' in der Konfiguration der Kreatur.",
     ),
-    "No LLM profile resolves for '{selector}'": (
-        "找不到模型「{selector}」",
-        "找不到模型“{selector}”",
-        "モデル「{selector}」が見つかりません",
-        "모델 '{selector}'을(를) 찾을 수 없습니다",
-        "Ein Modell '{selector}' gibt es nicht",
+    "Model profile not found: {selector}. Did you mean {names}?": (
+        "沒有叫「{selector}」的模型。是不是 {names}？",
+        "没有叫“{selector}”的模型。是不是 {names}？",
+        "「{selector}」というモデルはありません。{names} のことですか？",
+        "'{selector}' 라는 모델이 없습니다. {names} 인가요?",
+        "Kein Modell heißt „{selector}“. Ist {names} gemeint?",
     ),
     "Model profile not found: {selector}": (
         "找不到模型：{selector}",
@@ -239,12 +295,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "열려 있는 것: 없음",
         "Was offen ist: nichts",
     ),
-    "The KohakuTerrarium at port {port} did not say what it leaves open: look in its Settings, under Check.": (
-        "連接埠 {port} 上的 KohakuTerrarium 沒有說它開放了什麼：請看它的設定裡的「檢查」。",
-        "端口 {port} 上的 KohakuTerrarium 没有说它开放了什么：请看它的设置里的“检查”。",
-        "ポート {port} の KohakuTerrarium は、何が開いているかを答えませんでした。設定の「チェック」をご覧ください。",
-        "포트 {port}의 KohakuTerrarium이 무엇이 열려 있는지 답하지 않았습니다. 그 설정의 '점검'을 보세요.",
-        "Das KohakuTerrarium an Port {port} hat nicht gesagt, was bei ihm offen ist: sieh in seinen Einstellungen unter „Prüfen“ nach.",
+    "The KohakuTerrarium at port {port} did not say what it leaves open: look in its Settings, under Security check.": (
+        "連接埠 {port} 上的 KohakuTerrarium 沒有說它開放了什麼：請看它的設定裡的「安全檢查」。",
+        "端口 {port} 上的 KohakuTerrarium 没有说它开放了什么：请看它的设置里的“安全检查”。",
+        "ポート {port} の KohakuTerrarium は、何が開いているかを答えませんでした。設定の「セキュリティチェック」をご覧ください。",
+        "포트 {port}의 KohakuTerrarium이 무엇이 열려 있는지 답하지 않았습니다. 그 설정의 '보안 점검'을 보세요.",
+        "Das KohakuTerrarium an Port {port} hat nicht gesagt, was bei ihm offen ist: sieh in seinen Einstellungen unter „Sicherheitscheck“ nach.",
     ),
     "No answer from the machine {name}.": (
         "機器 {name} 沒有回應。",
@@ -288,6 +344,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT {version}은(는) 전용 설치 프로그램으로 설치되지 않아 스스로 업데이트하지 않습니다.",
         "KT {version} wurde nicht mit dem eigenen Installer installiert und aktualisiert sich deshalb nicht selbst.",
     ),
+    "KT runs in a container here. To update it, get the new image and make "
+    "the container again with the same volume, which holds the data.": (
+        "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
+        "KT 在容器里运行。更新时请获取新的镜像，再用原来的卷重新创建容器，数据就在这个卷里。",
+        "KT はコンテナの中で動いています。更新するには新しいイメージを取得し、データが入っている同じボリュームでコンテナを作り直してください。",
+        "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
+        "KT läuft hier in einem Container. Zum Aktualisieren hole das neue Image und lege den Container mit demselben Volume neu an, in dem die Daten liegen.",
+    ),
     "Update it the way you installed it:": (
         "請用當初安裝的方式更新：",
         "请用当初安装的方式更新：",
@@ -302,12 +366,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",
         "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
     ),
-    "{manager} does not know our source yet:": (
-        "{manager} 還沒有我們的套件來源：",
-        "{manager} 还没有我们的软件源：",
-        "{manager} にはまだ KT の配布元が登録されていません:",
-        "{manager}에 아직 KT 저장소가 등록되어 있지 않습니다:",
-        "{manager} kennt unsere Paketquelle noch nicht:",
+    "{manager} does not know our source yet. Add it once; from then on KT is "
+    "updated together with your system:": (
+        "{manager} 還沒有我們的套件來源。加入一次，之後 KT 就會跟著系統一起更新：",
+        "{manager} 还没有我们的软件源。添加一次，之后 KT 就会随系统一起更新：",
+        "{manager} にはまだ KT の配布元が登録されていません。一度登録すれば、KT はシステムと一緒に更新されます:",
+        "{manager}에 아직 KT 저장소가 등록되어 있지 않습니다. 한 번 등록하면 KT가 시스템과 함께 업데이트됩니다:",
+        "{manager} kennt unsere Paketquelle noch nicht. Füge sie einmal hinzu; danach wird KT zusammen mit deinem System aktualisiert:",
     ),
     "More than one KT is installed. A terminal runs the first of these:": (
         "這台電腦裝了不只一個 KT。終端機執行的是第一個：",
@@ -315,6 +380,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT が複数入っています。ターミナルで動くのは一番上のものです:",
         "KT가 둘 이상 설치되어 있습니다. 터미널은 첫 번째 것을 실행합니다:",
         "Mehr als ein KT ist installiert. Ein Terminal startet das erste davon:",
+    ),
+    "no longer starts: the Python it was made for is gone": (
+        "已經無法啟動：它所用的 Python 不在了",
+        "已经无法启动：它所用的 Python 不在了",
+        "もう起動しません: 使っていた Python がなくなっています",
+        "더 이상 시작되지 않음: 사용하던 Python이 없어짐",
+        "startet nicht mehr: das Python, für das es gemacht wurde, ist weg",
     ),
     "remove it with": (
         "移除方式",

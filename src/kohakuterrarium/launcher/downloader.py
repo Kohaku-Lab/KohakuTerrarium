@@ -11,6 +11,7 @@ import shutil
 import tarfile
 import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
 from typing import Callable
 
@@ -25,6 +26,9 @@ class DownloadError(RuntimeError):
 
 # A zero total indicates that the server omitted Content-Length.
 ProgressCallback = Callable[[int, int], None]
+
+# a damaged archive, or a disk that does not take what is in it
+_UNPACK_ERRORS = (tarfile.TarError, OSError, EOFError, zlib.error)
 
 
 def _noop_progress(done: int, total: int) -> None:
@@ -135,17 +139,22 @@ def _safe_member_path(member: tarfile.TarInfo, root: Path) -> Path:
     return candidate
 
 
-def extract_tarball(tarball: Path, dest_dir: Path) -> None:
+def extract_tarball(
+    tarball: Path, dest_dir: Path, *, progress: ProgressCallback | None = None
+) -> None:
     """Validate and extract a release archive into ``dest_dir``.
+
+    ``progress`` gets how many entries are unpacked, and how many there are.
 
     The validation pass rejects traversal, links, devices, and FIFOs before any
     member is written. Tar parsing and extraction failures are normalized to
     :class:`DownloadError`.
     """
-    dest_dir.mkdir(parents=True, exist_ok=True)
+    count = 0
     try:
+        dest_dir.mkdir(parents=True, exist_ok=True)
         with _open_tarball(tarball) as tar:
-            for member in tar:
+            for count, member in enumerate(tar, 1):
                 if member.islnk() or member.issym():
                     raise DownloadError(
                         f"tarball contains link {member.name!r}; refusing"
@@ -155,11 +164,13 @@ def extract_tarball(tarball: Path, dest_dir: Path) -> None:
                         f"tarball contains device/fifo {member.name!r}; refusing"
                     )
                 _safe_member_path(member, dest_dir)
-    except tarfile.TarError as e:
+    except _UNPACK_ERRORS as e:
         raise DownloadError(f"tarball validate failed: {e}") from e
     try:
         with _open_tarball(tarball) as tar:
-            for member in tar:
+            for done, member in enumerate(tar, 1):
+                if progress is not None:
+                    progress(done, count)
                 if (
                     member.islnk()
                     or member.issym()
@@ -170,7 +181,7 @@ def extract_tarball(tarball: Path, dest_dir: Path) -> None:
                 _safe_member_path(member, dest_dir)
                 # The data filter reinforces the explicit traversal and type checks.
                 tar.extract(member, path=str(dest_dir), filter="data")
-    except tarfile.TarError as e:
+    except _UNPACK_ERRORS as e:
         raise DownloadError(f"tarball extract failed: {e}") from e
 
 

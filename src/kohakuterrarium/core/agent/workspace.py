@@ -38,11 +38,13 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.conversation.sent_prompt import sent_prompt
+from kohakuterrarium.core.conversation.slips import placed_slips
 from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.plugin.base import PluginLockedError
-from kohakuterrarium.prompt.aggregator import works_in_folder
+from kohakuterrarium.prompt.aggregator import names_folder, works_in_folder
 from kohakuterrarium.prompt.framework_hints import working_folder_line
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of
@@ -135,8 +137,36 @@ class WorkspaceController:
             agent.registry,
             visible_tool_names(agent.registry, agent._visible_catalog()),
         ):
-            text = f"[{working_folder_line(folder)}]"
-            agent.add_slip(text, source="workspace", key="folder", in_summary=True)
+            self._add_slip(folder)
+
+    def _add_slip(self, folder: Path) -> None:
+        text = f"[{working_folder_line(folder)}]"
+        self._agent.add_slip(text, source="workspace", key="folder", in_summary=True)
+
+    def tell_after_resume(self) -> None:
+        """Let the model hear of its folder when the resumed conversation has another."""
+        agent = self._agent
+        messages = agent.controller.conversation.get_messages()
+        if not messages or sent_prompt(messages[0]) is None:
+            return
+        told = next(
+            (
+                slip.text
+                for message in reversed(messages)
+                for slip in reversed(placed_slips(message.metadata))
+                if (slip.source, slip.key) == ("workspace", "folder")
+            ),
+            messages[0].get_text_content(),
+        )
+        folder, now = Path(self.get()), agent.get_system_prompt()
+        line = working_folder_line(folder)
+        if line in now:
+            has_heard = line in told
+        else:
+            has_heard = names_folder(told, str(folder))
+            has_heard = has_heard or not names_folder(now, str(folder))
+        if not has_heard:
+            self._add_slip(folder)
 
     # ── Mutate ──────────────────────────────────────────────────
 

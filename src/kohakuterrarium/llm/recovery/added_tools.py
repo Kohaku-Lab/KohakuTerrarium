@@ -1,12 +1,16 @@
 """Providers that refuse a request because its messages bring tools."""
 
 from kohakuterrarium.llm.recovery.errors import ErrorClass, names_passing_fault
-from kohakuterrarium.llm.recovery.refusal import refusal_kind
+from kohakuterrarium.utils.deferred import deferred
+
+refusal_kind = deferred("kohakuterrarium.llm.recovery.refusal:refusal_kind")
 
 # Statuses of a request the server read and does not accept as it is.
 REFUSED_STATUSES = frozenset({400, 403, 404, 422})
 # Refusals that name another reason: the account or what was said.
-_OTHER_REASONS = frozenset({"key", "sign_in", "credit", "limit", "region", "content"})
+_OTHER_REASONS = frozenset(
+    {"key", "sign_in", "expired", "credit", "limit", "region", "content"}
+)
 
 # Kind of provider, address and model, for as long as this process runs.
 _refused: set[tuple[str, str, str]] = set()

@@ -370,27 +370,6 @@ export async function pickFolderNative(options = {}) {
   }
 }
 
-/** Ask for files: `{ title, defaultPath, filters }`. Resolves paths (empty on cancel) or ``undefined`` without a dialog. */
-export async function pickFilesNative(options = {}) {
-  if (!nativeDialogsSupported()) return undefined
-  try {
-    const paths = await call("pick_files", options)
-    return Array.isArray(paths) ? paths : []
-  } catch {
-    return undefined
-  }
-}
-
-/** Ask where to save: `{ title, defaultPath, fileName, filters }`. Resolves a path, ``null`` on cancel, ``undefined`` without a dialog. */
-export async function saveFileNative(options = {}) {
-  if (!nativeDialogsSupported()) return undefined
-  try {
-    return (await call("save_file", options)) || null
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * Ask where to save a picture and write it there: `{ title, fileName, filters, data }`, `data` in
  * base64. Resolves `{ ok, cancelled?, error? }`, or ``null`` when the shell cannot save one.
@@ -542,16 +521,6 @@ export async function resizeOverlayWindow(width, height) {
     width,
     height,
   )
-}
-
-/** Native placement snapshot/restore; never compare these coordinates with WebView screen values. */
-export async function overlayPlacement(operation = "read", placement = null) {
-  if (!(await desktopCapabilities())?.overlayPlacementV1) return null
-  try {
-    return await call("overlay_placement", operation, placement)
-  } catch {
-    return null
-  }
 }
 
 export async function getOverlayBounds() {

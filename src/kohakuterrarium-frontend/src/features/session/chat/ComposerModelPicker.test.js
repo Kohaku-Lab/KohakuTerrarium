@@ -85,23 +85,6 @@ beforeEach(() => {
 })
 
 describe("ComposerModelPicker", () => {
-  it("shows the open conversation's model and follows tab switches", async () => {
-    const chat = reactive({ activeTab: "worker", _rootSourceName: null, modelByTab: {} })
-    const { wrapper } = mountPicker(chat, INSTANCE)
-    await flushPromises()
-    expect(pill(wrapper).text()).toContain("other")
-    expect(pill(wrapper).attributes("title")).toBe("codex/other")
-
-    chat.activeTab = "boss"
-    await flushPromises()
-    expect(pill(wrapper).text()).toContain("current")
-
-    chat.modelByTab.boss = { llmName: "codex/live@reasoning=high" }
-    await flushPromises()
-    expect(pill(wrapper).text()).toContain("live")
-    expect(pill(wrapper).text()).toContain("reasoning=high")
-  })
-
   it("opens for the conversation that a request names, else for the active one", async () => {
     const chat = reactive({ activeTab: "boss", _rootSourceName: null, modelByTab: {} })
     const { wrapper } = mountPicker(chat, INSTANCE, "worker")

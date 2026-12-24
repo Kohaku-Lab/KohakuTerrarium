@@ -1,10 +1,11 @@
 import { computed } from "vue"
 
 import { useProjectsStore } from "@/features/shell/store/projects"
+import { sessionLabel } from "@/features/shell/store/sessionLabels"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
 
 /**
- * What a session is called: `label` is its own title, `name` what to show, which
+ * What a session is called: `label` is the name the lists give it, `name` what to show, which
  * is an id only when no list, nor `given` (names the caller knows), has a name.
  */
 export function useSessionTitle({ target = () => null, savedName = () => null, given = () => [] }) {
@@ -13,7 +14,7 @@ export function useSessionTitle({ target = () => null, savedName = () => null, g
   const away = computed(() => names.awayRow(target()))
   const row = computed(() => names.rowOf(target(), savedName()))
   const saved = computed(() => row.value?.saved_name || savedName())
-  const label = computed(() => row.value?.title || away.value?.config_name || "")
+  const label = computed(() => sessionLabel(row.value) || away.value?.config_name || "")
   const shown = computed(
     () =>
       names.nameOf(target(), { savedName: savedName(), given: given() }) ||

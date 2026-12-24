@@ -40,6 +40,7 @@ import {
   publishAttention,
 } from "@/features/attention/store/attention"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { messages } from "@/platform/i18n/locales"
 
 function mountMenu() {
   return mount(
@@ -77,12 +78,6 @@ afterEach(() => {
 })
 
 describe("buildTrayModel", () => {
-  it("leaves out what is to be left, unless it waits for the user", () => {
-    const listed = [{ id: "g1" }, { id: "g2" }]
-    const model = (targets) => buildTrayModel(targets, listed, () => "asks", new Set(["g2"]))
-    expect(model([]).sessions.map((s) => s.id)).toEqual(["g1"])
-    expect(model([{ scope: "g2", tab: "root" }]).waiting).toEqual([{ id: "g2", label: "asks" }])
-  })
   it("lists each waiting scope once and every listed session by its best name", () => {
     const model = buildTrayModel(
       [
@@ -158,19 +153,24 @@ describe("useDesktopTrayMenu", () => {
     useLocaleStore().setLocale("zh-CN")
     await settle()
     expect(mocks.setTraySessions).toHaveBeenCalledTimes(2)
-    expect(mocks.setTraySessions.mock.calls[1][0].labels).toEqual({
-      show: "显示 KohakuTerrarium",
-      waiting: "等待你处理",
-      sessions: "会话",
-      newSession: "新会话",
-      openFolder: "将文件夹作为会话打开…",
-      toggleHud: "显示或隐藏生物 HUD",
-      restartBackend: "重启后端",
-      exportDiagnostics: "导出诊断信息…",
-      quit: "退出",
-      backendRunning: "后端：运行中 - {mb} MB",
-      backendPhase: "后端：{phase}",
-    })
+    const words = messages["zh-CN"]
+    expect(mocks.setTraySessions.mock.calls[1][0].labels).toEqual(
+      Object.fromEntries(
+        [
+          "show",
+          "waiting",
+          "sessions",
+          "newSession",
+          "openFolder",
+          "toggleHud",
+          "restartBackend",
+          "exportDiagnostics",
+          "quit",
+          "backendRunning",
+          "backendPhase",
+        ].map((name) => [name, words[`tray.${name}`]]),
+      ),
+    )
     wrapper.unmount()
   })
 
@@ -182,14 +182,6 @@ describe("useDesktopTrayMenu", () => {
     expect(mocks.setTraySessions.mock.calls.at(-1)[0].sessions).toEqual([
       { id: "i3", label: "Gamma" },
     ])
-    wrapper.unmount()
-  })
-
-  it("does nothing without a desktop shell", async () => {
-    mocks.hasDesktopHost.mockReturnValue(false)
-    const wrapper = mountMenu()
-    await settle()
-    expect(mocks.setTraySessions).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

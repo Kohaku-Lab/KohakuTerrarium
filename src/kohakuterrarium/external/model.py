@@ -111,6 +111,10 @@ class ExternalModelMixin:
         """No separate instance exists for a harness; callers fall back."""
         return self.llm
 
+    def reload_credentials(self) -> bool:
+        """The harness signs in by itself."""
+        return False
+
     def switch_model(self, profile_name: str) -> str:
         """Switch the model; ``set_model`` receives it before the next turn.
 
