@@ -16,6 +16,7 @@ from kohakuterrarium.packages.install import (
     ensure,
     install_package,
     install_package_spec,
+    installs_again,
     note_on_change,
     uninstall_package,
     untried_note,
@@ -238,3 +239,21 @@ def test_an_agent_is_told_whose_file_it_changed(packages, tmp_path):
     assert [n for n, note in said.items() if "cannot be updated" in note] == ["cloned"]
     for path in (own / "a.md", packages / "linked.link", tmp_path / "a.md"):
         assert note_on_change(path) == ""
+
+
+@pytest.mark.parametrize(
+    "info, words",
+    [
+        ({"spec": "@fork/walker@v1", "version": "v2"}, "@fork/walker@v2"),
+        ({"spec": "@walker", "version": None}, "@walker"),
+        (
+            {"source": "https://me:secret@host.test:8443/a/walker.git?key=1"},
+            "https://host.test:8443/a/walker.git",
+        ),
+        ({}, ""),
+    ],
+)
+def test_the_words_that_install_it_elsewhere_carry_no_login(packages, info, words):
+    (packages / "walker").mkdir()
+    (packages / "walker" / INFO).write_text(json.dumps(info))
+    assert installs_again("walker") == words
