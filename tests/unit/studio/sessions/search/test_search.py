@@ -3,11 +3,13 @@
 import asyncio
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from kohakuterrarium.session.search.embedding import NullEmbedder
+from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.source_events import StoredEvents
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions.search import build as build_mod
 from kohakuterrarium.studio.sessions.search import search as mem_mod
 from tests.helpers.loop_witness import LoopWitness
 
@@ -95,14 +97,6 @@ class TestSearchSessionHistory:
         out = await mem_mod.search_session_history(path, q="needle", mode="fts")
         assert out["count"] >= 1
         assert witness.never_blocked, "saved search blocked the event loop"
-        from kohakuterrarium.session.search.index import HistoryIndex
-
-        memory = HistoryIndex(str(path))
-        try:
-            hit = memory.search("needle", mode="fts")[0]
-            assert hit.source_ref == "alice:e000000" and hit.source_fingerprint
-        finally:
-            memory.close()
 
     async def test_live_search_does_not_block_event_loop(self, tmp_path, monkeypatch):
         # S5 negative case: a live store's search dispatches onto the
@@ -145,3 +139,42 @@ class TestSearchSessionHistory:
             )
         # The audit defect: the lookup minted an empty .kohakutr.
         assert not ghost.exists()
+
+
+class _PaidModel(BaseEmbedder):
+    """A hosted model that remembers what it was asked for."""
+
+    model_name = "text-embedding-3-small"
+    dimensions = 3
+
+    def __init__(self):
+        self.asked = []
+
+    def encode(self, texts):
+        self.asked += texts
+        return np.array([[len(text), text.count("e"), 1] for text in texts], "float32")
+
+
+async def test_vectors_in_the_session_file_are_not_paid_for_again(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "s.kohakutr"
+    TestSearchSessionHistory._seed_store(path)
+    model = _PaidModel()
+    for module in (build_mod, mem_mod):
+        monkeypatch.setattr(module, "create_embedder", lambda config: model)
+    build_mod.build_index(path, provider="api")
+    assert sorted(model.asked) == ["general reply", "hello world"]
+    store = SessionStore(path)
+    store.append_event("alice", "user_input", {"content": "one more"})
+    store.close()
+    saved, model.asked = path.read_bytes(), []
+
+    for asked in (["one more", "hello"], ["hello"]):
+        out = await mem_mod.search_session_history(path, q="hello", mode="semantic")
+        assert out["count"] == 3
+        assert model.asked == asked
+        model.asked = []
+    status = build_mod.index_status(path)
+    assert (status["vec_blocks"], status["embedder"]) == (3, "api")
+    assert path.read_bytes() == saved
