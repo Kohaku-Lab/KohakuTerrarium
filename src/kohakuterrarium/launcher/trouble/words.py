@@ -1,9 +1,9 @@
 """The sentences of the launcher, in the language of the system.
 
-The English sentence is the key; its translations follow the order of ``LANGUAGES``.
+The English sentence is the key; its translations follow the order of ``TRANSLATED``.
 """
 
-from kohakuterrarium.launcher.trouble.language import LANGUAGES, system_language
+from kohakuterrarium.launcher.trouble.language import TRANSLATED, system_language
 
 NO_RELEASE = (
     "KohakuTerrarium cannot run as it is installed here. Install it again from {site}. "
@@ -31,6 +31,7 @@ BUSY = (
 ONLY_MANAGER = "KohakuTerrarium was installed by {manager}. Use: {command}"
 UNPACKING = "Unpacking {version}, once. This may take a minute or two."
 TRYING = "Trying it out"
+INSTALLED = "KohakuTerrarium {version} is installed"
 FIRST_START = "Starting. The first time takes a little longer."
 
 WORDS: dict[str, tuple[str, ...]] = {
@@ -116,6 +117,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "동작을 확인하는 중",
         "Wird ausprobiert",
     ),
+    INSTALLED: (
+        "KohakuTerrarium {version} 已安裝",
+        "KohakuTerrarium {version} 已安装",
+        "KohakuTerrarium {version} をインストールしました",
+        "KohakuTerrarium {version} 설치 완료",
+        "KohakuTerrarium {version} ist installiert",
+    ),
     FIRST_START: (
         "正在啟動，第一次會久一點。",
         "正在启动，第一次会久一点。",
@@ -129,8 +137,8 @@ WORDS: dict[str, tuple[str, ...]] = {
 def say(sentence: str, /, **values: str) -> str:
     """``sentence`` in the language of the system, filled in with ``values``."""
     language = system_language()
-    if language in LANGUAGES:
-        sentence = WORDS[sentence][LANGUAGES.index(language)]
+    if language in TRANSLATED:
+        sentence = WORDS[sentence][TRANSLATED.index(language)]
     return sentence.format(**values)
 
 

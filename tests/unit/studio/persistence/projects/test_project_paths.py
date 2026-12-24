@@ -32,12 +32,14 @@ def test_the_machine_of_a_project(raw, node):
         ("/Home/u/repo///", "", False, "/Home/u/repo", "/Home/u/repo"),
         ("///", "", False, "/", "/"),
         ("   ", "", False, "", ""),
-        ("~/repo/", "", False, "HOME/repo", "HOME/repo"),
+        ("~/repo/", "", False, "/home/me/repo", "/home/me/repo"),
         # The folder of the user of another machine is not known here.
         ("~/repo", "w1", False, "~/repo", "~/repo"),
         ("C:/Users/Me/Repo/", "", True, r"C:\Users\Me\Repo", r"c:\users\me\repo"),
         ("c:\\users/me/repo\\", "", True, r"c:\users\me\repo", r"c:\users\me\repo"),
         ("C:", "", True, "C:\\", "c:\\"),
+        # Saved on Windows, before KT went to a computer with another system.
+        ("C:/Users/Me/Repo", "", False, r"C:\Users\Me\Repo", r"c:\users\me\repo"),
         # A worker's paths have the shape of its system, not of this one.
         ("D:\\Work\\", "w1", False, r"D:\Work", r"d:\work"),
         ("/srv/Work", "w1", True, "/srv/Work", "/srv/Work"),
@@ -45,9 +47,9 @@ def test_the_machine_of_a_project(raw, node):
 )
 def test_how_a_path_is_shown_and_compared(monkeypatch, raw, node, windows, shown, key):
     monkeypatch.setattr(paths_mod, "LOCAL_WINDOWS", windows)
-    home = os.path.expanduser("~")
-    wanted = tuple(part.replace("HOME", home) for part in (shown, key))
-    assert normalize_path(raw, node) == wanted
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, "/home/me")
+    assert normalize_path(raw, node) == (shown, key)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges")

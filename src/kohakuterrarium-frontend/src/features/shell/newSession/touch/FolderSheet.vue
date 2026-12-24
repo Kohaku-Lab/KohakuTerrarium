@@ -87,13 +87,15 @@ async function browse(path) {
   const mine = (request = new AbortController())
   loading.value = true
   error.value = ""
+  const written = typed.value
   try {
     const data = await filesAPI.browseDirectories(path || null, { signal: mine.signal, node: props.node })
     if (mine.signal.aborted) return true
     here.value = data.current?.path || ""
     parent.value = data.parent || null
     folders.value = (here.value ? data.directories : data.roots) || []
-    typed.value = here.value
+    // What is typed meanwhile stays.
+    if (typed.value === written) typed.value = here.value
     return true
   } catch (err) {
     if (mine.signal.aborted) return true
@@ -105,8 +107,7 @@ async function browse(path) {
 }
 
 onMounted(async () => {
-  if (props.initial && (await browse(props.initial))) return
-  await browse(null)
+  if (!props.initial || !(await browse(props.initial))) await browse(null)
 })
 onBeforeUnmount(() => request?.abort())
 </script>

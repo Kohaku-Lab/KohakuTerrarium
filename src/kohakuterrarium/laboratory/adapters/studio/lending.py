@@ -5,8 +5,9 @@ creature or change its model, and only a login that request uses. What a creatur
 needs is named by the request, or by a config that lies on the worker; the host
 cannot read the latter, so such a request gives out few logins, whichever they are.
 
-The model for compactions serves every creature, so its login goes to each worker the
-host has run something, also when it is chosen later.
+The model for compactions serves every creature and the default model each one that names
+none, so their logins go to each worker the host has run something, also when the model is
+chosen later.
 """
 
 from collections import OrderedDict
@@ -16,6 +17,7 @@ from typing import Any, Protocol
 from kohakuterrarium.laboratory._internal.app.rights import OpenRequest
 from kohakuterrarium.laboratory.profile_record import profile_record
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.session.readonly.models import config_models
 from kohakuterrarium.terrarium.service.limited import unlimited_type
 from kohakuterrarium.utils.logging import get_logger
@@ -62,6 +64,7 @@ def _recipe_selectors(body: dict[str, Any]) -> list[str] | None:
 # when only the worker can read them. A node operation goes by its own name.
 LOGIN_REQUESTS: dict[tuple[str, str], Callable[[dict[str, Any]], list[str] | None]] = {
     ("terrarium.runtime", "add_creature"): _creature_selectors,
+    ("terrarium.runtime", "spawn_creature"): lambda _body: None,
     ("terrarium.runtime", "apply_recipe"): _recipe_selectors,
     ("terrarium.runtime", "switch_model"): lambda body: [body.get("model") or ""],
     ("terrarium.session", "resume"): lambda body: list(body.get("models") or ()),
@@ -111,10 +114,11 @@ class LoginLending:
             raise LoginNotLentError(f"{node_id!r} is not connected")
         if provider in self._lent.get(instance, ()):
             return
-        summarizes = instance in self._lent and provider in (
-            _logins_of(get_compact_model()) or ()
+        shared = instance in self._lent and any(
+            provider in (_logins_of(model) or ())
+            for model in (get_compact_model(), get_default_model())
         )
-        if not summarizes and not self._used(node_id, provider):
+        if not shared and not self._used(node_id, provider):
             logger.warning("login not lent", node=node_id, provider=provider)
             raise LoginNotLentError(
                 f"nothing this host has {node_id!r} run uses the login of {provider!r}"

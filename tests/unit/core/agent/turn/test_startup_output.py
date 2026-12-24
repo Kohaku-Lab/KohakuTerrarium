@@ -47,7 +47,7 @@ class _Probe:
         self.agent, self.llm, self.job, self.startup = agent, llm, job, startup
         self.frames: asyncio.Queue = asyncio.Queue()
         agent.output_router.add_secondary(
-            StreamOutput("probe", self.frames, [], agent=agent)
+            StreamOutput("probe", self.frames, agent=agent)
         )
 
     async def boot(self):

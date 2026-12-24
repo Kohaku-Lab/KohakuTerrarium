@@ -561,6 +561,8 @@ In [ktui](ktui.md), Esc twice stops the running turn, and so does Ctrl+C once. L
 
 ## Copying or archiving sessions
 
+The whole of KT with its projects, Gems and settings: [Back up and move](back-up-and-move.md).
+
 ```bash
 # Backup
 cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import Depends, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.dependencies import (
@@ -18,8 +18,9 @@ from kohakuterrarium.api.remote_access.rules import (
     remote_access,
 )
 from kohakuterrarium.api.remote_access.ways.base import WayError
+from kohakuterrarium.api.routing import Router
 
-router = APIRouter(dependencies=[Depends(require_operator)])
+router = Router(dependencies=[Depends(require_operator)])
 
 
 class OpenBody(BaseModel):

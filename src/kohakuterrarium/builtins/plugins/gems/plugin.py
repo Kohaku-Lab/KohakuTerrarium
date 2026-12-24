@@ -9,6 +9,7 @@ from typing import Any
 from kohakuterrarium.builtins.plugins.gems.specs import TOOL_NAMES, TOOL_SPECS, TOPICS
 from kohakuterrarium.builtins.plugins.gems.tool import GemTool
 from kohakuterrarium.builtins.tools.info import InfoTool
+from kohakuterrarium.core.events import EventType
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,
@@ -77,6 +78,11 @@ class GemsPlugin(BasePlugin):
         return ToolVisibility(
             hidden_tools=TOOL_NAMES | {"info"} if brought else TOOL_NAMES
         )
+
+    async def on_event(self, event: Any) -> None:
+        """Words of the user show that they know its results so far."""
+        if event.type == EventType.USER_INPUT and (desk := self.desk()) is not None:
+            desk.user_writes()
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """A Gem never waits for an answer: what it asks comes back as a message."""

@@ -26,8 +26,8 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.first_admin import first_admin
 from kohakuterrarium.api.auth.scopes import (
+    AccountShutError,
     _user_session_dir,
-    is_shut,
     user_id_for_session_dir,
 )
 from kohakuterrarium.api.auth.db import connection
@@ -67,9 +67,10 @@ def service_resolver(app: Any):
                 if first is None:
                     return None
                 user_id = first.id
-            elif user_id is not None and is_shut(user_id):
+            try:
+                return app.state.scopes.get_or_create(user_id).service
+            except AccountShutError:
                 return None
-            return app.state.scopes.get_or_create(user_id).service
         if path_key(session_dir) == shared:
             return get_service_legacy()
         return None

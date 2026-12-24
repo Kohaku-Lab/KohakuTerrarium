@@ -3,6 +3,7 @@
 import asyncio
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.laboratory._internal.client import OperationUnknownError
 from kohakuterrarium.terrarium.multi_node.record import record_of, resumed_on
 from kohakuterrarium.utils.logging import get_logger
 
@@ -63,8 +64,9 @@ async def _retire(
         "as_part": True,
     }
     try:
-        answer = await _ask(service, node_id, "set_aside", body)
-        if (answer.get("error") or {}).get("kind") == "unknown_type":
+        try:
+            answer = await _ask(service, node_id, "set_aside", body)
+        except OperationUnknownError:
             # A worker before that stops it, and what it recorded stays in its file.
             answer = await _ask(service, node_id, "unload", {"graph_id": graph_id})
     except Exception as exc:

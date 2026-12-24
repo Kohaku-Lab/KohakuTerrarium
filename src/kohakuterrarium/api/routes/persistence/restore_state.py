@@ -9,7 +9,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config
@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import get_present_service
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.routes.persistence.coming_rows import is_back, is_restoring
 from kohakuterrarium.api.routes.persistence.resume.absent import (
@@ -34,7 +35,7 @@ from kohakuterrarium.studio.sessions.live.restore import restore_row
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.returns import Place
 
-router = APIRouter()
+router = Router()
 
 
 class RestoreTarget(BaseModel):

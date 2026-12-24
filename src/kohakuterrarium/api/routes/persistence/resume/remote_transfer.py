@@ -11,6 +11,11 @@ from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.persistence.resume.artifacts import send_artifacts
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.laboratory._internal.protocol import (
+    SEGMENTED_SESSIONS_SINCE,
+    host_can_serve,
+    too_old,
+)
 from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
@@ -30,7 +35,7 @@ from kohakuterrarium.studio.persistence.one_resume import (
     giving_way,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
+from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.unanswered import told
@@ -181,6 +186,9 @@ async def _push(
     member_id: str | None,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Send the held file and have the worker adopt it with ``options``."""
+    version = getattr(host, "lab_version_of", lambda _node: "")(on_node)
+    if version and not host_can_serve(SEGMENTED_SESSIONS_SINCE, version):
+        raise HTTPException(status_code=409, detail=too_old(on_node))
     if mirror is not None:
         mirror.continue_in(saved_id, path)
         mirror.hand_over(saved_id, on_node, by=request)
@@ -239,7 +247,6 @@ async def _push(
             },
         )
         worker_response = await _resume_on_worker(host, on_node, verb, resume_body)
-        require_limits_known(on_node, verb, worker_response)
         if not isinstance(worker_response, dict):
             raise HTTPException(
                 status_code=502,

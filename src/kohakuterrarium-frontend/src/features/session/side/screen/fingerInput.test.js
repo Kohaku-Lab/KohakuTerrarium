@@ -42,9 +42,10 @@ const WAYS = [
   ["a rest in the middle of a scroll presses nothing", ["10,100", "10,80", HOLD_MS, "10,79"], []],
 ]
 
-function play(way, { end = "pointerup" } = {}) {
+function play(way, { end = "pointerup", touched = false } = {}) {
   const sent = []
-  const finger = fingerInput({ send: (step) => sent.push(step), at, share: () => 0.5 })
+  const send = (step) => sent.push(step)
+  const finger = fingerInput({ send, at, share: () => 0.5, touched: () => touched })
   const event = (place, more) => {
     const [clientX, clientY] = place.split(",").map(Number)
     return { pointerId: 1, clientX, clientY, ...more }
@@ -64,6 +65,16 @@ describe("a finger on the picture of a screen", () => {
     const { sent, pressed } = play(way)
     expect(sent).toEqual(steps)
     expect(pressed).toBe(steps.some((step) => step.do === "up"))
+  })
+
+  it("is on a screen for fingers what it is, and a swipe there is no place that was pressed", () => {
+    const rest = play(["10,10", HOLD_MS, "11,10"], { touched: true })
+    const moved = { do: "move", x: 22, y: 20 }
+    expect(rest.sent).toEqual([left("down", 20, 20), moved, left("up", 22, 20)])
+    expect(rest.pressed).toBe(true)
+    const swipe = play(["10,90", "10,40", "10,10"], { touched: true })
+    expect(swipe.sent.map((step) => step.do)).toEqual(["down", "move", "move", "up"])
+    expect(swipe.pressed).toBe(false)
   })
 
   it("never leaves the button down, and a taken away touch clicks nothing", () => {

@@ -8,6 +8,7 @@ import {
   subscribeAttentionEdges,
   totalAttention,
 } from "@/features/attention/store/attention"
+import { showBrowserNotice } from "@/features/attention/store/browserNotice"
 import { claim } from "@/features/attention/store/claim"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
@@ -80,7 +81,7 @@ export function useAttentionEffects() {
     if (!AudioContext) return
     try {
       audioContext ||= new AudioContext()
-      if (audioContext.state === "suspended") void audioContext.resume?.().catch(() => {})
+      if (audioContext.state !== "running") void audioContext.resume?.().catch(() => {})
     } catch {
       audioContext = null
     }
@@ -91,7 +92,7 @@ export function useAttentionEffects() {
       prefs.state.attentionSound &&
       ((kind === "waiting-input" && prefs.state.soundWaiting) ||
         (kind === "completed" && prefs.state.soundCompletion))
-    if (!enabled || !audioContext || audioContext.state === "suspended") return
+    if (!enabled || !audioContext || audioContext.state !== "running") return
     try {
       const oscillator = audioContext.createOscillator()
       const gain = audioContext.createGain()
@@ -151,15 +152,7 @@ export function useAttentionEffects() {
     ) {
       return
     }
-    if (!wanted(event)) return
-
-    const { title, body } = notificationContent(event)
-    const notification = new Notification(title, { body })
-    notification.onclick = () => {
-      window.focus()
-      show(event)
-      notification.close()
-    }
+    if (wanted(event)) showBrowserNotice(notificationContent(event), () => show(event))
   }
 
   function notifyEditor(event) {

@@ -15,9 +15,11 @@ from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.packages.locations import (
     get_package_root,
     is_local_project,
+    missing_links,
     shown_name,
 )
 from kohakuterrarium.packages.manifest import manifest_notes
+from kohakuterrarium.packages.resolve import link_missing
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     list_installed_packages,
@@ -69,7 +71,11 @@ def list_cli(agents_path: str = "agents") -> int:
         if refs:
             start = "To start a creature: {command}"
             print(say(start, command=f"kt ui {refs[0]}") + "\n")
-    else:
+    if missing := missing_links():
+        for name, folder in missing.items():
+            print(reason(link_missing(name, folder)))
+        print()
+    if not packages and not missing:
         none = "No package is installed yet. Ready-made creatures: {command}"
         print(say(none, command="kt install @kt-biome"))
         print()
@@ -104,7 +110,8 @@ def show_agent_info_cli(agent_path: str) -> int:
     info: dict = payload  # type: ignore[assignment]
     rows = [(say(key), info[key]) for key in ("description", "model")]
     print("\n".join([info["name"], *facts(rows)]))
-    for kind, key in (("tools", "tools"), ("sub-agents", "subagents")):
+    parts = (("tools", "tools"), ("sub-agents", "subagents"), ("plugins", "plugins"))
+    for kind, key in parts:
         if info[key]:
             print(f"\n{say(kind)} ({len(info[key])})")
             print("\n".join(f"  - {entry}" for entry in info[key]))

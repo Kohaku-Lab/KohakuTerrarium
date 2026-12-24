@@ -50,6 +50,41 @@ def test_a_screen_used_in_passing_is_soon_the_creatures_again(control, clock):
     assert (control.was_used(), control.was_used()) == (True, False)
 
 
+def test_only_looking_around_is_nothing_the_creature_has_to_know(control):
+    control.use(looking=True)
+    assert control.holder == USER and not control.was_used()
+    control.use()
+    control.use(looking=True)
+    assert control.was_used()
+
+
+@pytest.mark.parametrize(
+    ("taken", "waits", "seconds", "told"),
+    [
+        (True, 0, 0, [["click", "type"]]),
+        # it came back by itself, a call goes on by itself, nobody took it over
+        (True, 0, module.RETURN_AFTER_S, []),
+        (True, 1, 0, []),
+        (False, 0, 0, []),
+    ],
+)
+def test_only_a_hand_back_that_nothing_waits_for_is_told(
+    control, clock, taken, waits, seconds, told
+):
+    heard = []
+    if taken:
+        control.take()
+    control.use("click")
+    control.on_return(heard.append)
+    control.use("scroll", looking=True)
+    control.use("type")
+    control.waiting = waits
+    clock.now += seconds
+    for _ in range(2):
+        control.hand_back()
+    assert heard == told and control.holder == CREATURE
+
+
 def test_using_a_screen_that_was_taken_over_keeps_it(control, clock):
     control.take()
     control.use()

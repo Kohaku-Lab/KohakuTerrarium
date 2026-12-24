@@ -12,6 +12,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.packages.install import changes_on_update
+from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.studio.catalog.catalog_sources import load_workspace_manifest
@@ -36,11 +37,13 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
     detect_class_name,
     find_module_file,
     forget_file,
+    list_creature,
     load_sidecar_doc,
     modules_summary,
     read_sidecar_schema,
     sync_manifest_entry,
 )
+from kohakuterrarium.studio.editors.workspace.package import make_package
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
 from kohakuterrarium.utils.logging import get_logger
 
@@ -98,7 +101,12 @@ class LocalWorkspace:
         name = (self.ref_prefix() or "")[1:].partition("/")[0]
         if not name:
             return None
-        return {"name": name, "on_update": changes_on_update(name)}
+        linked = read_link(name) is not None
+        return {"name": name, "on_update": changes_on_update(name), "linked": linked}
+
+    def make_package(self, name: str, folder: str, parts: list[str]) -> dict:
+        """Make a package of ``parts``; see :mod:`.package`."""
+        return make_package(self, name, folder, parts)
 
     def ref_for(self, path: Path, prefix: str | None) -> str:
         """The reference a config uses for ``path``: ``@pkg/rel`` or absolute."""
@@ -250,6 +258,11 @@ class LocalWorkspace:
     def scaffold_creature(self, name: str, base: str | None, **seed: Any) -> dict:
         """Create a creature; ``seed`` is starter / description / purpose / model."""
         creatures_crud.scaffold_creature(self.creatures_dir, name, base, **seed)
+        return self._listed(name)
+
+    def _listed(self, name: str) -> dict:
+        """A creature that was made just now, once the lists have it."""
+        list_creature(self.root_path, name)
         invalidate_scan_caches()
         return self.load_creature(name)
 
@@ -258,8 +271,7 @@ class LocalWorkspace:
         creatures_crud.fork_creature(
             self.creatures_dir, name, resolve_any_path(source).expanduser().resolve()
         )
-        invalidate_scan_caches()
-        return self.load_creature(name)
+        return self._listed(name)
 
     def take_copy(self, source: "LocalWorkspace", name: str) -> dict:
         """Copy the creature ``name`` of ``source`` in, under a name that is free here."""
@@ -274,6 +286,7 @@ class LocalWorkspace:
 
     def delete_creature(self, name: str) -> None:
         creatures_crud.delete_creature(self.creatures_dir, name)
+        list_creature(self.root_path, name, listed=False)
         invalidate_scan_caches()
 
     def read_prompt(self, creature: str, rel: str) -> str:

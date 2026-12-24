@@ -12,7 +12,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.api.auth.db import open_connection
-from kohakuterrarium.api.auth.scopes import Scopes
+from kohakuterrarium.api.auth.scopes import AccountShutError, Scopes
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.users import list_users
@@ -89,9 +89,11 @@ class AccountChanges:
                 scopes.evict(user_id)
                 self._back.discard(user_id)
             elif scopes.peek(user_id) is not None:
-                scopes.get_or_create(
-                    user_id, is_admin=user.role == "admin", limited=user.limited
-                )
+                # One that was shut meanwhile is followed next.
+                with contextlib.suppress(AccountShutError):
+                    scopes.get_or_create(
+                        user_id, is_admin=user.role == "admin", limited=user.limited
+                    )
         open_sockets(self._app).end(user_id)
 
 

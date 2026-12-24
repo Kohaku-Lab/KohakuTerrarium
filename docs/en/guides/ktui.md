@@ -164,7 +164,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 
 ## Language
 
-ktui speaks the language of the computer. To choose another one, open **Look** → **Language** on the
+ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Look** → **Language** on the
 Settings page: English, 繁體中文, 简体中文, 日本語, Deutsch or 한국어. The whole screen changes at once, and a
 thing has the same name as on the web page.
 

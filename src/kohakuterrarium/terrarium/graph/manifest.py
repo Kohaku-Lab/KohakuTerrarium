@@ -13,6 +13,8 @@ from kohakuterrarium.errors import (
     GraphManifestVersionError,
     SessionNotResumableError,
 )
+from kohakuterrarium.session.machines import NODE_KEY
+from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.terrarium.creature.naming import (
@@ -632,8 +634,9 @@ def _store_path(store: Any) -> str:
 def _stored_manifest(store: Any) -> Mapping[str, Any]:
     """The part of the store's metadata that holds the manifest."""
     if isinstance(store, SessionStore):
-        rows = read_values(store.meta, [MANIFEST_KEY], what="meta key")
-        return store.joined.meta(dict(rows))
+        keys = [MANIFEST_KEY, NODE_KEY]
+        rows = read_values(store.meta, keys, what="meta key")
+        return followed_meta(store.joined.meta(dict(rows)))
     return store.load_meta() if hasattr(store, "load_meta") else store.meta
 
 
