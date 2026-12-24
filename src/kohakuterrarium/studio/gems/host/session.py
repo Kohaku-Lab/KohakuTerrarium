@@ -32,7 +32,9 @@ from kohakuterrarium.studio.sessions.summary.record import (
 from kohakuterrarium.studio.sessions.summary.sources import one_line
 from kohakuterrarium.studio.sessions.summary.writer import count_turns
 from kohakuterrarium.studio.setup.readiness import stay_open
-from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
+from kohakuterrarium.terrarium.creature.modules import (
+    agent_toggle_plugin,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

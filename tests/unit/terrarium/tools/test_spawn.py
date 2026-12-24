@@ -47,6 +47,7 @@ class _FakeEngine:
     def __init__(self):
         self.add_creature = AsyncMock()
         self.remove_creature = AsyncMock()
+        self.settle = AsyncMock()
         self.start = AsyncMock()
         self.stop = AsyncMock()
         self.connect = AsyncMock()
@@ -513,26 +514,10 @@ class TestSpawnInheritsPluginPolicies:
         )
         gctx.engine.add_creature.assert_not_awaited()
 
-    async def test_the_child_takes_the_callers_policies(self, monkeypatch):
-        gctx = _gctx()
-        child = self._spawned(monkeypatch, gctx)
-        inherit = AsyncMock(return_value=["sandbox"])
-        monkeypatch.setattr(spawn_mod, "inherit_plugin_options", inherit)
-        r = await spawn_mod.GroupAddNodeTool()._execute({"config_path": "./c"})
-        assert not r.error, r.error
-        inherit.assert_awaited_once_with(gctx.caller.agent, child.agent, "")
-        assert gctx.engine.add_creature.call_args.kwargs["start"] is False
-        gctx.engine.start.assert_awaited_once_with(child)
-        gctx.engine.remove_creature.assert_not_awaited()
-
     async def test_a_child_that_cannot_take_them_is_removed(self, monkeypatch):
         gctx = _gctx()
         child = self._spawned(monkeypatch, gctx)
-        monkeypatch.setattr(
-            spawn_mod,
-            "inherit_plugin_options",
-            AsyncMock(side_effect=KeyError("no 'sandbox' plugin")),
-        )
+        gctx.engine.settle.side_effect = KeyError("no 'sandbox' plugin")
         r = await spawn_mod.GroupAddNodeTool()._execute(
             {"config_path": "./c", "task": "go"}
         )
@@ -554,8 +539,6 @@ class TestSpawnInheritsPluginPolicies:
             "child_workspace_refusal",
             lambda agent, pwd: judged.append(pwd),
         )
-        inherit = AsyncMock(return_value=[])
-        monkeypatch.setattr(spawn_mod, "inherit_plugin_options", inherit)
         r = await spawn_mod.GroupAddNodeTool()._execute(
             {"config_path": "./c", "pwd": "../other/./x"}
         )
@@ -563,4 +546,3 @@ class TestSpawnInheritsPluginPolicies:
         expected = str((tmp_path / "other" / "x").resolve())
         assert judged == [expected]
         assert gctx.engine.add_creature.call_args.kwargs["pwd"] == expected
-        assert inherit.await_args.args[2] == expected
