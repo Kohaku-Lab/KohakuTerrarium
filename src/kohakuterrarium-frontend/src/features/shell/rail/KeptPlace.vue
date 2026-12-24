@@ -1,7 +1,9 @@
 <template>
-  <slot />
-  <div v-if="count === null" class="invisible" aria-hidden="true" :data-test="`kept-place-${id}`">
-    <div v-for="n in rows" :key="n" :class="touch ? 'min-h-14 border-b' : 'px-3 py-1.5 kt-text-body'">&nbsp;</div>
+  <div>
+    <slot />
+    <div v-if="count === null" class="invisible" aria-hidden="true" :data-test="`kept-place-${id}`">
+      <div v-for="n in rows" :key="n" :class="touch ? 'min-h-14 border-b' : 'px-3 py-1.5 kt-text-body'">&nbsp;</div>
+    </div>
   </div>
 </template>
 
