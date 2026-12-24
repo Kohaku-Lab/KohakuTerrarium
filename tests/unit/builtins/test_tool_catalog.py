@@ -1,26 +1,33 @@
-"""Catalog lookup loads one tool while discovery and legacy exports stay complete."""
+"""The catalog loads one tool at a time and yet knows all of them."""
 
+import ast
 import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 
+import kohakuterrarium
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
-from kohakuterrarium.builtins import tool_catalog
-from kohakuterrarium.builtins import tools
+from kohakuterrarium.builtins import tool_catalog, tools
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
 from kohakuterrarium.modules.tool.base import BaseTool
 
-ROOT = Path(__file__).resolve().parents[3]
+PACKAGE = Path(kohakuterrarium.__file__).parent
+CATALOG = "from kohakuterrarium.builtins import tool_catalog as catalog\n"
 
 
 def loaded_by(code):
+    """The modules that a fresh process has after ``code``."""
     result = subprocess.run(
-        [sys.executable, "-c", code + "\nprint(json.dumps(sorted(sys.modules)))"],
-        cwd=ROOT,
+        [
+            sys.executable,
+            "-c",
+            f"import json, sys\n{code}\nprint(json.dumps(list(sys.modules)))",
+        ],
         env=os.environ.copy(),
         capture_output=True,
         text=True,
@@ -32,20 +39,17 @@ def loaded_by(code):
 @pytest.mark.parametrize(
     "code",
     [
-        "import kohakuterrarium.builtins.tools",
-        "from kohakuterrarium.builtins.tool_catalog import get_builtin_tool; "
-        "assert get_builtin_tool('read').tool_name == 'read'",
-        "from kohakuterrarium.builtins.tools import ReadTool; "
+        CATALOG
+        + "assert catalog.get_builtin_tool('web_search').tool_name == 'web_search'\n"
+        "assert not catalog.is_builtin_tool('not_a_real_tool')",
+        "from kohakuterrarium.builtins.tools import ReadTool\n"
         "assert ReadTool().tool_name == 'read'",
-        "from kohakuterrarium.builtins.tool_catalog import is_builtin_tool; "
-        "assert not is_builtin_tool('not_a_real_tool')",
     ],
 )
-def test_lookup_and_package_exports_do_not_import_unrelated_runtimes(code):
-    loaded = loaded_by("import json, sys\n" + code)
+def test_a_lookup_loads_only_what_it_needs(code):
+    loaded = loaded_by(code)
     for name in [
-        "kohakuterrarium.builtins.tools.web.search",
-        "kohakuterrarium.builtins.tools.media.grok_image_gen",
+        "kohakuterrarium.builtins.tools.media.video_gen",
         "kohakuterrarium.llm.codex.provider",
         "kohakuterrarium.laboratory.remote_terrarium.deploy",
         "openai",
@@ -53,109 +57,139 @@ def test_lookup_and_package_exports_do_not_import_unrelated_runtimes(code):
         assert name not in loaded
 
 
-def test_configured_web_search_does_not_import_sdk_or_controller_provider():
-    loaded = loaded_by(
-        "import json, sys\n"
-        "from kohakuterrarium.builtins.tool_catalog import get_builtin_tool\n"
-        "assert get_builtin_tool('web_search').tool_name == 'web_search'"
-    )
-    assert "openai" not in loaded
-    assert "kohakuterrarium.llm.codex.provider" not in loaded
-    assert "kohakuterrarium.builtins.tools.media.video_gen" not in loaded
-
-
-def test_configurable_tool_discovery_is_complete_in_a_cold_process():
-    loaded_by(
-        "import json, sys\n"
-        "from kohakuterrarium.builtins import tool_catalog as catalog\n"
-        "cold = catalog.list_configurable_tools()\n"
-        "assert {'web_search', 'web_fetch', 'image_gen'} <= {item['name'] for item in cold}\n"
-        "catalog.list_builtin_tools()\n"
-        "assert cold == catalog.list_configurable_tools()"
-    )
-
-
 @pytest.mark.parametrize("deferred", [False, True])
-@pytest.mark.parametrize(
-    "operation",
-    [
-        "catalog.get_builtin_tool('python')",
-        "catalog.list_builtin_tools()",
-        "from kohakuterrarium.builtins.tools import PythonTool",
-        "import kohakuterrarium.builtins.tools.python",
-    ],
-)
-def test_cold_dependency_import_preserves_registered_overrides(deferred, operation):
-    registration = (
-        "catalog.register_deferred_loader(lambda: catalog.register_builtin('bash')(CustomBash))\n"
-        "catalog.get_builtin_tool('unknown')\n"
-        if deferred
-        else "catalog.register_builtin('bash')(CustomBash)\n"
-    )
-    loaded_by(
-        "import json, sys\n"
-        "from kohakuterrarium.builtins import tool_catalog as catalog\n"
-        "class CustomBash(type(catalog.get_builtin_tool('read'))):\n"
-        "    pass\n"
-        + registration
-        + "assert type(catalog.get_builtin_tool('bash')) is CustomBash\n"
-        + operation
-        + "\nassert type(catalog.get_builtin_tool('bash')) is CustomBash\n"
-    )
+def test_a_tool_that_replaces_one_of_kt_stays_whatever_is_loaded_later(deferred):
+    register = "catalog.register_builtin('bash')(CustomBash)"
+    if deferred:
+        register = (
+            f"catalog.register_deferred_loader(lambda: {register})\n"
+            "catalog.get_builtin_tool('unknown')"
+        )
+    loaded_by(f"""{CATALOG}
+class CustomBash(type(catalog.get_builtin_tool('read'))):
+    pass
+{register}
+def check():
+    assert type(catalog.get_builtin_tool('bash')) is CustomBash
+check()
+import kohakuterrarium.builtins.tools.python
+check()
+from kohakuterrarium.builtins.tools import PythonTool
+check()
+found = catalog.list_configurable_tools()
+assert {{'web_search', 'web_fetch', 'image_gen'}} <= {{one['name'] for one in found}}
+catalog.list_builtin_tools()
+check()
+assert found == catalog.list_configurable_tools()
+""")
 
 
-def test_class_exports_discovery_and_native_schema_remain_available():
-    names = tool_catalog.list_builtin_tools()
-    assert set(TOOL_MODULES) <= set(names)
-    for name, (_, exported) in TOOL_MODULES.items():
-        cls = getattr(tools, exported)
-        assert cls is type(tool_catalog.get_builtin_tool(name))
-        assert exported in dir(tools)
-        assert exported in tools.__all__
-    with pytest.raises(AttributeError, match="NoSuchTool"):
-        getattr(tools, "NoSuchTool")
-    assert tool_catalog.get_provider_native_option_schema("not_a_tool") == {}
-    assert tool_catalog.get_provider_native_option_schema("image_gen") == {}
-    assert tool_catalog.list_provider_native_tools() == []
-
-
-def test_native_tool_schema_and_listing(native_image_gen):
-    schema = tool_catalog.get_provider_native_option_schema("image_gen")
-    assert schema["quality"]["default"] == "auto"
-    assert "image_gen" in {
-        item["name"] for item in tool_catalog.list_provider_native_tools()
+def test_every_tool_of_the_source_is_in_the_manifest():
+    registered, aliases = {}, {}
+    for file in (PACKAGE / "builtins/tools").rglob("*.py"), [PACKAGE / "mcp/tools.py"]:
+        for path in file:
+            module = ".".join(path.relative_to(PACKAGE).with_suffix("").parts)
+            for node in ast.parse(path.read_text(encoding="utf-8")).body:
+                match node:
+                    case ast.Assign(targets=[ast.Name(id=name)], value=ast.Name(id=of)):
+                        aliases[module, name] = of
+                    case ast.ClassDef(decorator_list=decorators):
+                        for one in decorators:
+                            match one:
+                                case ast.Call(
+                                    func=ast.Name(id="register_builtin"),
+                                    args=[ast.Constant(value=tool)],
+                                ):
+                                    registered[tool] = module, node.name
+    assert registered == {
+        name: (module, aliases.get((module, exported), exported))
+        for name, (module, exported) in TOOL_MODULES.items()
     }
 
 
-def test_deferred_registration_and_explicit_overrides_survive_lazy_loading(monkeypatch):
+def test_every_tool_can_be_imported_by_its_class():
+    assert set(TOOL_MODULES) <= set(tool_catalog.list_builtin_tools())
+    for name, (_, exported) in TOOL_MODULES.items():
+        assert getattr(tools, exported) is type(tool_catalog.get_builtin_tool(name))
+        assert exported in dir(tools) and exported in tools.__all__
+    with pytest.raises(AttributeError, match="NoSuchTool"):
+        getattr(tools, "NoSuchTool")
+
+
+def test_only_a_native_tool_has_native_options(native_image_gen):
+    schema = tool_catalog.get_provider_native_option_schema
+    assert schema("image_gen")["quality"]["default"] == "auto"
+    assert schema("not_a_tool") == schema("read") == {}
+    assert [one["name"] for one in tool_catalog.list_provider_native_tools()] == [
+        "image_gen"
+    ]
+
+
+class ExtensionTool(BaseTool):
+    tool_name = "extension"
+    description = "Extension tool"
+
+    async def execute(self, args, context=None):
+        return "extension result"
+
+
+@pytest.fixture
+def empty_catalog(monkeypatch):
     monkeypatch.setattr(tool_catalog, "_BUILTIN_TOOLS", {})
     monkeypatch.setattr(tool_catalog, "_DEFERRED_LOADERS", [])
-    calls = []
+    monkeypatch.setattr(tool_catalog, "_DEFAULT_TOOLS_LOADED", False)
 
-    class ExtensionTool(BaseTool):
-        @property
-        def tool_name(self):
-            return "extension"
 
-        @property
-        def description(self):
-            return "Extension tool"
+def test_tools_of_others_are_loaded_once_and_only_when_missed(empty_catalog):
+    loads = []
 
-        async def execute(self, args, context=None):
-            return "extension result"
-
-    def register():
-        calls.append(True)
+    def load():
+        loads.append(True)
         tool_catalog.register_builtin("extension")(ExtensionTool)
 
-    tool_catalog.register_deferred_loader(register)
-    assert tool_catalog.get_builtin_tool("read").tool_name == "read"
+    tool_catalog.register_deferred_loader(load)
     assert tool_catalog.get_builtin_tool("extension").tool_name == "extension"
-    assert calls == [True]
-    tool_catalog.register_builtin("read")(ExtensionTool)
-    assert tool_catalog.get_builtin_tool("read").tool_name == "extension"
     assert tool_catalog.get_builtin_tool("unknown") is None
-    assert calls == [True]
+    assert loads == [True]
+
+
+def test_a_failed_load_is_tried_again(empty_catalog, monkeypatch):
+    load = tool_catalog.importlib.import_module
+    failures = [ImportError("transient")]
+
+    def import_module(name):
+        if failures:
+            raise failures.pop()
+        return load(name)
+
+    monkeypatch.setattr(tool_catalog.importlib, "import_module", import_module)
+    with pytest.raises(ImportError, match="transient"):
+        tool_catalog.list_builtin_tools()
+    assert set(tool_catalog.list_builtin_tools()) == set(TOOL_MODULES)
+
+
+def test_whoever_asks_during_the_load_gets_the_whole_list(empty_catalog, monkeypatch):
+    load = tool_catalog.importlib.import_module
+    entered, release = threading.Event(), threading.Event()
+
+    def import_module(name):
+        entered.set()
+        release.wait(10)
+        return load(name)
+
+    monkeypatch.setattr(tool_catalog.importlib, "import_module", import_module)
+    lists = []
+    workers = [
+        threading.Thread(target=lambda: lists.append(tool_catalog.list_builtin_tools()))
+        for _ in range(2)
+    ]
+    workers[0].start()
+    entered.wait(10)
+    workers[1].start()
+    release.set()
+    for worker in workers:
+        worker.join(20)
+    assert [set(names) for names in lists] == [set(TOOL_MODULES)] * 2
 
 
 def test_the_former_name_of_a_renamed_tool_finds_it():

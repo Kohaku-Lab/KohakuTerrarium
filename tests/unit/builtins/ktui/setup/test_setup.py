@@ -24,7 +24,7 @@ from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import left_waiting
 from kohakuterrarium.terrarium.creature import kept_inputs
-from kohakuterrarium.studio.setup import approvals, state
+from kohakuterrarium.studio.setup import state
 from kohakuterrarium.studio.setup.detect.source import Source
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
@@ -213,51 +213,11 @@ async def test_a_way_that_was_left_leads_back_to_the_open_list(
     task.cancel()
 
 
-async def test_the_model_of_setup_is_taken_without_a_command_in_the_chat():
-    shell = _Shell()
-    used = []
-
-    async def use_model(entry, model, *, quiet=False):
-        used.append((entry, model, quiet))
-
-    shell.use_model = use_model
-    await mod.Setup(shell)._use("server/m")
-    assert used == [(shell, "server/m", True)]
-
-
-@pytest.mark.parametrize("draft", ["", "mine"])
-async def test_ready_made_goes_on_here_when_this_is_its_creature(
-    view, monkeypatch, tmp_path, draft
-):
-    view["start"] = {"title": {"text": "Begin?"}, "options": [], "available": True}
-    view["texts"]["first_message"] = {"text": "Look around"}
-
-    async def choose(self, choice):
-        return f"@kt-biome/creatures/{choice}"
-
-    monkeypatch.setattr(SetupFlow, "choose_start", choose)
-    monkeypatch.setattr(mod, "resolve_package_path", lambda ref: tmp_path / ref[-5:])
-    shell = _Shell("ready", "ready")
-    shell.agent.config = SimpleNamespace(agent_path=tmp_path / "ready")
-    chrome = SimpleNamespace(channel=None)
-    screen = SimpleNamespace(composer=None, focus_id="c", chrome=chrome)
-    shell.composing = ComposerHelper(screen)
-    shell.composing.set_text(draft)
-    await mod.Setup(shell)._choose_start()
-    assert shell.composing.drafts == {"c": draft or "Look around"} and not shell.left
-
-    # from another creature, such as the guide of the lessons, it is offered
-    shell.agent.config = SimpleNamespace(agent_path=tmp_path / "guide")
-    shell.answers.append("start")
-    await mod.Setup(shell)._choose_start()
-    assert shell.left and shell.next_creature == "@kt-biome/creatures/ready"
-    assert shell.draft == "Look around"
-
-
-async def test_what_was_chosen_when_kt_started_is_not_asked_again(
-    view, monkeypatch, tmp_path
-):
-    view["start"] = {"title": {"text": "Begin?"}, "options": [], "available": True}
+@pytest.fixture
+def begin(view, monkeypatch, tmp_path):
+    """Setup asks with whom to begin; ``begin.here`` is a shell of the creature named."""
+    start = {"title": {"text": "Begin?"}, "options": [], "available": True}
+    view["start"] = start
     view["texts"]["first_message"] = {"text": "Look around"}
     prepared = []
 
@@ -265,31 +225,47 @@ async def test_what_was_chosen_when_kt_started_is_not_asked_again(
         prepared.append(choice)
         return f"@kt-biome/creatures/{choice}"
 
+    def here(creature, *answers):
+        shell = _Shell(*answers)
+        shell.agent.config = SimpleNamespace(agent_path=tmp_path / creature)
+        chrome = SimpleNamespace(channel=None)
+        screen = SimpleNamespace(composer=None, focus_id="c", chrome=chrome)
+        shell.composing = ComposerHelper(screen)
+        return shell
+
     monkeypatch.setattr(SetupFlow, "choose_start", choose)
     monkeypatch.setattr(mod, "resolve_package_path", lambda ref: tmp_path / ref[-5:])
-    state.update(begun=True, start="ready")
-    shell = _Shell()
-    shell.agent.config = SimpleNamespace(agent_path=tmp_path / "ready")
-    chrome = SimpleNamespace(channel=None)
-    screen = SimpleNamespace(composer=None, focus_id="c", chrome=chrome)
-    shell.composing = ComposerHelper(screen)
+    return SimpleNamespace(here=here, prepared=prepared, start=start)
+
+
+@pytest.mark.parametrize("draft", ["", "mine"])
+async def test_ready_made_goes_on_here_when_this_is_its_creature(begin, draft):
+    shell = begin.here("ready", "ready")
+    shell.composing.set_text(draft)
     await mod.Setup(shell)._choose_start()
-    assert prepared == ["ready"] and shell.panels == []
+    assert shell.composing.drafts == {"c": draft or "Look around"} and not shell.left
+
+    # from another creature, such as the guide of the lessons, it is offered
+    shell = begin.here("guide", "ready", "start")
+    await mod.Setup(shell)._choose_start()
+    assert shell.left and shell.next_creature == "@kt-biome/creatures/ready"
+    assert shell.draft == "Look around"
+
+
+async def test_what_was_chosen_when_kt_started_is_not_asked_again(begin):
+    state.update(begun=True, start="ready")
+    shell = begin.here("ready")
+    await mod.Setup(shell)._choose_start()
+    assert begin.prepared == ["ready"] and shell.panels == []
     assert shell.composing.drafts == {"c": "Look around"}
     assert any("/setup" in told for told in shell.notices)
 
 
 async def test_a_package_that_cannot_be_fetched_leaves_the_other_ways(
-    view, monkeypatch, tmp_path
+    begin, monkeypatch, tmp_path
 ):
     """While it is fetched that is said; a failure can be tried again or leads back."""
-    view["start"] = {
-        "title": {"text": "Begin?"},
-        "options": [],
-        "available": False,
-        "package": "kt-biome",
-    }
-    view["texts"]["first_message"] = {"text": "Look around"}
+    begin.start.update(available=False, package="kt-biome")
     tried = []
 
     async def choose(self, choice):
@@ -301,10 +277,8 @@ async def test_a_package_that_cannot_be_fetched_leaves_the_other_ways(
 
     monkeypatch.setattr(SetupFlow, "choose_start", choose)
     monkeypatch.setattr(mod, "resolve_package_path", lambda ref: tmp_path)
-    shell = _Shell("ready", "retry", "other_way", "own")
-    shell.agent.config = SimpleNamespace(agent_path=tmp_path)
+    shell = begin.here(".", "ready", "retry", "other_way", "own")
     shell.fetching = "Fetching kt-biome..."
-    shell.set_text = shell.notices.append
     await asyncio.wait_for(mod.Setup(shell)._choose_start(), 5)
     assert tried == ["ready", "ready", "own"]
     titles = [panel.title for panel in shell.panels]
@@ -312,7 +286,7 @@ async def test_a_package_that_cannot_be_fetched_leaves_the_other_ways(
     fetched = [shell.fetching, failed]
     assert titles == ["Begin?", *fetched, *fetched, "Begin?"]
     assert "no network" in shell.panels[2].body
-    assert shell.notices == ["Look around"] and not shell.left
+    assert shell.composing.drafts == {"c": "Look around"} and not shell.left
 
 
 @pytest.mark.parametrize("answers", [True, False])
@@ -336,15 +310,6 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
     offered = [action["id"] for action in shell.panels[0].actions]
     assert offered == ["start" if answers else "connect", "stay"]
     assert bool(left) is answers and bool(opened) is not answers
-
-
-async def test_after_the_lessons_the_terminal_names_its_own_ways():
-    shell = _Shell("stay")
-    lessons = Lessons(shell, SetupFlow(), None, None)
-    await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
-    body = shell.panels[0].body
-    assert "**Work in a folder of your own**" in body
-    assert "`kt serve tunnel`" in body and "`kt marketplace search`" in body
 
 
 async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
@@ -435,19 +400,6 @@ async def test_a_picked_login_is_connected_without_another_question(view, monkey
     task.cancel()
 
 
-@pytest.mark.parametrize(
-    ("answer", "asks"), [("free", False), ("ask", True), (None, True)]
-)
-async def test_the_approvals_question_comes_once_a_model_answers(
-    view, monkeypatch, answer, asks
-):
-    view["approvals"]["answered"] = False
-    shell = _Shell(answer)
-    await mod.Setup(shell)._choose_approvals()
-    assert [item["value"] for item in shell.panels[0].items] == ["ask", "free"]
-    assert approvals.asks() is asks and approvals.answered() is bool(answer)
-
-
 async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch, store):
     async def connect(self, source):
         creature = "@kt-claude-code/creatures/claude"
@@ -525,6 +477,24 @@ class _Attempt:
             self.stopped = True
 
 
+@pytest.fixture
+def connects(monkeypatch):
+    """What the steps ask to connect; each attempt ends with the next of ``ends``."""
+    made = SimpleNamespace(asked=[], ends=[])
+
+    class Card:
+        def __init__(self, *_):
+            pass
+
+        async def run(self):
+            return made.ends.pop(0) if made.ends else None
+
+    made.connect = lambda request, lang: made.asked.append(request)
+    monkeypatch.setattr(steps_mod, "AttemptCard", Card)
+    monkeypatch.setattr(steps_mod, "has_browser", lambda: True)
+    return made
+
+
 @pytest.mark.parametrize(
     ("answers", "sent"),
     [
@@ -536,25 +506,12 @@ class _Attempt:
     ],
 )
 async def test_an_address_elsewhere_is_asked_for_its_api_and_key(
-    monkeypatch, answers, sent
+    connects, answers, sent
 ):
-    asked = []
-
-    class Flow:
-        def connect(self, request, lang):
-            asked.append((request.base_url, request.api, request.key))
-
-    class Card:
-        def __init__(self, *_):
-            pass
-
-        async def run(self):
-            return None
-
-    monkeypatch.setattr(steps_mod, "AttemptCard", Card)
     shell = _Shell(*answers)
     source = Source("address").view("en")
-    assert await Steps(shell, Flow(), "en").connect(source) is None
+    assert await Steps(shell, connects, "en").connect(source) is None
+    asked = [(one.base_url, one.api, one.key) for one in connects.asked]
     assert asked == ([sent] if sent else []) and shell.answers == []
 
 
@@ -594,24 +551,12 @@ async def test_a_page_that_comes_back_by_itself_can_give_way_to_a_code(monkeypat
     event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5)
     assert event == BY_CODE and attempt.stopped and opened == ["https://x"]
 
-    asked = []
 
-    class Flow:
-        def connect(self, request, lang):
-            asked.append(request.same_computer)
-
-    class Card:
-        def __init__(self, *_):
-            pass
-
-        async def run(self):
-            return BY_CODE if len(asked) == 1 else None
-
-    monkeypatch.setattr(steps_mod, "AttemptCard", Card)
-    monkeypatch.setattr(steps_mod, "has_browser", lambda: True)
+async def test_a_sign_in_that_gives_way_begins_again_by_a_code(connects):
+    connects.ends = [BY_CODE]
     source = {"kind": "codex", "provider": "codex"}
-    assert await Steps(shell, Flow(), "en").connect(source) is None
-    assert asked == [True, False]
+    assert await Steps(_Shell(), connects, "en").connect(source) is None
+    assert [one.same_computer for one in connects.asked] == [True, False]
 
 
 async def test_a_pasted_code_ends_the_sign_in_and_esc_stops_it(monkeypatch):

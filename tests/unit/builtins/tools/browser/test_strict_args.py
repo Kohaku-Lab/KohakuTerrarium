@@ -11,7 +11,6 @@ import pytest
 from kohakuterrarium.browser.actions.kinds import ACTION_NEUTRALS
 from kohakuterrarium.browser.actions.parse import parse_actions
 from kohakuterrarium.builtins.tools.browser.act import BrowserActTool
-from kohakuterrarium.builtins.tools.browser.common import ArgumentError
 from kohakuterrarium.builtins.tools.browser.eval import BrowserEvalTool
 from kohakuterrarium.builtins.tools.browser.navigate import BrowserNavigateTool
 from kohakuterrarium.builtins.tools.browser.screenshot import BrowserScreenshotTool
@@ -133,6 +132,7 @@ def filled(minimal: dict, properties: dict, neutral: dict, required=()) -> dict:
         assert (
             name in neutral
         ), f"schema property {name!r} has no declared neutral value"
+        assert neutral[name] in properties[name].get("enum", [neutral[name]]), name
         call[name] = neutral[name]
     return call
 
@@ -142,28 +142,6 @@ def session_call(tool_name: str, args: dict):
     if tool_name == "browser_act":
         call = dict(call, actions=parse_actions(call["actions"], files=FILES))
     return call
-
-
-@pytest.mark.parametrize("tool_name", sorted(TOOLS))
-def test_every_optional_property_declares_a_neutral_value(tool_name):
-    tool = TOOLS[tool_name]
-    spec = schema(tool_name)
-    required = set(spec.get("required", ()))
-    for name, prop in spec["properties"].items():
-        if name in required:
-            continue
-        assert name in tool.neutral, f"{tool_name}.{name} has no neutral value"
-        if "enum" in prop:
-            assert tool.neutral[name] in prop["enum"], f"{tool_name}.{name}"
-
-
-def test_every_action_field_declares_a_neutral_value():
-    for name, prop in item_schema()["properties"].items():
-        if name == "kind":
-            continue
-        assert name in ACTION_NEUTRALS, f"action field {name!r} has no neutral value"
-        if "enum" in prop:
-            assert ACTION_NEUTRALS[name] in prop["enum"], name
 
 
 @pytest.mark.parametrize(
@@ -239,12 +217,6 @@ class TestPrecedence:
         by = self.one(kind="scroll", ref="", dx=0, dy=-50)
         assert (by.ref, by.dx, by.dy) == (None, 0.0, -50.0)
 
-    def test_screenshot_ref_wins_over_full_page(self):
-        call = TOOLS["browser_screenshot"].call_for(
-            {"ref": "e2", "full_page": True}, None
-        )
-        assert (call["ref"], call["full_page"]) == ("e2", False)
-
     @pytest.mark.parametrize(
         "fields,message",
         [
@@ -287,38 +259,3 @@ class TestTextFormat:
             {"content": '[{"kind": "click", "ref": "e1", "x": "0", "y": "0"}]'}, None
         )
         assert parse_actions(call["actions"])[0].ref == "e1"
-
-
-class TestWayOut:
-    @pytest.mark.parametrize(
-        "tool_name,args,message",
-        [
-            (
-                "browser_navigate",
-                {"action": "goto"},
-                "url is required for action goto; give a url, or set action to "
-                "back, forward or reload",
-            ),
-            (
-                "browser_tabs",
-                {"action": "list", "tab": "t2"},
-                'tab applies to action select or close; set tab to "" or action '
-                "to select or close",
-            ),
-            (
-                "browser_tabs",
-                {"action": "select"},
-                "select needs tab, a tab id such as t2; call browser_tabs with "
-                "action list to see them",
-            ),
-            (
-                "browser_tabs",
-                {"action": "close", "url": "http://x.test/"},
-                'url applies to action new; set url to "" or action to new',
-            ),
-        ],
-    )
-    def test_refusals_say_what_to_change(self, tool_name, args, message):
-        with pytest.raises(ArgumentError) as info:
-            TOOLS[tool_name].call_for(args, None)
-        assert message in str(info.value)

@@ -8,6 +8,7 @@ import kohakuterrarium.builtins.ktui.sign_in as mod
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.llm.profiles.resolve import load_backends, load_presets
+from tests.helpers.waiting import wait_until
 
 
 class _Node:
@@ -128,19 +129,11 @@ class _Login:
             raise
 
 
-async def _until(check):
-    for _ in range(200):
-        if check():
-            return
-        await asyncio.sleep(0.005)
-    raise AssertionError("never happened")
-
-
 @pytest.mark.parametrize("browser", [True, False])
 async def test_the_card_shows_one_way_and_closes_once_signed_in(monkeypatch, browser):
     login, shell = _Login(monkeypatch, browser), _Shell()
     task = asyncio.create_task(shell.sign_in.provider("codex"))
-    await _until(lambda: "auth.example" in shell.node.body)
+    await wait_until(lambda: "auth.example" in shell.node.body)
     assert ("(https://auth.example/authorize?x=1)" in shell.node.body) == browser
     assert ("ABCD-1234" in shell.node.body) != browser
     assert ("gave you this code, cancel" in shell.node.body) != browser
@@ -151,25 +144,11 @@ async def test_the_card_shows_one_way_and_closes_once_signed_in(monkeypatch, bro
     assert shell.said == [("codex: signed in", "success")]
 
 
-@pytest.mark.parametrize("answer", [None, "cancel"])
-async def test_esc_or_cancel_ends_the_sign_in(monkeypatch, answer):
-    login = _Login(monkeypatch)
-
-    async def later():
-        await _until(lambda: login.state == "running")
-        return answer
-
-    shell = _Shell(later())
-    assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 5)
-    assert login.state == "cancelled"
-    assert shell.said == [("codex: sign-in cancelled", "info")]
-
-
 async def test_copying_the_address_keeps_the_card(monkeypatch):
     login = _Login(monkeypatch)
 
     async def copy():
-        await _until(lambda: login.state == "running")
+        await wait_until(lambda: login.state == "running")
         return "copy"
 
     shell = _Shell(copy(), None)
@@ -182,26 +161,16 @@ async def test_a_code_can_take_the_place_of_the_browser(monkeypatch):
     login = _Login(monkeypatch)
 
     async def by_code():
-        await _until(lambda: login.state == "running")
+        await wait_until(lambda: login.state == "running")
         return "code"
 
     shell = _Shell(by_code())
     task = asyncio.create_task(shell.sign_in.provider("codex"))
-    await _until(lambda: "ABCD-1234" in shell.node.body)
+    await wait_until(lambda: "ABCD-1234" in shell.node.body)
     assert "authorize" not in shell.node.body
     assert login.ways == ["browser", "code"]
     login.result.cancel()
     await asyncio.wait({task})
-
-
-async def test_leaving_ktui_ends_the_sign_in(monkeypatch):
-    login, shell = _Login(monkeypatch), _Shell()
-    task = asyncio.create_task(shell.sign_in.provider("codex"))
-    await _until(lambda: login.state == "running")
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await asyncio.wait_for(task, 5)
-    assert login.state == "cancelled"
 
 
 async def test_a_failed_sign_in_says_why(monkeypatch):

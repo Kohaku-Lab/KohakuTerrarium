@@ -1,4 +1,4 @@
-"""List and object arguments of text-format calls."""
+"""Arguments of text-format calls that are not text."""
 
 import html
 import json
@@ -70,6 +70,9 @@ class TestDecodeTextArguments:
             "spec": {"anyOf": [{"type": "object"}, {"type": "null"}]},
             "either": {"type": ["array", "string"]},
             "text": {"type": "string"},
+            "count": {"type": "integer"},
+            "ratio": {"type": "number"},
+            "on": {"type": "boolean"},
             "loose": {},
         }
     }
@@ -85,6 +88,10 @@ class TestDecodeTextArguments:
             {"loose": "[1]"},
             {"unknown": "[1]"},
             {"rows": "[1", "content": "and prose"},
+            {"count": "a few"},
+            {"count": "1.5"},
+            {"count": "true"},
+            {"on": "1"},
         ],
     )
     def test_other_text_is_left_for_the_tool(self, args):
@@ -92,8 +99,16 @@ class TestDecodeTextArguments:
 
     def test_values_of_the_wanted_type_are_read_and_the_given_args_kept(self):
         args = {"rows": " [1, 2] ", "spec": "{}", "text": "[1]"}
+        args |= {"count": "3", "ratio": "0.5", "on": "False"}
         decoded = decode_text_arguments(args, self.SCHEMA)
-        assert decoded == {"rows": [1, 2], "spec": {}, "text": "[1]"}
+        assert decoded.pop("on") is False
+        assert decoded == {
+            "rows": [1, 2],
+            "spec": {},
+            "text": "[1]",
+            "count": 3,
+            "ratio": 0.5,
+        }
         assert args["rows"] == " [1, 2] "
 
     def test_the_body_of_a_tool_that_takes_one_is_not_read_as_json(self):

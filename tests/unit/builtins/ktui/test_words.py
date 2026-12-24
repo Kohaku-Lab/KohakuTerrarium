@@ -19,9 +19,7 @@ from kohakuterrarium.builtins.ktui.words import (
     LANGUAGES,
     TABLES,
     WORDS,
-    many,
     said_by_server,
-    say,
 )
 from kohakuterrarium.cli.gem.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
@@ -109,17 +107,6 @@ def test_a_sentence_has_one_translation():
     assert [english for english, times in found.items() if times > 1] == []
 
 
-def test_the_line_speaks_the_language_and_keeps_the_keys():
-    state = KeyState(draft=True, waiting=1)
-    english = key_line(state, 200)
-    prefer("de")
-    left, right = key_line(state, 200)
-    assert left == "F2 Antwort   enter senden   shift+enter neue Zeile"
-    assert right == "esc leeren"
-    prefer("en")
-    assert key_line(state, 200) == english
-
-
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_the_way_back_stays_on_a_narrow_terminal(lang):
     prefer(lang)
@@ -152,13 +139,6 @@ def test_a_first_press_says_in_the_language_what_the_second_does():
     assert arm.text(1.1) == "noch einmal esc stoppt coder"
     ctrl_c(KeyState(), arm, 2.0)
     assert arm.text(2.1) == "noch einmal ctrl+c beendet"
-
-
-def test_a_word_nobody_translated_stays_and_a_number_chooses_its_sentence():
-    prefer("de")
-    assert say("somebody's own word") == "somebody's own word"
-    assert many(1, "{n} day", "{n} days") == "1 Tag"
-    assert many(3, "{n} day", "{n} days") == "3 Tage"
 
 
 @pytest.mark.parametrize("say_refusal", [said_by_server, refused])

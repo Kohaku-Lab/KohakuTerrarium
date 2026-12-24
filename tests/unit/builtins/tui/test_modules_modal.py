@@ -1,137 +1,74 @@
-"""Unit tests for ordinary tools in the Textual modules modal."""
-
-from types import SimpleNamespace
+"""The options of tools in the modules window of the full-screen terminal."""
 
 import pytest
 from textual.app import App
 from textual.widgets import DataTable, Input, Select, Switch, TabbedContent
 
-from kohakuterrarium.core.agent.tools.options import ToolOptions
-from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.llm.profiles.api_keys import save_api_key
-from kohakuterrarium.builtins.tools.files.read import ReadTool
-from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
-from kohakuterrarium.builtins.tools.web.search import WebSearchTool
+from kohakuterrarium.builtins.tools import ReadTool, WebFetchTool, WebSearchTool
 from kohakuterrarium.builtins.tui.widgets.modules_modal import (
     ModuleEditModal,
     ModulesModal,
-    _apply_options,
-    _list_modules,
 )
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
-class _Tool:
-    is_provider_native = False
-    description = "search"
-
-    def runtime_option_schema(self):
-        return {"backend": {"type": "enum", "values": ["duckduckgo", "deepseek"]}}
-
-
-class _Registry:
-    def list_tools(self):
-        return ["web_search"]
-
-    def get_tool(self, name):
-        return _Tool()
+async def _edit(app, pilot, name):
+    """Open the options of the tool ``name`` from the list."""
+    app.screen.query_one(TabbedContent).active = "tab-tool"
+    table = app.screen.query_one("#table-tool", DataTable)
+    rows = [str(table.get_row_at(n)) for n in range(table.row_count)]
+    # a tool without options is not in the list
+    assert len(rows) == 2 and not any("'read'" in row for row in rows)
+    table.focus()
+    table.move_cursor(row=next(n for n, row in enumerate(rows) if name in row))
+    await pilot.press("enter")
+    await pilot.pause()
+    assert isinstance(app.screen, ModuleEditModal)
 
 
-class _Options:
-    def __init__(self):
-        self.values = {"backend": "duckduckgo"}
+@pytest.mark.parametrize(
+    "name, first, other, more",
+    [
+        (
+            "web_search",
+            "duckduckgo",
+            "deepseek_api",
+            {"need_content": (Switch, True), "localization": (Input, "203.0.113.1")},
+        ),
+        ("web_fetch", "auto", "deepseek", {}),
+    ],
+)
+async def test_options_are_saved_shown_again_and_left_by_cancel(
+    name, first, other, more
+):
+    save_api_key("deepseek", "test-only-key")
+    tools = [WebSearchTool(), WebFetchTool(), ReadTool()]
+    config = AgentConfig(name="tui-test", system_prompt="plain")
+    agent = await Agent.build(config, llm=ScriptedLLM(["ok"]), tools=tools)
+    tool = agent.registry.get_tool(name)
+    app = App()
+    async with app.run_test(size=(110, 48)) as pilot:
+        await app.push_screen(ModulesModal(agent))
+        await pilot.pause()
+        await _edit(app, pilot, name)
+        chosen = {"backend": (Select, other), **more}
+        for key, (kind, value) in chosen.items():
+            app.screen.query_one(f"#f-{key}", kind).value = value
+        await pilot.click("#btn-save")
+        await pilot.pause()
+        assert isinstance(app.screen, ModulesModal)
+        assert {key: getattr(tool, key) for key in chosen} == {
+            key: value for key, (_, value) in chosen.items()
+        }
+        assert agent.tool_options.get(name)["backend"] == other
 
-    def get(self, name):
-        return dict(self.values)
-
-    def set(self, name, values):
-        self.values.update(values)
-        return dict(self.values)
-
-
-class TestToolModulesModal:
-    @pytest.mark.parametrize(
-        "tool_class,backend",
-        [(WebSearchTool, "deepseek_api"), (WebFetchTool, "deepseek")],
-    )
-    async def test_real_tool_editor_saves_and_reopens(self, tool_class, backend):
-        save_api_key("deepseek", "test-only-key")
-        tool = tool_class()
-        registry = Registry()
-        registry.register_tool(tool)
-        agent = SimpleNamespace(
-            plugins=None,
-            native_tool_options=None,
-            registry=registry,
-            config=SimpleNamespace(name="tui-test"),
-            session=SimpleNamespace(extra={}),
-            session_store=None,
-        )
-        agent.tool_options = ToolOptions(agent)
-        app = App()
-        async with app.run_test(size=(110, 48)) as pilot:
-            await app.push_screen(ModulesModal(agent))
-            await pilot.pause()
-            app.screen.query_one(TabbedContent).active = "tab-tool"
-            table = app.screen.query_one("#table-tool", DataTable)
-            table.focus()
-            await pilot.press("enter")
-            await pilot.pause()
-            assert isinstance(app.screen, ModuleEditModal)
-            app.screen.query_one("#f-backend", Select).value = backend
-            if tool.tool_name == "web_search":
-                app.screen.query_one("#f-need_content", Switch).value = True
-                app.screen.query_one("#f-localization", Input).value = "203.0.113.1"
-            await pilot.click("#btn-save")
-            await pilot.pause()
-            assert isinstance(app.screen, ModulesModal)
-            assert tool.backend == backend
-            assert (
-                agent.session.extra["tool_options"][tool.tool_name]["backend"]
-                == backend
-            )
-            app.screen.query_one("#table-tool", DataTable).focus()
-            await pilot.press("enter")
-            await pilot.pause()
-            assert app.screen.query_one("#f-backend", Select).value == backend
-            if tool.tool_name == "web_search":
-                assert tool.need_content is True
-                assert tool.localization == "203.0.113.1"
-                assert app.screen.query_one("#f-need_content", Switch).value is True
-            app.screen.query_one("#f-backend", Select).value = (
-                "duckduckgo" if tool.tool_name == "web_search" else "auto"
-            )
-            await pilot.click("#btn-cancel")
-            await pilot.pause()
-            assert tool.backend == backend
-
-    def test_inventory_and_apply_use_tool_options(self):
-        helper = _Options()
-        agent = SimpleNamespace(
-            plugins=None,
-            registry=_Registry(),
-            native_tool_options=None,
-            tool_options=helper,
-        )
-
-        module = _list_modules(agent)[0]
-        applied = _apply_options(agent, module, {"backend": "deepseek"})
-
-        assert module["type"] == "tool"
-        assert applied["backend"] == "deepseek"
-        assert helper.values["backend"] == "deepseek"
-
-    def test_tools_without_runtime_options_are_not_listed(self):
-        registry = Registry()
-        registry.register_tool(WebSearchTool())
-        registry.register_tool(ReadTool())
-        agent = SimpleNamespace(
-            plugins=None,
-            native_tool_options=None,
-            registry=registry,
-            config=SimpleNamespace(name="tui-test"),
-            session=SimpleNamespace(extra={}),
-            session_store=None,
-        )
-        agent.tool_options = ToolOptions(agent)
-        names = [m["name"] for m in _list_modules(agent) if m["type"] == "tool"]
-        assert names == ["web_search"]
+        await _edit(app, pilot, name)
+        for key, (kind, value) in chosen.items():
+            assert app.screen.query_one(f"#f-{key}", kind).value == value
+        app.screen.query_one("#f-backend", Select).value = first
+        await pilot.click("#btn-cancel")
+        await pilot.pause()
+        assert tool.backend == other

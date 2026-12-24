@@ -1,7 +1,8 @@
-"""Regression tests for terminal closure handling in CLI input."""
+"""How a plain terminal is read: its end, its errors, a stop and answers to commands."""
 
 import asyncio
 import io
+import queue
 import threading
 
 import pytest
@@ -9,280 +10,192 @@ import pytest
 from kohakuterrarium.builtins.inputs import cli
 from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
 from kohakuterrarium.builtins.user_commands.exit import ExitCommand
-from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.modules.user_command.base import (
+    UserCommandContext,
+    UserCommandResult,
+)
 
 
-class _UnreadableStdin:
+class _Keyboard:
+    """A terminal whose lines the test types; ``None`` is its end, an error is raised."""
+
+    def __init__(self):
+        self.typed = queue.Queue()
+        self.reads = 0
+
     def isatty(self):
         return True
 
+    def type(self, line):
+        self.typed.put(line)
+
     def readline(self):
-        raise OSError("stdin unavailable")
+        self.reads += 1
+        line = self.typed.get(timeout=10)
+        if isinstance(line, Exception):
+            raise line
+        return "" if line is None else line + "\n"
 
 
-async def test_nonblocking_input_read_does_not_block_event_loop(monkeypatch):
-    release = threading.Event()
-    input_module = NonBlockingCLIInput()
-    input_module._running = True
-    monkeypatch.setattr(cli.sys, "platform", "linux")
-
-    def blocking_read():
-        release.wait(timeout=1.0)
-        return None
-
-    monkeypatch.setattr(input_module, "_try_read", blocking_read)
-
-    task = asyncio.create_task(input_module.get_input())
-    await asyncio.sleep(0.02)
-    assert not task.done()
-
-    release.set()
-    assert await task is None
+@pytest.fixture
+def keyboard(monkeypatch):
+    keyboard = _Keyboard()
+    monkeypatch.setattr(cli.sys, "stdin", keyboard)
+    yield keyboard
+    keyboard.type(None)
 
 
-async def test_missing_stdin_is_terminal_eof_without_logging(monkeypatch):
-    input_module = CLIInput()
-    output = io.StringIO()
+@pytest.fixture
+def errors(monkeypatch):
     errors = []
-    monkeypatch.setattr(cli.sys, "stdin", None)
-    monkeypatch.setattr(cli.sys, "stdout", output)
     monkeypatch.setattr(
-        cli.logger,
-        "error",
-        lambda *args, **kwargs: errors.append((args, kwargs)),
+        cli.logger, "error", lambda *_, **said: errors.append(said["error"])
     )
-
-    await input_module.start()
-    assert await input_module.get_input() is None
-    assert input_module.exit_requested is True
-
-    assert await input_module.get_input() is None
-    assert output.getvalue() == ""
-    assert errors == []
-
-
-async def test_stdin_eof_closes_without_logging(monkeypatch):
-    input_module = CLIInput()
-    output = io.StringIO()
-    errors = []
-    monkeypatch.setattr(cli.sys, "stdin", io.StringIO(""))
-    monkeypatch.setattr(cli.sys, "stdout", output)
-    monkeypatch.setattr(
-        cli.logger,
-        "error",
-        lambda *args, **kwargs: errors.append((args, kwargs)),
-    )
-
-    await input_module.start()
-    assert await input_module.get_input() is None
-    assert input_module.exit_requested is True
-
-    assert await input_module.get_input() is None
-    assert output.getvalue() == ""
-    assert errors == []
-
-
-async def test_unexpected_readline_error_is_logged_only_once(monkeypatch):
-    input_module = CLIInput()
-    output = io.StringIO()
-    errors = []
-    monkeypatch.setattr(cli.sys, "stdin", _UnreadableStdin())
-    monkeypatch.setattr(cli.sys, "stdout", output)
-    monkeypatch.setattr(
-        cli.logger,
-        "error",
-        lambda *args, **kwargs: errors.append((args, kwargs)),
-    )
-
-    await input_module.start()
-    assert await input_module.get_input() is None
-    assert input_module.exit_requested is True
-    assert await input_module.get_input() is None
-
-    assert output.getvalue() == "> "
-    assert len(errors) == 1
-    assert errors[0][1]["error"] == "stdin unavailable"
-
-
-async def test_unexpected_executor_read_error_is_logged_only_once(monkeypatch):
-    input_module = CLIInput()
-    errors = []
-
-    def fail_read():
-        raise RuntimeError("broken input")
-
-    # Its own: a read of the shared one may be left over from an earlier test.
-    monkeypatch.setattr(cli.sys, "stdin", io.StringIO())
-    monkeypatch.setattr(input_module, "_read_line", fail_read)
-    monkeypatch.setattr(
-        cli.logger,
-        "error",
-        lambda *args, **kwargs: errors.append((args, kwargs)),
-    )
-
-    await input_module.start()
-    assert await input_module.get_input() is None
-    assert input_module.exit_requested is True
-    assert await input_module.get_input() is None
-    assert len(errors) == 1
-    assert errors[0][1]["error"] == "broken input"
-
-
-async def test_non_blocking_missing_stdin_closes_without_repolling(monkeypatch):
-    input_module = NonBlockingCLIInput(timeout=1)
-    output = io.StringIO()
-    errors = []
-    monkeypatch.setattr(cli.sys, "stdin", None)
-    monkeypatch.setattr(cli.sys, "stdout", output)
-    monkeypatch.setattr(
-        cli.logger,
-        "error",
-        lambda *args, **kwargs: errors.append((args, kwargs)),
-    )
-
-    await input_module.start()
-    assert await input_module.get_input() is None
-    assert input_module.exit_requested is True
-    assert await input_module.get_input() is None
-    assert output.getvalue() == ""
-    assert errors == []
-
-
-async def test_non_blocking_readline_failure_is_logged_only_once(monkeypatch):
-    input_module = NonBlockingCLIInput(timeout=1)
-    output = io.StringIO()
-    errors = []
-    monkeypatch.setattr(cli.sys, "stdin", _UnreadableStdin())
-    monkeypatch.setattr(cli.sys, "stdout", output)
-    monkeypatch.setattr(cli.sys, "platform", "win32")
-    monkeypatch.setattr(
-        cli.logger,
-        "error",
-        lambda *args, **kwargs: errors.append((args, kwargs)),
-    )
-
-    await input_module.start()
-    assert await input_module.get_input() is None
-    assert input_module.exit_requested is True
-    assert await input_module.get_input() is None
-    assert output.getvalue() == "> "
-    assert len(errors) == 1
-    assert errors[0][1]["error"] == "stdin unavailable"
-
-
-async def test_non_blocking_timeouts_start_only_one_daemon_reader(monkeypatch):
-    input_module = NonBlockingCLIInput(timeout=0)
-    output = io.StringIO()
-    readers = []
-
-    class FakeThread:
-        def __init__(self, *, target, args, daemon, name):
-            self.target = target
-            self.args = args
-            self.daemon = daemon
-            self.name = name
-            readers.append(self)
-
-        def start(self):
-            pass
-
-    monkeypatch.setattr(cli.sys, "stdin", io.StringIO())
-    monkeypatch.setattr(cli.sys, "stdout", output)
-    monkeypatch.setattr(cli.sys, "platform", "win32")
-    monkeypatch.setattr(cli.threading, "Thread", FakeThread)
-
-    await input_module.start()
-    for _ in range(3):
-        assert await input_module.get_input() is None
-
-    assert len(readers) == 1
-    assert readers[0].daemon is True
-
-
-async def test_non_blocking_stop_does_not_start_or_restart_reader(monkeypatch):
-    input_module = NonBlockingCLIInput(timeout=0)
-    readers = []
-
-    class FakeThread:
-        def __init__(self, **kwargs):
-            readers.append(self)
-
-        def start(self):
-            pass
-
-    monkeypatch.setattr(cli.sys, "stdin", io.StringIO())
-    monkeypatch.setattr(cli.sys, "platform", "win32")
-    monkeypatch.setattr(cli.threading, "Thread", FakeThread)
-
-    await input_module.start()
-    assert await input_module.get_input() is None
-    assert len(readers) == 1
-
-    await input_module.stop()
-    assert await input_module.get_input() is None
-    assert len(readers) == 1
-
-    stopped_input = NonBlockingCLIInput(timeout=0)
-    await stopped_input.stop()
-    assert await stopped_input.get_input() is None
-    assert len(readers) == 1
-
-
-async def test_stop_ends_the_wait_and_a_restart_reads_the_line(monkeypatch):
-    typed = threading.Event()
-
-    class Keyboard:
-        def isatty(self):
-            return True
-
-        def readline(self):
-            typed.wait(timeout=10)
-            return "typed after the restart\n"
-
-    monkeypatch.setattr(cli.sys, "stdin", Keyboard())
-    monkeypatch.setattr(cli.sys, "stdout", io.StringIO())
-    input_module = CLIInput()
-    await input_module.start()
-    waiting = asyncio.create_task(input_module.get_input())
-    await asyncio.sleep(0.02)
-
-    await input_module.stop()
-    assert await asyncio.wait_for(waiting, 1) is None
-    assert input_module.exit_requested is False
-
-    await input_module.start()
-    typed.set()
-    event = await asyncio.wait_for(input_module.get_input(), 5)
-    assert event.content == "typed after the restart"
-
-
-def test_only_piped_lines_are_turns_of_their_own(monkeypatch):
-    piped = io.StringIO("one\ntwo\n")
-    monkeypatch.setattr(cli.sys, "stdin", piped)
-    assert CLIInput().serial_turns is True
-    monkeypatch.setattr(piped, "isatty", lambda: True)
-    assert CLIInput().serial_turns is False
-    monkeypatch.setattr(cli.sys, "stdin", None)
-    assert CLIInput().serial_turns is True
+    return errors
 
 
 @pytest.mark.parametrize("kind", [CLIInput, NonBlockingCLIInput])
-async def test_a_configured_exit_word_ends_the_input(monkeypatch, kind):
-    """Also where slash commands are installed, as every run does."""
-    monkeypatch.setattr(cli.sys, "stdin", io.StringIO("hello\nBYE\n"))
-    monkeypatch.setattr(cli.sys, "stdout", io.StringIO())
+@pytest.mark.parametrize("stdin", ["none", "ended", "broken"])
+async def test_a_terminal_that_ended_or_broke_is_read_once(
+    monkeypatch, keyboard, errors, kind, stdin
+):
     monkeypatch.setattr(cli.sys, "platform", "win32")
-    source = kind(exit_commands=["bye"])
-    context = UserCommandContext(input_module=source)
-    source.set_user_commands({"exit": ExitCommand()}, context)
-    await source.start()
-
-    async def next_event():
-        while not source.exit_requested:
-            if (event := await source.get_input()) is not None:
-                return event
-
+    if stdin == "none":
+        monkeypatch.setattr(cli.sys, "stdin", None)
+    keyboard.type(OSError("unplugged") if stdin == "broken" else None)
+    module = kind()
+    await module.start()
     async with asyncio.timeout(10):
-        assert (await next_event()).content == "hello"
-        assert await next_event() is None
-    await source.stop()
+        while not module.exit_requested:
+            assert await module.get_input() is None
+    assert await module.get_input() is None
+    assert keyboard.reads == (stdin != "none")
+    assert errors == (["unplugged"] if stdin == "broken" else [])
+
+
+async def test_polling_waits_with_one_reader_until_it_is_stopped(monkeypatch, keyboard):
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    module = NonBlockingCLIInput(timeout=0)
+    await module.start()
+    for _ in range(3):
+        assert await module.get_input() is None
+    assert keyboard.reads <= 1
+    keyboard.type("hello")
+    async with asyncio.timeout(10):
+        while (event := await module.get_input()) is None:
+            pass
+    assert (event.content, keyboard.reads) == ("hello", 1)
+
+    await module.stop()
+    assert await module.get_input() is None
+    assert keyboard.reads == 1
+
+
+async def test_a_read_that_blocks_leaves_the_loop_free(monkeypatch):
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    release = threading.Event()
+    module = NonBlockingCLIInput()
+    monkeypatch.setattr(module, "_try_read", lambda: None if release.wait(5) else "")
+    await module.start()
+    reading = asyncio.create_task(module.get_input())
+    await asyncio.sleep(0)
+    release.set()
+    assert await reading is None
+
+
+async def test_stop_ends_the_wait_and_a_restart_reads_the_line(keyboard):
+    module = CLIInput()
+    await module.start()
+    waiting = asyncio.create_task(module.get_input())
+    await asyncio.sleep(0)
+    await module.stop()
+    assert await asyncio.wait_for(waiting, 5) is None
+    assert module.exit_requested is False
+
+    await module.start()
+    keyboard.type("typed after the restart")
+    event = await asyncio.wait_for(module.get_input(), 5)
+    assert event.content == "typed after the restart"
+
+
+def test_only_piped_lines_are_turns_of_their_own(monkeypatch, keyboard):
+    assert CLIInput().serial_turns is False
+    for piped in (io.StringIO("one\ntwo\n"), None):
+        monkeypatch.setattr(cli.sys, "stdin", piped)
+        assert CLIInput().serial_turns is True
+
+
+async def _asking(kind="confirm"):
+    """A started input and the question of a command in it."""
+    module = CLIInput()
+    await module.start()
+    module.command_idle_waiter = lambda: asyncio.sleep(0)
+    data = {"type": kind, "options": [{"value": "a", "label": "A"}]}
+    asked = asyncio.create_task(
+        module.render_command_data(UserCommandResult(data=data), kind)
+    )
+    await asyncio.sleep(0)
+    return module, asked
+
+
+@pytest.mark.parametrize(
+    "kind, answer", [("confirm", "n"), ("select", ""), ("confirm", "/btw question")]
+)
+async def test_an_answer_to_a_command_comes_by_the_one_reader(keyboard, kind, answer):
+    module, asked = await _asking(kind)
+    reading = asyncio.create_task(module.get_input())
+    keyboard.type(answer)
+    assert (await asyncio.wait_for(asked, 5)).output == "Cancelled."
+    keyboard.type("ordinary")
+    assert (await asyncio.wait_for(reading, 5)).content == "ordinary"
+    assert keyboard.reads == 2
+
+
+async def test_the_end_of_the_terminal_answers_with_nothing(keyboard):
+    module, asked = await _asking()
+    keyboard.type(None)
+    assert await module.get_input() is None
+    assert (await asyncio.wait_for(asked, 5)).output == "Cancelled."
+    late = module.render_command_data(
+        UserCommandResult(data={"type": "confirm"}), "confirm"
+    )
+    assert (await asyncio.wait_for(late, 5)).output == "Cancelled."
+
+
+@pytest.mark.parametrize("stop", [True, False])
+async def test_a_question_left_by_a_stop_or_a_cancel_makes_room(keyboard, stop):
+    module, asked = await _asking()
+    if stop:
+        await module.stop()
+    else:
+        asked.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await asked
+
+    await module.start()
+    data = UserCommandResult(data={"type": "confirm"})
+    again = asyncio.create_task(module.render_command_data(data, "confirm"))
+    await asyncio.sleep(0)
+    reading = asyncio.create_task(module.get_input())
+    keyboard.type("n")
+    assert (await asyncio.wait_for(again, 5)).output == "Cancelled."
+    await module.stop()
+    assert await asyncio.wait_for(reading, 5) is None
+
+
+@pytest.mark.parametrize("kind", [CLIInput, NonBlockingCLIInput])
+async def test_a_configured_exit_word_ends_the_input(monkeypatch, keyboard, kind):
+    """Also where slash commands are installed, as every run does."""
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    module = kind(exit_commands=["bye"])
+    context = UserCommandContext(input_module=module)
+    module.set_user_commands({"exit": ExitCommand()}, context)
+    await module.start()
+    keyboard.type("hello")
+    keyboard.type("BYE")
+    heard = []
+    async with asyncio.timeout(10):
+        while not module.exit_requested:
+            heard.append(await module.get_input())
+    assert [event.content for event in heard if event] == ["hello"]
+    await module.stop()

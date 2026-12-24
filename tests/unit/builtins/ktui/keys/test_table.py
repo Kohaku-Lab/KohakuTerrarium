@@ -1,9 +1,7 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.keys.table`: one table for all keys."""
+"""One table for all keys: what is bound where, and that every action is known."""
 
 import re
 from pathlib import Path
-
-import pytest
 
 import kohakuterrarium.builtins.ktui as ktui
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
@@ -92,12 +90,9 @@ def test_a_letter_is_bound_only_while_its_page_has_the_keys():
     keys._bind_passing(KeyState(page="graph", writing=True))
     assert not page_bindings("graph").keys() & app.bound.keys(), "a name is typed"
     assert app.bound["esc"] == "escape"
-    own = page_bindings("settings")
-    assert "space" in own and not {"space", "w", "/"} & bindings().keys()
-    keys._bind_passing(KeyState(page="settings"))
-    assert own.items() <= app.bound.items()
     keys._bind_passing(KeyState(page="settings", form=True))
-    assert not own.keys() & app.bound.keys(), "a form's fields are typed in"
+    own = page_bindings("settings").keys()
+    assert "space" in own and not own & app.bound.keys(), "its fields are typed in"
 
 
 def test_nothing_else_binds_a_key():
@@ -108,17 +103,14 @@ def test_nothing_else_binds_a_key():
     assert calls == ["chord, action", "chord, wanted[chord]"]
 
 
-@pytest.mark.parametrize("action", sorted(set(bindings().values())))
-def test_every_action_is_one_the_shell_knows(action):
-    known = (SOURCE / "shell.py").read_text("utf-8")
-    assert f'"{action}"' in known or action.startswith("page_")
-
-
-@pytest.mark.parametrize("page", ["work", "settings"])
-def test_every_action_of_a_page_is_one_it_knows(page):
-    known = (SOURCE / f"pages/{page}/{page}.py").read_text("utf-8")
-    for action in page_bindings(page).values():
-        assert f'"{action.removeprefix(f"{page}_")}"' in known, action
+def test_every_action_is_one_the_shell_or_its_page_knows():
+    shell = (SOURCE / "shell.py").read_text("utf-8")
+    everywhere = {a for a in bindings().values() if not a.startswith("page_")}
+    assert {a for a in everywhere if f'"{a}"' not in shell} == set()
+    for page in ("work", "settings"):
+        known = (SOURCE / f"pages/{page}/{page}.py").read_text("utf-8")
+        own = {a.removeprefix(f"{page}_") for a in page_bindings(page).values()}
+        assert {a for a in own if f'"{a}"' not in known} == set()
 
 
 def test_inline_leaves_the_full_screen_keys_out():

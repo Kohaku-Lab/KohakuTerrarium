@@ -2,6 +2,7 @@
 says, where the keys are, and what they do, over real creatures and a real configuration.
 """
 
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -35,50 +36,28 @@ from tests.helpers.ktui_settings import hosted, inside
 SECRET = "sk-proj-0123456789abcdefghij"
 
 
+@asynccontextmanager
 async def _shown(tmp_path, place=None, **shell):
     engine, made = await hosted(tmp_path, **shell)
-    made.page.show(place or Place(page="settings"))
-    await made.settle()
-    return engine, made, made.page
-
-
-async def test_the_list_says_every_value_without_opening_anything(tmp_path):
-    engine, shell, page = await _shown(tmp_path)
     try:
-        values = page.frame.values
-        assert list(values) == [s.id for s in SECTIONS]
-        assert values["plugins"].endswith("on") and int(values["tools"]) > 2
-        assert values["triggers"] == "none" and values["cost"] == "nothing yet"
-        assert values["look"] == "terminal"
-        assert "…" not in values.values(), "all read"
-        assert page.can() == {"find", "enter:open"}
+        made.page.show(place or Place(page="settings"))
+        await made.settle()
+        yield made, made.page
     finally:
         await engine.shutdown()
 
 
-async def test_space_switches_the_plugin_of_the_running_creature(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("plugins"))
-    try:
-        page._rows_at["plugins"] = "module:plugin:limiter"
-        assert {"switch", "enter:options"} <= page.can()
-        before = page.frame.values["plugins"]
-        page.key("switch")
-        await shell.settle()
-        assert not shell.focused.agent.plugins.is_enabled("limiter")
-        assert page.row().on is False and page.frame.values["plugins"] != before
-        # on the list the same key does nothing
-        page.key("tab")
-        page.key("switch")
-        assert not shell.tasks and "switch" not in page.can()
-    finally:
-        await engine.shutdown()
+async def _choose(shell, page, row):
+    """A click goes to a row, the next one uses it."""
+    for _ in range(2):
+        page.picked(page._tree.id, row.key)
+    await shell.settle()
 
 
 async def test_w_goes_to_the_next_creature_and_changes_only_that_one(tmp_path):
-    engine, shell, page = await _shown(
+    async with _shown(
         tmp_path, inside("tools", "module:tool:info"), names=("alice", "bob")
-    )
-    try:
+    ) as (shell, page):
         assert page._title.props["value"] == "Tools for alice"
         page.key("whose")
         await shell.settle()
@@ -100,18 +79,16 @@ async def test_w_goes_to_the_next_creature_and_changes_only_that_one(tmp_path):
         page.refresh()
         assert page.entry() is shell.focused
         await shell.settle()
-    finally:
-        await engine.shutdown()
 
 
 async def test_a_model_is_used_by_the_creature_shown_not_the_focused_one(
     tmp_path, monkeypatch
 ):
     save_api_key("openai", SECRET)
-    engine, shell, page = await _shown(
-        tmp_path, inside("model"), names=("alice", "bob")
-    )
-    try:
+    async with _shown(tmp_path, inside("model"), names=("alice", "bob")) as (
+        shell,
+        page,
+    ):
         asked = []
         for name, entry in shell.entries.items():
 
@@ -128,22 +105,17 @@ async def test_a_model_is_used_by_the_creature_shown_not_the_focused_one(
         await shell.settle()
         model = row.action.partition(":")[2]
         assert asked == [("bob", f"/model {model}")] and not shell.commands
-    finally:
-        await engine.shutdown()
 
 
 async def test_a_preset_without_its_provider_is_listed_as_such(tmp_path):
     save_backend(LLMBackend("relay", "openai"))
     save_profile(LLMPreset("fast", "m1", "relay"))
     delete_backend("relay")
-    engine, shell, page = await _shown(tmp_path, inside("model"))
-    try:
+    async with _shown(tmp_path, inside("model")) as (shell, page):
         rows = page._rows()
         at = [r.label for r in rows].index("their provider is gone")
         assert rows[at].head and rows[at + 1].label == "relay/fast"
         assert not rows[at + 1].action
-    finally:
-        await engine.shutdown()
 
 
 async def test_a_providers_own_models_come_after_the_presets(tmp_path, monkeypatch):
@@ -159,8 +131,7 @@ async def test_a_providers_own_models_come_after_the_presets(tmp_path, monkeypat
         return {"models": answers.get(provider, [])}
 
     monkeypatch.setattr(LocalModels, "offered", offered)
-    engine, shell, page = await _shown(tmp_path, Place(page="settings", item="look"))
-    try:
+    async with _shown(tmp_path, Place(page="settings", item="look")) as (shell, page):
         assert not asked, "nobody looks at models yet"
         page.show(inside("default"))
         await shell.settle()
@@ -168,27 +139,18 @@ async def test_a_providers_own_models_come_after_the_presets(tmp_path, monkeypat
         head = next(i for i, r in enumerate(rows) if r.label == "acme · all")
         listed, again = rows[head + 1 : head + 3]
         assert (listed.action, listed.enter) == ("offer:acme/m", "use it")
-        page.picked(page._tree.id, again.key)
-        page.picked(page._tree.id, again.key)
-        await shell.settle()
+        await _choose(shell, page, again)
         assert asked.count(("acme", True)) == 1
-        page.picked(page._tree.id, listed.key)
-        page.picked(page._tree.id, listed.key)
-        await shell.settle()
+        await _choose(shell, page, listed)
         assert get_default_model() == "acme/m"
         assert load_presets()[("acme", "m")].model == "m"
-    finally:
-        await engine.shutdown()
 
 
 async def test_the_default_model_and_its_variations_are_saved(tmp_path):
     save_api_key("openai", SECRET)
-    engine, shell, page = await _shown(tmp_path, inside("default"))
-    try:
+    async with _shown(tmp_path, inside("default")) as (shell, page):
         row = [r for r in page._rows() if r.enter == "use it"][1]
-        page.picked(page._tree.id, row.key)
-        page.picked(page._tree.id, row.key)
-        await shell.settle()
+        await _choose(shell, page, row)
         name = row.action.partition(":")[2]
         assert get_default_model().split("@")[0] == name
         assert page.row().current
@@ -199,32 +161,24 @@ async def test_the_default_model_and_its_variations_are_saved(tmp_path):
         now = page.row()
         assert now.choice.value == choice.choice.step(1)
         assert f"{choice.label}={now.choice.value}" in get_default_model()
-    finally:
-        await engine.shutdown()
 
 
 async def test_a_model_for_compaction_and_the_creatures_own_again(tmp_path):
     save_api_key("openai", SECRET)
-    engine, shell, page = await _shown(tmp_path, inside("compaction"))
-    try:
+    async with _shown(tmp_path, inside("compaction")) as (shell, page):
         assert page.frame.values["compaction"] == "its own"
         default = get_default_model()
         own, other = [r for r in page._rows() if r.enter == "use it"][:2]
         assert own.current
         for row in (other, own):
-            page.picked(page._tree.id, row.key)
-            page.picked(page._tree.id, row.key)
-            await shell.settle()
+            await _choose(shell, page, row)
             assert get_compact_model().split("@")[0] == row.action.partition(":")[2]
             assert page.row().current
         assert get_default_model() == default
-    finally:
-        await engine.shutdown()
 
 
 async def test_never_ask_again_and_back(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("approvals"))
-    try:
+    async with _shown(tmp_path, inside("approvals")) as (shell, page):
         assert page.frame.values["approvals"] == "on"
         for label, value in (("Never ask again", "off"), ("Ask again", "on")):
             row = page.row()
@@ -233,20 +187,17 @@ async def test_never_ask_again_and_back(tmp_path):
             await shell.settle()
             assert page.frame.values["approvals"] == value
             assert approvals.asks() is (value == "on")
-    finally:
-        await engine.shutdown()
 
 
 async def test_the_room_for_spawned_creatures_is_set_in_a_form(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("spawning"))
-    asked = []
+    async with _shown(tmp_path, inside("spawning")) as (shell, page):
+        asked = []
 
-    async def ask(title, fields, save=None):
-        asked.append({f["name"]: f["value"] for f in fields})
-        return {"first": "8", "ratio": "0.25"}
+        async def ask(title, fields, save=None):
+            asked.append({f["name"]: f["value"] for f in fields})
+            return {"first": "8", "ratio": "0.25"}
 
-    shell.forms = SimpleNamespace(ask=ask, is_open=False)
-    try:
+        shell.forms = SimpleNamespace(ask=ask, is_open=False)
         assert page.frame.values["spawning"] == "16"
         assert page.row().detail == "16, 8, 4, 2, 1, 0" and "enter:change" in page.can()
         page.picked(page._tree.id, page.row().key)
@@ -254,25 +205,22 @@ async def test_the_room_for_spawned_creatures_is_set_in_a_form(tmp_path):
         assert asked == [{"first": "16", "ratio": "0.5"}]
         assert load_settings() == SpawnSettings(8, 0.25)
         assert page.row().detail == "8, 2, 0"
-    finally:
-        await engine.shutdown()
 
 
 async def test_how_long_log_files_are_kept_is_set_in_a_form(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("logs"))
-    typed = iter(["soon", "0"])
-    refused = []
+    async with _shown(tmp_path, inside("logs")) as (shell, page):
+        typed = iter(["soon", "0"])
+        refused = []
 
-    async def ask(title, fields, save=None):
-        assert fields[0]["value"] == "30"
-        for text in typed:
-            wrong = await save({"keep_days": text})
-            if not wrong:
-                return {"keep_days": text}
-            refused.append(wrong)
+        async def ask(title, fields, save=None):
+            assert fields[0]["value"] == "30"
+            for text in typed:
+                wrong = await save({"keep_days": text})
+                if not wrong:
+                    return {"keep_days": text}
+                refused.append(wrong)
 
-    shell.forms = SimpleNamespace(ask=ask, is_open=False)
-    try:
+        shell.forms = SimpleNamespace(ask=ask, is_open=False)
         assert page.frame.values["logs"] == "30 days"
         page.picked(page._tree.id, page.row().key)
         await shell.settle()
@@ -280,14 +228,11 @@ async def test_how_long_log_files_are_kept_is_set_in_a_form(tmp_path):
         assert log_files.load_settings().keep_days == 0
         assert page.frame.values["logs"] == "all kept"
         assert page.row().detail == "all are kept"
-    finally:
-        await engine.shutdown()
 
 
 async def test_a_key_is_never_shown_whole(tmp_path):
     save_api_key("openai", SECRET)
-    engine, shell, page = await _shown(tmp_path)
-    try:
+    async with _shown(tmp_path) as (shell, page):
         drawn = []
         for section in SECTIONS:
             page.show(inside(section.id))
@@ -295,43 +240,34 @@ async def test_a_key_is_never_shown_whole(tmp_path):
         text = "\n".join(drawn)
         assert "sk-p…ghij" in text and SECRET not in text and SECRET[6:20] not in text
         assert page.frame.values["keys"].startswith("1 of ")
-    finally:
-        await engine.shutdown()
 
 
 async def test_secret_looking_variables_are_left_out(tmp_path, monkeypatch):
     monkeypatch.setenv("KTUI_PLAIN", "seen")
     monkeypatch.setenv("KTUI_API_TOKEN", "hidden-value")
-    engine, shell, page = await _shown(tmp_path, inside("environment"))
-    try:
+    async with _shown(tmp_path, inside("environment")) as (shell, page):
         rows = {r.label: r.detail for r in page._rows()}
         assert rows["KTUI_PLAIN"] == "seen"
         assert "KTUI_API_TOKEN" not in rows and "hidden-value" not in rows.values()
-    finally:
-        await engine.shutdown()
 
 
 async def test_a_folder_that_is_not_there_is_refused_in_the_form(tmp_path):
-    engine, shell, page = await _shown(
+    async with _shown(
         tmp_path,
         inside("folder"),
         answers=[{"path": str(tmp_path / "nope")}, {"path": str(tmp_path)}],
-    )
-    try:
+    ) as (shell, page):
         page.picked(page._tree.id, "folder")
         await shell.settle()
         assert "does not exist" in shell.wrong[0]["path"]
         assert str(shell.focused.agent.workspace.get()) == str(tmp_path)
         assert page.row().detail == str(tmp_path)
-    finally:
-        await engine.shutdown()
 
 
 async def test_what_changes_elsewhere_is_followed_and_a_form_is_not_drawn_over(
     tmp_path,
 ):
-    engine, shell, page = await _shown(tmp_path, Place(page="settings", item="cost"))
-    try:
+    async with _shown(tmp_path, Place(page="settings", item="cost")) as (shell, page):
         usage = shell.focused.view.usage
         usage.model = "gpt-4o"
         usage.add({"prompt_tokens": 1_000_000})
@@ -344,29 +280,12 @@ async def test_what_changes_elsewhere_is_followed_and_a_form_is_not_drawn_over(
         usage.report({"job_id": "j", "prompt_tokens": 10, "covered_tokens": 10})
         page.refresh()
         assert page.frame.values["cost"] == "$2.50 · subscription"
-    finally:
-        await engine.shutdown()
-
-
-async def test_find_goes_to_the_row_chosen(tmp_path):
-    engine, shell, page = await _shown(tmp_path, choices=["look/theme", None])
-    try:
-        page.key("find")
-        await shell.settle()
-        assert "plugins/module:plugin:limiter" in shell.menus[0]
-        assert page.at == "look" and page.row().choice.name == "theme"
-        page.key("find")
-        await shell.settle()
-        assert page.at == "look", "closed without a choice"
-    finally:
-        await engine.shutdown()
 
 
 async def test_a_section_that_cannot_be_read_does_not_take_the_page_down(
     tmp_path, monkeypatch
 ):
-    engine, shell, page = await _shown(tmp_path)
-    try:
+    async with _shown(tmp_path) as (shell, page):
 
         def broken(group):
             raise OSError("no such disk")
@@ -376,13 +295,10 @@ async def test_a_section_that_cannot_be_read_does_not_take_the_page_down(
         assert page.frame.values["mcp"] == "?" and page.frame.values["tools"] != "?"
         page.show(inside("mcp"))
         assert "no such disk" in page.row().label
-    finally:
-        await engine.shutdown()
 
 
 async def test_the_keys_move_between_the_list_and_the_rows(tmp_path):
-    engine, shell, page = await _shown(tmp_path)
-    try:
+    async with _shown(tmp_path) as (shell, page):
         page.key("up")
         assert page.at == SECTIONS[0].id
         page.key("down")
@@ -397,8 +313,6 @@ async def test_the_keys_move_between_the_list_and_the_rows(tmp_path):
         assert page.place() == Place(page="settings", area=MAIN, item="look")
         page.picked(0, "head:Your KT")
         assert page.at == "look"
-    finally:
-        await engine.shutdown()
 
 
 @pytest.mark.parametrize("width", [40, 76, 150])

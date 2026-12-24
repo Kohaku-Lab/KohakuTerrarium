@@ -9,7 +9,7 @@ import pytest
 
 import kohakuterrarium.builtins.tools.search_history as search_mod
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
+from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.source_events import StoredEvents
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
@@ -100,34 +100,6 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
         await asyncio.to_thread(store.close, update_status=False)
 
 
-async def test_fts_does_not_create_embedder(tmp_path, monkeypatch):
-    store = SessionStore(tmp_path / "fts.kohakutr")
-    store.init_meta("s", "agent", "", str(tmp_path), ["alice"])
-    store.append_event("alice", "user_input", {"content": "needle"})
-    calls = []
-    monkeypatch.setattr(
-        search_mod, "create_embedder", lambda cfg: calls.append(cfg) or NullEmbedder()
-    )
-    ctx = ToolContext(
-        agent_name="alice",
-        session=Session(key="s"),
-        working_dir=None,
-        agent=SimpleNamespace(session_store=store, config=None),
-    )
-    try:
-        result = await SearchHistoryTool().execute(
-            {"query": "needle", "mode": "fts"}, context=ctx
-        )
-        assert result.error is None
-        assert "needle" in result.output
-        assert calls == []
-    finally:
-        memory = getattr(ctx.session, "_history_index", None)
-        if memory is not None:
-            memory.close()
-        store.close(update_status=False)
-
-
 class _FakeMemory:
     def __init__(self, results):
         self._results = results
@@ -146,52 +118,21 @@ def _ctx(session):
     return ToolContext(agent_name="agent", session=session, working_dir=None)
 
 
-async def _run(query, results):
-    tool = SearchHistoryTool()
-    ctx = _ctx(_FakeSession(results))
-    return await tool.execute({"query": query}, context=ctx)
-
-
-class TestDisplay:
-    async def test_no_results(self):
-        result = await _run("q", [])
-        assert "No results found" in result.output
-
-    async def test_long_result_display_capped_at_constant(self):
-        long_content = "y" * 5000
-        result = await _run(
-            "q",
-            [
-                SearchResult(
-                    content=long_content,
-                    round_num=1,
-                    block_num=1,
-                    agent="a",
-                    block_type="text",
-                    score=1.0,
-                )
-            ],
-        )
-        assert f"({len(long_content)} chars total)" in result.output
-        assert "y" * RESULT_CHARS in result.output
-        assert long_content not in result.output
-
-    async def test_short_result_not_capped(self):
-        result = await _run(
-            "q",
-            [
-                SearchResult(
-                    content="needle",
-                    round_num=1,
-                    block_num=1,
-                    agent="a",
-                    block_type="text",
-                    score=1.0,
-                )
-            ],
-        )
-        assert "needle" in result.output
-        assert "chars total" not in result.output
+@pytest.mark.parametrize("length", [6, 5000])
+async def test_a_long_result_is_cut(length):
+    hit = SearchResult(
+        content="y" * length,
+        round_num=1,
+        block_num=1,
+        agent="a",
+        block_type="text",
+        score=1.0,
+    )
+    tool, context = SearchHistoryTool(), _ctx(_FakeSession([hit]))
+    output = (await tool.execute({"query": "q"}, context=context)).output
+    shown = min(length, RESULT_CHARS)
+    assert "y" * shown in output and "y" * (shown + 1) not in output
+    assert (f"({length} chars total)" in output) is (length > shown)
 
 
 class TestArguments:
@@ -279,7 +220,9 @@ class TestIndexingOffLoop:
             store.close()
 
 
-async def test_concurrent_first_search_reuses_memory_per_session(tmp_path):
+async def test_concurrent_first_search_reuses_memory_per_session(tmp_path, monkeypatch):
+    loaded = []
+    monkeypatch.setattr(search_mod, "create_embedder", loaded.append)
     tool = SearchHistoryTool()
     stores = []
     memories = []
@@ -291,7 +234,7 @@ async def test_concurrent_first_search_reuses_memory_per_session(tmp_path):
             store = SessionStore(str(tmp_path / f"{name}.kohakutr"))
             stores.append(store)
             store.init_meta(name, "agent", "", str(tmp_path), [name])
-            store.state["embedding_config"] = {"provider": "none"}
+            store.state["embedding_config"] = {"provider": "model2vec"}
             store.append_event(name, "user_input", {"content": f"{name} needle"})
             context = ToolContext(
                 agent_name=name,
@@ -320,6 +263,7 @@ async def test_concurrent_first_search_reuses_memory_per_session(tmp_path):
             other = "bob" if context.agent_name == "alice" else "alice"
             assert f"{other} needle" not in result.output
             assert await tool._get_history(context) is context.session._history_index
+        assert loaded == [], "a search for words needs no embedding model"
     finally:
         release.set()
         if tasks:

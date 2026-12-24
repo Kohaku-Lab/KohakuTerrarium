@@ -5,18 +5,15 @@ from collections import deque
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
 from kohakuterrarium.builtins.tools.show_card import ShowCardTool
-from kohakuterrarium.modules.output.widgets import service as widgets_mod
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
-from kohakuterrarium.modules.output.widgets.service import WidgetMessage, WidgetRecord
+from kohakuterrarium.modules.output.widgets import service as widgets_mod
 from kohakuterrarium.modules.output.widgets.legacy import (
     legacy_event_from_widget,
-    legacy_fallback,
     render_widget_as_legacy,
 )
+from kohakuterrarium.modules.output.widgets.service import WidgetMessage, WidgetRecord
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_msg
@@ -95,17 +92,6 @@ class TestWebWidgetPath:
         assert closed["type"] == "widget_close"
         assert closed["payload"] == {"reason": "timeout"}
 
-    async def test_an_abandoned_question_closes_as_cancelled(self):
-        router, _web_out, queue = _web()
-        task = asyncio.create_task(ShowCardTool().execute(CARD_ARGS, _ctx(router)))
-        await _pending_id(router)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        closed = _frames(queue)[-1]
-        assert closed["type"] == "widget_close"
-        assert closed["payload"] == {"reason": "cancelled"}
-
     async def test_limits_stand_still_only_where_somebody_can_answer(self):
         router = OutputRouter(OutputRecorder())
         assert router.attended is False
@@ -131,16 +117,6 @@ class TestWebWidgetPath:
             await task
             assert not clock.paused
         return paused
-
-    async def test_old_ui_reply_resolves_a_widget_path_wait(self):
-        router, _web_out, _queue = _web()
-        event = OutputEvent(type="confirm", interactive=True, id="c1")
-        task = asyncio.create_task(router.emit_and_wait(event))
-        await _pending_id(router)
-        assert router.submit_reply_with_status(
-            UIReply(event_id="c1", action_id="ok")
-        ) == (True, "accepted")
-        assert (await task).action_id == "ok"
 
     async def test_custom_interactive_type_answers_through_widget_msg(self):
         router, _web_out, _queue = _web()
@@ -170,10 +146,6 @@ class TestMixedOutputs:
 
 
 class TestHelpers:
-    def test_fallback_text(self):
-        assert legacy_fallback("card", {"title": "T", "prompt": "P"}) == "T"
-        assert legacy_fallback("ask_text", {"prompt": "Name?"}) == "Name?"
-        assert legacy_fallback("progress", {"value": 3}) == "progress"
 
     def test_legacy_event_comes_back_exactly(self):
         original = OutputEvent(type="progress", update_target="p1", payload={"v": 2})

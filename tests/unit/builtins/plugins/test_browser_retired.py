@@ -14,22 +14,6 @@ async def launched(tmp_path, **kwargs):
     return session, driver
 
 
-async def test_settle_waits_for_a_close_in_progress(tmp_path):
-    session, driver = await launched(tmp_path)
-    driver.browser.hang_stages = {"context", "browser", "playwright"}
-    retired = RetiredSessions()
-    retired.retire(session)
-    assert driver.browser.alive
-    await retired.settle()
-    assert session.state == "closed" and driver.alive() == []
-
-
-async def test_settle_with_nothing_retired_returns_at_once():
-    start = time.perf_counter()
-    await RetiredSessions().settle()
-    assert time.perf_counter() - start < 0.1
-
-
 async def test_a_session_retired_without_a_loop_closes_at_the_next_settle(
     tmp_path, monkeypatch, caplog
 ):

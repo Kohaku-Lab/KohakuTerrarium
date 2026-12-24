@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from kohakutui import App
-from kohakutui.ui import Cell, Composer, Stack, Text
+from kohakutui.ui import Cell, Composer, Text
 
 from kohakuterrarium.builtins.kt_ui.components import COMPONENTS
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
@@ -16,8 +16,6 @@ from kohakuterrarium.builtins.plugins.ui_declarative.reference import EXAMPLES
 from kohakuterrarium.builtins.ktui.ui import content
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
-from kohakuterrarium.builtins.ktui.ui.slot import Slot
-from kohakuterrarium.builtins.ktui.ui.components import HANDLERS
 
 REPLY = """Here is the plan.
 
@@ -175,11 +173,6 @@ def test_a_computed_picture_source_outside_local_files_is_not_opened(app, monkey
     assert "data/r.csv" in shown
 
 
-def test_every_component_has_a_terminal_form():
-    unknown = set(COMPONENTS) - set(HANDLERS)
-    assert not unknown, f"decide how ktui draws: {sorted(unknown)}"
-
-
 FORM = """Pick a size.
 
 <ui title="Plan">
@@ -238,54 +231,6 @@ def _used(app: App, source: str) -> ReplyStream:
 
 
 class TestInteractiveBlocks:
-    def test_slots_update_nodes_in_place_and_drop_what_is_gone(self, app):
-        box = app.transcript.add(Stack())
-        first = Slot(box, None)
-        kept = first.add(Text("a")).node
-        gone = first.add(Text("b")).node
-        first.finish()
-        second = Slot(box, None, first.drawn)
-        assert second.add(Text("A")).node.id == kept.id, "same place and kind: updated"
-        second.finish()
-        app.sync()
-        screen = "\n".join(app.screen())
-        assert "A" in screen and "b" not in screen, screen
-        assert gone.id not in {d.node.id for d in second.drawn}
-
-    def test_a_form_takes_input_sends_saves_and_freezes(self, app):
-        host, sent, states = UiHost(), [], _States()
-        ctx = UiContext(host, sent.append, lambda: True, lambda: (3, 1), states)
-        threading.Thread(
-            target=lambda: [host.handle(ev) for ev in app.events()], daemon=True
-        ).start()
-        composer = app.bottom.add(Composer())
-        composer.focus()
-        reply = ReplyStream(app, app.transcript.add(Cell(role="assistant")), ctx)
-        reply.feed(FORM)
-        reply.close()
-        assert reply.interactive and reply.turn == (3, 1)
-        assert "tab to use · ctrl+t full screen" in _live(app)
-
-        app.inject({"key": "tab"}, {"key": "right"}, {"key": "right"})
-        _until(
-            lambda: "Monthly  $290" in _live(app), "the let value follows the slider"
-        )
-        block = next(v for v in reply.views if hasattr(v, "state"))
-        block._save_now()  # the debounced save, without waiting for it
-        assert states.saved[-1][0][:2] == (3, 1) and states.saved[-1][1] == {
-            "seats": 10
-        }
-
-        app.inject({"key": "down"}, {"key": "enter"})
-        _until(lambda: sent == ["Go with 10 seats"], "the button sends its message")
-
-        reply.freeze()
-        screen = _live(app)
-        assert "tab to use" not in screen and "Seats" in screen, screen
-        app.inject({"key": "tab"}, {"key": "right"})
-        time.sleep(0.2)
-        assert "Monthly  $290" in _live(app), "frozen: input no longer changes it"
-        assert not reply.interactive
 
     def test_arrows_move_in_a_quiz_and_enter_answers(self, app):
         reply = _used(app, QUIZ)

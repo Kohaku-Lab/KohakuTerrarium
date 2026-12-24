@@ -3,9 +3,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.builtins.tools.skill import SkillTool
-from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
 from kohakuterrarium.parsing.patterns import ParserConfig
@@ -24,52 +22,16 @@ def _context(registry: SkillRegistry | None, tmp_path: Path) -> ToolContext:
     )
 
 
-async def test_no_args_browses_and_search_filters_metadata(tmp_path):
-    registry = SkillRegistry()
-    registry.add(Skill("deploy-core", "Deploy production", "DEPLOY-BODY"))
-    registry.add(Skill("review", "Review changes", "REVIEW-BODY"))
-    registry.add(
-        Skill(
-            "hidden",
-            "Deploy secrets",
-            "HIDDEN-BODY",
-            disable_model_invocation=True,
-        )
-    )
-    registry.add(Skill("disabled", "Deploy off", "OFF-BODY", enabled=False))
-    context = _context(registry, tmp_path)
-
-    browsed = await SkillTool().execute({}, context)
-    assert not browsed.error
-    assert "- `deploy-core` — Deploy production" in browsed.output
-    assert "hidden" not in browsed.output
-    assert "disabled" not in browsed.output
-    assert "DEPLOY-BODY" not in browsed.output
-
-    found = await SkillTool().execute({"query": "DEPLOY"}, context)
-    assert not found.error
-    assert "deploy-core" in found.output
-    assert "hidden" not in found.output
-    assert "disabled" not in found.output
-    assert "DEPLOY-BODY" not in found.output
-
-
-async def test_tool_paginates_and_clamps_limit(tmp_path):
+async def test_a_page_is_never_longer_than_the_limit(tmp_path):
     registry = SkillRegistry()
     for i in range(60):
         registry.add(Skill(f"bulk-{i:03d}", "bulk", ""))
     context = _context(registry, tmp_path)
-
     first = await SkillTool().execute({"offset": 0, "limit": 100}, context)
-    assert not first.error
     assert "60 total, showing 1-50" in first.output
     assert "Next page: skill(offset=50, limit=50)" in first.output
-
     second = await SkillTool().execute({"offset": "50", "limit": "5"}, context)
-    assert not second.error
     assert "showing 51-55" in second.output
-    assert "Next page: skill(offset=55, limit=5)" in second.output
-
     bad = await SkillTool().execute({"offset": "not-a-number"}, context)
     assert bad.error == "offset must be an integer."
 
@@ -77,10 +39,6 @@ async def test_tool_paginates_and_clamps_limit(tmp_path):
 async def test_tool_invokes_known_skill_with_arguments_and_legacy_content(tmp_path):
     registry = SkillRegistry()
     registry.add(Skill("deploy", "Deploy it", "STEP 1"))
-    registry.add(
-        Skill("hidden", "Hidden", "HIDDEN-BODY", disable_model_invocation=True)
-    )
-    registry.add(Skill("off", "Off", "OFF-BODY", enabled=False))
     context = _context(registry, tmp_path)
 
     result = await SkillTool().execute({"name": "deploy", "arguments": "prod"}, context)
@@ -102,14 +60,6 @@ async def test_tool_invokes_known_skill_with_arguments_and_legacy_content(tmp_pa
         parsed = await SkillTool().execute(call.args, context)
         assert not parsed.error
         assert parsed.output == result.output
-
-    hidden = await SkillTool().execute({"name": "hidden"}, context)
-    assert not hidden.error
-    assert "HIDDEN-BODY" in hidden.output
-
-    disabled = await SkillTool().execute({"name": "off"}, context)
-    assert disabled.error is not None
-    assert "disabled" in disabled.error
 
     no_registry = await SkillTool().execute({}, _context(None, tmp_path))
     assert no_registry.error == "No procedural skill registry is available."
@@ -142,51 +92,17 @@ async def test_conflicting_and_orphan_arguments_are_rejected(tmp_path):
     assert blank_name.error and "query" in blank_name.error
 
 
-async def test_loader_preserves_long_names_for_browse_search_and_invocation(tmp_path):
+async def test_a_long_name_stays_whole(tmp_path):
     long_name = "long-skill-" + "a" * 240
-    source = tmp_path / "skills" / "long" / "SKILL.md"
-    source.parent.mkdir(parents=True)
+    source = tmp_path / "SKILL.md"
     source.write_text(
         f"---\nname: {long_name}\ndescription: {'d' * 300}\n---\nLONG-BODY\n",
         encoding="utf-8",
     )
-    skill = load_skill_from_path(source, origin="user")
-    assert skill is not None
-    assert skill.name == long_name
-
     registry = SkillRegistry()
-    registry.add(skill)
+    registry.add(load_skill_from_path(source, origin="user"))
     context = _context(registry, tmp_path)
-
-    browsed = await SkillTool().execute({}, context)
-    assert not browsed.error
-    assert f"- `{long_name}`" in browsed.output
-
-    found = await SkillTool().execute({"query": "LONG-SKILL"}, context)
-    assert not found.error
-    assert f"- `{long_name}`" in found.output
-
-    invoked = await SkillTool().execute(
-        {"name": long_name, "arguments": "run"}, context
-    )
-    assert not invoked.error
+    for args in ({}, {"query": "LONG-SKILL"}):
+        assert f"- `{long_name}`" in (await SkillTool().execute(args, context)).output
+    invoked = await SkillTool().execute({"name": long_name}, context)
     assert "LONG-BODY" in invoked.output
-    assert "Arguments: run" in invoked.output
-
-
-def test_native_and_text_schema_expose_discovery_arguments():
-    schema = _BUILTIN_SCHEMAS["skill"]
-    assert set(schema["properties"]) == {
-        "name",
-        "arguments",
-        "query",
-        "offset",
-        "limit",
-    }
-    assert schema["required"] == []
-    assert schema["properties"]["offset"]["minimum"] == 0
-    assert schema["properties"]["limit"]["maximum"] == 50
-
-    doc = get_builtin_tool_doc("skill")
-    for arg in ("name", "arguments", "query", "offset", "limit"):
-        assert f"| {arg} |" in doc

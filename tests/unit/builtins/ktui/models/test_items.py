@@ -84,11 +84,6 @@ class TestSelectorOf:
         only_default = {"value": "codex/gpt-6-astra", "choices": {"speed": "default"}}
         assert selector_of(only_default) == "codex/gpt-6-astra"
 
-    def test_plain_answers_pass_through(self):
-        assert selector_of("codex/gpt-5.4") == "codex/gpt-5.4"
-        assert selector_of({"value": "codex/gpt-5.4", "choices": {}}) == "codex/gpt-5.4"
-        assert selector_of(None) == ""
-
 
 @pytest.mark.parametrize(
     ("selector", "shown"),

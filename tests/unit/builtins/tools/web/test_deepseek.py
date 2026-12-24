@@ -52,6 +52,20 @@ def http_boundary(monkeypatch):
     return install
 
 
+@pytest.fixture
+def pauses(monkeypatch):
+    """How long the client waited between its tries, without the waiting."""
+    waited, sleep = [], asyncio.sleep
+
+    async def record(seconds):
+        waited.append(seconds)
+        await sleep(0)
+
+    monkeypatch.setattr(deepseek_web, "_pace_delay", lambda _endpoint: 0)
+    monkeypatch.setattr(asyncio, "sleep", record)
+    return waited
+
+
 async def test_search_payload_and_output(http_boundary):
     calls = []
 
@@ -179,7 +193,7 @@ async def test_terminal_errors_do_not_retry_or_echo_body(http_boundary, status, 
 
 
 @pytest.mark.parametrize("status", [408, 429, 500, 504, "transport"])
-async def test_transient_failure_has_bounded_retries(http_boundary, status):
+async def test_transient_failure_has_bounded_retries(http_boundary, pauses, status):
     calls = []
 
     def handle(request):
@@ -191,20 +205,20 @@ async def test_transient_failure_has_bounded_retries(http_boundary, status):
     http_boundary(handle)
     with pytest.raises(DeepSeekWebTransientError) as caught:
         await DeepSeekWebClient().search("query")
-    assert len(calls) == 3
+    assert len(calls) == 3 and pauses == [0.5, 1.0]
     assert "test-secret" not in str(caught.value)
 
 
-async def test_retry_recovers_and_empty_results_are_success(http_boundary):
+async def test_retry_recovers_and_empty_results_are_success(http_boundary, pauses):
     replies = [
-        httpx.Response(429, headers={"Retry-After": "0"}),
+        httpx.Response(429, headers={"Retry-After": "7"}),
         httpx.Response(200, json={"results": []}),
     ]
     http_boundary(lambda request: replies.pop(0))
     data = await DeepSeekWebClient().search("query")
     assert render_search(data, "query", 10, False).sources == []
     assert "No results found" in render_search(data, "query", 10, False).output
-    assert replies == []
+    assert replies == [] and pauses == [7.0]
 
 
 @pytest.mark.parametrize(
