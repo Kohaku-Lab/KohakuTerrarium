@@ -19,6 +19,7 @@ export default {
     "side.screen.seatClosed":
       "The second Windows seat is not open. Open it in the settings; Windows asks for your password.",
     "side.screen.card": "{program} runs on {card}, not on the stronger {better}.",
+    "side.screen.slow": "The live picture moves less smoothly here. The creature works as usual.",
     "side.screen.then": "This is what was on the screen then. It is not running now.",
     "side.screen.start": "Start it now",
     "side.screen.starting": "The desktop starts…",
@@ -66,6 +67,7 @@ export default {
     "side.screen.off": "桌面沒有在執行，生物要用時會自己啟動。",
     "side.screen.seatClosed": "第二個 Windows 座位沒有開。請到設定開啟，Windows 會問你的密碼。",
     "side.screen.card": "{program} 跑在 {card} 上，不是比較強的 {better}。",
+    "side.screen.slow": "這裡的即時畫面沒那麼流暢，不影響生物工作。",
     "side.screen.then": "這是當時的畫面，現在沒有在執行。",
     "side.screen.start": "現在啟動",
     "side.screen.starting": "桌面啟動中…",
@@ -113,6 +115,7 @@ export default {
     "side.screen.off": "桌面没有在运行，生物要用时会自己启动。",
     "side.screen.seatClosed": "第二个 Windows 座位没有打开。请到设置里打开，Windows 会问你的密码。",
     "side.screen.card": "{program} 跑在 {card} 上，不是更强的 {better}。",
+    "side.screen.slow": "这里的实时画面没那么流畅，不影响生物工作。",
     "side.screen.then": "这是当时的画面，现在没有在运行。",
     "side.screen.start": "现在启动",
     "side.screen.starting": "桌面启动中…",
@@ -162,6 +165,8 @@ export default {
     "side.screen.seatClosed":
       "Windows の 2 つ目の席は開いていません。設定で開いてください。Windows がパスワードを尋ねます。",
     "side.screen.card": "{program} は、より強力な {better} ではなく {card} で動いています。",
+    "side.screen.slow":
+      "ここでは画面の動きが少しなめらかさに欠けます。クリーチャーの作業には影響しません。",
     "side.screen.then": "そのときの画面です。今は動いていません。",
     "side.screen.start": "今すぐ起動",
     "side.screen.starting": "デスクトップを起動中…",
@@ -215,6 +220,8 @@ export default {
     "side.screen.seatClosed":
       "두 번째 Windows 자리가 열려 있지 않습니다. 설정에서 여세요. Windows가 암호를 묻습니다.",
     "side.screen.card": "{program}이(가) 더 강한 {better}가 아니라 {card}에서 돌고 있습니다.",
+    "side.screen.slow":
+      "여기서는 실시간 화면이 덜 매끄럽습니다. 크리처의 작업에는 영향이 없습니다.",
     "side.screen.then": "그때의 화면입니다. 지금은 실행 중이 아닙니다.",
     "side.screen.start": "지금 시작",
     "side.screen.starting": "데스크톱을 시작하는 중…",
@@ -267,6 +274,8 @@ export default {
     "side.screen.seatClosed":
       "Der zweite Windows-Platz ist nicht offen. Öffne ihn in den Einstellungen; Windows fragt nach deinem Passwort.",
     "side.screen.card": "{program} läuft auf {card}, nicht auf der stärkeren {better}.",
+    "side.screen.slow":
+      "Das Live-Bild läuft hier weniger flüssig. Die Kreatur arbeitet wie gewohnt.",
     "side.screen.then": "So sah der Bildschirm damals aus. Jetzt läuft er nicht.",
     "side.screen.start": "Jetzt starten",
     "side.screen.starting": "Der Desktop startet…",

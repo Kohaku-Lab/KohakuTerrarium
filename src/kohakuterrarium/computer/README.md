@@ -127,13 +127,16 @@ picture is put together from the windows of the desk alone.
 - **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
   them lie behind the user's.
 - **The live view** (`hand/view.py`) has each window drawn by Windows (`PrintWindow`) and
-  compared: 30 times a second while something moves, four times a second when not, never
-  when nobody watches. Windows may draw black or an old picture of a program that the
-  graphics card draws, so the driver, which takes a tenth of a second, is asked for its
-  own: before a window is first shown, after a step, and every five seconds. A window
-  where the two differ is shown as the driver sees it. `view` is answered beside a step.
-  It is used when `WindowsScreen.follows` is set; it is not by default, and the live
-  picture is then the driver's own, asked for again and again, and stands during a step.
+  compared: 30 times a second while it moves and the one on top after a step, four times a
+  second when not, never when nobody watches. Windows may draw black or an old picture of
+  a program that the graphics card draws, so the driver, which takes a tenth of a second,
+  is asked for its own: before a window is first shown, after a step, and every five
+  seconds, every two for the one on top. A window where the two differ is shown as the
+  driver sees it, about nine times a second while it moves, and for five seconds up to a
+  minute after that: each picture of the driver makes Windows draw a covered window once,
+  so agreeing with it proves little. `view` is answered beside a step.
+  On a computer where Windows cannot draw them at all, every picture is the driver's, and
+  the panel says that it moves less smoothly.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
   program of the desk took it without an input of the user. Windows lets a process do
   that once; from then on the window itself is minimised, which passes the front on to

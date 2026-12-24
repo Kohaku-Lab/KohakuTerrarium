@@ -24,6 +24,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.screen.backlog import Backlog
 from kohakuterrarium.screen.control import USER
 from kohakuterrarium.screen.errors import InputLeftOutError, InputUnsureError
 from kohakuterrarium.screen.source import (
@@ -76,11 +77,12 @@ class Panel:
         self._on_the_way = 0
         self._room = asyncio.Event()
         self._room.set()
+        self._backlog = Backlog()
 
     async def run(self) -> None:
         """Serve the panel until its connection ends, or another screen took this one's place."""
         self._source.control.come()
-        parts = (self._report(), self._show(), self._listen())
+        parts = (self._report(), self._show(), self._listen(), self._work())
         jobs = {asyncio.create_task(part) for part in parts}
         try:
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
@@ -177,8 +179,23 @@ class Panel:
         self._fit = fit
 
     async def _listen(self) -> None:
+        """Take in what the panel sends. What is about the pictures counts at once, as an
+        input may take the screen a while."""
         while True:
             message = await self._receive()
+            match message.get("type"):
+                case "view":
+                    self._card = message.get("card") is True
+                    self._set_view(message.get("fit"))
+                case "shown":
+                    self._on_the_way = max(0, self._on_the_way - 1)
+                    self._room.set()
+                case _:
+                    self._backlog.add(message)
+
+    async def _work(self) -> None:
+        while True:
+            message = await self._backlog.next()
             try:
                 await self._take_message(message)
             except KTError as exc:
@@ -187,12 +204,6 @@ class Panel:
     async def _take_message(self, message: dict[str, Any]) -> None:
         control = self._source.control
         match message.get("type"):
-            case "view":
-                self._card = message.get("card") is True
-                self._set_view(message.get("fit"))
-            case "shown":
-                self._on_the_way = max(0, self._on_the_way - 1)
-                self._room.set()
             case "start":
                 await self._connected()
             case "take":
@@ -271,6 +282,7 @@ class Panel:
             **self._source.steps.state(),
             # the screen may be turned while the creature does not look
             "size": list((self._viewer or self._source).size or ()),
+            "slow": self._viewer is not None and self._viewer.slow,
             **self._source.control.state(),
         }
         if self._card and self._glance is not None:

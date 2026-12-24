@@ -56,6 +56,7 @@ class FakeDesktop:
     user_in: str = ""
     # set while the connection is made again; steps wait for its end
     away: asyncio.Event = field(default_factory=asyncio.Event)
+    slow: bool = False
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -73,6 +74,10 @@ class FakeScreen:
     @property
     def away(self) -> bool:
         return self.desktop.away.is_set()
+
+    @property
+    def slow(self) -> bool:
+        return self.desktop.slow
 
     def __init__(self, desktop: FakeDesktop) -> None:
         self.desktop = desktop
