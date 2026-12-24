@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from kohakuterrarium.cli.commands import build_parser
-from kohakuterrarium.cli.entry import command, window
+from kohakuterrarium.cli.entry import command, extras
 
 
 def _uv(prefix, own):
@@ -20,13 +20,13 @@ def _pipx(prefix):
 
 
 def _one_line(prefix):
-    python = window.terminal_dir() / "python" / "python"
-    window.sys.executable = str(python)
-    window.is_launcher_install = lambda: True
+    python = extras.terminal_dir() / "python" / "python"
+    extras.sys.executable = str(python)
+    extras.is_launcher_install = lambda: True
 
 
 def _desktop_app(prefix):
-    window.is_launcher_install = lambda: True
+    extras.is_launcher_install = lambda: True
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ def test_without_pywebview_it_says_how_to_get_the_window(
     monkeypatch.setitem(sys.modules, "pip", sys)
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
     monkeypatch.setattr(sys, "executable", sys.executable)
-    monkeypatch.setattr(window, "is_launcher_install", lambda: False)
+    monkeypatch.setattr(extras, "is_launcher_install", lambda: False)
     monkeypatch.setattr(command, "native_window_available", lambda: True)
     monkeypatch.setattr(
         command, "launch_desktop_app", lambda **_kw: pytest.fail("a process started")

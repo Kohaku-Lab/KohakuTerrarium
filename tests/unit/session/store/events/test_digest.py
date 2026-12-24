@@ -486,6 +486,22 @@ def test_short_namespaces_are_not_persisted_and_readonly_never_writes(tmp_path):
         reader.close(update_status=False)
 
 
+def test_readers_of_a_file_see_what_was_written_between_them(monkeypatch, tmp_path):
+    """They share a digest, which must not outlive the file it was made from."""
+    monkeypatch.setattr(digest_store, "PERSIST_MIN_EVENTS", 1)
+    path = tmp_path / "s.kohakutr"
+    for turn in (1, 2):
+        writer = SessionStore(path)
+        _turn(writer, turn, 1, [(1, 1)][: turn - 1])
+        writer.close()
+        for _ in range(2):
+            reader = SessionStore.open_readonly(path)
+            assert reader.digest_branch_maxima("a") == dict.fromkeys(
+                range(1, turn + 1), 1
+            )
+            reader.close()
+
+
 def test_fork_does_not_carry_the_parents_digest(monkeypatch, tmp_path):
     monkeypatch.setattr(digest_store, "PERSIST_MIN_EVENTS", 10)
     store = SessionStore(tmp_path / "parent.kohakutr")

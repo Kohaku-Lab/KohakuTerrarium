@@ -9,6 +9,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "아직 실행 중인 작업을 끝내는 중…",
         "Was noch läuft, wird beendet…",
     ),
+    "ktui, the terminal interface of KT, is not installed here. Add it: {command}": (
+        "這裡還沒有安裝 KT 的終端機介面 ktui。加上它：{command}",
+        "这里还没有安装 KT 的终端界面 ktui。加上它：{command}",
+        "KT のターミナル画面 ktui がまだ入っていません。追加するには: {command}",
+        "KT의 터미널 화면 ktui가 아직 설치되어 있지 않습니다. 추가하려면: {command}",
+        "ktui, die Terminal-Oberfläche von KT, ist hier nicht installiert. So kommt sie dazu: {command}",
+    ),
     "Interrupted": ("已中斷", "已中断", "中断しました", "중단됨", "Unterbrochen"),
     "Warning: {text}": (
         "注意：{text}",

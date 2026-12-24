@@ -901,6 +901,10 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 `--timeout` as `stop` does and every flag of `start`; one that you give replaces the one
 from before. `--no-resume` counts for this restart only.
 
+This also takes a server of KT 2.x over to the installed version. 2.x recorded only the
+address, the port, `--dev` and the log level: give `--mode`, `--lab-bind` and
+`--lab-token` once more.
+
 ```
 kt serve restart [--timeout 30] [flags of start]
 ```

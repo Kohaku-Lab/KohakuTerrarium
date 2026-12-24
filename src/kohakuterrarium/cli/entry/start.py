@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from kohakuterrarium.cli.entry.extras import tell_of_ktui
 from kohakuterrarium.cli.entry.ui import main as open_ui
 from kohakuterrarium.cli.setup.prompts import in_terminal
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -24,6 +25,7 @@ def main(print_help: Callable[[], None]) -> int:
         return open_ui([])
     if SetupFlow().needed():
         return guided_setup()
+    tell_of_ktui()
     return resolve_then_run(None, io_mode="cli")
 
 

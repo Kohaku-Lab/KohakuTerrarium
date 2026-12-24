@@ -212,6 +212,33 @@ def _given_options(args: argparse.Namespace) -> dict:
     }
 
 
+def _recorded_options(state: dict) -> dict:
+    """The options that a restart of the server of ``state`` asks for again.
+
+    KT 2 kept only where its server listened, not what was asked for.
+    """
+    if "given" in state:
+        return state["given"] or {}
+    names = ("host", "port", "dev", "log_level")
+    return {name: state[name] for name in names if name in state}
+
+
+def _print_other_version(state: dict) -> None:
+    """Say so when the running server is of another version than this command."""
+    running, installed = state.get("version"), get_package_version()
+    if running and running != installed:
+        print(
+            "  "
+            + say(
+                "It still runs as KT {running}; installed is {installed}. "
+                "To change over: {command}",
+                running=running,
+                installed=installed,
+                command=with_home("kt serve restart"),
+            )
+        )
+
+
 @contextmanager
 def _recorded_here(args: argparse.Namespace) -> Iterator[str | None]:
     """Record this process as the server. Yields the file, or None when another server is
@@ -514,6 +541,7 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
             ("process", runtime["pid"]),
             ("log", state.get("log_path", log_path())),
         )
+        _print_other_version(state)
         return 0
 
     if runtime["found"] is Match.UNKNOWN:
@@ -676,6 +704,7 @@ def serve_status_cli() -> int:
         ("source code", state.get("git_commit")),
         ("log", state.get("log_path", log_path())),
     )
+    _print_other_version(state)
     _print_notes(state)
     _print_at_login()
     return 0
@@ -721,7 +750,7 @@ def serve_restart_cli(args: argparse.Namespace) -> int:
         there = coerce_fs_path(home).absolute() / "run" / "web.json"
         if _runtime_of(_load_state(there))["alive"]:
             look_in_home(args)
-    kept = {**KEPT_OPTIONS, **(_load_state().get("given") or {})}
+    kept = {**KEPT_OPTIONS, **_recorded_options(_load_state())}
     stop_code = serve_stop_cli(argparse.Namespace(timeout=args.timeout))
     if stop_code not in (0,):
         return stop_code

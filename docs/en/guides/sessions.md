@@ -148,7 +148,9 @@ together. KohakuTerrarium removes no damaged session by itself.
 
 Opening a session of an older format to continue it writes a new file beside it,
 `<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
-two together need more disk space. KohakuTerrarium 2.x goes on in the old file,
+two together need more disk space. A very long session takes some seconds for this,
+once. Looking at an older session in **History** changes nothing in its file; searching
+inside it adds a search index there, which 2.x does not read. KohakuTerrarium 2.x goes on in the old file,
 which holds the session as it was before; what is written there becomes a session
 of its own once a newer version opens or lists it. 2.2 refuses a session that also
 has a `.kohakutr.v3` file; move that file away first. Sessions made with the new

@@ -55,7 +55,7 @@ def history_index_payload(path: Path) -> dict[str, Any]:
         raise SessionNotFoundError(f"Session not found: {path}")
     store: SessionStore | None = None
     try:
-        store = SessionStore(path)
+        store = SessionStore.open_to_read(path)
         return history_index_from_store(store, normalize_session_stem(path))
     except SessionError:
         raise
@@ -105,7 +105,7 @@ def history_payload(
         raise SessionNotFoundError(f"Session not found: {path}")
     store: SessionStore | None = None
     try:
-        store = SessionStore(path)
+        store = SessionStore.open_to_read(path)
         return history_from_store(
             store, normalize_session_stem(path), target, live_job_ids
         )

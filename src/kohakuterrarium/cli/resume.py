@@ -59,6 +59,7 @@ resolve_drive_kwargs = deferred(
 )
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
+tell_of_ktui = deferred("kohakuterrarium.cli.entry.extras:tell_of_ktui")
 put_back = deferred("kohakuterrarium.studio.node.attach.input_ops:put_back")
 read_waiting_inputs = deferred(
     "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
@@ -160,7 +161,10 @@ def resume_cli(
         print(say("Error: {error}", error=reason(exc)))
         return 1
     if io_mode is None and not _reads_lines(None):
-        io_mode = "tui" if ktui_unavailable() else "ktui"
+        io_mode = "ktui"
+        if ktui_unavailable():
+            tell_of_ktui()
+            io_mode = "tui"
     mark_startup("session_found", surface=io_mode or "lines")
     resolved_pwd = _resolve_missing_pwd(path, pwd_override)
     if resolved_pwd is False:

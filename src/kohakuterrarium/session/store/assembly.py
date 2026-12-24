@@ -16,6 +16,10 @@ from kohakuterrarium.session.store.joined.store import JoinedNamesMixin
 from kohakuterrarium.session.store.lifecycle.affinity import StoreAffinityMixin
 from kohakuterrarium.session.store.lifecycle.handle import StoreHandleMixin
 from kohakuterrarium.session.store.lifecycle.resources import StoreResourceMixin
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    detect_format_version,
+)
 from kohakuterrarium.session.store.meta import StoreMetaMixin
 from kohakuterrarium.session.store.records.channels import ChannelRecordsMixin
 from kohakuterrarium.session.store.records.conversation import (
@@ -113,3 +117,12 @@ class SessionStore(
         Listing and viewer consumers use this mode to preserve recency.
         """
         return cls(path, read_only=True)
+
+    @classmethod
+    def open_to_read(cls, path: "str | Path") -> "SessionStore":
+        """Open an existing session for a view of it.
+
+        A file of an older format stays as it is, for the KT that wrote it. One of the
+        present format keeps what the view had to work out.
+        """
+        return cls(path, read_only=detect_format_version(path) < FORMAT_VERSION)

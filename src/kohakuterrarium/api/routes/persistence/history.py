@@ -80,7 +80,7 @@ def _saved_history_page(
         raise SessionNotFoundError(f"Session not found: {path}")
     store: SessionStore | None = None
     try:
-        store = SessionStore(path)
+        store = SessionStore.open_to_read(path)
         return history_page_from_store(
             store,
             session_id=store.session_id,
@@ -108,7 +108,7 @@ def _saved_history_detail(path: Path, target: str, **kwargs) -> dict:
     """Read one full record from a saved session with deterministic closure."""
     if not path.exists():
         raise SessionNotFoundError(str(path))
-    store = SessionStore(path)
+    store = SessionStore.open_to_read(path)
     try:
         return history_detail(store, target, session_id=store.session_id, **kwargs)
     finally:

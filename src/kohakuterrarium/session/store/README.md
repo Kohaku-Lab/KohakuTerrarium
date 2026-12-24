@@ -38,6 +38,7 @@ store/
 │   ├── seq_index.py     rebuildable sequence-ordered key lists (range and reverse reads)
 │   ├── digest.py        EventDigest             payload-free lineage, job, summary and pearl index
 │   ├── digest_store.py  EventDigestMixin        digest load, persistence, sequence reads
+│   ├── digest_shared.py                         digests of read-only files, shared by their readers
 │   ├── paths.py         sharing of equal branch paths across one read
 │   ├── former_names.py  current_type            event types under their present names
 │   ├── path_codec.py    BranchPathCodec         branch paths stored once as lineage nodes
@@ -108,7 +109,9 @@ yet; a second writable store on the same file knows none of that, and the saved
 conversation can be lost between the two. Whoever continues a session opens it with
 `writer_lock=True`, which refuses a second writer in any process. Everything else
 that writes to a file it does not run goes through `session/occupancy/`, and what
-only reads uses `SessionStore.open_readonly`.
+only reads uses `SessionStore.open_readonly`. A view of a saved session uses
+`SessionStore.open_to_read`: read-only for a file of an older format, and writable for one of
+the present format, which keeps the digest.
 
 ## Damaged files
 

@@ -48,12 +48,17 @@ def test_a_script_or_a_pipe_gets_the_help(opened, monkeypatch, capsys, piped):
     assert "usage: kt" in capsys.readouterr().out
 
 
-def test_without_kohakutui_the_questions_and_the_plain_chat_open(opened, monkeypatch):
+def test_without_kohakutui_the_questions_and_the_plain_chat_open(
+    opened, monkeypatch, capsys
+):
     monkeypatch.setattr(start, "ktui_unavailable", lambda: "not installed")
     cli.main()
     state.update(dismissed=True)
+    capsys.readouterr()
     cli.main()
     assert opened == ["setup", "cli"]
+    # What adds ktui is said, for an update from KT 2 does not bring it.
+    assert "kohakutui" in capsys.readouterr().out
 
 
 @pytest.fixture

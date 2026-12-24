@@ -32,6 +32,7 @@ from kohakuterrarium.session.repair.damage import (
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
     _max_mtime_with_wal,
@@ -106,7 +107,7 @@ def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dic
 
 
 def _replayed_conversations(path: Path, meta: dict) -> dict[str, list | None]:
-    """The conversations a listing shows of a session that ran on another machine.
+    """The conversations a listing shows of a session, made from its events.
 
     Empty when the file cannot be read as a store.
     """
@@ -172,7 +173,7 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             if not meta and is_damaged(path):
                 return damaged()
             conversation = cache(partial(reader.get, "conversation"))
-            if workers_of(meta):
+            if workers_of(meta) or is_fork_of_2_x(meta.get):
                 replayed = _replayed_conversations(path, meta)
                 conversation = replayed.get if replayed else conversation
             preview = first_said(meta, conversation, partial(_events_of, reader))
