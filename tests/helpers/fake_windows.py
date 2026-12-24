@@ -149,6 +149,9 @@ class FakeApi:
     def is_minimised(self, window):
         return self.there[window].minimised
 
+    def is_shown(self, window):
+        return window in self.order
+
     def show_behind(self, window, above=0):
         self.there[window].minimised = False
         self.order.remove(window)

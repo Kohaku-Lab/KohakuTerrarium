@@ -13,8 +13,8 @@ LOOK_CLOSELY_S = 0.002
 WORKS_S = 2.0
 # A closing menu has the front for so long at most; then its window gives it back.
 MENU_S = 0.05
-# After so long the front is given back another way.
-RETRY_S = 0.05
+# When the front is given back, counted from the moment it was taken.
+TRY_AFTER_S = (0.0, 0.05, 0.6, 1.2, 2.5)
 # A window that comes to the front this soon after an input was wanted by the user.
 WANTED_S = 0.5
 
@@ -32,9 +32,9 @@ class FrontGuard:
         self._clicked = -WANTED_S
         # windows that were minimised to give up the front
         self._stepped_back: set[int] = set()
-        # the window that has the front and is not to, since when, and the last try
+        # the window that has the front and is not to, since when, and how many tries
         self._giving, self._first = 0, 0.0
-        self._tried: float | None = None
+        self._tries = 0
 
     def look(self) -> bool:
         """Look once; whether the front was given back."""
@@ -45,6 +45,9 @@ class FrontGuard:
             self._open_again(front)
         if not front or front == self._users:
             self._giving = 0
+            return False
+        if not self._api.is_shown(front):
+            # a new window that is not there yet cannot be minimised either
             return False
         if self._desk.is_closing_menu(front):
             if self._clock() - self._since(front) < MENU_S:
@@ -71,21 +74,31 @@ class FrontGuard:
     def _since(self, front: int) -> float:
         """Since when this window has the front that is not to have it."""
         if self._giving != front:
-            self._giving, self._first, self._tried = front, self._clock(), None
+            self._giving, self._first, self._tries = front, self._clock(), 0
         return self._first
 
     def _give_back(self, front: int, put_away: bool) -> None:
         """Windows lets a process set the front once; after that, or when that did
-        nothing, a window that is minimised passes the front on."""
-        self._since(front)
-        first = self._tried is None
-        if not first and self._clock() - self._tried < RETRY_S:
+        nothing, a window that is minimised passes the front on.
+
+        Some programs keep it while they start: it is tried again a few times, further
+        and further apart, and the window is left behind the others then.
+        """
+        since = self._since(front)
+        if self._tries == len(TRY_AFTER_S):
+            if self._api.is_minimised(front) and not put_away:
+                self._desk.show_again(front)
             return
-        self._tried = self._clock()
+        if self._clock() - since < TRY_AFTER_S[self._tries]:
+            return
+        self._tries += 1
         self._desk.went_back(front)
-        gone = first and self._api.bring_front(self._users)
+        gone = self._tries == 1 and self._api.bring_front(self._users)
         if gone and not put_away:
             return
+        if self._api.is_minimised(front):
+            # it can keep the front all the same; shown again, it can pass it on
+            self._desk.show_again(front)
         if not put_away:
             self._stepped_back.add(front)
         self._api.minimise(front)

@@ -18,6 +18,8 @@ from kohakuterrarium.computer.windows.hand.leaving import (
 OUTPUT_BYTES = 20_000
 ASK_EVERY_S = 0.1
 LOOK_EVERY_S = 0.4
+# An idle PowerShell takes the processor for less than this in ``WAITS_S``.
+IDLE_S = 0.1
 # A script that did nothing for so long, with a window open, waits for that program.
 WAITS_S = 8.0
 _UTF8 = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
@@ -61,7 +63,10 @@ def run_script(
             if time.monotonic() - looked < LOOK_EVERY_S:
                 continue
             looked = time.monotonic()
-            if (now := _worked(api, child.pid)) != worked:
+            now = _worked(api, child.pid)
+            if now.keys() != worked.keys() or sum(now.values()) >= IDLE_S + sum(
+                worked.values()
+            ):
                 worked, still_since = now, looked
             elif looked - still_since >= WAITS_S and _opened(api, known):
                 waits = True

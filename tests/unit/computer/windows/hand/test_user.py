@@ -77,6 +77,20 @@ def test_a_program_that_is_hidden_while_it_opens_is_shown_again(api):
     assert api.front_window == 1 and not api.is_minimised(2)
 
 
+def test_a_program_that_takes_the_front_before_it_is_shown(api):
+    """Explorer does; Windows minimises only what is there."""
+    guard = guard_of(api)
+    api.may_set_front = 0
+    api.open(2, "work - Explorer", (100, 50, 400, 300))
+    api.order.remove(2)
+    api.front_window = 2
+    assert not guard.look() and not api.is_minimised(2)
+    api.order.insert(0, 2)
+    guard.look()
+    guard.look()
+    assert api.front_window == 1 and not api.is_minimised(2)
+
+
 def test_a_window_of_the_user_is_never_minimised(api):
     api.open(5, "Krita", (0, 0, 900, 700), USERS)
     guard = guard_of(api, 5)
@@ -239,3 +253,21 @@ def test_a_front_that_only_seemed_to_go_back_is_given_back_again(api):
         guard.look()
         now[0] += 0.03
     assert api.front_window == 1 and not api.is_minimised(2)
+
+
+def test_a_program_that_keeps_the_front_does_not_flicker(api):
+    now = [0.0]
+    guard = FrontGuard(api, desk_of(api), lambda: now[0])
+    api.may_set_front = 0
+    api.open(2, "work - Explorer", (100, 50, 400, 300))
+    api.front_window, minimised = 2, []
+
+    def minimise(window):
+        api.there[window].minimised = True
+        minimised.append(now[0])
+
+    api.minimise = minimise
+    while now[0] < 20:
+        guard.look()
+        now[0] += 0.02
+    assert len(minimised) <= 5 and not api.is_minimised(2)

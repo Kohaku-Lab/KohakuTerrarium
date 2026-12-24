@@ -7,7 +7,7 @@ from kohakuterrarium.computer.windows.hand.programs import MAY_ASK, Programs
 
 SHOW_NOT_ACTIVE = 4
 MINIMISE = 6
-BOTTOM = 1
+BOTTOM, TOP = 1, 0
 _KEEP_SIZE, _KEEP_PLACE, _KEEP_ACTIVE = 0x1, 0x2, 0x10
 _OWNER = 4
 _FRAME = 9
@@ -244,8 +244,15 @@ class WindowsApi(Programs):
         return bool(self._user.IsIconic(window))
 
     def minimise(self, window: int) -> None:
-        """Minimise a window; the one behind it gets the front."""
+        """Minimise a window; if it has the front, the highest one of the others gets it."""
+        if self.front() == window:
+            # Windows gives the front to the next one below, and to none from the bottom
+            self._place(window, (0, 0, 0, 0), _KEEP_SIZE | _KEEP_PLACE, TOP)
         self._user.ShowWindowAsync(window, MINIMISE)
+
+    def is_shown(self, window: int) -> bool:
+        """Whether its program has shown it yet."""
+        return bool(self._user.IsWindowVisible(window))
 
     def show_behind(self, window: int, above: int = 0) -> None:
         """Show a window under ``above``, or under all others, without giving it the
