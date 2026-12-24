@@ -179,7 +179,7 @@ def _told(exc: Exception) -> str:
     told = told_of(refusal, exc)
     if refusal is None:
         return f"Codex search failed: {told}"
-    if refusal.kind in ("sign_in", "no_sign_in"):
+    if refusal.kind in ("sign_in", "expired", "no_sign_in"):
         return f"{told}\nThe user signs in with: {to_run('kt login codex')}"
     return told
 

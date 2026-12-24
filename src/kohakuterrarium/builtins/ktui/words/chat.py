@@ -299,6 +299,27 @@ WORDS = {
         "ab hier fortgesetzt",
     ),
     # a turn and its calls
+    "took {time}": (
+        "用時 {time}",
+        "用时 {time}",
+        "所要時間 {time}",
+        "{time} 걸림",
+        "hat {time} gedauert",
+    ),
+    "{file}, {n} more file": (
+        "{file}，還有 {n} 個檔案",
+        "{file}，还有 {n} 个文件",
+        "{file}、ほか {n} ファイル",
+        "{file} 외 파일 {n}개",
+        "{file}, {n} weitere Datei",
+    ),
+    "{file}, {n} more files": (
+        "{file}，還有 {n} 個檔案",
+        "{file}，还有 {n} 个文件",
+        "{file}、ほか {n} ファイル",
+        "{file} 외 파일 {n}개",
+        "{file}, {n} weitere Dateien",
+    ),
     "no result": ("沒有結果", "没有结果", "結果なし", "결과 없음", "kein Ergebnis"),
     "no result recorded": (
         "沒有記錄到結果",

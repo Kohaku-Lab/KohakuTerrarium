@@ -237,7 +237,8 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
     lab = ("--mode", "lab-host", "--lab-bind", f"127.0.0.1:{free_port()}")
     with kt.serve(*lab, "--lab-token", "for-this-test") as server:
         start("terrariums", "team")
-        # The team has one name, its own, in the Lab, the list beside it and its tab.
+        # Before anything is said the team has its own name, in the Lab, the list beside
+        # it and its tab.
         look = browser.new_page(
             viewport={"width": 1440, "height": 900}, locale="en-US", color_scheme="dark"
         )
@@ -352,8 +353,9 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         node("Mika").wait_for(timeout=SHOWN)
         now = {member("Mika"), member("Otto"), member("Ren"), answer("Otto", "Ren")}
         shows(now, "opened")
+        # What was said first is its name now, here as in the lists.
         picked = page.locator("#graph-scope option:nth-child(2)")
-        assert picked.inner_text().startswith("writers ")
+        wait_until_sync(lambda: picked.inner_text().startswith("Draw us a map "))
         places = {name: node(name).bounding_box() for name in ("Mika", "Otto", "Ren")}
 
         # Onto a card, which has one port that fits.
@@ -516,7 +518,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         node("Otto").locator("[data-test=graph-opened-close]").click()
         shows(now, "loaded again")
         label = scope.evaluate("box => box.selectedOptions[0].text")
-        assert label.startswith("writers "), label
+        assert label.startswith("Draw us a map "), label
         scope.select_option(index=0)
         shows(now, "all sessions again")
 
@@ -529,7 +531,7 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         phone.goto(server.url)
         its_row = phone.locator("[data-test=lab-headline]")
         its_row.wait_for(timeout=SHOWN)
-        assert its_row.inner_text() == "writers"
+        assert its_row.inner_text() == "Draw us a map"
         phone.close()
         small = browser.new_context(
             viewport={"width": 390, "height": 844},

@@ -26,7 +26,7 @@
         <tr v-for="row in rows" :key="row.drive_id" class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40 cursor-pointer" :data-test="`status-drive-${row.drive_id}`" @click="ctx.openSide('drive', { driveId: row.drive_id })">
           <td class="px-4 py-1.5 font-medium text-warm-800 dark:text-warm-100 truncate w-full max-w-0 min-w-32">{{ row.title || row.drive_id }}</td>
           <td class="px-2 py-1.5">
-            <span class="inline-flex items-center gap-1 whitespace-nowrap" :class="TONE_TEXT[statusDisplay(row.status).tone]"><span :class="statusDisplay(row.status).icon" />{{ driveStatus(row.status) }}</span>
+            <span class="flex items-center gap-1 whitespace-nowrap" :class="TONE_TEXT[statusDisplay(row.status).tone]"><span :class="statusDisplay(row.status).icon" />{{ driveStatus(row.status) }}</span>
             <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
           <td class="kt-text-caption px-2 py-1.5 text-warm-500">{{ row.kind || "—" }}</td>

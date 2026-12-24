@@ -18,6 +18,8 @@ ENDS = 24
 STARTS = {"tool_start": "tool", "subagent_start": "subagent"}
 ENDED = {"tool_end": "tool", "subagent_end": "subagent"}
 NOTICES = {"notice", "error", "image", "media", "compact_end", "line", "open_question"}
+# drawn as it happens and from the history with times that differ a little
+TIMED = {"turn_took"}
 
 
 @dataclass
@@ -109,7 +111,7 @@ class Drawn:
         for call in calls:
             other = _other(*call)
             came[other] += 1
-            again = call[0] in NOTICES and came[other] > self._others[other]
+            again = call[0] in NOTICES | TIMED and came[other] > self._others[other]
             if again or other not in self._others:
                 left.append(call)
         return left
@@ -150,6 +152,8 @@ def _other(method: str, args: tuple) -> tuple | None:
         return STARTS[method], "start", args[0]
     if method in ENDED:
         return ENDED[method], "end", args[0]
+    if method in TIMED:
+        return (method,)
     return (method, str(args[0])) if method in NOTICES else None
 
 

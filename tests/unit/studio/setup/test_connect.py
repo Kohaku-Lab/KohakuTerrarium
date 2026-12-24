@@ -3,6 +3,8 @@
 import asyncio
 import json
 import threading
+import time
+from datetime import datetime
 
 import pytest
 
@@ -123,6 +125,20 @@ async def test_a_refused_request_is_named_and_sent_only_once(
     if expected == "model_unavailable":
         choose = next(a for a in problem["actions"] if a["id"] == "choose_model")
         assert choose["models"] == ["gpt-5.6-sol", "gpt-other"]
+
+
+async def test_a_used_up_limit_does_not_keep_a_person_from_starting(openai):
+    until = time.time() + 7200
+    error = {"message": "x", "code": "usage_limit_reached", "resets_at": until}
+    openai.chat_error = (429, {"error": error})
+    events = await _run("key", key=KEY)
+    assert events[-1]["type"] == "done", events[-1]
+    assert stored_key("openai") == KEY
+    notes = " ".join(e["text"]["text"] for e in events if e["type"] == "note")
+    assert "used up" in notes
+    assert f"{datetime.fromtimestamp(until):%H:%M}" in notes
+    said = [e["text"]["text"] for e in events if e["type"] == "check"]
+    assert not any("answered" in text for text in said)
 
 
 async def test_the_anthropic_client_does_not_repeat_the_request_either(

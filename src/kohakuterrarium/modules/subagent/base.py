@@ -40,7 +40,6 @@ from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
-from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import (
@@ -67,10 +66,12 @@ from kohakuterrarium.prompt.aggregator import (
     works_in_folder,
 )
 from kohakuterrarium.prompt.framework_hints import working_folder_line
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import within
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 

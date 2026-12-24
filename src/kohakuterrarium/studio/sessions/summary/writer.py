@@ -9,7 +9,6 @@ through ``store.run`` so they land on the store's affinity thread.
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.studio.identity.session_summary import (
     COMPACTION,
@@ -32,8 +31,10 @@ from kohakuterrarium.studio.sessions.summary.sources import (
     heuristic_text,
     llm_text,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
+refusal_of = deferred("kohakuterrarium.llm.recovery.refusal:refusal_of")
 logger = get_logger(__name__)
 
 TURN = "turn"

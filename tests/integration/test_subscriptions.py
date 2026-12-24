@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.llm.codex import rate_limits
 from kohakuterrarium.llm.grok.auth import XAI_HOST
 from kohakuterrarium.llm.profiles import login_consent
@@ -33,6 +34,7 @@ CREATURE = """\
 name: painter
 system_prompt: "You draw what is asked."
 retry_policy: {base_delay: 0, jitter: 0}
+outage: {first_wait: 0.05}
 input: {type: none}
 output: {type: stdout}
 """
@@ -139,6 +141,16 @@ def _turn(ws, message: str) -> str:
                 return text
 
 
+def _refusal(ws, message: str) -> dict:
+    """What the page is told of a turn that the service refuses."""
+    ws.send_json({"type": "input", "content": message})
+    while True:
+        frame = ws.receive_json()
+        if refusal := frame.get("refusal"):
+            return refusal
+        assert frame.get("type") != "processing_end", "the turn was not refused"
+
+
 def _saved_login() -> dict:
     return json.loads((config_dir() / "codex-auth.json").read_text(encoding="utf-8"))
 
@@ -151,7 +163,10 @@ def _renews_to(chatgpt: FakeChatGPT, access: str) -> None:
 
 
 def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
-    client: TestClient, chatgpt: FakeChatGPT, tmp_path: Path
+    client: TestClient,
+    chatgpt: FakeChatGPT,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     assert client.get(f"{SETTINGS}/codex-status").json() == {"authenticated": False}
     usage = client.get(f"{SETTINGS}/codex-usage").json()
@@ -299,6 +314,33 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         assert "2. [example.com](https://example.com/gills)" in result
         assert "3. [" not in result
 
+        # The login has to be renewed while its server is down: the turn waits.
+        _renews_to(chatgpt, "after the wait")
+        chatgpt.issuer.down = 6
+        chatgpt.turns = [says("Here again.")]
+        assert _turn(ws, "still there?") == "Here again."
+        assert chatgpt.issuer.down == 0
+
+        # It is refused for good: the page leads to the sign-in, not to a wait.
+        chatgpt.good = set()
+        chatgpt.issuer.token = (400, {"error": "invalid_grant"})
+        # The page hears that the turn can go on long before its next look.
+        monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 3600.0)
+        session = where.split("/")[1]
+        with client.websocket_connect("/ws/changes") as news:
+            news.send_json({"watch": [f"session:{session}"]})
+            assert news.receive_json()["type"] == "watching"
+            asked = len(chatgpt.issuer.requests)
+            refusal = _refusal(ws, "and now?")
+            assert (refusal["kind"], refusal["service"]) == ("expired", "ChatGPT")
+            assert "note" not in refusal and "said" not in refusal
+            assert len(chatgpt.issuer.requests) == asked + 1
+            cut_off = False
+            while not cut_off:
+                assert news.receive_json()["type"] == "changed"
+                open_now = client.get(f"/api/sessions/active/{session}").json()
+                cut_off = open_now["creatures"][0]["turn"].get("cut_off")
+
     # The usage page is down: what the last answers said is shown in its place.
     chatgpt.usage = None
     usage = client.get(f"{SETTINGS}/codex-usage").json()
@@ -307,8 +349,6 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert [s["primary"]["used_percent"] for s in usage["snapshots"]] == [61.5, 7.0]
 
     # Nothing renews the login any more: the chat says what to do.
-    chatgpt.good = set()
-    chatgpt.issuer.token = (400, {"error": "invalid_grant"})
     login = config_dir() / "codex-auth.json"
     login.write_text(json.dumps({**_saved_login(), "expires_at": 1}), encoding="utf-8")
     assert client.get(f"{SETTINGS}/codex-status").json()["expired"] is True
