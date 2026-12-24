@@ -269,7 +269,7 @@ async ({ skip, inside, near, far, off, seen }) => {
       const by = d.weight - (box.hard.l + box.hard.r) / 2
       if (Math.abs(by) >= 1) found.push({ rule: "weight", by: +by.toFixed(1), region: say(button), a: [hard(box)], b: [flat(d)], count: [1, 1] })
     }
-    /* A round corner close inside another one has its radius less the gap; from half the radius on, the eye takes them apart. */
+    /* A round corner close inside another one has its radius less the gap; from more than half the radius on, the eye takes them apart. */
     for (const el of [root, ...root.querySelectorAll("*")]) {
       if (!boxes.has(el) && !el.matches("button,a,[role=button],[role=menuitem],[role=option],[role=tab]")) continue
       const r = el.getBoundingClientRect()
@@ -280,7 +280,7 @@ async ({ skip, inside, near, far, off, seen }) => {
       const gaps = [[r.left - out.hard.l, r.top - out.t], [out.hard.r - r.right, r.top - out.t], [r.left - out.hard.l, out.b - r.bottom], [out.hard.r - r.right, out.b - r.bottom]]
       const wrong = gaps.map(([x, y], i) => {
         const gap = (x + y) / 2
-        if (!own[i] || Math.min(x, y) < 0.5 || gap >= out.round[i] / 2 || Math.abs(x - y) > 3) return 0
+        if (!own[i] || Math.min(x, y) < 0.5 || gap > out.round[i] / 2 || Math.abs(x - y) > 3) return 0
         return own[i] - Math.max(out.round[i] - gap, 0)
       }).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)
       if (Math.abs(wrong) > 1.5) found.push({ rule: "nested", by: +wrong.toFixed(1), region: say(out.el), a: [hard(out)], b: [{ l: r.left, t: r.top, r: r.right, b: r.bottom, name: `${say(el)} radius ${Math.max(...own)} in ${Math.max(...out.round)}` }], count: [1, 1] })
