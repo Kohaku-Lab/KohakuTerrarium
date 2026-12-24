@@ -7,14 +7,21 @@ import pytest
 from PIL import Image
 
 from kohakuterrarium.computer.windows.hand import hand as module
-from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.hand import (
     Hand,
     HandError,
     UserWorksError,
 )
 from kohakuterrarium.computer.windows.hand.user import UserWatch
-from tests.helpers.fake_windows import LOST, REFUSED, USERS, FakeApi, FakeDriver
+from tests.helpers.fake_windows import (
+    LOST,
+    REFUSED,
+    USERS,
+    FakeApi,
+    FakeDriver,
+    desk_of,
+)
 
 
 @pytest.fixture
@@ -41,7 +48,9 @@ def hand(api, driver):
         return {"exit": 0, "text": "", "cut": False}
 
     user = UserWatch(api)
-    hand = Hand(WindowsDesk(api), user, driver, script, threading.Event())
+    arrivals = Arrivals(api)
+    desk = desk_of(api, arrivals)
+    hand = Hand(desk, user, driver, script, threading.Event(), arrivals)
     hand.user = user
     hand.ran = ran
     return hand
@@ -77,9 +86,9 @@ async def test_words_are_read_in_the_creatures_windows_where_they_stand(api, dri
         )
         return [{"x": left + x, "y": top + y, "size": (right - x, bottom - y)}]
 
-    hand = Hand(
-        *(WindowsDesk(api), UserWatch(api), driver, None, threading.Event()), read
-    )
+    arrivals = Arrivals(api)
+    desk, user = desk_of(api, arrivals), UserWatch(api)
+    hand = Hand(desk, user, driver, None, threading.Event(), arrivals, read)
     whole = await hand.answer({"op": "words", "region": None})
     assert whole["words"] == [{"x": 50, "y": 30, "size": (400, 300)}]
     part = await hand.answer({"op": "words", "region": [40, 20, 30, 40]})
