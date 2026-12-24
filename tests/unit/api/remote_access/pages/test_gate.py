@@ -280,37 +280,26 @@ def _works(client, headers) -> bool:
         return socket.receive_json()["type"] == "watching"
 
 
-def test_programs_without_an_origin_keep_working(make):
+def test_the_own_programs_pages_and_network_keep_working(make):
     with make() as client:
-        assert _works(client, {"User-Agent": "python-httpx"})
-
-
-def test_the_vs_code_extension_keeps_working(make):
-    with make() as client:
-        # Its own process asks, without an origin; its views have one of their own kind.
-        assert _works(client, {"User-Agent": "node"})
-        assert _works(client, {"Origin": "vscode-webview://0a1b2c3d4e5f"})
-
-
-def test_the_vite_dev_server_keeps_working(make):
-    with make() as client:
-        for origin in ("http://localhost:5173", "http://192.168.1.5:5173"):
-            assert _works(client, {"Origin": origin})
-
-
-def test_home_addresses_and_two_kts_keep_working(make):
-    with make() as client:
-        for origin in (
-            "http://127.0.0.1:8001",
-            "http://localhost:8002",
-            "http://192.168.1.6:8001",
-            "http://[fd00::1]:8001",
-            "http://my-pc:8001",
-            "http://my-pc.local:8001",
-            "https://my-pc.tail1234.ts.net",
-            "http://100.101.102.103:8001",
+        for header in (
+            {"User-Agent": "python-httpx"},
+            # The VS Code extension: its process, and its views.
+            {"User-Agent": "node"},
+            {"Origin": "vscode-webview://0a1b2c3d4e5f"},
+            # The vite dev server, here and from another device.
+            {"Origin": "http://localhost:5173"},
+            {"Origin": "http://192.168.1.5:5173"},
+            {"Origin": "http://127.0.0.1:8001"},
+            {"Origin": "http://localhost:8002"},
+            {"Origin": "http://192.168.1.6:8001"},
+            {"Origin": "http://[fd00::1]:8001"},
+            {"Origin": "http://my-pc:8001"},
+            {"Origin": "http://my-pc.local:8001"},
+            {"Origin": "https://my-pc.tail1234.ts.net"},
+            {"Origin": "http://100.101.102.103:8001"},
         ):
-            assert _works(client, {"Origin": origin}), origin
+            assert _works(client, header), header
 
 
 def test_a_kt_at_its_own_public_address_keeps_working(make):
