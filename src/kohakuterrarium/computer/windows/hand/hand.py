@@ -39,6 +39,8 @@ from kohakuterrarium.computer.windows.hand.user import UserWatch
 
 BACKGROUND = (38, 36, 34)
 PNG_LEVEL = 1
+# The user typed this short a time ago: a key held for the creature could meet theirs.
+TYPES_S = 1.0
 CLEAR_WITHIN_S, SCROLLED_WITHIN_S, ASK_EVERY_S = 1.5, 0.4, 0.1
 OPENED_WITHIN_S = 8.0
 # The pointer moved further than this between press and release: a drag.
@@ -419,7 +421,8 @@ class Hand:
 
     def _meet_nobody(self, window: DeskWindow) -> None:
         """Wait with keys while the user types in another window of the program."""
-        if front := self._keyboard.meets_user(window.id):
+        front = self._keyboard.shared_with(window.id)
+        if front and self._user.works_in(front, TYPES_S):
             raise UserWorksError(self._desk.title_of(front))
 
     async def _choose_entry(self, path: str) -> None:

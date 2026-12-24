@@ -77,8 +77,7 @@ export default {
   "sessions.failedTitle": "Sitzungen konnten nicht geladen werden",
   "sessions.noSaved": "Keine gespeicherten Sitzungen",
   "sessions.noSavedHint": "KT speichert jede Sitzung von selbst. Beginne eine mit „Neue Sitzung“.",
-  "sessions.searchPlaceholder":
-    "Sitzungen nach Name, Konfiguration, Kreaturen oder Vorschau durchsuchen...",
+  "sessions.searchPlaceholder": "Titel, Zusammenfassung, Ordner, Kreaturen und Gesagtes",
   "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',
   "sessions.agentCount": ({ count }) => `${count} Kreatur${count === 1 ? "" : "en"}`,
   "sessions.resuming": "Wird fortgesetzt...",
@@ -681,7 +680,7 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `Keine Arbeitsbereichsdatei für ${kind}/${name}.`,
-  "studio.module.notFound.hint": "Erstelle es über das Dashboard oder prüfe den Namen.",
+  "studio.module.notFound.hint": "Erstelle es im Studio oder prüfe den Namen.",
 
   "studio.module.preview.schemaTitle": "Optionen, die eine Kreatur setzen kann",
   "studio.module.preview.usedInTitle": "Genutzt von Kreaturen",
@@ -1164,7 +1163,7 @@ export default {
   "shell.tab.closeLeft": "Tabs links davon schließen",
   "shell.tab.closeRight": "Tabs rechts davon schließen",
   "shell.tab.moveToWindow": "In neues Fenster verschieben",
-  "shell.tab.dashboardLocked": "Der Dashboard-Tab lässt sich nicht schließen",
+  "shell.tab.dashboardLocked": "Der Labor-Tab lässt sich nicht schließen",
   "shell.tab.suffix.talk": "Chat",
   "shell.tab.suffix.watch": "Beobachten",
   "shell.tab.suffix.creature": "Kreatur",
@@ -1177,6 +1176,8 @@ export default {
   "shell.stats.storage": "Speicher",
   "shell.stats.savedSessions": "Gespeicherte Sitzungen",
   "shell.stats.sessionData": "Sitzungsdaten",
+  "shell.stats.oldFiles": "Alte Sitzungsdateien",
+  "shell.stats.searchIndexes": "Suchindizes",
   "shell.stats.generatedMedia": "Erzeugte Medien",
   "shell.stats.totalOnDisk": "Insgesamt belegt",
   "shell.stats.oldest": "Älteste",

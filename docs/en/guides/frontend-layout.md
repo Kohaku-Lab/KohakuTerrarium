@@ -126,6 +126,7 @@ list down reads it again.
 | Esc | Stop the turn |
 | F6, Shift+F6 | Go to the next or the previous part of the window: rail, tabs, conversation, what stands beside it |
 | Arrow keys | Move along tabs, menus, the file tree and, on the graph, from node to node |
+| Arrow keys, Home, End, Enter on the grip of a pane | Make it narrower or wider, narrowest, widest, back to the usual width |
 | Enter on a graph node or line | Open the conversation in the node, or the card of the line |
 | Enter on a port of a node, an arrow key, Enter | Connect the two nodes |
 | F2, Delete on a tab | Rename it, close it |

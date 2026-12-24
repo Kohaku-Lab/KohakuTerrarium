@@ -1,24 +1,17 @@
-"""Branch-aware compaction helpers (kept small for the file-size guard).
+"""Which recorded events and turns a summary stands for, and its checkpoint."""
 
-These pure helpers turn the agent's branch state into the path a compaction
-covers, and compute the event-id range from the event log.
-"""
-
-import asyncio
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import Future
 from copy import deepcopy
 from dataclasses import dataclass
-from functools import partial
-from types import EllipsisType, SimpleNamespace
 from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.splice import (
     is_real_user_message,
-    latest_user_index,
 )
 from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
+from kohakuterrarium.errors import ConversationSealedError
 from kohakuterrarium.session.store.records.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
 
@@ -292,36 +285,37 @@ async def capture_compact_metadata(
     compact_round: int,
     newest: int | None = None,
 ) -> dict:
-    """Capture replacement coverage and summary inputs before generation.
+    """Which events a summary of ``messages`` stands for, and what it is made from.
 
     ``messages`` are detached copies: they are read on the store's thread.
     ``newest`` is the last turn that ``keep_count`` counts; one that began since
-    is not among those kept.
+    is not among those kept. An explicit null denotes unknown inputs.
     """
-    captured_agent = SimpleNamespace(
-        _turn_index=getattr(agent, "_turn_index", None),
-        _branch_id=getattr(agent, "_branch_id", None),
-        _parent_branch_path=list(getattr(agent, "_parent_branch_path", None) or []),
-    )
-    path = {
-        pair
-        for pair in current_path(captured_agent)
-        if newest is None or pair[0] <= newest
+    path = current_path(agent)
+    metadata = {
+        "round": compact_round,
+        "messages_compacted": len(messages),
+        "turn_index": getattr(agent, "_turn_index", None),
+        "branch_id": getattr(agent, "_branch_id", None),
+        "parent_branch_path": list(getattr(agent, "_parent_branch_path", None) or []),
     }
-    run = getattr(store, "run", None)
-    read = partial(_read_compact_inputs, store, agent_name, path, messages, keep_count)
-    inputs = await run(read) if callable(run) else read()
-    return build_compact_metadata(
-        captured_agent,
-        [],
-        keep_count,
-        compact_round=compact_round,
-        summary="",
-        messages_compacted=len(messages),
-        source_path=summary_source_path(messages, origins=inputs.origins),
-        result_event_ids=inputs.result_event_ids,
-        replaced=inputs.replaced,
+    if path:
+        metadata["compact_path"] = _sorted_pairs(path)
+    inputs = _CompactInputs(None, {}, set())
+    if store is not None:
+        until = {pair for pair in path if newest is None or pair[0] <= newest}
+        inputs = await store.run(
+            _read_compact_inputs, store, agent_name, until, messages, keep_count
+        )
+    if inputs.replaced is not None:
+        metadata["replaced_from_event_id"] = inputs.replaced[0]
+        metadata["replaced_to_event_id"] = inputs.replaced[1]
+    source_path = summary_source_path(messages, origins=inputs.origins)
+    metadata["compact_source_path"] = (
+        _sorted_pairs(source_path) if source_path else None
     )
+    metadata["compact_result_event_ids"] = sorted(inputs.result_event_ids)
+    return metadata
 
 
 class _CompactInputs(NamedTuple):
@@ -343,7 +337,11 @@ def _read_compact_inputs(
     indexed = _indexed_compact_inputs(store, agent_name, path, messages, keep_count)
     if indexed is not None:
         return indexed
-    events = read_agent_events(store, agent_name)
+    try:
+        events = list(store.get_events(agent_name))
+    except Exception:  # noqa: BLE001 - the context still has to become smaller
+        logger.warning("Compact log read failed", agent=agent_name, exc_info=True)
+        events = []
     return _CompactInputs(
         compute_replaced_range(events, keep_count, path) if events else None,
         job_origin_pairs(events),
@@ -359,11 +357,8 @@ def _indexed_compact_inputs(
     keep_count: int,
 ) -> _CompactInputs | None:
     """The same inputs from the digest and the few events ``messages`` name."""
-    digest_of = getattr(store, "event_digest", None)
-    if not callable(digest_of):
-        return None
     try:
-        digest = digest_of(agent_name)
+        digest = store.event_digest(agent_name)
         jobs: set[str] = set()
         result_ids: set[int] = set()
         for message in messages:
@@ -400,21 +395,11 @@ def newest_turn(messages: Sequence[Any]) -> int | None:
     return max((t for t in turns if type(t) is int and t > 0), default=None)
 
 
-def live_turn_window(
-    messages: Sequence[Any],
-    boundary: int,
-    preferred_boundary: int,
-    keep_count: int,
-) -> int:
-    """Count retained user turns, including a reattached partial turn."""
-    if (
-        boundary <= preferred_boundary
-        and (latest_user_index(messages) or 0) >= boundary
-    ):
-        return keep_count
+def live_turn_window(messages: Sequence[Any], boundary: int) -> int:
+    """Count the turns that stay, with the one whose message is put back."""
     retained = sum(1 for msg in messages[boundary:] if is_real_user_message(msg))
     return retained + int(
-        any(is_real_user_message(msg) for msg in reversed(messages[1:boundary]))
+        any(is_real_user_message(msg) for msg in messages[1:boundary])
     )
 
 
@@ -441,56 +426,7 @@ def current_path(agent: Any) -> set[tuple[int, int]]:
     return path
 
 
-def persist_compacted(
-    store: Any,
-    agent_name: str,
-    agent: Any,
-    conversation: Any,
-    compact_count: int,
-    last_compact_time: float,
-    *,
-    captured: tuple[list[dict], dict, int | Future] | None = None,
-) -> None:
-    """Persist a compacted conversation and its matching branch checkpoint.
-
-    Raises ``ConversationSealedError`` without writing when a shutdown sealed
-    the conversation.
-    """
-    conversation.check_writable()
-    try:
-        messages, branch, watermark = captured or (
-            conversation.snapshot_messages(preserve_pending_tail=True),
-            snapshot_tag(agent),
-            _agent_watermark(store, agent_name),
-        )
-        if isinstance(watermark, Future):
-            watermark = watermark.result()
-        saver = getattr(store, "save_branch_snapshot", None)
-        if callable(saver):
-            saver(
-                agent_name,
-                messages,
-                branch=branch,
-                watermark=watermark,
-                compact_state={
-                    "compact_count": compact_count,
-                    "last_compact_time": last_compact_time,
-                },
-            )
-        else:
-            store.save_conversation(agent_name, messages)
-    except Exception as e:
-        logger.warning(
-            "Failed to save compacted conversation",
-            error=str(e),
-            exc_info=True,
-        )
-    if not callable(getattr(store, "save_branch_snapshot", None)):
-        tag_snapshot_branch(store, agent, agent_name)
-        persist_compact_state(store, agent_name, compact_count, last_compact_time)
-
-
-async def persist_compacted_async(
+async def persist_compacted(
     store: Any,
     agent_name: str,
     agent: Any,
@@ -498,157 +434,37 @@ async def persist_compacted_async(
     compact_count: int,
     last_compact_time: float,
 ) -> None:
-    """Persist one captured checkpoint on the store's affinity thread.
+    """Store a compacted conversation as the checkpoint of its branch.
 
-    The watermark covers every event queued before the capture, written or not.
+    Its watermark covers every event queued before this call, written or not.
     Raises ``ConversationSealedError`` without writing when the conversation
     is sealed now or by the time the queued write runs.
     """
     conversation.check_writable()
     messages = deepcopy(conversation.snapshot_messages(preserve_pending_tail=True))
-    tag = snapshot_tag(agent)
-    submit = getattr(store, "submit", None)
-    watermark = (
-        submit(_agent_watermark, store, agent_name)
-        if callable(submit)
-        else _agent_watermark(store, agent_name)
-    )
-    captured = (messages, tag, watermark)
-    run = getattr(store, "run", None)
-    if callable(run):
-        await run(
-            persist_compacted,
-            store,
+    branch = snapshot_tag(agent)
+
+    def save(watermark: Future) -> None:
+        conversation.check_writable()
+        store.save_branch_snapshot(
             agent_name,
-            agent,
-            conversation,
-            compact_count,
-            last_compact_time,
-            captured=captured,
-        )
-    else:
-        await asyncio.to_thread(
-            persist_compacted,
-            store,
-            agent_name,
-            agent,
-            conversation,
-            compact_count,
-            last_compact_time,
-            captured=captured,
+            messages,
+            branch=branch,
+            watermark=watermark.result(),
+            compact_state={
+                "compact_count": compact_count,
+                "last_compact_time": last_compact_time,
+            },
         )
 
-
-def _agent_watermark(store: Any, agent_name: str) -> int:
-    """The largest event id the agent has recorded."""
-    indexed = getattr(store, "agent_max_event_id", None)
-    if callable(indexed):
-        try:
-            return indexed(agent_name)
-        except Exception:  # noqa: BLE001 - fall back to reading the events
-            logger.warning("Compact watermark index read failed", exc_info=True)
-    return max(
-        (evt.get("event_id", 0) for evt in read_agent_events(store, agent_name)),
-        default=0,
-    )
-
-
-def persist_compact_state(
-    store: Any, agent_name: str, compact_count: int, last_compact_time: float
-) -> None:
-    """Persist compact counters and the watermark for legacy snapshot stores."""
     try:
-        store.save_state(agent_name, compact_count=compact_count)
-        if not callable(getattr(store, "save_branch_snapshot", None)):
-            last_event_id = max(
-                (
-                    evt["event_id"]
-                    for evt in store.get_events(agent_name)
-                    if isinstance(evt.get("event_id"), int)
-                ),
-                default=0,
-            )
-            store.state[f"{agent_name}:snapshot_event_id"] = last_event_id
-        store.state[f"{agent_name}:last_compact_time"] = last_compact_time
+        await store.run(save, store.submit(store.agent_max_event_id, agent_name))
+    except ConversationSealedError:
+        raise
     except Exception as e:
         logger.warning(
-            "Failed to save compact_count state",
-            error=str(e),
-            exc_info=True,
+            "Failed to save compacted conversation", error=str(e), exc_info=True
         )
-
-
-def tag_snapshot_branch(store: Any, agent: Any, agent_name: str) -> None:
-    """Tag the saved snapshot with the branch it was created on.
-
-    Mirrors ``session/output/output.py:on_processing_end`` so resume can match the
-    target branch before trusting the snapshot. No-op when the agent has not
-    started a turn or the store is read-only.
-    """
-    if agent is None or store is None:
-        return
-    ti = getattr(agent, "_turn_index", None)
-    bi = getattr(agent, "_branch_id", None)
-    if not isinstance(ti, int) or ti <= 0 or not isinstance(bi, int) or bi <= 0:
-        # persist_compacted rewrote the snapshot above; the agent's branch
-        # state is missing/invalid, so clear any stale tag from a prior run
-        # rather than leave it pointing at a branch that no longer matches
-        # this snapshot (mirrors session/output/output.py:on_processing_end).
-        try:
-            store.state.pop(f"{agent_name}:snapshot_branch", None)
-        except Exception:  # pragma: no cover - defensive
-            pass
-        return
-    try:
-        store.state[f"{agent_name}:snapshot_branch"] = {
-            "turn_index": ti,
-            "branch_id": bi,
-            "parent_branch_path": getattr(agent, "_parent_branch_path", None),
-        }
-    except Exception:  # pragma: no cover - defensive
-        pass
-
-
-def build_compact_metadata(
-    agent: Any,
-    events: list[dict],
-    keep_count: int,
-    *,
-    compact_round: int,
-    summary: str,
-    messages_compacted: int,
-    source_path: set[tuple[int, int]] | None = None,
-    result_event_ids: set[int] | None = None,
-    replaced: tuple[int, int] | None | EllipsisType = ...,
-) -> dict:
-    """Serialize replacement coverage and inputs; explicit null denotes unknown.
-
-    ``replaced`` supplies an already computed range in place of ``events``.
-    """
-    compact_path = current_path(agent)
-    if replaced is ...:
-        replaced = (
-            compute_replaced_range(events, keep_count, compact_path) if events else None
-        )
-    metadata = {
-        "round": compact_round,
-        "summary": summary,
-        "messages_compacted": messages_compacted,
-    }
-    metadata["compact_result_event_ids"] = sorted(result_event_ids or ())
-    if replaced is not None:
-        metadata["replaced_from_event_id"] = replaced[0]
-        metadata["replaced_to_event_id"] = replaced[1]
-    if compact_path:
-        metadata["compact_path"] = _sorted_pairs(compact_path)
-    metadata["compact_source_path"] = (
-        _sorted_pairs(source_path) if source_path else None
-    )
-    if agent is not None:
-        metadata["turn_index"] = getattr(agent, "_turn_index", None)
-        metadata["branch_id"] = getattr(agent, "_branch_id", None)
-        metadata["parent_branch_path"] = getattr(agent, "_parent_branch_path", None)
-    return metadata
 
 
 def compute_replaced_range(
@@ -703,13 +519,3 @@ def compute_replaced_range(
     if not ids:
         return None
     return min(ids), max(ids)
-
-
-def read_agent_events(store: Any, agent_name: str) -> list[dict]:
-    """Read one agent's events, tolerating read failures (compact is best-effort)."""
-    if store is None:
-        return []
-    try:
-        return list(store.get_events(agent_name))
-    except Exception:  # pragma: no cover - defensive
-        return []

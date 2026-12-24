@@ -21,7 +21,7 @@ KT 把所有東西放在一個資料夾：`~/.kohakuterrarium`（`kt config path
 
 | 在 `~/.kohakuterrarium` 裡 | 是什麼 |
 |---|---|
-| `logs/`、`run/` | 記錄檔，以及哪個伺服器在執行 |
+| `logs/`、`run/` | 日誌，以及哪個伺服器在執行 |
 | `browser/program/` | KT 下載的瀏覽器 |
 | `computer/` | 生物用的螢幕。上面的檔案也會跟著不見 |
 
@@ -54,7 +54,7 @@ kt config moved "D:\work\shop" ~/code/shop
 |---|---|
 | 放在[系統鑰匙圈](desktop-app.md#系統鑰匙圈中的-api-金鑰)的 API 金鑰 | 複製前先關掉鑰匙圈，或重新輸入金鑰 |
 | KT 替生物保留的瀏覽器裡的登入 | 重新登入。系統是針對一台電腦上的一個使用者加密的 |
-| 隨電腦啟動、終端機裡的 `kt` 命令 | 在新電腦上重新打開 |
+| 隨電腦啟動、終端機裡的 `kt` 指令 | 在新電腦上重新打開 |
 | 你自己另外安裝的 Python 函式庫 | 重新安裝。套件需要的，KT 會自己裝回來 |
 | Gems 在自己的 Git worktree 裡還沒提交的修改 | 先提交，或在專案裡執行 `git worktree repair` |
 | 你自己的設定檔和腳本裡的程式與路徑 | 手動修改，尤其是在 Windows 和 Linux 之間搬的時候 |

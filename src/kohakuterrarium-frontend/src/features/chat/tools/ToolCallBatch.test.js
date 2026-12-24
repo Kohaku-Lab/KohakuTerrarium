@@ -21,6 +21,7 @@ describe("ToolCallBatch — generated media", () => {
           {
             id: "image",
             name: "grok_image_gen",
+            args: { prompt: "a cart", title: "Cart icon" },
             kind: "tool",
             status: "done",
             resultParts: [{ type: "image_url", image_url: { url: imageUrl } }],
@@ -43,6 +44,7 @@ describe("ToolCallBatch — generated media", () => {
     })
 
     expect(wrapper.find(`img[src="${imageUrl}"]`).exists()).toBe(true)
+    expect(wrapper.find("figcaption").text()).toBe("Cart icon")
     expect(wrapper.find(`video[src="${videoUrl}"]`).exists()).toBe(true)
   })
 

@@ -43,6 +43,7 @@ class LiveReadView(EventReadMixin):
 
     def __init__(self, store: Any) -> None:
         self._store = store
+        self.path = store.path
         store._flush_events_cache()
         self.unsaved_since = store.unsaved_since
         self._keys = scan_keys(store.events)

@@ -104,7 +104,7 @@ export default {
   "sessions.failedTitle": "Failed to load sessions",
   "sessions.noSaved": "No saved sessions",
   "sessions.noSavedHint": "KT saves every session by itself. Start one with “New session”.",
-  "sessions.searchPlaceholder": "Search sessions by name, config, creatures, preview...",
+  "sessions.searchPlaceholder": "Title, summary, folder, creatures and what was said",
   "sessions.noMatch": 'No sessions match "{query}"',
   "sessions.agentCount": ({ count }) => `${count} creature${count === 1 ? "" : "s"}`,
   "sessions.resuming": "Resuming...",
@@ -898,7 +898,7 @@ export default {
     "This module is declared outside the workspace — studio only edits files under <root>/modules/.",
 
   "studio.module.notFound.title": ({ kind, name }) => `No workspace file for ${kind}/${name}.`,
-  "studio.module.notFound.hint": "Create it from the dashboard, or check the name.",
+  "studio.module.notFound.hint": "Create it in Studio, or check the name.",
 
   "studio.module.preview.schemaTitle": "Options a creature can set",
   "studio.module.preview.usedInTitle": "Used in creatures",
@@ -1154,14 +1154,14 @@ export default {
   "shell.tab.closeOthers": "Close other tabs",
   "shell.tab.closeLeft": "Close tabs to the left",
   "shell.tab.closeRight": "Close tabs to the right",
-  "shell.tab.dashboardLocked": "The Dashboard tab cannot be closed",
+  "shell.tab.dashboardLocked": "The Lab tab cannot be closed",
   "shell.tab.suffix.talk": "chat",
   "shell.tab.suffix.watch": "watch",
   "shell.tab.suffix.creature": "creature",
   "shell.tab.suffix.module": "module",
   "shell.tab.suffix.workspace": "workspace",
 
-  // Recent-session row (Dashboard)
+  // Recent-session row (Lab)
 
   // Stats tab
   "shell.stats.title": "Stats",
@@ -1171,6 +1171,8 @@ export default {
   "shell.stats.storage": "Storage",
   "shell.stats.savedSessions": "Saved sessions",
   "shell.stats.sessionData": "Session data",
+  "shell.stats.oldFiles": "Old session files",
+  "shell.stats.searchIndexes": "Search indexes",
   "shell.stats.generatedMedia": "Generated media",
   "shell.stats.totalOnDisk": "Total on disk",
   "shell.stats.oldest": "Oldest",

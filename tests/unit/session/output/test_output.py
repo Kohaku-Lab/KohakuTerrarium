@@ -1360,23 +1360,6 @@ class TestWaveBHandlers:
         finally:
             store.close()
 
-    async def test_compact_decision(self, tmp_path):
-        store, out = _make(tmp_path)
-        try:
-            out.on_activity_with_metadata(
-                "compact_decision",
-                "",
-                {"reason": "threshold", "skipped": True},
-            )
-            await out.drain()
-            store.flush()
-            evt = next(
-                e for e in store.get_events("alice") if e["type"] == "compact_decision"
-            )
-            assert evt["skipped"] is True
-        finally:
-            store.close()
-
     async def test_turn_token_usage_saves_rollup(self, tmp_path):
         store, out = _make(tmp_path)
         try:

@@ -14,10 +14,10 @@ from typing import Any
 import pytest
 
 from kohakuterrarium.errors import SessionError
-from kohakuterrarium.session.search.results import HistoryFilter
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
-from kohakuterrarium.session.search.saved import saved_history
+from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.handles import is_disposed
@@ -67,7 +67,7 @@ class _CaptureMemory:
 
     def __call__(self, path: Path, store: SessionStore) -> HistoryIndex:
         self.stores.append(store)
-        memory = saved_history(path, store)
+        memory = history_beside(path, store)
         self.instances.append(memory)
         return memory
 
@@ -77,7 +77,7 @@ class TestOwnedStoreCleanupOnFailure:
         path = tmp_path / "index-fail.kohakutr"
         _seed_session(path)
         capture = _CaptureMemory()
-        monkeypatch.setattr(mem_mod, "saved_history", capture)
+        monkeypatch.setattr(mem_mod, "history_beside", capture)
 
         def boom(self, agent):
             raise RuntimeError("synthetic index failure")
@@ -106,7 +106,7 @@ class TestOwnedStoreCleanupOnFailure:
             holders.append(store)
             raise RuntimeError("synthetic memory constructor failure")
 
-        monkeypatch.setattr(mem_mod, "saved_history", factory)
+        monkeypatch.setattr(mem_mod, "history_beside", factory)
 
         with pytest.raises(SessionError, match="synthetic memory constructor failure"):
             mem_mod._search_session_sync(
@@ -131,7 +131,7 @@ class TestBorrowedLiveStoreMustNeverClose:
             live_store.append_event("alice", "user_input", {"content": "hello world"})
             live_store.flush()
             capture = _CaptureMemory()
-            monkeypatch.setattr(mem_mod, "HistoryIndex", capture)
+            monkeypatch.setattr(mem_mod, "history_beside", capture)
 
             def boom(self, agent):
                 raise RuntimeError("synthetic index failure")
@@ -182,7 +182,7 @@ class TestCancelWaiterWorkerStillCloses:
 
         def capture_memory(*args, **kwargs):
             holders.append(args[1])
-            memory = saved_history(*args, **kwargs)
+            memory = history_beside(*args, **kwargs)
             memories.append(memory)
             return memory
 
@@ -202,7 +202,7 @@ class TestCancelWaiterWorkerStillCloses:
 
         monkeypatch.setattr(mem_mod, "create_embedder", factory)
         monkeypatch.setattr(mem_mod, "_search_session_sync", worker)
-        monkeypatch.setattr(mem_mod, "saved_history", capture_memory)
+        monkeypatch.setattr(mem_mod, "history_beside", capture_memory)
 
         task = asyncio.create_task(
             mem_mod.search_session_history(

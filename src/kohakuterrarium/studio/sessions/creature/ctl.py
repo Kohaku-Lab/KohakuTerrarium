@@ -14,9 +14,10 @@ async def interrupt(
     session_id: str,
     creature_id: str,
     *,
-    send_now: bool = False,
+    send_now: bool | str = False,
 ) -> None:
-    """Interrupt the creature's current turn; ``send_now`` for a waiting message."""
+    """Interrupt the creature's current turn; ``send_now`` for waiting messages, or
+    for the one of that pending id."""
     await service.interrupt(creature_id, send_now=send_now)
 
 

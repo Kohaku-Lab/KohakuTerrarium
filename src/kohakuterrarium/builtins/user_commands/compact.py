@@ -33,9 +33,6 @@ class CompactCommand(BaseUserCommand):
                 data=ui_notify(say("Compaction already in progress"), level="warning"),
             )
         if not mgr.trigger_compact():
-            # The manager records a skip reason so each rejected trigger can
-            # produce a specific user-facing explanation.
-            reason = getattr(mgr, "_last_skip_reason", "") or ""
             messages = {
                 "no_controller": (
                     "Compaction unavailable — no controller is bound to this creature.",
@@ -51,7 +48,7 @@ class CompactCommand(BaseUserCommand):
                 ),
             }
             output, notify = messages.get(
-                reason,
+                mgr.skip_reason,
                 (
                     "Compaction was not triggered.",
                     "Compaction not triggered",

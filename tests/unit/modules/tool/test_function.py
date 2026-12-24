@@ -1,5 +1,9 @@
 """Unit tests for :mod:`kohakuterrarium.modules.tool.function`."""
 
+from typing import Annotated, Any, Literal
+
+import pytest
+
 from kohakuterrarium.modules.tool.base import ExecutionMode, ToolContext
 from kohakuterrarium.modules.tool.function import FunctionTool, tool
 
@@ -7,6 +11,31 @@ from kohakuterrarium.modules.tool.function import FunctionTool, tool
 def _plain(text: str, count: int = 1) -> str:
     """Repeat text."""
     return text * count
+
+
+# What a function says of an argument -> what the model is told of it.
+ARGUMENTS = [
+    (int, {"type": "integer"}),
+    ("float", {"type": "number"}),
+    (list[str], {"type": "array", "items": {"type": "string"}}),
+    (dict[str, Any], {"type": "object"}),
+    (int | None, {"anyOf": [{"type": "integer"}, {"type": "null"}]}),
+    (Literal["a", "b"], {"type": "string", "enum": ["a", "b"]}),
+    (Annotated[str, "A pot"], {"type": "string", "description": "A pot"}),
+    ("NotThere", {"type": "string"}),
+    (object(), {"type": "string"}),
+    (ToolContext, {"type": "string"}),
+]
+
+
+@pytest.mark.parametrize("annotation, schema", ARGUMENTS)
+def test_the_model_learns_what_an_argument_may_be(annotation, schema):
+    def function(given):
+        """Do it."""
+
+    function.__annotations__["given"] = annotation
+    [argument] = tool(function).get_parameters_schema()["properties"].values()
+    assert argument == schema
 
 
 class TestFunctionTool:

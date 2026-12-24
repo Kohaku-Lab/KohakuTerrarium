@@ -1100,6 +1100,11 @@ html.kt-tab-dragging * {
   cursor: grabbing !important;
 }
 
+/* The ground of a picture, seen through where the picture is transparent. */
+.kt-see-through {
+  background: repeating-conic-gradient(#b3aea6 0 25%, #c3beb6 0 50%) 0 0 / 16px 16px;
+}
+
 /* A whole panel or page that got the focus shows no ring; the control in it that gets it next does. */
 [tabindex="-1"]:focus {
   outline: none;

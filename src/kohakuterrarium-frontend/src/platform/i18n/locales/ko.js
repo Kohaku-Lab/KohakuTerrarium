@@ -73,7 +73,7 @@ export default {
   "sessions.failedTitle": "세션을 불러오지 못했습니다",
   "sessions.noSaved": "저장된 세션이 없습니다",
   "sessions.noSavedHint": "KT는 모든 세션을 자동으로 저장합니다. “새 세션”(으)로 시작하세요.",
-  "sessions.searchPlaceholder": "이름, 설정, 크리처, 미리보기 내용으로 세션 검색...",
+  "sessions.searchPlaceholder": "제목, 요약, 폴더, 크리처, 대화에서 한 말",
   "sessions.noMatch": '"{query}"와 일치하는 세션이 없습니다',
   "sessions.agentCount": ({ count }) => `크리처 ${count}개`,
   "sessions.resuming": "재개 중...",
@@ -1030,7 +1030,7 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) =>
     `${kind}/${name}에 해당하는 워크스페이스 파일이 없습니다.`,
-  "studio.module.notFound.hint": "대시보드에서 생성하거나 이름이 올바른지 확인하세요.",
+  "studio.module.notFound.hint": "Studio에서 생성하거나 이름이 올바른지 확인하세요.",
 
   "studio.module.preview.schemaTitle": "크리처가 설정할 수 있는 옵션",
   "studio.module.preview.usedInTitle": "사용 중인 크리처",
@@ -1349,7 +1349,7 @@ export default {
   "shell.tab.closeLeft": "왼쪽 탭 닫기",
   "shell.tab.closeRight": "오른쪽 탭 닫기",
   "shell.tab.moveToWindow": "새 창으로 옮기기",
-  "shell.tab.dashboardLocked": "대시보드 탭은 닫을 수 없습니다",
+  "shell.tab.dashboardLocked": "랩 탭은 닫을 수 없습니다",
   "shell.tab.suffix.talk": "대화",
   "shell.tab.suffix.watch": "관찰",
   "shell.tab.suffix.creature": "크리처",
@@ -1362,6 +1362,8 @@ export default {
   "shell.stats.storage": "저장 공간",
   "shell.stats.savedSessions": "저장된 세션",
   "shell.stats.sessionData": "세션 데이터",
+  "shell.stats.oldFiles": "이전 형식의 세션 파일",
+  "shell.stats.searchIndexes": "검색 색인",
   "shell.stats.generatedMedia": "생성한 미디어",
   "shell.stats.totalOnDisk": "디스크 전체 사용량",
   "shell.stats.oldest": "가장 오래됨",

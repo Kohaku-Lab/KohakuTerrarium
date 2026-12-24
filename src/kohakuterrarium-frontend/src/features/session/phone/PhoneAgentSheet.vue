@@ -1,5 +1,5 @@
 <template>
-  <AppSheet :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
+  <AppSheet :title="name" :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <template #title>
       <span class="flex-1 min-w-0 flex items-center gap-2">
         <CreatureMark :state="row?.state || 'stopped'" />

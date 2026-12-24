@@ -171,6 +171,9 @@ jobs:
           npm ci
           npm run build
 
+      - name: Bundle the packages that ship with KT
+        run: python scripts/bundle_packages.py
+
       - name: Bundle the documentation
         run: python scripts/bundle_docs.py
 

@@ -207,7 +207,7 @@ class TestLoadOneStrict:
         mod_dir.mkdir()
         (mod_dir / "notplug2.py").write_text("class NotAPlugin:\n    pass\n")
         monkeypatch.syspath_prepend(str(mod_dir))
-        with pytest.raises(ConfigError, match="not a"):
+        with pytest.raises(ConfigError, match="NotAPlugin.*BasePlugin"):
             _load_one(
                 {"name": "x", "module": "notplug2", "class": "NotAPlugin"},
                 loader=None,

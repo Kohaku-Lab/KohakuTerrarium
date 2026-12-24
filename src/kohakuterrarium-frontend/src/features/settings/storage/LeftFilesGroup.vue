@@ -1,7 +1,7 @@
 <template>
   <SettingsGroup v-if="left" data-place="left-files" :title="t('settings.stored.title')">
     <StoredFilesRow :title="t('settings.left.row')" :hint="t('settings.left.hint')" :summary="summary" :items="items" :busy="busy" :ask="ask" @remove="remove" />
-    <OldFilesRow />
+    <OldFilesRow @deleted="emit('deleted')" />
     <OldCopiesRow />
   </SettingsGroup>
 </template>
@@ -24,6 +24,7 @@ import { relativeTime } from "@/platform/time/relativeTime"
 import "@/platform/i18n/settingsTexts"
 
 /** What sessions left behind on this disk: how much it is, of which sessions, and its deletion. */
+const emit = defineEmits(["deleted"])
 const { t, locale } = useI18n()
 const left = ref(null)
 const busy = ref(false)
@@ -50,6 +51,7 @@ async function remove(chosen) {
   busy.value = true
   try {
     left.value = await leftFilesAPI.remove(chosen.map((item) => item.id))
+    emit("deleted")
     if (left.value.kept.length) ElMessage.warning(t("settings.left.kept"))
   } catch (err) {
     ElMessage.error(apiErrorDetail(err))
