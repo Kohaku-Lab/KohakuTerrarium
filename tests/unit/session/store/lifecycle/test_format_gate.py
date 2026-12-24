@@ -176,6 +176,33 @@ def test_a_damaged_marker_beside_it_stops_no_session(open_store, tmp_path):
     assert _snapshot(older) == before
 
 
+@pytest.mark.parametrize(
+    "damaged",
+    [
+        lambda whole: bytes(len(whole)),
+        lambda whole: whole[: len(whole) // 2],
+        lambda whole: b"",
+    ],
+    ids=["zeros", "half", "empty"],
+)
+@pytest.mark.parametrize("asked", ["new", "old"])
+def test_a_ruined_older_file_beside_it_stops_no_session(
+    open_store, tmp_path, damaged, asked
+):
+    older = tmp_path / "s.kohakutr"
+    store = open_store(older.name)
+    store.meta["format_version"] = 3
+    for n in range(50):
+        store.append_event("a", "user_message", {"content": f"{n} " * 40})
+    store.close()
+    newer = ensure_latest_version(older)
+    older.write_bytes(damaged(older.read_bytes()))
+
+    found = ensure_latest_version(newer if asked == "new" else older)
+    assert found == newer
+    assert len(open_store(found).get_events("a")) == 50
+
+
 def test_readonly_store_does_not_require_writable_format(path):
     _meta(path, FUTURE)
     before = _snapshot(path)
