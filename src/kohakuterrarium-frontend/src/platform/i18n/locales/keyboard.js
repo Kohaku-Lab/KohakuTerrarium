@@ -1,4 +1,4 @@
-// Going about without a mouse, and what only a screen reader says (``keys.*``, ``said.*``). The keys of the shortcut help are in ``shortcuts.js``.
+// Going about without a mouse, and what only a screen reader says (``keys.*``, ``grip.*``, ``said.*``). The keys of the shortcut help are in ``shortcuts.js``.
 export default {
   en: {
     "keys.rail": "Pages and conversations",
@@ -13,6 +13,15 @@ export default {
     "keys.editor": "Tab types a tab here, F6 leaves the editor.",
     "said.working": "{name} is working.",
     "said.answer": "{name}: {text}",
+    "grip.width": "{name}: width",
+    "grip.size": "{name}: size",
+    "grip.place": "{name}: place",
+    "grip.hint":
+      "The arrow keys change it, Home and End go to the smallest and the largest, Enter sets it back.",
+    "grip.placeHint": "The arrow keys move it, Enter puts it back.",
+    "grip.left": "Width of the left side",
+    "grip.upper": "Height of the upper side",
+    "said.message": "What can be done with this message",
   },
   "zh-TW": {
     "keys.rail": "頁面與對話",
@@ -26,6 +35,14 @@ export default {
     "keys.editor": "在這裡按 Tab 會輸入定位字元，按 F6 離開編輯器。",
     "said.working": "{name} 正在工作。",
     "said.answer": "{name}：{text}",
+    "grip.width": "{name}：寬度",
+    "grip.size": "{name}：大小",
+    "grip.place": "{name}：位置",
+    "grip.hint": "方向鍵調整，Home 和 End 到最小與最大，Enter 恢復原樣。",
+    "grip.placeHint": "方向鍵移動，Enter 放回原處。",
+    "grip.left": "左側的寬度",
+    "grip.upper": "上方的高度",
+    "said.message": "這則訊息的操作",
   },
   "zh-CN": {
     "keys.rail": "页面与对话",
@@ -39,6 +56,14 @@ export default {
     "keys.editor": "在这里按 Tab 会输入制表符，按 F6 离开编辑器。",
     "said.working": "{name} 正在工作。",
     "said.answer": "{name}：{text}",
+    "grip.width": "{name}：宽度",
+    "grip.size": "{name}：大小",
+    "grip.place": "{name}：位置",
+    "grip.hint": "方向键调整，Home 和 End 到最小与最大，Enter 恢复原样。",
+    "grip.placeHint": "方向键移动，Enter 放回原处。",
+    "grip.left": "左侧的宽度",
+    "grip.upper": "上方的高度",
+    "said.message": "这条消息的操作",
   },
   ja: {
     "keys.rail": "ページと会話",
@@ -53,6 +78,14 @@ export default {
     "keys.editor": "ここでは Tab でタブが入力され、F6 でエディターを離れます。",
     "said.working": "{name} が作業中です。",
     "said.answer": "{name}：{text}",
+    "grip.width": "{name}：幅",
+    "grip.size": "{name}：大きさ",
+    "grip.place": "{name}：位置",
+    "grip.hint": "矢印キーで変更、Home と End で最小と最大、Enter で元に戻します。",
+    "grip.placeHint": "矢印キーで動かし、Enter で元の場所に戻します。",
+    "grip.left": "左側の幅",
+    "grip.upper": "上側の高さ",
+    "said.message": "このメッセージの操作",
   },
   ko: {
     "keys.rail": "페이지와 대화",
@@ -67,6 +100,14 @@ export default {
     "keys.editor": "여기서 Tab은 탭 문자를 입력하고, F6으로 편집기를 나갑니다.",
     "said.working": "{name} 작업 중입니다.",
     "said.answer": "{name}: {text}",
+    "grip.width": "{name}: 너비",
+    "grip.size": "{name}: 크기",
+    "grip.place": "{name}: 위치",
+    "grip.hint": "화살표 키로 조절하고, Home과 End로 최소와 최대, Enter로 되돌립니다.",
+    "grip.placeHint": "화살표 키로 옮기고, Enter로 제자리에 둡니다.",
+    "grip.left": "왼쪽 너비",
+    "grip.upper": "위쪽 높이",
+    "said.message": "이 메시지로 할 수 있는 일",
   },
   de: {
     "keys.rail": "Seiten und Gespräche",
@@ -81,5 +122,14 @@ export default {
     "keys.editor": "Tab schreibt hier einen Tabulator, F6 verlässt den Editor.",
     "said.working": "{name} arbeitet.",
     "said.answer": "{name}: {text}",
+    "grip.width": "{name}: Breite",
+    "grip.size": "{name}: Größe",
+    "grip.place": "{name}: Platz",
+    "grip.hint":
+      "Die Pfeiltasten ändern sie, Pos1 und Ende gehen zum kleinsten und größten Wert, Enter setzt sie zurück.",
+    "grip.placeHint": "Die Pfeiltasten verschieben es, Enter legt es zurück.",
+    "grip.left": "Breite der linken Seite",
+    "grip.upper": "Höhe der oberen Seite",
+    "said.message": "Was mit dieser Nachricht geht",
   },
 }

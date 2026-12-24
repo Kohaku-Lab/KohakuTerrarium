@@ -1,34 +1,37 @@
 <template>
-  <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 py-2 border-x-0 border-t-0 border-b text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''" :aria-current="current ? 'page' : undefined" :data-test="`lab-session-${session.id}`" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
-    <SessionJar :creatures="session.creatures" :waiting="waits" />
-    <span class="flex-1 min-w-0">
-      <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-headline">{{ digest?.summary || name }}</span>
-      <span class="mt-px flex items-center gap-1.5 min-w-0 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
-        <template v-if="digest?.summary"
-          ><span class="min-w-0 truncate">{{ beside }}</span
-          ><span>·</span></template
-        >
-        <template v-if="waits.length"
-          ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
-        >
-        <template v-else-if="silent"
-          ><CreatureMark state="outage" /><span class="min-w-0 truncate" data-test="lab-outage">{{ [silent.who, t("outage.state")].filter(Boolean).join(" ") }}</span></template
-        >
-        <template v-else-if="busy"
-          ><span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="min-w-0 truncate" data-test="lab-doing">{{ doing }}</span></template
-        >
-        <span v-else-if="state === 'failed'" class="shrink-0 text-coral-shadow dark:text-coral-light" data-test="lab-failed">{{ [t("touch.lab.failed"), rested].filter(Boolean).join(" · ") }}</span>
-        <template v-else-if="asks.length"
-          ><span class="i-carbon-help shrink-0" /><span class="shrink-0" data-test="lab-asked">{{ t("question.list") }}</span></template
-        >
-        <span v-else class="shrink-0" data-test="lab-rested">{{ rested || t("touch.lab.idle") }}</span>
-        <template v-if="row?.started_by"
-          ><span>·</span><span class="min-w-0 truncate" data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></template
-        >
+  <div class="kt-v2-line min-h-14 flex items-center border-b" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''">
+    <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 py-2 border-0 bg-transparent text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :aria-current="current ? 'page' : undefined" :data-test="`lab-session-${session.id}`" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
+      <SessionJar :creatures="session.creatures" :waiting="waits" />
+      <span class="flex-1 min-w-0">
+        <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-headline">{{ digest?.summary || name }}</span>
+        <span class="mt-px flex items-center gap-1.5 min-w-0 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
+          <template v-if="digest?.summary"
+            ><span class="min-w-0 truncate">{{ beside }}</span
+            ><span>·</span></template
+          >
+          <template v-if="waits.length"
+            ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
+          >
+          <template v-else-if="silent"
+            ><CreatureMark state="outage" /><span class="min-w-0 truncate" data-test="lab-outage">{{ [silent.who, t("outage.state")].filter(Boolean).join(" ") }}</span></template
+          >
+          <template v-else-if="busy"
+            ><span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="min-w-0 truncate" data-test="lab-doing">{{ doing }}</span></template
+          >
+          <span v-else-if="state === 'failed'" class="shrink-0 text-coral-shadow dark:text-coral-light" data-test="lab-failed">{{ [t("touch.lab.failed"), rested].filter(Boolean).join(" · ") }}</span>
+          <template v-else-if="asks.length"
+            ><span class="i-carbon-help shrink-0" /><span class="shrink-0" data-test="lab-asked">{{ t("question.list") }}</span></template
+          >
+          <span v-else class="shrink-0" data-test="lab-rested">{{ rested || t("touch.lab.idle") }}</span>
+          <template v-if="row?.started_by"
+            ><span>·</span><span class="min-w-0 truncate" data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></template
+          >
+        </span>
       </span>
-    </span>
-    <span v-if="finished" class="shrink-0 min-w-5 px-1.5 rounded-full bg-amber-shadow text-white text-xs leading-5 font-bold text-center" :aria-label="t('touch.lab.unseen', { n: finished })">{{ finished }}</span>
-  </button>
+      <span v-if="finished" class="shrink-0 min-w-5 px-1.5 rounded-full bg-amber-shadow text-white text-xs leading-5 font-bold text-center" :aria-label="t('touch.lab.unseen', { n: finished })">{{ finished }}</span>
+    </button>
+    <button type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: digest?.summary || name })" aria-haspopup="dialog" data-test="lab-session-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
+  </div>
 </template>
 
 <script setup>
@@ -45,7 +48,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * One running session: what it is about, its name, and that it waits for the
  * user (`asks`, told in full above), what is being done now, or when it last was at work. `row` is its entry in the open-sessions list. A tap emits
- * `open`, a held finger `more`.
+ * `open`; the three dots and a held finger `more`.
  */
 const props = defineProps({
   session: { type: Object, required: true },
