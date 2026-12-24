@@ -42,10 +42,17 @@ async def test_restores_a_row_left_by_an_earlier_boot(
     monkeypatch.setattr(rs, "BOOT_ID", "next")
     engine = Terrarium(session_dir=str(tmp_path / "sessions"))
     service = LocalTerrariumService(engine)
+    seen = []
+
+    def look(_session_dir, _target):
+        seen.append(live_sessions().get(path)["coming"])
+        return ""
+
     try:
         outcomes = await restore_live_sessions(
-            lambda d: service if d == str(tmp_path / "sessions") else None
+            lambda d: service if d == str(tmp_path / "sessions") else None, look
         )
+        assert seen == ["next"], "claimed, and it looks as if it were back"
         assert [(o["status"], o["stopped"], o["interrupted"]) for o in outcomes] == [
             ("restored", [], [])
         ]
@@ -88,8 +95,9 @@ async def test_failures_missing_files_and_unhosted_rows(tmp_path, monkeypatch):
     assert registry.get(elsewhere)["failed"] is None
 
 
+@pytest.mark.parametrize("since_divided", [False, True])
 async def test_a_merged_pair_is_restored_once(
-    tmp_path, scripted, creature_dir, monkeypatch
+    tmp_path, scripted, creature_dir, monkeypatch, since_divided
 ):
     kept = await _saved_creature_session(tmp_path, creature_dir, name="kept")
     retired = tmp_path / "sessions" / "retired.kohakutr"
@@ -108,7 +116,7 @@ async def test_a_merged_pair_is_restored_once(
         "kind": "merge",
         "state": "ready",
         "targets": [{"path": str(kept), "conversation_id": conversation_id}],
-        "agents": [],
+        "agents": ["in the other half"] if since_divided else [],
     }
     store.close(update_status=False)
     registry = live_sessions()

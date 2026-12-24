@@ -102,6 +102,9 @@ export function standingOf(row) {
       words: "text-amber-shadow dark:text-amber-light",
     }
   }
+  if (row.status === "coming") {
+    return { id: "coming", text: "lab.history.status.coming", dot: "bg-warm-400", words: "" }
+  }
   if (row.status === "away") {
     return {
       id: "away",

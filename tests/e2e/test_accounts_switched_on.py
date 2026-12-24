@@ -122,6 +122,12 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         page.close()
 
         server.post("/api/auth/login", account)
+        # On the page the new administrator sees first, none of the two is cut off: what
+        # is not in the list of open sessions yet is on its way.
+        rows = server.get("/api/sessions", refresh="true")["sessions"]
+        opened = {row["saved_name"] for row in server.get("/api/sessions/open")}
+        told = {r["title"]: r["stop_reason"] for r in rows if r["name"] not in opened}
+        assert {told.get(name, "coming") for name in ("first", "second")} == {"coming"}
         wait_until_sync(
             lambda: {"first", "second"} <= set(_running(server)),
             what="the sessions of before to come back",
