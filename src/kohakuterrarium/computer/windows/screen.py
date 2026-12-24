@@ -4,7 +4,7 @@ import asyncio
 import base64
 from typing import Any
 
-from kohakuterrarium.computer.errors import UserWorksHereError
+from kohakuterrarium.computer.errors import ScreenError, UserWorksHereError
 from kohakuterrarium.computer.pictures import opened
 from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
@@ -12,6 +12,8 @@ from kohakuterrarium.computer.shared.picture import for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
 from kohakuterrarium.computer.shared.words import words_of
+from kohakuterrarium.computer.windows.browser import NOT_FREE, DeskBrowser
+from kohakuterrarium.errors import KTError
 
 NONE_SEEN = -1
 
@@ -28,8 +30,11 @@ class WindowsScreen:
     # Whether ``view`` follows the desk with the hand's own stream, or compares pictures.
     follows = False
 
-    def __init__(self, hand: HandConnection, size: tuple[int, int]) -> None:
+    def __init__(
+        self, hand: HandConnection, size: tuple[int, int], browser: DeskBrowser
+    ) -> None:
         self._hand = hand
+        self._browser = browser
         self._size = size
         # the number of the look that was given last
         self._seen = NONE_SEEN
@@ -37,9 +42,11 @@ class WindowsScreen:
         self.at_work: AtWork | None = None
 
     @classmethod
-    async def connect(cls, hand: HandConnection) -> "WindowsScreen":
+    async def connect(
+        cls, hand: HandConnection, browser: DeskBrowser
+    ) -> "WindowsScreen":
         size = await hand.ask("size")
-        return cls(hand, (size["width"], size["height"]))
+        return cls(hand, (size["width"], size["height"]), browser)
 
     @property
     def size(self) -> tuple[int, int]:
@@ -104,6 +111,24 @@ class WindowsScreen:
         return (await self._hand.ask("exists", path=path))["exists"]
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        if step["do"] == "open" and self._browser.opens is not None:
+            return await self._open(step)
+        return await self._do(step)
+
+    async def _open(self, step: dict[str, Any]) -> dict[str, Any]:
+        """Open something; a website in KohakuTerrarium's own browser."""
+        said = await self._do({**step, "kept": True})
+        if "browser" not in said:
+            return said
+        try:
+            return {"text": await self._browser.open(**said["browser"])}
+        except ScreenError:
+            raise
+        except KTError as exc:
+            await self._do(step)
+            return {"text": NOT_FREE.format(why=exc)}
+
+    async def _do(self, step: dict[str, Any]) -> dict[str, Any] | None:
         answer = await self._hand.ask("step", step=step)
         if "busy" in answer:
             raise UserWorksHereError(answer["busy"])

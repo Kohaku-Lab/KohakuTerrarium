@@ -445,6 +445,10 @@ class AgentNotRunningError(KTError, RuntimeError):
     """An operation needed a started agent but it isn't running."""
 
 
+class WrongLoopError(KTError, RuntimeError):
+    """An agent was asked for a turn from another event loop than the one it runs in."""
+
+
 class ShutdownIncompleteError(KTError, TimeoutError):
     """``Agent.stop`` returned before every tracked task settled cooperatively.
 

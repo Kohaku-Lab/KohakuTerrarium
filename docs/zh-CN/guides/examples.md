@@ -92,6 +92,7 @@ kt-ui examples/terrariums/<name>
 | `custom_tools.py` | 用代码定义函数工具 | `@kt.tool`、`tools=[...]`、`add_tool`、`SessionReader` |
 | `batch_grading.py` | 对工作文件夹做批处理 | 一个共享引擎、每个文件夹一只生物、`TurnResult` |
 | `terrarium_recipe.py` | 用代码应用生态瓶配方 | `Terrarium.from_recipe()`、频道、引擎事件 |
+| `team_web_service.py` | 自己的网页后面的一组生物 | 一个引擎、`attach()`、`wire_output()`、`remove_creature()`、FastAPI |
 | `terrarium_hotplug.py` | 动态拓扑 | `Terrarium.add_creature()`、`connect()`、`disconnect()` |
 | `discord_adventure_bot.py` | 由 Bot 掌握交互流程 | 共享引擎、动态创建、游戏状态 |
 | `debate_arena.py` | 多 Agent 轮流交互 | `agent()`、`>>`、`async for`、持久 Agent |

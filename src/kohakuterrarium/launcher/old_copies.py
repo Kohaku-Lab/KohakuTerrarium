@@ -89,9 +89,10 @@ def _size(folder: Path) -> int:
 
 def _runs_from(folder: Path) -> bool:
     """Whether a program of this user has files of ``folder`` loaded (Linux)."""
+    inside = f"{folder.resolve()}{os.sep}"
     for maps in Path("/proc").glob("[0-9]*/maps"):
         try:
-            if f"{folder}{os.sep}" in maps.read_text(errors="replace"):
+            if inside in maps.read_text(errors="replace"):
                 return True
         except OSError:
             continue

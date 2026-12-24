@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElSwitch } from "element-plus"
+import { ElOption, ElSelect, ElSwitch } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
@@ -12,6 +12,8 @@ const lab = vi.hoisted(() => ({
 vi.mock("@/platform/api/api", async (original) => ({ ...(await original()), labAPI: lab }))
 const joining = vi.hoisted(() => ({ read: vi.fn(), change: vi.fn(), token: vi.fn() }))
 vi.mock("@/features/settings/lab/joining/api", () => ({ joiningAPI: joining }))
+const users = vi.hoisted(() => ({ listUsers: vi.fn() }))
+vi.mock("@/features/accounts/store/authApi", () => ({ authApi: users }))
 
 import SitesPane from "./SitesPane.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -47,7 +49,7 @@ afterEach(() => useDensity().setOverride("auto"))
 
 const show = async () => {
   const wrapper = mount(SitesPane, {
-    global: { components: { ElSwitch }, stubs: { ElDialog: true } },
+    global: { components: { ElOption, ElSelect, ElSwitch }, stubs: { ElDialog: true } },
   })
   await flushPromises()
   return wrapper
@@ -216,4 +218,27 @@ it("writes the command with the pass code, and forgets that when nobody may join
   joining.change.mockResolvedValue(SWITCH)
   await store.change({ on: false })
   expect(store.command()).toBe("")
+})
+
+it("lets an administrator have the command for the machine of somebody else", async () => {
+  const auth = useAuthStore()
+  joining.read.mockResolvedValue(OPEN)
+  joining.token.mockImplementation(async (account) => (account ? `code-${account}` : "code"))
+  users.listUsers.mockResolvedValue([
+    { id: 1, username: "ada", is_active: true },
+    { id: 2, username: "mira", is_active: true },
+    { id: 3, username: "left", is_active: false },
+  ])
+  const wrapper = await show()
+  const choice = () => wrapper.findComponent(ElSelect)
+  expect(choice().exists()).toBe(false)
+  // The page is often there before it knows who is logged in.
+  auth.capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+  auth.sameOriginUser = { id: 1, username: "ada", role: "admin" }
+  await flushPromises()
+  const offered = wrapper.findAllComponents(ElOption).map((one) => one.props("label"))
+  expect(offered).toEqual(["ada", "mira"])
+  choice().vm.$emit("change", 2)
+  await flushPromises()
+  expect(useJoiningStore().command()).toContain("--token=code-2")
 })

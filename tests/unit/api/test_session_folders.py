@@ -35,6 +35,7 @@ from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.search import build as build_mod
 
 pytestmark = pytest.mark.timeout(120)
@@ -393,6 +394,22 @@ class TestLists:
                 assert gone.status_code == 404
             art = client.get("/api/sessions/by-ann/artifacts/a.png", headers=ann)
             assert art.status_code == 200
+            for name in ("by-ann", "by-ben", "only-shared"):
+                row = {"session_id": name, "session_dir": host.shared, "boot_id": "b"}
+                live_sessions().add(host.shared / f"{name}.kohakutr", **row)
+
+            def were_open(headers):
+                answer = client.get("/api/sessions/restore-state", headers=headers)
+                return sorted(row["session_id"] for row in answer.json()["rows"])
+
+            # What runs from the shared folder is of the first administrator.
+            assert were_open(ann) == []
+            assert were_open(_bearer(BOSS)) == ["by-ann", "by-ben", "only-shared"]
+            theirs = str(host.shared / "by-ben.kohakutr")
+            for action in ("retry", "dismiss"):
+                url = f"/api/sessions/restore-state/{action}"
+                refused = client.post(url, json={"path": theirs}, headers=ann)
+                assert refused.status_code == 403
             everything = ["by-ann", "by-ben", "by-two", "only-shared"]
             assert listed(client, _bearer(BOSS)) == (
                 sorted([*everything, "only-boss", "same"]),
@@ -511,6 +528,7 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
         if "_session_dir()" in path.read_text(encoding="utf-8")
     }
     assert knowing == {
+        "account_mode.py",
         "auth/first_admin.py",
         "auth/namespace.py",
         "boot_restore.py",

@@ -101,7 +101,7 @@ async with aclosing(agent.run_stream("Inspect the project.")) as events:
 编程接口默认严格：
 
 - **构造**（`Agent.build`、`engine.add_creature`）对缺失的配置或未安装
-  的包抛 `kt.errors.ConfigNotFoundError`，对解析不出的模型抛
+  的包抛 `kt.errors.ConfigNotFoundError`，对解析不出的模型或根本没有模型抛
   `LLMNotConfiguredError`，对未知工具 / 损坏插件也会抛错。交互式前端
   传 `strict=False` 改为降级。
 - **轮次**失败时抛 `TurnError`，超时抛 `TurnTimeoutError`。
@@ -302,6 +302,52 @@ async with creature.attach() as stream:
         log(ev)          # tool starts, text, errors: everything
 ```
 
+## 放在你自己的网页服务后面
+
+`kt serve` 是带着 KT 自己网页的服务器。要把一组生物放在你自己的网页或 API 后面，就让引擎跟着你的服务启动，并给每位访客一组生物：
+
+```python
+@asynccontextmanager
+async def lifespan(app):
+    async with Terrarium() as engine:        # one engine for the whole service
+        app.state.engine = engine
+        yield
+
+app = FastAPI(lifespan=lifespan)
+
+@app.websocket("/team")
+async def talk(socket: WebSocket):
+    await socket.accept()
+    engine = socket.app.state.engine
+    graph = await engine.apply_recipe("@shop/terrariums/counter", io="headless")
+    team = [engine[cid] for cid in graph.creature_ids]
+    clerk = next(member for member in team if member.name == "clerk")
+    tasks = {asyncio.create_task(show(member, socket)) for member in team}
+    try:
+        async for text in socket.iter_text():
+            tasks.add(asyncio.create_task(clerk.run(text, raise_on_error=False)))
+    finally:
+        for task in tasks:
+            task.cancel()
+        for member in team:
+            await engine.remove_creature(member)
+
+async def show(member, socket):
+    async with member.attach() as events:    # also what another creature woke it for
+        async for event in events:
+            if isinstance(event, TextChunk):
+                await socket.send_json({"who": member.name, "text": event.text})
+```
+
+`examples/code/team_web_service.py` 是附上网页、可以直接运行的完整版本。
+
+- **名称。** 同一份配方在一个引擎里用两次，会得到 `clerk` 和像 `clerk_2` 这样的 id，所以 `engine["clerk"]` 只是第一个。从 `graph.creature_ids` 取得成员，或留着 `add_creature` 返回的句柄。
+- **一轮什么时候结束。** `attach()` 在每一轮前后会收到 `processing_start` 和 `processing_end`，失败时收到 `processing_error`。`TurnEnded` 只来自 `run_stream()`，它只流式输出你自己的那次请求。
+- **一个 event loop。** 引擎和生物都在启动它们的 loop 里运行。别的线程（Flask、任务队列）里要用 `asyncio.run_coroutine_threadsafe(creature.run(text), loop).result()`；在那里用 `asyncio.run()` 会抛 `WrongLoopError`。
+- **多个进程。** 网页服务器的每个 worker 进程都会有自己的引擎：只开一个，或让同一位访客总是到同一个。
+- **谁可以说话。** KT 在这里不会问对方是谁。登录由你的服务负责，有 `bash` 的生物则以运行你服务的那个用户身份工作。
+- **停止。** 还开着的页面会让 uvicorn 一直等；启动时加上 `--timeout-graceful-shutdown 5`。
+
 ## 在代码里使用会话
 
 持久化由引擎持有，一个关键字参数就能打开：
@@ -369,6 +415,12 @@ await agent.stop()
 - **N 个并发 Agent 把控制台刷花了。** 传 `io="headless"`，
   配置里的默认 stdout 输出会被静音；文本改从
   `run` / `run_stream` / 会话存储消费。
+
+- **`TypeError: 'coroutine' object does not support the asynchronous context
+  manager protocol`。** 少了一个 `await`：`async with await
+  Terrarium.from_recipe(...)`、`agent = await Agent.build(...)`。
+- **`object async_generator can't be used in 'await' expression`。** `run_stream`
+  用 `async for` 读，`run` 用 `await`。
 
 ## 另请参阅
 
