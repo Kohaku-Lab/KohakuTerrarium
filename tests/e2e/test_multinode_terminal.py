@@ -11,9 +11,7 @@ for, and only who worked there moves.
 
 import asyncio
 import shutil
-import sys
 from collections.abc import Awaitable, Callable
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -26,61 +24,14 @@ pytest.importorskip("kohakutui")
 from kohakutui import App  # noqa: E402
 
 from kohakuterrarium.builtins.ktui import launcher  # noqa: E402
-from kohakuterrarium.builtins.ktui import shell as ktui_shell  # noqa: E402
 from kohakuterrarium.cli.resume import resume_cli  # noqa: E402
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_cli  # noqa: E402
+from tests.e2e._terminal import Screen, at_the_terminal  # noqa: E402
 
 pytestmark = pytest.mark.timeout(300)
 
 TOKEN = "for-this-test"
 TITLE = "Harbour plan"
-
-
-class Screen:
-    """An emulated terminal and the person before it."""
-
-    def __init__(self, app: App) -> None:
-        self.app = app
-
-    def __contains__(self, words: str) -> bool:
-        return words in "\n".join((*self.app.history(), *self.app.screen()))
-
-    async def shows(self, *words: str) -> None:
-        for one in words:
-            try:
-                await wait_until(lambda: one in self, what=repr(one), timeout=40)
-            except AssertionError as late:
-                raise AssertionError(
-                    f"{late}, on the screen: {self.app.screen()}"
-                ) from late
-
-    async def type(self, text: str) -> None:
-        self.enter(text)
-        # The composer takes typed text at the pace of a person.
-        await asyncio.sleep(0.05 + 0.012 * len(text))
-
-    def enter(self, text: str) -> None:
-        """Type what ends this screen."""
-        self.app.inject({"text": text}, {"key": "enter"})
-
-
-@contextmanager
-def _at_the_terminal(*sittings: Callable[[Screen], Awaitable[None]]):
-    """Each screen that ktui opens is used by the next of ``sittings``."""
-    left, ran = list(sittings), []
-
-    def terminal(**given) -> App:
-        app = App(backend="test", size=(110, 32), **given)
-        ran.append(asyncio.ensure_future(left.pop(0)(Screen(app))))
-        return app
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(ktui_shell, "App", terminal)
-        patch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
-        yield
-    assert not left
-    for sitting in ran:
-        sitting.result()
 
 
 def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
@@ -198,16 +149,16 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
             assert row.endswith("on desk"), listed.stdout
             assert homes(server) == {solo: "_host"}
 
-            with _at_the_terminal(from_another_session, asks):
+            with at_the_terminal(from_another_session, asks):
                 assert attach_cli("solo") == 0
             assert homes(server) == {solo: "_host", bay: "desk"}
-            with _at_the_terminal(reads):
+            with at_the_terminal(reads):
                 assert attach_cli(TITLE) == 0
             [solo_file] = (host.home / "sessions").glob("solo*.kohakutr")
-            with _at_the_terminal(from_another_session, reads):
+            with at_the_terminal(from_another_session, reads):
                 assert attach_cli(solo_file.stem) == 0
             stop(server, bay)
-            with _at_the_terminal(reads):
+            with at_the_terminal(reads):
                 assert resume_cli(TITLE, None, "INFO") == 0
             assert homes(server)[bay] == "desk"
 
@@ -287,7 +238,7 @@ def test_a_team_goes_on_though_a_folder_is_gone_on_one_machine(
             server.http.delete(f"/api/sessions/active/{running()}").raise_for_status()
 
         def resume(*given, **options) -> None:
-            with _at_the_terminal(leaves):
+            with at_the_terminal(leaves):
                 assert resume_cli(TITLE, *given, "INFO", **options) == 0
             assert f'Resuming "{TITLE}" on desk' in capsys.readouterr().err
 

@@ -251,6 +251,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}이(가) 이제 백그라운드에서 실행됩니다.",
         "{name} läuft jetzt im Hintergrund.",
     ),
+    "The session goes on in the KT server…": (
+        "工作階段會在 KT 伺服器裡繼續…",
+        "会话会在 KT 服务器里继续…",
+        "セッションは KT サーバーで続きます…",
+        "세션이 KT 서버에서 이어집니다…",
+        "Die Sitzung geht im KT-Server weiter…",
+    ),
+    "The KT server did not take it: {error}": (
+        "KT 伺服器沒有接手：{error}",
+        "KT 服务器没有接手：{error}",
+        "KT サーバーが引き継げませんでした: {error}",
+        "KT 서버가 이어받지 못했습니다: {error}",
+        "Der KT-Server hat sie nicht übernommen: {error}",
+    ),
     "/exit leaves it running. Come back with: {command}": (
         "用 /exit 離開，它會繼續執行。回來時用：{command}",
         "用 /exit 离开，它会继续运行。回来时用：{command}",

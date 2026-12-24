@@ -464,17 +464,40 @@ WORDS = {
         "{name}이(가) 나에게: {text} · 답하려면 /invite에서 선택하세요",
         "{name} schreibt dir: {text} · zum Antworten /invite und dort auswählen",
     ),
-    "An agent outside KT joins through a KT server, and this session runs in ktui itself.\n\nStart one there with `kt ui --daemon <creature>`. A saved session can be opened in the web page of `kt serve`; `kt attach` then shows it here.": (
-        "KT 外的 agent 要透過 KT 伺服器加入，而這個工作階段直接在 ktui 裡執行。\n\n"
-        "用 `kt ui --daemon <生物>` 在伺服器裡啟動一個。儲存的工作階段可以在 `kt serve` 的網頁裡開啟，再用 `kt attach` 顯示在這裡。",
-        "KT 外的 Agent 要通过 KT 服务器加入，而这个会话直接在 ktui 里运行。\n\n"
-        "用 `kt ui --daemon <生物>` 在服务器里启动一个。保存的会话可以在 `kt serve` 的网页里打开，再用 `kt attach` 显示在这里。",
-        "KT の外のエージェントは KT サーバーを通して参加しますが、このセッションは ktui の中で動いています。\n\n"
-        "`kt ui --daemon <クリーチャー>` でサーバーに開始してください。保存済みのセッションは `kt serve` の Web 画面で開き、`kt attach` でここに表示できます。",
-        "KT 밖의 에이전트는 KT 서버를 통해 들어오는데, 이 세션은 ktui 안에서 직접 실행 중입니다.\n\n"
-        "`kt ui --daemon <크리처>`로 서버에서 시작하세요. 저장된 세션은 `kt serve`의 웹 화면에서 열 수 있고, `kt attach`로 여기에 표시할 수 있습니다.",
-        "Ein Agent außerhalb von KT kommt über einen KT-Server dazu, und diese Sitzung läuft in ktui selbst.\n\n"
-        "Starte dort eine mit `kt ui --daemon <Kreatur>`. Eine gespeicherte Sitzung öffnest du auf der Webseite von `kt serve`; `kt attach` zeigt sie dann hier.",
+    "An agent outside KT joins through the KT server. Let this session go on there?": (
+        "KT 外的 agent 要透過 KT 伺服器加入。讓這個工作階段在那裡繼續嗎？",
+        "KT 外的 Agent 要通过 KT 服务器加入。让这个会话在那里继续吗？",
+        "KT の外のエージェントは KT サーバーを通して参加します。このセッションをそこで続けますか？",
+        "KT 밖의 에이전트는 KT 서버를 통해 들어옵니다. 이 세션을 그곳에서 이어갈까요?",
+        "Ein Agent außerhalb von KT kommt über den KT-Server dazu. Soll diese Sitzung dort weitergehen?",
+    ),
+    "After /exit it keeps running, and `kt attach` comes back to it.": (
+        "用 /exit 離開後它會繼續執行，用 `kt attach` 回來。",
+        "用 /exit 离开后它会继续运行，用 `kt attach` 回来。",
+        "/exit で離れても動き続け、`kt attach` で戻れます。",
+        "/exit로 나가도 계속 실행되며 `kt attach`로 돌아옵니다.",
+        "Nach /exit läuft sie weiter, und `kt attach` führt zurück.",
+    ),
+    "What a creature does right now is stopped.": (
+        "生物現在正在做的事會停下來。",
+        "生物现在正在做的事会停下来。",
+        "クリーチャーが今していることは止まります。",
+        "크리처가 지금 하는 일은 중단됩니다.",
+        "Was eine Kreatur gerade tut, wird angehalten.",
+    ),
+    "This session is not saved, so it cannot go on there: start it with `kt ui --daemon <creature>`.": (
+        "這個工作階段沒有儲存，所以不能在那裡繼續：請用 `kt ui --daemon <生物>` 啟動。",
+        "这个会话没有保存，所以不能在那里继续：请用 `kt ui --daemon <生物>` 启动。",
+        "このセッションは保存されていないため、そこで続けられません。`kt ui --daemon <クリーチャー>` で開始してください。",
+        "이 세션은 저장되지 않아 그곳에서 이어갈 수 없습니다. `kt ui --daemon <크리처>`로 시작하세요.",
+        "Diese Sitzung ist nicht gespeichert und kann dort nicht weitergehen: Starte sie mit `kt ui --daemon <Kreatur>`.",
+    ),
+    "Go on there": (
+        "在那裡繼續",
+        "在那里继续",
+        "そこで続ける",
+        "그곳에서 이어가기",
+        "Dort weitermachen",
     ),
     "Normal": ("一般", "普通", "通常", "일반", "Normal"),
     "talks with every creature, adds and manages its own": (
