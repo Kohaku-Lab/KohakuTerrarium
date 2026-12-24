@@ -42,6 +42,10 @@ _ALLOWED_OUTSIDE_API: dict[str, str] = {
         "callers must converge on one TOML writer to avoid wire-format "
         "drift between CLI and frontend."
     ),
+    "cli/admin/migrate.py": (
+        "``kt admin migrate`` finds the account and its folders to move the "
+        "shared files there; part of cli/admin/admin.py in a file of its own."
+    ),
     "cli/admin/qr.py": (
         "``kt admin show-host-qr`` reads ``host_token`` from the auth "
         "config to build the ``ktconnect://`` URI; same boundary "

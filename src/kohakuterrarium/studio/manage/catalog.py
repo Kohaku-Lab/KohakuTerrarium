@@ -15,7 +15,10 @@ from kohakuterrarium.studio.persistence.session_index import (
     SessionIndex,
     get_session_index_default,
 )
-from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
+from kohakuterrarium.studio.persistence.session_index.joined import (
+    JoinedIndex,
+    as_one_index,
+)
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 
 OWN_KIND = Path(__file__).resolve().parent.parent / "gems" / "creature"
@@ -67,10 +70,8 @@ def saved_sessions(reach: Reach) -> SessionIndex | JoinedIndex:
     for folder in reach.session_dirs:
         index = get_session_index_default(folder)
         reconcile_guarded(folder, index, full_rescan=False)
-        found.append(index)
-    if len(found) == 1:
-        return found[0]
-    return JoinedIndex(*((index, None) for index in found))
+        found.append((index, None))
+    return as_one_index(*found)
 
 
 def projects(reach: Reach) -> list[dict[str, Any]]:

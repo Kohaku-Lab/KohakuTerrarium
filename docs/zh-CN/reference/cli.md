@@ -890,7 +890,7 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 | `kt admin invitations list` | 未使用的邀请。 |
 | `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | 默认不会过期。`--limited` 和 `--folder` 与 `users add` 相同。 |
 | `kt admin invitations revoke <id>` | |
-| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好与会话移给某个用户。`--dry-run` 只打印会移动什么。 |
+| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好、项目与会话移给某个用户。开着的会话留在原处，退出码为 `1`。`--dry-run` 只打印会移动什么。 |
 
 ### `kt self-update`
 
