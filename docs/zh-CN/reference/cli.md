@@ -483,7 +483,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。没给 `value` 时会遮罩提示输入。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。没给 `value` 时会遮罩提示输入。这台电脑上运行中的 KT 会在下一回合采用。
 
 ```
 kt config key set <provider> [value]
@@ -1058,6 +1058,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_LOOP_STALL_MS` | 服务器进程：事件循环超过这么多毫秒没有响应时，记录它停在哪里。默认 `500`，最小 `20`；设为 `0` 则关闭。见[服务部署](../guides/serving.md#服务器停止响应时)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 服务器进程：两条此类日志之间的最短间隔（秒）。默认 `10`。 |
 | `KT_NODE_PROCESS` | 服务器进程：`separate` 让生物在自己的进程里运行，`same` 则在服务器里。优先于 `node.json`；见[节点进程](configuration.md#节点进程-nodejson)。 |
+| `KT_SECRET_STORE` | API 密钥存放的位置：`file` 或 `keychain`。优先于设置里的开关，此时开关会锁定。 |
 | `KT_<SHELL>_PATH` | 覆盖指定 shell 的 executable（例如 `KT_BASH_PATH`）；优先于 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在没有指定 shell 专用覆盖时，覆盖 `bash` 工具使用的 shell executable。 |
 | `KT_CONFIG_DIR` | 设置、密钥、会话、包与 web daemon 状态文件所在的目录（默认 `~/.kohakuterrarium`）。 |

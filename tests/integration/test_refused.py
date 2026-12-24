@@ -240,6 +240,13 @@ async def test_a_team_hears_of_a_refusal_and_goes_on_after_the_repair(tmp_path):
             assert went_on[-1]["content"] == GO_ON_TEXT
             assert "The plan." in _texts(server.chats[4])
 
+            # Another key is saved between two turns: the next one uses it at once.
+            server.key = "newer"
+            save_api_key("relay", "newer")
+            before = len(server.chats)
+            assert (await bob.agent.run("read it again")).ok
+            assert len(server.chats) == before + 1
+
             # A wrong address is corrected while they run.
             server.script.clear()
             backend = {"name": "relay", "backend_type": "openai"}

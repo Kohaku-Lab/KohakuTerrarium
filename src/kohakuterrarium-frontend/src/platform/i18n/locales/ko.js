@@ -252,6 +252,8 @@ export default {
   "settings.desktop.keychainTitle": "API 키를 시스템 키체인에 보관",
   "settings.desktop.keychainHint":
     "제공자 키를 키 파일에서 {backend}(으)로 옮깁니다. 끄면 다시 돌아옵니다.",
+  "settings.desktop.keychainLocked":
+    "KT 환경에 {variable}이(가) 설정되어 있어 그 값으로 정해집니다. 여기서 고르려면 제거한 뒤 KT를 다시 시작하세요.",
   "settings.desktop.keychainFailed": "키를 옮기지 못했습니다. 아무것도 변경되지 않았습니다.",
   "desktop.openFailed": "{path}을(를) 열 수 없습니다: {reason}",
   "settings.desktop.summonTitle": "불러오기 단축키",

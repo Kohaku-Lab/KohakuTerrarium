@@ -31,6 +31,7 @@ _ABSENT = object()
 def stated_fields(config: dict[str, Any], backend_type: str) -> dict[str, Any]:
     """The profile fields that a creature's config writes.
 
+STATED_KEYS = frozenset(_FIELDS)
     A model of an OpenAI endpoint has its service tier in the request body, where
     its own options put it too.
     """

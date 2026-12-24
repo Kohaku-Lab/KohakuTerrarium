@@ -257,6 +257,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name} 키를 저장했습니다.",
         "Der Schlüssel für {name} ist gespeichert.",
     ),
+    "A KT that runs on this computer takes it at its next turn.": (
+        "這台電腦上執行中的 KT 會在下一回合採用。",
+        "这台电脑上运行中的 KT 会在下一回合采用。",
+        "このコンピューターで動いている KT は次のターンから使います。",
+        "이 컴퓨터에서 실행 중인 KT는 다음 턴부터 사용합니다.",
+        "Ein KT, das auf diesem Computer läuft, nimmt ihn ab dem nächsten Zug.",
+    ),
     "Models are kept in {path}": (
         "模型存在 {path}",
         "模型存在 {path}",

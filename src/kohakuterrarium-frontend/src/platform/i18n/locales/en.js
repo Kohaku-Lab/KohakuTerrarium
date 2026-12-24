@@ -357,6 +357,8 @@ export default {
   "settings.desktop.keychainTitle": "Keep API keys in the system keychain",
   "settings.desktop.keychainHint":
     "Provider keys move out of the key file into {backend}. Turning this off moves them back.",
+  "settings.desktop.keychainLocked":
+    "{variable} is set in the environment of KT and decides this. To choose here, remove it and start KT again.",
   "settings.desktop.keychainFailed": "The keys could not be moved. Nothing was changed.",
   "desktop.openFailed": "Could not open {path}: {reason}",
   "settings.desktop.summonTitle": "Summon shortcut",

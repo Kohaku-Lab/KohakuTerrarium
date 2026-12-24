@@ -264,6 +264,8 @@ export default {
   "settings.desktop.keychainTitle": "API-Schlüssel im System-Schlüsselbund speichern",
   "settings.desktop.keychainHint":
     "Die Schlüssel der Anbieter wandern aus der Schlüsseldatei nach {backend}. Beim Ausschalten kommen sie zurück.",
+  "settings.desktop.keychainLocked":
+    "{variable} ist in der Umgebung von KT gesetzt und bestimmt das. Um hier zu wählen, die Variable entfernen und KT neu starten.",
   "settings.desktop.keychainFailed":
     "Die Schlüssel konnten nicht verschoben werden. Es wurde nichts geändert.",
   "desktop.openFailed": "{path} konnte nicht geöffnet werden: {reason}",

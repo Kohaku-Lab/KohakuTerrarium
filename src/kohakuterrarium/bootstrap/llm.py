@@ -32,7 +32,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     resolve_controller_llm,
     unresolved_model,
 )
-from kohakuterrarium.llm.profiles.stated import body_with_tier
+from kohakuterrarium.llm.profiles.stated import STATED_KEYS, body_with_tier
 from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.llm.scripted_model import scripted_factory, scripted_models
 from kohakuterrarium.utils.config_dir import to_run
@@ -180,6 +180,12 @@ def stated_knobs(config: AgentConfig) -> dict[str, Any]:
         "reasoning_effort": config.reasoning_effort,
     }
     return {key: value for key, value in stated.items() if value not in (None, "")}
+
+def stated_of_own_model(config: AgentConfig) -> dict[str, Any]:
+    """All that the config writes about the model it runs unless another is picked."""
+    written = _extract_controller_data(config)
+    return {k: v for k, v in written.items() if k in STATED_KEYS} | stated_knobs(config)
+
 
 
 def config_names_llm(config: AgentConfig) -> bool:

@@ -255,6 +255,8 @@ export default {
   "settings.desktop.keychainTitle": "API キーをシステムのキーチェーンに保存",
   "settings.desktop.keychainHint":
     "プロバイダーのキーをキーファイルから {backend} に移します。オフにすると元に戻ります。",
+  "settings.desktop.keychainLocked":
+    "KT の環境で {variable} が設定されていて、それで決まります。ここで選ぶには、それを外して KT を起動し直してください。",
   "settings.desktop.keychainFailed": "キーを移動できませんでした。何も変更されていません。",
   "desktop.openFailed": "{path} を開けませんでした: {reason}",
   "settings.desktop.summonTitle": "呼び出しショートカット",
