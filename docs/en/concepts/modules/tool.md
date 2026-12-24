@@ -48,7 +48,7 @@ A tool implements:
 - optional **concurrency metadata**: whether this tool is safe to run in
   parallel with other mutating tools
 
-There are now two broad tool families:
+There are two broad tool families:
 
 - **Runner-executed tools**: the normal case. The executor actually calls
   the tool's Python implementation.
@@ -56,8 +56,7 @@ There are now two broad tool families:
   The tool still appears in the registry and prompt, but the executor must
   not run it. Instead the LLM provider translates it into its own wire-format
   tool declaration and returns structured content back. Codex's hosted
-  tools and `web_search` on Codex are the typical cases; no built-in tool
-  is provider-native today.
+  tools and `web_search` on Codex are the typical cases.
 
 Execution modes:
 

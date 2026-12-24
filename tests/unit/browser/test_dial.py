@@ -33,9 +33,8 @@ def test_errors_that_mean_no_local_port(name):
 async def test_a_refused_connection_is_the_other_side():
     with socket.socket() as closed:
         closed.bind(("127.0.0.1", 0))
-        address = closed.getsockname()
-    with pytest.raises(OSError) as caught:
-        await asyncio.open_connection(*address)
+        with pytest.raises(OSError) as caught:
+            await asyncio.open_connection(*closed.getsockname())
     assert not lacks_local_port(caught.value)
     assert failure_reason(caught.value) == "the connection was refused"
 

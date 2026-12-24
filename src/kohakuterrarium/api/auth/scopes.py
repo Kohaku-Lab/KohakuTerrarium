@@ -23,7 +23,7 @@ from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_logger
@@ -35,7 +35,8 @@ _ANONYMOUS_KEY = "_anon"
 
 def _user_session_dir(user_id: int | None) -> Path:
     """Return the shared session directory or the user's isolated directory."""
-    return (user_data_dir(user_id) or config_dir()) / "sessions"
+    data_dir = user_data_dir(user_id)
+    return saved_sessions_dir() if data_dir is None else data_dir / "sessions"
 
 
 def user_data_dir(user_id: int | None) -> Path | None:

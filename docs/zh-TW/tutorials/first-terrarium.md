@@ -55,8 +55,9 @@ terrarium:
       base_config: "@kt-biome/creatures/general"
       system_prompt: |
         You critique drafts. When you receive a message on `review`,
-        reply with one or two concrete improvement suggestions on
-        `feedback` using send_channel. If the draft is good, say so.
+        send one or two concrete improvement suggestions on `feedback`
+        using send_channel. If the draft is good, say so in your answer
+        and send nothing.
       channels:
         listen:    [review]
         can_send:  [feedback]
@@ -124,24 +125,26 @@ terrarium:
       base_config: "@kt-biome/creatures/general"
       system_prompt: |
         You are a strict reviewer. The writer's draft will arrive as a
-        creature_output event. If the draft is good, send "APPROVED:
-        <draft>" on `feedback`. If not, send specific revision requests
-        on `feedback`.
+        creature_output event. If the draft is good, send it on
+        `approved`. If not, send specific revision requests on
+        `feedback`.
       channels:
         listen: []                # receives writer's output via wiring
-        can_send: [feedback]      # reviewer's decision is conditional; keep on channel
+        can_send: [feedback, approved]  # the decision is conditional; keep it on channels
   channels:
     tasks:    "Incoming work for the writer"
     feedback: "Review notes sent back"
+    approved: "Finished copy"
 ```
 
 有哪些變化：
 
 - Writer 的 `output_wiring: [reviewer]` 取代了 writer 需要往 `review` 頻道送訊息的做法。
 - `review` 頻道本身消失了，這條邊改由接線承載。
-- Reviewer 仍然使用 `feedback`（頻道），因為「approve 還是 revise」是輸出接線無法表達的條件分支。
+- Reviewer 仍然使用頻道，因為「approve 還是 revise」是輸出接線無法表達的條件分支。
+- 沒有人監聽 `approved`，來回就在這裡結束。如果把核可送到 `feedback`，writer 會再被喚醒，它的下一輪又會送到 reviewer，永遠停不下來。
 
-重新執行後，即使 writer 完全不需要記得呼叫 `send_channel`，整個往返流程仍會完成，接線無論如何都會觸發。
+重新執行，再到 `#tasks` 給一次任務：writer 不必記得呼叫 `send_channel`，草稿也會到達 reviewer，完成的文字會出現在 `#approved` 分頁。
 
 ## 步驟 6：為互動式使用加入 root（可選）
 
@@ -154,7 +157,7 @@ terrarium:
     base_config: "@kt-biome/creatures/general"
     system_prompt_file: prompts/root.md   # team-specific delegation prompt
   creatures:
-    - ...
+    # 步驟 5 的 writer 與 reviewer
 ```
 
 在生態瓶 yaml 旁邊建立 `prompts/root.md`，它只需要承載委派風格即可；框架會自動產生拓樸感知區塊，列出團隊中的生物與頻道，並強制注入[群組工具](../concepts/glossary.md#group-tools--群組工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等），讓 root 可以從圖內管理團隊。

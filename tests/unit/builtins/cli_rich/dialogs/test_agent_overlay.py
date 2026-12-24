@@ -213,5 +213,5 @@ class TestAgentOverlayLifecycle:
         ov.handle_text("be")
         ov.handle_text("ta")
         assert ov.state.filter_text == "beta"
-        ov.backspace()
+        ov.handle_key("backspace")
         assert ov.state.filter_text == "bet"

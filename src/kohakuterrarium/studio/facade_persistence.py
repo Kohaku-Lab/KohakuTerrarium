@@ -40,6 +40,14 @@ if TYPE_CHECKING:
     from kohakuterrarium.studio.studio import Studio
 
 
+def saved_path(name_or_path: str | Path) -> str | Path:
+    """The file of a saved session named by its path or by its name."""
+    if Path(name_or_path).expanduser().exists():
+        return name_or_path
+    named = _persistence_store.resolve_session_path_default(str(name_or_path))
+    return named or name_or_path
+
+
 class _PersistenceNS:
     """Saved-session list / resume / fork / viewer / memory."""
 
@@ -120,7 +128,7 @@ class _PersistenceNS:
     ) -> _session_handles.Session:
         return await _persistence_resume.resume_session(
             self._studio._service,
-            store_or_path,
+            saved_path(store_or_path),
             pwd_override=pwd_override,
             workspace_overrides=workspace_overrides,
             llm=llm,

@@ -17,15 +17,20 @@ def _plain_pairs(raw: Any) -> tuple[tuple[int, int], ...] | None:
     return None
 
 
+def added_pairs(raw: Any, known: Any) -> tuple[tuple[int, int], ...] | None:
+    """What ``raw`` adds when it goes on from the very pairs of ``known``, else None."""
+    start = len(known)
+    if type(raw) is not list or len(raw) <= start or not all(map(is_, known, raw)):
+        return None
+    return _plain_pairs(raw[start:])
+
+
 def _extend_path(raw: Any, known: Any, path: tuple) -> tuple | None:
     """``raw`` as pairs when it goes on from the very pairs of ``known``, else None.
 
     ``path`` is what ``known`` stands for.
     """
-    start = len(known)
-    if type(raw) is not list or len(raw) <= start or not all(map(is_, known, raw)):
-        return None
-    added = _plain_pairs(raw[start:])
+    added = added_pairs(raw, known)
     return None if added is None else path + added
 
 

@@ -20,6 +20,12 @@ sessions use it exactly like any other creature. Only one step changes: where a
 normal creature runs KT's controller loop, an external creature calls the
 subclass's `run_turn`.
 
+Two packages bring one that is ready to use, with the program installed and signed in on this
+computer: [`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code) for Claude Code and
+[`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy) for Google Antigravity
+(`kt install @kt-agy`, then `kt run @kt-agy/creatures/agy`). The rest of this page is for writing
+your own.
+
 **The harness owns its loop.** KT never drives the harness step by step, and
 never uses the harness or its backend as a model. Everything KT offers the
 harness (tools, sub-agents, policy, approvals, output) is a service the

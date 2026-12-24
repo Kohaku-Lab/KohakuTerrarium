@@ -99,7 +99,7 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
     if any(p.view is entry.view for p in shell.interactions.items):
         return "!", "attention", say("needs you")
     if shell.is_busy(entry):
-        jobs = list(entry.view.jobs.values())
+        jobs = [job for job in entry.view.jobs.values() if not job.by_user]
         if not jobs:
             return "⚙", "running", say("working")
         ran = clock(time.monotonic() - jobs[-1].started)

@@ -189,8 +189,9 @@ tags:
 | `PUT /api/sessions/{session_name}/project` |  | `{project_id*}` |
 | `POST /api/sessions/{session_name}/resume` | Share one canonical in-flight resume and reject conflicting intents. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/sessions/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
-| `GET /api/sessions/{session_name}/search` | Search a session's history by keywords or meaning. | `?q*, mode, k, agent, type, tool` |
+| `GET /api/sessions/{session_name}/search` | Search a session's history by keywords or meaning. | `?q*, mode, k, agent, type, tool, wait` |
 | `POST /api/sessions/{session_name}/search/build` | Validate a build request and return its progress WebSocket path. | `{embedder, model, dimensions, force}` |
+| `POST /api/sessions/{session_name}/search/prepare` | Bring a session's search index on, for somebody about to search. | `?wait` |
 | `GET /api/sessions/{session_name}/search/status` | Return the current vector-index state of a session, of its whole team. |  |
 | `GET /api/sessions/{session_name}/subagents` | List persisted sub-agent runs in one session or cluster. | `?parent, name, job_id` |
 | `GET /api/sessions/{session_name}/subagents/conversation` | Read an exact persisted conversation with safe legacy fallback. | `?parent*, job_id, name, run` |
@@ -214,7 +215,7 @@ tags:
 | `GET /api/projects/{project_id}/session-order` | Return or initialize the stored order for a project's saved sessions. |  |
 | `PUT /api/projects/{project_id}/session-order` | Replace the stored order for a project's saved sessions. | `{order*}` |
 
-## Gem
+## Gems
 
 | Route | Purpose | Takes |
 |---|---|---|
@@ -472,6 +473,7 @@ tags:
 | `POST /api/auth/admin/rotate-host-token` | Rotate the host token and require it on every subsequent request. |  |
 | `GET /api/auth/admin/token-status` | Return enabled flags and short token tails without exposing full secrets. |  |
 | `GET /api/auth/capabilities` | Advertise non-secret authentication requirements before login. |  |
+| `POST /api/auth/first-admin` | Create the first administrator and start a session; 404 once there is one. | `{username*, password*, client_kind}` |
 | `GET /api/auth/host` | Name this host to a caller with its token, and tell what the logins sent are worth. |  |
 | `GET /api/auth/invitations` |  |  |
 | `POST /api/auth/invitations` |  | `{role, kind, folders, expires_in_hours}` |

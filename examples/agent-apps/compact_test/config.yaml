@@ -2,10 +2,7 @@ name: compact_test
 version: "1.0"
 base_config: "@kt-biome/creatures/swe"
 
-controller:
-  model: gpt-6-sol
-  auth_mode: codex-oauth
-  tool_format: native
+# It runs on your default model; `--llm NAME` picks another one.
 
 input:
   type: tui
@@ -17,6 +14,6 @@ output:
 # Auto-compact config (override defaults)
 compact:
   max_tokens: 15000
-  threshold: 0.80      # trigger at 8k tokens
-  target: 0.40         # aim for 4k after compact
+  threshold: 0.80      # trigger at 12k tokens
+  target: 0.40         # aim for 6k after compact
   keep_recent_turns: 4

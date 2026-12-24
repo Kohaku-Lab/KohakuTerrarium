@@ -25,7 +25,7 @@ tags:
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: codex/gpt-6.1-sol
   reasoning_effort: high
 ```
 
@@ -79,7 +79,7 @@ controller:
 
 在 `kt-ui` 裡，`/model` 兩者都列出：供應商已儲存的 preset，以及旁邊一組由供應商自己回報的所有模型（例如 `codex · all`）。在那裡選擇模型時，沒有 preset 會先存一個，已有的會更新成供應商目前的上限（那一列寫著 `updates <name>`），然後切換生物。在伺服器上執行的工作階段，列出與儲存的都是伺服器的 preset。
 
-在 `kt-cli` 或 `kt-tui` 裡，打開 `/config`，選 **Browse provider models**，篩選目錄並確認 preset，再用 `/model` 選用。
+只想儲存 preset 而不切換時，打開 `/config`，選**瀏覽供應商模型**，篩選目錄並確認 preset。
 
 CLI 也有相同的流程。把 `MODEL_ID` 換成第一個指令列出的 ID。
 
@@ -119,7 +119,7 @@ controller:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: xhigh
+  reasoning_effort: xhigh     # Codex；其他供應商：llm: <model>@reasoning=xhigh
 tools:
   - name: my_tool
     type: custom
@@ -170,8 +170,8 @@ tools:
 
 用 `/module set web_search backend deepseek_api` 與 `/module set web_fetch backend deepseek` 切換執行中的生物。網頁版與桌面版：
 
-- **工作階段設定 → 工具與外掛**：編輯所選生物目前的設定。修改會自動儲存，套用到之後的呼叫，儲存與恢復後仍在。
-- **全域設定 → 工具與外掛**：設定新的 Studio 工作階段的預設值，包括生態瓶成員與在 laboratory worker 上建立的工作階段。生物明確寫出的選項與外掛開關優先。
+- 工作階段的**設定 → 工具與外掛**：編輯所選生物目前的設定。修改會自動儲存，套用到之後的呼叫，儲存與恢復後仍在。
+- 左下的**設定 → 工具與外掛**：設定新的 Studio 工作階段的預設值，包括生態瓶成員與在 laboratory worker 上建立的工作階段。生物明確寫出的選項與外掛開關優先。
 
 全域預設值不會改變已存在、恢復或複製的工作階段。工作階段的修改只更新所選生物與寫出的欄位。預設值只設定已有的元件，不會加入工具或安裝外掛。全域目錄列出可設定的內建工具與找到的外掛；工作階段設定還包含已載入的可設定自訂工具。
 
@@ -308,7 +308,7 @@ compact:
   threshold: 0.8
   target: 0.5
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini
+  compact_model: openai/gpt-5.4-mini
 ```
 
 壓縮在做什麼請看 [工作階段](sessions.md)。
@@ -376,7 +376,7 @@ mcp_servers:
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
-    env: { API_KEY: "${DOCS_API_KEY}" }
+    headers: { Authorization: "Bearer ${DOCS_API_KEY}" }
 ```
 
 全域 (`~/.kohakuterrarium/mcp_servers.yaml`) 用同一份 schema。請看 [MCP](mcp.md)。
@@ -384,7 +384,7 @@ mcp_servers:
 ## 怎麼換工具呼叫格式？
 
 ```yaml
-tool_format: bracket        # 預設：[/name]@@arg=value\n[name/]
+tool_format: bracket        # [/name]@@arg=value\n[name/]
 # 或
 tool_format: xml            # <name arg="value"></name>
 # 或
@@ -416,7 +416,7 @@ skill_discovery:
 
 只檢查符合的條目是否寫了不存在的範圍或來源。檔案無法解析，或需要的條目不合規則時，代理會記錄警告並以空的 skill registry 繼續。Studio 目錄會顯示錯誤，不會列出未選目錄裡的 skill。
 
-## 怎麼選 dynamic 或 static skill mode？
+## 提示詞裡放多少工具說明？
 
 ```yaml
 tool_doc_mode: standard   # 預設：需要時用 `info` 載入完整文件

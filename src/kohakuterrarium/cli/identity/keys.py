@@ -31,7 +31,7 @@ def _unknown_provider(provider: str) -> int:
 
 def list_cli() -> int:
     """List provider key sources with masked values."""
-    print(f"API keys file: {config_paths()['api_keys']}")
+    print(say("API keys file: {path}", path=config_paths()["api_keys"]))
     print()
     rows = list_keys_for_cli()
     for row in rows:
@@ -44,7 +44,9 @@ def list_cli() -> int:
 
 def set_cli(provider: str, value: str | None) -> int:
     """Store an API key for a configured provider."""
-    key = value or _prompt_for_key(f"API key for {provider}: ")
+    key = value or _prompt_for_key(
+        say("Key for {name} (it is not shown): ", name=provider)
+    )
     if key is None:
         return 0
     if not key:
@@ -63,8 +65,10 @@ def set_cli(provider: str, value: str | None) -> int:
 
 def delete_cli(provider: str) -> int:
     """Delete a stored provider key after confirmation."""
-    if not _confirm(f"Delete stored key for '{provider}'?", default=False):
-        print("Cancelled.")
+    if not _confirm(
+        say("Delete the stored key for {name}?", name=provider), default=False
+    ):
+        print(say("Cancelled."))
         return 0
     try:
         remove_key(provider)
@@ -73,7 +77,7 @@ def delete_cli(provider: str) -> int:
         return 1
     except LookupError:
         return _unknown_provider(provider)
-    print(f"Deleted stored key for: {provider}")
+    print(say("The key for {name} is deleted.", name=provider))
     return 0
 
 

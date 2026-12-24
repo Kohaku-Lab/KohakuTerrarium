@@ -210,6 +210,8 @@ class TestWords:
             ("multi_user", "optional", "optional"),
             ("multi_user", " Required ", "required"),
             ("multi_user", "no", "off"),
+            ("multi_user", True, "required"),
+            ("multi_user", "1", "required"),
             ("multi_user", False, "off"),
             ("registration", "invite-only", "invite_only"),
             ("registration", "OPEN", "open"),

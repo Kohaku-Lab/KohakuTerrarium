@@ -11,14 +11,14 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from kohakuterrarium.session.occupancy.gate import acquire_legacy
-from kohakuterrarium.session.occupancy.registry import close_beside, live_store_for
+from kohakuvault.errors import KohakuVaultError
+
+from kohakuterrarium.session.occupancy.gate import acquire_legacy, occupied
+from kohakuterrarium.session.occupancy.registry import live_store_for
+from kohakuterrarium.session.vault.apart.process import run_apart
+from kohakuterrarium.session.vault.handles import dispose
+from kohakuterrarium.session.vault.read import is_snapshot_target, open_read_table
 from kohakuterrarium.terrarium.drive.errors import DriveSchemaVersionError
-from kohakuterrarium.terrarium.drive.store.migration_resources import (
-    MigrationSqlResources,
-    append_cleanup,
-    new_cursors,
-)
 from kohakuterrarium.utils.drive_migration_lock import (
     _MIGRATE_LOCK_TIMEOUT_S,
     _MIGRATE_POLL_S,
@@ -165,65 +165,48 @@ def _quarantine_incomplete_sidecar(sidecar_path: str) -> None:
     )
 
 
-def _source_resources(path: str | Path, operation: str) -> MigrationSqlResources:
-    """Enroll a prepared SQL ledger without retaining failed initialization."""
-    cursors = new_cursors()
-    lease = acquire_legacy(path, operation)
-    try:
-        return MigrationSqlResources(lease, cursors=cursors)
-    except BaseException:
-        lease.finish(source_released=True)
-        raise
-
-
 # Open sessions whose file was found without Drive rows; none are written there now.
 _without_drives: "weakref.WeakSet[Any]" = weakref.WeakSet()
 
 
 def _legacy_same_file_drives(kohakutr_path: str) -> bool:
-    """Return whether a session database still contains legacy Drive rows.
-
-    The immutable probe avoids locks and WAL handling while another SQLite
-    implementation may hold live connections to the session database.
-    """
+    """Return whether a session database still contains legacy Drive rows."""
     path = Path(kohakutr_path)
     if not path.exists():
         return False
     live = live_store_for(path)
     if live is not None and live in _without_drives:
         return False
-    resources = _source_resources(path, "drive_probe")
-    resources.mark_source_handle()
-    primary: BaseException | None = None
-    try:
-        try:
-            conn = sqlite3.connect(
-                path.resolve().as_uri() + "?immutable=1",
-                uri=True,
-                check_same_thread=False,
-            )
-        except sqlite3.Error:
-            resources.mark_source_uncertain()
-            return False
-        resources.adopt(conn)
-        present_row = resources.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='drives'"
-        ).fetchone()
-        if present_row is None:
-            if live is not None:
-                _without_drives.add(live)
-            return False
-        return resources.execute("SELECT 1 FROM drives LIMIT 1").fetchone() is not None
-    except sqlite3.Error as exc:
-        if resources.tracking_failed:
-            primary = exc
-            raise
+    if not _may_have_drives(path):
+        if live is not None:
+            _without_drives.add(live)
         return False
-    except BaseException as exc:
-        primary = exc
-        raise
+    try:
+        rows = _read(path, "SELECT 1 FROM drives LIMIT 1")
+    except sqlite3.Error as exc:
+        logger.info("No Drives read", path=str(path), error=str(exc))
+        return False
+    return bool(rows)
+
+
+def _may_have_drives(path: Path) -> bool:
+    """Whether the session file has a Drives table, as far as KohakuVault can tell."""
+    lease = acquire_legacy(path, "drive_probe")
+    released = False
+    try:
+        table = open_read_table(path, "drives", snapshot=True)
+        released = table is None or dispose(table)
+        return table is not None
+    except KohakuVaultError:
+        released = True
+        return True
     finally:
-        close_beside(path, lambda: resources.finish(primary))
+        lease.finish(source_released=released)
+
+
+def _read(path: Path, query: str) -> list[tuple]:
+    with occupied(path, "drive_read"):
+        return run_apart("read", path, [(query,)], is_snapshot_target(path, True))[0]
 
 
 @contextmanager
@@ -334,20 +317,14 @@ def _sweep_abandoned_migration_temps(sidecar_path: str) -> None:
 
 
 def _unlink_migration_temps(tmp: Path) -> None:
-    """Remove a failed rebuild temp and companions; report unlink errors."""
-    errors: list[OSError] = []
+    """Remove a failed rebuild temp and companions, as far as that is possible."""
     for suffix in ("", "-journal", "-wal", "-shm"):
         try:
             Path(str(tmp) + suffix).unlink(missing_ok=True)
         except OSError as exc:
-            errors.append(exc)
-    if errors:
-        logger.warning(
-            "Drive migration temp cleanup failed",
-            tmp=str(tmp),
-            error=str(errors[0]),
-        )
-        raise errors[0]
+            logger.warning(
+                "Drive migration temp cleanup failed", tmp=str(tmp), error=str(exc)
+            )
 
 
 def _migrate_same_file_drives(kohakutr_path: str, sidecar_path: str) -> None:
@@ -381,65 +358,29 @@ def _migrate_same_file_drives(kohakutr_path: str, sidecar_path: str) -> None:
         lease.finish(source_released=True)
 
 
-def _copy_legacy_tables(resources: MigrationSqlResources) -> int:
-    """Copy present legacy Drive tables into the destination sidecar."""
-    copied = 0
-    for table in _DRIVE_DATA_TABLES:
-        in_legacy = resources.execute(
-            "SELECT name FROM legacy.sqlite_master WHERE type='table' AND name=?",
-            (table,),
-        ).fetchone()
-        if in_legacy is None:
-            continue
-        cur = resources.execute(f"INSERT INTO {table} SELECT * FROM legacy.{table}")
-        copied += max(cur.rowcount, 0)
-    return copied
-
-
 def _rebuild_sidecar_from_legacy(kohakutr_path: str, sidecar_path: str) -> None:
     """Rebuild a sidecar through a unique temporary database and atomic rename.
 
     Failed attempts remove the temporary database and all SQLite companions.
     """
+    source = Path(kohakutr_path)
+    tables = "SELECT name FROM sqlite_master WHERE type = 'table'"
+    present = {name for (name,) in _read(source, tables)}
+    version = "INSERT INTO drive_meta(key, value) VALUES('schema_version', ?)"
+    orders = [(version, str(DRIVE_SCHEMA_VERSION))]
+    for table in _DRIVE_DATA_TABLES:
+        if table in present:
+            orders.append((f"INSERT INTO {table} SELECT * FROM old.{table}",))
     tmp = Path(sidecar_path + f".migrating.{uuid4().hex}")
-    resources = _source_resources(kohakutr_path, "drive_rebuild")
-    copied = 0
-    renamed = False
-    primary: BaseException | None = None
+    still = is_snapshot_target(source, True)
     try:
-        # Immutable attachment prevents migration from locking a live session.
-        dest = sqlite3.connect(tmp.resolve().as_uri(), uri=True, isolation_level=None)
-        resources.adopt(dest)
-        resources.executescript(_SCHEMA)
-        resources.execute(
-            "INSERT INTO drive_meta(key, value) VALUES('schema_version', ?)",
-            (str(DRIVE_SCHEMA_VERSION),),
-        )
-        resources.attach_legacy(Path(kohakutr_path).resolve().as_uri() + "?immutable=1")
-        resources.execute("BEGIN IMMEDIATE")
-        copied = _copy_legacy_tables(resources)
-        resources.execute("COMMIT")
-        resources.detach_legacy()
-    except BaseException as exc:
-        primary = exc
-    try:
-        resources.finish(primary)
+        _, *copied = run_apart("fill", tmp, _SCHEMA, source, orders, still)
         tmp.replace(sidecar_path)
-        renamed = True
-    except BaseException as exc:
-        primary = exc
+    except BaseException:
+        _unlink_migration_temps(tmp)
         raise
-    finally:
-        if not renamed:
-            try:
-                _unlink_migration_temps(tmp)
-            except BaseException as cleanup:
-                if primary is None:
-                    raise
-                append_cleanup(primary, cleanup)
-                raise primary
     logger.info(
         "Migrated legacy same-file Drive rows into sidecar",
-        rows=copied,
+        rows=sum(copied),
         sidecar=sidecar_path,
     )

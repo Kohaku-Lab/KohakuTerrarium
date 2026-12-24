@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol, runtime_checkable
 
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
-from kohakuterrarium.modules.tool.identity import takes_builtin_doc
+from kohakuterrarium.modules.tool.identity import own_schema, takes_builtin_doc
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.modules.tool.request_replay import RequestReplay
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
@@ -192,7 +192,7 @@ class Tool(Protocol):
 def _argument_list(tool: Any) -> str:
     """The arguments of the tool's own schema as a section of its document."""
     try:
-        schema = tool.get_parameters_schema() or {}
+        schema = own_schema(tool)
     except Exception as exc:
         logger.debug("No schema to document", tool_name=tool.tool_name, error=str(exc))
         return ""
@@ -210,6 +210,9 @@ def _argument_list(tool: Any) -> str:
 
 class BaseTool(UIOwnerMixin):
     """Provide common configuration, error handling, and documentation lookup."""
+
+    # JSON schema of the arguments; ``get_parameters_schema()`` goes before it.
+    parameters: dict[str, Any] | None = None
 
     needs_context: bool = False
     require_manual_read: bool = False

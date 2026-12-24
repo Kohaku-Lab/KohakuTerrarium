@@ -19,6 +19,7 @@ Verb surface:
 | ``users trust``           | Everything works for the account |
 | ``users limit``           | Own work folder and named folders, no commands |
 | ``users disable``         | Set ``is_active=0`` |
+| ``users reset-password``  | Prompt for a new password; the user is signed out |
 | ``users delete``          | Drop the user row (cascades sessions + tokens) |
 | ``invitations create``    | Generate an invite token |
 | ``invitations list``      | List unused invitations |
@@ -56,6 +57,7 @@ from kohakuterrarium.api.auth.namespace import (
 )
 from kohakuterrarium.api.auth.sessions import delete_user_sessions
 from kohakuterrarium.cli.admin.qr import show_host_qr
+from kohakuterrarium.studio.persistence.projects.store import projects_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -204,6 +206,8 @@ def _dispatch_users(args: argparse.Namespace) -> int:
         return _users_set_active(args.username, False)
     if cmd == "enable":
         return _users_set_active(args.username, True)
+    if cmd == "reset-password":
+        return _users_reset_password(args.username)
     if cmd == "delete":
         return _users_delete(args.username, args.yes)
     print(f"unknown users command: {cmd}", file=sys.stderr)
@@ -361,6 +365,27 @@ def _users_set_active(username: str, is_active: bool) -> int:
     return 0
 
 
+def _users_reset_password(username: str) -> int:
+    """Give a user a new password and end the logins made with the old one."""
+    _ensure_db()
+    with connection() as conn:
+        user = users_db.get_user_by_username(conn, username)
+    if user is None:
+        print(f"user not found: {username}", file=sys.stderr)
+        return 1
+    password = _read_password_twice("New password: ")
+    if password is None:
+        return 1
+    rounds = load_auth_config().bcrypt_rounds
+    with connection() as conn:
+        users_db.set_password(conn, user.id, password, bcrypt_rounds=rounds)
+        removed = delete_user_sessions(conn, user.id)
+    if removed:
+        print(f"  (dropped {removed} active session(s))")
+    print(f"user {username!r} has a new password")
+    return 0
+
+
 def _users_delete(username: str, yes: bool) -> int:
     """Delete a user while retaining their filesystem namespace."""
     _ensure_db()
@@ -477,7 +502,7 @@ def _invitations_revoke(invite_id: int) -> int:
 
 
 def _migrate(args: argparse.Namespace) -> int:
-    """Move shared UI preferences and sessions into a user namespace."""
+    """Move shared UI preferences, projects and sessions into a user namespace."""
     if not args.from_shared_state:
         print(
             "this verb currently supports only --from-shared-state",
@@ -496,7 +521,10 @@ def _migrate(args: argparse.Namespace) -> int:
     dst_ui_prefs = user_ui_prefs_path(target.id)
     dst_sessions = user_session_dir(target.id)
 
+    projects = "projects.json", projects_path(), projects_path(target.id)
     plan: list[tuple[str, Path, Path]] = []
+    if projects[1].is_file():
+        plan.append(projects)
     if src_ui_prefs.is_file():
         plan.append(("ui_prefs.json", src_ui_prefs, dst_ui_prefs))
     if src_sessions.is_dir():

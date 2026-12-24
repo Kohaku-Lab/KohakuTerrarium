@@ -19,10 +19,10 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
-| 搜尋已保存的工作階段 | **歷史** → **檢視** → **Find** | | `kt search <session> <query>` |
-| 建立依意思搜尋用的索引 | **歷史** → **檢視** → **Find** → **建立嵌入向量** | | `kt embedding <session>` |
+| 搜尋已保存的工作階段 | **歷史** → **檢視** → **搜尋** | | `kt search <session> <query>` |
+| 建立依意思搜尋用的索引 | **歷史** → **檢視** → **搜尋** → **建立嵌入向量** | | `kt embedding <session>` |
 | 選擇生物用的嵌入模型 | **Studio** → 該生物 → **歷史搜尋 / 嵌入** | | 生物設定的 `history.embedding` |
-| 讓生物自己搜尋 | 直接請牠找；牠的工具是 `search_history` | 相同 | |
+| 讓生物自己搜尋 | 直接請它找；它的工具是 `search_history` | 相同 | |
 
 ## 哪些內容可搜尋
 
@@ -62,13 +62,13 @@ tags:
 ## 建立索引
 
 ```bash
-kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
+kt embedding "fix the login"
 ```
 
 指定明確選項：
 
 ```bash
-kt embedding swe.kohakutr \
+kt embedding "fix the login" \
   --provider sentence-transformer \
   --model @best \
   --dimensions 384
@@ -78,21 +78,44 @@ kt embedding swe.kohakutr \
 
 增量建立：再次執行 `kt embedding` 時，只會索引新增事件。
 
-## 舊版索引
+## 重建工作階段的搜尋索引
 
-舊版本的索引會在第一次搜尋時自動替換：先從事件建立新索引，再在背景移除
-舊索引。舊文字的空間會用於新資料，但檔案不會自行變小，舊向量的部分空間也仍被佔用；
-離線執行 [`kt history rebuild`](../reference/cli.md) 會重建索引並全部收回。
+先關閉使用這個工作階段的**所有讀寫程序**，包括外部程序。重建的是整個工作階段，不是
+個別 agent：
+
+```bash
+kt history rebuild SESSION
+kt history rebuild SESSION --dry-run
+kt history rebuild SESSION --vectors drop
+kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
+```
+
+已有向量時必須明確選擇（參數或互動提示）：重新計算 embedding，可能會下載模型或產生 API
+費用；或捨棄舊向量，在重新建立之前沒有語意檢索。沒有向量時預設只重建關鍵字索引，並保留
+embedding 設定。
+
+重建會補回事件的實際位置，以及舊規則漏掉的內容。它沿用目前選取的分支，所以舊的全分支
+索引範圍可能變小。原始事件、分支譜系與外部 artifacts 都不會改變。來源缺失、事件無法讀取
+或不支援的封存格式，會在換掉索引之前就被拒絕。
+
+指令會先建立驗證過的 SQLite 備份，包含舊索引與已提交的 WAL 資料，再在原檔案裡重建。若更新
+開始後失敗，索引與 embedding 設定可能不一致。**在重建成功或還原備份之前，不要開啟這個工作
+階段。** 恢復與一般搜尋不保證能發現或修復只重建了一半的索引；程序中斷而來不及回報錯誤時也
+一樣。請保留備份，不要手動刪除 WAL/SHM 檔案。
+
+一般搜尋不需要這些步驟。舊版本的索引會在第一次搜尋時自動替換：先從事件建立新索引，再在
+背景移除舊索引。舊文字的空間會用於新資料，但檔案不會自行變小，舊向量的部分空間也仍被佔用；
+重建會全部收回。切換分支不需要改動索引。
 
 ## 從 CLI 搜尋
 
 ```bash
-kt search swe "auth bug"                # auto 模式（若已有向量則 hybrid，否則 fts）
-kt search swe "auth bug" --mode fts     # 僅關鍵字
-kt search swe "auth bug" --mode semantic
-kt search swe "auth bug" --mode hybrid
-kt search swe "auth bug" --agent swe -k 5
-kt search swe "auth bug" --type tool_result --tool bash
+kt search "fix the login" "auth bug"                # auto 模式（若已有向量則 hybrid，否則 fts）
+kt search "fix the login" "auth bug" --mode fts     # 僅關鍵字
+kt search "fix the login" "auth bug" --mode semantic
+kt search "fix the login" "auth bug" --mode hybrid
+kt search "fix the login" "auth bug" --agent swe -k 5
+kt search "fix the login" "auth bug" --type tool_result --tool bash
 ```
 
 模式：
@@ -120,7 +143,7 @@ history:
     model: "@base"
 ```
 
-當 LLM 呼叫 `search_history` 時，工具會對 *目前* 工作階段的索引執行搜尋。這是 seamless-memory 的基本原語：agent 不需要額外搭 RAG 架構，就能查出自己（或隊友）在前幾輪說過什麼。
+當 LLM 呼叫 `search_history` 時，工具會對 *目前* 工作階段的索引執行搜尋。Agent 不需要額外搭 RAG 架構，就能查出自己（或隊友）在前幾輪說過什麼。
 
 `search_memory` 是這個工具的舊名。使用舊名的設定、權限清單和已錄製的工作階段
 都繼續有效；模型只會看到新名稱。
@@ -129,7 +152,7 @@ history:
 搜尋被取消時也一樣，重啟後從中斷處接著做。模型失敗或太慢時，`auto` 和 `hybrid`
 改用關鍵字並說明；明確指定 `semantic` 時則回傳錯誤。
 
-工具參數（形狀；實際語法取決於你的 `tool_format`，下面示範預設 bracket 格式）：
+工具參數（形狀；實際語法取決於你的 `tool_format`，下面以 bracket 格式示範）：
 
 ```
 [/search_history]
@@ -177,7 +200,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 
-store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
+store = SessionStore("~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr")
 index = HistoryIndex(store.path, store=store)
 
 index.index_events("swe", sourced_events(store, "swe"))

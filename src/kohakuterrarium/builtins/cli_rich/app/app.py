@@ -464,6 +464,11 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         if not text.strip():
             return
 
+        peeked = self.peeked_creature_id()
+        if peeked and not text.startswith(("/", "@")):
+            self._send_to_creature(self.engine.get_creature(peeked), text, text)
+            return
+
         # Mid-turn input remains pending until the agent confirms its injection.
         is_slash = text.startswith("/")
         is_at_name = self.multi_creature_enabled and text.startswith("@")
@@ -505,13 +510,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
                         )
                         self._invalidate()
                         return
-                    self.commit_user_message_for(target.creature_id, text)
-                    self._spawn_agent_turn(
-                        redirect.payload,
-                        target_id=target.creature_id,
-                        target_agent=target.agent,
-                        target_region=self.live_region_widgets[target.creature_id],
-                    )
+                    self._send_to_creature(target, text, redirect.payload)
                 return
 
         self._commit_user_message(text)
@@ -525,6 +524,16 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
             target_id=self._focused_target_id(),
             target_agent=self.agent,
             target_region=self.live_region,
+        )
+
+    def _send_to_creature(self, target: Any, shown: str, text: str) -> None:
+        """Give a message to a creature without changing the one in view."""
+        self.commit_user_message_for(target.creature_id, shown)
+        self._spawn_agent_turn(
+            text,
+            target_id=target.creature_id,
+            target_agent=target.agent,
+            target_region=self.live_region_widgets[target.creature_id],
         )
 
     def _focused_target_id(self) -> str:

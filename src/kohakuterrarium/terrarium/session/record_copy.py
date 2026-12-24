@@ -12,7 +12,9 @@ from uuid import uuid4
 
 import kohakuterrarium.session.store.lifecycle.tables as _tables
 from kohakuterrarium.core.memory.team.board import ROW_PREFIX
+from kohakuterrarium.session.file_note import UNREADABLE
 from kohakuterrarium.session.job_reaper import REAPED_PREFIX
+from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.counters import (
@@ -27,6 +29,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     artifacts_dir_for,
     artifacts_folder,
     deleted_state,
+    is_incoming,
     put_artifact,
     state,
     was_deleted,
@@ -138,8 +141,8 @@ class RecordCopy:
         them: its rows replace theirs in ``dst``. Rows of any other agent only
         fill gaps, and so do rows no agent owns. ``duplicate`` marks ``dst`` as
         an independent copy of the whole session, which also takes plugin state
-        saved without its creature. A part that fails is logged and the others
-        still copy.
+        saved without its creature. The others still copy when a part fails, and
+        a note in the chat says what is missing and names the file of ``src``.
         """
         names = list(dict.fromkeys(live))
         src, dst = self.src, self.dst
@@ -155,10 +158,12 @@ class RecordCopy:
             ("artifacts", self._artifacts.finish),
         )
         dst.checkpoints_replaced()
+        failed = []
         for what, copy in parts:
             try:
                 copy()
             except Exception:
+                failed.append(what)
                 logger.warning(
                     "Failed to migrate session records",
                     records=what,
@@ -166,6 +171,17 @@ class RecordCopy:
                     destination=str(dst.path),
                     exc_info=True,
                 )
+        if failed:
+            agent = renamed(names[0], self._renames) if names else None
+            others = len([what for what in failed if what != "conversations"])
+            add_file_note(
+                dst,
+                UNREADABLE,
+                agent=agent,
+                file=str(src.path),
+                others=others,
+                conversation="conversations" in failed,
+            )
 
 
 def _owner(key: str, agents: list[str]) -> tuple[str, str, str] | None:
@@ -551,7 +567,7 @@ class ArtifactCopy:
         into = artifacts_dir_for(Path(self.dst.path))
         for item in self._root.rglob("*"):
             name = item.relative_to(self._root).as_posix()
-            if not item.is_file() or name.startswith(f"{INCOMING_FOLDER}/"):
+            if not item.is_file() or is_incoming(name):
                 continue
             stat = item.stat()
             now = (stat.st_size, stat.st_mtime_ns)

@@ -50,10 +50,17 @@ def _read_it(store, folder):
     (folder / "s.kohakutr").read_bytes()
 
 
+def _read_all_of_it(store, folder):
+    for file in folder.glob("s.kohakutr*"):
+        file.read_bytes()
+
+
 ACTS = [_bind_drives, _look_for_the_newest, _look_through, _copy, _bring_in]
 # Only Linux has a lock that outlasts this.
 if sys.platform != "darwin":
     ACTS.append(_read_it)
+if sys.platform == "linux":
+    ACTS.append(_read_all_of_it)
 
 
 @pytest.mark.parametrize("act", ACTS)
@@ -132,7 +139,8 @@ def test_a_file_without_a_write_ahead_log_can_still_be_written(tmp_path):
     with closing(sqlite3.connect(path, timeout=0)) as db:
         db.execute("CREATE TABLE events (x)")
         db.commit()
-        with closing(FileHold(path)):
+        with closing(FileHold(path)) as hold:
+            hold.take()
             db.execute("INSERT INTO events VALUES (1)")
             db.commit()
     assert events_on_disk(path) == 1

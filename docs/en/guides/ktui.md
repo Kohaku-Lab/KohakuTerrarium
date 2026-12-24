@@ -11,7 +11,8 @@ tags:
 
 ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
 runs in a KT server. `kt-ui` opens it; [Terminal commands](terminal-commands.md) has every way to
-start it, and how to install it.
+start it, and how to install it; with `pip` it is the extra `ktui`:
+`pip install "kohakuterrarium[ktui]"`.
 
 ```sh
 kt-ui                                  # the launcher
@@ -63,11 +64,11 @@ Drag a divider to change a width; ktui remembers it.
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
 | `@` | Name a file or a creature. The creature is told where the file is and reads it itself. |
-| `!` | Run a shell command in the creature's folder. |
+| `!` | Run a shell command in the creature's folder. It runs until it ends or you stop it: `esc` twice or `ctrl+c` while it is what runs last, else `s` on the Work page or `ctrl+b`. Its output shows as it comes, and only the newest part is kept. Stopping it, or closing the terminal UI, ends everything it started except programs with a window of their own; what a finished command left running goes on. |
 | `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `esc` | One step back: close, leave a page, clear the draft. |
-| `esc` `esc` | Stop the creature you see. |
+| `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
 | `ctrl+c` | Clear the draft, otherwise stop at once. Twice when nothing runs: leave. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
@@ -106,7 +107,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | Key | Does |
 | --- | --- |
 | `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
-| `n`, `a` | A new channel, a new creature. |
+| `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
 | `m`, `t` | The creature's model; stop it or start it again. |
 | `e` | Change the channel, or how many creatures this one may spawn. |
 | `x` | Remove the creature or the channel. |
@@ -137,12 +138,13 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/config` | The settings. |
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. |
+| `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns; copy the last reply. |
 | `/logs` | The newest log lines. |
 | `/invite` | Invite an agent from outside KT. |
-| `/gem` | How to set up a [Gem](gems.md), a creature that looks after your whole KT. |
+| `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 
 ## Language

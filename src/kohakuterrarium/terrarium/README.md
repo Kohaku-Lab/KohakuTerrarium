@@ -56,6 +56,8 @@ terrarium/
 │   ├── handle.py          CreatureHandle (config-level wrapper)
 │   ├── ids.py             creature-id mint / clean / decode
 │   ├── changes.py         files changed where a creature works, off the event loop
+│   ├── modules.py         plugins, native tools and tools of a creature, as settings
+│   ├── settling.py        what a creature is given when it is added, before it may work
 │   ├── ops.py             pure agent-touching helpers shared with studio.sessions
 │   └── host_resources.py  host-resources flag read from inside a creature
 ├── graph/                 graph model

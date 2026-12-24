@@ -37,7 +37,7 @@ creature has them.
 | Place | What it is | Needs |
 | --- | --- | --- |
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
-| Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 2.5 GB |
+| Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 3 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
 | Windows programs in the background | programs of your Windows, in windows behind yours | Windows; about 0.2 GB |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
@@ -55,6 +55,12 @@ desktops stay; a Docker desktop that exists already keeps what it has, new ones 
 newer parts. In WSL the desktops that run end first, and their files stay. A creature
 that is working in Windows programs at that moment reads words once its session
 was stopped and started again.
+
+The WSL system lies in `computer/wsl` of KohakuTerrarium's own folder, so on the drive
+of your user folder unless `KT_CONFIG_DIR` names another. A set-up that was cut off, by a
+lost network or a restart, goes on with the same button. Its disk grows and does
+not shrink: what a deleted desktop leaves is used by the next ones. **Delete everything**
+takes the whole system away again.
 
 On a desktop or phone of its own the creature may do everything, `sudo` on Linux included.
 Only what holds up the place itself stays closed: it is not root on the phone, and a

@@ -9,7 +9,7 @@ from copy import deepcopy
 from dataclasses import replace
 from typing import Any
 
-from kohakuterrarium.errors import ProviderMissingError
+from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
 from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dialect
 from kohakuterrarium.llm.demo.profile import is_demo
 from kohakuterrarium.llm.profiles import login_consent
@@ -90,6 +90,9 @@ from kohakuterrarium.utils.logging import get_logger
 demo_profile = deferred("kohakuterrarium.llm.demo.profile:demo_profile")
 
 logger = get_logger(__name__)
+
+# Stands for the user's default model, unless a preset has this name.
+DEFAULT_SELECTOR = "default"
 
 
 @profile_update()
@@ -631,7 +634,7 @@ def missing_provider(selector: str, provider: str = "") -> str:
     return owner if owner and owner not in load_backends() else ""
 
 
-def unresolved_model(selector: str, provider: str = "") -> ValueError:
+def unresolved_model(selector: str, provider: str = "") -> LLMNotConfiguredError:
     """The error for a ``selector`` that gives no model, saying why."""
     gone = missing_provider(selector, provider)
     if gone:
@@ -639,7 +642,7 @@ def unresolved_model(selector: str, provider: str = "") -> ValueError:
             f"The provider {gone!r} of the model {selector!r} is gone. "
             f"Add a provider named {gone!r} again, or choose another model."
         )
-    return ValueError(f"Model profile not found: {selector}")
+    return LLMNotConfiguredError(f"Model profile not found: {selector}")
 
 
 def _get_profile_from_selector(
@@ -649,10 +652,14 @@ def _get_profile_from_selector(
 ) -> LLMProfile | None:
     base_name, selector_selections = parse_variation_selector(name)
     preset = _get_preset_definition(base_name, provider)
-    if preset is None:
-        return demo_profile(name) if is_demo(name) else None
     merged_selections = dict(selector_selections)
     merged_selections.update(extra_selections or {})
+    if preset is None:
+        if base_name == DEFAULT_SELECTOR and not provider:
+            chosen = get_default_model()
+            if chosen and parse_variation_selector(chosen)[0] != DEFAULT_SELECTOR:
+                return _get_profile_from_selector(chosen, merged_selections)
+        return demo_profile(name) if is_demo(name) else None
     return _resolve_preset(preset, load_backends(), merged_selections)
 
 

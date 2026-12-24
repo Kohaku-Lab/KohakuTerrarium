@@ -22,6 +22,7 @@ KohakuTerrarium 默认以无身份验证模式运行，适合桌面应用在 loo
 | 设置或更换管理员令牌 | **管理** → **安全** | `kt admin set-admin-token` |
 | 启用账户 | | `config.toml` 的 `multi_user` |
 | 添加账户、选择它能做什么 | **管理** → **用户** | `kt admin users add`、`trust`、`limit` |
+| 给忘记密码的人设新密码 | | `kt admin users reset-password` |
 | 让别人自己创建账户 | **管理** → **邀请** | `kt admin invitations create` |
 | 让应用连到另一台服务器 | 侧边栏的服务器名称 → **添加服务器** | |
 
@@ -356,7 +357,7 @@ kt admin set-admin-token
 #    multi_user = "required"
 #    registration = "invite_only"
 
-# 3. 创建第一个管理员用户（交互式密码提示）。
+# 3. 创建第一个管理员（会询问密码；网页上也可以做）。
 kt admin users add operator --role admin
 
 # 4. 为家庭成员生成邀请。
@@ -371,16 +372,14 @@ kt serve start --host 0.0.0.0
 
 ## 把现有单用户主机迁移到多用户
 
-当你在原本单用户的主机上启用 L4 时，现有的 ``ui_prefs.json`` 和
-``sessions/`` **不会**被自动移动。请显式声明它们的归属：
+要求账号时，第一个管理员拥有原本就在的东西：会话、Gems、Symbiont 与机器。文件留在原处；再把账号关掉时，所有人又都能使用它们。
+
+要把会话、项目和网页的偏好设置交给另一个账号，就搬过去：
 
 ```bash
-# 把共享状态的 UI 偏好 + .kohakutr 会话移到某用户的命名空间。
-kt admin migrate --from-shared-state --to-user operator
+kt admin migrate --from-shared-state --to-user NAME --dry-run   # 只说会搬什么
+kt admin migrate --from-shared-state --to-user NAME
 ```
-
-这是有意为之：多用户升级中的自动迁移可能把某人的会话移到错误的
-命名空间。
 
 ## 加密原语
 
@@ -395,7 +394,7 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 
 ## 威胁模型
 
-**设置 → 检查** 列出主机现在开放的内容，例如别人不用登录就能连到的服务器、开放的注册，每一项都有一个按钮。`kt doctor` 会打印同一份清单。
+**设置 → 检查** 列出主机现在开放的内容，例如别人不用登录就能连到的服务器、开放的注册，每一项都有一个按钮。`kt doctor` 会打印同一份清单；服务器要求账号时，只打印这台机器本身开放的事。
 
 | 威胁 | 防御层 |
 |---|---|
@@ -415,7 +414,7 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 
 ## TLS
 
-框架在 1.5.0 中**不**自己终止 TLS。运营者在前面放置反向代理
+框架**不**自己终止 TLS。运营者在前面放置反向代理
 （Caddy / nginx / Traefik）来处理 HTTPS。参见
 [反向代理部署](deployment-reverse-proxy.md)。
 
@@ -427,5 +426,3 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
   命令传递 ``[auth]`` 配置
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 终止 +
   CORS 白名单用于托管的静态前端
-
-要把本机已登录的 Antigravity CLI（``agy``）当作外部生物使用，请安装官方的 [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) 包。

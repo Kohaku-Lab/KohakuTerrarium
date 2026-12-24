@@ -1,9 +1,10 @@
 """Unit tests for :mod:`kohakuterrarium.session.vault.io`."""
 
+import sqlite3
 from contextlib import closing
 
 import pytest
-from kohakuvault import KVault
+from kohakuvault import KohakuVaultError, KVault
 
 import kohakuterrarium.session.vault.io as vault_io
 from kohakuterrarium.session.vault.io import (
@@ -155,6 +156,17 @@ class TestWriteAndCopy:
             assert write_rows(table, [("a", 1), ("b", 2)]) == 2
             assert batches == [2]
             assert table.get_many(["a", "b"]) == [1, 2]
+
+    def test_a_file_that_takes_no_rows_is_an_error(self, tmp_path):
+        path = tmp_path / "t.db"
+        with closing(KVault(str(path), table="t")) as table:
+            with closing(sqlite3.connect(path)) as db:
+                db.execute(
+                    "CREATE TRIGGER full BEFORE INSERT ON t "
+                    "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+                )
+            with pytest.raises(KohakuVaultError, match="full"):
+                write_rows(table, [("a", b"1"), ("b", b"2")])
 
     def test_write_rows_falls_back_per_row(self, caplog):
         class Partial:

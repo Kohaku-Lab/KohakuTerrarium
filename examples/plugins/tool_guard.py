@@ -9,7 +9,7 @@ Usage in config.yaml:
     plugins:
       - name: tool_guard
         type: custom
-        module: examples.plugins.tool_guard
+        module: ./plugins/tool_guard.py
         class: ToolGuardPlugin
         options:
           blocked_tools: [bash, python]
@@ -18,7 +18,6 @@ Usage in config.yaml:
           blocked_commands: [rm -rf, sudo, shutdown, reboot]
 """
 
-from typing import Any
 
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -36,13 +35,16 @@ class ToolGuardPlugin(BasePlugin):
     name = "tool_guard"
     priority = 1  # Security policy must run before other tool-call transforms.
 
-    def __init__(self, options: dict[str, Any] | None = None):
-        opts = options or {}
-        self._blocked: set[str] = set(opts.get("blocked_tools", []))
-        self._allowed: set[str] | None = None
-        if "allowed_tools" in opts:
-            self._allowed = set(opts["allowed_tools"])
-        self._blocked_commands: list[str] = opts.get("blocked_commands", [])
+    def __init__(
+        self,
+        blocked_tools: list[str] | None = None,
+        allowed_tools: list[str] | None = None,
+        blocked_commands: list[str] | None = None,
+    ):
+        super().__init__()
+        self._blocked = set(blocked_tools or [])
+        self._allowed = None if allowed_tools is None else set(allowed_tools)
+        self._blocked_commands = blocked_commands or []
 
     async def on_load(self, context: PluginContext) -> None:
         mode = "allowlist" if self._allowed else "blocklist"

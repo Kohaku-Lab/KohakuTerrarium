@@ -447,6 +447,7 @@ class SqliteDriveRepository(BaseDriveRepository):
         if self._read_only:
             self._open_conn_readonly()
             return
+        hold = FileHold(self._path)
         conn = sqlite3.connect(
             self._path, check_same_thread=False, isolation_level=None
         )
@@ -461,8 +462,8 @@ class SqliteDriveRepository(BaseDriveRepository):
             "INSERT OR IGNORE INTO drive_meta(key, value) VALUES('schema_version', ?)",
             (str(DRIVE_SCHEMA_VERSION),),
         )
-        self._conn = conn
-        self._hold = FileHold(self._path)
+        self._conn, self._hold = conn, hold
+        hold.take()
 
     def _open_conn_readonly(self) -> None:
         if self._offline_session_path is None:

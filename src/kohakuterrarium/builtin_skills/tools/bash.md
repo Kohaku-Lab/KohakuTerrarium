@@ -25,6 +25,8 @@ Runs a command and returns its combined output and exit status.
   the ambient `$SHELL` is not consulted.
 - Without `timeout`, a command still running after 60 seconds goes on in the
   background; its result arrives in a later turn. (In a sub-agent it ends.)
+- A command has no input: a program that asks gets the end of it at once.
+  Answer in the command: `git commit -m …`, `npm init -y`, `echo y | …`.
 - Until it exits, a command holds the lock that `bash`, `write`, `edit` and
   `multi_edit` calls share, in the background too. Reads do not wait for it.
 - A call that waits 60 seconds for the lock does not start and names the job that

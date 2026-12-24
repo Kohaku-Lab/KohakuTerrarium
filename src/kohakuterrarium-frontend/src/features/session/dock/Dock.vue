@@ -6,10 +6,10 @@
 
     <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-sm p-0.5">
       <template v-if="expanded">
-        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 text-xs hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item.id) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || t(`widget.${item.id}.title`)" :data-test="`v2-dock-${item.id}`" @click="ctx.openWidget(item.id)">
+        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 text-xs hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item.id) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || t(`widget.${item.id}.title`)" :data-test="`v2-dock-${item.id}`" @click="pick(item.id)">
           <span :class="item.icon" /><span class="font-mono">{{ item.label ?? item.count }}</span>
         </button>
-        <button class="h-7 px-2 rounded-full flex items-center text-xs hover:bg-warm-100 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" data-test="v2-dock-more" @click="toggleMore"><span class="i-carbon-overflow-menu-horizontal" /></button>
+        <button class="h-7 px-2 rounded-full flex items-center text-xs hover:bg-warm-100 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" ref="moreEl" data-test="v2-dock-more" @click="toggleMore"><span class="i-carbon-overflow-menu-horizontal" /></button>
         <button class="h-7 w-7 rounded-full flex items-center justify-center text-warm-400 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('dock.collapse')" @click="setExpanded(false)"><span class="i-carbon-chevron-right" /></button>
       </template>
       <button v-else class="h-7 px-2 rounded-full flex items-center gap-1.5 text-xs text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('dock.expand')" data-test="v2-dock-pill" @click="onPill">
@@ -56,6 +56,7 @@ const rootEl = ref(null)
 
 const expanded = ref(readLocalPref(EXPANDED_KEY) !== "0")
 const moreOpen = ref(false)
+const moreEl = ref(null)
 // The height between the dock and the top of the column: the menu scrolls where it needs more.
 const room = ref(0)
 
@@ -82,6 +83,12 @@ function isActive(id) {
   return ctx.widget.value === id || (ctx.side.value?.kind === "widget" && ctx.side.value.payload?.id === id)
 }
 
+// The button of a pinned window closes it, like the one of an open window.
+function pick(id) {
+  if (ctx.widget.value !== id && isActive(id)) ctx.closeSide()
+  else ctx.openWidget(id)
+}
+
 function setExpanded(value) {
   expanded.value = value
   writeLocalPref(EXPANDED_KEY, value ? "1" : "0")
@@ -104,6 +111,8 @@ function toggleMore() {
 }
 
 function openMore(item) {
+  // The menu goes; its button is where the focus returns to when the window closes.
+  moreEl.value?.focus()
   moreOpen.value = false
   if (item.target === "side") ctx.openSide(item.id)
   else ctx.openWidget(item.id)

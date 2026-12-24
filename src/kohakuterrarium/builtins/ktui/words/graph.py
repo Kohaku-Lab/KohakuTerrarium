@@ -278,12 +278,12 @@ WORDS = {
     ),
     "unlimited": ("不限", "不限", "無制限", "무제한", "unbegrenzt"),
     # a new channel
-    "A new channel: type its name, then choose who sends and who listens.": (
-        "新的頻道：輸入名稱，再選擇誰發送、誰收聽。",
-        "新的频道：输入名称，再选择谁发送、谁收听。",
-        "新しいチャンネル：名前を入力し、送信する側と受信する側を選びます。",
-        "새 채널: 이름을 입력한 다음 누가 보내고 누가 들을지 고르세요.",
-        "Ein neuer Kanal: gib seinen Namen ein und wähle dann, wer sendet und wer zuhört.",
+    "A new channel: type its name. Everyone here sends and listens at first.": (
+        "新的頻道：輸入名稱。一開始這裡的每一隻都會發送和收聽。",
+        "新的频道：输入名称。一开始这里的每一只都会发送和收听。",
+        "新しいチャンネル：名前を入力します。最初は全員が送信も受信もします。",
+        "새 채널: 이름을 입력하세요. 처음에는 여기 모두가 보내고 듣습니다.",
+        "Ein neuer Kanal: gib seinen Namen ein. Anfangs senden und hören alle hier.",
     ),
     "the channel's name": (
         "頻道名稱",
@@ -369,6 +369,13 @@ WORDS = {
         "#{name} の準備ができました",
         "#{name} 준비됨",
         "#{name} ist bereit",
+    ),
+    "#{name} is ready, without {missing}: not connected now": (
+        "#{name} 已準備好，{missing} 目前沒有連線，不在裡面",
+        "#{name} 已准备好，{missing} 目前没有连接，不在里面",
+        "#{name} の準備ができました。{missing} は今つながっていないため入っていません",
+        "#{name} 준비됨. {missing}은(는) 지금 연결되어 있지 않아 빠졌습니다",
+        "#{name} ist bereit, ohne {missing}: gerade nicht verbunden",
     ),
     "#{name} has messages: x on its name removes it": (
         "#{name} 已有訊息：在它的名稱上按 x 移除",

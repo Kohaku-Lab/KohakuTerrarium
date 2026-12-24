@@ -11,9 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.session import run_state
 from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
+from kohakuterrarium.api.routes.persistence.coming_rows import is_back, is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     detachable,
     resume_coordinator,
@@ -34,8 +34,7 @@ def _row_view(row: dict) -> dict:
         "path": row.get("path"),
         "session_id": row.get("session_id"),
         "failed": row.get("failed"),
-        "restored_this_boot": run_state.is_this_boot(row.get("claimed_by"))
-        and not row.get("failed"),
+        "restored_this_boot": is_back(row),
         "added_at": row.get("added_at"),
     }
 
@@ -44,10 +43,9 @@ def _row_view(row: dict) -> dict:
 async def restore_state(
     request: Request, paths: HostPaths = Depends(get_host_paths)
 ) -> dict:
-    task = getattr(request.app.state, "restore_task", None)
     return {
         "enabled": auto_resume_enabled(),
-        "running": bool(task is not None and not task.done()),
+        "running": is_restoring(request.app),
         "outcomes": [
             outcome
             for outcome in getattr(request.app.state, "restore_outcomes", []) or []

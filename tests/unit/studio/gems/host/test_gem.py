@@ -64,7 +64,7 @@ async def test_its_chat_says_why_it_woke(life, ruby):
     assert shown["why"] == logged[-1]["notice"]["why"] == asked
     prefer("zh-TW")
     try:
-        assert trigger_line(shown, "gem") == "⚡ 醒來：你叫醒牠"
+        assert trigger_line(shown, "gem") == "⚡ 醒來：你叫醒它"
     finally:
         prefer(None)
 

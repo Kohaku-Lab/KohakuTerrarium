@@ -7,18 +7,17 @@ vi.mock("@/platform/time/useVisibilityInterval", () => ({
 }))
 
 vi.mock("@/platform/api/api", () => ({
-  nodesAPI: { list: vi.fn(), status: vi.fn(), deployCreature: vi.fn() },
+  nodesAPI: {
+    list: vi.fn(),
+    labStatus: vi.fn(async () => ({ mode: "lab-host" })),
+    status: vi.fn(),
+    deployCreature: vi.fn(),
+  },
 }))
 
 import { nodesAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import SitePill from "./SitePill.vue"
-
-function notFoundError() {
-  const e = new Error("404")
-  e.response = { status: 404 }
-  return e
-}
 
 let storage
 
@@ -40,7 +39,7 @@ beforeEach(() => {
 
 describe("SitePill", () => {
   it("renders nothing in standalone mode", async () => {
-    nodesAPI.list.mockRejectedValueOnce(notFoundError())
+    nodesAPI.labStatus.mockResolvedValueOnce({ mode: "standalone" })
     const cluster = useClusterStore()
     await cluster.hydrate()
     const w = mount(SitePill)

@@ -155,6 +155,7 @@ class DirectPlace:
                 await asyncio.to_thread(shutil.rmtree, home)
 
     async def clear(self) -> None:
+        self._work.forget()
         for home in _homes(self.folder):
             await self.remove(home.name)
         await asyncio.to_thread(shutil.rmtree, self.hand_folder, True)

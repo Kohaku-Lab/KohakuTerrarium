@@ -44,9 +44,13 @@ def rows_of(session_dir: str | Path) -> list[dict]:
 
 
 def at_work(session_dir: str | Path, boot_id: str) -> set[str]:
-    """The files of the sessions with a turn that ``boot_id`` did not end (blocking)."""
+    """The files of the sessions that ``boot_id`` left in the middle of something: a
+    turn, their start or their coming back (blocking)."""
     found = set()
     for row in rows_of(session_dir):
+        if boot_id in (row.get("coming"), (row.get("starting") or {}).get("boot")):
+            found.add(path_key(row["path"]))
+            continue
         try:
             classes = read_run_classes(row["path"], of_boot=boot_id)
         except Exception as exc:  # noqa: BLE001 - one file must not hide the others

@@ -9,7 +9,7 @@ Usage in config.yaml:
     plugins:
       - name: hello
         type: custom
-        module: examples.plugins.hello_plugin
+        module: ./plugins/hello_plugin.py
         class: HelloPlugin
 """
 

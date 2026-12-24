@@ -107,8 +107,7 @@ kt lab-client \
   方式。
 - `--session-dir`：可选覆盖；默认为 `<home-dir>/sessions`。
 
-工作节点连上后，主机会记录一条 CONTROL `register_creature`
-trace，dashboard 的 site 选择器会出现一个新条目。
+工作节点连上后，会出现在设置 → **机器**，以及每一个**运行于**列表里。
 
 第一次连接就被拒绝的工作节点会带着原因停止。连上过的工作节点
 在每次断线后都会一直重试，主机拒绝它时也一样：token 改变后它
@@ -121,6 +120,9 @@ token，请重启它。
 KohakuTerrarium on the host"。所以更新时先更新主机。`GET
 /api/lab/status` 会给出主机和每个已连接工作节点的 `lab_version` 与
 `kt_version`。
+
+还在运行 KohakuTerrarium 2 的工作节点可以连接，它的会话也能阅读，
+但要等那台机器更新 KohakuTerrarium 之后，上面的 creature 才会回应。
 
 ## 登录时启动工作节点
 
@@ -183,7 +185,7 @@ macOS 保存在 `~/Library/LaunchAgents`。在 macOS 的“登录项”里关掉
 
 ## 每工作节点的 provider 凭据
 
-`Settings → Providers` 有一个 **Manage on:** 下拉框，用来选
+设置 → **供应商** 有一个**管理位置**菜单，用来选
 择正在编辑哪个节点的凭据存储。
 
 - **Host**：key + Codex token 落在主机（lab-host 进程的
@@ -216,11 +218,15 @@ Codex 登录以 access token 的形式借出，不含 refresh token；过期后�
 
 ## 在工作节点上生成生物
 
-### 从 UI
+### 从页面
 
-在 dashboard 的 "New creature" 模态框中，**Site** 选择器会显
-示每个已连接的工作节点以及 `Host`。选择一个工作节点，正常配
-置，点 Spawn。前端会发出：
+在**新会话**里，**运行于**列出主机和已连接的工作节点，默认选主机。选中的工作节点断开时，
+请再选一次才能启动。选择工作节点、选择生物、点击**启动**。可选的生物会从那个工作节点重新载入：
+它安装的包，以及它的本地配置位置（那个工作节点上的 `KT_CREATURES_DIRS`、`./creatures` 与
+`./agents`）。换工作节点会清除之前的选择。载入失败时，窗口会说明原因，不显示选项。
+
+`GET /api/configs/creatures?on_node=<worker>` 给出同一份列表；不带 `on_node` 是主机的列表。
+页面会发送：
 
 ```http
 POST /api/sessions/active/creature
@@ -231,6 +237,11 @@ POST /api/sessions/active/creature
 ```
 
 不带 `on_node` 或写 `_host` 时，生物在主机上运行。
+
+`config_path` 也可以是包引用，例如 `@kt-biome/creatures/general`。选中的工作节点用它自己安装的
+包解析；主机不需要有同样的包或目录。请在那个工作节点上用 `kt install @kt-biome` 安装；
+有自定义 home 时，`KT_CONFIG_DIR` 要和工作节点的 `--home-dir` 相同。启动生物不会自动安装缺少的包。
+普通的文件路径必须是工作节点上的绝对路径。
 
 ### 从 HTTP API
 
@@ -319,7 +330,7 @@ async def main():
         on_node="worker-gpu-1",
         is_privileged=True,
     )
-    print(info.creature_id, info.graph_id, info.home_node)
+    print(info.creature_id, info.graph_id, service.home_of(info.creature_id))
 
     # 5. 通过 Protocol 驱动 chat。
     async for token in service.chat(info.creature_id, "hello"):
@@ -364,7 +375,7 @@ cfg = AgentConfig(
     system_prompt="You are a tiny SWE agent.",
     input=InputConfig(type="cli"),
     output=OutputConfig(type="stdout"),
-    llm_profile="openai/gpt-4o-mini",
+    llm_profile="openai/gpt-5.4-mini",
 )
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```
@@ -487,8 +498,10 @@ attach session store。之后的事件像往常一样流回主机镜像。
 - 在浏览器和 ktui 里，这种生物的对话显示主机镜像里已有的内容，并标出内容截至什么时间。
   镜像里没有的，等工作节点回来后就会显示。
 - 它的[珍珠](canvas.md)和这个会话的记忆笔记也能从镜像读取，重新加载页面后也一样。你修改的文字会留在
-  浏览器里，等工作节点回来后保存。笔记要等它回来才能修改；drive、插件、子代理的对话，以及留给之后
+  浏览器里，等工作节点回来后保存。笔记要等它回来才能修改；drive、插件，以及留给之后
   会话的笔记，都只在工作节点上。
+- 子代理的对话也能从镜像读取。子代理结束后，它的对话会发送一次，排在其他所有内容之后，所以线路慢时
+  可能要等一会儿；还没送到的，等工作节点回来后就会显示。KohakuTerrarium 版本较旧的工作节点不会发送。
 - 发给它的生物的频道消息、`group_send` 消息和接线输出会在发送方的机器上等待，
   等它回来后按顺序送达，每条只送一次。等待没有时间限制，
   消息保存在磁盘上，发送方的机器重启也不会丢失；重启之后，直接消息和接线输出在
@@ -525,7 +538,7 @@ answer" 结束。工作节点发来的任何内容都算动静，所以慢速线
 - 每次离线都有自己的一行和分支，每个生物也各有自己的。只运行团队一部分的工作节点，只带回它
   自己那些生物的对话。
 - 图片和珍珠会一起带回来。生物改过的文件留在那个工作节点的目录里，分支末尾有一条说明告诉生物
-  这件事。它的 drive、记忆和子智能体的对话留在那个工作节点的文件里。
+  这件事。它的 drive、记忆和子代理在这期间的对话留在那个工作节点的文件里。
 
 如果 session 在这期间与别的合并或分开了，就没有一个可以加上分支的对话。这时它会成为一个以工作节点
 命名的已保存 session（`会议记录 (worker-1)`）；KohakuTerrarium 版本较旧的工作节点也是如此。
@@ -551,16 +564,15 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
-# 在 dashboard 的 New-creature site 选择器里选 "gpu-box"。
+# 在页面上：新会话、运行于、gpu-box。
 ```
 
 ### 在工作节点上使用 Codex
 
 要让工作节点拥有自己的 Codex 登录，请在工作节点上登录：
 
-1. Settings → Providers → 把 **Manage on:** 设为你的工作节
-   点。
-2. 点击 **Codex login**。会显示工作节点的网址和代码；在任何设备上
+1. 设置 → **供应商** → 把**管理位置**设为你的工作节点。
+2. 点击 **Codex** 旁边的**登录**。会显示工作节点的网址和代码；在任何设备上
    输入代码即可。
 3. 登录信息落在
    `<worker --home-dir>/codex-auth.json`。
@@ -584,20 +596,12 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 
 ```bash
 # 在主机上
-curl http://localhost:8001/api/runtime/graph | jq '.nodes'
-
-# 应该列出主机以及每个已连接的工作节点，并附上各自的生物
-# 名单。
+curl http://localhost:8001/api/lab/status          # 已连接的工作节点，以及离线的
+curl http://localhost:8001/api/runtime/graph \
+  | jq '.graphs[].creatures[] | {name, home_node}' # 每只生物和它的机器
 ```
 
-```python
-from kohakuterrarium.api.deps import get_service
-svc = get_service()
-print(list(svc.connected_nodes()))      # ['worker-1', 'worker-2']
-print(svc._cluster_links)               # frozenset((node, gid)) 对的集合
-```
-
-如果工作节点出现在 `connected_nodes()` 里但它的生物不可见：
+如果工作节点已连接但看不到它的生物：
 请查看工作节点的 stderr：大部分启动时的适配器错误以
 WARNING 级别记录在工作节点侧，不会出现在主机的 log 里。
 
@@ -607,8 +611,8 @@ WARNING 级别记录在工作节点侧，不会出现在主机的 log 里。
 |------|----------|
 | 生物运行在主机而不是工作节点上 | 请求没有带 `on_node`。请选择该工作节点；recipe 会完整运行在所选的机器上，不会自动拆分到多台机器。 |
 | 工作节点连上后立刻断开 | Token 不匹配。Hello/Welcome 握手会在 INFO 级别记录拒绝。 |
-| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 镜像文件早于 1.5.x 的 meta-sync 顺序。请重新生成该生物，并从新文件 resume。 |
-| Codex `re-login due to process mismatch` 错误 | 工作节点自己的 Codex 登录已在别处更新。请通过 Settings → Providers（把 Manage on: 设为该工作节点）**在工作节点上** 登录 Codex。 |
+| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的文件没有记录是哪一只生物。请重新启动那只生物。 |
+| Codex `re-login due to process mismatch` 错误 | 工作节点自己的 Codex 登录已在别处更新。请通过设置 → **供应商**（把**管理位置**设为该工作节点）**在工作节点上** 登录 Codex。 |
 | `worker 'X' is not a connected lab node`（resume） | 工作节点已断开。通过 `kt lab-client …` 重新连接后重试。 |
 | 远端生成时路径形式 `add_creature("./creature/")` 失败 | 工作节点看不到该路径。请共享文件系统，或者先 `studio.deploy.deploy_creature_to_node(...)`。 |
 

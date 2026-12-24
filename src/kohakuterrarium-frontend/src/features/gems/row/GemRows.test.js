@@ -59,7 +59,7 @@ it("says so too on a page that was opened while the process is stopped", async (
   useNodeProcessStore().status = { separate: true, state: "stopped", next_try: at }
   const wrapper = mount(GemRows)
   await flushPromises()
-  expect(wrapper.text()).toBe("GemTries again 14:20")
+  expect(wrapper.text()).toBe("GemsTries again 14:20")
   wrapper.unmount()
 })
 

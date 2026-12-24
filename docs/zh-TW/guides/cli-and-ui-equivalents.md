@@ -28,7 +28,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt config llm default <name>` | 設定 → 模型 → 預設編輯器 → **設為預設** | ✅ |
 | `kt model list/show/default` | 設定 → **模型**（`config llm *` 的別名） | ✅ |
 | `kt config key list/set` | 設定 → 供應商 → 行內金鑰欄位 | ✅ |
-| `kt config key delete` | 設定 → 供應商 → 已儲存金鑰旁的垃圾桶 | ✅ |
+| `kt config key delete` | 設定 → 供應商 → 金鑰旁的 **···** → **刪除 API 金鑰** | ✅ |
 | `kt login codex` | 設定 → 供應商 → Codex 列 → **登入** | ✅ |
 | `kt login <openai/anthropic/...>` | 設定 → 供應商 → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
@@ -45,8 +45,8 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 |---|---|---|
 | `kt resume`（清單） | **歷史** | ✅ |
 | `kt resume <session>` | 歷史 → 列 → **恢復** | ✅ |
-| `kt search <session> <query> --mode --agent -k` | 工作階段檢視 → **尋找** 分頁 | ✅ |
-| `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立嵌入向量**（或尋找分頁裡的提示） | ✅ |
+| `kt search <session> <query> --mode --agent -k` | 工作階段檢視 → **搜尋** 分頁 | ✅ |
+| `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立嵌入向量**（或搜尋分頁裡的提示） | ✅ |
 
 ## 套件（Packages）
 

@@ -63,7 +63,7 @@ private implementation detail, not a graph channel.
 Auto-created channels (the engine adds these without you declaring
 them):
 
-- One channel per creature in a graph, named after the creature
+- One channel per creature of a recipe, named after the creature
   (so others can DM it via `send_channel`).
 - `report_to_root` when a recipe declares `root:`, with every other
   creature wired to send on it and only root listening.

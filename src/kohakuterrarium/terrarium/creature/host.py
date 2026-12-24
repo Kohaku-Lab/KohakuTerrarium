@@ -18,7 +18,7 @@ from typing import Any
 
 from kohakuterrarium.bootstrap.llm import config_names_llm
 from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.startup_output import startup_work_running
 from kohakuterrarium.core.config.load import (
@@ -135,6 +135,8 @@ class Creature:
     config_ref: str | None = None
     build_pwd: str = ""
     injected_runtime: tuple[str, ...] = ()
+    # What it still has to be given before it may work (``creature.settling``).
+    unsettled: dict[str, Any] | None = None
     listen_channels: list[str] = field(default_factory=list)
     send_channels: list[str] = field(default_factory=list)
     output_log: OutputLogCapture | None = None
@@ -900,6 +902,14 @@ def apply_creature_name(creature: "Creature", name: str) -> None:
         executor._agent_name = name
 
 
+def check_io(io: str) -> None:
+    """Refuse a value that :func:`build_creature` does not know."""
+    if io not in ("config", "none", "hosted", "headless"):
+        raise ValueError(
+            f"io= must be 'config', 'none', 'hosted' or 'headless' — got {io!r}"
+        )
+
+
 def build_creature(
     config: CreatureBuildInput,
     *,
@@ -940,6 +950,8 @@ def build_creature(
       driven entirely through the attach WebSocket — it must NEVER
       boot its config's own ``input: cli`` loop, which on a worker
       process would hijack the terminal's stdin.
+    - ``"hosted"`` — as ``"none"``, and an output that prints on the
+      terminal is left out: a server's log is no place for what is said.
     - ``"headless"`` — input forced to :class:`NoneInput` AND the
       default output forced to :class:`NoneOutput`.  For batch /
       programmatic runs: agent text is consumed via ``run_stream`` /
@@ -951,8 +963,7 @@ def build_creature(
     """
     if io is None:
         io = "none" if isinstance(config, CreatureConfig) else "config"
-    if io not in ("config", "none", "headless"):
-        raise ValueError(f"io= must be 'config', 'none', or 'headless' — got {io!r}")
+    check_io(io)
     with package_snapshot():
         return _build_creature_from_config(
             config,
@@ -1005,7 +1016,7 @@ def _build_creature_from_config(
     agent_config = _with_terrarium_plugin_defaults(agent_config)
     llm = _effective_llm(llm, fallback_llm, agent_config)
     # One terminal cannot serve a whole team.
-    no_input = io in ("none", "headless") or (
+    no_input = io != "config" or (
         member is not None and agent_config.input.type in TERMINAL_INPUT_TYPES
     )
     agent = Agent(
@@ -1020,6 +1031,8 @@ def _build_creature_from_config(
         tools=tools,
         plugins=plugins,
     )
+    if io == "hosted":
+        leave_terminal(agent.output_router)
     # An input that fails to load falls back to the terminal.
     if member is not None and reads_terminal(agent.input):
         replace_input(agent)

@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.saved_parts import (
     first_that_has,
     parts_or_404,
@@ -177,6 +178,7 @@ async def get_session_history_detail(
 @router.get("/{session_name}/history")
 async def get_session_history_index(
     session_name: str,
+    request: Request,
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
@@ -198,9 +200,14 @@ async def get_session_history_index(
 
         return await read_part(service, name, "sessions.history_index", {}, read)
 
+    async def stands(metas: list[tuple[Part, dict[str, Any]]]) -> dict[str, Any]:
+        row = {"name": parts[0].name, **standing(metas, live, service)}
+        await asyncio.to_thread(say_coming, request.app, folders, [row])
+        return {key: row[key] for key in ("lifecycle", "stop_reason")}
+
     if len(parts) == 1:
         index = await index_of(parts[0], session_name)
-        return index | standing([(parts[0], index.get("meta") or {})], live, service)
+        return index | await stands([(parts[0], index.get("meta") or {})])
     here = [part for part in parts if part.path is not None]
     found = await asyncio.gather(
         *(index_of(part, part.name) for part in here), return_exceptions=True
@@ -216,7 +223,7 @@ async def get_session_history_index(
         [(part, indexes.get(part)) for part in parts],
         partial(is_connected, service),
     )
-    return joined | standing(metas, live, service)
+    return joined | await stands(metas)
 
 
 @router.get("/{session_name}/history/{target}")

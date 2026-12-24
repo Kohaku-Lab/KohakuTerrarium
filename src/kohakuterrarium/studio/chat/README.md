@@ -1,6 +1,6 @@
 # chat
 
-The door of one creature to chat apps. It knows no Gem; `studio/gems/places/` is the
+The door of one creature to chat apps. It knows no Gems; `studio/gems/places/` is the
 one who uses it now. The class of an app is a `ChatApp` (`modules/chat_app/base.py`)
 that a package declares under `chat_apps:`.
 

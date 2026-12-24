@@ -27,7 +27,7 @@ class Manage:
     def __init__(self, service: Any, reach: Reach) -> None:
         self._service = service
         self._reach = reach
-        self.targets = Targets(service, reach.session_dir)
+        self.targets = Targets(service, reach)
 
     @staticmethod
     def tools() -> list[dict[str, Any]]:

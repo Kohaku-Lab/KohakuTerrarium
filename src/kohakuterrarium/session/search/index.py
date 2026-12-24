@@ -458,14 +458,20 @@ class HistoryIndex:
         added = 0
         while self.prepare_vectors():
             pass
-        while batch := self.vector_batch():
-            missing = batch.missing
-            made = self._embedder.encode(missing) if missing else []
-            if self.store_vectors(batch, made):
-                added += len(batch.facts)
+        while (step := self.vector_step()) is not None:
+            added += step
             if progress is not None:
-                progress("vectors", batch.rows_end, self._index.head["rows_end"])
+                progress("vectors", *self.vector_coverage())
         return added
+
+    def vector_step(self) -> int | None:
+        """Encode the next rows; how many got a vector, None when all have one."""
+        batch = self.vector_batch()
+        if not batch:
+            return None
+        missing = batch.missing
+        made = self._embedder.encode(missing) if missing else []
+        return len(batch.facts) if self.store_vectors(batch, made) else 0
 
     # -- housekeeping ------------------------------------------------------
 

@@ -12,6 +12,7 @@ from kohakuterrarium.session.readonly.metadata import (
 from kohakuterrarium.session.occupancy.gate import ResourceReleaseError
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.utils.file.beside import using
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -55,11 +56,12 @@ def format_of_tables(path: Path) -> int:
 
 
 def _has_rows(path: Path, table: str) -> bool:
-    found = open_read_table_or_absent(path, table, snapshot=True)
-    try:
-        return any(True for _ in found.keys(limit=1))
-    finally:
-        dispose(found)
+    with using(path):
+        found = open_read_table_or_absent(path, table, snapshot=True)
+        try:
+            return any(True for _ in found.keys(limit=1))
+        finally:
+            dispose(found)
 
 
 def archive_family(path: str | Path) -> list[tuple[int | None, Path]]:

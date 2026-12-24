@@ -17,7 +17,7 @@ from tests.unit.cli.documented.grammar import problem
                 "creatures": [{"name": "a", "path": "creatures/a"}, {"name": "b"}],
                 "terrariums": [{"name": "team"}],
             },
-            ["run @demo/creatures/a", "run @demo/terrariums/team --mode tui"],
+            ["ui @demo/creatures/a", "ui @demo/terrariums/team"],
         ),
         ({"plugins": [{"name": "p", "module": "m", "class": "P"}]}, []),
     ],
