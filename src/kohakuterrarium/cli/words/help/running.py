@@ -92,12 +92,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 입력을 크리처에게 주고 백그라운드 작업까지 끝나면 종료합니다. 답은 표준 출력, 로그와 안내는 표준 오류로 나옵니다. 종료 코드: 0 완료, 1 실패, 124 시간 초과, 130 중단. 모델 서비스가 응답하지 않으면 실패합니다. 기다리게 하려면: kt config provider outage NAME on",
         "Der Kreatur diese Eingabe geben und enden, sobald auch ihre Hintergrundaufgaben fertig sind. Die Antwort steht in stdout, Protokoll und Hinweise in stderr. Exit-Code: 0 fertig, 1 fehlgeschlagen, 124 Zeit abgelaufen, 130 unterbrochen. Antwortet der Dienst des Modells nicht, schlägt der Lauf fehl; damit er wartet: kt config provider outage NAME on",
     ),
-    "Like --task, reading the input from PATH (``-`` = stdin).": (
-        "同 --task，但從檔案讀取（`-` 表示標準輸入）",
-        "同 --task，但从文件读取（`-` 表示标准输入）",
-        "--task と同じ。ただし入力をファイルから読みます（`-` は標準入力）",
-        "--task와 같지만 파일에서 읽음(`-`는 표준 입력)",
-        "Wie --task, aber aus einer Datei (`-` = Standardeingabe)",
+    "Like --task, reading the input from PATH (``-`` = stdin). With --task, the text follows its words.": (
+        "同 --task，但從檔案讀取（`-` 表示標準輸入）。和 --task 一起用時，內容接在它的話後面。",
+        "同 --task，但从文件读取（`-` 表示标准输入）。和 --task 一起用时，内容接在它的话后面。",
+        "--task と同じですが、ファイルから読み込みます (`-` は標準入力)。--task と一緒なら、その言葉の後に続けます。",
+        "--task와 같지만 파일에서 읽습니다(`-`는 표준 입력). --task와 함께 쓰면 그 말 뒤에 이어집니다.",
+        "Wie --task, aber aus einer Datei gelesen (`-` = Standardeingabe). Zusammen mit --task folgt der Text auf dessen Worte.",
+    ),
+    "Print the answer of the task as JSON: with its exit code, error, session, model, questions, tools, tokens and seconds.": (
+        "把任務的回答印成 JSON，附上結束代碼、錯誤、工作階段、模型、問題、工具、token 和秒數。",
+        "把任务的回答打印成 JSON，附上退出代码、错误、会话、模型、问题、工具、token 和秒数。",
+        "タスクの答えを JSON で出力します。終了コード、エラー、セッション、モデル、質問、ツール、トークン、秒数も含みます。",
+        "작업의 답을 JSON으로 출력합니다. 종료 코드, 오류, 세션, 모델, 질문, 도구, 토큰, 초도 담깁니다.",
+        "Die Antwort der Aufgabe als JSON ausgeben: mit Exit-Code, Fehler, Sitzung, Modell, Fragen, Werkzeugen, Tokens und Sekunden.",
     ),
     "Run every tool and sub-agent call of the task in the foreground; the model is not offered background execution.": (
         "這個任務的工具和子代理都在前景執行，不放到背景",

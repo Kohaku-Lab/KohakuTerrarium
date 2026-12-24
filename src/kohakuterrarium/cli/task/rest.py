@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import sys
 import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.tools.subprocess.serving import only_waits
@@ -11,12 +12,17 @@ from kohakuterrarium.cli.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
+    from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 # So long a program has listened, with nobody connected, and written nothing before it
 # counts as a server only.
 QUIET_SECONDS = 60.0
 # Two looks with more time than this between them do not belong together.
 _APART_SECONDS = 30.0
+# How long a message between two creatures may be on its way.
+_DELIVERY_SECONDS = 0.1
+# How often a run that waits for background jobs says so.
+WAIT_NOTICE_SECONDS = 3600.0
 
 
 class OnlyServers:
@@ -74,4 +80,38 @@ class OnlyServers:
         return found
 
 
-__all__ = ["OnlyServers"]
+class TeamAtRest:
+    """Waits until no creature of an engine has anything left to do.
+
+    A server that only waits for requests is not waited for; ``can_be_told`` is that
+    of :class:`OnlyServers`.
+    """
+
+    def __init__(self, engine: "Terrarium", *, can_be_told: bool = False) -> None:
+        self._engine = engine
+        self._can_be_told = can_be_told
+        self._servers: dict[str, OnlyServers] = {}
+
+    async def wait(self, on_wait: Callable[[list[str]], None]) -> None:
+        """Wait out the turns, messages and background jobs of every creature."""
+        while True:
+            for member in self._engine.list_creatures():
+                enough = self._servers.setdefault(
+                    member.creature_id,
+                    OnlyServers(member.agent, can_be_told=self._can_be_told),
+                )
+                await member.agent.wait_until_settled(
+                    on_wait=on_wait,
+                    wait_notice_every=WAIT_NOTICE_SECONDS,
+                    enough=enough,
+                )
+            await asyncio.sleep(_DELIVERY_SECONDS)
+            if all(
+                member.agent.settled_but_for(self._servers[member.creature_id].jobs)
+                for member in self._engine.list_creatures()
+                if member.creature_id in self._servers
+            ):
+                return
+
+
+__all__ = ["WAIT_NOTICE_SECONDS", "OnlyServers", "TeamAtRest"]
