@@ -28,12 +28,12 @@ export default {
   'ex.living_graph.writer': ['writes the sheet', '寫說明', '写说明'],
   'ex.living_graph.checker': ['checks the facts', '查內容對不對', '查内容对不对'],
   'ex.another_machine.p': [
-    'You are on Windows and ask about Linux. It starts a creature on the Linux computer, which runs the tests there and tells it what fails.',
-    '你用的是 Windows，問的是 Linux。它就在 Linux 那台電腦上開一隻，在那裡跑測試，再把哪裡失敗告訴它。',
-    '你用的是 Windows，问的是 Linux。它就在 Linux 那台电脑上开一只，在那里跑测试，再把哪里失败告诉它。',
+    'On Windows you ask: does it run on Linux too? It starts a creature on the Linux computer, which runs the tests and tells you what fails.',
+    '你在 Windows 上問：「Linux 也能跑嗎？」它就在那台 Linux 上開一隻生物，跑完測試，告訴你哪裡失敗。',
+    '你在 Windows 上问：“Linux 也能跑吗？”它就在那台 Linux 上开一只生物，跑完测试，告诉你哪里失败。',
   ],
   'ex.another_machine.root': ['answers you, on your computer', '在你這台電腦上，回答你', '在你这台电脑上，回答你'],
-  'ex.another_machine.tester': ['runs the tests on the other one', '在另一台跑測試', '在另一台跑测试'],
+  'ex.another_machine.linux-tester': ['runs the tests on the other one', '在另一台跑測試', '在另一台跑测试'],
   'ex.another_machine.need': [
     'First let the second computer in: Settings → Machines → “Let other machines join” shows the command for it. Both need `@kt-biome`. [How it works](/docs/guides/laboratory)',
     '先讓第二台電腦加入：設定 → 機器 →「讓別台機器加入」，那裡有要在它上面執行的指令。兩台都要裝 `@kt-biome`。[怎麼運作](/docs/guides/laboratory)',
@@ -104,7 +104,7 @@ export default {
   ],
   'shelf.living_graph': ['Builds its own team', '自己組隊', '自己组队'],
   'shelf.another_machine': ['Works on two computers', '在兩台電腦上做事', '在两台电脑上做事'],
-  'shelf.hand_in': ['Asks before it goes out', '送出去之前先問你', '送出去之前先问你'],
+  'shelf.hand_in': ['Asks you before anything goes out', '送出去之前先問你', '送出去之前先问你'],
   'shelf.swe_team': ['One writes, one reviews', '一個寫，一個審', '一个写，一个审'],
   'shelf.deep_research': ['Asks, reads, writes, doubts', '會問、會查、會寫、會懷疑', '会问、会查、会写、会怀疑'],
   'shelf.general': ['Wakes itself up', '自己會醒', '自己会醒'],
@@ -112,9 +112,9 @@ export default {
   'shelf.qq': ['Sits in a group chat', '待在群組裡', '待在群里'],
   'shelf.source': ['Look inside', '打開來看', '打开来看'],
   'shelf.note': [
-    'Recorded on 23 and 25 December 2026 from the development version. The Linux computer was a container on the Windows one. What the creatures say was scripted so that the run can be repeated; recipes, channels, tools and results are real. The drawing of the research team leaves out the channel all five share and the copies `root` gets. The replays here leave out steps, shorten the sentences and give you time to read.',
-    '2026 年 12 月 23 日和 25 日用開發版錄製。那台 Linux 電腦是 Windows 上的一個容器。生物說的話是預先寫好的，這樣每次重跑都一樣；配方、頻道、工具和結果都是真的。研究團隊的圖省略了五隻共用的頻道，和送給 `root` 的副本。這裡的重播省略了一些步驟，句子縮短過，也留了時間讓你看。',
-    '2026 年 12 月 23 日和 25 日用开发版录制。那台 Linux 电脑是 Windows 上的一个容器。生物说的话是预先写好的，这样每次重跑都一样；配方、频道、工具和结果都是真的。研究团队的图省略了五只共用的频道，和送给 `root` 的副本。这里的重播省略了一些步骤，句子缩短过，也留了时间让你看。',
+    'The first three ran with Claude Sonnet on 25 December 2026, on the development version. Only the tester on Linux followed a script, and its computer was a container on the Windows one. The other replays are from 23 December: what the creatures say was scripted so that the run can be repeated; recipes, channels, tools and results are real. The drawing of the research team leaves out the channel all five share and the copies `root` gets. All replays leave out steps, shorten the sentences and give you time to read.',
+    '前三個在 2026 年 12 月 25 日用開發版跑過，用的模型是 Claude Sonnet。只有 Linux 上的 tester 照稿做事，那台電腦是 Windows 上的一個容器。其他重播錄於 12 月 23 日：生物說的話是預先寫好的，這樣每次重跑都一樣；配方、頻道、工具和結果都是真的。研究團隊的圖省略了五隻共用的頻道，和送給 `root` 的副本。每段重播都省略了一些步驟，句子縮短過、也翻成了中文，並留了時間讓你看。',
+    '前三个在 2026 年 12 月 25 日用开发版跑过，用的模型是 Claude Sonnet。只有 Linux 上的 tester 照稿做事，那台电脑是 Windows 上的一个容器。其他重播录于 12 月 23 日：生物说的话是预先写好的，这样每次重跑都一样；配方、频道、工具和结果都是真的。研究团队的图省略了五只共用的频道，和送给 `root` 的副本。每段重播都省略了一些步骤，句子缩短过、也翻成了中文，并留了时间让你看。',
   ],
   'shelf.session': ['Follow this team through terminal, browser and phone', '看這一隊怎麼在終端機、瀏覽器和手機之間工作', '看这一队怎么在终端、浏览器和手机之间工作'],
 }

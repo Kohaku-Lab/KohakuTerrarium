@@ -1,7 +1,7 @@
 # One creature that builds a team for each job, and takes it apart afterwards.
 #
 #   root                                    before
-#   root -> writer ==> checker -> root      while it works; checker -> writer on a channel
+#   root -> writer ==> checker -> root      while it works, for example
 #   root                                    after
 #
 # Usage:

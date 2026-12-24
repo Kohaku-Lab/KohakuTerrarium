@@ -5,8 +5,8 @@ import { pageData, t } from '../data.js'
 /** The leader is at the left and its team to the right of it, in one row; channels are between them, above or below. */
 const ROW = 0.46
 const PLACES = {
-  living_graph: { root: [0.16, ROW], writer: [0.5, ROW], checker: [0.84, ROW], remarks: [0.67, 0.84] },
-  another_machine: { root: [0.27, ROW], tester: [0.73, ROW] },
+  living_graph: { root: [0.16, ROW], writer: [0.5, ROW], checker: [0.84, ROW] },
+  another_machine: { root: [0.27, ROW], 'linux-tester': [0.73, ROW] },
   hand_in: { writer: [0.3, ROW], checker: [0.7, ROW], again: [0.5, 0.82] },
   swe_team: { root: [0.14, ROW], tasks: [0.32, ROW], swe: [0.5, ROW], feedback: [0.68, 0.63], reviewer: [0.86, ROW], results: [0.68, 0.13], team_chat: [0.68, 0.83] },
   deep_research: { root: [0.08, ROW], questions: [0.19, ROW], planner: [0.3, ROW], researcher: [0.51, ROW], tasks: [0.615, 0.63], synthesizer: [0.72, ROW], critic: [0.92, ROW], final: [0.82, 0.13], feedback: [0.615, 0.84] },
@@ -16,8 +16,8 @@ const PLACES = {
 }
 /** A narrow stage has a zigzag that begins at the top left, and leaves the top free for what is said. */
 const NARROW = {
-  living_graph: { root: [0.2, 0.26], writer: [0.78, 0.42], checker: [0.26, 0.72], remarks: [0.68, 0.7] },
-  another_machine: { root: [0.28, 0.3], tester: [0.7, 0.7] },
+  living_graph: { root: [0.2, 0.26], writer: [0.78, 0.42], checker: [0.26, 0.72] },
+  another_machine: { root: [0.28, 0.3], 'linux-tester': [0.7, 0.7] },
   hand_in: { writer: [0.24, 0.32], checker: [0.74, 0.6], again: [0.26, 0.64] },
   swe_team: { root: [0.2, 0.26], tasks: [0.56, 0.23], swe: [0.78, 0.4], feedback: [0.57, 0.62], reviewer: [0.24, 0.67], results: [0.15, 0.46], team_chat: [0.66, 0.78] },
   deep_research: { root: [0.2, 0.25], questions: [0.55, 0.22], planner: [0.8, 0.36], feedback: [0.55, 0.5], researcher: [0.3, 0.5], tasks: [0.53, 0.65], synthesizer: [0.79, 0.62], critic: [0.27, 0.8], final: [0.13, 0.66] },
@@ -105,10 +105,6 @@ function beat(key, [kind, who, what]) {
       return direct(who, what)
     case 'link':
       return change((w) => connect(w, key, rows.find((row) => row.k === 'wire' && row.from.includes(who) && row.to === what)))
-    case 'open':
-      return change((w) => connect(w, key, rows.find((row) => row.id === what)))
-    case 'close':
-      return change((w) => w.cut(what), GROW)
     case 'timer':
       return change((w) => along(w, 'a', 'add_timer'), LOOK)
     case 'tool':

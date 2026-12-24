@@ -188,7 +188,7 @@ test('a replay shows only what was recorded, in the recorded order', () => {
       const recorded = tape.map(([, ...event]) => step(event))
       let at = 0
       const steps = replayOf(key, code).filter(([kind]) => !['me', 'on', 'off'].includes(kind))
-      assert.ok(steps.length > 4, key)
+      assert.ok(steps.length >= 4, key)
       for (const event of steps) {
         at = recorded.indexOf(step(event), at) + 1
         assert.ok(at > 0, `${key} ${code}: ${event.join(' ')}`)

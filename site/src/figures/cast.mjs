@@ -4,6 +4,7 @@ export const CAST = {
   swe: 'fluorite',
   reviewer: 'rubellite',
   tester: 'aquamarine',
+  'linux-tester': 'aquamarine',
   researcher: 'sapphire',
   critic: 'obsidian',
   general: 'sunstone',
