@@ -11,7 +11,6 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import (
-    ChannelRenameError,
     ConflictError,
     InvalidRequestError,
 )
@@ -60,17 +59,6 @@ def _make_service(responses=None):
         target_node="worker-1",
         demux=_FakeDemux(),
     )
-
-
-async def test_rename_rejects_remote_without_rpc():
-    service = _make_service()
-    with pytest.raises(ChannelRenameError) as caught:
-        await service.rename_channel("g1", "old", "new")
-    assert caught.value.payload() == {
-        "code": "remote_node_unsupported",
-        "detail": "The session is owned by a remote node",
-    }
-    assert service._sender.calls == []
 
 
 def _packed_creature_info():

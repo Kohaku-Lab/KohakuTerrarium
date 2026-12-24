@@ -3,6 +3,7 @@ at, also over a sleep, another time zone and a clock that is set.
 """
 
 import asyncio
+import os
 
 from datetime import datetime
 
@@ -52,13 +53,16 @@ class _Watched:
 def summer_time():
     """A place where 02:00 to 03:00 is left out on 8 March and comes twice on 1 November."""
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("TZ", "PST8PDT")
+        # Windows does not read the rules, which are its own; Linux needs them.
+        rules = "" if os.name == "nt" else ",M3.2.0,M11.1.0"
+        patch.setenv("TZ", f"PST8PDT{rules}")
         follow_time_zone()
-        shift = datetime(2026, 7, 1).astimezone().utcoffset().total_seconds()
-        if shift == -7 * 3600:
+        days = [datetime(2026, 3, 7), datetime(2026, 3, 9), datetime(2026, 11, 2)]
+        hours = [day.astimezone().utcoffset().total_seconds() / 3600 for day in days]
+        if hours == [-8, -7, -8]:
             yield
     follow_time_zone()
-    if shift != -7 * 3600:
+    if hours != [-8, -7, -8]:
         pytest.skip("this system does not take a time zone from TZ")
 
 

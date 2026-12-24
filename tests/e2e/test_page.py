@@ -555,7 +555,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         )
         pictures, [notes, agenda] = was_read(server, "What do you see?")
         assert pictures == [square("green")]
-        assert "notes.txt" in str(notes) and "a square" in str(notes)
+        assert notes["file"]["name"] == "notes.txt"
+        assert server.http.get(notes["file"]["path"]).content == b"a square"
         assert "agenda.txt" in str(agenda)
 
         say("Look around")
