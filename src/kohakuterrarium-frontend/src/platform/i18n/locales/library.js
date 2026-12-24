@@ -120,6 +120,7 @@ export default {
     "library.sources.hint":
       "The {file} addresses the marketplace is read from. They are merged in order; when two have a package of the same name, the first one wins.",
     "library.sources.silent": "{n} of {total} sources did not answer: {names}",
+    "library.sources.noAnswer": "No package source answered. Are you online?",
     "library.sources.none": "No sources configured.",
     "library.sources.add": "Add source",
     "library.sources.alias": "Alias (default: URL)",
@@ -242,6 +243,7 @@ export default {
     "library.source.editable": "可編輯安裝（{flag}）：套件留在原資料夾，在那裡修改會直接生效",
     "library.sources.hint": "市集會讀取這些 {file} 網址，並依序合併；同名的套件以最前面的為準。",
     "library.sources.silent": "{total} 個來源中有 {n} 個沒有回應：{names}",
+    "library.sources.noAnswer": "沒有任何套件來源回應。現在有網路嗎？",
     "library.sources.none": "沒有設定來源。",
     "library.sources.add": "新增來源",
     "library.sources.alias": "別名（預設為網址）",
@@ -364,6 +366,7 @@ export default {
     "library.source.editable": "可编辑安装（{flag}）：包留在原文件夹，在那里修改会直接生效",
     "library.sources.hint": "市场会读取这些 {file} 网址，并依次合并；同名的包以最前面的为准。",
     "library.sources.silent": "{total} 个来源中有 {n} 个没有响应：{names}",
+    "library.sources.noAnswer": "没有任何套件来源响应。现在有网络吗？",
     "library.sources.none": "没有设置来源。",
     "library.sources.add": "添加来源",
     "library.sources.alias": "别名（默认为网址）",
@@ -491,6 +494,8 @@ export default {
     "library.sources.hint":
       "マーケットプレイスが読み込む {file} のアドレスです。順番にまとめられ、同じ名前のパッケージは先にあるものが使われます。",
     "library.sources.silent": "{total} 件中 {n} 件の取得元が応答しませんでした: {names}",
+    "library.sources.noAnswer":
+      "パッケージの取得元がどれも応答しませんでした。インターネットに接続していますか？",
     "library.sources.none": "取得元が設定されていません。",
     "library.sources.add": "取得元を追加",
     "library.sources.alias": "別名（既定は URL）",
@@ -618,6 +623,7 @@ export default {
     "library.sources.hint":
       "마켓플레이스가 읽는 {file} 주소입니다. 순서대로 합치며, 이름이 같은 패키지는 앞에 있는 것을 씁니다.",
     "library.sources.silent": "소스 {total}개 중 {n}개가 응답하지 않았습니다: {names}",
+    "library.sources.noAnswer": "응답한 패키지 소스가 없습니다. 인터넷에 연결되어 있나요?",
     "library.sources.none": "설정된 소스가 없습니다.",
     "library.sources.add": "소스 추가",
     "library.sources.alias": "별칭 (기본값: URL)",
@@ -749,6 +755,8 @@ export default {
     "library.sources.hint":
       "Die Adressen der {file}, aus denen der Marktplatz gelesen wird. Sie werden der Reihe nach zusammengeführt; bei gleichem Namen gilt das erste Paket.",
     "library.sources.silent": "{n} von {total} Quellen haben nicht geantwortet: {names}",
+    "library.sources.noAnswer":
+      "Keine Paketquelle hat geantwortet. Besteht eine Internetverbindung?",
     "library.sources.none": "Keine Quellen eingerichtet.",
     "library.sources.add": "Quelle hinzufügen",
     "library.sources.alias": "Kurzname (sonst die URL)",
