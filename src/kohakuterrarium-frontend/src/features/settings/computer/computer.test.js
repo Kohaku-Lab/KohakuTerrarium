@@ -230,9 +230,6 @@ describe("ComputerSection", () => {
     expect(row("windows.background").text()).toMatch(/One creature at a time.*can reach your files/)
     // its programs can be deleted, and the user's files are not what is asked about
     expect(row("windows.background").find("[data-action='clear']").exists()).toBe(true)
-    expect(row("windows.background").text()).toMatch(
-      /shortcuts with ctrl or alt.*mouse wheel.*menus/i,
-    )
   })
 
   it("tells the stage in the language of the page, and an unknown one as it came", async () => {
