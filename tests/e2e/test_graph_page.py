@@ -813,6 +813,9 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         # person named the one and not the other.
         start("terrariums", "team")
         page.goto(server.url)
+        # The Lab opens in the view used last; the tiles lie under its graph.
+        page.locator("[data-test=lab-graph-all]").click()
+        page.locator("[data-test=lab-graph]").wait_for(state="hidden", timeout=SHOWN)
         its_name = page.locator("[data-test=lab-tile-name]")
         for more, called in (
             ({}, "writers"),

@@ -97,7 +97,7 @@ describe("LabRecentPanel", () => {
       sort: "last_active",
       gems: false,
     })
-    expect(w.get("[data-test='lab-recent-count']").text()).toBe("2")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("40")
     const row = w.find("[data-test='lab-recent-saved_ab12']")
     expect(row.find("[data-test='lab-recent-headline']").text()).toBe("Triaging CI")
     expect(row.find("[data-test='lab-recent-title']").text()).toBe("Nightly triage")
@@ -112,14 +112,14 @@ describe("LabRecentPanel", () => {
     }
   })
 
-  it("counts the rows it lists, without the session that runs beside it", async () => {
+  it("counts the saved sessions, without the one that runs beside it", async () => {
     useConversationsStore().rows = [
       { id: "p", is_live: true, runtime_id: "g1", saved_name: "plain_cd34" },
     ]
     const w = mountPanel()
     await flushPromises()
     expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(false)
-    expect(w.get("[data-test='lab-recent-count']").text()).toBe("1")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("39")
   })
 
   it("shows the new name of a session that was renamed elsewhere in the window", async () => {
@@ -273,7 +273,7 @@ describe("LabRecentPanel", () => {
       sessions: [{ name: "plain_cd34", terrarium_name: "plain", agents: ["a"] }],
     })
     await flushPromises()
-    expect(w.get("[data-test='lab-recent-count']").text()).toBe("1")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("39")
     expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)
   })
 

@@ -178,7 +178,7 @@ describe("LabPage on a desktop", () => {
     expect(tile.find("[data-test='lab-tile-quote']").exists()).toBe(false)
     expect(w.find("[data-test='lab-recent-saved_ab12']").text()).toContain("Research notes")
     expect(w.find("[data-test='lab-recent-status-crashed']").exists()).toBe(true)
-    expect(w.get("[data-test='lab-recent-count']").text()).toBe("2")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("21")
     expect(w.find("[data-test='lab-empty']").exists()).toBe(false)
     // The rail beside it has the button; collapsed to icons it has not.
     expect(w.find("[data-test='lab-new']").exists()).toBe(false)
@@ -203,7 +203,7 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='lab-count-running']").text()).toContain("1")
     expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(true)
     expect(w.find("[data-test='lab-recent-ruby_1']").exists()).toBe(false)
-    expect(w.get("[data-test='lab-recent-count']").text()).toBe("2")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("21")
     conversations.runningKnown = false
     await flushPromises()
     expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(false)

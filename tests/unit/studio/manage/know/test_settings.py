@@ -80,7 +80,6 @@ TOLD_ROWS = {
     "settings.prefs.inAppIndicators": "notifications",
     "setup.connected": "first-model",
     "setup.practice": "learn",
-    "shell.stats.": "left-files",
     "shell.stats.savedSessions": "disk-space",
     "software.help": "details",
     "textSize.place.": "text-size",

@@ -408,7 +408,6 @@ ENTRIES = (
         "sessions",
         host=False,
         words=("disk", "space", "delete", "pictures", "videos", "clean"),
-        cards=("disk-space",),
         by_user="The user deletes them there; they cannot be brought back.",
     ),
     setting(
