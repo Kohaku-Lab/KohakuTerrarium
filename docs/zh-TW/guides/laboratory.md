@@ -109,8 +109,7 @@ kt lab-client \
   時，這是唯一合理的做法。
 - `--session-dir`：選用 override；預設 `<home-dir>/sessions`。
 
-worker 連上時，主機會記錄一條 CONTROL `register_creature`
-trace，dashboard 的 site 選單會出現新項目。
+worker 連上後，會出現在設定 → **機器**，以及每一個**執行於**清單裡。
 
 第一次連線就被拒絕的 worker 會帶著原因停止。連上過的 worker
 在每次斷線後都會一直重試，主機拒絕它時也一樣：token 改變後它
@@ -185,7 +184,7 @@ worker 使用 `wss://` 位址。對 KohakuTerrarium 來說 VPN 和其他網路�
 
 ## 每個 worker 的 provider 憑證
 
-`Settings → Providers` 有一個 **Manage on:** 下拉，用來挑選
+設定 → **供應商** 有一個**管理位置**選單，用來挑選
 你正在編輯哪個節點的憑證儲存。
 
 - **Host**：key + Codex token 落在主機（lab-host 行程的
@@ -218,11 +217,15 @@ worker 只能向主機要求執行生物所需的內容，對其他 worker 只�
 
 ## 在 worker 上生成生物
 
-### 從 UI
+### 從頁面
 
-在 dashboard 的「New creature」modal 中，**Site** 選單顯示
-每一個連線中的 worker 加上 `Host`。挑選 worker、照常設定、
-按下 Spawn。前端會送：
+在**新工作階段**裡，**執行於**列出主機和連線中的 worker，預設選主機。選中的 worker 斷線時，
+請再選一次才能啟動。挑選 worker、選擇生物、按下**啟動**。可選的生物會從那個 worker 重新載入：
+它安裝的套件，以及它的本地設定位置（那個 worker 上的 `KT_CREATURES_DIRS`、`./creatures` 與
+`./agents`）。換 worker 會清除先前的選擇。載入失敗時，視窗會說明原因，不顯示選項。
+
+`GET /api/configs/creatures?on_node=<worker>` 給出同一份清單；不帶 `on_node` 是主機的清單。
+頁面會送：
 
 ```http
 POST /api/sessions/active/creature
@@ -233,6 +236,11 @@ POST /api/sessions/active/creature
 ```
 
 不帶 `on_node` 或寫 `_host` 時，生物在主機上執行。
+
+`config_path` 也可以是套件參照，例如 `@kt-biome/creatures/general`。選中的 worker 用它自己安裝的
+套件解析；主機不需要有同樣的套件或目錄。請在那個 worker 上用 `kt install @kt-biome` 安裝；
+有自訂 home 時，`KT_CONFIG_DIR` 要和 worker 的 `--home-dir` 相同。啟動生物不會自動安裝缺少的套件。
+一般的檔案路徑必須是 worker 上的絕對路徑。
 
 ### 從 HTTP API
 
@@ -321,7 +329,7 @@ async def main():
         on_node="worker-gpu-1",
         is_privileged=True,
     )
-    print(info.creature_id, info.graph_id, info.home_node)
+    print(info.creature_id, info.graph_id, service.home_of(info.creature_id))
 
     # 5. 透過 Protocol 驅動 chat。
     async for token in service.chat(info.creature_id, "hello"):
@@ -548,15 +556,15 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
-# 在 dashboard 的 New-creature site 選單中挑「gpu-box」。
+# 在頁面上：新工作階段、執行於、gpu-box。
 ```
 
 ### 在 worker 上用 Codex
 
 要讓 worker 擁有自己的 Codex 登入，請在 worker 上登入：
 
-1. Settings → Providers → 把 **Manage on:** 設為你的 worker。
-2. 按 **Codex login**。會顯示 worker 的網址和代碼；在任何裝置上
+1. 設定 → **供應商** → 把**管理位置**設為你的 worker。
+2. 按 **Codex** 旁邊的**登入**。會顯示 worker 的網址和代碼；在任何裝置上
    輸入代碼即可。
 3. 登入資訊會落在
    `<worker --home-dir>/codex-auth.json`。
@@ -580,19 +588,12 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 
 ```bash
 # 在主機上
-curl http://localhost:8001/api/runtime/graph | jq '.nodes'
-
-# 應該列出主機與每個連線中的 worker，各自附上 creature roster。
+curl http://localhost:8001/api/lab/status          # 連線中的 worker，以及離線的
+curl http://localhost:8001/api/runtime/graph \
+  | jq '.graphs[].creatures[] | {name, home_node}' # 每隻生物和牠的機器
 ```
 
-```python
-from kohakuterrarium.api.deps import get_service
-svc = get_service()
-print(list(svc.connected_nodes()))      # ['worker-1', 'worker-2']
-print(svc._cluster_links)               # set of frozenset((node, gid)) pairs
-```
-
-如果一個 worker 出現在 `connected_nodes()` 但它的生物看不到：
+如果一個 worker 已連線但看不到它的生物：
 看看 worker 的 stderr：大部分啟動時的 adapter 錯誤是在
 worker 側以 WARNING 等級記錄，不會出現在主機的 log 裡。
 
@@ -602,8 +603,8 @@ worker 側以 WARNING 等級記錄，不會出現在主機的 log 裡。
 |---------|--------------|
 | 生物執行在主機而不是 worker 上 | 請求沒有帶 `on_node`。請選擇該 worker；recipe 會完整執行在所選的機器上，不會自動拆分到多台機器。 |
 | Worker 連上後立刻斷線 | Token 不符。Hello/Welcome handshake 會以 INFO 等級記錄拒絕。 |
-| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 鏡像檔案比 1.5.x 的 meta-sync 順序還舊。重新 spawn 生物並從新檔案 resume。 |
-| Codex `re-login due to process mismatch` 錯誤 | worker 自己的 Codex 登入已在別處更新。在 **worker 上**透過 Settings → Providers（Manage on: 設為該 worker）登入 Codex。 |
+| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 存下的檔案沒有記錄是哪一隻生物。請重新啟動那隻生物。 |
+| Codex `re-login due to process mismatch` 錯誤 | worker 自己的 Codex 登入已在別處更新。在 **worker 上**透過設定 → **供應商**（**管理位置**設為該 worker）登入 Codex。 |
 | `worker 'X' is not a connected lab node`（resume 時） | Worker 斷線了。用 `kt lab-client …` 重連後重試。 |
 | 遠端 spawn 時 `add_creature("./creature/")` 路徑形式失敗 | worker 看不到這個路徑。請共享檔案系統，或先呼叫 `studio.deploy.deploy_creature_to_node(...)`。 |
 
