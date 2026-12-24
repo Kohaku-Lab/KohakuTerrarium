@@ -7,6 +7,7 @@ import { layoutGraph } from "@/features/graph/model/layout/auto"
 import { groupBackdrops } from "@/features/graph/model/layout/place/elk"
 import { buildFlowInput } from "@/features/graph/model/views/flow"
 import { directionOf, labelsOn, portRoutes, throughPorts, withHeadroom } from "./ports"
+import { portRoute } from "./way"
 
 const creature = (x, y, height = 76) => ({ x, y, width: 208, height })
 const channel = (x, y) => ({ x, y, width: 152, height: 34 })
@@ -72,6 +73,40 @@ describe.each(DIRECTIONS)("lines between ports in a drawing that runs %s", (dire
     }
   })
 })
+
+it("a line between two ports of nearly the same height goes around the node between them", () => {
+  const [from, to] = [
+    { x: 208, y: 40 },
+    { x: 600, y: 40.6 },
+  ]
+  const between = creature(300, 0)
+  const points = portRoute(from, to, "right", [between])
+  expect(points.slice(1).some((p, i) => through([points[i], p], between))).toBe(false)
+  expect([points[0], points.at(-1)]).toEqual([from, to])
+})
+
+it.each([12, 60, 130])(
+  "a line led on while its node is dragged %s px keeps room for its ends",
+  (by) => {
+    const [from, to] = [
+      { x: 208, y: 40 },
+      { x: 600, y: 340 },
+    ]
+    const had = portRoute(from, to, "right", [creature(0, 0), creature(600, 300)])
+    const moved = { x: from.x + by, y: from.y + 30 }
+    const points = portRoute(
+      moved,
+      to,
+      "right",
+      [creature(by, 30), creature(600, 300)],
+      undefined,
+      [...had.slice(0, 1), ...had.slice(1).map((p, i) => (i < 2 ? { ...p, x: 220 } : p))],
+    )
+    expect(points[0]).toEqual(moved)
+    expect(points[1].x - moved.x).toBeGreaterThanOrEqual(16)
+    expect(to.x - points.at(-2).x).toBeGreaterThanOrEqual(16)
+  },
+)
 
 describe("direct lines, which only say who may write to whom", () => {
   const ids = ["lead", "wall", "x", "y", "ch"]

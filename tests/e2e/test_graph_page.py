@@ -322,7 +322,10 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         node("Mika").wait_for(timeout=SHOWN)
         shows(now, "opened on a small screen")
         finger = small.new_cdp_session(page)
+        # It comes down beside the port, which is much smaller than a finger.
         (x, y), end = port("Ren", "give"), port("Mika", "take")
+        side = node("Ren").locator("[data-port=give]").get_attribute("data-side")
+        x, y = (x, y + 22) if side == "bottom" else (x + 22, y)
         for kind, points in (
             ("touchStart", [(x, y)]),
             ("touchMove", [((x + end[0]) / 2, (y + end[1]) / 2)]),
