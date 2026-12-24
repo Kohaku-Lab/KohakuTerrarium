@@ -4,6 +4,31 @@ param([string] $Action)
 $python = $env:KT_APP_PYTHON
 $app = if ($python) { Split-Path -Parent $python.TrimEnd('\') }
 
+if ($env:KT_REMOVE_REST) { . ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_REMOVE_REST))) }
+
+# Writes to KT_NOTE_FILE what a person has open that runs in the app's Python, a line each. Left out are the
+# server, workers and the app's window, which the uninstaller ends itself, and all that one of these or an open one started.
+function Write-Open {
+    $all = @{}
+    Get-CimInstance Win32_Process | ForEach-Object { $all[[int] $_.ProcessId] = $_ }
+    $ours = @($all.Values | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase') })
+    $ended = @($all.Values | Where-Object { $_.ExecutablePath -eq (Join-Path $app 'kohakuterrarium.exe') })
+    $ended += @($ours | Where-Object { $_.CommandLine -match '__run-server|\\(server-)?at-login\\keeper\.py' })
+    $lines = foreach ($one in $ours) {
+        if ($one.ProcessId -in $ended.ProcessId) { continue }
+        $from, $seen = [int] $one.ParentProcessId, @([int] $one.ProcessId)
+        while ($all[$from] -and $from -notin $seen -and $from -notin $ours.ProcessId -and $from -notin $ended.ProcessId) {
+            $seen += $from
+            $from = [int] $all[$from].ParentProcessId
+        }
+        if ($from -in $ours.ProcessId -or $from -in $ended.ProcessId) { continue }
+        $words = if ($one.CommandLine -match '-m kohakuterrarium(?:\.launcher)?\s*(.*)$') { "kt $($Matches[1])".Trim() } else { $one.Name }
+        if ($words.Length -gt 60) { $words = $words.Substring(0, 57) + '...' }
+        "$words  (process $($one.ProcessId))"
+    }
+    @($lines | Select-Object -First 6) -join "`r`n" | Set-Content -NoNewline -Encoding Unicode -LiteralPath $env:KT_NOTE_FILE
+}
+
 # Ends the workers and the server that a login started from the app's Python; their command lines go to KT_WORKERS_FILE.
 function Stop-Workers {
     $keepers = @(Get-CimInstance Win32_Process | Where-Object {
@@ -29,11 +54,8 @@ function Remove-OtherPython {
 }
 
 # Removes the app's Python and its launcher, with the libraries of packages and what Python compiled in them.
-# Unlike Remove-Item of Windows PowerShell, rd neither follows links nor stops at long paths.
 function Remove-Programs {
-    foreach ($one in 'python', 'bootstrap' | ForEach-Object { Join-Path $app $_ }) {
-        if (Test-Path -LiteralPath $one) { cmd /d /c rd /s /q "\\?\$one" }
-    }
+    Remove-All ('python', 'bootstrap' | ForEach-Object { Join-Path $app $_ }) $app
 }
 
 function Remove-EmptyKey($path) {
@@ -103,17 +125,17 @@ function Get-Runtime {
 function Remove-Releases {
     $runtime = Get-Runtime
     if (-not (Test-Path -LiteralPath $runtime) -or (Test-Path -LiteralPath (Join-Path $runtime 'terminal'))) { return }
-    foreach ($name in 'versions', 'manifest-cache') {
-        $one = Join-Path $runtime $name
-        if (Test-Path -LiteralPath $one) { cmd /d /c rd /s /q "\\?\$one" }
-    }
-    Remove-Item -LiteralPath (Join-Path $runtime 'active') -Force -ErrorAction SilentlyContinue
+    Remove-All ('versions', 'manifest-cache', 'active' | ForEach-Object { Join-Path $runtime $_ }) $runtime
     if (-not (Get-ChildItem -LiteralPath $runtime -Force)) { Remove-Item -LiteralPath $runtime -Force }
 }
 
 switch ($Action) {
+    'open' { Write-Open }
     'before' { Stop-Workers }
     'leave' { Invoke-SelfUninstall }
     'before-install' { Stop-Workers; Remove-OtherPython }
-    'removed' { Remove-Starts; Remove-Commands; Remove-Programs; Remove-Releases; Remove-KnownFolder; Remove-FileTypes }
+    'removed' {
+        Remove-Starts; Remove-Commands; Remove-KnownFolder; Remove-FileTypes
+        @(Remove-Programs; Remove-Releases) -join "`r`n" | Set-Content -NoNewline -Encoding Unicode -LiteralPath $env:KT_NOTE_FILE
+    }
 }
