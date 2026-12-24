@@ -65,6 +65,7 @@ describe("the line at the foot of the Lab", () => {
     const both = await line({ cost_usd: 10.4, covered_usd: 9, covered_tokens: 200_000 })
     expect(both).toMatch(/\$1\.40 · the rest by your subscription$/)
     expect(await line({ unpriced_tokens: 1_200_000 })).not.toContain("$")
+    expect(await line({ tokens: 0, cost_usd: 0.12, pictures: 3 })).toMatch(/\$0\.12 · 3 pictures$/)
   })
 
   it("is not there while nothing was used", async () => {

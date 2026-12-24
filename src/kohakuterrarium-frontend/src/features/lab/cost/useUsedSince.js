@@ -1,9 +1,10 @@
 import { computed, onActivated, onMounted, ref } from "vue"
 
 import { STAMP_MS, lastVisit } from "@/features/lab/cost/lastVisit"
+import { formatTokens } from "@/design/format/usage"
 import { statsAPI } from "@/platform/api/api"
-import { costIn } from "@/platform/cost/cost"
-import { shortCount, useCostWords } from "@/platform/cost/costWords"
+import { costIn, madeMedia } from "@/platform/cost/cost"
+import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
 import { CLOCK, dateText } from "@/platform/time/dateText"
 import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
@@ -11,6 +12,8 @@ import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 const DAY = 86400000
 // The numbers are read again this often while the page is looked at.
 const READ_MS = 5 * 60000
+// What a line has room for beside the amount.
+const NAMED = ["pictures", "videos", "unpriced", "unpricedMedia"]
 
 /** `at` the way one says it: the time today, "yesterday", the day of this week, a date. */
 export function sinceWords(at, locale, now = Date.now()) {
@@ -47,14 +50,15 @@ export function useUsedSince() {
   function said(record) {
     const cost = costIn(record, record.tokens)
     const { main, notes } = words(cost, 2)
-    const parts = [t("lab.cost.tokens", { n: shortCount(record.tokens) }), main.text]
-    if (cost.covered_tokens && main.kind !== "subscription") parts.push(t("lab.cost.andPlan"))
-    parts.push(...notes.filter(({ kind }) => kind === "unpriced").map(({ text }) => text))
+    const parts = [t("lab.cost.tokens", { n: formatTokens(record.tokens) }), main.text]
+    if ((cost.covered_tokens || cost.covered_media) && main.kind !== "subscription")
+      parts.push(t("lab.cost.andPlan"))
+    parts.push(...notes.filter(({ kind }) => NAMED.includes(kind)).map(({ text }) => text))
     return parts.join(" · ")
   }
 
   const line = computed(() => {
-    if (!used.value?.tokens) return ""
+    if (!used.value?.tokens && !madeMedia(used.value)) return ""
     const when = sinceWords(Date.parse(used.value.since), locale.value)
     return t("lab.cost.since", { when, used: said(used.value) })
   })
