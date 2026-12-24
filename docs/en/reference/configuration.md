@@ -347,6 +347,9 @@ beyond them; upstream generation deadlines still apply.
 
 Boolean values, nonfinite numbers, zero or negative limits, and unrelated
 connection arguments such as `proxy` or `additional_headers` are rejected.
+The server ends a connection after 60 minutes, so a request that finds one older
+than 50 minutes opens a new one and sends the full history.
+
 Recovery is enabled with WebSocket mode. Before the provider delivers nonempty
 text to its caller (normally the controller), a transport failure or
 `websocket_connection_limit_reached` permits at most one uncertain replay on a
@@ -477,7 +480,7 @@ List of tool entries. Each entry is a dict or a shorthand string
 | `class` | str | (none) | Class to instantiate for `custom`/`package`. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `doc_mode` | str | the creature's `tool_doc_mode` | `brief`, `standard` or `full`, for this tool alone. |
 | `doc` | str | — | No effect. An older config that sets it loads with a warning. Documentation of your own for a tool goes into `prompts/tools/<name>.md` of the creature's folder. |
-| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `working_dir` is the folder in which the commands of `bash` and `python` run: a relative one lies in the creature's working directory, `~` and variables are expanded, and one that is not a folder stops the creature from loading with a message; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; `timeout` is 60 seconds and `max_output` 262144 bytes by default; remaining keys stay in `config.extra`. |
+| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `working_dir` is the folder in which the commands of `bash` and `python` run: a relative one lies in the creature's working directory, `~` and variables are expanded, and one that is not a folder stops the creature from loading with a message; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; `timeout` is 60 seconds and `max_output` 262144 bytes by default, for `bash` and `python` 32768 (the beginning and the end); remaining keys stay in `config.extra`. |
 
 Tool types:
 
@@ -687,6 +690,10 @@ follows the rendered text, with any template. A finished turn has no note, unles
 it ended without a word: then the note says that. Creatures
 wired in a circle do not keep waking each other: one that fails again because of a
 failure it reported itself tells nobody.
+
+A turn that ends while its sub-agents or background tools still work delivers
+nothing; the turn that has their results does. A command that runs on, such as a
+server, holds back nothing.
 
 Shorthand: a bare string is sugar for `{to: <str>, with_content: true}`:
 

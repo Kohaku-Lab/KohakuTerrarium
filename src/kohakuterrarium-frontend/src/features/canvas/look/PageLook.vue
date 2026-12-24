@@ -8,6 +8,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue"
 import { takeTurn } from "@/features/canvas/look/looks"
 import { createAppBridge } from "@/features/chat/widgets/app/appBridge"
 import { buildSrcdoc, readTheme } from "@/features/chat/widgets/app/appDocument"
+import { gemsReady } from "@/features/chat/widgets/app/page/gems/gems"
 import { usePageHostsStore } from "@/features/chat/widgets/app/page/pageHosts"
 import { createPagePictures } from "@/features/chat/widgets/app/page/pagePictures"
 import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
@@ -47,7 +48,7 @@ function onLoad() {
 
 onMounted(async () => {
   globalThis.addEventListener("message", bridge.handleMessage)
-  const [done] = await Promise.all([takeTurn(), hosts.ready()])
+  const [done] = await Promise.all([takeTurn(), hosts.ready(), gemsReady(html).catch(() => {})])
   if (isGone) return done()
   release = done
   timer = setTimeout(done, LONGEST_TURN_MS)

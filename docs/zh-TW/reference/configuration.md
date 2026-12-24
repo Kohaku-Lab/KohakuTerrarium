@@ -236,6 +236,8 @@ OpenAI 與 Codex 的 provider 逾時預設是 **300 秒**，或傳給 provider P
 
 布林值、非有限的數字、零或負的限制，以及 `proxy` 或 `additional_headers` 這類無關的連線參數都會被拒絕。
 
+伺服器會在 60 分鐘後結束連線，所以遇到超過 50 分鐘的連線時，下一次請求會建立新連線並送出完整歷史。
+
 恢復機制隨 WebSocket 模式打開。provider 把非空的文字交給呼叫端（通常是控制器）之前，傳輸失敗或 `websocket_connection_limit_reached` 允許在新連線上以完整歷史最多重送一次結果不明的請求。`response.created` 這類內部 metadata、推理與暫存的用戶端函式呼叫不會結束這個時段；失敗嘗試的狀態會丟棄。工具預設允許重送請求，包括圖片生成與不認識的伺服器工具類型。原本的生成可能已經開始，所以這一次有限的重試可能使遠端重複生成；它不保證恰好執行一次。
 
 文字一交出，重試時段就結束，即使它還沒出現在介面上：控制器可能已依它執行指令或分派工具。取消與伺服器的最終錯誤會停止恢復。帶 `background: true` 的已送出請求，或明確宣告 `request_replay: forbid` 的伺服器執行工具，在結果不明的失敗後不會自動重送；不必等工具開始事件到達，這項保護就有效。明確的協定、政策、訊息大小與應用專用的 WebSocket 關閉代碼也是最終的；重試不會繞過這些限制。在回應事件之前以 `previous_response_not_found` 明確拒絕增量時，允許立刻以完整歷史恢復。連線到期也立刻恢復；暫時的傳輸錯誤使用重試規則的退避與抖動。即使不允許重送，到期的連線也會關閉。
@@ -313,7 +315,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `class` | str |（無）| `custom`/`package` 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用於這個工具。 |
 | `doc` | str | — | 沒有作用。舊 config 寫了它會載入並給出警告。要替工具寫自己的文件，放在生物資料夾的 `prompts/tools/<name>.md`。 |
-| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作目錄為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 預設 262144 位元組；其餘的 key 留在 `config.extra`。 |
+| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作目錄為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 預設 262144 位元組，`bash` 與 `python` 為 32768（開頭與結尾）；其餘的 key 留在 `config.extra`。 |
 
 工具類型：
 
@@ -477,6 +479,8 @@ subagents:
 模板變數 (兩種格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
 來源的回合失敗、被外掛停止或被中斷時，不論用哪個模板，結果後面都會接一行說明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常結束的回合沒有這行，除非它一句話也沒說就結束了：那時這行會說明這一點。接成一圈的生物不會一直互相喚醒：因為自己通報過的失敗而再次失敗的生物，不會再通知別人。
+
+回合結束時，如果它的子代理或背景工具還在工作，就不送出任何東西；拿到它們結果的那個回合才會送出。繼續執行的命令（例如伺服器）不會擋住任何東西。
 
 簡寫：裸字串等同於 `{to: <str>, with_content: true}`：
 
