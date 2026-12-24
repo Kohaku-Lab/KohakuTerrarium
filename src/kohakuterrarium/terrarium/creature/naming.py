@@ -157,7 +157,7 @@ def rename_creature(engine: "Terrarium", creature: Any, name: str) -> None:
 
 
 def claim_record_key(engine: "Terrarium", creature: Any, graph_id: str) -> None:
-    """Give a joining creature its own key when its name is another's record key."""
+    """Give a joining creature its own key when its name is or was another's record key."""
     members = graph_members(engine, graph_id)
     pin_wiring(members, creature.name)
     together = engine._merging_graphs
@@ -174,6 +174,12 @@ def joined_keys(engine: "Terrarium", graph_id: str) -> set[str]:
 
 
 def _used_keys(engine: "Terrarium", graph_id: str) -> set[str]:
-    """Record keys a creature joining the graph cannot have."""
-    members = graph_members(engine, graph_id)
-    return {record_key(member) for member in members} | joined_keys(engine, graph_id)
+    """Record keys a creature joining the graph cannot have.
+
+    Those of removed creatures too: what the session keeps of them stays theirs.
+    """
+    used = {record_key(member) for member in graph_members(engine, graph_id)}
+    store = engine._session_stores.get(graph_id)
+    if store is not None and not getattr(store, "_closed", False):
+        used |= {*(store.meta.get("agents") or ()), *store.event_ends()}
+    return used | joined_keys(engine, graph_id)
