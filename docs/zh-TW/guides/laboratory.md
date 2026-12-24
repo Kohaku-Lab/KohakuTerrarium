@@ -598,7 +598,7 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 # 在主機上
 curl http://localhost:8001/api/lab/status          # 連線中的 worker，以及離線的
 curl http://localhost:8001/api/runtime/graph \
-  | jq '.graphs[].creatures[] | {name, home_node}' # 每隻生物和牠的機器
+  | jq '.graphs[].creatures[] | {name, home_node}' # 每隻生物和它的機器
 ```
 
 如果一個 worker 已連線但看不到它的生物：
