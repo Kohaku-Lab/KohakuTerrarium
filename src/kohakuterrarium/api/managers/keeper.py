@@ -23,8 +23,10 @@ from kohakuterrarium.api.auth.scopes import _user_session_dir
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
 from kohakuterrarium.api.managers.facts import server_facts
+from kohakuterrarium.laboratory._internal.client import RequestAbortedError
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -173,7 +175,7 @@ class Keeper:
         for user in needed:
             try:
                 await self.ask(user, "tend")
-            except NodeStoppedError:
+            except (NodeStoppedError, NodeLostError, RequestAbortedError):
                 # There are some, and their process calls for a look when it is back.
                 self._living.setdefault(_name(user), 1)
             except Exception:  # noqa: BLE001 - the others are looked after all the same
