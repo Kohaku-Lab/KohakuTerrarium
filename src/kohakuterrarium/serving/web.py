@@ -24,6 +24,7 @@ from kohakuterrarium.laboratory.host_token import host_token_path
 from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.serving.ending import REQUESTS_SECONDS
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
@@ -49,8 +50,7 @@ logger = get_logger(__name__)
 
 names_at_work = deferred("kohakuterrarium.api.at_work:names_at_work")
 
-# At its end a server waits this long for requests, and to hear who is at work.
-REQUESTS_SECONDS = 3
+# At its end a server waits this long to hear who is at work.
 ASK_SECONDS = 2.0
 
 
@@ -166,7 +166,13 @@ def start_uvicorn_with_port_fallback(
     last_exc: Exception | None = None
     for offset in range(max_tries):
         port = requested_port + offset
-        config = uvicorn.Config(app, host=host, port=port, log_level=log_level)
+        config = uvicorn.Config(
+            app,
+            host=host,
+            port=port,
+            log_level=log_level,
+            timeout_graceful_shutdown=REQUESTS_SECONDS,
+        )
         server = uvicorn.Server(config)
         # Uvicorn runs off the main thread here, where Python forbids signal
         # handler installation.
