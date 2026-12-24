@@ -6,6 +6,7 @@ import socket
 import subprocess
 import time
 from contextlib import nullcontext, suppress
+from pathlib import Path
 
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
 from kohakuterrarium.mcp_server.records import (
@@ -18,13 +19,19 @@ from kohakuterrarium.utils.interpreter import python_command
 
 
 def is_running(store: EndpointStore) -> bool:
-    lock = FileLock(store.instance_lock.path)
+    return FileLock(store.instance_lock.path).is_taken()
+
+
+def runs_at(home: Path, place: str) -> bool:
+    """Whether the endpoint of a config folder runs at ``place``.
+
+    That is an address, or the ID of a tunnel at OpenAI.
+    """
+    store = EndpointStore(home)
     try:
-        lock.acquire()
-    except FileLockBusy:
-        return True
-    else:
-        lock.release()
+        record = store.load_active(store.runtime().get("run_id", ""))
+        return record.place == place and is_running(store)
+    except (OSError, ValueError):
         return False
 
 
@@ -46,6 +53,7 @@ def status(store: EndpointStore) -> dict:
             local_ready=False,
             public_ready=False,
             pid=None,
+            address_shared=False,
             tunnel_pid=None,
             tunnel_state=(
                 "external" if record and record.tunnel == "external" else "stopped"

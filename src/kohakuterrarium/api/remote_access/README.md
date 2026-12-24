@@ -15,6 +15,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 |---|---|
 | `manager.py` | `RemoteAccess`: brings an audience in through an opening and takes it out; two audiences with the same way share one |
 | `opening.py` | one address: opened, checked, watched, closed (tunnel first, entrance second), and a lost fixed one opened again |
+| `shared_address.py` | whether the page has a fixed address open, for `kt mcp-serve`, which can have the same one |
 | `audience.py` | what an audience does when its address opens and closes, and the way it uses; `Devices` is the one of phones |
 | `agents/` | the other audience: `agents.py` (all of it together), `door.py` (in front of the gate), `desk.py` (who waits), `store.py` (who was allowed), `routes.py` |
 | `agents/signin/` | KT as an OAuth server: the steps (`provider.py`, `app.py`), which programs there are (`clients.py`), the page with the number |
@@ -60,6 +61,8 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
   socket tickets only from that page. Keys of pages and devices do not stand in for each other.
 - Pages do not depend on an address being open: closing it leaves them connected.
 - One server at a time has a fixed address open: a lock file per way in `remote-access/`.
+  `kt mcp-serve` is not held back by it: each side looks at the other's lock and address
+  every few seconds and names the other one while both are there (`stop_other` of a way).
 - A device secret is stored as a hash and is removed from the request before KT sees it.
 - The agents' door answers its own few paths (`agents/paths.py`) and only while agents are an
   audience of that address; everything else is the gate's. A token or key of an agent opens no
