@@ -12,6 +12,14 @@ def history_embedding(config: Any) -> dict[str, Any] | None:
     return None
 
 
+def kept_embedding(config: Any) -> dict[str, Any] | None:
+    """The embedding settings a session file keeps: without a key written there."""
+    settings = history_embedding(config)
+    if settings is None:
+        return None
+    return {name: value for name, value in settings.items() if name != "api_key"}
+
+
 def move_former_embedding(data: Any) -> None:
     """Move ``memory: embedding:`` of one config file to ``history:``, in place.
 
