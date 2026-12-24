@@ -54,6 +54,8 @@ studio/
 │                              adjust (settings; know/settings/write says how each is changed); its
 │                              list (record/), what it hears (watch/), letters, and sessions that
 │                              run on other machines (afar/)
+├── raising/                   a creature being made: its trial, and the keeper that builds it
+│                              (see raising/README.md)
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── symbionts/                 agents outside KT that manage it (see symbionts/README.md)
 ├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)

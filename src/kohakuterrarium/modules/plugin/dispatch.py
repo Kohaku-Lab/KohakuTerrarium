@@ -4,9 +4,10 @@ Hook dispatch skips inherited no-ops and accepts synchronous or asynchronous met
 """
 
 import inspect
+from collections.abc import Callable, Iterable
 from typing import Any
 
-from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
 
 
 def has_override(plugin: BasePlugin, method_name: str) -> bool:
@@ -16,12 +17,28 @@ def has_override(plugin: BasePlugin, method_name: str) -> bool:
     return method is not None and method is not base_method
 
 
-# What a hook that changes a value returns, where another kind breaks the work.
-_RETURNS: dict[str, type] = {
-    "pre_llm_call": list,
-    "post_llm_call": str,
-    "pre_tool_execute": dict,
-    "pre_subagent_run": str,
+# What a hook returns, where another kind breaks the work.
+_RETURNS: dict[str, tuple[type, ...]] = {
+    "pre_llm_call": (list,),
+    "post_llm_call": (str,),
+    "pre_tool_execute": (dict,),
+    "pre_subagent_run": (str,),
+    "get_prompt_content": (str, dict),
+    "presentation_contribution": (str,),
+    "get_tool_visibility": (ToolVisibility,),
+    "runtime_services": (dict,),
+    "contribute_commands": (dict,),
+    "contribute_user_commands": (dict,),
+    "contribute_tools": (Iterable,),
+    "contribute_termination_check": (Callable,),
+    "option_schema": (dict,),
+    "get_options": (dict,),
+    "standing": (str,),
+}
+# The same by an attribute, where the type is of a layer above.
+_CARRIES = {
+    "pre_tool_dispatch": ("args", "ToolCallEvent"),
+    "post_tool_execute": ("output", "ToolResult"),
 }
 
 
@@ -30,13 +47,21 @@ def checked(hook: str, value: Any) -> Any:
     if value is None:
         return None
     wanted = _RETURNS.get(hook)
-    if hook == "post_tool_execute" and not hasattr(value, "output"):
-        wanted_name = "ToolResult"
-    elif wanted is not None and not isinstance(value, wanted):
-        wanted_name = wanted.__name__
-    else:
+    attribute, name = _CARRIES.get(hook, ("", ""))
+    if wanted is not None and not isinstance(value, wanted):
+        name = " or ".join(kind.__name__ for kind in wanted)
+    elif not attribute or hasattr(value, attribute):
         return value
-    raise TypeError(f"it returned {type(value).__name__}, not {wanted_name} or None")
+    raise TypeError(f"it returned {type(value).__name__}, not {name} or None")
+
+
+def call_now(plugin: BasePlugin, hook: str, *args: Any, **kwargs: Any) -> Any:
+    """What a hook that cannot be awaited returns."""
+    value = getattr(plugin, hook)(*args, **kwargs)
+    if inspect.iscoroutine(value):
+        value.close()
+        raise TypeError("it is `async def`, and only a plain `def` runs here")
+    return checked(hook, value)
 
 
 async def call_method(
@@ -50,4 +75,4 @@ async def call_method(
     return await result if inspect.isawaitable(result) else result
 
 
-__all__ = ["call_method", "checked", "has_override"]
+__all__ = ["call_method", "call_now", "checked", "has_override"]

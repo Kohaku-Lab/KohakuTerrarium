@@ -28,6 +28,7 @@ from kohakuterrarium.studio.persistence.one_resume import FileResumes
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.pearls import changing
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.creature import pearls as creature_pearls
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.pearl_pages import pearl_pages
@@ -198,6 +199,38 @@ def test_a_pearl_changed_while_its_session_is_closed_is_so_when_it_goes_on(
     assert session.client.get("/api/pearls/nowhere/alice/x").status_code == 404
 
 
+def test_a_change_whose_session_ends_before_the_creature_hears_is_told_when_it_goes_on(
+    client, llm, tmp_path, monkeypatch
+):
+    session = Session(client, tmp_path)
+    assert session.save("Plan", content="# Plan\n\nWater the fern").status_code == 200
+    session.say("what now")
+    assert str(llm.call_log[-1]).count("version 1 -> version 2") == 1
+
+    async def cut_off(*_args):
+        raise ConnectionError("the session is ending")
+
+    with monkeypatch.context() as ending:
+        ending.setattr(creature_pearls, "tell_change", cut_off)
+        for change in (
+            ("Plan", {"content": "# Plan\n\nFeed the newt"}),
+            ("Clock", {"title": "Dusk"}),
+        ):
+            with pytest.raises(ConnectionError):
+                session.save(change[0], **change[1])
+    session.close()
+    # It reads of each once, from what it knew, however often the session goes on.
+    for _ in range(2):
+        session.resume()
+        session.say("and now")
+        read = str(llm.call_log[-1])
+        assert read.count("version 1 -> version 2") == 1
+        assert read.count("version 2 -> version 3") == 1
+        assert read.count("Feed the newt") == 1
+        assert read.count('renamed from "Clock"') == 1
+        session.close()
+
+
 def test_a_resume_that_starts_during_a_save_waits_for_it(client, tmp_path, monkeypatch):
     session = Session(client, tmp_path)
     session.close()
@@ -235,17 +268,22 @@ def test_a_pearl_page_hears_of_every_change_and_of_a_file_in_use(
     session = Session(client, tmp_path)
     watched = "pearl:" + session.at("Plan").removeprefix("/api/pearls/")
     with client.websocket_connect("/ws/changes") as line:
-        line.send_json({"watch": [watched]})
+        line.send_json({"watch": [watched, "pearls"]})
 
         def hears(said: str) -> None:
-            while line.receive_json()["type"] != said:
-                pass
+            """Wait until this was said of both, the pearl and the list of all pearls."""
+            left = {watched, "pearls"}
+            while left:
+                frame = line.receive_json()
+                if frame["type"] == said:
+                    left -= set(frame["kinds"])
 
         hears("watching")
         assert session.save("Plan", content="# By another").status_code == 200
         hears("changed")
         session.close()
-        hears("changed")
+        while watched not in line.receive_json().get("kinds", ()):
+            pass
         assert session.save("Plan", content="# Closed").status_code == 200
         hears("changed")
     # Another program has the session open.
