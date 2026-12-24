@@ -52,6 +52,19 @@ beforeEach(() => {
 })
 afterEach(() => wrapper.unmount())
 
+it("says what it used in the last days", async () => {
+  gems.used = vi.fn(async () => ({
+    days: 7,
+    tokens: 1_240_000,
+    cost_usd: 1.5,
+    covered_usd: 0,
+    covered_tokens: 0,
+    unpriced_tokens: 0,
+  }))
+  await open()
+  expect(part("gem-used").text()).toMatch(/7.*1\.2M.*\$1\.50/)
+})
+
 it("shows the diary: results first seen now, quiet wakes as one line, sessions to open", async () => {
   const told = [
     { do: "started", session: "s1", title: "Fix the tests" },

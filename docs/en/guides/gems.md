@@ -41,6 +41,7 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` says how | `kt gems new [name] --for "<what>"` |
 | See its diary and its list | Its row → **Diary**, **List** | | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row → **Talk** | | `kt gems open <name>` |
+| See what it used in the last days | Its row, below its name: with the sessions it started | | `kt usage` for all sessions |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gems set <name> <key>=<value>` |
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |

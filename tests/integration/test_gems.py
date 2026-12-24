@@ -29,6 +29,7 @@ from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
+from kohakuterrarium.studio.gems.ops import used
 from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -37,6 +38,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import saved_summ
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.studio.usage.spent import spent
 from kohakuterrarium.testing.chat_app import FakeChat
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_dir
@@ -536,6 +538,12 @@ class TestGemsIntegration:
         assert today and today[1] != "0", page
         assert re.search(r"^- Ruby: \S+ in", page, re.M)
         assert "By session:" in page and "guide/cost" in page
+        # Its own page has its session and those it started, not those of the user.
+        total = spent([life.folder / "sessions"], datetime.now().astimezone())
+        own = await used(life.ruby)
+        assert 0 < own["tokens"] < total.total().tokens
+        ruby = dict(total.by(lambda _, one: one.creature))["Ruby"]
+        assert own["tokens"] > ruby.tokens
         save_prefs({"kt-locale": None})
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:

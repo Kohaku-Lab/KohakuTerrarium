@@ -124,6 +124,14 @@ async def gem_diary(
     return await gems.ask("diary", gem_id=gem_id, limit=limit, before=before)
 
 
+@router.get("/{gem_id}/used")
+async def gem_used(
+    gem_id: str, gems: AccountManagers = Depends(get_gems)
+) -> dict[str, Any]:
+    """Tokens and money of the last ``days``, with the sessions it started."""
+    return await gems.ask("used", gem_id=gem_id)
+
+
 @router.get("/{gem_id}/work")
 async def gem_work(
     gem_id: str, gems: AccountManagers = Depends(get_gems)

@@ -749,6 +749,7 @@ logged in gets 401.
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
 | `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
+| `GET /api/gems/{gem_id}/used` | `days`, `tokens` and the cost of the last seven days: its own session and those it started. |
 | `POST /api/gems/{gem_id}/wake` | Wake it now. |
 | `POST /api/gems/{gem_id}/rest` | Rest until the next morning, until `until`, or stop resting with `end: true`. |
 | `GET /api/gems/{gem_id}/diary` | Its wakes, newest first. Query: `limit`, `before`. |
@@ -827,7 +828,8 @@ Bodies and semantics:
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
-  terminal proposal that waits for an approver, or is null. `status_change`
+  terminal proposal that waits for an approver, or is null. `goes_on_at` is
+  when a Drive goes on whose last turns got nothing done, or null. `status_change`
   is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
   `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
   null in records written before it was kept.

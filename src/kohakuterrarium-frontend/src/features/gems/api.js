@@ -27,6 +27,8 @@ export const gemsAPI = {
   rest: (id, values = {}) => data(api.post(one(id, "/rest"), values)),
   /** `{entries, more}`, newest first; `before` is the `seq` of the last one known. */
   diary: (id, params = {}) => data(api.get(one(id, "/diary"), { params })),
+  /** `{days, tokens}` with its cost: its own session and those it started. */
+  used: (id) => data(api.get(one(id, "/used"))),
   work: (id) => data(api.get(one(id, "/work"))),
   addWork: (id, values) => data(api.post(one(id, "/work"), values)),
   changeWork: (id, item, values) =>

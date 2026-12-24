@@ -6,6 +6,7 @@
         <div class="flex-1 min-w-40">
           <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
           <p class="m-0 kt-text-body" :class="gem.state === 'working' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-600 dark:text-warm-400'" data-test="gem-state">{{ stateText }}</p>
+          <p v-if="used?.tokens" class="m-0 kt-text-caption text-warm-600 dark:text-warm-400" :title="costNotes" data-test="gem-used">{{ usedText }}</p>
         </div>
         <div v-if="gem.state !== 'elsewhere'" class="flex items-center gap-1 tight:w-full tight:flex-wrap">
           <button type="button" :class="[QUIET, 'tight:flex-auto']" :disabled="gem.state === 'working' || node.isStopped" data-test="gem-wake" @click="wake"><span class="i-carbon-sunrise shrink-0" />{{ t("gems.page.wake") }}</button>
@@ -59,6 +60,8 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { filesAPI } from "@/platform/api/api"
+import { costIn } from "@/platform/cost/cost"
+import { shortCount, useCostWords } from "@/platform/cost/costWords"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { saveBlob } from "@/platform/clipboard/clipboardMedia"
@@ -83,7 +86,7 @@ const auth = useAuthStore()
 const gems = useGemsStore()
 const node = useNodeProcessStore()
 const conversations = useConversationsStore()
-const { gem, entries, more, work, unopened, loaded, error, gone, loadOlder, act, leave, markOpened } = useGem(props.id)
+const { gem, entries, more, work, used, unopened, loaded, error, gone, loadOlder, act, leave, markOpened } = useGem(props.id)
 
 const view = ref("diary")
 // Somebody asked for a chat app: the page goes there, once.
@@ -109,6 +112,11 @@ const stateText = computed(() => {
   if (state === "resting") return t("gems.page.resting", { when })
   return t("gems.page.next", { when, why: whyText(next.why, t) })
 })
+
+const costWords = useCostWords()
+const cost = computed(() => costWords(costIn(used.value, used.value.tokens), 2))
+const usedText = computed(() => t("gems.page.used", { days: used.value.days, tokens: shortCount(used.value.tokens), cost: cost.value.main.text }))
+const costNotes = computed(() => cost.value.notes.map((one) => one.text).join(" · ") || undefined)
 
 watch(gone, () => emit("gone"))
 

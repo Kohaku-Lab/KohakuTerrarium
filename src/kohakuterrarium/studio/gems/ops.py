@@ -4,6 +4,7 @@ import asyncio
 import base64
 import time
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
@@ -17,6 +18,8 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_to_keep,
 )
 from kohakuterrarium.studio.manage.hosts import Hosts, Operation
+from kohakuterrarium.studio.usage.report import DAYS
+from kohakuterrarium.studio.usage.spent import Sum, spent
 
 hosts = Hosts("gems", GemHost)
 
@@ -111,6 +114,18 @@ async def diary(gem: LivingGem, *, limit: int, before: int | None) -> dict[str, 
     entries = gem.folder.diary.page(limit, before)
     more = bool(entries) and bool(gem.folder.diary.page(1, entries[-1]["seq"]))
     return {"entries": [view.diary_entry(e) for e in entries], "more": more}
+
+
+@_gem_op("used")
+async def used(gem: LivingGem) -> dict[str, Any]:
+    """Tokens and money of the last days: its own session and those it started."""
+    now = datetime.now().astimezone()
+    found = await asyncio.to_thread(spent, gem.reach.session_dirs, now, DAYS)
+    total = Sum()
+    for session, one in found.rows:
+        if session.started_by == gem.gem.id:
+            total.add(one)
+    return {"days": DAYS, "tokens": total.tokens, **total.cost}
 
 
 @_gem_op("work")
