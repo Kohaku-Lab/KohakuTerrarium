@@ -4,7 +4,8 @@ A new place is one more :class:`Place`. Lists of steps, waiting, checks, the
 live view and take-over are built on :class:`Screen` and are the same everywhere.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -62,6 +63,28 @@ class Features:
     with_user: bool = False
 
 
+class BrowserWindow(Protocol):
+    """A window of KohakuTerrarium's own browser."""
+
+    async def close(self) -> None: ...
+
+
+class OpenBrowser(Protocol):
+    """Opens such a window; ``around`` is entered while one comes. ``fresh`` says that
+    it starts without the logins that are kept."""
+
+    fresh: bool
+
+    def __call__(
+        self,
+        address: str,
+        bounds: Region,
+        *,
+        around: Callable[[], AbstractAsyncContextManager[None]],
+        downloads: Path,
+    ) -> Awaitable[BrowserWindow]: ...
+
+
 def usual_key(session: str, creature: str) -> str:
     """The key of the first desk a creature gets in a session."""
     return f"{session}\0{creature}"
@@ -72,7 +95,8 @@ class Desk:
     """The computer of one creature in one session, and what it may reach.
 
     ``session`` and ``creature`` say whose it is now. ``key`` stays the same when
-    these change; without one it is made of both.
+    these change; without one it is made of both. ``browser`` gives what opens windows
+    of KohakuTerrarium's own browser, if the creature has a part in it at that moment.
     """
 
     session: str
@@ -81,6 +105,9 @@ class Desk:
     network: bool = True
     options: dict[str, Any] = field(default_factory=dict)
     key: str = ""
+    browser: Callable[[], OpenBrowser | None] | None = field(
+        default=None, compare=False
+    )
 
     @property
     def identity(self) -> str:

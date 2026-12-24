@@ -15,6 +15,7 @@ from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceError
 from kohakuterrarium.computer.windows.hand.opening.find import (
     APPS,
     Found,
+    address_of,
     find,
     has_entrance,
 )
@@ -61,12 +62,21 @@ class Opener:
         self._entrances = entrances
         self._stop = stop
 
-    async def open(self, step: dict[str, Any], folder: Path) -> str:
-        """Open it, and return what the creature should know about it."""
+    async def open(self, step: dict[str, Any], folder: Path) -> dict[str, Any]:
+        """Open it, and return as ``text`` what the creature should know about it.
+
+        Where a step says that KohakuTerrarium has a ``kept`` browser, a website is not
+        opened: ``browser`` says which address belongs there, and in what place.
+        """
         text, arguments = step["text"], step.get("arguments", "")
         found = await asyncio.to_thread(find, text, arguments, folder)
         if found is None:
             raise OpenError(NOT_FOUND.format(text=text))
+        if step.get("kept"):
+            address = await asyncio.to_thread(address_of, found, folder)
+            if address is not None:
+                place = self._desk.for_a_browser()
+                return {"browser": {"address": address, "bounds": place}}
         known = {window.id for window in self._desk.windows()}
         came = self._arrivals.begin(f"{text} {arguments} {found.program or ''}")
         try:
@@ -81,7 +91,7 @@ class Opener:
             raise OpenError(f"{text!r} did not open: {exc}") from None
         finally:
             self._arrivals.end(came)
-        return note or f"{found.name} is open"
+        return {"text": note or f"{found.name} is open"}
 
     async def _start(self, found: Found, folder: Path) -> tuple[str, float]:
         """Start it; a note on what does not work in it, and how long to wait."""

@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import os
 import threading
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
@@ -11,7 +12,7 @@ from typing import Any
 from PIL import Image, ImageChops
 
 from kohakuterrarium.computer.windows.hand.api import Box
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.arrivals import Arrivals, Step
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
 from kohakuterrarium.computer.windows.hand.driver import Answer, Driver
 from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
@@ -39,6 +40,7 @@ BACKGROUND = (38, 36, 34)
 PNG_LEVEL = 1
 SCRIPT_S = 60.0
 CLEAR_WITHIN_S, SCROLLED_WITHIN_S, ASK_EVERY_S = 1.5, 0.4, 0.1
+OPENED_WITHIN_S = 8.0
 # The pointer moved further than this between press and release: a drag.
 STILL_PIXELS = 4
 # Scrolling changes more of a picture than a caret that blinks.
@@ -133,6 +135,9 @@ class Hand:
         self._entrances = entrances
         self._opener = opener
         self._folder = Path.cwd()
+        # while KohakuTerrarium opens its browser: the step, and the windows before it
+        self._opening: Step | None = None
+        self._known: set[int] = set()
         # the window worked in last
         self._at_work: DeskWindow | None = None
         # the window clicked last, and those that were there at that moment
@@ -161,6 +166,12 @@ class Hand:
                 return {"found": self._show(request["title"])}
             case "exists":
                 return {"exists": (self._folder / request["path"]).exists()}
+            case "opening":
+                self._opening = self._arrivals.begin(of=os.getppid())
+                self._known = {window.id for window in self._desk.windows()}
+                return {}
+            case "opened":
+                return {"window": await self._opened(request["came"])}
             case "let_go":
                 self._pressed = None
                 return {}
@@ -171,6 +182,23 @@ class Hand:
                     said["window"] = _named(self._at_work)
                 return said
         raise HandError(f"unknown request {request['op']!r}")
+
+    async def _opened(self, came: bool) -> str:
+        """The window that KohakuTerrarium itself opened here; empty without one, as
+        when none ``came``."""
+        until = asyncio.get_running_loop().time() + (OPENED_WITHIN_S if came else 0)
+        try:
+            while True:
+                for window in reversed(self._desk.windows()):
+                    certain = self._arrivals.is_certain(window.id)
+                    if certain and window.title and window.id not in self._known:
+                        self._choose(window)
+                        return str(window.id)
+                if asyncio.get_running_loop().time() > until:
+                    return ""
+                await asyncio.sleep(ASK_EVERY_S)
+        finally:
+            self._arrivals.end(self._opening)
 
     def _show(self, title: str) -> dict[str, Any] | None:
         """Lay the window with ``title`` on top; one of the user's is taken in first."""
@@ -218,7 +246,7 @@ class Hand:
             case "open":
                 self._fresh.clear()
                 try:
-                    return {"text": await self._opener.open(step, self._folder)}
+                    return await self._opener.open(step, self._folder)
                 except OpenError as exc:
                     raise HandError(str(exc)) from None
             case "run":
@@ -257,7 +285,9 @@ class Hand:
             spot = self._desk.on_screen(window, x, y)
             told = partial(self._mouse.click, window.id, spot, button, count)
             otherwise = partial(asyncio.to_thread, told)
-        if otherwise and window.id in self._dropped:
+        # the driver would bring a browser to the front for a moment
+        by_itself = window.id in self._dropped or self._desk.draws_page(window.id)
+        if otherwise and by_itself:
             self._begin(window)
             self._fresh.clear()
             with self._desk.acting_on(self._desk.main_of(window)):

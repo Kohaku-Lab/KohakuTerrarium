@@ -788,7 +788,7 @@ class PlaywrightBrowser:
             {
                 "url": "about:blank",
                 "newWindow": True,
-                "background": bounds is None,
+                "background": True,
                 **({"windowState": "minimized"} if bounds is None else {}),
             },
         )

@@ -6,9 +6,11 @@ first use and shut down with the creature.
 """
 
 import asyncio
+from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from kohakuterrarium.builtins.plugins.computer.browser import browser_of
 from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
@@ -212,6 +214,7 @@ class ComputerPlugin(BasePlugin):
             folder=folder if settings.project_folder else None,
             network=settings.network,
             key=self._desk_key(),
+            browser=partial(browser_of, self._context) if self._context else None,
         )
 
     async def _stop(self) -> None:

@@ -65,6 +65,30 @@ async def test_choosing_a_place_turns_it_on_for_a_running_creature(plugin):
     assert shown(plugin) == (TOOL_NAMES, None, False)
 
 
+@pytest.mark.parametrize(
+    ("standing", "fresh"),
+    [("shared", False), ("limited", True), ("own", True), ("apart", True)]
+    + [("closed", None), ("missing", None), (None, None)],
+)
+async def test_websites_open_with_the_logins_its_browser_tools_have(
+    places, tmp_path, standing, fresh
+):
+    """Without them the creature gets no logins by way of the computer."""
+    save_settings({"places": ["desk.one"]})
+    tools = SimpleNamespace(standing=lambda: standing) if standing else None
+    agent = SimpleNamespace(
+        plugins=SimpleNamespace(get_plugin={"browser": tools}.get), account_dir=None
+    )
+    plugin = ComputerPlugin()
+    here = context(tmp_path)
+    here.host_agent = agent
+    await plugin.on_load(here)
+    await plugin.session().look()
+    (desk,) = places["desk.one"].asked.values()
+    opens = desk.browser()
+    assert (opens.fresh if opens else None) is fresh
+
+
 async def test_a_place_this_version_does_not_know_is_no_place(plugin):
     save_settings({"places": ["desk.of.the.future"]})
     assert shown(plugin)[0] == TOOL_NAMES

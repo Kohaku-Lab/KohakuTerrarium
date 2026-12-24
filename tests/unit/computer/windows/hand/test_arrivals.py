@@ -85,6 +85,24 @@ def test_an_empty_frame_is_judged_once_the_program_is_in_it(api, arrivals):
     arrivals.end(step)
 
 
+def test_what_kohakuterrarium_opens_itself_is_the_creatures(api, arrivals, clock):
+    """Its browser is no program of the group, and the user's may be the same one."""
+    kt, driver, browser, users = 70, 71, 72, 73
+    api.running |= {kt: 1, driver: kt, browser: driver, users: 1}
+    api.idle = 0
+    step = arrivals.begin(of=kt)
+    api.open(2, "Shop - Chrome", (0, 0, 9, 9), browser)
+    api.open(3, "Mail - Chrome", (0, 0, 9, 9), users)
+    assert [arrivals.kind(window) for window in (2, 3)] == [CREATURES, USERS]
+    arrivals.end(step)
+    clock.now += GRACE_S + 1
+    step = arrivals.begin(on=2)
+    api.open(4, "Popup - Chrome", (0, 0, 9, 9), browser)
+    api.open(5, "News - Chrome", (0, 0, 9, 9), users)
+    assert [arrivals.kind(window) for window in (4, 5)] == [CREATURES, USERS]
+    arrivals.end(step)
+
+
 def test_what_comes_long_after_a_step_is_the_users(api, arrivals, clock):
     arrivals.end(arrivals.begin(OPEN_NOTES))
     clock.now += GRACE_S + 1
