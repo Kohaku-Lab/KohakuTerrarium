@@ -582,6 +582,9 @@ html.dark .md-content code {
   border: 1px solid var(--color-border);
   padding: 0.3em 0.6em;
 }
+.md-content .md-cell-long {
+  min-width: 9em;
+}
 .md-content th {
   background: rgba(0, 0, 0, 0.04);
   font-weight: 600;
