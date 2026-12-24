@@ -29,6 +29,7 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.core.conversation.pinned import PinnedContext
+from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.waiting import wait_until
@@ -408,6 +409,7 @@ class TestCompactOverflowRescue:
             is_compacting=True, wait_for_current=wait
         )
         a.controller = types.SimpleNamespace(
+            registry=Registry(),
             conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
         )
         assert await a._compact_overflow_rescue() == spliced
@@ -425,6 +427,7 @@ class TestCompactOverflowRescue:
             is_compacting=True, wait_for_current=wait
         )
         a.controller = types.SimpleNamespace(
+            registry=Registry(),
             pinned=pins,
             conversation=types.SimpleNamespace(
                 to_messages=lambda **_: [
@@ -448,7 +451,9 @@ class TestCompactOverflowRescue:
         a.compact_manager = types.SimpleNamespace(
             is_compacting=True, wait_for_current=wait
         )
-        a.controller = types.SimpleNamespace(conversation=conversation)
+        a.controller = types.SimpleNamespace(
+            registry=Registry(), conversation=conversation
+        )
         retried = await a._compact_overflow_rescue()
         assert [m["content"] for m in retried] == ["s", "<note>also this"]
         assert conversation.get_messages()[1].content == "also this"
