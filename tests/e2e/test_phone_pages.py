@@ -48,6 +48,15 @@ STICKS_OUT = """(finger) => {
   return found
 }"""
 
+# Whether a low conversation shows its end, with at most half of the height empty below it.
+SHOWS_END = """(low) => {
+  const list = document.querySelector("[data-test=touch-main] .kt-conversation-list")
+  const rows = [...list.children].map((row) => row.getBoundingClientRect())
+  const end = Math.max(...rows.filter((row) => row.height).map((row) => row.bottom))
+  const shown = list.closest(".kt-transcript-viewport").getBoundingClientRect()
+  return shown.bottom < low && end <= shown.bottom && shown.bottom - end < shown.height / 2
+}"""
+
 # Each page of the app: the place that a link names, and what shows that it stands.
 PLACES = {
     "history": "history-headline",
@@ -165,4 +174,19 @@ def test_the_pages_of_the_phone(tmp_path, browser):
 
             assert (screen, wrong, errors) == (screen, {}, [])
             context.close()
+
+        # A tablet on its side: the end of the conversation stays in view above the keyboard.
+        context = browser.new_context(
+            viewport={"width": 1270, "height": 627}, has_touch=True, is_mobile=True
+        )
+        page = context.new_page()
+        page.goto(server.url)
+        page.locator("[data-test=lab-headline]:visible").first.click()
+        page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
+        page.locator("[data-test=touch-main] textarea").tap()
+        page.set_viewport_size({"width": 1270, "height": 307})
+        page.wait_for_function(SHOWS_END, arg=307, timeout=SHOWN)
+        page.set_viewport_size({"width": 1270, "height": 627})
+        page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
+        context.close()
     market.close()

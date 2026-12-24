@@ -1,6 +1,6 @@
 import { computed, ref, watch } from "vue"
 
-import { LISTS, rootOf } from "@/features/shell/touch/model/roots"
+import { LISTED_IN, LISTS, rootOf } from "@/features/shell/touch/model/roots"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { HOME } from "@/platform/navigation/stack"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -44,9 +44,11 @@ export function useColumns() {
     main,
     list: computed(() => ({ id: listId.value, kind: listId.value })),
     /** The main page the bar marks. */
-    current: computed(() =>
-      two.value && (isList(tabs.activeId) || !rootOf(tabs.activeId)) ? listId.value : tabs.activeId,
-    ),
+    current: computed(() => {
+      const id = tabs.activeId
+      if (!two.value || (rootOf(id) && !isList(id))) return id
+      return LISTED_IN[tabs.activeTab?.kind] || listId.value
+    }),
     go,
   }
 }
