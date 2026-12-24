@@ -3,7 +3,6 @@
 import base64
 import binascii
 import json
-import mimetypes
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -12,6 +11,7 @@ from typing import Any
 from kohakuterrarium.llm.media.reference import image_mime
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.utils.file.temp import user_temp_folder
+from kohakuterrarium.utils.media_types import ending
 
 NOTHING = "(no output)"
 
@@ -20,9 +20,8 @@ def kept_file(data: bytes, kind: str) -> Path:
     """Write ``data`` to a new file of its type, for tools that read files."""
     folder = user_temp_folder("mcp")
     folder.mkdir(parents=True, exist_ok=True)
-    ending = mimetypes.guess_extension(kind.partition(";")[0]) or ".bin"
     with tempfile.NamedTemporaryFile(
-        prefix="mcp_", suffix=ending, dir=folder, delete=False
+        prefix="mcp_", suffix=ending(kind), dir=folder, delete=False
     ) as file:
         file.write(data)
     return Path(file.name)
