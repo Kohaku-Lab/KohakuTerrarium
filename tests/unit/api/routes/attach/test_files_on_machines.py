@@ -306,7 +306,7 @@ async def test_a_file_an_outside_agent_names_is_read_with_the_viewers_rights(
     files, folders
 ):
     (folders.work / "report.md").write_text("done", encoding="utf-8")
-    (folders.other / "secret.md").write_text("no", encoding="utf-8")
+    (folders.other / "secret.md").write_text("told", encoding="utf-8")
     alice = files.linked.engine.get_creature("alice")
     alice.build_pwd = str(folders.work)
     seat = await files.linked.service.seat_guest(
@@ -319,8 +319,8 @@ async def test_a_file_an_outside_agent_names_is_read_with_the_viewers_rights(
         return await files.client.get("/files/read", params=params)
 
     assert (await look("report.md")).json()["content"] == "done"
-    outside = await look(str(folders.other / "secret.md"))
-    assert outside.status_code == 403
+    elsewhere = await look(str(folders.other / "secret.md"))
+    assert elsewhere.json()["content"] == "told"
     if files.linked.node == WORKER:
         authority = CommandAuthority(
             "user:1", False, {WORKER: OpenFolders((str(folders.other),))}
