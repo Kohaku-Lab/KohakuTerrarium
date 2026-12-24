@@ -153,10 +153,10 @@ Header 是 msgpack（小、schema 灵活、快）。Payload 是任意字节，
 
 | 层 | 关注点 | 关键文件 |
 |----|--------|----------|
-| **L1** Transport | 节点之间的字节流（WebSocket 或 in-proc） | `_internal/transport_ws.py`、`_internal/transport_inproc.py` |
+| **L1** Transport | 节点之间的字节流（WebSocket 或 in-proc） | `_internal/transport/ws.py`、`_internal/transport/inproc.py` |
 | **L2** Envelope | framing、路由元信息、签名 | `_internal/envelope.py` |
 | **L3** Connection | 握手、心跳、寻址、成员关系 | `_internal/host.py`、`_internal/client.py`、`_internal/protocol.py` |
-| **L4** Verbs | 面向用户的投递原语 + APP 命名空间 | `verbs.py`（`Channel`、`Topic`）、`_internal/app.py`（`AppMessage`） |
+| **L4** Verbs | 面向用户的投递原语 + APP 命名空间 | `verbs.py`（`Channel`、`Topic`）、`_internal/app/`（`AppMessage`） |
 
 ### Envelope 种类
 

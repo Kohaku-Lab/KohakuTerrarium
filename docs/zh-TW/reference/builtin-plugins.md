@@ -24,7 +24,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者批准工具呼叫。 |
-| [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：模型寫的 HTML 應用，顯示在網頁介面。 |
+| [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁邊的網頁、文件、程式碼與圖片。 |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行內 UI：回答裡的 `<ui>` 元件（渲染器 `kt.ui`）。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
@@ -418,15 +418,15 @@ plugins:
 
 ## `ui.apps`
 
-加入 `show_app` 工具：代理把一份 HTML 文件當作互動應用，顯示在網頁介面的 canvas 或聊天裡。行內 UI 不夠用時，用這個整頁的方式。工具、它的指引與它在 `## Presenting your answer` 裡的部分，只有在連著的用戶端畫得出 `kt.app` 時模型才看得到。實作：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 與 `src/kohakuterrarium/builtins/tools/app/show.py`。
+加入 `canvas` 工具：代理在網頁介面的 canvas 上製作網頁（互動的 HTML）、文件、程式碼與圖片，每次修改都是一個版本。行內 UI 不夠用時，用網頁這個整頁的方式。工具、它的指引與它在 `## Presenting your answer` 裡的部分，只有在連著的用戶端畫得出 `kt.app` 時模型才看得到；在 `tools:` 裡寫一個 `canvas` 項目，工具就在每個用戶端都保留，沒寫的選項沿用這裡的。實作：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 與 `src/kohakuterrarium/builtins/tools/canvas/tool.py`。
 
 ### Options
 
 | Option | 類型 | 預設 | 用途 |
 |---|---|---|---|
-| `allowed_hosts` | str / list[str] | `common` | 應用可以從哪些主機載入腳本、樣式、字型與圖片：預設組名稱（`common`、`fonts`、`tailwind`）與主機名稱。`[]` = 沒有網路。`connect-src` 一律是 `'none'`。 |
-| `default_surface` | `canvas` / `chat` | `canvas` | 新的應用在哪裡打開。 |
-| `max_document_kb` | int | 256 | 應用文件的大小上限。 |
+| `allowed_hosts` | str / list[str] | `common` | 網頁可以從哪些主機載入腳本、樣式、字型與圖片：預設組名稱（`common`、`fonts`、`tailwind`）與主機名稱。`[]` = 沒有網路。`connect-src` 一律是 `'none'`。 |
+| `default_surface` | `canvas` / `chat` | `canvas` | 新的網頁在哪裡打開。 |
+| `max_document_kb` | int | 256 | 網頁、文件或程式碼的大小上限。 |
 
 ### 範例
 

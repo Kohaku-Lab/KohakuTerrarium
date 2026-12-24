@@ -384,8 +384,8 @@ Conventions:
   multiple failures in one run instead of bailing on the first
   red assertion.
 - Multi-node tests live alongside single-node ones; there's no
-  separate `tests/multinode/` directory. Tag with descriptive
-  test function names (`test_full_creature_session_on_subprocess_worker`).
+  separate directory. Tag with descriptive
+  test function names (`test_full_creature_session_on_inprocess_workers`).
 
 ## Fast vs integration
 

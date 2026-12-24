@@ -160,10 +160,10 @@ implementation.
 
 | Layer | Concern | Key files |
 |-------|---------|-----------|
-| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `_internal/transport_ws.py`, `_internal/transport_inproc.py` |
+| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
 | **L2** Envelope | framing, routing metadata, signatures | `_internal/envelope.py` |
 | **L3** Connection | handshake, heartbeat, addressing, membership | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
-| **L4** Verbs | user-visible delivery primitives + APP namespacing | `verbs.py` (`Channel`, `Topic`), `_internal/app.py` (`AppMessage`) |
+| **L4** Verbs | user-visible delivery primitives + APP namespacing | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
 
 ### Envelope kinds
 

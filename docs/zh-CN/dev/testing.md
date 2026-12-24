@@ -368,7 +368,7 @@ Win32 进程边界与信号处理。
   多个失败、而不是在第一个红色断言就退出的 journey。
 - 多节点测试与单节点测试放在一起，没有单独的
   `tests/multinode/` 目录。用描述性的测试函数名打标签（例如
-  `test_full_creature_session_on_subprocess_worker`）。
+  `test_full_creature_session_on_inprocess_workers`）。
 
 ## 快速测试和集成测试
 

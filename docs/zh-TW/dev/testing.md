@@ -366,7 +366,7 @@ process 邊界與 signal handling。
   （見 `test_multinode_journey.py`）。
 - 多節點測試與單節點測試放在一起，沒有獨立的 `tests/multinode/`
   目錄。用具描述性的測試函式名標記
-  （`test_full_creature_session_on_subprocess_worker`）。
+  （`test_full_creature_session_on_inprocess_workers`）。
 
 ## Fast vs integration
 

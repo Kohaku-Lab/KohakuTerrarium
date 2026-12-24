@@ -263,7 +263,7 @@ class TokenAccountant(BasePlugin):
 | `persistent` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 默认打开。`/persistent on` 让代理做到任务完成为止：模型用 `wake_later` 安排自己何时醒来；后台工作在运行而没有安排时，由插件唤醒它。见[参考](../reference/builtin-plugins.md#persistent)。 |
 | `permgate` | 插件 | `pre_tool_execute`、`on_load` | 工具调用由用户审批：把确认送到输出汇流排并等待回复。 |
 | `compact.auto` | 插件 | `post_llm_call`、`on_load` | LLM 调用的 token 用量高时触发上下文压缩。 |
-| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：代理可以在网页界面显示互动的 HTML 应用。见[聊天小工具](chat-widgets.md)。 |
+| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁边的网页、文档、代码与图片。见[聊天小工具](chat-widgets.md)。 |
 | `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 行内 UI：代理在回答里写出表格、图表、示意图与控件。见[聊天小工具](chat-widgets.md#行内-ui)。 |
 | `auto-compact` | 插件包 |（无）| 展开为 `compact.auto`。唯一的内置运行时插件包。 |
 
