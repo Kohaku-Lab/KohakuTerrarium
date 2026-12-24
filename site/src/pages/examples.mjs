@@ -27,7 +27,7 @@ function example([key, team], tape, t, code) {
   const need = NEEDS.includes(key) ? `<p class="small">${t(`ex.${key}.need`)}</p>` : ''
   return `<section class="example${team.solo ? ' solo' : ''}" id="${key}" aria-labelledby="${key}-h"><header><h2 id="${key}-h">${t(`shelf.${key}`)}</h2><p class="lead">${t(`ex.${key}.p`)}</p></header>
 <div class="show" data-team="${key}"><div class="stage"></div></div>
-<div class="facts">${cast(key, team, t)}<div class="run"><h3>${t('ex.run')}</h3>${command(escape(team.cmd), t)}${need}<p class="links"><a href="${team.src}">${t('shelf.source')}</a>${session}</p>${said(tape, t)}</div></div></section>`
+<div class="facts">${cast(key, team, t)}<div class="run"><h3>${t('ex.run')}</h3>${command(escape(team.cmd), t)}${need}<p class="links"><a href="${team.src}" aria-label="${plain(t('shelf.source'))}: ${plain(t(`shelf.${key}`))}">${t('shelf.source')}</a>${session}</p>${said(tape, t)}</div></div></section>`
 }
 
 /** The page of examples in one language: each with a large picture, who is in it, and how to start it. */

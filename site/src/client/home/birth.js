@@ -26,14 +26,14 @@ const strand = (own) => [...BASE.map((width, i) => `<i style="flex:${width}" cla
 export function birth(host) {
   const writing = host.firstElementChild
   writing.insertAdjacentHTML('afterbegin', `<div class="strands" aria-hidden="true"><b>general</b><div class="strand">${strand([])}</div><b>term-keeper</b><div class="strand child">${strand(OWN)}</div></div>
-<div class="file"><p>creatures/term-keeper/config.yaml</p><pre></pre></div>`)
+<div class="file"><p>creatures/term-keeper/config.yaml</p><pre tabindex="0"></pre></div>`)
   const stage = document.createElement('div')
   stage.className = 'stage'
   host.append(stage)
   const file = writing.querySelector('pre')
   const bands = [...writing.querySelectorAll('.child i')]
   const steps = [...writing.querySelectorAll('li')]
-  const world = new World(stage, { r: 40, words: STATES, level: 0.2 })
+  const world = new World(stage, { r: 40, words: STATES, level: 0.2, lazy: true })
 
   const need = reading(t('birth.need')) + LOOK
   /** When each of the three steps begins, and the end. */

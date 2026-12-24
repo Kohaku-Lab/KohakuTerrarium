@@ -40,7 +40,7 @@ export function family(host) {
   }
   for (const name of NAMES) {
     const button = document.createElement('button')
-    const figure = new Figure(CAST[name], {})
+    const figure = new Figure(CAST[name], { lazy: true })
     button.type = 'button'
     button.innerHTML = `<b class="stand">${name}</b>${gems(tree[name], 148)}`
     button.prepend(figure.el)
@@ -69,6 +69,9 @@ export function family(host) {
   pick('swe')
   place()
   new ResizeObserver(place).observe(plan)
+
+  /** Whoever reads one, points at one or reaches one with the keyboard keeps it. */
+  for (const type of ['focusin', 'pointerenter', 'pointerdown']) host.addEventListener(type, () => (touched = true), { once: true })
 
   if (calm()) return
   let visible = false

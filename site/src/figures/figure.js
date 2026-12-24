@@ -7,11 +7,13 @@ import { pageData } from '../client/data.js'
 
 const ACTS = { idle: 'idle', working: 'busy', waiting: 'wait' }
 const pictures = new Map()
-/** A visitor who asks the browser to save data gets the still pictures. */
-const saving = navigator.connection?.saveData === true
+/** A visitor who saves data, or whose line is slow, gets the still pictures. */
+const line = navigator.connection
+const saving = line?.saveData === true || /2g|3g/.test(line?.effectiveType)
 
-/** The picture at an address; the first call fetches it, and it is there from a later one on. */
+/** The picture at an address: the first call after the page has loaded fetches it, and it is there from a later one on. */
 function fetched(address) {
+  if (document.readyState !== 'complete') return null
   if (!pictures.has(address)) {
     pictures.set(address, null)
     const image = new Image()
@@ -22,8 +24,8 @@ function fetched(address) {
 }
 
 export class Figure {
-  /** `el` is a figure that is on the page already; `stage` limits how many of a group move at once. */
-  constructor(look, { size, state = 'idle', stage, el } = {}) {
+  /** `el` is a figure that is on the page already; `stage` limits how many of a group move at once; a `lazy` one is fetched when it comes near. */
+  constructor(look, { size, state = 'idle', stage, el, lazy = false } = {}) {
     this.look = pageData.looks.girls[look]
     this.state = state
     this.stage = stage
@@ -36,7 +38,7 @@ export class Figure {
       this.el.className = 'figure'
       this.el.dataset.look = look
       this.el.setAttribute('aria-hidden', 'true')
-      this.el.innerHTML = `<img src="${this.look.still}" alt="" draggable="false">`
+      this.el.innerHTML = `<img${lazy ? ' loading="lazy"' : ''} src="${this.look.still}" alt="" draggable="false">`
     }
     this.still = this.el.firstElementChild
     this.sheet = document.createElement('canvas')

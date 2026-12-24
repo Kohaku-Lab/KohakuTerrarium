@@ -10,6 +10,15 @@ export function playButton(button, toggle) {
   return (playing) => (button.innerHTML = `${playing ? PAUSE : PLAY}${t(playing ? 'play.pause' : 'play.play')}`)
 }
 
+/** Does something once `part` is less than a screen away. */
+export function near(part, act) {
+  new IntersectionObserver((entries, watcher) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return
+    watcher.disconnect()
+    act()
+  }, { rootMargin: '100%' }).observe(part)
+}
+
 /** Whoever points at a picture or reaches it with the keyboard makes it wait. */
 export function waits(host, hold) {
   let [over, inside] = [false, false]

@@ -12,7 +12,7 @@ import { install } from './install.mjs'
 
 /** The lines of the shortest Python piece on the build page. */
 const asking = read('ask.py').split('\n').filter((line) => line.trim()).length
-const SCENES = ['work', 'spawn', 'join', 'part', 'leave']
+const SCENES = ['work', 'spawn', 'leave', 'join', 'part']
 const KEY = ['idle', 'working', 'waiting', 'axolotl', 'fish', 'channel', 'wire', 'jar']
 const STATES = ['idle', 'working', 'waiting']
 /** Jobs of the page for developers that the front page names. */

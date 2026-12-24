@@ -37,8 +37,8 @@ export const NARROW = 820
 let worlds = 0
 
 export class World {
-  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName, level = null, headroom = 0, large = r >= LARGE } = {}) {
-    Object.assign(this, { host, r, cell, words, onTap, labels, glassPad, groupName, level, headroom, large })
+  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName, level = null, headroom = 0, large = r >= LARGE, lazy = false } = {}) {
+    Object.assign(this, { host, r, cell, words, onTap, labels, glassPad, groupName, level, headroom, large, lazy })
     host.classList.add('world')
     this.svg = svg('svg', 'w-svg', host)
     this.svg.setAttribute('aria-hidden', 'true')
@@ -146,7 +146,7 @@ export class World {
   /** The figure of a creature; one that comes back after `reset` goes on where it was. */
   figure(n) {
     const key = `${n.id} ${n.look}`
-    if (!this.figures.has(key)) this.figures.set(key, new Figure(n.look, { stage: this.turns }))
+    if (!this.figures.has(key)) this.figures.set(key, new Figure(n.look, { stage: this.turns, lazy: this.lazy }))
     const figure = this.figures.get(key)
     figure.resize(this.r * WIDE)
     n.el.prepend(figure.el)
