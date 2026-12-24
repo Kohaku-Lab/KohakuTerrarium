@@ -86,7 +86,7 @@ const legend = computed(() => [{ id: "sends", tone: AQUA }, { id: "listens", ton
 const picked = computed(() => {
   const creature = graph.value.columns.find((column) => column.id === selected.value)?.creature
   if (creature) {
-    const state = waiters.value.includes(creature.name) ? "touch.ask.waits" : STATES[creature.status] || "touch.session.idle"
+    const state = waiters.value.includes(creature.name) ? "touch.ask.waits" : creature.outage ? "outage.state" : STATES[creature.status] || "touch.session.idle"
     const line = creature.status === "away" ? absentLine(creature) : [t(state), creature.model].filter(Boolean).join(" · ")
     return { kind: "creature", name: creature.name, line }
   }

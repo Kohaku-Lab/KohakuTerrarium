@@ -152,6 +152,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.path", name=sid)
     await ask("sessions.conversation_id", name=sid)
     assert await ask("creatures.go_on", creature_id=alice) is False
+    assert await ask("creatures.outage", creature_id=alice) is False
     await ask("sessions.note_team", name=sid, members=[])
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")

@@ -27,11 +27,11 @@ package, with the family prefix dropped from file names.
 | `grok/`                  | Grok subscription provider: `provider`, `auth`, and the xAI `image_gen`, `video`, `media` clients                         |
 | `responses/`             | Responses-API transport shared by the OpenAI and Codex providers: `ws` (persistent WebSocket, `previous_response_id` continuation), `ws_options`, `ws_recovery`, `reasoning`, `tools` |
 | `stream/`                | `segments` (ordered reasoning/text/tool-call segments), `tool_progress`, `replay`, `closing`                              |
-| `recovery/`              | `errors` (error classes, retry policy, tool-round drop), `context_repair`, `request_budget` (`fit_request`, `RequestCeiling`), `status` |
+| `recovery/`              | `errors` (error classes, retry policy, tool-round drop), `context_repair`, `request_budget` (`fit_request`, `RequestCeiling`), `status`, `outage` (which faults pass, how long to wait, turns of those who wait for one service) |
 | `media/`                 | `preparation` (cached image compression), `reference` (local image references), `artifacts` (session/Studio artifact resolution) |
 | `tools/`                 | `build` (`build_tool_schemas`), `schemas` (builtin tool parameter schemas)                                                |
 | `presets/`               | `catalog` (built-in presets, pure data), `prices` (what tokens of a model cost, from the makers' price pages), `aliases`, `groups`, `packages`, `store`                                         |
-| `profiles/`              | `resolve` (profile resolution + management), `types` (`LLMBackend`/`LLMPreset`/`LLMProfile`), `variations`, `backends`, `backend_registry`, `api_keys` |
+| `profiles/`              | `resolve` (profile resolution + management), `types` (`LLMBackend`/`LLMPreset`/`LLMProfile`), `variations`, `backends`, `backend_registry`, `api_keys`, `outage` (the setting per provider for a silent service) |
 
 ## Codex image limits
 

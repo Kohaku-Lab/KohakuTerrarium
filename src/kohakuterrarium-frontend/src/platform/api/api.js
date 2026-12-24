@@ -520,6 +520,13 @@ export const terrariumAPI = {
     return data
   },
 
+  /** While the service of its model does not answer: ask it now, or with `stop` give up. */
+  async outage(id, name, { stop = false } = {}) {
+    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/outage`
+    const { data } = await api.post(url, { stop })
+    return data
+  },
+
   /** Start a stopped creature in place (it stays in its graph). */
   async startCreature(id, name) {
     const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/start`)
@@ -1636,6 +1643,11 @@ export const settingsAPI = {
     })
     invalidateProviderModels(name)
     return data
+  },
+  /** Change `{enabled, tries, first_wait}` of what happens while a provider does not answer. */
+  async saveOutage(name, fields) {
+    const { data } = await api.put(`/settings/backends/${encodeURIComponent(name)}/outage`, fields)
+    return data.outage
   },
   /** What the server knows of a model's price: `{price, subscription, read_on, source}`. */
   async getModelPrice(model) {

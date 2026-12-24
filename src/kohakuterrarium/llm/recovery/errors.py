@@ -152,6 +152,13 @@ _LOCAL_MEDIA_MARKERS = (
     "allowed-local-media-path",
     "cannot load local files",
 )
+# Codes of a service that cannot answer now, also in a stream that began with 200.
+_SERVER_CODES = (
+    "overloaded",
+    "server_error",
+    "service_unavailable",
+    "slow_down",
+)
 _TRANSIENT_MARKERS = (
     "connection reset",
     "connection error",
@@ -227,6 +234,8 @@ def classify_openai_error(exc: BaseException) -> ErrorClass:
         return ErrorClass.USER_ERROR
     if isinstance(status, int) and 500 <= status <= 599:
         return ErrorClass.SERVER
+    if status in (None, 200) and _contains_any(code, _SERVER_CODES):
+        return ErrorClass.SERVER
     response = getattr(exc, "response", None)
     headers = getattr(response, "headers", {})
     if status in {408, 409} or headers.get("x-should-retry") == "true":
@@ -243,6 +252,12 @@ def classify_openai_error(exc: BaseException) -> ErrorClass:
     return ErrorClass.UNKNOWN
 
 
+def names_passing_fault(exc: BaseException) -> bool:
+    """Whether the text or type of an error names a connection that failed."""
+    message = _stringify_error(exc, error_payload(exc)).lower()
+    return _contains_any(message, _TRANSIENT_MARKERS)
+
+
 def provider_error_text(exc: BaseException) -> str:
     """The provider's own refusal text, including a non-JSON response body."""
     return " ".join(_error_fragments(exc, error_payload(exc)))
@@ -254,6 +269,9 @@ def _contains_any(text: str, needles: tuple[str, ...]) -> bool:
 
 def error_payload(exc: BaseException) -> dict[str, Any]:
     body = getattr(exc, "body", None)
+    # Gemini wraps its error in a list.
+    if isinstance(body, list) and body:
+        body = body[0]
     if isinstance(body, dict):
         err = body.get("error")
         return err if isinstance(err, dict) else body
@@ -306,25 +324,31 @@ def backoff_delay(attempt: int, policy: RetryPolicy) -> float:
     return max(0.0, base + random.uniform(-spread, spread))
 
 
+def retry_after(exc: BaseException, now: float | None = None) -> float | None:
+    """The seconds to wait that the headers of an error name, or None."""
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None) or {}
+    try:
+        return float(headers.get("retry-after-ms")) / 1000
+    except (TypeError, ValueError):
+        pass
+    value = headers.get("retry-after")
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        pass
+    try:
+        date = parsedate_tz(value) if value else None
+        if date is not None:
+            return mktime_tz(date) - (time.time() if now is None else now)
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return None
+
+
 def retry_delay(exc: BaseException, attempt: int, policy: RetryPolicy) -> float:
     """Honor OpenAI-compatible retry headers up to 60 seconds, else use backoff."""
-    response = getattr(exc, "response", None)
-    headers = getattr(response, "headers", {})
-    delay = None
-    try:
-        delay = float(headers.get("retry-after-ms")) / 1000
-    except (TypeError, ValueError):
-        value = headers.get("retry-after")
-        try:
-            delay = float(value)
-        except (TypeError, ValueError):
-            if value:
-                try:
-                    date = parsedate_tz(value)
-                    if date is not None:
-                        delay = mktime_tz(date) - time.time()
-                except (TypeError, ValueError, OverflowError):
-                    pass
+    delay = retry_after(exc)
     if delay is not None and 0 < delay <= 60:
         return delay
     return backoff_delay(attempt, policy)

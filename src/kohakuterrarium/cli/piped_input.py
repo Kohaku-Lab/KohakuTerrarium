@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+outage_line = deferred("kohakuterrarium.builtins.command_words.outage:outage_line")
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 open_engine_commands = deferred(
     "kohakuterrarium.terrarium.engine.cli.commands:open_engine_commands"
@@ -49,8 +50,25 @@ def read_lines(agent: "Agent") -> None:
         agent.output_router.default_output = plain
 
 
-class _Notes(BaseOutputModule):
-    """Names on stderr the failed turns of an agent and the questions nobody can answer."""
+class WaitNotes(BaseOutputModule):
+    """Names on stderr when an agent asks the silent service of its model again."""
+
+    async def write(self, content: str) -> None:
+        pass
+
+    async def write_stream(self, chunk: str) -> None:
+        pass
+
+    def on_activity_with_metadata(
+        self, activity_type: str, detail: str, metadata: dict[str, Any] | None
+    ) -> None:
+        if activity_type == "service_outage" and metadata and metadata["outage"]:
+            print(outage_line(metadata["outage"]), file=sys.stderr)
+
+
+class _Notes(WaitNotes):
+    """Names on stderr the failed turns of an agent and the questions nobody can answer
+    as well."""
 
     def __init__(self, agent: "Agent") -> None:
         super().__init__()
@@ -62,12 +80,6 @@ class _Notes(BaseOutputModule):
             shown.supports_interactive = False
         self._router.add_secondary(self)
 
-    async def write(self, content: str) -> None:
-        pass
-
-    async def write_stream(self, chunk: str) -> None:
-        pass
-
     def on_activity(self, activity_type: str, detail: str) -> None:
         if activity_type == "processing_error":
             self.failed = True
@@ -76,6 +88,7 @@ class _Notes(BaseOutputModule):
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict[str, Any] | None
     ) -> None:
+        super().on_activity_with_metadata(activity_type, detail, metadata)
         error = str((metadata or {}).get("error", ""))
         kind, text = said_error("", error)
         if activity_type == "processing_error" and kind:

@@ -2,6 +2,8 @@
 
 # The trigger whose notice tells that the server restarted.
 RESTARTED = "server_restart"
+# The trigger whose notice tells that a model's service answers again.
+SERVICE_BACK = "service_back"
 # The source of an input that is this note, in sessions of earlier versions.
 _RESTART_SOURCE = "resume"
 

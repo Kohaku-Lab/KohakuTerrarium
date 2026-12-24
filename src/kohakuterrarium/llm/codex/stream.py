@@ -95,15 +95,16 @@ async def stream_codex_ws_turn(
             reset_attempt()
 
 
-def _reports_overflow(event: Any) -> bool:
-    """Whether a failure event says the request exceeds the context window."""
+def _reported_failure(event: Any) -> ResponsesWSError:
+    """What a failure event says went wrong, as an error that can be classified."""
     error = event_field(event_field(event, "response"), "error") or event
-    failure = ResponsesWSError(
+    return ResponsesWSError(
         str(event_field(error, "message") or ""),
         mid_stream=False,
         code=str(event_field(error, "code") or ""),
+        raw_event=error,
+        last_event_type="response.failed",
     )
-    return classify_openai_error(failure) is ErrorClass.OVERFLOW
 
 
 def process_codex_event(
@@ -127,10 +128,11 @@ def process_codex_event(
 
     match getattr(event, "type", ""):
         case "response.failed" | "error" if validate_outcome:
+            failure = _reported_failure(event)
+            overflow = classify_openai_error(failure) is ErrorClass.OVERFLOW
             raise ResponseStreamError(
-                "response_failed",
-                context_overflow=not output_started and _reports_overflow(event),
-            )
+                "response_failed", context_overflow=not output_started and overflow
+            ) from failure
         case "response.incomplete" if validate_outcome:
             raise ResponseStreamError("response_incomplete")
         case "response.output_text.delta":

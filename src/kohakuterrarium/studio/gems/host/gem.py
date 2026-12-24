@@ -66,6 +66,7 @@ class LivingGem:
         self._loop_task: asyncio.Task | None = None
         self._wake_task: asyncio.Task | None = None
         self._busy_since: float | None = None
+        self._waited_before = 0.0
         # Whether the running wake was stopped for taking too long.
         self._too_long = False
         # News it was handed in the turn it is in; a failed turn may not have read it.
@@ -82,7 +83,9 @@ class LivingGem:
             self._changed.set,
             self._saw,
         )
-        self.session = GemSession(service, gem, self.desk, reach, folder.home)
+        self.session = GemSession(
+            service, gem, self.desk, reach, folder.home, clock
+        )
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
     # Life
@@ -179,9 +182,12 @@ class LivingGem:
 
     async def _watch_over(self, now: float) -> float:
         """Let a turn run, but not for ever; the time to look again."""
+        waited = self._waited_s()
         if self._busy_since is None:
-            self._busy_since = now
+            self._busy_since, self._waited_before = now, waited
+        # The time in which its model's service did not answer does not count.
         end = self._busy_since + self.gem.settings.longest_turn_hours * HOUR_S
+        end += max(0.0, waited - self._waited_before)
         if now < end:
             if self._wake_task is not None:
                 return end
@@ -202,6 +208,10 @@ class LivingGem:
                 self._wake_task.cancel()
             await asyncio.wait_for(self.session.reload(), STOP_PATIENCE_S)
         return now + BUSY_LOOK_S
+
+    def _waited_s(self) -> float:
+        creature = self.session.creature
+        return creature.agent.outage.waited_s if creature is not None else 0.0
 
     def _look_when_over(self) -> None:
         """Have the next round come as soon as the turn of its creature has ended."""
@@ -304,6 +314,7 @@ class LivingGem:
         state.news_tried = self.folder.news.last_seq
         state.open_wake = {"at": now, "reasons": reasons}
         self._asked, self._busy_since, self._too_long = False, now, False
+        self._waited_before = self._waited_s()
         self._stopped = False
         self.save()
         self._wake_task = asyncio.create_task(

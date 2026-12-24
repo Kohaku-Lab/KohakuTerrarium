@@ -680,6 +680,15 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
 
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
+
+End the wait of a creature whose model's service does not answer. Body `{"stop": bool}`:
+`false` (the default) asks the service now, `true` gives up. Response: `{"waited": bool}`,
+`false` when nothing waited. During the wait the creature's `turn` has
+`"outage": {"service", "at", "try", "of", "who"}`: the time of the next try, its number,
+how many there are (0: no end) and the sub-agent that waits, or an empty text. The chat socket sends the
+same as a `service_outage` frame, with `null` when the wait is over.
+
 ## Gems
 
 The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
@@ -1065,6 +1074,16 @@ Return metadata for every provider-native built-in tool:
 - Body: `BackendRequest` (`name`, `backend_type` default `"openai"`,
   `base_url`, `api_key_env`, `provider_name`, `provider_native_tools`).
 - Response: `{"status": "saved", "name"}`.
+
+#### `PUT /api/settings/backends/{name}/outage`
+
+Changes what happens [while the service of a provider does not
+answer](configuration.md#while-a-service-does-not-answer). Admin.
+
+- Body: any of `enabled`, `tries` (0 has no end) and `first_wait` (seconds); `{}` brings the
+  defaults back.
+- Response: `{"name", "outage": {"enabled", "tries", "first_wait"}}`. Each row of
+  `GET /api/settings/backends` has the same `outage`.
 
 #### `DELETE /api/settings/backends/{name}`
 
