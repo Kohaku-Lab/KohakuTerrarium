@@ -25,6 +25,8 @@ class GemState:
     failures: int = 0
     unfinished: list[str] = field(default_factory=list)
     error: str = ""
+    # Wakes that found its session lost since it was last loaded.
+    lost: int = 0
     # The process it lives in, and whether its session is being loaded there.
     boot_id: str = ""
     loads: bool = False

@@ -6,7 +6,7 @@ from typing import Any, Callable
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
-from kohakuterrarium.studio.gems.host.session import GemSession
+from kohakuterrarium.studio.gems.host.session import GemSession, is_lost
 from kohakuterrarium.studio.gems.host.turn import TurnReport, cost_of, run_turn
 from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.places.places import GemPlaces
@@ -351,6 +351,7 @@ class LivingGem:
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gems failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")
+            state.lost += is_lost(exc)
         if report.outcome == "interrupted" and self._too_long:
             report.outcome, report.error = "failed", TOO_LONG
         if report.outcome == "failed":

@@ -302,6 +302,11 @@ A Gems is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
 ordinary session, which History shows with the mark of the Gems. `kt gems remove` deletes the folder and leaves every session and what is in `changes`.
 
+When the file of its conversation cannot be opened, because another program holds it or the
+drive is away or full, the wake fails, says why and is tried again. Only when the file is
+damaged beyond repair in four wakes in a row does it begin a new conversation, and says so; when you
+deleted the file, it does so at once.
+
 With accounts on, every account has its own Gems. On a
 [laboratory](laboratory.md) host they live on the host and look after all its
 sessions, those that run on a worker too: they read them, write to them, answer their
