@@ -193,9 +193,14 @@ class AgentModelMixin:
                     self._adopt_llm(new_llm, name)
                     return
                 await new_llm.close()
-            self.llm.reload_credentials()
+            self.reload_credentials()
         except Exception as exc:
             logger.debug("Model stays as it is", error=str(exc))
+
+    def reload_credentials(self) -> bool:
+        """Read the key of every model this agent holds again; whether one changed."""
+        held = [self.llm, getattr(self.compact_manager, "_llm", None)]
+        return any([llm.reload_credentials() for llm in held if llm is not None])
 
     def wait_for_model(self, selector: str, reason: str) -> None:
         """Keep ``selector`` as the model although it cannot be used now.
