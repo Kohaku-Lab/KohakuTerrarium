@@ -10,6 +10,7 @@ from kohakuterrarium.llm.media.reference import (
     DELETED_PICTURE,
     file_reference_path,
     media_type,
+    require_picture,
     session_media_path,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -48,7 +49,9 @@ def _carried(part: Any, session_path: str | None) -> Any:
         )
         if path is None:
             raise ValueError("no file of this machine")
-        data, mime = shrink_image(path.read_bytes(), _PICTURE_BYTES)
+        content = path.read_bytes()
+        require_picture(url, path, content)
+        data, mime = shrink_image(content, _PICTURE_BYTES)
         if len(data) > _LARGEST_BYTES:
             raise ValueError(f"{len(data)} bytes that cannot be made smaller")
     except ArtifactDeletedError:

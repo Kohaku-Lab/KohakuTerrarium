@@ -38,6 +38,10 @@ export const chatNameActions = {
           delete this[field][newName]
       }
     }
+    if (oldKey === "root" && Object.hasOwn(this.creatureIdsByTab, oldName)) {
+      const { [oldName]: id, ...others } = this.creatureIdsByTab
+      this.creatureIdsByTab = { ...others, [newName]: id }
+    }
     if (oldKey !== newKey) {
       for (const key of [oldKey, newKey]) {
         this._endTabLifetime(key)
@@ -62,7 +66,9 @@ export const chatNameActions = {
         }
       }
       const base = `kt.chat.draft.${this._instanceId}.`
-      writeLocalPref(`${base}${newKey}`, readLocalPref(`${base}${oldKey}`))
+      const draft = readLocalPref(`${base}${oldKey}`)
+      // Another window of this browser may have moved it already.
+      if (draft !== null) writeLocalPref(`${base}${newKey}`, draft)
       writeLocalPref(`${base}${oldKey}`, null)
       for (const job of Object.values(this.runningJobs)) if (job.tab === oldKey) job.tab = newKey
       for (const message of this.messagesByTab[newKey] || [])

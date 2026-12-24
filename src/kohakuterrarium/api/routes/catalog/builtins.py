@@ -12,6 +12,7 @@ from kohakuterrarium.llm.profiles.resolve import list_all as list_all_models
 from kohakuterrarium.studio.catalog.builtins import (
     get_subagent_doc,
     get_tool_doc,
+    list_builtin_plugin_entries,
     list_builtin_subagent_entries,
     list_builtin_tool_entries,
     list_universal_trigger_entries,
@@ -103,8 +104,8 @@ async def list_triggers(
 async def list_plugins(
     ws: Workspace | None = Depends(get_workspace_optional),
 ) -> list[dict]:
-    """Plugins declared in workspace / installed packages."""
-    out: list[dict] = []
+    """Builtin + workspace + installed-package plugins."""
+    out: list[dict] = list_builtin_plugin_entries()
     out.extend(workspace_manifest_entries(ws, "plugins"))
     out.extend(package_entries("plugins"))
     out = dedupe_preserve_order(out)

@@ -16,8 +16,9 @@ host and the login; everything else is one of these:
 - **Lists** never have a timer of their own. `createChangePoller(kind, read, beat)` reads once, then when the server
   says that `kind` changed, and every 5 minutes. Only without the feed it asks on its beat, after a minute every
   15 seconds. `useServerChanged` is the same for a form that reads its values itself. A new list needs a kind in
-  `api/ws/changes.py`. What is open and at work (a sub-agent, a Drive, a lesson, texts that wait for a machine) has a
-  beat of its own for as long.
+  `api/ws/changes.py`. On opening, a list is read at once and once more when the server begins to watch it, for what
+  changed between the two. The conversation of an open sub-agent is asked for every 1.5 s while it runs, and comes only
+  when it is another one (`api/unchanged.py`); a lesson and texts that wait for a machine have a beat of their own.
 - **A socket that is to stay** is a `lastingSocket`: it alone knows when to try again (after 1 s, at most 30 s; at once
   when the server answers, the user signed in or looks at the page), and takes another socket for another host or
   login. The chat has its own way, for the messages under way (`socketWatch.js` finds out that it is dead).

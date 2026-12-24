@@ -38,7 +38,7 @@ tags:
 | 开关 | 管什么 | 在哪里切换 |
 |---|---|---|
 | `goal` **注册项** | 这个 KT 能不能运行有目标的驱力。 | [驱力设置](../reference/configuration.md#drive-设置-drive-settingsyaml)；在 Python 里是不含它的 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 这只生物有没有 `/goal` 命令，和一段说明这种驱力的简短提示词。 | 插件面板（`/plugin`、会话的设置），或在生物的 `plugins:` 里写 `enabled: false`。不在 `Terrarium` 里、单独运行的 `Agent` 没有它。 |
+| `GoalPlugin` | 这只生物有没有 `/goal` 命令。 | 插件面板（`/plugin`、会话的设置），或在生物的 `plugins:` 里写 `enabled: false`。不在 `Terrarium` 里、单独运行的 `Agent` 没有它。 |
 
 - **关掉注册项**：不能再创建这种驱力，`drive_create(kind="goal")` 和 `/goal set` 会说明原因。已经有的还看得到。
 - **关掉插件**：`/goal` 从命令行表里消失。先前创建的驱力会继续，可以在**驱力**页或用工具管理。

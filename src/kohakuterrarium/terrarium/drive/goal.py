@@ -163,12 +163,13 @@ _PROMPT = (
     "continuing commitment — never invent a new objective. On a recovery event, "
     "inspect the current world before repeating any side effect. Report material "
     "progress (or blocking) with evidence, and propose completion with evidence "
-    "rather than asserting it. When nothing can be done until something happens, "
-    "set the goal 'waiting', or 'blocked' when you need the user, instead of "
-    "ending one turn after another with nothing done. Obey the goal's budgets; "
-    "exhausting a budget stops continuation without completing or resuming the "
-    "goal — stop and report the state so the owner can raise the budget; then it "
-    "can be woken."
+    "rather than asserting it; one with `completion_policy: user_confirm` is "
+    "complete only when the user says so with `/goal complete`. When nothing can be "
+    "done until something happens, set the goal 'waiting', or 'blocked' when you "
+    "need the user, instead of ending one turn after another with nothing done. "
+    "Obey the goal's budgets; exhausting a budget stops continuation without "
+    "completing or resuming the goal — stop and report the state so the owner can "
+    "raise the budget; then it can be woken."
 )
 
 # Per-field limits keep goal projections bounded before aggregate size checks.

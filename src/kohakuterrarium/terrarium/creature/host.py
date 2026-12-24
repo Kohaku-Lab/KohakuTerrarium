@@ -185,6 +185,7 @@ class Creature:
     # started" from "stopped" in :attr:`status`. ``_running`` alone
     # cannot tell them apart because both states leave it ``False``.
     _ever_started: bool = False
+    _started_at: str | None = field(default=None, init=False, repr=False, compare=False)
     # If the input-driver task exits with an exception, the exception
     # is captured here so :attr:`status` can report ``"error"`` until
     # the next ``start()`` clears it.
@@ -368,6 +369,7 @@ class Creature:
                 raise
             self._running = True
             self._ever_started = True
+            self._started_at = utc_now()
             self._input_loop_error = None
             self._input_loop_error_at = None
             self._killed = False
@@ -530,6 +532,11 @@ class Creature:
         creature is alive and message-eligible (``status`` is ``"idle"`` or
         ``"busy"``).  ``status`` is authoritative; this is derived from it."""
         return self.status in ("idle", "busy")
+
+    @property
+    def running_since(self) -> str | None:
+        """When it was last started; ``None`` while it does not run."""
+        return self._started_at if self.is_running else None
 
     @property
     def input_finished(self) -> bool:
@@ -853,6 +860,7 @@ class Creature:
             "token_usage": tokens["token_usage"],
             "context_tokens": tokens["context_tokens"],
             "running": self.is_running,
+            "running_since": self.running_since,
             "paused": self.paused,
             "killed": self._killed,
             "is_processing": bool(getattr(agent, "_processing_task", None)),

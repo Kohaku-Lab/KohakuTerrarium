@@ -18,7 +18,10 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
     package_entries,
     workspace_manifest_entries,
 )
-from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
+from kohakuterrarium.studio.editors.codegen.module_class import (
+    class_description,
+    class_of_module,
+)
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.yaml.manifest import (
     append_entry,
@@ -90,6 +93,46 @@ def compute_effective(cfg_path: Path, data: dict) -> dict:
         "tools": tools,
         "subagents": subagents,
         "inheritance_chain": chain,
+        **_told_facts(cfg_path, cfg),
+    }
+
+
+def _own_description(folder: Path, tool: Any) -> str:
+    """What the code of a tool in the folder of its creature says it does."""
+    file = folder / (tool.module or "")
+    if file.suffix != ".py" or not file.is_file():
+        return ""
+    source = file.read_text(encoding="utf-8", errors="replace")
+    return class_description(source, tool.class_name or "")
+
+
+def _told_facts(cfg_path: Path, cfg: Any) -> dict:
+    """What the page tells of a creature in words, with what it has from its base."""
+    return {
+        "reasoning_effort": cfg.reasoning_effort or "",
+        "own_tools": [
+            {"name": t.name, "description": _own_description(cfg_path.parent, t)}
+            for t in cfg.tools
+            if t.type == "custom"
+        ],
+        "wakers": [t.name for t in cfg.tools if t.type == "trigger"],
+        "triggers": [
+            {
+                "type": t.type,
+                "name": t.name or "",
+                "interval": (t.options or {}).get("interval"),
+                "channel": (t.options or {}).get("channel"),
+                "prompt": t.prompt or "",
+            }
+            for t in cfg.triggers
+        ],
+        "plugins": [str(p["name"]) for p in cfg.plugins if p.get("name")],
+        "plugin_options": {
+            str(p["name"]): p.get("options") or {} for p in cfg.plugins if p.get("name")
+        },
+        "mcp_servers": [str(m.get("name") or "") for m in cfg.mcp_servers],
+        "remembers": bool(cfg.memory.get("enabled", True)),
+        "compacts": bool((cfg.compact or {}).get("enabled", True)),
     }
 
 

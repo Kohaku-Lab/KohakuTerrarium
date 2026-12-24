@@ -21,9 +21,12 @@ export const SLOW_MS = 15000
 export const TOGETHER_MS = 2000
 const OUTAGE_GRACE_MS = 60000
 
-/** The kinds of one session: its details, its drives. */
+/** The kinds of one session: its details, its drives, one of them, its guests. */
 export const sessionKind = (id) => (id ? `session:${id}` : "")
 export const driveKind = (id) => (id ? `drives:${id}` : "")
+export const oneDriveKind = (id, drive) =>
+  id && drive ? `drive:${encodeURIComponent(id)}/${encodeURIComponent(drive)}` : ""
+export const guestsKind = (id) => (id ? `guests:${id}` : "")
 
 /**
  * @param {string | (() => string)} kind  what the callback fetches; a function when it can change
