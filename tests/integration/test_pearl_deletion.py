@@ -1,10 +1,14 @@
-"""The user deletes pearls: in the open session and, once it is saved, in the Library."""
+"""The user deletes pearls: in the open session and, once it is saved, in the Library.
+
+What another machine still sends, or recorded alone, brings nothing deleted back.
+"""
 
 import asyncio
 import json
 import os
 import re
 import shutil
+import threading
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
@@ -22,12 +26,17 @@ from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2.creatures import pearls as creature_pearls
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.conversation.continuation import persist_branch_view
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.media.reference import DELETED_PICTURE
+from kohakuterrarium.session.artifact_sync import receive
 from kohakuterrarium.session.pearls.record import new_version
+from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
+from kohakuterrarium.studio.persistence import kept_copy
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.deleting import delete_session
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -662,3 +671,145 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
 
 async def _does_not_start(_creature):
     raise RuntimeError("it does not start today")
+
+
+async def test_what_a_machine_recorded_alone_brings_no_deleted_pearl_back(
+    tmp_path, monkeypatch, llm
+):
+    """Its session goes on here, and its own folder still has the text."""
+    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+        made = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        session, far = made.session_id, made.creatures[0]["creature_id"]
+        for title in ("Old", "Kept"):
+            await one.service.make_pearl(far, kind="doc", title=title, content=title)
+        await wait_until(lambda: texts(one.sessions / "mirror") == {"Old", "Kept"})
+        await one.leave()
+        alone = one.engine.get_creature(far)
+        await alone.agent.run("said alone")
+        await LocalTerrariumService(one.engine).make_pearl(
+            far, kind="doc", title="Alone", content="Alone"
+        )
+        asked = {"pwd": str(tmp_path)}
+        resumed = await http.post(f"/api/sessions/{session}/resume", json=asked)
+        assert resumed.status_code == 200, resumed.text
+        (creature,) = one.node.engine.list_creatures()
+        store = creature.agent.session_store
+        found = await one.service.list_pearls(creature.creature_id)
+        (old,) = [one for one in found["pearls"] if one["title"] == "Old"]
+        gone = await http.delete(f"/api/pearls/{session}/far/{old['pearl_id']}")
+        assert gone.json()["node_waits"]
+        assert texts(store.artifacts_dir) == {"Kept"}
+
+        # The other machine deletes it only after its part is in the session.
+        call, brought = one.service.node_call, asyncio.Event()
+
+        async def later(op, *args, **kwargs):
+            if op == "sessions.delete_pearl_copies":
+                await brought.wait()
+            return await call(op, *args, **kwargs)
+
+        monkeypatch.setattr(one.service, "node_call", later)
+        await one.come_back()
+        await wait_until(
+            lambda: "said alone" in _text(store.get_events("far")), timeout=20
+        )
+        assert texts(store.artifacts_dir) == {"Kept", "Alone"}
+        brought.set()
+
+
+@pytest.mark.parametrize("deleter", ["alice", "bob"])
+async def test_joined_sessions_keep_the_text_that_one_of_them_deleted(
+    tmp_path, llm, deleter
+):
+    """Both creatures have a pearl of the same text, so of the same file name."""
+    engine = Terrarium(session_dir=str(tmp_path))
+    service = LocalTerrariumService(engine)
+    same = {"kind": "doc", "title": "Plan", "content": "# Same"}
+    ids = {}
+    for name in ("alice", "bob"):
+        creature = await engine.add_creature(AgentConfig(name=name))
+        made = await service.make_pearl(creature.creature_id, **same)
+        ids[name] = creature.creature_id, made["pearl_id"]
+    await service.delete_pearl(ids[deleter][0], pearl_id=ids[deleter][1])
+    alice, bob = (engine.get_creature(one) for one, _ in ids.values())
+    await engine.connect(alice, bob, channel="talk")
+    ((keeper, pearl_id),) = [ids[name] for name in ids if name != deleter]
+    (pearl,) = (await service.list_pearls(keeper))["pearls"]
+    version = pearl["versions"][0]["version_id"]
+    read = await service.read_pearl_version(
+        keeper, pearl_id=pearl_id, version_id=version
+    )
+    assert read["text"] == "# Same"
+    assert (await service.list_pearls(ids[deleter][0]))["pearls"] == []
+    await engine.shutdown()
+
+
+async def test_a_file_on_its_way_leaves_nothing_of_a_deleted_session(
+    tmp_path, monkeypatch
+):
+    """A piece of it is being written while the session and its pictures go."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        made = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        session, far = made.session_id, made.creatures[0]["creature_id"]
+        folder = one.sessions / "mirror" / f"{session}.artifacts"
+        writes, is_gone, written = (threading.Event() for _ in range(3))
+        write = receive._write
+
+        def slow_write(*args):
+            writes.set()
+            is_gone.wait(0.5)
+            write(*args)
+            written.set()
+
+        monkeypatch.setattr(receive, "_write", slow_write)
+        await one.service.make_pearl(far, kind="doc", title="Old", content="# Old")
+        await wait_until(writes.is_set)
+        await lifecycle.stop_session(one.service, session)
+        done, waiting = await delete_session(
+            one.service, session, one.sessions, artifacts=True
+        )
+        is_gone.set()
+        assert ([path.name for path in done.files], waiting) == (
+            [f"{session}.kohakutr"],
+            [],
+        )
+        await wait_until(written.is_set)
+        assert not folder.exists()
+
+
+async def test_what_is_kept_here_is_read_on_the_branch_it_shows(tmp_path, monkeypatch):
+    """What a machine recorded alone becomes a branch of the copy during the read."""
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(path)
+    store.meta["agents"] = ["far"]
+
+    def keep(title: str, branch: int) -> None:
+        name = store.write_artifact(f"pearls/{title}.md", b"text").name
+        file = f"pearls/{name}"
+        version = new_version(title, "doc", title, file, media_type="text/markdown")
+        where = {"turn_index": 1, "branch_id": branch}
+        store.append_event("far", "user_message", {"content": title}, **where)
+        store.append_event("far", "pearl_version", version, **where)
+
+    keep("Shown", 1)
+    store.checkpoint()
+    read_view = kept_copy.load_persisted_branch_view
+
+    def view_then_branch(*args):
+        view = read_view(*args)
+        monkeypatch.setattr(kept_copy, "load_persisted_branch_view", read_view)
+        persist_branch_view(store, "far", {1: 1})
+        keep("Alone", 2)
+        store.checkpoint()
+        return view
+
+    monkeypatch.setattr(kept_copy, "load_persisted_branch_view", view_then_branch)
+    copy = kept_copy.KeptCopy(path, "w1", "s", "far", "far")
+    listed = await copy.list_pearls()
+    store.close()
+    for found in (listed["pearls"], pearls_of_file(path)):
+        assert [pearl["title"] for pearl in found] == ["Shown"]

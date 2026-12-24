@@ -47,7 +47,7 @@ def read_away(store: SessionStore, path: str | Path) -> Away:
                 continue
             if rows := find_away_rows(name, ours, source.get_events(name)):
                 found.append(rows)
-        ArtifactCopy(source, store).finish()
+        ArtifactCopy(source, store, same=True).finish()
         of = meta.get(PART_KEY) or {}
         return Away(
             part, str(of.get("machine") or ""), str(meta.get("pwd") or ""), found

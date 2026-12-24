@@ -22,6 +22,8 @@ from kohakuterrarium.utils.file.path import real_path
 # The small file that stays where the user deleted an artifact ends its name so. It
 # says which content was deleted, when that is known.
 DELETED_SUFFIX = ".deleted"
+# Files on their way in, below the artifact folder they belong to.
+INCOMING_FOLDER = ".incoming"
 
 _FIRST_RETRY_SECONDS = 0.05
 _LAST_RETRY_SECONDS = 10.0

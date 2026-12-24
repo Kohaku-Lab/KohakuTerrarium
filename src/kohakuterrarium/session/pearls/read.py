@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines import HIDDEN_PEARLS
@@ -77,12 +78,15 @@ def _recorded(
 ) -> list[dict[str, Any]]:
     """What the session records of pearls.
 
-    An app keeps one state for all branches, so state events always count.
+    Without ``branch_view`` the branch counts that the session shows. An app keeps one
+    state for all branches, so state events always count.
     """
+    shown = branch_view or load_persisted_branch_view(store, agent)
+    view = _coerce_branch_view(shown)
     digest = store.event_digest(agent)
     with store.digest_lock:
         seqs = digest.pearl_seqs() if digest.complete else None
-        selected = {} if every else digest.select(_coerce_branch_view(branch_view))
+        selected = {} if every else digest.select(view)
     if seqs is None:
         events = store.get_events(agent)
     else:

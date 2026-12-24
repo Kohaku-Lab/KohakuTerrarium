@@ -77,11 +77,11 @@ class KeptCopy:
 
     async def list_pearls(self, branch_view: dict | None = None) -> dict[str, Any]:
         """Its pearls, on the branch it shows unless another one is given."""
-        return await self._read(
-            lambda store: pearl_lists(
-                store, self.record_key, branch_view or self._view(store)
+        if branch_view:
+            return await self._read(
+                lambda store: pearl_lists(store, self.record_key, branch_view)
             )
-        )
+        return await self._read_shown(pearl_lists)
 
     async def read_pearl_version(
         self, pearl_id: str, version_id: str
@@ -111,12 +111,25 @@ class KeptCopy:
 
     async def memory(self) -> dict[str, Any]:
         """Its notes and those of its team."""
-        return await self._read(
-            lambda store: saved_memory(store, self.record_key, self._view(store))
-        )
+        return await self._read_shown(saved_memory)
 
     def _view(self, store: SessionStore) -> dict[int, int] | None:
         return load_persisted_branch_view(store, self.record_key)
+
+    async def _read_shown(self, read: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+        """What ``read`` finds on the branch that is shown.
+
+        Rows of a branch that is not shown are written after the view that says so.
+        """
+
+        def settled(store: SessionStore) -> dict[str, Any]:
+            now = self._view(store)
+            while True:
+                view, found = now, read(store, self.record_key, now)
+                if (now := self._view(store)) == view:
+                    return found
+
+        return await self._read(settled)
 
     async def _read(self, read: Callable[[SessionStore], Any]) -> Any:
         def run() -> Any:

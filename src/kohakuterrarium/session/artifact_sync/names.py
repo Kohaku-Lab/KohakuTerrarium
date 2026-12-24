@@ -4,13 +4,11 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from kohakuterrarium.session.store.records.artifacts import (
+    INCOMING_FOLDER,
     FileState,
     state,
     was_deleted,
 )
-
-# Files on their way in, below the artifact folder they belong to.
-INCOMING_FOLDER = ".incoming"
 
 
 def folder_files(folder: Path, named: Iterable[str] | None) -> dict[str, FileState]:

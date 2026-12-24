@@ -69,7 +69,9 @@ class ArtifactReceiver:
             incoming = self._incoming[key] = _Incoming(session_id, partial)
         if type_ == "artifact_piece":
             data = base64.b64decode(body["data"], validate=True)
-            await asyncio.to_thread(_write, incoming.partial, body["offset"], data)
+            # A session that is deleted meanwhile keeps nothing of it.
+            store = self._store_for(session_id)
+            await store.run(_write, incoming.partial, body["offset"], data)
             incoming.received += len(data)
             return {"taken": len(data)}
         del self._incoming[key]
