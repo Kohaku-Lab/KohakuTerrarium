@@ -65,6 +65,12 @@ def _explained(tool: Any, args: dict, context: Any) -> dict:
         return args
 
 
+def _allowed_as(tool: Any, name: str) -> str:
+    """What an "Always allow" about ``name`` holds for when ``tool`` asks."""
+    pattern = getattr(tool, "allowed_as", "")
+    return pattern if pattern and remembered.covers([pattern], name) else name
+
+
 class PermGatePlugin(BasePlugin):
     """Block risky tool calls until the user explicitly approves."""
 
@@ -225,14 +231,11 @@ class PermGatePlugin(BasePlugin):
         """Whether this call needs an answer that nobody has given yet."""
         if not tool_name or not self._gates_tool(tool_name, tool, args):
             return False
-        if tool_name in self._session_approvals:
-            return False
         ctx = self._context
-        if ctx is None:
-            return True
-        return tool_name not in remembered.allowed_tools(ctx) and not asking.is_off(
-            asking.file_for(ctx)
-        )
+        saved = remembered.allowed_tools(ctx) if ctx is not None else ()
+        if remembered.covers((*self._session_approvals, *saved), tool_name):
+            return False
+        return ctx is None or not asking.is_off(asking.file_for(ctx))
 
     def _asked_name(
         self, args: dict, *, tool_name: str = "", tool: Any = None, **_: Any
@@ -244,10 +247,10 @@ class PermGatePlugin(BasePlugin):
         others = tool.stands_for(args) if isinstance(tool, BaseTool) else ()
         return next((other for other in others if self._asks_about(other)), None)
 
-    def _always_allow(self, tool_name: str) -> None:
-        """Remember ``tool_name`` for every creature and sub-agent of the session."""
-        if not remembered.allow(self._context, tool_name):
-            self._session_approvals.add(tool_name)
+    def _always_allow(self, allowed: str) -> None:
+        """Remember a tool or a pattern for every creature and sub-agent of the session."""
+        if not remembered.allow(self._context, allowed):
+            self._session_approvals.add(allowed)
 
     def _was_allowed(self, tool_name: str, args: dict, cwd: str) -> bool:
         """Whether the user said yes to exactly this call on a card of ``ask``."""
@@ -277,6 +280,7 @@ class PermGatePlugin(BasePlugin):
         subagent = kwargs.get("subagent")
         asker = f" (sub-agent {subagent})" if subagent else ""
         shown = shown_args(_explained(tool, args, context))
+        always = _allowed_as(tool, tool_name)
         in_folder = getattr(tool, "runs_in_folder", True)
         event_id = f"permgate_{uuid4().hex[:12]}"
         choice_file = asking.file_for(ctx)
@@ -290,6 +294,7 @@ class PermGatePlugin(BasePlugin):
                 "prompt": f"Allow tool: {tool_name}?{asker}",
                 "detail": describe_args(shown),
                 "tool": tool_name,
+                "always": always,
                 "subagent": subagent or "",
                 "job_id": str(kwargs.get("job_id") or ""),
                 "args": shown,
@@ -304,7 +309,7 @@ class PermGatePlugin(BasePlugin):
                     {
                         "id": "allow_session",
                         "label": "Always allow",
-                        "description": f"{tool_name}, in this session",
+                        "description": f"{always}, in this session",
                         "style": "secondary",
                     },
                     {
@@ -335,7 +340,7 @@ class PermGatePlugin(BasePlugin):
         action = reply.action_id
 
         if action == "allow_session":
-            self._always_allow(tool_name)
+            self._always_allow(always)
             asking.let_through()
             return None
         if action == "never_ask" and choice_file is not None:

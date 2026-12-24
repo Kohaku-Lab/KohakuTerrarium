@@ -54,6 +54,7 @@ class ComputerTool(BaseTool):
 
     needs_context = True
     runs_in_folder = False
+    allowed_as = "computer_*"
     media_policy = MEDIA_POLICY
     arguments: tuple[str, ...] = ()
 

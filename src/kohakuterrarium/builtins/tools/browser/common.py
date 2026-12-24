@@ -98,6 +98,7 @@ class BrowserTool(BaseTool):
     is_concurrency_safe = False
     network_access = True
     runs_in_folder = False
+    allowed_as = "browser_*"
     arguments: tuple[str, ...] = ()
     neutral: dict[str, Any] = {}
     failure: str = FAILED

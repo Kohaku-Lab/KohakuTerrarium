@@ -509,7 +509,9 @@ written as escapes. A value over 64 KB is cut: its entry then has
 at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
 ("Always allow"), `deny` and `never_ask` ("Allow everything, never ask again"). `allow_session`
 stops asking about that tool in this session: for every creature and
-sub-agent of it, after a resume too, and lets through what they ask about it already. `never_ask` ends all questions, in
+sub-agent of it, after a resume too, and lets through what they ask about it already.
+The payload's `always` says what it covers: the tool, or the pattern in the tool's
+`allowed_as`, as `browser_*` for each browser tool. `never_ask` ends all questions, in
 [the whole KT](../guides/asking-before-changes.md). Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)
 raises `PluginBlockError`, so the agent sees the rejection as a tool failure.

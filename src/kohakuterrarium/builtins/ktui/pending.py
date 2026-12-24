@@ -51,6 +51,8 @@ ANSWERS = {
     "deny": "Deny",
     "never_ask": "Allow everything, never ask again",
 }
+# what an answer for the session holds for when it is more than one tool
+FAMILIES = {"browser_*": "all browser tools", "computer_*": "all computer tools"}
 
 
 @dataclass
@@ -194,7 +196,11 @@ class Pending:
         said = ANSWERS.get(option.get("id"))
         if option.get("id") == "allow_session" and payload.get("subagent"):
             said = say("Always allow {tool} in this run")
-        return {**option, "label": say(said, tool=payload["tool"])} if said else option
+        tool = payload["tool"]
+        if option.get("id") == "allow_session":
+            tool = payload.get("always") or tool
+            tool = say(FAMILIES[tool]) if tool in FAMILIES else tool
+        return {**option, "label": say(said, tool=tool)} if said else option
 
     def hold_call(self, asks: bool) -> None:
         """Whether the call it is about waits for the answer."""

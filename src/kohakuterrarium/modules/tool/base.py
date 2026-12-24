@@ -282,6 +282,10 @@ class BaseTool(UIOwnerMixin):
     # an approval then does not name the directory.
     runs_in_folder: ClassVar[bool] = True
 
+    # A user who always allows this tool in a session allows every tool of this
+    # pattern, such as ``browser_*``; empty for this tool alone.
+    allowed_as: ClassVar[str] = ""
+
     # Widget renderer ids that must be attached for the model to see this tool.
     requires_renderers: ClassVar[frozenset[str]] = frozenset()
 

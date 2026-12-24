@@ -378,6 +378,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 `truncated` 也为 true。选项为 `allow_once`、
 `allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Allow everything, never ask again」）。
 `allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样，它们已经在问的也会放行。
+内容里的 `always` 说明它涵盖什么：该工具本身，或工具的 `allowed_as` 样式，例如每个浏览器工具都是 `browser_*`。
 `never_ask` 让[整个 KT](../guides/asking-before-changes.md) 不再询问。其他任何结果（拒绝、取消、
 `timeout_s` 内没有响应、bus 错误）都会抛 `PluginBlockError`，让 agent
 把它当成普通工具失败处理。

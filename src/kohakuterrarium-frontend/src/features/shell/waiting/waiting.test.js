@@ -19,6 +19,7 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 
 import {
   approvalOf,
+  confirmWords,
   askOf,
   callText,
   excerptOf,
@@ -85,6 +86,22 @@ describe("an approval as the phone shows it", () => {
     expect(
       approvalOf(ask("e", [arg("ls")], { options: OPTIONS.slice(0, 1).concat(OPTIONS[2]) })).always,
     ).toBeNull()
+  })
+})
+
+describe("what an answer for the session covers", () => {
+  const t = (key, params) => [key, params?.tool].filter(Boolean).join(" ")
+  const words = (extra) =>
+    confirmWords(ask("e", [arg("x")], extra).payload, t).options.map(({ label }) => label)
+
+  it.each([
+    [{}, "bash"],
+    [{ tool: "browser_act", always: "browser_*" }, "touch.ask.allBrowser"],
+    [{ tool: "mine_a", always: "mine_*" }, "mine_*"],
+  ])("is said on that answer alone: %o", (extra, covers) => {
+    const [once, always, deny] = words(extra)
+    expect(always).toBe(`touch.ask.always ${covers}`)
+    expect(`${once} ${deny}`).not.toContain(covers === "bash" ? "browser" : covers)
   })
 })
 

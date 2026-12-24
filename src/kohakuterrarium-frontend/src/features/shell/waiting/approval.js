@@ -22,8 +22,8 @@ export function callText(args) {
 
 /**
  * The approval `message` asks for, or null when it is another kind of question:
- * `{ tool, subagent, cwd, truncated, text, lines, long, allow, always, never, deny }`.
- * A card shows only the `excerptOf` a `long` one.
+ * `{ tool, covers, subagent, cwd, truncated, text, lines, long, allow, always, never, deny }`.
+ * `covers` is what "always" holds for. A card shows only the `excerptOf` a `long` one.
  */
 export function approvalOf(message) {
   const payload = message?.payload || {}
@@ -38,6 +38,7 @@ export function approvalOf(message) {
   const lines = text.split("\n")
   return {
     tool: payload.tool,
+    covers: payload.always || payload.tool,
     subagent: payload.subagent || "",
     cwd: payload.cwd || "",
     truncated: Boolean(payload.truncated),
@@ -51,6 +52,11 @@ export function approvalOf(message) {
   }
 }
 
+const FAMILIES = { "browser_*": "touch.ask.allBrowser", "computer_*": "touch.ask.allComputer" }
+
+/** What an "always allow" holds for, in words: a family such as `browser_*`, or a tool by its name. */
+export const allowedName = (covers, t) => (FAMILIES[covers] ? t(FAMILIES[covers]) : covers)
+
 const OPTIONS = {
   allow_once: "touch.ask.allow",
   allow_session: "touch.ask.always",
@@ -63,12 +69,13 @@ const OPTIONS = {
  * `{ prompt, options }`. Of anything but a tool approval they are as they came.
  */
 export function confirmWords(payload, t) {
-  const { tool, subagent, prompt = "", options = [] } = payload || {}
+  const { tool, always: covers, subagent, prompt = "", options = [] } = payload || {}
   if (!tool || !options.some(({ id }) => id === "allow_once")) return { prompt, options }
   const always = subagent ? "touch.ask.alwaysRun" : OPTIONS.allow_session
   const label = ({ id, label }) => {
     const key = id === "allow_session" ? always : OPTIONS[id]
-    return key ? t(key, { tool }) : label
+    const named = id === "allow_session" ? allowedName(covers || tool, t) : tool
+    return key ? t(key, { tool: named }) : label
   }
   return {
     prompt: t(subagent ? "chat.widget.allowToolSub" : "chat.widget.allowTool", {
