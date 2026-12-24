@@ -541,10 +541,10 @@ export const terrariumAPI = {
     return withBranchPaths(data)
   },
 
-  /** `sendNow`: the turn makes way for a waiting message, so the creature returns to it. */
-  async interruptCreature(id, name, { sendNow = false } = {}) {
+  /** `sendNow`: the turn makes way for the waiting message of that id; the creature returns to it. */
+  async interruptCreature(id, name, { sendNow = "" } = {}) {
     const url = `/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`
-    const { data } = await (sendNow ? api.post(url, { send_now: true }) : api.post(url))
+    const { data } = await (sendNow ? api.post(url, { send_now: sendNow }) : api.post(url))
     return data
   },
 

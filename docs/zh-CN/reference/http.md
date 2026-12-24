@@ -152,7 +152,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE {creature}/input/{event_id}` | 收回一条。已经发送时 `withdrawn` 是 false。 |
 | `POST {creature}/command` | 运行 [slash 命令](builtins.md#用户命令)。内容：[`SlashCommand`](#slashcommand)。 |
 | `GET {creature}/command-inventory` | 这只生物有的命令与 skill，描述也有其他语言（`description_i18n`）。 |
-| `POST {creature}/interrupt` | 停止当前这一轮，生物仍在。写上 `{"send_now": true}` 表示这一轮让给用户的消息，模型会知道哪些请求被中断。返回 `{"status": "interrupted"}`。 |
+| `POST {creature}/interrupt` | 停止当前这一轮，生物仍在。写上 `{"send_now": true}` 表示这一轮让给用户的消息，模型会知道哪些请求被中断；把 `true` 换成一条排队消息的 `event_id`，只发送那一条，其他继续排队。返回 `{"status": "interrupted"}`。 |
 | `POST {creature}/start`、`POST {creature}/stop` | 启动或停止生物本身。 |
 
 ### 重新回答、修改、退回

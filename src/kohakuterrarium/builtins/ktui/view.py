@@ -617,6 +617,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         return pending_id
 
     @property
+    def last_queued(self) -> str:
+        """The id of the newest message that waits for the creature, or ""."""
+        sent = [one for one in self._queued if one not in self._unsent]
+        return sent[-1] if sent else ""
+
+    @property
     def cancellable(self) -> int:
         """Queued messages of one's own, which can still be taken back."""
         return len(self._queued) + len(self.unsent)

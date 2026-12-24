@@ -162,6 +162,27 @@ class TestMidTurnInput:
         injected = [e for e in events_of(store) if e["type"] == "user_input_injected"]
         assert [e["content"] for e in injected] == ["more"]
 
+    async def test_a_message_sent_alone_is_not_joined_by_the_queue(self):
+        creature, _ = build(turns=[[("wait",)], [("text", "b")], [("text", "a")]])
+        async with creature:
+            turn = asyncio.create_task(creature.run("first"))
+            await until(lambda: creature._external_turn_active)
+            creature._steer_task.cancel()
+            waiting = [
+                asyncio.create_task(creature.inject_input(text, pending_id=text))
+                for text in ("a", "b")
+            ]
+            await until(lambda: len(creature._event_inbox) == 2)
+            creature.interrupt(send_now="b")
+            await until(lambda: len(creature.received) == 3)
+            creature.release()
+            await asyncio.gather(turn, *waiting)
+        assert [items[-1].text.split("\n")[-1] for items in creature.received] == [
+            "first",
+            "b",
+            "a",
+        ]
+
     async def test_cancelled_steer_closes_the_claimed_capture(self):
         creature, _ = build(GatedSteer, turns=[[("wait",), ("text", "done")]])
         async with creature:

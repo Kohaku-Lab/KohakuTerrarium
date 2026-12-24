@@ -280,8 +280,8 @@ class RemoteAgent:
         if sent.get("waiting"):
             self.session.input_waits(machine)
 
-    def interrupt(self, *, send_now: bool = False) -> None:
-        self.session.spawn(self._stop({"send_now": True} if send_now else None))
+    def interrupt(self, *, send_now: bool | str = False) -> None:
+        self.session.spawn(self._stop({"send_now": send_now} if send_now else None))
 
     async def _stop(self, body: dict | None) -> None:
         with self.session.line.doing(say("the stop is on its way")):

@@ -205,7 +205,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 logger.info("Rejecting ingress while paused", event_type=event.type)
                 return None
             stamp_pending_id(event)
-            self._event_inbox.put(EventEnvelope(event))
+            self._queue_event(EventEnvelope(event))
             return None
 
         if (
@@ -217,7 +217,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             stamp_pending_id(event)
             if capture is not None:
                 self._attach_folded_capture(capture)
-            self._event_inbox.put(EventEnvelope(event, capture=capture))
+            self._queue_event(EventEnvelope(event, capture=capture))
             if event.type == EventType.USER_INPUT:
                 self.outage.user_spoke()
             logger.info(
@@ -235,7 +235,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if ctx.get("insert_front"):
             self._event_inbox.put_front([env])
         else:
-            self._event_inbox.put(env)
+            self._queue_event(env)
         return turn_end
 
     def _prepare_processing_cycle(

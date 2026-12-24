@@ -186,7 +186,7 @@ streams; these routes do not.
 | `DELETE {creature}/input/{event_id}` | Withdraw one. `withdrawn` is false when it is on its way. |
 | `POST {creature}/command` | Run a [slash command](builtins.md#user-commands). Body: [`SlashCommand`](#slashcommand). |
 | `GET {creature}/command-inventory` | The commands and skills this creature has, their descriptions also in other languages (`description_i18n`). |
-| `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off. Returns `{"status": "interrupted"}`. |
+| `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off; with the `event_id` of a queued message instead of `true`, that one is sent alone and the others stay queued. Returns `{"status": "interrupted"}`. |
 | `POST {creature}/start`, `POST {creature}/stop` | Start or stop the creature itself. |
 
 ### Answer again, edit, rewind

@@ -583,6 +583,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.stop_trying()
             case "unqueue":
                 self._unqueue()
+            case "send_queued":
+                self._send_queued()
             case "paste_image":
                 self.composing.paste_image()
             case "help":
