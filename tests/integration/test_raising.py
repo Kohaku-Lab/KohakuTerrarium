@@ -310,7 +310,14 @@ def test_the_keeper_builds_a_creature(studio):
         studio.until(lambda: not studio.raising()["trial"]["busy"])
     assert "is answering the user" in _Model.read_by_keeper[-1]
     assert studio.raising()["trial"]["session_id"] == sid
-    assert "(3)" in studio.said("trial")[-1]
+    answer = studio.said("trial")[-1]
+    assert "(3)" in answer
+
+    # Told that something was wrong, it has read what the user tried, once.
+    studio.say("keeper", "That was wrong")
+    studio.say("keeper", "Still")
+    assert _Model.read_by_keeper[-1].count(f"> And white?\\n{answer}") == 1
+    assert "> How long for green?" not in _Model.read_by_keeper[-1]
 
 
 def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):

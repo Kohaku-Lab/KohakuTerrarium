@@ -10,7 +10,7 @@ import { nextTick, onMounted, ref, watch } from "vue"
 
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** A box to write one message in: Enter sends, Shift+Enter begins a line. */
+/** A box to write one message in: Enter sends, Shift+Enter begins a line. It takes the focus unless the user types elsewhere. */
 const props = defineProps({
   modelValue: { type: String, required: true },
   placeholder: { type: String, default: "" },
@@ -45,6 +45,7 @@ watch(
 )
 onMounted(() => {
   fit()
-  if (props.autofocus) area.value?.focus({ preventScroll: true })
+  const typing = document.activeElement?.matches?.("input, textarea, [contenteditable=true]")
+  if (props.autofocus && !typing) area.value?.focus({ preventScroll: true })
 })
 </script>
