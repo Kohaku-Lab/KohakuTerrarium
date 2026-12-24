@@ -13,6 +13,7 @@ from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import (
+    FIRST,
     GIVEN,
     Cause,
     due,
@@ -427,13 +428,14 @@ class LivingGem:
                 "said": report.said,
                 "nothing": report.outcome == "done"
                 and not (did or report.changed or self.desk.wrote)
-                and GIVEN not in reasons,
+                and not {FIRST, GIVEN}.intersection(reasons),
                 "calls": report.calls,
                 "tokens": {
                     "in": report.tokens_in,
                     "cached": report.tokens_cached,
                     "out": report.tokens_out,
                 },
+                "cost": report.cost,
                 **({"new_session": replaced} if replaced else {}),
             }
         )

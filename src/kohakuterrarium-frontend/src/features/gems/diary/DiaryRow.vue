@@ -34,14 +34,14 @@
           <a :href="`/?open=${one.page}`" class="kt-tap-around text-warm-600 dark:text-warm-400 hover:underline" data-test="diary-set"><span class="i-carbon-settings-adjust mr-1.5" />{{ t("gems.did.set", { what: changedText(one, t) }) }}</a>
         </li>
       </ul>
-      <ul v-if="(open || bare) && done.others.length" class="m-0 mt-1.5 first:mt-0 pl-4 kt-text-caption text-warm-600 dark:text-warm-400">
-        <li v-for="(one, i) in done.others" :key="i">{{ deedText(one) }}</li>
+      <ul v-if="(open || bare) && others.length" class="m-0 mt-1.5 first:mt-0 pl-4 kt-text-caption text-warm-600 dark:text-warm-400">
+        <li v-for="one in others" :key="one">{{ one }}</li>
       </ul>
       <button type="button" class="kt-tap-around mt-1 flex items-center gap-1 text-left kt-text-caption text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :aria-expanded="open" data-test="diary-more" @click="open = !open">
-        <span class="min-w-0"
-          >{{ why }}<span v-if="open" class="tabular-nums">{{ took }}</span></span
+        <span class="min-w-0">{{ why }}</span
         ><span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="shrink-0" />
       </button>
+      <WakeCost v-if="open" :entry="entry" />
     </div>
   </li>
 </template>
@@ -51,6 +51,7 @@ import { computed, ref } from "vue"
 
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
+import WakeCost from "@/features/gems/diary/WakeCost.vue"
 import { deeds, nameOf, troubleText, whyText } from "@/features/gems/model/diary"
 import { changeKey } from "@/features/symbionts/model/changeWords"
 import { clockTime } from "@/platform/time/clockTime"
@@ -74,15 +75,9 @@ const open = ref(false)
 const done = computed(() => deeds(props.entry))
 const files = computed(() => [...new Set(done.value.told.flatMap((one) => one.files || []))])
 const why = computed(() => props.entry.why.map((one) => whyText(one, t)).join(t("gems.diary.and")))
+const others = computed(() => [...new Set(done.value.others.map(deedText))])
 /** Whether its small deeds are all there is to show. */
 const bare = computed(() => props.entry.outcome === "done" && !props.entry.said && !["told", "sessions", "set"].some((kind) => done.value[kind].length))
-/** How long it took and what it read and wrote. */
-const took = computed(() => {
-  const { in: read = 0, out = 0 } = props.entry.tokens || {}
-  if (!read && !out) return ""
-  const minutes = Math.max(1, Math.round((props.entry.ended - props.entry.started) / 60))
-  return ` · ${t("gems.diary.took", { minutes, tokens: `${Math.round((read + out) / 1000)}k` })}`
-})
 const many = computed(() => props.quiet?.quiet.length > 1)
 
 const KNOWN = ["noted", "finished", "wrote", "answered", "point"]

@@ -1,6 +1,6 @@
 <template>
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="gem-setup">
-    <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+    <div :key="step" class="flex-1 min-h-0 overflow-y-auto overscroll-contain" data-test="gem-step">
       <div class="max-w-xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">
         <header class="flex items-center gap-4">
           <GemFace class="text-warm-500" :look="draft.look" :size="isCompact ? 64 : 84" :figure="isCompact ? 72 : 104" state="waiting" />
@@ -15,9 +15,16 @@
           </li>
         </ol>
         <template v-if="ready">
-          <WhoPart v-if="step === 0" v-model:draft="draft" v-bind="who" />
-          <CarePart v-else-if="step === 1" v-model:draft="draft" :projects="choices.projects" :git="choices.git" />
-          <DayPart v-else-if="step === 2" v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+          <template v-if="step === 0">
+            <ModelPart v-if="!choices.standard" v-model:draft="draft" :models="choices.models" />
+            <WhoPart v-model:draft="draft" />
+          </template>
+          <template v-else-if="step === 1">
+            <CarePart v-model:draft="draft" :projects="choices.projects" />
+            <p class="m-0 -mt-2" :class="HINT">{{ t("gems.setup.ideasKept") }}</p>
+            <RhythmPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+            <ModelPart v-if="choices.standard" v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
+          </template>
           <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
         </template>
         <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="useTabsStore().openTab({ kind: 'symbiont', id: 'symbiont' })">{{ t("symbionts.invite") }}</button>
@@ -25,9 +32,9 @@
       </div>
     </div>
     <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t">
-      <div class="max-w-xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2">
+      <div class="max-w-xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-2">
         <button v-if="step" type="button" :class="QUIET" data-test="gem-back" @click="step -= 1">{{ t("common.back") }}</button>
-        <span class="flex-1 kt-text-caption text-warm-600 dark:text-warm-400 max-md:hidden">{{ t("gems.setup.startHint") }}</span>
+        <span class="flex-1 max-md:order-first max-md:basis-full kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.setup.startHint") }}</span>
         <span class="flex-1 md:hidden" />
         <template v-if="step < STEPS - 1">
           <button type="button" :class="QUIET" :disabled="!canStart" data-test="gem-start-now" @click="start">{{ t("gems.setup.startNow") }}</button>
@@ -48,10 +55,11 @@ import { gemsAPI } from "@/features/gems/api"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { canSend, emptyDraft } from "@/features/gems/model/draft"
 import CarePart from "@/features/gems/setup/CarePart.vue"
-import DayPart from "@/features/gems/setup/DayPart.vue"
+import ModelPart from "@/features/gems/setup/ModelPart.vue"
+import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
-import { reachText } from "@/features/gems/setup/words"
+import { HINT, reachText } from "@/features/gems/setup/words"
 import { NEW_GEM, useGemsStore } from "@/features/gems/store/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
@@ -62,11 +70,11 @@ import { setAutostart } from "@/platform/desktop/hostBridge"
 import { patchShellSetting } from "@/platform/desktop/useShellSettings"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** A new Gem in four small steps, each filled in already: it can start from any of them. */
+/** A new Gem in three small steps, each filled in already: it can start from any of them. The rest is in its settings. */
 // `made` brings the Gem, and whether the user wants to connect a chat app now.
 const emit = defineEmits(["made"])
 
-const STEPS = 4
+const STEPS = 3
 const BUTTON = "h-9 px-4 rounded-lg kt-text-body font-medium whitespace-nowrap disabled:opacity-50"
 const MAIN = `${BUTTON} bg-iolite text-white hover:bg-iolite-shadow`
 const QUIET = `${BUTTON} text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50`
@@ -101,7 +109,6 @@ watch(
 )
 const starting = ref(false)
 const error = ref("")
-const who = computed(() => ({ creatures: choices.creatures, models: choices.models, standard: choices.standard }))
 const canStart = computed(() => ready.value && !starting.value && canSend(draft.value))
 const about = computed(() => t(step.value === 1 ? reachText(choices.everywhere) : `gems.setup.step${step.value + 1}About`))
 

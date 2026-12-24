@@ -1,10 +1,11 @@
 """One wake of a Gem as a turn of its creature, and what came of it."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.ways import ALONG
+from kohakuterrarium.llm.cost import add_cost
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
 from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
@@ -28,6 +29,8 @@ class TurnReport:
     tokens_in: int = 0
     tokens_cached: int = 0
     tokens_out: int = 0
+    # The fields of ``llm.cost``; empty where nobody worked them out.
+    cost: dict[str, float] = field(default_factory=dict)
 
 
 async def run_turn(
@@ -54,6 +57,7 @@ async def run_turn(
                 report.tokens_in += event.get("prompt_tokens") or 0
                 report.tokens_cached += event.get("cached_tokens") or 0
                 report.tokens_out += event.get("completion_tokens") or 0
+                add_cost(report.cost, event)
             case "processing_error":
                 words = (
                     event.get("error") or event.get("detail") or event.get("content")
@@ -108,6 +112,7 @@ def cost_of(store: Any, agent: str, turns: list[int]) -> TurnReport:
         report.tokens_in += used.get("tokens_in") or 0
         report.tokens_cached += used.get("tokens_cached") or 0
         report.tokens_out += used.get("tokens_out") or 0
+        add_cost(report.cost, used)
         with store.digest_lock:
             report.calls += calls[turn][1] if turn in calls else 0
     return report

@@ -143,6 +143,12 @@ async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
     assert ruby.state() == "waiting"
 
 
+async def test_its_first_words_are_shown_also_when_it_found_nothing(life, ruby):
+    (first,) = life.wakes()
+    assert (first["said"], first["did"]) == ("Nothing to do.", [])
+    assert not first["nothing"]
+
+
 async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, ruby):
     start = life.clock.now() + 1
     await life.pass_time(30)

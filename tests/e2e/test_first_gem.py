@@ -120,7 +120,7 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             page.locator("[data-test=look-preview] [data-playing=work]").wait_for()
             part("look-keep").tap()
             part("own-look").wait_for(state="detached")
-            for _ in range(3):
+            for _ in range(2):
                 part("gem-next").tap()
             part("gem-wants-chat").tap()
             part("gem-start").tap()

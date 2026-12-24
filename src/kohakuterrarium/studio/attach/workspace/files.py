@@ -162,7 +162,9 @@ def root_entry(root: Path) -> dict:
 
 
 def _root_entries(roots: list[Path]) -> list[dict]:
-    return [root_entry(root) for root in roots]
+    """The home folder, then ``roots``."""
+    home = Path.home()
+    return [root_entry(root) for root in dict.fromkeys((home, *roots))]
 
 
 def _has_visible_children(path: Path) -> bool:
@@ -371,7 +373,7 @@ async def get_file_tree(root: str, depth: int = 1):
 
 
 async def browse_directories(path: str | None = None):
-    """List visible child directories plus platform roots and parent navigation.
+    """List visible child directories, with where to begin and the parent.
 
     Only a listing of the roots themselves looks at every drive; the roots next
     to a directory's children come from earlier looks.

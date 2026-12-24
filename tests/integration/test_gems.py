@@ -97,6 +97,9 @@ class TestGemsIntegration:
         assert first["reasons"] == ["your first wake-up"]
         assert (first["outcome"], first["said"]) == ("done", "I have made a plan.")
         assert [d["do"] for d in first["did"]] == ["noted"]
+        # No price is known for this model: its tokens are told as such.
+        spent = first["tokens"]["in"] + first["tokens"]["out"]
+        assert first["cost"]["unpriced_tokens"] == spent > 0
         assert "keep the project tidy" in minds.prompts[0]
         assert "gem/ruby" in minds.prompts[0]
         assert str(life.ruby.folder.path / "changes") in minds.prompts[0]
@@ -379,6 +382,7 @@ class TestGemsIntegration:
             1,
             {"in": 2000, "cached": 0, "out": 20},
         )
+        assert talk["cost"]["unpriced_tokens"] == 2020
         assert len(minds.read) == read + 4
 
     async def _others(self, life: Life, minds: Minds) -> None:

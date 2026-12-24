@@ -4,7 +4,10 @@
       <span class="min-w-0 break-words" :class="open && !many ? 'whitespace-pre-line' : 'line-clamp-2'">{{ many ? quietText(row, t) : open ? plainText(words(row.quiet[0])) : plainLine(words(row.quiet[0])) }}</span>
       <span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-1 shrink-0 kt-text-body" />
     </button>
-    <p v-if="open && !many" class="m-0 kt-text-caption text-warm-600 dark:text-warm-400">{{ reasons(row.quiet[0]) }}</p>
+    <template v-if="open && !many">
+      <p class="m-0 kt-text-caption text-warm-600 dark:text-warm-400">{{ reasons(row.quiet[0]) }}</p>
+      <WakeCost :entry="row.quiet[0]" />
+    </template>
     <ol v-else-if="open" class="m-0 mt-1.5 p-0 list-none flex flex-col gap-1.5">
       <li v-for="one in row.quiet" :key="one.seq" class="grid grid-cols-[auto_1fr] gap-x-3 kt-text-caption leading-[19px] text-warm-600 dark:text-warm-400">
         <time class="font-mono kt-text-caption tabular-nums whitespace-nowrap">{{ row.days ? whenNext(one.started, t, locale.locale) : clockTime(one.started) }}</time>
@@ -18,6 +21,7 @@
 import { computed, ref } from "vue"
 
 import { plainLine, plainText } from "@/features/chat/message/plainText"
+import WakeCost from "@/features/gems/diary/WakeCost.vue"
 import { quietText, whyText } from "@/features/gems/model/diary"
 import { whenNext } from "@/features/gems/model/times"
 import { clockTime } from "@/platform/time/clockTime"

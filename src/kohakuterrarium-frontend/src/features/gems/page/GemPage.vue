@@ -26,12 +26,12 @@
         </p>
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
-          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" />
-          <GemWork v-else-if="view === 'list'" :items="work" v-on="onWork" />
+          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" @watch="talk" />
+          <GemWork v-else-if="view === 'list'" :items="work" :soon="soon" v-on="onWork" />
           <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @chat-begun="beginChat = false" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </template>
       </main>
-      <aside v-if="!oneColumn && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" v-on="onWork" /></aside>
+      <aside v-if="!oneColumn && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" :soon="soon" v-on="onWork" /></aside>
     </div>
   </div>
 </template>
@@ -109,6 +109,9 @@ const stateText = computed(() => {
   if (state === "resting") return t("gems.page.resting", { when })
   return t("gems.page.next", { when, why: whyText(next.why, t) })
 })
+
+// A new entry of the list wakes it, unless it rests.
+const soon = computed(() => ["working", "waiting"].includes(gem.value?.state) && !node.isStopped)
 
 watch(gone, () => emit("gone"))
 

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
-from kohakuterrarium.studio.gems.rhythm.plan import EVENING, LOOK, MORNING
+from kohakuterrarium.studio.gems.rhythm.plan import EVENING, FIRST, LOOK, MORNING
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.record.entries import ITEMS_SHOWN
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -37,6 +37,13 @@ def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own():
     assert own not in _text(reasons=[MORNING, "g1 is due: x"])
     assert own not in _text(reasons=[MORNING], news=news)
     assert own not in _text(reasons=[EVENING])
+
+
+def test_a_first_wake_speaks_to_the_user_also_when_it_is_tried_again():
+    for reasons in ([FIRST], [MORNING, FIRST]):
+        text = _text(reasons=reasons)
+        assert "looking at your page" in text and "one short sentence" not in text
+    assert "looking at your page" not in _text(reasons=[MORNING])
 
 
 def test_a_late_wake_after_a_failure():
