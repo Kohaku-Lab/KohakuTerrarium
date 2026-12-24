@@ -1,12 +1,13 @@
 """How a Gem is spoken to from chat apps, and what of its life is told there."""
 
 import asyncio
-import base64
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.core.given.part import part_of
+from kohakuterrarium.core.given.unseen import agent_sees
 from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.chat.conversation import (
@@ -18,14 +19,13 @@ from kohakuterrarium.studio.chat.conversation import (
 from kohakuterrarium.studio.chat.door import ChatDoor, Held
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
 from kohakuterrarium.studio.gems.places.deeds import carry_out
-from kohakuterrarium.studio.gems.places.pictures import sees, symbol_parts
+from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.ways import way_name, way_of, ways_page
 from kohakuterrarium.studio.manage.caller import Outcome, Post, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.media_types import media_type
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.gems.host.gem import LivingGem
@@ -35,7 +35,6 @@ logger = get_logger(__name__)
 # A message older than this is given with its time.
 LATE_S = 300
 LOOK_AGAIN_S = 3600
-MAX_PICTURE = 5 * 1024 * 1024
 AGAIN = "!again"
 # Events after which the conversation is read on.
 TELLING = frozenset(
@@ -374,7 +373,7 @@ class GemPlaces:
         self, place: Place, heard: Heard, agent: Any
     ) -> str | list[dict[str, Any]]:
         """The user's messages as one, with pictures and files attached."""
-        seeing = sees(agent)
+        seeing = agent_sees(agent)
         words = [self._words(message, seeing=seeing) for message in heard.messages]
         # A command of KT stands alone.
         said = "".join(words[:1])
@@ -390,7 +389,11 @@ class GemPlaces:
         ]
         if not (paths or shown):
             return text
-        return [{"type": "text", "text": text}, *shown, *map(_part, paths)]
+        return [
+            {"type": "text", "text": text},
+            *shown,
+            *(part_of(path).to_dict() for path in paths),
+        ]
 
     def _words(self, message: dict[str, Any], *, seeing: bool = False) -> str:
         """``seeing``: the pictures of its emoji and stickers are shown as well."""
@@ -505,21 +508,6 @@ def _bare(emoji: str) -> str:
 
 def _source(result: dict[str, Any]) -> str:
     return f"result:{result['id']}"
-
-
-def _part(path: Path) -> dict[str, Any]:
-    """A picture as the model sees it, any other file by its path."""
-    mime = media_type(path)
-    if mime not in ("image/png", "image/jpeg", "image/gif", "image/webp") or (
-        path.stat().st_size > MAX_PICTURE
-    ):
-        return {"type": "file", "file": {"path": str(path), "name": path.name}}
-    data = base64.b64encode(path.read_bytes()).decode("ascii")
-    return {
-        "type": "image_url",
-        "image_url": {"url": f"data:{mime};base64,{data}", "detail": "low"},
-        "meta": {"source_type": "attachment", "source_name": path.name},
-    }
 
 
 __all__ = ["GemPlaces"]

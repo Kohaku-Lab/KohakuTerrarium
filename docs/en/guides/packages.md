@@ -600,6 +600,9 @@ jobs:
 A library named in `python_dependencies` has to be installed there as well: `kt install .`
 before the check does that.
 
+A package written for 2.2: [From 2.2 to 3.0](from-2-to-3.md) says what to change, and how one
+package serves both.
+
 ## Publishing
 
 1. Push the repository to any git server and tag a version: `git tag v0.1.0`, then

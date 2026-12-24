@@ -2,11 +2,11 @@
 
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { joinPages } from "@/features/symbionts/model/timeline"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const LOOK_MS = 3000
 
@@ -28,8 +28,10 @@ export function useSymbiont(id) {
       work.value = items
       loaded.value = true
       error.value = ""
+      return true
     } catch (err) {
       error.value = apiErrorDetail(err)
+      return false
     }
   }
 
@@ -64,7 +66,7 @@ export function useSymbiont(id) {
     )
   })
 
-  const interval = createVisibilityInterval(look, LOOK_MS, { immediate: true })
+  const interval = createChangePoller(`symbiont:${id}`, look, LOOK_MS, { immediate: true })
   interval.start()
   const stopWatching = store.watch()
   onBeforeUnmount(() => {

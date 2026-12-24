@@ -1,6 +1,7 @@
 """``external/turn.py``: harness turns inside the agent's event consumer."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -105,6 +106,20 @@ class TestInputs:
         assert item.text == f"look\n{IMAGE_OMITTED}"
         mirrored = plain.conversation_history[-2]["content"]
         assert "image_url" not in str(mirrored)
+
+    async def test_a_given_file_is_named_with_a_place_the_harness_can_open(self):
+        file = {"name": "notes.txt", "content": "a list of birds"}
+        creature, _ = build(Plain)
+        async with creature:
+            await creature.run(
+                [{"type": "text", "text": "read"}, {"type": "file", "file": file}]
+            )
+            [[item]] = creature.received
+            head, place = item.text.split("\nPath: ", 1)
+            assert head == "read\nAttached file: notes.txt"
+            assert Path(place).read_text("utf-8") == "a list of birds"
+            mirrored = creature.conversation_history[-2]["content"]
+            assert mirrored[-1]["file"]["name"] == "notes.txt"
 
     async def test_channel_message_is_formatted_like_the_controller_without_triggers(
         self,

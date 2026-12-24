@@ -4,17 +4,20 @@ import copy
 import importlib
 import importlib.util
 import inspect
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
+from kohakuterrarium import __version__
 from kohakuterrarium.core.config.check.wording import (
     A_MAPPING,
     did_you_mean,
     wrong_kind,
 )
+from kohakuterrarium.core.moved import name_now
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import (
     ensure_module_importable,
@@ -97,6 +100,37 @@ def _written_as_file(module_path: str) -> str:
         return ""
     parts = PurePosixPath(module_path.replace("\\", "/").removesuffix(".py")).parts
     return ".".join(part for part in parts if part not in (".", "..", "/"))
+
+
+class OtherVersionError(ModuleLoadError):
+    """Raised for code that imports a part of KohakuTerrarium which this one lacks."""
+
+
+def _absent_part(error: BaseException) -> str:
+    """The module of KohakuTerrarium, or the name in one, that ``error`` did not find."""
+    module = getattr(error, "name", None) or ""
+    if not isinstance(error, ImportError) or not module.startswith("kohakuterrarium."):
+        return ""
+    if isinstance(error, ModuleNotFoundError):
+        return module
+    name = re.match(r"cannot import name '(\w+)' from '", str(error))
+    return f"{module}.{name[1]}" if name else ""
+
+
+def _for_other_version(
+    module_path: str, error: BaseException
+) -> OtherVersionError | None:
+    """The error for code of ``module_path`` that needs another KohakuTerrarium."""
+    part = _absent_part(error)
+    if not part:
+        return None
+    here = f"KohakuTerrarium {__version__}"
+    if _is_part(part, module_path):
+        return OtherVersionError(f"There is no Python module '{part}' in {here}")
+    told = f"{module_path} is written for an older KohakuTerrarium: it uses {part}, "
+    if now := name_now(part):
+        return OtherVersionError(f"{told}which is {now} in {__version__}")
+    return OtherVersionError(f"{told}which {__version__} does not have")
 
 
 def _needs(module_path: str, error: ModuleNotFoundError) -> str:
@@ -248,9 +282,11 @@ class ModuleLoader:
                     raise ModuleLoadError(f"Unknown module type: {module_type}")
         except ModuleLoadError:
             raise
-        except ModuleNotFoundError as e:
-            raise ModuleLoadError(_needs(module_path, e)) from e
         except Exception as e:
+            if other := _for_other_version(module_path, e):
+                raise other from e
+            if isinstance(e, ModuleNotFoundError):
+                raise ModuleLoadError(_needs(module_path, e)) from e
             raise ModuleLoadError(
                 f"Failed to load {class_name} from {module_path}: {e}"
             ) from e
@@ -330,6 +366,8 @@ class ModuleLoader:
         except ModuleLoadError:
             raise
         except Exception as e:
+            if other := _for_other_version(module_path, e):
+                raise other from e
             raise ModuleLoadError(
                 f"Failed to load {object_name or named} from {module_path}: {e}"
             ) from e
@@ -464,6 +502,8 @@ class ModuleLoader:
         try:
             return self._import_package_module(module_path)
         except ImportError as e:
+            if other := _for_other_version(module_path, e):
+                raise other from e
             raise ModuleLoadError(_why_not_imported(module_path, e)) from e
 
     @staticmethod

@@ -677,7 +677,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-For a sub-agent that wraps an entire custom agent (e.g. a different framework, or a Python-first implementation), subclass `SubAgent` and implement `async run(input_text) -> SubAgentResult`. See [concepts/modules/sub-agent](../concepts/modules/sub-agent.md).
+To hand work to a different framework or to an agent of your own, write a tool that runs it, or add it as an [external creature](external-creatures.md). See [concepts/modules/sub-agent](../concepts/modules/sub-agent.md).
 
 ## Packaging custom modules
 

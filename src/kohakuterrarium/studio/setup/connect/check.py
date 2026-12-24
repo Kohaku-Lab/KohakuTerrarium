@@ -10,7 +10,8 @@ from kohakuterrarium.llm.discovery import (
     ModelDiscoveryError,
     discover_models,
 )
-from kohakuterrarium.llm.endpoint import is_local_endpoint
+from kohakuterrarium.llm.endpoint import is_local_endpoint, is_near
+from kohakuterrarium.llm.openai.manners import CALLS_IN_TEXT, manners_of
 from kohakuterrarium.llm.profiles.resolve import (
     find_preset,
     first_model,
@@ -19,6 +20,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.llm.profiles.types import LLMPreset
 from kohakuterrarium.llm.recovery.errors import is_loading
 from kohakuterrarium.llm.recovery.loading import Loading
+from kohakuterrarium.llm.served import ask_server
 from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.studio.setup.connect.address import NO_KEY
 from kohakuterrarium.studio.setup.connect.request import Target
@@ -129,7 +131,7 @@ async def answer(target: Target, choice: Choice) -> bool:
     """Send one short request and return once the model says something.
 
     At an address of the user's own the request brings a tool; the answer is
-    whether the model may have tools there.
+    whether the model takes tools there; else it writes its calls as text.
 
     Raises:
         SetupProblem: No text came back.
@@ -147,7 +149,8 @@ async def answer(target: Target, choice: Choice) -> bool:
                 continue
             model = choice.preset.model
             raise SetupProblem(_explained(target, error, model, seconds)) from error
-        return tool or target.backend is None
+        traits = manners_of(target.base_url, choice.preset.model).traits
+        return (tool and CALLS_IN_TEXT not in traits) or target.backend is None
 
 
 def _explained(
@@ -203,47 +206,21 @@ def wait_seconds(target: Target) -> int:
 
 async def fitted(target: Target, choice: Choice) -> tuple[Choice, int]:
     """``choice`` with the room its local server really gives it, and that room."""
-    if not is_local_endpoint(target.base_url):
+    if not is_near(target.base_url):
         return choice, 0
-    room = await _loaded_context(target.base_url, choice.preset.model)
-    if not room or not choice.new:
-        return choice, room
+    model = choice.preset.model
+    served = await ask_server(target.base_url, model, target.key, load=True)
+    if served is None or not choice.new:
+        return choice, served.room if served else 0
+    # What it has now is asked again with each turn, so the preset keeps what it can have.
+    most = served.most or served.room
     preset = replace(
         choice.preset,
-        max_context=room,
-        context_window=room,
-        max_output=min(choice.preset.max_output, max(1024, room // 4)),
+        max_context=most,
+        context_window=most,
+        max_output=min(choice.preset.max_output, max(1024, most // 4)),
     )
-    return replace(choice, preset=preset), room
-
-
-async def _loaded_context(base_url: str, model: str) -> int:
-    """The context a loaded model has, from the own API of its local server."""
-    root = base_url.removesuffix("/v1")
-    asked = (
-        (f"{root}/api/ps", "models", "name", "context_length"),
-        (f"{root}/api/v0/models", "data", "id", "loaded_context_length"),
-    )
-    async with httpx.AsyncClient(timeout=2) as client:
-        for url, rows, name, size in asked:
-            try:
-                response = await client.get(url)
-                found = [
-                    row.get(size)
-                    for row in response.json()[rows]
-                    if row.get(name) in (model, f"{model}:latest")
-                ]
-            except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
-                continue
-            if found and isinstance(found[0], int):
-                return found[0]
-        # llama.cpp runs one model and tells its room among the settings.
-        try:
-            props = (await client.get(f"{root}/props")).json()
-            room = props["default_generation_settings"]["n_ctx"]
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
-            return 0
-    return room if isinstance(room, int) else 0
+    return replace(choice, preset=preset), served.room
 
 
 def _no_models(target: Target) -> SetupProblem:

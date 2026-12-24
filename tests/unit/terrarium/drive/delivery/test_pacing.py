@@ -76,7 +76,7 @@ async def test_the_pause_doubles_up_to_an_hour_and_ends_with_work():
     assert await _turns(h, IDLE) == 2
     waits = []
     for _ in range(8):
-        waits.append(await h.manager.goes_on_at(record) - h.clock())
+        waits.append((await h.manager.standing(record)).goes_on_at - h.clock())
         h.clock.advance(waits[-1].total_seconds())
         assert await _turns(h, IDLE) == 1
     minutes = [round(wait / timedelta(minutes=1)) for wait in waits]
@@ -84,14 +84,14 @@ async def test_the_pause_doubles_up_to_an_hour_and_ends_with_work():
 
     h.clock.advance(3600)
     assert await _turns(h, BUSY) == 3
-    assert await h.manager.goes_on_at(record) is None
+    assert (await h.manager.standing(record)).goes_on_at is None
 
 
 @pytest.mark.parametrize("by", ["another turn", "the user"])
 async def test_something_new_ends_the_pause(by):
     h, record = await _goal()
     await _turns(h, IDLE)
-    assert await h.manager.goes_on_at(record)
+    assert (await h.manager.standing(record)).goes_on_at
     if by == "another turn":
         h.manager.rouse("worker")
     else:

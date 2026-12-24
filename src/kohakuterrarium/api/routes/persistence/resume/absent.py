@@ -373,8 +373,14 @@ async def expect_members(
     session_id: str,
     absent: Collection[ClusterMember],
     session_dir: Path,
+    *,
+    resumed: Collection[str] = (),
 ) -> list[dict[str, Any]]:
-    """Keep ``absent`` in the team of a running session; the creatures it misses."""
+    """Keep ``absent`` in the team of a running session; the creatures it misses.
+
+    ``resumed`` are the graphs that came back with it. Some may be joined to it only by
+    an absent one.
+    """
     beside = (graph_homes(service).get(session_id, HOST_NODE), session_id)
     graphs = {session_id}
     for member in absent:
@@ -388,7 +394,8 @@ async def expect_members(
         if expect_back(service, graph_id, creatures, member.on_node, beside):
             graphs.add(graph_id)
     if len(graphs) > 1:
-        await join_channels(service, record_of(service).team_of(service, session_id))
+        team = record_of(service).team_of(service, session_id)
+        await join_channels(service, {*team, *resumed})
         # Its creatures learn whom they work with from the next list.
         await service.list_creatures()
     return absent_members(service, session_id)

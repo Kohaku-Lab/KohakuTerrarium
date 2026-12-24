@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.inbound import is_inbound
-from kohakuterrarium.core.agent.turn.waiting import COMPLETION_TYPES
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.locator import (
     is_answerable_message,
@@ -172,7 +171,7 @@ class AgentRequestsMixin:
         self._cut_off = CutOff(self._slip_pair(), requests)
 
     def _quote_event(self, event: TriggerEvent) -> str:
-        if event.type in COMPLETION_TYPES or event.type == EventType.STARTUP:
+        if event.type in (EventType.TOOL_COMPLETE, EventType.STARTUP):
             return ""
         if is_inbound(event):
             return quote_request(format_events_for_context([event]))

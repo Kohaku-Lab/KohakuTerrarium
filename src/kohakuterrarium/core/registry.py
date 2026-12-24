@@ -1,5 +1,6 @@
 """Per-agent registration of tools, commands, and sub-agents."""
 
+from collections.abc import Iterable
 from typing import Any, TypeVar
 
 from kohakuterrarium.modules.tool.base import Tool, ToolInfo
@@ -34,6 +35,9 @@ class Registry:
         self._tool_origins: dict[str, ToolOrigin] = {}
         self._disabled_tools: set[str] = set()
         self._subagents: dict[str, Any] = {}  # SubAgent type defined later
+        # Tools and sub-agents that a small context has no room to describe.
+        self.tools_aside: frozenset[str] = frozenset()
+        self._asked_for: set[str] = set()
 
     def register_tool(self, tool: Tool, origin: ToolOrigin | None = None) -> None:
         """Register a tool instance; ``origin`` defaults to ``builtin``."""
@@ -106,6 +110,23 @@ class Registry:
         """Every turned-off tool name, registered or not."""
         return frozenset(map(self.current_name, self._disabled_tools))
 
+    def put_aside(self, names: Iterable[str]) -> None:
+        """Only name these tools and sub-agents to the model; they still can be called."""
+        self.tools_aside = frozenset(names)
+
+    def ask_for(self, name: str) -> bool:
+        """Describe a tool that was put aside from now on; whether it was."""
+        name = self.current_name(name)
+        if name not in self.tools_aside:
+            return False
+        self._asked_for.add(name)
+        self.tools_aside -= {name}
+        return True
+
+    def was_asked_for(self, name: str) -> bool:
+        """Whether the model wanted this one back."""
+        return name in self._asked_for
+
     def get_tool(self, tool_name: str) -> Tool | None:
         """Get a registered tool by name."""
         return self._tools.get(self.current_name(tool_name))
@@ -151,4 +172,6 @@ class Registry:
         self._tool_infos.clear()
         self._tool_origins.clear()
         self._disabled_tools.clear()
+        self.tools_aside = frozenset()
+        self._asked_for.clear()
         self._subagents.clear()

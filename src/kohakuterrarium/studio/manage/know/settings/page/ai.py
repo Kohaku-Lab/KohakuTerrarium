@@ -256,6 +256,7 @@ ENTRIES = (
         more=_mcp_servers,
         words=("tools", "connect"),
         write=brought.MCP,
+        cards=("mcp-servers",),
     ),
 )
 

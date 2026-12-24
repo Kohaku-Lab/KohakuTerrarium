@@ -165,7 +165,7 @@ def apply_context_repair(conversation: Conversation, repair: ContextRepair) -> i
 
 def _kept_by_deserializer(part: Any) -> bool:
     """Whether ``Conversation.from_json`` keeps this serialized content part."""
-    return isinstance(part, dict) and part.get("type") in ("text", "image_url")
+    return isinstance(part, dict) and part.get("type") in ("text", "image_url", "file")
 
 
 def _slips_after_deserializer(

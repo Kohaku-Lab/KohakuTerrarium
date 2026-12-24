@@ -39,6 +39,7 @@ def test_write_run_records_each_state_and_keeps_the_turn(store):
         "last_beat": 100.0,
         "ended_at": None,
         "boot_id": rs.BOOT_ID,
+        "boot_at": rs.BOOT_AT,
     }
     rs.write_run(store, "alice", rs.ACTIVE, now=105.0)
     idle = rs.write_run(store, "alice", rs.IDLE, now=110.0)
@@ -131,9 +132,12 @@ def test_tracker_beats_at_most_every_interval_and_only_inside_a_turn(
     clock = [1000.0]
     monkeypatch.setattr(rs.time, "monotonic", lambda: clock[0])
     writes = []
-    tracker = rs.RunTracker(
-        store, "alice", lambda fn, *a, **k: writes.append(a[2]) or fn(*a, **k)
-    )
+
+    def submit(write, *args, **kwargs):
+        write(*args, **kwargs)
+        writes.append(rs.read_run(store, "alice")["state"])
+
+    tracker = rs.RunTracker(store, "alice", submit)
     tracker.touch()
     assert writes == []
     tracker.turn_started(turn_id=1)

@@ -26,6 +26,9 @@ class DeferredLLMProvider:
     provider_name: str = ""
     provider_native_tools: frozenset[str] = frozenset()
 
+    # It has no context of its own.
+    stands_in = True
+
     def __init__(self, reason: str = "no LLM model configured") -> None:
         self.reason = reason
         self._profile_max_context = 8192
