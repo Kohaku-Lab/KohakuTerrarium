@@ -97,10 +97,11 @@ async def dispatch_tool_hooks(plugins, parse_event, context, known_tools):
     return current
 
 
-async def start_tool_task(executor, tool_call, foreground=False):
+async def start_tool_task(executor, tool_call, foreground=False, asker=""):
     """Start exactly one Executor job using the tool's declared mode.
 
-    ``foreground`` runs it directly whatever the tool declares.
+    ``foreground`` runs it directly whatever the tool declares; ``asker`` is the
+    client whose call it is, where there are several.
     """
     try:
         logger.info("Running tool: %s", tool_call.name)
@@ -109,7 +110,9 @@ async def start_tool_task(executor, tool_call, foreground=False):
         if not foreground and isinstance(tool, BaseTool):
             is_direct = tool.execution_mode == ExecutionMode.DIRECT
 
-        job_id = await executor.submit_from_event(tool_call, is_direct=is_direct)
+        job_id = await executor.submit_from_event(
+            tool_call, is_direct=is_direct, asker=asker
+        )
         task = executor.get_task(job_id)
         if task is None:
 

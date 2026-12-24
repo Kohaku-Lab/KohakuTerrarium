@@ -243,7 +243,8 @@ class BaseTool(UIOwnerMixin):
         """Declare runtime-mutable options for an ordinary local tool."""
         return {}
 
-    # Unsafe tools share a serial lock while safe tools may remain parallel.
+    # False: a call waits for the direct ones written before it in the same answer that
+    # are not safe either. Calls in the background hold back nobody.
     is_concurrency_safe: bool = True
 
     # A call only reads, talks to the user or the group, or keeps the agent's own

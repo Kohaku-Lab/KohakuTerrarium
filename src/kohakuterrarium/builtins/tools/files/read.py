@@ -117,6 +117,8 @@ class ReadTool(BaseTool):
         try:
             offset = max(offset, 0)
             wanted = limit if limit > 0 else MAX_DEFAULT_LINES
+            # Taken before reading: a change meanwhile then counts as not read.
+            mtime_ns = os.stat(file_path).st_mtime_ns
             lines, total_lines = await asyncio.to_thread(
                 _lines_of, file_path, offset, offset + wanted
             )
@@ -163,7 +165,6 @@ class ReadTool(BaseTool):
 
             # Write/edit guards require the timestamp and whether the read was partial.
             if context and context.file_read_state:
-                mtime_ns = os.stat(file_path).st_mtime_ns
                 partial = bool(args.get("offset") or args.get("limit"))
                 context.file_read_state.record_read(
                     str(file_path), mtime_ns, partial, time.time()

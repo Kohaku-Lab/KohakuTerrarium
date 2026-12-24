@@ -68,8 +68,8 @@ Execution modes:
 
 Parallelism is split from execution mode. Multiple direct tools can still
 start in the same turn. Tools marked concurrency-safe run fully in parallel;
-tools marked unsafe are serialized behind one shared lock so destructive file
-or shell operations do not race each other.
+direct calls of tools marked unsafe run in the order of the answer, so an edit is
+done before the test run written after it. A call in the background holds back none.
 
 ### Cancellation and settlement
 

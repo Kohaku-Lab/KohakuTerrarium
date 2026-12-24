@@ -389,6 +389,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         native_tool_call_ids: dict[str, str] = {}
 
         fault: Exception | None = None
+        self.executor.begin_answer()
         try:
             async for parse_event in controller.run_once():
                 if self._interrupt_requested:
@@ -522,6 +523,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             native_tool_call_ids[job_id] = tool_call_id
 
         if handle.promoted:
+            self.executor.let_go(job_id)
             if not executor_delivers_completion:
                 self._active_handles[job_id] = handle
             # A deliverable background tool defers this turn's output wire

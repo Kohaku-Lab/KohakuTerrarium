@@ -25,7 +25,7 @@ from kohakuterrarium.modules.subagent.live import LiveChildrenMixin
 from kohakuterrarium.modules.subagent.runtime_builders import (
     build_compact_manager,
     build_plugin_manager,
-    fork_tool_context,
+    child_tool_context,
     load_and_wrap_plugins,
     resolve_llm,
 )
@@ -312,10 +312,8 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 subagent.working_folder,
                 known,
             )
-            subagent._build_tool_context = (
-                fork_tool_context(builder, subagent)
-                if snapshot is not None
-                else builder
+            subagent._build_tool_context = child_tool_context(
+                builder, subagent, forked=snapshot is not None
             )
 
         if self._session_store:

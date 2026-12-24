@@ -26,14 +26,12 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 
 **`bash`**：執行 shell 命令。所有平台預設使用 `bash`（Windows 上使用 Git Bash）。可透過 `type="..."` 選擇其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。會擷取 stdout 與 stderr，並在達到上限時截斷。直接執行。
 
-- 參數：`command`（必填）、`type`（shell，預設 `bash`）、`timeout`（秒）、
-  `allow_concurrent`（不等一次一個的鎖）。
+- 參數：`command`（必填）、`type`（shell，預設 `bash`）、`timeout`（秒）。
 - 沒給 `timeout` 時，執行超過 60 秒的指令會轉到背景繼續跑，結果在之後的回合送達；給了
   `timeout` 則到時結束。子代理、`background_jobs: false`、外部 agent 與 `kt mcp-serve`
   沒有背景可轉，這種指令在 60 秒後結束。
-- `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只執行一個，在背景的指令也算。
-  等了 60 秒還輪不到的呼叫不會開始（等待不算進它的 `timeout`），並回答它在等哪個工作；生物可以繼續等、用
-  `stop_task` 停掉它，或加上 `allow_concurrent=true` 重來。等待期間，網頁與終端介面會顯示在等哪個工作。
+- 同一次回答裡的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 按寫下的順序執行；等待不算進
+  `timeout`，期間網頁與終端介面會顯示在等哪個工作。在背景執行的不會擋住其他呼叫。
 
 **`python`**：執行 Python 子程序。在生物的工作目錄執行。直接執行。
 
