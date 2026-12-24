@@ -305,6 +305,8 @@ function _mapSession(data) {
     // Its last turn ended with its process and waits to be continued.
     turn_cut_off: !!c.turn?.cut_off,
     is_privileged: !!c.is_privileged,
+    // the places of the screens it works at
+    screens: Array.isArray(c.screens) ? c.screens : [],
     // An agent outside KT that visits the session: `{last_seen, waiting}`.
     guest: c.guest || null,
     look: c.look || "",

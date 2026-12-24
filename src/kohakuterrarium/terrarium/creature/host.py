@@ -49,6 +49,7 @@ from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
 from kohakuterrarium.terrarium.creature.naming import set_record_key
+from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     TERMINAL_INPUT_TYPES,
     reads_terminal,
@@ -803,6 +804,7 @@ class Creature:
             "killed": self._killed,
             "is_processing": bool(getattr(agent, "_processing_task", None)),
             "helpers": _helpers_of(agent),
+            "screens": screens_of(agent),
             "tools": agent.tools,
             "disabled_tools": sorted(getattr(agent, "disabled_tools", ())),
             "subagents": agent.subagents,
