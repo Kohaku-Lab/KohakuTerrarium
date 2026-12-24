@@ -18,14 +18,22 @@ SETTING_UP = "setting_up"
 NOT_HERE = "not_here"
 
 
+UNREAD = "[text that cannot be read]"
+
+
 @dataclass(frozen=True)
 class PlaceState:
-    """Whether a place can be used here; ``reason`` is a stable code, ``detail`` the words."""
+    """Whether a place can be used here; ``reason`` is a stable code, ``detail`` the words.
+
+    A place that is ready with a reason works, and ``set_up`` brings it what is newer.
+    ``usable`` is true while that happens beside the desks, which go on.
+    """
 
     status: str
     reason: str = ""
     detail: str = ""
     size_mb: int | None = None
+    usable: bool = False
 
 
 @dataclass(frozen=True)
@@ -106,6 +114,7 @@ class Words:
     """Text read from the screen and the box it stands in.
 
     ``parts`` are its single words with their own boxes, when the place knows them.
+    ``unread`` is a line that is there but cannot be read; its ``text`` is empty.
     """
 
     text: str
@@ -114,6 +123,12 @@ class Words:
     width: int
     height: int
     parts: tuple["Words", ...] = ()
+    unread: bool = False
+
+    @property
+    def shown(self) -> str:
+        """The text as the creature is told it."""
+        return UNREAD if self.unread else self.text
 
     @property
     def center(self) -> tuple[int, int]:
@@ -229,7 +244,10 @@ class Place(Protocol):
     async def state(self) -> PlaceState: ...
 
     async def set_up(self, report: Report) -> None:
-        """Make the place ready, telling ``report`` about each stage."""
+        """Make the place ready, or bring it up to date, and tell ``report`` each stage.
+
+        Where that fails, a place that worked before still works.
+        """
         ...
 
     async def open(self, desk: Desk) -> Screen:

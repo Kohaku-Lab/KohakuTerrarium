@@ -6,6 +6,7 @@ apt-get update
 apt-get install -y --no-install-recommends \
     xvfb x11-utils x11-xserver-utils openbox tint2 xterm pcmanfm chromium \
     dbus-x11 iproute2 python3 python3-xlib python3-pil tesseract-ocr \
+    python3-numpy python3-onnxruntime \
     libgl1-mesa-dri libglx-mesa0 libegl-mesa0 ffmpeg \
     fonts-dejavu fonts-noto-cjk \
     ca-certificates curl sudo unzip zip xclip procps

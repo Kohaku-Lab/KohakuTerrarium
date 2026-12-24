@@ -37,6 +37,10 @@ settings show the text and set the place up only after the user has accepted it.
 `Features.steps` names the kinds of steps the screen can do; `Features.shared`
 marks a place that only one creature can use at a time.
 
+A place that was set up before keeps working after an update of KohakuTerrarium. Its
+state is then `READY` with a reason, and `set_up` brings it what is newer; the settings
+show a button for that. A download that failed is tried again the same way.
+
 ## The Linux places
 
 | Place | A desk is | Apart from the user's files | New programs |
@@ -53,8 +57,16 @@ run with an empty environment, because the one WSL gives names the user's own
 desktop, where a program would then open its window. WSL is no wall against a
 program that attacks the Linux kernel.
 
+`linux.docker` makes new desks of the image of this version, or else of the newest one
+there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
+the last step in WSL, so the desktop is there when only the reader of words cannot be
+fetched. Bringing the WSL distribution up to date ends its desks first, as they are layers
+over what changes; their files stay.
+
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
+Words are read there by tesseract, or by `shared/reader.py` when its two networks lie in
+`/opt/kt-reader` and Python has numpy and onnxruntime.
 
 ## The Android phones
 
@@ -110,6 +122,14 @@ picture is put together from the windows of the desk alone.
 - **The driver** is cua-driver (MIT) in one fixed version, fetched with its checksum. It
   is only told to work in the background, its telemetry and update check are off, and its
   settings are never saved, as they lie in the home folder.
+- **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
+  Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
+  (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
+  be fetched, or there is no onnxruntime for this Python, the place works without words.
+  A hand that already runs has them from its next start.
+  `hand/words.py` loads the libraries before the hand listens: on Windows, loading them
+  while a thread waits for the input never ends. What the hand has on `PYTHONPATH` is not
+  passed on to the programs of the creature.
 - **Honest results.** An action the driver refused is told with what to use instead. One
   it lost, such as a click that opens a dialog, counts as done when the windows or the
   picture changed; otherwise the creature is told that nobody knows.

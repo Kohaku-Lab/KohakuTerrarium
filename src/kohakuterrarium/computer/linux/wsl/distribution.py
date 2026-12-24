@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.linux.bundle import (
     packages_version,
     packed,
@@ -26,6 +27,7 @@ enabled=false
 appendWindowsPath=false
 """
 SCRIPTS_VERSION = "/opt/kt-system/version"
+WITHOUT_READER = "without the reader"
 
 
 class Distribution:
@@ -39,7 +41,7 @@ class Distribution:
 
     @property
     def _done(self) -> Path:
-        """Holds the version of the programs once they are all installed."""
+        """Holds the version of the programs once the desktop can run."""
         return self.folder / "programs"
 
     async def exists(self) -> bool:
@@ -52,14 +54,20 @@ class Distribution:
 
     async def ready(self) -> bool:
         """Whether it is there with the programs this version needs."""
+        return self._programs() == packages_version() and await self.exists()
+
+    async def usable(self) -> bool:
+        """Whether desks can run in it, perhaps with the programs of an older version."""
+        return bool(self._programs()) and await self.exists()
+
+    def _programs(self) -> str:
         try:
-            done = self._done.read_text("utf-8")
+            return self._done.read_text("utf-8")
         except OSError:
-            return False
-        return done == packages_version() and await self.exists()
+            return ""
 
     async def make(self, report: Report) -> None:
-        """Install the system and its programs."""
+        """Install the system and its programs, or bring them up to date; ends its desks."""
         if not await self.exists():
             report("getting Debian")
             self.folder.mkdir(parents=True, exist_ok=True)
@@ -75,6 +83,13 @@ class Distribution:
         await self.update()
         report("installing programs")
         await run_inside(self.name, "sh", "/opt/kt-system/packages.sh", timeout=None)
+        try:
+            await run_inside(self.name, "sh", "/opt/kt-system/reader.sh", timeout=None)
+        except WslError as exc:
+            self._done.write_text(WITHOUT_READER, encoding="utf-8")
+            raise PlaceUnavailableError(
+                f"the desktop works, but its good reader of words is missing: {exc}"
+            ) from exc
         self._done.write_text(packages_version(), encoding="utf-8")
 
     async def update(self) -> None:

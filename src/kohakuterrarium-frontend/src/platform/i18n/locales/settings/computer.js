@@ -17,6 +17,7 @@ export default {
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
     "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
+    "computer.setUpAgain": "Set up again",
     "computer.settingUp": "Being set up; this takes some minutes.",
     "computer.stage.step": "Step {now} of {of}.",
     "computer.stage.download": "Downloading {name}: {now} of {of} MB.",
@@ -33,6 +34,12 @@ export default {
       "Close the programs creatures opened here and delete what was set up? Your files stay.",
     "computer.reason.image_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.driver_missing": "Not set up yet; takes about {size} GB.",
+    "computer.reason.image_older":
+      "It works, but newer parts are missing, such as better reading of words. Set up again takes about {size} GB; new desktops then have them.",
+    "computer.reason.system_older":
+      "It works, but newer parts are missing, such as better reading of words. Set up again gets them; desktops that run in WSL end first, and their files stay.",
+    "computer.reason.words_missing":
+      "It works, but creatures cannot read words there yet. Set up again gets that, about {size} GB.",
     "computer.reason.no_driver": "There is no driver for the processor of this computer.",
     "computer.reason.system_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.wsl_not_installed":
@@ -84,6 +91,7 @@ export default {
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
     "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
+    "computer.setUpAgain": "重新安裝",
     "computer.settingUp": "安裝中，需要幾分鐘。",
     "computer.stage.step": "第 {now} 步，共 {of} 步。",
     "computer.stage.download": "正在下載 {name}：{now} / {of} MB。",
@@ -99,6 +107,12 @@ export default {
       "要關閉生物在這裡打開的程式，並刪除安裝的東西嗎？你的檔案會留著。",
     "computer.reason.image_missing": "還沒安裝，約需 {size} GB。",
     "computer.reason.driver_missing": "還沒安裝，約需 {size} GB。",
+    "computer.reason.image_older":
+      "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝約需 {size} GB，之後的新桌面就會有。",
+    "computer.reason.system_older":
+      "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
+    "computer.reason.words_missing":
+      "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
     "computer.reason.no_driver": "這台電腦的處理器沒有可用的驅動程式。",
     "computer.reason.system_missing": "還沒安裝，約需 {size} GB。",
     "computer.reason.wsl_not_installed":
@@ -149,6 +163,7 @@ export default {
     "computer.unwalled": "那里的程序碰得到你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
+    "computer.setUpAgain": "重新安装",
     "computer.settingUp": "安装中，需要几分钟。",
     "computer.stage.step": "第 {now} 步，共 {of} 步。",
     "computer.stage.download": "正在下载 {name}：{now} / {of} MB。",
@@ -164,6 +179,12 @@ export default {
       "要关闭生物在这里打开的程序，并删除安装的东西吗？你的文件会留着。",
     "computer.reason.image_missing": "还没安装，约需 {size} GB。",
     "computer.reason.driver_missing": "还没安装，约需 {size} GB。",
+    "computer.reason.image_older":
+      "可以用，但少了较新的部分，例如更准的文字读取。重新安装约需 {size} GB，之后的新桌面就会有。",
+    "computer.reason.system_older":
+      "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
+    "computer.reason.words_missing":
+      "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
     "computer.reason.no_driver": "这台电脑的处理器没有可用的驱动程序。",
     "computer.reason.system_missing": "还没安装，约需 {size} GB。",
     "computer.reason.wsl_not_installed":
@@ -217,6 +238,7 @@ export default {
     "computer.shared":
       "同時に使えるのは一匹だけです。ほかのクリーチャーには、誰が使用中かが伝わります。",
     "computer.setUp": "準備する",
+    "computer.setUpAgain": "もう一度準備する",
     "computer.settingUp": "準備中です。数分かかります。",
     "computer.stage.step": "{of} 段階中の {now} 段階目です。",
     "computer.stage.download": "{name} をダウンロード中: {now} / {of} MB。",
@@ -233,6 +255,12 @@ export default {
       "クリーチャーがここで開いたプログラムを閉じ、インストールしたものを削除しますか？あなたのファイルは残ります。",
     "computer.reason.image_missing": "まだ準備されていません。約 {size} GB 必要です。",
     "computer.reason.driver_missing": "まだ準備されていません。約 {size} GB 必要です。",
+    "computer.reason.image_older":
+      "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると約 {size} GB 使い、新しいデスクトップで使えるようになります。",
+    "computer.reason.system_older":
+      "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると追加されます。WSL で動いているデスクトップは先に終了しますが、ファイルは残ります。",
+    "computer.reason.words_missing":
+      "使えますが、クリーチャーはそこの文字をまだ読めません。もう一度準備すると読めるようになります。約 {size} GB 必要です。",
     "computer.reason.no_driver":
       "このコンピューターのプロセッサーに対応するドライバーがありません。",
     "computer.reason.system_missing": "まだ準備されていません。約 {size} GB 必要です。",
@@ -288,6 +316,7 @@ export default {
     "computer.shared":
       "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
     "computer.setUp": "설치",
+    "computer.setUpAgain": "다시 설치",
     "computer.settingUp": "설치하는 중입니다. 몇 분 걸립니다.",
     "computer.stage.step": "{of}단계 중 {now}단계입니다.",
     "computer.stage.download": "{name} 내려받는 중: {now} / {of} MB.",
@@ -303,6 +332,12 @@ export default {
       "크리처가 여기서 연 프로그램을 닫고 설치한 것을 삭제할까요? 내 파일은 그대로 남습니다.",
     "computer.reason.image_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
     "computer.reason.driver_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
+    "computer.reason.image_older":
+      "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 약 {size} GB가 필요하며, 새 데스크톱부터 적용됩니다.",
+    "computer.reason.system_older":
+      "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 추가됩니다. WSL에서 실행 중인 데스크톱은 먼저 종료되고 파일은 남습니다.",
+    "computer.reason.words_missing":
+      "사용할 수 있지만 크리처가 그곳의 글자를 아직 읽지 못합니다. 다시 설치하면 읽을 수 있으며 약 {size} GB가 필요합니다.",
     "computer.reason.no_driver": "이 컴퓨터의 프로세서에 맞는 드라이버가 없습니다.",
     "computer.reason.system_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
     "computer.reason.wsl_not_installed":
@@ -358,6 +393,7 @@ export default {
     "computer.shared":
       "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",
     "computer.setUp": "Einrichten",
+    "computer.setUpAgain": "Erneut einrichten",
     "computer.settingUp": "Wird eingerichtet; das dauert einige Minuten.",
     "computer.stage.step": "Schritt {now} von {of}.",
     "computer.stage.download": "{name} wird heruntergeladen: {now} von {of} MB.",
@@ -374,6 +410,12 @@ export default {
       "Die hier geöffneten Programme der Kreaturen schließen und das Eingerichtete löschen? Deine Dateien bleiben.",
     "computer.reason.image_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.driver_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
+    "computer.reason.image_older":
+      "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten braucht etwa {size} GB; neue Desktops haben sie dann.",
+    "computer.reason.system_older":
+      "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
+    "computer.reason.words_missing":
+      "Funktioniert, aber Kreaturen können dort noch keine Wörter lesen. Erneutes Einrichten holt das, etwa {size} GB.",
     "computer.reason.no_driver": "Für den Prozessor dieses Computers gibt es keinen Treiber.",
     "computer.reason.system_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.wsl_not_installed":
