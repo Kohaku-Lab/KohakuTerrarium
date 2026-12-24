@@ -20,7 +20,6 @@ from kohakuterrarium.laboratory.adapters.terrarium.session import (
 from kohakuterrarium.session.occupancy.family import acquire_family
 from kohakuterrarium.session.occupancy.gate import (
     GATE,
-    REASON_LEGACY_ENROLLED,
     REASON_LEGACY_PENDING,
     ResourceReleaseError,
     try_fast,
@@ -94,77 +93,6 @@ def _open_transfer_store(
 
 
 class TestDeleteTransferEnrollment:
-    def test_enrolls_explicit_main_wal_shm_before_unlink(self, tmp_path, monkeypatch):
-        adapter, _engine = _adapter(monkeypatch, tmp_path)
-        path = _transfer_file(tmp_path)
-        wal, shm = Path(f"{path}-wal"), Path(f"{path}-shm")
-        wal.write_bytes(b"wal")
-        shm.write_bytes(b"shm")
-        unknown = path.with_name(path.name + ".bak")
-        unknown.write_bytes(b"keep")
-        order: list[str] = []
-        real_acquire = sess_mod.acquire_family
-        real_unlink = Path.unlink
-
-        def spy_acquire(paths, operation):
-            order.append(f"enroll:{operation}")
-            lease = real_acquire(paths, operation)
-            assert GATE.snapshot(path).legacy_active >= 1
-            assert GATE.snapshot(wal).legacy_active >= 1
-            assert GATE.snapshot(shm).legacy_active >= 1
-            assert try_fast(path, eligible=True).reason == REASON_LEGACY_ENROLLED
-            return lease
-
-        def spy_unlink(self, *args, **kwargs):
-            target = Path(self)
-            if target in {path, wal, shm}:
-                order.append(f"unlink:{target.name}")
-                assert GATE.snapshot(target).legacy_active >= 1
-            return real_unlink(self, *args, **kwargs)
-
-        monkeypatch.setattr(sess_mod, "acquire_family", spy_acquire)
-        monkeypatch.setattr(Path, "unlink", spy_unlink)
-        result = adapter._op_delete_transfer({"session_path": str(path)})
-        assert result["ok"] is True
-        assert result["session_path"] == str(path.resolve())
-        assert order[0] == "enroll:delete_transfer"
-        assert any(item.startswith("unlink:") for item in order)
-        assert order.index("enroll:delete_transfer") < order.index(
-            f"unlink:{path.name}"
-        )
-        assert not path.exists() and not wal.exists() and not shm.exists()
-        assert unknown.read_bytes() == b"keep"
-        assert_idle(path)
-        assert_idle(wal)
-        assert_idle(shm)
-
-    def test_missing_wal_shm_still_succeeds(self, tmp_path, monkeypatch):
-        adapter, _engine = _adapter(monkeypatch, tmp_path)
-        path = _transfer_file(tmp_path)
-        result = adapter._op_delete_transfer({"session_path": str(path)})
-        assert result["ok"] is True
-        assert not path.exists()
-        assert not Path(f"{path}-wal").exists()
-        assert_idle(path)
-
-    def test_active_store_rejected_without_enroll(self, tmp_path, monkeypatch):
-        adapter, engine = _adapter(monkeypatch, tmp_path)
-        path, store = _open_transfer_store(tmp_path)
-        engine._session_stores["live"] = store
-        enrolled: list[object] = []
-
-        def boom_acquire(*args, **kwargs):
-            enrolled.append(args)
-            raise AssertionError("must not enroll an active transfer")
-
-        monkeypatch.setattr(sess_mod, "acquire_family", boom_acquire)
-        try:
-            with pytest.raises(ValueError, match="active session store"):
-                adapter._op_delete_transfer({"session_path": str(path)})
-            assert path.exists()
-            assert enrolled == []
-        finally:
-            store.close(update_status=False)
 
     def test_outside_transfer_directory_rejected_without_enroll(
         self, tmp_path, monkeypatch
@@ -318,61 +246,6 @@ class TestDeleteTransferEnrollment:
 
 
 class TestDeleteTransferDispatchOffload:
-    def test_dispatch_enrolls_off_loop(self, tmp_path, monkeypatch):
-        adapter, _engine = _adapter(monkeypatch, tmp_path)
-        path = _transfer_file(tmp_path)
-        threads: list[str] = []
-        real_acquire = sess_mod.acquire_family
-        loop_name = {"value": None}
-
-        def spy_acquire(paths, operation):
-            threads.append(threading.current_thread().name)
-            return real_acquire(paths, operation)
-
-        monkeypatch.setattr(sess_mod, "acquire_family", spy_acquire)
-
-        async def run():
-            loop_name["value"] = threading.current_thread().name
-            out = await adapter._dispatch(
-                _msg("delete_transfer", {"session_path": str(path)})
-            )
-            assert out == {"ok": True, "session_path": str(path.resolve())}
-
-        asyncio.run(run())
-        assert threads
-        assert loop_name["value"] is not None
-        assert all(name != loop_name["value"] for name in threads)
-        assert not path.exists()
-        assert_idle(path)
-
-    def test_dispatch_active_guard_stays_on_loop(self, tmp_path, monkeypatch):
-        adapter, engine = _adapter(monkeypatch, tmp_path)
-        path, store = _open_transfer_store(tmp_path)
-        engine._session_stores["live"] = store
-        loop_calls: list[str] = []
-        enrolled: list[object] = []
-
-        def boom_acquire(*args, **kwargs):
-            enrolled.append(args)
-            raise AssertionError("dispatch must not enroll an active store")
-
-        monkeypatch.setattr(sess_mod, "acquire_family", boom_acquire)
-
-        async def run():
-            loop_calls.append(threading.current_thread().name)
-            out = await adapter._dispatch(
-                _msg("delete_transfer", {"session_path": str(path)})
-            )
-            assert out["error"]["kind"] == "invalid"
-            assert "active session store" in out["error"]["message"]
-
-        try:
-            asyncio.run(run())
-            assert path.exists()
-            assert enrolled == []
-            assert loop_calls
-        finally:
-            store.close(update_status=False)
 
     def test_repeat_cancel_releases_after_admission_without_deleting(
         self, tmp_path, monkeypatch

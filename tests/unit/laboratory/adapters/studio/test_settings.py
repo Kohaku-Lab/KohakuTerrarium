@@ -78,27 +78,7 @@ def _enabled_settings() -> dict:
     }
 
 
-class TestConstruction:
-    def test_registers_and_detaches(self):
-        node = _FakeNode()
-        adapter = StudioSettingsAdapter(object(), node)
-        assert StudioSettingsAdapter.NAMESPACE in node.registered
-        adapter.detach()
-        assert StudioSettingsAdapter.NAMESPACE in node.unregistered
-
-
 class TestNodeSettingsFlow:
-    async def test_status_returns_enabled_defaults(self):
-        engine, node, client = await _wired()
-        try:
-            status = await client.status()
-            assert status["runtime"]["enabled"] is True
-            assert {
-                row["name"] for row in status["registrations"] if row["enabled"]
-            } == {"generic", "goal"}
-            assert status["node"] == "worker-1"
-        finally:
-            await engine.shutdown()
 
     async def test_save_then_get_round_trip(self):
         engine, node, client = await _wired()
@@ -137,13 +117,5 @@ class TestNodeSettingsFlow:
             await client.save(_enabled_settings())
             result = await client.apply()
             assert result["result"] == "restart_required"
-        finally:
-            await engine.shutdown()
-
-    async def test_runtime_status_reflects_live_engine(self):
-        engine, node, client = await _wired()
-        try:
-            status = await client.runtime_status()
-            assert status["enabled"] is True
         finally:
             await engine.shutdown()

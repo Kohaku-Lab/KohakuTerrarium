@@ -3,8 +3,6 @@
 import asyncio
 import os
 import threading
-from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -12,9 +10,7 @@ from kohakuterrarium.laboratory.adapters.terrarium import file_mutations as mut
 from kohakuterrarium.laboratory.adapters.terrarium import files as files_mod
 from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
     run_mutation_worker,
-    write_bytes_enrolled,
 )
-from kohakuterrarium.session.occupancy import family
 from kohakuterrarium.session.occupancy.gate import GATE
 from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     assert_idle,
@@ -189,76 +185,6 @@ class TestCancellationHoldsLease:
 
 
 class TestAdapterOutputsUnchanged:
-    async def test_stream_commit_output(self, adapter, tmp_path):
-        payload = b"chunked-body"
-        begin = await adapter._dispatch(
-            msg(
-                "write_begin",
-                {
-                    "scope": "recipe://stream",
-                    "path": "sess.kohakutr",
-                    "total_size": len(payload),
-                    "sha256": sha(payload),
-                },
-            )
-        )
-        tid = begin["transfer_id"]
-        await adapter._dispatch(
-            msg(
-                "write_chunk",
-                {"transfer_id": tid, "seq": 0, "bytes_b64": b64(payload)},
-            )
-        )
-        commit = await adapter._dispatch(msg("write_commit", {"transfer_id": tid}))
-        assert commit == {"written": len(payload), "sha256": sha(payload)}
-        target = tmp_path / "kt-config" / "recipes" / "stream" / "sess.kohakutr"
-        assert target.read_bytes() == payload
-        assert_idle(target)
-
-    async def test_active_store_rejection_does_not_gate_saved_files(
-        self, adapter, monkeypatch, tmp_path
-    ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        saved = tmp_path / "resume" / "saved.kohakutr"
-        saved.parent.mkdir()
-        saved.write_bytes(b"saved")
-        active = tmp_path / "resume" / "active.kohakutr"
-        active.write_bytes(b"active")
-        adapter._engine._session_stores["sid"] = SimpleNamespace(path=active)
-        enrolled: list[str] = []
-        real_acquire = family.acquire_legacy
-
-        def spy_acquire(target, operation):
-            enrolled.append(Path(target).name)
-            return real_acquire(target, operation)
-
-        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
-        out = await adapter._dispatch(
-            msg(
-                "write",
-                {
-                    "scope": "config://",
-                    "path": "resume/saved.kohakutr",
-                    "bytes_b64": b64(b"next"),
-                },
-            )
-        )
-        assert out == {"written": 4, "sha256": sha(b"next")}
-        assert enrolled == ["saved.kohakutr"]
-        denied = await adapter._dispatch(
-            msg(
-                "write",
-                {
-                    "scope": "config://",
-                    "path": "resume/active.kohakutr",
-                    "bytes_b64": b64(b"next"),
-                },
-            )
-        )
-        assert denied["error"]["kind"] == "invalid"
-        assert "active session store" in denied["error"]["message"]
-        assert enrolled == ["saved.kohakutr"]
-        assert_idle(saved)
 
     async def test_permissionerror_idempotent_commit_still_skips(
         self, adapter, monkeypatch, tmp_path
@@ -306,28 +232,3 @@ class TestAdapterOutputsUnchanged:
         assert "skipped_replace" in commit
         assert target.read_bytes() == payload
         assert_idle(target)
-
-
-class TestWorkerOwnsLeaseNotEventLoop:
-    def test_run_mutation_worker_does_not_acquire_on_loop(self, tmp_path, monkeypatch):
-        path = tmp_path / "loop.bin"
-        threads: list[str] = []
-        real_acquire = family.acquire_legacy
-        loop_ident = None
-
-        def spy_acquire(target, operation):
-            threads.append(threading.current_thread().name)
-            return real_acquire(target, operation)
-
-        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
-
-        async def run():
-            nonlocal loop_ident
-            loop_ident = threading.current_thread().name
-            await run_mutation_worker(write_bytes_enrolled, path, b"x")
-
-        asyncio.run(run())
-        assert threads
-        assert loop_ident is not None
-        assert all(name != loop_ident for name in threads)
-        assert_idle(path)

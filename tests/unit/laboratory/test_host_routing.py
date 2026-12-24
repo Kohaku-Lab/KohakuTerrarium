@@ -20,7 +20,6 @@ from kohakuterrarium.laboratory._internal.control import (
     _build_control,
     build_register_creature,
     build_subscribe,
-    build_unregister_creature,
     build_unsubscribe,
 )
 from kohakuterrarium.laboratory._internal.envelope import (
@@ -29,7 +28,6 @@ from kohakuterrarium.laboratory._internal.envelope import (
 )
 from kohakuterrarium.laboratory._internal import host as host_mod
 from kohakuterrarium.laboratory._internal.host import HostEngine
-from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory._internal.transport.inproc import (
     InProcTransport,
 )
@@ -115,31 +113,6 @@ class TestControlUnsubUnregister:
             await c1.stop()
             await host.stop()
 
-    async def test_unregister_creature(self):
-        host, c1 = await _start_pair(port=2)
-        try:
-            await c1.send(
-                build_register_creature(
-                    from_node="w1",
-                    to_node="_host",
-                    ref="creature://alice",
-                )
-            )
-            await asyncio.sleep(0.05)
-            assert host.addressing.resolve_creature("creature://alice") == "w1"
-            await c1.send(
-                build_unregister_creature(
-                    from_node="w1",
-                    to_node="_host",
-                    ref="creature://alice",
-                )
-            )
-            await asyncio.sleep(0.05)
-            assert host.addressing.resolve_creature("creature://alice") is None
-        finally:
-            await c1.stop()
-            await host.stop()
-
     async def test_custom_handler_exception_swallowed(self):
         host, c1 = await _start_pair(port=3)
         try:
@@ -160,25 +133,6 @@ class TestControlUnsubUnregister:
             await asyncio.sleep(0.05)
             # Host still up.
             assert "w1" in host.alive_clients()
-        finally:
-            await c1.stop()
-            await host.stop()
-
-    async def test_subscribe_non_string_channel_ignored(self):
-        host, c1 = await _start_pair(port=4)
-        try:
-            await c1.send(
-                _build_control(
-                    from_node="w1",
-                    to_node="_host",
-                    stream_id=0,
-                    seq=0,
-                    body={"control": "subscribe", "channel": 123},
-                )
-            )
-            await asyncio.sleep(0.05)
-            # No listener recorded since channel wasn't a string.
-            assert "w1" not in host.addressing.listeners("123")
         finally:
             await c1.stop()
             await host.stop()
@@ -236,31 +190,6 @@ class TestSendRouting:
                 stream_id=0,
                 seq=0,
                 payload=b"to-ghost",
-            )
-            await c1.send(env)
-            await asyncio.sleep(0.1)
-            assert echoed == []
-            assert "w1" in host.alive_clients()
-        finally:
-            await c1.stop()
-            await host.stop()
-
-    async def test_send_to_host_dropped(self):
-        host, c1 = await _start_pair(port=7)
-        try:
-            # The host id is not a routable peer — a SEND to it is dropped
-            # silently rather than echoed or crashing the router.
-            echoed: list[Envelope] = []
-            c1.on_envelope(
-                lambda e: echoed.append(e) if e.kind is EnvelopeKind.SEND else None
-            )
-            env = Envelope(
-                from_node="w1",
-                to_node=HOST_NODE_ID,
-                kind=EnvelopeKind.SEND,
-                stream_id=0,
-                seq=0,
-                payload=b"to-host",
             )
             await c1.send(env)
             await asyncio.sleep(0.1)

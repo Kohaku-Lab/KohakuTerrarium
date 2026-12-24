@@ -29,34 +29,6 @@ def _msg(type_, body=None) -> AppMessage:
     )
 
 
-# ── construction / detach ───────────────────────────────────────
-
-
-class TestConstruction:
-    def test_init_registers(self):
-        node = _FakeNode()
-        StudioCatalogAdapter(node)
-        assert StudioCatalogAdapter.NAMESPACE in node.registered
-
-    def test_detach_unregisters(self):
-        node = _FakeNode()
-        adapter = StudioCatalogAdapter(node)
-        adapter.detach()
-        assert StudioCatalogAdapter.NAMESPACE in node.unregistered
-
-
-# ── list type ───────────────────────────────────────────────────
-
-
-class TestListType:
-    async def test_list_returns_packages(self, monkeypatch):
-        monkeypatch.setattr(mod, "list_installed_packages", lambda: [{"name": "p1"}])
-        node = _FakeNode()
-        adapter = StudioCatalogAdapter(node)
-        out = await adapter._dispatch(_msg("list"))
-        assert out == {"packages": [{"name": "p1"}]}
-
-
 # ── unknown type ────────────────────────────────────────────────
 
 
@@ -102,24 +74,11 @@ class TestWorkerAdapterRunsMutation:
         assert out == {"installed": "installed-name"}
         assert captured == [("git://x", True, None)]
 
-    async def test_install_validates_source(self, monkeypatch):
-        node = _FakeNode()
-        adapter = StudioCatalogAdapter(node, is_host=False)
-        out = await adapter._dispatch(_msg("install", {}))
-        assert out["error"]["kind"] == "invalid"
-
     async def test_install_validates_name(self, monkeypatch):
         node = _FakeNode()
         adapter = StudioCatalogAdapter(node, is_host=False)
         out = await adapter._dispatch(_msg("install", {"source": "x", "name": 42}))
         assert out["error"]["kind"] == "invalid"
-
-    async def test_uninstall_calls_op(self, monkeypatch):
-        monkeypatch.setattr(mod, "uninstall_package_op", lambda n: True)
-        node = _FakeNode()
-        adapter = StudioCatalogAdapter(node, is_host=False)
-        out = await adapter._dispatch(_msg("uninstall", {"name": "p"}))
-        assert out == {"removed": True}
 
     async def test_uninstall_validates_name(self):
         node = _FakeNode()

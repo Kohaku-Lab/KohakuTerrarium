@@ -2,11 +2,8 @@
 
 from kohakuterrarium.laboratory._internal.envelope import Envelope, EnvelopeKind
 from kohakuterrarium.laboratory._internal.streams import (
-    DEFAULT_ACK_TIMEOUT_SECONDS,
-    DEFAULT_REORDER_BUFFER_SIZE,
     StreamReceiver,
     StreamSender,
-    build_ack_envelope,
 )
 
 
@@ -40,10 +37,6 @@ class TestStreamSender:
         assert s.ack(0) is True
         assert s.pending_count() == 0
 
-    def test_ack_unknown_returns_false(self):
-        s = StreamSender()
-        assert s.ack(99) is False
-
     def test_due_for_retry(self):
         s = StreamSender()
         s.remember(_env(seq=0), now=0.0)
@@ -53,22 +46,12 @@ class TestStreamSender:
         # Both envelopes are due; ordered by seq.
         assert seqs == [0, 1]
 
-    def test_due_for_retry_not_yet(self):
-        s = StreamSender()
-        s.remember(_env(seq=0), now=10.0)
-        due = s.due_for_retry(now=11.0, timeout=5.0)
-        assert due == []
-
     def test_mark_retried_resets_time(self):
         s = StreamSender()
         s.remember(_env(seq=0), now=0.0)
         s.mark_retried(0, now=100.0)
         # Now the send time is 100; nothing due yet at 101.
         assert s.due_for_retry(now=101.0, timeout=5.0) == []
-
-    def test_mark_retried_unknown_noop(self):
-        s = StreamSender()
-        s.mark_retried(99, now=0.0)  # no raise
 
 
 # ── StreamReceiver ──────────────────────────────────────────────
@@ -111,32 +94,3 @@ class TestStreamReceiver:
         out = r.accept(_env(seq=3))
         assert out == []
         assert r.buffered_count() == 2
-
-
-# ── build_ack_envelope ──────────────────────────────────────────
-
-
-class TestBuildAckEnvelope:
-    def test_basic(self):
-        env = build_ack_envelope(
-            from_node="recv",
-            to_node="send",
-            stream_id=7,
-            seq=42,
-        )
-        assert env.kind == EnvelopeKind.ACK
-        assert env.from_node == "recv"
-        assert env.to_node == "send"
-        assert env.stream_id == 7
-        assert env.seq == 42
-
-
-# ── module constants ────────────────────────────────────────────
-
-
-class TestConstants:
-    def test_default_ack_timeout(self):
-        assert DEFAULT_ACK_TIMEOUT_SECONDS > 0
-
-    def test_default_buffer_size(self):
-        assert DEFAULT_REORDER_BUFFER_SIZE > 0

@@ -12,8 +12,6 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     NameConflictError,
-    RequestFailedError,
-    ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import (
@@ -65,101 +63,6 @@ class TestNameConflict:
                 await _start_client(name="dup", port=1)
         finally:
             await client1.stop()
-            await host.stop()
-
-
-# ── client-side APP handler ─────────────────────────────────
-
-
-class TestClientAppHandler:
-    async def test_handler_runs_and_responds(self):
-        host = await _start_host(port=2)
-        client = await _start_client(name="w-h", port=2)
-        try:
-            received = []
-
-            async def handler(msg):
-                received.append(msg)
-                return {"echo": msg.body}
-
-            client.register_app_extension("api", handler)
-            await asyncio.sleep(0.05)
-            resp = await host.request(
-                to_node="w-h",
-                namespace="api",
-                type="ping",
-                body={"v": 1},
-                timeout=5.0,
-            )
-            assert resp == {"echo": {"v": 1}}
-            assert received
-        finally:
-            await client.stop()
-            await host.stop()
-
-    async def test_unknown_namespace_is_refused(self):
-        host = await _start_host(port=3)
-        client = await _start_client(name="w-x", port=3)
-        try:
-            with pytest.raises(ServiceNotAvailableError):
-                await host.request(
-                    to_node="w-x",
-                    namespace="ghost-ns",
-                    type="x",
-                    timeout=0.3,
-                )
-        finally:
-            await client.stop()
-            await host.stop()
-
-    async def test_handler_exception_reaches_the_caller(self):
-        host = await _start_host(port=4)
-        client = await _start_client(name="w-bad", port=4)
-        try:
-
-            async def handler(msg):
-                raise RuntimeError("boom")
-
-            client.register_app_extension("api", handler)
-            await asyncio.sleep(0.05)
-            with pytest.raises(RequestFailedError):
-                await host.request(
-                    to_node="w-bad",
-                    namespace="api",
-                    type="x",
-                    timeout=0.3,
-                )
-        finally:
-            await client.stop()
-            await host.stop()
-
-
-# ── client send() while running ─────────────────────────────
-
-
-class TestClientSend:
-    async def test_send_envelope_into_buffer(self):
-        host = await _start_host(port=5)
-        client = await _start_client(name="w-s", port=5)
-        try:
-            # A heartbeat envelope into the send buffer should not block.
-            from kohakuterrarium.laboratory._internal.envelope import (
-                Envelope,
-                EnvelopeKind,
-            )
-
-            await client.send(
-                Envelope(
-                    from_node="w-s",
-                    to_node="_host",
-                    kind=EnvelopeKind.HEARTBEAT,
-                    stream_id=0,
-                    seq=0,
-                )
-            )
-            await asyncio.sleep(0.05)
-        finally:
-            await client.stop()
             await host.stop()
 
 

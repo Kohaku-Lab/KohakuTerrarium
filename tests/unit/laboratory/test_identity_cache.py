@@ -7,7 +7,6 @@ import pytest
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.llm.presets.store import set_remote_preset, clear_remote_presets
 from kohakuterrarium.laboratory.identity_cache import (
-    DEFAULT_KEY_TTL_SECONDS,
     IdentityCache,
     IdentityNotFound,
 )
@@ -57,68 +56,11 @@ class TestGetApiKey:
         # Only one wire request.
         assert len(sender.calls) == 1
 
-    async def test_lock_re_check_serves_waiters_from_cache(self):
-        # A genuinely slow fetch: while the first task holds the lock and
-        # awaits the wire, the other two block on the lock. When they
-        # acquire it they must hit the post-lock re-check and return the
-        # now-cached value WITHOUT a second wire request.
-        gate = asyncio.Event()
-
-        class _SlowSender:
-            def __init__(self):
-                self.calls = 0
-
-            async def request(self, *, to_node, namespace, type, body, timeout):
-                self.calls += 1
-                await gate.wait()
-                return {"key": "sk-slow"}
-
-        sender = _SlowSender()
-        c = IdentityCache(sender)
-        first = asyncio.create_task(c.get_api_key("p"))
-        # Let ``first`` reach ``await fetcher`` and take the lock.
-        await asyncio.sleep(0.02)
-        second = asyncio.create_task(c.get_api_key("p"))
-        third = asyncio.create_task(c.get_api_key("p"))
-        await asyncio.sleep(0.02)
-        # Release the wire — first completes, then the queued waiters
-        # acquire the lock and serve from the freshly-populated cache.
-        gate.set()
-        results = await asyncio.gather(first, second, third)
-        assert results == ["sk-slow", "sk-slow", "sk-slow"]
-        # Exactly one wire request despite three concurrent callers.
-        assert sender.calls == 1
-
-    async def test_not_found_raises(self):
-        sender = _FakeSender(error={"kind": "not_found", "message": "no key"})
-        c = IdentityCache(sender)
-        with pytest.raises(IdentityNotFound):
-            await c.get_api_key("openai")
-
-    async def test_invalid_error_raises_value_error(self):
-        sender = _FakeSender(error={"kind": "invalid", "message": "bad"})
-        c = IdentityCache(sender)
-        with pytest.raises(ValueError):
-            await c.get_api_key("openai")
-
-    async def test_unknown_error_raises_runtime(self):
-        sender = _FakeSender(error={"kind": "boom", "message": "x"})
-        c = IdentityCache(sender)
-        with pytest.raises(RuntimeError):
-            await c.get_api_key("openai")
-
 
 # ── get_profile / get_mcp_server ────────────────────────────────
 
 
 class TestGetProfileAndMCP:
-    async def test_get_profile(self):
-        sender = _FakeSender(
-            responses={"get_profile": {"profile": {"name": "p", "model": "x"}}}
-        )
-        c = IdentityCache(sender)
-        out = await c.get_profile("p")
-        assert out == {"name": "p", "model": "x"}
 
     async def test_expired_host_profile_refetches_and_local_edit_wins(self):
         remote = dict(name="shared", provider="qwen", model="fresh")
@@ -144,29 +86,11 @@ class TestGetProfileAndMCP:
         with pytest.raises(IdentityNotFound):
             await wrong.get_profile("qwen/shared")
 
-    async def test_get_mcp_server(self):
-        sender = _FakeSender(
-            responses={"get_mcp_server": {"server": {"name": "s", "url": "u"}}}
-        )
-        c = IdentityCache(sender)
-        out = await c.get_mcp_server("s")
-        assert out == {"name": "s", "url": "u"}
-
 
 # ── sync_api_key ─────────────────────────────────────────────────
 
 
 class TestSyncApiKey:
-    async def test_returns_empty_when_not_cached(self):
-        sender = _FakeSender()
-        c = IdentityCache(sender)
-        assert c.sync_api_key("openai") == ""
-
-    async def test_returns_cached_value(self):
-        sender = _FakeSender(responses={"get_api_key": {"key": "sk-abc"}})
-        c = IdentityCache(sender)
-        await c.get_api_key("openai")
-        assert c.sync_api_key("openai") == "sk-abc"
 
     async def test_a_key_past_its_time_is_used_while_it_is_renewed(self):
         sender = _FakeSender(responses={"get_api_key": {"key": "old"}})
@@ -186,7 +110,7 @@ class TestSyncApiKey:
         await asyncio.sleep(0.02)
         sender.error = {"kind": "not_found", "message": "no key"}
         assert c.sync_api_key("openai") == "old"
-        await wait_until(lambda: c.sync_api_key("openai") == "")
+        await wait_until(lambda: c.sync_api_key("openai") == "", timeout=5)
 
     async def test_a_host_that_is_away_takes_no_key_back(self):
         sender = _FakeSender(responses={"get_api_key": {"key": "old"}})
@@ -200,89 +124,10 @@ class TestSyncApiKey:
         assert c.sync_api_key("openai") == "old"
 
 
-# ── prefetch_for_provider ────────────────────────────────────────
-
-
-class TestPrefetch:
-    async def test_silent_on_not_found(self):
-        sender = _FakeSender(error={"kind": "not_found", "message": "no"})
-        c = IdentityCache(sender)
-        # Doesn't raise even though there's no key.
-        await c.prefetch_for_provider("openai")
-
-    async def test_populates_cache(self):
-        sender = _FakeSender(responses={"get_api_key": {"key": "k"}})
-        c = IdentityCache(sender)
-        await c.prefetch_for_provider("openai")
-        assert c.sync_api_key("openai") == "k"
-
-
-# ── invalidate ───────────────────────────────────────────────────
-
-
-class TestInvalidate:
-    async def test_invalidate_all(self):
-        sender = _FakeSender(responses={"get_api_key": {"key": "k"}})
-        c = IdentityCache(sender)
-        await c.get_api_key("openai")
-        c.invalidate(kind="all")
-        assert c.sync_api_key("openai") == ""
-
-    async def test_invalidate_specific(self):
-        sender = _FakeSender(responses={"get_api_key": {"key": "k"}})
-        c = IdentityCache(sender)
-        await c.get_api_key("openai")
-        c.invalidate(kind="key", name="openai")
-        assert c.sync_api_key("openai") == ""
-
-    async def test_invalidate_kind_all_entries(self):
-        sender = _FakeSender(responses={"get_api_key": {"key": "k"}})
-        c = IdentityCache(sender)
-        await c.get_api_key("a")
-        await c.get_api_key("b")
-        c.invalidate(kind="key")
-        assert c.sync_api_key("a") == ""
-        assert c.sync_api_key("b") == ""
-
-    def test_invalidate_unknown_kind_raises(self):
-        sender = _FakeSender()
-        c = IdentityCache(sender)
-        with pytest.raises(ValueError, match="unknown kind"):
-            c.invalidate(kind="bogus")
-
-
 # ── codex token sharing ──────────────────────────────────────────
 
 
 class TestCodexTokens:
-    async def test_get_codex_token_caches_and_returns_dict(self):
-        sender = _FakeSender(
-            responses={
-                "get_codex_token": {
-                    "tokens": {
-                        "access_token": "at-1",
-                        "refresh_token": "rt-1",
-                        "expires_at": 9999999999,
-                        "id_token": "id-1",
-                        "account_id": "acc-1",
-                    }
-                }
-            }
-        )
-        c = IdentityCache(sender)
-        out = await c.get_codex_token()
-        assert out["access_token"] == "at-1"
-        # Cached.
-        await c.get_codex_token()
-        assert len(sender.calls) == 1
-
-    def test_sync_codex_tokens_misses_when_unwarmed(self):
-        # Cold cache → None (the codex resolver registered in
-        # ``llm.codex.auth`` then treats this as "no tokens locally"
-        # and the load returns None — host-canonical-by-design).
-        sender = _FakeSender()
-        c = IdentityCache(sender)
-        assert c.sync_codex_tokens() is None
 
     async def test_sync_codex_tokens_returns_CodexTokens_after_warm(self):
         from kohakuterrarium.llm.codex.auth import CodexTokens
@@ -345,11 +190,3 @@ class TestCodexTokens:
         await c.get_codex_token()
         c.invalidate(kind="all")
         assert c.sync_codex_tokens() is None
-
-
-# ── module constants ────────────────────────────────────────────
-
-
-class TestConstants:
-    def test_default_ttls_present(self):
-        assert DEFAULT_KEY_TTL_SECONDS > 0

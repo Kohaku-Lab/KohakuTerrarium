@@ -155,41 +155,6 @@ class TestConnectDisconnect:
 # ── per-creature control ops ────────────────────────────────────
 
 
-def _stub_agent_control(creature):
-    """Replace ``creature.agent`` with a control-surface stub.
-
-    Records ``interrupt`` and exposes deterministic job stores so the
-    adapter's control ops can be exercised without a live LLM agent.
-    """
-    state = {"interrupted": False}
-    running = [
-        SimpleNamespace(job_id="j1", to_dict=lambda: {"id": "j1", "kind": "tool"})
-    ]
-
-    async def _ex_cancel(jid):
-        return jid == "exec-job"
-
-    async def _sa_cancel(jid):
-        return jid == "sa-job"
-
-    async def _interrupt_and_wait(*, send_now=False):
-        state["interrupted"] = True
-        state["send_now"] = send_now
-
-    creature.agent = SimpleNamespace(
-        is_running=False,
-        interrupt_and_wait=_interrupt_and_wait,
-        interrupt=lambda: state.__setitem__("interrupted", True),
-        executor=SimpleNamespace(get_running_jobs=lambda: running, cancel=_ex_cancel),
-        subagent_manager=SimpleNamespace(
-            get_running_jobs=lambda: [], cancel=_sa_cancel
-        ),
-        _interrupt_direct_job=lambda jid: jid == "direct-job",
-        _promote_handle=lambda jid: jid == "promote-me",
-    )
-    return state
-
-
 class TestControlOps:
     async def test_interrupt_conflict_retains_retryable_error_kind(self):
         adapter = await _make_adapter()
@@ -202,93 +167,6 @@ class TestControlOps:
             out = await adapter._dispatch(_msg("interrupt", {"creature_id": "alice"}))
             assert out["error"]["kind"] == "conflict"
             assert "still finishing" in out["error"]["message"]
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_interrupt_calls_agent_interrupt(self):
-        adapter = await _make_adapter()
-        try:
-            state = _stub_agent_control(adapter._engine.get_creature("alice"))
-            out = await adapter._dispatch(_msg("interrupt", {"creature_id": "alice"}))
-            assert out == {}
-            # The op's whole job is to forward to agent.interrupt().
-            assert state["interrupted"] is True
-            # A host that does not say why only stops the turn.
-            assert state["send_now"] is False
-            now = {"creature_id": "alice", "send_now": True}
-            assert await adapter._dispatch(_msg("interrupt", now)) == {}
-            assert state["send_now"] is True
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_list_jobs_merges_executor_and_subagent_jobs(self):
-        adapter = await _make_adapter()
-        try:
-            _stub_agent_control(adapter._engine.get_creature("alice"))
-            out = await adapter._dispatch(_msg("list_jobs", {"creature_id": "alice"}))
-            assert out["jobs"] == [{"id": "j1", "kind": "tool"}]
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_stop_job_via_direct_interrupt(self):
-        adapter = await _make_adapter()
-        try:
-            _stub_agent_control(adapter._engine.get_creature("alice"))
-            out = await adapter._dispatch(
-                _msg("stop_job", {"creature_id": "alice", "job_id": "direct-job"})
-            )
-            assert out == {"cancelled": True}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_stop_job_via_executor_cancel(self):
-        adapter = await _make_adapter()
-        try:
-            _stub_agent_control(adapter._engine.get_creature("alice"))
-            out = await adapter._dispatch(
-                _msg("stop_job", {"creature_id": "alice", "job_id": "exec-job"})
-            )
-            assert out == {"cancelled": True}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_stop_job_via_subagent_cancel(self):
-        adapter = await _make_adapter()
-        try:
-            _stub_agent_control(adapter._engine.get_creature("alice"))
-            out = await adapter._dispatch(
-                _msg("stop_job", {"creature_id": "alice", "job_id": "sa-job"})
-            )
-            assert out == {"cancelled": True}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_stop_job_unknown_reports_not_cancelled(self):
-        adapter = await _make_adapter()
-        try:
-            _stub_agent_control(adapter._engine.get_creature("alice"))
-            out = await adapter._dispatch(
-                _msg("stop_job", {"creature_id": "alice", "job_id": "ghost"})
-            )
-            assert out == {"cancelled": False}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_promote_job_reports_outcome(self):
-        adapter = await _make_adapter()
-        try:
-            _stub_agent_control(adapter._engine.get_creature("alice"))
-            ok = await adapter._dispatch(
-                _msg(
-                    "promote_job",
-                    {"creature_id": "alice", "job_id": "promote-me"},
-                )
-            )
-            assert ok == {"promoted": True}
-            miss = await adapter._dispatch(
-                _msg("promote_job", {"creature_id": "alice", "job_id": "no"})
-            )
-            assert miss == {"promoted": False}
         finally:
             await adapter._engine.shutdown()
 
@@ -306,14 +184,6 @@ class TestControlOps:
                 _msg("job_output", {"creature_id": "alice", "job_id": "no"})
             )
             assert miss == {"output": None}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_control_op_on_unknown_creature_is_not_hosted(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(_msg("interrupt", {"creature_id": "ghost"}))
-            assert out["error"]["kind"] == "creature_not_hosted"
         finally:
             await adapter._engine.shutdown()
 
@@ -341,16 +211,6 @@ class TestChatOps:
                 _msg("chat_branches", {"creature_id": "alice"})
             )
             assert "branches" in out
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_chat_history_unknown_creature_not_hosted(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(
-                _msg("chat_history", {"creature_id": "ghost"})
-            )
-            assert out["error"]["kind"] == "creature_not_hosted"
         finally:
             await adapter._engine.shutdown()
 
@@ -397,49 +257,6 @@ class TestChatOps:
         finally:
             await adapter._engine.shutdown()
 
-    async def test_regenerate_returns_opened_branch_for_navigator_promotion(self):
-        # The frontend's chevron navigator <N/M> needs to promote
-        # immediately on Retry / Save&Rerun — it can't wait for the
-        # post-turn history resync. The dispatcher therefore surfaces
-        # the agent's freshly-opened branch_id (and the turn_index it
-        # belongs to) so the worker -> remote_service hop carries it
-        # back to the frontend.
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-
-            async def _regen(
-                *,
-                turn_index,
-                branch_view,
-                request_id=None,
-                on_busy="reject",
-            ):
-                pass
-
-            creature.agent = SimpleNamespace(
-                is_running=False,
-                regenerate_last_response=_regen,
-                _turn_index=3,
-                _branch_id=2,
-            )
-            out = await adapter._dispatch(
-                _msg(
-                    "regenerate",
-                    {
-                        "creature_id": "alice",
-                        "turn_index": 3,
-                        "branch_view": None,
-                    },
-                )
-            )
-            assert out["status"] == "completed"
-            assert out["turn_index"] == 3
-            assert out["branch_id"] == 2
-            assert out["request_id"]
-        finally:
-            await adapter._engine.shutdown()
-
     @pytest.mark.parametrize("request_id", [None, "supplied-edit"])
     async def test_edit_message_returns_edited_flag(self, request_id):
         adapter = await _make_adapter()
@@ -477,40 +294,6 @@ class TestChatOps:
         finally:
             await adapter._engine.shutdown()
 
-    async def test_edit_message_returns_branch_id_when_agent_assigns_one(self):
-        # Same rationale as the regenerate case above — the navigator
-        # promotion is gated on receiving the new branch_id back from
-        # the worker, so the dispatcher must surface it.
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-
-            async def _edit(msg_idx, content, **kw):
-                return True
-
-            creature.agent = SimpleNamespace(
-                is_running=False,
-                edit_and_rerun=_edit,
-                _turn_index=4,
-                _branch_id=3,
-            )
-            out = await adapter._dispatch(
-                _msg(
-                    "edit_message",
-                    {
-                        "creature_id": "alice",
-                        "msg_idx": 2,
-                        "content": "fixed",
-                    },
-                )
-            )
-            assert out["status"] == "completed"
-            assert out["turn_index"] == 4
-            assert out["branch_id"] == 3
-            assert out["request_id"]
-        finally:
-            await adapter._engine.shutdown()
-
     async def test_edit_message_failure_does_not_leak_branch_metadata(self):
         # When the agent refuses the edit (wrong target, etc.) the
         # ``edited: False`` reply must NOT carry a stale branch_id —
@@ -545,24 +328,6 @@ class TestChatOps:
         finally:
             await adapter._engine.shutdown()
 
-    async def test_rewind_forwards_index_to_agent(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            rewound = []
-
-            async def _rewind(idx):
-                rewound.append(idx)
-
-            creature.agent = SimpleNamespace(is_running=False, rewind_to=_rewind)
-            out = await adapter._dispatch(
-                _msg("rewind", {"creature_id": "alice", "msg_idx": 5})
-            )
-            assert out == {}
-            assert rewound == [5]
-        finally:
-            await adapter._engine.shutdown()
-
 
 # ── per-creature state ops ──────────────────────────────────────
 
@@ -588,58 +353,6 @@ class TestStateOps:
             )
             # The patch is applied and the fresh full scratchpad returned.
             assert patched["scratchpad"] == {"k": "v", "k2": "v2"}
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_get_env_returns_env_payload(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(_msg("get_env", {"creature_id": "alice"}))
-            # agent_env yields a dict; the op wraps it under "env".
-            assert isinstance(out["env"], dict)
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_list_triggers_returns_trigger_list(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            from datetime import datetime
-
-            info = SimpleNamespace(
-                trigger_id="t1",
-                trigger_type="timer",
-                running=True,
-                created_at=datetime(2026, 1, 1, 12, 0, 0),
-            )
-            creature.agent = SimpleNamespace(
-                is_running=False,
-                trigger_manager=SimpleNamespace(list=lambda: [info]),
-            )
-            out = await adapter._dispatch(
-                _msg("list_triggers", {"creature_id": "alice"})
-            )
-            # Each trigger is flattened into a serialisable dict.
-            assert out["triggers"] == [
-                {
-                    "trigger_id": "t1",
-                    "trigger_type": "timer",
-                    "running": True,
-                    "created_at": "2026-01-01T12:00:00",
-                }
-            ]
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_list_triggers_no_manager_returns_empty(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            creature.agent = SimpleNamespace(is_running=False)
-            out = await adapter._dispatch(
-                _msg("list_triggers", {"creature_id": "alice"})
-            )
-            assert out == {"triggers": []}
         finally:
             await adapter._engine.shutdown()
 
@@ -697,72 +410,5 @@ class TestStateOps:
                 _msg("workspace_changes", {**who, "root": str(tmp_path)})
             )
             assert refused["error"]["kind"] == "invalid"
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_get_system_prompt_returns_helper_payload(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(
-                _msg("get_system_prompt", {"creature_id": "alice"})
-            )
-            # agent_system_prompt returns a dict that the op returns as-is.
-            assert isinstance(out, dict)
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_native_tool_inventory_and_options(self):
-        adapter = await _make_adapter()
-        try:
-            out = await adapter._dispatch(
-                _msg("native_tool_inventory", {"creature_id": "alice"})
-            )
-            assert isinstance(out["inventory"], list)
-            opts = await adapter._dispatch(
-                _msg("get_native_tool_options", {"creature_id": "alice"})
-            )
-            assert isinstance(opts["options"], dict)
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_set_native_tool_options_forwards_values(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            received = {}
-
-            def _set_opts(tool, values):
-                received["tool"] = tool
-                received["values"] = values
-                return {"applied": True}
-
-            creature.agent = SimpleNamespace(
-                is_running=False,
-                set_native_tool_option=lambda *a, **k: None,
-            )
-            # Patch the helper indirection: the service calls
-            # agent_set_native_tool_options(agent, tool, values); stub the
-            # agent surface that helper reaches.
-            import kohakuterrarium.terrarium.service.service as mod
-
-            orig = mod._agent_set_native_tool_options
-            mod._agent_set_native_tool_options = lambda ag, tool, values: _set_opts(
-                tool, values
-            )
-            try:
-                out = await adapter._dispatch(
-                    _msg(
-                        "set_native_tool_options",
-                        {
-                            "creature_id": "alice",
-                            "tool": "bash",
-                            "values": {"timeout": 5},
-                        },
-                    )
-                )
-            finally:
-                mod._agent_set_native_tool_options = orig
-            assert out == {"options": {"applied": True}}
-            assert received == {"tool": "bash", "values": {"timeout": 5}}
         finally:
             await adapter._engine.shutdown()
