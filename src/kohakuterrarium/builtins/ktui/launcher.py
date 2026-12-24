@@ -22,11 +22,16 @@ from kohakuterrarium.builtins.ktui.servers import (
     server_url,
     stop_session,
 )
-from kohakuterrarium.builtins.ktui.sessions import recent_sessions
+from kohakuterrarium.builtins.ktui.sessions import (
+    damage_in,
+    damaged_line,
+    recent_sessions,
+)
 from kohakuterrarium.builtins.ktui.starting import runnables
 from kohakuterrarium.builtins.ktui.words import many, say, tell
 from kohakuterrarium.computer.desks import delete_desks_of
 from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.repair.words import UNREADABLE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,
@@ -93,19 +98,23 @@ async def _picker(app: App, items: list[dict], title: str) -> str | None:
 
 
 async def _saved(app: App, path: str) -> tuple[str, str] | None:
-    """Resume / rename / delete for one saved session; None goes back to the list."""
+    """Resume / rename / delete for one saved session, as far as its file allows it; None goes
+    back to the list."""
     name = normalize_session_stem(Path(path))
-    choice = await app.run_dialog_async(
-        Picker(
-            items=[
-                {"label": say("resume"), "value": "resume"},
-                {"label": say("rename"), "value": "rename"},
-                {"label": say("delete"), "value": "delete", "tone": "error"},
-                {"label": say("‹ back"), "value": "back"},
-            ],
-            title=say("Session {name}", name=name),
-        )
-    )
+    damage = await asyncio.to_thread(damage_in, path)
+    items = [
+        {"label": say("resume"), "value": "resume"},
+        {"label": say("rename"), "value": "rename"},
+        {"label": say("delete"), "value": "delete", "tone": "error"},
+        {"label": say("‹ back"), "value": "back"},
+    ]
+    title = say("Session {name}", name=name)
+    if damage:
+        title = damaged_line(path, damage)
+        items.pop(1)
+    if damage == UNREADABLE:
+        items.pop(0)
+    choice = await app.run_dialog_async(Picker(items=items, title=title))
     match choice:
         case "resume":
             return ("resume", path)

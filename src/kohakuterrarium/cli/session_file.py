@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -123,13 +124,15 @@ def _numbered(files: list[Path], answer: str) -> Path | None:
 
 
 def _described(file: Path) -> str:
-    """Title, file, time and what the session was started with; reading changes nothing."""
+    """Title, file, time, what the session was started with, and whether it is damaged."""
     meta = _meta(file)
     source = Path(meta.get("config_path") or "").name
     used = time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime))
     title = shown_title(file)
     title = title if len(title) <= 60 else title[:59] + "…"
-    about = (title, normalize_session_stem(file), used, source)
+    damage = getattr(read_entry_from_disk(file), "damage", "")
+    said = say(ROWS[damage]) if damage else ""
+    about = (title, normalize_session_stem(file), used, source, said)
     return "  ".join(str(part) for part in about if part)
 
 

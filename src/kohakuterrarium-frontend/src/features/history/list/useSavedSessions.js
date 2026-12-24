@@ -17,6 +17,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { downloadUrl } from "@/platform/links/imageLightbox"
 import { loadPart } from "@/platform/pageVersion/lazyView"
 
 export const PAGE = 30
@@ -234,6 +235,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     if (command === "resume") return resume(row)
     if (command === "resumeInspector") return resume(row, "both")
     if (command === "delete") return remove(row)
+    if (command === "download") return downloadUrl(sessionAPI.fileUrl(row.key), "")
     if (command === "rename") {
       return relabel(renameSession(t, row.key, row.labelFrom === "title" ? row.label : ""))
     }

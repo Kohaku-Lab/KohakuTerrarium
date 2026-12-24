@@ -5,6 +5,7 @@ A resume cannot happen inside the running engine: the picker records the choice 
 the shell, and the launcher (``terrarium/engine/cli/ktui.py``) resumes it in a new engine.
 """
 
+import asyncio
 import os
 import time
 from dataclasses import replace
@@ -20,6 +21,7 @@ from kohakuterrarium.session.files import (
     normalize_session_stem,
     same_session,
 )
+from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
 from kohakuterrarium.session.resume.joined import listed_files
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -78,11 +80,12 @@ def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry
     about = saved.shown
     who = saved.terrarium_name or ", ".join(saved.agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
+    said = (who, turns if about else say("nothing said yet"))
+    if saved.damage:
+        said = (say(ROWS[saved.damage]), who)
     return Entry(
         name=one_line(about, 60) or normalize_session_stem(path),
-        about=" · ".join(
-            p for p in (who, turns if about else say("nothing said yet")) if p
-        ),
+        about=" · ".join(p for p in said if p),
         kind=_age(seconds),
         action=str(path),
         words=_words(saved),
@@ -99,6 +102,17 @@ def recent_sessions() -> list[dict]:
         }
         for e in saved_sessions()
     ]
+
+
+def damage_in(path: str) -> str:
+    """How the session file at ``path`` is damaged; "" when it can be read. Blocking."""
+    saved = read_entry_from_disk(Path(path))
+    return saved.damage if saved else ""
+
+
+def damaged_line(path: str, damage: str = UNREADABLE) -> str:
+    """The sentence about a damaged file, with its name."""
+    return say(SENTENCES[damage], name=Path(path).name)
 
 
 def _age(seconds: float) -> str:
@@ -135,6 +149,9 @@ class Sessions:
             hint, say("reading the saved sessions…"), others
         )
         if not picked:
+            return
+        if await asyncio.to_thread(damage_in, picked) == UNREADABLE:
+            shell.app.notify(damaged_line(picked), "error")
             return
         if getattr(shell.engine, "keeps_running", False):
             name = quote(normalize_session_stem(Path(picked)), safe="")

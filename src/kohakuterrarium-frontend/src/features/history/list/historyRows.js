@@ -96,7 +96,8 @@ export function awayOn({ status, node, parts }) {
  * was written. Plus the config, the members and their count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
  * the Gem that lives in it or who started it for the user, turn count, the
- * latest exchange and whether the last turn `failed`.
+ * latest exchange, whether the last turn `failed`, and the `damage` of its file:
+ * `unreadable`, `repairable` (by resuming it), or "".
  */
 export function historyRow(session) {
   const config = baseName(session?.config_path)
@@ -128,6 +129,7 @@ export function historyRow(session) {
     config,
     chip: recipe !== label && recipe !== config ? recipe : "",
     failed: Boolean(session?.last_turn_failed),
+    damage: session?.damage || "",
     agents: session?.agents?.length || 0,
     agentNames: session?.agents || [],
     pwd: session?.pwd || "",

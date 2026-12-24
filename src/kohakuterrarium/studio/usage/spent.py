@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost, no_cost
+from kohakuterrarium.session.repair.damage import shows_damage
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.usage.recorded import Used, recorded_in
@@ -51,7 +52,10 @@ class Session:
 
 @dataclass
 class Spent:
-    """What was used since ``since``; ``unread`` sessions could not be opened."""
+    """What was used since ``since``; ``unread`` sessions could not be opened.
+
+    A damaged one is not among them: it has no use to tell.
+    """
 
     since: datetime
     rows: list[tuple[Session, Used]] = field(default_factory=list)
@@ -101,6 +105,8 @@ def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
         try:
             found = recorded_in(path)
         except Exception as exc:  # noqa: BLE001 - the other sessions still count
+            if row.get("damage") or shows_damage(exc):
+                continue
             logger.warning(
                 "The use of a session is unreadable", path=str(path), error=str(exc)
             )
