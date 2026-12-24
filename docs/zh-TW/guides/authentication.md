@@ -376,6 +376,15 @@ kt serve start --host 0.0.0.0
 那台電腦前：請在把代理開放給別人之前先建立第一個管理員，或設定主機權杖並加上
 `loopback_bypass = false`。
 
+`kt admin` 使用 `~/.kohakuterrarium`。如果伺服器以 `--home-dir` 啟動，請先把 `KT_CONFIG_DIR` 設成同一個
+資料夾：
+
+```bash
+KT_CONFIG_DIR=/srv/kt kt admin users add operator --role admin
+```
+
+在 PowerShell 中，請先執行 `$env:KT_CONFIG_DIR = "D:\kt"`，再執行指令。
+
 ## 把現有單一使用者主機遷移到多使用者
 
 要求帳號時，第一個管理員擁有原本就在的東西：工作階段、Gems、Symbiont 與機器。檔案留在原處；再把帳號關掉時，所有人又都能使用它們。
