@@ -22,7 +22,7 @@ from kohakuterrarium.utils.refusal import Refusal
 SAID_CHARS = 2000
 # Tools that change files; the tools of a Gem note themselves what they did.
 CHANGING = frozenset({"write", "edit", "multi_edit", "notebook_edit"})
-# Events that say what a turn, its sub-agents, its helpers and a compaction used.
+# Events that say what a turn, its sub-agents, helpers and pictures and a compaction used.
 _USED = frozenset({"turn_token_usage"}) | CHILD_TOKEN_TYPES | COMPACTION_ENDS
 
 

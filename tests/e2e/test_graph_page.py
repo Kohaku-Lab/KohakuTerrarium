@@ -93,6 +93,15 @@ tools: [{name: ask, type: builtin}, {name: canvas, type: builtin}]
 
 JOINS = {"say": "in", "out": "hear", "give": "take"}
 
+# The first line in the view of a conversation, and where it stands there in px of its own.
+READS = """(chat) => {
+  const view = chat.querySelector(".kt-transcript-viewport")
+  const { top, width } = view.getBoundingClientRect()
+  const line = [...view.querySelectorAll("p")].find((p) => p.getBoundingClientRect().top >= top)
+  const px = width / view.offsetWidth
+  return [line.textContent, Math.round((line.getBoundingClientRect().top - top) / px)]
+}"""
+
 
 def member(creature: str) -> tuple:
     """The one line of a creature in the channel, whether it speaks, hears or both."""
@@ -132,6 +141,10 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         tmp_path / "home",
         [
             {"match": "How long", "response": "One page is enough."},
+            {
+                "match": "Tell it all",
+                "response": "\n\n".join(f"Part {n} of the story." for n in range(90)),
+            },
             {
                 "match": "Which colour",
                 "response": "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
@@ -463,6 +476,28 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         small = node("Otto").bounding_box()
         assert large["width"] - small["width"] > 100, "the node stays large"
         assert large["height"] - small["height"] > 70, "the node stays large"
+
+        # A chat that is read far up keeps its line and what is attached to its draft while
+        # the other views, the Lab and another chat of the session are looked at.
+        say("Otto", "Tell it all")
+        node("Otto").get_by_text("Part 89 of the story.").wait_for(timeout=SHOWN)
+        page.locator(".vue-flow__controls-fitview").click()
+        page.wait_for_timeout(500)
+        node("Mika").locator(".kt-graph-head").click(position={"x": 30, "y": 10})
+        node("Mika").locator("textarea").wait_for(timeout=SHOWN)
+        chat.locator("input[type=file]").last.set_input_files(
+            {"name": "notes.txt", "mimeType": "text/plain", "buffer": b"Blue"}
+        )
+        kept = page.locator(".vue-flow__node").get_by_text("notes.txt")
+        kept.wait_for(timeout=SHOWN)
+        node("Mika").locator("[data-test=graph-opened-close]").click()
+        page.locator(".vue-flow__controls-fitview").click()
+        page.wait_for_timeout(500)
+        chat.locator(".kt-transcript-viewport").hover()
+        page.mouse.wheel(0, -900)
+        page.wait_for_timeout(1500)
+        at = chat.evaluate(READS)
+        assert at[0] != "Part 89 of the story.", at
         for view in ("Flow", "Network"):
             page.get_by_role("radio", name=view).click()
             node("Otto").locator(".kt-graph-chat").wait_for(timeout=SHOWN)
@@ -477,6 +512,20 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             page.mouse.move(x, y, steps=4)
             page.mouse.up()
             page.keyboard.press("Escape")
+        to_lab = page.locator("[data-test=lab-graph-all]")
+        tile = page.locator("[data-test=lab-tile-open]").first
+        focused = "tile => { tile.focus(); return document.activeElement === tile }"
+        assert not tile.evaluate(focused), "the keys reach what lies under the graph"
+        to_lab.click()
+        page.locator("[data-test=lab-graph]").wait_for(state="hidden")
+        assert tile.evaluate(focused)
+        to_lab.click()
+        kept.wait_for(timeout=SHOWN)
+        page.wait_for_timeout(1500)
+        where = chat.evaluate(READS)
+        assert where[0] == at[0] and abs(where[1] - at[1]) <= 3, (at, where)
+        node("Otto").get_by_role("button", name="Remove notes.txt").click()
+        chat.locator(".kt-transcript-viewport").evaluate("view => (view.scrollTop = 0)")
 
         # Chats in nodes have a size of their own, smaller than that of the Chat tab.
         words = chat.get_by_text("One page is enough.")
@@ -764,6 +813,9 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         # person named the one and not the other.
         start("terrariums", "team")
         page.goto(server.url)
+        # The Lab opens in the view used last; the tiles lie under its graph.
+        page.locator("[data-test=lab-graph-all]").click()
+        page.locator("[data-test=lab-graph]").wait_for(state="hidden", timeout=SHOWN)
         its_name = page.locator("[data-test=lab-tile-name]")
         for more, called in (
             ({}, "writers"),

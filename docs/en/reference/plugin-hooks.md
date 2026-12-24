@@ -29,7 +29,9 @@ For task-oriented walkthroughs, see
 
 A hook that raises, or returns another type than its table names, counts as
 failed: its result is dropped, the turn goes on, and the session says once which
-hook of which plugin failed and why (an `Activity` of kind `file_note`).
+hook of which plugin failed and why (an `Activity` of kind `file_note`). A failure in a
+sub-agent is said in the session of its parent. An `async def` where the table has a plain
+`def` counts as failed too.
 
 ## Blocking
 
@@ -51,6 +53,8 @@ hooks cannot block.
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | After load, during controller wiring. | Mapping of controller command names. |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | During termination wiring. | Checker function or `None`. |
 
+`context.working_dir`, `context.model` and `context.session_id` are those of this moment,
+also after a switch.
 `PluginContext` gives the plugin access to the host agent, session store,
 memory (`context.scratchpad`), registry, controller, subagent manager, and helper methods like
 `switch_model(...)`, `inject_event(...)`, and `inject_message_before_llm(...)`.
@@ -250,7 +254,7 @@ OS-level sandbox or automatic containment of arbitrary custom tool code.
 | Hook | Signature | Fired when | Return semantics |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | Before a sub-agent is spawned and started. | `None` keeps the task; a returned string replaces it. May raise `PluginBlockError`. `kwargs` include `name`, `job_id`, `is_background`. |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its output is about to be delivered as a `subagent_output` event), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its result is about to reach the parent), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
 
 ---
 

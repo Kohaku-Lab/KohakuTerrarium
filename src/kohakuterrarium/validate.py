@@ -40,6 +40,7 @@ from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
 from kohakuterrarium.llm.base import BaseLLMProvider, ToolSchema
+from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.profiles.backend_registry import (
     bound_backend,
     ensure_unbound,
@@ -60,6 +61,9 @@ from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# How long a model on this network may take for its first words.
+NEAR_SECONDS = 180.0
 
 _TRIAL_TOOL = ToolSchema(
     "note",
@@ -313,6 +317,9 @@ async def ping(selector_or_provider: Any = None, *, timeout: float = 30.0) -> st
         if profile is not None:
             ensure_unbound(profile.backend_type, "a ping target")
     provider = coerce_llm_provider(selector_or_provider, cfg)
+    if is_near(getattr(provider, "base_url", "") or ""):
+        # Its server may have to load the model first.
+        timeout = max(timeout, NEAR_SECONDS)
     reply = await asyncio.wait_for(
         provider.chat_complete(
             [{"role": "user", "content": "Reply with exactly: pong"}]

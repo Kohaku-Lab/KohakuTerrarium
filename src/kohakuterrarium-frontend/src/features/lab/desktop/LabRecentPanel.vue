@@ -11,7 +11,7 @@
     <template v-else>
       <header class="h-10 shrink-0 flex items-center gap-2 pl-3.5 pr-1.5">
         <h2 class="flex-1 flex items-center gap-1.5 kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
-          {{ t("lab.recent") }}<span v-if="restedTotal" class="font-mono font-normal tracking-normal text-warm-400">{{ restedTotal }}</span>
+          {{ t("lab.recent") }}<span v-if="restedTotal" class="font-mono font-normal tracking-normal text-warm-400" data-test="lab-recent-count">{{ restedTotal }}</span>
         </h2>
         <button type="button" class="kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="lab-recent-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
         <button type="button" class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recentPanel.collapse')" data-test="lab-recent-collapse" @click="toggle"><span class="i-carbon-side-panel-close" /></button>

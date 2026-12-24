@@ -24,7 +24,8 @@ from kohakuterrarium.core.conversation.slips import (
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.memory.compaction import without_notes
-from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.core.pointing import is_pointing, pointing_text
+from kohakuterrarium.llm.message import FilePart, content_display_text
 
 # Messages converted at once; a conversion holds the interpreter lock throughout.
 _SLICE = 128
@@ -32,6 +33,15 @@ _SLICE = 128
 TOOL_RESULT_CHARS = 500
 # Of the messages behind the summarized ones, how many are shown, and how far.
 _SHOWN_AFTER, _SHOWN_CHARS = 2, 300
+
+
+def file_mention(part: FilePart) -> str:
+    """A given file in one line: its name, and where it is."""
+    if is_pointing(part):
+        return pointing_text(part.content)
+    path = (part.shown or {}).get("path") or part.path or ""
+    name = part.name or path or "file"
+    return f"[file: {name}, at {path}]" if path else f"[file: {name}]"
 
 
 def extract_message_text(msg: Any) -> str:
@@ -43,6 +53,9 @@ def extract_message_text(msg: Any) -> str:
         chunks: list[str] = []
         for part in raw:
             text: str | None = None
+            if isinstance(part, FilePart):
+                chunks.append(file_mention(part))
+                continue
             # Framework ContentPart has ``.text`` (TextPart) — no
             # ``.text`` for ImagePart / AudioPart, those have nothing
             # to feed a text summariser.

@@ -1542,6 +1542,52 @@ describe("chat store — interrupted task handling", () => {
     expect(pendingJobs.agent_explore_1).toBeTruthy()
   })
 
+  it("gives each call of a sub-agent its own result, live and from the record", () => {
+    const steps = [
+      ["tool_start", "c1", "a.py"],
+      ["tool_start", "c2", "b.py"],
+      ["tool_done", "c2", "found in b"],
+      ["tool_error", "c1", "no such file"],
+    ]
+    const worker = { subagent: "explore", job_id: "agent_explore_1" }
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "processing_start" },
+        { type: "tool_call", name: "read", call_id: "own", args: {} },
+        { type: "tool_result", name: "read", call_id: "own", output: "of the creature" },
+        { type: "subagent_call", name: "explore", job_id: "agent_explore_1", task: "look" },
+        ...steps.map(([activity, call, detail]) => ({
+          ...{ type: "subagent_tool", tool_name: "read", ...worker },
+          ...{ activity, call, detail },
+        })),
+        // The end of a call whose start is not here.
+        {
+          ...{ type: "subagent_tool", tool_name: "read", ...worker },
+          ...{ activity: "tool_done", call: "c0", detail: "earlier" },
+        },
+      ],
+    )
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
+    chat.activeTab = "main"
+    chat._handleActivity("main", { activity_type: "subagent_start", name: "explore", ...worker })
+    for (const [step, call, detail] of steps) {
+      chat._handleActivity("main", {
+        ...{ activity_type: `subagent_${step}`, name: "read", tool: "read", ...worker },
+        ...{ call, detail },
+      })
+    }
+    const live = chat._findToolPart("main", chat.messagesByTab.main, "explore", worker.job_id)
+    for (const { children } of [messages[0].parts[1], live]) {
+      expect(children.map((c) => [c.args.info, c.status, c.result])).toEqual([
+        ["a.py", "error", expect.stringContaining("no such file")],
+        ["b.py", "done", "found in b"],
+      ])
+    }
+    expect(messages[0].parts[0].result).toBe("of the creature")
+  })
+
   it("shows a note about the session file between the turns, not inside an answer", () => {
     const { messages } = _replayEvents(
       [],

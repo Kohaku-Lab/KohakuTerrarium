@@ -18,6 +18,9 @@
           <UIEventBlock :message="item.message" @reply="({ actionId, values }) => $emit('answer', item, actionId, values)" />
         </div>
         <PromptCard v-else-if="item.message" class="mx-3 mb-3" :item="item" @read="$emit('read', item)" @answer="(id, values) => $emit('answer', item, id, values)" />
+        <StoppedDrive v-else-if="item.drive && item.row.is_live" class="mx-3 mb-3" :session-id="item.sessionId" :drive="item.drive" @decided="waiting.decided">
+          <PromptTitle class="flex-1" :item="item" /><span class="shrink-0" data-test="waiting-since">{{ whenLabel(askedAt(item), t) }}</span>
+        </StoppedDrive>
         <div v-else class="flex items-stretch">
           <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" @click="waiting.show(item)" />
           <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 px-3 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
@@ -30,6 +33,7 @@
 <script setup>
 import { computed } from "vue"
 
+import StoppedDrive from "@/features/drives/StoppedDrive.vue"
 import AnswersOut from "@/features/questions/AnswersOut.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { isAsked } from "@/features/questions/model"
@@ -63,7 +67,7 @@ const groups = computed(() =>
     const said = waiting.sessionName(id)
     const name = items.every((item) => item.who === said) ? "" : said
     // An agent outside KT has no session to open.
-    return { id, items, name, titled: !items[0].symbiont && (!!name || items.some((item) => item.message)) }
+    return { id, items, name, titled: !items[0].symbiont && (!!name || items.some((item) => item.message || item.drive)) }
   }),
 )
 

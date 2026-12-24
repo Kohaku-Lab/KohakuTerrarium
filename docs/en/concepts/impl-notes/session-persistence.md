@@ -50,8 +50,8 @@ with tables:
   Team notes are one `team_note:<name>` row each, with the ids of the changes
   each came after, so that two graphs can be joined in either order.
 - `channels`: channel message history.
-- `subagents`: conversation snapshots for spawned sub-agents, saved
-  before destruction.
+- `subagents`: the conversation of each sub-agent, saved when it starts, at most
+  every 15 seconds while it runs, and when it ends.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
 - `.kt-search/<session>.kohakutr.search`, a file of its own beside the session: the
@@ -112,10 +112,11 @@ not the history.
 
 SQLite writes every page a commit touches as a whole, so what a session writes
 depends on the number of commits and the size of a page. Session files have
-pages of 4 KB, and events that come close together share one commit:
+pages of 1 KB, and what comes close together shares one commit:
 
-- A user message, a tool result and the end of a turn are on disk when they are
-  recorded, together with everything recorded before them.
+- A message from the user or another creature, an answer to a question, a
+  version of a pearl, a tool result, the end of a turn and the stop of a creature
+  are on disk when they are recorded, together with everything recorded before them.
 - Any other event follows within 0.1 seconds.
 - Text that is still streaming is kept every 0.8 seconds or 512 characters. A
   long text is kept in pieces, so only its end is written again.

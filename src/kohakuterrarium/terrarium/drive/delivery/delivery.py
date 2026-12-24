@@ -89,6 +89,7 @@ class DriveDispatcher(DeliveryFailureMixin):
         readiness_generation: Callable[[str], int] | None = None,
         awaits_user: Callable[[DriveRecord], bool] | None = None,
         scan_callback: Callable[[], Awaitable[None]] | None = None,
+        after_round: Callable[[], Awaitable[None]] | None = None,
         ack_callback: Callable[[str], Awaitable[None]] | None = None,
         interrupt_callback: Callable[[str], Awaitable[None]] | None = None,
         lease_seconds: float = 30.0,
@@ -106,6 +107,7 @@ class DriveDispatcher(DeliveryFailureMixin):
         # Whether a drive waits until the user has approved its end.
         self._awaits_user = awaits_user or (lambda _record: False)
         self._scan_callback = scan_callback
+        self._after_round = after_round
         self._ack_callback = ack_callback
         self._interrupt_callback = interrupt_callback
         self._lease_seconds = lease_seconds
@@ -222,6 +224,8 @@ class DriveDispatcher(DeliveryFailureMixin):
                     await self._scan_callback()
                 await self.dispatch_once()
                 await self._note_waiting()
+                if self._after_round is not None:
+                    await self._after_round()
                 if self._stop_watching is None:
                     # The storage does not tell of changes.
                     self._rest.look_soon()

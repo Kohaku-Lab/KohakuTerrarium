@@ -77,6 +77,7 @@ TOLD_ROWS = {
     "settings.desktop.updateTitle": "tray",
     "settings.models.": "models",
     "settings.node.restart": "node",
+    "settings.people.row": "disk-space",
     "settings.prefs.inAppIndicators": "notifications",
     "setup.connected": "first-model",
     "setup.practice": "learn",

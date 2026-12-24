@@ -75,7 +75,7 @@ than 15 minutes.
 | `ctrl+←`, `alt+b`, `ctrl+w`, `ctrl+u`, `ctrl+y`, `ctrl+_` | Move and delete by word and line, put back, undo, as in a shell. A long message of yours shows its beginning and its end; `ctrl+o` opens it. |
 | `@` | Name a file or a creature. The creature is told where the file is and reads it itself. |
 | `!` | Run a shell command in the creature's folder, on the computer where the creature works. It runs until it ends or you stop it: `esc` twice or `ctrl+c` while it is what runs last, else `s` on the Work page or `ctrl+b`. Its output shows as it comes, and only the newest part is kept. Stopping it, or closing the terminal UI, ends everything it started except programs with a window of their own; what a finished command left running goes on. |
-| `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. An image dropped on the terminal, or its path pasted, is attached too. |
+| `alt+v` | Attach the picture or files on the clipboard. `/attach <path>` attaches a file or a folder. An image dropped on the terminal, or its path pasted, is attached too. See [Give a creature files](giving-files.md). |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
 | `esc` | One step back: close, leave a page, clear the draft. |

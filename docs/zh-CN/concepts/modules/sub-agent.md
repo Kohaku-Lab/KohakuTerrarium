@@ -29,10 +29,10 @@ tags:
 
 - 它会继承父生物的 LLM 与工具格式；
 - 它会拿到一部分工具（定义于子代理配置中的 `tools` 清单）；
-- 它会跑完整的 Agent 生命周期（start → event-loop → stop）；
+- 它像生物一样询问模型、执行工具，直到某个回答不再调用工具；
 - 它可以有自己的统一 `budget` 插件选项（`turn_budget`、`tool_call_budget`，以及可选的 `walltime_budget`）；
 - 它也可以继承父级旧式 iteration budget、拿到自己的 `budget_allocation`，或完全不共享预算；
-- 它的结果会以父层上的 `subagent_output` 事件送达。
+- 它的结果像工具的结果一样送到父生物：父生物在等它时在同一轮次里，否则作为 `tool_complete` 事件。
 
 子代理执行到完成，只返回一次。用户读到的是父生物的回答；子代理自己的对话可在网页的子代理面板中查看。
 
@@ -42,7 +42,7 @@ tags:
 
 `SubAgentManager`（`modules/subagent/manager.py`）会把 `SubAgent`（`modules/subagent/base.py`）派生成 `asyncio.Task`，依 job id 追踪它们，并把完成结果作为 `TriggerEvent` 送出。
 
-子代理是父生物的一个工具，本身不能再派生子代理；嵌套协作由生态瓶图负责。取消采合作式机制：父生物可以调用 `stop_task` 中断正在执行的子代理。
+子代理是父生物的一个工具，本身不能再派生子代理；嵌套协作由生态瓶图负责。父生物可以用 `stop_task` 停止它，用户可以在界面上停止它：还在执行的工具调用会被停止，结果里留有它到那时为止说过的话。
 
 运行时预算由统一的 `budget` 插件执行，并通过 `plugins[].options` 配置 `turn_budget`、`tool_call_budget` 以及可选的 `walltime_budget`。自动压缩单独通过 `auto-compact` 插件包启用（它展开为 `compact.auto`）。旧式共享 iteration budget 在派生时解析：`budget_allocation` 优先，否则 `budget_inherit: true` 会在存在父级预算时复用同一个预算对象。
 

@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.core.loader`."""
 
+import importlib
 import sys
 import textwrap
 
@@ -10,6 +11,7 @@ from kohakuterrarium.core.loader import (
     ModuleLoadError,
     ModuleLoader,
 )
+from kohakuterrarium.core.moved import moved_modules
 from kohakuterrarium.packages import locations as loc_mod
 
 # ── fixtures ──────────────────────────────────────────────────────
@@ -26,6 +28,13 @@ def _write_module(agent_dir, rel_path: str, src: str) -> None:
     full = agent_dir / rel_path
     full.parent.mkdir(parents=True, exist_ok=True)
     full.write_text(textwrap.dedent(src), encoding="utf-8")
+
+
+@pytest.mark.parametrize("former, now", moved_modules().items())
+def test_a_moved_module_is_where_the_table_says(former, now):
+    importlib.import_module(now)
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module(former)
 
 
 # ── load_class — custom (file) ────────────────────────────────────
