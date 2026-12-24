@@ -23,6 +23,8 @@ def answer(monkeypatch):
     def serve(request):
         if said["status"] == 0:
             raise httpx.ConnectError("no route", request=request)
+        if said["status"] == 1:
+            raise httpx.ReadTimeout("", request=request)
         return httpx.Response(said["status"], content=DATA)
 
     client = httpx.AsyncClient
@@ -52,6 +54,9 @@ async def test_a_damaged_or_missing_file_leaves_nothing(answer, tmp_path):
     answer["status"] = 0
     with pytest.raises(PlaceUnavailableError, match="no route"):
         await fetch.fetch_text("https://x/list")
+    answer["status"] = 1
+    with pytest.raises(PlaceUnavailableError, match="ReadTimeout"):
+        await fetch.fetch_file("https://x/f", tmp_path / "file", "0" * 40)
     assert not os.listdir(tmp_path)
 
 

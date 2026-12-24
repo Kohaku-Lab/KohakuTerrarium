@@ -14,6 +14,7 @@ from kohakuterrarium.core.jobs.label import (
 )
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.studio.gems.talk.kinds import reason
 
 # The argument that best identifies a call, per tool; other tools show their first string.
 _KEY_ARGS: dict[str, tuple[str, ...]] = {
@@ -133,6 +134,9 @@ def trigger_line(data: dict, name: str = "") -> str:
     """The line of a fired trigger."""
     if data.get("trigger_id") == RESTARTED:
         return f"↻ {restart_line()}"
+    if whys := data.get("why"):
+        said = " · ".join(reason(why, say) for why in whys)
+        return f"⚡ {say('woke up: {why}', why=one_line(said, 100))}"
     said = one_line(content_display_text(data.get("content", "")), 100)
     return f"⚡ {name or say('trigger')}: {said}"
 

@@ -1,6 +1,6 @@
 ---
 title: 歷史搜尋
-summary: 對工作階段歷史做關鍵字與向量搜尋、選擇 embedding 提供者，以及常見檢索模式。
+summary: 對工作階段歷史做關鍵字與向量搜尋、選擇 embedding 供應商，以及常見檢索模式。
 tags:
   - guides
   - history
@@ -37,9 +37,9 @@ tags:
 - `score`：命中品質
 - `ts`：時間戳記
 
-## Embedding 提供者
+## Embedding 供應商
 
-共有三種提供者，選一個符合你環境的：
+共有三種供應商，選一個符合你環境的：
 
 | Provider | 需要什麼 | 說明 |
 |---|---|---|
@@ -168,7 +168,7 @@ history:
 
 寫在 `memory:` 底下的 `embedding` 是這些設定的舊位置，讀法相同。
 
-搜尋會視需要更新目前 agent 的索引；FTS 不需要 embedding 提供者。
+搜尋會視需要更新目前 agent 的索引；FTS 不需要 embedding 供應商。
 
 ## 用程式檢查
 

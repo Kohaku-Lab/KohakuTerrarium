@@ -141,7 +141,7 @@ LLM 之后的路径是一条改写链：插件可以改写最终的助手文字�
 
 Resume (`session/resume/resume.py`)：加载 `meta`、每个代理的 conversation 快照、还原记忆/state、还原触发器、把事件重放给输出模块 (拿来当 scrollback)、把子代理的对话再接回来。不可 resume 的状态 (开着的文件、LLM 连接、TUI、asyncio task) 从 config 重建。
 
-`session/search/index.py` + `session/search/embedding.py` 在事件日志上提供 FTS5 与向量搜索。Embedding 提供者：`model2vec`、`sentence-transformer`、`api`。向量跟事件块并排存，以便做混合搜索。
+`session/search/index.py` + `session/search/embedding.py` 在事件日志上提供 FTS5 与向量搜索。Embedding 供应商：`model2vec`、`sentence-transformer`、`api`。向量跟事件块并排存，以便做混合搜索。
 
 细节参考 [impl-notes/session-persistence.md](../concepts/impl-notes/session-persistence.md)。
 

@@ -16,7 +16,7 @@ tags:
 ## 入門
 
 - [快速開始](getting-started.md)：安裝框架、安裝 kt-biome、跑起一個 agent。
-- [模型與金鑰](models-and-keys.md)：連接提供者、存放金鑰或登入、選擇模型。
+- [模型與金鑰](models-and-keys.md)：連接供應商、存放金鑰或登入、選擇模型。
 - [改東西前先詢問](asking-before-changes.md)：生物在執行指令或改檔案之前要不要先問你。
 - [應用程式的設定](settings.md)：主題、語言、通知、記錄檔、資料夾，以及哪些東西對外開放。
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
@@ -39,7 +39,7 @@ tags:
 ## 存續
 
 - [工作階段與恢復](sessions.md)：`.kohakutr` 檔案怎麼運作、如何恢復生物、怎麼重播對話歷史。
-- [歷史搜尋](history-search.md)：工作階段上的 FTS5 + vector 搜尋、embedding 提供者、檢索模式。
+- [歷史搜尋](history-search.md)：工作階段上的 FTS5 + vector 搜尋、embedding 供應商、檢索模式。
 
 ## 擴充
 

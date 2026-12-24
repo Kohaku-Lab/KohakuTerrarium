@@ -20,9 +20,11 @@ READER_FOLDER = Path(os.environ.get("KT_READER", "/opt/kt-reader"))
 READ_SCALE = 2
 READ_CONFIDENCE = 40.0
 READ_LIMIT_S = 60.0
-NO_TESSERACT = (
-    "tesseract, which reads the words here, is not installed; on Debian and Ubuntu: "
-    "sudo apt-get install tesseract-ocr"
+NO_READER = (
+    "what reads words was missing when this desk started. The user gets it in the "
+    'settings of KohakuTerrarium, under computer use, with "Set up" beside this '
+    "place, or with: sudo apt-get install tesseract-ocr. If it was set up since, it "
+    "works from the next start of the session"
 )
 FURNITURE = frozenset({"_NET_WM_WINDOW_TYPE_DOCK", "_NET_WM_WINDOW_TYPE_DESKTOP"})
 
@@ -122,7 +124,7 @@ class Eyes:
                 timeout=READ_LIMIT_S,
             )
         except FileNotFoundError as exc:
-            raise HandError(NO_TESSERACT) from exc
+            raise HandError(NO_READER) from exc
         table = done.stdout.decode("utf-8", "replace")
         return read_lines(table, left, top)
 

@@ -5,6 +5,7 @@ import os
 import sys
 
 from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.serving.running_server import start_options
 from kohakuterrarium.utils.config_dir import config_path
 
 
@@ -73,16 +74,9 @@ def can_be_switched_on() -> bool:
 
 def _options(args: argparse.Namespace) -> list[str]:
     """What was asked for on the command line, as options of ``kt serve start``."""
-    options = []
-    for name, usual in (
-        ("host", "127.0.0.1"),
-        ("port", 8001),
-        ("log_level", "INFO"),
-        ("mode", "standalone"),
-        ("lab_bind", ""),
-    ):
-        if (value := getattr(args, name)) != usual:
-            options += [f"--{name.replace('_', '-')}", str(value)]
+    options = start_options(
+        args.host, args.port, args.log_level, args.mode, args.lab_bind
+    )
     return [*options, "--no-resume"] if args.no_resume else options
 
 

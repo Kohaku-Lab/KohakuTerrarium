@@ -3,7 +3,7 @@
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
       <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5 min-w-0 overflow-x-auto scrollbar-none" @wheel="wheelAlong">
-        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 max-sm:px-2 py-1 rounded text-[12px] font-medium whitespace-nowrap transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
+        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 max-sm:px-2 py-1 rounded text-[12px] font-medium whitespace-nowrap transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
           {{ tab.label }}
           <span v-if="tab.count != null" class="ml-1 text-[12px] text-warm-500 font-normal">({{ tab.count }})</span>
         </button>

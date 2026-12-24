@@ -27,7 +27,7 @@
 
           <!-- Turn boundaries -->
           <div v-for="b in visibleBoundaries" :key="b.key" class="absolute top-0 bottom-0 border-l border-dashed border-warm-300 dark:border-warm-600 pointer-events-none" :style="{ left: `${b.x}%` }">
-            <span v-if="showBoundaryLabels" class="absolute top-0 left-0.5 text-[8px] font-mono text-warm-400">#{{ b.label }}</span>
+            <span v-if="showBoundaryLabels" class="absolute top-0 left-0.5 z-1 px-0.5 rounded-sm text-[8px] font-mono bg-warm-50 dark:bg-warm-800 text-warm-500">#{{ b.label }}</span>
           </div>
 
           <!-- Span buckets -->

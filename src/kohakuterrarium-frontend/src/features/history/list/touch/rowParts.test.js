@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  creaturesOf,
-  daySections,
-  machineOf,
-  projectSections,
-  standingOf,
-  timeUnderDay,
-} from "./rowParts"
+import { creaturesOf, daySections, projectSections, standingOf, timeUnderDay } from "./rowParts"
 
 const t = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key)
 const now = new Date(2026, 11, 23, 9, 0)
@@ -73,13 +66,6 @@ it("never puts rows read later into a heading further up", () => {
     ["lab.history.noProject", ["r3"]],
     ["Pea", ["r4"]],
   ])
-})
-
-it("names the machine a session runs on now, else the last one, never the server's own", () => {
-  expect(machineOf({ node: "desk" })).toBe("desk")
-  expect(machineOf({ node: "desk", live: { node_id: "laptop" } })).toBe("laptop")
-  expect(machineOf({ node: "desk", live: { node_id: "_host" } })).toBe("")
-  expect(machineOf({ node: "" })).toBe("")
 })
 
 it("shows each creature of a running session as it is, of a saved one at rest", () => {

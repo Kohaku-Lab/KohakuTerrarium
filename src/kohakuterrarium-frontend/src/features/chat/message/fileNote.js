@@ -42,6 +42,9 @@ function awayText(t, note) {
   return t("chat.fileNote.away", { machine: note.machine, time, count: note.messages })
 }
 
+/** Whether a row says that the session could not be saved, which holds only until it is. */
+export const isSavingNote = (row) => row?.role === "file_note" && row.note?.kind === "not_saved"
+
 /** The line of a note about the session: what its file lacks, or what happened elsewhere. */
 export function fileNoteText(t, note) {
   if (note.kind === "away") return awayText(t, note)

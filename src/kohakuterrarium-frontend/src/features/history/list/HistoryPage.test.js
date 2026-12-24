@@ -195,6 +195,24 @@ describe("HistoryPage: a session that runs", () => {
   })
 })
 
+describe("HistoryPage: a running team", () => {
+  it("names its machines, and the one that is away", async () => {
+    useConversationsStore().rows = [liveRow()]
+    const parts = [
+      { name: "saved", node_id: "bay", lifecycle: { live: true } },
+      { name: "other", node_id: "box", stop_reason: "away" },
+    ]
+    api.list.mockResolvedValue({
+      sessions: [{ name: "saved", lifecycle: { live: true }, parts }],
+      total: 1,
+    })
+    const w = mountPage()
+    await flushPromises()
+    expect(row(w, "saved").find('[data-test="history-machine"]').exists()).toBe(true)
+    expect(row(w, "saved").find('[data-test="history-part-away"]').attributes("title")).toBe("box")
+  })
+})
+
 describe("HistoryPage: a session the open list does not know yet", () => {
   it("reads the open list again, so that Open replaces Resume", async () => {
     const conversations = useConversationsStore()

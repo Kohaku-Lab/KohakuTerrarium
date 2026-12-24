@@ -20,6 +20,8 @@ from kohakuterrarium.computer.linux.hand.scripts import run_script
 CLICK_MS = 30.0
 SETTLE_S = 0.05
 SCRIPT_S = 60.0
+# Meant for this process alone, not for what a script starts.
+OURS = ("PYTHONPATH", "KT_READER", "KT_CODE", "KT_PYTHON")
 
 
 class Hand:
@@ -151,6 +153,8 @@ def main() -> None:
     answers = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
     # nothing else may write between the answers
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    for name in OURS:
+        os.environ.pop(name, None)
     stop, requests = threading.Event(), queue.Queue()
     hand = Hand(stop)
     threading.Thread(target=_read, args=(requests, stop), daemon=True).start()

@@ -367,7 +367,7 @@ export default {
     "chat.row.regenerate": "Neu erzeugen",
     "chat.row.regenerateLabel": "Antwort neu erzeugen",
     "chat.row.compacting": "Kontext wird verdichtet…",
-    "chat.row.compactAway": "Kontext wurde verdichtet, als der Rechner wegging",
+    "chat.row.compactAway": "Kontext wurde verdichtet, als die Maschine wegging",
     "chat.row.compactSkipped": "Verdichtung übersprungen",
     "chat.row.memoryKept": "Gedächtnis wörtlich erhalten",
     "chat.row.compactBy": "von {model}",

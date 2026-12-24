@@ -18,17 +18,23 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.serving.running_server import RunningServer
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
 from tests.helpers.gem_life import MONDAY, new_life
+from tests.helpers.login_starts import use_system
 from tests.helpers.old_sessions import start_in_old_format
 from tests.helpers.outside_agent import CLIENT, Machine
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
+
+
+LAB_TOKEN = "lab-Zebra4711"
 
 
 class _Server:
@@ -42,8 +48,11 @@ class _Server:
         await self.life.begin()
         set_service(self.life.service)
         config = uvicorn.Config(
-            create_app(), host="127.0.0.1", port=self.port, log_level="error"
+            app := create_app(), host="127.0.0.1", port=self.port, log_level="error"
         )
+        # How ``kt serve`` was started, which only the server knows.
+        home, options = self.life.folder / "home", ["--port", "9000"]
+        app.state.at_login = RunningServer(home, options, LAB_TOKEN)
         self._server = uvicorn.Server(config)
         self._serving = asyncio.create_task(self._server.serve())
         await wait_until(lambda: self._server.started)
@@ -65,6 +74,7 @@ class TestSymbionts:
         start_in_old_format(monkeypatch)
         life, _minds = new_life(tmp_path, monkeypatch, MONDAY)
         helper = str(tmp_path / "helper")
+        system = use_system(monkeypatch, "darwin")
         server = _Server(life)
         await server.start()
 
@@ -180,9 +190,24 @@ class TestSymbionts:
             assert list(prefs["values"]["kt.everywhere"]) == ["theme"]
             said = await kt_link("call", "kt_set", '{"setting": "keys", "values": {}}')
             assert "(/?open=settings/providers/keys)" in said
+
+            # KT itself starts at login from now on, as this server was started.
+            change = {"setting": "at-login", "values": {"start_at_login": "on"}}
+            said = await kt_link("call", "kt_set", json.dumps(change))
+            assert "start_at_login: off → on" in said
+            start = ServerStart(life.folder / "home")
+            assert system.names(start.PREFIX) == [start.name]
+            assert start.options() == ["--port", "9000"]
+            assert start.order()["env"]["KT_LAB_TOKEN"] == LAB_TOKEN
+            said += await kt_link("call", "kt_look", '{"at": "settings/at-login"}')
+            assert LAB_TOKEN not in said
+            async with httpx.AsyncClient(timeout=30) as http:
+                now = (await http.get(f"{server.url}/api/app/at-login")).json()
+            assert now["on"] and now["can_switch"]
             entries = (await page("GET", f"/{row['id']}/timeline"))["entries"]
             assert [e["text"] for e in entries if e.get("do") == "set"] == [
-                "theme: system → dark"
+                "start_at_login: off → on",
+                "theme: system → dark",
             ]
 
             # Asked how to do that, it shows the way: with no page open by a link.

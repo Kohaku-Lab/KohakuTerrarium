@@ -41,6 +41,7 @@
 
 <script setup>
 import { computed, ref, toRefs, watch } from "vue"
+import { ElMessage } from "element-plus"
 
 import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/features/gems/api"
@@ -53,6 +54,7 @@ import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/words"
 import { NEW_GEM, useGemsStore } from "@/features/gems/store/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
+import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -86,6 +88,7 @@ if (gems.begun?.host !== host)
     wantsChat: false,
     withComputer: false,
   }
+const serverStart = useServerStartStore()
 const { step, draft, wantsChat, withComputer } = toRefs(gems.begun)
 watch(
   () => gems.beginChat,
@@ -102,12 +105,18 @@ const who = computed(() => ({ creatures: choices.creatures, models: choices.mode
 const canStart = computed(() => ready.value && !starting.value && canSend(draft.value))
 const about = computed(() => t(step.value === 1 ? reachText(choices.everywhere) : `gems.setup.step${step.value + 1}About`))
 
+/** Have the server or the desktop app start at login; without that the Gem lives all the same. */
+async function startWithComputer() {
+  if (serverStart.canOffer) await serverStart.change(true).catch((err) => ElMessage.error(apiErrorDetail(err)))
+  else if (await setAutostart(true)) await patchShellSetting({ startHidden: true })
+}
+
 async function start() {
   starting.value = true
   error.value = ""
   try {
     const made = await gemsAPI.create(draft.value)
-    if (withComputer.value && (await setAutostart(true))) await patchShellSetting({ startHidden: true })
+    if (withComputer.value) await startWithComputer()
     gems.begun = null
     emit("made", made, wantsChat.value)
   } catch (err) {

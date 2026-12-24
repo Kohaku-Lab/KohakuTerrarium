@@ -417,9 +417,9 @@ export default {
   "settings.account.grok.stale":
     "{value} 時点の Grok の使用量を表示しています。更新に失敗しました。",
   "settings.account.grok.notLoggedIn":
-    "Grok にログインしていません。このノードの Grok CLI でログインしてください。",
+    "Grok にログインしていません。このマシンの Grok CLI でログインしてください。",
   "settings.account.grok.authExpired":
-    "Grok のログインの期限が切れました。このノードの Grok CLI でもう一度ログインしてください。",
+    "Grok のログインの期限が切れました。このマシンの Grok CLI でもう一度ログインしてください。",
   "settings.account.grok.unsupported": "この認証情報では Grok の使用量を表示できません。",
   "settings.account.grok.unavailable": "Grok の使用量は一時的に取得できません。",
   "settings.account.grok.noData": "Grok の使用量はまだ取得していません。",
@@ -801,9 +801,9 @@ export default {
   "graph.toast.createFailed": "作成できませんでした",
   "graph.toast.sendFailed": "チャンネルに投稿できませんでした",
   "settings.drive.intro":
-    "ドライブは、一回のターンを超えて続く約束をクリーチャーに持たせます。ここでは、その実行環境と、ノードで有効にするドライブの登録を管理します。動いているドライブは、ワークスペースのドライブパネルで管理します。",
-  "settings.drive.targetNode": "対象のノード",
-  "settings.drive.nodeNote": "有効・無効と調整は、このノード自身の設定に適用されます。",
+    "ドライブは、一回のターンを超えて続く約束をクリーチャーに持たせます。ここでは、その実行環境と、マシンごとに有効にするドライブの登録を管理します。動いているドライブは、ワークスペースのドライブパネルで管理します。",
+  "settings.drive.targetNode": "マシン",
+  "settings.drive.nodeNote": "有効・無効と調整は、このマシン自身の設定に適用されます。",
   "settings.drive.loading": "ドライブの設定を読み込み中…",
   "settings.drive.retry": "再試行",
   "settings.drive.parseErrorTitle": "設定ファイルを読み取れませんでした",
@@ -823,7 +823,7 @@ export default {
   "settings.drive.fileOnlyDurability":
     "設定は保存されましたが、このシステムではフォルダーへの記録を確定できませんでした。ファイルの内容は安全です。直後に停電などがあると、変更が元に戻ることがあります。",
   "settings.drive.runtimeTitle": "ドライブの実行環境",
-  "settings.drive.runtimeEnabled": "有効 — このノードのクリーチャーはドライブを持てます。",
+  "settings.drive.runtimeEnabled": "有効 — このマシンのクリーチャーはドライブを持てます。",
   "settings.drive.runtimeDisabled": "無効 — ドライブの管理、ツール、配信は動きません。",
   "settings.drive.running": "動作:",
   "settings.drive.on": "オン",
@@ -855,7 +855,7 @@ export default {
   "settings.drive.registrationsTitle": "登録",
   "settings.drive.registrationsCount": "（有効 {enabled} / 利用可能 {available}）",
   "settings.drive.noRegistrations":
-    "このノードにはドライブの登録がありません。登録を含むパッケージをインストールするか、内蔵の generic を有効にしてください。",
+    "このマシンにはドライブの登録がありません。登録を含むパッケージをインストールするか、内蔵の generic を有効にしてください。",
   "settings.drive.noEnabledRegistration":
     "実行環境は有効ですが、登録が一つも有効になっていません。このままでは保存できません。少なくとも一つ有効にしてください。",
   "settings.drive.pendingDisableBefore": "無効にする登録:",
@@ -885,7 +885,7 @@ export default {
   "settings.drive.applyResult.rejected": "適用できませんでした",
   "settings.drive.card.conflictFallback":
     "この種類は複数の登録が使っています。有効にする前に解決してください。",
-  "settings.drive.card.loadFailed": "このノードで読み込めませんでした: {error}",
+  "settings.drive.card.loadFailed": "このマシンで読み込めませんでした: {error}",
   "settings.drive.card.unknownImportError": "不明なインポートエラー",
   "settings.drive.card.promptContribution": "プロンプトへの追加",
   "settings.drive.card.autoWake": "条件なしで自動的に再開",
@@ -1320,28 +1320,29 @@ export default {
 
   // ─── Cluster (lab-host マルチノード UI) ──────────────────────────
   "cluster.pill.hostOnly": "LAB · ホストのみ",
-  "cluster.pill.sites": ({ n }) => `LAB · ${n} サイト`,
-  "cluster.pill.tooltip": ({ n }) => `ラボクラスター：${n} サイト接続中 — クリックで詳細`,
-  "cluster.popover.title": "接続中のサイト",
+  "cluster.pill.sites": ({ n }) => `LAB · マシン ${n} 台`,
+  "cluster.pill.tooltip": ({ n }) => `マシン ${n} 台が接続中 — クリックで詳細`,
+  "cluster.popover.title": "接続中のマシン",
   "cluster.popover.close": "閉じる",
   "cluster.site.host": "ホスト",
   "cluster.site.creatureCount": ({ n }) => `${n} 体のクリーチャー`,
-  "cluster.chat.crossSiteBadge": "サイト間",
+  "cluster.chat.crossSiteBadge": "マシン間",
   "cluster.spawn.label": "実行先",
   "cluster.disconnect.title": "マシン未接続",
   "cluster.disconnect.body": ({ site }) =>
     `${site} は接続されていません。戻るとチャットが続きます。`,
-  "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 経由のサイト間チャネル",
-  "cluster.settings.title": "サイト",
-  "cluster.settings.empty": "スタンドアロンモード — クラスターサイトなし。",
-  "cluster.settings.headers.site": "サイト",
+  "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 経由のマシン間チャネル",
+  "cluster.settings.title": "マシン",
+  "cluster.settings.empty":
+    "KT が lab-host モードで動いていないため、ほかのマシンは参加できません。",
+  "cluster.settings.headers.site": "マシン",
   "cluster.settings.headers.status": "ステータス",
   "cluster.settings.headers.creatures": "クリーチャー数",
   "cluster.settings.refresh": "更新",
   "cluster.settings.headers.actions": "操作",
   "cluster.settings.disconnect": "切断",
   "cluster.settings.disconnectConfirm":
-    "{node} を切断しますか？ ワーカーは有効なトークンがあれば再接続できます。",
+    "{node} を切断しますか？ そのマシンは有効なトークンがあれば再接続できます。",
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
   "cluster.settings.blockConfirm":
@@ -1358,7 +1359,7 @@ export default {
     "ペアリングトークンを更新しました。新しい値は安全な方法で共有してください。",
   "cluster.wizard.title": "ラボのクライアントを起動",
   "cluster.wizard.description":
-    "下のコマンドをワーカーのマシンで実行してください。この画面がリモートで何かを実行することはありません。コマンドはワーカー側のターミナルに貼り付けます。",
+    "参加させるマシンのターミナルで下のコマンドを実行してください。ここからリモートで何かが実行されることはありません。",
   "cluster.wizard.hostUrl": "ホストの URL（ws://…）",
   "cluster.wizard.token": "ペアリングトークン",
   "cluster.wizard.tokenPlaceholder": "更新したばかりのトークンを貼り付け",
@@ -1366,19 +1367,19 @@ export default {
   "cluster.wizard.encrypted": "この接続は暗号化されます。",
   "cluster.wizard.unencrypted":
     "この接続は暗号化されません。途中のネットワークにいる人が、トークン、会話、モデルのログイン情報を読めます。自分のネットワークや VPN の中であれば問題ありません。それ以外では wss:// のアドレスを使ってください。",
-  "cluster.wizard.workerName": "ワーカー名",
+  "cluster.wizard.workerName": "マシンの名前",
   "cluster.wizard.command": "コマンド",
   "cluster.wizard.copy": "コピー",
   "cluster.wizard.copied": "コマンドをコピーしました",
   "cluster.wizard.copyFailed": "クリップボードを使えません。コマンドを手でコピーしてください。",
   "cluster.wizard.runHint":
-    "ワーカーで実行してください。ワーカーは自分の ~/.kohakuterrarium を使い、準備ができると接続します。",
+    "そのマシンで実行してください。自分の ~/.kohakuterrarium を使い、準備ができると接続します。",
 
   "common.back": "戻る",
   "resumeImages.title": "過去の画像を読み込めません",
   "resumeImages.summary":
     "読み込めない参照が {total} 件あります（元のファイル {files} 件、セッション内のコピー {artifacts} 件）。うち {repairable} 件は注記に置き換えられます。",
-  "resumeImages.worker": "確認したワーカー: {node}",
+  "resumeImages.worker": "{node} で確認しました",
   "resumeImages.turn": "ターン {turn_index}",
   "resumeImages.more": "ほか {count} 件は表示していません。",
   "resumeImages.replaceHelp":
@@ -1394,8 +1395,8 @@ export default {
   "workspaceResume.cancel": "キャンセル",
   "workspaceResume.chooseFolder": "フォルダーを選ぶ",
   "workspaceResume.remotePathHint":
-    "ワーカー {node} にある既存のフォルダーを入力してください。再開の前に確認します。",
-  "workspaceResume.remotePathPlaceholder": "ワーカー上の絶対パス",
+    "マシン {node} にある既存のフォルダーを入力してください。再開の前に確認します。",
+  "workspaceResume.remotePathPlaceholder": "そのマシンでの絶対パス",
 
   "common.clear": "クリア",
   "common.confirm": "確認",
@@ -1494,7 +1495,7 @@ export default {
   "settings.providers.fromPackage": "パッケージ {name}",
   "settings.providers.targetNode": "管理先：",
   "settings.providers.targetNodeHint":
-    "キーと OAuth は、ホストではなく選んだワーカー自身の設定に保存されます。",
+    "キーと OAuth は、ホストではなく選んだマシン自身の設定に保存されます。",
 
   "shell.rail.openChat": "チャットを開く",
   "shell.rail.closeChat": "チャットを閉じる",

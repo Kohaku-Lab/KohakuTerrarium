@@ -7,6 +7,7 @@
 
 import { computed, watch } from "vue"
 
+import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { openTutorial } from "@/features/setup/sessions"
 import { connectModel, loadSetup, setup, wasFine } from "@/features/setup/state"
 import { answers } from "@/features/shell/palette/find/match"
@@ -36,6 +37,7 @@ export function useFinds(startSession) {
   const palette = usePaletteStore()
   const { t, locale } = useI18n()
   const places = usePlaces()
+  const serverStart = useServerStartStore()
   const asked = computed(() => parse(palette.query))
   const wants = (kind) => !asked.value.kinds || asked.value.kinds.includes(kind)
   const sessions = useFoundSessions(
@@ -48,6 +50,7 @@ export function useFinds(startSession) {
     (open) => {
       if (!open) return
       void places.load()
+      serverStart.follow()
       if (!setup.view && !wasFine()) void loadSetup()
     },
     { immediate: true },

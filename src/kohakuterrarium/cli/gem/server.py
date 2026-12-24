@@ -27,8 +27,13 @@ def ask(server: httpx.Client, method: str, path: str, **more: Any) -> Any:
     raise Refused(detail if isinstance(detail, str) else as_json(detail))
 
 
+def typed(name: str) -> str:
+    """The name of a Gem as it is typed in a command."""
+    return f'"{name}"' if " " in name else name
+
+
 def as_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2)
 
 
-__all__ = ["Refused", "as_json", "ask", "headers"]
+__all__ = ["Refused", "as_json", "ask", "headers", "typed"]

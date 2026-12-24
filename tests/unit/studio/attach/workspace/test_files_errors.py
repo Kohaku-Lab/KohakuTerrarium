@@ -1,5 +1,6 @@
 """Error-path coverage tests for studio.attach.workspace_files."""
 
+import time
 from pathlib import Path
 
 import pytest
@@ -141,29 +142,24 @@ class TestBrowseDirectoriesPermissionError:
 
 
 class TestReadFileErrors:
-    async def test_permission_denied(self, monkeypatch, tmp_path):
+    @pytest.mark.parametrize(
+        ("error", "code"),
+        [(PermissionError("denied"), "denied"), (OSError("disk"), "failed")],
+    )
+    async def test_a_file_that_cannot_be_opened(
+        self, monkeypatch, tmp_path, error, code
+    ):
         f = tmp_path / "x.txt"
         f.write_text("x")
 
         def _boom(self, *a, **kw):
-            raise PermissionError("denied")
+            raise error
 
-        monkeypatch.setattr(Path, "read_text", _boom)
+        monkeypatch.setattr(Path, "open", _boom)
+        monkeypatch.setattr(time, "sleep", lambda _seconds: None)
         with pytest.raises(WorkspaceFileError) as exc:
             await wf.read_file(str(f))
-        assert exc.value.code == "denied"
-
-    async def test_oserror_500(self, monkeypatch, tmp_path):
-        f = tmp_path / "x.txt"
-        f.write_text("x")
-
-        def _boom(self, *a, **kw):
-            raise OSError("disk")
-
-        monkeypatch.setattr(Path, "read_text", _boom)
-        with pytest.raises(WorkspaceFileError) as exc:
-            await wf.read_file(str(f))
-        assert exc.value.code == "failed"
+        assert exc.value.code == code
 
 
 # ── write_file error branches ──────────────────────────────

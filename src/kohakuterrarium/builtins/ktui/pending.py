@@ -34,7 +34,6 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-KEEPS = "esc keeps it waiting"
 ALLOW = "Allow tool: {tool}?"
 ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers of a tool approval say, by the id of the option
@@ -42,9 +41,9 @@ ANSWERS = {
     "allow_once": "Allow once",
     "allow_session": "Always allow {tool} in this session",
     "deny": "Deny",
-    "never_ask": "Never ask again",
+    "never_ask": "Allow everything, never ask again",
 }
-CHOOSE_HINT = "↑↓ choose · enter answers · esc keeps it waiting"
+CHOOSE_HINT = "↑↓ choose · enter answers"
 
 
 @dataclass
@@ -138,12 +137,12 @@ class Pending:
     def dialog(self, clipped: bool) -> Picker | Prompt:
         """The dialog that answers it; ``clipped``: its notice does not show all of it."""
         payload = self.event.payload or {}
-        source = f"{self.view.name} · " if self.view.name else ""
+        titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
         match self.event.type:
             case "ask_text":
                 return Prompt(
                     dock="input",
-                    question=f"{self.title}\n{source}{say(KEEPS)}",
+                    question=titled,
                     placeholder=payload.get("placeholder") or None,
                     multiline=bool(payload.get("multiline")) or None,
                     value=payload.get("default") or None,
@@ -155,13 +154,13 @@ class Pending:
                     dock="input",
                     items=_choices(self.options(), payload.get("default"), multi),
                     multi=multi or None,
-                    title=f"{self.title}  ({source}{say(KEEPS)})",
+                    title=titled,
                     esc=say("later"),
                 )
         return Picker(
             dock="input",
             items=_answers(self.options(), clipped),
-            title=self.title + (f"  ({self.view.name})" if self.view.name else ""),
+            title=titled,
             placeholder=say(CHOOSE_HINT),
             esc=say("later"),
         )

@@ -25,6 +25,8 @@ from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.serving.running_server import RunningServer, start_options
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.lan_address import lan_address as _lan_address
@@ -400,6 +402,9 @@ def run_web_server(
         lab_token=lab_token,
     )
     app.state.bound_host = host
+    if not dev:
+        options = start_options(host, port, log_level, mode, lab_bind or "")
+        app.state.at_login = RunningServer(config_path(), options, lab_token or "")
     mark_startup("web_app_created", surface="web")
 
     # The requested port names this server even if the bound port drifts.

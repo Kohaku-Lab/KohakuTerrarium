@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.file_note import is_over
 from kohakuterrarium.session.history.page_paths import (
     PATH_FIELD,
     PathReader,
@@ -283,6 +284,7 @@ def _page(
     revision: str | None = None,
     whole_turns: bool = False,
     unpaged: frozenset[str] = frozenset(),
+    skipped: Callable[[dict], bool] = lambda record: False,
     shared_paths: bool = False,
     get_records: Callable[[list[str]], Iterator[dict | None]] | None = None,
     start: int | None = None,
@@ -293,7 +295,8 @@ def _page(
 
     With ``whole_turns`` a page runs past ``limit``, by at most ``limit`` more,
     so that it ends on a turn boundary in the direction it was read. Records
-    of an ``unpaged`` type are passed over, and do not count as older or newer.
+    of an ``unpaged`` type and those that are ``skipped`` are passed over, and do not
+    count as older or newer.
     With ``shared_paths`` the page is filled as if each branch path were sent
     once; see :mod:`page_paths` for the form the response then takes.
     ``get_records`` reads many refs in order, where ``get_record`` reads one.
@@ -363,7 +366,7 @@ def _page(
     )
 
     def passed_over(record: dict | None) -> bool:
-        return record is not None and record.get("type") in unpaged
+        return record is not None and (record.get("type") in unpaged or skipped(record))
 
     def any_paged(rest: range) -> bool:
         return any(not passed_over(_read(get_record, refs[idx])) for idx in rest)
@@ -436,6 +439,7 @@ def _page(
 
 def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
     """Page an agent's physical event records, leaving out diagnostics."""
+    since = getattr(store, "unsaved_since", None)
     return _page(
         _ordered_event_refs(store, agent),
         lambda ref: store.events[ref],
@@ -444,6 +448,7 @@ def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
         session_id=session_id,
         whole_turns=True,
         unpaged=UNPAGED_TYPES,
+        skipped=lambda record: is_over(record, since),
         get_records=lambda refs: _read_in_order(store.events, refs),
         **kwargs,
     )

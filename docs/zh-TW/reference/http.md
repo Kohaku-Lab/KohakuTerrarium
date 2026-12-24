@@ -184,7 +184,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `GET {creature}/history` | 歷史的一頁。`{creature_id}` 可以是 `ch:<channel>`。查詢參數：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 讓每條分支路徑只送一次。一次要求整份記錄會被拒絕。 |
+| `GET {creature}/history` | 歷史的一頁。`{creature_id}` 可以是 `ch:<channel>`。查詢參數：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 讓每條分支路徑只送一次。工作階段檔案無法寫入時 `saving` 為 false。一次要求整份記錄會被拒絕。 |
 | `GET {creature}/history/detail` | 頁面裡只有預覽的值：`stream`、`ref`、`history_id`。 |
 | `GET {creature}/events/{event_id}` | 一個事件的完整內容，例如工具的全部輸出。 |
 | `GET {creature}/branches` | 每一輪的分支：`{"turns": [{"turn_index", "branches", "latest_branch"}]}`。 |
@@ -201,7 +201,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {creature}/model` | 切換模型：`{model}`。 |
 | `GET \| PUT {creature}/working-dir` | 工作目錄：`{path, with_unused}`。 `with_unused` 讓旁邊在同一資料夾、還沒開始工作的生物一起換。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 外掛，以及打開或關閉其中一個：`{enabled}`。[模組](#執行中生物的模組)同時涵蓋外掛與工具。 |
-| `GET \| PUT {creature}/native-tool-options` | 由提供者執行的工具的選項：`{tool, values}`。 |
+| `GET \| PUT {creature}/native-tool-options` | 由供應商執行的工具的選項：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的觸發器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
 | `GET {creature}/system-prompt` | 模型實際收到的 system prompt：`{"text"}`。 |
 | `GET {creature}/env` | 它的機器的 `{"pwd", "env"}`，不含看起來像憑證的值。受限帳戶不能使用。 |
@@ -303,7 +303,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `GET /api/sessions/left-files`
 
-工作階段留在磁碟上、已不屬於任何已儲存工作階段的檔案：`{"items", "files", "bytes"}`，最大的排在最前。每一項有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 與 `samples`（最多四張圖片，形式為 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果工作階段已在新檔案裡繼續，而最初的工作階段檔已經不在，剩下的舊副本則是 `before_upgrade`。`maybe_shown` 為真時，另一個已儲存的工作階段可能還會顯示其中一些。
+工作階段留在磁碟上、已不屬於任何已儲存工作階段的檔案：`{"items", "files", "bytes"}`，最大的排在最前。每一項有 `id`、`kind`、`name`、`title`（工作階段的名稱，沒有時是摘要或說的第一句話；已刪除的則是空的）、`creature`、`files`、`bytes`、`last_changed`、`maybe_shown` 與 `samples`（最多四張圖片，形式為 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果工作階段已在新檔案裡繼續，而最初的工作階段檔已經不在，剩下的舊副本則是 `before_upgrade`。`maybe_shown` 為真時，另一個已儲存的工作階段可能還會顯示其中一些。
 
 ### `POST /api/sessions/left-files/delete`
 
@@ -311,7 +311,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `GET /api/sessions/old-files`
 
-已在旁邊的新檔案裡繼續的工作階段（`s.kohakutr` 旁邊有 `s.kohakutr-v4`）留下的舊檔案：`{"items", "bytes"}`，最大的排在最前。每一項有 `id`、`name`、`title`、`bytes` 與 `last_active`（工作階段的）。KT 2.x 要靠舊檔案才能開啟工作階段，新檔案損壞時 KT 也用它修復。舊檔案後來又被寫入過的工作階段不會列出。
+已在旁邊的新檔案裡繼續的工作階段（`s.kohakutr` 旁邊有 `s.kohakutr-v4`）留下的舊檔案：`{"items", "bytes"}`，最大的排在最前。每一項有 `id`、`name`、`title` 與 `creature`（同上）、`bytes` 與 `last_active`（工作階段的）。KT 2.x 要靠舊檔案才能開啟工作階段，新檔案損壞時 KT 也用它修復。舊檔案後來又被寫入過的工作階段不會列出。
 
 ### `POST /api/sessions/old-files/delete`
 
@@ -877,7 +877,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/native-tools`
 
-由提供者執行的內建工具：`{"tools": [{"name", "provider_support", "description"}]}`。
+由供應商執行的內建工具：`{"tools": [{"name", "provider_support", "description"}]}`。
 
 #### `POST /api/settings/backends`
 
@@ -1147,7 +1147,8 @@ Response：`{"status": "removed", "name"}`。
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
   `session:<id>`、`drives:<id>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
-  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
+  `{type: "changed", kinds}`；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；任何一台機器上的
+  回合開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
 ### `WS /ws/page`

@@ -18,7 +18,6 @@ USERS_LINUX = Features(
     about="a screen of your own on the user's Linux computer, with its programs and "
     "files; the project folder has the path it always has",
     walled=False,
-    installs=False,
 )
 
 

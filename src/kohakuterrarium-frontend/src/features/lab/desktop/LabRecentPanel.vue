@@ -24,7 +24,7 @@
           <LabRecentRow v-for="r in recent.rows.value" :key="r.key" :row="r" :open="openKey === r.key" :resuming="recent.resuming.value" @toggle="openKey = openKey === $event ? null : $event" @view="recent.view" @resume="recent.resume" />
         </template>
       </div>
-      <footer class="kt-v2-edge shrink-0 border-t px-3.5 py-2"><LabStatsLine /></footer>
+      <footer v-if="recent.rows.value.length" class="kt-v2-edge shrink-0 border-t px-3.5 py-2"><LabStatsLine /></footer>
     </template>
   </aside>
 </template>

@@ -111,8 +111,8 @@ WORDS = {
         "eine andere Kreatur zeigen",
     ),
     "settings: display, models, keys, providers, MCP": (
-        "設定：顯示、模型、金鑰、提供者、MCP",
-        "设置：显示、模型、密钥、提供者、MCP",
+        "設定：顯示、模型、金鑰、供應商、MCP",
+        "设置：显示、模型、密钥、供应商、MCP",
         "設定：表示、モデル、キー、プロバイダー、MCP",
         "설정: 화면, 모델, 키, 제공자, MCP",
         "Einstellungen: Anzeige, Modelle, Schlüssel, Anbieter, MCP",
@@ -181,8 +181,8 @@ WORDS = {
         "ein Modell verbinden: was gefunden wurde und jeder andere Weg",
     ),
     "sign in to a provider: /login <provider>": (
-        "登入提供者：/login <提供者>",
-        "登录提供者：/login <提供者>",
+        "登入供應商：/login <供應商>",
+        "登录供应商：/login <供应商>",
         "プロバイダーにサインイン：/login <プロバイダー>",
         "제공자에 로그인: /login <제공자>",
         "bei einem Anbieter anmelden: /login <Anbieter>",

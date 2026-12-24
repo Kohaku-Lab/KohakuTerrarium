@@ -3,8 +3,9 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const { gems, config, bridge } = vi.hoisted(() => ({
+const { gems, config, bridge, http } = vi.hoisted(() => ({
   gems: {},
+  http: { get: vi.fn(), put: vi.fn() },
   config: {},
   bridge: {
     getAutostart: vi.fn(),
@@ -19,7 +20,7 @@ const { gems, config, bridge } = vi.hoisted(() => ({
 vi.mock("@/platform/desktop/hostBridge", async (original) => ({ ...(await original()), ...bridge }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
 vi.mock("@/platform/api/api", () => ({
-  default: {},
+  default: http,
   configAPI: {
     listCreatures: async () => [{ name: "swe", path: "@kt-biome/creatures/swe" }],
     getModels: async () => [],
@@ -57,6 +58,8 @@ beforeEach(() => {
   Object.assign(gems, fakeGemsAPI())
   config.model = "claude/claude-opus-5-6"
   resetShellSettings()
+  http.get.mockReset().mockResolvedValue({ data: { supported: false } })
+  http.put.mockReset()
   bridge.getAutostart.mockReset().mockResolvedValue(null)
   bridge.setAutostart.mockReset().mockResolvedValue(true)
   bridge.desktopCapabilities.mockReset().mockResolvedValue(null)
@@ -183,6 +186,45 @@ it("offers to start KT with the computer in the app, and does it only for a Gem 
   await flushPromises()
   expect(part("gem-app-stays").exists()).toBe(true)
   expect(part("gem-with-computer").exists()).toBe(false)
+})
+
+it("has the server start at login when the user takes that offer", async () => {
+  const off = {
+    supported: true,
+    on: false,
+    gone: "",
+    to_outlive_logout: "",
+    can_switch: true,
+    computer: "tower",
+  }
+  // Where it is on already, or cannot be switched, nothing is offered.
+  for (const other of [{ on: true }, { can_switch: false }]) {
+    setActivePinia(createPinia())
+    http.get.mockResolvedValue({ data: { ...off, ...other } })
+    await open()
+    await step(4)
+    await flushPromises()
+    expect(part("gem-with-computer").exists()).toBe(false)
+    wrapper.unmount()
+  }
+
+  setActivePinia(createPinia())
+  http.get.mockResolvedValue({ data: off })
+  await open()
+  await step(4)
+  await flushPromises()
+  expect(wrapper.text()).toContain("Notifications need KT to be open")
+  // On a phone it says which computer is meant.
+  expect(wrapper.text()).toContain("KT on tower starts when its user logs in there")
+  await part("gem-with-computer").trigger("click")
+  expect(http.put).not.toHaveBeenCalled()
+  // The Gem lives all the same when the start cannot be switched on.
+  http.put.mockRejectedValue(new Error("no room"))
+  await part("gem-start").trigger("click")
+  await flushPromises()
+  expect(http.put).toHaveBeenCalledWith("/app/at-login", { on: true })
+  expect(bridge.setAutostart).not.toHaveBeenCalled()
+  expect(wrapper.emitted("made")).toHaveLength(1)
 })
 
 it("says in an app without a tray that KT goes on without its window", async () => {

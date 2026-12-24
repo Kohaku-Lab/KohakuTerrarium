@@ -15,19 +15,19 @@ WORDS = {
         "enter 제출 · esc 취소",
         "enter absenden · esc abbrechen",
     ),
-    "enter submit · alt+enter newline · esc cancel": (
-        "enter 送出 · alt+enter 換行 · esc 取消",
-        "enter 提交 · alt+enter 换行 · esc 取消",
-        "enter 送信 · alt+enter 改行 · esc キャンセル",
-        "enter 제출 · alt+enter 줄바꿈 · esc 취소",
-        "enter absenden · alt+enter neue Zeile · esc abbrechen",
-    ),
     "enter submit · esc {esc}": (
         "enter 送出 · esc {esc}",
         "enter 提交 · esc {esc}",
         "enter 送信 · esc {esc}",
         "enter 제출 · esc {esc}",
         "enter absenden · esc {esc}",
+    ),
+    "enter submit · alt+enter newline · esc cancel": (
+        "enter 送出 · alt+enter 換行 · esc 取消",
+        "enter 提交 · alt+enter 换行 · esc 取消",
+        "enter 送信 · alt+enter 改行 · esc キャンセル",
+        "enter 제출 · alt+enter 줄바꿈 · esc 취소",
+        "enter absenden · alt+enter neue Zeile · esc abbrechen",
     ),
     "enter submit · alt+enter newline · esc {esc}": (
         "enter 送出 · alt+enter 換行 · esc {esc}",

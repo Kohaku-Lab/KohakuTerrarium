@@ -23,13 +23,13 @@ To open this KT in the browser of another computer, with the creatures staying h
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Let other machines join | | | `kt serve start --mode lab-host` on the first machine |
-| Join a machine | Settings → **Sites** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
+| Join a machine | Settings → **Machines** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
 | Start a creature on it | **New session** → **Run on** | | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
-| Disconnect or block it | Settings → **Sites** → the machine's menu | | |
-| Let a blocked machine join again | Settings → **Sites** → its row → **Unblock** | | |
+| Disconnect or block it | Settings → **Machines** → the machine's menu | | |
+| Let a blocked machine join again | Settings → **Machines** → its row → **Unblock** | | |
 
-**Sites**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
+**Machines**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
 
 ## When to use it
 
@@ -135,7 +135,7 @@ update, update the host first. `GET /api/lab/status` gives `lab_version` and
 On Windows, macOS and Linux a worker can come back by itself whenever you log in to its
 computer. It is off until you switch it on, in one of three ways:
 
-- Settings → **Sites**: a switch for each connected machine.
+- Settings → **Machines**: a switch for each connected machine.
 - The **Spawn client…** dialog: tick the box, and it writes the command below.
 - On the worker's computer:
 
@@ -170,7 +170,8 @@ login; the worker runs on.
   yourself applies again when the host restarts, so it is not passed on.
 
 Windows keeps the entry in the `Run` key of your user, where the list of startup
-apps shows it as **KohakuTerrarium worker** (with a pip install, as **pythonw**) and can
+apps shows it as **KohakuTerrarium worker** (as **pythonw** where KT was
+installed with pip into a Python outside of a virtual environment) and can
 switch it off; macOS keeps it in
 `~/Library/LaunchAgents`. Switching it off under Login Items of macOS works too, but
 `status` and Settings still show it as on. Linux keeps it as a systemd unit of your

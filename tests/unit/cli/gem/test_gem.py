@@ -80,6 +80,32 @@ def test_a_new_gem_without_a_model_is_not_called_ready(server, capsys, monkeypat
     assert "kt setup" not in out and "kt gem connect Ruby" in out
 
 
+def test_a_gem_without_a_name_gets_one_that_is_free(server):
+    asked, answers = server
+    taken = [{**ROW, "name": name.lower()} for name in gem_module.NAMES]
+    for there, named in (([], "Opal"), (taken[:1], "Jade"), (taken, "Opal 2")):
+        answered = iter([there, WHOLE])
+        answers["/api/gems"] = lambda: (200, next(answered))  # noqa: B023
+        assert _run("new", "--for", "tidy") == 0
+        assert asked[-1][2]["name"] == named
+
+
+def test_a_wake_is_said_to_begin_and_not_what_the_last_one_missed(
+    server, capsys, monkeypatch
+):
+    _, answers = server
+    row = {**WHOLE, "error": "This ...", "trouble": {"kind": "model", "text": ""}}
+    answers["/api/gems/ruby/wake"] = (200, row)
+    monkeypatch.setattr(gem_module, "usable_model", lambda: "own/small")
+    assert _run("wake", "ruby") == 0
+    out = capsys.readouterr().out
+    assert "waking up" in out and "kt gem diary Ruby" in out and "kt setup" not in out
+    monkeypatch.setattr(gem_module, "usable_model", lambda: "")
+    assert _run("wake", "ruby") == 0
+    out = capsys.readouterr().out
+    assert "kt setup" in out and "waking up" not in out
+
+
 def test_a_wake_that_failed_for_want_of_a_model_names_the_way_out(server, capsys):
     _, answers = server
     row = {**ROW, "error": "This ...", "trouble": {"kind": "model", "text": ""}}
@@ -185,9 +211,8 @@ def test_diary_rest_remove_and_open(server, capsys, monkeypatch):
     asked, answers = server
     entry = {
         "started": 1.8e9,
-        "reasons": ["evening"],
-        "outcome": "failed",
-        "error": "no model",
+        "why": [{"kind": "evening", "text": ""}, {"kind": "asked", "text": ""}],
+        "trouble": {"kind": "cut", "text": ""},
         "did": [{"do": "started", "title": "Tests"}],
         "said": "",
     }
@@ -197,7 +222,8 @@ def test_diary_rest_remove_and_open(server, capsys, monkeypatch):
     answers["/api/gems/ruby"] = (200, {"status": "removed"})
     assert _run("diary", "ruby", "-n", "3") == 0
     out = capsys.readouterr().out
-    assert "evening\n  failed: no model\n  - started Tests" in out
+    assert "Evening · You woke it\n  not finished: KT stopped" in out
+    assert "\n  - started Tests" in out
     assert asked[-1][1].endswith("/diary?limit=3")
     assert _run("rest", "ruby", "--end") == 0 and asked[-1][2] == {"end": True}
     assert _run("remove", "ruby") == 0 and asked[-1][0] == "DELETE"

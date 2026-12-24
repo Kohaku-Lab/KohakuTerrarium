@@ -30,13 +30,15 @@ stops. When it starts again they go on, and what was due in between becomes one
 wake that says how late it is.
 
 After a restart of the computer a Gem sleeps until KT runs again. To start KT whenever
-you log in: `kt serve at-login on`, or **Start at login** of the desktop app.
+you log in: Settings → **Startup** → **Start at login**, or `kt serve at-login on`. The
+setup of a Gem offers it as well. The desktop app has **Start at login** under Settings →
+**Desktop**.
 
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Set up a Gem | The **Gem** row of the sidebar → **Set up** | `/gem` says how | `kt gem new <name> --for "<what>"` |
+| Set up a Gem | The **Gem** row of the sidebar → **Set up** | `/gem` says how | `kt gem new [name] --for "<what>"` |
 | See its diary and its list | Its row → **Diary**, **List** | | `kt gem diary <name>`, `kt gem work <name>` |
 | Talk to it | Its row → **Talk** | | `kt gem open <name>` |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gem wake <name>`, `kt gem rest <name>` |
@@ -111,8 +113,8 @@ Tell it to change a setting, and it does: theme, language, zoom, notifications, 
 default model, the model for compaction, who writes summaries, how long log files stay,
 options of tools and plugins, asking before changes, how many creatures a team may have,
 packages and the libraries they come from, MCP servers, drives, the places for computer
-use, updates, the process the creatures run in, the desktop app, whether messages name the
-open file, the config of your creatures, and a Gem itself. Every open page and ktui follow
+use, updates, the process the creatures run in, whether KT starts when you log in, the
+desktop app, whether messages name the open file, the config of your creatures, and a Gem itself. Every open page and ktui follow
 within seconds; the desktop app takes over its own settings when its window is open. When
 something needs a restart of KT, it says so. It tells you what it was, what
 it is now and how to change it back, and its diary keeps both values. With accounts, it

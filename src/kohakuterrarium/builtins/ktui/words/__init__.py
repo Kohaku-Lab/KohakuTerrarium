@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.words import (
     states,
     work,
 )
+from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.utils.language import system_language
 
 # the order of the translations of a sentence
@@ -41,6 +42,7 @@ TABLES = (
     blocks,
     engine,
     files,
+    kinds,
 )
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated

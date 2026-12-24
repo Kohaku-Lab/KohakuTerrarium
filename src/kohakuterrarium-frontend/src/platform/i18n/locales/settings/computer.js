@@ -9,7 +9,7 @@ export default {
     "computer.place.linux.wsl.hint":
       "The same without Docker, in a small Linux system of its own. Your own WSL systems are left alone.",
     "computer.place.linux.direct.hint":
-      "An invisible screen beside yours, with the programs of this computer. Nothing to set up.",
+      "An invisible screen beside yours, with the programs of this computer.",
     "computer.place.android.hint":
       "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
     "computer.place.windows.background.hint":
@@ -21,6 +21,7 @@ export default {
     "computer.settingUp": "Being set up; this takes some minutes.",
     "computer.stage.step": "Step {now} of {of}.",
     "computer.stage.download": "Downloading {name}: {now} of {of} MB.",
+    "computer.stage.words": "Downloading what reads words: {now} of {of} MB.",
     "computer.stage.unpack": "Unpacking {name}.",
     "computer.stage.android": "Android starts for the first time.",
     "computer.stage.debian": "Getting Debian.",
@@ -40,6 +41,8 @@ export default {
       "It works, but newer parts are missing, such as better reading of words. Set up again gets them; desktops that run in WSL end first, and their files stay.",
     "computer.reason.words_missing":
       "It works, but creatures cannot read words there yet. Set up again gets that, about {size} GB.",
+    "computer.reason.reader_missing":
+      "It works, but creatures read words there badly or not at all. Set up gets what reads them well, about {size} GB.",
     "computer.reason.no_driver": "There is no driver for the processor of this computer.",
     "computer.reason.system_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.wsl_not_installed":
@@ -52,7 +55,8 @@ export default {
     "computer.reason.not_linux": "Only on Linux.",
     "computer.reason.not_windows": "Only on Windows.",
     "computer.reason.programs_missing": "Something is still missing:",
-    "computer.reason.xlib_missing": "Something is still missing:",
+    "computer.reason.hand_missing":
+      "Does not work until it is set up. Set up gets what moves the mouse, types and reads words there, about {size} GB.",
     "computer.reason.sdk_missing":
       "Not set up yet; takes about {size} GB, and 3 to 4 GB more for each phone. An Android SDK that is already here is used and left as it is.",
     "computer.reason.phone_missing":
@@ -82,8 +86,7 @@ export default {
       "每隻生物在容器裡有自己的桌面，與你的檔案分開。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一樣的桌面但不需要 Docker，跑在專屬的小型 Linux 系統裡。你自己的 WSL 系統不會被動到。",
-    "computer.place.linux.direct.hint":
-      "在你的螢幕旁多一個看不見的螢幕，直接用這台電腦上的程式，不用安裝。",
+    "computer.place.linux.direct.hint": "在你的螢幕旁多一個看不見的螢幕，直接用這台電腦上的程式。",
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.place.windows.background.hint":
@@ -95,6 +98,7 @@ export default {
     "computer.settingUp": "安裝中，需要幾分鐘。",
     "computer.stage.step": "第 {now} 步，共 {of} 步。",
     "computer.stage.download": "正在下載 {name}：{now} / {of} MB。",
+    "computer.stage.words": "正在下載讀文字的元件：{now} / {of} MB。",
     "computer.stage.unpack": "正在解壓縮 {name}。",
     "computer.stage.android": "Android 第一次啟動中。",
     "computer.stage.debian": "正在取得 Debian。",
@@ -113,6 +117,8 @@ export default {
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
+    "computer.reason.reader_missing":
+      "可以用，但生物在那裡讀文字讀得不準，或完全讀不到。按安裝就會下載讀得準的元件，約需 {size} GB。",
     "computer.reason.no_driver": "這台電腦的處理器沒有可用的驅動程式。",
     "computer.reason.system_missing": "還沒安裝，約需 {size} GB。",
     "computer.reason.wsl_not_installed":
@@ -125,7 +131,8 @@ export default {
     "computer.reason.not_linux": "只能在 Linux 上使用。",
     "computer.reason.not_windows": "只能在 Windows 上使用。",
     "computer.reason.programs_missing": "還缺東西：",
-    "computer.reason.xlib_missing": "還缺東西：",
+    "computer.reason.hand_missing":
+      "安裝後才能用。按安裝會下載在那裡操作滑鼠、打字和讀文字的元件，約需 {size} GB。",
     "computer.reason.sdk_missing":
       "還沒安裝，約需 {size} GB，之後每支手機再加 3 到 4 GB。電腦上已有的 Android SDK 會直接拿來用，不會改動它。",
     "computer.reason.phone_missing":
@@ -154,8 +161,7 @@ export default {
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一样的桌面但不需要 Docker，跑在专属的小型 Linux 系统里。你自己的 WSL 系统不会被动到。",
-    "computer.place.linux.direct.hint":
-      "在你的屏幕旁多一个看不见的屏幕，直接用这台电脑上的程序，不用安装。",
+    "computer.place.linux.direct.hint": "在你的屏幕旁多一个看不见的屏幕，直接用这台电脑上的程序。",
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.place.windows.background.hint":
@@ -167,6 +173,7 @@ export default {
     "computer.settingUp": "安装中，需要几分钟。",
     "computer.stage.step": "第 {now} 步，共 {of} 步。",
     "computer.stage.download": "正在下载 {name}：{now} / {of} MB。",
+    "computer.stage.words": "正在下载读文字的组件：{now} / {of} MB。",
     "computer.stage.unpack": "正在解压 {name}。",
     "computer.stage.android": "Android 第一次启动中。",
     "computer.stage.debian": "正在获取 Debian。",
@@ -185,6 +192,8 @@ export default {
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
+    "computer.reason.reader_missing":
+      "可以用，但生物在那里读文字读得不准，或完全读不到。按安装就会下载读得准的组件，约需 {size} GB。",
     "computer.reason.no_driver": "这台电脑的处理器没有可用的驱动程序。",
     "computer.reason.system_missing": "还没安装，约需 {size} GB。",
     "computer.reason.wsl_not_installed":
@@ -197,7 +206,8 @@ export default {
     "computer.reason.not_linux": "只能在 Linux 上使用。",
     "computer.reason.not_windows": "只能在 Windows 上使用。",
     "computer.reason.programs_missing": "还缺东西：",
-    "computer.reason.xlib_missing": "还缺东西：",
+    "computer.reason.hand_missing":
+      "安装后才能用。按安装会下载在那里操作鼠标、打字和读文字的组件，约需 {size} GB。",
     "computer.reason.sdk_missing":
       "还没安装，约需 {size} GB，之后每部手机再加 3 到 4 GB。电脑上已有的 Android SDK 会直接拿来用，不会改动它。",
     "computer.reason.phone_missing":
@@ -228,7 +238,7 @@ export default {
     "computer.place.linux.wsl.hint":
       "同じデスクトップを Docker なしで、専用の小さな Linux システムで動かします。あなたの WSL システムには触れません。",
     "computer.place.linux.direct.hint":
-      "あなたの画面とは別の見えない画面で、このコンピューターのプログラムを使います。準備は不要です。",
+      "あなたの画面とは別の見えない画面で、このコンピューターのプログラムを使います。",
     "computer.place.android.hint":
       "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.place.windows.background.hint":
@@ -242,6 +252,7 @@ export default {
     "computer.settingUp": "準備中です。数分かかります。",
     "computer.stage.step": "{of} 段階中の {now} 段階目です。",
     "computer.stage.download": "{name} をダウンロード中: {now} / {of} MB。",
+    "computer.stage.words": "文字を読むための部品をダウンロード中: {now} / {of} MB。",
     "computer.stage.unpack": "{name} を展開中です。",
     "computer.stage.android": "Android を初めて起動しています。",
     "computer.stage.debian": "Debian を取得しています。",
@@ -261,6 +272,8 @@ export default {
       "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると追加されます。WSL で動いているデスクトップは先に終了しますが、ファイルは残ります。",
     "computer.reason.words_missing":
       "使えますが、クリーチャーはそこの文字をまだ読めません。もう一度準備すると読めるようになります。約 {size} GB 必要です。",
+    "computer.reason.reader_missing":
+      "使えますが、クリーチャーはそこの文字を正しく読めないか、まったく読めません。準備すると正しく読むための部品を入れます。約 {size} GB 必要です。",
     "computer.reason.no_driver":
       "このコンピューターのプロセッサーに対応するドライバーがありません。",
     "computer.reason.system_missing": "まだ準備されていません。約 {size} GB 必要です。",
@@ -274,7 +287,8 @@ export default {
     "computer.reason.not_linux": "Linux でのみ使えます。",
     "computer.reason.not_windows": "Windows でのみ使えます。",
     "computer.reason.programs_missing": "まだ足りないものがあります:",
-    "computer.reason.xlib_missing": "まだ足りないものがあります:",
+    "computer.reason.hand_missing":
+      "準備するまで使えません。準備すると、そこでマウスを動かし、文字を入力し、文字を読むための部品を入れます。約 {size} GB 必要です。",
     "computer.reason.sdk_missing":
       "まだ準備されていません。約 {size} GB、さらに端末ごとに 3〜4 GB 必要です。すでにある Android SDK はそのまま使い、変更しません。",
     "computer.reason.phone_missing":
@@ -307,7 +321,7 @@ export default {
     "computer.place.linux.wsl.hint":
       "같은 데스크톱을 Docker 없이 전용의 작은 Linux 시스템에서 실행합니다. 내 WSL 시스템은 건드리지 않습니다.",
     "computer.place.linux.direct.hint":
-      "내 화면 옆의 보이지 않는 화면에서 이 컴퓨터의 프로그램을 씁니다. 설치할 것이 없습니다.",
+      "내 화면 옆의 보이지 않는 화면에서 이 컴퓨터의 프로그램을 씁니다.",
     "computer.place.android.hint":
       "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.place.windows.background.hint":
@@ -320,6 +334,7 @@ export default {
     "computer.settingUp": "설치하는 중입니다. 몇 분 걸립니다.",
     "computer.stage.step": "{of}단계 중 {now}단계입니다.",
     "computer.stage.download": "{name} 내려받는 중: {now} / {of} MB.",
+    "computer.stage.words": "글자를 읽는 구성 요소 내려받는 중: {now} / {of} MB.",
     "computer.stage.unpack": "{name} 압축을 푸는 중입니다.",
     "computer.stage.android": "Android를 처음 시작하는 중입니다.",
     "computer.stage.debian": "Debian을 가져오는 중입니다.",
@@ -338,6 +353,8 @@ export default {
       "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 추가됩니다. WSL에서 실행 중인 데스크톱은 먼저 종료되고 파일은 남습니다.",
     "computer.reason.words_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 아직 읽지 못합니다. 다시 설치하면 읽을 수 있으며 약 {size} GB가 필요합니다.",
+    "computer.reason.reader_missing":
+      "사용할 수 있지만 크리처가 그곳의 글자를 잘못 읽거나 아예 읽지 못합니다. 설치하면 글자를 잘 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
     "computer.reason.no_driver": "이 컴퓨터의 프로세서에 맞는 드라이버가 없습니다.",
     "computer.reason.system_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
     "computer.reason.wsl_not_installed":
@@ -351,7 +368,8 @@ export default {
     "computer.reason.not_linux": "Linux에서만 쓸 수 있습니다.",
     "computer.reason.not_windows": "Windows에서만 쓸 수 있습니다.",
     "computer.reason.programs_missing": "아직 부족한 것이 있습니다:",
-    "computer.reason.xlib_missing": "아직 부족한 것이 있습니다:",
+    "computer.reason.hand_missing":
+      "설치해야 쓸 수 있습니다. 설치하면 그곳에서 마우스를 움직이고 입력하고 글자를 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
     "computer.reason.sdk_missing":
       "아직 설치되지 않았습니다. 약 {size} GB, 그리고 휴대전화마다 3~4 GB가 더 필요합니다. 이미 있는 Android SDK는 바꾸지 않고 그대로 씁니다.",
     "computer.reason.phone_missing":
@@ -384,7 +402,7 @@ export default {
     "computer.place.linux.wsl.hint":
       "Dasselbe ohne Docker, in einem eigenen kleinen Linux-System. Deine WSL-Systeme bleiben unberührt.",
     "computer.place.linux.direct.hint":
-      "Ein unsichtbarer Bildschirm neben deinem, mit den Programmen dieses Computers. Nichts einzurichten.",
+      "Ein unsichtbarer Bildschirm neben deinem, mit den Programmen dieses Computers.",
     "computer.place.android.hint":
       "Jede Kreatur bekommt ein eigenes Telefon in Googles Emulator, ohne Fenster, getrennt von deinem Telefon und deinen Dateien. Der Projektordner ist nicht darauf.",
     "computer.place.windows.background.hint":
@@ -397,6 +415,7 @@ export default {
     "computer.settingUp": "Wird eingerichtet; das dauert einige Minuten.",
     "computer.stage.step": "Schritt {now} von {of}.",
     "computer.stage.download": "{name} wird heruntergeladen: {now} von {of} MB.",
+    "computer.stage.words": "Lädt, was Wörter liest: {now} von {of} MB.",
     "computer.stage.unpack": "{name} wird entpackt.",
     "computer.stage.android": "Android startet zum ersten Mal.",
     "computer.stage.debian": "Debian wird geholt.",
@@ -416,6 +435,8 @@ export default {
       "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
     "computer.reason.words_missing":
       "Funktioniert, aber Kreaturen können dort noch keine Wörter lesen. Erneutes Einrichten holt das, etwa {size} GB.",
+    "computer.reason.reader_missing":
+      "Funktioniert, aber Kreaturen lesen Wörter dort schlecht oder gar nicht. Einrichten holt, was sie gut liest, etwa {size} GB.",
     "computer.reason.no_driver": "Für den Prozessor dieses Computers gibt es keinen Treiber.",
     "computer.reason.system_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.wsl_not_installed":
@@ -428,7 +449,8 @@ export default {
     "computer.reason.not_linux": "Nur unter Linux.",
     "computer.reason.not_windows": "Nur unter Windows.",
     "computer.reason.programs_missing": "Es fehlt noch etwas:",
-    "computer.reason.xlib_missing": "Es fehlt noch etwas:",
+    "computer.reason.hand_missing":
+      "Funktioniert erst nach dem Einrichten. Einrichten holt, was dort die Maus bewegt, tippt und Wörter liest, etwa {size} GB.",
     "computer.reason.sdk_missing":
       "Noch nicht eingerichtet; braucht etwa {size} GB und je Telefon 3 bis 4 GB mehr. Ein vorhandenes Android-SDK wird benutzt und bleibt, wie es ist.",
     "computer.reason.phone_missing":

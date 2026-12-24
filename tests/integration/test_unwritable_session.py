@@ -86,11 +86,22 @@ async def _say(creature, words):
     assert await finish_within(turn, f"the turn of {words!r}", 40)
 
 
-def _notes(frames):
-    sent = [frames.get_nowait() for _ in range(frames.qsize())]
+async def _notes(frames):
+    """What the page is told about the file until it is written again."""
+    sent = [{}]
+
+    async def read():
+        while sent[-1].get("activity_type") != "session_saved":
+            sent.append(await frames.get())
+
+    await finish_within(read(), "saving again", 40)
     notes = [f["note"] for f in sent if f.get("activity_type") == "file_note"]
     assert [note["kind"] for note in notes] == ["not_saved"]
     return notes
+
+
+def _unsaved(events):
+    return [e["error"] for e in events if e["type"] == "file_note"]
 
 
 def _said(events):
@@ -101,7 +112,9 @@ def _said(events):
 
 def _on_disk(path):
     with closing(SessionStore.open_readonly(path)) as store:
-        return _said(store.get_events("alice"))
+        events = store.get_resumable_events("alice")
+    assert _unsaved(events) == []
+    return _said(events)
 
 
 def _is_on_disk(path, words):
@@ -128,15 +141,21 @@ async def test_what_is_said_while_the_file_cannot_be_written_is_kept(
                 await _say(creature, words)
             asked = [*earlier, "meanwhile", "and again"]
             whole = [one for pair in zip(asked, answers) for one in pair]
-            history = await LocalTerrariumService(engine).chat_history(
-                creature.creature_id
-            )
+            service = LocalTerrariumService(engine)
+            history = await service.chat_history(creature.creature_id)
             assert _said(history["events"]) == whole
+            page = await service.chat_history_page(creature.creature_id)
+            assert not page["saving"]
+            for events in (history["events"], page["events"]):
+                [error] = _unsaved(events)
+                assert why in error
             assert _on_disk(path) == whole[: 2 * len(earlier)]
-        assert why in _notes(frames)[0]["error"]
-
         # Nobody says anything more, and then the process is killed.
         await wait_until(lambda: _on_disk(path) == whole, what="the rows on disk")
+        assert why in (await _notes(frames))[0]["error"]
+        page = await service.chat_history_page(creature.creature_id)
+        assert page["saving"] and _said(page["events"]) == whole
+        assert _unsaved(page["events"]) == []
         killed = tmp_path / "killed"
         left = shutil.ignore_patterns("*.lock", "*-shm")
         shutil.copytree(tmp_path / "sessions", killed, ignore=left)
@@ -157,11 +176,16 @@ async def test_a_second_time_is_told_again(tmp_path):
         page = StreamOutput("alice", frames, [], agent=creature.agent)
         creature.agent.output_router.add_secondary(page)
         path = engine._session_stores[creature.graph_id].path
+        service = LocalTerrariumService(engine)
         for words in ("the first time", "the second time"):
             with _full(path):
                 await _say(creature, words)
+                history = await service.chat_history(creature.creature_id)
+                page_now = await service.chat_history_page(creature.creature_id)
+                for events in (history["events"], page_now["events"]):
+                    assert len(_unsaved(events)) == 1
             await wait_until(partial(_is_on_disk, path, words), what=words)
-            _notes(frames)
+            await _notes(frames)
 
 
 async def test_the_team_and_the_answers_change_while_the_disk_is_full(tmp_path):

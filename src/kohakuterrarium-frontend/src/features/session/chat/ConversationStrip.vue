@@ -4,7 +4,7 @@
       <template v-for="(o, i) in options" :key="o.creature?.creature_id || o.key">
         <span v-if="i > 0 && o.kind !== options[i - 1].kind" class="kt-v2-edge mx-1 h-5 border-l shrink-0" />
         <button class="kt-v2-b h-7 px-3 rounded-full border flex items-center gap-1.5 text-xs shrink-0 transition-colors" :class="o.key === chat.activeTab ? 'bg-iolite/12 border-iolite/50 text-iolite dark:text-iolite-light font-medium' : 'kt-v2-panel kt-v2-line text-warm-600 dark:text-warm-300 hover:border-iolite/40 hover:text-warm-800 dark:hover:text-warm-100'" :aria-pressed="o.key === chat.activeTab" :title="o.privileged ? `${o.name} · ${t('privileged')}` : o.name" :data-test="`switch-${o.key}`" @click="chat.openTab(o.key)">
-          <span v-if="o.kind === 'channel'" class="text-aquamarine">#</span>
+          <span v-if="o.kind === 'channel'" class="text-aquamarine-shadow dark:text-aquamarine-light">#</span>
           <CreatureMark v-else :state="asksBy(o.name).length ? 'waiting' : creatureState(o.status, isCreatureBusy(chat, o.key))" />
           <InlineName v-if="o.kind === 'creature'" :value="o.name" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
           <InlineName v-else :value="o.name" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />

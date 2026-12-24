@@ -87,7 +87,7 @@ async def test_a_closing_end_waits_for_what_has_not_left_yet(monkeypatch):
         receiver = await anext(server.connections())
         # Else the system takes the whole message over at once.
         line = sender._ws.transport.get_extra_info("socket")
-        line.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 0)
+        line.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1)
         sending = asyncio.create_task(sender.send_frame(message))
         await asyncio.sleep(0.05)
         closing = asyncio.create_task(sender.close())

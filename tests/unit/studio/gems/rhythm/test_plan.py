@@ -180,7 +180,10 @@ def test_rest_moves_every_cause_to_its_end():
     one = gem({"chosen_at": now + HOUR, "used_until": now, "last_wake": now})
     one.state.rest_until = next_morning(one.settings, now)
     assert one.state.rest_until == DAY + 33 * HOUR
-    assert hour_of(one, now) == 33
+    late = now + 6 * HOUR
+    for wakes in (one, gem({"rest_until": one.state.rest_until, "last_wake": late})):
+        cause = next_wake(wakes, [], late)
+        assert cause.at == DAY + 33 * HOUR and cause.reason.startswith("morning")
 
 
 def test_due_takes_what_follows_closely_and_not_the_floor():

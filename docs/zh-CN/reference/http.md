@@ -181,7 +181,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `GET {creature}/history` | 历史的一页。`{creature_id}` 可以是 `ch:<channel>`。查询参数：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 让每条分支路径只送一次。一次要求整份记录会被拒绝。 |
+| `GET {creature}/history` | 历史的一页。`{creature_id}` 可以是 `ch:<channel>`。查询参数：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 让每条分支路径只送一次。会话文件无法写入时 `saving` 为 false。一次要求整份记录会被拒绝。 |
 | `GET {creature}/history/detail` | 页面里只有预览的值：`stream`、`ref`、`history_id`。 |
 | `GET {creature}/events/{event_id}` | 一个事件的完整内容，例如工具的全部输出。 |
 | `GET {creature}/branches` | 每一轮的分支：`{"turns": [{"turn_index", "branches", "latest_branch"}]}`。 |
@@ -198,7 +198,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {creature}/model` | 切换模型：`{model}`。 |
 | `GET \| PUT {creature}/working-dir` | 工作目录：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
-| `GET \| PUT {creature}/native-tool-options` | 由提供者运行的工具的选项：`{tool, values}`。 |
+| `GET \| PUT {creature}/native-tool-options` | 由供应商运行的工具的选项：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
 | `GET {creature}/system-prompt` | 模型实际收到的 system prompt：`{"text"}`。 |
 | `GET {creature}/env` | 它的机器的 `{"pwd", "env"}`，不含看起来像凭证的值。受限账户不能使用。 |
@@ -300,7 +300,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `GET /api/sessions/left-files`
 
-会话留在磁盘上、已不属于任何已保存会话的文件：`{"items", "files", "bytes"}`，最大的排在最前。每一项有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 和 `samples`（最多四张图片，形式为 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果会话已在新文件里继续，而最初的会话文件已经不在，剩下的旧副本则是 `before_upgrade`。`maybe_shown` 为真时，另一个已保存的会话可能还会显示其中一些。
+会话留在磁盘上、已不属于任何已保存会话的文件：`{"items", "files", "bytes"}`，最大的排在最前。每一项有 `id`、`kind`、`name`、`title`（会话的名称，没有时是摘要或说的第一句话；已删除的则为空）、`creature`、`files`、`bytes`、`last_changed`、`maybe_shown` 和 `samples`（最多四张图片，形式为 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果会话已在新文件里继续，而最初的会话文件已经不在，剩下的旧副本则是 `before_upgrade`。`maybe_shown` 为真时，另一个已保存的会话可能还会显示其中一些。
 
 ### `POST /api/sessions/left-files/delete`
 
@@ -308,7 +308,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `GET /api/sessions/old-files`
 
-已在旁边的新文件里继续的会话（`s.kohakutr` 旁边有 `s.kohakutr-v4`）留下的旧文件：`{"items", "bytes"}`，最大的排在最前。每一项有 `id`、`name`、`title`、`bytes` 和 `last_active`（会话的）。KT 2.x 要靠旧文件才能打开会话，新文件损坏时 KT 也用它修复。旧文件后来又被写入过的会话不会列出。
+已在旁边的新文件里继续的会话（`s.kohakutr` 旁边有 `s.kohakutr-v4`）留下的旧文件：`{"items", "bytes"}`，最大的排在最前。每一项有 `id`、`name`、`title` 和 `creature`（同上）、`bytes` 和 `last_active`（会话的）。KT 2.x 要靠旧文件才能打开会话，新文件损坏时 KT 也用它修复。旧文件后来又被写入过的会话不会列出。
 
 ### `POST /api/sessions/old-files/delete`
 
@@ -874,7 +874,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/native-tools`
 
-由提供者运行的内置工具：`{"tools": [{"name", "provider_support", "description"}]}`。
+由供应商运行的内置工具：`{"tools": [{"name", "provider_support", "description"}]}`。
 
 #### `POST /api/settings/backends`
 
@@ -1144,7 +1144,8 @@ Response：`{"status": "removed", "name"}`。
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
   `session:<id>`、`drives:<id>`、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
-  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒没有其他帧时发送 `{type: "alive"}`。
+  `{type: "changed", kinds}`；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；任何一台机器上的
+  回合开始、询问用户、继续或结束时，也会读取 `open_sessions`，最多每半秒一次。
 - 列表以连接用户的身份读取，访问范围与各路由相同。
 
 ### `WS /ws/page`
@@ -1442,7 +1443,7 @@ Request / response 用到的 Pydantic 模型。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
 - `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`、`assistant_message_edited`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在提供方报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。

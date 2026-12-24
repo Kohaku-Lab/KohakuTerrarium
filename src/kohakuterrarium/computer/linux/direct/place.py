@@ -8,20 +8,30 @@ import shutil
 import signal
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
 from kohakuterrarium.computer.linux.bundle import SYSTEM
+from kohakuterrarium.computer.linux.direct.xlib import XlibPackage
 from kohakuterrarium.computer.linux.names import desk_name, time_zone
 from kohakuterrarium.computer.linux.screen import USERS_LINUX, LinuxScreen
 from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
     NOT_HERE,
     READY,
+    SETTING_UP,
     Desk,
     DeskInfo,
+    Features,
     PlaceState,
     Report,
+)
+from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.computer.shared.reader_package import (
+    ReaderPackage,
+    runtime_for_here,
 )
 from kohakuterrarium.utils.config_dir import config_path
 
@@ -36,6 +46,7 @@ PROGRAMS = {
 }
 # Kept from the environment of KohakuTerrarium; the rest may hold keys.
 KEPT = ("PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "SHELL")
+SIZE_MB = 110
 FIRST_DISPLAY = 70
 END_S = 5.0
 SAID_CHARS = 400
@@ -43,18 +54,36 @@ SAID_CHARS = 400
 
 class DirectPlace:
     """Each desk is a screen with a home folder of its own; nothing keeps its programs
-    from the user's files."""
+    from the user's files. Set up is only what the hand
+    needs to work and to read words; the programs come from the system."""
 
     id = "linux.direct"
-    features = USERS_LINUX
 
     def __init__(self, folder: Path | None = None) -> None:
         self._folder = folder
         self._starting = asyncio.Lock()
+        self._work = SetUp()
 
     @property
     def folder(self) -> Path:
         return self._folder or config_path() / "computer" / "desks"
+
+    @property
+    def hand_folder(self) -> Path:
+        """Where all that is set up lies."""
+        return self.folder / "hand"
+
+    @property
+    def xlib(self) -> XlibPackage:
+        return XlibPackage(self.hand_folder)
+
+    @property
+    def reader(self) -> ReaderPackage:
+        return ReaderPackage(self.hand_folder)
+
+    @property
+    def features(self) -> Features:
+        return replace(USERS_LINUX, installs=self.xlib.there or self.reader.there)
 
     async def state(self) -> PlaceState:
         if not sys.platform.startswith("linux"):
@@ -67,17 +96,30 @@ class DirectPlace:
                 f"sudo apt-get install -y {packages}"
             )
             return PlaceState(NOT_HERE, "programs_missing", detail)
-        if importlib.util.find_spec("Xlib") is None:
-            detail = (
-                "python-xlib is missing: pip install 'kohakuterrarium[computer-use]'"
-            )
-            return PlaceState(NOT_HERE, "xlib_missing", detail)
-        return PlaceState(READY)
+        works = self._has_xlib()
+        if self._work.running:
+            stage = self._work.stage
+            return PlaceState(SETTING_UP, "installing", stage, usable=works)
+        if not works:
+            return PlaceState(CAN_SET_UP, "hand_missing", self._work.fault, SIZE_MB)
+        if self.reader.there or runtime_for_here() is None:
+            return PlaceState(READY)
+        return PlaceState(READY, "reader_missing", self._work.fault, SIZE_MB)
+
+    def _has_xlib(self) -> bool:
+        return self.xlib.there or importlib.util.find_spec("Xlib") is not None
 
     async def set_up(self, report: Report) -> None:
         state = await self.state()
-        if state.status != READY:
+        if state.status == NOT_HERE:
             raise PlaceUnavailableError(state.detail)
+        await self._work.run(self._set_up, report)
+
+    async def _set_up(self, report: Report) -> None:
+        if not self._has_xlib():
+            await self.xlib.get(report)
+        if (runtime := runtime_for_here()) is not None and not self.reader.there:
+            await self.reader.get(runtime, report)
 
     async def open(self, desk: Desk) -> LinuxScreen:
         if not desk.network:
@@ -89,7 +131,7 @@ class DirectPlace:
             if not _is_running(home):
                 await asyncio.to_thread(_prepare, home, desk)
                 await self._start(home)
-        variables = _assigned(_environment(home))
+        variables = _assigned(self._environment(home))
         try:
             return await LinuxScreen.connect(
                 ["env", "-i", *variables, "sh", str(SYSTEM / "hand.sh")]
@@ -115,6 +157,7 @@ class DirectPlace:
     async def clear(self) -> None:
         for home in _homes(self.folder):
             await self.remove(home.name)
+        await asyncio.to_thread(shutil.rmtree, self.hand_folder, True)
 
     async def desks(self, sizes: bool = True) -> list[DeskInfo]:
         return await asyncio.to_thread(
@@ -127,13 +170,32 @@ class DirectPlace:
         with open(run / "log", "wb") as log:
             process = await asyncio.create_subprocess_exec(
                 *("sh", str(SYSTEM / "desktop.sh")),
-                env=_environment(home),
+                env=self._environment(home),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=log,
                 start_new_session=True,
             )
         (run / "pid").write_text(str(process.pid), encoding="utf-8")
+
+    def _environment(self, home: Path) -> dict[str, str]:
+        kept = {name: os.environ[name] for name in KEPT if name in os.environ}
+        run, code = home / "run", [SYSTEM.parents[3]]
+        if self.xlib.there:
+            code.append(self.xlib.path)
+        if (reader := self.reader).there:
+            code.append(reader.path)
+            kept["KT_READER"] = str(reader.networks)
+        return {
+            **kept,
+            "HOME": str(home / "home"),
+            "XDG_RUNTIME_DIR": str(run),
+            "DISPLAY": f":{(run / 'display').read_text('utf-8')}",
+            "TZ": time_zone(),
+            "KT_RUN": str(run),
+            "KT_PYTHON": sys.executable,
+            "KT_CODE": os.pathsep.join(map(str, code)),
+        }
 
     def _info(self, home: Path, sizes: bool) -> DeskInfo:
         about = home / "desk.json"
@@ -163,21 +225,6 @@ def _prepare(home: Path, desk: Desk) -> None:
     if not about.exists():
         said = {"session": desk.session, "creature": desk.creature}
         about.write_text(json.dumps(said), encoding="utf-8")
-
-
-def _environment(home: Path) -> dict[str, str]:
-    kept = {name: os.environ[name] for name in KEPT if name in os.environ}
-    run = home / "run"
-    return {
-        **kept,
-        "HOME": str(home / "home"),
-        "XDG_RUNTIME_DIR": str(run),
-        "DISPLAY": f":{(run / 'display').read_text('utf-8')}",
-        "TZ": time_zone(),
-        "KT_RUN": str(run),
-        "KT_PYTHON": sys.executable,
-        "KT_CODE": str(SYSTEM.parents[3]),
-    }
 
 
 def _assigned(values: dict[str, str]) -> list[str]:

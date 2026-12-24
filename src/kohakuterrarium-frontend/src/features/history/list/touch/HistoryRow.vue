@@ -33,7 +33,8 @@
 <script setup>
 import { computed } from "vue"
 
-import { creaturesOf, machineOf, standingOf } from "@/features/history/list/touch/rowParts"
+import { machineOf } from "@/features/history/list/historyRows"
+import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"

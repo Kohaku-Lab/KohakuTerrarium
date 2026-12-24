@@ -29,6 +29,7 @@ from kohakuterrarium.cli.select.args import (
     add_run_like_args,
 )
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.texts import system_language, text
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
@@ -196,7 +197,8 @@ def main(
             return 0
         if not wants:
             return _run(ns, plain_session(SetupFlow()))
-        if install_cli(chosen[1]):
+        print(text("cli.installing", system_language(), package=chosen[1]))
+        if install_cli(chosen[1], ways=False):
             print()
             print(say("You start with a plain creature for now."))
             print(say("`kt install {package}` adds it later.", package=chosen[1]))

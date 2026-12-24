@@ -362,7 +362,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/help` | `/h`, `/?` | 列出指令。 |
 | `/status` | `/info` | 模型、訊息數、工具、作業、壓縮狀態。 |
 | `/model [name]` | `/llm` | 顯示目前的模型或切換。可以寫 `provider/name[@variations]`。 |
-| `/settings` | `/config` | 打開設定：金鑰、提供者、模型、MCP 伺服器。 |
+| `/settings` | `/config` | 打開設定：金鑰、供應商、模型、MCP 伺服器。 |
 | `/clear` | | 清除對話。工作階段的記錄仍保留歷史。 |
 | `/compact` | | 立刻壓縮上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 重新回答上一輪，成為新的分支。 |
@@ -375,7 +375,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/memory [name]` | `/scratchpad`, `/pad` | 顯示或修改記憶：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`clear`。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切換外掛。 |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 外掛與工具和它們的選項：列出、切換、修改。 |
-| `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 顯示或修改由提供者執行的工具的選項，只對這個工作階段有效。`--reset` 清除。 |
+| `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 顯示或修改由供應商執行的工具的選項，只對這個工作階段有效。`--reset` 清除。 |
 | `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 列出或切換程序式 skill。 |
 | `/<skill-name> [args]` | | 執行已啟用的程序式 skill（沒有同名指令時）。 |
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | 顯示模型實際收到的 system prompt。 |
