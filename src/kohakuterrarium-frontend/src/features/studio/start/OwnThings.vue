@@ -3,7 +3,7 @@
     <section v-if="creatures.length">
       <h2 :class="HEAD">{{ t("studioApp.nav.creatures") }}</h2>
       <div class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
-        <button v-for="c in creatures" :key="c.name" type="button" class="kt-v2-card p-4 text-left flex flex-col gap-1 hover:border-iolite/60 transition-colors" :data-test="`studio-creature-${c.name}`" @click="$emit('creature', c)">
+        <button v-for="c in creatures" :key="c.path" type="button" class="kt-v2-card p-4 text-left flex flex-col gap-1 hover:border-iolite/60 transition-colors" :data-test="`studio-creature-${c.name}`" @click="$emit('creature', c)">
           <span class="flex items-center gap-2 min-w-0">
             <span :class="CREATURE_ICON" class="text-iolite dark:text-iolite-light shrink-0" />
             <span class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>

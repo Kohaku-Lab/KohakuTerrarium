@@ -8,7 +8,7 @@
         <p v-if="refusal" class="mt-2 kt-text-body text-coral" role="alert" data-test="studio-refusal">{{ refusal }}</p>
       </section>
 
-      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: $event.name })" @team="$emit('team', $event)" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
+      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="$emit('team', $event)" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
 
       <div class="flex flex-col gap-6">
         <MakePart />
@@ -28,7 +28,7 @@ import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
-import { workspaceModules } from "@/features/studio/app/studioKinds"
+import { folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import MakePart from "@/features/studio/start/MakePart.vue"
 import OwnThings from "@/features/studio/start/OwnThings.vue"

@@ -230,6 +230,7 @@ class LocalWorkspace:
                 results.append(
                     {
                         "name": child.name,
+                        "folder": child.name,
                         "path": str(child),
                         "ref": self.ref_for(child, prefix),
                         "description": "",
@@ -241,6 +242,7 @@ class LocalWorkspace:
             results.append(
                 {
                     "name": data.get("name", child.name),
+                    "folder": child.name,
                     "path": str(child),
                     "ref": self.ref_for(child, prefix),
                     "description": data.get("description")

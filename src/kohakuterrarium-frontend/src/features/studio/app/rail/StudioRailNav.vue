@@ -6,7 +6,7 @@
       <span class="flex-1">{{ t("studioApp.nav.creatures") }}</span>
     </div>
     <p v-if="ws.isOpen && !ws.creatures.length" :class="EMPTY">{{ t("studioApp.nav.noCreatures") }}</p>
-    <button v-for="c in ws.creatures" :key="c.name" type="button" v-bind="itemLook(route.view === 'creature' && route.name === c.name)" :data-test="`studio-rail-creature-${c.name}`" @click="goStudio({ view: 'creature', name: c.name })">
+    <button v-for="c in ws.creatures" :key="c.path" type="button" v-bind="itemLook(route.view === 'creature' && route.name === folderOf(c))" :data-test="`studio-rail-creature-${c.name}`" @click="goStudio({ view: 'creature', name: folderOf(c) })">
       <span :class="CREATURE_ICON" class="shrink-0 text-iolite" /><span class="truncate">{{ c.name }}</span>
     </button>
 
@@ -42,7 +42,7 @@ import { computed, ref } from "vue"
 import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
-import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, workspaceModules } from "@/features/studio/app/studioKinds"
+import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 import { askForSentence } from "@/features/studio/start/sentence"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
