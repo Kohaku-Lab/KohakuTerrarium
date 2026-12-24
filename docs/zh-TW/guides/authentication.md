@@ -357,7 +357,7 @@ kt admin set-admin-token
 #    multi_user = "required"
 #    registration = "invite_only"
 
-# 3. 建立第一個管理員使用者（互動式密碼提示）。
+# 3. 建立第一個管理員（會詢問密碼；網頁上也可以做）。
 kt admin users add operator --role admin
 
 # 4. 為家庭成員產生邀請。
@@ -372,16 +372,14 @@ kt serve start --host 0.0.0.0
 
 ## 把現有單一使用者主機遷移到多使用者
 
-當你在原本單一使用者的主機上啟用 L4 時，現有的 ``ui_prefs.json``
-和 ``sessions/`` **不會**被自動移動。請明確宣告它們的歸屬：
+要求帳號時，第一個管理員擁有原本就在的東西：工作階段、Gems、Symbiont 與機器。檔案留在原處；再把帳號關掉時，所有人又都能使用它們。
+
+要把工作階段、專案和網頁的偏好設定交給另一個帳號，就搬過去：
 
 ```bash
-# 把共用狀態的 UI 偏好 + .kohakutr 工作階段移到某使用者的命名空間。
-kt admin migrate --from-shared-state --to-user operator
+kt admin migrate --from-shared-state --to-user NAME --dry-run   # 只說會搬什麼
+kt admin migrate --from-shared-state --to-user NAME
 ```
-
-這是刻意設計：多使用者升級中的自動遷移可能把某人的工作階段移到
-錯誤的命名空間。
 
 ## 加密原語
 

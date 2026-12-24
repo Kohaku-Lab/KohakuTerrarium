@@ -401,7 +401,7 @@ kt admin set-admin-token
 #    multi_user = "required"
 #    registration = "invite_only"
 
-# 3. Create the first admin user (interactive password prompt).
+# 3. Create the first administrator (it asks for a password; the page can do it too).
 kt admin users add operator --role admin
 
 # 4. Generate invitations for family members.
@@ -417,17 +417,16 @@ admin page is shown as that link.
 
 ## Migrating an existing single-user host to multi-user
 
-When you enable L4 on a host that's been used in single-user mode,
-existing ``ui_prefs.json`` and ``sessions/`` are NOT auto-moved.
-Claim them explicitly:
+When accounts are required, the first administrator has what was there before: sessions, Gems,
+symbionts and workers. The files stay where they are, and when you switch accounts off again,
+everybody has them again.
+
+To give the sessions, projects and preferences of the page to another account, move them:
 
 ```bash
-# Move shared-state UI prefs + .kohakutr sessions into a user's namespace.
-kt admin migrate --from-shared-state --to-user operator
+kt admin migrate --from-shared-state --to-user NAME --dry-run   # says what it would move
+kt admin migrate --from-shared-state --to-user NAME
 ```
-
-This is deliberate: automatic migration in a multi-user upgrade could
-move someone else's session into the wrong namespace.
 
 ## Cryptography
 

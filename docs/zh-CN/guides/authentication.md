@@ -356,7 +356,7 @@ kt admin set-admin-token
 #    multi_user = "required"
 #    registration = "invite_only"
 
-# 3. 创建第一个管理员用户（交互式密码提示）。
+# 3. 创建第一个管理员（会询问密码；网页上也可以做）。
 kt admin users add operator --role admin
 
 # 4. 为家庭成员生成邀请。
@@ -371,16 +371,14 @@ kt serve start --host 0.0.0.0
 
 ## 把现有单用户主机迁移到多用户
 
-当你在原本单用户的主机上启用 L4 时，现有的 ``ui_prefs.json`` 和
-``sessions/`` **不会**被自动移动。请显式声明它们的归属：
+要求账号时，第一个管理员拥有原本就在的东西：会话、Gems、Symbiont 与机器。文件留在原处；再把账号关掉时，所有人又都能使用它们。
+
+要把会话、项目和网页的偏好设置交给另一个账号，就搬过去：
 
 ```bash
-# 把共享状态的 UI 偏好 + .kohakutr 会话移到某用户的命名空间。
-kt admin migrate --from-shared-state --to-user operator
+kt admin migrate --from-shared-state --to-user NAME --dry-run   # 只说会搬什么
+kt admin migrate --from-shared-state --to-user NAME
 ```
-
-这是有意为之：多用户升级中的自动迁移可能把某人的会话移到错误的
-命名空间。
 
 ## 加密原语
 

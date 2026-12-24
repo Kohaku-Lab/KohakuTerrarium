@@ -137,11 +137,16 @@ secrets:
 Generate the token once, then start the stack:
 
 ```bash
+cd examples/deployment
 mkdir -p secrets
 openssl rand -hex 24 > secrets/kt_host_token
 chmod 600 secrets/kt_host_token
-docker compose -f examples/deployment/compose-host-clients.yml up -d
+docker compose -f compose-host-clients.yml up -d
 ```
+
+The `secrets` folder lies beside the compose file. In the containers KT runs as the user with
+the id 1000, which has to be able to read these files: when you are another user, for example
+root on a server, run `sudo chown -R 1000 secrets`.
 
 ### Why two workers can talk
 
@@ -172,10 +177,8 @@ services:
     image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     ports:
       - "127.0.0.1:8001:8001"  # bind to loopback; nginx fronts it
+      - "127.0.0.1:8100:8100"
     environment:
-      # Bind the Lab WS to all interfaces so external workers can reach it.
-      # nginx terminates TLS in front (see deployment-reverse-proxy guide).
-      KT_LAB_BIND: 0.0.0.0:8100
       KT_HOST_TOKEN_FILE: /run/secrets/kt_host_token
     secrets: [kt_host_token]
     volumes:
@@ -183,6 +186,8 @@ services:
 secrets:
   kt_host_token:
     file: ./secrets/kt_host_token
+volumes:
+  kt-host-data: {}
 ```
 
 Put nginx (or Cloudflare Tunnel) in front of port `8001` / `8100`
@@ -203,6 +208,8 @@ services:
       KT_CLIENT_NAME: home-gpu-1
     volumes:
       - kt-worker-home-data:/home/kt/.kohakuterrarium
+volumes:
+  kt-worker-home-data: {}
 ```
 
 Use `wss://` (TLS-WebSocket) across the public internet. A `ws://` address
@@ -228,7 +235,7 @@ and accepting clients"; use it for load-balancer rotation.
 Each container expects a writable
 `/home/kt/.kohakuterrarium` volume. That directory holds:
 
-- LLM profiles + API keys (`api_keys.yaml`, `llm_profiles.json`)
+- LLM profiles + API keys (`api_keys.yaml`, `llm_profiles.yaml`)
 - MCP server registrations (`mcp_servers.yaml`)
 - Codex OAuth tokens (`codex-auth.json`)
 - Session stores (`sessions/*.kohakutr`)
@@ -240,7 +247,7 @@ do not share it between hosts.
 
 ## Upgrading
 
-In production set `KT_VERSION` to a version, such as `KT_VERSION=2.2.7`, instead of
+In production set `KT_VERSION` to a version, such as `KT_VERSION=3.0.0`, instead of
 taking `latest`. Read the release notes for breaking changes, change the version, then:
 
 ```bash
@@ -293,9 +300,12 @@ python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
 chmod 600 secrets/*
 ```
 
-Inside the container, ``kt admin users add operator --role admin``
-creates the first user against the shared ``auth.db`` on the
-``kt-config`` volume.
+Then open the page: it asks for the host token and lets you create the first administrator.
+The command line does the same:
+
+```bash
+docker compose exec kohakuterrarium kt admin users add operator --role admin
+```
 
 See [Authentication](authentication.md) for the full four-layer
 model, all CLI verbs (``kt admin set-host-token`` /

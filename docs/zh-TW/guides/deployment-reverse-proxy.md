@@ -88,10 +88,12 @@ server {
         # 串流回應不能緩衝
         proxy_buffering off;
         proxy_read_timeout 1h;
+        # 上傳的檔案可能超過 nginx 預設允許的 1 MB。
+        client_max_body_size 0;
     }
 
     # Lab：worker 控制平面,每個 worker 一條長生命週期 WS
-    location /lab {
+    location = /lab {
         proxy_pass http://kt_lab;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -157,7 +159,7 @@ credentials-file: /etc/cloudflared/<tunnel-uuid>.json
 
 ingress:
   - hostname: kt.example.com
-    path: /lab*
+    path: ^/lab$
     service: ws://127.0.0.1:8100
   - hostname: kt.example.com
     service: http://127.0.0.1:8001
@@ -185,10 +187,10 @@ sudo systemctl enable --now cloudflared
 curl -fsS https://kt.example.com/readyz
 
 # 測試 worker WS（應回傳升級回應）
-curl -fsS -I -H "Connection: Upgrade" -H "Upgrade: websocket" \
+curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" \
      -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" \
      https://kt.example.com/lab
-# 預期：HTTP/2 101 Switching Protocols(或帶明確原因的 4xx)
+# 預期：HTTP/1.1 101 Switching Protocols。之後 curl 會等著，3 秒後結束。
 ```
 
 ## 強化清單

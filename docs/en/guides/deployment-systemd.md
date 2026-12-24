@@ -256,9 +256,13 @@ python -c "import secrets;print(secrets.token_hex(32))" | \
 
 sudo systemctl daemon-reload
 sudo systemctl restart kohakuterrarium-host
+```
 
-# Create the first admin (interactive password prompt).
-sudo -u kohakuterrarium-host kt admin users add operator --role admin
+Then open the page: it asks for the host token and lets you create the first administrator.
+The command line does the same, with the folder that `--home-dir` named:
+
+```bash
+sudo env KT_CONFIG_DIR=/var/lib/kohakuterrarium/host kt admin users add operator --role admin
 ```
 
 The drop-in uses systemd's ``LoadCredential=`` directive: secrets
