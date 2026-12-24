@@ -45,7 +45,10 @@ def recipe_notes(raw: Any) -> list[str]:
     for i, entry in enumerate(listed if isinstance(listed, list) else ()):
         name = entry.get("name") if isinstance(entry, dict) else None
         notes += _member_notes(f"creatures.{name or i}", entry)
-    notes += _member_notes("root", recipe.get("root"), _LOG_KEYS)
+    root = recipe.get("root")
+    notes += _member_notes("root", root, _LOG_KEYS)
+    if isinstance(root, dict) and root.get("name", "root") != "root":
+        notes.append("`root.name` has no effect: the root is always called `root`")
     channels = recipe.get("channels")
     for name, channel in channels.items() if isinstance(channels, dict) else ():
         notes += slips(f"channels.{name}", channel, _CHANNEL_KEYS)

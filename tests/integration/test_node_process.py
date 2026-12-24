@@ -736,6 +736,25 @@ class TestNodeProcessIntegration:
             assert gone.status_code == 200, gone.text
             assert not file.exists() and not client.get("/api/sessions/active").json()
 
+            # A recipe says there too what it connects to nothing.
+            team = tmp_path / "team"
+            team.mkdir()
+            (team / "terrarium.yaml").write_text(
+                "terrarium:\n  creatures:\n    - {name: carol, output_wiring: [bobb],"
+                " base_config: ../bob}\n    - {name: bob, base_config: ../bob}\n"
+            )
+            made = client.post(
+                "/api/sessions/active/terrariums", json={"config_path": str(team)}
+            )
+            assert made.status_code == 200, made.text
+            url = f"/api/sessions/active/{made.json()['terrarium_id']}"
+            [note] = [
+                n
+                for c in client.get(url).json()["creatures"]
+                for n in c["config_notes"]
+            ]
+            assert note["of_recipe"] and "'bobb'" in note["text"]
+
     def test_an_accounts_process_ends_while_nobody_needs_it(
         self, world, tmp_path, monkeypatch, caplog
     ):
