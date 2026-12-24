@@ -447,8 +447,9 @@ class KtuiOutput(BaseOutputModule):
                 sub_detail = args_preview(tool, md.get("args"), room) or one_line(
                     md.get("detail", rest), room
                 )
-                view.traces.tool(job_id, activity, tool, sub_detail)
-                view.render("subagent_tool", job_id, activity, tool, sub_detail)
+                step = (job_id, activity, tool, sub_detail, str(md.get("call") or ""))
+                view.traces.tool(*step)
+                view.render("subagent_tool", *step)
             case "job_cancelled":
                 # KT follows up with tool_error / subagent_error; the view drops those
                 job = view.end_job(job_id, "interrupted")

@@ -51,7 +51,6 @@ from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
-from kohakuterrarium.modules.subagent.result import SubAgentResult
 from tests.helpers.response_stream import InterruptedResponseLLM
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 from kohakuterrarium.modules.tool.base import (
@@ -1424,15 +1423,11 @@ class TestDispatchSubAgentEventDirect:
     async def test_full_dispatch_with_handle(self, make_agent, notify):
         agent = make_agent()
         release, admitted = asyncio.Event(), asyncio.Event()
-        jid = "agent_x_42"
 
-        async def work():
-            await release.wait()
-            return SubAgentResult(output="scouted")
-
-        async def spawn(event):
-            agent.subagent_manager._tasks[jid] = asyncio.create_task(work())
-            return jid, True
+        class Scout(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                await release.wait()
+                yield "scouted"
 
         complete = agent._on_backgroundify_complete
 
@@ -1441,9 +1436,11 @@ class TestDispatchSubAgentEventDirect:
             admitted.set()
 
         agent._on_backgroundify_complete = on_complete
-        agent.subagent_manager.spawn_from_event = spawn
-        agent.subagent_manager._configs["explore"] = SubAgentConfig(
-            name="explore", notify_controller_on_background_complete=notify
+        agent.subagent_manager.llm = Scout()
+        agent.subagent_manager.register(
+            SubAgentConfig(
+                name="explore", notify_controller_on_background_complete=notify
+            )
         )
         evt = SubAgentCallEvent(
             name="explore",
@@ -1455,7 +1452,7 @@ class TestDispatchSubAgentEventDirect:
             await agent._dispatch_subagent_event(
                 evt, agent.controller, {}, [], {}, True
             )
-            handle = agent._active_handles[jid]
+            ((jid, handle),) = agent._active_handles.items()
             assert handle.promoted
             placeholder = agent.controller.conversation.get_messages()[-1]
             assert (placeholder.role, placeholder.tool_call_id, placeholder.name) == (

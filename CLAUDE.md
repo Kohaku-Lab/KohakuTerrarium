@@ -422,9 +422,11 @@ src/kohakuterrarium/
 │   │                         #   router/ (router, state, parsing, multi, interactive, widgets),
 │   │                         #   widgets/ (service, legacy)
 │   ├── subagent/             # Sub-agent lifecycle management
-│   │   ├── base.py           # SubAgent class (conversation loop)
-│   │   ├── result.py         # SubAgentResult, SubAgentJob, framework hints
-│   │   ├── manager.py        # SubAgentManager (spawn, cancel, cleanup)
+│   │   │                     #   (see subagent/README.md)
+│   │   ├── base.py           # SubAgent: one run, on a Controller and an Executor of its own
+│   │   ├── manager.py        # SubAgentManager (spawn, stop, settle)
+│   │   ├── calls.py          # its tool calls; executor.py runs them in the creature's place
+│   │   ├── record.py         # the run in the session; result.py: SubAgentResult
 │   │   ├── live.py           # LiveChildrenMixin: read / message running sub-agents
 │   │   └── config.py         # SubAgentConfig dataclass
 │   ├── user_command/         # User slash command protocol

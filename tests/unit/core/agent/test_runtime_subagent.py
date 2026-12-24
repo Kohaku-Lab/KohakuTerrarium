@@ -111,7 +111,7 @@ async def test_removed_subagent_is_gone_from_the_next_turn(tmp_path, native):
         assert (await agent.run("hello", timeout=20)).ok
         assert "viewer" not in llm.offered and "viewer" not in llm.system
         assert (await agent.run("call", timeout=20)).ok
-        assert agent.subagent_manager._jobs == {}
+        assert agent.subagent_manager.get_running_jobs() == []
 
 
 async def test_same_name_replaces_and_survives_plugin_refreshes(tmp_path):

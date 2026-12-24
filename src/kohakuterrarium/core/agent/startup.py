@@ -163,7 +163,7 @@ class AgentStartupMixin:
         # Background tool completions are delivered through the executor's
         # _on_complete callback. Sub-agent completions flow through the
         # BackgroundifyHandle wrapper instead — see
-        # ``modules/subagent/manager.py._run_subagent`` and
+        # ``SubAgentManager`` and
         # ``core/agent/tools/dispatch.py._on_backgroundify_complete``.
         self.executor._on_complete = self._on_bg_complete
 

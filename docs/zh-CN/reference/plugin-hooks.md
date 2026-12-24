@@ -149,7 +149,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 | Hook | 签名 | 触发时机 | 返回语义 |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | 子代理被创建并启动前。 | `None` 保留任务；返回字符串则替换。可抛出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成后（其输出即将以 `subagent_output` 事件送回），或被取消后：用户取消时 `result.cancelled` 为真，Agent 停止时 `result.interrupted` 为真。 | `None` 保留结果；返回值则取代，但已取消的结果不会被取代。`kwargs` 包含 `name`、`job_id`。 |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成后（其结果即将送到父生物），或被取消后：用户取消时 `result.cancelled` 为真，Agent 停止时 `result.interrupted` 为真。 | `None` 保留结果；返回值则取代，但已取消的结果不会被取代。`kwargs` 包含 `name`、`job_id`。 |
 
 ---
 

@@ -455,6 +455,7 @@ class SessionActivityMixin:
                 "activity": activity_type.replace("subagent_", ""),
                 "detail": metadata.get("detail", detail),
                 "job_id": metadata.get("job_id", ""),
+                "call": metadata.get("call", ""),
                 **_change_of(metadata),
             },
         )

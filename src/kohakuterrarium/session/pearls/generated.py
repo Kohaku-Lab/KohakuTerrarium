@@ -145,6 +145,13 @@ async def _keep(agent: Any, store: Any, artifact: str, place: Place, kind: Kind)
     return f"{said}\nFile, for other tools: {file.as_posix()}"
 
 
+async def keep_answered_picture(agent: Any, picture: Any) -> None:
+    """Keep a picture that a model put into its answer, once it is a stored file."""
+    if path := stored_path(picture.url):
+        made = Made(picture.revised_prompt or "")
+        await keep_generated(agent, [path], await place_of(agent, made))
+
+
 def stored_path(url: str) -> str:
     """The artifact path inside a served URL, or an empty string."""
     return unquote(url.partition("/artifacts/")[2])
@@ -161,6 +168,7 @@ __all__ = [
     "Made",
     "Place",
     "content_digest",
+    "keep_answered_picture",
     "keep_generated",
     "place_of",
     "short_title",

@@ -250,6 +250,12 @@ class Controller:
         # Post-LLM rewrites use the same router as streamed output so attached
         # consumers observe a coherent assistant turn.
         self.output_router: Any = None
+        # Whose displays decide which tools have a place to show; that router when None.
+        self.shown_on: Any = None
+        # What plugins made of the last answer; None when they left it as it was.
+        self.rewritten_answer: str | None = None
+        # The session whose pictures the messages name; the own one when None.
+        self.media_session_path: str | None = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
         self.before_llm_request: Callable[[], Awaitable[None]] | None = None
         # Called once the messages of a request are settled, after any compaction.
@@ -323,17 +329,25 @@ class Controller:
         )
         return StreamParser(self._parser_config)
 
+    def words_of(self, answer: str) -> str:
+        """``answer`` without the calls and commands that a text format writes in it."""
+        if self._is_native_mode:
+            return answer
+        parser = self._get_parser()
+        events = [*parser.feed(answer), *parser.flush()]
+        return "".join(event.text for event in events if isinstance(event, TextEvent))
+
     @property
     def _is_native_mode(self) -> bool:
         """Check if using native API tool calling."""
         return self.config.tool_format == "native"
 
-    def _get_tool_visibility(self) -> ToolVisibility | None:
+    def tool_visibility(self) -> ToolVisibility | None:
         """Collect plugin restrictions and renderer availability for this request."""
         return visible_catalog(
             self.registry,
             getattr(self, "plugins", None),
-            getattr(self, "output_router", None),
+            self.shown_on or getattr(self, "output_router", None),
         )
 
     def registered_tool_schemas(self) -> "list[ToolSchema]":
@@ -361,7 +375,7 @@ class Controller:
     def _get_native_tool_schemas(self) -> "list[ToolSchema]":
         """Build callable schemas, applying the visible tool catalog."""
         schemas = self.registered_tool_schemas()
-        visibility = self._get_tool_visibility()
+        visibility = self.tool_visibility()
         if visibility is None:
             return schemas
         subagent_names = set(self.registry.list_subagents())
@@ -376,7 +390,7 @@ class Controller:
         wire-format built-in tool specs. See
         :func:`build_provider_native_tools`."""
         tools = build_provider_native_tools(self.registry)
-        visibility = self._get_tool_visibility()
+        visibility = self.tool_visibility()
         if visibility is None:
             return tools
         return [tool for tool in tools if visibility.allows_tool(tool.tool_name)]
@@ -453,7 +467,9 @@ class Controller:
         self, messages: list[dict], **kwargs: Any
     ) -> AsyncIterator[str]:
         """Bind this controller's output router to its model request."""
-        kwargs["media_session_path"] = getattr(self.session_store, "path", None)
+        kwargs["media_session_path"] = self.media_session_path or getattr(
+            self.session_store, "path", None
+        )
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
@@ -929,7 +945,7 @@ class Controller:
             ParseEvents as they are detected in the LLM output
         """
         self.model_fault, self.answer_broke_off = None, False
-        self._open_answer = ""
+        self._open_answer, self.rewritten_answer = "", None
         if not await self._take_events():
             return
 
