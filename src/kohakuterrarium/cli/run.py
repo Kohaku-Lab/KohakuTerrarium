@@ -387,7 +387,7 @@ async def _run(
                 if plain:
                     talk_plainly(focus.agent)
                 else:
-                    let_person_talk(members, focus, piped=piped)
+                    let_person_talk(members, focus, agent_path, piped=piped)
                 open_engine_commands(engine, focus)
             if session is not None:
                 store = await _attach_session_store(
