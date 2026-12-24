@@ -14,6 +14,11 @@ from kohakuterrarium.studio.sessions.search.search import (
     prepare_search,
     search_session_history,
 )
+from kohakuterrarium.terrarium.creature.naming import (
+    find_called,
+    graph_members,
+    record_key,
+)
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
 # The session files whose index is being built. Two builds of one would each
@@ -28,7 +33,14 @@ class BuildStoppedError(BaseException):
 @node_op("sessions.search_history")
 async def search_history(service: Any, *, name: str, **query: Any) -> dict[str, Any]:
     """``query`` holds the arguments of :func:`search_session_history`."""
-    _, store = require_open_store(service.engine, name)
+    graph_id, store = require_open_store(service.engine, name)
+    if address := query.get("agent"):
+        members = graph_members(service.engine, graph_id)
+        member = next(
+            (c for c in members if c.creature_id == address), None
+        ) or find_called(members, address)
+        if member is not None:
+            query["agent"] = record_key(member)
     return await search_session_history(
         Path(store.path), engine=service.engine, **query
     )
