@@ -81,7 +81,7 @@ factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFact
 ```python
 from kohakuterrarium.compose import agent, factory
 
-async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
+async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
     r2 = await swe("Now fix the auth bug.")   # 同一段對話
 
@@ -198,12 +198,12 @@ Product 結果是一個 tuple，按分支順序排列。某個分支拋錯時，
 其他分支會先被取消 (並等待完成)，例外才往上傳，
 不會留下脫韁的 agent 繼續燒 LLM 輪次。
 
-只要有一個好答案就行時，用最先答好的：
+只要有一個好答案就行時，問兩個模型（名稱見 `kt model list`），用最先答好的：
 
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="fast"), factory(config, llm="other"))
+quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 

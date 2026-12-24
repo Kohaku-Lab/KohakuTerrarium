@@ -73,7 +73,7 @@ asyncio.run(main())
 `await agent.start()` 一定要跟 `await agent.stop()` 成對
 (`Agent` 沒有 `async with`)。
 
-`agent.run_forever()` 是舊式的自主主迴圈 (由輸入模組 + 觸發器
+`agent.run_forever()` 是自主主迴圈 (由輸入模組 + 觸發器
 驅動 agent，直到輸入結束)，`kt run` 走的就是它。
 腳本幾乎都該改用 `run` / `run_stream`。
 
@@ -145,7 +145,7 @@ def check_stock(item: str) -> str:
 
 agent = await kt.Agent.build(
     "@kt-biome/creatures/general",
-    llm="default",                 # profile 名稱，打錯字會在這裡就拋錯
+    llm="default",                 # 你的預設模型，或一個名稱；打錯字會在這裡就拋錯
     tools=[check_stock],           # 實例，進到初始提示詞
     plugins=[MyTracePlugin()],
 )
@@ -164,8 +164,8 @@ agent.add_subagent(subagent_cfg)
 `engine.add_creature`、`compose.agent`)：
 
 - `None`：從設定解析；
-- 選擇器字串：profile / preset 名稱或
-  `provider/model[@variations]`；
+- 選擇器字串：profile / preset 名稱、`provider/model[@variations]`，
+  或代表你的預設模型的 `default`；
 - 一個 `LLMProfile` 實例；
 - 一個 provider 實例，例如測試用的 `ScriptedLLM`。
 
@@ -198,6 +198,7 @@ async def grade_one(engine, folder, gate):
             llm="default",
             pwd=folder,                                   # 不動全域 os.chdir
             session=folder / "scoring_session.kohakutr",  # 之後可恢復
+            io="headless",
         )
         try:
             return folder.name, await creature.run(
@@ -219,16 +220,18 @@ async def main():
 ```python
 from kohakuterrarium import Terrarium
 
-async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engine:
+async with await Terrarium.from_recipe(
+    "@kt-biome/terrariums/swe_team", io="headless"
+) as engine:
     swe = engine["swe"]
     result = await swe.run("Fix the off-by-one in pagination.py")
     print(result.text)
 ```
 
 配方描述的是「加入這些生物、宣告這些頻道、接好這些 listen/send
-邊」。`from_recipe` 會把所有生物放進同一張圖並啟動。給
-`apply_recipe` 加 `session=` (或用 `session_dir=` 建引擎)
-就能持久化整張圖。
+邊」。`from_recipe` 會把所有生物放進同一張圖並啟動；`io="headless"`
+讓牠們自己的輸出不印到主控台。加 `session=` (或用 `session_dir=`
+建引擎) 就能持久化整張圖，加 `llm=` 則為所有成員選擇模型。
 
 ### 熱插拔與拓樸
 
@@ -239,8 +242,8 @@ async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engin
 
 ```python
 async with Terrarium() as engine:
-    a = await engine.add_creature("@kt-biome/creatures/general")
-    b = await engine.add_creature("@kt-biome/creatures/general")
+    a = await engine.add_creature("@kt-biome/creatures/general", name="a")
+    b = await engine.add_creature("@kt-biome/creatures/general", name="b")
 
     result = await engine.connect(a, b, channel="a_to_b")
     # result.delta_kind == "merge"：一張圖、一個環境
@@ -306,8 +309,7 @@ async with creature.attach() as stream:
 
 ## 從程式碼操作工作階段
 
-持久化由引擎持有 (舊的 `SessionStore` + `init_meta` +
-`attach_session` 儀式已經不在了)：
+持久化由引擎持有，一個關鍵字參數就能打開：
 
 ```python
 # Autosession：每張圖自動拿到 runs/<graph_id>.kohakutr。
@@ -316,10 +318,11 @@ engine = Terrarium(session_dir="runs/")
 # 或逐生物指定：精確檔案、True (預設目錄)、False (關閉)，或一個 store。
 c = await engine.add_creature("@kt-biome/creatures/general",
                               session="runs/student-42.kohakutr")
+await engine.shutdown()        # 一個工作階段檔同時只由一個引擎開著
 
 # 之後恢復：開新引擎，或恢復進運行中的引擎。
 engine2 = await Terrarium.resume("runs/student-42.kohakutr")
-graph_id = await engine.adopt_session("runs/other.kohakutr")
+graph_id = await engine2.adopt_session("runs/other.kohakutr")
 ```
 
 `engine.shutdown()` 會關閉它建立的每個 store。已完成的檔案用

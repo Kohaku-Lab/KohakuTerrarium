@@ -74,7 +74,7 @@ reference, or an already-loaded `AgentConfig`. It returns an agent that
 is **not started**, so always pair `await agent.start()` with
 `await agent.stop()` (there is no `async with` on `Agent`).
 
-`agent.run_forever()` is the legacy autonomous main loop (input module
+`agent.run_forever()` is the autonomous main loop (input module
 + triggers drive the agent until the input exits); it's what `kt run`
 uses. Scripts almost always want `run` / `run_stream` instead.
 
@@ -161,7 +161,7 @@ def check_stock(item: str) -> str:
 
 agent = await kt.Agent.build(
     "@kt-biome/creatures/general",
-    llm="default",                 # profile name; a typo raises here
+    llm="default",                 # your default model, or a name; a typo raises here
     tools=[check_stock],           # instances, in the initial prompt
     plugins=[MyTracePlugin()],
 )
@@ -180,8 +180,8 @@ agent.add_subagent(subagent_cfg)
 `engine.add_creature`, `compose.agent`):
 
 - `None`: resolve from the config;
-- a selector string: profile / preset name or
-  `provider/model[@variations]`;
+- a selector string: profile / preset name,
+  `provider/model[@variations]`, or `default` for your default model;
 - an `LLMProfile` instance;
 - a provider instance, e.g. `ScriptedLLM` for tests.
 
@@ -215,6 +215,7 @@ async def grade_one(engine, folder, gate):
             llm="default",
             pwd=folder,                                   # no global os.chdir
             session=folder / "scoring_session.kohakutr",  # resumable later
+            io="headless",
         )
         try:
             return folder.name, await creature.run(
@@ -236,7 +237,9 @@ async def main():
 ```python
 from kohakuterrarium import Terrarium
 
-async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engine:
+async with await Terrarium.from_recipe(
+    "@kt-biome/terrariums/swe_team", io="headless"
+) as engine:
     swe = engine["swe"]
     result = await swe.run("Fix the off-by-one in pagination.py")
     print(result.text)
@@ -244,8 +247,9 @@ async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engin
 
 A recipe describes "add these creatures, declare these channels, wire
 these listen/send edges". `from_recipe` lands every creature in one
-graph and starts them. Add `session=` to `apply_recipe` (or build the
-engine with `session_dir=`) to persist the whole graph.
+graph and starts them; `io="headless"` keeps their own output off the
+console. Add `session=` (or build the engine with `session_dir=`) to
+persist the whole graph, and `llm=` to choose the model of all members.
 
 ### Hot-plug and topology
 
@@ -256,8 +260,8 @@ every listener receives every send.
 
 ```python
 async with Terrarium() as engine:
-    a = await engine.add_creature("@kt-biome/creatures/general")
-    b = await engine.add_creature("@kt-biome/creatures/general")
+    a = await engine.add_creature("@kt-biome/creatures/general", name="a")
+    b = await engine.add_creature("@kt-biome/creatures/general", name="b")
 
     result = await engine.connect(a, b, channel="a_to_b")
     # result.delta_kind == "merge": one graph, one environment
@@ -326,8 +330,7 @@ async with creature.attach() as stream:
 
 ## Sessions from code
 
-Persistence is engine-owned (the old `SessionStore` + `init_meta` +
-`attach_session` ceremony is gone):
+The engine owns persistence; a keyword argument turns it on:
 
 ```python
 # Autosession: every graph gets runs/<graph_id>.kohakutr automatically.
@@ -336,10 +339,11 @@ engine = Terrarium(session_dir="runs/")
 # Or per creature: exact file, True (default dir), False (off), or a store.
 c = await engine.add_creature("@kt-biome/creatures/general",
                               session="runs/student-42.kohakutr")
+await engine.shutdown()        # one engine at a time has a session file open
 
-# Resume later: fresh engine or into a running one.
+# Later: resume into a fresh engine, or into a running one.
 engine2 = await Terrarium.resume("runs/student-42.kohakutr")
-graph_id = await engine.adopt_session("runs/other.kohakutr")
+graph_id = await engine2.adopt_session("runs/other.kohakutr")
 ```
 
 `engine.shutdown()` closes every store it minted. Read a finished file

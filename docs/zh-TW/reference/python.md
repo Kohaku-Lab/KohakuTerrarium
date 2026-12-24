@@ -117,7 +117,8 @@ except kt.errors.KTError as e:
   - `config`：設定資料夾路徑、`@pkg/...` 參照，或一個
     `AgentConfig` 實例。
   - `llm`：provider 實例 (例如 `ScriptedLLM`)、選擇器字串
-    (profile / preset 名稱或 `provider/model[@variations]`)、
+    (profile / preset 名稱、`provider/model[@variations]`，或代表使用者
+    預設模型的 `default`)、
     `LLMProfile`，或 `None` (從設定解析)。
   - `io`：`"config"` (依宣告啟動 I/O)、`"none"` (停用輸入)、
     `"headless"` (停用輸入且靜音預設輸出；批次任務的預設)。
@@ -248,9 +249,9 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   帶有 `url` 的 `assistant_image`…)。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的終結事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：串流產出的 union。
-- `AgentEventStream`：`Creature.attach()` 背後的開放式觀察者：
+- `AgentEventStream`：`Creature.attach()` 背後的觀察者：
   async context manager + `TurnEvent` 的 async iterator；
-  非破壞性、可多消費者。
+  非破壞性、可多消費者。生物停止時它就結束。
 
 值得知道的語意：
 
@@ -290,8 +291,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
   指定 `session_dir` 會開啟 **autosession**：每張新圖自動拿到一個
   `<session_dir>/<graph_id>.kohakutr` store (合併 / 分割產生的
   子圖也存在那裡)。
-- `await Terrarium.from_recipe(recipe, *, pwd=None) -> Terrarium`：
-  套用配方的引擎 (`TerrariumConfig` 或 YAML 路徑 / `@pkg` 參照)。
+- `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`：
+  套用配方的引擎 (`TerrariumConfig` 或 YAML 路徑 / `@pkg` 參照)；
+  參數與 `apply_recipe` 相同。
 - `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`：
   新引擎 + 認領一個已儲存的工作階段 (`SessionStore` 或路徑；
   `llm` 是選擇器字串覆寫)。`io` 與 `add_creature` 相同；預設不啟動
@@ -705,7 +707,7 @@ Agent 包裝器：
 ```python
 from kohakuterrarium.compose import agent, factory, pure
 
-async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
+async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     pipeline = swe >> pure(str.strip) >> (lambda t: f"Review:\n{t}")
     result = await (pipeline.retry(3, backoff=1.0))("Implement the feature")
 ```

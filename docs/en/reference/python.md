@@ -122,7 +122,8 @@ Construction:
   - `config`: config folder path, `@pkg/...` reference, or an
     `AgentConfig` instance.
   - `llm`: provider instance (e.g. `ScriptedLLM`), selector string
-    (profile / preset name or `provider/model[@variations]`),
+    (profile / preset name, `provider/model[@variations]`, or `default` for
+    the user's default model),
     `LLMProfile`, or `None` (resolve from config).
   - `io`: `"config"` (boot I/O as declared), `"none"` (input
     suppressed), `"headless"` (input suppressed AND default output
@@ -276,9 +277,10 @@ the package root). The typed observation surface returned / yielded by
 - `TurnEnded`: `result: TurnResult`; terminal event of a `run_stream`.
 - `TurnEvent = TextChunk | Activity | TurnEnded`: the union the
   streams yield.
-- `AgentEventStream`: the open-ended observer behind
+- `AgentEventStream`: the observer behind
   `Creature.attach()`: async context manager + async iterator of
-  `TurnEvent`s; non-destructive and multi-consumer.
+  `TurnEvent`s; non-destructive and multi-consumer. It ends when the
+  creature stops.
 
 Semantics worth knowing:
 
@@ -321,8 +323,9 @@ Construction:
   `session_dir` turns on **autosession**: every new graph automatically
   gets a `<session_dir>/<graph_id>.kohakutr` store (merge / split
   children land there too).
-- `await Terrarium.from_recipe(recipe, *, pwd=None) -> Terrarium`:
-  engine with a recipe applied (`TerrariumConfig` or YAML path / `@pkg` ref).
+- `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`:
+  engine with a recipe applied (`TerrariumConfig` or YAML path / `@pkg` ref);
+  the arguments are those of `apply_recipe`.
 - `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`:
   fresh engine + adopt a saved session (`SessionStore` or path;
   `llm` is a selector string override). `io` as in `add_creature`; the
@@ -767,7 +770,7 @@ Runs with a record:
 ```python
 from kohakuterrarium.compose import agent, factory, pure
 
-async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
+async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     pipeline = swe >> pure(str.strip) >> (lambda t: f"Review:\n{t}")
     result = await (pipeline.retry(3, backoff=1.0))("Implement the feature")
 ```
