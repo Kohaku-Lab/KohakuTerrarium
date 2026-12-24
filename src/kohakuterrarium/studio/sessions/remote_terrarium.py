@@ -74,6 +74,7 @@ async def start_remote_terrarium(
     recipe = load_terrarium_config(config_path)
     models = await asyncio.to_thread(recipe_models, recipe)
     choose = choose_for_recipe(recipe_names(recipe))
+    session_name = _free_name(service, (name or "").strip() or recipe.name)
     with claim_ids(service) as claim:
         taken_ids = await claim.take(on_node, choose)
         with cut_off_told(service, on_node, asked=False):
@@ -85,6 +86,7 @@ async def start_remote_terrarium(
                 taken_ids=taken_ids,
                 models=models,
                 defaults=defaults,
+                session_name=session_name,
             )
         # A worker too old to do so leaves the defaults and the start to the host.
         staged = bool(defaults) and not all(one.prepared for one in creatures)
@@ -123,18 +125,6 @@ async def start_remote_terrarium(
                     with cut_off_told(service, on_node):
                         for creature in creatures:
                             await service.start_creature(creature.creature_id)
-        requested_name = name.strip() if name and name.strip() else None
-        base_name = requested_name or recipe.name
-        existing_names = {
-            entry.get("name")
-            for session_id, entry in meta_for(service).items()
-            if session_id != graph.graph_id
-        }
-        session_name = base_name
-        suffix = 2
-        while session_name in existing_names:
-            session_name = f"{base_name} #{suffix}"
-            suffix += 1
         created_at = datetime.now(timezone.utc).isoformat()
     await _tell_name(service, on_node, graph.graph_id, session_name)
     meta_for(service)[graph.graph_id] = {
@@ -174,10 +164,19 @@ async def start_remote_terrarium(
     )
 
 
+def _free_name(service: MultiNodeTerrariumService, base_name: str) -> str:
+    """``base_name``, with a number when a running session is called so."""
+    taken = {entry.get("name") for entry in meta_for(service).values()}
+    name, number = base_name, 2
+    while name in taken:
+        name, number = f"{base_name} #{number}", number + 1
+    return name
+
+
 async def _tell_name(
     service: MultiNodeTerrariumService, on_node: str, session_id: str, name: str
 ) -> None:
-    """Have the worker save the session's name; what splits off is called after it."""
+    """Have the worker show the session's name; what splits off is called after it."""
     # As one of a team, a creature that is alone in it keeps its own name.
     args = {"session_id": session_id, "name": name, "in_team": True}
     try:

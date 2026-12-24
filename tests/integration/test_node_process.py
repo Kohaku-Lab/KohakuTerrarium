@@ -40,6 +40,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.utils.file.atomic import read_json
 from kohakuterrarium.utils.logging import LOG_NAME
+from tests.helpers.slow_start import SlowCreature
 from tests.helpers.lab_sockets import Wire, join
 from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
@@ -60,27 +61,6 @@ tool_format: bracket
 tools: [{{name: ask_user, type: builtin}}]
 input: {{type: none}}
 output: {{type: none}}
-"""
-
-# A creature that is not ready before the file `hold` in its folder is gone.
-TAKES_LONG = """import asyncio
-from pathlib import Path
-
-from kohakuterrarium.modules.plugin.base import BasePlugin
-
-HERE = Path(__file__).parent
-
-
-class Slow(BasePlugin):
-    name = "slow"
-
-    async def on_load(self, context):
-        (HERE / "loading").touch()
-        while (HERE / "hold").exists():
-            await asyncio.sleep(0.05)
-"""
-TAKES_LONG_CONFIG = CREATURE.replace("{name}", "late") + """
-plugins: [{{name: slow, type: custom, module: "{module}", class: Slow}}]
 """
 
 PACKAGE = """name: {name}
@@ -341,19 +321,19 @@ def _asked_as_it_ends(client, keeper, posts):
         return [one.result(30) for one in waiting]
 
 
-def _cut_off_in(client, keeper, folder, url, body):
-    """The answer when the process ends while the creature in ``folder`` gets ready.
+def _cut_off_in(client, keeper, late, url, body):
+    """The answer when the process ends while ``late`` gets ready.
 
     Returns once the next process is ready.
     """
     with ThreadPoolExecutor(1) as pool:
         starts = pool.submit(client.post, url, json=body)
-        _until((folder / "loading").exists)
+        _until(late.is_halfway)
         cut_pid = keeper.status.pid
         psutil.Process(cut_pid).kill()
         told = starts.result(30)
     assert told.status_code == 502, told.text
-    (folder / "hold").unlink()
+    late.let_go()
     _until(lambda: keeper.status.pid != cut_pid)
     _until(lambda: client.get("/api/node").json()["state"] == "ready")
     return told.json()
@@ -400,13 +380,8 @@ class TestNodeProcessIntegration:
             # it was started: with its name, and it asks before it changes something.
             asks = client.post("/api/setup/approvals", json={"choice": "ask"})
             assert asks.status_code == 200, asks.text
-            late = tmp_path / "late"
-            late.mkdir()
-            (late / "hold").touch()
-            (late / "slow.py").write_text(TAKES_LONG, encoding="utf-8")
-            slow = TAKES_LONG_CONFIG.format(module=(late / "slow.py").as_posix())
-            (late / "config.yaml").write_text(slow, encoding="utf-8")
-            body = {"config_path": str(late), "name": "Later", "watched": True}
+            late = SlowCreature(tmp_path / "late", "late")
+            body = {"config_path": str(late.folder), "name": "Later", "watched": True}
             url = "/api/sessions/active/creature"
             assert (
                 _cut_off_in(client, keeper, late, url, body)["code"] == "start_cut_off"
@@ -425,10 +400,9 @@ class TestNodeProcessIntegration:
             modules = get(f"/api/{place}/modules")["modules"]
             assert [m["enabled"] for m in modules if m["name"] == "permgate"] == [True]
             # So does one that joins it, and is not ready when the process ends again.
-            (late / "loading").unlink()
-            (late / "hold").touch()
+            late.hold()
             url = f"/api/sessions/active/{later['session_id']}/creatures"
-            body = {"config_path": str(late), "name": "helper", "watched": True}
+            body = {"config_path": str(late.folder), "name": "helper", "watched": True}
             assert _cut_off_in(client, keeper, late, url, body)["code"] == "add_cut_off"
             members = _until(
                 lambda: _members(client, later["session_id"], {"Later", "helper"})

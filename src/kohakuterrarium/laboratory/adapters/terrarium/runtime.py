@@ -452,6 +452,9 @@ class TerrariumRuntimeAdapter:
                         io="none",
                         settings={"defaults": defaults} if defaults else None,
                     )
+                store = self._engine._session_stores.get(graph.graph_id)
+                if store is not None and (name := msg.body.get("session_name")):
+                    store.meta["name"] = str(name)
                 members = self._members_of(graph.graph_id)
                 if defaults:
                     await self._start_recipe(members, graph.graph_id)

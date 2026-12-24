@@ -97,7 +97,7 @@ def persist_branch_view(
         store.state.pop(key, None)
     else:
         store.state[key] = encoded
-    tell = getattr(store, "tell_view", None)
+    tell = getattr(store, "tell_choice", None)
     if tell is not None:
         tell()
 

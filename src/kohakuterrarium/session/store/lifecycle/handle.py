@@ -71,7 +71,7 @@ class StoreHandleMixin:
         # Told the name of each artifact that was written.
         self._artifact_subscribers: list[Callable[[str], None]] = []
         # Called when a creature shows another branch.
-        self._view_subscribers: list[Callable[[], None]] = []
+        self._choice_subscribers: list[Callable[[], None]] = []
         # Companion resources close in LIFO order before the store lock is released.
         self._companion_closers: list[Callable[[], None]] = []
         # Occupancy is enrolled before native open; the writer lock is optional.
@@ -160,19 +160,19 @@ class StoreHandleMixin:
         if callback in self._artifact_subscribers:
             self._artifact_subscribers.remove(callback)
 
-    def tell_view(self) -> None:
-        """Tell that the branches a creature shows were written."""
-        for told in tuple(self._view_subscribers):
+    def tell_choice(self) -> None:
+        """Tell that the branch a creature shows, or a setting of it, was written."""
+        for told in tuple(self._choice_subscribers):
             told()
 
-    def subscribe_views(self, callback: Callable[[], None]) -> None:
-        """Have ``callback`` called whenever a creature shows another branch."""
-        self._view_subscribers.append(callback)
+    def subscribe_choices(self, callback: Callable[[], None]) -> None:
+        """Have ``callback`` called when a creature shows another branch or is set."""
+        self._choice_subscribers.append(callback)
 
-    def unsubscribe_views(self, callback: Callable[[], None]) -> None:
+    def unsubscribe_choices(self, callback: Callable[[], None]) -> None:
         """Remove a callback; one that is not registered is no error."""
-        if callback in self._view_subscribers:
-            self._view_subscribers.remove(callback)
+        if callback in self._choice_subscribers:
+            self._choice_subscribers.remove(callback)
 
     def register_companion_closer(self, closer: Callable[[], None]) -> None:
         # Registration is idempotent; companion resources close in reverse order.
