@@ -27,7 +27,10 @@ shopkit/
     clerk/
       config.yaml
       prompts/system.md
+  tests/test_clerk.py
 ```
+
+`kt extension new shopkit` 会写出这些文件，内容和这里一模一样，并告诉你接下来怎么做。换一个名称，就用那个名称写出同样的包。继续往下读，看每个文件做什么，或者自己打一遍。
 
 里层的 `shopkit/` 放 Python 代码。KT 直接从这里导入，不用以 pip 安装，也不需要 `__init__.py`。名称不要和其他 Python 库相同。
 
@@ -180,7 +183,40 @@ kt run @shopkit/creatures/clerk --task "Please reserve three ferns."
 kt ui @shopkit/creatures/clerk
 ```
 
-## 第 7 步：修改再试
+## 第 7 步：不用模型就能测试
+
+`shopkit/tests/test_clerk.py`：
+
+```python
+import asyncio
+
+from kohakuterrarium import Agent
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+
+async def reserve(quantity: int) -> str:
+    """What the model reads after it asked for so many ferns."""
+    call = ("reserve", {"item": "fern", "quantity": quantity})
+    model = ScriptedLLM([ScriptEntry(calls=[call]), "Done."])
+    clerk = await Agent.build("@shopkit/creatures/clerk", llm=model, io="headless")
+    async with clerk:
+        await clerk.run("Ferns, please.")
+    return next(m["content"] for m in model.last_messages if m["role"] == "tool")
+
+
+def test_two_are_reserved_and_three_are_refused():
+    assert "Reserved 2 x fern." in asyncio.run(reserve(2))
+    assert "At most 2 in one call." in asyncio.run(reserve(3))
+```
+
+`ScriptedLLM` 代替模型：脚本写什么它就说什么，`calls` 是它要调用的工具。其他都是真的：由配置文件构建的生物、插件和工具。所以这个测试需要包已经安装；它不花钱，每次的结果也都一样。用安装 KT 的那个 Python 执行：
+
+```bash
+python -m pip install pytest
+python -m pytest shopkit
+```
+
+## 第 8 步：修改再试
 
 把配置改成 `most: 4`，再运行一次同样的命令。要重新启动什么，看你改了什么：
 

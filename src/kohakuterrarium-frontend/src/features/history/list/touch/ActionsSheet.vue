@@ -35,6 +35,7 @@ import { machineText } from "@/features/history/list/historyRows"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import { resumeLabel } from "@/platform/api/resumeProgress"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

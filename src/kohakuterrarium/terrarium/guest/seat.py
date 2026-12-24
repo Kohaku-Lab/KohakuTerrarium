@@ -6,8 +6,13 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.builtins.tools.ask.outside import CLOSES_WITH
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.external.types import ExternalInput, is_guest
+from kohakuterrarium.modules.output.questions.model import (
+    ANSWER_PREFIX,
+    split_version_id,
+)
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.ids import next_free
@@ -26,7 +31,7 @@ GuestCreature = deferred("kohakuterrarium.external.guest:GuestCreature")
 
 logger = get_logger(__name__)
 
-#: A guest that sent nothing for this long has gone.
+#: A guest that sent nothing for this long, and asks the user nothing, has gone.
 LEAVES_AFTER = 1800.0
 _LOOKS_EVERY = 60.0
 _RESERVED_NAMES = frozenset({"user", "root"})
@@ -98,6 +103,8 @@ def _build(guest_id: str, name: str, pwd: str) -> Creature:
         config_name=name,
         build_pwd=pwd,
     )
+    questions = agent.output_router.widgets.questions
+    questions.outside, questions.closes_with = True, CLOSES_WITH
     agent.record = GuestRecord(creature, MemoryRows())
     agent.on_direct = lambda item: _record_arrival(creature, item)
     return creature
@@ -121,8 +128,15 @@ def _record_arrival(creature: Creature, item: ExternalInput) -> None:
         sender,
         creature.name,
         item.text,
-        reply_to=str(item.metadata.get("reply_to") or ""),
+        reply_to=str(item.metadata.get("reply_to") or _answered_question(item)),
     )
+
+
+def _answered_question(item: ExternalInput) -> str:
+    """The id of the question that a message answers, "" for any other message."""
+    sent_as = str(item.metadata.get("pending_id") or "")
+    answered = split_version_id(sent_as.removeprefix(ANSWER_PREFIX))
+    return answered[0] if answered else ""
 
 
 async def _join_session(engine: "Terrarium", creature: Creature) -> None:
@@ -167,7 +181,8 @@ async def _leave_after_silence(engine: "Terrarium", creature: Creature) -> None:
     while engine._creatures.get(creature.creature_id) is creature:
         graph = engine._topology.graphs.get(creature.graph_id)
         alone = graph is not None and not graph.resident_ids
-        if alone or creature.agent.idle_for > LEAVES_AFTER:
+        asks = creature.agent.output_router.widgets.questions.own()
+        if alone or (not asks and creature.agent.idle_for > LEAVES_AFTER):
             logger.info("Guest left", guest=creature.name, alone=alone)
             await leave(engine, creature)
             return

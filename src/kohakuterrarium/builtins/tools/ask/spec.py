@@ -1,0 +1,138 @@
+"""A question of ``ask`` as every client gets it, made from the words of who asks."""
+
+import contextlib
+import json
+from typing import Any
+
+from kohakuterrarium.builtins.plugins.permgate.arguments import (
+    describe_args,
+    shown_args,
+)
+from kohakuterrarium.builtins.tools.arguments import bool_arg
+from kohakuterrarium.builtins.tools.ask.shown import Shelf, shown_items
+from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
+from kohakuterrarium.modules.output.questions.desk import OpenQuestion
+from kohakuterrarium.modules.output.questions.model import (
+    MAX_TITLE,
+    as_text,
+    new_question_id,
+    split_version_id,
+    takes_yes,
+    version_id,
+)
+
+_TEXTS = ("text", "yes", "undo", "until")
+
+
+async def question_event(
+    args: dict[str, Any], former: OpenQuestion | None, shelf: Shelf
+) -> OutputEvent:
+    """A new question, or the version after ``former``, ready to be put to the user.
+
+    Raises ``ValueError`` with a reason for the asker.
+    """
+    question_id, number = new_question_id(), 1
+    if former is not None:
+        question_id, number = former.question_id, split_version_id(former.id)[1] + 1
+    spec = await _spec(args, shelf, question_id, number)
+    spec["title"] = title_of(args) or (former.spec["title"] if former else "")
+    spec["prompt"] = as_text(spec)
+    return OutputEvent(
+        type="selection" if spec.get("options") else "ask_text",
+        interactive=True,
+        id=version_id(question_id, number),
+        payload=spec,
+    )
+
+
+def title_of(args: dict[str, Any]) -> str:
+    """The question in one line, "" when none was given."""
+    return _line(args.get("title") or args.get("question") or args.get("body"))
+
+
+async def _spec(
+    args: dict[str, Any], shelf: Shelf, question_id: str, number: int
+) -> dict[str, Any]:
+    options = await _options(args.get("options"), shelf, question_id)
+    then = _calls(args.get("then"), shelf)
+    if then and options:
+        raise ValueError("`then` runs after a yes, and picking an option is no yes")
+    spec: dict[str, Any] = {
+        "question_id": question_id,
+        "number": number,
+        # A sub-agent is gone before a message could reach it.
+        "wait": bool_arg(args, "wait") or bool(getattr(shelf.context, "subagent", "")),
+        "multiline": True,
+        "placeholder": str(args.get("placeholder") or ""),
+        **{
+            name: text for name in _TEXTS if (text := str(args.get(name) or "").strip())
+        },
+    }
+    if show := await shown_items(_entries(args.get("show")), shelf, question_id):
+        spec["show"] = show
+    if options:
+        spec["options"] = options
+    if then:
+        spec["then"] = then
+    if ran := [str(one) for one in _entries(args.get("ran"))]:
+        spec["ran"] = ran
+        spec["ran_worked"] = await _which_worked(ran, shelf.agent)
+    spec["takes_yes"] = takes_yes(spec)
+    return spec
+
+
+async def _which_worked(ran: list[str], agent: Any) -> list[bool | None]:
+    """Whether the recorded run of each command worked, None where there is none."""
+    store = getattr(agent, "session_store", None)
+    if not hasattr(store, "runs_worked"):
+        return [None] * len(ran)
+    return await store.run(store.runs_worked, agent.config.name, ran)
+
+
+async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, Any]]:
+    found = []
+    for number, one in enumerate(_entries(raw), 1):
+        one = one if isinstance(one, dict) else {"name": one}
+        name = _line(one.get("name") or one.get("label"))
+        if not name:
+            raise ValueError("Every option needs a `name`")
+        option = {"id": str(number), "label": name}
+        if note := str(one.get("note") or one.get("description") or "").strip():
+            option["description"] = note
+        if show := await shown_items(_entries(one.get("show")), shelf, question_id):
+            option["show"] = show
+        found.append(option)
+    return found
+
+
+def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
+    entries = [str(one) for one in _entries(raw)]
+    if len(entries) > MAX_CALLS:
+        raise ValueError(f"`then` takes up to {MAX_CALLS} calls")
+    registry = getattr(shelf.agent, "registry", None)
+
+    def current_call(name: str, args: dict[str, Any]) -> tuple[str, dict] | None:
+        known = registry is not None and registry.get_tool(name) is not None
+        return registry.current_call(name, args) if known else None
+
+    cwd = str(getattr(shelf.context, "working_dir", "") or "")
+    return [
+        read_call(one, cwd, current_call, lambda args: describe_args(shown_args(args)))
+        for one in entries
+    ]
+
+
+def _entries(raw: Any) -> list[Any]:
+    """The entries of a list; a call written as text gives it as JSON."""
+    if isinstance(raw, str) and raw.lstrip().startswith("["):
+        with contextlib.suppress(ValueError):
+            raw = json.loads(raw)
+    return raw if isinstance(raw, list) else [raw] if raw else []
+
+
+def _line(raw: Any) -> str:
+    return " ".join(str(raw or "").split())[:MAX_TITLE]
+
+
+__all__ = ["question_event", "title_of"]

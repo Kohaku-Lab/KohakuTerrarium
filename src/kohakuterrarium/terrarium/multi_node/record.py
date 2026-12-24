@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.multi_node.deleted_channels import (
     DeletedChannels,
 )
 from kohakuterrarium.terrarium.multi_node.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.names import graph_homes
 from kohakuterrarium.terrarium.multi_node.line_limits import (
     LineLimits,
     WaitingLineLimits,
@@ -268,9 +269,7 @@ class HostRecord:
         service: "MultiNodeTerrariumService",
         reports: Mapping[str, Collection[str]],
     ) -> None:
-        """Note which graphs ended with the process of their worker: those of teams, and
-        all of them when this host started after that.
-        """
+        """Note which graphs ended with the process of their worker."""
         running = {(node, one) for node, runs in reports.items() for one in runs}
         self.awaited -= running
         self.returns.settle(running)
@@ -282,20 +281,19 @@ class HostRecord:
             self.unseen.discard(node)
             if before == now or node == HOST_NODE:
                 continue
-            if unseen:
-                left = {held for held in self.away.values() if held[0] == node}
-                self._ended({held for held in left if held[1] not in runs})
+            left = {held for held in self.away.values() if held[0] == node}
+            ended = {held for held in left if held[1] not in runs}
+            self.returns.cut_off |= ended
+            self.returns.settling.add(node)
+            self._keep_creatures(ended)
+            if not unseen:
+                self.returns.asking |= ended
             for link in self.links:
                 ended = {end for end in link if end[0] == node and end[1] not in runs}
                 if ended:
                     self.awaited |= ended
                     self.unheard |= self._bridges(service, link)
                     self._keep_creatures(ended)
-
-    def _ended(self, places: Collection[tuple[str, str]]) -> None:
-        """Note graphs that ended with their worker's process while nobody was here."""
-        self.returns.cut_off |= set(places)
-        self._keep_creatures(places)
 
     def _keep_creatures(self, places: Iterable[tuple[str, str]]) -> None:
         for node, graph_id in places:
@@ -373,6 +371,17 @@ class HostRecord:
                 }
             )
         return found
+
+    def returning(
+        self, service: "MultiNodeTerrariumService", node_id: str
+    ) -> list[str]:
+        """The graphs of a connected worker that ran there and are not back yet."""
+        held = set()
+        if node_id in self.left:
+            held = {graph for node, graph in self.away.values() if node == node_id}
+        homes = graph_homes(service)
+        due = held | self.returns.still_coming(node_id)
+        return sorted(graph for graph in due if homes.get(graph) != node_id)
 
     def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
         """Whether an absent worker runs a creature called ``name`` in those graphs."""
@@ -474,9 +483,18 @@ def awaited_graphs(service: object) -> set[str]:
 
 
 def cut_off_on(service: object, graph_id: str) -> str | None:
-    """The machine whose process ended with a graph while this host was down too."""
+    """The machine whose process ended with a graph that did not come back yet."""
     held = record_of(service).returns.cut_off
     return next((node for node, graph in held if graph == graph_id), None)
+
+
+def goes_on_at(service: object, graph_id: str, node: str) -> bool:
+    """Whether creatures of a graph that comes back to ``node`` go on by themselves.
+
+    They do when this host was down too, else when the user says so.
+    """
+    returns, place = record_of(service).returns, (node, graph_id)
+    return place in returns.cut_off and place not in returns.asking
 
 
 def is_being_resumed(service: object, graph_id: str) -> bool:
@@ -608,6 +626,7 @@ __all__ = [
     "TeamKeeper",
     "awaited_graphs",
     "cut_off_on",
+    "goes_on_at",
     "held_before",
     "is_being_resumed",
     "put_back",
