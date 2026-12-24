@@ -207,7 +207,7 @@ class ExternalTurnMixin:
         await self._finalize_processing(
             primary,
             controller,
-            list(self._last_turn_text),
+            self.host.turn_text,
             failure=failure or self.host.turn_error,
         )
 

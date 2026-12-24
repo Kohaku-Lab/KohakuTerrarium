@@ -165,8 +165,8 @@ def create_creature_output_event(
 
     Context distinguishes content deliveries from metadata-only notifications and
     preserves the source trigger and monotonic turn index for observability. It
-    has a ``note`` only when the source did not finish its turn, and ``failed`` when
-    creatures failed on the way to it: their ids.
+    has a ``note`` when the source did not finish its turn or said nothing, and
+    ``failed`` when creatures failed on the way to it: their ids.
     """
     return TriggerEvent(
         type=EventType.CREATURE_OUTPUT,

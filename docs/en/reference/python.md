@@ -312,7 +312,8 @@ the package root). The typed observation surface returned / yielded by
     `"stopped"` (a plugin ended the turn; `error` says why) | `"rejected"` (the turn
     never ran: the agent is stopped or paused).
   - `ok: bool`: property, `status == "ok"`.
-  - `text: str`: concatenated assistant text.
+  - `text: str`: all that the creature said, with a paragraph between what comes
+    before and after a tool call. The `TextChunk`s of a stream come as the model writes them.
   - `error: str | None`: failure detail when status != ok.
   - `tool_calls: list[Activity]`: the `tool_start` / `tool_done` / `tool_error` activities.
   - `activities: list[Activity]`: every non-text event of the turn.
