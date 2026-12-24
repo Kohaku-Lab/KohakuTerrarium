@@ -32,7 +32,7 @@ vi.mock("@/platform/api/api", () => ({
       subscription: model.startsWith("codex/"),
     }),
   },
-  projectsAPI: { list: async () => ({ projects: [{ path: "/work/site", name: "site" }] }) },
+  projectsAPI: { list: async () => ({ projects: config.projects }) },
 }))
 
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
@@ -58,6 +58,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   Object.assign(gems, fakeGemsAPI())
   config.model = "claude/claude-opus-5-6"
+  config.projects = [{ path: "/work/site", name: "site" }]
   resetShellSettings()
   http.get.mockReset().mockResolvedValue({ data: { supported: false } })
   http.put.mockReset()
@@ -83,6 +84,13 @@ it("starts from the first step with what is filled in already", async () => {
   expect(draft).toMatchObject({ name: "Jade", creature: "", looks_after: [] })
   expect(draft.settings).toMatchObject({ rhythm: "day", own_ideas: "branch", app_notices: true })
   expect(wrapper.emitted("made")[0][1]).toBe(false)
+})
+
+it("shows each step from its top", async () => {
+  await open()
+  part("gem-step").element.scrollTop = 300
+  await part("gem-next").trigger("click")
+  expect(part("gem-step").element.scrollTop).toBe(0)
 })
 
 it("keeps what is filled in while the user connects a model, until the Gem starts", async () => {
@@ -139,6 +147,19 @@ it("sees everything unless its account is limited, and folders are only an extra
   expect(wrapper.text()).not.toContain("anywhere on this machine")
 })
 
+it("asks where to begin when KT knows no project", async () => {
+  config.projects = []
+  await open()
+  await step(2)
+  expect(wrapper.text()).toContain("KT knows no project of yours yet")
+  await part("gem-add-folder").trigger("click")
+  wrapper.findComponent({ name: "DirectoryPickerDialog" }).vm.$emit("pick", "/work/tea")
+  await flushPromises()
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  expect(gems.create.mock.calls[0][0].looks_after).toEqual(["/work/tea"])
+})
+
 it("shows the way to an agent from outside, on the first step only", async () => {
   await open()
   const openTab = vi.spyOn(useTabsStore(), "openTab")
@@ -150,7 +171,7 @@ it("shows the way to an agent from outside, on the first step only", async () =>
 
 it("offers to start KT with the computer in the app, and does it only for a Gem that was made", async () => {
   await open()
-  await step(4)
+  await step(3)
   expect(wrapper.text()).toContain("Notifications need KT to be open")
   expect(part("gem-with-computer").exists()).toBe(false)
   wrapper.unmount()
@@ -158,7 +179,7 @@ it("offers to start KT with the computer in the app, and does it only for a Gem 
   bridge.getShellSettings.mockResolvedValue({ gemLives: false })
   bridge.getAutostart.mockResolvedValue(false)
   await open()
-  await step(4)
+  await step(3)
   await flushPromises()
   expect(part("gem-app-stays").text()).toContain("KT stays in the tray")
   gems.create.mockRejectedValueOnce(new Error("no"))
@@ -174,7 +195,7 @@ it("offers to start KT with the computer in the app, and does it only for a Gem 
 
   bridge.setAutostart.mockClear()
   await open()
-  await step(4)
+  await step(3)
   await part("gem-start").trigger("click")
   await flushPromises()
   expect(bridge.setAutostart).not.toHaveBeenCalled()
@@ -183,7 +204,7 @@ it("offers to start KT with the computer in the app, and does it only for a Gem 
   // Someone who has it already is not asked.
   bridge.getAutostart.mockResolvedValue(true)
   await open()
-  await step(4)
+  await step(3)
   await flushPromises()
   expect(part("gem-app-stays").exists()).toBe(true)
   expect(part("gem-with-computer").exists()).toBe(false)
@@ -203,7 +224,7 @@ it("has the server start at login when the user takes that offer", async () => {
     setActivePinia(createPinia())
     http.get.mockResolvedValue({ data: { ...off, ...other } })
     await open()
-    await step(4)
+    await step(3)
     await flushPromises()
     expect(part("gem-with-computer").exists()).toBe(false)
     wrapper.unmount()
@@ -212,7 +233,7 @@ it("has the server start at login when the user takes that offer", async () => {
   setActivePinia(createPinia())
   http.get.mockResolvedValue({ data: off })
   await open()
-  await step(4)
+  await step(3)
   await flushPromises()
   expect(wrapper.text()).toContain("Notifications need KT to be open")
   // On a phone it says which computer is meant.
@@ -231,7 +252,7 @@ it("has the server start at login when the user takes that offer", async () => {
 it("says in an app without a tray that KT goes on without its window", async () => {
   bridge.desktopCapabilities.mockResolvedValue({ staysForGem: true })
   await open()
-  await step(4)
+  await step(3)
   await flushPromises()
   expect(part("gem-app-stays").text()).toContain("KT keeps running, and your Gems")
   expect(wrapper.text()).not.toContain("Notifications need KT to be open")
@@ -245,65 +266,44 @@ it("says in an app without a tray that KT goes on without its window", async () 
   expect(bridge.quitApp).toHaveBeenCalledWith(expect.stringMatching(/your Gems sleeps.*Quit\?/))
 })
 
-it("speaks of no branch where no project is in a git folder", async () => {
-  const offered = await gems.options()
-  gems.options.mockResolvedValue({ ...offered, git: false })
-  await open()
-  await step(2)
-  expect(part("gem-ideas-branch").text()).toBe("Beside the project; your files stay as they are")
-})
-
-it("names the branch after the Gem", async () => {
-  await open()
-  await part("gem-name").setValue("Red Ruby")
-  await step(2)
-  expect(part("gem-ideas-branch").text()).toContain("gem/red-ruby")
-  await step(1)
-  await part("gem-name").setValue("")
-  await step(2)
-  expect(part("gem-ideas-branch").text()).not.toContain("gem/")
-})
-
 it("says what each rhythm costs, or how often it wakes when the price is not known", async () => {
   await open()
-  await step(3)
+  await step(2)
   expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
   expect(wrapper.text()).not.toContain("subscription")
   wrapper.unmount()
   config.model = "codex/gpt-6-sol"
   await open()
-  await step(3)
+  await step(2)
   expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
   expect(wrapper.text()).toContain("Part of your subscription")
   wrapper.unmount()
   config.model = "local/some-model"
   await open()
-  await step(3)
+  await step(2)
   expect(part("gem-rhythm-day").text()).toContain("about 5 wakes a day")
   expect(wrapper.text()).not.toContain("$")
 })
 
-it("asks last how it tells: no notifications, no quiet hours, a chat app next", async () => {
+it("asks last how it tells: no notifications, a chat app next", async () => {
   await open()
-  for (let i = 0; i < 3; i += 1) await part("gem-next").trigger("click")
+  for (let i = 0; i < 2; i += 1) await part("gem-next").trigger("click")
   expect(part("gem-device-notices").exists()).toBe(true)
   await part("gem-app-notices").trigger("click")
   expect(part("gem-device-notices").exists()).toBe(false)
-  await part("gem-quiet").trigger("click")
-  expect(part("gem-quiet_from").exists()).toBe(false)
+  expect(wrapper.text()).toContain("From 22:00 to 08:00 nothing rings")
   await part("gem-wants-chat").trigger("click")
   await part("gem-start").trigger("click")
   await flushPromises()
   const [{ settings }] = gems.create.mock.calls[0]
   expect(settings.app_notices).toBe(false)
-  expect(settings.quiet_from).toBe(settings.quiet_to)
   expect(wrapper.emitted("made")[0][1]).toBe(true)
 })
 
 it("turns the notifications of this device on in the same place", async () => {
   Notification.requestPermission.mockResolvedValue("granted")
   await open()
-  await step(4)
+  await step(3)
   await part("gem-device-allow").trigger("click")
   await flushPromises()
   expect(part("gem-device-notices").exists()).toBe(false)
@@ -315,7 +315,7 @@ it("says in kt app what a result does there instead of a notification", async ()
   try {
     bridge.desktopCapabilities.mockResolvedValue({ nativeAttention: true })
     await open()
-    await step(4)
+    await step(3)
     await flushPromises()
     expect(hint()).toContain("the icon of KT calls you")
     expect(part("gem-device-allow").exists()).toBe(false)

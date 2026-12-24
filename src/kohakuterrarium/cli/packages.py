@@ -175,12 +175,12 @@ def install_cli(
     return 0
 
 
-def uninstall_cli(name: str) -> int:
-    """Remove an installed package."""
+def uninstall_cli(name: str | None) -> int:
+    """Remove an installed package; without a name, or for KT, say how that is removed."""
     report = Report()
-    name = normalize_package_name(name)
+    name = normalize_package_name(name) if name else None
     try:
-        removed = uninstall_package_op(name, report=report)
+        removed = bool(name) and uninstall_package_op(name, report=report)
     except OSError as error:
         _refused(error)
         return 1
@@ -189,7 +189,15 @@ def uninstall_cli(name: str) -> int:
         for note in report.notes:
             print(f"- {reason(note)}")
         return 0
-    print(say("There is no package '{name}' here.", name=name))
+    itself = name is None or name.lower() in ("kt", "kohakuterrarium")
+    if not itself:
+        print(say("There is no package '{name}' here.", name=name))
+    if itself:
+        command = "kt self-uninstall"
+        print(say("To remove KohakuTerrarium itself: {command}", command=command))
+        if names := [package["name"] for package in list_installed_packages()]:
+            print(say("To remove a package: {command}", command="kt uninstall NAME"))
+            print("\n".join(f"  {one}" for one in names))
     return 1
 
 

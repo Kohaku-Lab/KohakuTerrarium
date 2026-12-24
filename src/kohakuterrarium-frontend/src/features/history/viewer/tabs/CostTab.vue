@@ -6,7 +6,7 @@
       <div v-if="!aggregateMode && agents.length > 1" class="flex items-center gap-2">
         <span class="text-warm-400">{{ t("sessionViewer.trace.filters.agent") }}:</span>
         <el-select v-model="agent" size="small" style="width: 160px">
-          <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
+          <el-option v-for="a in agents" :key="a" :value="a" :label="detail.labelOf(a)" />
         </el-select>
       </div>
       <span class="ml-auto text-warm-400 kt-text-caption">{{ aggregateMode ? t("sessionViewer.cost.aggregateHint") : "" }}</span>
@@ -70,7 +70,7 @@
           <div v-if="expandedTurns.has(t2.turn_index) && (t2.breakdown || []).length" class="ml-4 mb-2 pl-3 border-l border-warm-200 dark:border-warm-700 flex flex-col gap-0.5">
             <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="cost-row grid items-center gap-2 kt-text-caption py-0.5">
               <span class="font-mono kt-text-micro" :class="b.kind === 'attached' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
-              <span class="cost-agent font-mono text-warm-500 truncate">{{ b.agent }}</span>
+              <span class="cost-agent font-mono text-warm-500 truncate">{{ detail.labelOf(b.agent) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_in) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_out) }}</span>
               <span class="text-right font-mono" :class="b.tokens_cached ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ formatTokens(b.tokens_cached) }}</span>

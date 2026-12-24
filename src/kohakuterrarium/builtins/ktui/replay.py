@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
 from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
+    cleared_line,
     delivered_line,
     headed,
     model_shown,
@@ -54,20 +55,26 @@ def replay(
     dividers: bool = True,
     last_turns: int | None = None,
     running: bool = False,
+    background: Collection[str] = (),
 ) -> None:
     """Draws ``events`` (as stored by the session) into ``view``: see ``part_of`` for the
     part of them, :func:`draw` for the rest."""
     if events:
         part = part_of(events, branch_view, until=until, turns=last_turns)
-        draw(view, part, dividers, running)
+        draw(view, part, dividers, running, background)
 
 
 def draw(
-    view: "CreatureView", part: Part, dividers: bool = False, running: bool = False
+    view: "CreatureView",
+    part: Part,
+    dividers: bool = False,
+    running: bool = False,
+    background: Collection[str] = (),
 ) -> None:
     """Draws a part of a history at the end of ``view``. ``running``: the last turn goes on,
-    so its reply and its calls stay open. ``dividers`` frame what was said, if anything
-    was; above it the mark of older turns stands instead."""
+    so its reply and its calls stay open. ``background``: the calls that run on beside the
+    turns. ``dividers`` frame what was said, if anything was; above it the mark of older
+    turns stands instead."""
     said = part.is_cut or any(e.get("type") in SAID_KINDS for e in part.events)
     dividers = dividers and bool(said)
     view.versions, view.begins = part.versions, part.begins
@@ -85,14 +92,16 @@ def draw(
     if dividers and running:
         # what the creature is writing now stands under it, and grows
         view.render("divider", say("resume complete"))
-    state.finish(running)
+    state.finish(running, background=background)
     if dividers and not running:
         view.render("divider", say("resume complete"))
     # what was said before is not new
     view.unread = unread
 
 
-async def draw_above(view: "CreatureView", part: Part) -> None:
+async def draw_above(
+    view: "CreatureView", part: Part, background: Collection[str] = ()
+) -> None:
     """Draws the turns before those shown above them, a little at a time, so that typing
     and a running reply go on."""
     above = view.above()
@@ -109,7 +118,7 @@ async def draw_above(view: "CreatureView", part: Part) -> None:
                 if time.monotonic() >= until:
                     break
             else:
-                state.finish(later=part.later)
+                state.finish(later=part.later, background=background)
                 above.done(part.older, part.unread)
                 break
         await asyncio.sleep(0)
@@ -149,7 +158,9 @@ class _Replay:
         # the turn and branch of the text being collected: they key its <ui> blocks' state
         self.turn: tuple[int, int] | None = None
         self.calls: dict[str, tuple[str, str, Any]] = {}
-        self.subagents: dict[str, str] = {}
+        self.subagents: dict[str, tuple[str, str]] = {}
+        # when each call was made
+        self.called: dict[str, float | None] = {}
 
     def flush_text(self, goes_on: bool = False) -> None:
         text = "".join(self.text).strip()
@@ -213,11 +224,10 @@ class _Replay:
             case "tool_call":
                 self.flush_text()
                 name = str(data.get("name", ""))
-                self.calls[str(data.get("call_id", ""))] = (
-                    name,
-                    args_preview(name, data.get("args")),
-                    data.get("args"),
-                )
+                call_id = str(data.get("call_id", ""))
+                args = data.get("args")
+                self.calls[call_id] = (name, args_preview(name, args), args)
+                self.called[call_id] = event.get("ts")
             case "tool_result":
                 call_id = str(data.get("call_id", ""))
                 name, detail, args = self.calls.pop(
@@ -249,9 +259,10 @@ class _Replay:
                         view.render("media", url, label, media)
             case "subagent_call":
                 self.flush_text()
-                self.subagents[str(data.get("job_id", ""))] = one_line(
-                    data.get("task", ""), 70
-                )
+                job_id = str(data.get("job_id", ""))
+                task = one_line(data.get("task", ""), 70)
+                self.subagents[job_id] = (str(data.get("name", "")), task)
+                self.called[job_id] = event.get("ts")
             case "subagent_result":
                 job_id = str(data.get("job_id", ""))
                 name = str(data.get("name", ""))
@@ -259,7 +270,7 @@ class _Replay:
                     "subagent_start",
                     job_id,
                     name,
-                    self.subagents.pop(job_id, ""),
+                    self.subagents.pop(job_id, ("", ""))[1],
                     False,
                 )
                 error = said_subagent_error(str(data.get("error") or ""))
@@ -321,6 +332,10 @@ class _Replay:
                     self.flush_text()
             case "compact_skipped":
                 self.count_compaction(data)
+            case "context_cleared":
+                self.flush_text()
+                view.render("notice", cleared_line(data), "accent", None)
+                usage.last_prompt = 0
 
     def _time(self, kind: str, event: dict) -> None:
         """Take over when it happened."""
@@ -334,20 +349,33 @@ class _Replay:
         elif kind == "processing_start":
             self.began = at
 
-    def finish(self, running: bool = False, later: Collection[str] = ()) -> None:
+    def finish(
+        self,
+        running: bool = False,
+        later: Collection[str] = (),
+        background: Collection[str] = (),
+    ) -> None:
         """Close what is open; the calls in ``later`` stand where they ended."""
+        view = self.view
         self.flush_text(running)
         if not running:
-            self.view.render("inbound_end")
-        for call_id, (name, detail, _) in self.calls.items():
+            view.render("inbound_end")
+        for call_id, (name, detail, args) in self.calls.items():
             if call_id in later:
                 continue
-            view = self.view
+            beside = call_id in background
+            if running or beside:
+                began = self.called.get(call_id)
+                view.render("tool_runs", call_id, name, detail, beside, began, args)
+                continue
             view.render("tool_start", call_id, name, detail, False)
-            if not running:
-                view.render(
-                    "tool_end", call_id, name, "", say("no result recorded"), 0.0
-                )
+            view.render("tool_end", call_id, name, "", say("no result recorded"), 0.0)
+        for job_id, (name, task) in self.subagents.items():
+            beside = job_id in background
+            if (running or beside) and job_id not in later:
+                began = self.called.get(job_id)
+                view.render("subagent_runs", job_id, name, task, beside, began)
         self.calls.clear()
+        self.subagents.clear()
         self.view.render("at", self.last, None)
         self.view.render("turn_since", self.began if running else None)

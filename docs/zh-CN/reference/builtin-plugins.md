@@ -422,7 +422,7 @@ plugins:
 
 | Option | 类型 | 默认 | 用途 |
 |---|---|---|---|
-| `allowed_hosts` | str / list[str] | `common` | 网页可以从哪些主机加载脚本、样式、字体与图片：预设名称（`common`、`fonts`、`tailwind`）与主机名称。`[]` = 没有网络。`connect-src` 一律是 `'none'`。 |
+| `allowed_hosts` | str / list[str] | `common` | 网页可以从哪些主机加载脚本、样式、字体与图片：预设名称（`common`、`fonts`、`tailwind`）与主机名称。`[]` = 没有。数据只能向用户在网页上方允许的主机请求。 |
 | `default_surface` | `canvas` / `chat` | `canvas` | 新的网页在哪里打开。 |
 | `max_document_kb` | int | 256 | 网页、文档或代码的大小上限。 |
 

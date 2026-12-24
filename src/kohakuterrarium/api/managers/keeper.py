@@ -35,6 +35,8 @@ logger = get_logger(__name__)
 TEND_EVERY_S = 60
 STOP_WITHIN_S = 20
 SHARED = ""
+# The node process is about to end, or has ended, and its managers with it.
+_PROCESS_ENDS = (NodeStoppedError, NodeLostError, RequestAbortedError)
 
 
 class AccountManagers:
@@ -153,6 +155,9 @@ class Keeper:
             await asyncio.wait_for(
                 ask_here(service, f"{self.KIND}.stop"), STOP_WITHIN_S
             )
+        except _PROCESS_ENDS:
+            # They ended with it.
+            return
         except Exception:  # noqa: BLE001 - the others stop all the same
             logger.exception("The managers of an account did not stop", kind=self.KIND)
 
@@ -194,7 +199,7 @@ class Keeper:
             except AccountShutError:
                 # It was shut since the accounts were read; the next look parts from it.
                 continue
-            except (NodeStoppedError, NodeLostError, RequestAbortedError):
+            except _PROCESS_ENDS:
                 # There are some, and their process calls for a look when it is back.
                 self._living.setdefault(_name(user), 1)
             except Exception:  # noqa: BLE001 - the others are looked after all the same

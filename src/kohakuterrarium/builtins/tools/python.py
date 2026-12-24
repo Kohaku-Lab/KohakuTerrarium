@@ -42,6 +42,7 @@ class PythonTool(BaseTool):
     runs_code = True
     supports_background = True
     moves_to_background = True
+    printed_limit = 32 * 1024
 
     needs_context = True
 

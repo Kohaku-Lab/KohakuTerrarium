@@ -260,7 +260,15 @@ A page is one HTML document. Inside it, `window.kt` gives:
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 `--kt-card`, `--kt-border`, `--kt-accent` (a button with white words),
-`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`.
+`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`. A state has
+`--kt-done`, `--kt-waiting` and `--kt-failed` for a dot, a bar or a line, and the same
+names with `-text` for words.
+
+`<link rel="stylesheet" href="kohaku-gems">` gives a page the look of KT: buttons, fields,
+cards, lists, tables and icons as `kg-` classes. The page needs no network for it, it follows
+light and dark, a downloaded page brings it along (about 60 KB), and the page's own styles
+win. The creature takes it when you named no look, and reads the pieces with `info` on
+`canvas:gems`.
 Check boxes, fields and scroll bars follow the ground the page paints: light on a
 light one, also in the dark theme. A page that sets `color-scheme` decides itself.
 
@@ -290,15 +298,15 @@ newest version, and marked as untrusted. Nobody is woken for them.
   if the name of the file stands in the page or its `data`. The page gets the
   picture alone; it cannot read or list files.
 - A Content-Security-Policy is placed before the app's own markup.
-  `connect-src` is always `'none'`: an app cannot fetch, open WebSockets or
-  send beacons. A policy the app declares itself can only narrow this one.
+  `connect-src` holds only the hosts that the user allowed above the page: without one
+  an app cannot fetch, open WebSockets or send beacons. A policy the app declares itself can only narrow this one.
 - `allowed_hosts` opens script, style, font and image loading from the
   listed hosts. Presets: `common` (jsDelivr, cdnjs, unpkg, esm.sh, Google
   Fonts, Tailwind Play CDN), `fonts`, `tailwind`. A list may mix presets and
   bare host names: `[common, cdn.example.org]`. These hosts serve almost any
   public package, so the list widens which code can run, not where data
   is meant to go. The user can allow a further host above the page, for that page or for
-  all; what is loaded from a host can tell it something in its address.
+  all; the page can then load from it, request data from it and send to it.
 - Words that the page gives no colour, or one of the `--kt-*` names, become dark on a light
   ground of an element and light on a dark one when they could not be read there.
 
