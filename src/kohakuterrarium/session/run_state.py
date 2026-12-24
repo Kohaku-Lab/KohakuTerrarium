@@ -47,6 +47,13 @@ STOP_COMING = "coming"
 _frozen: set[str] = set()
 
 
+def begin_boot() -> None:
+    """Begin anew in a process whose last server has ended (the Android app)."""
+    global BOOT_ID
+    BOOT_ID = uuid.uuid4().hex[:16]
+    _frozen.clear()
+
+
 def new_node_boot() -> str:
     """A boot id for a node process of this one."""
     boot_id = uuid.uuid4().hex[:16]
