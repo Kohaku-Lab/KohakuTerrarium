@@ -110,6 +110,14 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
         screen.app.inject({"key": "right"})
         await screen.shows("rename", "‹ back")
 
+    async def goes_on(app: App) -> None:
+        screen = Screen(app)
+        await screen.shows("recent", "on desk", "running    2")
+        # What was asked in the middle is in no name, and is found in the saved ones.
+        app.inject({"text": "moor night"})
+        await screen.shows("Where do we moor?", "recent     1", "running    0")
+        app.inject({"key": "enter"})
+
     async def renames_and_deletes(app: App) -> None:
         screen = Screen(app)
         await screen.shows("recent", "on desk")
@@ -181,17 +189,23 @@ def test_a_session_of_a_worker_in_a_terminal_of_the_host(tmp_path, monkeypatch):
                 assert resume_cli(TITLE, None, "INFO") == 0
             assert homes(server)[bay] == "desk"
 
-            async def in_the_launcher(person: Callable[[App], Awaitable[None]]) -> None:
+            async def in_the_launcher(
+                person: Callable[[App], Awaitable[None]],
+                chosen: tuple[str, str] | None = None,
+            ) -> None:
                 app = App(backend="test", size=(110, 32), interrupt="event")
                 opened = asyncio.ensure_future(launcher.launch(server.url, app))
                 try:
                     await person(app)
-                    assert await finish_within(opened, "the launcher", 40) is None
+                    assert await finish_within(opened, "the launcher", 40) == chosen
                 finally:
                     # A person who gave up leaves no open screen that holds the test.
                     app.stop()
                     opened.cancel()
 
+            # A saved session that the server runs is not opened a second time.
+            running = ("attach", f"{server.url}|{bay}")
+            asyncio.run(in_the_launcher(goes_on, running))
             asyncio.run(in_the_launcher(renames_and_deletes))
             [running] = server.get("/api/sessions/active")
             assert running["name"] == "Pier plan"

@@ -656,6 +656,13 @@ WORDS = {
         "저장된 세션을 읽는 중…",
         "liest die gespeicherten Sitzungen…",
     ),
+    "reading what was said · sessions left: {n}": (
+        "正在讀過去說過的話 · 還有 {n} 個工作階段",
+        "正在读过去说过的话 · 还有 {n} 个会话",
+        "これまでの発言を読み込み中 · 残り {n} セッション",
+        "지금까지 한 말을 읽는 중 · 세션 {n}개 남음",
+        "liest das Gesagte · verbleibende Sitzungen: {n}",
+    ),
     "this session is not saved": (
         "這個工作階段沒有儲存",
         "这个会话没有保存",

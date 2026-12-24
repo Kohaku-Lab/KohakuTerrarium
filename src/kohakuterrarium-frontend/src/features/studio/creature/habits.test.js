@@ -21,6 +21,7 @@ describe("the habit a plugin gives", () => {
   it.each([
     [{ ...gate, source: "package:x" }, "Pause tool execution."],
     [{ name: "unheard", source: "builtin", description: "Hums. Loudly." }, "Hums."],
+    [{ name: "x", source: "package:x", description: "提醒進度；可關掉。" }, "提醒進度。"],
     [null, ""],
   ])("of %j is what it says of itself", (plugin, said) => {
     expect(habitText(plugin, undefined, t)).toBe(said)

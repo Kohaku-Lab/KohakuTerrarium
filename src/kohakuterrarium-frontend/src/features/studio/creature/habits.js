@@ -3,7 +3,12 @@
 import { listText } from "@/platform/i18n/listText"
 
 const firstSentence = (text) =>
-  /^.*?[.;](?=\s|$)/s.exec(text || "")?.[0].replace(/;$/, ".") || text || ""
+  /^.*?(?:[.;](?=\s|$)|[。；])/s
+    .exec(text || "")?.[0]
+    .replace(/;$/, ".")
+    .replace(/；$/, "。") ||
+  text ||
+  ""
 
 /** When a creature with the gate asks: before every tool, before a change, or before some tools. */
 function asking(options, t) {

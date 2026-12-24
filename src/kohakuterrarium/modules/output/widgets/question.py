@@ -3,6 +3,8 @@
 from itertools import takewhile
 from typing import Any
 
+from kohakuterrarium.modules.output.questions.deeds import NAMES, deed_of
+
 MAX_TEXT = 200
 
 
@@ -21,21 +23,29 @@ def _start(value: Any) -> str:
     return ", ".join(parts)[:MAX_TEXT]
 
 
-def summarize_question(widget_id: str, spec: Any, title: str = "") -> dict[str, str]:
+def summarize_question(widget_id: str, spec: Any, title: str = "") -> dict[str, Any]:
     """``{"id", "tool", "subagent", "text"}`` of one question.
 
     A tool approval has its ``tool`` and the start of the call as ``text``;
-    any other question has only its first line.
+    any other question has only its first line. ``args`` holds what names the deed
+    of an approval (``deed_of``), where it has a name.
     """
     spec = spec if isinstance(spec, dict) else {}
     tool, args = spec.get("tool"), spec.get("args")
     if tool and isinstance(args, list):
         values = (_start(arg.get("value")) for arg in args if isinstance(arg, dict))
-        return {
+        question = {
             "id": widget_id,
             "tool": str(tool),
             "subagent": str(spec.get("subagent") or ""),
             "text": next((value for value in values if value), ""),
         }
+        if deed_of(str(tool), args)[1]:
+            question["args"] = [
+                {"name": arg["name"], "value": str(arg.get("value"))[:MAX_TEXT]}
+                for arg in args
+                if isinstance(arg, dict) and arg.get("name") in NAMES
+            ]
+        return question
     text = _first_line(spec.get("prompt") or spec.get("title") or title)
     return {"id": widget_id, "tool": "", "subagent": "", "text": text}

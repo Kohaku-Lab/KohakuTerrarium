@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.utils.language import other_languages
 
 # Inputs and outputs share the manifest's ``io`` slot and are separated by
 # declaration metadata; other kinds map directly.
@@ -45,6 +46,7 @@ def manifest_entry(raw: dict, *, source: str, entry_type: str) -> dict:
     return {
         "name": raw.get("name", ""),
         "description": raw.get("description", ""),
+        "description_i18n": other_languages(raw),
         "source": source,
         "type": entry_type,
         "module": raw.get("module"),
