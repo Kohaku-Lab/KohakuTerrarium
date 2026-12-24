@@ -112,6 +112,10 @@ class TestGetStatusBranches:
             "covered_usd": 0,
             "covered_tokens": 0,
             "unpriced_tokens": 1000,
+            "pictures": 0,
+            "videos": 0,
+            "covered_media": 0,
+            "unpriced_media": 0,
         }
         assert out["context_tokens"] == 400
 
