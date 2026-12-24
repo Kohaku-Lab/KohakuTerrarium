@@ -6,6 +6,7 @@ import AskTextRenderer from "./AskTextRenderer.vue"
 import CardRenderer from "./CardRenderer.vue"
 import ConfirmRenderer from "./ConfirmRenderer.vue"
 import SelectionRenderer from "./SelectionRenderer.vue"
+import { useChatStore } from "@/features/chat/store/chat"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const OPTIONS = [
@@ -128,6 +129,44 @@ describe("a text typed for a question", () => {
     })
     expect(unsent(given).exists()).toBe(false)
     expect(unsent(card("q", { replied: true, repliedActionId: "cancel" })).exists()).toBe(false)
+  })
+
+  it("stands below the answer that was given on another screen", async () => {
+    await card("both").get("input").setValue("mine")
+    const theirs = { repliedActionId: "submit", repliedValues: { text: "theirs" } }
+    const ended = card("both", { superseded: true, ...theirs })
+    expect(ended.get('[data-test="ui-event-answer"]').text()).toBe("→ theirs")
+    expect(unsent(ended).text()).toContain("mine")
+  })
+
+  /** The card as the page draws it after it was loaded anew. */
+  async function reloaded(id, resolution = {}) {
+    vi.resetModules()
+    const { default: Fresh } = await import("./AskTextRenderer.vue")
+    return mount(Fresh, { props: { widget: { id, spec: {}, resolution }, host: { send() {} } } })
+  }
+
+  it("is there again after a reload, until the server has the answer", async () => {
+    await card("ask_1").get("input").setValue("use eu-west")
+    await card("ask_2").get("input").setValue("no idea")
+    expect((await reloaded("ask_1")).get("input").element.value).toBe("use eu-west")
+    expect(unsent(await reloaded("ask_1", { timedOut: true })).text()).toContain("use eu-west")
+
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [] }
+    chat._onMessage({ type: "ask_text", source: "main", event_id: "ask_1", interactive: true })
+    const answer = { type: "ui_reply_ack", source: "main", event_id: "ask_1" }
+    chat._onMessage({ ...answer, status: "unknown" })
+    expect((await reloaded("ask_1")).get("input").element.value).toBe("use eu-west")
+    chat._onMessage({ ...answer, status: "accepted" })
+    expect((await reloaded("ask_1")).get("input").element.value).toBe("")
+    expect((await reloaded("ask_2")).get("input").element.value).toBe("no idea")
+  })
+
+  it("does not fill the device with what nobody asks about any more", async () => {
+    for (let i = 0; i < 60; i++) await card(`old_${i}`).get("input").setValue(`text ${i}`)
+    expect((await reloaded("old_0")).get("input").element.value).toBe("")
+    expect((await reloaded("old_59")).get("input").element.value).toBe("text 59")
   })
 })
 
