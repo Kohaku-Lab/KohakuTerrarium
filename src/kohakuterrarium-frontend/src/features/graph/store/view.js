@@ -20,7 +20,7 @@ import {
   setHybridPref,
   writeLocalJsonPref,
 } from "@/platform/prefs/uiPrefs"
-import { storeWatch } from "@/platform/reactivity/storeWatch"
+import { lastingWatch } from "@/platform/reactivity/lastingWatch"
 import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 
 export const VIEW_MODES = ["network", "flow", "tiers", "bus"]
@@ -113,7 +113,7 @@ function setupView(key) {
   const viewportAspect = ref(DEFAULT_ASPECT)
   const overrides = ref(readLocalJsonPref(POSITIONS_KEY, {}) || {})
 
-  storeWatch(
+  lastingWatch(
     [
       view,
       groupBy,
@@ -157,7 +157,7 @@ function setupView(key) {
   const index = computed(() => indexModel(model.value))
   const isSample = computed(() => !!sample.value)
 
-  storeWatch(opened, (now) => {
+  lastingWatch(opened, (now) => {
     const there = indexModel(live.model)
     const kept = Object.entries(now).filter(([id]) => there.has(id))
     const { [key]: _before, ...others } = readLocalJsonPref(OPENED_KEY, {}) || {}
@@ -172,7 +172,7 @@ function setupView(key) {
     const ids = Object.keys(opened.value).map((id) => there.get(id)?.item.sessionId)
     return JSON.stringify([...new Set(ids.filter(Boolean))].sort())
   })
-  storeWatch(
+  lastingWatch(
     read,
     (now, before = "[]") => {
       const [mine, was] = [JSON.parse(now), JSON.parse(before)]
@@ -197,7 +197,7 @@ function setupView(key) {
   // Large scopes open as an overview: every group starts collapsed, the user expands one.
   // While a scope is open only the group of a session that joins it starts collapsed.
   let known = new Set()
-  storeWatch(
+  lastingWatch(
     [effectiveSessionId, sample, groupBy, () => model.value.sessions.length],
     ([id, data, by, count], [idBefore, dataBefore, byBefore, countBefore] = []) => {
       const scoped = projectGraph(model.value, {

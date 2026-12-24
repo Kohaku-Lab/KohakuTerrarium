@@ -1,14 +1,15 @@
-import { effect } from "vue"
+import { effect, getCurrentScope, onScopeDispose } from "vue"
 
 /**
- * Like `watch`, for a store. The `watch` of Vue belongs to the component that used the
- * store first and keeps it, with its page, for as long as the store lives.
+ * Like `watch`, for a store or a scope that lives on by itself. The `watch` of Vue belongs
+ * to the component that was being set up and keeps it, with its page, as long as it runs.
  *
  * `source` is a ref, a getter or an array of them, and only another value counts as a
- * change, not one inside an object; `flush` is "pre" (once, after the code
- * that made the changes) or "sync".
+ * change, not one inside an object; `flush` is "pre" (once, after the code that made the
+ * changes) or "sync". It ends with the scope it began in, or when the returned function
+ * is called.
  */
-export function storeWatch(source, changed, { immediate = false, flush = "pre" } = {}) {
+export function lastingWatch(source, changed, { immediate = false, flush = "pre" } = {}) {
   const many = Array.isArray(source)
   const read = (one) => (typeof one === "function" ? one() : one.value)
   let seen
@@ -29,12 +30,15 @@ export function storeWatch(source, changed, { immediate = false, flush = "pre" }
     queued = true
   }
 
-  const runner = effect(() => void (seen = many ? source.map(read) : read(source)), {
-    scheduler: flush === "sync" ? look : later,
-  })
-  if (immediate) changed(seen, undefined)
-  return () => {
+  function stop() {
     ended = true
     runner.effect.stop()
   }
+
+  const runner = effect(() => void (seen = many ? source.map(read) : read(source)), {
+    scheduler: flush === "sync" ? look : later,
+  })
+  if (getCurrentScope()) onScopeDispose(stop)
+  if (immediate) changed(seen, undefined)
+  return stop
 }
