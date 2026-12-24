@@ -1,14 +1,15 @@
 """Finding the one control an action or condition calls by role and name."""
 
 import asyncio
+import re
 import json
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Protocol
 
 from kohakuterrarium.browser.actions.kinds import NAME_SHOWN, Control
-from kohakuterrarium.browser.errors import ActionFailedError
+from kohakuterrarium.browser.actions.stand import View, row_of, same_control, stands
+from kohakuterrarium.browser.errors import ActionFailedError, RefGoneError
 from kohakuterrarium.browser.snapshot import (
     CONTAINER_ROLES,
     SUMMARY_ROLES,
@@ -19,6 +20,10 @@ from kohakuterrarium.browser.snapshot import (
 )
 
 LOOK_AGAIN_S = 0.25
+# A letter or digit of a script that puts spaces between words.
+_LETTER = r"[^\W_\u3040-\u30ff\u3400-\u9fff]"
+# How long a control is looked for whose ref is gone.
+GONE_LOOK_S = 1.0
 SHOWN_CONTROLS = 5
 ALIKE = 0.6
 # What such a control shows is what stands in it, not what it is called.
@@ -29,12 +34,8 @@ class NotThereError(ActionFailedError):
     """What an action needs did not come; nothing was done."""
 
 
-@dataclass(frozen=True)
-class Look:
-    """The page as the model would be shown it; ``cut`` when its end is missing."""
-
-    nodes: list[Node]
-    cut: bool = False
+class Look(View):
+    """The page as the model would be shown it, or an empty one while it loads."""
 
 
 class Finder(Protocol):
@@ -42,7 +43,11 @@ class Finder(Protocol):
 
     async def look(self) -> Look: ...
 
-    def show(self, nodes: Sequence[Node]) -> None:
+    def view_of(self, ref: str) -> View | None:
+        """The page of the last result that showed ``ref``."""
+        ...
+
+    def show(self, nodes: Sequence[Node], *, told: bool = True) -> None:
         """Let the refs of ``nodes`` be used, as if a result had shown them."""
         ...
 
@@ -59,13 +64,23 @@ def called(node: Node) -> str:
 
 def matches(nodes: list[Node], control: Control) -> list[Node]:
     """The nodes called exactly so, in page order; case and spacing do not count."""
-    name = control.name.casefold()
+    name, row = control.name.casefold(), _whole_words(control.row.casefold())
     return [
-        node
-        for node, _ in _named(nodes)
-        if (node.role == control.role if control.role else is_interactive(node))
-        and (not name or called(node).casefold() == name)
+        one.node
+        for one in stands(nodes)
+        if (one.node.role == control.role if control.role else is_interactive(one.node))
+        and (not name or called(one.node).casefold() == name)
+        and (row is None or row.search(row_of(one).casefold()))
     ]
+
+
+def _whole_words(text: str) -> re.Pattern[str] | None:
+    """Finds ``text`` where no word or number goes on beside it, ``None`` for no text."""
+    if not text:
+        return None
+    before = f"(?<!{_LETTER})" if re.match(_LETTER, text[0]) else ""
+    after = f"(?!{_LETTER})" if re.match(_LETTER, text[-1]) else ""
+    return re.compile(before + re.escape(text) + after)
 
 
 async def find(
@@ -84,7 +99,7 @@ async def find(
         found = [node for node in matches(look.nodes, control) if node.ref]
         chosen = _chosen(found, control)
         if chosen is not None and not chosen.has_attr("disabled"):
-            finder.show([chosen])
+            finder.show([chosen], told=False)
             return chosen.ref
         if chosen is None and len(found) > 1 and control.nth is None:
             if several:
@@ -97,13 +112,13 @@ async def find(
         raise NotThereError(f"it is there but stayed disabled for {seconds:g} s")
     if found:
         finder.show(found[:SHOWN_CONTROLS])
-        shown = _listed(look.nodes, found)
+        shown = listed(look.nodes, found)
         if control.nth is None:
             refs = ", ".join(node.ref for node in found[:SHOWN_CONTROLS])
             more = " and more" if len(found) > SHOWN_CONTROLS else ""
             reason = (
                 f"{len(found)} controls are called this ({refs}{more}); "
-                "use one of these refs, or nth"
+                "use one of these refs, or row"
             )
         else:
             reason = f"only {len(found)} called this within {seconds:g} s"
@@ -112,7 +127,40 @@ async def find(
     finder.show(near)
     raise NotThereError(
         f"no control is called this within {seconds:g} s",
-        detail=f"called alike: {_listed(look.nodes, near)}" if near else "",
+        detail=f"called alike: {listed(look.nodes, near)}" if near else "",
+    )
+
+
+async def find_again(ref: str, finder: Finder, gone: RefGoneError) -> str:
+    """The ref that the control of a ref that is ``gone`` has now.
+
+    ``ActionFailedError`` when none is surely the same; it names those that are called
+    the same.
+    """
+    then = finder.view_of(ref)
+    if then is None:
+        raise gone
+    clock = asyncio.get_running_loop().time
+    until = clock() + GONE_LOOK_S
+    while True:
+        look = await finder.look()
+        again = same_control(ref, then, look)
+        if again.node is not None:
+            finder.show([again.node])
+            return again.node.ref
+        if clock() >= until:
+            break
+        await finder.pause(LOOK_AGAIN_S)
+    if not again.called:
+        raise ActionFailedError(
+            f"{gone.reason}, and nothing there is called the same", detail=gone.detail
+        )
+    finder.show(again.called[:SHOWN_CONTROLS])
+    refs = ", ".join(node.ref for node in again.called[:SHOWN_CONTROLS])
+    raise ActionFailedError(
+        f"{gone.reason}, and which one it is now is not sure ({again.why}); "
+        f"called the same: {refs}",
+        detail=f"called the same: {listed(look.nodes, again.called)}",
     )
 
 
@@ -158,7 +206,8 @@ def _alike(nodes: list[Node], control: Control) -> list[Node]:
     return [node for _, node in close[:SHOWN_CONTROLS]]
 
 
-def _listed(nodes: list[Node], chosen: list[Node]) -> str:
+def listed(nodes: list[Node], chosen: Sequence[Node]) -> str:
+    """The first of ``chosen`` with their refs and where they stand, on one line."""
     places = {id(node): place for node, place in _named(nodes)}
     lines = []
     for number, node in enumerate(chosen[:SHOWN_CONTROLS], 1):

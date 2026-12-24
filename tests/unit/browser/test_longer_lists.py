@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.browser.errors import DriverTimeoutError
+from kohakuterrarium.browser.errors import DriverTimeoutError, NoTabError
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.session import BrowserSession
 from tests.helpers.browser_driver import ScriptedDialog, ScriptedDriver
@@ -100,6 +100,41 @@ class TestFindingByName:
         assert clicks(page) == ["e4", "e2"]
         third = await session.act([{"kind": "click", **NEXT, "nth": 3}])
         assert "only 2 called this" in third.text and clicks(page) == ["e4", "e2"]
+
+    @pytest.mark.parametrize(
+        ("row", "pressed"),
+        [
+            ("Order 1", ["e2"]),
+            ("order 12", ["e3"]),
+            ("Order", []),
+            ("Order 3", []),
+            ("安娜", ["e4"]),
+        ],
+    )
+    async def test_words_of_the_row_choose_one_of_many(self, made, row, pressed):
+        session, page = made
+        names = ("Order 1", "Order 12", "安娜的订单")
+        page.snapshot_text = "- table:\n" + "\n".join(
+            f'  - row "{name} Edit":\n    - cell "{name}"\n'
+            f'    - button "Edit" [ref=e{number}]'
+            for number, name in enumerate(names, 2)
+        )
+        await session.act([{"kind": "click", "name": "Edit", "row": row}])
+        assert clicks(page) == pressed
+
+    async def test_a_list_that_opens_an_address_needs_no_tab_before(self, made):
+        session, _ = made
+        await session.tab_close()
+        with pytest.raises(NoTabError):
+            await session.act([{"kind": "press", "key": "a"}])
+        opened = await session.act(
+            [
+                {"kind": "open", "url": "http://shop.test/9"},
+                {"kind": "press", "key": "a"},
+            ]
+        )
+        assert opened.meta["ok"], opened.text
+        assert opened.meta["url"] == "http://shop.test/9"
 
     async def test_a_name_that_only_begins_the_same_is_named_not_pressed(self, made):
         session, page = made
