@@ -1,6 +1,6 @@
 """What a Gem reads when it wakes up."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from functools import partial
 from typing import Any
 
@@ -13,6 +13,7 @@ from kohakuterrarium.studio.manage.record.work import WorkItem
 
 LATE_S = 20 * 60
 NEWS_SHOWN = 20
+UNOPENED_SHOWN = 5
 # Wakes for nothing in particular.
 _FREE = {MORNING, LOOK}
 _FIRST = """
@@ -34,6 +35,8 @@ _HAPPENED = {
     "cut_off": "{creature} was at work when KT ended on its machine and is back without "
     "going on; a message has it go on",
     "message": "{creature} writes to you",
+    "manager": "{creature}, who looks after this KT as you do, writes to you. If it asks "
+    "for something, answer with kt_send to {creature}; else it expects nothing",
 }
 
 
@@ -46,11 +49,13 @@ def wake_text(
     news: list[dict[str, Any]],
     items: Iterable[WorkItem],
     states: dict[str, str],
+    unopened: Sequence[str] = (),
 ) -> str:
     """The text of one wake: time, why, what happened, and the list.
 
     ``since`` is when the earliest reason was due; ``states`` tells for a session
-    file what its session does now.
+    file what its session does now. ``unopened`` are the results nobody opened yet,
+    newest first.
     """
     zone = zone_of(gem.settings.timezone)
     moment = local(now, zone)
@@ -70,6 +75,14 @@ def wake_text(
         lines += [_news_line(entry) for entry in news[-NEWS_SHOWN:]]
     lines.append("\nYour list:")
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
+    if unopened:
+        lines.append(
+            "\nYour user has these results and, as far as KT knows, has not opened them "
+            "yet. Do not tell them again, and do not wait for an answer:"
+        )
+        lines += [f'- "{cut(text, 160)}"' for text in unopened[:UNOPENED_SHOWN]]
+        if len(unopened) > UNOPENED_SHOWN:
+            lines.append(f"- and {len(unopened) - UNOPENED_SHOWN} older ones")
     if FIRST in reasons:
         lines.append(_FIRST)
     elif not news and _FREE.issuperset(reasons):
@@ -89,6 +102,7 @@ def wake_text(
 
 def _news_line(entry: dict[str, Any]) -> str:
     kind = "hands_in" if entry.get("for_user") else entry["kind"]
+    kind = "manager" if entry.get("manager") else kind
     what = _HAPPENED[kind].format_map({"question": "", **entry})
     where = (
         f'{entry["session"]} "{cut(entry["title"], 60)}": ' if entry["title"] else ""

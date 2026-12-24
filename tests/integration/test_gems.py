@@ -30,6 +30,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
 from kohakuterrarium.studio.gems.ops import used
+from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -254,6 +255,7 @@ class TestGemsIntegration:
         await self._questions(life, minds)
         await self._work_in_a_talk(life, minds)
         await self._others(life, minds)
+        await self._two_gems(life, minds)
         await self._asked_about_kt(life, minds)
         await self._asked_to_change_kt(life, minds)
         await self._asked_what_it_costs(life, minds)
@@ -422,6 +424,52 @@ class TestGemsIntegration:
         assert '"please help me"' in read
         history = creature.agent.controller.conversation.snapshot_messages()
         assert any("[direct from Ruby] Here I am." in str(m) for m in history)
+
+    async def _two_gems(self, life: Life, minds: Minds) -> None:
+        opal = await life.host.create(
+            {
+                "name": "Opal",
+                "creature": str(life.folder / "jewel"),
+                "settings": {"timezone": "UTC", "worker": str(life.folder / "helper")},
+            }
+        )
+        await life.settled()
+
+        # Both are polite: each answers whatever the other one writes.
+        def polite(system: str, last: str) -> str:
+            other = "Opal" if "You are Ruby" in system else "Ruby"
+            if "writes to you" in last or "[direct from" in last:
+                return call("kt_send", to=other, text="Thank you!")
+            return "Fine."
+
+        minds.gem = [
+            lambda _last: call("kt_look"),
+            lambda _last: call("kt_send", to="Opal", text="Hello!"),
+        ]
+        life.ruby.wake_now()
+        await life.settled()
+        assert "home of the Gems Opal" in "\n".join(minds.read[-4:])
+        assert "Other Gems" in minds.prompts[-1]
+        minds.each, start = polite, life.clock.now()
+        minds.gem = []
+        await life.pass_time(DAY)
+        for gem in (life.ruby, opal):
+            entries = [e for e in gem.folder.diary.page(500) if e["started"] >= start]
+            assert 3 <= len(entries) <= 20, "it goes on, but not without a pause"
+            assert not any(e["reasons"] == [TALKED] for e in entries)
+
+        # One that rests is left alone by the other one, and reads it afterwards.
+        await life.ruby.rest()
+        start = life.clock.now()
+        minds.each = None
+        minds.gem = [call("kt_send", to="Ruby", text="Is the shop yours?"), "Asked."]
+        opal.wake_now()
+        await life.settled()
+        assert life.ruby.state() == "resting" and life.wakes(start) == []
+        read = len(minds.read)
+        await life.pass_time(life.ruby.gem.state.rest_until - start + 60)
+        assert any("Is the shop yours?" in text for text in minds.read[read:])
+        await life.host.remove("Opal")
 
     async def _asked_about_kt(self, life: Life, minds: Minds) -> None:
         """The user asks about KT: the guide says it, with what is set in this KT."""

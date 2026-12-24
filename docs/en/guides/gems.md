@@ -88,7 +88,20 @@ because the model cannot be reached, is tried again after 5, 30 and 120 minutes
 and then at the usual times.
 
 `kt gems rest Ruby` interrupts its work and that of the sessions it started, and
-lets it sleep until the next morning.
+lets it sleep until the next morning. When you say it in the morning, before its first wake,
+it sleeps through that day too.
+
+Wakes that found nothing are one line in the diary, which opens to each of them. A wake that
+ran commands belongs there only when no commit, branch or file of the projects is newer than
+the wake.
+
+## Several Gems
+
+Each Gems knows the others by name, sees in `kt_look` which session is whose, and can write
+to them with `kt_send`. Such a letter wakes the other one, which answers when it is asked for
+something. One that rests reads its letters after the rest. When two write to and fro, the
+pause before each next letter doubles from `collect_seconds` on, within a day; the usual times
+stay as they are, and every wake reads the letters that wait.
 
 ## What it can do
 
@@ -317,7 +330,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `merge_minutes` | 15 | Times this close together are one wake. |
 | `retry_minutes` | `5,30,120` | Pauses after failed wakes. |
 | `longest_turn_hours` | 12 | A longer turn is stopped and tried again. |
-| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. Writing to it counts as having read them. |
+| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. It is told at each wake which ones you have not opened, so that it does not tell them again. Writing to it counts as having read them. |
 | `keep_done_days` | 14 | How long finished entries stay in the list. |
 | `quote_chars` | 600 | How much of a session's answer it reads when it wakes. |
 

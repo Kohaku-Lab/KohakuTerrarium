@@ -15,6 +15,7 @@ from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, newest_pearls
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
@@ -171,7 +172,12 @@ async def _others(service: Any, caller: Caller) -> tuple[list[SessionView], str]
         views = await sessions(service, sure=True)
     except ConflictError as exc:
         views, unknown = await sessions(service), f"\n{exc}"
-    return [view for view in views if caller.home not in view.graphs], unknown
+    views = [view for view in views if caller.home not in view.graphs]
+    engine = as_engine(service)
+    for view in views:
+        lives = (letters.manager_of(engine, member.id) for member in view.members)
+        view.home_of = next(filter(None, lives), "")
+    return views, unknown
 
 
 def _place(view: SessionView) -> str:
@@ -187,7 +193,9 @@ def _running(views: list[SessionView]) -> str:
     lines = []
     for view in views:
         states = "; ".join(map(member_line, view.members))
-        lines.append(f'{view.word} "{cut(view.title, 60)}"{_place(view)}: {states}')
+        home = f", home of the Gems {view.home_of}" if view.home_of else ""
+        title = f'"{cut(view.title, 60)}"{home}{_place(view)}'
+        lines.append(f"{view.word} {title}: {states}")
     return "\n".join(lines) or "No session is running."
 
 

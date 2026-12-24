@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, field
+from itertools import takewhile
 from typing import Any
 
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
@@ -22,6 +23,8 @@ from kohakuterrarium.utils.refusal import Refusal
 SAID_CHARS = 2000
 # Tools that change files; the tools of a Gem note themselves what they did.
 CHANGING = frozenset({"write", "edit", "multi_edit", "notebook_edit"})
+# Tools of which only their commands tell whether they change something.
+COMMANDS = frozenset({"bash", "python"})
 # Events that say what a turn, its sub-agents, its helpers and a compaction used.
 _USED = frozenset({"turn_token_usage"}) | CHILD_TOKEN_TYPES | COMPACTION_ENDS
 
@@ -35,11 +38,20 @@ class TurnReport:
     said: str = ""
     calls: int = 0
     changed: bool = False
+    # The commands it ran, which may have changed something.
+    commands: list[str] = field(default_factory=list)
     tokens_in: int = 0
     tokens_cached: int = 0
     tokens_out: int = 0
     # The fields of ``llm.cost``; empty where nobody worked them out.
     cost: dict[str, float] = field(default_factory=dict)
+
+    def take_tool(self, name: str, args: Any) -> None:
+        """Note what a call of itself or of a sub-agent may have changed."""
+        self.changed |= name in CHANGING
+        if name in COMMANDS:
+            given = args.values() if isinstance(args, dict) else [args]
+            self.commands.append(" ".join(map(str, given)))
 
     def take_use(self, events: list[dict[str, Any]]) -> None:
         """What these events say was used, sub-agents and compactions included."""
@@ -71,7 +83,9 @@ async def run_turn(
         match event.get("type"):
             case "tool_call":
                 report.calls += 1
-                report.changed |= event.get("name") in CHANGING
+                report.take_tool(event.get("name", ""), event.get("args"))
+            case "subagent_tool" if event.get("activity") == "tool_start":
+                report.take_tool(event.get("tool_name", ""), event.get("detail"))
             case kind if kind in _USED:
                 used.append(event)
             case "processing_error":
@@ -144,20 +158,33 @@ async def _yes() -> bool:
     return True
 
 
-def cost_of(store: Any, agent: str, turns: list[int]) -> TurnReport:
-    """What these turns of a creature cost, as its session has recorded them."""
-    usage, wanted = Usage.of(store, agent), set(turns)
-    report = TurnReport(
-        calls=sum(row[1] for turn, row in usage.tally.turns.items() if turn in wanted)
-    )
-    report.take_use(
-        [
-            one
-            for one in usage.events
-            if one.get("type") in _USED and event_turn(one) in wanted
-        ]
-    )
+def cost_of(
+    store: Any, agent: str, turns: set[int], loose_since: float | None = None
+) -> TurnReport:
+    """What these turns of a creature cost, as its session has recorded them.
+
+    Turns that no user began have no number: those since ``loose_since`` count.
+    """
+
+    def counts(event: dict[str, Any]) -> bool:
+        turn = event_turn(event)
+        return turn in turns if turn is not None else _is_since(event, loose_since)
+
+    usage = Usage.of(store, agent)
+    calls = sum(row[1] for turn, row in usage.tally.turns.items() if turn in turns)
+    if loose_since is not None:
+        newest = store.iter_events_reversed(agent)
+        late = takewhile(lambda one: _is_since(one, loose_since), newest)
+        calls += sum(
+            one.get("type") == "tool_call" and event_turn(one) is None for one in late
+        )
+    report = TurnReport(calls=calls)
+    report.take_use([e for e in usage.events if e.get("type") in _USED and counts(e)])
     return report
+
+
+def _is_since(event: dict[str, Any], since: float | None) -> bool:
+    return since is not None and (event.get("ts") or 0) >= since
 
 
 __all__ = ["TurnReport", "cost_of", "run_turn"]

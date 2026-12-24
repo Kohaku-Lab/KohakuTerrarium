@@ -1,5 +1,6 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
@@ -19,6 +20,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
 )
 from kohakuterrarium.studio.gems.talk.prompt import prompt
 from kohakuterrarium.studio.gems.talk.reasons import ASKED
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.entries import (
@@ -67,6 +69,8 @@ class Desk:
         self.did: list[dict[str, Any]] = []
         # The turns it did that in.
         self.turns: set[int] = set()
+        # When the first of them began that has no number; no user began that one.
+        self.loose_since: float | None = None
         # The files of the sessions whose letters it reads in the turn it is in.
         self.wrote: set[str] = set()
 
@@ -82,7 +86,14 @@ class Desk:
             self._changes(),
             everywhere=everywhere,
             stickers=self._gem.settings.stickers and bool(shelf()),
+            others=self._others(),
         )
+
+    def _others(self) -> list[str]:
+        """The other Gems of this KT, by name."""
+        house = letters.house(as_engine(self._service), "gems")
+        names = [one.name for one in house.living()] if house is not None else []
+        return sorted(name for name in names if name != self._gem.name)
 
     def user_writes(self) -> None:
         """Whoever writes to it has seen the results that have rung."""
@@ -106,16 +117,29 @@ class Desk:
         )
         if outcome.did:
             did = dict(outcome.did)
+            if manager := did.pop("letter_to", ""):
+                letters_to = self._gem.state.letters_to
+                letters_to.setdefault(manager.casefold(), []).append(self._now())
             if place := did.pop("at", ""):
                 did["place"] = place
             self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
-            self.turns.add(output_turn(self.agent)[0] or 0)
+            self._did_in(output_turn(self.agent)[0] or 0)
         self._changed()
         return outcome
 
+    def _did_in(self, turn: int) -> None:
+        """Remember the turn of a deed, so that its cost can be told with it."""
+        self.turns.add(turn)
+        if not turn and self.loose_since is None:
+            creatures = as_engine(self._service).list_creatures()
+            own = next((one for one in creatures if one.agent is self.agent), None)
+            began = ((own and own.turn_status()) or {}).get("started_at")
+            if began:
+                self.loose_since = datetime.fromisoformat(began).timestamp()
+
     def take_did(self) -> list[dict[str, Any]]:
         """What it did since the last entry of the diary; it counts as written down."""
-        did, self.did, self.turns = self.did, [], set()
+        did, self.did, self.turns, self.loose_since = self.did, [], set(), None
         return did
 
     # The book

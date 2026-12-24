@@ -1,8 +1,10 @@
 """``studio/gems/host/gem.py``, ``session.py`` and ``turn.py``: odd moments of a life."""
 
 import asyncio
+import os
 import shutil
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -654,6 +656,42 @@ async def test_a_wake_that_changed_a_file_did_not_do_nothing(life, tmp_path):
     assert (tmp_path / "note.txt").exists()
     assert (wrote["did"], wrote["nothing"]) == ([], False)
     assert (looked["did"], looked["nothing"]) == ([], True)
+
+
+async def test_a_command_that_only_looked_did_nothing(life, tmp_path):
+    shop = tmp_path / "shop"
+    shop.mkdir()
+    git = f"git -C {shop.as_posix()} -c user.name=u -c user.email=u@x"
+    for command in ("init", "commit --allow-empty -m start"):
+        subprocess.run([*git.split(), *command.split()], check=True)
+    log = shop / ".git" / "logs" / "refs" / "heads"
+    for one in log.iterdir():
+        os.utime(one, (0, 0))
+    config = tmp_path / "jewel" / "config.yaml"
+    text = config.read_text(encoding="utf-8").replace(
+        "tools:\n", "tools:\n  - {name: bash, type: builtin}\n"
+    )
+    config.write_text(text, encoding="utf-8")
+    opal = await life.host.create({"name": "Opal", "creature": str(config.parent)})
+    await life.settled()
+    for command in (f"{git} log", f"{git} commit --allow-empty -m fix"):
+        life.minds.gem = [call("bash", command), "The shop is well."]
+        opal.wake_now()
+        await life.settled()
+    fixed, looked = opal.folder.diary.page(2)
+    assert (looked["did"], looked["nothing"]) == ([], True)
+    assert (fixed["did"], fixed["nothing"]) == ([], False)
+
+
+async def test_a_deed_in_a_turn_no_user_began_has_its_cost(life, ruby):
+    await life.pass_time(DAY)
+    life.minds.gem = [call("kt_work", what="tidy up"), "Noted."]
+    own = ruby.session.creature
+    send_direct(own, "please tidy up", sender="Friend", kind="kt_send")
+    await life.settled()
+    await life.pass_time(60)
+    (talk,) = life.talks()
+    assert (talk["calls"], talk["tokens"]["in"]) == (1, 2000)
 
 
 async def test_a_letter_is_its_reason_and_never_nothing(life, ruby):

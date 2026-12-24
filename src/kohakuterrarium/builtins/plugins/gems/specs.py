@@ -221,6 +221,8 @@ fails or asks something, when a creature writes to you, and when the user writes
 There is always a next time; nothing you do or leave out can remove it.
 
 - Several things that happen close together are one wake.
+- Words of another Gems or of an agent that manages KT wake you too. The more of them come
+  in a day, the longer they are collected first.
 - A wake that fails is tried again; the text of the next one says so.
 - Between two wakes you think nothing and cost nothing. What you want to remember
   belongs into your list, a file or your memory.
