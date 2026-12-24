@@ -144,6 +144,13 @@ async def test_a_goal_goes_on_after_it_was_active_or_cancelled(room):
     assert (await room.look(goal_id)).record.status is DriveStatus.ACTIVE
 
 
+async def _refuses(room, goal_id, status, actions):
+    for action in actions:
+        error = (await room.goal(f"{action} {goal_id}")).error
+        assert f"cannot {action}" in error and f"status is {status.value}" in error
+    assert (await room.look(goal_id)).record.status is status
+
+
 async def test_an_action_a_goal_is_not_in_the_state_for(room):
     goal_id = await room.make("Fix it")
     for status, actions in [
@@ -153,10 +160,11 @@ async def test_an_action_a_goal_is_not_in_the_state_for(room):
         (DriveStatus.CANCELLED, ["cancel", "pause", "complete"]),
     ]:
         await room.put(goal_id, status)
-        for action in actions:
-            error = (await room.goal(f"{action} {goal_id}")).error
-            assert f"cannot {action}" in error and f"status is {status.value}" in error
-        assert (await room.look(goal_id)).record.status is status
+        await _refuses(room, goal_id, status, actions)
+    done = await room.make("Done already")
+    assert (await room.goal(f"complete {done}")).success
+    actions = ["resume", "complete", "pause", "cancel"]
+    await _refuses(room, done, DriveStatus.COMPLETED, actions)
 
 
 async def test_the_goal_of_a_creature_is_led_by_an_operator_only(room):
