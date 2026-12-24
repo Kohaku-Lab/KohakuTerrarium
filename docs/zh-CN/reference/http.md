@@ -460,13 +460,19 @@ job 不存在时返回 404。
 | 方法 + 路径 | 用途 |
 |---|---|
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，旧版本在前。生物没有会话时 `recorded` 为 `false`。Query `branch_view`：JSON 对象 `{"<turn>": <branch>}`；不给则用 生物当前选中的分支。 |
+| `GET {base}/saved-as` | 这些珍珠在 `/api/pearls` 里使用的 `session` 与 `creature`。团队分布在多台机器时，每台机器各有自己的文件。 |
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一个版本。网页带有 `html`、`data`、`allowed_hosts` 和 `state`，文档和代码带有 `text`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 内容文件。内容不会改变，可以缓存。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，用户打开的页面发生的脚本错误（`version_id` 可以是 `latest`；行号未知时 `line` 为 0）。生物在下一次请求时读到。返回 `{"told"}`，较早的版本为 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有生物的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的生物不会列出。 |
 | `GET /api/pearls` | 所有已保存会话里每颗珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "projects", "total", "cut", "unread"}`。好几个会话里没有改过的副本是同一行，`in_sessions` 列出全部；`in_text` 是 `search` 中只有珍珠内容才有的词，这时 `excerpt` 从找到的地方开始；`title_only` 只搜索标题。页面只算读者看得到的文字。每份内容搜索前 200,000 字；`cut` 是更长而没有找到的珍珠数。`projects` 是有珍珠的项目。查询参数：`search`、`kind`、`project`（id 或 `none`）、`limit`（默认 60，最多 1000）、`offset`，以及先查找新会话文件的 `refresh`。`unread` 是这次来不及读取的会话数；再请求一次就会接着读。 |
-| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 这台电脑保存的珍珠最新版本，用 `GET /api/pearls` 中该行的 `session` 和 `creature` 指定：一个版本的字段，另有 `kind`、`number` 和 `artifact`。 |
-| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同样的名称删除，不论会话是否在运行。返回 `node` 与 `node_waits`：为真时，`node` 中的机器不在线或没有回应，会在回来后从自己的副本里删除它。 |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 一颗珍珠，用 `GET /api/pearls` 中该行的 `session` 和 `creature` 指定，不论会话是否在运行，也不会启动任何东西。`{"creature", "pearl", "state", "running", "machine", "away", "session"}`：`pearl` 带有版本，格式同下方的 `GET {base}`；`state` 是网页保存的状态；`running` 是可用于运行中路由的 `{session, creature}`，没在运行时为 `null`；`away` 表示拥有会话的 `machine` 不在线；`session` 是它的行。 |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}`、`…/content` | 一个版本与它的内容文件，同下方的 `GET {base}/{pearl_id}/versions/{version_id}`。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions` | 加上用户的版本：`{"based_on", "content", "title"}`。运行中的生物会自己加入；否则写进已保存的会话（在拥有它的机器上），生物会在下一条消息时知道。返回该生物的列表。已有更新的版本时为 `409`，机器不在线时为 `503`，另一个程序正开着会话时为 `423`。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}/restore` | 把那个版本加为最新版，应答相同。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/state` | 把 `{"state": {...}}` 并入网页保存的状态。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/messages` | 从网页发送 `{"name", "data", "origin"}` 给它的生物；会话没在运行时为 `400`。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同样的名称删除，不论会话是否在运行；另一个程序正开着会话时为 `423`。返回 `node` 与 `node_waits`：为真时，`node` 中的机器不在线或没有回应，会在回来后从自己的副本里删除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加用户自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，返回更新后的列表。`based_on` 不是最新版本时返回 `409`，不保存任何内容。 |
 | `POST {base}` | 新建珍珠。Body `{"kind", "title", "content"}`；图片用 `{"kind": "image", "artifact"}`，`artifact` 是会话 artifacts 中图片的路径。返回更新后的列表和新的 `pearl_id`。已有珍珠包含该图片时返回那个珍珠。 |
@@ -1150,7 +1156,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
+  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds}`；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；任何一台机器上的
   回合开始、询问用户、继续或结束时，也会读取 `open_sessions`，最多每半秒一次。
