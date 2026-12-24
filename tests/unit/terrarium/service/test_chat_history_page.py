@@ -37,6 +37,7 @@ def _events(store, content):
 
 
 def _fake_engine(store):
+    nothing_open = SimpleNamespace(open_events=lambda: [])
     agent = SimpleNamespace(
         session_store=store,
         conversation_history=[{"role": "user", "content": "snap"}],
@@ -44,6 +45,7 @@ def _fake_engine(store):
         _direct_job_meta={"job-x": 1},
         subagent_manager=SimpleNamespace(get_running_jobs=lambda: []),
         executor=SimpleNamespace(get_running_jobs=lambda: []),
+        output_router=SimpleNamespace(widgets=SimpleNamespace(questions=nothing_open)),
     )
     creature = SimpleNamespace(agent=agent, graph_id="g", name="ag")
     return SimpleNamespace(
@@ -59,7 +61,7 @@ async def test_a_page_says_which_job_the_waiting_calls_wait_for(store):
     service = LocalTerrariumService(engine)
     assert "waits" not in await service.chat_history_page("ag", stream="events")
     waits = {"edit_1": {"id": "bash_9", "tool": "bash", "about": "npm run dev"}}
-    engine.get_creature("ag").agent.executor.lock_waits = lambda: waits
+    engine.get_creature("ag").agent.executor.call_waits = lambda: waits
     page = await service.chat_history_page("ag", stream="events")
     assert page["waits"] == waits
 
