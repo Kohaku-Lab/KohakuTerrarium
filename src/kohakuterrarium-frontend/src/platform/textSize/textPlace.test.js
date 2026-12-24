@@ -12,6 +12,7 @@ const Panes = {
       <div v-text-place="'files'"><p class="tree" /></div>
     </div>
     <div v-text-place="'fileText'"><input class="editor" /></div>
+    <div v-text-place="false"><p class="picture" /></div>
     <p class="page" />
   </div>`,
 }
@@ -50,6 +51,7 @@ it("ctrl+wheel sizes the innermost place under the pointer and nothing else", ()
   expect(textSize("files")).toBeCloseTo(TEXT_PLACES.files.usual + 0.1)
   expect(wheel("tree", 120, {}).defaultPrevented).toBe(false)
   expect(wheel("page", 120).defaultPrevented).toBe(false)
+  expect(wheel("picture", 120).defaultPrevented).toBe(false)
   for (let i = 0; i < 4; i++) wheel("tree", 12)
   expect(sizes()).toEqual([])
 })

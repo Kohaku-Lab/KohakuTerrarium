@@ -1,5 +1,5 @@
 <template>
-  <div v-text-place="'canvas'" class="h-full flex flex-col min-h-0" data-test="v2-side-canvas">
+  <div v-text-place="hasText && 'canvas'" class="h-full flex flex-col min-h-0" data-test="v2-side-canvas">
     <header class="canvas-bar kt-v2-line">
       <button v-if="active" type="button" class="canvas-title" :title="active.name" :aria-expanded="menu === 'entries'" data-test="canvas-title" @click="toggle('entries')">
         <span :class="active.icon" class="shrink-0 text-warm-500" />

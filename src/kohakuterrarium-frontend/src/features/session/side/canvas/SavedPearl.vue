@@ -1,5 +1,5 @@
 <template>
-  <section v-text-place="'canvas'" class="kt-v2 h-full min-h-0 flex flex-col" data-test="saved-pearl">
+  <section v-text-place="hasText && 'canvas'" class="kt-v2 h-full min-h-0 flex flex-col" data-test="saved-pearl">
     <header class="kt-v2-line shrink-0 flex items-center gap-1 min-h-11 px-2 border-b">
       <button v-if="!isCompact" type="button" class="shrink-0 w-9 h-9 grid place-items-center rounded-lg text-warm-500 hover:bg-warm-500/10" :title="t('common.back')" :aria-label="t('common.back')" data-test="saved-pearl-back" @click="$emit('back')"><span class="i-carbon-arrow-left" /></button>
       <span v-if="shown" class="min-w-0 flex-1 text-left" :class="isCompact ? 'pl-2' : ''">
@@ -7,7 +7,7 @@
         <small class="block truncate text-xs leading-4 text-warm-500">{{ [t(`pearl.kind.${shown.kind}`), t("pearl.version", { n: shown.number }), t("pearl.savedCopy")].join(" · ") }}</small>
       </span>
       <span v-else class="flex-1" />
-      <TextSizeButton v-if="['doc', 'code'].includes(shown?.kind)" place="canvas" class="w-9 h-9 rounded-lg text-warm-500 hover:bg-warm-500/10" />
+      <TextSizeButton v-if="hasText" place="canvas" class="w-9 h-9 rounded-lg text-warm-500 hover:bg-warm-500/10" />
       <button type="button" class="shrink-0 h-9 px-2 rounded-lg text-[13px] text-iolite dark:text-iolite-light hover:bg-warm-500/10" data-test="saved-pearl-conversation" @click="$emit('conversation')">{{ t("machine.readConversation") }}</button>
     </header>
     <p v-if="error" class="m-auto px-6 text-center text-sm text-coral" role="alert">{{ error }}</p>
@@ -24,7 +24,7 @@
 </template>
 
 <script setup>
-import { onMounted, shallowRef } from "vue"
+import { computed, onMounted, shallowRef } from "vue"
 
 import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
@@ -48,6 +48,7 @@ const { t } = useI18n()
 // On a phone the page around this one leads back.
 const { isCompact } = useDensity()
 const shown = shallowRef(null)
+const hasText = computed(() => ["doc", "code"].includes(shown.value?.kind))
 const error = shallowRef("")
 
 onMounted(async () => {

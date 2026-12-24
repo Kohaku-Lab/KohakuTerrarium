@@ -2,6 +2,7 @@
  * `v-text-place="'files'"` on the pane of a place: ctrl+wheel over it, and ctrl with
  * plus, minus or 0 while the pointer or the focus is in it, change the size of its text.
  * Of two places, one with the pointer and one with the focus, the one used last counts.
+ * Without a name the pane is none, as while it shows a picture.
  */
 
 import { resetTextSize, resizeText } from "@/platform/textSize/sizes"
@@ -19,7 +20,7 @@ const withCtrl = (event) => (event.ctrlKey || event.metaKey) && !event.altKey
 
 /** The innermost place around `target`, as its element. */
 function paneOf(target) {
-  for (let el = target; el; el = el.parentElement) if (panes.has(el)) return el
+  for (let el = target; el; el = el.parentElement) if (panes.get(el)) return el
   return null
 }
 

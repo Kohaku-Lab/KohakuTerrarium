@@ -55,6 +55,7 @@ const groups = computed(() => [
       { desc: t("shortcuts.zoomIn"), keys: [mod, "Shift", ">"] },
       { desc: t("shortcuts.zoomOut"), keys: [mod, "Shift", "<"] },
       { desc: t("shortcuts.zoomReset"), keys: [mod, "Shift", "0"] },
+      { desc: t("shortcuts.paneText"), keys: [mod, "+ − 0"] },
     ],
   },
   {

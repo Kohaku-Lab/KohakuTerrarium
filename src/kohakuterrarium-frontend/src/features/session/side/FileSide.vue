@@ -1,5 +1,5 @@
 <template>
-  <div v-text-place="'fileText'" class="h-full flex flex-col min-h-0" data-test="v2-side-file">
+  <div v-text-place="isText && 'fileText'" class="h-full flex flex-col min-h-0" data-test="v2-side-file">
     <div v-if="!bare" class="shrink-0 flex items-center gap-1 px-2 h-9 border-b kt-v2-line text-[11px] text-warm-500">
       <button v-if="payload.back" class="kt-file-btn" :title="t('side.file.back')" data-test="file-back" @click="ctx.openSide(payload.back.kind, payload.back.payload)"><span class="i-carbon-chevron-left" /></button>
       <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="isArtifact ? label : fullPath"
