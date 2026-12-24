@@ -121,7 +121,10 @@ def _unknown_channel(gctx: GroupContext, channel: str) -> ToolResult:
 
 async def _create(gctx: GroupContext, channel: str, args: dict[str, Any]) -> ToolResult:
     if channel in gctx.graph.channels:
-        return err(f"channel {channel!r} already exists in your graph")
+        return err(
+            f"channel {channel!r} already exists in your graph: use it as it is, with "
+            "action `wire` to join it"
+        )
     try:
         done = await gctx.changes.create_channel(
             gctx.caller.graph_id,

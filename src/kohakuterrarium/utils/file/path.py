@@ -1,6 +1,7 @@
 """Paths from strings of a user (``file://`` URLs too), and where they really lead."""
 
 import os
+import re
 import stat
 from pathlib import Path
 from urllib.parse import urlparse
@@ -9,6 +10,7 @@ from kohakuterrarium.utils.deferred import deferred
 
 url2pathname = deferred("urllib.request:url2pathname")
 
+_GIT_BASH = re.compile(r"/([A-Za-z])(?:/(.*))?$", re.DOTALL)
 _JUNCTION = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0)
 _LONG = "\\\\?\\"
 _LONG_SHARE = "\\\\?\\UNC\\"
@@ -57,7 +59,16 @@ def coerce_fs_path(value: str | Path) -> Path:
         raise ValueError("path must be non-empty")
     if text.startswith("file:"):
         return _path_from_file_uri(text)
-    return Path(text).expanduser()
+    return _on_its_drive(text) or Path(text).expanduser()
+
+
+def _on_its_drive(text: str) -> Path | None:
+    """``C:/...`` for the ``/c/...`` that Git Bash prints on Windows, where one exists."""
+    match = _GIT_BASH.match(text) if os.name == "nt" else None
+    if match is None or os.path.lexists(text):
+        return None
+    drive = Path(f"{match[1]}:/")
+    return drive / (match[2] or "") if drive.exists() else None
 
 
 def env_fs_path_text(raw: str) -> str:

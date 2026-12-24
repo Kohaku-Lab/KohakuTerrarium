@@ -38,8 +38,7 @@ left it.
   **strict** writes nothing, **partial** (`strict=false`) writes the edits
   before the first failure, **best_effort** writes every edit that matched.
 - Requires a prior `read`; re-read after any external modification.
-- Ordering is load-bearing - an early edit can create or destroy text a later
-  one expects.
+- Encoding and line endings of the file stay; write `\n` in `old` and `new`.
 
 ## Limits
 
@@ -51,27 +50,26 @@ left it.
 
 ### Output format
 
-A per-edit summary followed by a unified diff of what actually changed.
+The changed places with their line numbers. Long runs of lines and long lines are
+shortened there, never in the file.
 
 ```text
 Edited src/foo.py
-mode: strict
-applied: 3
-failed: 0
-skipped: 0
+edit[1]: 7 replacements
 
-edit[0]: ok: 1 replacement
-edit[1]: ok: 7 replacements
-edit[2]: ok: no change (old equals new)
+@@ -12,3 +12,3 @@
+ import os
+-class OldName:
++class NewName:
+     x = 1
 ```
 
-A strict failure reports the same shape with `No changes made to <path>` and
-leaves the file alone:
+The error names every edit that failed, with the closest place in the file:
 
 ```text
-edit[0]: ok: 1 replacement
-edit[1]: error: old not found in file after prior edits
-edit[2]: skipped
+Nothing was changed.
+edit[1]: old is not in the file; with other spaces, as it stands there:
+    40→    def size(self):
 ```
 
 ### Edge cases
