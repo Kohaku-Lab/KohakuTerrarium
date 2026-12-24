@@ -271,7 +271,7 @@ class SessionEventTee:
         The pump ends once the mirror was sent all events, the last metadata, the
         artifacts and the sub-agent runs, and raises when the events cannot be read. A
         store finished before it closes is only read again for events the queue had no
-        room for, and for the runs.
+        room for, and for runs the mirror lacks.
         """
         if self._attached:
             self._follow_no_more()
@@ -281,6 +281,8 @@ class SessionEventTee:
                     _told_meta(self._store),
                     self._store.channel_ends(),
                 )
+                if self._runs is not None:
+                    self._runs.closing(self._store)
             # Behind the events that other threads handed to the loop.
             self._loop.call_soon_threadsafe(self._enqueue, ("end", {}), "end")
         return self._pump_task

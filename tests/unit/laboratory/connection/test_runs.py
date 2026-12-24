@@ -177,6 +177,62 @@ async def test_runs_from_before_the_update_follow_from_every_file_of_a_session(
         mirror.close()
 
 
+async def test_older_runs_stay_when_their_session_is_deleted_meanwhile(
+    tmp_path, at_host, monkeypatch
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    for name, size in (("s2", 10), ("s1", 2_000_000)):
+        for folder in ("w1", "mirror"):
+            path = tmp_path / folder / f"{name}.kohakutr"
+            path.parent.mkdir(exist_ok=True)
+            with closing(SessionStore(path)) as store:
+                store.init_meta(name, "agent", "/c", "/w", ["alice"])
+                if folder == "mirror":
+                    store.meta["on_node"] = "w1"
+                else:
+                    store.save_subagent(**run(0), conv_json=talk(size))
+    os.utime(tmp_path / "w1" / "s2.kohakutr", (1, 1))
+    async with laboratory() as (host,), Wire(host) as wire:
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        worker = await join(host, "w1", over=wire)
+        attacher = WorkerSessionAttacher(
+            Terrarium(), worker, session_dir=tmp_path / "w1", worker_name="w1"
+        )
+        wire.pace = (65536, 0.02)
+        attacher.catch_up()
+        await wait_until(lambda: wire.carried > 200_000)
+        async with attacher.deleting("s1"):
+            (tmp_path / "w1" / "s1.kohakutr").unlink()
+        await wait_until(lambda: at_host(runs_of, "s2"), timeout=20)
+        assert at_host(runs_of) == {}
+        attacher.close_all()
+        await worker.stop()
+        mirror.close()
+
+
+async def test_what_is_added_to_an_ended_session_waits_for_no_run(tmp_path, at_host):
+    async with laboratory() as (host,), Wire(host) as wire:
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        worker = await join(host, "w1", over=wire)
+        async with running(tmp_path, worker, name="w1") as (store, attacher):
+            await wait_until((tmp_path / "mirror" / "s1.kohakutr").exists)
+            wire.pace = (65536, 0.02)
+            store.save_subagent(**run(0), conv_json=talk(2_000_000))
+            attacher.end_graph("s1")
+            del attacher._engine._session_stores["s1"]
+            store.close()
+            await attacher.records_sent("s1")
+            path = tmp_path / "w1" / "s1.kohakutr"
+            with closing(SessionStore(path)) as again:
+                again.append_event("alice", "user_message", {"content": "added"})
+            attacher.send_added("s1", path)
+            await wait_until(lambda: at_host(lambda s: s.event_ends()) == {"alice": 1})
+            assert at_host(runs_of) == {}
+            await wait_until(lambda: at_host(runs_of), timeout=30)
+        await worker.stop()
+        mirror.close()
+
+
 @pytest.mark.parametrize(
     ("sender", "text", "changed"),
     [

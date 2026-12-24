@@ -56,14 +56,23 @@ class RunTee(Follower):
         self._read = read
         self._free = free
         self._only_new = only_new
+        self._at_close: dict[RunKey, dict[str, Any]] | None = None
         self._last = last_to(node, target)
         super().__init__(session_id, node, namespace, target, what="sub-agent runs")
 
+    def closing(self, store: SessionStore) -> None:
+        """Note the runs of a store that closes.
+
+        Its file is only opened again for a conversation that the controller lacks.
+        """
+        self._at_close = _ended(store, named=None, all_=True)
+
     async def _bring(self, named: set[RunKey] | None) -> bool:
         await self._free()
-        metas = await self._from_store(
-            partial(_ended, named=named, all_=self._ending), nothing={}
-        )
+        if (metas := self._at_close) is None:
+            metas = await self._from_store(
+                partial(_ended, named=named, all_=self._ending), nothing={}
+            )
         keys = sorted(metas, key=lambda key: metas[key].get("ts") or 0, reverse=True)
         done = True
         for start in range(0, len(keys), _RUNS_PER_QUESTION):
