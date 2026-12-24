@@ -12,10 +12,10 @@ from kohakuterrarium.session.run_state import read_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
+from kohakuterrarium.studio.persistence.session_index.first_said import first_said_in
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     _has_vector_index,
     _listing_exchange,
-    _listing_preview,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.utils.logging import get_logger
@@ -26,12 +26,12 @@ logger = get_logger(__name__)
 def _snapshot_entry(store: SessionStore) -> SessionIndexEntry:
     """Capture store-owned data before passing it to the index writer."""
     meta = store.load_meta()
-    # The preview and the exchange usually come from the same conversation.
+    # The preview and the exchange come from the same conversation.
     conversation = cache(partial(said_with, store))
     return SessionIndexEntry.from_meta(
         path=Path(store._path),
         meta=meta,
-        preview=_listing_preview(store, meta, conversation),
+        preview=first_said_in(store, meta, conversation),
         has_vector_index=_has_vector_index(store),
         exchange=_listing_exchange(conversation, meta),
         run=read_run(store, primary_agent(meta)),

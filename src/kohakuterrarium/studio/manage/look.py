@@ -2,46 +2,44 @@
 
 import asyncio
 from collections.abc import Iterable
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.channel import plain_text, short_id
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
-from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.pearls.book import pearl_book
-from kohakuterrarium.session.pearls.read import list_pearls
+from kohakuterrarium.errors import ConflictError, KTError, NotFoundError
 from kohakuterrarium.session.repair.damage import damage_told
 from kohakuterrarium.session.repair.words import ROWS
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage.afar import link
+from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, newest_pearls
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
 from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.point.point import look_at_page
 from kohakuterrarium.studio.manage.targets import (
-    find_running,
-    members,
-    running,
     saved_file,
     session_name,
-    session_path,
     split_address,
 )
+from kohakuterrarium.studio.manage.views import (
+    Member,
+    SessionView,
+    find_running,
+    read_again,
+    sessions,
+)
 from kohakuterrarium.studio.persistence.projects import session_scope
-from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.sessions.registry import session_pwd
-from kohakuterrarium.terrarium.creature.screens import screens_of
-from kohakuterrarium.terrarium.service.direct import Question, question_of
 
 LISTED = 30
 LINE = 160
-EXCHANGE = 1500
 PROBLEM = 400
-MADE = 5
 PEARLS = "/?open=pearls"
 # Why a saved session is not running, where that was not the user's doing.
 _ENDED = {
@@ -65,9 +63,11 @@ async def look(
         return Outcome(await asyncio.to_thread(_saved, reach, search, None, own))
     match at:
         case "" | "running":
-            return Outcome(_running(service, caller))
+            views, unknown = await _others(service, caller)
+            return Outcome(_running(views) + unknown)
         case "waiting":
-            return Outcome(_waiting(service, caller))
+            views, unknown = await _others(service, caller)
+            return Outcome(_waiting(views, caller) + unknown)
         case "recent":
             return Outcome(await asyncio.to_thread(_saved, reach, "", None, own))
         case "catalog":
@@ -77,12 +77,13 @@ async def look(
         case "projects":
             return Outcome(await asyncio.to_thread(_projects, reach))
     session, rest = split_address(at)
-    session_id = find_running(service, session)
+    view = await find_running(service, session)
     if rest.startswith("#"):
         count = max(1, min(int(args.get("last") or 10), 20))
-        return Outcome(await _channel(service, reach, session, rest[1:], count))
-    if session_id is not None:
-        return Outcome(await _session(service, book, session_id, rest, last))
+        return Outcome(await _channel(service, reach, session, view, rest[1:], count))
+    if view is not None:
+        view = await read_again(service, view, last)
+        return Outcome(await _session(book, view, rest, last))
     path = await saved_file(reach, session)
     if path is not None:
         return Outcome(await asyncio.to_thread(_file, path, rest, last))
@@ -101,12 +102,11 @@ def cut(text: Any, limit: int = LINE) -> str:
     return line if len(line) <= limit else line[: limit - 1] + "…"
 
 
-def creature_state(creature: Any) -> str:
+def creature_state(member: Member) -> str:
     """What a creature does now, in a word or two."""
-    turn = creature.turn_status() or {}
-    if not creature.is_running:
+    turn, question = member.turn, member.question
+    if not member.running:
         return "stopped"
-    question = question_of(creature)
     if question is not None and question.is_approval:
         return "waits for the user's approval"
     if question is not None:
@@ -116,10 +116,10 @@ def creature_state(creature: Any) -> str:
         at = _local_minute(outage["at"])
         return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
-    if state in ("failed", "stopped") and creature.turn_problem:
+    if state in ("failed", "stopped") and member.problem:
         limits = " (kt_look at='guide/cost' says where limits are set)"
-        more = limits if state == "stopped" else ""
-        return f"{state}: {cut(creature.turn_problem, PROBLEM)}{more}"
+        more = limits if "the plugin budget" in member.problem else ""
+        return f"{state}: {cut(member.problem, PROBLEM)}{more}"
     if state == "interrupted" and turn.get("cut_off"):
         return "cut off when KT ended; goes on when somebody writes to it"
     if state == "completed":
@@ -127,96 +127,120 @@ def creature_state(creature: Any) -> str:
     return f"runs {turn['job']}" if turn.get("job") else state
 
 
-def live_exchanges(creature: Any, count: int) -> list[dict[str, Any]]:
-    """The last exchanges of a running creature, the current one included."""
-    conversation = creature.agent.controller.conversation
-    messages = conversation.snapshot_messages(preserve_pending_tail=True)
-    return recent_exchanges(messages, count, EXCHANGE)
+def member_line(member: Member) -> str:
+    """A creature, the other machine it is on, and what it does."""
+    state = creature_state(member)
+    if not member.machine:
+        return f"{member.name} {state}"
+    if not member.away:
+        return f"{member.name} on {member.machine}: {state}"
+    later = "; a message waits for it" if member.waits else ""
+    return f"{member.name} on {member.machine}, which is away{later}, was {state}"
 
 
-def _running(service: Any, caller: Caller) -> str:
+async def _others(service: Any, caller: Caller) -> tuple[list[SessionView], str]:
+    """The running sessions without the one the caller lives in.
+
+    The words behind them say it when those of other machines are not known.
+    """
+    unknown = ""
+    try:
+        views = await sessions(service, sure=True)
+    except ConflictError as exc:
+        views, unknown = await sessions(service), f"\n{exc}"
+    return [view for view in views if caller.home not in view.graphs], unknown
+
+
+def _place(view: SessionView) -> str:
+    """Where a session works, when that is known."""
+    return f" in {view.folder}" if view.folder else ""
+
+
+def _running(views: list[SessionView]) -> str:
     lines = []
-    for session_id, name in running(service).items():
-        if session_id == caller.home:
-            continue
-        creatures = members(service, session_id)
-        states = "; ".join(f"{c.name} {creature_state(c)}" for c in creatures)
-        folder = session_pwd(service, session_id) or ""
-        word = session_name(service, session_id)
-        lines.append(f'{word} "{cut(name, 60)}" in {folder}: {states}')
+    for view in views:
+        states = "; ".join(map(member_line, view.members))
+        lines.append(f'{view.word} "{cut(view.title, 60)}"{_place(view)}: {states}')
     return "\n".join(lines) or "No session is running."
 
 
-def _waiting(service: Any, caller: Caller) -> str:
+def _waiting(views: list[SessionView], caller: Caller) -> str:
     lines = []
-    for session_id, name in running(service).items():
-        if session_id == caller.home:
+    for view, member in ((view, one) for view in views for one in view.members):
+        question = member.question
+        if question is None:
             continue
-        for creature in members(service, session_id):
-            question = question_of(creature)
-            if question is None:
-                continue
-            word = session_name(service, session_id)
-            if question.is_approval:
-                if caller.kind == "symbiont":
-                    lines.append(_approval(question, word))
-                continue
-            line = f'{question.id} from {creature.name} in {word} "{name}": '
-            line += question.text
-            if question.choices:
-                labels = (str(c.get("label") or c.get("id")) for c in question.choices)
-                line += f" [{' | '.join(labels)}]"
-            lines.append(line)
+        away = f" ({member.machine} is away)" if member.away else ""
+        if question.is_approval:
+            if caller.kind == "symbiont":
+                about = f": {cut(question.detail, EXCHANGE)}" if question.detail else ""
+                line = f"{view.word}/{member.name} waits for approval of "
+                lines.append(f"{line}{question.tool}{about}{away}")
+            continue
+        line = f'{question.id} from {member.name} in {view.word} "{view.title}": '
+        line += question.text
+        if question.choices:
+            labels = (str(c.get("label") or c.get("id")) for c in question.choices)
+            line += f" [{' | '.join(labels)}]"
+        lines.append(line + away)
     return "\n".join(lines) or "Nobody waits for an answer."
 
 
-def _approval(question: Question, session: str) -> str:
-    about = f": {cut(question.detail, EXCHANGE)}" if question.detail else ""
-    who = f"{session}/{question.creature.name}"
-    return f"{who} waits for approval of {question.tool}{about}"
-
-
-async def _session(
-    service: Any, book: Book, session_id: str, rest: str, last: int
-) -> str:
-    creatures = members(service, session_id)
-    graph = as_engine(service).get_graph(session_id)
-    channels = ", ".join(f"#{name}" for name in sorted(graph.channels))
-    word = session_name(service, session_id)
-    head = f'{word} "{running(service).get(session_id)}"'
-    head += f" in {session_pwd(service, session_id) or ''}"
+async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
+    channels = ", ".join(f"#{name}" for name in view.channels)
+    head = f'{view.word} "{view.title}"{_place(view)}'
     lines = [head + (f", channels {channels}" if channels else "")]
-    wanted = [c for c in creatures if not rest or rest in (c.name, c.creature_id)]
-    if rest and not wanted:
-        names = ", ".join(c.name for c in creatures)
-        raise NotFoundError(f"No creature {rest!r} in {word}; there are: {names}")
-    for creature in wanted:
-        screens = ", ".join(screens_of(creature.agent))
+    wanted = [view.member(rest)] if rest else view.members
+    for member in wanted:
+        if member.away:
+            lines.append(f"\n{member_line(member)}. What was known last:")
+            lines += await asyncio.to_thread(_known_last, member, last)
+            continue
+        place = f" (on {member.machine})" if member.machine else ""
+        screens = ", ".join(member.screens)
         works = f"; its screen: {screens}" if screens else ""
-        lines.append(f"\n{creature.name}: {creature_state(creature)}{works}")
-        lines += _exchange_lines(live_exchanges(creature, last))
-        lines += await _made_by(creature.agent)
-    book.saw(session_path(service, session_id), [c.name for c in wanted])
+        lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")
+        lines += _exchange_lines(member.exchanges(last)) + _made(await member.made())
+    book.saw(view, [one.name for one in wanted if not one.away])
     return "\n".join(lines)
 
 
+def _known_last(member: Member, last: int) -> list[str]:
+    """What a creature whose machine is away said, from the copy on this computer."""
+    try:
+        path = current_file(member.saved)
+        for name in (member.name, *member.aliases) if path.exists() else ():
+            with suppress(NotFoundError):
+                payload, made = _exchanges(path, name, last)
+                return _exchange_lines(payload["exchanges"]) + made or ["(nothing)"]
+    except KTError as exc:
+        return [str(exc)]
+    return ["(nothing)"]
+
+
 async def _channel(
-    service: Any, reach: Reach, session: str, name: str, last: int
+    service: Any,
+    reach: Reach,
+    session: str,
+    view: SessionView | None,
+    name: str,
+    last: int,
 ) -> str:
     """What was said in a channel, each message with the id an answer names."""
-    session_id = find_running(service, session)
-    if session_id is not None:
-        there = as_engine(service).get_graph(session_id).channels
-        if name not in there:
-            raise _no_channel(name, there)
-        rows = await service.channel_history(
-            session_id, name, limit=last, recorded=True
-        )
-    else:
-        path = await saved_file(reach, session)
+    if view is None or view.is_away:
+        path = await saved_file(reach, view.word if view else session)
         if path is None:
             raise NotFoundError(f"No session is called {session!r}")
         rows = await asyncio.to_thread(_saved_channel, path, name, last)
+    elif name not in view.channels:
+        raise _no_channel(name, view.channels)
+    elif view.far:
+        engine = as_engine(service)
+        rows = await link.ask(
+            engine, "channel", session_id=view.id, channel=name, last=last
+        )
+    else:
+        rows = await service.channel_history(view.id, name, limit=last, recorded=True)
     return "\n".join(map(_channel_line, rows)) or f"Nothing was said in #{name} yet."
 
 
@@ -248,17 +272,23 @@ def _channel_line(row: dict[str, Any]) -> str:
     return f"{head}: {cut(plain_text(row.get('content')), EXCHANGE)}"
 
 
-def _file(path: Path, rest: str, last: int) -> str:
-    name = normalize_session_stem(path)
+def _exchanges(
+    path: Path, agent: str | None, last: int
+) -> tuple[dict[str, Any], list[str]]:
+    """The last exchanges that a file holds of a creature, and what it made."""
     with damage_told(path):
         store = SessionStore.open_readonly(path)
         try:
-            payload = build_exchanges_payload(
-                store, name, agent=rest or None, limit=last
-            )
-            made = _made(store, payload["agent"])
+            name = normalize_session_stem(path)
+            payload = build_exchanges_payload(store, name, agent=agent, limit=last)
+            return payload, _made(newest_pearls(store, payload["agent"]))
         finally:
             store.close(update_status=False)
+
+
+def _file(path: Path, rest: str, last: int) -> str:
+    name = normalize_session_stem(path)
+    payload, made = _exchanges(path, rest or None, last)
     ended = _ENDED.get(payload["stop_reason"])
     state = "saved, not running" + (f": {ended}" if ended else "")
     lines = [f'{name} "{payload["title"]}" ({state}), {payload["agent"]}']
@@ -267,21 +297,12 @@ def _file(path: Path, rest: str, last: int) -> str:
     return "\n".join(lines + _exchange_lines(payload["exchanges"]) + made)
 
 
-async def _made_by(agent: Any) -> list[str]:
-    book = pearl_book(agent)
-    if book.store is None:
-        return []
-    view = selected_branch_view(agent)
-    return await book.store.run(_made, book.store, book.creature, view)
-
-
-def _made(store: Any, name: str, view: dict | None = None) -> list[str]:
+def _made(pearls: dict[str, Any]) -> list[str]:
     """The newest Pearls of a creature, in one line."""
-    pearls = list_pearls(store, name, view)
     if not pearls:
         return []
-    named = ", ".join(f'"{cut(p["title"], 60)}" ({p["kind"]})' for p in pearls[-MADE:])
-    return [f"Made {len(pearls)} in all, listed on [Pearls]({PEARLS}): {named}"]
+    named = ", ".join(f'"{cut(p["title"], 60)}" ({p["kind"]})' for p in pearls["last"])
+    return [f"Made {pearls['count']} in all, listed on [Pearls]({PEARLS}): {named}"]
 
 
 def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
@@ -347,4 +368,4 @@ def _project_id(reach: Reach, name: str) -> str | None:
     return None
 
 
-__all__ = ["creature_state", "cut", "live_exchanges", "look"]
+__all__ = ["creature_state", "cut", "look", "member_line"]

@@ -6,6 +6,7 @@ import os
 import pytest
 
 from kohakuterrarium.api.routes.catalog import packages
+from kohakuterrarium.computer.settings import save_settings, settings_path
 from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.studio.editors.creatures_crud import save_creature
 from kohakuterrarium.studio.editors.yaml.creature import save_creature_file
@@ -54,8 +55,22 @@ def _extensions(tmp_path, word):
     return ui_extensions_path()
 
 
+def _computer(tmp_path, word):
+    save_settings({"places": [word]})
+    return settings_path()
+
+
 @pytest.mark.parametrize(
-    "write", [_creature, _wiring, _manifest, _package_file, _projects, _extensions]
+    "write",
+    [
+        _creature,
+        _wiring,
+        _manifest,
+        _package_file,
+        _projects,
+        _extensions,
+        _computer,
+    ],
 )
 def test_a_reader_does_not_cost_the_save(tmp_path, monkeypatch, write):
     path = write(tmp_path, "before")

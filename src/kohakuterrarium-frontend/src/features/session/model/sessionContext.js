@@ -35,15 +35,15 @@
  * - `openHere(payload)`: a shown Workspace opens a file named in its chat itself;
  *   null elsewhere. It answers whether it did; `payload` as for `openSide("file")`.
  * - `column`: chat-column state that outlives one mounted column (Chat and
- *   Workspace each mount their own): composer attachments, per-conversation
- *   scroll offsets (kept with the chat store, so they also survive the shell
+ *   Workspace each mount their own): the attachments of the open conversation,
+ *   per-conversation scroll offsets (kept with the chat store, so they also survive the shell
  *   remounting on a session switch) and the shown column's `actions`
  *   ({compact, clear, insert(text), focus, composer}) for what lies over it.
  * - `secondColumn`: the same for the conversation beside the active one;
  *   `secondFocused` says whether that one was used last (Esc stops its turn).
  */
 
-import { computed, inject, provide, ref, shallowRef, watch } from "vue"
+import { computed, inject, provide, ref, shallowRef } from "vue"
 
 import { agentAPI, terrariumAPI } from "@/platform/api/api"
 import { besideEditor } from "@/platform/hosts/besideEditor"
@@ -54,6 +54,7 @@ import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 import { createUndo } from "./changes/undo"
+import { composerFiles, followEarlyFiles, hasComposerFiles } from "./composerFiles"
 import { openInEditor } from "./editor/openInEditor"
 import { createViewing } from "./files/reference/viewing"
 import { pinnedSide, setPinnedWindow } from "./pinnedWindow"
@@ -88,12 +89,12 @@ export function createSessionV2({
   const settingsSection = ref("")
   const settingsRequest = ref(0)
   const column = {
-    attachments: shallowRef([]),
+    attachments: composerFiles(chat, () => chat.activeTab),
     scrollPositions: chatViewState(chat).scrollPositions,
     actions: shallowRef(null),
   }
   const secondColumn = {
-    attachments: shallowRef([]),
+    attachments: composerFiles(chat, () => chat.secondTab),
     scrollPositions: column.scrollPositions,
     actions: shallowRef(null),
   }
@@ -113,20 +114,8 @@ export function createSessionV2({
   )
   const undo = createUndo({ instance, chat, sessionId })
   const openHere = shallowRef(null)
-  registerUnsaved(
-    "attachments",
-    () => column.attachments.value.length + secondColumn.attachments.value.length > 0,
-  )
-  // Attachments go along when the two conversations change places.
-  watch(
-    () => [chat.activeTab, chat.secondTab],
-    ([active, second], [wasActive, wasSecond]) => {
-      if (!active || !second || active !== wasSecond || second !== wasActive) return
-      const kept = column.attachments.value
-      column.attachments.value = secondColumn.attachments.value
-      secondColumn.attachments.value = kept
-    },
-  )
+  registerUnsaved("attachments", () => hasComposerFiles(chat))
+  followEarlyFiles(chat)
 
   function retargetSide(payload) {
     if (phone.value) over.retargetSide(payload)

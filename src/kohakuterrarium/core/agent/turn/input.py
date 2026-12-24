@@ -156,6 +156,14 @@ async def stop_input(agent, caller: asyncio.Task | None) -> None:
                 read.task.cancel()
 
 
+def end_input_read(agent) -> None:
+    """End a read of the configured input that waits for a message nobody will take."""
+    read = getattr(agent, "_input_read", None)
+    if read is not None and read.task is not asyncio.current_task():
+        read.ended_by_stop = True
+        read.task.cancel()
+
+
 async def _read_inputs(agent, dispatch) -> None:
     """Read events until shutdown and dispatch each accepted input."""
     while agent._running:

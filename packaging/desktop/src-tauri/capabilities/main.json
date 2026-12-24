@@ -54,6 +54,8 @@
     "allow-pick-folder",
     "allow-pick-files",
     "allow-save-file",
+    "allow-save-picture",
+    "allow-open-picture-window",
     "allow-get-shell-settings",
     "allow-patch-shell-settings",
     "allow-source-page-ready"

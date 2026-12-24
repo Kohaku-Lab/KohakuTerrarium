@@ -7,7 +7,7 @@
     <div v-if="look" class="flex items-center gap-1.5 flex-wrap">
       <Segments :model-value="shown" :options="acts.map((act) => ({ id: act, label: t(`gems.look.part.${act}`) }))" :label="t('gems.look.preview')" test-id="look-act" @update:model-value="wanted = $event" />
       <span class="ml-auto flex items-center gap-1.5">
-        <span v-for="size in [32, 20]" :key="size" class="rounded-full overflow-hidden shrink-0" :style="{ width: `${size}px`, height: `${size}px`, backgroundColor: look.color }"><img :src="look.files.face || undefined" alt="" class="block w-full h-full" /></span>
+        <span v-for="size in [32, 20]" :key="size" class="rounded-full overflow-hidden shrink-0" :style="{ width: `${size}px`, height: `${size}px`, backgroundColor: look.color }"><img :src="look.files.face || undefined" alt="" data-kt-decor class="block w-full h-full" /></span>
       </span>
     </div>
   </div>

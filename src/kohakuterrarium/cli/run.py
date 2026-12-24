@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 from uuid import uuid4
 
+from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli.leaving import Leaving
 from kohakuterrarium.cli.nearby import tell_meant
 from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
@@ -43,6 +44,7 @@ from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
@@ -208,6 +210,7 @@ def _print_error(error: object, to: TextIO | None = None) -> None:
 
 
 def _warn(text: str) -> None:
+    prompt_line.leave()
     print(say("Warning: {text}", text=text), file=sys.stderr)
 
 
@@ -266,7 +269,12 @@ async def _run_task(
         limit = "No answer within {seconds} s (--task-timeout)."
         _print_error(say(limit, seconds=f"{timeout or 0:g}"), sys.stderr)
         return TASK_TIMED_OUT
-    kind, text = said_error("", str(result.error or result.status))
+    kind, text = said_error(
+        "",
+        str(result.error or result.status),
+        refusal=result.error_details.get("refusal"),
+        script=True,
+    )
     _print_error(f"{kind}\n{text}" if kind else text, sys.stderr)
     return TASK_FAILED
 
@@ -292,7 +300,7 @@ def resolve_then_run(
     hanging on a picker nobody can drive.
     """
     if agent_path is None:
-        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        if not (is_terminal(sys.stdin) and is_terminal(sys.stdout)):
             print(
                 say(
                     "Choosing from a list needs a terminal. Name the creature: {command}",
@@ -387,7 +395,7 @@ async def _run(
                 if plain:
                     talk_plainly(focus.agent)
                 else:
-                    let_person_talk(members, focus, piped=piped)
+                    let_person_talk(members, focus, agent_path, piped=piped)
                 open_engine_commands(engine, focus)
             if session is not None:
                 store = await _attach_session_store(
@@ -467,6 +475,7 @@ async def _run(
             for member in engine.list_creatures():
                 for note in getattr(member.agent, "config_notes", ()):
                     _warn(reason(note))
+            prompt_line.again()
         if only_errors and (
             task is not None
             or reads_terminal(engine.get_creature(focus_creature_id).agent.input)

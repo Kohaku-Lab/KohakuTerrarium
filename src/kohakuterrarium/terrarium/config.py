@@ -73,6 +73,8 @@ class RootConfig:
 
     config_data: dict  # Raw agent config dict (supports base_config inheritance)
     base_dir: Path  # Directory for resolving relative paths
+    output_log: bool = False
+    output_log_size: int = 100
     place: str = ""  # The file and entry it was read from, for messages
 
 
@@ -151,6 +153,16 @@ def _as_mapping(key: str, value: Any, example: str) -> dict:
         raise ConfigError(wrong_kind(key, value, A_MAPPING, example)) from None
 
 
+def _output_log(data: dict) -> dict[str, Any]:
+    """Take what a creature entry says about its output log out of ``data``."""
+    kept = data.pop("output_log", False)
+    size = data.pop("output_log_size", 100)
+    return {
+        "output_log": bool(_flag(kept)),
+        "output_log_size": _whole("output_log_size", size, 100),
+    }
+
+
 def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConfig:
     """Parse a single creature entry from raw YAML data.
 
@@ -173,8 +185,7 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
     if not isinstance(channels, dict):
         example = "channels: {listen: [tasks], can_send: [results]}"
         raise ConfigError(wrong_kind("channels", channels, A_MAPPING, example))
-    output_log = data.pop("output_log", False)
-    output_log_size = data.pop("output_log_size", 100)
+    log = _output_log(data)
     privileged = _flag(data.pop("privileged", False))
     if not isinstance(privileged, bool):
         raise ConfigError("privileged must be true or false")
@@ -190,8 +201,7 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
         base_dir=base_dir,
         listen_channels=_channel_names("listen", channels.get("listen")),
         send_channels=_channel_names("can_send", channels.get("can_send")),
-        output_log=bool(_flag(output_log)),
-        output_log_size=_whole("output_log_size", output_log_size, 100),
+        **log,
         is_privileged=privileged,
         place=place,
     )
@@ -251,10 +261,13 @@ def _parse_recipe(raw: Any, base_dir: Path, place: str) -> TerrariumConfig:
     root: RootConfig | None = None
     if root_data := recipe.get("root"):
         example = "root: {base_config: ./creatures/lead}"
+        data = _as_mapping("root", root_data, example)
+        own = {k: data[k] for k in ("output_log", "output_log_size") if k in data}
+        with told_with(f"{place}: root"):
+            data |= expanded(own, base_dir)
+            log = _output_log(data)
         root = RootConfig(
-            config_data=_as_mapping("root", root_data, example),
-            base_dir=base_dir,
-            place=f"{place}: root",
+            config_data=data, base_dir=base_dir, place=f"{place}: root", **log
         )
     return TerrariumConfig(
         name=recipe.get("name", "terrarium"),

@@ -30,6 +30,9 @@ def record_usage(
         return
     if not counts["total_tokens"]:
         counts["total_tokens"] = counts["prompt_tokens"] + counts["completion_tokens"]
+    checker = getattr(agent, "_termination_checker", None)
+    if checker is not None:
+        checker.count_tokens(counts)
     counts |= call_cost(llm, usage)
     router.notify_activity(
         "subagent_token_update",

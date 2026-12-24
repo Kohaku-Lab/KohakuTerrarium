@@ -58,7 +58,7 @@
             <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">
-            <ChatPanel :instance="viewerInstance" :read-only="true" :empty-title="t('sessionViewer.conv.empty')" :empty-subtitle="t('sessionViewer.conv.emptyHint')" />
+            <ChatPanel :instance="viewerInstance" :empty-title="t('sessionViewer.conv.empty')" :empty-subtitle="t('sessionViewer.conv.emptyHint')" />
           </div>
         </div>
       </div>

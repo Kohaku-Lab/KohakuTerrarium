@@ -3,7 +3,7 @@
     <span id="gem-look" :class="LABEL">{{ t("looks.pick") }}</span>
     <div class="look-choice" role="radiogroup" aria-labelledby="gem-look" data-test="gem-look">
       <button v-for="look in [...looks, ...made]" :key="look.id" type="button" role="radio" :aria-checked="look.id === chosen" :aria-label="lookName(look, locale)" :title="lookName(look, locale)" class="look-choice__one" :class="{ 'is-chosen': look.id === chosen }" :data-test="`gem-look-${look.id}`" @click="chosen = look.id">
-        <img :src="look.files.still || undefined" alt="" draggable="false" loading="lazy" />
+        <img :src="look.files.still || undefined" alt="" draggable="false" data-kt-decor loading="lazy" />
         <span>{{ lookName(look, locale) }}</span>
       </button>
       <button v-if="madeLimits()" type="button" class="look-choice__one" data-test="gem-look-own" @click="making = true">

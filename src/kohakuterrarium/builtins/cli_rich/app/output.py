@@ -176,11 +176,16 @@ class AppOutputMixin:
         self._invalidate()
 
     def on_processing_error(
-        self, error_type: str, error: str, returns_at: str | None = None
+        self,
+        error_type: str,
+        error: str,
+        returns_at: str | None = None,
+        refusal: dict[str, Any] | None = None,
     ) -> None:
         """Surface a processing error as a red notice in scrollback."""
         self._flush_assistant_message()
-        kind, text = map(escape, said_error(error_type, error, returns_at=returns_at))
+        said = said_error(error_type, error, returns_at=returns_at, refusal=refusal)
+        kind, text = map(escape, said)
         self.committer.text(f"[red]✗ {kind}:[/red] {text}")
         self._invalidate()
 
@@ -261,7 +266,7 @@ class AppOutputMixin:
                 body_lines.append(line)
         body_lines.append("")
         body_lines.append("[dim](respond via TUI or web frontend)[/dim]")
-        self.committer.commit(
+        self.committer.renderable(
             Panel(
                 "\n".join(body_lines),
                 title=escape(str(title)),
@@ -365,7 +370,7 @@ class AppOutputMixin:
         footer = payload.get("footer", "")
         if footer:
             body_parts.append(f"[dim]{escape(str(footer))}[/dim]")
-        self.committer.commit(
+        self.committer.renderable(
             Panel("\n\n".join(body_parts), title=header, border_style=border)
         )
         self._invalidate()

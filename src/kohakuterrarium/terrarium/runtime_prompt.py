@@ -47,6 +47,7 @@ logger = get_logger(__name__)
 
 _BEGIN = "<!-- runtime-graph -->"
 _END = "<!-- /runtime-graph -->"
+_OWNER = "runtime-graph"
 
 _REFRESH_DEBOUNCE_SEC = 0.1
 _REFRESH_KINDS = {
@@ -109,6 +110,27 @@ class RuntimeGraphPrompt:
             pass
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("RuntimeGraphPrompt listener crashed", error=str(exc))
+
+    def follow(self, creature: "Creature") -> None:
+        """Have the agent ask for its section before each request.
+
+        A turn may start sooner than the refresh that follows an event.
+        """
+        sources = getattr(creature.agent, "prompt_sources", None)
+        if sources is not None:
+            sources[_OWNER] = lambda: self._section_now(creature.creature_id)
+
+    def _section_now(self, creature_id: str) -> str | None:
+        creature = self._engine._creatures.get(creature_id)
+        if creature is None or not self._attached:
+            return None
+        try:
+            return _marked(build_runtime_graph_section(self._engine, creature))
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning(
+                "runtime-graph section failed", creature_id=creature_id, error=str(exc)
+            )
+            return None
 
     def _schedule_refresh_for_event(self, ev: Any) -> None:
         target_ids: set[str] = set()
@@ -316,7 +338,7 @@ def apply_managed_section(agent: Any, content: str) -> None:
     surface isn't reachable (test fakes)."""
     setter = getattr(agent, "set_system_prompt_section", None)
     if callable(setter):
-        setter("runtime-graph", f"{_BEGIN}\n{content}\n{_END}" if content else "")
+        setter(_OWNER, _marked(content))
         return
     controller = getattr(agent, "controller", None)
     conversation = getattr(controller, "conversation", None) if controller else None
@@ -334,6 +356,10 @@ def apply_managed_section(agent: Any, content: str) -> None:
         return
     block = f"\n\n{_BEGIN}\n{content}\n{_END}"
     sys_msg.content = current.rstrip() + block
+
+
+def _marked(content: str) -> str:
+    return f"{_BEGIN}\n{content}\n{_END}" if content else ""
 
 
 def strip_group_section(text: str) -> str:

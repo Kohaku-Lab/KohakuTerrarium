@@ -168,6 +168,11 @@ def know_folders(service: Any, folders: Callable[[], WorkFolders]) -> None:
     _folders[service] = folders
 
 
+def folders_of(service: Any) -> WorkFolders:
+    """The folders that the account of ``service`` may work in now (requires blocking)."""
+    return _folders[service]()
+
+
 async def bring_back(
     service: Any, path: Path, place: Place | None = None, *, again: bool = False
 ) -> None:
@@ -179,7 +184,7 @@ async def bring_back(
     if not _rejoin or service not in _folders:
         return
     try:
-        folders = await asyncio.to_thread(_folders[service])
+        folders = await asyncio.to_thread(folders_of, service)
         with by_itself():
             missed = await _rejoin[0](service, path, folders)
     except Exception as exc:  # noqa: BLE001 - a background step ends here

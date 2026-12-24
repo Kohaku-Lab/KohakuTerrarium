@@ -1,6 +1,7 @@
 """What a person sets in other places than the settings page."""
 
 from collections import Counter
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -8,6 +9,7 @@ from urllib.parse import urlsplit
 from kohakuterrarium.packages.marketplace.marketplace import list_sources
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.studio.chat.record import ChatRecord
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
@@ -120,17 +122,35 @@ def _sessions(here: Here) -> str:
 
 
 def _space(here: Here) -> list[str]:
-    """What the saved sessions take on the disk, and the largest of them."""
+    """What the saved sessions take on this computer, and the largest of them."""
     taken: Counter[str] = Counter()
-    for folder in here.reach.session_dirs:
-        for path in folder.glob("*.kohakutr*") if folder.is_dir() else ():
-            taken[normalize_session_stem(path)] += path.stat().st_size
+    copies = [folder / MIRROR_FOLDER for folder in here.reach.session_dirs]
+    for folder in (*here.reach.session_dirs, *copies):
+        for path in folder.glob("*.kohakutr*"):
+            taken[normalize_session_stem(path)] += _size(path)
         for path in folder.glob("*.artifacts/**/*"):
             name = path.relative_to(folder).parts[0].removesuffix(".artifacts")
-            taken[name] += path.stat().st_size if path.is_file() else 0
+            taken[name] += _size(path)
+    if not taken:
+        return []
     largest = [f"{name} {_megabytes(size)}" for name, size in taken.most_common(5)]
-    total = _megabytes(taken.total())
-    return [f"On the disk: {total}. Largest: {', '.join(largest)}"] if taken else []
+    lines = [
+        f"On the disk of this computer: {_megabytes(taken.total())}. "
+        f"Largest: {', '.join(largest)}"
+    ]
+    if any(folder.is_dir() for folder in copies):
+        lines.append(
+            "Of sessions on other machines this counts the copies kept here, not the "
+            "pictures and files they have there."
+        )
+    return lines
+
+
+def _size(path: Path) -> int:
+    """The bytes of a file; 0 for a folder and for a file that is just gone."""
+    with suppress(OSError):
+        return path.stat().st_size if path.is_file() else 0
+    return 0
 
 
 def _megabytes(size: int) -> str:

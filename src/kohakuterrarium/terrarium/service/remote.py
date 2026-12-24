@@ -724,18 +724,31 @@ class RemoteTerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]:
-        body = _maybe_raise(
-            await self._req(
-                "toggle_module",
-                {
-                    "creature_id": creature_id,
-                    "module_type": module_type,
-                    "module_name": module_name,
-                },
-            )
-        )
-        return body
+        """Turn a module on or off, or flip it (``enabled=None``).
+
+        A worker that only flips is asked for the state first and flips the
+        module when it differs.
+        """
+        which = {
+            "creature_id": creature_id,
+            "module_type": module_type,
+            "module_name": module_name,
+        }
+        if enabled is not None:
+            try:
+                return _maybe_raise(
+                    await self._req("switch_module", {**which, "enabled": enabled})
+                )
+            except RemoteEngineError as exc:
+                if exc.kind != "unknown_type":
+                    raise
+            for module in await self.list_modules(creature_id):
+                if (module["type"], module["name"]) == (module_type, module_name):
+                    if module.get("enabled") is enabled:
+                        return {"name": module_name, "enabled": enabled}
+        return _maybe_raise(await self._req("toggle_module", which))
 
     async def command_inventory(self, creature_id: str) -> dict[str, Any]:
         body = _maybe_raise(

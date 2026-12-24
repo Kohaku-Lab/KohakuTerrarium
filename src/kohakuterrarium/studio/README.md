@@ -52,7 +52,8 @@ studio/
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
 ├── manage/                    operations on the whole KT for a manager: look, start, send, change/,
 │                              adjust (settings; know/settings/write says how each is changed); its
-│                              list (record/), what it hears (watch/), letters
+│                              list (record/), what it hears (watch/), letters, and sessions that
+│                              run on other machines (afar/)
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── symbionts/                 agents outside KT that manage it (see symbionts/README.md)
 ├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)

@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+CONFIG_NAMES = ("config.yaml", "config.yml", "config.json", "config.toml")
 _LISTS = ("tools", "subagents", "triggers", "plugins")
 _PROMPT_FILES = ("prompt_file", "extra_prompt_file")
 
@@ -13,6 +14,15 @@ def _changed(entry: Any, keys: Sequence[str], found: Callable[[Any], Any]) -> An
     if not isinstance(entry, dict):
         return entry
     return {**entry, **{key: found(entry[key]) for key in keys if key in entry}}
+
+
+def config_folders(module: Path) -> list[Path]:
+    """The folder of a config's module, and those above it up to the config's own."""
+    folders = list(module.parents)
+    for i, folder in enumerate(folders):
+        if any((folder / name).is_file() for name in CONFIG_NAMES):
+            return folders[: i + 1]
+    return folders[:1]
 
 
 def with_found_files(data: dict[str, Any], folders: Sequence[Path]) -> dict[str, Any]:

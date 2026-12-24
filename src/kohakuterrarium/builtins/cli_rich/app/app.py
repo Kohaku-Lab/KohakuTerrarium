@@ -40,7 +40,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.dimension import Dimension
 from prompt_toolkit.output import ColorDepth
 from prompt_toolkit.styles import Style
-from rich.console import Console
+from rich.console import Console, Group
 from rich.markup import escape
 from rich.text import Text
 
@@ -57,7 +57,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.picker import Modul
 from kohakuterrarium.builtins.cli_rich.dialogs.settings.settings import SettingsOverlay
 from kohakuterrarium.builtins.cli_rich.focus import FocusController, parse_at_name
 from kohakuterrarium.builtins.cli_rich.hint_bar import SlashHintBar
-from kohakuterrarium.builtins.cli_rich.live_region import LiveRegion
+from kohakuterrarium.builtins.cli_rich.live_region import LiveRegion, render_to_ansi
 from kohakuterrarium.builtins.cli_rich.runtime import (
     StderrToLogger,
     disable_enhanced_keyboard,
@@ -488,7 +488,8 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
 
         pending = self._focused_pending_task()
         focused_processing = self._focused_is_processing()
-        if pending and not pending.done():
+        # What is said to others does not end the turn of the creature in view.
+        if pending and not pending.done() and not is_at_name:
             pending.cancel()
             # The engine owns the active turn, so cancelling this wrapper is insufficient.
             if focused_processing:
@@ -945,7 +946,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
 
     def _on_clear_screen(self) -> None:
         # Clearing through the committer preserves prompt_toolkit's live area.
-        self.committer.ansi("\x1b[3J\x1b[H\x1b[2J")
+        self.committer.new_page()
         # Invisible paste placeholders no longer need their retained payloads.
         self.composer.paste_store.clear()
 
@@ -961,8 +962,6 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         banner.append(name, style="bold")
         if model:
             banner.append(f" ({model})", style="dim")
-        self._scroll_console.print(banner)
-        self._scroll_console.print(
-            Text("Type /help for shortcuts · Ctrl+D to quit", style="dim")
-        )
-        self._scroll_console.print()
+        hint = Text("Type /help for shortcuts · Ctrl+D to quit", style="dim")
+        lines = render_to_ansi(Group(banner, hint), self._terminal_width())
+        self.committer.ansi(lines.rstrip("\n") + "\n\n")

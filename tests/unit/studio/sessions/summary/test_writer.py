@@ -101,6 +101,18 @@ async def test_compaction_source_uses_the_compaction_summary(store):
     assert read_summary(store)["source"] == "compaction"
 
 
+async def test_what_was_said_first_stays_after_a_compaction(store):
+    settings = SummarySettings("heuristic", 1, "")
+    store.append_event("main", "user_input", {"content": "Fix the flaky upload test"})
+    summed = "[Previous context summary (compact round 1)]\nA race was found."
+    kept = [
+        {"role": "assistant", "content": summed, "metadata": {"compact_summary": True}},
+        {"role": "user", "content": "And the download one"},
+    ]
+    store.save_conversation("main", kept)
+    assert (await _turn(store, settings))["text"] == "Fix the flaky upload test"
+
+
 async def test_other_agents_off_and_user_summaries_are_left_alone(store):
     settings = SummarySettings("heuristic", 1, "")
     assert (

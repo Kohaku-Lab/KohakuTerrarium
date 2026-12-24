@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden bg-warm-50 dark:bg-warm-950" data-test="popout-app">
     <div class="flex-1 min-h-0">
-      <AuthGate>
+      <AuthGate follows>
         <AttachTab :tab="tab" />
       </AuthGate>
     </div>

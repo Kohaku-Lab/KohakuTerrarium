@@ -106,7 +106,7 @@ async def test_a_listing_looks_equal_requests_up_once(service, monkeypatch):
     assert asked == [{}]
     service.engine.get_creature("c1").agent._llm_selector = "anthropic/claude-opus-4.7"
     assert await _names(service) == {"", "anthropic/claude-opus-4.7"}
-    assert asked == [{}, {}, {"llm": "anthropic/claude-opus-4.7"}]
+    assert asked == [{}, {}, {"picked": "anthropic/claude-opus-4.7"}]
 
 
 @pytest.mark.parametrize("by_hand", [False, True])

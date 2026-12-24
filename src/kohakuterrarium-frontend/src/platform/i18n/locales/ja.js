@@ -357,6 +357,9 @@ export default {
   "settings.mcp.usageNone": "インストール済みのクリーチャー / テラリウムから参照されていません。",
   "settings.mcp.saved": ({ name }) => `MCP サーバー「${name}」を保存しました`,
   "settings.mcp.saveFailed": "MCP サーバーの保存に失敗しました",
+  "settings.mcp.newer":
+    "このサーバーは、開いたあとに別の場所で変更されました。保存するとその変更を上書きします。",
+  "settings.mcp.loadNewer": "新しい設定を読み込む",
   "settings.mcp.removeFailed": "削除に失敗しました",
   "settings.mcp.transportStdio": "stdio（サブプロセス）",
   "settings.mcp.transportStreamableHttp": "Streamable HTTP（リモート推奨）",
@@ -1408,7 +1411,8 @@ export default {
   "settings.desc.desktop": "デスクトップアプリのウィンドウ、起動、ショートカット、ターミナル連携。",
   "settings.desc.providers": "API キー、サブスクリプションでのログイン、カスタムプロバイダー。",
   "settings.desc.models": "クリーチャーが使うモデルと、選べるほかのモデル。",
-  "settings.desc.mcp": "クリーチャーが呼び出せる MCP サーバー。",
+  "settings.desc.mcp":
+    "クリーチャーが呼び出せる MCP サーバー。実行中のクリーチャーは起動時のサーバーのままです。",
   "settings.desc.runtime": "セッションの要約方法と、クリーチャーが持てるドライブ。",
   "settings.desc.account": "アカウントとプロバイダーの使用量。",
   "settings.desc.sites": "ここのクリーチャーと一緒に働くクリーチャーがいる、ほかのコンピューター。",

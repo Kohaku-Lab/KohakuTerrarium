@@ -130,6 +130,8 @@ export const awayActions = {
       event_id: message.eventId,
       ...(frame.branch_view ? { branch_view: frame.branch_view } : {}),
     })
+    // The page may have learned of it from the server meanwhile.
+    if (this._isShown(tab, message.eventId)) return
     if (!waiting) {
       this._addMsg(tab, message)
       return
