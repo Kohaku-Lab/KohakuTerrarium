@@ -121,7 +121,7 @@ Then:
    kt mcp-serve start
    ```
 
-   `start` is ready when `tunnel-client` reaches both this server and OpenAI. Otherwise it says why, for example that OpenAI refused the key.
+   `start` is ready when `tunnel-client` reaches both this server and OpenAI. Otherwise it says why, for example that OpenAI refused the key. When it says that `tunnel-client` did not answer, start the program once in a terminal: macOS may first ask whether it may run.
 4. In ChatGPT, follow the steps under [In ChatGPT](#in-chatgpt) with one difference: under **Connection**, select **Tunnel** and choose your tunnel, or paste its ID. There is no URL to paste; `kt mcp-serve url` shows the ID again.
 
 Whoever may use the tunnel in the organizations and workspaces it is associated with can use these tools, so associate it only with your own. OpenAI ends a request after 120 seconds and limits it to 10 MiB: have longer commands run in the background, see [Background execution, queries and waiting](#background-execution-queries-and-waiting).

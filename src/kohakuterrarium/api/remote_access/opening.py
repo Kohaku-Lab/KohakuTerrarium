@@ -49,6 +49,7 @@ _PASSING = frozenset(
         "ngrok_refused",
         "open_elsewhere",
         "openai_unreachable",
+        "tunnel_client_silent",
         "tunnel_ended",
         "tunnel_failed",
         "unreachable",

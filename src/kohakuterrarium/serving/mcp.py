@@ -26,7 +26,11 @@ from kohakuterrarium.mcp_server.origins import answer_at
 from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.serving.tunnel.cloudflared.program import kept_program
 from kohakuterrarium.serving.tunnel.cloudflared.temporary import TemporaryAddress
-from kohakuterrarium.serving.tunnel.openai.client import probe_client
+from kohakuterrarium.serving.tunnel.openai.client import (
+    ANSWER_SECONDS,
+    SILENT,
+    probe_client,
+)
 from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.file.lock import FileLockBusy
@@ -78,11 +82,17 @@ async def probe_public(record, instance_id: str) -> tuple[bool, str | None]:
         return False, "Public endpoint unavailable or not an MCP JSON response"
 
 
-async def _probe(store, record, instance_id: str) -> tuple[bool, str | None]:
-    """Whether a client outside reaches this instance through the chosen way in."""
+async def _probe(
+    store, record, instance_id: str, running_for: float
+) -> tuple[bool, str | None]:
+    """Whether a client outside reaches this instance through the chosen way in.
+
+    ``running_for`` is how many seconds ago the tunnel program was started.
+    """
     if record.tunnel == "openai":
         state = await probe_client(store.openai_url_path)
-        return state.ready, state.said
+        overdue = state.silent and running_for >= ANSWER_SECONDS
+        return state.ready, SILENT if overdue else state.said
     return await probe_public(record, instance_id)
 
 
@@ -174,7 +184,7 @@ async def _monitor(
     temporary = record.tunnel == "cloudflare_quick"
     given = 0
     tunnel = probing = None
-    next_probe = next_start = 0.0
+    next_probe = next_start = opened = 0.0
     retry_delay = 1.0
     snapshot.update(
         tunnel_state="external" if record.tunnel == "external" else "starting"
@@ -219,6 +229,7 @@ async def _monitor(
                         next_start = now + retry_delay
                         retry_delay = min(retry_delay * 2, 30)
                     else:
+                        opened = now
                         snapshot.update(
                             tunnel_pid=tunnel.pid, tunnel_state="connecting"
                         )
@@ -246,7 +257,7 @@ async def _monitor(
                 and now >= next_probe
             ):
                 probing = asyncio.create_task(
-                    _probe(store, record, snapshot["instance_id"])
+                    _probe(store, record, snapshot["instance_id"], now - opened)
                 )
             if probing is not None and probing.done():
                 ok, error = probing.result()

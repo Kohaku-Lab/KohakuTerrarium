@@ -121,7 +121,7 @@ OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/sec
    kt mcp-serve start
    ```
 
-   `tunnel-client` 同時連到這個伺服器和 OpenAI 時，`start` 就表示已就緒；否則會說明原因，例如 OpenAI 拒絕了金鑰。
+   `tunnel-client` 同時連到這個伺服器和 OpenAI 時，`start` 就表示已就緒；否則會說明原因，例如 OpenAI 拒絕了金鑰。如果它說 `tunnel-client` 沒有回應，請在終端機執行一次那個程式：macOS 可能要你先允許它執行。
 4. 在 ChatGPT 中照 [在 ChatGPT 中](#在-chatgpt-中) 的步驟做，只有一點不同：在 **Connection** 下選擇 **Tunnel**，再選你的通道，或貼上它的 ID。沒有要貼的 URL；`kt mcp-serve url` 會再次顯示這個 ID。
 
 在通道所關聯的組織與工作區中，凡是可以使用這個通道的人都能使用這些工具，所以只關聯你自己的。OpenAI 會在 120 秒後結束一個請求，大小上限為 10 MiB：較長的命令請在背景執行，見 [背景執行、查詢與等待](#背景執行查詢與等待)。

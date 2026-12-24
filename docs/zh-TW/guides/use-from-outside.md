@@ -130,7 +130,7 @@ ChatGPT、Claude、Claude Code，和其他支援 MCP 的 agent，都能在這台
 **OpenAI 的通道**只給 ChatGPT 用，沒有公開網址。這是實驗功能：用 OpenAI 的程式和替身服務試過，還沒有用真的帳號試過。
 
 1. 在 OpenAI 平台建立一條[通道](https://platform.openai.com/settings/organization/tunnels)，和一把有通道 **Read**、**Use** 權限的[金鑰](https://platform.openai.com/settings/organization/api-keys)。
-2. 下載 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 並解壓縮。KT 不會代為下載。
+2. 下載 [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) 並解壓縮。KT 不會代為下載。在 Mac 上請先在終端機執行一次：macOS 可能要你先允許它執行。
 3. 選 **OpenAI 的通道**，填通道的代號、金鑰，和程式的位置。KT 把金鑰存在設定資料夾，不會再顯示。然後按 **開啟**。
 4. 在 ChatGPT 的 **Connection** 選 **Tunnel**，不用貼網址。
 

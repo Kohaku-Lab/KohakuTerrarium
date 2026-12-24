@@ -181,7 +181,8 @@ it was tried with OpenAI's program and a stand-in for its service, not with a re
    and a [key](https://platform.openai.com/settings/organization/api-keys) with the tunnel rights
    **Read** and **Use**.
 2. Download [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) and unpack
-   it. KT does not download it.
+   it. KT does not download it. On a Mac, start it once in a terminal: macOS may first ask whether
+   it may run.
 3. Choose **OpenAI's tunnel** and enter the ID of the tunnel, the key and where the program lies.
    KT keeps the key in its config folder and does not show it again. Then press **Open**.
 4. In ChatGPT, choose **Tunnel** under **Connection** instead of pasting an address.
