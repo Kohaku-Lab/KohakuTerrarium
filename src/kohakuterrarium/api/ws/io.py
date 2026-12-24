@@ -5,6 +5,8 @@ Provides the unified replacement for the legacy agent, terrarium, and
 creature chat endpoint shapes.
 """
 
+import asyncio
+
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
@@ -19,6 +21,40 @@ logger = get_logger(__name__)
 
 router = APIRouter()
 
+# How long a client waits to be attached before its connection opens without that.
+OPEN_SECONDS = 3.0
+
+
+class _Door:
+    """Opens the connection once the client is attached, so that it misses nothing.
+
+    A client reads the history when its connection opens. When attaching takes longer,
+    as with a machine that does not answer, the connection opens before, and the frame
+    ``attached`` tells the client to read the history again.
+    """
+
+    def __init__(self, websocket: WebSocket) -> None:
+        self._websocket = websocket
+        self._is_open = False
+        self._opening = asyncio.Lock()
+
+    async def open(self) -> bool:
+        """Open the connection; False when it was open already."""
+        async with self._opening:
+            if self._is_open:
+                return False
+            await accept_with_auth_echo(self._websocket)
+            self._is_open = True
+            return True
+
+    async def open_late(self) -> None:
+        await asyncio.sleep(OPEN_SECONDS)
+        await self.open()
+
+    async def attached(self) -> None:
+        if not await self.open():
+            await self._websocket.send_json({"type": "attached"})
+
 
 @router.websocket("/ws/sessions/{session_id}/creatures/{creature_id}/chat")
 async def session_creature_chat(
@@ -29,14 +65,20 @@ async def session_creature_chat(
     authority: CommandAuthority = Depends(get_command_authority),
 ):
     """Bidirectional engine-backed chat for one creature."""
-    await accept_with_auth_echo(websocket)
-
+    door = _Door(websocket)
+    late = asyncio.create_task(door.open_late())
     try:
         await attach_io(
-            websocket, service, session_id, creature_id, authority=authority
+            websocket,
+            service,
+            session_id,
+            creature_id,
+            authority=authority,
+            attached=door.attached,
         )
     except KeyError:
         try:
+            await door.open()
             await websocket.send_json(
                 {"type": "error", "content": f"creature {creature_id!r} not found"}
             )
@@ -48,7 +90,11 @@ async def session_creature_chat(
     except Exception as e:
         logger.warning("IO WS error", error=str(e), exc_info=True)
         try:
+            await door.open()
             await websocket.send_json({"type": "error", "content": error_text(e)})
         except Exception:
             pass
         await websocket.close()
+    finally:
+        late.cancel()
+        await asyncio.gather(late, return_exceptions=True)

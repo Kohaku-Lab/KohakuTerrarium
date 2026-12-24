@@ -3899,6 +3899,11 @@ const _chatStoreOptions = {
         }
         return
       }
+      if (data.type === "attached") {
+        // The connection opened before the server followed the creatures.
+        for (const tab of Object.keys(this.historyPageByTab)) this._readAgain(tab)
+        return
+      }
       if (source) this._updateToolDraft(source, data)
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
