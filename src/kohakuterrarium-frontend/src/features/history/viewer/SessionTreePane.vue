@@ -30,7 +30,7 @@
           <div class="shrink-0 text-warm-500" :class="part.state ? 'i-carbon-cloud-offline' : 'i-carbon-laptop'" />
           <span class="min-w-0">
             <span class="font-mono [overflow-wrap:anywhere]">{{ part.agents.join(", ") }}</span>
-            <span class="text-warm-600 dark:text-warm-400"> · {{ part.node_id === "_host" ? t("cluster.site.host") : part.node_id }}</span>
+            <span class="text-warm-600 dark:text-warm-400"> · {{ machineName(part.node_id, t) }}</span>
           </span>
         </div>
       </div>
@@ -68,6 +68,7 @@ import { computed } from "vue"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 defineProps({ displayName: { type: String, default: "" } })
