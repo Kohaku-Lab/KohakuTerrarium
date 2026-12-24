@@ -93,6 +93,8 @@ class Minds:
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
             return call("ask", title="Blue or red?", wait=True)
+        if "hand it in" in last:
+            return call("ask", title="Take it in?")
         if "call the gem" in last:
             return call("group_send", to="Ruby", message="please help me")
         return "Work finished: 42."

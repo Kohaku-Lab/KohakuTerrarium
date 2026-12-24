@@ -165,6 +165,16 @@ async def _written_to(shop, word):
     await wait_until(lambda: "All done." in shop.said_to(shop.far()))
     assert "Blue" in shop.said_to(shop.far())
 
+    # What nobody stands still for is asked, listed and answered from here too.
+    shop.from_now()
+    await shop.gem("kt_send", to=f"{word}/helper", text="hand it in")
+    woken = await shop.woken("Take it in?")
+    asked = re.search(r"answer with kt_send to (\S+)", woken)[1]
+    assert asked in await shop.gem("kt_look", at="waiting")
+    assert "has your answer" in await shop.gem("kt_send", to=asked, text="Gladly")
+    await wait_until(lambda: "Gladly" in shop.said_to(shop.far()))
+    assert "Nobody waits" in await shop.gem("kt_look", at="waiting")
+
     shop.from_now()
     await shop.far().run("please call the gem", timeout=10)
     letter = await shop.woken("please help me")
