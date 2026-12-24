@@ -233,6 +233,9 @@ describe("ComputerSection", () => {
     const { row } = await open()
     expect(row("linux.docker").text()).toContain("Step 3 of 9.")
     expect(row("android").text()).toContain("Downloading emulator: 12 of 456 MB.")
+    android.detail = "downloading what reads the words, 27 of 55 MB"
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(row("android").text()).toContain("Downloading what reads words: 27 of 55 MB.")
     android.detail = "polishing the glass"
     await vi.advanceTimersByTimeAsync(2100)
     expect(row("android").text()).toContain("polishing the glass")
