@@ -1387,6 +1387,7 @@ class TestModulesIntegration:
             both = await agent.subagent_manager.spawn(
                 "reader", "Read both.", background=False
             )
+            await agent._session_output.drain()
             steps = [
                 row
                 for row in store.get_events("modules_agent")

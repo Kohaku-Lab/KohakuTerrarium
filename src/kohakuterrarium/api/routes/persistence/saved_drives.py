@@ -24,6 +24,8 @@ from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_liv
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.snapshot.saved import DriveSidecarMissingError
+from kohakuterrarium.terrarium.drive.snapshot.stopped import stop_in
+from kohakuterrarium.terrarium.drive.standing import Stop
 from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.drive.store.store import open_drive_repository_readonly
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_path
@@ -32,7 +34,7 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 router = Router()
 
 
-def _saved_row(record: Any, assignment: Any) -> dict[str, Any]:
+def _saved_row(record: Any, assignment: Any, stopped: Stop | None) -> dict[str, Any]:
     """Build a redacted persisted-Drive row without live authorization data."""
     r = record
     return {
@@ -44,6 +46,7 @@ def _saved_row(record: Any, assignment: Any) -> dict[str, Any]:
         "status": r.status.value,
         "status_reason": r.status_reason,
         "status_change": change_to_dict(r),
+        "stopped": stopped.to_dict() if stopped else None,
         "scope_type": r.scope_type,
         "scope_id": r.scope_id,
         "priority": r.priority,
@@ -79,7 +82,10 @@ async def _read_saved_drives(path: str | Path) -> list[dict[str, Any]]:
     repo = open_drive_repository_readonly(sidecar, session_path=path)
     try:
         pairs = await repo.list_saved_rows(DriveQuery(include_terminal=True))
-        return [_saved_row(record, assignment) for record, assignment in pairs]
+        return [
+            _saved_row(record, assignment, await stop_in(repo, record, assignment))
+            for record, assignment in pairs
+        ]
     except DriveSidecarMissingError:
         return []
     finally:

@@ -22,7 +22,7 @@ def split_results(
     results = [
         event
         for event in events
-        if event.type in (EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT)
+        if event.type == EventType.TOOL_COMPLETE
         and (event.job_id or event.get_text_content())
     ]
     taken = {id(event) for event in results}
@@ -113,11 +113,6 @@ def _formatted_events(
                 append_multimodal(ending.delivery_line(), told)
             else:
                 parts.append(TextPart(text=put_before(ending.delivery_line(), told)))
-        elif event.type == "subagent_output":
-            content_text = event.get_text_content()
-            parts.append(
-                TextPart(text=f"[Sub-agent {event.job_id} output]\n{content_text}")
-            )
         elif event.prompt_override:
             if isinstance(event.content, list):
                 append_multimodal(event.prompt_override, event.content)

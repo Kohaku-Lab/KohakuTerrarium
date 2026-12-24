@@ -20,6 +20,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveRecord,
 )
 from kohakuterrarium.terrarium.drive.policy import DriveCapability
+from kohakuterrarium.terrarium.drive.standing import stop_text
 from kohakuterrarium.terrarium.drive.status_change import (
     change_text,
     change_time,
@@ -113,6 +114,8 @@ def _format_drive(summary: dict[str, Any]) -> str:
     ]
     if summary.get("last_change"):
         lines.insert(2, summary["last_change"])
+    if summary.get("stopped"):
+        lines.insert(2, f"Does not go on by itself: {summary['stopped']}")
     if summary.get("availability") is not None:
         lines.append(f"Availability: {summary['availability']}")
     if summary.get("durability") is not None:
@@ -210,12 +213,18 @@ def _record_summary(call: DriveCall, record: DriveRecord) -> dict[str, Any]:
     }
 
 
+async def _stopped(call: DriveCall, record: DriveRecord) -> dict[str, Any] | None:
+    stopped = (await call.manager.standing(record)).stopped
+    return stopped.to_dict() if stopped else None
+
+
 async def _summary_with_actions(call: DriveCall, record: DriveRecord) -> dict[str, Any]:
     assignment = await call.manager.get_assignment(record.drive_id)
     summary = _record_summary(call, record)
     summary["assignee"] = (
         assignment.assignee_creature_id if assignment is not None else None
     )
+    summary["stopped"] = stop_text(await _stopped(call, record))
     summary["allowed_actions"] = list(
         call.manager.allowed_actions(
             call.actor,

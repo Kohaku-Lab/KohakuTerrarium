@@ -18,6 +18,7 @@ import {
   heardServer,
   linkChecks,
   lookAgain,
+  newerAnswered,
   restServer,
   trustServer,
 } from "@/platform/ws/serverSilent"
@@ -39,6 +40,8 @@ const subscribers = new Map()
 /** Kind → the stamp of its list this page was told last, also before a gap. */
 const told = new Map()
 let accepted = new Set()
+// Nothing has come on this socket yet.
+let unspoken = false
 let lost = false
 let silenceTimer = null
 let heardAt = 0
@@ -48,6 +51,7 @@ let linkWatch = null
 const line = lastingSocket(() => openSocket(PATH), {
   rests: true,
   opened() {
+    unspoken = true
     trustServer()
     sendWatched()
     armSilenceTimer()
@@ -100,6 +104,8 @@ function takeStamp(kind, stamps) {
 function onMessage(raw) {
   armSilenceTimer()
   heardServer()
+  if (unspoken) newerAnswered()
+  unspoken = false
   let message
   try {
     message = JSON.parse(raw)

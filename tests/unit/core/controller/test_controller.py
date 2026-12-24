@@ -293,19 +293,6 @@ class TestFormatEventsForContext:
     def _ctrl(self):
         return TestAgentBuilder().with_llm_script(["x"]).build().controller
 
-    def test_subagent_output(self):
-        from kohakuterrarium.core.events import EventType
-
-        c = self._ctrl()
-        evt = TriggerEvent(
-            type=EventType.SUBAGENT_OUTPUT,
-            content="sub result",
-            job_id="agent_x",
-        )
-        out = c._format_events_for_context([evt])
-        assert "Sub-agent agent_x" in out
-        assert "sub result" in out
-
 
 # ── given.resolved multiple files + dispatch ─────────────
 

@@ -10,7 +10,6 @@ from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 
-_OWN_WORK = frozenset({EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT})
 # How much of a call's first text argument names its job.
 _ASKED_CHARS = 60
 
@@ -75,7 +74,7 @@ class AgentCallEndsMixin:
 
     def _note_turn_events(self, events: list[TriggerEvent]) -> None:
         """Remember that something from outside waits for the model's answer."""
-        if any(event.type not in _OWN_WORK for event in events):
+        if any(event.type != EventType.TOOL_COMPLETE for event in events):
             self._outside_input = True
 
     async def _stopped_by_plugin(self, controller: Controller) -> bool:

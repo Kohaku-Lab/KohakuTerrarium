@@ -155,7 +155,9 @@ def _said_by_user(rows):
     return [
         row[1]
         for row in rows
-        if row[0] == "user" and "background-finished" not in row[1]
+        if row[0] == "user"
+        and "background-finished" not in row[1]
+        and not row[1].startswith("[Tool ")
     ]
 
 
@@ -5154,13 +5156,16 @@ class TestCoreIntegration:
                 )
                 await creature.run("third", timeout=8)
                 if compact_origin != "known":
-                    # A legal injected feedback event, not edited storage or a
-                    # fabricated compact: the real producer marks origin unknown.
-                    await agent.inject_event(
-                        TriggerEvent(
-                            type=EventType.SUBAGENT_OUTPUT,
-                            content="subagent feedback before compact",
-                        )
+                    # A result that came together with a message of the user: the real
+                    # producer marks its origin unknown.
+                    await asyncio.gather(
+                        agent.inject_input("and this"),
+                        agent.inject_event(
+                            create_tool_complete_event(
+                                job_id="agent_late",
+                                content="subagent feedback before compact",
+                            )
+                        ),
                     )
                     feedback = next(
                         message

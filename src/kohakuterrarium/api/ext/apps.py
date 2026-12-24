@@ -1,5 +1,6 @@
 """The web apps made of the ``ui.api`` of installed packages."""
 
+import inspect
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -12,6 +13,7 @@ from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.ext import current_engine
 from kohakuterrarium.packages.slots.refs import import_package_ref
 from kohakuterrarium.packages.slots.ui import UISlot
+from kohakuterrarium.terrarium import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -74,15 +76,21 @@ class PackageApps:
 
 
 def _uses_engine(routes: Iterable[Any]) -> bool:
-    """Whether one of ``routes`` depends on ``current_engine``."""
+    """Whether one of ``routes`` asks for the engine or knows the service that has it."""
     return any(
         (
-            _asks_for(route.dependant, current_engine)
+            _asks_for(route.dependant, current_engine) or _knows_engine(route.endpoint)
             if hasattr(route, "dependant")
             else _uses_engine(getattr(route, "routes", None) or ())
         )
         for route in routes
     )
+
+
+def _knows_engine(endpoint: Callable[..., Any]) -> bool:
+    """Whether the module of ``endpoint`` imports ``LocalTerrariumService``."""
+    names = getattr(inspect.unwrap(endpoint), "__globals__", {})
+    return any(value is LocalTerrariumService for value in names.values())
 
 
 def _asks_for(dependant: Dependant, wanted: Callable[..., Any]) -> bool:

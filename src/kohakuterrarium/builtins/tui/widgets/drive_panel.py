@@ -44,9 +44,12 @@ from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.goal import GoalSpecError, build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
+# What the count of active Drives has in it.
+GOING = frozenset({"active", "resting", "waiting"})
 _DRIVE_EVENT_KINDS = frozenset(
     {
         EventKind.DRIVE_CREATED,
@@ -111,8 +114,12 @@ def detail_lines(row: dict[str, Any], progress: list[Any]) -> list[str]:
         f"[b]{escape(str(row['title']))}[/b]",
         f"id: {escape(str(row['drive_id']))}",
         f"kind: {escape(str(row['kind']))}  rev {row['revision']}",
-        f"status: {escape(status_label(row['status']))}",
+        f"status: {escape(status_label(standing_word(row)))}",
     ]
+    if stopped := row.get("stopped"):
+        lines.append(f"why: {escape(stop_text(stopped))}")
+        if stopped["last"]:
+            lines.append(f"last result: {escape(stopped['last'])}")
     if row.get("status_reason"):
         lines.append(f"reason: {escape(str(row['status_reason']))}")
     if change := last_change_at(row):
@@ -283,7 +290,7 @@ class DriveScreen(ModalScreen[None]):
             badges = "".join(f" ({t})" for t, _ in warning_badges(row))
             # User-controlled cells must bypass Textual markup parsing.
             table.add_row(
-                Text(status_label(row["status"])),
+                Text(status_label(standing_word(row))),
                 Text(row["title"][:28] + badges),
                 Text(owner_assignee(row)),
             )
@@ -304,7 +311,7 @@ class DriveScreen(ModalScreen[None]):
         return self._creature_id or "-"
 
     def _update_status_line(self) -> None:
-        active = sum(1 for r in self._rows if r["status"] in ("active", "waiting"))
+        active = sum(1 for r in self._rows if standing_word(r) in GOING)
         blocked = sum(1 for r in self._rows if r["status"] == "blocked")
         label = STATUS_FILTERS[self._filter_idx][0]
         text = (
