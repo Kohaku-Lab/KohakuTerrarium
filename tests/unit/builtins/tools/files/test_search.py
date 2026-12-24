@@ -67,6 +67,15 @@ async def test_grep_counts_lines_over_a_long_file(run, tmp_path):
     assert "2: \u00ffMATCH" in result.output
 
 
+@pytest.mark.parametrize(("written", "count"), [("false", 1), ("true", 2)])
+async def test_ignore_case_written_as_text(run, tmp_path, written, count):
+    """A text format sends booleans as text; ``false`` keeps the search exact."""
+    (tmp_path / "a.txt").write_text("needle\nNEEDLE\n", encoding="utf-8")
+    result = await run(GrepTool(), pattern="needle", ignore_case=written)
+    assert result.error is None
+    assert result.output.count(": ") == count
+
+
 @pytest.fixture
 def batches(monkeypatch):
     """How many lines each reading of a file brought, and the files read."""

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.arguments import ArgumentError, bool_value
 from kohakuterrarium.builtins.tools.files.binary import is_not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
@@ -86,7 +87,10 @@ class GrepTool(BaseTool):
             return ToolResult(error="limit must be a positive integer")
         if limit <= 0:
             return ToolResult(error="limit must be a positive integer")
-        case_insensitive = args.get("ignore_case", False)
+        try:
+            case_insensitive = bool_value(args.get("ignore_case"), "ignore_case")
+        except ArgumentError as e:
+            return ToolResult(error=str(e))
         follow_gitignore = str(args.get("gitignore", "true")).lower() not in (
             "false",
             "no",

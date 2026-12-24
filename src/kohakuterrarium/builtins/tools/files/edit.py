@@ -9,6 +9,7 @@ from difflib import unified_diff
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.arguments import ArgumentError, bool_value
 from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, refused
 from kohakuterrarium.builtins.tools.files.packaged import package_note
@@ -316,7 +317,10 @@ class EditTool(BaseTool):
         """Search/replace mode: find old in file, replace with new."""
         old = plain_lines(args.get("old", ""))
         new = plain_lines(args.get("new", ""))
-        replace_all = args.get("replace_all", False)
+        try:
+            replace_all = bool_value(args.get("replace_all"), "replace_all")
+        except ArgumentError as e:
+            return ToolResult(error=str(e))
 
         if not old:
             return ToolResult(error="old is empty. Provide the exact text to find.")

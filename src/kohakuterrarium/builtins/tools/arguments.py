@@ -22,7 +22,11 @@ def text_arg(args: dict[str, Any], name: str) -> str | None:
 
 def bool_arg(args: dict[str, Any], name: str, default: bool = False) -> bool:
     """A boolean argument; text formats may send ``"true"`` / ``"false"``."""
-    value = args.get(name)
+    return bool_value(args.get(name), name, default)
+
+
+def bool_value(value: Any, name: str, default: bool = False) -> bool:
+    """:func:`bool_arg` for a value the tool has already read."""
     if value is None:
         return default
     if isinstance(value, bool):

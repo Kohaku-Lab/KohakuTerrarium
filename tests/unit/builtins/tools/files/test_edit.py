@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.tools.files.edit import (
 from kohakuterrarium.builtins.tools.files.multi_edit import MultiEditTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
+from kohakuterrarium.parsing import ParserConfig, ToolCallEvent, parse_full
 
 
 @pytest.fixture
@@ -115,3 +116,21 @@ async def test_an_svg_is_read_and_changed_as_text(run, tmp_path):
     assert "r='9'" in icon.read_text(encoding="utf-8")
     assert (await run(WriteTool(), **whole)).error is None
     assert icon.read_text(encoding="utf-8") == "<svg/>\n"
+
+
+@pytest.mark.parametrize(
+    ("written", "after"),
+    [("false", b"x = 1\nx = 1\n"), ("true", b"x = 2\nx = 2\n")],
+)
+async def test_replace_all_written_as_text(change, written, after):
+    """A text format sends booleans as text; ``false`` must not replace all."""
+    call = (
+        "[/edit]\n@@path=file.txt\n@@old=x = 1\n@@new=x = 2\n"
+        f"@@replace_all={written}\n[edit/]"
+    )
+    events = parse_full(call, ParserConfig(known_tools={"edit"}))
+    (args,) = [event.args for event in events if isinstance(event, ToolCallEvent)]
+    assert args.pop("path") == "file.txt"
+    result, content = await change(EditTool(), b"x = 1\nx = 1\n", **args)
+    assert content == after
+    assert bool(result.error) == (written == "false")
