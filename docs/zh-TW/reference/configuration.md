@@ -37,7 +37,7 @@ tags:
 | `name` | str | 資料夾的名稱 | 否 | 生物名稱。生態瓶的成員必須有名稱。 |
 | `description` | str | `""` | 否 | 顯示在生物的清單裡。 |
 | `version` | str | `"1.0"` | 否 | 資訊用。 |
-| `base_config` | str | `null` | 否 | 要繼承的 parent config (`@package/path`、`creatures/<name>`、或相對路徑)。 |
+| `base_config` | str | `null` | 否 | 從哪一隻生物改起（`@package/path`、`creatures/<name>`，或相對路徑）。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器區塊。見 [控制器](#controller-區塊)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行內系統提示詞。 |
 | `system_prompt_file` | str | `null` | 否 | Markdown prompt 檔路徑，相對於 agent 資料夾。會沿繼承鏈串接。 |
@@ -61,8 +61,8 @@ tags:
 | `termination` | dict | `null` | 否 | 終止條件。見 [終止](#終止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 送出歷史給供應商前，移除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作資料夾之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作資料夾只是預設位置，不是沙箱；需要真正的能力限制請用 `sandbox` 外掛。 |
-| `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自訂 dict 格式。`native` 需要設定的 LLM provider 支援結構化的 tool calling。 |
-| `mcp_servers` | list | `[]` | 否 | 每隻 agent 的 MCP server。見 [MCP server](#生物-config-裡的-mcp-server)。 |
+| `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自己定義的格式。用 `native` 時，供應商要支援工具呼叫。 |
+| `mcp_servers` | list | `[]` | 否 | 這隻生物的 MCP 伺服器。見[下面](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `default_plugins` | list[str] | `[]` | 否 | 內建外掛的名稱，或 `auto-compact`；用於這隻生物與它所有的子代理。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
@@ -85,10 +85,10 @@ tags:
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 裡的 profile 參照 (例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`)。可帶上行內的 variation selector，例如 `anthropic/claude-opus-5.6@reasoning=xhigh`。`llm_profile` 是它的另一個名稱。 |
-| `model` | str | `""` | 沒設 `llm` 時用的行內 model id。也接受 `name@group=option` 形式的 selector。 |
+| `model` | str | `""` | 沒有寫 `llm` 時用的模型 ID。也可以寫 `name@group=option`。 |
 | `provider` | str | `""` | 當 `model` 同一個 id 綁到多個後端時 (例如 `openai` vs `openrouter`) 用來消除歧義。 |
-| `variation_selections` | dict[str,str] | `{}` | 每個 group 的 variation 覆寫：`{group_name: option_name}`。見 [Variation selector](#variation-selector)。 |
-| `variation` | str | `""` | 單一 option 選擇的簡寫；會對 preset 的 group 做解析。 |
+| `variation_selections` | dict[str,str] | `{}` | 每一組各選哪個選項：`{group_name: option_name}`。見 [Variation selector](#variation-selector)。 |
+| `variation` | str | `""` | 只選一個選項時的簡短寫法，KT 會自己找出它屬於哪一組。 |
 | `auth_mode` | str | `""` | 用於沒有任何 preset 描述的 inline `model`：`codex-oauth` 用 ChatGPT 訂閱登入，`anthropic` 用原生 Anthropic 用戶端，留空則用 OpenAI 相容的用戶端。 |
 | `api_key_env` | str | `""` | 裝 key 的環境變數，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
 | `base_url` | str | `""` | Endpoint URL，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
@@ -113,7 +113,7 @@ tags:
 
 ### Variation selector
 
-Preset 可以暴露 **variation groups**：兩層 dict `{group_name: {option_name: patch}}`，讓單一 preset 服務多組旋鈕 (reasoning effort、speed、thinking level) 而不用重複建立條目。選擇可以寫在 preset 參照字串裡，或透過控制器上明確的 dict 欄位。
+一個模型可以有幾組選項（**variation groups**）：兩層 dict `{group_name: {option_name: patch}}`，讓單一 preset 服務多組旋鈕 (reasoning effort、speed、thinking level) 而不用重複建立條目。選擇可以寫在 preset 參照字串裡，或透過控制器上明確的 dict 欄位。
 
 簡寫形式 (`--llm`、`controller.llm`、或 `controller.model` 都能用)：
 
@@ -139,9 +139,9 @@ controller:
 規則：
 
 - 裸簡寫 (`@xhigh`) 如果有多個 group 都吻合該 option，會被拒絕，請用 `@group=option` 消除歧義。
-- 未知 group 或 option 在解析時會 raise。
+- 沒有這一組或這個選項時會出錯。
 - Variation patch 只能寫入下列 root：`temperature`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`extra_body`、`retry_policy`。其他都會被拒絕。
-- 同一個 dotted path 上的跨 group 碰撞會 raise：兩個 selection 不能同時宣告 `extra_body.reasoning.effort`。
+- 兩組不能改同一個欄位，否則會出錯，例如兩個選項都設定 `extra_body.reasoning.effort`。
 
 `context=<size>` 對所有 preset 都能用，不需要 group。它設定 `max_context`，也就是 KT 壓縮歷史所依據的預算；它不會送給供應商。大小可以是整數 Token 數，或 `<n>k` / `<n>m` (不分大小寫，`k` = 1,000，`m` = 1,000,000，結果為整數時可以帶小數：`1.5m`)。它可以和其他 group 組合：
 
@@ -152,7 +152,7 @@ codex/gpt-6.2-sol@context=500000                # 同一個預算
 
 標準識別字用最短形式寫大小 (`context=500k`、`context=1m`)，所以儲存的 selector 會解析回同一個數字。每個 option 都只設定 `max_context` 的 `context` group (舊的 `200k` / `1m` 寫法，有些套件仍在使用) 按這個數字選擇處理：它不再作為 group 列出，`context_window` 預設取最大的 option，名字不是大小的 option (`long`) 仍解析到它的數字。option 還修改其他欄位的 `context` group 保留它的命名 option；其他值當成大小解析。Preset 帶有一個僅供參考的 `context_window` (KT 已知的模型視窗大小)。它不限制任何值：UI 用它在 `max_context` 比較大時給出提示。
 
-每個 preset 的 group 與 option 目錄請看 [builtins.md：Variation groups](builtins.md#variation-groups)。
+每個模型有哪些組和選項，見[內建功能參考](builtins.md#variation-groups)。
 
 ### Provider 專屬 `extra_body` 說明
 
@@ -276,7 +276,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 |---|---|---|---|
 | `type` | str | `"cli"` | `cli`、`cli_nonblocking`、`tui`、`none`、`custom`、`package`。音訊/ASR 輸入是 custom/package 模組。 |
 | `module` | str |（無）| 給 `custom` (例如 `./custom/input.py`) 或 `package` (例如 `pkg.mod`) 用。 |
-| `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；loader 會存到 dataclass 屬性 `class_name`。 |
+| `class` | str |（無）| 要使用的類別。在 Python 裡，這個欄位叫 `class_name`。 |
 | `name` | str |（無）| 用於沒有 `module` 的 `type: package`：已安裝套件裡這個名稱的輸入。這個名稱也可以直接寫成 `type`。 |
 | `options` | dict | `{}` | 模組專屬選項。也可以直接寫在 `type` 旁邊，寫在那裡的優先。 |
 | `prompt` | str | 生物的名字加上 `> ` | CLI prompt (用於 `cli` 與 `cli_nonblocking`；Rich CLI 跟 TUI 會忽略)。 |
@@ -291,7 +291,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 |---|---|---|---|
 | `type` | str | `"stdout"` | `stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`、`none`、`custom`、`package`。`none` 不印出任何東西：生物的提問在伺服器（`kt serve`、應用程式）裡會等你回答，在 `kt run` 則不等回答就繼續。 |
 | `module` | str |（無）| `custom`/`package` 輸出模組用。 |
-| `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；loader 會存到 dataclass 屬性 `class_name`。 |
+| `class` | str |（無）| 要使用的類別。在 Python 裡，這個欄位叫 `class_name`。 |
 | `name` | str |（無）| 用於沒有 `module` 的 `type: package`：已安裝套件裡這個名稱的輸出。這個名稱也可以直接寫成 `type`。 |
 | `options` | dict | `{}` | 模組專屬選項。也可以直接寫在 `type` 旁邊，寫在那裡的優先。 |
 | `controller_direct` | bool | — | 沒有作用。舊設定中寫 `false` 仍可載入，會記錄一則警告；文字送到預設輸出。 |
@@ -312,7 +312,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `name` | str |（無）| 工具名 (必填)。如果 `type: trigger`，必須與觸發器的 `setup_tool_name` 相符。 |
 | `type` | str | `"builtin"` | `builtin`、`trigger`、`custom`、`package`。 |
 | `module` | str |（無）| 給 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
-| `class` | str |（無）| `custom`/`package` 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
+| `class` | str |（無）| `custom`/`package` 要使用的類別。在 Python 裡，這個欄位叫 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用於這個工具。 |
 | `doc` | str | — | 沒有作用。舊 config 寫了它會載入並給出警告。要替工具寫自己的文件，放在生物資料夾的 `prompts/tools/<name>.md`。 |
 | `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作資料夾為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 是生物拿到的回答最多多少位元組，0 為全部：預設 98304（約 25,000 Token；每位元組 Token 較多的文字，如中文或數字，會更早截斷），`bash` 與 `python` 預設 32768，給出開頭與結尾，截斷時回答裡會寫明存有全部內容的檔案；其餘的 key 留在 `config.extra`。 |
@@ -320,7 +320,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 工具類型：
 
 - `builtin`：依 `name` 對內建工具目錄做解析。
-- `trigger`：把一個通用觸發器類別暴露成 LLM 可呼叫的 setup 工具。`name` 必須與觸發器的 `setup_tool_name` 相符。出廠 setup 工具：`add_timer` (TimerTrigger)、`watch_channel` (ChannelTrigger)、`add_schedule` (SchedulerTrigger)。
+- `trigger`：讓生物可以在執行中自己裝上這種觸發器。`name` 必須與觸發器的 `setup_tool_name` 相符。出廠 setup 工具：`add_timer` (TimerTrigger)、`watch_channel` (ChannelTrigger)、`add_schedule` (SchedulerTrigger)。
 - `custom` / `package`：從 `module` + `class` 載入類別。
 
 供應商原生工具依目前後端的 `provider_native_tools` 宣告自動加入。生物不需要在 `tools:` 列出這種工具，除非要覆寫它的選項。內建的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
@@ -433,7 +433,7 @@ subagents:
 | `type` | str |（無）| `timer`、`context`、`channel`、`custom`、`package`。 |
 | `name` | str |（無）| 觸發器的名稱，也是它的 id。子層 config 依它取代繼承來的觸發器。沒有 `module` 的 `type: package` 用已安裝套件裡這個名稱的觸發器。同一份清單裡的名稱不能重複。 |
 | `module` | str |（無）| 給 `custom`/`package` 用。 |
-| `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
+| `class` | str |（無）| 要使用的類別。在 Python 裡，這個欄位叫 `class_name`。 |
 | `prompt` | str |（無）| 觸發器觸發時注入的預設提示詞。 |
 | `options` | dict | `{}` | 觸發器專屬選項。 |
 
@@ -444,10 +444,10 @@ subagents:
 各型別常見選項：
 
 - `timer`：`interval` (秒，預設 `60`)、`immediate` (bool，預設 `false`)。
-- `context`：`debounce_ms` (int，預設 `100`)，做 debounce 的 context-update 觸發器。
+- `context`：上下文改變時觸發，會等 `debounce_ms`（int，預設 `100`）毫秒沒有新的變化才觸發。
 - `channel`：`channel` (名稱)、`filter_sender` (選用)。
 
-如果要用時鐘對齊的 scheduler，請在 `tools` 條目裡用 `type: trigger, name: add_schedule` 把 `SchedulerTrigger` 暴露成 LLM 可呼叫的 setup 工具 (見 [工具](#工具))，不要寫在 `triggers:` list 裡。
+要在固定的鐘點執行，請在 `tools` 條目裡用 `type: trigger, name: add_schedule` 讓生物有這個工具 (見 [工具](#工具))，不要寫在 `triggers:` list 裡。
 
 ### 壓縮
 
@@ -471,8 +471,8 @@ subagents:
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `to` | str |（無）| 目標生物名稱，或魔術字串 `"root"`。 |
-| `with_content` | bool | `true` | 設 `false` 時，事件 `content` 為空 (只是 metadata ping)。 |
-| `prompt` | str \| null | `null` | 接收端 prompt override 的模板。沒設時依 `with_content` 用預設模板。 |
+| `with_content` | bool | `true` | 設為 `false` 時不附上內容（`content` 是空的），只通知有這件事。 |
+| `prompt` | str \| null | `null` | 送給對方的文字，可以用變數。沒有寫時，依 `with_content` 用預設的。 |
 | `prompt_format` | `simple` \| `jinja` | `"simple"` | `simple` 用 `str.format_map`；`jinja` 用 `prompt.template` 渲染 (支援條件式 / filter)。 |
 | `allow_self_trigger` | bool | `false` | 目標是生物自己時也送達。 |
 
@@ -511,7 +511,7 @@ output_wiring:
 | `max_tokens` | int | `0` | 啟動以來所有模型呼叫的輸入與輸出 Token，含子代理與壓縮。每次模型呼叫之前檢查，所以最後一次可能超過。 |
 | `max_duration` | float | `0` | 秒，不含等待人回答的時間。 |
 | `idle_timeout` | float | `0` | 只在等待的秒數：沒有輪次、沒有背景工作或子代理在執行、沒有等你回答的問題、沒有在等服務恢復，也沒有暫停。 |
-| `keywords` | list[str] | `[]` | 區分大小寫的 substring 比對。 |
+| `keywords` | list[str] | `[]` | 輸出裡有這些字就停止，區分大小寫。 |
 
 ### 生物 config 裡的 MCP server
 
@@ -560,7 +560,7 @@ history:
 | `dimensions` | int | 模型的值 | 較短的向量（`sentence-transformer`、`api`）。 |
 | `device` | str | `"cpu"` | 模型在哪裡執行（`sentence-transformer`）。 |
 | `base_url` | str | `https://api.openai.com/v1` | Endpoint（`api`）。 |
-| `api_key_env` | str | `"OPENAI_API_KEY"` | 裝 key 的環境變數（`api`）。 |
+| `api_key_env` | str | `"OPENAI_API_KEY"` | 金鑰放在哪個環境變數（`api`）。 |
 | `api_key` | str |（無）| Key 本身（`api`）。 |
 
 已經有向量的工作階段沿用建立向量時的設定。
@@ -996,7 +996,7 @@ presets:
 
 標準的 `backend_type` 值是：
 
-- `openai`：OpenAI-compatible `/chat/completions` endpoint。
+- `openai`：相容 OpenAI 的 `/chat/completions`。
 - `anthropic`：透過官方 `anthropic` Python package 存取 Anthropic-compatible Messages API endpoint (Claude、MiniMax 的 `/anthropic/v1/messages`，以及相容 proxy)。此 package 須為 1.x 版本。1.x 不再接受 `temperature`、`top_p`、`top_k` 參數，因此供應商會把它們放進 `extra_body` 送出；對會拒絕這些參數的 Claude 模型 (Opus 4.7 及之後、Sonnet 5 及之後、Fable、Mythos) 則完全不送。
 - `codex`：OpenAI Responses API。沒有 `base_url` 時用 ChatGPT 訂閱的 Codex OAuth 登入；寫了 `base_url`（自訂的 OpenAI Responses 相容 endpoint）則改用 API key，不用 OAuth。只看 `base_url` 決定。
 - `grok-subscription`：Grok 訂閱，用它自己的登入。
@@ -1099,7 +1099,7 @@ controller:
   outage: { tries: 0 }
 ```
 
-### 新增自訂 LLM backend provider
+### 新增自己的模型供應商
 
 多數供應商只需要一個 backend entry 加上一個 preset：
 
@@ -1118,8 +1118,7 @@ presets:
       max_output: 2048
 ```
 
-供應商暴露 OpenAI-compatible `/chat/completions` API 時使用 `backend_type: openai`；暴露 Anthropic-compatible `/v1/messages` API 時使用 `backend_type: anthropic`。API key 會先從 `~/.kohakuterrarium/api_keys.yaml` (`kt login <provider-name>` / `kt config key set <provider-name>`) 讀取，再 fallback 到 `api_key_env`。
-Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；provider beta header 可設在 preset 的 `extra_body.extra_headers`。
+供應商相容 OpenAI 的 `/chat/completions` 時，用 `backend_type: openai`；相容 Anthropic 的 `/v1/messages` 時，用 `backend_type: anthropic`。金鑰先從 `~/.kohakuterrarium/api_keys.yaml` 讀（`kt login <provider-name>` 或 `kt config key set <provider-name>` 存的），沒有時才用 `api_key_env`。
 
 直連的 Anthropic provider 在串流與非串流請求之前都會準備內嵌圖片，包括工具結果裡的圖片。支援的靜態圖片會縮到 2000×2000 像素以內，並朝每張 512,000 位元組壓縮。完整的 JSON 請求超過 28 MB 時，供應商會降低每張圖片的目標，但保留每個圖片區塊。準備好的副本會快取；來源檔案與存下的對話不變。
 
@@ -1132,7 +1131,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 - `provider_name`：檢查供應商原生工具是否支援這個後端時使用的身分。
 - `provider_native_tools`：要自動加入使用這個後端的生物的內建供應商原生工具。
 
-所有附帶的 preset 請看 [builtins.md：LLM presets](builtins.md#llm-presets)；每個 preset 的 group 與 option 目錄見 [builtins.md：Variation groups](builtins.md#variation-groups)；在 controller config 裡怎麼選特定 variation 見 [Variation selector](#variation-selector)。
+所有內建的模型見[內建功能參考：LLM presets](builtins.md#llm-presets)，每個模型的選項見 [Variation groups](builtins.md#variation-groups)，在生物的設定裡怎麼選見 [Variation selector](#variation-selector)。
 
 ---
 

@@ -600,5 +600,5 @@ plugins:
 ## 另見
 
 - [guides/plugins](../guides/plugins.md)：怎麼寫自己的外掛。
-- [reference/plugin-hooks](plugin-hooks.md)：每個 hook 的 signature。
-- [concepts/modules/plugin](../concepts/modules/plugin.md)：設計理由。
+- [外掛 hook](plugin-hooks.md)：每個 hook 收到什麼、回傳什麼。
+- [概念：外掛](../concepts/modules/plugin.md)：為什麼這樣設計。

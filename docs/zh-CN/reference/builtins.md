@@ -10,8 +10,7 @@ tags:
 
 KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用户命令、框架命令、LLM provider 与 LLM preset，都整理在这里。
 
-如果你想了解工具和子代理各自的形态，请阅读 [工具概念](../concepts/modules/tool.md) 和 [子代理概念](../concepts/modules/sub-agent.md)。
-如果你需要任务导向的说明，请参见 [生物指南](../guides/creatures.md) 和 [自定义模块指南](../guides/custom-modules.md)。
+工具和子代理是什么，见[工具](../concepts/modules/tool.md)和[子代理](../concepts/modules/sub-agent.md)。怎么用，见[做一只生物](../guides/creatures.md)和[自定义模块](../guides/custom-modules.md)。
 
 ## 工具
 
@@ -338,7 +337,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - `tui`：渲染到 Textual TUI 的 widget 树。
 - `custom` / `package`：通过 `module` + `class` 加载。
 
-没有 plain 的 `tts` 注册 key。真正的 TTS 后端 (Fish、Edge、OpenAI 等) 都以 `custom`/`package` 输出形式出货，继承 `TTSModule`。
+没有叫做 `tts` 的内置输出。真正发出声音的（Fish、Edge、OpenAI 等）要自己写或用包里的，继承 `TTSModule`。
 
 ---
 
@@ -408,20 +407,20 @@ LLM 可输出的内嵌命令，可取代工具调用。它们会直接与框架�
 
 内置供应商类型 (backend)：
 
-| 供应商 | Backend type | Transport | 说明 |
+| 供应商 | 类型 | 连到哪里 | 说明 |
 |---|---|---|---|
 | `codex` | `codex` | OpenAI Responses API | 通过 `CodexOAuthProvider` 路由。没有 `base_url` 时用 ChatGPT 订阅的 OAuth（`kt login codex`）；有 `base_url` 时用 API key 连到自定义的 OpenAI Responses 端点（不用 OAuth）。附带 `image_gen` 等 provider-native 工具。 |
 | `openai` | `openai` | OpenAI `/chat/completions` | API-key 验证 (`OPENAI_API_KEY`)。 |
 | `openrouter` | `openai` | 对 OpenRouter 的 OpenAI-compat | API-key 验证 (`OPENROUTER_API_KEY`)；统一的 `reasoning` 参数。 |
 | `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 验证 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 专属旋钮走 `extra_body` (`thinking.*`、`output_config.*`)。除非停用，会自动加上提示词缓存标记。 |
-| `gemini` | `openai` | Google 的 OpenAI-compat endpoint | API-key 验证 (`GEMINI_API_KEY`)。 |
+| `gemini` | `openai` | Google 兼容 OpenAI 的地址 | 用 API 密钥（`GEMINI_API_KEY`）。 |
 | `mimo` | `openai` | 小米 MiMo | `kt login mimo`。 |
-| `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 验证 (`KIMI_CODE_API_KEY`)。 |
-| `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 验证 (`GLM_CODING_API_KEY`)，使用 Bearer 令牌。 |
+| `kimi-code` | `anthropic` | Kimi Code 兼容 Anthropic 的地址 | 用 API 密钥（`KIMI_CODE_API_KEY`）。 |
+| `glm-coding` | `anthropic` | GLM Coding Plan 兼容 Anthropic 的地址 | 用 API 密钥（`GLM_CODING_API_KEY`），以 Bearer 发出。 |
 
-标准的 backend type 是 `openai`、`anthropic` 与 `codex`。旧的 `codex-oauth` backend type 值在读取时会默默迁移 (见 [configuration 参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml))。
+类型有 `openai`、`anthropic` 和 `codex`。以前写的 `codex-oauth` 也读得懂（见[配置文件参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml)）。
 
-其他供应商若暴露 OpenAI-compatible `/chat/completions` API，请设 `backend_type: openai`；若暴露 Anthropic-compatible `/v1/messages` API，请设 `backend_type: anthropic`。
+其他供应商兼容 OpenAI 的 `/chat/completions` 时，写 `backend_type: openai`；兼容 Anthropic 的 `/v1/messages` 时，写 `backend_type: anthropic`。
 
 ## LLM presets
 
@@ -621,7 +620,7 @@ variation group 让一个预设提供多个可调的选项，不必复制整个�
 | `a \| b` | Fallback (抓到例外就换下一个)。 |
 | `a * N` | Retry (多 N 次尝试)。 |
 
-工厂：`Pure`、`Sequence`、`Product`、`Fallback`、`Retry`、`Router`、`Iterator`。包装辅助：`agent(config_path)` 创建持久 Agent，`factory(config)` 创建每次调用临时新建的 Agent。
+可以直接创建的有 `Pure`、`Sequence`、`Product`、`Fallback`、`Retry`、`Router`、`Iterator`。`agent(config_path)` 给你一只一直在的 Agent，`factory(config)` 则每次调用都用一只新的。
 
 Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入)、`.fails_when(pred)` (在 predicate 为真时 raise)。
 
@@ -635,7 +634,7 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 - `mcp_call`：调用某个 server 上的某个工具。
 - `mcp_list_resources`：列出某个 server 的资源与资源模板。
 - `mcp_read_resource`：在该 server 已打开的会话上按 URI 读取一个资源。
-- `mcp_connect`：连接到 config 里宣告的某个 server。
+- `mcp_connect`：连到设置里写好的服务器。
 - `mcp_disconnect`：切断连接。
 
 Server 摘要在系统提示词里以 `## Available MCP Tools` 章节呈现（默认由 `mcp_tool_listing: compact` 保持有界；设为 `full` 可恢复旧版完整清单）。Transport：`stdio`（子进程）、`streamable_http`（现代 HTTP MCP），以及旧式 `http`/`sse` SSE 端点。
@@ -653,5 +652,5 @@ Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManag
 ## 延伸阅读
 
 - 概念：[工具概念](../concepts/modules/tool.md)、[子代理概念](../concepts/modules/sub-agent.md)、[频道概念](../concepts/modules/channel.md)、[模式概念](../concepts/patterns.md)。
-- 指南：[生物指南](../guides/creatures.md)、[自定义模块指南](../guides/custom-modules.md)、[插件指南](../guides/plugins.md)。
-- 参考：[配置参考](configuration.md)、[plugin-hooks](plugin-hooks.md)、[Python API 参考](python.md)、[CLI 参考](cli.md)。
+- 指南：[做一只生物](../guides/creatures.md)、[自定义模块](../guides/custom-modules.md)、[插件](../guides/plugins.md)。
+- 参考：[配置文件](configuration.md)、[插件 hook](plugin-hooks.md)、[Python API](python.md)、[命令行](cli.md)。

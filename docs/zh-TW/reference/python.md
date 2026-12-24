@@ -84,7 +84,7 @@ kt.__version__    # the version of KT
   - `FlowStoppedError(TurnError)`：有人停下了 [pipeline](#compose) 其中一步的生物，整條 pipeline 也跟著停。
   - `NotDoneError(TurnError)`：`.until()` 跑滿了輪數；`last` 是最後一次的輸出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已啟動的 agent。
-  - `WrongLoopError(KTError, RuntimeError)`：從 agent 所在的 event loop 以外的 loop 要求一輪。
+  - `WrongLoopError(KTError, RuntimeError)`：在另一個 event loop 裡要求 agent 做一輪。
   - `ShutdownIncompleteError(KTError, TimeoutError)`：`stop` 在所有 task 結束之前就回傳；`report` 是 `ShutdownReport`。
   - `ConversationSealedError(KTError, RuntimeError)`：這樣停止之後還有東西要寫進對話。
   - `HistoryMutationConflictError(ConflictError)`：現在不能編輯、重新產生或切換分支，例如輪次正在進行；帶有 `code` 與 `data`。
@@ -279,7 +279,7 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
     `"rejected"`（這一輪沒有執行：agent 已停止或暫停）。
   - `ok: bool`：property，等於 `status == "ok"`。
   - `text: str`：生物說的全部文字，工具呼叫前後的話之間空一行。串流裡的 `TextChunk` 則是模型寫出來的原樣。
-  - `error: str | None`：status 非 ok 時的失敗細節。
+  - `error: str | None`：`status` 不是 ok 時，出了什麼錯。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活動。
   - `activities: list[Activity]`：該輪次的所有非文字事件。
   - `usage: dict | None`：供應商有回報時的 Token 用量。

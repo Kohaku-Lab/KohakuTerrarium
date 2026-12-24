@@ -1,5 +1,5 @@
 ---
-title: 外掛 hooks
+title: 外掛 hook
 summary: 外掛可註冊的所有生命週期 hook、觸發時機，以及會收到的 payload。
 tags:
   - reference
@@ -11,7 +11,7 @@ tags:
 
 這份文件整理所有提供給外掛的生命週期、LLM、工具、子代理與 callback hook。這些 hook 由 `kohakuterrarium.modules.plugin` 裡的 `Plugin` protocol 定義；`BasePlugin` 提供預設的 no-op 實作。實際接線點在 `bootstrap/plugins.py`。
 
-心智模型請先讀 [concepts/modules/plugin](../concepts/modules/plugin.md)。任務導向說明請看 [guides/plugins](../guides/plugins.md) 與 [guides/custom-modules](../guides/custom-modules.md)。
+先了解[外掛的概念](../concepts/modules/plugin.md)會更容易懂。怎麼寫，見[外掛](../guides/plugins.md)和[自訂模組](../guides/custom-modules.md)。
 
 ## 回傳值語意
 
@@ -208,7 +208,7 @@ def presentation_contribution(self, context: PluginContext) -> str | None: ...
 
 ## 撰寫外掛
 
-最小的 lifecycle plugin 範例：
+最小的外掛：
 
 ```python
 from kohakuterrarium.modules.plugin import BasePlugin, PluginBlockError
@@ -236,6 +236,6 @@ plugins:
 
 ## 延伸閱讀
 
-- Concepts: [plugin](../concepts/modules/plugin.md)、[patterns](../concepts/patterns.md)
-- Guides: [plugins](../guides/plugins.md)、[custom modules](../guides/custom-modules.md)
-- Reference: [python](python.md)、[configuration](configuration.md)、[builtins](builtins.md)
+- 概念：[外掛](../concepts/modules/plugin.md)、[用法模式](../concepts/patterns.md)
+- 指南：[外掛](../guides/plugins.md)、[自訂模組](../guides/custom-modules.md)
+- 參考：[Python API](python.md)、[設定檔](configuration.md)、[內建功能](builtins.md)

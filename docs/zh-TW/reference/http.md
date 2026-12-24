@@ -1,6 +1,6 @@
 ---
 title: HTTP API
-summary: kt serve 的 REST 端點與 WebSocket 通道，含 request / response 結構。
+summary: kt serve 的 REST 和 WebSocket，以及請求和回應長什麼樣子。
 tags:
   - reference
   - http
@@ -11,7 +11,7 @@ tags:
 
 套件內建 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 怎麼從程式使用：對話、回答的內容與聊天協定。所有路由的清單在[另一頁](http-routes.md)。這個 API 是 Vue SPA 的後端，任何想從程序外控制代理與生態瓶的 client 都可以用它。
 
-Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-persistence](../concepts/impl-notes/session-persistence.md)。任務導向的用法請看 [guides/programmatic-usage](../guides/programmatic-usage.md) 與 [guides/frontend-layout](../guides/frontend-layout.md)。
+工作階段怎麼儲存，見[工作階段持久化](../concepts/impl-notes/session-persistence.md)。怎麼用，見[從 Python 使用](../guides/programmatic-usage.md)和[前端版面](../guides/frontend-layout.md)。
 
 ## Server 設定
 
@@ -26,7 +26,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 當 `create_app(static_dir=Path)` 收到有效的 SPA build 目錄時：
 
-- `/assets/*`：帶 hash 的 build 資產。
+- `/assets/*`：網頁的檔案，名稱裡有雜湊值。
 - `/{path}`：SPA fallback，對任何未比對的路徑送 `index.html`。
 - `/api/*` 與 WebSocket 路由優先。
 
@@ -340,7 +340,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `GET /api/sessions/{session_name}/history`
 
-工作階段 metadata 與可用 target。
+工作階段的基本資料，以及可以打開哪些對話和頻道。
 
 - Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。`summary` 是工作階段的摘要，`preview` 是沒有名字也沒有摘要的工作階段裡第一句說的話。
 
@@ -661,11 +661,11 @@ job 不存在時回傳 404。
 | `GET /api/sessions/{session_id}/drives` | 列出遮蔽後的列。Query：`status`、`kind`、`owner`、`assignee`、`mine`(bool)、`include_terminal`(bool)。 |
 | `POST /api/sessions/{session_id}/drives` | 建立一個預設由呼叫者擁有的 Drive。 |
 | `GET /api/sessions/{session_id}/drives/{drive_id}` | 完整 detail（未授權呼叫者得到遮蔽列）。 |
-| `PATCH /api/sessions/{session_id}/drives/{drive_id}` | CAS 檢查的非身份 patch（title/spec/priority/…）。 |
+| `PATCH /api/sessions/{session_id}/drives/{drive_id}` | 修改內容（title、spec、priority……），要附上目前的 revision。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | 指派/重新指派給一個圖成員（圖權限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | 取消指派（圖權限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | 轉移所有權邊界（經稽核）。 |
-| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel，或用 `active` 重新開始一個已取消的。 |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | 暫停、繼續、等待、受阻或取消；`active` 也能重新開始已取消的。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/propose` | 帶證據提議一次終態轉換（complete/fail）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/approve` | 核准一個待定的終態提議。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | 追加一條進度觀測（僅追加）。 |
@@ -1369,7 +1369,7 @@ Request / response 用到的 Pydantic 模型。
 
 ### Content parts
 
-`ContentPartPayload` 是 `TextPartPayload`、`ImagePartPayload`、`FilePartPayload` 的 discriminated union。
+`ContentPartPayload` 是 `TextPartPayload`、`ImagePartPayload`、`FilePartPayload` 其中一種，依 `type` 分辨。
 
 **`TextPartPayload`**
 

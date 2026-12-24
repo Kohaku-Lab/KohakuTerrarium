@@ -84,7 +84,7 @@ kt.__version__    # the version of KT
   - `FlowStoppedError(TurnError)`：有人停下了[流水线](#compose)其中一步的生物，整条流水线也跟着停。
   - `NotDoneError(TurnError)`：`.until()` 跑满了轮数；`last` 是最后一次的输出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已启动的 Agent。
-  - `WrongLoopError(KTError, RuntimeError)`：从 Agent 所在的 event loop 以外的 loop 请求一轮。
+  - `WrongLoopError(KTError, RuntimeError)`：在另一个 event loop 里要求 Agent 做一轮。
   - `ShutdownIncompleteError(KTError, TimeoutError)`：`stop` 在所有 task 结束之前就返回；`report` 是 `ShutdownReport`。
   - `ConversationSealedError(KTError, RuntimeError)`：这样停止之后还有东西要写进对话。
   - `HistoryMutationConflictError(ConflictError)`：现在不能编辑、重新生成或切换分支，例如轮次正在进行；带有 `code` 与 `data`。
@@ -277,7 +277,7 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
     `"rejected"`（这一轮没有运行：Agent 已停止或暂停）。
   - `ok: bool`：属性，即 `status == "ok"`。
   - `text: str`：生物说的全部文字，工具调用前后的话之间空一行。流里的 `TextChunk` 则是模型写出来的原样。
-  - `error: str | None`：status 非 ok 时的失败详情。
+  - `error: str | None`：`status` 不是 ok 时，出了什么错。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活动。
   - `activities: list[Activity]`：该轮次的所有非文本事件。
   - `usage: dict | None`：供应商上报的 Token 用量（如果有）。

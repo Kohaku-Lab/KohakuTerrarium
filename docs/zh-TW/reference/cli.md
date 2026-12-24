@@ -1,6 +1,6 @@
 ---
 title: CLI
-summary: 每一個 kt 子指令與選項：run、恢復、attach、套件、模型、搜尋、Drive 記錄、web server、多台機器、管理、extension 與 MCP。
+summary: 每一個 kt 子指令和選項：執行、恢復、套件、模型、搜尋、驅力、伺服器、多台機器、管理、擴充和 MCP。
 tags:
   - reference
   - cli
@@ -14,7 +14,7 @@ tags:
 
 ## 入口
 
-- `kt`：安裝後的 console script。
+- `kt`：安裝之後的指令。
 - `python -m kohakuterrarium`：同上。
 - 不加子指令時，`kt` 開啟終端機介面（`kt ui`）；新安裝會先連接模型。沒有終端機時（腳本、管線）印出說明。`kt app` 開啟桌面視窗；雙擊圖示開啟打包版也一樣。
 
@@ -49,7 +49,7 @@ Positional：
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把日誌也顯示在終端機（stderr）；日誌一定會寫進 `~/.kohakuterrarium/logs/` 裡的檔案。`auto` = 給了 `--log-level`，而且 `--mode` 不是 `cli`、`tui`、`ktui` 時顯示；沒給 `--log-level` 就只顯示錯誤，而執行任務、輸入文字或用管線傳入文字時連錯誤的日誌也不顯示，因為執行本身會印出錯誤。`on` = 永遠顯示；`off` = 永不。需要在 stderr 看到完整日誌的服務，用 `--log-stderr on` 啟動。 |
 | `--session` | path | 自動 | 要寫入的工作階段檔；相對路徑從目前資料夾算起。不給路徑時，在工作階段資料夾裡建一個新檔。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
-| `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
+| `--llm` | str |（無）| 這次用哪個模型，配方裡的每隻生物都適用（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以連選項一起寫，見[設定檔參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個選項或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給選項、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
@@ -129,7 +129,7 @@ Positional：
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 開 `kt ui` 的前端，`cli` 與 `plain` 開 rich CLI，`tui` 開全螢幕 TUI。沒有終端機時，`plain` 或不給選項會讀標準輸入的每一行，和 `kt run` 一樣。 |
 | `--here` | flag |（無）| worker 上的工作階段改在這台電腦上繼續。不加時會在那個 worker 上繼續。 |
 | `--missing-images` | `ignore\|warn\|error` | 詢問 | 已存對話裡的圖片不見時怎麼處理。 |
-| `--llm` | str | | 覆寫這次恢復的 LLM profile。支援 variation-selector 簡寫。 |
+| `--llm` | str | | 這次恢復用哪個模型。可以連選項一起寫。 |
 
 行為：
 
@@ -400,11 +400,11 @@ kt config edit [name]
 
 ### `kt config provider` (別名：`kt config backend`)
 
-管理 LLM provider (backend)。
+管理模型的供應商。
 
 #### `kt config provider list`
 
-顯示每個供應商的名稱、後端類型、provider identity、native tools 與 Base URL。
+列出每個供應商的名稱、類型、身分、自帶的工具和位址（Base URL）。
 
 #### `kt config provider models`
 
@@ -412,7 +412,7 @@ kt config edit [name]
 
 #### `kt config provider add`
 
-互動式。會問 backend type、base URL、`api_key_env`、provider identity，以及要暴露的 provider-native tools。選單提供 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安裝套件帶來的類型。
+會一項一項問：類型、位址（Base URL）、`api_key_env`、供應商的身分，以及要讓生物使用哪些供應商自帶的工具。類型有 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安裝的套件帶來的。
 
 ```
 kt config provider add [name]
@@ -458,7 +458,7 @@ kt config provider delete <name> [--presets | --no-presets]
 
 #### `kt config llm show`
 
-印出完整 preset：name、provider、backend type、model、`max_context` / `max_output`、base URL、`api_key_env`、temperature、reasoning effort、service tier、目前的 variation selection (若有)、preset 宣告的 variation group 與對應 selector 範例 (例如 `anthropic/claude-opus-5.6@reasoning=xhigh`)，以及 `extra_body`。
+印出一個模型的所有設定：名稱、供應商、類型、模型 ID、`max_context` / `max_output`、位址、`api_key_env`、temperature、推理強度、service tier、現在選的選項、有哪些選項和寫法（例如 `anthropic/claude-opus-5.6@reasoning=xhigh`），以及 `extra_body`。
 
 ```
 kt config llm show <name>
@@ -525,7 +525,7 @@ kt config key delete <provider>
 管理全域 MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：顯示檔案路徑與 server 清單。
-- `add [name]`：互動式。會問 transport（`stdio`、`streamable_http` 或 `sse`；`http` 作為 `sse` 的舊名稱仍被接受）、command、args JSON、env JSON、URL、headers JSON、connect timeout。未知的 transport 會被拒絕並列出可選值。
+- `add [name]`：會一項一項問：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的舊名稱 `http`）、command、args、env、URL、headers 和連線時限。args、env 和 headers 用 JSON 寫。不認識的 transport 會被拒絕，並列出可以用的。
 - `edit <name>`：互動式編輯。
 - `delete <name>`：移除條目。
 
@@ -689,10 +689,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `deliveries` | `deliveries <drive_id>` | 投遞歷史。 |
 | `replay` | `replay <delivery_id>` | 重放一個死信投遞。 |
 
-變更（`assign`、`transition`）需要 `--revision N`；省略它會帶著重新拉取
-的指示失敗，而不是悄悄覆寫。exit code 對腳本有意義（見
-[Exit code](#exit-code)）。終態 `propose`/`approve`、`unassign` 與所有權
-轉移透過 HTTP API 和互動式 `/drives` 指令暴露，而不是這個頂層自動化 CLI。
+`assign` 和 `transition` 要加上 `--revision N`；沒有寫時會失敗，並請你重新讀取，不會悄悄蓋掉別人的修改。結束碼給腳本用（見 [Exit code](#exit-code)）。提出或核准完成（`propose`、`approve`）、`unassign` 和換擁有者，要用 HTTP API 或互動式的 `/drives`，這個指令做不到。
 
 ---
 
@@ -728,7 +725,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-跑 web server (阻塞、單一程序)。
+在終端機裡執行網頁伺服器，直到你按 Ctrl+C。
 
 ```
 kt web [flags]
@@ -736,7 +733,7 @@ kt web [flags]
 
 | 選項 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--host` | str | `127.0.0.1` | 綁定 host。 |
+| `--host` | str | `127.0.0.1` | 在哪個位址上等連線。 |
 | `--port` | int | `8001` | 綁定 port。被佔用會自動遞增。 |
 | `--dev` | flag |（無）| 不需要先 build 前端（另外執行 `vite dev`）。 |
 | `--log-level` | 同 `kt run` | | |
@@ -767,8 +764,8 @@ kt serve start [flags]
 
 | 選項 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--host` | str | `127.0.0.1` | 綁定 host。 |
-| `--port` | int | `8001` | 綁定 port。 |
+| `--host` | str | `127.0.0.1` | 在哪個位址上等連線。 |
+| `--port` | int | `8001` | 用哪個連接埠。 |
 | `--dev` | flag |（無）| 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
 | `-f`、`--foreground` | flag |（無）| 在這個終端機裡執行，不 detach。`status` 與 `stop` 也找得到它。 |
@@ -833,7 +830,7 @@ kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 
 | 選項 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--follow` | flag |（無）| Tail log。 |
+| `--follow` | flag |（無）| 一直顯示新的日誌。 |
 | `--lines` | int | `80` | 一開始印的行數。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。 |
 
@@ -872,7 +869,7 @@ kt host [flags]
 
 | 選項 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--host` | str | `0.0.0.0` | HTTP 綁定 host。 |
+| `--host` | str | `0.0.0.0` | 在哪個位址上等 HTTP 連線。 |
 | `--port` | int | `8001` | HTTP port。 |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | worker 連線的位址。 |
 | `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | worker 必須出示的共享權杖。 |
@@ -1144,7 +1141,7 @@ kt mcp logout <name> [--agent <path>]
 - `1`：一般錯誤。
 - `2`：引數錯誤或缺少引數。
 - `kt run --task` 另有 `124` 與 `130`；見 [`kt run`](#kt-run)。
-- 編輯器的 exit code，用於 `kt edit` / `kt config edit`。
+- `kt edit` 和 `kt config edit`：編輯器的結束碼。
 - `kt drive` 用一套擴充碼好讓腳本分支：`0` ok、`1` 錯誤、`2` 用法、
   `3` 衝突（revision 變了——重新拉取）、`4` 未找到、`5` 權限拒絕。
 

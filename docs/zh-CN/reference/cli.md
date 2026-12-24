@@ -1,6 +1,6 @@
 ---
 title: CLI
-summary: 每一个 kt 子命令与选项：run、恢复、attach、包、模型、搜索、Drive 记录、web server、多台机器、管理、extension 与 MCP。
+summary: 每一个 kt 子命令和选项：运行、恢复、包、模型、搜索、驱力、服务器、多台机器、管理、扩展和 MCP。
 tags:
   - reference
   - cli
@@ -14,7 +14,7 @@ tags:
 
 ## 入口
 
-- `kt`：安装后的 console script。
+- `kt`：安装之后的命令。
 - `python -m kohakuterrarium`：同上。
 - 不加子指令时，`kt` 打开终端界面（`kt ui`）；新安装会先连接模型。没有终端时（脚本、管道）打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版也一样。
 
@@ -49,7 +49,7 @@ Positional：
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把日志也显示在终端（stderr）；日志一定会写进 `~/.kohakuterrarium/logs/` 里的文件。`auto` = 给了 `--log-level`，而且 `--mode` 不是 `cli`、`tui`、`ktui` 时显示；没给 `--log-level` 就只显示错误，而运行任务、输入文字或用管道传入文字时连错误的日志也不显示，因为运行本身会打印错误。`on` = 永远显示；`off` = 永不。需要在 stderr 看到完整日志的服务，用 `--log-stderr on` 启动。 |
 | `--session` | path | 自动 | 要写入的会话文件；相对路径从当前文件夹算起。不给路径时，在会话文件夹里建一个新文件。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
-| `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-selector)。 |
+| `--llm` | str |（无）| 这次用哪个模型，配方里的每只生物都适用（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以连选项一起写，见[配置文件参考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。`plain`：输入一行行的文字、输出纯文本，不管配置写什么输入与输出；recipe 则由 root（或第一只生物）对话。不给这个选项或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给选项、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | 路径或包参照 | （无） | 在同一个图里多加一只生物；和用户加入的其他生物一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只生物都监听也都能发送。可重复。 |
@@ -129,7 +129,7 @@ Positional：
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 开 `kt ui` 的前端，`cli` 与 `plain` 开 rich CLI，`tui` 开全屏 TUI。没有终端时，`plain` 或不给选项会读标准输入的每一行，和 `kt run` 一样。 |
 | `--here` | flag |（无）| 工作节点上的会话改在这台电脑上继续。不加时会在那个工作节点上继续。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 已存对话里的图片不见时怎么处理。 |
-| `--llm` | str | | 覆盖这次恢复的 LLM profile。支持 variation 选择器简写。 |
+| `--llm` | str | | 这次恢复用哪个模型。可以连选项一起写。 |
 
 行为：
 
@@ -400,11 +400,11 @@ kt config edit [name]
 
 ### `kt config provider` (别名：`kt config backend`)
 
-管理 LLM provider (backend)。
+管理模型的供应商。
 
 #### `kt config provider list`
 
-显示每个供应商的名称、后端类型、provider identity、native tools 与 Base URL。
+列出每个供应商的名称、类型、身分、自带的工具和地址（Base URL）。
 
 #### `kt config provider models`
 
@@ -412,7 +412,7 @@ kt config edit [name]
 
 #### `kt config provider add`
 
-互动式。会问 backend type、base URL、`api_key_env`、provider identity，以及要暴露的 provider-native tools。提示词会提供 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安装包带来的类型。
+会一项一项问：类型、地址（Base URL）、`api_key_env`、供应商的身分，以及要让生物使用哪些供应商自带的工具。类型有 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安装的包带来的。
 
 ```
 kt config provider add [name]
@@ -458,7 +458,7 @@ kt config provider delete <name> [--presets | --no-presets]
 
 #### `kt config llm show`
 
-打印出完整 preset：名称、provider、backend type、model、`max_context` / `max_output`、base URL、`api_key_env`、temperature、reasoning_effort、service_tier、目前的 variation selection (若有)、preset 宣告的 variation group 及其选择器范例 (例如 `anthropic/claude-opus-5.6@reasoning=xhigh`)、以及 `extra_body`。
+打印出一个模型的所有设置：名称、供应商、类型、模型 ID、`max_context` / `max_output`、地址、`api_key_env`、temperature、推理强度、service tier、现在选的选项、有哪些选项和写法（例如 `anthropic/claude-opus-5.6@reasoning=xhigh`），以及 `extra_body`。
 
 ```
 kt config llm show <name>
@@ -525,7 +525,7 @@ kt config key delete <provider>
 管理全局 MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：显示文件路径与 server 清单。
-- `add [name]`：互动式。会问 transport（`stdio`、`streamable_http` 或 `sse`；`http` 作为 `sse` 的旧名称仍被接受）、command、args JSON、env JSON、URL、headers JSON、connect timeout。未知的 transport 会被拒绝并列出可选值。
+- `add [name]`：会一项一项问：transport（`stdio`、`streamable_http` 或 `sse`；也接受 `sse` 的旧名称 `http`）、command、args、env、URL、headers 和连接时限。args、env 和 headers 用 JSON 写。不认识的 transport 会被拒绝，并列出可以用的。
 - `edit <name>`：互动式编辑。
 - `delete <name>`：移除条目。
 
@@ -691,10 +691,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `deliveries` | `deliveries <drive_id>` | 投递历史。 |
 | `replay` | `replay <delivery_id>` | 重放一个死信投递。 |
 
-变更（`assign`、`transition`）需要 `--revision N`；省略它会带着重新拉取
-的指示失败，而不是悄悄覆盖。exit code 对脚本有意义（见
-[Exit code](#exit-code)）。终态 `propose`/`approve`、`unassign` 与所有权
-转移通过 HTTP API 和互动式 `/drives` 命令暴露，而不是这个顶层自动化 CLI。
+`assign` 和 `transition` 要加上 `--revision N`；没有写时会失败，并请你重新读取，不会悄悄盖掉别人的修改。结束码给脚本用（见 [Exit code](#exit-code)）。提出或批准完成（`propose`、`approve`）、`unassign` 和换拥有者，要用 HTTP API 或互动式的 `/drives`，这个命令做不到。
 
 ---
 
@@ -730,7 +727,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 
 ### `kt web`
 
-跑 web server (阻塞、单一程序)。
+在终端里运行网页服务器，直到你按 Ctrl+C。
 
 ```
 kt web [flags]
@@ -738,7 +735,7 @@ kt web [flags]
 
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `--host` | str | `127.0.0.1` | 绑定 host。 |
+| `--host` | str | `127.0.0.1` | 在哪个地址上等连接。 |
 | `--port` | int | `8001` | 绑定 port。被占用会自动递增。 |
 | `--dev` | flag | （无） | 不需要先 build 前端（另外执行 `vite dev`）。 |
 | `--log-level` | 同 `kt run` | | |
@@ -769,8 +766,8 @@ kt serve start [flags]
 
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `--host` | str | `127.0.0.1` | 绑定 host。 |
-| `--port` | int | `8001` | 绑定 port。 |
+| `--host` | str | `127.0.0.1` | 在哪个地址上等连接。 |
+| `--port` | int | `8001` | 用哪个端口。 |
 | `--dev` | flag | （无） | 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
 | `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。`status` 与 `stop` 也找得到它。 |
@@ -835,7 +832,7 @@ kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `--follow` | flag | （无） | Tail log。 |
+| `--follow` | flag |（无）| 一直显示新的日志。 |
 | `--lines` | int | `80` | 一开始印的行数。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。 |
 
@@ -874,7 +871,7 @@ kt host [flags]
 
 | 选项 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `--host` | str | `0.0.0.0` | HTTP 绑定 host。 |
+| `--host` | str | `0.0.0.0` | 在哪个地址上等 HTTP 连接。 |
 | `--port` | int | `8001` | HTTP port。 |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | worker 连接的地址。 |
 | `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | worker 必须出示的共享令牌。 |
@@ -1146,7 +1143,7 @@ kt mcp logout <name> [--agent <path>]
 - `1`：一般错误。
 - `2`：参数错误或缺少参数。
 - `kt run --task` 另有 `124` 与 `130`；见 [`kt run`](#kt-run)。
-- 编辑器的 exit code：用于 `kt edit` / `kt config edit`。
+- `kt edit` 和 `kt config edit`：编辑器的结束码。
 - `kt drive` 用一套扩展码好让脚本分支：`0` ok、`1` 错误、`2` 用法、
   `3` 冲突（revision 变了——重新拉取）、`4` 未找到、`5` 权限拒绝。
 

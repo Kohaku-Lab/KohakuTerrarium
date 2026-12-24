@@ -600,5 +600,5 @@ plugins:
 ## 另见
 
 - [guides/plugins](../guides/plugins.md)：怎么写自己的插件。
-- [reference/plugin-hooks](plugin-hooks.md)：每个 hook 的 signature。
-- [concepts/modules/plugin](../concepts/modules/plugin.md)：设计理由。
+- [插件 hook](plugin-hooks.md)：每个 hook 收到什么、返回什么。
+- [概念：插件](../concepts/modules/plugin.md)：为什么这样设计。

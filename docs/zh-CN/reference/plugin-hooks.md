@@ -1,5 +1,5 @@
 ---
-title: 插件 hooks
+title: 插件 hook
 summary: 插件可注册的所有生命周期 hook、触发时机，以及会收到的 payload。
 tags:
   - reference
@@ -11,7 +11,7 @@ tags:
 
 这份文档整理所有提供给插件的生命周期、LLM、工具、子代理与 callback hook。这些 hook 由 `kohakuterrarium.modules.plugin` 里的 `Plugin` protocol 定义；`BasePlugin` 提供默认的 no-op 实现。实际接线点在 `bootstrap/plugins.py`。
 
-心智模型请先读 [concepts/modules/plugin](../concepts/modules/plugin.md)。任务导向说明请看 [guides/plugins](../guides/plugins.md) 与 [guides/custom-modules](../guides/custom-modules.md)。
+先了解[插件的概念](../concepts/modules/plugin.md)会更容易懂。怎么写，见[插件](../guides/plugins.md)和[自定义模块](../guides/custom-modules.md)。
 
 ## 返回值语义
 
@@ -208,7 +208,7 @@ def presentation_contribution(self, context: PluginContext) -> str | None: ...
 
 ## 编写插件
 
-最小的 lifecycle plugin 示例：
+最小的插件：
 
 ```python
 from kohakuterrarium.modules.plugin import BasePlugin, PluginBlockError
@@ -236,6 +236,6 @@ plugins:
 
 ## 延伸阅读
 
-- Concepts: [plugin](../concepts/modules/plugin.md)、[patterns](../concepts/patterns.md)
-- Guides: [plugins](../guides/plugins.md)、[custom modules](../guides/custom-modules.md)
-- Reference: [python](python.md)、[configuration](configuration.md)、[builtins](builtins.md)
+- 概念：[插件](../concepts/modules/plugin.md)、[用法模式](../concepts/patterns.md)
+- 指南：[插件](../guides/plugins.md)、[自定义模块](../guides/custom-modules.md)
+- 参考：[Python API](python.md)、[配置文件](configuration.md)、[内置功能](builtins.md)
