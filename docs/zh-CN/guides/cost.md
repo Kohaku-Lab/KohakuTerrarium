@@ -41,7 +41,7 @@ tags:
 
 自己加的供应商如果是固定月费：在 [`llm_profiles.yaml`](../reference/configuration.md) 的 `backends:` 底下，为它加上 `subscription: true`。
 
-## 什么会用到 token
+## 什么会用到 Token
 
 - **每一轮**都会发送到当前为止的对话。对话越长，每一轮越贵。
 - **子代理**与**派生的生物**各有自己的对话。

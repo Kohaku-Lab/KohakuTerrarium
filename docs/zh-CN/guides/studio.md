@@ -91,19 +91,20 @@ finally:
 ### 恢复已保存的会话
 
 ```python
-async with await Studio.resume("~/.kohakuterrarium/sessions/alice.kohakutr") as studio:
-    print(studio.sessions.list())
-```
-
-已经有 Studio 时，用 persistence 这一组：
-
-```python
 async with Studio() as studio:
-    session = await studio.persistence.resume("alice")
+    saved = studio.persistence.list(refresh=True)[0]["name"]     # 最新的一个
+    session = await studio.persistence.resume(saved)
     print(session.session_id)
 ```
 
-可以给完整的路径，也可以只给名称，KT 会在平常存放的文件夹里找。
+或者直接用它开一个 Studio：
+
+```python
+async with await Studio.resume(saved) as studio:
+    print(studio.sessions.list())
+```
+
+两者都可以给完整的路径，或平常存放的文件夹里的文件名。会话在列表上的标题不是这个名称。
 
 <a id="活动会话"></a>
 
@@ -111,20 +112,22 @@ async with Studio() as studio:
 
 引擎里的一张图，在 Studio 里就是一个**会话**。只有一只生物的是生物会话，用配方创建的是生态瓶会话。
 
+从这里开始的代码片段都用同一个 `studio`；最后用 `await studio.shutdown()` 结束它。
+
 ```python
-async with Studio() as studio:
-    session = await studio.sessions.start_creature(
-        "@kt-biome/creatures/general",
-        pwd="/tmp/my-project",
-        llm="openai/gpt-6-luna",     # profile / preset / selector
-        name="scratch-helper",         # display-name override
-    )
+studio = Studio()
+session = await studio.sessions.start_creature(
+    "@kt-biome/creatures/general",
+    pwd=".",                      # 它工作的文件夹
+    llm="openai/gpt-6-luna",      # profile / preset / 选择器
+    name="scratch-helper",        # 显示名称覆写
+)
 
-    print(session.session_id)
-    print(session.name)        # "scratch-helper"
-    print(session.creatures)   # list of creature summary dicts
+print(session.session_id)
+print(session.name)        # "scratch-helper"
+print(session.creatures)   # 生物摘要 dict 的列表
 
-    await studio.sessions.stop(session.session_id)
+await studio.sessions.stop(session.session_id)
 ```
 
 （有好几台机器时，`start_creature(..., on_node="worker-a")` 可以指定在哪一台运行；默认 `"_host"` 就是这一台。）
@@ -134,7 +137,7 @@ async with Studio() as studio:
 ```python
 session = await studio.sessions.start_terrarium(
     "@kt-biome/terrariums/swe_team",
-    pwd="/tmp/my-project",
+    pwd=".",
     llm="openai/gpt-6-luna",
 )
 ```
@@ -233,14 +236,16 @@ await studio.sessions.disconnect(a, b, channel="review")
 要直接用引擎时，它在 `studio.engine`：
 
 ```python
-async for ev in studio.engine.subscribe():
-    print(ev.kind, ev.creature_id, ev.payload)
+async def watch():
+    async for ev in studio.engine.subscribe():
+        print(ev.kind, ev.creature_id, ev.payload)
 ```
 
 ## 目录
 
 命令行和网页用的也是这些：
 
+<!-- kt-docs: not run: installs from GitHub -->
 ```python
 packages = studio.catalog.packages.list()
 scanned = studio.catalog.packages.scan()
@@ -264,7 +269,7 @@ schema = studio.catalog.introspect.builtin_schema("tool")
 ```python
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 
-workspace = LocalWorkspace.open("my-workspace")    # 要是已经有的文件夹
+workspace = LocalWorkspace.open(".")    # 里面有 creatures/ 和 modules/ 的文件夹
 creatures = studio.catalog.creatures.list(workspace)
 modules = studio.catalog.modules.list(workspace, "tools")
 ```
@@ -298,10 +303,10 @@ MCP 服务器：
 
 ```python
 studio.identity.mcp.upsert({
-    "name": "sqlite",
+    "name": "git",
     "transport": "stdio",
-    "command": "mcp-server-sqlite",
-    "args": ["/tmp/app.db"],
+    "command": "uvx",
+    "args": ["mcp-server-git"],
 })
 print(studio.identity.mcp.list())
 ```
@@ -313,44 +318,46 @@ print(studio.identity.mcp.list())
 列出存下的会话：
 
 ```python
-for saved in studio.persistence.list():
-    print(saved["name"], saved.get("status"))
+for row in studio.persistence.list(refresh=True):
+    print(row["name"], row["status"])
 ```
 
 找到一个，看它的内容：
 
 ```python
-path = studio.persistence.resolve_path("alice")
-targets = studio.persistence.history_index(path)["targets"]   # 先是生物，再来是频道 "ch:<频道>"
+name = studio.persistence.list()[0]["name"]
+path = studio.persistence.resolve_path(name)
+targets = studio.persistence.history_index(path)["targets"]   # 先是生物，再来是 "ch:<频道>"
 history = studio.persistence.history(path, targets[0])
 ```
 
 在运行中的引擎里恢复：
 
 ```python
-session = await studio.persistence.resume("alice")
+session = await studio.persistence.resume(name)
 ```
-
-删除一个会话，连同它的所有版本：
-
-```python
-deleted_paths = studio.persistence.delete("alice")
-```
-
-加上 `artifacts=True` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；`describe_deletion("alice")` 会告诉你有多少。
 
 要在自己的界面里显示存下的会话，可以取得和网页一样的数据：
 
 ```python
 from kohakuterrarium.session.store import SessionStore
 
-store = SessionStore(path)
+store = SessionStore.open_readonly(path)
 try:
-    tree = studio.persistence.viewer.tree(store, "alice")
-    summary = studio.persistence.viewer.summary(store, "alice")
+    tree = studio.persistence.viewer.tree(store, name)
+    summary = studio.persistence.viewer.summary(store, name)
 finally:
     store.close()
 ```
+
+删除一个会话，连同它的所有版本：
+
+```python
+await studio.sessions.stop(session.session_id)      # 正在运行的会话不会被删除
+deleted_paths = studio.persistence.delete(name)
+```
+
+加上 `artifacts=True` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；`describe_deletion(name)` 会告诉你有多少。
 
 <a id="挂载策略"></a>
 
@@ -429,7 +436,7 @@ async with Terrarium() as engine:
 async with Studio() as studio:
     print(studio.catalog.packages.list())
     session = await studio.sessions.start_creature("@kt-biome/creatures/general")
-    await studio.persistence.resume("older-session")
+    print([row["name"] for row in studio.persistence.list(refresh=True)])
 ```
 
 要直接用引擎时，随时可以用 `Studio.engine`。

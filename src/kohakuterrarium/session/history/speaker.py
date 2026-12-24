@@ -11,6 +11,7 @@ from kohakuterrarium.modules.trigger.channel_text import (
     channel_senders,
     said_in_channel,
 )
+from kohakuterrarium.skills.user_slash import typed_line
 
 # The names the user writes to a channel under.
 USER_NAMES = frozenset({"human", "user"})
@@ -84,7 +85,7 @@ def _one(text: str) -> Said:
         return Said(words, found["by"], found["way"])
     if found := _EVENT.match(text):
         return Said(text[found.end() :].strip(), "", EVENT)
-    return Said(text)
+    return Said(typed_line(text))
 
 
 def with_breaks(content: Any) -> Any:

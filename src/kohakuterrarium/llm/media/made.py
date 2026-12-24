@@ -12,7 +12,7 @@ Told = Callable[[Mapping[str, Any]], None]
 
 
 @dataclass(frozen=True)
-class Made:
+class MediaMade:
     """What one request made with ``model``: so many pictures or videos."""
 
     model: str
@@ -42,4 +42,4 @@ def nobody(_answer: Mapping[str, Any]) -> None:
     """A :data:`Told` for a caller that does not count."""
 
 
-__all__ = ["Made", "Told", "nobody", "usage_in"]
+__all__ = ["MediaMade", "Told", "nobody", "usage_in"]

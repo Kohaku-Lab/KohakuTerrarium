@@ -24,7 +24,7 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
 | 把一个团队写成配方 | | | 含有 `terrarium.yaml` 的文件夹 |
-| 启动 | **新会话** → **由配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
+| 启动 | **新会话** → **用配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
 | 在运行中的会话加入生物或频道 | 会话里 **生物** 或 **频道** 旁的 **+**；关系图 → **添加** | 关系图页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
 | 改变谁听得到谁 | 频道的成员；关系图 | 关系图页 | 配方里的 `channels` 与 `output_wiring` |
 | 设置团队能长多大 | 设置 → **行为**；单只生物则在关系图里它的详细信息 | `ctrl+k` → **派生的生物** | `kt config spawn` |
@@ -221,8 +221,9 @@ async with Terrarium() as engine:
 ```python
 from kohakuterrarium import EventFilter, EventKind
 
-async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
-    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
+async def watch(engine):
+    async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+        print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
 在网页和 ktui 里，打开频道就看得到。
@@ -300,7 +301,7 @@ asyncio.run(main())
 
 ### 接成一圈的生物
 
-两只互相接线的生物，每一轮结束都会叫醒对方。从第三圈开始，KT 会告诉收到的那一只（也告诉你）这是一个圈，以及现在是第几圈。没有事要做的生物不写回答就结束：这一轮不会传下去，圈就此停住。什么都没做、只重复上一个回答时也一样。你的下一条消息会重新开始计数。
+两只互相接线的生物，每做完一轮就会叫醒对方。从第三圈开始，KT 会告诉收到的生物（也告诉你）这是一个圈、现在是第几圈。没有事要做的生物不写回答就结束这一轮，输出不会再传下去，圈就停了。什么都没做、只重复上一次的回答时也一样。你发下一条消息时会重新开始算。
 
 <a id="如实定位"></a>
 

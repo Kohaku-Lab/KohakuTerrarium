@@ -206,7 +206,7 @@ export default {
     "Where models come from: your subscriptions and API keys, and how much of them is used.",
   "settings.desc.models": "The model your creatures use, and every other one you can choose.",
   "settings.desc.mcp":
-    "MCP servers give creatures more tools, for example your calendar or a database. A new one works from the next session.",
+    "MCP servers give creatures more tools, for example your calendar or a database. A new one works from the next message.",
   "settings.desc.runtime":
     "When creatures ask you, what they know of your screen, and how large their teams may grow.",
   "settings.desc.account": "Who can sign in to this KohakuTerrarium.",

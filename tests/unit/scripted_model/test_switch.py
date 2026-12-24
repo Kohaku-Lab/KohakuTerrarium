@@ -146,11 +146,12 @@ def test_models_are_built_only_behind_the_factories():
                     (module, a.name) for a in node.names if a.name in FACTORIES
                 }
     own_forks = {m for m in builders if m.startswith("kohakuterrarium.llm.")}
-    # ``agent_init`` and ``agent.model`` make only the placeholder without a model.
+    # These three make only the placeholder without a model.
     assert builders - own_forks == {
         "kohakuterrarium.bootstrap.llm",
         "kohakuterrarium.bootstrap.agent_init",
         "kohakuterrarium.core.agent.model",
+        "kohakuterrarium.package_check.configs",
     }
     # The factories themselves stand in their own modules.
     made = {(maker, name) for maker in makers for name in FACTORIES}

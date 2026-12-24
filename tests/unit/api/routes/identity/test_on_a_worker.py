@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.identity import api_keys, codex, grok
+from kohakuterrarium.api.routes.identity import api_keys, codex, grok, mcp
 from kohakuterrarium.api.routes.identity.node_routing import call_node_identity
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.host import HostEngine
@@ -58,13 +58,16 @@ class _Lab:
 
 def _client(lab: _Lab) -> TestClient:
     app = FastAPI()
-    for module in (api_keys, codex, grok):
+    for module in (api_keys, codex, grok, mcp):
         app.include_router(module.router)
     app.dependency_overrides[get_service] = lambda: lab
     return TestClient(app)
 
 
 KEY = {"provider": "openai", "key": "sk-1"}
+SERVER = {"name": "fs", "command": "npx"}
+ROW = {"name": "fs", "command": "uvx"}
+CHANGE = {"name": "fs", "changes": {"command": "npx"}, "based_on": ROW}
 
 
 @pytest.mark.parametrize(
@@ -84,11 +87,19 @@ KEY = {"provider": "openai", "key": "sk-1"}
         ),
         ("GET", "/grok-status", None, ("grok_status", {})),
         ("GET", "/grok-usage", None, ("grok_usage", {})),
+        ("GET", "/mcp", None, ("list_mcp_servers", {})),
+        ("DELETE", "/mcp/fs", None, ("remove_mcp_server", {"name": "fs"})),
+        (
+            "PATCH",
+            "/mcp/fs",
+            {"command": "npx", "based_on": ROW},
+            ("change_mcp_server", CHANGE),
+        ),
     ],
 )
 def test_the_logins_of_a_worker_are_its_own(method, url, body, asked):
     """Nothing is read or changed on the host in place of it."""
-    lab = _Lab({"providers": []})
+    lab = _Lab({"providers": [], "servers": []})
     answer = _client(lab).request(method, url, params={"node": "w1"}, json=body)
     assert answer.status_code == 200, answer.text
     assert lab.asked == [("w1", *asked)]
@@ -115,6 +126,7 @@ def test_signing_in_on_a_worker_shows_its_code():
         (_Lab(error=TimeoutError("no answer within 30 s")), 502, "within 30 s"),
         (_Lab({"error": {"kind": "not_found", "message": "nope"}}), 404, "w1: nope"),
         (_Lab({"error": {"kind": "invalid", "message": "nope"}}), 400, "w1: nope"),
+        (_Lab({"error": {"kind": "changed", "message": "nope"}}), 409, "w1: nope"),
         (_Lab({"error": {"kind": "boom", "message": "nope"}}), 502, "w1: nope"),
     ],
 )

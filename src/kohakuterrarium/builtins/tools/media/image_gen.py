@@ -24,7 +24,7 @@ from kohakuterrarium.llm.codex.image.client import (
     CodexImageError,
 )
 from kohakuterrarium.llm.cost import identity
-from kohakuterrarium.llm.media import made as media
+from kohakuterrarium.llm.media.made import MediaMade, usage_in
 from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
 from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.llm.recovery.service import service_refusal, told_of
@@ -191,11 +191,11 @@ class ImageGenTool(BaseTool):
             return ToolResult(error=told_of(_refusal_of(exc, context), exc))
         except (ImageInputError, ValueError) as exc:
             return ToolResult(error=str(exc))
-        made = media.Made(
+        made = MediaMade(
             model,
             pictures=len(parts),
             size=await asyncio.to_thread(size_of, parts),
-            usage=media.usage_in(answer),
+            usage=usage_in(answer),
         )
         record_made(getattr(context, "agent", None), self.tool_name, made, provider)
         return ToolResult(

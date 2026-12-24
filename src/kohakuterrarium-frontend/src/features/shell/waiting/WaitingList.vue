@@ -14,13 +14,17 @@
           <p class="m-0 flex gap-2 kt-text-caption text-warm-600 dark:text-warm-400">
             <PromptTitle class="flex-1" :item="item" /><span class="shrink-0" data-test="waiting-since">{{ whenLabel(askedAt(item), t) }}</span>
           </p>
+          <SinceAsked v-if="since[item.key]" class="mt-1" :now="since[item.key]" />
           <UIEventBlock :message="item.message" @reply="({ actionId, values }) => $emit('answer', item, actionId, values)" />
         </div>
         <PromptCard v-else-if="item.message" class="mx-3 mb-3" :item="item" @read="$emit('read', item)" @answer="(id, values) => $emit('answer', item, id, values)" />
         <StoppedDrive v-else-if="item.drive && item.row.is_live" class="mx-3 mb-3" :session-id="item.sessionId" :drive="item.drive" @decided="waiting.decided">
           <PromptTitle class="flex-1" :item="item" /><span class="shrink-0" data-test="waiting-since">{{ whenLabel(askedAt(item), t) }}</span>
         </StoppedDrive>
-        <WaitingRow v-else :item="item" @click="waiting.show(item)" />
+        <div v-else class="flex items-stretch">
+          <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" @click="waiting.show(item)" />
+          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 px-3 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
+        </div>
       </template>
     </section>
   </div>
@@ -37,20 +41,26 @@ import { whenLabel } from "@/features/history/list/historyRows"
 import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptCard from "@/features/shell/waiting/PromptCard.vue"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
+import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
 import { askedAt, bySession } from "@/features/shell/waiting/model"
+import { questionId, useSinceAsked } from "@/features/shell/waiting/sinceAsked"
+import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Everything that is open for the user, by session, those someone stands still for first.
  * What this window follows is answered here (`answer(item, id, values)`; `read(item)` for a
- * whole call), the rest leads to its session. Answers that are not sent yet stand first.
+ * whole call), the rest leads to its session or is declined from here. A proposal says
+ * when its work is in already or gone. Answers that are not sent yet stand first.
  */
 defineEmits(["answer", "read"])
 
 const { t } = useI18n()
 const waiting = useWaiting()
+const since = useSinceAsked(waiting.all)
+const { guard } = useSettledTap()
 // A row leads there by itself; it needs the line only when that says more.
 const groups = computed(() =>
   bySession(waiting.all.value).map(({ id, items }) => {

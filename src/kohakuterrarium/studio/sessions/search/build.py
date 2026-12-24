@@ -16,12 +16,12 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
+history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
+index_stats = deferred("kohakuterrarium.session.search.beside:index_stats")
 record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
 session_embedding = deferred(
     "kohakuterrarium.session.search.embedding:session_embedding"
 )
-history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
-index_stats = deferred("kohakuterrarium.session.search.beside:index_stats")
 
 logger = get_logger(__name__)
 
@@ -141,9 +141,8 @@ def build_index(
             )
 
     emit("scan", 0, blocks_indexed=0, blocks_total=0)
+    embedder, agents = None, []
     store = SessionStore.open_readonly(path)
-    embedder = None
-    agents: list[str] = []
     try:
         meta = store.load_meta()
         agents = list(meta.get("agents", []))

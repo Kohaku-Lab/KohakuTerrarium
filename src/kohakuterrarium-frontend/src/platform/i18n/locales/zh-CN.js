@@ -220,7 +220,7 @@ export default {
   "settings.desc.providers": "模型从哪里来：你的订阅和 API 密钥，以及用掉了多少。",
   "settings.desc.models": "生物使用的模型，以及其他可以选择的模型。",
   "settings.desc.mcp":
-    "MCP 服务器让生物多一些工具，例如你的日历或数据库。新加的从下一个会话开始能用。",
+    "MCP 服务器让生物多一些工具，例如你的日历或数据库。新加的从下一条消息开始能用。",
   "settings.desc.runtime": "生物什么时候先问你、知不知道你在看什么，以及能派生多少生物。",
   "settings.desc.account": "谁能登录这个 KohakuTerrarium。",
   "settings.desc.sites": "其他电脑，上面的生物和这里的一起工作。",

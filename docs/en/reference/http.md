@@ -143,6 +143,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). One whose session did not come back to its machine has `return_failed`: `{error, again_at, path}`, with `again_at` in seconds since the epoch, `null` when it is not tried again by itself. The graph and the rows and `parts` of `GET /api/sessions` have it too. |
 | `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). Without an answer, `add_cut_off` or `add_slow` as for a start. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
+| `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: `{look}`, the id of a look of KT or one of `GET /api/looks`. 400 names those there are. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
 | `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
@@ -379,6 +380,17 @@ from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
 the call or of the question, at most 200 characters. It is the oldest open
 question of that creature; `count` is how many it has.
 
+With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
+changed since the answer with that `mark`, and the `id` of each that is gone. For an empty
+or unknown mark it is the whole list (`whole` is true). `?told=true` is for who was just
+told of a change by `/ws/changes`: the list may be as old as that news.
+
+### `GET /api/sidebar`
+
+What the sidebar of the web page shows, in one answer: `{"open", "projects", "recent"}`,
+as `GET /api/sessions/open?since=`, `GET /api/projects` and the `?recent=` (12) newest rows of
+`GET /api/sessions?gems=false` give it. `projects` is `null` when it cannot be read.
+
 ### `DELETE /api/sessions/{session_name}`
 
 Delete a session. Accepts stem or full filename. With `?artifacts=true` its
@@ -392,6 +404,19 @@ Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
 `node` names the machines with a copy, separated by commas (empty without one).
 With `node_waits` it names those that still have to delete theirs.
+
+### `POST /api/sessions/delete`
+
+Delete several sessions in one go: `{"names": [...], "artifacts": false}`. Each is
+deleted as by `DELETE /api/sessions/{session_name}?team=true`; one that cannot be
+deleted does not stop the others. Of pictures that several of them show, none is kept
+for a session that is deleted with it.
+
+Response: `{"deleted": [names], "failed": [{"name", "error"}], "artifacts",
+"desks_left", "node", "node_waits"}`. `POST /api/sessions/deletion` with
+`{"names": [...]}` answers the question before it: the sums of what
+`GET /api/sessions/{session_name}/deletion` gives, where `files` and `bytes` count
+only what goes and `shown_elsewhere` says that there are more files, which stay.
 
 ### `GET /api/sessions/{session_name}/deletion`
 
@@ -805,7 +830,7 @@ logged in gets 401.
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |
-| `GET /api/looks` | The pictures the account made for its Gems, `{looks, limits}`: `id` (for `look`), `name`, `color`, `pictures`, `loops`, `version`, and how large files may be. |
+| `GET /api/looks` | The pictures the account made for its creatures and Gems, `{looks, limits}`: `id` (for `look`), `name`, `color`, `pictures`, `loops`, `version`, and how large files may be. |
 | `POST /api/looks/drafts` | Begin one. The body is a zip file with the pictures, or empty. Every answer about a draft says all of it: `id`, `parts` (by picture `file`, `fault`, `notes`), `missing`, `unused`, `look`. `fault` (`code`, `text`) says why a zip file is of no use. |
 | `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | Take the body as one picture (`still`, `work`, `wait`, `idle`, `sleep`, `face`; `?name=` its file name), or take it out. |
 | `POST /api/looks` | Keep a draft: `{draft, name}`. |
@@ -1309,7 +1334,14 @@ every browser of the user: the key, and when it was set in milliseconds.
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded.
+`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded. This and the
+routes below take `node`, the name of a connected machine, for the servers of that machine.
+
+#### `POST /api/settings/mcp/read`
+
+Read what the README of a server gives for other programs. Body `{"text"}`; response
+`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`, where `blanks` are the places it
+leaves to the user. Nothing is saved. A text without a server answers 400.
 
 #### `POST /api/settings/mcp`
 
@@ -1322,7 +1354,7 @@ Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`
 
 #### `POST /api/settings/mcp/{name}/test`
 
-Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
+Connect, list tools, disconnect. The optional body has fields as in `PATCH`, which are tried without being saved. Without a `connect_timeout` a program has three minutes and an address 20 seconds. Response `MCPTestResult`: `{"ok", "error", "tool_count", "tools", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 

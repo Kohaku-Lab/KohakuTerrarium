@@ -121,6 +121,17 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             timeout=SHOWN / 1000,
         )
 
+        # It gets a look to start with, and is one at random again without.
+        for look, line in (("onyx", True), ("random", False)):
+            page.locator("[data-test=creature-look]").click()
+            page.locator(f"[data-test=look-choice-{look}]").click(timeout=SHOWN)
+            save.click(timeout=SHOWN)
+            wait_until_sync(
+                lambda line=line: ("look: onyx" in _read(config)) == line,
+                what=f"the look {look}",
+                timeout=SHOWN / 1000,
+            )
+
         page.goto(f"{server.url}/?open=history")
         page.locator("[data-test=rail-new-session]").click(timeout=SHOWN)
         own = page.locator("[data-test=add-config-helper]").filter(

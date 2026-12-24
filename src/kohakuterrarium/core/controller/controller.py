@@ -66,6 +66,7 @@ from kohakuterrarium.llm.message import (
     ContentPart,
     FilePart,
     ImagePart,
+    Message,
     TextPart,
     content_part_from_dict,
 )
@@ -254,6 +255,8 @@ class Controller:
         self.before_llm_request: Callable[[], Awaitable[None]] | None = None
         # Called once the messages of a request are settled, after any compaction.
         self.before_send: Callable[[], None] | None = None
+        # Hears of each message with the ends of jobs that joins the conversation.
+        self.record_told: Callable[..., None] | None = None
         # The tool list of the next request; without it, that of the visible catalog.
         self.request_tools: Callable[[], list[ToolSchema]] | None = None
         # Awaited before each LLM request so a context over the window is compacted.
@@ -1051,11 +1054,12 @@ class Controller:
         if skip_empty:
             return True
         if apart:
-            self.conversation.append(
+            told = self.conversation.append(
                 "user",
                 user_content,
                 metadata={"origin_known": False, **tool_feedback_metadata(results)},
             )
+            self._record_results(told, results, ahead=True)
             events, user_content = others, said
         msg = self.conversation.append(
             "user",
@@ -1067,7 +1071,24 @@ class Controller:
         if all(e.type == EventType.TOOL_COMPLETE for e in events):
             msg.metadata.update(tool_feedback_metadata(events))
         msg.metadata.update(origin)
+        if results and not apart:
+            self._record_results(msg, results)
         return True
+
+    def _record_results(
+        self, message: Message, results: list[TriggerEvent], *, ahead: bool = False
+    ) -> None:
+        if self.record_told is None:
+            return
+        # The results of one round of calls in the text come as one event.
+        named = [event.context for event in results if "jobs" in event.context]
+        jobs = [e.job_id for e in results if e.job_id and "jobs" not in e.context]
+        self.record_told(
+            message,
+            jobs=[*jobs, *(job for one in named for job in one["jobs"])],
+            running=[job for one in named for job in one.get("running", ())],
+            ahead=ahead,
+        )
 
     def register_command(
         self, command_name: str, cmd: Command, override: bool = False

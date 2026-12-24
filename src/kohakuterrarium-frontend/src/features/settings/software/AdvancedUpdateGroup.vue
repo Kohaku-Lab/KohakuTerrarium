@@ -1,7 +1,7 @@
 <template>
   <SettingsGroup data-place="update-source" :title="t('software.updates.title')" data-test="software-advanced">
     <SettingsRow :title="t('software.source.title')" :hint="t('software.source.hint')">
-      <el-segmented :model-value="update.form.feedKind" :options="sourceOptions" size="small" @change="(value) => update.edit({ feedKind: value })" />
+      <Segments :model-value="update.form.feedKind" :options="sourceOptions" :label="t('software.source.title')" @update:model-value="(value) => update.edit({ feedKind: value })" />
       <template #detail>
         <el-input v-if="update.form.feedKind === 'github_releases'" :model-value="update.form.feedRepo" size="small" class="mt-2" placeholder="Kohaku-Lab/KohakuTerrarium" @update:model-value="(value) => update.set({ feedRepo: value })" @change="update.save()" />
         <template v-else>
@@ -26,6 +26,7 @@
 <script setup>
 import { computed } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -37,8 +38,8 @@ const { t } = useI18n()
 const manifestHint = computed(() => t("software.source.manifest", { path: `${props.update.form.feedUrl || "https://<your-url>"}/${props.update.form.channel}.json` }))
 
 const sourceOptions = computed(() => [
-  { value: "github_releases", label: "GitHub" },
-  { value: "custom", label: t("software.source.custom") },
+  { id: "github_releases", label: "GitHub" },
+  { id: "custom", label: t("software.source.custom") },
 ])
 
 function formatDate(iso) {

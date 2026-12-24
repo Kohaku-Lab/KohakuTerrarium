@@ -44,6 +44,7 @@ from kohakuterrarium.studio.sessions.summary.record import (
 from kohakuterrarium.studio.sessions.summary.sources import one_line
 from kohakuterrarium.studio.sessions.summary.writer import count_turns
 from kohakuterrarium.studio.setup.readiness import stay_open
+from kohakuterrarium.terrarium.creature.looks import show_look
 from kohakuterrarium.terrarium.creature.modules import (
     agent_toggle_plugin,
 )
@@ -122,8 +123,8 @@ class GemSession:
 
     def dress(self) -> None:
         """Give the loaded creature the look of the Gem."""
-        if (creature := self.creature) is not None:
-            creature.look = self._gem.look or creature.look
+        if (creature := self.creature) is not None and self._gem.look:
+            show_look(self._engine, creature, self._gem.look)
 
     async def follow(self) -> None:
         """Know the file again when its graph was joined with another one, or split."""

@@ -1051,7 +1051,7 @@ export default {
     "Woher Modelle kommen: deine Abos und API-Schlüssel, und wie viel davon verbraucht ist.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
   "settings.desc.mcp":
-    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Ein neuer wirkt ab der nächsten Sitzung.",
+    "MCP-Server geben Kreaturen weitere Werkzeuge, zum Beispiel deinen Kalender oder eine Datenbank. Ein neuer wirkt ab der nächsten Nachricht.",
   "settings.desc.runtime":
     "Wann Kreaturen dich fragen, was sie von deinem Bildschirm wissen und wie groß ihre Teams werden dürfen.",
   "settings.desc.account": "Wer sich bei diesem KohakuTerrarium anmelden kann.",

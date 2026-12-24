@@ -13,7 +13,7 @@ from kohakuterrarium.llm.cost import (
     media_cost,
     no_cost,
 )
-from kohakuterrarium.llm.media.made import Made
+from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import is_subscription, save_yaml_store
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -66,14 +66,19 @@ DRAWN = {
     ("made", "dollars"),
     [
         # 400k * 5 + 600k * 8 + 100k * 30
-        (Made("gpt-image-2", pictures=1, usage=DRAWN), 2 + 4.8 + 3),
-        (Made("gpt-image-2", pictures=1), None),
-        (Made("grok-imagine-image-2.0", pictures=3), 0.12),
-        (Made("grok-imagine-video", videos=1, seconds=6), 0.3),
-        (Made("grok-imagine-video", videos=1), None),
-        (Made("grok-imagine-video", 0, 1, 6, usage={"cost_in_usd_ticks": 10**9}), 0.1),
-        (Made("grok-imagine-video", 0, 1, 6, usage={"cost_in_usd_ticks": 0}), 0.3),
-        (Made("a-new-painter", pictures=2, usage=DRAWN), None),
+        (MediaMade("gpt-image-2", pictures=1, usage=DRAWN), 2 + 4.8 + 3),
+        (MediaMade("gpt-image-2", pictures=1), None),
+        (MediaMade("grok-imagine-image-2.0", pictures=3), 0.12),
+        (MediaMade("grok-imagine-video", videos=1, seconds=6), 0.3),
+        (MediaMade("grok-imagine-video", videos=1), None),
+        (
+            MediaMade(
+                "grok-imagine-video", 0, 1, 6, usage={"cost_in_usd_ticks": 10**9}
+            ),
+            0.1,
+        ),
+        (MediaMade("grok-imagine-video", 0, 1, 6, usage={"cost_in_usd_ticks": 0}), 0.3),
+        (MediaMade("a-new-painter", pictures=2, usage=DRAWN), None),
     ],
 )
 def test_pictures_and_videos_cost_by_their_own_measure(made, dollars):

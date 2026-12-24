@@ -4,7 +4,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STATUSES
-from kohakuterrarium.builtins.ktui.format import clock, one_line
+from kohakuterrarium.builtins.ktui.format import clock, one_line, waited
 from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
@@ -68,7 +68,7 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
         Entry(
             name=p.view.name or "ktui",
             about=p.title,
-            kind=clock(now - p.created),
+            kind=waited(now - p.created),
             action=f"ask:{p.id}",
             icon="!" if p.waits else "?",
             tone="attention" if p.waits else "accent",
@@ -89,7 +89,7 @@ def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,
-                about=one_line(job.where if job.waiting_for else job.detail, 120),
+                about=one_line(job.where if job.waits else job.detail, 120),
                 kind=clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
                 icon="◆" if agent else "⚙",

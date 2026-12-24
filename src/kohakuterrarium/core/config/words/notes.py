@@ -64,6 +64,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`name`이 '{name}'인 트리거가 여러 개입니다. 마지막 것만 작동하니 서로 다른 이름을 붙이세요",
         "Mehrere Trigger haben den `name` '{name}'; nur der letzte läuft, gib jedem einen eigenen",
     ),
+    "There is no look '{look}', so the creature gets one at random": (
+        "沒有「{look}」這個形象，所以生物的形象會隨機決定",
+        "没有“{look}”这个形象，所以生物的形象会随机决定",
+        "「{look}」という見た目はないため、クリーチャーの見た目はランダムに決まります",
+        "'{look}'(이)라는 모습은 없어서 크리처의 모습이 무작위로 정해집니다",
+        "Das Aussehen „{look}“ gibt es nicht, deshalb bekommt die Kreatur ein zufälliges",
+    ),
     "`mcp_servers` is not a list, so it adds no server": (
         "`mcp_servers` 不是清單，所以沒有加入任何伺服器",
         "`mcp_servers` 不是列表，所以没有加入任何服务器",

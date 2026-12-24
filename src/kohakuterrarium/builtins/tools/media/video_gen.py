@@ -28,7 +28,7 @@ from kohakuterrarium.llm.grok.video import (
     GROK_VIDEO_MODEL_SUGGESTIONS,
     GrokVideoClient,
 )
-from kohakuterrarium.llm.media import made as media
+from kohakuterrarium.llm.media.made import MediaMade, usage_in
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.modules.plugin.usage import record_made
 from kohakuterrarium.modules.tool.base import (
@@ -177,18 +177,18 @@ class VideoGenTool(BaseTool):
         )
 
 
-def _made(args: Mapping[str, Any], answer: Mapping[str, Any]) -> media.Made:
+def _made(args: Mapping[str, Any], answer: Mapping[str, Any]) -> MediaMade:
     """The finished video an answer names, as long and as large as it was asked for."""
     video = answer.get("video")
     told = video.get("duration") if isinstance(video, Mapping) else None
     seconds = told or args.get("duration") or DEFAULT_VIDEO_SECONDS
     size = args.get("resolution") or DEFAULT_VIDEO_RESOLUTION
-    return media.Made(
+    return MediaMade(
         str(answer.get("model") or args["model"]),
         videos=1,
         seconds=seconds,
         size=f"{size}, {seconds:g} s",
-        usage=media.usage_in(answer),
+        usage=usage_in(answer),
     )
 
 

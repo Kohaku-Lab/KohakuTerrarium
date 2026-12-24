@@ -59,6 +59,7 @@ import LabCostLine from "@/features/lab/cost/LabCostLine.vue"
 import LabFocus from "@/features/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/features/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/features/lab/desktop/LabSessionTile.vue"
+import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { TILE, graphHeights, tileColumns } from "@/features/lab/model/labSessions"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
@@ -71,7 +72,7 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The lab on a desktop, one screen with no page scroll: how many creatures work, Graph of
- * everything and, while the rail beside it is collapsed, New session on top; running sessions as tiles, in a region
+ * everything and, while the rail beside it is collapsed, New session on top; running sessions as tiles, the one used last first, in a region
  * that scrolls with the machines that are away below them, beside the Recent panel. The Previews button turns the tiles'
  * graphs on or off, whatever the number of sessions. A tile opens its
  * session's live graph in place; Esc or ← comes back.
@@ -92,9 +93,12 @@ const PREVIEWS_KEY = "kt.lab.previews"
 const LOW_WINDOW = 560
 const { t } = useI18n()
 const live = props.bench.live
-const sessions = computed(() => props.bench.sessions.value)
 const active = computed(() => props.bench.active.value)
 const digests = computed(() => props.bench.digests.value)
+const sessions = useUsedOrder(
+  () => props.bench.sessions.value,
+  (s) => digests.value[s.id]?.lastActive,
+)
 const busy = computed(() => props.bench.busy.value)
 const loading = computed(() => props.bench.loading.value)
 

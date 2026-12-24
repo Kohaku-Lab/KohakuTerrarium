@@ -3,8 +3,10 @@ import { afterEach, expect, it, vi } from "vitest"
 import { defineComponent } from "vue"
 
 import ModuleEditForm from "./ModuleEditForm.vue"
+import { modulePresentation } from "@/features/settings/modules/modulePresentation"
 import { webSearchPresentation } from "@/features/settings/modules/searchPresentation"
 import { translate } from "@/platform/i18n/i18n"
+import { loadLocale } from "@/platform/i18n/locales"
 
 afterEach(() => vi.useRealTimers())
 
@@ -60,33 +62,38 @@ it("shows descriptive enum labels while saving stable backend identifiers", asyn
 })
 
 it("shows only relevant search fields and preserves hidden values across backend switches", async () => {
+  await loadLocale("zh-CN")
   vi.useFakeTimers()
   const submitFn = vi.fn(async (_name, values) => ({ options: values }))
   const unavailable = "DeepSeek API key is not configured. Run: kt config key set deepseek"
+  const schema = {
+    backend: {
+      type: "enum",
+      default: "duckduckgo",
+      values: ["duckduckgo", "codex", "deepseek", "deepseek_api"],
+      disabled_values: { deepseek: unavailable, deepseek_api: unavailable },
+    },
+    codex_model: { type: "enum", default: "model-a", values: ["model-a", "model-b"] },
+    deepseek_model: { type: "enum", default: "deepseek-v4-pro", values: ["deepseek-v4-pro"] },
+    need_content: { type: "bool", default: false },
+    localization: { type: "string", default: "" },
+    fallback: { type: "enum", default: "none", values: ["none", "duckduckgo"] },
+    future_option: { type: "string", default: "keep" },
+  }
   const wrapper = mount(ModuleEditForm, {
     props: {
       name: "web_search",
-      schema: {
-        backend: {
-          type: "enum",
-          default: "duckduckgo",
-          values: ["duckduckgo", "codex", "deepseek", "deepseek_api"],
-          disabled_values: { deepseek: unavailable, deepseek_api: unavailable },
-        },
-        codex_model: { type: "enum", default: "model-a", values: ["model-a", "model-b"] },
-        deepseek_model: { type: "enum", default: "deepseek-v4-pro", values: ["deepseek-v4-pro"] },
-        need_content: { type: "bool", default: false },
-        localization: { type: "string", default: "" },
-        fallback: { type: "enum", default: "none", values: ["none", "duckduckgo"] },
-        future_option: { type: "string", default: "keep" },
-      },
+      schema,
       values: {
         backend: "duckduckgo",
         codex_model: "model-b",
         localization: "1.2.3.4",
         fallback: "duckduckgo",
       },
-      presentation: (values) => webSearchPresentation(values, (key) => translate("zh-CN", key)),
+      presentation: (values) =>
+        modulePresentation({ type: "tool", name: "web_search", schema }, values, (key, params) =>
+          translate("zh-CN", key, params),
+        ),
       submitFn,
     },
     global: {

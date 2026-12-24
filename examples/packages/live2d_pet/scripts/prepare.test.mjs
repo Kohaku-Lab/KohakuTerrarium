@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   assetFiles,
   checkedSource,
@@ -75,7 +76,7 @@ test("refuses symlinks escaping the model folder and missing assets", async () =
 });
 test("model preparation refuses package-local destinations", () => {
   assert.throws(
-    () => privateDestination(new URL("../ui/model", import.meta.url).pathname),
+    () => privateDestination(fileURLToPath(new URL("../ui/model", import.meta.url))),
     /outside/,
   );
   assert.equal(privateDestination(tmpdir()), tmpdir());

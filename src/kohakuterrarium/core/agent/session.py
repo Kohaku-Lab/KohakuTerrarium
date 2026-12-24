@@ -18,7 +18,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_plugin_hook_timing,
     wire_scratchpad_observer,
 )
-from kohakuterrarium.core.config.history import kept_embedding
+from kohakuterrarium.core.config.history import history_embedding
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.conversation.context_snapshot import (
     ContextSnapshot,
@@ -100,7 +100,7 @@ class AgentSessionMixin:
 
         # Save embedding config to session state for search_history tool and resume
         if self.session_store:
-            if embed_cfg := kept_embedding(self.config):
+            if embed_cfg := history_embedding(self.config):
                 self.session_store.state["embedding_config"] = embed_cfg
 
         # Get the actual model name from the LLM provider
@@ -170,6 +170,8 @@ class AgentSessionMixin:
             self.output_router.add_secondary(self._session_output, first=True)
         else:
             self._session_output._capture_activity = capture_activity
+            # A session merged or split off lists what its creatures ask, too.
+            self.output_router.widgets.questions.look()
         if hasattr(self, "subagent_manager"):
             self.subagent_manager._session_store = store
             self.subagent_manager._parent_name = self.config.name
@@ -180,7 +182,7 @@ class AgentSessionMixin:
         if store is None:
             self._announced_store = None
             return
-        embedding = kept_embedding(self.config)
+        embedding = history_embedding(self.config)
         if embedding and store.state.get("embedding_config") is None:
             store.state["embedding_config"] = embedding
         sync_pinned_with_store(self, store)
@@ -238,6 +240,7 @@ class AgentSessionMixin:
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
         self._announce_session_attach()
+        self.missing_keys.tell(self)
         logger.debug("Session store attached", agent=self.config.name)
 
     def _announce_session_attach(self) -> None:

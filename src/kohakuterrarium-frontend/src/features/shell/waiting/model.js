@@ -48,8 +48,9 @@ export const openCount = (items) =>
  * An item without its `message` has what the server says of it as `asked`.
  * A row read before `settledAt(waiterKey)` is out of date for that creature; one that is
  * `answered(waiterKey)` has an answer of this page on its way.
- * Questions whose creature goes on come last, also those of sessions that do not run:
- * such an item has its `row`. After them the drives that stopped and need the user.
+ * Questions whose creature goes on come last, the newest first, also those of sessions
+ * that do not run: such an item has its `row`. After them the drives that stopped and
+ * need the user.
  */
 export function waitingItems({
   targets,
@@ -116,7 +117,9 @@ export function waitingItems({
     ({ message, sessionId, who }) => message || !answered(waiterKey(sessionId, who)),
   )
   const stopped = rows.flatMap((row) => stoppedDrives(row, settledAt))
-  return [...open.filter((item) => !isPatient(item)), ...open.filter(isPatient), ...stopped]
+  const time = (item) => askedAt(item)?.valueOf() || 0
+  const patient = open.filter(isPatient).sort((a, b) => time(b) - time(a))
+  return [...open.filter((item) => !isPatient(item)), ...patient, ...stopped]
 }
 
 /** The drives of `row` that stopped and need the user, each an item with its `drive`. */

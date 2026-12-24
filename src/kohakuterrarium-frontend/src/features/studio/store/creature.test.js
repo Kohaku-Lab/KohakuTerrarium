@@ -204,6 +204,23 @@ describe("creature store — save / discard", () => {
     expect(s.dirty).toBe(true)
   })
 
+  it("a save names each setting that was taken out, by the topmost key that is gone", async () => {
+    const config = { ...FIXTURE.config, look: "jade", controller: { llm: "a", effort: "low" } }
+    creatureAPI.load.mockReset()
+    creatureAPI.load.mockResolvedValueOnce({
+      ...FIXTURE,
+      config: { ...config, compact: { on: 1 } },
+    })
+    const s = useStudioCreatureStore()
+    await s.load("alpha")
+    for (const path of ["look", "controller.effort", "compact.on"]) s.patch(path, undefined)
+    validateAPI.creature.mockResolvedValue({ ok: true })
+    creatureAPI.save.mockResolvedValueOnce(FIXTURE)
+    await s.save()
+    const { removed } = creatureAPI.save.mock.calls[0][1]
+    expect(removed).toEqual([["look"], ["controller", "effort"], ["compact"]])
+  })
+
   it("a refused save says why and leaves the draft to be saved again", async () => {
     const s = useStudioCreatureStore()
     await s.load("alpha")

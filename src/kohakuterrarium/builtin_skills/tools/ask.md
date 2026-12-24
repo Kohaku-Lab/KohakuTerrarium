@@ -53,6 +53,9 @@ A command for `bash`, or the name of a tool and its arguments as JSON:
 
 An object, `{"tool": "write", "args": {...}}`, says the same.
 
+Work that speaks of a commit, a merge or a push, or shows a diff, and lists no command
+comes back once before the user sees it. Asked again, it is shown as it is.
+
 A command counts for the same working folder. A new version ends what the yes to an
 earlier one allowed.
 

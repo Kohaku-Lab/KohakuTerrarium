@@ -25,6 +25,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
 from kohakuterrarium.studio.manage.know.settings.write import running, system
 from kohakuterrarium.studio.persistence.leftovers import find_leftovers
 from kohakuterrarium.studio.persistence.old_files import find_old_files
+from kohakuterrarium.studio.persistence.store import disk_usage_of
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
@@ -162,6 +163,11 @@ def _folders(here: Here) -> str:
         f"settings in {config_path()}, sessions in {sessions}, "
         f"log files in {log_dir()}"
     )
+
+
+def _space(here: Here) -> str:
+    used = disk_usage_of(here.reach.session_dirs)
+    return f"{used['total_bytes'] / 1e6:,.0f} MB in {used['count']} sessions"
 
 
 def _left_files(here: Here) -> str:
@@ -381,6 +387,16 @@ ENTRIES = (
         "settings",
         host=False,
         words=("lesson", "demo", "learn", "started", "beginner", "first"),
+        by_user=NOTHING,
+    ),
+    setting(
+        "storage",
+        "disk-space",
+        "What saved sessions take on the disk, and how much of it are old files, search "
+        "indexes, pictures and videos.",
+        _space,
+        "sessions",
+        words=("disk", "space", "size", "large", "full"),
         by_user=NOTHING,
     ),
     setting(

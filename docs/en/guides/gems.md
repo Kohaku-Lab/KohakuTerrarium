@@ -58,7 +58,8 @@ It wakes at once. **Watch it** opens the conversation in which it works. Its fir
 says what it found and what comes next. What you write into its list, it begins within a
 minute or two. An entry of the diary opens to what that wake took: minutes, money where the
 price is known, and tokens, with those that came from the cache apart. Its sub-agents are
-counted; sessions it started count for themselves.
+counted; sessions it started count for themselves. The seven days on its page may be more than
+the entries added up, because they hold the sessions it started too.
 
 ## When a Gems wakes
 
@@ -156,7 +157,7 @@ An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT doe
 ## A picture of your own
 
 KT draws a Gems as one of its small dragon girls. To use your own drawing, open its row →
-**Settings** → **Picture** → **Your own** (the first step when you set one up). Choose a
+**Settings** → **Look** → **Your own** (the first step when you set one up). Choose a
 zip file with all pictures, or one picture after the other; on a phone that is easier.
 You see it act before you take it. **Download an example** on that page gives you a zip
 file that works, to replace the pictures in.

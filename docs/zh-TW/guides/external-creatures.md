@@ -43,6 +43,8 @@ class MyHarnessCreature(ExternalCreature):
             elif event.kind == "tool_call":
                 result = await self.host.execute_tool(event.name, event.args, event.id)
                 await self.client.send_tool_result(event.id, result.text, result.is_error)
+            elif event.kind == "usage":
+                await self.host.emit_usage({"context_used": event.used, "context_size": event.size})
 
     async def steer(self, inputs):
         await self.client.add_input([item.text for item in inputs])

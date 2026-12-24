@@ -17,7 +17,7 @@ from kohakuterrarium.llm.grok.image_gen import (
     GrokImageClient,
 )
 from kohakuterrarium.llm.grok.media import PROVIDER, GrokMediaError, said_no
-from kohakuterrarium.llm.media import made as media
+from kohakuterrarium.llm.media.made import MediaMade, usage_in
 from kohakuterrarium.modules.plugin.usage import record_made
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -140,11 +140,11 @@ class GrokImageGenTool(BaseTool):
             parts = await ask(effective, answer.update)
         except (GrokMediaError, GrokAuthError, LLMNotConfiguredError) as exc:
             return ToolResult(error=said_no(exc))
-        made = media.Made(
+        made = MediaMade(
             effective["model"],
             pictures=len(parts),
             size=await asyncio.to_thread(size_of, parts),
-            usage=media.usage_in(answer),
+            usage=usage_in(answer),
         )
         record_made(getattr(context, "agent", None), self.tool_name, made, PROVIDER)
         return ToolResult(

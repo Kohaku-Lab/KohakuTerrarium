@@ -37,13 +37,13 @@ class Reader:
         self._lock = threading.Lock()
         self._read_file = reconcile.read_entry_from_disk
 
-    def __call__(self, path: Path):
+    def __call__(self, path: Path, known: dict | None = None):
         with self._lock:
             self.read[path.name] += 1
             waits = self.read.total() > 2
         if waits:
             assert self.goes_on.wait(30)
-        return self._read_file(path)
+        return self._read_file(path, known)
 
     def __enter__(self) -> None:
         return None

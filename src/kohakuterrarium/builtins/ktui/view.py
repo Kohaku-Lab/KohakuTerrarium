@@ -147,6 +147,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
         self.outage: dict[str, Any] | None = None
+        # a sentence that stands below the conversation, and its row while it is shown
+        self._standing: tuple[str, Any] = ("", None)
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
@@ -237,6 +239,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if not focused:
             self._leave()
             self.focused = False
+            self.stand(self._standing[0])
             self.doc.set_printing(False)
             return
 
@@ -253,6 +256,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if self.processing:
             self._status_on()
         self._draw_outage()
+        self.stand(self._standing[0])
 
     def _reply_turn(self, turn: tuple[int, int] | None) -> None:
         self._next_turn = turn
@@ -553,6 +557,17 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         elif not self.processing:
             self._row.stop()
 
+    def stand(self, words: str) -> None:
+        """Shows ``words`` below the conversation until others or none are given."""
+        said, node = self._standing
+        if said == words and (node is not None) == bool(words and self.focused):
+            return
+        if node is not None:
+            node.remove()
+        shown = words and self.focused
+        row = self.app.live.add(Text(words, tone="attention")) if shown else None
+        self._standing = (words, row)
+
     def _args_progress(self, name: str, chars: int) -> None:
         self._row.say(
             say("writing {name} · {chars} chars", name=name, chars=tokens(chars))
@@ -680,18 +695,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if background:
             self._promote(job_id, name)
 
-    def _tool_waits(self, job_id: str, waiting_for: str) -> None:
-        """The call waits for another job, or goes on when ``waiting_for`` is empty."""
-        cell = self._cells.get(job_id)
-        if cell is not None:
-            note = say("waiting for {name}", name=waiting_for) if waiting_for else None
-            cell.update(summary=note)
+    def tell_wait(self, job: Job) -> None:
+        """Says at the call of ``job`` what it waits for, or nothing when it goes on."""
+        self.render("tool_waits", job.job_id, job.where if job.waits else "")
 
-    def _tool_asks(self, job_id: str, asks: bool) -> None:
-        """The call waits for the user, or goes on."""
+    def _tool_waits(self, job_id: str, said: str) -> None:
         cell = self._cells.get(job_id)
         if cell is not None:
-            cell.update(summary=say("waiting for your answer") if asks else None)
+            cell.update(summary=said or None)
 
     def _tool_end(
         self,

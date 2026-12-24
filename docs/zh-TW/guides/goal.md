@@ -104,16 +104,16 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 `goal` 是驅力的一個種類。它的 `spec` 是：
 
 ```python
-{
-    "objective": str,                       # 必填
-    "success_criteria": list[str],
-    "constraints": list[str],
-    "completion_policy": "self_propose" | "user_confirm" | "verifier",
-    "autonomy": "manual" | "continue_when_ready",
+spec = {
+    "objective": "Ship the release",              # 必填
+    "success_criteria": ["CI is green"],
+    "constraints": ["No new dependencies"],
+    "completion_policy": "self_propose",          # 或 "user_confirm"、"verifier"
+    "autonomy": "manual",                         # 或 "continue_when_ready"
     "budgets": {
-        "max_turns": int | None,
-        "max_tool_calls": int | None,
-        "max_walltime_s": int | None,
+        "max_turns": 40,                          # 每一項是數字或 None
+        "max_tool_calls": None,
+        "max_walltime_s": None,
     },
 }
 ```
@@ -154,20 +154,22 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 完成都要先**提出**，`/goal complete` 也一樣。能不能定案，看 `completion_policy`：
 
 - **`self_propose`**：提出就算完成。生物覺得目標達成時，可以自己結束。
-- **`user_confirm`**：由你決定。生物提出完成後就停下來等，網頁上會出現它提的內容，你可以**接受**或**退回**；退回後它算受阻，直到有人讓它繼續。輸入 `/goal complete` 也能完成。想自己把關就用這個。
+- **`user_confirm`**：只有你說完成才算。生物提出完成後就停下來等你，網頁上會出現這個提議，按**接受**或**退回**；也可以輸入 `/goal complete`。退回後驅力會變成受阻，要有人讓它繼續。想自己把關就用這個。
 - **`verifier`**：提出時一定要附證據，沒有就不接受。
 
 KT 不會判斷目標是不是真的達成，只檢查提出的人能不能提、有沒有照規則。暫停中的驅力也可以直接完成，不必先繼續。
 
 ## 沒有進展時會越等越久
 
-用 `continue_when_ready` 時，一輪結束，下一輪就開始。一輪裡除了驅力的工具什麼都沒用，而且說的話少於 1000 個字元，就算沒有進展。連續兩輪這樣之後，KT 會等一分鐘才開始下一輪，然後是兩分鐘、四分鐘，最多一小時；網頁會寫什麼時候繼續。只要有一輪做了事，就不用再等。你傳訊息、計時器到了，或你修改、叫醒這個驅力時，它也會馬上繼續。
+用 `continue_when_ready` 時，一輪結束，下一輪就開始。除了驅力的工具什麼工具都沒用，說的話又少於 1000 個字，這一輪就算沒有進展。連續兩輪這樣之後，KT 會等一分鐘才開始下一輪，再來是兩分鐘、四分鐘，最多一小時。網頁上看得到什麼時候繼續。
+
+你傳了訊息、計時器到了，或你改了、叫醒了這個驅力，它就馬上繼續。只要有一輪做了事，就不用再等。
 
 <a id="預算會暫停絕不完成"></a>
 
 ## 額度用完是暫停，不是完成
 
-`budgets` 限制 `continue_when_ready` 在停下來問你之前能做多少。只算驅力自己開始的那幾輪。用完時：
+`budgets` 限制 `continue_when_ready` 在停下來問你之前能做多少。只算驅力自己開始的那幾輪，以及其中的工具呼叫和秒數。用完時：
 
 - 不再有下一輪，並寫明原因，例如 `turn budget exhausted (3/3)`；
 - KT 會請生物**提出暫停或受阻**；

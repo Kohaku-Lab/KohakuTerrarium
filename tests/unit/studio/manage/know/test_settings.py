@@ -81,6 +81,7 @@ TOLD_ROWS = {
     "setup.connected": "first-model",
     "setup.practice": "learn",
     "shell.stats.": "left-files",
+    "shell.stats.savedSessions": "disk-space",
     "software.help": "details",
     "textSize.place.": "text-size",
 }
@@ -484,7 +485,7 @@ def test_every_entry_says_whether_a_manager_changes_it():
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {
         *("usage", "details", "spent", "server", "version", "learn", "sessions"),
-        *("pearls", "waiting", "folders"),
+        *("pearls", "waiting", "folders", "disk-space"),
     }
 
 

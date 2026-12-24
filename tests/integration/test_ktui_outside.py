@@ -215,6 +215,19 @@ async def _a_remark_of_a_manager(terminal, guest: Machine, boss: Machine) -> Non
     await terminal.shows("Is the login fine?", "Codex")
     _, seen = await boss.run("call", "kt_look", "at=waiting")
     [asked] = set(re.findall(r"q_[0-9a-f]{6}-1", seen))
+    # What it has not read says so below the conversation, until it was read.
+    await terminal.line("@Codex ")
+    await terminal.shows("message Codex")
+    await terminal.line("and the logout?")
+    await terminal.shows("Codex has not been listening since")
+    # Nobody knows here what it does with that.
+    await terminal.hides("Codex finished")
+    assert "logout" in (await guest.run("wait", "--for", "20"))[1]
+    await terminal.hides("Codex has not been listening since")
+    await terminal.line("@alice ")
+    await terminal.shows("message alice")
+    await guest.run("send", "user", "That works too")
+    await terminal.shows("Codex writes to you")
     await boss.run("call", "kt_send", f"to={asked}", "text=Fine by me")
     await terminal.shows("Boss says: Fine by me")
     await terminal.answers("Yes")
@@ -238,8 +251,8 @@ async def _the_list(terminal: _Terminal, boss: Machine) -> None:
     await boss.run("send", "user", "All lamps are up")
     await terminal.shows("Boss writes to you: All lamps are up")
     await terminal.line("/invite")
-    await terminal.shows("◇ Codex", "asked you: Is the login fine?")
-    await terminal.shows("◇ Claude", "in painter", "wrote to painter: look at the wall")
+    await terminal.shows("◇ Codex", "wrote to you: That works too")
+    await terminal.shows("◇ Claude", "in painter", "wrote to painter:")
     await terminal.shows("◇ Boss", "manages KT", "wrote to you: All lamps are up")
     terminal.text("Boss")
     await asyncio.sleep(0.2)
@@ -249,6 +262,7 @@ async def _the_list(terminal: _Terminal, boss: Machine) -> None:
     terminal.keys("enter")
     await terminal.shows("Write to Boss")
     await terminal.line("thank you")
+    await terminal.shows("Boss has not been listening since")
     assert "thank you" in (await boss.run("wait", "--for", "20"))[1]
 
     await terminal.line("/invite")

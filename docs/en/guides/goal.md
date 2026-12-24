@@ -131,16 +131,16 @@ Drive created through `/goal` is identical to one created any other way.
 `goal` is a Drive kind, not a redefinition of Drive. Its `spec` is:
 
 ```python
-{
-    "objective": str,                       # required
-    "success_criteria": list[str],
-    "constraints": list[str],
-    "completion_policy": "self_propose" | "user_confirm" | "verifier",
-    "autonomy": "manual" | "continue_when_ready",
+spec = {
+    "objective": "Ship the release",              # required
+    "success_criteria": ["CI is green"],
+    "constraints": ["No new dependencies"],
+    "completion_policy": "self_propose",          # or "user_confirm", "verifier"
+    "autonomy": "manual",                         # or "continue_when_ready"
     "budgets": {
-        "max_turns": int | None,
-        "max_tool_calls": int | None,
-        "max_walltime_s": int | None,
+        "max_turns": 40,                          # each one a number or None
+        "max_tool_calls": None,
+        "max_walltime_s": None,
     },
 }
 ```

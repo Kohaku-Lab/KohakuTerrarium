@@ -40,8 +40,8 @@ create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embe
 session_embedding = deferred(
     "kohakuterrarium.session.search.embedding:session_embedding"
 )
-record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
 history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
+record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
 live_history_for_store = deferred(
     "kohakuterrarium.session.search.async_search:live_history_for_store"
 )
