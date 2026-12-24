@@ -32,6 +32,7 @@ from tests.helpers import fake_tunnel_client
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.fake_internet import FakeInternet, name_known
 from tests.helpers.fake_tunnel_programs import about, launcher
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -175,6 +176,21 @@ async def _reads(session, name="notes.txt", folder="project"):
     return answer.content[0].text
 
 
+async def _starts_beating(session, folder, name):
+    """Leave a command behind that lengthens a file all the time; returns the file."""
+    code = f"""import time
+while True:
+    with open({name!r}, "a") as beats:
+        beats.write(".")
+    time.sleep(0.02)
+"""
+    asked = {"code": code, "run_in_background": True, "workspace_id": "project"}
+    assert not (await session.call_tool("python", asked)).isError
+    file = folder / name
+    await wait_until(file.exists)
+    return file
+
+
 async def _is_out(computer, address, sign_in=None):
     """Whether an agent gets nowhere; a sign-in is sent back without a code."""
     with pytest.raises(BaseException) as failed:
@@ -273,9 +289,17 @@ async def test_agents_come_in_work_are_removed_and_find_kt_again(tmp_path, monke
             assert "by Claude" in await _reads(script, "new.txt")
         assert computer.asked == 0
 
-        # Removed: out at once, and in again only through a new answer.
+        # Removed: out at once with the command it left running, and in again only
+        # through a new answer. What another agent started goes on.
+        async with computer.agent(address, computer.signs_in(address, claude)) as one:
+            its = await _starts_beating(one, project, "claude.txt")
+        async with computer.agent(key["address"]) as script:
+            other = await _starts_beating(script, project, "script.txt")
         rows = {a["name"]: a for a in (await computer.agents())["agents"]}
         await computer.ask("DELETE", f"/agents/{rows['Claude']['id']}")
+        ended, goes_on = its.stat().st_size, other.stat().st_size
+        await wait_until(lambda: other.stat().st_size > goes_on + 20)
+        assert its.stat().st_size == ended
         refused = computer.signs_in(address, claude, allow=False)
         assert await _is_out(computer, address, refused)
         assert computer.asked == 1

@@ -13,6 +13,8 @@ from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 # Carries the endpoint's secret for a client that keeps it out of its URL.
 SECRET_HEADER = "KT-MCP-Secret"
+# In the ASGI scope: which client a request came from, where several are told apart.
+CALLER_SCOPE_KEY = "kohakuterrarium.caller"
 
 
 def workspace_identity(path: Path) -> str:
