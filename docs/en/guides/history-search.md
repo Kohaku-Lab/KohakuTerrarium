@@ -55,14 +55,15 @@ Three providers, pick one that matches your environment:
 | `api` | network + API key | A remote embedder with an OpenAI-compatible address. Best quality, pay per call. |
 | `auto` (default) | (none) | `model2vec`, which is installed with KT; without it `sentence-transformer`, and without both, keywords only. Never a paid service. |
 
-Preset model names (portable across providers):
+Preset model names. Each belongs to one provider; a name the provider does not have is
+an error:
 
-- `@tiny`: smallest/fastest
-- `@base`: default balance
-- `@retrieval`: tuned for retrieval
-- `@best`: highest quality
-- `@multilingual`, `@multilingual-best`: non-English sessions
-- `@science`, `@nomic`, `@gemma`: specialized
+- `model2vec`: `@tiny` (about 2 MB), `@base` (8 MB), `@retrieval` (made for search), `@best`,
+  `@multilingual` (101 languages), `@multilingual-best` (51 languages; used when nothing is
+  chosen), `@science` (papers).
+- `sentence-transformer`: `@tiny`, `@small`, `@base` (used when nothing is chosen), `@nomic`,
+  `@gemma` and `@multilingual` (70 languages and more).
+- `api`: the name the service gives its model; `text-embedding-3-small` when nothing is chosen.
 
 You can also pass a Hugging Face path directly.
 
@@ -77,7 +78,7 @@ With explicit options:
 ```bash
 kt embedding "fix the login" \
   --provider sentence-transformer \
-  --model @best \
+  --model @nomic \
   --dimensions 384
 ```
 
@@ -94,7 +95,7 @@ Rebuild the whole Session, not individual agents:
 kt history rebuild SESSION
 kt history rebuild SESSION --dry-run
 kt history rebuild SESSION --vectors drop
-kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
+kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @base
 ```
 
 Existing vector rows require an explicit choice (or the interactive prompt):
@@ -143,7 +144,7 @@ Modes:
 - **`hybrid`**: Reciprocal-rank fusion of keyword and semantic rankings.
 - **`auto`**: picks the richest mode the session supports.
 
-`-k` caps results. `--agent` filters to one creature inside a terrarium session, `--type` (repeatable) to a type of event, `--tool` to the calls and results of one tool.
+`-k` caps results (default 10). `--agent` filters to one creature inside a terrarium session, `--type` (repeatable) to a type of event, `--tool` to the calls and results of one tool.
 
 ## Search from an agent
 
@@ -165,10 +166,6 @@ When the LLM calls `search_history`, the tool runs over the *current* session's 
 
 `search_memory` is the former name of the tool. Configs, permission lists and
 recorded sessions that use it keep working; models are shown the new name only.
-
-A search waits at most 30 seconds for the index, then answers from what is indexed
-and says how much of the session that is. Indexing goes on in the background, also
-when the search is cancelled, and continues where it stopped after a restart.
 
 Live searches keep model loading and encoding off the session's storage thread,
 so a stalled embedder does not prevent history reads, event persistence, or graph
@@ -195,8 +192,8 @@ Tool args (shape; concrete syntax depends on your `tool_format`; bracket shown):
 ```
 
 Every hit is shown between its neighbours (`before` and `after`, 1 each by
-default). A tool call or result is one line: tool, main argument, status, size and
-the matching text; `full` shows it all. `types`, `tool` and `rounds` (`7`, `5-9`,
+default, 10 at most); `k` is 5 by default, 50 at most. A tool call or result is one
+line: tool, main argument, status, size and the matching text; `full` shows it all. `types`, `tool` and `rounds` (`7`, `5-9`,
 `5-`, `-9`) narrow the search and apply before ranking.
 
 ### Navigate a search result
@@ -259,7 +256,8 @@ store.close()
 
 ## See also
 
-- [Sessions](sessions.md): the `.kohakutr` format that memory sits on top of.
+- [The creature's memory](../concepts/modules/history-and-compaction.md#the-creatures-memory): notes that a creature keeps itself; a search is not needed for them.
+- [Sessions](sessions.md): the `.kohakutr` file that is searched.
 - [Plugins](plugins.md): seamless-memory plugin pattern (`pre_llm_call` retrieval).
 - [Reference / CLI](../reference/cli.md): `kt embedding`, `kt search`, and `kt history rebuild` flags.
 - [Concepts / history and compaction](../concepts/modules/history-and-compaction.md): the design rationale.

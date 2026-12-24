@@ -48,6 +48,10 @@ files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards.
 
+With several places on, a creature works in the one you turned on first unless it, or you in
+the chat, names another. The set-up of WSL asks for an administrator, and Windows may have
+to restart once.
+
 A place that is set up keeps working after an update of KohakuTerrarium. When something
 newer can be had for it, such as better reading of words, its row says so and has a
 button **Set up again**. The same button tries a download again that did not work. Your
@@ -176,10 +180,9 @@ worked there.
 What the creature did last is one line below the picture, without the text it typed.
 
 While the creature is in the middle of a list of steps, the picture says what it does now and
-shows **Take over**
-instead. It ends that list and gives you mouse and keyboard; the creature is told so and
-its next list waits until you press **Give back**. After three minutes without input the
-panel offers the return, after five it happens by itself. When you close the panel it
+has a button **Take over**. It ends that list and gives you mouse and keyboard; the creature
+is told so and its next list waits until you press **Give back**. After three minutes
+without input the panel offers the return, after five it happens by itself. When you close the panel it
 happens after ten seconds.
 
 When you stop a creature while a script of its runs, or the script runs out of time, the
@@ -210,8 +213,8 @@ new, empty desktop.
 
 ## Accounts
 
-Where accounts are on, a limited account has no computer, just as it has no
-terminal. Only an administrator changes the places and sees the list of desktops.
+Where accounts are on, only the creatures of administrators have a computer. An
+administrator also chooses the places and sees the list of desktops.
 
 ## See also
 

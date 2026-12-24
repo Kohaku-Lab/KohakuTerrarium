@@ -652,8 +652,30 @@ the last folder segment. `exists` is whether the folder exists on this host
 
 - Query: `include_hidden` (bool, default `false`).
 - Response: `{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`. Order: pinned first, then most recent
-  `last_active`, then name.
+  "running_count", "last_active"}}`. Order: pinned first; in each group the projects
+  without a place of their own (most recent `last_active`, then name), then the others in
+  the order that was saved.
+
+### `PUT /api/projects/order`
+
+- Body: `{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`: all displayed projects of one node and one pin group. `path` and
+  `node` of an entry are needed for a found project, which this saves.
+- Response: as `GET /api/projects`. `400` when the list is not complete, `404` for an
+  unknown id.
+
+### `GET`, `PUT /api/projects/{id}/session-order`
+
+The order of a project's saved sessions, as names: `{"order": [str, ...]}`. The first
+`GET` makes it from the sessions, the last used first.
+
+### `PUT /api/sessions/{name}/project`
+
+Move a session to a project; its creatures work in that folder from then on.
+
+- Body: `{"project_id": str}`.
+- Response: `{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`; `202` while the
+  move waits for the end of a turn.
 
 ### `POST /api/projects`
 

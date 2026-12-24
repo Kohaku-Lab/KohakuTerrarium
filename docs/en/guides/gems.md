@@ -53,9 +53,9 @@ decides the usual times:
 
 | Rhythm | Usual times |
 |---|---|
-| `day` (default) | Morning and evening: it plans its day and closes it. |
+| `day` (default) | 09:00 and 21:00: it plans its day and closes it. |
 | `patrol` | 09:00, 13:00, 17:00 and 21:00. |
-| `steady` | Morning and evening, and about once an hour while its list has open entries. |
+| `steady` | 09:00 and 21:00, and about once an hour while its list has open entries. |
 
 It also wakes when
 
@@ -278,7 +278,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 ## Settings
 
 `kt gems set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
-`looks_after` (folders to pay special attention to), `creature` and `model`:
+`looks_after` (folders to pay special attention to), `creature`, `model` and `look`:
 
 | Setting | Default | Meaning |
 |---|---|---|
