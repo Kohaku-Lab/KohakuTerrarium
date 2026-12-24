@@ -371,6 +371,7 @@ class LivingGem:
             state.chosen_at, state.chosen_for = None, ""
         reasons = list(dict.fromkeys(reasons)) or [cause.reason]
         state.rest_until = state.rest_from = None
+        state.figure = ""
         state.last_wake, state.used_until = now, now + merge
         state.news_tried = self.folder.news.last_seq
         state.open_wake = {"at": now, "reasons": reasons}
@@ -393,6 +394,7 @@ class LivingGem:
         try:
             creature = await self.session.ready()
             replaced = self.session.take_replaced()
+            quiet = not news and FIRST not in reasons
             text = wake_text(
                 self.gem,
                 now=now,
@@ -401,6 +403,7 @@ class LivingGem:
                 news=news,
                 items=self.folder.work,
                 states=await self._session_states(),
+                around=await self.desk.around(state.last_end) if quiet else ("", ""),
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."

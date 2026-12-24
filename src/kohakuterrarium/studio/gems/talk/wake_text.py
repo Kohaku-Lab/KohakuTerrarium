@@ -46,11 +46,13 @@ def wake_text(
     news: list[dict[str, Any]],
     items: Iterable[WorkItem],
     states: dict[str, str],
+    around: tuple[str, str] = ("", ""),
 ) -> str:
     """The text of one wake: time, why, what happened, and the list.
 
     ``since`` is when the earliest reason was due; ``states`` tells for a session
-    file what its session does now.
+    file what its session does now. ``around`` is what runs, and which sessions have
+    something new since the wake before.
     """
     zone = zone_of(gem.settings.timezone)
     moment = local(now, zone)
@@ -70,6 +72,11 @@ def wake_text(
         lines += [_news_line(entry) for entry in news[-NEWS_SHOWN:]]
     lines.append("\nYour list:")
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
+    runs, new = around
+    if runs:
+        lines += ["\nWhat runs now:", runs]
+    if new:
+        lines += ["\nSessions with something new since you last looked:", new]
     if FIRST in reasons:
         lines.append(_FIRST)
     elif not news and _FREE.issuperset(reasons):

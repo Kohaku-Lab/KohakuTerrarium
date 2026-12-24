@@ -35,5 +35,10 @@ gems/
 - `keep` also names who keeps the session. The API marks its rows `kept_by`, and the
   page shows it in History only: elsewhere the row of the Gems stands for it.
 - `view.py` lists under `questions` what the creature of a Gems asks and nobody answered yet; `user_answers` answers one.
+- A wake without news is told what runs and which saved sessions something happened in since
+  the wake before (`Manage.glance`), so that it does not have to ask for it.
+- `figure` of `kt_work` is the act its picture shows until the next wake: `GemState.figure`,
+  one of those of its look (`MadeLooks.acts`), which stand in its prompt. `view.py` also
+  tells whether its quiet hours are on.
 - `view.py` lists under `ringing` the unread results whose time has come. Each page shows
   them as notifications (`features/gems/notices`) and remembers which it has shown.
