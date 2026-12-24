@@ -6,8 +6,6 @@ eventually consistent for local Studio reads.
 """
 
 import asyncio
-import base64
-import json
 import shutil
 from collections import deque
 from collections.abc import Callable, Collection, Iterable, Mapping
@@ -37,6 +35,7 @@ from kohakuterrarium.session.channel_sync import (
     channel_marks,
     keep_channel_message,
 )
+from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.machines import (
     HOST_KEYS,
     MACHINE_KEYS,
@@ -224,7 +223,7 @@ class SessionEventTee:
 
     def _changed_meta(self, meta: Mapping[str, Any]) -> dict[str, Any]:
         """What of ``meta`` differs from the metadata last sent; counts as sent."""
-        meta = _json_safe(dict(meta))
+        meta = json_safe(dict(meta))
         meta.pop(SUCCESSOR_KEY, None)
         meta.pop(SOURCE_KEY, None)
         if meta.get("format_version") == FORMAT_VERSION:
@@ -271,7 +270,7 @@ class SessionEventTee:
             payload = {
                 "session_id": self._session_id,
                 "key": key,
-                "data": keep_event_order(_json_safe(data)),
+                "data": keep_event_order(json_safe(data)),
             }
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync: failed to serialise event %r", key)
@@ -299,7 +298,7 @@ class SessionEventTee:
         return marks
 
     async def _send_channel(self, message: dict[str, Any]) -> None:
-        body = {"session_id": self._session_id, **_json_safe(message)}
+        body = {"session_id": self._session_id, **json_safe(message)}
         await self._send(CHANNEL_TYPE, body)
 
     async def _send_channels(self) -> None:
@@ -523,7 +522,7 @@ class SessionEventTee:
             for target in marker["targets"]
         ]
         if all(target["session_id"] for target in targets):
-            closed[SUCCESSOR_KEY] = _json_safe({**marker, "targets": targets})
+            closed[SUCCESSOR_KEY] = json_safe({**marker, "targets": targets})
         return closed
 
     def _was_read(self, key: str) -> bool:
@@ -551,7 +550,7 @@ class SessionEventTee:
                             {
                                 "session_id": self._session_id,
                                 "key": key,
-                                "data": keep_event_order(_json_safe(rows[seq])),
+                                "data": keep_event_order(json_safe(rows[seq])),
                             },
                         )
                     else:
@@ -686,7 +685,7 @@ async def send_channel_message(
     node: LabNotifier, session_id: str, channel: str, seq: int, message: Mapping
 ) -> None:
     """Send the mirror one channel message under the number it has there."""
-    told = {"channel": channel, "seq": seq, "data": _json_safe(dict(message))}
+    told = {"channel": channel, "seq": seq, "data": json_safe(dict(message))}
     body = {"session_id": session_id, **told}
     await node.notify(
         to_node="_host", namespace=NAMESPACE, type=CHANNEL_TYPE, body=body
@@ -763,7 +762,7 @@ async def announce_copy(
     """
     meta = await asyncio.to_thread(read_session_meta, path)
     meta.pop(SUCCESSOR_KEY, None)
-    body = {"session_id": session_id, "meta": _json_safe(meta | dict(changes))}
+    body = {"session_id": session_id, "meta": json_safe(meta | dict(changes))}
     await node.notify(to_node="_host", namespace=NAMESPACE, type="meta", body=body)
 
 
@@ -1329,26 +1328,6 @@ def _split_key(key: str) -> tuple[str, int]:
 def _agent_from_key(key: str) -> str:
     """Extract the agent namespace from a ``<agent>:e<seq>`` event key."""
     return key.rpartition(":e")[0] or "unknown"
-
-
-def _json_safe(value: Any) -> Any:
-    """Recursively coerce values into wire-safe JSON-compatible forms.
-
-    Bytes use base64 markers, while unsupported objects fall back to ``repr``.
-    """
-    if isinstance(value, (str, int, float, bool)) or value is None:
-        return value
-    if isinstance(value, bytes):
-        return {"__bytes_b64__": base64.b64encode(value).decode("ascii")}
-    if isinstance(value, dict):
-        return {k: _json_safe(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_json_safe(v) for v in value]
-    try:
-        json.dumps(value)
-        return value
-    except TypeError:
-        return repr(value)
 
 
 __all__ = [

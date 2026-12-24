@@ -18,13 +18,13 @@ from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     require_writable_format,
 )
+from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.sync import (
     NAMESPACE,
     SessionEventTee,
     SessionMirrorWriter,
     _agent_from_key,
     _is_file_name,
-    _json_safe,
     withdraw_session,
 )
 from tests.helpers.waiting import wait_until
@@ -42,28 +42,28 @@ class TestAgentFromKey:
 
 class TestJsonSafe:
     def test_primitives_passthrough(self):
-        assert _json_safe(None) is None
-        assert _json_safe(1) == 1
-        assert _json_safe(1.5) == 1.5
-        assert _json_safe(True) is True
-        assert _json_safe("hi") == "hi"
+        assert json_safe(None) is None
+        assert json_safe(1) == 1
+        assert json_safe(1.5) == 1.5
+        assert json_safe(True) is True
+        assert json_safe("hi") == "hi"
 
     def test_bytes_b64_wrapped(self):
-        out = _json_safe(b"raw")
+        out = json_safe(b"raw")
         assert out == {"__bytes_b64__": base64.b64encode(b"raw").decode("ascii")}
 
     def test_dict_recurses(self):
-        out = _json_safe({"k": b"v"})
+        out = json_safe({"k": b"v"})
         assert out["k"]["__bytes_b64__"] == base64.b64encode(b"v").decode("ascii")
 
     def test_list_recurses(self):
-        out = _json_safe([b"a", "b", 3])
+        out = json_safe([b"a", "b", 3])
         assert out[0]["__bytes_b64__"] == base64.b64encode(b"a").decode("ascii")
         assert out[1] == "b"
         assert out[2] == 3
 
     def test_tuple_becomes_list(self):
-        out = _json_safe(("x", 1))
+        out = json_safe(("x", 1))
         assert out == ["x", 1]
 
     def test_unknown_type_repr(self):
@@ -71,7 +71,7 @@ class TestJsonSafe:
             def __repr__(self):
                 return "_Junk()"
 
-        out = _json_safe(_Junk())
+        out = json_safe(_Junk())
         assert out == "_Junk()"
 
 
@@ -366,7 +366,7 @@ class TestSessionMirrorWriter:
         Exercises the wire-payload shapes most likely to trip up
         ``store.append_event`` on the controller mirror: nested dicts,
         mixed-type lists, ``None`` values, base64-wrapped bytes (the
-        ``__bytes_b64__`` shape :func:`_json_safe` produces), empty
+        ``__bytes_b64__`` shape :func:`json_safe` produces), empty
         content.  Each dispatch must complete without raising and the
         event must land in the mirror store.
         """
