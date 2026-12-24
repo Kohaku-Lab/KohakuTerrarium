@@ -54,6 +54,18 @@ def test_shared_index_batched_continuations_use_positions():
     ]
 
 
+def test_two_calls_that_share_an_id_stay_two():
+    """One merged call would have the arguments of both, which is no JSON."""
+    calls = ToolCallAccumulator()
+    for index, value in enumerate(("1", "2")):
+        function = {"name": "work", "arguments": f'{{"n": {value}}}'}
+        calls.append({"index": index, "id": "same", "function": function}, index, 2)
+    assert [call["arguments"] for call in calls.calls.values()] == [
+        '{"n": 1}',
+        '{"n": 2}',
+    ]
+
+
 def test_ambiguous_anonymous_singleton_is_rejected_not_merged():
     stream = ToolCallAccumulator()
     for position, identity in enumerate(("a", "b")):

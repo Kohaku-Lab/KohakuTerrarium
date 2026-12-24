@@ -2,15 +2,19 @@
 Define typed text, file, image, and conversation message structures.
 """
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Literal
+
+from kohakuterrarium.utils.text import clean_text
 
 Role = Literal["system", "user", "assistant", "tool"]
 
 # Field of a request's user message: schemas of tools the model may call from there on.
 # Only a provider whose ``takes_added_tools()`` is true gets such a request.
 ADDED_TOOLS_KEY = "_kt_added_tools"
+# Field of an assistant message: its content blocks as Anthropic sent them.
+KT_CONTENT_KEY = "_kt_anthropic_content"
 
 
 def _part_wire(part: Any, fields: dict[str, Any]) -> dict[str, Any]:
@@ -152,10 +156,52 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
     return part
 
 
+def clean_content(content: Any) -> Any:
+    """Message content whose text UTF-8 can hold; the same object when it is."""
+    if isinstance(content, str):
+        return clean_text(content)
+    if not isinstance(content, list):
+        return content
+    parts = [_clean_part(part) for part in content]
+    return parts if any(a is not b for a, b in zip(parts, content)) else content
+
+
+def _clean_part(part: Any) -> Any:
+    is_raw = isinstance(part, dict)
+    if not is_raw and not isinstance(part, TextPart):
+        return part
+    text = part.get("text") if is_raw else part.text
+    if not isinstance(text, str) or (cleaned := clean_text(text)) is text:
+        return part
+    if is_raw:
+        return {**part, "text": cleaned}
+    part = copy(part)
+    part.text = cleaned
+    return part
+
+
+def says_nothing(message: dict[str, Any]) -> bool:
+    """Whether a wire message is an answer without text, calls or provider state."""
+    if message.get("role") != "assistant" or any(
+        value
+        for key, value in message.items()
+        if key not in ("role", "content", "name")
+    ):
+        return False
+    content = message.get("content")
+    if not isinstance(content, list):
+        return not (content or "").strip()
+    return all(
+        part.get("type") == "text" and not (part.get("text") or "").strip()
+        for part in content
+    )
+
+
 def normalize_content_parts(
     content: str | list[ContentPart | RawContentPart] | None,
 ) -> str | list[ContentPart] | None:
-    """Normalize content into typed parts where applicable."""
+    """Normalize content into typed parts whose text UTF-8 can hold."""
+    content = clean_content(content)
     if content is None or isinstance(content, str):
         return content
 

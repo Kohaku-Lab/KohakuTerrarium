@@ -6,6 +6,7 @@ inline binary data is materialized to session artifacts or explicitly elided.
 
 import base64
 import hashlib
+import json
 import re
 import time
 from copy import deepcopy
@@ -21,10 +22,12 @@ from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
     TextPart,
+    content_part_from_dict,
     normalize_content_parts,
 )
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import clean_text
 from kohakuterrarium.modules.tool.media_policy import (
     METADATA_KEY as MEDIA_POLICY_KEY,
     MediaPolicy,
@@ -103,6 +106,40 @@ def discard_raw_output_file(metadata: dict[str, Any]) -> None:
             file_path=str(raw_output_path),
             error=str(e),
         )
+
+
+def cut_error(error: str, max_output: int) -> str:
+    """The error of a call as text that UTF-8 can hold, cut like its output."""
+    return truncate_text_utf8(clean_text(str(error)), max_output)[0]
+
+
+def _as_content(output: Any) -> Any:
+    """What a tool gave back as text or content parts, whatever type it has."""
+    if output is None or isinstance(output, str):
+        return output
+    if isinstance(output, (bytes, bytearray)):
+        return bytes(output).decode("utf-8", errors="replace")
+    if isinstance(output, (list, tuple)):
+        return [
+            part if _is_part(part) else TextPart(text=_said(part)) for part in output
+        ]
+    return [output] if _is_part(output) else _said(output)
+
+
+def _is_part(value: Any) -> bool:
+    if isinstance(value, dict):
+        return content_part_from_dict(value) is not None
+    return isinstance(value, (TextPart, ImagePart, FilePart))
+
+
+def _said(value: Any) -> str:
+    """A value of any type as text, as JSON where that is possible."""
+    if isinstance(value, str):
+        return value
+    try:
+        return json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError, RecursionError):
+        return str(value)
 
 
 def with_note(output: Any, note: str) -> Any:
@@ -264,7 +301,7 @@ def normalize_tool_output(
     """
     policy = media_policy or MediaPolicy()
     metadata: dict[str, Any] = {}
-    normalized = normalize_content_parts(output)
+    normalized = normalize_content_parts(_as_content(output))
     if normalized is None:
         normalized = ""
 
