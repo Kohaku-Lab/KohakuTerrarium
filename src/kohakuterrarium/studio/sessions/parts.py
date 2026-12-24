@@ -31,10 +31,10 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     push_index_update,
 )
-from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.session.parting.bring import bring_into_file
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
