@@ -71,6 +71,10 @@ plugins:
     module: my_pack.plugins.my_guard
     class: MyGuard
 
+subagents:
+  - name: mapper               # a SubAgentConfig in the module
+    module: my_pack.subagents.mapper
+
 io:
   - name: mail_input
     module: my_pack.io.mail
@@ -155,7 +159,7 @@ plugins:
       limit: 5
 ```
 
-改了之后：配置从下一个使用那只生物的会话生效。Python 代码和 `kohaku.yaml` 从 KT 的进程下次启动时生效：`kt run` 就是下一次命令；服务器用 `kt serve restart`；生物有自己的进程时，也可以用设置 → **生物运行** → **重新启动生物**。
+改了之后：配置从下一个使用那只生物的会话生效。Python 代码和 `kohaku.yaml` 从 KT 的进程下次启动时生效：`kt run` 就是下一次命令；服务器用 `kt serve restart`；生物有自己的进程时，也可以用设置 → **行为** → **重新启动生物**。
 
 清单没有写 `creatures:` 或 `terrariums:` 时，`creatures/` 和 `terrariums/` 下的每个文件夹都算。
 
@@ -246,7 +250,7 @@ class MyProvider(BaseLLMProvider):
 - `creature_class: "module:Class"`（或 `module` 中的类名）把后端绑定到外部生物类：选择它的模型会构建该生物，后端从不被当作模型使用；此时 `class` 可省略。已绑定条目的两个可选标志限制模型选择：`exclusive_models: true`（只有该类的生物可以选择它的模型）与 `locked_creature: true`（该类的生物只能选择它的模型）。参见[外部生物](external-creatures.md)。
 - 所有构建模型的路径都会使用它：`kt run`、YAML 配置、设置页、`/model`
   切换、压缩模型以及子代理。
-- 已安装的包会提供一个同名的 provider 记录。它不会写入你的
+- 已安装的包会提供一个同名的供应商记录。它不会写入你的
   `llm_profiles.yaml`，卸载包后即消失。
 - `credentials: external`（或 `none`）表示后端自行处理登录：
   KohakuTerrarium 不会为它索取、保存或检查 API 密钥，`kt login <name>`
@@ -260,7 +264,7 @@ class MyProvider(BaseLLMProvider):
   ```
 
   `kind` 是 `sign_in`（附上在终端里执行的 `command`）、`program`（没有安装、版本太旧或无法启动）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 里的其他种类。`said` 是服务的原话，`note` 是包自己的话。没有这个属性的错误，按 `status_code` 和文字判断。额度什么时候恢复，从 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 读取。
-- 属性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 的其中一个）决定 KT 在错误之后怎么做，不看文字：`SERVER` 或 `RATE_LIMIT` 会让生物[等服务恢复](models-and-keys.md#模型没有回答时)再问一次。不要在 provider 里自己等很久，用户看不到。
+- 属性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 的其中一个）决定 KT 在错误之后怎么做，不看文字：`SERVER` 或 `RATE_LIMIT` 会让生物[等服务恢复](models-and-keys.md#模型没有回答时)再问一次。不要在供应商里自己等很久，用户看不到。
 - 发现阶段只读取清单；模块在第一次构建该后端的 profile 时才导入。
 - 在后端条目里写 `model_discovery: true`，并在类上提供异步类方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`
@@ -478,6 +482,40 @@ kt edit @my-pack/creatures/researcher
 可编辑安装改的是源；普通安装改的是
 `~/.kohakuterrarium/packages/` 下的副本。
 
+## 检查包
+
+`kt validate` 在别人安装之前检查整个包：`kohaku.yaml` 能不能读、列出的每个部分能不能加载而且种类正确、每只生物和每份配方能不能组装。它不调用模型，也不需要密钥。
+
+```bash
+kt validate              # 当前文件夹里的包
+kt validate ./my-pack
+```
+
+```text
+kohaku.yaml:14: my_pack.tools.my_tool 里没有 MyTol；你是不是要写 MyTool？
+creatures/researcher/config.yaml:6: 没有“raed”这个内置工具
+my-pack：2 个错误
+```
+
+每个错误一行，退出码是 `1`。能用但可能出乎意料的事，例如技能没有 `description`，会以“提醒：”列出，不影响退出码。包的代码会被导入，所以只检查你也愿意安装的包。在 CI 里：
+
+```yaml
+# .github/workflows/check.yml
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install kohakuterrarium
+      - run: kt validate
+```
+
+`python_dependencies` 列出的库在那里也要装好：检查之前先执行 `kt install .`。
+
 ## 发布
 
 1. 把仓库推到任何 git 服务器，并打上版本：`git tag v0.1.0`，再 `git push --tags`。`kohaku.yaml` 里的 `version:` 写同一个号码。
@@ -552,6 +590,6 @@ triggers:
 
 - [生物](creatures.md)：打包一只生物。
 - [自定义模块](custom-modules.md)：编写要发布的工具/插件。
-- [参考 / CLI](../reference/cli.md)：`kt install`、`kt list`、`kt extension`。
+- [命令行参考](../reference/cli.md)：`kt install`、`kt list`、`kt extension`。
 - [参考 / Python API](../reference/python.md#包)：`kohakuterrarium.packages` 门面。
 - [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome)：参考包。

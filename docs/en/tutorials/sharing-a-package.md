@@ -28,13 +28,12 @@ On your computer everything is there already. An empty KT shows what a stranger 
 ```bash
 export KT_CONFIG_DIR=/tmp/empty-kt        # PowerShell: $env:KT_CONFIG_DIR = "C:\empty-kt"
 kt install ./plant-shop
-kt doctor @plant-shop/creatures/clerk
+kt validate @plant-shop
 ```
 
 `kt install` tells what a stranger would miss: a file of your own project (`@/…`), another
-package, a library that does not install. `kt doctor` builds the creature once, without
-asking a model; that no model is set up yet is no fault of the package. Close this terminal
-afterwards.
+package, a library that does not install. `kt validate` loads every part and builds each creature,
+without a model, and says what is wrong with file and line. Close this terminal afterwards.
 
 ## Step 2: Say what it is
 

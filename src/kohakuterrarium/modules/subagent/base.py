@@ -17,9 +17,8 @@ from kohakuterrarium.core.budget import (
     IterationBudget,
 )
 from kohakuterrarium.core.compact.window import (
-    context_head,
+    note_request,
     record_prompt_usage,
-    rescue_overflow,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
@@ -35,10 +34,11 @@ from kohakuterrarium.core.tools.output import (
     cut_error,
     RECORDED_TOOLS,
     discard_raw_output_file,
+    most_output,
     normalize_tool_output,
     render_content_text,
 )
-from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
+from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
@@ -122,6 +122,7 @@ class SubAgent:
             self.compact_manager.on_used = self._count_tokens
             self.compact_manager._llm = self.compact_manager._llm or self.llm
             self.compact_manager._agent_name = config.name
+            self.compact_manager._plugins = plugin_manager
 
         self.on_tool_activity: Any = None
         self.on_checkpoint: Any = None
@@ -208,9 +209,8 @@ class SubAgent:
         self.llm.on_emergency_drop(
             lambda messages: apply_emergency_drop(self.conversation, messages)
         )
-        manager = self.compact_manager
-        if manager is not None:
-            self.llm._overflow_rescue = lambda: rescue_overflow(manager, self)
+        if self.compact_manager is not None:
+            self.llm._overflow_rescue = self.compact_manager.rescue_overflow
 
     def _repair_content(self, repair: ContextRepair) -> None:
         changed = apply_context_repair(self.conversation, repair)
@@ -496,11 +496,11 @@ class SubAgent:
         if new is None:
             return
         old, self.llm = self.llm, new
-        manager = self.compact_manager
-        if manager is not None and manager._llm is not None:
+        if (manager := self.compact_manager) is not None:
+            await manager.cancel()
             if manager._llm is not old:
                 await release_forked_llm(manager._llm)
-            manager._llm = fork_llm(new)
+            manager.use_model(fork_llm(new), getattr(new, "_profile_max_context", 0))
         if self._snapshot is not None:
             await old.close()
         else:
@@ -513,7 +513,7 @@ class SubAgent:
         """Run one model turn and return tool calls with emitted text parts."""
         if self.compact_manager is not None:
             await self.compact_manager.ensure_fits()
-        prompt_head = context_head(self.conversation)
+        note_request(self)
         messages = self.conversation.to_messages(
             slips=True, known_names=self.registry.known_names()
         )
@@ -533,7 +533,6 @@ class SubAgent:
             tool_calls, output = await self._run_text_turn(messages)
         record_prompt_usage(
             self,
-            prompt_head,
             self.conversation.get_last_message(),
             getattr(self.llm, "last_usage", None),
         )
@@ -578,14 +577,9 @@ class SubAgent:
             getattr(self.llm, "last_assistant_extra_fields", {}) or {},
         )
         for call in calls:
-            name, args = self.registry.current_call(
-                call.name, {**call.args, "_tool_call_id": call.id}
-            )
-            tool_calls.append(
-                ToolCallEvent(
-                    name=name, args=args, raw=call.arguments, fault=call.fault
-                )
-            )
+            args = {**call.args, "_tool_call_id": call.id}
+            event = ToolCallEvent(call.name, args, call.arguments, call.fault)
+            tool_calls.append(settled_call(event, self.registry))
             logger.info(
                 "Sub-agent native tool call",
                 subagent_name=self.config.name,
@@ -620,7 +614,7 @@ class SubAgent:
                     assistant_content += chunk
                     for event in self._parser.feed(chunk):
                         if isinstance(event, ToolCallEvent):
-                            tool_calls.append(decode_tool_call(event, self.registry))
+                            tool_calls.append(settled_call(event, self.registry))
                         elif isinstance(event, TextEvent):
                             output_parts.append(event.text)
         except (Exception, asyncio.CancelledError) as exc:
@@ -631,7 +625,7 @@ class SubAgent:
 
         for event in self._parser.flush():
             if isinstance(event, ToolCallEvent):
-                tool_calls.append(decode_tool_call(event, self.registry))
+                tool_calls.append(settled_call(event, self.registry))
             elif isinstance(event, TextEvent):
                 output_parts.append(event.text)
 
@@ -974,12 +968,11 @@ class SubAgent:
                     tool_name=tool_call.name,
                 )
                 return content, change
-            max_output = tool.output_limit if isinstance(tool, BaseTool) else 0
             # Preserve compatibility with tools predating the ToolResult contract.
             if isinstance(result, str):
                 normalized = normalize_tool_output(
                     result,
-                    max_output=max_output,
+                    max_output=most_output(tool),
                     tool_name=tool_call.name,
                 )
                 content = f"[{tool_call.name}]\n{normalized.text}"
@@ -991,14 +984,16 @@ class SubAgent:
             change = result_metadata.get("change")
             normalized = normalize_tool_output(
                 result.output,
-                max_output=max_output,
+                max_output=most_output(tool),
                 tool_name=tool_call.name,
                 saved_to=result_metadata.get("raw_output_path"),
                 media_policy=resolve_media_policy(tool, result_metadata),
             )
-            if tool_call.name in RECORDED_TOOLS and not normalized.metadata.get(
-                "truncated"
-            ):
+            if normalized.metadata.get("truncated"):
+                if whole := normalized.metadata.get("raw_output_path"):
+                    if guard := getattr(context, "path_guard", None):
+                        guard.allow_session_path(whole)
+            elif tool_call.name in RECORDED_TOOLS:
                 discard_raw_output_file(result_metadata)
             self._note_call(
                 tool_call,
@@ -1030,9 +1025,10 @@ class SubAgent:
                     output_preview=(text_output or "")[:100].replace("\n", " "),
                 )
             else:
-                error = cut_error(result.error or "Unknown error", max_output)
-                printed = f"\n{normalized.text}" if normalized.text else ""
-                content = f"[{tool_call.name}] Error: {error}{printed}"
+                error = cut_error(result.error or "Unknown error", tool)
+                content = f"[{tool_call.name}] Error: {error}"
+                if normalized.text:
+                    content += f"\n{normalized.text}"
                 logger.warning(
                     "Sub-agent tool failed",
                     subagent_name=self.config.name,
@@ -1040,8 +1036,7 @@ class SubAgent:
                     error=error,
                 )
         except (Exception, SystemExit) as e:
-            limit = tool.output_limit if isinstance(tool, BaseTool) else 0
-            fault = cut_error(fault_text(e), limit)
+            fault = cut_error(fault_text(e), tool)
             content = f"[{tool_call.name}] Error: {fault}"
             self._note_call(tool_call, fault)
             logger.error(

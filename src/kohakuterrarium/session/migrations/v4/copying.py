@@ -28,8 +28,11 @@ from kohakuterrarium.utils.progress import report_progress
 
 logger = get_logger(__name__)
 
-# Tables of a former format that nothing reads any more.
-UNUSED_TABLES = ("fts", "fts_values")
+# Tables that nothing reads any more, and the texts of a search index: that is beside
+# the session now. Its vectors stay, for they may have cost money.
+UNUSED_TABLES = ("fts", "fts_values", "memory_fts", "memory_fts_values")
+# Unused too, except where vectors are found by them.
+_TEXTS, _VECTORS = ("history_blocks", "history_blocks_values"), "history_vectors"
 # How often a source that is written to meanwhile is copied before that is accepted.
 COPIES = 3
 
@@ -101,6 +104,15 @@ def copy_drives(source: Path, building: Path) -> Path | None:
     return copy
 
 
+def _unused_texts(db: sqlite3.Connection) -> tuple[str, ...]:
+    """The texts of a search index that has no vectors."""
+    named = "SELECT 1 FROM sqlite_master WHERE name = ?"
+    if db.execute(named, (_VECTORS,)).fetchone():
+        if db.execute(f"SELECT 1 FROM {_VECTORS} LIMIT 1").fetchone():
+            return ()
+    return _TEXTS
+
+
 def _seal(building: Path, packed: Path) -> None:
     """Write the finished copy to ``packed``, without free space or unused tables.
 
@@ -113,7 +125,7 @@ def _seal(building: Path, packed: Path) -> None:
     try:
         with closing(connect_private(building, isolation_level=None)) as db:
             try:
-                for table in UNUSED_TABLES:
+                for table in (*UNUSED_TABLES, *_unused_texts(db)):
                     db.execute(f"DROP TABLE IF EXISTS {table}")
                 db.execute(f"PRAGMA page_size = {PAGE_SIZE}")
                 db.execute("VACUUM INTO ?", (str(packed),))

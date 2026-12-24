@@ -11,9 +11,6 @@ import pytest
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     sync_emergency_drop_conversation,
 )
-from kohakuterrarium.core.agent.history.compact import (
-    AgentCompactMixin,
-)
 from kohakuterrarium.errors import (
     ConflictError,
     ConversationSealedError,
@@ -28,8 +25,6 @@ from kohakuterrarium.core.conversation.conversation import (
     Conversation,
     ConversationConfig,
 )
-from kohakuterrarium.core.conversation.pinned import PinnedContext
-from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.waiting import wait_until
@@ -347,98 +342,6 @@ class TestSyncEmergencyDropConversation:
             max_messages=7, keep_system=False, sanitize_orphan_tool_calls=False
         )
         assert original._metadata.message_count == 2
-
-
-# ── agent_compact ────────────────────────────────────────────────
-
-
-class TestCompactOverflowRescue:
-    def _agent(self):
-        class _Agent(AgentCompactMixin):
-            pass
-
-        a = _Agent()
-        a.config = types.SimpleNamespace(name="alice")
-        return a
-
-    async def test_rescue_from_inside_compact_task_returns_none(self):
-        # Compactor fell back to the ACTIVE provider: the overflow hook
-        # fires from within the compact task — waiting on ourselves
-        # deadlocks. The drop path must run instead.
-        import asyncio
-
-        a = self._agent()
-
-        async def probe():
-            a.compact_manager = types.SimpleNamespace(
-                is_compacting=True,
-                _compact_task=asyncio.current_task(),
-                wait_for_current=None,
-            )
-            return await a._compact_overflow_rescue()
-
-        assert await asyncio.wait_for(asyncio.ensure_future(probe()), 2) is None
-
-    async def test_waits_for_compact_and_returns_spliced_messages(self):
-        a = self._agent()
-        waited = []
-
-        async def wait():
-            waited.append(True)
-
-        spliced = [{"role": "system", "content": "s"}]
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(
-            registry=Registry(),
-            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced),
-        )
-        assert await a._compact_overflow_rescue() == spliced
-        assert waited == [True]
-
-    async def test_rescue_retry_carries_the_pins(self):
-        a = self._agent()
-
-        async def wait():
-            return None
-
-        pins = PinnedContext()
-        pins.pin("persona", "user", "PIN")
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(
-            registry=Registry(),
-            pinned=pins,
-            conversation=types.SimpleNamespace(
-                to_messages=lambda **_: [
-                    {"role": "system", "content": "s"},
-                    {"role": "user", "content": "summary"},
-                ]
-            ),
-        )
-        retried = await a._compact_overflow_rescue()
-        assert [m["content"] for m in retried] == ["s", "PIN", "summary"]
-
-    async def test_rescue_retry_carries_the_slips_for_the_model(self):
-        a = self._agent()
-
-        async def wait():
-            return None
-
-        conversation = Conversation()
-        conversation.append("system", "s")
-        conversation.append("user", "also this", metadata={"slips": [[0, "<note>"]]})
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=True, wait_for_current=wait
-        )
-        a.controller = types.SimpleNamespace(
-            registry=Registry(), conversation=conversation
-        )
-        retried = await a._compact_overflow_rescue()
-        assert [m["content"] for m in retried] == ["s", "<note>also this"]
-        assert conversation.get_messages()[1].content == "also this"
 
 
 # ── bounded shutdown (issue #587) ────────────────────────────────

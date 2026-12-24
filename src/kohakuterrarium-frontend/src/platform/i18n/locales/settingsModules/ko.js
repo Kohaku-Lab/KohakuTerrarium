@@ -1,7 +1,7 @@
 export default {
   "settings.section.modules": "도구 및 플러그인",
   "settings.desc.modules":
-    "새 세션의 기본값입니다. 크리처의 명시적 설정이 우선하며 기존 세션은 변경하지 않습니다.",
+    "새 세션에서 도구와 플러그인이 어떻게 동작하는지 정합니다. 크리처에 따로 설정이 있으면 그것을 따릅니다.",
   "settings.modules.sessionHint":
     "선택한 크리처의 현재 설정을 편집합니다. 변경 사항은 이 세션에 저장됩니다.",
   "settings.modules.tools": "도구",

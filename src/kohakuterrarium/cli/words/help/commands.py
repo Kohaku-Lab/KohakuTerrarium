@@ -131,6 +131,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 서버(kt serve / kt web)에서 실행 중인 세션을 ktui로 열기",
         "Eine Sitzung, die in einem KT-Server läuft (kt serve / kt web), in ktui öffnen",
     ),
+    "Forget the sign-in kept on this computer for the server at --url": (
+        "忘記這台電腦為 --url 的伺服器記住的登入",
+        "忘记这台电脑为 --url 的服务器记住的登录",
+        "--url のサーバー用にこのコンピューターに保存したサインインを消す",
+        "이 컴퓨터에 저장된 --url 서버의 로그인 정보 지우기",
+        "Die auf diesem Computer gemerkte Anmeldung beim Server unter --url vergessen",
+    ),
     "Authenticate with a provider": (
         "登入一個供應商",
         "登录一个供应商",

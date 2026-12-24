@@ -79,6 +79,16 @@ def wal_path(path: Path) -> Path:
     return Path(f"{path}-wal")
 
 
+def read_uri(path: Path, snapshot: bool = True) -> str:
+    """Names ``path`` so that no table opened by it writes to it.
+
+    Tables that are to be made by opening them cannot be opened so. ``snapshot`` is
+    as in :func:`open_read_table`.
+    """
+    mode = "immutable=1" if is_snapshot_target(path, snapshot) else "mode=ro"
+    return f"{path.absolute().as_uri()}?{mode}"
+
+
 def is_snapshot_target(path: Path, snapshot: bool) -> bool:
     """Whether a read of ``path`` opens immutable rather than WAL-shared."""
     return snapshot and not wal_path(path).exists()

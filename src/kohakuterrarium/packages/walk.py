@@ -73,6 +73,26 @@ def _conventional_entries(root: Path, kind: str, marker: tuple[str, ...]) -> lis
     ]
 
 
+def manifest_entry_rel_path(entry, kind: str) -> str | None:
+    """Normalize supported manifest entry forms to a relative path.
+
+    Entries may provide an explicit path, a name resolved under the conventional
+    kind directory, or a bare string interpreted as either form. Malformed entries
+    return ``None`` so one bad declaration cannot invalidate the entire catalog.
+    """
+    if isinstance(entry, dict):
+        rel = entry.get("path")
+        if isinstance(rel, str) and rel:
+            return rel
+        entry_name = entry.get("name")
+        if isinstance(entry_name, str) and entry_name:
+            return f"{kind}/{entry_name}"
+        return None
+    if isinstance(entry, str) and entry:
+        return entry if "/" in entry else f"{kind}/{entry}"
+    return None
+
+
 def _local_project_record() -> dict | None:
     """The local project as a package record, or None until it exists."""
     root = get_package_root(LOCAL_PROJECT_NAME)
@@ -115,6 +135,7 @@ def _package_record(name: str, pkg_dir: Path, *, editable: bool) -> dict:
         "terrariums": terrariums,
         "tools": manifest.get("tools") or [],
         "plugins": manifest.get("plugins") or [],
+        "subagents": manifest.get("subagents") or [],
         "llm_presets": manifest.get("llm_presets") or [],
         "io": manifest.get("io") or [],
         "triggers": manifest.get("triggers") or [],

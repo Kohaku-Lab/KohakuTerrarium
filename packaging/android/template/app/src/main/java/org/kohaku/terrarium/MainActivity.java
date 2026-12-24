@@ -61,8 +61,15 @@ import java.nio.file.Files;
 
 public class MainActivity extends Activity {
     private static final String TAG = "KtMainActivity";
+    private static final String STATUS_STARTING = "Starting KohakuTerrarium host…";
+    private static final String STATUS_LATE =
+        "Starting KohakuTerrarium host…  This takes longer than usual.";
+    private static final String STATUS_DOWN =
+        "The KohakuTerrarium host stopped.  Leave the app and open it again.";
     private static final int HOST_BOOT_POLL_MS = 250;
-    private static final int HOST_BOOT_TIMEOUT_MS = 30_000;
+    // From here on the page says that it takes longer, and asks less often.
+    private static final int HOST_BOOT_LONG_MS = 30_000;
+    private static final int HOST_BOOT_LONG_POLL_MS = 1000;
 
     private static final int CONNECT_URI_REPLAY_INTERVAL_MS = 1500;
     private static final int CONNECT_URI_REPLAY_MAX_TRIES = 30;  // ~45s ceiling
@@ -107,6 +114,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        // onStart looks again.
+        probeHandler.removeCallbacksAndMessages(null);
+        super.onStop();
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
@@ -138,7 +152,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
 
         statusView = new TextView(this);
-        statusView.setText("Starting KohakuTerrarium host…");
+        statusView.setText(STATUS_STARTING);
         statusView.setPadding(48, 96, 48, 16);
         root.addView(statusView);
 
@@ -177,7 +191,7 @@ public class MainActivity extends Activity {
     }
 
     private void pollForHostReady() {
-        final long deadline = System.currentTimeMillis() + HOST_BOOT_TIMEOUT_MS;
+        final long longFrom = System.currentTimeMillis() + HOST_BOOT_LONG_MS;
         Runnable check = new Runnable() {
             @Override
             public void run() {
@@ -193,17 +207,16 @@ public class MainActivity extends Activity {
                     });
                     return;
                 }
-                if (System.currentTimeMillis() > deadline) {
-                    mainHandler.post(() -> {
-                        if (destroyed || statusView == null) return;
-                        statusView.setText(
-                            "Host failed to start within 30s.  Check the log.");
-                    });
-                    return;
-                }
+                final boolean down = KohakuHostService.hostDown;
+                final boolean late = System.currentTimeMillis() > longFrom;
+                mainHandler.post(() -> {
+                    if (destroyed || statusView == null) return;
+                    statusView.setText(down ? STATUS_DOWN : late ? STATUS_LATE : STATUS_STARTING);
+                });
                 Handler handler = probeHandler;
                 if (!destroyed && handler != null) {
-                    handler.postDelayed(this, HOST_BOOT_POLL_MS);
+                    handler.postDelayed(this,
+                        down || late ? HOST_BOOT_LONG_POLL_MS : HOST_BOOT_POLL_MS);
                 }
             }
         };

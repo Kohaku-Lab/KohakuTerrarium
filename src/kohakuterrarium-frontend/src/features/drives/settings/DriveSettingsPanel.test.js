@@ -1,291 +1,116 @@
-/**
- * DriveSettingsPanel mounted interaction tests (coverage-and-verification
- * §Product surfaces). Pins:
- *
- *  - R1-36: after a 409 the operator can dismiss the banner, but Save stays
- *    disabled (with a persistent note) and the write endpoint is never hit
- *    again — no silent overwrite of the concurrent edit.
- *  - R1-37: a transient config-read failure shows a retryable load error and
- *    offers no saveable draft.
- */
+/** The Drives in the settings, against a machine that keeps what is saved. */
 
-import { mount, flushPromises } from "@vue/test-utils"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { flushPromises, mount } from "@vue/test-utils"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import ElementPlus, { ElMessage } from "element-plus"
 
-vi.mock("@/features/drives/store/driveSettingsApi", () => {
-  const api = {
-    status: vi.fn(),
-    getConfig: vi.fn(),
-    runtimeStatus: vi.fn(),
-    validate: vi.fn(),
-    save: vi.fn(),
-    apply: vi.fn(),
-  }
-  return { driveSettingsAPI: api, default: api }
-})
+const machine = vi.hoisted(() => ({}))
+vi.mock("@/features/drives/store/driveSettingsApi", () => ({
+  driveSettingsAPI: {
+    status: async () => ({
+      settings_revision: machine.revision,
+      registrations: ["goal", "generic", "custom"].map((name) => ({
+        name,
+        kind: name,
+        source: name === "custom" ? "package" : "builtin",
+        package: null,
+        description: `${name} of the server`,
+        conflict: false,
+        loaded: true,
+      })),
+    }),
+    getConfig: async () => {
+      if (machine.fails) throw { response: { status: 500, data: { detail: "upstream boom" } } }
+      return { settings: JSON.parse(JSON.stringify(machine.settings)), revision: machine.revision }
+    },
+    save: async (settings, { expectedRevision }) => {
+      if (expectedRevision !== machine.revision) throw { response: { status: 409, data: {} } }
+      machine.settings = JSON.parse(JSON.stringify(settings))
+      machine.revision += "+"
+      return { revision: machine.revision }
+    },
+    apply: async () => ({ result: machine.result, warnings: [] }),
+  },
+}))
 
 import DriveSettingsPanel from "./DriveSettingsPanel.vue"
-import { driveSettingsAPI } from "@/features/drives/store/driveSettingsApi"
-import { useDriveSettingsStore } from "@/features/drives/store/driveSettings"
-import { translate } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
-function _runtime(overrides = {}) {
-  return {
-    enabled: false,
-    max_active_per_creature: 8,
-    max_pending_per_graph: 100,
-    max_consecutive_drive_turns: 3,
-    dispatcher_concurrency: 4,
-    spec_max_bytes: 16384,
-    presentation_max_bytes: 8192,
-    metadata_max_bytes: 4096,
-    evidence_max_bytes: 16384,
-    retry: { max_attempts: 5, initial_backoff_s: 2, max_backoff_s: 300, jitter: 0.1 },
-    ...overrides,
-  }
+const at = (panel, name) => panel.find(`[data-test="${name}"]`)
+const isOn = (panel, name) => at(panel, name).classes("is-checked")
+async function open() {
+  const panel = mount(DriveSettingsPanel, { global: { plugins: [ElementPlus] } })
+  await flushPromises()
+  return panel
 }
-function _settings(registrations = {}, runtimeOverrides = {}) {
-  return { schema_version: 1, runtime: _runtime(runtimeOverrides), registrations }
-}
-function _reg(name, extra = {}) {
-  return {
-    name,
-    kind: name,
-    schema_version: 1,
-    min_schema_version: 1,
-    source: "builtin",
-    package: null,
-    description: `${name} desc`,
-    verifier_mode: "none",
-    has_prompt: false,
-    conflict: false,
-    conflict_reason: null,
-    enabled: false,
-    loaded: null,
-    error: null,
-    ...extra,
-  }
+async function flip(panel, name) {
+  await at(panel, name).find(".el-switch__core").trigger("click")
+  await flushPromises()
 }
 
-function mountPanel() {
-  return mount(DriveSettingsPanel, { global: { plugins: [ElementPlus] } })
-}
-
-describe("registration wake policy", () => {
-  it("edits, discards, saves and reloads each policy independently of extension options", async () => {
-    let saved = _settings(
-      {
-        generic: { enabled: true, unconditional_wake: true, options: {} },
-        goal: { enabled: true, options: {} },
-      },
-      { enabled: true },
-    )
-    driveSettingsAPI.getConfig.mockImplementation(async () => ({
-      settings: structuredClone(saved),
-      revision: "v1",
-    }))
-    driveSettingsAPI.status.mockResolvedValue({
-      registrations: [_reg("generic"), _reg("goal")],
-      runtime: _runtime({ enabled: true }),
-    })
-    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: true })
-    driveSettingsAPI.save.mockImplementation(async (settings) => {
-      saved = JSON.parse(JSON.stringify(settings))
-      return { revision: "v2", durability: "full" }
-    })
-    driveSettingsAPI.apply.mockResolvedValue({ result: "applied_live", warnings: [] })
-
-    const w = mountPanel()
-    const store = useDriveSettingsStore()
-    await flushPromises()
-    const toggle = (name) =>
-      w.get(`[role="switch"][aria-label="Auto-wake ${name} without conditions"]`)
-    expect(toggle("goal").attributes("aria-checked")).toBe("false")
-    expect(toggle("generic").attributes("aria-checked")).toBe("true")
-    await toggle("goal").trigger("click")
-    expect(store.dirty).toBe(true)
-    await buttonByText(w, "Discard").trigger("click")
-    await flushPromises()
-    expect(toggle("goal").attributes("aria-checked")).toBe("false")
-
-    await toggle("goal").trigger("click")
-    await buttonByText(w, "Save").trigger("click")
-    await flushPromises()
-    expect(saved.registrations).toEqual({
-      generic: { enabled: true, unconditional_wake: true, options: {} },
-      goal: { enabled: true, unconditional_wake: true, options: {} },
-    })
-    expect(store.dirty).toBe(false)
-    await store.load()
-    await flushPromises()
-    expect(toggle("goal").attributes("aria-checked")).toBe("true")
-    await buttonByText(w, "Apply").trigger("click")
-    await flushPromises()
-    expect(store.applyResult.result).toBe("applied_live")
-    await toggle("goal").trigger("click")
-    expect(store.draft.registrations.goal.unconditional_wake).toBe(false)
-    expect(store.draft.registrations.generic.unconditional_wake).toBe(true)
-    w.unmount()
-  })
-})
-function buttonByText(w, text) {
-  return w.findAll("button").find((b) => b.text().trim() === text)
-}
-
-let storage
 beforeEach(() => {
-  // The panel mounts SitePicker → cluster/locale stores which read ui-prefs
-  // from localStorage; provide a working in-memory shim.
-  storage = new Map()
-  vi.stubGlobal("localStorage", {
-    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
-    setItem: (k, v) => storage.set(k, String(v)),
-    removeItem: (k) => storage.delete(k),
-    clear: () => storage.clear(),
-  })
   setActivePinia(createPinia())
-  Object.values(driveSettingsAPI).forEach((fn) => fn.mockReset())
-  vi.spyOn(ElMessage, "success").mockImplementation(() => {})
-  vi.spyOn(ElMessage, "error").mockImplementation(() => {})
-  vi.spyOn(ElMessage, "warning").mockImplementation(() => {})
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
-})
-
-describe("DriveSettingsPanel — R1-36 conflict dismissal", () => {
-  it("keeps Save disabled after dismissing a conflict and never re-saves stale", async () => {
-    driveSettingsAPI.status.mockResolvedValue({
-      node: "_host",
-      settings_revision: "v1",
-      parse_error: null,
-      runtime: _runtime(),
-      registrations: [_reg("generic")],
-    })
-    driveSettingsAPI.getConfig.mockResolvedValue({ settings: _settings(), revision: "v1" })
-    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: false })
-
-    const w = mountPanel()
-    const store = useDriveSettingsStore()
-    await flushPromises()
-
-    // Make a local edit so Save is enabled.
-    store.setRuntimeEnabled(true)
-    await flushPromises()
-    expect(buttonByText(w, "Save").attributes("disabled")).toBeUndefined()
-
-    // Save collides with a newer on-disk revision.
-    driveSettingsAPI.save.mockRejectedValueOnce({
-      response: { status: 409, data: { detail: "changed on disk" } },
-    })
-    driveSettingsAPI.getConfig.mockResolvedValue({
-      settings: _settings({}, { enabled: true }),
-      revision: "v2",
-    })
-    driveSettingsAPI.status.mockResolvedValue({
-      node: "_host",
-      settings_revision: "v2",
-      parse_error: null,
-      runtime: _runtime({ enabled: true }),
-      registrations: [_reg("generic")],
-    })
-    await buttonByText(w, "Save").trigger("click")
-    await flushPromises()
-
-    // The conflict banner offers adopt/dismiss.
-    expect(w.text()).toContain("Load server copy")
-    expect(driveSettingsAPI.save).toHaveBeenCalledTimes(1)
-
-    // Dismiss the banner rather than adopting.
-    await buttonByText(w, "Dismiss").trigger("click")
-    await flushPromises()
-
-    // Save is disabled and a persistent note explains why.
-    expect(buttonByText(w, "Save").attributes("disabled")).toBeDefined()
-    expect(w.text()).toContain("reload or adopt")
-
-    // The expected revision is still pinned to v1 — the concurrent v2 edit is
-    // safe from a stale overwrite.
-    expect(store.savedRevision).toBe("v1")
-    expect(store.staleConflict).toBe(true)
-    // Even a forced save call refuses to hit the write endpoint again.
-    const res = await store.save()
-    expect(res.conflict).toBe(true)
-    expect(driveSettingsAPI.save).toHaveBeenCalledTimes(1)
+  Object.assign(machine, {
+    revision: "v1",
+    fails: false,
+    result: "applied_live",
+    settings: { schema_version: 1, runtime: { enabled: false, retry: {} }, registrations: {} },
   })
+  for (const kind of ["success", "error", "warning"])
+    vi.spyOn(ElMessage, kind).mockImplementation(() => {})
+})
+afterEach(() => vi.restoreAllMocks())
+
+it("keeps every switch at once, and shows it when it is opened again", async () => {
+  const panel = await open()
+  expect(at(panel, "drive-kind-goal").exists()).toBe(false)
+  await flip(panel, "drive-runtime")
+  expect(machine.settings.runtime.enabled).toBe(true)
+  expect([isOn(panel, "drive-kind-goal"), isOn(panel, "drive-kind-custom")]).toEqual([true, false])
+  await flip(panel, "drive-wake-goal")
+  expect(machine.settings.registrations.goal.unconditional_wake).toBe(true)
+  expect(machine.settings.registrations.generic.unconditional_wake).toBeFalsy()
+  setActivePinia(createPinia())
+  const again = await open()
+  expect([isOn(again, "drive-wake-goal"), isOn(again, "drive-wake-generic")]).toEqual([true, false])
 })
 
-describe("DriveSettingsPanel — R1-37 transient load failure", () => {
-  it("shows a retryable error and no saveable draft when config read fails transiently", async () => {
-    driveSettingsAPI.status.mockResolvedValue({
-      node: "_host",
-      settings_revision: "r",
-      parse_error: null,
-      runtime: _runtime(),
-      registrations: [_reg("generic")],
-    })
-    driveSettingsAPI.getConfig.mockRejectedValue({
-      response: { status: 500, data: { detail: "upstream boom" } },
-    })
-    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: false })
-
-    const w = mountPanel()
-    const store = useDriveSettingsStore()
-    await flushPromises()
-
-    // Load-failure surface: the error is shown with a Retry, and there is no
-    // Save control (no draft to save).
-    expect(w.text()).toContain("upstream boom")
-    expect(buttonByText(w, "Retry")).toBeTruthy()
-    expect(buttonByText(w, "Save")).toBeFalsy()
-    expect(store.draft).toBeNull()
-  })
+it("shows the settings of somebody else instead of saving over them", async () => {
+  const panel = await open()
+  machine.settings.runtime = { enabled: false, dispatcher_concurrency: 9, retry: {} }
+  machine.revision = "theirs"
+  await flip(panel, "drive-runtime")
+  expect(machine.settings.runtime).toMatchObject({ enabled: false, dispatcher_concurrency: 9 })
+  expect(isOn(panel, "drive-runtime")).toBe(false)
+  expect(ElMessage.warning).toHaveBeenCalled()
 })
 
-describe("DriveSettingsPanel — i18n", () => {
-  it("localizes panel chrome, collapse sections, and built-in registration descriptions under zh-CN", async () => {
-    useLocaleStore().setLocale("zh-CN")
-    driveSettingsAPI.getConfig.mockResolvedValue({
-      settings: _settings(
-        {
-          generic: { enabled: true, options: {} },
-          custom: { enabled: false, options: {} },
-        },
-        { enabled: true },
-      ),
-      revision: "abcdef123456",
-    })
-    driveSettingsAPI.status.mockResolvedValue({
-      registrations: [
-        _reg("generic", {
-          description: "Does what you write in it until the creature reports it done.",
-        }),
-        _reg("custom", { description: "Custom server description." }),
-      ],
-      runtime: _runtime({ enabled: true }),
-    })
-    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: true, durability: "full" })
+it("says that a change waits for the next start", async () => {
+  machine.result = "restart_required"
+  const panel = await open()
+  expect(panel.find("[data-row-status]").exists()).toBe(false)
+  await flip(panel, "drive-runtime")
+  expect(panel.find("[data-row-status]").exists()).toBe(true)
+  expect(ElMessage.success).not.toHaveBeenCalled()
+})
 
-    const w = mountPanel()
-    await flushPromises()
-    const text = w.text()
-    const shown = [
-      "intro",
-      "runtimeEnabled",
-      "section.limits",
-      "section.retry",
-      "section.budgets",
-      "registration.generic.description",
-    ]
-    for (const key of shown) expect(text).toContain(translate("zh-CN", `settings.drive.${key}`))
-    expect(text).toContain("Custom server description.")
-    expect(buttonByText(w, "保存")).toBeTruthy()
-    expect(buttonByText(w, "应用")).toBeTruthy()
-    w.unmount()
-  })
+it("offers nothing to change while the settings did not arrive, and asks again", async () => {
+  machine.fails = true
+  const panel = await open()
+  expect(panel.text()).toContain("upstream boom")
+  expect(at(panel, "drive-runtime").exists()).toBe(false)
+  machine.fails = false
+  await at(panel, "drive-again").trigger("click")
+  await flushPromises()
+  expect(at(panel, "drive-runtime").exists()).toBe(true)
+})
+
+it("names the kinds of KT in the language of the page, and others as they name themselves", async () => {
+  useLocaleStore().setLocale("zh-CN")
+  machine.settings.runtime.enabled = true
+  machine.settings.registrations = { goal: { enabled: true, options: {} } }
+  const text = (await open()).text()
+  expect(text).toContain("custom of the server")
+  expect(text).not.toContain("goal of the server")
 })

@@ -29,9 +29,11 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
+from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
     cut_error,
     normalize_tool_result,
+    noted,
     with_note,
 )
 from kohakuterrarium.llm.media.reference import store_media_scope
@@ -39,7 +41,11 @@ from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
-from kohakuterrarium.session.pearls.generated import MADE_OF, keep_generated
+from kohakuterrarium.session.pearls.generated import (
+    MADE_OF,
+    keep_generated,
+    place_of,
+)
 from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
@@ -199,7 +205,10 @@ class Executor(ExecutorContextMixin):
         """Let the calls behind this one start in ``seconds``, also if it never ends."""
         asyncio.get_running_loop().call_later(seconds, self.let_go, job_id)
 
-    def _set_output_file(self, job_id: str, path: Path) -> None:
+    def _set_output_file(self, job_id: str, path: Path, guard: Any = None) -> None:
+        """Note the file a job writes to, which its creature may read."""
+        if guard is not None:
+            guard.allow_session_path(str(path))
         status = self.job_store.get_status(job_id)
         if status is not None:
             status.output_file = path
@@ -228,7 +237,7 @@ class Executor(ExecutorContextMixin):
             return ""
         so_far = output_so_far(status)
         printed = f":\n{so_far}\n" if so_far else " is empty."
-        return f" Its output so far ({status.output_file}){printed}"
+        return f" Its output so far ({shown_file(str(status.output_file))}){printed}"
 
     def waits_for_user(self, job_id: str) -> bool:
         """Whether this job has asked the user something and has no answer yet."""
@@ -332,7 +341,9 @@ class Executor(ExecutorContextMixin):
             await commit_records(getattr(self._agent, "session_store", None))
             context = self._build_tool_context(asker)
             context.job_id = job_id
-            context.report_output_file = partial(self._set_output_file, job_id)
+            context.report_output_file = partial(
+                self._set_output_file, job_id, guard=context.path_guard
+            )
             context.report_process = partial(self._processes.__setitem__, job_id)
 
             # Call-site wrapping keeps shared tool instances free of agent-specific
@@ -379,22 +390,36 @@ class Executor(ExecutorContextMixin):
                     result = await execute(args)
             if notes and result.success:
                 result.output = with_note(result.output, "\n".join(notes))
-            made_of = None
+            made = place = None
             if isinstance(result.metadata, dict):
-                made_of = result.metadata.pop(MADE_OF, None)
-            max_output = tool.output_limit if isinstance(tool, BaseTool) else 0
+                made = result.metadata.pop(MADE_OF, None)
+            if made is not None:
+                place = await place_of(self._agent, made)
             if result.error is not None:
-                result.error = cut_error(result.error, max_output)
+                result.error = cut_error(result.error, tool)
             normalized, metadata = normalize_tool_result(
                 tool,
                 result,
-                max_output=max_output,
                 job_id=job_id,
                 artifact_store=self._artifact_store,
+                image_name=place.title if place else "",
             )
-            if made_of:
-                urls = [kept["url"] for kept in metadata.get("artifacts") or []]
-                await keep_generated(self._agent, urls, **made_of)
+            whole = metadata.get("raw_output_path")
+            guard = getattr(context, "path_guard", None)
+            if whole and guard:
+                guard.allow_session_path(whole)
+            if place is not None:
+                stored = [
+                    one["relative_path"] for one in metadata.get("artifacts") or ()
+                ]
+                files = [made.artifact] if made.artifact else stored
+                note = await keep_generated(self._agent, files, place, made.kind)
+                if note:
+                    normalized = noted(normalized, note)
+                    for name in files if guard else ():
+                        guard.allow_session_path(
+                            self._artifact_store.artifacts_dir / name
+                        )
             job_result = JobResult(
                 job_id=job_id,
                 output=normalized.output,
@@ -462,8 +487,7 @@ class Executor(ExecutorContextMixin):
             return self._refuse(job_id, str(block), "", is_direct)
 
         except (Exception, SystemExit) as e:
-            limit = tool.output_limit if isinstance(tool, BaseTool) else 0
-            error = cut_error(fault_text(e), limit)
+            error = cut_error(fault_text(e), tool)
             logger.error("Tool execution failed", job_id=job_id, error=error[:500])
 
             self.job_store.update_status(

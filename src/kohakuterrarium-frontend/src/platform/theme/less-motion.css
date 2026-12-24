@@ -1,0 +1,21 @@
+/* Less motion asked for: what moves is simply there. What turns while something is at work
+   fades slowly in its place instead, so that it still tells it from what rests. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  :not(.animate-spin, .animate-pulse, .kohaku-pulse, .is-loading),
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  :root :is(.animate-spin, .animate-pulse, .kohaku-pulse, .is-loading) {
+    animation: amber-pulse 2.4s steps(12, jump-none) infinite !important;
+  }
+}

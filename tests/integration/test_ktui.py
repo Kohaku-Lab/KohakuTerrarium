@@ -1945,7 +1945,7 @@ class TestKtuiWorkflow:
                 lambda: any("Settings" in line for line in app.screen()), "/config"
             )
             screen = "\n".join(app.screen())
-            for section in ("display", "models", "creatures"):
+            for section in ("display", "models", "behaviour"):
                 assert section in screen, screen
             app.inject({"text": "tool calls"})
             await asyncio.sleep(0.3)
@@ -1963,7 +1963,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "on · a bell with" in _page_text(app), "and on")
             # what holds for the whole KT is switched in the list as well
             assert approvals.asks()
-            app.inject({"key": "ctrl+u"}, {"text": "ask first"}, {"key": "enter"})
+            app.inject({"key": "ctrl+u"}, {"text": "ask before"}, {"key": "enter"})
             await _until(lambda: not approvals.asks(), "no asking")
             await _until(lambda: "off · before they" in _page_text(app), "said there")
             app.inject({"key": "enter"})
@@ -2322,7 +2322,7 @@ class TestKtuiWorkflow:
                 lambda: guard.get_options()["repeat_failures"] == 7, "the number set"
             )
             await says("Plugins for helper")
-            await find("theme", "Look")
+            await find("theme", "Appearance")
             theme = shell.config.theme
             app.inject({"key": "right"})
             await _until(lambda: KtuiConfig.load().theme != theme, "the theme saved")
@@ -2704,6 +2704,9 @@ class TestKtuiWorkflow:
             ScriptEntry("you said blue"),
             slow,
             ScriptEntry("all of it"),
+            ScriptEntry("under way " * 24, "big job", 0.3),
+            ScriptEntry("the second first", match="and lastly"),
+            ScriptEntry("then the first", match="and firstly"),
             ScriptEntry(_handed_in(tmp_path), match="mend it"),
             ScriptEntry("mended, and I go on"),
             ScriptEntry("then I leave it out", match="without the lamp"),
@@ -2857,6 +2860,18 @@ class TestKtuiWorkflow:
         await _until(lambda: "all of it" in screen(), "the reply to the others")
         assert said().count("hurry please") == screen().count("hurry please") == 3
         assert "queued" not in screen()
+
+        # ctrl+s in the empty input sends the last of them alone, the other goes on waiting
+        await _type(app, "a big job")
+        await _until(lambda: "under way" in screen(), "the big job begun")
+        await _type(app, "and firstly")
+        await _type(app, "and lastly")
+        await _until(lambda: "ctrl+s send now" in screen(), "the key for it")
+        await _settled()
+        app.inject({"key": "ctrl+s"})
+        await _until(lambda: "then the first" in screen(), "the reply to the other")
+        assert said()[-3:] == ["a big job", "and lastly", "and firstly"]
+        assert "the second first" in screen() and "queued" not in screen()
         await _work_handed_in(shell, app, tmp_path, url)
 
         await _type(app, "/help")

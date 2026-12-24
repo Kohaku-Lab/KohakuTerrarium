@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
+import { answerGiven } from "@/features/questions/answerGiven"
 import { terrariumAPI } from "@/platform/api/api"
 
 const ALICE = {
@@ -125,6 +126,37 @@ describe("a message whose connection ends before the server answers it", () => {
     lose()
     open()
     expect(carried(last())).toEqual(["two"])
+  })
+
+  it("goes over another one when its own never says anything", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}")),
+    )
+    const [mute] = sockets
+    await chat.send("one")
+    expect(carried(mute)).toEqual(["one"])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(last()).not.toBe(mute)
+    open()
+    expect(carried(last())).toEqual(["one"])
+  })
+
+  it("waits no more once the history has it, though the server's word for it was lost", async () => {
+    lose()
+    await chat.send("one")
+    expect(queue()).toMatchObject([{ content: "one", awaitsLink: true }])
+    const [{ eventId }] = queue()
+    open()
+    // The answer comes while the page reads the history, and the connection ends before it is shown.
+    chat._heldFramesByTab.alice = []
+    const answer = { type: "user_input", source: "alice", content: "one", event_id: eventId }
+    last().onmessage({ data: JSON.stringify(answer) })
+    lose()
+    chat.messagesByTab.alice = [{ id: "u1", role: "user", content: "one", eventId }]
+    open()
+    expect(queue()).toEqual([])
+    expect(carried(last())).toEqual([])
   })
 
   it("stands as not sent when it is too large, and is not tried again by itself", async () => {
@@ -387,6 +419,18 @@ describe("an answer given without a connection", () => {
     chat.takeAnswerBack("ev_1")
     openAgain()
     expect(chat.answersOut).toEqual({})
+  })
+
+  it.each([
+    ["submit", { text: "Green" }, {}, "Green"],
+    ["submit", { selected: ["b"] }, { options: [{ id: "b", label: "Blue" }] }, "Blue"],
+    ["allow", {}, { options: [{ id: "allow", label: "Allow once" }] }, "Allow once"],
+    ["save", { name: "Ada", age: 7 }, {}, "Ada"],
+    ["submit", {}, {}, "your answer"],
+  ])("is named as the user said it: %s %j", (action, values, payload, words) => {
+    const said = (key) => (key === "question.yourAnswer" ? "your answer" : key)
+    const answer = { repliedActionId: action, repliedValues: values }
+    expect(answerGiven(payload, answer, said)).toBe(words)
   })
 
   it("is forgotten by the device once the server has it", async () => {

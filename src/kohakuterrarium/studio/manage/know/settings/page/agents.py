@@ -140,7 +140,8 @@ ENTRIES = (
         "Whether creatures run in a process of their own.",
         _process,
         "serving",
-        words=("crash", "restart", "process"),
+        words=("crash", "restart", "process", "stuck"),
+        cards=("restart-creatures",),
         write=system.NODE,
     ),
     setting(

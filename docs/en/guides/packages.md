@@ -63,6 +63,10 @@ plugins:
     module: my_pack.plugins.my_guard
     class: MyGuard
 
+subagents:
+  - name: mapper               # a SubAgentConfig in the module
+    module: my_pack.subagents.mapper
+
 io:
   - name: mail_input
     module: my_pack.io.mail
@@ -150,7 +154,7 @@ plugins:
 What a change needs: a config counts from the next session with that creature. Python code
 and `kohaku.yaml` count from the next start of KT's process: with `kt run` the next command;
 for a server `kt serve restart`; when the creatures have a process of their own also
-Settings → **Creature runtime** → **Restart the creatures**.
+Settings → **Behaviour** → **Restart the creatures**.
 
 Without `creatures:` or `terrariums:` in the manifest, every folder below `creatures/` and
 `terrariums/` counts.
@@ -535,6 +539,45 @@ kt edit @my-pack/creatures/researcher
 ```
 
 Opens `config.yaml` in `$EDITOR` (falls back to `$VISUAL`, then `nano`; Notepad on Windows). For editable installs this edits the source; for regular installs it edits the copy under `~/.kohakuterrarium/packages/`.
+
+## Checking a package
+
+`kt validate` checks a whole package before anybody installs it: that `kohaku.yaml` can be
+read, that each part it lists loads and is what it should be, and that every creature and recipe
+can be built. It asks no model and needs no key.
+
+```bash
+kt validate              # the package in this folder
+kt validate ./my-pack
+```
+
+```text
+kohaku.yaml:14: Class 'MyTol' not found in package my_pack.tools.my_tool; did you mean 'MyTool'?
+creatures/researcher/config.yaml:6: Unknown built-in tool: 'raed'
+my-pack: faults: 2
+```
+
+Each fault is one line, and the exit code is `1`. What works but may surprise, such as a
+skill without a `description`, is a line with `note:` and changes no exit code. The code of
+the package is imported, so check only what you would also install. In a CI:
+
+```yaml
+# .github/workflows/check.yml
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install kohakuterrarium
+      - run: kt validate
+```
+
+A library named in `python_dependencies` has to be installed there as well: `kt install .`
+before the check does that.
 
 ## Publishing
 

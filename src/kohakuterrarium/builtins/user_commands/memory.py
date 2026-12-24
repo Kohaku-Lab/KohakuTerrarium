@@ -168,7 +168,8 @@ def _show(say: Say, notes: list[dict], name: str) -> UserCommandResult:
     if not notes:
         return UserCommandResult(output=say("The memory is empty"))
     parts = []
-    for note in notes:
+    # the newest last, where a terminal ends
+    for note in reversed(notes):
         who = _author(say, note["by"])
         shared = note["where"] != SESSION
         day = f"{datetime.fromtimestamp(note['at']):%Y-%m-%d}" if shared else ""

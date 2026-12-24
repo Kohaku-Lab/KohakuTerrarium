@@ -43,7 +43,8 @@ _SUBAGENT_BACKGROUND_ARG = {
     "description": "Default true. Set false to wait for the result before continuing.",
 }
 
-_GENERIC_PARAMS = {
+# What a tool that describes no arguments is offered with.
+GENERIC_PARAMS = {
     "type": "object",
     "properties": {
         "content": {"type": "string", "description": "Input content for the tool"}
@@ -79,7 +80,7 @@ def tool_parameters(registry: Registry, name: str) -> dict:
             logger.warning(
                 "Failed to get parameters schema", tool_name=name, error=str(e)
             )
-    return params or _GENERIC_PARAMS
+    return params or GENERIC_PARAMS
 
 
 def build_tool_schemas(

@@ -5,7 +5,16 @@ from collections.abc import Collection
 from pathlib import Path
 
 from kohakuterrarium.session.repair.older import keep_older_writes
-from kohakuterrarium.studio.persistence.session_index.reconcile import Scan, reconcile
+from kohakuterrarium.studio.persistence.session_index import (
+    open_session_index,
+    sidecar_path_for,
+)
+from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    Scan,
+    read_entry_from_disk,
+    reconcile,
+)
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
@@ -39,6 +48,18 @@ def _keep(session: Path) -> bool:
             "Old file of a session not looked at", path=str(session), error=str(exc)
         )
         return False
+
+
+def list_again(path: Path) -> None:
+    """Read the session at ``path`` anew for the list of its folder, if there is one."""
+    folder = listing_folder(path)
+    if not sidecar_path_for(folder).exists():
+        return
+    try:
+        if entry := read_entry_from_disk(path):
+            open_session_index(folder).upsert(entry)
+    except Exception as exc:  # noqa: BLE001 - the list only shows it later
+        logger.warning("session not listed again", path=str(path), error=str(exc))
 
 
 def reconcile_guarded(

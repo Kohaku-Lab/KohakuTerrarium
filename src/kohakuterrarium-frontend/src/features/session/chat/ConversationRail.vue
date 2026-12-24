@@ -1,6 +1,5 @@
 <template>
   <aside ref="panelEl" class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col border-r" :class="[collapsed ? 'w-12' : '', floating ? 'absolute left-0 top-0 z-40 max-w-full shadow-lg' : 'relative']" :style="collapsed ? null : { width: `${width}px` }" data-region :aria-label="`${t('rail.agents')}, ${t('rail.channels')}`" data-test="conversation-rail">
-    <div v-if="!collapsed" class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': dragging }" data-test="conversation-rail-grip" @pointerdown="startDrag" />
     <header class="h-10 shrink-0 flex items-center" :class="collapsed ? 'justify-center' : 'justify-end pr-3'">
       <button class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="collapsed ? t('rail.expand') : t('rail.collapse')" data-test="conversation-rail-toggle" @click="toggle">
         <span :class="collapsed ? 'i-carbon-side-panel-open' : 'i-carbon-side-panel-close'" />
@@ -19,7 +18,7 @@
             <template v-if="collapsed">
               <span class="relative w-7 h-7 flex items-center justify-center kt-text-micro font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
-                <template v-else>{{ labelOf(o).slice(0, 1) }}</template>
+                <LookFace v-else :id="o.creature.look" :size="28">{{ labelOf(o).slice(0, 1) }}</LookFace>
                 <span v-if="o.kind === 'creature'" class="kt-v2-panel absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full flex items-center justify-center"><CreatureMark :state="stateOf(o)" class="kt-text-micro" /></span>
                 <span v-if="unread(o)" class="absolute -right-0.5 -top-0.5 w-2 h-2 rounded-full bg-amber" />
               </span>
@@ -54,11 +53,12 @@
         <RemoveCreature :creature-id="removing" @close="closeRemoval" />
       </ModalShell>
     </Teleport>
+    <div v-if="!collapsed" class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': dragging }" :title="it('shell.rail.resize')" :aria-label="it('grip.width', { name: `${t('rail.agents')}, ${t('rail.channels')}` })" :aria-description="it('grip.hint')" data-test="conversation-rail-grip" v-bind="grip" />
   </aside>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, ref } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
@@ -67,6 +67,7 @@ import InlineName from "@/design/InlineName.vue"
 import ModalShell from "@/design/ModalShell.vue"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
+import { useResizableWidth } from "@/design/split/useResizableWidth"
 import { useSidePanel } from "@/design/split/useSidePanel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { configNameOf, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/creatures"
@@ -75,7 +76,6 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import { useI18n } from "@/platform/i18n/i18n"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The Chat tab's left list of conversations: agents (privileged first)
@@ -87,9 +87,6 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
  */
 /** In rem: the conversation keeps its smallest width beside it. */
 const ROOM = 32
-const WIDTH_KEY = "kt.v2.rail.width"
-const MIN_PX = 140
-const MAX_PX = 360
 const props = defineProps({
   beside: { type: String, default: "" },
   canOpenBeside: { type: Boolean, default: false },
@@ -102,37 +99,7 @@ const { t: it } = useI18n()
 
 const panelEl = ref(null)
 const { collapsed, floating, fold, toggle } = useSidePanel({ key: "kt.v2.rail.collapsed", panel: panelEl, room: ROOM })
-const clamp = (v) => Math.max(MIN_PX, Math.min(MAX_PX, v))
-const width = ref(clamp(Number(readLocalPref(WIDTH_KEY)) || 176))
-const dragging = ref(false)
-let stopDrag = () => {}
-
-function startDrag(e) {
-  const grip = e.currentTarget
-  const left = grip.parentElement.getBoundingClientRect().left
-  e.preventDefault()
-  grip.setPointerCapture?.(e.pointerId)
-  dragging.value = true
-  const onMove = (ev) => {
-    width.value = clamp(ev.clientX - left)
-  }
-  const onUp = () => {
-    dragging.value = false
-    writeLocalPref(WIDTH_KEY, String(Math.round(width.value)))
-    stopDrag()
-  }
-  stopDrag = () => {
-    grip.releasePointerCapture?.(e.pointerId)
-    document.removeEventListener("pointermove", onMove)
-    document.removeEventListener("pointerup", onUp)
-    document.removeEventListener("pointercancel", onUp)
-    stopDrag = () => {}
-  }
-  document.addEventListener("pointermove", onMove)
-  document.addEventListener("pointerup", onUp)
-  document.addEventListener("pointercancel", onUp)
-}
-onBeforeUnmount(() => stopDrag())
+const { width, dragging, grip } = useResizableWidth({ key: "kt.v2.rail.width", min: 140, max: 360, initial: 176 })
 const options = computed(() => conversationOptions(ctx.instance.value, chat._rootSourceName))
 const groups = computed(() =>
   [

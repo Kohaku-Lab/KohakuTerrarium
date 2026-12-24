@@ -266,7 +266,15 @@ async def test_where_the_driver_only_believes_in_its_keys_it_is_not_asked(hand, 
 
 
 async def test_keys_wait_while_the_user_types_in_the_same_program(hand, api, driver):
-    hand.own["keyboard"].user_types_in = 1
+    hand.own["keyboard"].one_program = True
+    # they only move the mouse there
+    api.front_window, api.idle, api.pointer_at = 1, 6, (4, 4)
+    hand.user.look()
+    await step(hand, do="key", keys="ctrl+a")
+    assert len(driver.told) == 1
+    driver.told.clear()
+    api.idle, api.button = 5, True
+    hand.user.look()
     for values in ({"do": "key", "keys": "ctrl+a"}, {"do": "type", "text": "a"}):
         with pytest.raises(UserWorksError) as fault:
             await step(hand, **values)
@@ -392,7 +400,7 @@ async def test_with_nothing_open_the_creature_learns_how_to_open(hand, api):
 
 
 async def test_a_script_runs_in_the_folder_and_lists_have_no_name(hand, api):
-    assert (await step(hand, do="run", code="krita"))["exit"] == 0
+    assert (await step(hand, do="run", code="krita", timeout=60))["exit"] == 0
     language, code, seconds, *_ = hand.ran[0]
     assert (language, code, seconds) == ("bash", "krita", 60.0)
     api.open(4, "", (200, 100, 60, 90))

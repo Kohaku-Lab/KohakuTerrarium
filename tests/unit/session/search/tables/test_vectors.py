@@ -5,8 +5,8 @@ import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.session.search.tables import vectors as vectors_module
+from kohakuterrarium.session.search.tables.stored_vectors import TABLE
 from kohakuterrarium.session.search.tables.vectors import (
-    TABLE,
     RowFacts,
     VectorFilter,
     VectorTable,

@@ -99,6 +99,7 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
 )
 from kohakuterrarium.session.search.async_search import live_history_for_store
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.rebuild import rebuild_history_index
@@ -2286,8 +2287,8 @@ class TestSessionIntegration:
         try:
             # Verify the persisted index before any live refresh can repair it.
             saved_config = store.state["embedding_config"]
-            index = HistoryIndex(
-                str(session_path), configured_embedder(saved_config), store=store
+            index = history_beside(
+                session_path, store, configured_embedder(saved_config)
             )
             try:
                 for mode in ("fts", "semantic", "hybrid"):
@@ -2361,12 +2362,12 @@ class TestSessionIntegration:
         finally:
             await agent.stop()
 
-        # Seed the other tables so the fork's wholesale-copy paths are
-        # exercised: channels, jobs, sub-agent runs all cross into the
-        # child verbatim.
-        store.save_channel_message(
-            "team", {"sender": "brancher", "content": "a message in the team channel"}
-        )
+        # Seed the other tables: jobs and sub-agent runs cross into the child
+        # verbatim, a channel up to the fork.
+        for said, when in (("before the fork", {"ts": 1.0}), ("after the fork", {})):
+            store.save_channel_message(
+                "team", {"sender": "brancher", "content": said, **when}
+            )
         store.save_job("job-fork-1", {"tool": "echo", "status": "completed"})
         run = store.next_subagent_run("brancher", "helper")
         store.save_subagent(
@@ -2424,10 +2425,9 @@ class TestSessionIntegration:
             # Child got a fresh, distinct session id.
             child_session_id = child_meta["session_id"]
             assert child_session_id != parent_session_id
-            # The non-event tables were copied wholesale into the child,
-            # and the child's counters were re-derived so it can append.
+            # The child's counters were re-derived so it can append.
             assert [m["content"] for m in child.get_channel_messages("team")] == [
-                "a message in the team channel"
+                "before the fork"
             ]
             assert child.load_job("job-fork-1")["status"] == "completed"
             assert child.load_subagent_meta("brancher", "helper", 0)["success"] is True

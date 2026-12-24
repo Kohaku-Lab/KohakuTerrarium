@@ -397,16 +397,8 @@ class AgentClearWayMixin:
         that one, bounded; a splice that outlives the bound refuses with
         ``compaction_running`` (the default reject behaviour)."""
         manager = getattr(self, "compact_manager", None)
-        if manager is None or not manager.is_compacting:
+        if manager is None or await manager.cancel_compaction():
             return
-        if not getattr(manager, "_splicing", False):
-            try:
-                await manager.cancel_compaction()
-                return
-            except HistoryMutationConflictError as exc:
-                if exc.code != "compaction_finishing":
-                    raise
-                # The splice started between the check and the cancel.
         try:
             await asyncio.wait_for(
                 manager.wait_for_current(), timeout=_COMPACT_SPLICE_TIMEOUT_S

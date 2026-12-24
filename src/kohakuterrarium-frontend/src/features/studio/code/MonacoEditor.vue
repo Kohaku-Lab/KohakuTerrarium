@@ -1,5 +1,5 @@
 <template>
-  <div ref="containerEl" class="w-full h-full" />
+  <div ref="containerEl" @focusout="tell" class="w-full h-full" />
 </template>
 
 <script setup>
@@ -44,6 +44,14 @@ let suppressEmit = false
 let changeDebounce = null
 let unmounted = false
 
+/** Hands over what was typed since the last time, so that a button outside acts on all of it. */
+function tell() {
+  if (!changeDebounce) return
+  clearTimeout(changeDebounce)
+  changeDebounce = null
+  emit("update:modelValue", editor.getValue())
+}
+
 onMounted(async () => {
   const monaco = await loadMonaco()
   // The import is async: a page that re-renders while loading unmounts this first.
@@ -74,13 +82,12 @@ onMounted(async () => {
 
   editor.onDidChangeModelContent(() => {
     if (suppressEmit) return
-    if (changeDebounce) clearTimeout(changeDebounce)
-    changeDebounce = setTimeout(() => {
-      emit("update:modelValue", editor.getValue())
-    }, 180)
+    clearTimeout(changeDebounce)
+    changeDebounce = setTimeout(tell, 180)
   })
 
   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+    tell()
     emit("save")
   })
 

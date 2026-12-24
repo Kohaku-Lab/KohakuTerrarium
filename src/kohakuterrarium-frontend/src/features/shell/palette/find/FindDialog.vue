@@ -1,5 +1,5 @@
 <template>
-  <LaterDialog v-model="open" :show-close="false" :close-on-click-modal="true" width="560px" class="find-dialog" align-center @open-auto-focus="focusAfterTrap" @opened="focusInput">
+  <LaterDialog v-model="open" :title="t('palette.placeholder')" :show-close="false" :close-on-click-modal="true" width="560px" class="find-dialog" align-center @open-auto-focus="focusAfterTrap" @opened="focusInput">
     <template #header>
       <div class="flex items-center gap-2">
         <span class="i-carbon-search shrink-0 text-warm-500" />

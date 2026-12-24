@@ -28,7 +28,7 @@ export default {
     "browser.program.remove": "Delete Chromium",
     "browser.logins": "Logins to websites",
     "browser.logins.hint":
-      "For websites that ask for an account. Sign in once here, and all creatures with the browser are signed in, also after a restart. It is kept on this computer, apart from your own browser. “Sign in in a window” does so on the computer KohakuTerrarium runs on, “Sign in here” shows the browser on this page; tick “Stay signed in” where a website offers it.",
+      "For websites that ask for an account. Sign in once here, and all creatures with the browser are signed in; the login stays on this computer, apart from your own browser. The window opens on the computer KohakuTerrarium runs on. Tick “Stay signed in” where a website offers it.",
     "browser.logins.signIn": "Sign in in a window",
     "browser.logins.here": "Sign in here",
     "browser.logins.hereDone": "Done",
@@ -56,10 +56,16 @@ export default {
     "computer.place.android.hint":
       "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
     "computer.place.windows.background.hint":
-      "Recommended on Windows. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours. They can use VS Code, Obsidian and programs like them fully when they start them, and click and type in most others. In Chrome and Edge only clicks work. A creature uses a window of yours when you ask for it, and waits while you work in it. A program with unsaved work stays open when the session stops.",
+      "Recommended on Windows. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours.",
     "computer.place.windows.seat.hint":
       "A second desktop of this Windows with its own mouse, keyboard and front window, for 3D, drawing and games. You do not see it on your monitors; watch it beside the conversation.",
     "computer.experimental": "Experimental",
+    "computer.background.fact.programs":
+      "VS Code, Obsidian and programs like them can be used fully when a creature starts them. Most others take clicks and typing, Chrome and Edge only clicks.",
+    "computer.background.fact.yours":
+      "A creature uses a window of yours when you ask for it, and waits while you work in it.",
+    "computer.background.fact.unsaved":
+      "A program with unsaved work stays open when the session stops.",
     "computer.seat.facts": "What to know",
     "computer.seat.fact.account":
       "It is not isolated from you: it runs under your Windows account, so creatures reach your files, your programs and the websites you are signed in to. For a separate place take a Linux desktop.",
@@ -79,9 +85,6 @@ export default {
     "computer.seat.signOut.confirm":
       "End the seat with every program in it? What is not saved there is lost.",
     "computer.seat.sound": "Hear the seat",
-    "computer.seat.stopped":
-      "Stopped: your own pointer moved with what a creature did in the seat.",
-    "computer.seat.goOn": "Go on",
     "computer.seat.card":
       "{program} runs on {card}; {better} is the stronger card. Creatures are told how to start it there.",
     "computer.reason.seat_off":
@@ -189,7 +192,7 @@ export default {
     "browser.program.remove": "刪除 Chromium",
     "browser.logins": "網站的登入",
     "browser.logins.hint":
-      "給需要帳號的網站用。你在這裡登入一次，所有用瀏覽器的生物就都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。「開視窗登入」會在執行 KohakuTerrarium 的電腦上開一個視窗，「在這裡登入」則直接在這一頁操作；網站有「保持登入」時請勾選。",
+      "給需要帳號的網站用。在這裡登入一次，所有用瀏覽器的生物就都是登入狀態；登入資料留在這台電腦上，與你自己的瀏覽器分開。視窗會開在執行 KohakuTerrarium 的電腦上。網站有「保持登入」時請勾選。",
     "browser.logins.signIn": "開視窗登入",
     "browser.logins.here": "在這裡登入",
     "browser.logins.hereDone": "好了",
@@ -215,10 +218,14 @@ export default {
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.place.windows.background.hint":
-      "Windows 上推薦用這個。生物在你的視窗後面打開程式，你的滑鼠、鍵盤和正在用的視窗都不會被動到。由生物打開的 VS Code、Obsidian 這類程式可以完整操作，其他程式大多可以點擊和打字，Chrome 和 Edge 只能點擊。你開口時，生物才會用你的視窗；你在那裡操作時它會等。工作階段停止時，有內容沒存檔的程式會留著。",
+      "Windows 上推薦用這個。生物在你的視窗後面打開程式，你的滑鼠、鍵盤和正在用的視窗都不會被動到。",
     "computer.place.windows.seat.hint":
       "這台 Windows 的第二個桌面，有自己的滑鼠、鍵盤和前景視窗，適合 3D、繪圖和遊戲。它不會出現在你的螢幕上，可以在對話旁邊看。",
     "computer.experimental": "實驗功能",
+    "computer.background.fact.programs":
+      "由生物打開的 VS Code、Obsidian 這類程式可以完整操作。其他程式大多可以點擊和打字，Chrome 和 Edge 只能點擊。",
+    "computer.background.fact.yours": "你開口時，生物才會用你的視窗；你在那裡操作時它會等。",
+    "computer.background.fact.unsaved": "工作階段停止時，有內容沒存檔的程式會留著。",
     "computer.seat.facts": "要先知道的事",
     "computer.seat.fact.account":
       "它沒有跟你隔離：用的是你的 Windows 帳號，生物碰得到你的檔案、你的程式和你登入過的網站。想要隔離的地方，請用 Linux 桌面。",
@@ -236,8 +243,6 @@ export default {
     "computer.seat.signOut": "登出座位",
     "computer.seat.signOut.confirm": "結束座位和裡面所有的程式？沒存的東西會不見。",
     "computer.seat.sound": "聽得到座位的聲音",
-    "computer.seat.stopped": "已停下：你自己的滑鼠游標跟著生物在座位裡的動作移動了。",
-    "computer.seat.goOn": "繼續",
     "computer.seat.card":
       "{program} 跑在 {card} 上，比較強的是 {better}。生物已經知道怎麼改用那張顯示卡開啟。",
     "computer.reason.seat_off": "關著。開啟時會先要系統管理員同意，再問你的密碼。",
@@ -341,7 +346,7 @@ export default {
     "browser.program.remove": "删除 Chromium",
     "browser.logins": "网站的登录",
     "browser.logins.hint":
-      "给需要账号的网站用。你在这里登录一次，所有用浏览器的生物就都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。“开窗口登录”会在运行 KohakuTerrarium 的电脑上开一个窗口，“在这里登录”则直接在这一页操作；网站有“保持登录”时请勾选。",
+      "给需要账号的网站用。在这里登录一次，所有用浏览器的生物就都是登录状态；登录数据留在这台电脑上，与你自己的浏览器分开。窗口会开在运行 KohakuTerrarium 的电脑上。网站有“保持登录”时请勾选。",
     "browser.logins.signIn": "开窗口登录",
     "browser.logins.here": "在这里登录",
     "browser.logins.hereDone": "好了",
@@ -367,10 +372,14 @@ export default {
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.place.windows.background.hint":
-      "Windows 上推荐用这个。生物在你的窗口后面打开程序，你的鼠标、键盘和正在用的窗口都不会被动到。由生物打开的 VS Code、Obsidian 这类程序可以完整操作，其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。你开口时，生物才会用你的窗口；你在那里操作时它会等。会话停止时，有内容没保存的程序会留着。",
+      "Windows 上推荐用这个。生物在你的窗口后面打开程序，你的鼠标、键盘和正在用的窗口都不会被动到。",
     "computer.place.windows.seat.hint":
       "这台 Windows 的第二个桌面，有自己的鼠标、键盘和前台窗口，适合 3D、绘图和游戏。它不会出现在你的屏幕上，可以在对话旁边看。",
     "computer.experimental": "实验功能",
+    "computer.background.fact.programs":
+      "由生物打开的 VS Code、Obsidian 这类程序可以完整操作。其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。",
+    "computer.background.fact.yours": "你开口时，生物才会用你的窗口；你在那里操作时它会等。",
+    "computer.background.fact.unsaved": "会话停止时，有内容没保存的程序会留着。",
     "computer.seat.facts": "需要知道的事",
     "computer.seat.fact.account":
       "它没有与你隔离：用的是你的 Windows 账号，生物碰得到你的文件、你的程序和你登录过的网站。想要隔离的地方，请用 Linux 桌面。",
@@ -388,8 +397,6 @@ export default {
     "computer.seat.signOut": "注销座位",
     "computer.seat.signOut.confirm": "结束座位和里面所有的程序？没保存的东西会丢失。",
     "computer.seat.sound": "听得到座位的声音",
-    "computer.seat.stopped": "已停下：你自己的鼠标指针跟着生物在座位里的动作移动了。",
-    "computer.seat.goOn": "继续",
     "computer.seat.card":
       "{program} 跑在 {card} 上，更强的是 {better}。生物已经知道怎么改用那块显卡打开。",
     "computer.reason.seat_off": "关着。打开时会先要管理员同意，再问你的密码。",
@@ -496,7 +503,7 @@ export default {
     "browser.program.remove": "Chromium を削除",
     "browser.logins": "サイトへのログイン",
     "browser.logins.hint":
-      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。「ウィンドウでログイン」は KohakuTerrarium が動いているコンピューターでウィンドウを開き、「ここでログイン」ならこのページで操作できます。サイトに「ログインしたままにする」があれば選んでください。",
+      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになります。データはこのコンピューターに、あなたのブラウザーとは別に残ります。ウィンドウは KohakuTerrarium が動いているコンピューターで開きます。サイトに「ログインしたままにする」があれば選んでください。",
     "browser.logins.signIn": "ウィンドウでログイン",
     "browser.logins.here": "ここでログイン",
     "browser.logins.hereDone": "完了",
@@ -525,10 +532,16 @@ export default {
     "computer.place.android.hint":
       "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.place.windows.background.hint":
-      "Windows ではこれがおすすめです。クリーチャーがあなたのウィンドウの後ろでプログラムを開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。クリーチャーが開いた VS Code や Obsidian のようなプログラムはすべて操作でき、ほかのほとんどのプログラムではクリックと文字入力ができます。Chrome と Edge ではクリックだけです。あなたのウィンドウは頼まれたときに使い、あなたが操作している間は待ちます。セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
+      "Windows ではこれがおすすめです。クリーチャーがあなたのウィンドウの後ろでプログラムを開きます。あなたのマウス、キーボード、使用中のウィンドウには触れません。",
     "computer.place.windows.seat.hint":
       "この Windows の 2 つ目のデスクトップです。専用のマウス、キーボード、前面ウィンドウがあり、3D、お絵描き、ゲームに向いています。あなたのモニターには出ません。会話の横で見られます。",
     "computer.experimental": "実験的機能",
+    "computer.background.fact.programs":
+      "クリーチャーが開いた VS Code や Obsidian のようなプログラムはすべて操作できます。ほかのほとんどではクリックと文字入力が、Chrome と Edge ではクリックだけができます。",
+    "computer.background.fact.yours":
+      "あなたのウィンドウは頼まれたときに使い、あなたが操作している間は待ちます。",
+    "computer.background.fact.unsaved":
+      "セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
     "computer.seat.facts": "知っておくこと",
     "computer.seat.fact.account":
       "あなたから隔離されていません。あなたの Windows アカウントで動くため、クリーチャーはファイル、プログラム、サインイン済みのサイトに触れられます。隔離したいときは Linux デスクトップを使ってください。",
@@ -548,9 +561,6 @@ export default {
     "computer.seat.signOut.confirm":
       "席と中のすべてのプログラムを終了しますか？保存していないものは失われます。",
     "computer.seat.sound": "席の音を鳴らす",
-    "computer.seat.stopped":
-      "停止しました。席でのクリーチャーの操作につられて、あなたのポインターが動きました。",
-    "computer.seat.goOn": "続ける",
     "computer.seat.card":
       "{program} は {card} で動いています。より強力なのは {better} です。そちらで起動する方法はクリーチャーに伝えてあります。",
     "computer.reason.seat_off": "オフです。開くと、管理者の許可、続いてパスワードを求められます。",
@@ -664,7 +674,7 @@ export default {
     "browser.program.remove": "Chromium 삭제",
     "browser.logins": "웹사이트 로그인",
     "browser.logins.hint":
-      "계정이 필요한 웹사이트를 위한 것입니다. 여기서 한 번 로그인하면 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. “창에서 로그인”은 KohakuTerrarium이 실행되는 컴퓨터에서 창을 열고, “여기에서 로그인”은 이 페이지에서 바로 할 수 있습니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
+      "계정이 필요한 웹사이트를 위한 것입니다. 여기서 한 번 로그인하면 브라우저를 쓰는 모든 크리처가 로그인된 상태가 됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 남습니다. 창은 KohakuTerrarium이 실행되는 컴퓨터에서 열립니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
     "browser.logins.signIn": "창에서 로그인",
     "browser.logins.here": "여기에서 로그인",
     "browser.logins.hereDone": "완료",
@@ -691,10 +701,16 @@ export default {
     "computer.place.android.hint":
       "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.place.windows.background.hint":
-      "Windows에서는 이것을 권장합니다. 크리처가 내 창 뒤에서 프로그램을 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다. 크리처가 연 VS Code, Obsidian 같은 프로그램은 모두 조작할 수 있고, 다른 프로그램은 대부분 클릭과 입력이 됩니다. Chrome과 Edge에서는 클릭만 됩니다. 내 창은 부탁할 때 사용하고, 내가 그 창에서 작업하는 동안에는 기다립니다. 세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
+      "Windows에서는 이것을 권장합니다. 크리처가 내 창 뒤에서 프로그램을 엽니다. 내 마우스, 키보드, 사용 중인 창은 건드리지 않습니다.",
     "computer.place.windows.seat.hint":
       "이 Windows의 두 번째 데스크톱입니다. 마우스, 키보드, 앞쪽 창이 따로 있어 3D, 그림, 게임에 알맞습니다. 내 모니터에는 보이지 않으며 대화 옆에서 볼 수 있습니다.",
     "computer.experimental": "실험 기능",
+    "computer.background.fact.programs":
+      "크리처가 연 VS Code, Obsidian 같은 프로그램은 모두 조작할 수 있습니다. 다른 프로그램은 대부분 클릭과 입력이 되고, Chrome과 Edge에서는 클릭만 됩니다.",
+    "computer.background.fact.yours":
+      "내 창은 부탁할 때 사용하고, 내가 그 창에서 작업하는 동안에는 기다립니다.",
+    "computer.background.fact.unsaved":
+      "세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
     "computer.seat.facts": "알아 둘 점",
     "computer.seat.fact.account":
       "나와 분리되어 있지 않습니다. 내 Windows 계정으로 돌아가므로 크리처가 내 파일, 프로그램, 로그인한 웹사이트에 접근할 수 있습니다. 분리된 곳이 필요하면 Linux 데스크톱을 쓰세요.",
@@ -714,9 +730,6 @@ export default {
     "computer.seat.signOut.confirm":
       "자리와 그 안의 모든 프로그램을 끝낼까요? 저장하지 않은 것은 사라집니다.",
     "computer.seat.sound": "자리 소리 듣기",
-    "computer.seat.stopped":
-      "멈췄습니다. 자리에서 크리처가 한 동작에 따라 당신의 포인터가 움직였습니다.",
-    "computer.seat.goOn": "계속",
     "computer.seat.card":
       "{program}이(가) {card}에서 돌고 있습니다. 더 강한 그래픽 카드는 {better}입니다. 크리처에게 그쪽에서 켜는 방법을 알려 주었습니다.",
     "computer.reason.seat_off": "꺼져 있습니다. 열면 관리자 승인과 암호를 차례로 묻습니다.",
@@ -830,7 +843,7 @@ export default {
     "browser.program.remove": "Chromium löschen",
     "browser.logins": "Anmeldungen bei Websites",
     "browser.logins.hint":
-      "Für Websites, die ein Konto verlangen. Melde dich hier einmal an, dann sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. „In einem Fenster anmelden“ öffnet eines auf dem Computer, auf dem KohakuTerrarium läuft, „Hier anmelden“ zeigt den Browser auf dieser Seite; wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
+      "Für Websites, die ein Konto verlangen. Melde dich hier einmal an, dann sind alle Kreaturen mit dem Browser angemeldet; die Anmeldung bleibt auf diesem Computer, getrennt von deinem eigenen Browser. Das Fenster öffnet sich auf dem Computer, auf dem KohakuTerrarium läuft. Wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
     "browser.logins.signIn": "In einem Fenster anmelden",
     "browser.logins.here": "Hier anmelden",
     "browser.logins.hereDone": "Fertig",
@@ -859,10 +872,16 @@ export default {
     "computer.place.android.hint":
       "Jede Kreatur bekommt ein eigenes Telefon in Googles Emulator, ohne Fenster, getrennt von deinem Telefon und deinen Dateien. Der Projektordner ist nicht darauf.",
     "computer.place.windows.background.hint":
-      "Unter Windows empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt. VS Code, Obsidian und ähnliche Programme lassen sich ganz bedienen, wenn eine Kreatur sie startet; in den meisten anderen gehen Klicken und Tippen, in Chrome und Edge nur Klicken. Ein Fenster von dir benutzt eine Kreatur, wenn du sie darum bittest, und sie wartet, solange du darin arbeitest. Ein Programm mit ungespeicherter Arbeit bleibt offen, wenn die Sitzung endet.",
+      "Unter Windows empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Deine Maus, deine Tastatur und dein aktives Fenster bleiben unberührt.",
     "computer.place.windows.seat.hint":
       "Ein zweiter Desktop dieses Windows mit eigener Maus, eigener Tastatur und eigenem vorderen Fenster, für 3D, Zeichnen und Spiele. Auf deinen Monitoren siehst du ihn nicht; schau ihm neben dem Gespräch zu.",
     "computer.experimental": "Experimentell",
+    "computer.background.fact.programs":
+      "VS Code, Obsidian und ähnliche Programme lassen sich ganz bedienen, wenn eine Kreatur sie startet. In den meisten anderen gehen Klicken und Tippen, in Chrome und Edge nur Klicken.",
+    "computer.background.fact.yours":
+      "Ein Fenster von dir benutzt eine Kreatur, wenn du sie darum bittest, und sie wartet, solange du darin arbeitest.",
+    "computer.background.fact.unsaved":
+      "Ein Programm mit ungespeicherter Arbeit bleibt offen, wenn die Sitzung endet.",
     "computer.seat.facts": "Gut zu wissen",
     "computer.seat.fact.account":
       "Er ist nicht von dir getrennt: Er läuft unter deinem Windows-Konto, Kreaturen erreichen also deine Dateien, deine Programme und Websites, bei denen du angemeldet bist. Für einen getrennten Ort nimm einen Linux-Desktop.",
@@ -882,9 +901,6 @@ export default {
     "computer.seat.signOut.confirm":
       "Den Platz mit allen Programmen darin beenden? Was dort nicht gespeichert ist, geht verloren.",
     "computer.seat.sound": "Ton des Platzes hören",
-    "computer.seat.stopped":
-      "Angehalten: Dein eigener Zeiger hat sich mit dem bewegt, was eine Kreatur auf dem Platz tat.",
-    "computer.seat.goOn": "Weiter",
     "computer.seat.card":
       "{program} läuft auf {card}; stärker ist {better}. Kreaturen wissen, wie sie es dort starten.",
     "computer.reason.seat_off":

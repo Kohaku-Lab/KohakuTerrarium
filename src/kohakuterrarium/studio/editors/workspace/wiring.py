@@ -11,7 +11,7 @@ from typing import Any
 from kohakuterrarium.studio.catalog.catalog_sources import workspace_manifest_entries
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.editors import wiring
-from kohakuterrarium.studio.editors.codegen.module_class import classes_of
+from kohakuterrarium.studio.editors.codegen.module_class import loadable_names
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import (
     detect_class_name,
@@ -101,7 +101,7 @@ def loads_as_copy(ws: Any, kind: str, name: str) -> bool:
     if any(isinstance(node, ast.ImportFrom) and node.level for node in ast.walk(tree)):
         return False
     declared = declared_class(ws, kind, name)
-    return not declared or declared in {one.name for one in classes_of(source)}
+    return not declared or declared in loadable_names(source)
 
 
 def _creature_configs(ws: Any, names: list[str] | None):

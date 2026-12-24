@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.packages.walk import manifest_entry_rel_path
 from kohakuterrarium.studio.catalog.packages import scan
 
 
@@ -74,7 +75,7 @@ def test_a_worker_offers_its_packages_and_its_own_folders(tmp_path, monkeypatch)
     ],
 )
 def test_where_an_entry_of_a_manifest_leads(entry, path):
-    assert scan.manifest_entry_rel_path(entry, "creatures") == path
+    assert manifest_entry_rel_path(entry, "creatures") == path
 
 
 def test_a_name_leads_back_to_the_package_it_is_from(tmp_path):

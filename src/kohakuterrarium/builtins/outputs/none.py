@@ -37,6 +37,7 @@ class NoneOutput(HostedOutput):
 
     # No prompt can be rendered, so interactive tools must not wait for replies.
     supports_interactive: bool = False
+    discards = True
 
 
 def leave_terminal(router: Any) -> None:

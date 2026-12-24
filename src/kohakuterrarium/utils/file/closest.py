@@ -1,5 +1,6 @@
 """What an edit says about a text that its file does not have: the place it may mean."""
 
+import re
 from collections import Counter
 from difflib import SequenceMatcher
 
@@ -12,6 +13,8 @@ _LIKE = 0.6
 # Lines longer than this are compared by their beginning only.
 _LONG_LINE = 500
 _SAME_START = 20
+# As ``read`` and other programs number the lines they show.
+_LINE_NUMBER = re.compile(r"^[ \t]*\d+(?:\t|\u2192|: ?|\| ?)", re.MULTILINE)
 
 
 def not_there(text: str, old: str, name: str = "old", of: str = "the file") -> str:
@@ -26,6 +29,12 @@ def not_there(text: str, old: str, name: str = "old", of: str = "the file") -> s
                 f"{missing}: it has more backslashes than the text there. "
                 "Give the text as it stands."
             )
+    plain = _LINE_NUMBER.sub("", old)
+    if plain != old and plain.strip() and plain in text:
+        return (
+            f"{missing}: it has line numbers in front of its lines, which {of} has "
+            "not. Give the lines without their numbers."
+        )
     lines, wanted = text.split("\n"), old.strip("\n").split("\n")
     if max(map(len, wanted)) > _LONG_LINE:
         return missing + (_same_start(text, old) or ".")
@@ -42,7 +51,7 @@ def not_there(text: str, old: str, name: str = "old", of: str = "the file") -> s
 def numbered_lines(lines: list[str], first: int) -> str:
     """``lines`` as ``read`` shows them, long ones cut."""
     return "\n".join(
-        f"{number:6}→{shown(cut(line, _SHOWN_CHARS))}"
+        f"{number}\t{shown(cut(line, _SHOWN_CHARS))}"
         for number, line in enumerate(lines, start=first)
     )
 
