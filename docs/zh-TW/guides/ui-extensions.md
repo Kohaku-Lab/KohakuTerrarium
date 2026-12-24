@@ -34,7 +34,7 @@ tags:
 | `tool-renderer` | 取代聊天裡那個工具的呼叫／結果區塊內容 | `tool` | 一隻生物 |
 | `trigger-renderer` | 取代聊天裡那個觸發器的事件區塊內容 | `trigger` | 一隻生物 |
 | `widget` | 繪製 renderer id 等於這項貢獻 `renderer` 的每個聊天小工具 | 任何 | 小工具打開的地方 |
-| `command` | 指令面板的一項，可附組合鍵 | `package` | 整個主機 |
+| `command` | 搜尋（Ctrl+K）裡的一個指令，可附組合鍵 | `package` | 整個主機 |
 | `overlay` | 浮在整個應用上方的視窗，每一頁都在，瀏覽器與桌面應用都一樣 | `package` | 整個主機 |
 | `status-item` | 工作階段頂端列的一段 | `package` | 整個主機 |
 | `message-renderer` | 取代助理回答裡以它的 `renderer` id 命名、已結束的程式碼圍欄 | 任何 | 畫出回答的地方 |
@@ -284,7 +284,7 @@ kt.isOverlayVisible("pet")  // reactive visibility, including a native window st
 
 ### 指令與快捷鍵
 
-`command` 貢獻在指令面板（Ctrl+K）加一項，並可附一個應用內的組合鍵：
+`command` 貢獻在搜尋（Ctrl+K）裡加一個指令，並可附一個應用內的組合鍵：
 
 ```yaml
 contributes:
@@ -300,7 +300,7 @@ contributes:
 kt.registerCommand("toggle-pet", () => kt.toggleOverlay("pet"))
 ```
 
-套件載入之前，面板裡就有這一項；執行指令（或按下快捷鍵）會載入套件，再呼叫處理函式。處理函式失敗時顯示錯誤 toast。在 macOS 上 `Ctrl` 也對應 `Cmd`。應用程式（`Ctrl+K`、`Ctrl+Shift+0`、`Ctrl+1`…`Ctrl+6`）或較早的指令已使用的快捷鍵會被忽略，並在 console 警告。這些快捷鍵在應用視窗有焦點時有效；全系統的快捷鍵是桌面外殼的功能。
+套件載入之前就找得到這個指令；執行指令（或按下快捷鍵）會載入套件，再呼叫處理函式。處理函式失敗時顯示錯誤 toast。在 macOS 上 `Ctrl` 也對應 `Cmd`。應用程式（`Ctrl+K`、`Ctrl+Shift+0`、`Ctrl+1`…`Ctrl+6`）或較早的指令已使用的快捷鍵會被忽略，並在 console 警告。這些快捷鍵在應用視窗有焦點時有效；全系統的快捷鍵是桌面外殼的功能。
 
 ### Dock 面板
 
