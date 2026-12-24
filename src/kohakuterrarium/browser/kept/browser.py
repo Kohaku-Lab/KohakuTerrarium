@@ -119,7 +119,7 @@ class KeptBrowser:
             run.browser = await self._driver.launch(
                 LaunchPlan(
                     candidates=(Candidate(program, executable_path=str(path)),),
-                    headless=plan.headless,
+                    headless=True,
                     args=NETWORK_ARGS,
                     proxy_server=run.proxy.url,
                     viewport=plan.viewport,
