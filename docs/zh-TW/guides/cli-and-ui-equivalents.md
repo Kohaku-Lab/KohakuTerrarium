@@ -36,6 +36,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt config spawn show/set` | 設定 → **生物執行** → 生成生物的空間 | ✅ |
 | `kt config node show/set` | 設定 → **生物執行** → 生物在哪裡執行 | ✅ |
 | `kt config logs show/set` | 設定 → **軟體** → 記錄檔 | ✅ |
+| `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |
 | `kt config show / path` | 設定 → **儲存** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 儲存 → 列 **編輯** | ✅ |
 | `kt setup` | 設定 → **設定與導覽** | ✅ |

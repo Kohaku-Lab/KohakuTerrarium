@@ -18,6 +18,8 @@ tags:
 - **轉換型 hooks**（`pre_*`、`post_*`）：回傳 `None` 代表保持原值不變；回傳新值則會取代傳入下一個外掛或框架的值。
 - **Callback hooks**（`on_*`）：回傳值會被忽略；屬於 fire-and-forget。
 
+Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結果不採用，回合照常進行，工作階段會說一次是哪個外掛的哪個 hook 失敗、原因是什麼（`kind` 為 `file_note` 的 `Activity`）。
+
 ## 阻擋
 
 任何 `pre_*` hook 都可以丟出 `PluginBlockError` 來短路該操作。框架會把錯誤往外呈現，請求不再繼續，且對應的 `post_*` hook **不會** 觸發。Callback hooks 不能阻擋。

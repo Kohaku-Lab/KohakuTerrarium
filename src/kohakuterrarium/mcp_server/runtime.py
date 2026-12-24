@@ -28,6 +28,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
+from kohakuterrarium.utils.text import says_yes
 
 _EXECUTION_OPTIONS = {"max_output"}
 # Where a job keeps who asked for it.
@@ -284,6 +285,7 @@ class ToolRuntime(ToolCatalog):
         await asyncio.gather(*tasks, return_exceptions=True)
         for job_id in its:
             store.forget(job_id)
+        self.executor.binding.read_states.pop(caller, None)
 
     async def _call(self, name, args, caller):
         if name not in self.registry.list_tools():
@@ -298,8 +300,8 @@ class ToolRuntime(ToolCatalog):
             )
         except ToolDispatchBlocked as block:
             return JobResult(job_id="", error=f"[{block.plugin_name}] {block}")
-        run_background = event.args.pop("run_in_background", False)
-        job_id, task, direct = await start_tool_task(self.executor, event)
+        run_background = says_yes(event.args.pop("run_in_background", False))
+        job_id, task, direct = await start_tool_task(self.executor, event, asker=caller)
         handle = tool_background_handle(task, job_id, direct, run_background)
         self._handles[job_id] = handle
         # A call that never ran is not in the store.
@@ -308,7 +310,10 @@ class ToolRuntime(ToolCatalog):
         task.add_done_callback(lambda _: self._handles.pop(job_id, None))
         # No Controller completion delivery: all exported tools are DIRECT, and
         # promotion reuses that same job. Clients explicitly query retained results.
-        return await handle.wait()
+        try:
+            return await handle.wait()
+        finally:
+            self.executor.let_go(job_id)
 
     def job(self, job_id: str) -> dict[str, Any]:
         status = self.executor.get_status(job_id)

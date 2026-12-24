@@ -25,6 +25,7 @@ from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.near_words import close_to
 from kohakuterrarium.utils.secrets import hide_logins
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
@@ -59,23 +60,47 @@ def _load_manifest(pkg_dir: Path) -> dict:
         return yaml.safe_load(f) or {}
 
 
-def _validate_package(pkg_dir: Path, name: str) -> None:
-    """Basic validation of a package structure.
+# The parts that a manifest lists, and what it says about the package itself.
+_PARTS = (
+    *("creatures", "terrariums", "tools", "plugins", "io", "triggers", "skills"),
+    *("commands", "user_commands", "prompts", "templates", "llm_presets"),
+    *(
+        "llm_backends",
+        "chat_apps",
+        "stickers",
+        "drive_registrations",
+        "framework_hints",
+        "ui",
+    ),
+)
+_ABOUT = (
+    *("name", "version", "description", "framework", "python_dependencies"),
+    *("author", "authors", "license", "homepage", "repository", "tags"),
+)
 
-    A package is valid if it has at least one of: creatures/, terrariums/,
-    or manifest entries for tools, plugins, llm_presets, llm_backends, or chat_apps.
-    """
-    has_creatures = (pkg_dir / "creatures").is_dir()
-    has_terrariums = (pkg_dir / "terrariums").is_dir()
-    if not has_creatures and not has_terrariums:
-        # Check manifest for extension modules
-        manifest = _load_manifest(pkg_dir)
-        slots = ("tools", "plugins", "llm_presets", "llm_backends", "chat_apps", "ui")
-        if not any(manifest.get(slot) for slot in slots):
-            logger.warning(
-                "Package has no creatures/, terrariums/, or extension modules",
-                package=name,
-            )
+
+def manifest_notes(pkg_dir: Path) -> list[str]:
+    """What the package in ``pkg_dir`` says in vain: keys with a slip, or nothing to use."""
+    manifest = _load_manifest(pkg_dir)
+    known = (*_PARTS, *_ABOUT)
+    notes = [
+        f"`{key}` in kohaku.yaml is a key KT does not know; did you mean `{meant}`?"
+        for key in manifest
+        if (meant := close_to(key, known))
+    ]
+    folders = any((pkg_dir / kind).is_dir() for kind in ("creatures", "terrariums"))
+    if not folders and not any(manifest.get(part) for part in _PARTS):
+        notes.append(
+            f"KT finds nothing to use in {pkg_dir}: a package has a kohaku.yaml that "
+            "lists its tools and plugins, or a folder creatures/ or terrariums/"
+        )
+    return notes
+
+
+def _validate_package(pkg_dir: Path, name: str) -> None:
+    """Log what :func:`manifest_notes` finds."""
+    for note in manifest_notes(pkg_dir):
+        logger.warning(note, package=name)
 
 
 DEP_POLICIES = ("auto", "never")

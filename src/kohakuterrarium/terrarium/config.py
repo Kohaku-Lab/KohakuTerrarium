@@ -11,7 +11,6 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.core.config.check.recipe import recipe_notes
 from kohakuterrarium.core.config.check.wording import (
     A_MAPPING,
     A_NAME,
@@ -23,8 +22,11 @@ from kohakuterrarium.core.config.check.wording import (
 from kohakuterrarium.core.config.load import expanded, parsed
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
+
+recipe_notes = deferred("kohakuterrarium.core.config.check.recipe:recipe_notes")
 
 logger = get_logger(__name__)
 

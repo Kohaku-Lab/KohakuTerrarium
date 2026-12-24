@@ -54,6 +54,7 @@ KT 用小龙娘代表每只生物，演出它正在做的事：工作、等你�
 
 ## 延伸阅读
 
+- [备份与搬家](back-up-and-move.md)
 - [模型与密钥](models-and-keys.md)
 - [改东西前先询问](asking-before-changes.md)
 - [在外面使用](use-from-outside.md)：手机与其他设备。

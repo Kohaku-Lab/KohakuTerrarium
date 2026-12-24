@@ -957,6 +957,8 @@ export default {
   "app.loading": "App wird geladen…",
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
   "app.errorAtLine": "Zeile {line}: {message}",
+  "app.notLoaded":
+    "Von {host} wird nichts geladen: Eine Seite hat kein Netz und nur bekannte Hosts.",
   "app.errorTold": "Die Kreatur erfährt davon.",
   "app.dismiss": "Ausblenden",
   "app.openLinkTitle": "Link aus der App öffnen?",

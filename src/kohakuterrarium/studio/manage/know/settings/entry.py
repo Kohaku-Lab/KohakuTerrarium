@@ -106,6 +106,11 @@ class Entry:
     async def details(self, here: Here) -> list[str]:
         return [] if self.more is None else list(await _asked(self.more, here, []))
 
+    async def untouched(self, here: Here) -> list[str]:
+        """What a change of the group does not reach now."""
+        leaves = self.write and self.write.leaves
+        return list(await _asked(leaves, here, [])) if leaves else []
+
 
 def setting(section: str, id: str, about: str, now: Read, guide: str, **more: Any):
     """An entry of the settings page, in its section ``section``."""

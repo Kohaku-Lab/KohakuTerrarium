@@ -23,6 +23,7 @@ from kohakuterrarium.api.auth.host_paths import (
 from kohakuterrarium.api.auth.kinds import folders_on, machines
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
+from kohakuterrarium.laboratory._internal.client import OperationUnknownError
 from kohakuterrarium.packages.resolve import is_package_ref
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.open_folders import Judged, OpenFolders
@@ -86,16 +87,12 @@ class WorkFolders:
             )
         except KeyError as exc:
             raise HTTPException(404, f"machine {node!r} is not connected") from exc
+        except OperationUnknownError as exc:
+            raise HTTPException(409, str(exc)) from exc
         error = (answer or {}).get("error")
         if error:
-            outdated = error.get("kind") == "unknown_type"
             raise HTTPException(
-                409,
-                (
-                    f"Update KohakuTerrarium on {node}: this version cannot limit folders"
-                    if outdated
-                    else f"{node} could not check the folder: {error.get('message')}"
-                ),
+                409, f"{node} could not check the folder: {error.get('message')}"
             )
         return Judged(answer["refusals"], answer["paths"], answer["folders"])
 

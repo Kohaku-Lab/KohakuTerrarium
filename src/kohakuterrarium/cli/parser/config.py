@@ -132,6 +132,14 @@ def add_config_subparser(subparsers):
     g_set.add_argument("field", choices=["keep_days"])
     g_set.add_argument("value", help="a number of days, 0 (keep all) or 'default'")
 
+    moved_parser = sub.add_parser("moved", help="Tell KT that a folder was moved")
+    moved_parser.add_argument(
+        "old", nargs="?", default="", help="where the folder was, as KT shows it"
+    )
+    moved_parser.add_argument(
+        "new", nargs="?", default="", help="where it is now; the old place to forget it"
+    )
+
     mcp_parser = sub.add_parser("mcp", help="Manage MCP servers")
     mcp_sub = mcp_parser.add_subparsers(dest="config_mcp_command")
     mcp_sub.add_parser("list", help="List MCP servers")

@@ -12,7 +12,14 @@ from pathlib import Path
 from kohakuterrarium.cli.nearby import refs_of, tell_meant
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
-from kohakuterrarium.packages.locations import is_local_project, shown_name
+from kohakuterrarium.packages.locations import (
+    get_package_root,
+    is_local_project,
+    missing_links,
+    shown_name,
+)
+from kohakuterrarium.packages.manifest import manifest_notes
+from kohakuterrarium.packages.resolve import link_missing
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     list_installed_packages,
@@ -64,7 +71,11 @@ def list_cli(agents_path: str = "agents") -> int:
         if refs:
             start = "To start a creature: {command}"
             print(say(start, command=f"kt ui {refs[0]}") + "\n")
-    else:
+    if missing := missing_links():
+        for name, folder in missing.items():
+            print(reason(link_missing(name, folder)))
+        print()
+    if not packages and not missing:
         none = "No package is installed yet. Ready-made creatures: {command}"
         print(say(none, command="kt install @kt-biome"))
         print()
@@ -147,6 +158,8 @@ def install_cli(
         print(say(there if editable else "{name} is installed.", name=pkg_name))
     if note := untried_note(pkg_name):
         print(reason(note))
+    for note in manifest_notes(get_package_root(pkg_name)):
+        print(say("Warning: {text}", text=reason(note)))
     if not ways:
         return 0
     if commands := _ways_to_start(pkg_name):

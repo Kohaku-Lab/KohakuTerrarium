@@ -25,6 +25,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처 {name}",
         "Kreatur {name}",
     ),
+    # a command of a server with a folder of its own, as `utils.config_dir.to_run` says it
+    "{run} (For FOLDER, name the folder this server was started with)": (
+        "{run}（把 FOLDER 換成這台伺服器啟動時用的資料夾）",
+        "{run}（把 FOLDER 换成这台服务器启动时用的文件夹）",
+        "{run}（FOLDER には、このサーバーの起動時に指定したフォルダーを入れてください）",
+        "{run} (FOLDER 자리에 이 서버를 시작할 때 쓴 폴더를 넣으세요)",
+        "{run} (setze für FOLDER den Ordner ein, mit dem dieser Server gestartet wurde)",
+    ),
     # what belongs there
     "a list": ("清單", "列表", "リスト", "목록", "eine Liste"),
     "list": ("清單", "列表", "リスト", "목록", "eine Liste"),

@@ -20,6 +20,7 @@
       <p v-if="!rows.length && loading" :class="NOTE" class="tabular-nums [text-wrap:balance]" data-test="history-loading">{{ line }}</p>
       <div v-else-if="!rows.length && !error" :class="NOTE" data-test="history-empty">
         <p class="m-0">{{ nothing }}</p>
+        <p v-if="filtered && search.trim()" class="m-0 mt-1 kt-text-caption" data-test="history-covers">{{ t("find.covers") }}</p>
         <p v-if="!filtered && !project" class="m-0 mt-1 text-[13px]">{{ t("sessions.noSavedHint") }}</p>
         <button v-if="project" type="button" :class="RETRY" class="mt-2" data-test="history-everywhere" @click="project = ''">{{ t("lab.history.allProjects") }}</button>
       </div>

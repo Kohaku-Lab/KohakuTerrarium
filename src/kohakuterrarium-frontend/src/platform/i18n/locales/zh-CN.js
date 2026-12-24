@@ -602,6 +602,7 @@ export default {
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "无法从 {host} 加载：页面没有网络，只能用已知的主机。",
   "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
   "app.openLinkTitle": "打开应用中的链接？",
@@ -615,7 +616,7 @@ export default {
   "chat.queued": "排队中",
   "chat.waitingResult": "{name} 的结果",
   "chat.waitingTrigger": "触发器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驱力",
   "chat.queueSendNow": "立即发送（中断当前回复）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 个待处理请求等待回复" : `有 ${count} 个待处理请求等待回复`,

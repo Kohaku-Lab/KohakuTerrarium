@@ -1,3 +1,4 @@
+import time
 from typing import Any
 
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle
@@ -141,6 +142,13 @@ class AgentRuntimeToolsMixin:
                 },
             )
 
+    def _note_stop_asked(self, job_id: str) -> None:
+        """Remember when a direct job was first asked to stop."""
+        meta = getattr(self, "_direct_job_meta", {}).get(job_id)
+        if meta is not None:
+            meta["cancel_requested"] = True
+            meta.setdefault("stop_asked_at", time.monotonic())
+
     def _cancel_handles(self, handles: dict[str, BackgroundifyHandle]) -> None:
         """Cancel all non-promoted handles (on interrupt)."""
         for job_id, handle in handles.items():
@@ -148,6 +156,7 @@ class AgentRuntimeToolsMixin:
                 logger.debug("Skipping promoted handle", job_id=job_id)
                 continue
             if not handle.done:
+                self._note_stop_asked(job_id)
                 request_cancellation(handle.task)
                 logger.debug("Cancelled direct handle", job_id=job_id)
 

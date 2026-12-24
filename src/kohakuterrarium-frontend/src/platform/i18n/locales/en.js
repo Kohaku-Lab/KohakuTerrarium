@@ -621,6 +621,7 @@ export default {
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
   "app.errorAtLine": "line {line}: {message}",
+  "app.notLoaded": "Nothing loads from {host}: a page has no network and only known hosts.",
   "app.errorTold": "The creature reads this too.",
   "app.dismiss": "Dismiss",
   "app.openLinkTitle": "Open link from the app?",

@@ -36,6 +36,7 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { changeDraftOf, changedDraft, draftKeyFor } from "@/features/session/chat/drafts"
 import { useI18n } from "@/platform/i18n/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
+import { serverSilent } from "@/platform/ws/serverSilent"
 
 const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)
 
@@ -248,7 +249,8 @@ export function useComposerSend({
     viewing && !tab.startsWith("ch:") && !guest.value ? { viewing: viewing.said(tab) } : {}
 
   // Before the first connection is open, a message waits for it.
-  const connects = () => chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection
+  const connects = () =>
+    !serverSilent.value && (chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection)
 
   /** Send `text` with `files` at once; the draft stays as it is. */
   async function sendBeside(text, files) {

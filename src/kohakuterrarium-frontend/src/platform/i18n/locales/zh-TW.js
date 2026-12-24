@@ -601,6 +601,7 @@ export default {
   "app.loading": "正在載入應用程式…",
   "app.scriptError": "應用程式發生錯誤：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "無法從 {host} 載入：頁面沒有網路，只能用已知的主機。",
   "app.errorTold": "生物也會看到這個錯誤。",
   "app.dismiss": "關閉",
   "app.openLinkTitle": "開啟應用程式中的連結？",
@@ -614,7 +615,7 @@ export default {
   "chat.queued": "排隊中",
   "chat.waitingResult": "{name} 的結果",
   "chat.waitingTrigger": "觸發器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驅力",
   "chat.queueSendNow": "立即傳送（中斷目前回覆）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 個待處理請求等待回覆" : `有 ${count} 個待處理請求等待回覆`,
