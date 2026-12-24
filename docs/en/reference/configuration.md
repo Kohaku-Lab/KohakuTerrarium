@@ -563,6 +563,9 @@ Sub-agent option fields also include runtime and shared-budget controls:
 | `prompt` | str | (none) | Default prompt injection when the trigger fires. |
 | `options` | dict | `{}` | Trigger-specific options. |
 
+An entry may be a name alone: `triggers: [timer]`. A trigger of an installed package
+works this way too. `channel`, `custom` and `package` need more than their name.
+
 Common per-type options:
 
 - `timer`: `interval` (seconds), `immediate` (bool, default `false`).

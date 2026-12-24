@@ -7,14 +7,28 @@ config paths relative to the terrarium config directory.
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 
+from kohakuterrarium.core.config.check.recipe import recipe_notes
+from kohakuterrarium.core.config.check.wording import (
+    A_MAPPING,
+    A_NAME,
+    is_name,
+    told_with,
+    wrong_kind,
+    wrong_list,
+)
+from kohakuterrarium.core.config.load import parsed
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_MEMBER = "{name: reviewer, base_config: ./creatures/reviewer}"
 
 
 @dataclass
@@ -42,6 +56,7 @@ class CreatureConfig:
     output_log: bool = False
     output_log_size: int = 100
     is_privileged: bool = False
+    place: str = ""  # The file and entry it was read from, for messages
 
 
 @dataclass
@@ -56,6 +71,7 @@ class RootConfig:
 
     config_data: dict  # Raw agent config dict (supports base_config inheritance)
     base_dir: Path  # Directory for resolving relative paths
+    place: str = ""  # The file and entry it was read from, for messages
 
 
 @dataclass
@@ -68,6 +84,8 @@ class TerrariumConfig:
     root: RootConfig | None = None
     # Cap on runtime-spawned members; 0 means unbounded.
     max_creatures: int = 0
+    # A sentence for each part of the recipe that has no effect.
+    notes: list[str] = field(default_factory=list)
 
 
 def _find_terrarium_config(path: Path) -> Path:
@@ -94,7 +112,37 @@ def _find_terrarium_config(path: Path) -> Path:
     )
 
 
-def _parse_creature(data: dict, base_dir: Path) -> CreatureConfig:
+def _whole(key: str, value: Any, default: int) -> int:
+    """The whole number under ``key``; an empty key is ``default``."""
+    if value is None:
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        wrong = wrong_kind(key, value, "a whole number", f"{key}: {default}")
+        raise ConfigError(wrong) from None
+
+
+def _channel_names(key: str, value: Any) -> list[str]:
+    """The channels a creature listens or sends to."""
+    if value is None:
+        return []
+    if not isinstance(value, (list, str, dict)) or not all(map(is_name, value)):
+        example = f"{key}: [tasks]"
+        wanted = "a list of channel names"
+        raise ConfigError(wrong_list(f"channels.{key}", value, wanted, example, A_NAME))
+    return list(value)
+
+
+def _as_mapping(key: str, value: Any, example: str) -> dict:
+    """``value`` as a mapping; ConfigError when it is something else."""
+    try:
+        return dict(value)
+    except (TypeError, ValueError):
+        raise ConfigError(wrong_kind(key, value, A_MAPPING, example)) from None
+
+
+def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConfig:
     """Parse a single creature entry from raw YAML data.
 
     The creature entry is a standard agent config dict with optional
@@ -104,15 +152,22 @@ def _parse_creature(data: dict, base_dir: Path) -> CreatureConfig:
     data = dict(data)  # Don't mutate the original
     name = data.get("name", "")
     if not name:
-        raise ValueError("Creature entry missing 'name'")
+        raise ConfigError(f"Creature entry missing 'name'; write for example {_MEMBER}")
+    if not is_name(name):
+        raise ConfigError(wrong_kind("name", name, A_NAME, "name: reviewer"))
 
     # Extract terrarium-specific fields (not part of agent config)
-    channels = data.pop("channels", {})
+    channels = data.pop("channels", None)
+    if channels is None:
+        channels = {}
+    if not isinstance(channels, dict):
+        example = "channels: {listen: [tasks], can_send: [results]}"
+        raise ConfigError(wrong_kind("channels", channels, A_MAPPING, example))
     output_log = data.pop("output_log", False)
     output_log_size = data.pop("output_log_size", 100)
     privileged = data.pop("privileged", False)
     if not isinstance(privileged, bool):
-        raise ValueError(f"Creature {name!r}: privileged must be true or false")
+        raise ConfigError("privileged must be true or false")
 
     # Backward compat: if "config" key exists (old path-only format),
     # convert to base_config
@@ -123,16 +178,22 @@ def _parse_creature(data: dict, base_dir: Path) -> CreatureConfig:
         name=name,
         config_data=data,
         base_dir=base_dir,
-        listen_channels=list(channels.get("listen", [])),
-        send_channels=list(channels.get("can_send", [])),
+        listen_channels=_channel_names("listen", channels.get("listen")),
+        send_channels=_channel_names("can_send", channels.get("can_send")),
         output_log=bool(output_log),
-        output_log_size=int(output_log_size),
+        output_log_size=_whole("output_log_size", output_log_size, 100),
         is_privileged=privileged,
+        place=place,
     )
 
 
 def _parse_channels(raw: dict) -> list[ChannelConfig]:
     """Parse the channels mapping from raw YAML data."""
+    if raw is None:
+        return []
+    if not isinstance(raw, dict):
+        example = "channels: {tasks: {description: What is to do}}"
+        raise ConfigError(wrong_kind("channels", raw, A_MAPPING, example))
     result: list[ChannelConfig] = []
     for ch_name, ch_data in raw.items():
         if isinstance(ch_data, dict):
@@ -147,6 +208,47 @@ def _parse_channels(raw: dict) -> list[ChannelConfig]:
             # Bare channel name with no extra config
             result.append(ChannelConfig(name=ch_name))
     return result
+
+
+def _parse_recipe(raw: Any, base_dir: Path, place: str) -> TerrariumConfig:
+    """The recipe in the parsed file ``place``; the ``terrarium:`` key is optional."""
+    if not isinstance(raw, dict):
+        raise ConfigError(wrong_kind("the file", raw, A_MAPPING))
+    recipe = raw.get("terrarium", raw)
+    if recipe is None:
+        recipe = {}
+    if not isinstance(recipe, dict):
+        raise ConfigError(wrong_kind("terrarium", recipe, A_MAPPING))
+
+    listed = recipe.get("creatures")
+    if listed is not None and not isinstance(listed, list) and listed not in ("", {}):
+        raise ConfigError(
+            wrong_kind("creatures", listed, "a list", f"creatures: [{_MEMBER}]")
+        )
+    creatures = []
+    for i, entry in enumerate(listed or ()):
+        entry = _as_mapping(f"creatures[{i}]", entry, f"- {_MEMBER}")
+        name = entry.get("name")
+        shown = f"creature {name!r}" if isinstance(name, str) and name else ""
+        own_place = f"{place}: {shown or f'creatures[{i}]'}"
+        with told_with(own_place):
+            creatures.append(_parse_creature(entry, base_dir, own_place))
+
+    root: RootConfig | None = None
+    if root_data := recipe.get("root"):
+        example = "root: {base_config: ./creatures/lead}"
+        root = RootConfig(
+            config_data=_as_mapping("root", root_data, example),
+            base_dir=base_dir,
+            place=f"{place}: root",
+        )
+    return TerrariumConfig(
+        name=recipe.get("name", "terrarium"),
+        creatures=creatures,
+        channels=_parse_channels(recipe.get("channels")),
+        root=root,
+        max_creatures=_whole("max_creatures", recipe.get("max_creatures") or 0, 0),
+    )
 
 
 def load_terrarium_config(path: str | Path) -> TerrariumConfig:
@@ -168,7 +270,8 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
         FileNotFoundError: If config file cannot be found.
         PackageError: If a ``@pkg`` reference is malformed or names an
             uninstalled package.
-        ValueError: If required fields are missing.
+        ConfigError: If the file cannot be read as a recipe; the sentence names
+            the file and the entry.
     """
     path = resolve_any_path(path)
     config_file = _find_terrarium_config(path)
@@ -177,35 +280,14 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
     logger.debug("Loading terrarium config", path=str(config_file))
 
     require_open(config_file)
-    with open(config_file, encoding="utf-8") as f:
-        raw = yaml.safe_load(f) or {}
-
-    # The top-level key is "terrarium"
-    terrarium_data = raw.get("terrarium", raw)
-
-    name = terrarium_data.get("name", "terrarium")
-
-    # Parse creatures
-    creatures_raw = terrarium_data.get("creatures", [])
-    creatures = [_parse_creature(c, base_dir) for c in creatures_raw]
-
-    # Parse channels
-    channels_raw = terrarium_data.get("channels", {})
-    channels = _parse_channels(channels_raw)
-
-    # Parse optional root agent (inline agent config with base_config support)
-    root: RootConfig | None = None
-    root_raw = terrarium_data.get("root")
-    if root_raw:
-        root = RootConfig(config_data=dict(root_raw), base_dir=base_dir)
-
-    config = TerrariumConfig(
-        name=name,
-        creatures=creatures,
-        channels=channels,
-        root=root,
-        max_creatures=int(terrarium_data.get("max_creatures", 0) or 0),
-    )
+    place = str(config_file)
+    with told_with(place):
+        text = parsed("YAML", lambda: config_file.read_text(encoding="utf-8"))
+        raw = parsed("YAML", lambda: yaml.safe_load(text)) or {}
+        config = _parse_recipe(raw, base_dir, place)
+    config.notes = [f"{place}: {note}" for note in recipe_notes(raw)]
+    for note in config.notes:
+        logger.warning(note)
 
     logger.info(
         "Terrarium config loaded",

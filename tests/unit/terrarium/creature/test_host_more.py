@@ -139,7 +139,7 @@ class TestBuildCreatureDispatch:
         monkeypatch.setattr(
             ch_mod,
             "build_agent_config",
-            lambda data, base_dir: AgentConfig(name="bob", system_prompt="x"),
+            lambda data, base_dir, **_: AgentConfig(name="bob", system_prompt="x"),
         )
         cfg = CreatureConfig(
             name="bob",

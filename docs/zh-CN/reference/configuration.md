@@ -388,6 +388,8 @@ subagents:
 | `prompt` | str |（无）| 触发器触发时注入的默认 prompt。 |
 | `options` | dict | `{}` | 触发器专属选项。 |
 
+条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`channel`、`custom` 和 `package` 只写名称不够。
+
 各类型常见选项：
 
 - `timer`：`interval` (秒)、`immediate` (bool，默认 `false`)。

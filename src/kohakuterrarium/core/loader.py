@@ -4,9 +4,11 @@ import importlib
 import importlib.util
 import inspect
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TypeVar
 
+from kohakuterrarium.core.config.check.wording import A_MAPPING, wrong_kind
 from kohakuterrarium.packages.resolve import (
     ensure_module_importable,
     package_for_module,
@@ -43,6 +45,52 @@ def _as_taken(cls: Any, options: dict[str, Any]) -> dict[str, Any]:
 
 class CodeLeftOutError(ModuleLoadError):
     """Raised for a part that a creature without commands does not get."""
+
+
+def takes_option(cls: Any, name: str) -> bool:
+    """Whether the constructor of ``cls`` has a place for the option ``name``."""
+    try:
+        params = inspect.signature(cls).parameters.values()
+    except (TypeError, ValueError):
+        return True
+    return any(p.name == name or p.kind is p.VAR_KEYWORD for p in params)
+
+
+def _misfit(cls: Any, options: dict[str, Any]) -> str:
+    """Which options ``cls`` needs or does not take, or ``""``."""
+    try:
+        params = inspect.signature(cls).parameters.values()
+    except (TypeError, ValueError):
+        return ""
+    by_name = (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+    missing = [
+        f"`{p.name}`"
+        for p in params
+        if p.kind in by_name and p.default is p.empty and p.name not in options
+    ]
+    unknown = [f"`{name}`" for name in options if not takes_option(cls, name)]
+    said = []
+    if missing:
+        said.append(f"needs the option {', '.join(missing)}")
+    if unknown:
+        said.append(f"does not take the option {', '.join(unknown)}")
+    return f"{cls.__name__} {' and '.join(said)}" if said else ""
+
+
+def make_instance(cls: type[T], options: dict[str, Any], **given: Any) -> T:
+    """``cls`` made with ``options``; ModuleLoadError names those that do not fit.
+
+    ``given`` are arguments of KT itself: they go by name, never into ``options``.
+    """
+    if not isinstance(options, Mapping):
+        raise ModuleLoadError(wrong_kind("options", options, A_MAPPING))
+    arguments = {**given, **_as_taken(cls, options)}
+    try:
+        return cls(**arguments)
+    except TypeError as e:
+        if why := _misfit(cls, arguments):
+            raise ModuleLoadError(why) from e
+        raise
 
 
 class ModuleLoader:
@@ -96,7 +144,7 @@ class ModuleLoader:
     ) -> T:
         """Load a class and instantiate it with configured options."""
         cls = self.load_class(module_path, class_name, module_type)
-        return cls(**_as_taken(cls, options or {}))
+        return make_instance(cls, options or {})
 
     def load_config_object(
         self,
