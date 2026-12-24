@@ -29,6 +29,7 @@ from kohakuterrarium.llm.cache_lifetime import openai_lifetime
 from kohakuterrarium.llm.client_slot import import_sdk, sdk_imported
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
+    LoginExpiredError,
     LoginServiceError,
     refresh_tokens,
     renewal_fault,
@@ -290,7 +291,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                     recovered = CodexTokens.load()
                     if recovered is None or recovered.access_token == previous_access:
                         fault = renewal_fault(exc)
-                        if isinstance(fault, LoginServiceError):
+                        if isinstance(fault, (LoginServiceError, LoginExpiredError)):
                             raise fault from exc
                         return False
                     self._tokens = recovered

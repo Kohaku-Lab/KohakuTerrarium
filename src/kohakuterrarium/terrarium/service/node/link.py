@@ -4,6 +4,7 @@ import base64
 from typing import Any
 
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.utils.file.computer import computer_refusal
 
 NAMESPACE = "terrarium.node"
 
@@ -102,6 +103,7 @@ def _bare(cls: type[Exception], message: str) -> Exception:
 
 def pack_error(exc: BaseException) -> dict[str, Any]:
     """An error as data: its class name, its text and its plain attributes."""
+    exc = computer_refusal(exc) or exc
     names = [cls.__name__ for cls in type(exc).__mro__ if issubclass(cls, Exception)]
     text = str(exc)
     if isinstance(exc, KeyError) and exc.args and not isinstance(exc, KTError):

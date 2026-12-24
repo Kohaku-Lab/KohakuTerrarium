@@ -22,6 +22,7 @@ from kohakuterrarium.studio.gems.talk.kinds import reason
 
 # The argument that best identifies a call, per tool; other tools show their first string.
 _KEY_ARGS: dict[str, tuple[str, ...]] = {
+    "ask": ("title", "close"),
     "bash": ("command",),
     "shell": ("command",),
     "read": ("path", "file_path"),

@@ -1,0 +1,139 @@
+"""A page on the canvas, written as models write pages, in the real page of KT.
+
+It shows a picture of the working folder, keeps what it stores, copies, leads to
+the web only through a question, says what it cannot load, and is still whole as
+a downloaded file without KT.
+"""
+
+import io
+import re
+
+import pytest
+from PIL import Image
+
+from tests.e2e._kt import Kt
+from tests.helpers.waiting import wait_until_sync
+
+pytestmark = pytest.mark.timeout(240)
+
+SHOWN = 30_000
+PAGE = """<!doctype html><html><head><style>
+* { box-sizing: border-box } body { margin: 0; background: #faf7f0 }
+#full { width: 100vw; height: 100vh } #card { background: var(--kt-surface, #123456) }
+</style></head><body><div id="full"></div>
+<img id="lake" src="photos/lake.png" onerror="this.alt = 'gone'">
+<img id="none" src="photos/none.png" onerror="this.alt = 'gone'">
+<img id="unnamed" onerror="this.alt = 'gone'">
+<p id="card">card</p><b id="count"></b><button id="add">Add</button>
+<button id="copy">Copy</button> <a href="https://example.org/more">More</a>
+<script>
+const count = document.getElementById("count")
+const show = () => { count.textContent = localStorage.getItem("count") || "0" }
+document.getElementById("add").onclick = () => {
+  localStorage.count = Number(localStorage.count || 0) + 1; show() }
+document.getElementById("copy").onclick = () => navigator.clipboard.writeText("the total")
+document.getElementById("unnamed").src = "photos/sec" + "ret.png"
+show(); fetch("https://weather.example/now").catch(() => {})
+</script></body></html>"""
+
+
+def _picture(path, colour):
+    out = io.BytesIO()
+    Image.new("RGB", (40, 30), colour).save(out, "PNG")
+    path.write_bytes(out.getvalue())
+
+
+def test_a_page_works_as_models_write_it(tmp_path, browser):
+    kt = Kt(tmp_path / "home", [{"response": "ok"}])
+    folder, photos = tmp_path / "painter", kt.work / "photos"
+    folder.mkdir()
+    photos.mkdir()
+    (folder / "config.yaml").write_text(
+        "name: painter\nsystem_prompt: You help.\ninput: {type: none}\n",
+        encoding="utf-8",
+    )
+    _picture(photos / "lake.png", "blue")
+    _picture(photos / "secret.png", "red")
+
+    def is_drawn(frame):
+        image = frame.locator("#lake")
+        wait_until_sync(
+            lambda: image.evaluate("one => one.naturalWidth") == 40, what="the picture"
+        )
+
+    with kt.serve() as server:
+        sid = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(folder), "pwd": str(kt.work)},
+        )["session_id"]
+        [one] = server.get(f"/api/sessions/active/{sid}")["creatures"]
+        server.post(
+            f"/api/sessions/{sid}/creatures/{one['creature_id']}/pearls",
+            {"kind": "page", "title": "Lake", "content": PAGE},
+        )
+        [pearl] = server.get("/api/pearls", refresh=True)["pearls"]
+        at = f"{pearl['session']}/{pearl['creature']}/{pearl['pearl_id']}"
+        context = browser.new_context(
+            viewport={"width": 1000, "height": 800},
+            locale="en-US",
+            color_scheme="dark",
+            accept_downloads=True,
+        )
+        context.grant_permissions(["clipboard-read"], origin=server.url)
+        page = context.new_page()
+        page.goto(f"{server.url}/?open=pearl/{at}")
+        frame = page.frame_locator("[data-test=app-frame-iframe]")
+
+        # The dark theme gives the names it is asked for; the page's own light
+        # ground reaches every edge and its controls are light too.
+        frame.locator("#card").wait_for(timeout=SHOWN)
+        is_drawn(frame)
+        root = frame.locator("html")
+        assert root.evaluate("one => one.scrollWidth - innerWidth") <= 0
+        assert root.evaluate("one => getComputedStyle(one).colorScheme") == "light"
+        ground = "one => getComputedStyle(one).backgroundColor"
+        assert frame.locator("#card").evaluate(ground) != "rgb(18, 52, 86)"
+        assert root.evaluate(ground) == "rgba(0, 0, 0, 0)", "the body paints it all"
+
+        # A missing picture is the page's to handle, and a page gets no picture
+        # that it does not name.
+        for name in ("#none", "#unnamed"):
+            wait_until_sync(
+                lambda: frame.locator(name).get_attribute("alt") == "gone",
+                what=f"the page to hear that {name} did not load",
+            )
+        trouble = page.locator("[data-test=app-frame-error]")
+        trouble.get_by_text("weather.example").wait_for(timeout=SHOWN)
+
+        for _ in range(2):
+            frame.locator("#add").click()
+        frame.locator("#copy").click()
+        wait_until_sync(
+            lambda: page.evaluate("navigator.clipboard.readText()") == "the total",
+            what="the copied text",
+        )
+        frame.locator("a").click()
+        asked = page.locator(".el-message-box")
+        asked.get_by_text("https://example.org/more").wait_for(timeout=SHOWN)
+        page.keyboard.press("Escape")
+
+        def is_kept():
+            newest = server.get(f"/api/pearls/{at}")["pearl"]["versions"][-1]
+            kept = server.get(f"/api/pearls/{at}/versions/{newest['version_id']}")
+            return kept["state"].get("localStorage") == {"count": "2"}
+
+        wait_until_sync(is_kept, what="the count to be kept")
+        page.reload()
+        frame.locator("#count", has_text=re.compile("^2$")).wait_for(timeout=SHOWN)
+
+        page.locator("[data-test=canvas-more]:visible").click()
+        with page.expect_download() as download:
+            page.get_by_text("Download", exact=True).click()
+        saved = tmp_path / "saved.html"
+        download.value.save_as(saved)
+
+    alone = context.new_page()
+    alone.goto(saved.as_uri())
+    is_drawn(alone)
+    assert alone.locator("#count").inner_text() == "2"
+    context.close()

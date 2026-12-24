@@ -36,9 +36,10 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backend,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
-from kohakuterrarium.llm.recovery.refusal import stated_refusal
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+
+stated_refusal = deferred("kohakuterrarium.llm.recovery.refusal:stated_refusal")
 
 httpx = deferred_module("httpx")
 

@@ -87,6 +87,18 @@ class BorrowedLoginError(LLMNotConfiguredError):
     """The login of the Codex CLI cannot be used or kept fresh any more."""
 
 
+class LoginExpiredError(LLMNotConfiguredError):
+    """The sign-in server refuses to renew the login, so only a new sign-in helps."""
+
+    refusal = {"kind": "expired"}
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The Codex sign-in has expired. Sign in again: Settings > Models, "
+            f"or {to_run('kt login codex', chr(39))}."
+        )
+
+
 class LoginServiceError(LLMError, ConnectionError):
     """The sign-in server did not answer, so the login could not be renewed yet."""
 
@@ -212,7 +224,7 @@ async def refresh_tokens(tokens: CodexTokens) -> CodexTokens:
                     "Sign in on the host (kt login codex), then choose the model again."
                 )
             return lent
-        raise RuntimeError("No refresh token available - please re-authenticate")
+        raise LoginExpiredError()
 
     if tokens.source is not None:
         renewal = _cli_renewals.submit(_renew_cli_login, tokens, tokens.source)
@@ -262,14 +274,18 @@ async def _refresh_own(tokens: CodexTokens) -> CodexTokens:
 
 def renewal_fault(error: Exception) -> LLMError:
     """What a failed :func:`refresh_tokens` means: wait for the server, or sign in."""
+    if isinstance(error, LLMNotConfiguredError):
+        return error
     status = getattr(getattr(error, "response", None), "status_code", 0)
+    why = str(error).split("\n")[0] or type(error).__name__
     if isinstance(error, httpx.TransportError) or status == 429 or status >= 500:
-        why = str(error) or type(error).__name__
         return LoginServiceError(
             f"The Codex sign-in has to be renewed, but its server does not answer: {why}"
         )
+    if status in (400, 401):
+        return LoginExpiredError()
     return LLMNotConfiguredError(
-        f"The Codex sign-in has expired and could not be renewed ({error}). "
+        f"The Codex sign-in has expired and could not be renewed ({why}). "
         f"Sign in with {to_run('kt login codex', chr(39))} or in the web UI's settings."
     )
 

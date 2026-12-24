@@ -5,7 +5,6 @@ autosession layer mints one. The lifecycle module re-exports the public attach
 function for callers that share this behavior.
 """
 
-import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,27 +16,16 @@ from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.path import env_fs_path_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-def session_dir() -> str:
-    """Return ``KT_SESSION_DIR`` or the config-local session directory."""
-    # Deriving the fallback from config_dir keeps isolated config roots self-contained.
-    raw = os.environ.get("KT_SESSION_DIR") or str(config_dir() / "sessions")
-    return env_fs_path_text(raw)
 
 
 def mirror_dir(service: "TerrariumService") -> Path:
     """Where the copies of the sessions that workers of ``service`` run are kept."""
     if (mirror := getattr(service, "mirror", None)) is not None:
         return mirror.folder
-    engine = host_engine_or_none(service)
-    own = getattr(engine, "_session_dir", None)
-    return Path(own or session_dir()) / "mirror"
+    return _autosession.default_session_dir(host_engine_or_none(service)) / "mirror"
 
 
 async def attach_session_store_for_creature(
@@ -73,7 +61,7 @@ async def attach_session_store_for_creature(
                 logger.warning("meta agent-list update skipped", exc_info=True)
             # Autosession stores also need the Studio index hook so saved-session
             # listings update without an explicit reconciliation.
-            _index_hooks.attach(sid, existing, session_dir())
+            _index_hooks.attach(sid, existing)
             _retro_install_channel_persistence(engine, sid)
             if sid in getattr(engine, "_topology", SimpleNamespace(graphs={})).graphs:
                 _manifest.checkpoint_graph(engine, sid)
@@ -92,7 +80,7 @@ async def attach_session_store_for_creature(
         minted = None
         if getattr(engine, "_drive_runtime", None) is not None:
             await engine._drive_runtime.bind_graph_store(sid, store)
-        _index_hooks.attach(sid, store, session_dir())
+        _index_hooks.attach(sid, store)
         _retro_install_channel_persistence(engine, sid)
         if sid in getattr(engine, "_topology", SimpleNamespace(graphs={})).graphs:
             _manifest.checkpoint_graph(engine, sid)
@@ -113,7 +101,7 @@ async def _mint(
     return await _autosession.mint_off_loop(
         engine,
         creature.graph_id,
-        Path(session_dir()) / f"{cid}.kohakutr",
+        _autosession.default_session_dir(engine) / f"{cid}.kohakutr",
         config_type=config_type,
         config_path=config_path,
         agents=[creature.agent.config.name],
@@ -147,4 +135,4 @@ def _retro_install_channel_persistence(engine: Terrarium, sid: str) -> None:
         channel_module._ensure_channel_persistence(channel, engine, sid)
 
 
-__all__ = ["attach_session_store_for_creature", "session_dir"]
+__all__ = ["attach_session_store_for_creature", "mirror_dir"]

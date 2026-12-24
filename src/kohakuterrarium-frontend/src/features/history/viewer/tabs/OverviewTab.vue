@@ -53,7 +53,7 @@
       <div v-if="summary.hot_turns && summary.hot_turns.length" class="card p-4 flex flex-col gap-2">
         <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.hotTurns") }}</div>
         <div class="grid grid-cols-1 gap-1.5">
-          <button v-for="ht in summary.hot_turns" :key="`${ht.agent}:${ht.turn_index}`" class="text-left flex items-center gap-2 kt-text-body px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht)">
+          <button v-for="ht in summary.hot_turns" :key="`${ht.agent}:${ht.turn_index}`" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
             <span class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ ht.agent }}</span>
             <span class="text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>

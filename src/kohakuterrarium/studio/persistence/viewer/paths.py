@@ -7,6 +7,7 @@ explicit directory and prefers the highest available format version.
 
 import os
 from dataclasses import dataclass
+from glob import escape
 from pathlib import Path
 
 from kohakuterrarium.session.files import (
@@ -32,6 +33,12 @@ class FoundFile:
     path: Path
     stat: os.stat_result | None
     in_use: bool
+
+
+def listing_folder(path: str | Path) -> Path:
+    """The session folder that lists a file, also one of its copies of other machines."""
+    folder = Path(path).parent
+    return folder.parent if folder.name == MIRROR_FOLDER else folder
 
 
 def scan_session_files(session_dir: Path) -> list[FoundFile]:
@@ -86,7 +93,7 @@ def resolve_session_path(
     for ending in (".kohakutr", ".kt"):
         versions = [
             path
-            for path in session_dir.glob(f"{session_name}{ending}[.-]v*")
+            for path in session_dir.glob(f"{escape(session_name)}{ending}[.-]v*")
             if version_in_name(path)
         ]
         if versions:

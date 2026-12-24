@@ -172,15 +172,9 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### 互动与记忆
 
-**`ask_user`**：在用户打开的界面里提出一个自由回答的问题，并等待回答。没有界面连着时立刻返回。
+**`ask`**：问用户：一个问题、一个选择，或把做好的东西交给用户点头。用户按按钮或用自己的话回答。有 `wait` 时答案就是结果；没有时调用返回一个 id，答案以消息送来。`ask_user` 是它的旧名，在配置和调用中仍然有效；配置里的 `show_card` 会被略过。见[提案](../guides/proposals.md)。
 
-- 参数：`question`（必填）、`placeholder`、`multiline`、
-  `timeout_s`（默认不限）、`surface`（`chat` 或 `modal`）。
-
-**`show_card`**：显示一张卡片，可以带按钮，并返回按下的按钮。没有按钮、或只有链接的卡片不会等待。
-
-- 参数：`title`（必填）、`subtitle`、`icon`、`accent`、`body`（Markdown）、`fields`（`{label, value}`）、
-  `footer`、`actions`（`{id, label, style?, url?}`）、`wait_for_reply`、`timeout_s`。
+- 参数：`title`、`text`、`show`、`options`、`wait`、`yes`、`then`、`ran`、`undo`、`until`、`id`、`close`。
 
  **`memory`**：生物的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每只生物都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 

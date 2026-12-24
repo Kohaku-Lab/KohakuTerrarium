@@ -1,0 +1,35 @@
+<template>
+  <QuestionView v-if="found" :key="payload.id" class="h-full" :message="found.message" :versions="found.versions" :show="payload.show || ''" @answer="answer" @pearl="questions.openPearl" />
+  <p v-else class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.notHere") }}</p>
+</template>
+
+<script setup>
+import { computed, ref, watch } from "vue"
+import { ElMessage } from "element-plus"
+
+import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import QuestionView from "@/features/questions/QuestionView.vue"
+import { useQuestionHost } from "@/features/questions/questionHost"
+import { findQuestion } from "@/features/session/model/questions"
+import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/** All of the question version `payload.id`, beginning with the shown thing `payload.show`. */
+const props = defineProps({ payload: { type: Object, required: true } })
+const ctx = useSessionV2()
+const questions = useQuestionHost()
+const { t } = useI18n()
+const named = computed(() => findQuestion(ctx.chat, props.payload.id))
+// Opened while it was open, the view goes on to the versions that follow.
+const goesAlong = ref(false)
+watch(
+  () => props.payload.id,
+  () => (goesAlong.value = !named.value || isOpenQuestion(named.value.message)),
+  { immediate: true },
+)
+const found = computed(() => named.value && { ...named.value, ...(goesAlong.value && { message: named.value.versions.at(-1) }) })
+
+function answer(action, values) {
+  if (!ctx.chat.submitUIReply(found.value.tab, found.value.message.eventId, action, values)) ElMessage.error(t("touch.ask.notSent"))
+}
+</script>

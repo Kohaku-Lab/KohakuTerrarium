@@ -7,7 +7,7 @@
     <SettingsRow v-if="usable || inUse.compaction.value" :title="t('compactModel.title')" :hint="t('compactModel.hint')" data-place="compaction-model">
       <div class="flex flex-col items-end tight:items-start gap-1">
         <ModelPick :value="inUse.compaction.value" :save="inUse.saveCompaction" :none="t('compactModel.own')" />
-        <KButton v-if="inUse.compaction.value" size="sm" variant="ghost" class="tight:-ml-3" data-compaction-own @click="ownModel">{{ t("settings.models.ownModel") }}</KButton>
+        <KButton v-if="inUse.compaction.value" size="sm" variant="ghost" class="tight:-ml-2 tight:[@media(pointer:coarse)]:!-ml-4" data-compaction-own @click="ownModel">{{ t("settings.models.ownModel") }}</KButton>
       </div>
     </SettingsRow>
   </div>

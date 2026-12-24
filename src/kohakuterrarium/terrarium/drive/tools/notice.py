@@ -38,7 +38,7 @@ def stopped_by_user(audit: Sequence[DriveAuditRecord]) -> DriveStatus | None:
     return None
 
 
-async def show_card(creature: Any, card: dict[str, Any]) -> None:
+async def show_notice(creature: Any, card: dict[str, Any]) -> None:
     """Show a card in a creature's chat; its session keeps it for a user who is away."""
     router = getattr(creature.agent, "output_router", None)
     if router is None:
@@ -69,8 +69,8 @@ async def note_running_again(
         # A creature of another machine: that machine shows it.
         creature.cards.append(card)
     else:
-        await show_card(creature, card)
+        await show_notice(creature, card)
     return f"The user had {had} this drive. Tell them that you {did}, and why."
 
 
-__all__ = ["note_running_again", "show_card", "stopped_by_user"]
+__all__ = ["note_running_again", "show_notice", "stopped_by_user"]

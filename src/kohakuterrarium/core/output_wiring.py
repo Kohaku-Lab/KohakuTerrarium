@@ -26,6 +26,9 @@ DEFAULT_PROMPT_WITHOUT_CONTENT = (
     "[output-wire from {source}] (turn-end signal, no content)"
 )
 
+# Follows a turn that ended without a word, for a receiver that expects its words.
+NOTHING_SAID = "[Note: the sender finished this turn without a written answer.]"
+
 
 @dataclass
 class OutputWiringEntry:
@@ -159,7 +162,8 @@ class _SafeFormatDict(dict):
 class OutputWiringResolver(Protocol):
     """Dispatch turn-end events without propagating delivery failures.
 
-    ``note`` tells the receiver that the turn did not finish; empty when it did.
+    ``note`` tells the receiver that the turn did not finish; empty when it did. A
+    receiver of the words of a turn that has none is told so.
     ``failed`` names the creatures that failed on the way to this event.
     """
 

@@ -3,6 +3,10 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
 const configs = vi.hoisted(() => ({ rows: [] }))
+const told = vi.hoisted(() => new Map())
+vi.mock("@/platform/ws/serverChanges/feed", () => ({
+  watchKind: (kind, watcher) => (told.set(kind, watcher), () => told.delete(kind)),
+}))
 vi.mock("@/platform/api/api", async (load) => ({
   ...(await load()),
   configAPI: { listCreatures: async () => configs.rows, listTerrariums: async () => configs.rows },
@@ -30,6 +34,16 @@ it("leads to the library where nothing is installed, not where the filter finds 
   await none.find("[data-test=add-library]").trigger("click")
   expect(useTabsStore().byId.catalog).toBeTruthy()
   expect(none.emitted("left")).toHaveLength(1)
+})
+
+it("shows a package that is installed while it is open", async () => {
+  configs.rows = []
+  const picker = mount(ConfigPicker)
+  await flushPromises()
+  configs.rows = [{ name: "general", path: "/g" }]
+  told.get("packages").changed()
+  await flushPromises()
+  expect(picker.text()).toContain("general")
 })
 
 it("asks an account that installs nothing here to talk to whoever runs the server", async () => {

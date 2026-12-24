@@ -115,6 +115,21 @@ with the key whose public half is in `tauri.conf.json`. The private half is the
 installers and no updater artifacts. The Python runtime updates separately through
 the launcher.
 
+### A newer Python
+
+The installers, the terminal runtime and the release trees must have the same minor version of
+Python; the builds stop when they differ. Change together:
+
+- `python-runtime.json`: `python`, `tag`, and the wheel of `cpp_runtime`, which is named after it;
+- `.github/workflows/release.yml`: `py` and `abi` of every release tree, and the `-cp3xx` names
+  of the artifacts that later jobs download.
+
+The Windows installer removes the `python/` folder of an app that had another minor version. The
+launcher runs only releases for its own Python (`runs_here` in `launcher/tree_ops.py`).
+
+Not tried with another Python: macOS, arm64, the app that updates itself over the network, the
+Linux desktop packages, and the release workflow. Try them before such a release.
+
 ## Linux
 
 Releases carry a `.deb`, an `.rpm` and an `.AppImage` for x64 and arm64 (the arm64 ones are

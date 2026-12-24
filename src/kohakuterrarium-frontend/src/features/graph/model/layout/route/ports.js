@@ -8,16 +8,16 @@ import { labelDrawing } from "@/features/graph/model/layout/labels"
 import { groupBackdrops, groupTop } from "@/features/graph/model/layout/place/elk"
 import { followed } from "@/features/graph/model/layout/route/follow"
 import { sameWay, setFree } from "@/features/graph/model/layout/route/free"
+import { INSIDE, near } from "@/features/graph/model/layout/route/stretch"
 import {
   CLEAR,
-  INSIDE,
   LANE,
   STUB,
   covered,
   detourOf,
+  isShutIn,
   lanesOf,
   meets,
-  near,
   portRoute,
   segments,
   turn,
@@ -160,6 +160,12 @@ export function portRoutes(edges, boxes, routes, direction, { groups = [], quick
   return out
 }
 
+/** `work` done when its value is first asked for, and once. */
+function once(work) {
+  let value
+  return () => (value ??= work())
+}
+
 /** How far the node that moved or grew most did so, and the places that such nodes left or came to. */
 function movesOf(before, boxes) {
   let far = 0
@@ -187,7 +193,7 @@ function movesOf(before, boxes) {
  * `boxes`: each keeps its way and goes no farther than the nodes did, until that
  * way is lost or has become a much longer detour than it was when it was
  * taken. Where no node moved no line does; lines that were not there are led
- * among the others. `detours` (Map id → px) keeps what each line began with.
+ * among the others. `detours` (Map id → () => px) keeps what each line began with.
  */
 export function heldRoutes(
   edges,
@@ -238,14 +244,19 @@ export function heldRoutes(
       segments(out.get(e.id)).some((s) => places.some((b) => meets(s, b, PASSING))),
   )
   let wallsBefore = null
-  const leaves = ({ e }) => {
+  const leaves = ({ e, from, to }) => {
     if (!detours.has(e.id)) {
       wallsBefore ??= aroundOf(before, groups).walls
-      detours.set(e.id, detourOf(drawn.get(e.id), direction, wallsBefore).by)
+      const walls = wallsBefore
+      detours.set(
+        e.id,
+        once(() => detourOf(drawn.get(e.id), direction, walls).by),
+      )
     }
-    if (crosses(out.get(e.id), around.walls)) return true
-    const { by, best } = detourOf(out.get(e.id), direction, around.walls)
-    return by - detours.get(e.id) > LEAVE + HOLD * best
+    if (crosses(out.get(e.id), around.walls)) return !isShutIn(from, to, direction, around.walls)
+    const allowed = (best) => LEAVE + HOLD * best
+    const now = detourOf(out.get(e.id), direction, around.walls, allowed)
+    return !!now && now.by - detours.get(e.id)() > allowed(now.best)
   }
   const leaving = touched.filter(leaves)
   lead([...fresh, ...leaving], lines, out, direction, around, 1)
@@ -256,7 +267,12 @@ export function heldRoutes(
     // Where there is no way out, or none but the one it has, it stays.
     const stuck = crosses(now, around.walls)
     if (same || stuck) out.set(e.id, had)
-    if (!stuck) detours.set(e.id, detourOf(out.get(e.id), direction, around.walls).by)
+    const taken = out.get(e.id)
+    if (!stuck)
+      detours.set(
+        e.id,
+        once(() => detourOf(taken, direction, around.walls).by),
+      )
   }
   const changed = lines.filter(({ e }) => out.get(e.id) !== settled.get(e.id))
   if (!changed.length) return out

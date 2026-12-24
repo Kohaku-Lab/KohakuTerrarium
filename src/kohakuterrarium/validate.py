@@ -23,6 +23,7 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     create_llm_provider,
 )
+from kohakuterrarium.bootstrap.tools import is_removed
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -42,6 +43,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     ensure_unbound,
     load_creature_class,
 )
+from kohakuterrarium.llm.profiles.backends import check_profiles_readable
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     profile_to_identifier,
@@ -121,6 +123,7 @@ def llm(selector: str | None = None) -> str:
     if profile is None:
         if named := selector or get_default_model():
             raise unresolved_model(named)
+        check_profiles_readable()
         raise LLMNotConfiguredError(
             f"No model is connected yet — run: {to_run('kt setup')}"
         )
@@ -214,8 +217,16 @@ def _report_of(agent: Agent) -> ValidationReport:
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
-        warnings=agent.config_notes,
+        warnings=[*agent.config_notes, *_removed_tools(agent, cfg)],
     )
+
+
+def _removed_tools(agent: Agent, cfg: AgentConfig) -> list[str]:
+    """One line for each tool the config names that KT had once."""
+    gone = [tool.name for tool in cfg.tools if is_removed(tool)]
+    can_ask = agent.registry.get_tool("ask") is not None
+    hint = "" if can_ask else "; add `ask` if the creature should ask the user"
+    return [f"`{name}` no longer exists and is left out{hint}" for name in gone]
 
 
 def _check_native_tool_support(cfg: AgentConfig, llm_binding: Any) -> None:

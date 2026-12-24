@@ -40,6 +40,7 @@ _SECRETS = re.compile(
 _NO_CREDIT = (*NO_CREDIT, "exceeded your current quota")
 # The problem behind what an error of a package states about itself.
 _STATED = {
+    "expired": "sign_in_expired",
     "program": "program_failed",
     "key": "key_rejected",
     "credit": "no_credit",

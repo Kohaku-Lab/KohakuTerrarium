@@ -14,6 +14,7 @@ import yaml
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import open_to_read
+from kohakuterrarium.utils.file.computer import why_unreadable
 from kohakuterrarium.utils.file.private import restrict_to_owner
 
 
@@ -42,9 +43,7 @@ def read_global_mcp_servers() -> list[dict[str, Any]]:
     except FileNotFoundError:
         return []
     except (OSError, yaml.YAMLError, ValueError) as exc:
-        raise ConfigError(
-            f"Cannot read {path.name}. Check the YAML and file permissions."
-        ) from exc
+        raise ConfigError(why_unreadable(path, exc)) from exc
     if data is not None and not isinstance(data, list):
         raise ConfigError(f"Cannot read {path.name}: it is not a list of servers.")
     return data or []
