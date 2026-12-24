@@ -14,7 +14,11 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-from kohakuterrarium.computer.errors import ScreenLostError, UserWorksHereError
+from kohakuterrarium.computer.errors import (
+    ScreenError,
+    ScreenLostError,
+    UserWorksHereError,
+)
 from kohakuterrarium.computer.linux.names import desk_name
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
@@ -37,6 +41,8 @@ class FakeDesktop:
     image: Image.Image = field(default_factory=lambda: Image.new("RGB", SIZE, "white"))
     windows: list[Window] = field(default_factory=list)
     words: list[Words] = field(default_factory=list)
+    # why no words can be read, if they cannot
+    wordless: str = ""
     files: set[str] = field(default_factory=set)
     steps: list[dict[str, Any]] = field(default_factory=list)
     on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
@@ -101,6 +107,8 @@ class FakeScreen:
         return list(self._alive().windows)
 
     async def words(self, region=None) -> list[Words]:
+        if why := self._alive().wordless:
+            raise ScreenError(why)
         words = self._alive().words
         if not region:
             return list(words)

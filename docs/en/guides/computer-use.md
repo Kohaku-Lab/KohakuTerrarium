@@ -100,7 +100,8 @@ When something does not get through, the creature is told so and what to use ins
 - **Your windows.** You see its windows on the task bar and can use them yourself.
 
 The second screen on Linux is not apart: programs there reach your files, as in a
-terminal, and it cannot be kept from the network.
+terminal, and it cannot be kept from the network. For the creature to read words
+there, install the package `tesseract-ocr`.
 
 In a setup with several machines the page has a choice of the machine; each has
 places of its own.

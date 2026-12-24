@@ -10,6 +10,7 @@ from typing import Any
 from PIL import Image, ImageChops, ImageDraw
 from Xlib import X, Xatom, error
 
+from kohakuterrarium.computer.linux.hand.hands import HandError
 from kohakuterrarium.computer.shared.reader import Reader, open_reader
 
 PNG_LEVEL = 1
@@ -19,6 +20,10 @@ READER_FOLDER = Path(os.environ.get("KT_READER", "/opt/kt-reader"))
 READ_SCALE = 2
 READ_CONFIDENCE = 40.0
 READ_LIMIT_S = 60.0
+NO_TESSERACT = (
+    "tesseract, which reads the words here, is not installed; on Debian and Ubuntu: "
+    "sudo apt-get install tesseract-ocr"
+)
 FURNITURE = frozenset({"_NET_WM_WINDOW_TYPE_DOCK", "_NET_WM_WINDOW_TYPE_DESKTOP"})
 
 Region = tuple[int, int, int, int]
@@ -109,12 +114,15 @@ class Eyes:
         image.resize(
             (image.width * READ_SCALE, image.height * READ_SCALE), Image.LANCZOS
         ).save(out, "PNG", compress_level=PNG_LEVEL)
-        done = subprocess.run(
-            ["tesseract", "-", "-", "--psm", "11", "tsv"],
-            input=out.getvalue(),
-            capture_output=True,
-            timeout=READ_LIMIT_S,
-        )
+        try:
+            done = subprocess.run(
+                ["tesseract", "-", "-", "--psm", "11", "tsv"],
+                input=out.getvalue(),
+                capture_output=True,
+                timeout=READ_LIMIT_S,
+            )
+        except FileNotFoundError as exc:
+            raise HandError(NO_TESSERACT) from exc
         table = done.stdout.decode("utf-8", "replace")
         return read_lines(table, left, top)
 
