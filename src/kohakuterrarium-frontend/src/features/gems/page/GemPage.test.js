@@ -107,7 +107,10 @@ it("shows what it did in a conversation without a click, and no cost of a wake",
     })
   gems.diary.mockResolvedValue({
     entries: [
-      talk(2, [{ do: "noted", text: "Read the logs" }]),
+      talk(2, [
+        { do: "noted", text: "Read the logs", state: "open" },
+        { do: "noted", text: "Read the logs", state: "waiting" },
+      ]),
       talk(3, [
         {
           do: "set",
@@ -121,17 +124,56 @@ it("shows what it did in a conversation without a click, and no cost of a wake",
   })
   await open()
   const [noted, set] = wrapper.findAll('[data-test="diary-wake"]')
-  expect(noted.text()).toContain("Noted: Read the logs")
+  expect(noted.findAll("li").map((one) => one.text())).toEqual(["Noted: Read the logs"])
   expect(set.find('[data-test="diary-set"]').attributes("href")).toBe(
     "/?open=settings/appearance/look",
   )
   await noted.find('[data-test="diary-more"]').trigger("click")
   expect(noted.find('[data-test="diary-more"]').text()).toBe("In a conversation")
+  expect(noted.find('[data-test="diary-cost"]').exists()).toBe(false)
+})
+
+it("says what a wake cost: money first, and what came from the cache apart", async () => {
+  const tokens = { in: 287_687, cached: 256_201, out: 16_778 }
+  const paid = { cost_usd: 0.254, covered_usd: 0, covered_tokens: 0, unpriced_tokens: 0 }
+  const covered = { ...paid, covered_usd: 0.254, covered_tokens: 304_465 }
+  const entry = (seq, more) =>
+    wake(seq, seq * 60, { nothing: false, said: "Done.", tokens, ...more })
+  gems.diary.mockResolvedValue({
+    entries: [
+      entry(1, { cost: paid }),
+      entry(2, { cost: covered }),
+      entry(3),
+      wake(4, 300, { tokens, cost: paid }),
+    ],
+    more: false,
+  })
+  await open()
+  for (const more of wrapper.findAll('[data-test="diary-more"], [data-test="diary-quiet-more"]'))
+    await more.trigger("click")
+  const [api, subscription, unknown, quiet] = wrapper
+    .findAll('[data-test="diary-cost"]')
+    .map((one) => one.text())
+  const read = "287.7K in (256.2K of it cached), 16.8K out"
+  expect(api).toBe(`1 min · $0.25 · ${read}`)
+  expect(subscription).toBe(`1 min · Part of your subscription · $0.25 if paid by API · ${read}`)
+  expect(unknown).toBe(`1 min · ${read}`)
+  expect(quiet).toBe(api)
+})
+
+it("leads to where it works while its first wake goes on", async () => {
+  gems.get.mockResolvedValue(gemRow({ state: "working" }))
+  await open()
+  const openSurface = vi.spyOn(useTabsStore(), "openSurface").mockResolvedValue()
+  await part("gem-watch").trigger("click")
+  await flushPromises()
+  expect(openSurface).toHaveBeenCalledWith("g1", "chat", expect.anything())
 })
 
 it("wakes, rests and says so", async () => {
   await open()
   expect(part("gem-state").text()).toMatch(/^Wakes .* Time to look around$/)
+  expect(part("gem-work").text()).toContain("within a minute")
   gems.get.mockResolvedValue(gemRow({ state: "working" }))
   await part("gem-wake").trigger("click")
   await flushPromises()
@@ -141,6 +183,7 @@ it("wakes, rests and says so", async () => {
   await part("gem-rest").trigger("click")
   await flushPromises()
   expect(part("gem-state").text()).toMatch(/^Rests until/)
+  expect(part("gem-work").text()).not.toContain("within a minute")
   await part("gem-end-rest").trigger("click")
   expect(gems.rest).toHaveBeenLastCalledWith("ruby", { end: true })
 })
@@ -274,6 +317,23 @@ it("shows the length its conversation is kept at, also one that was set elsewher
   await part("gem-save").trigger("click")
   await flushPromises()
   expect(gems.change.mock.calls.at(-1)[1].settings.compact_at).toBe(0)
+})
+
+it("names the branch for its own ideas after the Gem, where a project is in git", async () => {
+  const settings = async () => {
+    await open()
+    await part("gem-view-settings").trigger("click")
+    await flushPromises()
+  }
+  await settings()
+  await part("gem-name").setValue("Red Ruby")
+  expect(part("gem-ideas-branch").text()).toContain("gem/red-ruby")
+  await part("gem-name").setValue("")
+  expect(part("gem-ideas-branch").text()).not.toContain("gem/")
+  wrapper.unmount()
+  gems.options.mockResolvedValue({ ...(await gems.options()), git: false })
+  await settings()
+  expect(part("gem-ideas-branch").text()).toBe("Beside the project; your files stay as they are")
 })
 
 it("saves quiet hours and notices with the settings", async () => {
