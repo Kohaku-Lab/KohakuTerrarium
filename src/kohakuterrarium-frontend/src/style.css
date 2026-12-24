@@ -1099,3 +1099,8 @@ html.kt-tab-dragging,
 html.kt-tab-dragging * {
   cursor: grabbing !important;
 }
+
+/* The ground of a picture, seen through where the picture is transparent. */
+.kt-see-through {
+  background: repeating-conic-gradient(#d9d5cf 0 25%, #efece8 0 50%) 0 0 / 16px 16px;
+}

@@ -25,6 +25,7 @@ const ICONS = {
   doc: "i-carbon-document",
   code: "i-carbon-code",
   image: "i-carbon-image",
+  video: "i-carbon-video",
 }
 
 export const pearlIcon = (kind) => ICONS[kind] || ICONS.page

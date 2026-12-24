@@ -10,7 +10,7 @@ import os
 import re
 import time
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -138,6 +138,12 @@ def with_note(output: Any, note: str) -> Any:
     return output
 
 
+def noted(normalized: "NormalizedToolOutput", note: str) -> "NormalizedToolOutput":
+    """A finished output with ``note`` in front of it."""
+    output = with_note(normalized.output, note)
+    return replace(normalized, output=output, stats=output_stats(output))
+
+
 def normalize_tool_result(
     tool: Any,
     result: Any,
@@ -145,12 +151,13 @@ def normalize_tool_result(
     max_output: int,
     job_id: str | None = None,
     artifact_store: Any = None,
+    image_name: str = "",
 ) -> tuple["NormalizedToolOutput", dict[str, Any]]:
     """Normalize a finished ``ToolResult`` into output plus its metadata envelope.
 
     The tool's ``media_policy`` (overridable per result) and the private
     ``_image_artifact_subdir`` hint are consumed here; neither reaches the
-    stored metadata.
+    stored metadata. ``image_name`` names the files of its images.
     """
     result_metadata = dict(result.metadata) if isinstance(result.metadata, dict) else {}
     image_subdir = result_metadata.pop("_image_artifact_subdir", "tool_outputs")
@@ -163,6 +170,7 @@ def normalize_tool_result(
         tool_name=tool.tool_name,
         artifact_store=artifact_store,
         image_subdir=image_subdir,
+        image_name=image_name,
         saved_to=result_metadata.get("raw_output_path"),
         media_policy=media_policy,
     )
@@ -277,6 +285,7 @@ def normalize_tool_output(
     tool_name: str = "",
     artifact_store: Any = None,
     image_subdir: str = "tool_outputs",
+    image_name: str = "",
     preview_chars: int = TOOL_OUTPUT_PREVIEW_CHARS,
     saved_to: str | None = None,
     media_policy: MediaPolicy | None = None,
@@ -319,7 +328,8 @@ def normalize_tool_output(
                 part,
                 artifact_store,
                 subdir=image_subdir,
-                stem_hint=_artifact_stem(tool_name, job_id, idx, part.source_name),
+                stem_hint=image_name
+                or _artifact_stem(tool_name, job_id, idx, part.source_name),
                 elide_without_store=not policy.inline_fallback,
             )
             if isinstance(replacement, ImagePart) and replacement.url != part.url:
@@ -389,7 +399,7 @@ def materialize_image_part(
             return TextPart(text=_data_url_placeholder(part, ext, len(b64)))
         return part
 
-    safe_stem = _safe_name(
+    safe_stem = safe_name(
         stem_hint or part.source_name or f"img_{int(time.time() * 1000)}"
     )
     safe_ext = re.sub(r"[^\w]", "", ext) or "png"
@@ -540,5 +550,6 @@ def _artifact_stem(
     return "_".join(pieces) or f"tool_image_{int(time.time() * 1000)}"
 
 
-def _safe_name(value: str) -> str:
+def safe_name(value: str) -> str:
+    """``value`` as the name of a file, without its suffix."""
     return re.sub(r"[^\w.-]", "_", value.strip()) or "artifact"

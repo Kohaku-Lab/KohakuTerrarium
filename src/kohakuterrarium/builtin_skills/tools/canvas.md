@@ -17,8 +17,8 @@ Every change is a version.
 | action | string | yes | `make`, `edit` or `read` |
 | kind | string | no | To make: `page`, `doc`, `code`, `image` |
 | title | string | no | To make: its name |
-| content | string | no | The whole text |
-| path | string | no | Local file instead; an image needs it |
+| content | string | no | The whole text; of an image SVG |
+| path | string | no | Local file instead |
 | pearl | string | no | Id `make` returned |
 | version | integer | no | What your edit starts from; what to read |
 | edits | array | no | `{find, replace}`; each `find` matches once |
@@ -46,8 +46,13 @@ Every change is a version.
 
 ### Images
 
-`path` is a PNG, JPEG, GIF or WEBP file up to 20 MB, copied into the session.
+`path` is a PNG, JPEG, GIF, WEBP or SVG file up to 20 MB, copied into the session.
 The same file again is the next version of its pearl.
+
+`content` is an SVG you draw, with `xmlns="http://www.w3.org/2000/svg"` and a
+`viewBox`; you see it drawn in the result, and `edits` change it. It shows no
+other file by itself: a local picture it names in `<image href>` is put inside.
+Words are drawn with the fonts of whoever looks; for print turn them into paths.
 
 ### A page
 

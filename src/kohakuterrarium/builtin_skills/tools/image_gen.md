@@ -7,29 +7,32 @@ tags: [media]
 
 # image_gen
 
-Produces an image from a prompt, or edits images you point it at, with the
-ChatGPT-subscription image model (the `model` option; default
-`gpt-image-2.6-sunburst`).
+Makes an image from a prompt, or changes one, with the ChatGPT-subscription
+image model (option `model`).
 
 ## Arguments
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | prompt | string | yes | A scene to create, or the changes to make |
-| transparent_background | boolean | no | Transparent background, for cutouts and stickers; default false |
-| referenced_image_paths | array | no | Edit only: local images to edit, at most 5; omit for a new image |
-| num_last_images_to_include | integer | no | Edit only: how many recent conversation images to edit, newest first, 1 to 5; omit for a new image |
-| gif | object | no | Looping GIF with `frame_count` 2-16 and `frame_duration_ms` 20-2000; only when the tool's `gif` option is on |
+| title | string | no | A new image's short name, also of its file |
+| pearl | string | no | The image to change, by the id its result gave |
+| referenced_image_paths | array | no | Images to work from: files or ids, `i_...@1` for version 1 |
+| num_last_images_to_include | integer | no | How many recent conversation images to work from, newest first |
+| transparent_background | boolean | no | For cutouts and stickers; default false |
+| gif | object | no | Looping GIF: `frame_count` 2-16, `frame_duration_ms` 20-2000; only with the `gif` option on |
 
 ## Behavior
 
-- For a new image pass only `prompt`; pass one image argument to edit.
-- Edits keep the source's transparency only when `transparent_background` is true.
-- Use `num_last_images_to_include` only for images that have no file; it takes the smallest window that covers every target.
-- The result is an image in the tool result, saved as a session artifact.
+- The result names the image's id, version and file.
+- `pearl` makes the next version of that image, so the user can compare the two;
+  `title` alone makes a new one.
+- For a set that belongs together make the first, then pass its id in
+  `referenced_image_paths` for the others, each with its own `title`.
+- To put it into the project, copy its file.
 
 ## Limits
 
-- Needs the Codex login (`kt login codex`); works on any model once signed in.
-- Size, quality and still-image format are chosen by the backend.
-- One image per call; a call takes up to a few minutes.
+- Needs the Codex login (`kt login codex`), with any model.
+- At most 5 images to work from, one image per call; it takes up to a few minutes.
+- The backend chooses size and quality.

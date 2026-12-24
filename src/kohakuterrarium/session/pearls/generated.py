@@ -1,14 +1,16 @@
-"""Pictures a model generates, kept as image pearls."""
+"""Pictures and videos that a model generates, kept as pearls."""
 
 import re
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote
 
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
-from kohakuterrarium.session.pearls.read import pearl_with_content
+from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.pearls.record import (
     IMAGE_TYPES,
+    Kind,
     image_pearl_id,
     new_version,
     publish_version,
@@ -17,10 +19,35 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Metadata of a tool result with pictures: their title and what they were made from.
+# Metadata of a tool result with pictures: a :class:`Made`.
 MADE_OF = "_made_of"
 MAX_TITLE = 60
-_DIGEST = re.compile(r"/([0-9a-f]{64})/")
+_DIGEST = re.compile(r"/([0-9a-f]{64})(?:[/.]|$)")
+
+
+@dataclass(frozen=True)
+class Made:
+    """What a tool says about the pictures or the video in its result.
+
+    ``sources`` are the content hashes of the pictures it was made from, ``pearl``
+    is the one it changes, ``artifact`` the file when the tool has stored it itself.
+    """
+
+    prompt: str
+    title: str = ""
+    sources: tuple[str, ...] = ()
+    pearl: str = ""
+    kind: Kind = "image"
+    artifact: str = ""
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where a generated file goes: its title, and the pearl it is the next version of."""
+
+    title: str
+    pearl_id: str = ""
+    number: int = 1
 
 
 def content_digest(url: str) -> str:
@@ -29,51 +56,106 @@ def content_digest(url: str) -> str:
     return found.group(1) if found else ""
 
 
-async def keep_generated(
-    agent: Any, urls: list[str], title: str, sources: list[str] | None = None
-) -> None:
-    """Make each stored picture in ``urls`` a pearl titled ``title``.
+def short_title(text: str) -> str:
+    """The beginning of ``text`` as a title, up to the end of a word."""
+    line = " ".join(text.split())
+    if len(line) <= MAX_TITLE:
+        return line
+    cut = line[: MAX_TITLE + 1].rpartition(" ")[0]
+    return (cut if len(cut) > MAX_TITLE // 2 else line[:MAX_TITLE]).rstrip(" ,.;:(-")
 
-    ``sources`` are the content hashes of the pictures it was made from. One
-    picture made from one that a pearl holds is that pearl's next version.
+
+async def place_of(agent: Any, made: Made) -> Place:
+    """The pearl a result belongs to.
+
+    It is the one it changes; without a title of its own also the only pearl among
+    its sources. Everything else becomes a new one.
     """
-    store = getattr(agent, "session_store", None)
-    if store is None or not hasattr(store, "event_digest"):
-        return
+    title = short_title(made.title)
+    store = _store_of(agent)
+    if store is not None and (made.pearl or (made.sources and not title)):
+        view = selected_branch_view(agent)
+        try:
+            pearls = await store.run(list_pearls, store, agent.config.name, view)
+        except Exception as e:  # noqa: BLE001 - the picture is delivered without it
+            logger.warning("Pearls not read", error=str(e))
+            pearls = []
+        named = [p for p in pearls if p["pearl_id"] == made.pearl]
+        held = named or [p for p in pearls if not title and _holds(p, made)]
+        if len(held) == 1:
+            [pearl] = held
+            number = len(pearl["versions"]) + 1
+            return Place(title or pearl["title"], pearl["pearl_id"], number)
+    return Place(title or short_title(made.prompt))
+
+
+def _holds(pearl: dict[str, Any], made: Made) -> bool:
+    """Whether a version of ``pearl`` is one of the sources."""
+    digests = {content_digest(f"/{v['artifact']}") for v in pearl["versions"]} - {""}
+    return pearl["kind"] == made.kind and not digests.isdisjoint(made.sources)
+
+
+async def keep_generated(
+    agent: Any, artifacts: list[str], place: Place, kind: Kind = "image"
+) -> str:
+    """Make each stored file in ``artifacts`` a pearl, or the next version at ``place``.
+
+    Returns what the creature is told about them. Of several files each is a pearl
+    of its own.
+    """
+    store = _store_of(agent)
+    if store is None:
+        return ""
+    if len(artifacts) > 1:
+        place = Place(place.title)
     try:
-        pearl_id = ""
-        if len(urls) == 1 and sources and len(sources) == 1 and sources[0]:
-            pearl_id = await store.run(
-                pearl_with_content,
-                store,
-                agent.config.name,
-                sources[0],
-                selected_branch_view(agent),
-            )
-        for url in urls:
-            await _keep(agent, store, url, title, pearl_id)
+        kept = [await _keep(agent, store, path, place, kind) for path in artifacts]
     except Exception as e:  # noqa: BLE001 - the picture itself is already delivered
         logger.warning("Generated picture not kept as a pearl", error=str(e))
+        return ""
+    return "\n".join(kept)
 
 
-async def _keep(agent: Any, store: Any, url: str, title: str, pearl_id: str) -> None:
-    _, stored, path = url.partition("/artifacts/")
-    if not stored:
-        return
-    artifact = unquote(path)
+async def _keep(agent: Any, store: Any, artifact: str, place: Place, kind: Kind) -> str:
     name = PurePosixPath(artifact)
+    file = Path(store.artifacts_dir) / artifact
+    pearl_id = place.pearl_id or image_pearl_id(artifact)
+    title = place.title or name.name
+    media_type = IMAGE_TYPES.get(name.suffix.lstrip(".").lower(), "image/png")
     # The page already shows the picture in the message.
     version = new_version(
-        pearl_id or image_pearl_id(artifact),
-        "image",
-        " ".join(title.split())[:MAX_TITLE] or name.name,
+        pearl_id,
+        kind,
+        title,
         artifact,
-        media_type=IMAGE_TYPES.get(name.suffix.lstrip(".").lower(), "image/png"),
-        size=(Path(store.artifacts_dir) / artifact).stat().st_size,
-        change={"kind": "edited"} if pearl_id else None,
+        media_type="video/mp4" if kind == "video" else media_type,
+        size=file.stat().st_size,
+        change={"kind": "edited"} if place.pearl_id else None,
         surface="chat",
     )
     await publish_version(agent, version)
+    said = f'{kind} {pearl_id} "{title}" version {place.number}'
+    return f"{said}\nFile: {file.as_posix()}"
 
 
-__all__ = ["MADE_OF", "content_digest", "keep_generated"]
+def stored_path(url: str) -> str:
+    """The artifact path inside a served URL, or an empty string."""
+    return unquote(url.partition("/artifacts/")[2])
+
+
+def _store_of(agent: Any) -> Any:
+    """The session that keeps the versions, or ``None``."""
+    store = getattr(agent, "session_store", None)
+    return store if hasattr(store, "event_digest") else None
+
+
+__all__ = [
+    "MADE_OF",
+    "Made",
+    "Place",
+    "content_digest",
+    "keep_generated",
+    "place_of",
+    "short_title",
+    "stored_path",
+]

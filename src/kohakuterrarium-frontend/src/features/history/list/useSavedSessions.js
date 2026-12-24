@@ -12,6 +12,7 @@ import { openSaved } from "@/features/history/list/openSaved"
 import { useComingBack } from "@/features/history/list/useComingBack"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { NO_PROJECT, projectNode, useProjectsStore } from "@/features/shell/store/projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
@@ -84,9 +85,9 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const projectOptions = computed(() => {
     const list = projects.projects.map((p) => ({
       id: p.id,
-      name: p.name || p.path,
+      name: projectLabel(p) || p.path,
       count: p.session_count,
-      node: projectNode(p) || "",
+      node: (p.above !== p.node && projectNode(p)) || "",
     }))
     const current = project.value
     if (current && current !== NO_PROJECT && !list.some((p) => p.id === current)) {

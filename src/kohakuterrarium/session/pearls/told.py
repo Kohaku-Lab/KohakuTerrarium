@@ -14,6 +14,7 @@ from kohakuterrarium.session.pearls.book import (
 )
 from kohakuterrarium.session.pearls.failed import SOURCE as FAILURES
 from kohakuterrarium.session.pearls.failed import forget_failure
+from kohakuterrarium.session.pearls.record import PICTURES
 from kohakuterrarium.session.pearls.texts import changes_between
 
 SOURCE = "canvas"
@@ -134,7 +135,7 @@ def change_note(before: KeptVersion, now: KeptVersion, by: str = USER) -> str:
     said += f": version {before.number} -> version {now.number}"
     if before.title != now.title:
         said += f', renamed from "{before.title}"'
-    if now.kind == "image" or before.content == now.content:
+    if now.kind in PICTURES or before.content == now.content:
         return said + ("" if before.data == now.data else ", with other data")
     added, removed = _line_counts(before.text, now.text)
     said += f" (+{added} -{removed} lines)"
