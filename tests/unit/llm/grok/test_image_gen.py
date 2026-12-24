@@ -1,156 +1,91 @@
-"""Tests for xAI Images API request and ImagePart conversion."""
+"""``llm/grok/image_gen.py``: what a request for a picture sends, and what it refuses."""
 
 import base64
 
 import pytest
 
-from kohakuterrarium.llm.media import artifacts as artifact_resolve
-from kohakuterrarium.llm.grok.auth import GrokToken
 from kohakuterrarium.llm.grok.image_gen import GrokImageClient
 from kohakuterrarium.llm.grok.media import GrokMediaResponse
+from kohakuterrarium.llm.media import artifacts
+from tests.unit.llm.grok.conftest import OPENCODE
+
+ASK = {"prompt": "add a hat"}
 
 
-class _Media:
+def b64(data):
+    return base64.b64encode(data).decode()
+
+
+class Media:
     def __init__(self):
         self.calls = []
 
     async def request_json(self, method, path, *, payload, operation):
-        self.calls.append((method, path, payload, operation))
-        return GrokMediaResponse(
-            data={
-                "data": [
-                    {
-                        "b64_json": base64.b64encode(b"jpeg").decode(),
-                        "mime_type": "image/jpeg",
-                        "revised_prompt": "revised",
-                    }
-                ]
-            },
-            token=GrokToken(access_token="secret", source="test"),
-        )
+        self.calls.append((path, payload))
+        made = {"mime_type": "image/jpeg", "revised_prompt": "revised"}
+        data = {"data": [{"b64_json": b64(b"jpeg"), **made}]}
+        return GrokMediaResponse(data=data, token=OPENCODE)
 
 
-class TestGrokImageClient:
-    @pytest.mark.parametrize("reference_kind", ["file", "artifact"])
-    async def test_edit_inlines_local_image(
-        self, tmp_path, monkeypatch, reference_kind
-    ):
-        data = b"local image"
-        if reference_kind == "file":
-            image = tmp_path / "image%20name.png"
-            reference = image.resolve().as_uri()
-        else:
-            image = tmp_path / "sid.artifacts" / "source.png"
-            reference = "/api/sessions/sid/artifacts/source.png"
-        image.parent.mkdir(parents=True, exist_ok=True)
-        image.write_bytes(data)
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
-        media = _Media()
-        args = {"prompt": "add a hat", "image_url": reference}
+async def test_a_new_picture_comes_back_with_the_prompt_that_was_used():
+    media = Media()
+    args = {"model": "grok-imagine-image-2.0", "resolution": "2k", "quality": "medium"}
+    [part] = await GrokImageClient(media=media).generate({**ASK, **args})
+    [(path, payload)] = media.calls
+    assert path == "images/generations"
+    assert payload["model"] == "grok-imagine-image-2.0"
+    assert (payload["resolution"], payload["response_format"]) == ("2k", "b64_json")
+    assert part.url == f"data:image/jpeg;base64,{b64(b'jpeg')}"
+    assert part.revised_prompt == "revised"
 
-        parts = await GrokImageClient(media=media).edit(args)
 
-        assert media.calls[0][1] == "images/edits"
-        assert media.calls[0][2]["image"] == {
-            "url": "data:image/png;base64," + base64.b64encode(data).decode(),
-            "type": "image_url",
-        }
-        assert (
-            parts[0].url
-            == "data:image/jpeg;base64," + base64.b64encode(b"jpeg").decode()
-        )
-        assert args["image_url"] == reference
+@pytest.fixture
+def places(tmp_path, monkeypatch):
+    """Pictures of this computer by the name a test gives them."""
+    monkeypatch.setattr(artifacts, "_session_dir", lambda: tmp_path)
+    kept = tmp_path / "sid.artifacts" / "source.png"
+    kept.parent.mkdir()
+    for path in (tmp_path / "image%20name.png", kept):
+        path.write_bytes(b"local image")
+    (tmp_path / "source.txt").write_text("not an image", encoding="utf-8")
+    return {
+        "file": (tmp_path / "image%20name.png").as_uri(),
+        "artifact": "/api/sessions/sid/artifacts/source.png",
+        "web": "https://img.test/a",
+        "inline": "data:image/png;base64,QUJD",
+        "missing file": (tmp_path / "missing.png").as_uri(),
+        "missing artifact": "/api/sessions/sid/artifacts/missing.png",
+        "other computer": "file://remote/share/source.png",
+        "text": (tmp_path / "source.txt").as_uri(),
+    }
 
-    @pytest.mark.parametrize(
-        "reference",
-        ["file://remote/share/source.png", "/api/sessions/sid/artifacts/missing.png"],
-    )
-    async def test_edit_rejects_unresolved_local_reference(
-        self, tmp_path, monkeypatch, reference
-    ):
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
-        media = _Media()
 
-        with pytest.raises(ValueError, match="image_url"):
-            await GrokImageClient(media=media).edit(
-                {"prompt": "edit", "image_url": reference}
-            )
-        assert media.calls == []
+@pytest.mark.parametrize("name", ["file", "artifact", "web", "inline"])
+async def test_a_picture_to_change_is_sent_along_when_it_is_on_this_computer(
+    places, name
+):
+    media, args = Media(), {**ASK, "image_url": places[name]}
+    await GrokImageClient(media=media).edit(args)
+    [(path, payload)] = media.calls
+    local = f"data:image/png;base64,{b64(b'local image')}"
+    url = local if name in ("file", "artifact") else places[name]
+    assert path == "images/edits"
+    assert payload["image"] == {"url": url, "type": "image_url"}
+    assert args["image_url"] == places[name]
 
-    async def test_edit_rejects_missing_local_file(self, tmp_path):
-        media = _Media()
-        reference = (tmp_path / "missing.png").resolve().as_uri()
 
-        with pytest.raises(ValueError, match="image_url"):
-            await GrokImageClient(media=media).edit(
-                {"prompt": "edit", "image_url": reference}
-            )
-        assert media.calls == []
+@pytest.mark.parametrize(
+    "name", ["missing file", "missing artifact", "other computer", "text"]
+)
+async def test_what_is_no_picture_here_is_refused_before_the_request(places, name):
+    media = Media()
+    with pytest.raises(ValueError, match="image_url"):
+        await GrokImageClient(media=media).edit({**ASK, "image_url": places[name]})
+    assert media.calls == []
 
-    async def test_edit_rejects_non_image_local_file(self, tmp_path):
-        source = tmp_path / "source.txt"
-        source.write_text("not an image", encoding="utf-8")
-        media = _Media()
 
-        with pytest.raises(ValueError, match="image_url"):
-            await GrokImageClient(media=media).edit(
-                {"prompt": "edit", "image_url": source.resolve().as_uri()}
-            )
-        assert media.calls == []
-
-    @pytest.mark.parametrize(
-        "reference", ["https://img.test/a", "data:image/png;base64,QUJD"]
-    )
-    async def test_edit_preserves_remote_and_inline_images(self, reference):
-        media = _Media()
-
-        await GrokImageClient(media=media).edit(
-            {"prompt": "edit", "image_url": reference}
-        )
-
-        assert media.calls[0][2]["image"]["url"] == reference
-
-    @pytest.mark.asyncio
-    async def test_generation_uses_images_endpoint_and_returns_image_part(self):
-        media = _Media()
-        client = GrokImageClient(media=media)
-
-        parts = await client.generate(
-            {
-                "prompt": "a cat",
-                "model": "grok-imagine-image-2.0",
-                "resolution": "2k",
-                "quality": "medium",
-            }
-        )
-
-        _, path, payload, _ = media.calls[0]
-        assert path == "images/generations"
-        assert payload["model"] == "grok-imagine-image-2.0"
-        assert payload["response_format"] == "b64_json"
-        assert payload["resolution"] == "2k"
-        assert parts[0].url.startswith("data:image/jpeg;base64,")
-        assert parts[0].revised_prompt == "revised"
-
-    @pytest.mark.asyncio
-    async def test_edit_uses_dedicated_endpoint(self):
-        media = _Media()
-        client = GrokImageClient(media=media)
-
-        await client.edit({"prompt": "add a hat", "image_url": "https://img.test/a"})
-
-        _, path, payload, _ = media.calls[0]
-        assert path == "images/edits"
-        assert payload["image"] == {
-            "url": "https://img.test/a",
-            "type": "image_url",
-        }
-
-    @pytest.mark.asyncio
-    async def test_invalid_count_is_rejected_before_request(self):
-        media = _Media()
-        client = GrokImageClient(media=media)
-
-        with pytest.raises(ValueError, match="between 1 and 10"):
-            await client.generate({"prompt": "x", "n": 11})
-        assert media.calls == []
+async def test_too_many_pictures_are_refused_before_the_request():
+    media = Media()
+    with pytest.raises(ValueError, match="between 1 and 10"):
+        await GrokImageClient(media=media).generate({**ASK, "n": 11})
+    assert media.calls == []

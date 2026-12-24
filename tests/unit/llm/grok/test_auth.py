@@ -1,4 +1,4 @@
-"""Behavior tests for read-only Grok subscription credential discovery."""
+"""``llm/grok/auth.py``: logins of other programs are read, and never renewed by KT."""
 
 import asyncio
 import json
@@ -18,573 +18,247 @@ from kohakuterrarium.llm.grok.auth import (
 )
 from kohakuterrarium.llm.profiles import login_consent
 
+NOW = 2_000_000_000.0
+MINUTE, HOUR = 60, 3600
 
-class TestGrokTokens:
-    @pytest.fixture(autouse=True)
-    def consented(self):
-        login_consent.allow(login_consent.GROK_CLI)
-        login_consent.allow(login_consent.OPENCODE)
 
-    @staticmethod
-    def _write_cli_auth(grok_home, token, expires_at):
-        (grok_home / "auth.json").write_text(
-            json.dumps(
-                {
-                    "issuer/client": {
-                        "key": token,
-                        "expires_at": datetime.fromtimestamp(expires_at, timezone.utc)
-                        .isoformat()
-                        .replace("+00:00", "Z"),
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
+class Programs:
+    """The files of the Grok CLI and of OpenCode, and the CLI when KT runs it."""
 
-    def test_grok_cli_is_preferred_and_secret_repr_is_redacted(
-        self, tmp_path, monkeypatch
-    ):
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        (grok_home / "auth.json").write_text(
-            json.dumps(
-                {
-                    "issuer/client": {
-                        "key": "grok-secret-canary",
-                        "refresh_token": "must-not-be-read",
-                        "expires_at": time.time() + 3600,
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
-        (grok_home / ".metadata_version").write_text("1.0.5\n", encoding="utf-8")
-        opencode = tmp_path / "opencode.json"
-        opencode.write_text(
-            json.dumps(
-                {
-                    "xai": {
-                        "type": "oauth",
-                        "access": "opencode-secret-canary",
-                        "refresh": "must-not-be-read",
-                        "expires": int((time.time() + 3600) * 1000),
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(opencode))
-        monkeypatch.setattr(grok_auth, "_grok_cli_executable", lambda: None)
+    def __init__(self, folder):
+        self.home, self.opencode_file = folder / "grok", folder / "opencode.json"
+        self.home.mkdir()
+        self.program = self.home / "bin" / "grok.exe"
+        self.version_answer = SimpleNamespace(returncode=1, stdout="", stderr="")
+        self.version_asked = []
+        self.renewals = 0
 
-        monkeypatch.setattr(grok_auth, "_grok_cli_executable", lambda: None)
-        candidates = GrokTokens.load_candidates()
+    def cli(self, access, seconds_left=HOUR, **more):
+        ends = datetime.fromtimestamp(NOW + seconds_left, timezone.utc).isoformat()
+        login = {"key": access, "expires_at": ends.replace("+00:00", "Z"), **more}
+        text = json.dumps({"issuer/client": login})
+        (self.home / "auth.json").write_text(text, encoding="utf-8")
 
-        assert [item.source for item in candidates] == [
-            GROK_CLI_SOURCE,
-            OPENCODE_SOURCE,
-        ]
-        assert candidates[0].extra_headers == {
-            "X-XAI-Token-Auth": "xai-grok-cli",
-            "x-authenticateresponse": "authenticate-response",
-            "x-grok-client-identifier": "grok-shell",
-            "x-grok-client-mode": "interactive",
-            "x-grok-client-version": "1.0.5",
-        }
-        assert candidates[0].base_url == GROK_CLI_BASE_URL
-        assert candidates[0].media_base_url == "https://api.x.ai/v1"
-        assert "grok-secret-canary" not in repr(candidates[0])
-        assert "must-not-be-read" not in repr(candidates)
+    def opencode(self, access, seconds_left=HOUR, provider="xai"):
+        ends = int((NOW + seconds_left) * 1000)
+        login = {"type": "oauth", "access": access, "refresh": "r-canary"}
+        text = json.dumps({provider: {**login, "expires": ends}})
+        self.opencode_file.write_text(text, encoding="utf-8")
 
-    def test_invalid_grok_cli_version_is_not_used_as_a_header(
-        self, tmp_path, monkeypatch
-    ):
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        (grok_home / "auth.json").write_text(
-            json.dumps({"key": "usable"}), encoding="utf-8"
-        )
-        (grok_home / ".metadata_version").write_text(
-            "1.0.5\r\nx-injected: yes", encoding="utf-8"
-        )
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(tmp_path / "missing"))
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._grok_cli_executable", lambda: None
-        )
+    def install(self, version="grok 1.2.3\n", returncode=0):
+        self.program.parent.mkdir()
+        self.program.write_bytes(b"placeholder")
+        self.version_answer.returncode = returncode
+        self.version_answer.stdout = version
 
-        candidates = GrokTokens.load_candidates()
+    def run(self, *_args, **_options):
+        self.version_asked.append(threading.get_ident())
+        return self.version_answer
 
-        assert len(candidates) == 1
-        assert "x-grok-client-version" not in candidates[0].extra_headers
 
-    def test_cli_binary_version_is_used_when_metadata_is_missing(
-        self, tmp_path, monkeypatch
-    ):
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        (grok_home / "auth.json").write_text(
-            json.dumps({"key": "usable"}), encoding="utf-8"
-        )
-        executable = grok_home / "bin" / "grok.exe"
-        executable.parent.mkdir()
-        executable.write_bytes(b"test executable placeholder")
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(tmp_path / "missing"))
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._grok_cli_executable",
-            lambda: str(executable),
-        )
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth.subprocess.run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0,
-                stdout="grok 1.0.13 (5e9a58528b76)\n",
-                stderr="",
-            ),
-        )
+@pytest.fixture
+def programs(tmp_path, monkeypatch):
+    made = Programs(tmp_path)
 
-        candidates = GrokTokens.load_candidates()
+    def executable():
+        return str(made.program) if made.program.exists() else None
 
-        assert candidates[0].extra_headers["x-grok-client-version"] == "1.0.13"
+    login_consent.allow(login_consent.GROK_CLI)
+    login_consent.allow(login_consent.OPENCODE)
+    monkeypatch.setenv("GROK_HOME", str(made.home))
+    monkeypatch.setenv("OPENCODE_AUTH_FILE", str(made.opencode_file))
+    monkeypatch.setattr(grok_auth, "_grok_cli_executable", executable)
+    monkeypatch.setattr(grok_auth.subprocess, "run", made.run)
+    monkeypatch.setattr(grok_auth, "_grok_version_cache", {})
+    monkeypatch.setattr(grok_auth.time, "time", lambda: NOW)
+    return made
 
-    def test_bundled_windows_cli_is_discovered(self, tmp_path, monkeypatch):
-        grok_home = tmp_path / "grok"
-        executable = grok_home / "bin" / "grok.exe"
-        executable.parent.mkdir(parents=True)
-        executable.write_bytes(b"test executable placeholder")
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setattr(grok_auth.shutil, "which", lambda name: None)
-        monkeypatch.setattr(grok_auth.os, "access", lambda path, mode: True)
 
-        assert grok_auth._grok_cli_executable() == str(executable)
+@pytest.fixture
+def renews(programs, monkeypatch):
+    """Say what the CLI does when KT asks it to renew its login."""
 
-    def test_failed_binary_version_probe_is_cached(self, tmp_path, monkeypatch):
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        (grok_home / "auth.json").write_text(
-            json.dumps({"key": "usable"}), encoding="utf-8"
-        )
-        (grok_home / ".metadata_version").write_text("1.0.5\n", encoding="utf-8")
-        executable = grok_home / "bin" / "grok.exe"
-        executable.parent.mkdir()
-        executable.write_bytes(b"test executable placeholder")
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(tmp_path / "missing"))
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._grok_cli_executable",
-            lambda: str(executable),
-        )
-        calls = []
-
-        def failed_version(*args, **kwargs):
-            calls.append(args)
-            return SimpleNamespace(returncode=1, stdout="grok 9.9.9\n", stderr="")
-
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth.subprocess.run", failed_version
-        )
-
-        first = GrokTokens.load_candidates()
-        second = GrokTokens.load_candidates()
-
-        assert first[0].extra_headers["x-grok-client-version"] == "1.0.5"
-        assert second[0].extra_headers["x-grok-client-version"] == "1.0.5"
-        assert len(calls) == 1
-
-    def test_expired_and_malformed_sources_are_skipped(self, tmp_path, monkeypatch):
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        (grok_home / "auth.json").write_text("{bad", encoding="utf-8")
-        opencode = tmp_path / "opencode.json"
-        opencode.write_text(
-            json.dumps(
-                {
-                    "xai": {
-                        "type": "oauth",
-                        "access": "expired",
-                        "expires": int((time.time() - 60) * 1000),
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(opencode))
-
-        assert GrokTokens.load_candidates() == []
-        assert GrokTokens.available() is False
-
-    def test_missing_grok_cli_falls_back_to_opencode(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("GROK_HOME", str(tmp_path / "missing"))
-        opencode = tmp_path / "opencode.json"
-        opencode.write_text(
-            json.dumps(
-                {
-                    "xai": {
-                        "type": "oauth",
-                        "access": "usable",
-                        "expires": int((time.time() + 3600) * 1000),
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
-        before = opencode.read_bytes()
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(opencode))
-
-        candidates = GrokTokens.load_candidates()
-
-        assert [item.source for item in candidates] == [OPENCODE_SOURCE]
-        assert opencode.read_bytes() == before
-
-    def test_non_xai_opencode_entry_is_ignored(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("GROK_HOME", str(tmp_path / "missing"))
-        opencode = tmp_path / "opencode.json"
-        opencode.write_text(
-            json.dumps({"openai": {"type": "oauth", "access": "other"}}),
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(opencode))
-
-        assert GrokTokens.load_candidates() == []
-
-    def test_iso_expiry_is_parsed_and_expired_cli_login_can_bootstrap(
-        self, tmp_path, monkeypatch
-    ):
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "expired", now - 60)
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(tmp_path / "missing"))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._grok_cli_executable",
-            lambda: "/test/grok",
-        )
-
-        assert GrokTokens.load_candidates() == []
-        bootstrap = GrokTokens.load_bootstrap_candidates()
-        assert len(bootstrap) == 1
-        assert bootstrap[0].expires_at == now - 60
-        assert GrokTokens.available() is True
-
-    def test_valid_opencode_does_not_hide_expired_refreshable_cli(
-        self, tmp_path, monkeypatch
-    ):
-        """Billing discovery must still see a refreshable CLI beside OpenCode."""
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "cli-expired-canary", now - 60)
-        opencode = tmp_path / "opencode.json"
-        opencode.write_text(
-            json.dumps(
-                {
-                    "xai": {
-                        "type": "oauth",
-                        "access": "opencode-valid-canary",
-                        "expires": int((now + 3600) * 1000),
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(opencode))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._grok_cli_executable",
-            lambda: "/test/grok",
-        )
-
-        valid = GrokTokens.load_candidates()
-        discovered = GrokTokens.load_bootstrap_candidates()
-
-        assert [item.source for item in valid] == [OPENCODE_SOURCE]
-        assert [item.source for item in discovered] == [OPENCODE_SOURCE]
-        cli = GrokTokens.load_cli_candidate()
-        assert cli.source == GROK_CLI_SOURCE
-        assert cli.expires_at == now - 60
-        assert "cli-expired-canary" not in repr(discovered)
-        assert "opencode-valid-canary" not in repr(discovered)
-
-    @pytest.mark.asyncio
-    async def test_refreshes_cli_token_inside_thirty_minute_window(
-        self, tmp_path, monkeypatch
-    ):
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "old", now + 29 * 60)
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setenv("OPENCODE_AUTH_FILE", str(tmp_path / "missing"))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-        calls = []
-
-        async def fake_models():
-            calls.append("models")
-            self._write_cli_auth(grok_home, "new", now + 6 * 3600)
-            return False  # The auth-file result, not CLI output/status, is trusted.
-
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._run_grok_models", fake_models
-        )
-
-        refreshed = await GrokTokens.ensure_fresh_cli()
-
-        assert refreshed is not None
-        assert refreshed.access_token == "new"
-        assert calls == ["models"]
-
-    @pytest.mark.asyncio
-    async def test_does_not_refresh_cli_token_outside_thirty_minute_window(
-        self, tmp_path, monkeypatch
-    ):
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "current", now + 31 * 60)
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-
-        async def unexpected_models():
-            pytest.fail("Grok CLI should not run before the 30-minute window")
-
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._run_grok_models", unexpected_models
-        )
-
-        token = await GrokTokens.ensure_fresh_cli()
-
-        assert token is not None
-        assert token.access_token == "current"
-
-    @pytest.mark.asyncio
-    async def test_concurrent_refreshes_share_one_cli_process(
-        self, tmp_path, monkeypatch
-    ):
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "old", now + 60)
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-        calls = []
-
-        async def fake_models():
-            calls.append("models")
+    def set_to(action):
+        async def run():
+            programs.renewals += 1
             await asyncio.sleep(0)
-            self._write_cli_auth(grok_home, "new", now + 6 * 3600)
-            return True
+            action()
+            return False  # Only the file counts, not what the program says.
 
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._run_grok_models", fake_models
-        )
+        monkeypatch.setattr(grok_auth, "_run_grok_models", run)
 
-        results = await asyncio.gather(
-            GrokTokens.ensure_fresh_cli(), GrokTokens.ensure_fresh_cli()
-        )
+    return set_to
 
-        assert [item.access_token for item in results if item is not None] == [
-            "new",
-            "new",
-        ]
-        assert calls == ["models"]
 
-    @pytest.mark.asyncio
-    async def test_a_stale_read_finishing_after_the_refresh_does_not_rerun_it(
-        self, tmp_path, monkeypatch
+@pytest.mark.parametrize(
+    ("cli", "opencode", "sources"),
+    [
+        (("a",), ("b",), [GROK_CLI_SOURCE, OPENCODE_SOURCE]),
+        (None, ("b",), [OPENCODE_SOURCE]),
+        (("a", -MINUTE), ("b",), [OPENCODE_SOURCE]),
+        (("a",), ("b", -MINUTE), [GROK_CLI_SOURCE]),
+        (None, ("b", HOUR, "openai"), []),
+        ("{bad", None, []),
+        (None, None, []),
+    ],
+)
+def test_the_cli_goes_first_and_ended_or_broken_logins_are_left_out(
+    programs, cli, opencode, sources
+):
+    if isinstance(cli, str):
+        (programs.home / "auth.json").write_text(cli, encoding="utf-8")
+    elif cli:
+        programs.cli(*cli, refresh_token="r-canary")
+    if opencode:
+        programs.opencode(*opencode)
+    files = [path for path in programs.home.parent.rglob("*.json")]
+    before = [path.read_bytes() for path in files]
+    found = GrokTokens.load_candidates()
+    assert [token.source for token in found] == sources
+    assert GrokTokens.available() is bool(sources)
+    assert [path.read_bytes() for path in files] == before
+    assert "r-canary" not in str([vars(token) for token in found])
+
+
+def test_the_cli_has_a_server_of_its_own_for_chats_and_names_itself(programs):
+    programs.cli("access-canary")
+    (programs.home / ".metadata_version").write_text("1.0.5\n", encoding="utf-8")
+    [token] = GrokTokens.load_candidates()
+    assert token.extra_headers == {
+        "X-XAI-Token-Auth": "xai-grok-cli",
+        "x-authenticateresponse": "authenticate-response",
+        "x-grok-client-identifier": "grok-shell",
+        "x-grok-client-mode": "interactive",
+        "x-grok-client-version": "1.0.5",
+    }
+    assert token.base_url == GROK_CLI_BASE_URL
+    assert token.media_base_url == "https://api.x.ai/v1"
+    assert "access-canary" not in repr(token)
+
+
+@pytest.mark.parametrize(
+    ("file", "program", "sent"),
+    [
+        ("1.0.5\r\nx-injected: yes", None, None),
+        (None, ("grok 1.0.13 (5e9a58528b76)\n", 0), "1.0.13"),
+        ("1.0.5", ("grok 9.9.9\n", 1), "1.0.5"),
+    ],
+)
+def test_the_version_in_the_header(programs, file, program, sent):
+    programs.cli("usable")
+    if file:
+        (programs.home / ".metadata_version").write_text(file, encoding="utf-8")
+    if program:
+        programs.install(*program)
+    for _ in range(2):
+        [token] = GrokTokens.load_candidates()
+        assert token.extra_headers.get("x-grok-client-version") == sent
+    assert len(programs.version_asked) == (1 if program else 0)
+
+
+def test_the_program_beside_the_login_is_found(tmp_path, monkeypatch):
+    program = tmp_path / "bin" / "grok.exe"
+    program.parent.mkdir()
+    program.write_bytes(b"placeholder")
+    monkeypatch.setenv("GROK_HOME", str(tmp_path))
+    monkeypatch.setattr(grok_auth.shutil, "which", lambda name: None)
+    monkeypatch.setattr(grok_auth.os, "access", lambda path, mode: True)
+    assert grok_auth._grok_cli_executable() == str(program)
+
+
+@pytest.mark.parametrize("opencode", [False, True])
+def test_an_ended_login_of_the_cli_counts_while_the_cli_can_renew_it(
+    programs, opencode
+):
+    programs.install()
+    programs.cli("ended", -MINUTE)
+    if opencode:
+        programs.opencode("valid")
+    start = GrokTokens.load_bootstrap_candidates()
+    assert [t.source for t in start] == [
+        OPENCODE_SOURCE if opencode else GROK_CLI_SOURCE
+    ]
+    assert GrokTokens.available() is True
+    # What tells how much is used must see it also beside a valid OpenCode.
+    assert GrokTokens.load_cli_candidate().expires_at == NOW - MINUTE
+
+
+class TestRenewing:
+    @pytest.mark.parametrize(
+        ("minutes_left", "renewals", "used"), [(29, 1, "new"), (31, 0, "old")]
+    )
+    async def test_the_cli_is_asked_in_the_last_half_hour_and_once_for_all(
+        self, programs, renews, minutes_left, renewals, used
     ):
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "old", now + 60)
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-        refreshed = threading.Event()
-        real_load = grok_auth._load_grok_cli_token
-        loads = []
+        programs.cli("old", minutes_left * MINUTE)
+        renews(lambda: programs.cli("new", 6 * HOUR))
+        found = await asyncio.gather(*(GrokTokens.ensure_fresh_cli() for _ in range(2)))
+        assert [token.access_token for token in found] == [used, used]
+        assert programs.renewals == renewals
 
-        def load_second_read_late():
+    async def test_who_read_the_old_login_late_does_not_ask_again(
+        self, programs, renews, monkeypatch
+    ):
+        programs.cli("old", MINUTE)
+        renewed, loads = threading.Event(), []
+        real_load = grok_auth._load_grok_cli_token
+
+        def second_read_is_late():
             token = real_load()
-            loads.append(token.access_token if token else None)
-            # A second read that saw the old token returns only once the first
-            # refresh has fully finished and left the in-flight registry.
+            loads.append(token.access_token)
             if len(loads) == 2 and loads[1] == "old":
-                assert refreshed.wait(10)
+                assert renewed.wait(10)
                 deadline = time.monotonic() + 10
                 while grok_auth._refresh_tasks and time.monotonic() < deadline:
                     time.sleep(0.01)
             return token
 
-        calls = []
+        def renew():
+            programs.cli("new", 6 * HOUR)
+            renewed.set()
 
-        async def fake_models():
-            calls.append("models")
-            self._write_cli_auth(grok_home, "new", now + 6 * 3600)
-            refreshed.set()
-            return True
-
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._load_grok_cli_token", load_second_read_late
-        )
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._run_grok_models", fake_models
-        )
+        renews(renew)
+        monkeypatch.setattr(grok_auth, "_load_grok_cli_token", second_read_is_late)
         try:
-            results = await asyncio.wait_for(
-                asyncio.gather(
-                    GrokTokens.ensure_fresh_cli(), GrokTokens.ensure_fresh_cli()
-                ),
-                30,
-            )
+            both = asyncio.gather(*(GrokTokens.ensure_fresh_cli() for _ in range(2)))
+            found = await asyncio.wait_for(both, 30)
         finally:
-            refreshed.set()
+            renewed.set()
+        assert [token.access_token for token in found] == ["new", "new"]
+        assert programs.renewals == 1
 
-        assert [item.access_token for item in results] == ["new", "new"]
-        assert calls == ["models"]
-
-    @pytest.mark.asyncio
-    async def test_forced_refresh_rejects_an_unchanged_access_token(
-        self, tmp_path, monkeypatch
-    ):
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "same", now + 6 * 3600)
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-
-        async def unchanged_models():
-            return True
-
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._run_grok_models", unchanged_models
-        )
-
+    async def test_the_same_login_again_is_no_new_one(self, programs, renews):
+        programs.cli("same", 6 * HOUR)
+        renews(lambda: None)
         assert await GrokTokens.ensure_fresh_cli(force=True) is None
 
-    @pytest.mark.asyncio
-    async def test_cli_load_and_version_probe_stay_off_the_event_loop(
-        self, tmp_path, monkeypatch
-    ):
-        """Filesystem and version subprocess work must not block the loop."""
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "current", now + 31 * 60)
-        executable = grok_home / "bin" / "grok.exe"
-        executable.parent.mkdir()
-        executable.write_bytes(b"test executable placeholder")
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._grok_cli_executable",
-            lambda: str(executable),
-        )
-        grok_auth._grok_version_cache.clear()
+    async def test_a_failure_tells_nothing_of_the_login(self, programs, renews):
+        programs.cli("access-canary", MINUTE)
 
-        loop_thread = threading.get_ident()
-        read_threads = []
-        probe_threads = []
-        real_load = grok_auth._load_grok_cli_token
+        def fail():
+            raise RuntimeError("access-canary leaked from cli")
 
-        def record_load():
-            read_threads.append(threading.get_ident())
-            return real_load()
-
-        def probe_version(*args, **kwargs):
-            probe_threads.append(threading.get_ident())
-            return SimpleNamespace(returncode=0, stdout="grok 1.2.3\n", stderr="")
-
-        monkeypatch.setattr(grok_auth.subprocess, "run", probe_version)
-        monkeypatch.setattr(grok_auth, "_load_grok_cli_token", record_load)
-
-        try:
-            token = await GrokTokens.ensure_fresh_cli()
-        finally:
-            grok_auth._grok_version_cache.clear()
-
-        assert token is not None
-        assert token.access_token == "current"
-        assert token.extra_headers["x-grok-client-version"] == "1.2.3"
-        assert len(read_threads) == 1
-        assert probe_threads
-        assert loop_thread not in read_threads + probe_threads
-
-    @pytest.mark.asyncio
-    async def test_refresh_reread_stays_off_the_event_loop(self, tmp_path, monkeypatch):
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "old", now + 60)
-        executable = grok_home / "bin" / "grok.exe"
-        executable.parent.mkdir()
-        executable.write_bytes(b"test executable placeholder")
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._grok_cli_executable",
-            lambda: str(executable),
-        )
-        grok_auth._grok_version_cache.clear()
-
-        async def fake_models():
-            self._write_cli_auth(grok_home, "new", now + 6 * 3600)
-            return True
-
-        loop_thread = threading.get_ident()
-        read_threads = []
-        probe_threads = []
-        real_load = grok_auth._load_grok_cli_token
-
-        def record_load():
-            read_threads.append(threading.get_ident())
-            return real_load()
-
-        def probe_version(*args, **kwargs):
-            probe_threads.append(threading.get_ident())
-            return SimpleNamespace(returncode=0, stdout="grok 1.2.3\n", stderr="")
-
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.auth._run_grok_models", fake_models
-        )
-        monkeypatch.setattr(grok_auth.subprocess, "run", probe_version)
-        monkeypatch.setattr(grok_auth, "_load_grok_cli_token", record_load)
-
-        try:
-            refreshed = await GrokTokens.ensure_fresh_cli()
-        finally:
-            grok_auth._grok_version_cache.clear()
-
-        assert refreshed is not None
-        assert refreshed.access_token == "new"
-        assert refreshed.extra_headers["x-grok-client-version"] == "1.2.3"
-        assert len(read_threads) == 2
-        assert probe_threads
-        assert loop_thread not in read_threads + probe_threads
-
-    @pytest.mark.asyncio
-    async def test_refresh_failure_is_redacted_auth_unavailable(
-        self, tmp_path, monkeypatch
-    ):
-        now = 2_000_000_000.0
-        grok_home = tmp_path / "grok"
-        grok_home.mkdir()
-        self._write_cli_auth(grok_home, "secret-access-canary", now + 60)
-        monkeypatch.setenv("GROK_HOME", str(grok_home))
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth.time.time", lambda: now)
-
-        async def boom():
-            raise RuntimeError("secret-access-canary leaked from cli")
-
-        monkeypatch.setattr("kohakuterrarium.llm.grok.auth._run_grok_models", boom)
-
-        with pytest.raises(grok_auth.GrokAuthError) as exc:
+        renews(fail)
+        with pytest.raises(grok_auth.GrokAuthError) as caught:
             await GrokTokens.ensure_fresh_cli()
+        assert caught.value.kind == "unavailable"
+        assert "canary" not in str(caught.value) and "leaked" not in str(caught.value)
 
-        assert exc.value.kind == "unavailable"
-        assert "secret-access-canary" not in str(exc.value)
-        assert "leaked" not in str(exc.value)
+    @pytest.mark.parametrize(("minutes_left", "reads"), [(31, 1), (1, 2)])
+    async def test_files_and_the_version_are_read_beside_the_event_loop(
+        self, programs, renews, monkeypatch, minutes_left, reads
+    ):
+        programs.install()
+        programs.cli("old", minutes_left * MINUTE)
+        renews(lambda: programs.cli("new", 6 * HOUR))
+        real_load, threads = grok_auth._load_grok_cli_token, []
+
+        def load():
+            threads.append(threading.get_ident())
+            return real_load()
+
+        monkeypatch.setattr(grok_auth, "_load_grok_cli_token", load)
+        token = await GrokTokens.ensure_fresh_cli()
+        assert token.extra_headers["x-grok-client-version"] == "1.2.3"
+        assert len(threads) == reads and programs.version_asked
+        assert threading.get_ident() not in threads + programs.version_asked

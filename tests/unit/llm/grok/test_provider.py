@@ -1,235 +1,142 @@
-"""Tests for Grok subscription chat credential selection."""
+"""``llm/grok/provider.py``: whose login a chat uses, and what the server is told."""
 
+import httpx
 import pytest
+from openai import APIStatusError, AsyncOpenAI
+from openai.types.chat import ChatCompletionChunk
 
 from kohakuterrarium.errors import LLMNotConfiguredError
-from kohakuterrarium.llm.grok.auth import GROK_CLI_BASE_URL, GrokToken
+from kohakuterrarium.llm.grok.auth import GrokToken
 from kohakuterrarium.llm.grok.provider import GrokSubscriptionProvider
-from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.llm.openai import provider as openai_provider
+from tests.helpers.chat_answers import answer
+from tests.helpers.response_socket import turn
+from tests.unit.llm.grok.conftest import CLI, OPENCODE, RENEWED
 
 pytestmark = pytest.mark.real_llm_provider
 
 
-class _AuthError(Exception):
-    status_code = 401
+@pytest.fixture
+def server(monkeypatch):
+    """The requests so far, and the status that each access token gets."""
 
+    class Server:
+        def __init__(self):
+            self.requests, self.statuses = [], {}
 
-class _PermissionError(Exception):
-    status_code = 403
+        def respond(self, request):
+            self.requests.append(request)
+            status = self.statuses.get(self.tokens()[-1], 200)
+            if status != 200:
+                return httpx.Response(status, json={"error": {"message": "no"}})
+            return answer(True, content="ok")
 
+        def tokens(self):
+            keys = [request.headers["authorization"] for request in self.requests]
+            return [key.removeprefix("Bearer ") for key in keys]
 
-@pytest.fixture(autouse=True)
-def _disable_real_cli_refresh(monkeypatch):
-    async def no_refresh(*, force=False):
-        return None
+    made = Server()
 
-    monkeypatch.setattr(
-        "kohakuterrarium.llm.grok.provider.GrokTokens.ensure_fresh_cli",
-        no_refresh,
-    )
-
-
-class TestGrokSubscriptionProvider:
-    def test_missing_login_does_not_fall_back_to_api_key(self, monkeypatch):
-        monkeypatch.setenv("XAI_API_KEY", "must-not-be-used")
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: [],
-        )
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens." "load_bootstrap_candidates",
-            lambda: [],
+    def client(**options):
+        transport = httpx.MockTransport(made.respond)
+        return AsyncOpenAI(
+            http_client=httpx.AsyncClient(transport=transport), **options
         )
 
-        with pytest.raises(LLMNotConfiguredError, match="does not fall back"):
-            GrokSubscriptionProvider()
+    monkeypatch.setattr(openai_provider, "AsyncOpenAI", client)
+    return made
 
-    def test_uses_first_candidate_and_redacted_source(self, monkeypatch):
-        token = GrokToken(
-            access_token="secret",
-            source="grok-cli",
-            base_url=GROK_CLI_BASE_URL,
-            extra_headers={
-                "X-XAI-Token-Auth": "xai-grok-cli",
-                "x-authenticateresponse": "authenticate-response",
-                "x-grok-client-identifier": "grok-shell",
-                "x-grok-client-mode": "interactive",
-                "x-grok-client-version": "1.0.5",
-            },
-        )
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: [token],
-        )
 
-        provider = GrokSubscriptionProvider(model="grok-test")
+def test_without_a_login_a_key_of_xai_is_not_taken_instead(logins, monkeypatch):
+    monkeypatch.setenv("XAI_API_KEY", "must-not-be-used")
+    with pytest.raises(LLMNotConfiguredError, match="does not fall back"):
+        GrokSubscriptionProvider()
 
-        assert provider.credential_source == "grok-cli"
-        assert provider.config.model == "grok-test"
-        assert provider.provider_native_tools == frozenset(
-            {"grok_image_gen", "video_gen"}
-        )
-        assert provider.base_url == "https://cli-chat-proxy.grok.com/v1"
-        assert provider._extra_headers == {
-            "X-XAI-Token-Auth": "xai-grok-cli",
-            "x-authenticateresponse": "authenticate-response",
-            "x-grok-client-identifier": "grok-shell",
-            "x-grok-client-mode": "interactive",
-            "x-grok-client-version": "1.0.5",
-            "x-grok-model-override": "grok-test",
-        }
 
-    def test_uses_xai_chat_cache_header_not_responses_field(self, monkeypatch):
-        token = GrokToken(access_token="secret", source="grok-cli")
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: [token],
-        )
-        provider = GrokSubscriptionProvider()
-        provider.prompt_cache_key = "session-1"
+async def test_a_chat_goes_to_the_server_of_the_cli_the_way_the_cli_asks(
+    logins, server
+):
+    logins.found = [CLI]
+    provider = GrokSubscriptionProvider(model="grok-test")
+    provider.prompt_cache_key = "session-1"
+    assert await turn(provider) == ["ok"]
+    [request] = server.requests
+    assert request.url == f"{CLI.base_url}/chat/completions"
+    told = {**CLI.extra_headers, "x-grok-model-override": "grok-test"}
+    told["x-grok-conv-id"] = "session-1"
+    assert {name: request.headers.get(name) for name in told} == told
+    assert b"prompt_cache_key" not in request.content
+    assert provider.credential_source == "grok-cli"
 
-        kwargs = provider._prompt_cache_request_kwargs()
 
-        assert kwargs == {"extra_headers": {"x-grok-conv-id": "session-1"}}
-        assert "prompt_cache_key" not in kwargs
+async def test_a_change_of_the_cli_alone_is_used_too(logins, server):
+    logins.found = [RENEWED]
+    provider = GrokSubscriptionProvider()
+    assert provider.reload_credentials() is False
+    headers = {"x-grok-client-version": "1.0.6"}
+    logins.found = [GrokToken("renewed", "grok-cli", extra_headers=headers)]
+    assert provider.reload_credentials() is True
+    await turn(provider)
+    assert server.requests[0].headers["x-grok-client-version"] == "1.0.6"
 
-    def test_reload_applies_changed_cli_request_profile(self, monkeypatch):
-        original = GrokToken(
-            access_token="same-token",
-            source="grok-cli",
-            extra_headers={"x-grok-client-version": "1.0.5"},
-        )
-        updated = GrokToken(
-            access_token="same-token",
-            source="grok-cli",
-            extra_headers={"x-grok-client-version": "1.0.6"},
-        )
-        candidates = [original]
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: candidates,
-        )
-        provider = GrokSubscriptionProvider()
-        candidates[0] = updated
 
-        changed = provider.reload_credentials()
+@pytest.mark.parametrize(
+    ("statuses", "renewed", "asked", "source"),
+    [
+        ({"of-cli": 401}, RENEWED, ["of-cli", "renewed"], "grok-cli"),
+        ({"of-cli": 401}, None, ["of-cli", "of-opencode"], "opencode"),
+        ({"of-cli": 401, "of-opencode": 401}, None, ["of-cli", "of-opencode"], None),
+        # The login is good and the model is not for it.
+        ({"of-cli": 403}, RENEWED, ["of-cli"], None),
+    ],
+)
+async def test_a_refused_login_gives_way_to_the_next(
+    logins, server, statuses, renewed, asked, source
+):
+    logins.found, logins.renewed = [CLI, OPENCODE], renewed
+    server.statuses = statuses
+    provider = GrokSubscriptionProvider()
+    if source is None:
+        with pytest.raises(APIStatusError):
+            await turn(provider)
+    else:
+        assert await turn(provider) == ["ok"]
+        assert provider.credential_source == source
+    assert server.tokens() == asked
+    assert logins.forced == (0 if 403 in statuses.values() else 1)
 
-        assert changed is True
-        assert provider._extra_headers["x-grok-client-version"] == "1.0.6"
 
-    @pytest.mark.asyncio
-    async def test_rejected_primary_falls_back_before_output(self, monkeypatch):
-        primary = GrokToken(access_token="one", source="grok-cli")
-        fallback = GrokToken(access_token="two", source="opencode")
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: [primary, fallback],
-        )
-        calls = []
+async def test_a_login_refused_for_one_model_stays_in_use(logins, server):
+    logins.found, server.statuses = [CLI, OPENCODE], {"of-cli": 403}
+    provider = GrokSubscriptionProvider()
+    for _ in range(2):
+        with pytest.raises(APIStatusError):
+            await turn(provider)
+    assert server.tokens() == ["of-cli", "of-cli"]
 
-        async def fake_stream(self, messages, *, tools=None, **kwargs):
-            calls.append(self._api_key)
-            if self._api_key == "one":
-                raise _AuthError("rejected")
-            yield "ok"
 
-        monkeypatch.setattr(OpenAIProvider, "_stream_chat", fake_stream)
-        provider = GrokSubscriptionProvider()
+async def test_after_words_reached_the_reader_no_other_login_is_tried(logins, server):
+    logins.found = [CLI, OPENCODE]
+    provider = GrokSubscriptionProvider()
 
-        chunks = [chunk async for chunk in provider._stream_chat([])]
+    class Late(Exception):
+        status_code = 401
 
-        assert chunks == ["ok"]
-        assert calls == ["one", "two"]
-        assert provider.credential_source == "opencode"
+    async def create(**_request):
+        server.requests.append(None)
 
-    @pytest.mark.asyncio
-    async def test_rejected_cli_token_refreshes_and_retries_once(self, monkeypatch):
-        original = GrokToken(access_token="old", source="grok-cli")
-        refreshed = GrokToken(access_token="new", source="grok-cli")
-        candidates = [original]
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: candidates,
-        )
-        refresh_calls = []
+        async def events():
+            choice = {"index": 0, "delta": {"content": "partial"}}
+            head = {"id": "r", "object": "chat.completion.chunk", "created": 0}
+            whole = {**head, "model": "m", "choices": [choice]}
+            yield ChatCompletionChunk.model_validate(whole)
+            raise Late("late")
 
-        async def refresh(*, force=False):
-            refresh_calls.append(force)
-            if force:
-                candidates[0] = refreshed
-                return refreshed
-            return original
+        return events()
 
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.ensure_fresh_cli",
-            refresh,
-        )
-        calls = []
-
-        async def fake_stream(self, messages, *, tools=None, **kwargs):
-            calls.append(self._api_key)
-            if self._api_key == "old":
-                raise _AuthError("rejected")
-            yield "ok"
-
-        monkeypatch.setattr(OpenAIProvider, "_stream_chat", fake_stream)
-        provider = GrokSubscriptionProvider()
-
-        chunks = [chunk async for chunk in provider._stream_chat([])]
-
-        assert chunks == ["ok"]
-        assert calls == ["old", "new"]
-        assert refresh_calls == [False, True]
-
-    @pytest.mark.asyncio
-    async def test_does_not_fallback_after_output_started(self, monkeypatch):
-        tokens = [
-            GrokToken(access_token="one", source="grok-cli"),
-            GrokToken(access_token="two", source="opencode"),
-        ]
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: tokens,
-        )
-
-        async def fake_stream(self, messages, *, tools=None, **kwargs):
-            yield "partial"
-            raise _AuthError("late")
-
-        monkeypatch.setattr(OpenAIProvider, "_stream_chat", fake_stream)
-        provider = GrokSubscriptionProvider()
-        stream = provider._stream_chat([])
-
-        assert await anext(stream) == "partial"
-        with pytest.raises(_AuthError):
-            await anext(stream)
-
-    @pytest.mark.asyncio
-    async def test_permission_error_does_not_poison_or_fallback_credential(
-        self, monkeypatch
-    ):
-        tokens = [
-            GrokToken(access_token="one", source="grok-cli"),
-            GrokToken(access_token="two", source="opencode"),
-        ]
-        monkeypatch.setattr(
-            "kohakuterrarium.llm.grok.provider.GrokTokens.load_candidates",
-            lambda: tokens,
-        )
-        calls = []
-
-        async def fake_stream(self, messages, *, tools=None, **kwargs):
-            calls.append(self._api_key)
-            raise _PermissionError("model unavailable")
-            yield  # pragma: no cover
-
-        monkeypatch.setattr(OpenAIProvider, "_stream_chat", fake_stream)
-        provider = GrokSubscriptionProvider()
-
-        with pytest.raises(_PermissionError):
-            _ = [chunk async for chunk in provider._stream_chat([])]
-        with pytest.raises(_PermissionError):
-            _ = [chunk async for chunk in provider._stream_chat([])]
-
-        assert calls == ["one", "one"]
-        assert provider._rejected_fingerprints == set()
+    provider._client.chat.completions.create = create
+    stream = provider.chat([{"role": "user", "content": "hi"}])
+    assert await anext(stream) == "partial"
+    with pytest.raises(Late):
+        await anext(stream)
+    assert len(server.requests) == 1

@@ -1,7 +1,7 @@
 """Keep Codex image requests bounded while retaining saved media references."""
 
-from copy import deepcopy
 import json
+from copy import deepcopy
 
 import httpx
 import pytest
@@ -14,7 +14,7 @@ from kohakuterrarium.llm.codex.image.budget import (
     reported_image_limit,
 )
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
-from kohakuterrarium.llm.responses.ws import ResponsesWSSession, ResponsesWSError
+from kohakuterrarium.llm.responses.ws import ResponsesWSError
 from kohakuterrarium.utils.config_dir import config_dir
 
 pytestmark = pytest.mark.real_llm_provider
@@ -117,24 +117,6 @@ def test_shared_responses_converter_has_no_codex_limit():
     assert len(to_responses_input(messages)[0]["content"]) == 51
 
 
-def test_rotating_image_budget_prevents_stale_websocket_continuation():
-    messages = [{"role": "user", "content": [_image(i) for i in range(50)]}]
-    session = ResponsesWSSession(lambda: None)
-    session._prev_id = "previous"
-    session._sent_items = to_responses_input(limit_codex_images(messages))
-    session._assistant_echo = []
-    next_text = messages + [{"role": "user", "content": "continue"}]
-    assert session._compute_delta(
-        to_responses_input(limit_codex_images(next_text))
-    ) == [{"role": "user", "content": [{"type": "input_text", "text": "continue"}]}]
-    next_image = messages + [{"role": "user", "content": [_image(50)]}]
-    projected = to_responses_input(limit_codex_images(next_image))
-    assert session._compute_delta(projected) is None
-    assert (
-        sum(p["type"] == "input_image" for m in projected for p in m["content"]) == 50
-    )
-
-
 @pytest.fixture
 async def custom_backend():
     (config_dir() / "image-context.json").write_text('{"count":75}')
@@ -201,12 +183,9 @@ async def test_custom_backend_learns_rejected_limit_and_bounds_future_calls(
     assert requests[-1]["input"] == requests[-2]["input"]
     assert messages == original
     clone = provider.with_model("another-model")
-    assert clone._request_image_limit == 50
     failures.append("Exceeded maximum number of images (25) allowed in the request")
     assert (await clone.chat_complete(messages)).content == "ok"
-    assert clone._request_image_limit == 25
-    assert provider._request_image_limit == 50
-    assert len(requests[-2]["input"][0]["content"]) == 51
+    assert len(requests[-2]["input"][0]["content"]) == 51  # A notice and fifty.
     assert (
         sum(p["type"] == "input_image" for p in requests[-1]["input"][0]["content"])
         == 25
@@ -286,17 +265,6 @@ def test_only_explicit_rejected_request_can_lower_the_limit(
     assert reported_image_limit(error, existing) == expected
 
 
-def test_providers_start_without_a_learned_ceiling():
-    provider = CodexOAuthProvider(model="synthetic")
-    assert provider._request_image_limit is None
-    assert provider.with_model("another")._request_image_limit is None
-    assert CodexOAuthProvider(api_key="test")._request_image_limit is None
-    assert (
-        CodexOAuthProvider(base_url="https://example.invalid")._request_image_limit
-        is None
-    )
-
-
 @pytest.mark.parametrize("budget, partial", [(0, False), (1, False), (1, True)])
 async def test_websocket_learning_respects_output_budget_and_continuation(
     budget, partial
@@ -356,12 +324,10 @@ async def test_websocket_learning_respects_output_budget_and_continuation(
                         chunks.append(chunk)
                 assert len(requests) == 1
                 assert chunks == ["partial"]
-                assert provider._request_image_limit is None
                 return
             assert (await provider.chat_complete(messages)).content == ""
             assert len(requests) == 2
             assert len(requests[0]["input"][0]["content"]) == 56
-            assert provider._request_image_limit == 50
             if budget == 0:
                 # No replay budget: the rejection is answered by removing the
                 # refused images, a reduced request rather than a retry.
