@@ -99,6 +99,7 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
 )
 from kohakuterrarium.session.search.async_search import live_history_for_store
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.rebuild import rebuild_history_index
@@ -2286,8 +2287,8 @@ class TestSessionIntegration:
         try:
             # Verify the persisted index before any live refresh can repair it.
             saved_config = store.state["embedding_config"]
-            index = HistoryIndex(
-                str(session_path), configured_embedder(saved_config), store=store
+            index = history_beside(
+                session_path, store, configured_embedder(saved_config)
             )
             try:
                 for mode in ("fts", "semantic", "hybrid"):

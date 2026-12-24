@@ -1362,6 +1362,8 @@ export default {
   "shell.stats.storage": "저장 공간",
   "shell.stats.savedSessions": "저장된 세션",
   "shell.stats.sessionData": "세션 데이터",
+  "shell.stats.oldFiles": "이전 형식의 세션 파일",
+  "shell.stats.searchIndexes": "검색 색인",
   "shell.stats.generatedMedia": "생성한 미디어",
   "shell.stats.totalOnDisk": "디스크 전체 사용량",
   "shell.stats.oldest": "가장 오래됨",

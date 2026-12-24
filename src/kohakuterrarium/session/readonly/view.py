@@ -17,6 +17,7 @@ from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClos
 from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
+from kohakuterrarium.session.search.tables.stored_vectors import STATE_TABLE
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents as find_agents,
@@ -51,6 +52,7 @@ _TABLES = frozenset(
         "channels",
         "subagents",
         VECTORS,
+        STATE_TABLE,
     }
 )
 _LENIENT = frozenset({"meta", "state", "messages"})

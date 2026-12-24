@@ -40,8 +40,7 @@ create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embe
 session_embedding = deferred(
     "kohakuterrarium.session.search.embedding:session_embedding"
 )
-HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
-saved_history = deferred("kohakuterrarium.session.search.saved:saved_history")
+history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
 live_history_for_store = deferred(
     "kohakuterrarium.session.search.async_search:live_history_for_store"
 )
@@ -130,11 +129,7 @@ def _search_session_sync(
                 # a live creature retains ownership of its shared SessionStore.
                 stack.callback(store.close, update_status=False)
 
-            history = (
-                HistoryIndex(str(path), store=store)
-                if live_store
-                else saved_history(path, store)
-            )
+            history = history_beside(path, store)
             stack.callback(history.close)
             names = store.load_meta().get("agents", [])
             reading = None if wait is None else _index_saved(history, names, wait)
@@ -154,6 +149,7 @@ def _search_session_sync(
 
             if embedder is not None:
                 history.attach_embedder(embedder)
+                history.remember_model(embed_config)
 
             meaning = None
             if embedder is not None and wait is not None:
@@ -227,7 +223,7 @@ def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
     with ExitStack() as stack:
         store = SessionStore.open_readonly(path)
         stack.callback(store.close, update_status=False)
-        history = saved_history(path, store)
+        history = history_beside(path, store)
         stack.callback(history.close)
         names = store.load_meta().get("agents", [])
         return _index_saved(history, names, seconds)

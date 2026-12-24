@@ -116,7 +116,7 @@ class LeftFilesRequest(BaseModel):
 
 @router.get("/disk-usage")
 async def get_disk_usage(folders: SessionFolders = Depends(get_session_folders)):
-    """Return the session, retained-artifact and total disk usage of the caller's folders.
+    """What the caller's saved sessions take on the disk: files in use, old files, search, media.
 
     The filesystem-only directory walk runs on the dedicated persistence
     executor so it cannot occupy the default thread pool shared by unrelated
