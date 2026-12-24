@@ -163,7 +163,7 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   opened stays: on Linux a program with a window or detached with `setsid` or in a sandbox
   such as flatpak's, with all it started and what reads its output (`linux/hand/ending.py`); on Windows a program with
   a window or outside the console of the script, as with `Start-Process`
-  (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
+  with the launcher of the Python it runs in (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
   are still pressed are let go, also those the script pressed.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.

@@ -135,12 +135,12 @@ WORDS = {
         "승인 필요 · {text}",
         "Freigabe nötig · {text}",
     ),
-    "stopped after {seconds} s": (
-        "{seconds} 秒後停止",
-        "{seconds} 秒后停止",
-        "{seconds} 秒で停止",
-        "{seconds}초 후 중지됨",
-        "nach {seconds} s gestoppt",
+    "{keys} stops it": (
+        "{keys} 停止它",
+        "{keys} 停止它",
+        "{keys} で停止",
+        "{keys}: 중지",
+        "{keys} stoppt es",
     ),
     "still running: {names}": (
         "仍在執行：{names}",
