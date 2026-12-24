@@ -15,6 +15,8 @@ from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.core.tools.output_size import beginning, output_size
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import (
+    MAX_DEFAULT_LINES,
+    MAX_LINE_CHARS,
     BaseTool,
     ExecutionMode,
     ToolResult,
@@ -33,8 +35,6 @@ ImageChops = deferred_module("PIL.ImageChops")
 
 logger = get_logger(__name__)
 
-MAX_DEFAULT_LINES = 2000
-MAX_LINE_CHARS = 2000
 # Of the answer, room for the remark on how to go on.
 _REMARK_BYTES = 300
 MAX_IMAGE_BYTES = 20 * 1024 * 1024

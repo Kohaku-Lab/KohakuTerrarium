@@ -1203,7 +1203,8 @@ Response：`{"status": "removed", "name"}`。
 服务器发送：
 
 - 首先是频道里已有的消息（`history: true`），接着每只生物各一个 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、Token、`capabilities`，以及正在等待的内容。
+  大小、Token、`capabilities`、正在等待的内容，以及 `given`：模型会收到文件的哪些部分，即 `pictures`（看不看得到图片）、
+  `whole_text`、`lines`、`line_chars`（文字在这么多字节、行数、每行字符以内给全文）和 `read_bytes`（超过就只告诉它位置）。
 - `user_input`：一条消息，也包含其他客户端送的。`input_queued`：它在等运行中的这一轮。`input_waits`：它在等离线的机器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
 - `activity`：工具调用、结果、Token 等；见[事件类型](#事件型别)。

@@ -124,11 +124,16 @@ class ShellInput:
         """Sends a message; while the agent works it is queued (``now``: the turn makes
         way for it, and what is queued goes on waiting).
         ``typed`` is what stood in the input box."""
-        if self.setup.hold(target, text):
+        try:
+            if self.setup.hold(target, text):
+                return
+            content = self.composing.content(text, target)
+        except OSError as exc:
+            self.app.notify(say("not sent: {why}", why=exc), "error")
+            self.composing.set_text(typed or text)
             return
         if target is self.focused and self.mode == "fullscreen":
             self.app.scroll_to(top=False)
-        content = self.composing.content(text, target)
         self.deliver(target, text, content, now, typed=typed or text)
 
     def back_to_input(self, text: str) -> None:

@@ -94,7 +94,7 @@ describe("MessageRow order-preserving inline editor", () => {
     expect(payload.map((part) => part.type)).toEqual(["image_url", "text", "file", "file"])
     expect(payload[0].meta.source_name).toBe("replaced.png")
     expect(payload[2].file.path).toBe("/workspace/dup.png")
-    expect(payload[3].file.content).toBe("TAIL")
+    expect(payload[3].file.data_base64).toBe(btoa("TAIL"))
     expect(original[0].meta.source_name).toBe("dup.png")
     expect(payload[1].text).toBe("changed caption")
     payload[1].extension.nested[0].value = "output mutation"
@@ -174,7 +174,7 @@ describe("MessageRow order-preserving inline editor", () => {
     const payload = editSpy.mock.calls[0][1]
     expect(payload.map((part) => part.type)).toEqual(["text", "file", "text", "file", "file"])
     expect(payload[2].text).toBe("see [[file:1]]")
-    expect(payload[3].file.content).toBe("FILE-B2")
+    expect(payload[3].file.data_base64).toBe(btoa("FILE-B2"))
     expect(original[3].file.content).toBe("FILE-B")
   })
 })
