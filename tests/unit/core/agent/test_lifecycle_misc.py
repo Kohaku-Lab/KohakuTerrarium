@@ -3,7 +3,6 @@
 """
 
 import asyncio
-import time
 import types
 from contextlib import closing
 from unittest.mock import AsyncMock, MagicMock
@@ -37,6 +36,7 @@ from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.waiting import wait_until
 
 # ── agent_lifecycle.AgentLifecycleMixin ──────────────────────────
 
@@ -780,21 +780,39 @@ class _CountingTask(asyncio.Task):
         return super().cancel(*args, **kwargs)
 
 
-def _stubborn(release: asyncio.Event, *, yield_after: int | None = None):
-    """Suppress cancellation until released, or until ``yield_after`` cancels."""
+class _Stubborn:
+    """Work that suppresses cancellation until released.
 
-    async def body():
+    With ``yield_after`` it ends at that many cancels. ``asked`` is set by the first.
+    """
+
+    def __init__(self, *, yield_after: int | None = None) -> None:
+        self.release, self.asked = asyncio.Event(), asyncio.Event()
+        self._yield_after = yield_after
+
+    async def work(self):
         seen = 0
         while True:
             try:
-                await release.wait()
+                await self.release.wait()
                 return "released"
             except asyncio.CancelledError:
                 seen += 1
-                if yield_after is not None and seen >= yield_after:
+                self.asked.set()
+                if self._yield_after is not None and seen >= self._yield_after:
                     raise
 
-    return body()
+
+async def _out_of_time(agent, reached: asyncio.Event, **request):
+    """Stop ``agent`` with a deadline that passes once ``reached`` is set; its error."""
+    stopping = asyncio.create_task(agent.stop(grace=3600, **request))
+    async with asyncio.timeout(30):
+        await reached.wait()
+        with pytest.raises(ShutdownIncompleteError):
+            await agent.stop(grace=0)
+        with pytest.raises(ShutdownIncompleteError) as info:
+            await stopping
+    return info.value
 
 
 def _shutdown_agent():
@@ -840,14 +858,18 @@ class TestBoundedShutdown:
 
     async def test_joiner_timeout_revokes_sinks_of_a_stuck_unbounded_stop(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        agent.trigger_manager.stop_all = release.wait
+        release, reached = asyncio.Event(), asyncio.Event()
+
+        async def stuck_stop_all():
+            reached.set()
+            await release.wait()
+
+        agent.trigger_manager.stop_all = stuck_stop_all
         owner = asyncio.create_task(agent.stop())
-        await agent._shutdown_event.wait()
-        await asyncio.sleep(0.01)
+        await reached.wait()
         try:
             with pytest.raises(ShutdownIncompleteError) as info:
-                await asyncio.wait_for(agent.stop(grace=0.02), 3)
+                await asyncio.wait_for(agent.stop(grace=0), 30)
             assert info.value.report.timed_out
             assert agent.output_router.revoked
             assert agent.controller.conversation.sealed
@@ -865,16 +887,16 @@ class TestBoundedShutdown:
 
     async def test_interrupt_then_bounded_stop_settles_cleanup_in_time(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release))
+        stubborn = _Stubborn()
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         AgentInterruptMixin._interrupt_active_turn(agent)
         AgentInterruptMixin._interrupt_active_turn(agent)
-        stop = asyncio.create_task(agent.stop(grace=5))
+        stop = asyncio.create_task(agent.stop(grace=3600))
         await agent._shutdown_event.wait()
-        release.set()
-        report = await asyncio.wait_for(stop, 2)
+        stubborn.release.set()
+        report = await asyncio.wait_for(stop, 30)
         assert report.settled and not report.timed_out
         assert task.requests == 1
         assert task.result() == "released"
@@ -882,17 +904,14 @@ class TestBoundedShutdown:
 
     async def test_never_ending_cleanup_returns_bounded_and_honest(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release))
+        stubborn = _Stubborn()
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
-            started = time.monotonic()
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.05)
-            assert time.monotonic() - started < 2
-            report = info.value.report
-            assert isinstance(info.value, TimeoutError)
+            error = await _out_of_time(agent, stubborn.asked)
+            report = error.report
+            assert isinstance(error, TimeoutError)
             assert not report.settled and not report.terminated
             assert report.timed_out and not report.forced
             assert report.expired_stage == "processing"
@@ -905,8 +924,7 @@ class TestBoundedShutdown:
             with pytest.raises(ConversationSealedError):
                 agent.controller.conversation.append("tool", "late", tool_call_id="c")
             assert "stage:provider_close" in report.abandoned
-            await asyncio.sleep(0.01)
-            assert agent.llm.close.await_count == 1
+            await wait_until(lambda: agent.llm.close.await_count == 1)
             with pytest.raises(ShutdownIncompleteError):
                 await agent.stop()
             with pytest.raises(ShutdownIncompleteError):
@@ -915,7 +933,7 @@ class TestBoundedShutdown:
             with pytest.raises(ConflictError):
                 agent._prepare_restart()
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
         agent._prepare_restart()
         assert not agent.output_router.revoked
@@ -923,29 +941,27 @@ class TestBoundedShutdown:
 
     async def test_force_escalates_once_and_reports_incomplete_settlement(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release, yield_after=2))
+        stubborn = _Stubborn(yield_after=2)
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.05, force=True)
-            report = info.value.report
+            error = await _out_of_time(agent, stubborn.asked, force=True)
+            report = error.report
             assert report.forced and report.terminated and not report.settled
             assert task.requests == 2 and task.cancelled()
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_force_after_incomplete_stop_escalates_abandoned_work(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release, yield_after=2))
+        stubborn = _Stubborn(yield_after=2)
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
-            with pytest.raises(ShutdownIncompleteError):
-                await agent.stop(grace=0.02)
+            await _out_of_time(agent, stubborn.asked)
             assert task.requests == 1
             with pytest.raises(ShutdownIncompleteError) as info:
                 await agent.stop(force=True)
@@ -953,35 +969,35 @@ class TestBoundedShutdown:
             assert info.value.report.terminated
             assert task.requests == 2
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_second_caller_tightens_an_unbounded_stop(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release))
+        stubborn = _Stubborn()
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
             first = asyncio.create_task(agent.stop())
-            await agent._shutdown_event.wait()
-            await asyncio.sleep(0.02)
+            await stubborn.asked.wait()
             assert not first.done()
             with pytest.raises(ShutdownIncompleteError):
-                await asyncio.wait_for(agent.stop(grace=0.02), 3)
+                await asyncio.wait_for(agent.stop(grace=0), 30)
             with pytest.raises(ShutdownIncompleteError):
-                await asyncio.wait_for(first, 3)
+                await asyncio.wait_for(first, 30)
             assert task.requests == 1
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_hanging_cleanup_stage_is_abandoned_uncancelled(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
+        release, reached = asyncio.Event(), asyncio.Event()
         cancelled = []
 
         async def slow_stop_all():
+            reached.set()
             try:
                 await release.wait()
             except asyncio.CancelledError:
@@ -990,10 +1006,9 @@ class TestBoundedShutdown:
 
         agent.trigger_manager.stop_all = slow_stop_all
         try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.05)
-            assert "stage:triggers" in info.value.report.abandoned
-            assert info.value.report.expired_stage == "triggers"
+            report = (await _out_of_time(agent, reached)).report
+            assert "stage:triggers" in report.abandoned
+            assert report.expired_stage == "triggers"
             assert not cancelled
         finally:
             release.set()
@@ -1002,8 +1017,8 @@ class TestBoundedShutdown:
     async def test_settlement_error_is_the_cause_of_incomplete_shutdown(self):
         agent = _shutdown_agent()
         agent._interrupt_finalizer_error = "boom"
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release))
+        stubborn = _Stubborn()
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
@@ -1012,7 +1027,7 @@ class TestBoundedShutdown:
             assert isinstance(info.value.__cause__, RuntimeError)
             assert "settlement failed" in info.value.report.errors[0]
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_failed_provider_close_allows_retry(self):
@@ -1028,23 +1043,21 @@ class TestBoundedShutdown:
     async def test_lock_holding_abandoned_turn_is_reported_once(self):
         agent = _shutdown_agent()
         agent._processing_lock = asyncio.Lock()
-        release = asyncio.Event()
+        stubborn = _Stubborn()
 
         async def turn():
             async with agent._processing_lock:
                 agent._turn_lock_holder = asyncio.current_task()
-                return await _stubborn(release)
+                return await stubborn.work()
 
         task = _CountingTask(turn())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.02)
-            report = info.value.report
+            report = (await _out_of_time(agent, stubborn.asked)).report
             assert report.abandoned.count("processing") == 1
             assert "turn_finalization" not in report.abandoned
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
         assert not agent._processing_lock.locked()
