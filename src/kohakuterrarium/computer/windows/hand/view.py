@@ -1,6 +1,7 @@
 """The live picture of a desk for the people who watch it."""
 
 import asyncio
+import ctypes
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -15,10 +16,15 @@ from kohakuterrarium.computer.windows.hand.hand import BACKGROUND
 
 # How often it looks while something moves, and on a desk that stands still.
 MOVING_EVERY_S, STILL_EVERY_S = 1 / 30, 0.25
-MOVES_FOR_S = 2.0
+# After a change a window is looked at closely for a moment, so that what goes on moving
+# is followed and a blinking caret is not; the one on top also for a while after a step.
+CLOSELY_S, MOVES_FOR_S = 0.15, 2.0
 # The driver is slow but always right. It is asked now and then whether what Windows
 # draws is right, and for the picture of a window that Windows does not draw right.
-CHECK_EVERY_S = 5.0
+CHECK_EVERY_S, CHECK_TOP_S, CHECK_SOON_S = 5.0, 2.0, 0.5
+# A picture of the driver makes Windows draw a covered window anew, once. So a window that
+# was shown old stays with the driver for a while, each time twice as long.
+DOUBTS_FOR_S, DOUBTS_MOST_S = 5.0, 60.0
 DRIVER_EVERY_S, DRIVER_STILL_EVERY_S = 0.1, 1.0
 UNKNOWN_S, SETTLED_S = 0.5, 0.3
 REST_AFTER_S = 10.0
@@ -33,13 +39,31 @@ class _Seen:
     drawn: Image.Image | None = None
     given: Image.Image | None = None
     asked: float = 0.0
+    # when Windows drew it last, and when it last looked different
+    looked: float = 0.0
+    changed: float = 0.0
+    # until when what Windows draws is not believed, how long that was, and whether it
+    # is believed again since the last look of the driver
+    doubted_until: float = 0.0
+    doubts: float = 0.0
+    regained: bool = False
+
+
+class _NoPrint:
+    """Stands for a window that Windows cannot draw on this computer."""
+
+    def take(self, frame: Any) -> tuple[bool, None]:
+        return False, None
+
+    def free(self) -> None: ...
 
 
 class DeskView:
     """Looks at the desk only while somebody waits for a picture.
 
     Every look that finds something new has a number. Several people may watch: each
-    names the number it has seen, so all get the changes from the same looks.
+    names the number it has seen, so all get the changes from the same looks. Where
+    Windows cannot draw windows, the driver gives the pictures, and the answer is ``slow``.
     """
 
     def __init__(
@@ -53,7 +77,9 @@ class DeskView:
         self._image: Image.Image | None = None
         self._number = 0
         self._looking = asyncio.Lock()
-        self._moved = 0.0
+        # the window on top, and when a step last began or ended
+        self._top = 0
+        self._stepped_on = 0.0
         self._stirred = asyncio.Event()
         # by window: whether what Windows draws of it is what the driver sees
         self._right: dict[int, bool] = {}
@@ -61,7 +87,7 @@ class DeskView:
         # whether the driver gave something new since the last look
         self._arrived = False
         # when what a step did can be seen, and is compared
-        self._stepped = 0.0
+        self._settles = 0.0
         self._watching = 0
         self._resting: asyncio.TimerHandle | None = None
         # whether a request runs that may need the driver, which does one thing at a time
@@ -81,7 +107,7 @@ class DeskView:
             self._busy = False
             if step:
                 self._stir()
-                self._stepped = time.monotonic() + SETTLED_S
+                self._settles = time.monotonic() + SETTLED_S
 
     async def answer(self, request: dict[str, Any]) -> dict[str, Any]:
         """The newest look, once it is not the one the viewer has ``seen``."""
@@ -98,10 +124,11 @@ class DeskView:
             if not self._watching:
                 loop = asyncio.get_running_loop()
                 self._resting = loop.call_later(REST_AFTER_S, self._rest)
-        return {"number": number, "data": data}
+        slow = any(isinstance(drawn, _NoPrint) for drawn in self._prints.values())
+        return {"number": number, "data": data, "slow": slow}
 
     def _stir(self) -> None:
-        self._moved = time.monotonic()
+        self._stepped_on = time.monotonic()
         self._stirred.set()
 
     def _rest(self) -> None:
@@ -115,7 +142,6 @@ class DeskView:
     ) -> tuple[int, bytes | None]:
         until = time.monotonic() + wait
         while True:
-            began = time.monotonic()
             self._stirred.clear()
             async with self._looking:
                 await self._look()
@@ -126,8 +152,8 @@ class DeskView:
             now = time.monotonic()
             if now >= until:
                 return number, None
-            moving = now - self._moved < MOVES_FOR_S
-            pause = began + (MOVING_EVERY_S if moving else STILL_EVERY_S) - now
+            due = min(map(self._due, self._seen), default=now + STILL_EVERY_S)
+            pause = due - now
             try:
                 await asyncio.wait_for(
                     self._stirred.wait(), max(0.001, min(pause, until - now))
@@ -137,34 +163,62 @@ class DeskView:
 
     async def _look(self) -> None:
         there = self._desk.windows()
+        self._top = there[-1].id if there else 0
         frames = {window.id: self._api.frame(window.id) for window in there}
-        changed = await asyncio.to_thread(self._print_all, there, frames)
+        places = [(w.id, w.x, w.y, w.width, w.height) for w in there]
+        placed = places != self._places
+        changed = await asyncio.to_thread(self._print_due, there, frames, placed)
         await self._ask_where_due(there)
         changed, self._arrived = changed or self._arrived, False
-        places = [(w.id, w.x, w.y, w.width, w.height) for w in there]
-        if self._image is None or changed or places != self._places:
-            self._places = places
+        if self._image is None or changed or placed:
             self._image = await asyncio.to_thread(self._drawn, there)
+            self._places = places
             self._number += 1
-            if changed:
-                self._moved = time.monotonic()
 
-    def _print_all(self, there: list[DeskWindow], frames: dict[int, Any]) -> bool:
-        """Have Windows draw every window; whether one that is shown so looks different."""
+    def _due(self, window: int) -> float:
+        """When Windows is to draw a window again."""
+        seen, now = self._seen[window], time.monotonic()
+        if seen.looked < self._stepped_on:
+            return now
+        closely = now < seen.changed + CLOSELY_S
+        closely |= window == self._top and now < self._stepped_on + MOVES_FOR_S
+        return seen.looked + (MOVING_EVERY_S if closely else STILL_EVERY_S)
+
+    def _print_due(
+        self, there: list[DeskWindow], frames: dict[int, Any], placed: bool
+    ) -> bool:
+        """Have Windows draw the windows whose time has come, or all that were ``placed``
+        anew; whether one that is shown so looks different."""
         for gone in self._prints.keys() - frames.keys():
             self._prints.pop(gone).free()
             self._seen.pop(gone, None)
         self._right = {k: v for k, v in self._right.items() if k in frames}
         changed = False
         for window in there:
-            if window.id not in self._prints:
-                self._prints[window.id] = self._make_print(window.id)
+            if window.id not in self._seen:
                 self._seen[window.id] = _Seen()
-            differs, image = self._prints[window.id].take(frames[window.id])
+            seen, now = self._seen[window.id], time.monotonic()
+            if not placed and now < self._due(window.id):
+                continue
+            seen.looked = now
+            differs, image = self._taken(window.id, frames[window.id])
             if differs:
-                self._seen[window.id].drawn = image
-                changed |= self._right.get(window.id, True)
+                seen.drawn = image
+                if self._right.get(window.id, True):
+                    seen.changed, changed = time.monotonic(), True
         return changed
+
+    def _taken(self, window: int, frame: Any) -> tuple[bool, Image.Image | None]:
+        """Whether Windows draws the window differently now, and how."""
+        try:
+            if window not in self._prints:
+                self._prints[window] = self._make_print(window)
+            return self._prints[window].take(frame)
+        except (OSError, AttributeError, ctypes.ArgumentError):
+            if window in self._prints:
+                self._prints[window].free()
+            self._prints[window] = _NoPrint()
+            return True, None
 
     async def _ask_where_due(self, there: list[DeskWindow]) -> None:
         """Ask the driver for one window beside the looks; wait a little for it when
@@ -186,10 +240,13 @@ class DeskView:
                     await asyncio.wait({self._asking}, timeout=UNKNOWN_S)
 
     def _is_due(self, window: DeskWindow) -> bool:
-        now, asked = time.monotonic(), self._seen[window.id].asked
+        seen = self._seen[window.id]
+        now, asked = time.monotonic(), seen.asked
         if self._right.get(window.id):
-            return now >= asked + CHECK_EVERY_S or asked < self._stepped <= now
-        moving = now - self._moved < MOVES_FOR_S
+            every = CHECK_TOP_S if window.id == self._top else CHECK_EVERY_S
+            every = CHECK_SOON_S if seen.regained else every
+            return now >= asked + every or asked < self._settles <= now
+        moving = now - max(self._stepped_on, seen.changed) < MOVES_FOR_S
         return now >= asked + (DRIVER_EVERY_S if moving else DRIVER_STILL_EVERY_S)
 
     async def _ask(self, window: DeskWindow) -> None:
@@ -198,14 +255,21 @@ class DeskView:
         image = await self._driver.picture(window.process, window.id)
         if image is None or self._seen.get(window.id) is not seen:
             return
+        now, was = time.monotonic(), self._right.get(window.id)
         right = _agree(image, before, seen.drawn)
-        if right != self._right.get(window.id):
+        if not right and was is not False:
+            seen.doubts = min(DOUBTS_MOST_S, 2 * seen.doubts or DOUBTS_FOR_S)
+            seen.doubted_until = now + seen.doubts
+        right = right and now >= seen.doubted_until
+        seen.regained = right and was is False
+        if right != was:
             self._arrived = True
         self._right[window.id] = right
         if right:
             seen.given = None
         elif seen.given is None or image.tobytes() != seen.given.tobytes():
             seen.given, self._arrived = image, True
+            seen.changed = time.monotonic()
         if self._arrived:
             self._stirred.set()
 

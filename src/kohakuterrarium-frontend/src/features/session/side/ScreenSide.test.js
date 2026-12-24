@@ -107,6 +107,9 @@ describe("ScreenSide", () => {
     expect(part("screen-card").text()).toBe("krita runs on Slow, not on the stronger Fast.")
     await say(state({ cards: [] }))
     expect(part("screen-card").exists()).toBe(false)
+    expect(part("screen-slow").exists()).toBe(false)
+    await say(state({ slow: true }))
+    expect(part("screen-slow").exists()).toBe(true)
     const error = "the second Windows seat is not open; only the user can open it"
     await say(state({ running: false, error }))
     expect(wrapper.text()).toContain("Open it in the settings")

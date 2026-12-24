@@ -14,7 +14,7 @@ from kohakuterrarium.screen.panel import Panel
 from kohakuterrarium.screen.source import Glance
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.shared import watch
-from tests.helpers.fake_computer import FakePlace
+from tests.helpers.fake_computer import FakePlace, FakeScreen
 
 
 @pytest.fixture(autouse=True)
@@ -95,6 +95,54 @@ async def test_it_shows_the_screen_and_only_what_changed(place, session):
                 await asyncio.sleep(0.005)
     # its own connection is closed, the creature's is not
     assert [screen.closed for screen in place.screens] == [False, True]
+
+
+async def test_it_says_when_the_pictures_come_a_slower_way(place, session):
+    await session.look()
+    async with opened(session) as client:
+        await client.until(state(slow=False))
+        place.desktop.slow = True
+        await client.until(state(slow=True))
+
+
+async def test_a_slow_screen_neither_holds_the_pictures_nor_runs_behind_the_wheel(
+    place, session, monkeypatch
+):
+    going, began = asyncio.Event(), asyncio.Event()
+    await session.look()
+    perform = FakeScreen.perform
+
+    async def slow(screen, step):
+        began.set()
+        await going.wait()
+        return await perform(screen, step)
+
+    monkeypatch.setattr(FakeScreen, "perform", slow)
+    wheel = {"do": "scroll", "x": 10, "y": 10}
+    async with opened(session) as client:
+        client.say(type="view", fit=None)
+        await client.until(lambda frame: frame["type"] == "frame")
+        client.say(type="shown")
+        client.say(type="input", step={**wheel, "dy": 1})
+        await asyncio.wait_for(began.wait(), 5)
+        for y in (12, 14, 16):
+            client.say(type="input", step={"do": "move", "x": 10, "y": y})
+            client.say(type="input", step={**wheel, "y": y, "dy": 2})
+        client.say(type="input", step={**wheel, "y": 200, "dy": -1})
+        for left in range(0, 80, 10):
+            shown = client.pictures()
+            place.desktop.paint((left, 0, left + 9, 99), "black")
+            async with asyncio.timeout(5):
+                while client.pictures() == shown:
+                    await asyncio.sleep(0.005)
+            client.say(type="shown")
+        going.set()
+        async with asyncio.timeout(5):
+            while len(place.desktop.steps) < 3:
+                await asyncio.sleep(0.005)
+    assert [(step["y"], step["dy"]) for step in place.desktop.steps] == [
+        *((10, 1), (16, 6), (200, -1))
+    ]
 
 
 async def test_a_slow_line_gets_the_newest_picture_and_never_a_row_of_old_ones(
