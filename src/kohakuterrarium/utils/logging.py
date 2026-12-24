@@ -461,11 +461,7 @@ def get_logger(name: str, level: int | str = logging.INFO) -> KTLogger:
 
         # Optional: stderr handler if KT_LOG_STDERR=1
         if LOG_STDERR.read(False):
-            stderr_handler = FlushingStreamHandler(sys.stderr)
-            stderr_handler.setFormatter(ColoredFormatter(use_color=True))
-            stderr_handler.setLevel(logging.DEBUG)
-            stderr_handler.addFilter(_TokenMaskingFilter())
-            root_logger.addHandler(stderr_handler)
+            enable_stderr_logging()
 
         root_logger.setLevel(logging.INFO)
         root_logger.propagate = False
