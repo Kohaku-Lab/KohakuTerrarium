@@ -375,7 +375,7 @@ class AgentMidTurnMixin:
         names: list[str] = []
         for status in jobs:
             job_id = getattr(status, "job_id", None)
-            if not job_id or job_id in seen:
+            if not job_id or job_id in seen or getattr(status, "answered", False):
                 continue
             seen.add(job_id)
             label = getattr(status, "type_name", "") or job_id

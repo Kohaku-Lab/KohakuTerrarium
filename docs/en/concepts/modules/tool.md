@@ -107,7 +107,9 @@ that does not return or finish cancellation can therefore continue to block
 those history operations. After an interrupted direct tool call, the next turn
 also waits until its result can be paired with the call, for five seconds at
 most: a tool that has not ended by then is answered for ("may still run"), so the
-creature goes on and only the job stays listed as running. A subsequent interrupt
+creature goes on and only the job stays listed as running. The same holds for a call
+that is stopped alone: the turn goes on without it. What such a job still returns is
+kept with the job and not told to the creature again. A subsequent interrupt
 can withdraw that waiting turn. This contract does not promise
 crash-safe execution or exactly-once external side effects.
 
