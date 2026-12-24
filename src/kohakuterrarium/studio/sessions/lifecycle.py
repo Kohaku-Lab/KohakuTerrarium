@@ -63,6 +63,7 @@ from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,  # noqa: F401 — re-export
 )
 from kohakuterrarium.studio.sessions.store_attach import mirror_dir
+from kohakuterrarium.studio.sessions.undone_start import undone_on_failure
 from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
@@ -153,13 +154,10 @@ async def start_creature(
         start=not defaults,
     )
     sid = info.graph_id
-    try:
+    async with undone_on_failure(lambda: service.undo_start(info.creature_id)):
         await initialize_modules(service, info.creature_id, defaults)
         if defaults:
             await service.start_creature(info.creature_id)
-    except BaseException:
-        await service.remove_creature(info.creature_id)
-        raise
     remote_session_path = ""
     conversation_id = ""
     host = getattr(service, "_host", None)
@@ -697,9 +695,10 @@ async def add_creature(
         enroll=True,
     )
     if watched:
-        await initialize_modules(service, info.creature_id, gate_defaults())
-        if start:
-            await service.start_creature(info.creature_id)
+        async with undone_on_failure(lambda: service.undo_start(info.creature_id)):
+            await initialize_modules(service, info.creature_id, gate_defaults())
+            if start:
+                await service.start_creature(info.creature_id)
     return info.creature_id
 
 

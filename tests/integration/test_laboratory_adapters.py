@@ -76,6 +76,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.studio.sessions.rejoined import follow_sessions, learn_sessions
+from kohakuterrarium.studio.setup.approvals import choose as choose_approvals
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -112,6 +113,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
 )
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -2147,28 +2149,79 @@ class TestWorkerSessionResume:
             "bravo": ["one", "three"]
         }
 
-        # A start that fails leaves nothing on either side.
-        before = {path.name for path in sessions.rglob("*.kohakutr")}
+        # A start that fails leaves nothing on either side, whoever asks for it.
+        choose_approvals(ask=True)
+        folder = sessions.parent / "team"
+        folder.mkdir()
+        recipe, member = folder / "team.yaml", folder / "config.yaml"
+        recipe.write_text(
+            "terrarium:\n  name: team\n  creatures:\n"
+            "    - {name: one, system_prompt: x}\n"
+            "    - {name: two, system_prompt: x}\n"
+        )
+        member.write_text("name: broken\nsystem_prompt: x\n")
+
+        async def start_team(watched):
+            await lifecycle.start_terrarium(
+                service, config_path=str(recipe), on_node="w1", watched=watched
+            )
+
+        async def start_one(watched):
+            await lifecycle.start_creature(
+                service,
+                config=AgentConfig(name="broken"),
+                on_node="w1",
+                watched=watched,
+            )
+
+        async def join(watched):
+            config = CreatureConfig(
+                name="broken",
+                config_data={"name": "broken", "base_config": str(folder)},
+                base_dir=folder,
+            )
+            await lifecycle.add_creature(service, apart, config, watched=watched)
+
+        def left():
+            files = set(sessions.parent.rglob("*.kohakutr"))
+            return files, {one.creature_id for one in engine.list_creatures()}
 
         async def no_start(creature):
-            await wait_until(
-                lambda: (
-                    sessions / "mirror" / f"{creature.graph_id}.kohakutr"
-                ).exists(),
-                timeout=5,
-                what="mirror of the new session",
-            )
             raise RuntimeError("no start")
 
+        [bravo] = [creature for creature, _turns in back.values()]
+        kept = {}
+        for attempt in (start_one, start_team, join):
+            for watched in (False, True):
+                before = left()
+                with monkeypatch.context() as scoped:
+                    scoped.setattr(Creature, "start", no_start)
+                    with pytest.raises(Exception, match="no start"):
+                        await attempt(watched)
+                # What the worker sent before this has arrived with it.
+                await say("still here", bravo)
+                await mirrored(apart)
+                if (after := left()) != before:
+                    kept[attempt.__name__, watched] = [
+                        now - was for now, was in zip(after, before)
+                    ]
+        assert not kept
+
+        # A worker that cannot take a start back still removes the creature.
+        ask = cluster.host.request
+
+        async def as_an_older_worker(**request):
+            if request["type"] == "undo_start":
+                return {"error": {"kind": "unknown_type", "message": "undo_start"}}
+            return await ask(**request)
+
+        _files, running = left()
         with monkeypatch.context() as scoped:
             scoped.setattr(Creature, "start", no_start)
+            scoped.setattr(cluster.host, "request", as_an_older_worker)
             with pytest.raises(Exception, match="no start"):
-                await start("broken")
-        await wait_until(
-            lambda: {p.name for p in sessions.rglob("*.kohakutr")} == before,
-            timeout=5,
-            what="withdrawal of the failed session",
-        )
+                await start_one(True)
+        assert left()[1] == running
 
         # The controller restarts while a worker continues one of its own files.
         async with Terrarium(session_dir=str(sessions)) as local:
