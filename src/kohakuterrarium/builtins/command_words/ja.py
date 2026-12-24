@@ -414,6 +414,10 @@ WORDS = {
     "Failed to list triggers: {error}": "トリガーを一覧できません：{error}",
     "No active triggers.": "有効なトリガーはありません。",
     "Active triggers ({n}):": "有効なトリガー（{n}）：",
+    "timer": "タイマー",
+    "schedule": "スケジュール",
+    "channel": "チャンネル",
+    "context change": "コンテキストの変化",
     # /unsent
     "{n} message was not sent: {first}": "未送信のメッセージが {n} 件あります：{first}",
     "{n} messages were not sent: {first}, …": "未送信のメッセージが {n} 件あります：{first}、…",
@@ -575,6 +579,15 @@ WORDS = {
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
     "No model is connected": "モデルがつながっていません",
+    "Model profile not found: {name}": "「{name}」というモデルはありません。",
+    "Unknown built-in tool: '{name}'": ("「{name}」という組み込みツールはありません"),
+    "{place}: `system_prompt_file` names {path}, which is not there": (
+        "{place}：`system_prompt_file` に書かれた {path} がありません"
+    ),
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
+        "{place}: `{key}` は KT にない設定です。`{meant}` のことですか？"
+    ),
+    "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
     ),
@@ -583,4 +596,5 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",
     "Trying again at {time} ({nth} of {of}).": "{time} に再試行します（{of} 回中 {nth} 回目）。",
     "Trying again at {time} (try {nth}).": "{time} に再試行します（{nth} 回目）。",
+    "The service answers again at {time}.": "サービスは {time} に再開します。",
 }

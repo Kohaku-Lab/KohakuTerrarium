@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
-from kohakuterrarium.studio.sessions.pearl_copies import delete_waiting_pearls
+from kohakuterrarium.studio.sessions.pearls.copies import delete_waiting_pearls
 from kohakuterrarium.studio.sessions.registry import (
     meta_for,
     register_session_meta,

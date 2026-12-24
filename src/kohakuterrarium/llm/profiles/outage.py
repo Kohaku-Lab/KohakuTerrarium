@@ -1,7 +1,8 @@
 """The setting of each provider for the time its service does not answer.
 
 Kept under ``outage`` in the profile file by the name of the provider, built-in
-ones included; only what differs from the default is written.
+ones included; only what differs from the default is written, and a switch that the
+user has set to on.
 """
 
 from typing import Any
@@ -52,9 +53,16 @@ def with_setting() -> list[str]:
     return [str(name) for name in written] if isinstance(written, dict) else []
 
 
-def outage_policy(provider: str, own: Any = None) -> OutagePolicy:
-    """What holds for ``provider``; ``own`` are the fields a creature's config names."""
-    return OutagePolicy().changed(saved_outage(provider)).changed(own)
+def outage_policy(
+    provider: str, own: Any = None, *, unless_set: bool = True
+) -> OutagePolicy:
+    """What holds for ``provider``; ``own`` are the fields a creature's config names.
+
+    ``unless_set`` is whether a creature waits when neither says anything.
+    """
+    saved = saved_outage(provider)
+    enabled = unless_set or bool(saved) or own is not None
+    return OutagePolicy(enabled=enabled).changed(saved).changed(own)
 
 
 @profile_update()
@@ -64,13 +72,13 @@ def save_outage(provider: str, fields: Any) -> OutagePolicy:
     Raises:
         ConfigError: a field is unknown or has a value that means nothing.
     """
-    policy = OutagePolicy()
+    named: dict[str, Any] = {}
     if fields is not None:
-        policy = policy.changed(saved_outage(provider)).changed(fields)
+        named = saved_outage(provider) | outage_fields(fields)
     default = OutagePolicy().to_dict()
-    entry = {k: v for k, v in policy.to_dict().items() if v != default[k]}
+    entry = {k: v for k, v in named.items() if k == "enabled" or v != default[k]}
     write_yaml_locked(_with_entry(load_yaml_store(), provider, entry))
-    return policy
+    return OutagePolicy().changed(named)
 
 
 def without_outage(store: dict[str, Any], provider: str) -> dict[str, Any]:

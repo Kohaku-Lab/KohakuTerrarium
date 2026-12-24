@@ -147,6 +147,7 @@ class ReturnedMachines:
             if place not in record.awaited or not members or members - runs.keys():
                 continue
             record.awaited.discard(place)
+            record.returns.settle([place])
             for bridge in [one for one in record.unheard if one.hearer == place]:
                 record.unheard.discard(bridge)
                 record.subscriptions.pop(bridge.subscription, None)

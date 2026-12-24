@@ -11,14 +11,14 @@
         <div class="flex items-center gap-2" role="search">
           <label class="kt-v2-edge kt-v2-card flex-1 min-w-0 flex items-center gap-2 px-3" :class="isCompact ? '!rounded-xl h-11' : '!rounded-lg h-9'">
             <span class="i-carbon-search shrink-0 text-warm-400" />
-            <input v-model="query" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" @keydown.escape="query = ''" />
+            <input v-model="query" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" data-control="pearls.search" @keydown.escape="query = ''" />
             <button v-if="query" type="button" class="kt-tap-around shrink-0 flex text-warm-500" :aria-label="t('common.clear')" @click="query = ''"><span class="i-carbon-close" /></button>
           </label>
           <button v-if="byProject && isCompact" type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center kt-text-title" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('lab.history.project'), project && nameOf(project)].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="pearls-project" @click="choosing = true"><span class="i-carbon-settings-adjust" /></button>
           <button v-if="isCompact" type="button" :class="AGAIN" :disabled="busy" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </div>
         <div class="flex flex-wrap items-center gap-1">
-          <button v-for="k in ['', ...KINDS]" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :aria-pressed="kind === k" :data-test="`pearl-kind-${k || 'all'}`" @click="kind = k">{{ t(`pearl.kind.${k || "all"}`) }}</button>
+          <Segments v-model="kind" :options="['', ...KINDS].map((k) => ({ id: k, label: t(`pearl.kind.${k || 'all'}`) }))" test-id="pearl-kind" />
           <el-select v-if="byProject && !isCompact" v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="!w-44 ml-auto" :aria-label="t('lab.history.project')" data-test="pearls-project">
             <el-option value="" :label="t('lab.history.allProjects')" />
             <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="nameOf(p.id)" />
@@ -35,7 +35,7 @@
 
       <ul v-if="cards.length" class="pearl-grid">
         <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
-          <div class="pearl-tile" :class="{ 'is-waiting': opening }" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
+          <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
             <span class="pearl-tile-look" aria-hidden="true">
               <img v-if="pearl.kind === 'image' && !broken.has(pearl.artifact)" :src="savedPicture(pearl)" loading="lazy" alt="" @error="broken.add(pearl.artifact)" />
               <span v-else-if="pearl.excerpt" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code', 'is-found': pearl.in_text.length }"
@@ -47,16 +47,18 @@
               <span v-else class="pearl-tile-icon" :class="pearlIcon(pearl.kind)" />
             </span>
             <span class="pearl-tile-words">
-              <button type="button" class="pearl-tile-open kt-tap-around" :disabled="!!opening">{{ pearl.title || t("pearl.name") }}</button>
+              <button type="button" class="pearl-tile-open kt-tap-around">{{ pearl.title || t("pearl.name") }}</button>
               <small class="pearl-tile-facts"
                 ><button v-if="projectOf(pearl)" type="button" class="pearl-tile-project kt-tap-around" :title="projectOf(pearl).name" :data-test="`pearl-project-${pearl.pearl_id}`" @click.stop="project = projectOf(pearl).id">{{ projectOf(pearl).name }}</button><span v-for="(fact, i) in factsOf(pearl)" :key="i">{{ fact }}</span></small
               >
-              <small v-if="opening === pearl">{{ t("pearl.list.opening") }}</small>
-              <small v-else
+              <small
                 >{{ whenOf(pearl) }}{{ whenOf(pearl) && " · " }}<span class="pearl-tile-by">{{ pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }) }}</span
                 ><span class="pearl-tile-maker">{{ pearl.made_by === "user" ? t("pearl.byYou") : pearl.creature }}</span></small
               >
               <small :title="sessionOf(pearl)">{{ sessionOf(pearl) }}</small>
+              <small
+                ><button type="button" class="pearl-tile-session kt-tap-around" :disabled="!!opening" :aria-label="`${t('pearl.openSession')}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-session-${pearl.pearl_id}`" @click.stop="openSession(pearl)">{{ t(opening === pearl ? "pearl.list.opening" : "pearl.openSession") }}</button></small
+              >
             </span>
           </div>
           <button type="button" class="pearl-tile-delete" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-delete-${pearl.pearl_id}`" @click="remove(pearl)"><span class="i-carbon-trash-can" /></button>
@@ -77,8 +79,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import Segments from "@/design/choice/Segments.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { settleDeletions } from "@/features/attention/deleteWithUndo"
+import { pearlTab } from "@/features/canvas/alone/pearlTab"
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
 import { deletePearl } from "@/features/canvas/deletion/deletePearl"
 import { usePearlsPlaceStore } from "@/features/canvas/everywhere/pearlsPlace"
@@ -96,8 +100,8 @@ import { relativeTime } from "@/platform/time/relativeTime"
 /**
  * The page of the pearls: what the creatures of every session made, running or not, changed
  * last first, with one card for the unchanged copies in forks. The search also finds words
- * of the text and shows where; a click opens the pearl in its newest session, and one can be
- * deleted from all of them. Coming back goes on where the user left.
+ * of the text and shows where; a click opens the pearl by itself, a button its newest session,
+ * and one can be deleted from all of them. Coming back goes on where the user left.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 
@@ -226,7 +230,12 @@ async function more() {
   }
 }
 
-async function open(pearl) {
+function open(pearl) {
+  tabs.openTab(pearlTab({ ...pearl, pearl: pearl.pearl_id }))
+}
+
+/** Go to where it was made, resuming that session when it does not run. */
+async function openSession(pearl) {
   if (opening.value) return
   opening.value = pearl
   try {
@@ -361,11 +370,8 @@ onBeforeUnmount(() => {
   text-align: left;
   cursor: pointer;
 }
-.pearl-tile:hover:not(.is-waiting) {
+.pearl-tile:hover {
   border-color: var(--kg-edge-iolite);
-}
-.pearl-tile.is-waiting {
-  cursor: default;
 }
 .pearl-tile:has(.pearl-tile-open:focus-visible) {
   outline: 2px solid var(--kg-edge-iolite);
@@ -448,6 +454,13 @@ onBeforeUnmount(() => {
   font: inherit;
   text-align: left;
   cursor: inherit;
+}
+.pearl-tile-words .pearl-tile-session {
+  color: var(--kg-ink-iolite);
+  cursor: pointer;
+}
+.pearl-tile-words .pearl-tile-session:hover {
+  text-decoration: underline;
 }
 .pearl-tile-words .pearl-tile-open {
   display: -webkit-box;

@@ -8,6 +8,7 @@ from kohakuterrarium.errors import (
     ConflictError,
     KTError,
     NotFoundError,
+    SessionDamagedError,
     UnansweredError,
     WorkspaceFileError,
     WorkspaceMoveError,
@@ -34,6 +35,7 @@ from kohakuterrarium.terrarium.service.node.link import NodeLostError
 _WITH_CODE = (
     ChatRefused,
     NodeStoppedError,
+    SessionDamagedError,
     UnansweredError,
     WorkspaceFileError,
     WorkspaceMoveError,

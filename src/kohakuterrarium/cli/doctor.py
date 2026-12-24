@@ -11,6 +11,7 @@ import importlib
 import importlib.util
 
 from kohakuterrarium import validate
+from kohakuterrarium.cli.installs import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.shims import shims_summary
 from kohakuterrarium.cli.words import WORDS, say, told
@@ -46,12 +47,20 @@ COMPILED_PACKAGES = (
 )
 
 
+def _warned(warning: str) -> str:
+    """A warning in the user's language; one of a config file begins with its path."""
+    path, colon, note = warning.partition(": ")
+    if (whole := told(warning, WORDS, say)) != warning or not colon:
+        return whole
+    return f"{path}: {told(note, WORDS, say)}"
+
+
 def _check(label: str, fn) -> tuple[bool, str]:
     """Run one check; return (ok, detail)."""
     try:
         out = fn()
         return True, say(str(out)) if out is not None else ""
-    except KTError as exc:
+    except (KTError, ValueError) as exc:
         return False, told(str(exc), WORDS, say)
     except Exception as exc:
         return False, f"{type(exc).__name__}: {exc}"
@@ -177,7 +186,10 @@ def doctor_cli(
         print(line)
         all_ok = all_ok and ok
     for warning in warnings:
-        print(f" ! {warning}")
+        print(f" ! {_warned(warning)}")
+
+    if several := several_lines():
+        print("\n".join([f" ! {several[0]}", *several[1:]]))
 
     print()
     print("\n".join(open_things_lines()))

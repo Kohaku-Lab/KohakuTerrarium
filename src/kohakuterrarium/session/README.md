@@ -49,7 +49,7 @@ One rule for session files, the session index and every other KohakuVault file:
 | ------------------------------------------------ | ----------------------------------------------------------------- |
 | a query, check, copy or repair by `sqlite3`      | `vault/apart/process.py`: a small process of its own (about 25 ms) |
 | `sqlite3` on a file nobody else can have open    | `connect_private` in the same module                              |
-| plain bytes of the file                          | `utils/file/beside.py`: `read_start`, `open_beside`, `close_beside` |
+| plain bytes of the file                          | `utils/file/beside.py`: `read_start`, `read_beside`, `open_beside`, `close_beside` |
 | opening it with KohakuVault                      | under an occupancy lease, a `FileHold` or `beside.using`          |
 
 `tests/unit/test_database_files.py` fails on any other place that opens one. On

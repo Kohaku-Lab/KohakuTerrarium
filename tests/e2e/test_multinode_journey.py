@@ -3532,18 +3532,24 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
         )
         far, quiet = (named(w3, name).graph_id for name in ("far", "quiet"))
 
-    adopt, deleted = Terrarium.adopt_session, []
+    adopt = Terrarium.adopt_session
 
-    async def delete_one_meanwhile(*args, **kwargs):
-        if not deleted:
-            deleted.append(None)
-            rr = await host.http.delete(f"/api/sessions/{quiet}", timeout=60)
-            bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
-        return await adopt(*args, **kwargs)
+    def deleting_while_built(graph_id, url, asked, *, ends):
+        """The user deletes ``url`` just while a machine builds ``graph_id``."""
 
-    meanwhile = patch.object(Terrarium, "adopt_session", delete_one_meanwhile)
+        async def built(*args, **kwargs):
+            if not asked and graph_id in str((args, kwargs)):
+                asked.append(asyncio.create_task(host.http.delete(url, timeout=60)))
+                # A deletion ends the building; a stop waits for it.
+                never = asyncio.wait_for(asyncio.Event().wait(), 30)
+                await (never if ends else asyncio.sleep(0.5))
+            return await adopt(*args, **kwargs)
+
+        return patch.object(Terrarium, "adopt_session", built)
+
+    deleted, stopped = [], []
     worker = RealLabWorker("w3", host.lab_ws_url, tmp_path / "w3")
-    with meanwhile:
+    with deleting_while_built(quiet, f"/api/sessions/{quiet}", deleted, ends=True):
         async with worker as w3:
             await joined(w3)
             # The team comes back by itself, without the one deleted meanwhile.
@@ -3553,6 +3559,8 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
                 and [one.graph_id for one in w3.engine.list_creatures()] == [far],
                 "the child that is left is back",
             )
+            rr = await deleted[0]
+            bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
             await resume(far, "w3")
             [back] = w3.engine.list_creatures()
             links = get_service()._cluster_links
@@ -3567,4 +3575,23 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
             bugs.check(
                 "33 the channel passes after the restart",
                 await _was_read(back, "last word"),
+            )
+
+    # The team is stopped just while the child comes back: all of it stops.
+    worker = RealLabWorker("w3", host.lab_ws_url, tmp_path / "w3")
+    whole = f"/api/sessions/active/{sid}"
+    with deleting_while_built(far, whole, stopped, ends=False):
+        async with worker as w3:
+            await joined(w3)
+            await host._wait_for(lambda: stopped, "the child comes back")
+            rr = await stopped[0]
+            bugs.check("33 stop meanwhile", rr.status_code == 200, rr.text[:300])
+            await asyncio.sleep(1)
+            left = [*w1.engine.list_creatures(), *w3.engine.list_creatures()]
+            names = [one.name for one in left if one.name in ("chief", "far")]
+            bugs.check("33 the team is stopped", not names, f"{names}")
+            await resume(sid, "w1")
+            bugs.check(
+                "33 it comes back when it is asked for",
+                [one.graph_id for one in w3.engine.list_creatures()] == [far],
             )

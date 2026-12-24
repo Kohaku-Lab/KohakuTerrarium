@@ -7,6 +7,7 @@ events and Textual widgets.
 
 from textual.widgets import Markdown
 
+from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
 from kohakuterrarium.builtins.tui.tool_args import (
@@ -60,7 +61,14 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
             sender = evt.get("sender", "")
             current = {
                 "input_type": "trigger",
-                "input": f"[{ch}] {sender}",
+                "input": (
+                    f"[{ch}] {sender}"
+                    if ch
+                    else trigger_name(
+                        str(evt.get("trigger_id") or ""),
+                        str(evt.get("event_type") or ""),
+                    )
+                ),
                 "trigger_content": content_display_text(evt.get("content", "")),
                 "steps": [],
             }
@@ -269,7 +277,10 @@ def _build_turn_widgets(
 
         elif step_type == "processing_error":
             kind = data.get("error_type") or "Error"
-            text = ": ".join(said_error(kind, str(data.get("error", ""))))
+            said = said_error(
+                kind, str(data.get("error", "")), returns_at=data.get("returns_at")
+            )
+            text = ": ".join(said)
             widgets.append(SystemNotice(text, command="Processing Error", error=True))
 
     return widgets, current_subagent, sa_pending_tools

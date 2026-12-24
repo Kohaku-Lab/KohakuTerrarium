@@ -5,7 +5,7 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.studio.manage import letters
-from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, graph_row
+from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, graph_row, pearls_of
 from kohakuterrarium.studio.manage.unattended import STARTED_BY, started_by, ungate
 from kohakuterrarium.studio.manage.watch.ears import tell_ears
 from kohakuterrarium.terrarium.multi_node.group.node import RemoteSender
@@ -28,11 +28,17 @@ async def graphs(
     """Those of ``graph_ids`` that run here, with their creatures."""
     engine = service.engine
     here = {graph.graph_id for graph in engine.list_graphs()}
-    return {
+    rows = {
         graph_id: graph_row(engine, graph_id, exchanges, limit)
         for graph_id in graph_ids
         if graph_id in here
     }
+    if exchanges:
+        members = [one for row in rows.values() for one in row["members"]]
+        for one in members:
+            agent = engine.get_creature(one["id"]).agent
+            one["pearls"] = await pearls_of(agent) if agent is not None else {}
+    return rows
 
 
 @node_op("manage.write")

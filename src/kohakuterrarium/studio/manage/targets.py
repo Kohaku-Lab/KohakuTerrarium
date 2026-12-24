@@ -10,6 +10,7 @@ from kohakuterrarium.errors import (
     ConflictError,
     InvalidRequestError,
     NotFoundError,
+    SessionDamagedError,
 )
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.files import lasting_path
@@ -154,6 +155,8 @@ class Targets:
                 return view
             try:
                 session = await resume_session(self._service, path)
+            except SessionDamagedError:
+                raise
             except ConflictError as exc:
                 raise ConflictError(f"{name} is open somewhere else: {exc}") from exc
             found = await sessions(self._service, only=[session.session_id])

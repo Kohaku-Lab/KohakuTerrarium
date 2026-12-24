@@ -191,7 +191,7 @@ class AgentModelMixin:
         self.llm = new_llm
         self.controller.llm = new_llm
         if (outage := getattr(self, "outage", None)) is not None:
-            outage.user_spoke()
+            outage.model_changed()
         sync_provider_tools(self)
         # A fresh provider needs the boot provider's recovery sync, or a drop or
         # repair after the switch leaves the controller holding refused content.

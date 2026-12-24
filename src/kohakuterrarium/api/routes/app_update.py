@@ -35,11 +35,16 @@ list_available_releases = deferred(
 )
 is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_install")
 is_legacy_bundle = deferred("kohakuterrarium.launcher.migration:is_legacy_bundle")
+package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
+describe_package = deferred("kohakuterrarium.launcher.runtime_info:describe_package")
 describe_runtime = deferred("kohakuterrarium.launcher.runtime_info:describe")
+package_pointer = deferred("kohakuterrarium.launcher.runtime_info:package_pointer")
 list_installed_versions = deferred(
     "kohakuterrarium.launcher.tree_ops:list_installed_versions"
 )
 read_active_pointer = deferred("kohakuterrarium.launcher.tree_ops:read_active_pointer")
+package_channel = deferred("kohakuterrarium.launcher.update_runner:package_channel")
+package_release = deferred("kohakuterrarium.launcher.update_runner:package_release")
 probe_only = deferred("kohakuterrarium.launcher.update_runner:probe_only")
 rollback = deferred("kohakuterrarium.launcher.update_runner:rollback")
 run_update = deferred("kohakuterrarium.launcher.update_runner:run_update")
@@ -59,6 +64,23 @@ def _wrapper_mode_only(request: Request) -> None:
     if lab_mode == "lab-client":
         raise HTTPException(
             404, "app-update routes are not available in lab-client mode"
+        )
+
+
+def _launcher_managed_only() -> None:
+    """Reject the call when something else than the launcher updates this install."""
+    package = package_install()
+    if package is not None:
+        raise HTTPException(
+            409,
+            f"installed by {package.manager}, which also updates it: "
+            f"{package.update_command()}",
+        )
+    if not is_launcher_install():
+        raise HTTPException(
+            409,
+            "this install is not launcher-managed; "
+            "run `kt self-update` from the terminal instead",
         )
 
 
@@ -97,14 +119,15 @@ async def get_state(request: Request) -> dict[str, Any]:
     """Return installed versions, active version, settings, and platform state."""
     _wrapper_mode_only(request)
     cfg = _launcher_settings.load()
-    ptr = read_active_pointer()
+    package = package_install()
+    ptr = _running()
     installed = [
         {
             "version": p.version,
             "build_id": p.build_id,
             "installed_at": p.installed_at,
         }
-        for p in list_installed_versions()
+        for p in ([] if package else list_installed_versions())
     ]
     return {
         "active": (
@@ -119,6 +142,7 @@ async def get_state(request: Request) -> dict[str, Any]:
         "installed": installed,
         "settings": _launcher_settings.to_public_dict(cfg),
         "launcher_install": is_launcher_install(),
+        "package": describe_package(package) if package else None,
         "legacy_bundle": is_legacy_bundle(),
         "platform": current_platform_tag(),
         "py_abi": current_py_abi_tag(),
@@ -139,6 +163,9 @@ async def post_feeds_probe(request: Request) -> dict[str, Any]:
     """Fetch the channel manifest and list compatible releases newest first."""
     _wrapper_mode_only(request)
     cfg = _launcher_settings.load()
+    package = package_install()
+    if package is not None:
+        cfg = package_channel(cfg, package_release(package))
     plat = current_platform_tag()
     abi = current_py_abi_tag()
     try:
@@ -158,12 +185,18 @@ async def post_feeds_probe(request: Request) -> dict[str, Any]:
     }
 
 
+def _running() -> Any:
+    """The pointer to the release that runs, whoever installed it."""
+    package = package_install()
+    return package_pointer(package) if package else read_active_pointer()
+
+
 def _update_available(cfg, latest: str | None) -> bool:
     """Whether an update would install: the target differs, and is newer unless pinned."""
     target = cfg.pinned_version or latest
     if not target:
         return False
-    active = read_active_pointer()
+    active = _running()
     if active is None:
         return True
     if target == active.version:
@@ -175,12 +208,7 @@ def _update_available(cfg, latest: str | None) -> bool:
 async def post_update(request: Request) -> dict[str, Any]:
     """Validate update eligibility and return the progress WebSocket path."""
     _wrapper_mode_only(request)
-    if not is_launcher_install():
-        raise HTTPException(
-            409,
-            "this install is not launcher-managed; "
-            "run `kt self-update` from the terminal instead",
-        )
+    _launcher_managed_only()
     return {"websocket": "/ws/app/update"}
 
 
@@ -188,8 +216,7 @@ async def post_update(request: Request) -> dict[str, Any]:
 async def post_rollback(request: Request) -> dict[str, Any]:
     """Roll a launcher-managed installation back to its previous pointer."""
     _wrapper_mode_only(request)
-    if not is_launcher_install():
-        raise HTTPException(409, "rollback is launcher-only")
+    _launcher_managed_only()
     result = await asyncio.to_thread(rollback)
     return _result_to_dict(result)
 
@@ -274,7 +301,7 @@ async def ws_update(ws: WebSocket) -> None:
     if lab_mode == "lab-client" or is_source_development(ws):
         await ws.close(code=4404)
         return
-    if not is_launcher_install():
+    if package_install() is not None or not is_launcher_install():
         await ws.accept()
         await ws.send_text(
             json.dumps(

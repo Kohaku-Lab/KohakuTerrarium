@@ -140,11 +140,11 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
 | `POST /api/sessions/open/{conversation_id}/end` | The same for a conversation that may not be running; it is not resumed for that. |
-| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). |
+| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). One whose session did not come back to its machine has `return_failed`: `{error, again_at, path}`, with `again_at` in seconds since the epoch, `null` when it is not tried again by itself. The graph and the rows and `parts` of `GET /api/sessions` have it too. |
 | `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). Without an answer, `add_cut_off` or `add_slow` as for a start. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
-| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. |
+| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
 
 A session is `{"session_id", "name", "creatures", "channels", "created_at",
@@ -344,7 +344,8 @@ Delete a session. Accepts stem or full filename. With `?artifacts=true` its
 pictures, videos and other files are deleted too, unless another saved session
 may show them; by default they stay. The copies on every machine that ran the
 session are deleted as well, with their files under the same rule: at once, or when
-the machine is back.
+the machine is back. A session that is just coming back to its machine is deleted all
+the same: its return ends first.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
@@ -578,13 +579,19 @@ Every change is a version, kept in the session. `{base}` stands for
 | Method + path | Purpose |
 |---|---|
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
+| `GET {base}/saved-as` | The `session` and `creature` these pearls have in `/api/pearls`. Each machine of a team has a file of its own. |
 | `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`, a document or code `text`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`, script errors of a page the user has open (`version_id` may be `latest`; `line` 0 when unknown). The creature reads them with its next request. Returns `{"told"}`, `false` for an earlier version. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "projects", "total", "cut", "unread"}`. Unchanged copies in several sessions are one row, whose `in_sessions` names them all; `in_text` has the words of `search` that only the pearl's text holds, and `excerpt` then begins where they stand; `title_only` searches just the titles. Of a page the words count that a reader sees. The first 200,000 characters of a text are searched; `cut` counts the longer ones that were not found. `projects` are those with pearls. Query `search`, `kind`, `project` (an id, or `none`), `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
-| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | The newest version of a pearl as this computer has it saved, by the `session` and `creature` of its row in `GET /api/pearls`: the fields of one version, with `kind`, `number` and `artifact`. |
-| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | Delete it by those names, whether the session runs or not. Returns `node` and `node_waits`: when true, the machines in `node` are away or did not answer, and delete it from their copies once they are back. |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | One pearl by the `session` and `creature` of its row in `GET /api/pearls`, whether the session runs or not; nothing is started. `{"creature", "pearl", "state", "running", "machine", "away", "session"}`: `pearl` with its versions as in `GET {base}` below, `state` what a page keeps, `running` the `{session, creature}` to use the live routes with or `null`, `away` whether `machine`, which owns the session, is not connected, and `session` its row. |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}`, `…/content` | One version and its content file, as `GET {base}/{pearl_id}/versions/{version_id}` below. |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions` | Append the user's version: `{"based_on", "content", "title"}`. A running creature adds it itself; else it is written into the saved session, on the machine that owns it, and the creature learns of it with the next message. Returns the creature's list. `409` when a newer version exists, `503` while the machine is away, `423` while another program has the session open. |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one, answered in the same way. |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/state` | Merge `{"state": {...}}` into what the page keeps. |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/messages` | Send `{"name", "data", "origin"}` from the page to its creature; `400` when the session does not run. |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | Delete it by those names, whether the session runs or not; `423` while another program has the session open. Returns `node` and `node_waits`: when true, the machines in `node` are away or did not answer, and delete it from their copies once they are back. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
 | `POST {base}/{pearl_id}/versions` | Append the user's own version. Body `{"based_on": "<version_id>", "content"?, "title"?}`; returns the updated list. `409`, and nothing is saved, when `based_on` is not the newest version. |
 | `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. What a pearl of that kind already holds returns that pearl. |
@@ -686,7 +693,8 @@ End the wait of a creature whose model's service does not answer. Body `{"stop":
 `false` (the default) asks the service now, `true` gives up. Response: `{"waited": bool}`,
 `false` when nothing waited. During the wait the creature's `turn` has
 `"outage": {"service", "at", "try", "of", "who"}`: the time of the next try, its number,
-how many there are (0: no end) and the sub-agent that waits, or an empty text. The chat socket sends the
+how many there are (0: no end) and the sub-agent that waits, or an empty text. `waits_since`
+(or null) and `waited_s` say how much of the turn was no work. The chat socket sends the
 same as a `service_outage` frame, with `null` when the wait is over.
 
 ## Gems
@@ -1396,8 +1404,10 @@ route again instead of polling it. No content is sent.
 
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
-  `session:<id>`, `drives:<id>`, `prefs` (values set for every browser of the user),
-  `settings` (those of the whole KT), `packages` (the installed ones). Unknown kinds are left out of the answer.
+  `session:<id>`, `drives:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
+  saved under, each URL-encoded), `prefs` (values set for every browser of the user),
+  `settings` (those of the whole KT), `returns` (sessions of other machines that did
+  not come back), `packages` (the installed ones). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds}`, `{type: "alive"}` after 20 seconds without another

@@ -52,7 +52,7 @@ export function providerList(models, query = "") {
   for (const m of models || []) {
     if (!matches(m, q)) continue
     const name = providerOf(m)
-    const entry = map.get(name) || { name, count: 0, available: false }
+    const entry = map.get(name) || { name, title: m.provider_title, count: 0, available: false }
     entry.count += 1
     entry.available = entry.available || !!m.available
     map.set(name, entry)

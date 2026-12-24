@@ -1,5 +1,8 @@
 <template>
   <p v-if="holdUp" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-test="node-hold-up"><span class="shrink-0" :class="holdUp === 'busy' ? 'i-carbon-time' : 'i-carbon-renew animate-spin'" />{{ t(`node.${holdUp}`) }}</p>
+  <ReturnFailed v-else-if="creature?.notBack" class="kt-tap mb-1.5 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30" :failed="creature.notBack" role="status">
+    <p class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("machine.notBackOn", { name: creature.name, machine: creature.home_node }) }}</p>
+  </ReturnFailed>
   <p v-else-if="keptLine" class="m-0 mb-1.5 flex items-center gap-2 kt-text-caption text-warm-500" role="status" data-test="kept-as-of"><span class="shrink-0 i-carbon-cloud-offline" />{{ keptLine }}</p>
   <div v-else-if="cutOff" class="kt-tap mb-1.5 flex items-center gap-2 px-2.5 py-1.5 kt-v2-b rounded-lg bg-amber/10 border border-amber/30 kt-text-caption" role="status" data-test="turn-cut-off">
     <span class="i-carbon-warning-alt text-amber shrink-0" />
@@ -13,6 +16,7 @@ import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { creatureOfTab } from "@/features/session/model/phone/phoneModel"
+import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { terrariumAPI } from "@/platform/api/api"
@@ -20,9 +24,9 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Over the composer: why the creature does not answer for now, up to when its
- * messages reach while its machine is away, or that its last turn was cut off,
- * with a button that has it go on. Writing to it does too.
+ * Over the composer: why the creature does not answer for now, up to when its messages
+ * reach while its machine is away, why it did not come back, or that its last turn was
+ * cut off, with a button that has it go on. Writing to it does too.
  */
 const props = defineProps({
   instance: { type: Object, default: null },

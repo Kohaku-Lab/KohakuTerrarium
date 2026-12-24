@@ -8,12 +8,15 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.channel import plain_text, short_id
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import ConflictError, KTError, NotFoundError
+from kohakuterrarium.session.repair.damage import damage_told
+from kohakuterrarium.session.repair.words import ROWS
 from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
-from kohakuterrarium.studio.manage.afar.rows import EXCHANGE
+from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, newest_pearls
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
 from kohakuterrarium.studio.manage.know.look import know, place_of
@@ -26,7 +29,7 @@ from kohakuterrarium.studio.manage.targets import (
 from kohakuterrarium.studio.manage.views import (
     Member,
     SessionView,
-    meant,
+    find_running,
     read_again,
     sessions,
 )
@@ -36,6 +39,14 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 
 LISTED = 30
 LINE = 160
+PROBLEM = 400
+PEARLS = "/?open=pearls"
+# Why a saved session is not running, where that was not the user's doing.
+_ENDED = {
+    STOP_CRASH: "KT ended without notice while it ran",
+    STOP_SHUTDOWN: "it ran until KT was closed",
+    STOP_AWAY: "it ran on another machine, which is away",
+}
 
 
 async def look(
@@ -52,9 +63,11 @@ async def look(
         return Outcome(await asyncio.to_thread(_saved, reach, search, None, own))
     match at:
         case "" | "running":
-            return Outcome(_running(await _others(service, caller)))
+            views, unknown = await _others(service, caller)
+            return Outcome(_running(views) + unknown)
         case "waiting":
-            return Outcome(_waiting(await _others(service, caller), caller))
+            views, unknown = await _others(service, caller)
+            return Outcome(_waiting(views, caller) + unknown)
         case "recent":
             return Outcome(await asyncio.to_thread(_saved, reach, "", None, own))
         case "catalog":
@@ -64,7 +77,7 @@ async def look(
         case "projects":
             return Outcome(await asyncio.to_thread(_projects, reach))
     session, rest = split_address(at)
-    view = meant(await sessions(service), session)
+    view = await find_running(service, session)
     if rest.startswith("#"):
         count = max(1, min(int(args.get("last") or 10), 20))
         return Outcome(await _channel(service, reach, session, view, rest[1:], count))
@@ -103,6 +116,10 @@ def creature_state(member: Member) -> str:
         at = _local_minute(outage["at"])
         return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
+    if state in ("failed", "stopped") and member.problem:
+        return f"{state}: {cut(member.problem, PROBLEM)}"
+    if state == "interrupted" and turn.get("cut_off"):
+        return "cut off when KT ended; goes on when somebody writes to it"
     return f"runs {turn['job']}" if turn.get("job") else state
 
 
@@ -117,10 +134,17 @@ def member_line(member: Member) -> str:
     return f"{member.name} on {member.machine}, which is away{later}, was {state}"
 
 
-async def _others(service: Any, caller: Caller) -> list[SessionView]:
-    """The running sessions without the one the caller lives in."""
-    views = await sessions(service)
-    return [view for view in views if caller.home not in view.graphs]
+async def _others(service: Any, caller: Caller) -> tuple[list[SessionView], str]:
+    """The running sessions without the one the caller lives in.
+
+    The words behind them say it when those of other machines are not known.
+    """
+    unknown = ""
+    try:
+        views = await sessions(service, sure=True)
+    except ConflictError as exc:
+        views, unknown = await sessions(service), f"\n{exc}"
+    return [view for view in views if caller.home not in view.graphs], unknown
 
 
 def _place(view: SessionView) -> str:
@@ -169,20 +193,25 @@ async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
             lines += await asyncio.to_thread(_known_last, member, last)
             continue
         place = f" (on {member.machine})" if member.machine else ""
-        lines.append(f"\n{member.name}{place}: {creature_state(member)}")
-        lines += _exchange_lines(member.exchanges(last))
+        screens = ", ".join(member.screens)
+        works = f"; its screen: {screens}" if screens else ""
+        lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")
+        lines += _exchange_lines(member.exchanges(last)) + _made(await member.made())
     book.saw(view, [one.name for one in wanted if not one.away])
     return "\n".join(lines)
 
 
 def _known_last(member: Member, last: int) -> list[str]:
     """What a creature whose machine is away said, from the copy on this computer."""
-    path, lines = current_file(member.saved), []
-    for name in (member.name, *member.aliases) if path.exists() else ():
-        with suppress(NotFoundError):
-            lines = _exchange_lines(_exchanges(path, name, last)["exchanges"])
-            break
-    return lines or ["(nothing)"]
+    try:
+        path = current_file(member.saved)
+        for name in (member.name, *member.aliases) if path.exists() else ():
+            with suppress(NotFoundError):
+                payload, made = _exchanges(path, name, last)
+                return _exchange_lines(payload["exchanges"]) + made or ["(nothing)"]
+    except KTError as exc:
+        return [str(exc)]
+    return ["(nothing)"]
 
 
 async def _channel(
@@ -239,21 +268,37 @@ def _channel_line(row: dict[str, Any]) -> str:
     return f"{head}: {cut(plain_text(row.get('content')), EXCHANGE)}"
 
 
-def _exchanges(path: Path, agent: str | None, last: int) -> dict[str, Any]:
-    store = SessionStore.open_readonly(path)
-    try:
-        name = normalize_session_stem(path)
-        return build_exchanges_payload(store, name, agent=agent, limit=last)
-    finally:
-        store.close(update_status=False)
+def _exchanges(
+    path: Path, agent: str | None, last: int
+) -> tuple[dict[str, Any], list[str]]:
+    """The last exchanges that a file holds of a creature, and what it made."""
+    with damage_told(path):
+        store = SessionStore.open_readonly(path)
+        try:
+            name = normalize_session_stem(path)
+            payload = build_exchanges_payload(store, name, agent=agent, limit=last)
+            return payload, _made(newest_pearls(store, payload["agent"]))
+        finally:
+            store.close(update_status=False)
 
 
 def _file(path: Path, rest: str, last: int) -> str:
-    name, payload = normalize_session_stem(path), _exchanges(path, rest or None, last)
-    lines = [f'{name} "{payload["title"]}" (saved, not running), {payload["agent"]}']
+    name = normalize_session_stem(path)
+    payload, made = _exchanges(path, rest or None, last)
+    ended = _ENDED.get(payload["stop_reason"])
+    state = "saved, not running" + (f": {ended}" if ended else "")
+    lines = [f'{name} "{payload["title"]}" ({state}), {payload["agent"]}']
     if payload["summary"]:
         lines.append(cut(payload["summary"], EXCHANGE))
-    return "\n".join(lines + _exchange_lines(payload["exchanges"]))
+    return "\n".join(lines + _exchange_lines(payload["exchanges"]) + made)
+
+
+def _made(pearls: dict[str, Any]) -> list[str]:
+    """The newest Pearls of a creature, in one line."""
+    if not pearls:
+        return []
+    named = ", ".join(f'"{cut(p["title"], 60)}" ({p["kind"]})' for p in pearls["last"])
+    return [f"Made {pearls['count']} in all, listed on [Pearls]({PEARLS}): {named}"]
 
 
 def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
@@ -276,6 +321,8 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
             continue
         title = cut(row.get("title") or row.get("preview"), 60)
         about = cut(row.get("summary") or row.get("last_user"))
+        if damage := row.get("damage"):
+            about = f"{ROWS[damage]}. {about}".rstrip()
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
         where = f" [{place['name']}]" if place.get("name") else ""
         when = _local_minute(str(row.get("last_active") or ""))

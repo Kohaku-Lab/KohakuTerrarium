@@ -1,5 +1,6 @@
 """CLI generic config — show/path/edit for KohakuTerrarium config files."""
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.studio.identity.settings import (
     edit_config,
     show_path,
@@ -9,7 +10,7 @@ from kohakuterrarium.studio.identity.settings import (
 
 def show_cli() -> int:
     """Print all configuration file paths."""
-    return show_paths()
+    return show_paths(say("Where KT keeps its settings"))
 
 
 def path_cli(name: str | None) -> int:

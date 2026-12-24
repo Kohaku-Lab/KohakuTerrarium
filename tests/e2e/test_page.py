@@ -279,6 +279,15 @@ def test_a_person_works_in_the_page(tmp_path, browser):
                 page.reload()
             waits.get_by_text(re.compile(r"1 of 20")).wait_for(timeout=SHOWN)
             clock.first.wait_for(timeout=SHOWN)
+        # The list of a provider's models would be asked of the real one.
+        no_models = {"models": [], "fetched_at": None, "stale": False}
+        lists = "**/settings/backends/*/models*"
+        page.route(lists, lambda route: route.fulfill(json=no_models))
+        answer("Change model")
+        menu = page.locator(".model-switcher-drawer:visible")
+        menu.wait_for(timeout=SHOWN)
+        page.keyboard.press("Escape")
+        menu.wait_for(state="hidden", timeout=SOON)
         answer("Try now")
         shows("only asleep.")
         waits.wait_for(state="hidden", timeout=SOON)
@@ -300,8 +309,14 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             return fields.items() <= openai["outage"].items()
 
         wait_until_sync(lambda: saved(tries=7, enabled=True), what="seven tries")
+        wait_until_sync(lambda: tries.input_value() == "7", what="the field to show it")
+        tries.fill("")
+        tries.press("Enter")
+        wait_until_sync(
+            lambda: saved(tries=20), what="the usual number for an empty field"
+        )
         row.locator(".el-switch").click()
-        wait_until_sync(lambda: saved(tries=7, enabled=False), what="no waiting")
+        wait_until_sync(lambda: saved(tries=20, enabled=False), what="no waiting")
         page.locator("[data-tab-id^='attach:']").click()
 
     def the_creature_answers_the_pointer(figure):
@@ -510,7 +525,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert was_read(server, "And in both?") == (both, [])
 
     def a_pearl_is_one_click_away(server):
-        """Kept from an answer, found among all that the creatures made, opened where it is from."""
+        """Kept from an answer, found among all that the creatures made, opened by itself and where it is from."""
         say("Write the plan")
         page.locator(".code-pin-btn").last.click(timeout=SHOWN)
         drawn = page.locator("[data-test=pearl-doc]:visible")
@@ -527,18 +542,51 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=palette-input]").fill("plan of the")
         page.locator("[data-test=find-pearls]").get_by_text("Plan of the day").click()
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
-        page.locator("[data-test=v2-side-close]:visible").click()
         page.locator("[data-test=rail-nav-pearls]").click()
         search.fill("minutes first")
         plan.locator("mark", has_text="Minutes").wait_for(timeout=SHOWN)
         search.fill("plan of")
         plan.click(timeout=SHOWN)
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+
+        # It has an address of its own, and a new version shows while it is open.
+        address = page.url
+        page.go_back()
+        plan.wait_for(timeout=SHOWN)
+        page.goto(address)
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        kept = server.get("/api/pearls")["pearls"][0]
+        one = f"/api/pearls/{kept['session']}/{kept['creature']}/{kept['pearl_id']}"
+        runs = server.get(one)["running"]["session"]
+        text = {"title": kept["title"], "content": "Minutes first, then lunch."}
+        based = server.get(one)["pearl"]["versions"][-1]["version_id"]
+        server.post(f"{one}/versions", {"based_on": based, **text})
+        drawn.get_by_text("then lunch").wait_for(timeout=SHOWN)
+
+        # Changed while its session is stopped, which starts nothing, and there afterwards.
+        server.http.delete(f"/api/sessions/active/{runs}").raise_for_status()
+        page.locator("[data-test=canvas-edit]:visible").click()
+        page.locator("[data-test=pearl-edit-title]").fill("Plan of the week")
+        page.locator(".monaco-editor:visible").click()
+        page.keyboard.press("Control+End")
+        page.keyboard.type(" Then home.")
+        page.locator("[data-test=pearl-edit-save]").click()
+        drawn.get_by_text("Then home.").wait_for(timeout=SHOWN)
+        assert server.get(one)["running"] is None
+        page.locator("[data-test=canvas-session]").click()
+        page.locator("[data-test=canvas-title]", has_text="Plan of the week").wait_for(
+            timeout=SHOWN
+        )
+        drawn.get_by_text("Then home.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=canvas-alone]:visible").click()
+        page.wait_for_url(address, timeout=SHOWN)
+        drawn.get_by_text("Then home.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=canvas-session]").click()
         page.locator("[data-test=v2-side-close]:visible").click()
 
         phone = browser.new_page(locale="en-US", **SCREENS[1][2])
         phone.on("pageerror", lambda error: errors.append(str(error)))
-        plan = phone.locator(".pearl-tile", has_text="Plan of the day")
+        plan = phone.locator(".pearl-tile", has_text="Plan of the week")
         phone.goto(f"{server.url}/?open=library/pearls")
         plan.wait_for(timeout=SHOWN)
         phone.locator("[data-test=touch-nav-saved-sessions]").tap()
@@ -546,9 +594,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         phone.locator("[data-test=touch-nav-pearls]").tap()
         plan.tap(timeout=SHOWN)
         drawn = phone.locator("[data-test=pearl-doc]:visible")
-        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
-        phone.go_back()
-        drawn.wait_for(state="hidden", timeout=SOON)
+        drawn.get_by_text("Then home.").wait_for(timeout=SHOWN)
         phone.go_back()
         plan.wait_for(timeout=SHOWN)
         phone.close()
@@ -557,7 +603,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         window = browser.new_page(locale="en-US")
         window.on("pageerror", lambda error: errors.append(str(error)))
         window.goto(f"{server.url}/?open=pearls")
-        plan = window.locator(".pearl-place", has_text="Plan of the day")
+        plan = window.locator(".pearl-place", has_text="Plan of the week")
         plan.hover(timeout=SHOWN)
         plan.get_by_role("button", name="Delete").click()
         plan.wait_for(state="detached", timeout=SOON)
@@ -918,6 +964,84 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             what="the new name in the clerk's prompt",
         )
     assert errors == []
+
+
+def test_an_open_chat_follows_a_replacement_with_the_same_name(tmp_path, browser):
+    kt = Kt(
+        tmp_path / "home",
+        [
+            {"match": "before removal", "response": "first reply"},
+            {"match": "fresh question", "response": "second reply"},
+        ],
+    )
+    config = tmp_path / "alice"
+    config.mkdir()
+    (config / "config.yaml").write_text(
+        "name: alice\nsystem_prompt: You help.\ninput: {type: none}\n", encoding="utf-8"
+    )
+    team = tmp_path / "team"
+    team.mkdir()
+    (team / "terrarium.yaml").write_text(
+        "terrarium:\n  name: team\n  creatures:\n    - {name: host}\n    - {name: bob}\n",
+        encoding="utf-8",
+    )
+    with kt.serve() as server:
+        made = server.post(
+            "/api/sessions/active/terrariums", {"config_path": str(team)}
+        )
+        sid = made["terrarium_id"]
+        members = f"/api/sessions/active/{sid}/creatures"
+        add = {"name": "alice", "config_path": str(config)}
+        first = server.post(members, add)["creature_id"]
+        base = f"/api/sessions/{sid}/creatures/{first}"
+        server.http.put(
+            f"{base}/memory", json={"name": "project", "text": "old note"}
+        ).raise_for_status()
+        server.post(
+            f"{base}/pearls",
+            {"kind": "doc", "title": "old document", "content": "old content"},
+        )
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(server.url)
+        page.locator("[data-test=rail-nav-lab]").click()
+        page.locator(f"[data-test=lab-tile-{sid}] [data-test=lab-tile-open]").click()
+        alice = page.locator("[data-test=switch-alice]")
+        alice.click(timeout=SHOWN)
+        composer = page.locator("textarea:visible").last
+        send = page.get_by_role("button", name="Send message", exact=True)
+        composer.fill("before removal")
+        send.click()
+        page.get_by_text("first reply", exact=True).wait_for(timeout=SHOWN)
+        composer.fill("private draft")
+        canvas = page.locator("[data-test=v2-dock-canvas]")
+        canvas.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-dock-more]").click()
+        page.locator("[data-test=v2-more-scratchpad]").click()
+        note = page.get_by_text("old note", exact=True)
+        note.wait_for(timeout=SHOWN)
+        add_note = page.locator("[data-test=memory-add]")
+        assert add_note.is_visible()
+
+        server.http.delete(f"{members}/{first}").raise_for_status()
+        alice.wait_for(state="detached", timeout=SHOWN)
+        assert not add_note.is_visible()
+        second = server.post(members, add)["creature_id"]
+        assert second != first
+        alice.click(timeout=SHOWN)
+        add_note.wait_for(timeout=SHOWN)
+        assert composer.input_value() == ""
+        assert not note.is_visible()
+        assert not canvas.is_visible()
+        assert not page.get_by_text("first reply", exact=True).is_visible()
+        composer.fill("fresh question")
+        send.click()
+        page.get_by_text("second reply", exact=True).wait_for(timeout=SHOWN)
+        assert not page.get_by_text("before removal", exact=True).is_visible()
+        assert not page.get_by_text("first reply", exact=True).is_visible()
+        assert errors == []
+        page.close()
 
 
 def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):

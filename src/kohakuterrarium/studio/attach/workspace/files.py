@@ -15,7 +15,7 @@ from pathlib import Path
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace.roots import BrowseRoots
 from kohakuterrarium.utils.file.atomic import open_to_read
-from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.path import coerce_fs_path, is_link, named_entry
 
 # ``ERROR_DISK_FULL`` and ``ERROR_HANDLE_DISK_FULL``.
 _WINDOWS_DISK_FULL = {39, 112}
@@ -84,12 +84,22 @@ _SKIP_NAMES: set[str] = {
 _browse_roots = BrowseRoots()
 
 
-def _validate_path(path_str: str) -> Path:
-    """Resolve a filesystem path."""
+def _validate_path(path_str: str, *, entry: bool = False) -> Path:
+    """Resolve a filesystem path; with ``entry`` a link at its end is not followed."""
     try:
-        return coerce_fs_path(path_str).resolve()
+        path = coerce_fs_path(path_str)
+        return named_entry(path) if entry else path.resolve()
     except (ValueError, OSError, RuntimeError) as e:
         raise WorkspaceFileError("invalid", f"Invalid path: {e}") from None
+
+
+def folder_of_link(path: str) -> str | None:
+    """The folder of the link that ``path`` names; ``None`` when it is no link.
+
+    Deleting or moving a link changes that folder, not what the link leads to.
+    """
+    entry = _validate_path(path, entry=True)
+    return str(entry.parent) if is_link(entry) else None
 
 
 def _existing_file(path: str) -> Path:
@@ -282,13 +292,13 @@ def _write_file_sync(path: str, content: str):
 
 
 def _rename_file_sync(old_path: str, new_path: str):
-    """Move a file or directory without overwriting an existing destination."""
-    old = _validate_path(old_path)
-    new = _validate_path(new_path)
+    """Move a file, directory or link without overwriting an existing destination."""
+    old = _validate_path(old_path, entry=True)
+    new = _validate_path(new_path, entry=True)
 
-    if not old.exists():
+    if not os.path.lexists(old):
         raise WorkspaceFileError("missing", f"Source not found: {old_path}")
-    if new.exists():
+    if os.path.lexists(new) and not _is_same_name(old, new):
         raise WorkspaceFileError("exists", f"Destination already exists: {new_path}")
 
     try:
@@ -300,15 +310,22 @@ def _rename_file_sync(old_path: str, new_path: str):
     return {"success": True}
 
 
-def _delete_file_sync(path: str):
-    """Delete a file or directory tree."""
-    target = _validate_path(path)
+def _is_same_name(old: Path, new: Path) -> bool:
+    """Whether both name one entry, in upper or lower case, on a disk that folds case."""
+    if old.parent != new.parent or old.name.casefold() != new.name.casefold():
+        return False
+    return os.path.samestat(os.lstat(old), os.lstat(new))
 
-    if not target.exists():
+
+def _delete_file_sync(path: str):
+    """Delete a file, a directory tree, or a link and not what it leads to."""
+    target = _validate_path(path, entry=True)
+
+    if not os.path.lexists(target):
         raise WorkspaceFileError("missing", f"Not found: {path}")
 
     try:
-        if target.is_dir():
+        if target.is_dir() and not is_link(target):
             shutil.rmtree(target)
         else:
             target.unlink()
@@ -393,12 +410,12 @@ async def write_file(path: str, content: str):
 
 
 async def rename_file(old_path: str, new_path: str):
-    """Move a file or directory without overwriting an existing destination."""
+    """Move a file, directory or link without overwriting an existing destination."""
     return await asyncio.to_thread(_rename_file_sync, old_path, new_path)
 
 
 async def delete_file(path: str):
-    """Delete a file or directory tree."""
+    """Delete a file, a directory tree, or a link and not what it leads to."""
     return await asyncio.to_thread(_delete_file_sync, path)
 
 

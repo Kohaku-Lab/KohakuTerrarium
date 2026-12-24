@@ -1,6 +1,9 @@
-"""List each active trigger's identity, type, state, and creation time."""
+"""List each active trigger's name, kind, state, and creation time."""
+
+from rich.cells import set_cell_size
 
 from kohakuterrarium.builtins.command_words import Say
+from kohakuterrarium.builtins.command_words.trigger import trigger_kind, trigger_name
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -39,8 +42,8 @@ class TriggersCommand(BaseUserCommand):
         for info in entries:
             status = f"● {say('running')}" if info.running else f"○ {say('idle')}"
             created = info.created_at.isoformat(timespec="seconds")
-            lines.append(
-                f"  {status:<10} {info.trigger_id:<24} "
-                f"{info.trigger_type:<20} {created}"
-            )
+            name = trigger_name(info.trigger_id, info.trigger_type, say)
+            kind = trigger_kind(info.trigger_type, say)
+            shown = name if name == kind else f"{name} · {kind}"
+            lines.append(f"  {status:<10} {set_cell_size(shown, 40)} {created}")
         return UserCommandResult(output="\n".join(lines))

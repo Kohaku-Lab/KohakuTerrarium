@@ -8,7 +8,7 @@ tags:
 
 # 設定
 
-生物、生態瓶、LLM profile、MCP server、套件 manifest 的所有欄位。檔案格式：YAML (建議)、JSON、TOML。所有檔案都支援載入時的 `${VAR}` / `${VAR:default}` 環境變數插值。
+生物、生態瓶、LLM profile、MCP server、套件 manifest 的所有欄位。檔案格式：YAML (建議)、JSON、TOML；生態瓶的配方只用 YAML。所有檔案都支援載入時的 `${VAR}` / `${VAR:default}` 環境變數插值。
 
 生物跟生態瓶怎麼搭的心智模型請看 [concepts/boundaries](../concepts/boundaries.md)。實際操作的例子請看 [guides/configuration](../guides/configuration.md) 與 [guides/creatures](../guides/creatures.md)。
 
@@ -82,8 +82,8 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `variation_selections` | dict[str,str] | `{}` | 每個 group 的 variation 覆寫：`{group_name: option_name}`。見 [Variation selector](#variation-selector)。 |
 | `variation` | str | `""` | 單一 option 選擇的簡寫；會對 preset 的 group 做解析。 |
 | `auth_mode` | str | `""` | 空 (自動)、`codex-oauth` 等。 |
-| `api_key_env` | str | `""` | 裝 key 的環境變數。 |
-| `base_url` | str | `""` | 覆寫 endpoint URL。 |
+| `api_key_env` | str | `""` | 裝 key 的環境變數，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
+| `base_url` | str | `""` | Endpoint URL，用於沒有任何 preset 描述的 inline `model`。Profile 用自己的。 |
 | `temperature` | float | `0.7` | Sampling temperature。 |
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
 | `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。 |
@@ -263,7 +263,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；loader 會存到 dataclass 屬性 `class_name`。 |
 | `options` | dict | `{}` | 模組專屬選項。 |
 | `prompt` | str | `"> "` | CLI prompt (只對 plain `cli` input 有效；Rich CLI 跟 TUI 會忽略)。 |
-| `exit_commands` | list[str] | `[]` | 觸發離開的字串。 |
+| `exit_commands` | list[str] | `[]` | 除了 `/exit` 之外，結束輸入的整行文字，不分大小寫（`cli` 與 `cli_nonblocking`；Rich CLI 與 TUI 會忽略）。 |
 
 ### Output
 
@@ -288,7 +288,8 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `type` | str | `"builtin"` | `builtin`、`trigger`、`custom`、`package`。 |
 | `module` | str |（無）| 給 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str |（無）| `custom`/`package` 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
-| `doc` | str |（無）| 覆寫 skill 文件檔。 |
+| `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用於這個工具。 |
+| `doc` | str | — | 沒有作用。舊 config 寫了它會載入並給出警告。要替工具寫自己的文件，放在生物資料夾的 `prompts/tools/<name>.md`。 |
 | `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；其餘的 key 留在 `config.extra`。 |
 
 工具類型：
@@ -477,13 +478,13 @@ output_wiring:
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `name` | str |（無）| 外掛識別字。 |
-| `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
+| `type` | str | `"package"` | `custom` 是檔案，`package` 是 Python 模組。沒有 `module` 的項目不看它。 |
 | `module` | str |（無）| 給 `custom` (例如 `./custom/plugins/my.py`) 或 `package` 用。 |
 | `class` 或 `class_name` | str |（無）| 要 instantiate 的類別。外掛兩個 key 都接受（見 `bootstrap/plugins.py`）；其他模組一律用 `class`。 |
 | `description` | str |（無）| 自由格式 metadata。 |
 | `options` | dict | `{}` | 外掛專屬選項。 |
 
-簡寫：裸字串會被當成套件解析的外掛名。
+沒有 `module` 的項目，或裸字串，指的是內建外掛，沒有的話才是已安裝套件裡的外掛。
 
 外掛也可以在執行中加入控制器指令與終止投票；那些是 Python 層的擴充點，不是生物 YAML 的欄位。
 
@@ -560,7 +561,7 @@ creatures/<name>/
   subagents/            # 自訂子代理 config (慣例)
 ```
 
-這些子資料夾名稱只是慣例。Loader 透過 `ModuleLoader` 依每個 `module:` 路徑相對於代理資料夾解析，並不會自動掃 `tools/` 或 `subagents/`，所以每個自訂模組都必須在 `config.yaml` 裡宣告。
+這些子資料夾名稱只是慣例。Loader 透過 `ModuleLoader` 依每個 `module:` 路徑相對於代理資料夾解析（只有 base config 的資料夾才有該檔案時，則相對於那裡），並不會自動掃 `tools/` 或 `subagents/`，所以每個自訂模組都必須在 `config.yaml` 裡宣告。
 
 ### 生成上限
 
@@ -688,8 +689,8 @@ terrarium:
 | `privileged` | bool | `false` | 讓這個成員成為[特權節點](../concepts/multi-agent/privileged-node.md)。沒有它，成員只能管理自己生成的生物。 |
 | `channels.listen` | list[str] | `[]` | 生物消費的頻道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。特權生物能發佈到每一條頻道。 |
-| `output_log` | bool | `false` | 每隻生物抓 stdout。 |
-| `output_log_size` | int | `100` | 每隻生物 log buffer 最大行數。 |
+| `output_log` | bool | `false` | 把生物最近說的和做的留在記憶體裡，給把 KT 當成函式庫使用的程式讀：[`creature.get_log_entries()` 與 `creature.get_log_text()`](python.md)。記錄留在生物執行的地方，resume 之後從空的開始。 |
+| `output_log_size` | int | `100` | 記錄保留幾筆，超過時最舊的先丟掉。一筆是一段文字或一個活動，例如一次工具呼叫。 |
 | `output_wiring` | list | `[]` | 框架層級把這隻生物回合結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
 
 頻道條目欄位：
@@ -975,11 +976,11 @@ child_models:
 | 問題 | 會怎麼做 |
 |---|---|
 | 連不上、逾時、`408`、`429`、`5xx`、過載、串流中斷 | 等待。 |
-| `Retry-After`，或說明配額何時恢復的 `429` | 等到那個時間。從第二次嘗試起，比一般等待更短的時間不算。 |
+| `Retry-After`，或說明配額何時恢復的 `429` | 等到那個時間，最多 6 小時；更久的話，回合以錯誤結束並說明那個時間。從第二次嘗試起，比一般等待更短的時間不算。 |
 | 額度或配額用完，沒有說時間 | 回合以錯誤結束。 |
 | 金鑰被拒絕、模型不存在、請求被拒絕、上下文過長 | 回合以錯誤結束，或由它自己的修復處理。 |
 
-等待時間是 30 秒、1、2、5 分鐘，之後每 10 分鐘一次；20 次之後，回合以錯誤結束。等同一個服務的生物會一個接一個地問。使用者的訊息或停止會立刻結束等待。在 [`compose`](../guides/composition.md) 流程裡，只有設定寫了 `outage` 的生物才會等待，因為流程有自己的重試與備援。傳給 `agent.run()` 的 `timeout` 在等待時照常計時。
+等待時間是 30 秒、1、2、5 分鐘，之後每 10 分鐘一次；20 次之後，回合以錯誤結束。等同一個服務的生物會一個接一個地問。使用者的訊息或停止會立刻結束等待；換了模型就立刻問新的模型。等待不計入 `termination` 的 `max_duration` 與 `idle_timeout`。在 [`compose`](../guides/composition.md) 流程裡，只有設定寫了 `outage` 的生物才會等待，因為流程有自己的重試與備援。沒有人在場時，也就是 `kt run --task` 或從管線讀輸入，只有生物的設定寫了 `outage`，或供應商有設定時才會等待，否則回合以錯誤結束。傳給 `agent.run()` 的 `timeout` 在等待時照常計時。
 
 供應商的設定在 `~/.kohakuterrarium/llm_profiles.yaml`，由「設定 → **供應商**」與 [`kt config provider outage`](cli.md#kt-config-provider-outage) 寫入。worker 機器上的生物在啟動或換模型時取得這項設定。沒寫的欄位用預設值：
 

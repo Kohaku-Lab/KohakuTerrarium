@@ -3,6 +3,8 @@
 Without accounts there is one for the whole server.
 """
 
+from pathlib import Path
+
 from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
@@ -10,7 +12,11 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 _open: dict[int | None, Workspace] = {}
 
@@ -44,6 +50,21 @@ def get_workspace_optional(
     if ws is not None and paths.limited and paths.refuses(ws.root):
         return None
     return ws
+
+
+def not_written(error: OSError) -> Exception:
+    """The answer to a save the disk refused: which file and why.
+
+    An error of KT itself has an answer already and stays as it is.
+    """
+    if isinstance(error, KTError):
+        return error
+    logger.warning("Studio could not write a file", error=str(error))
+    file = Path(error.filename2 or error.filename or "").name
+    reason = error.strerror or str(error)
+    named = file and not file.endswith(".kt-tmp")
+    message = f"{file}: {reason}" if named else reason
+    return HTTPException(500, detail={"code": "write_failed", "message": message})
 
 
 def about_package(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict | None:

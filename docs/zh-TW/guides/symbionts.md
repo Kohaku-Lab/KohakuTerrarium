@@ -21,7 +21,7 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 邀請 agent 進入一個工作階段 | agent 清單的 **+** → **外面的 agent**，或關係圖 → **新增** → **邀請 agent** | `/invite`，或在關係圖頁按 `i` | `kt link invite` |
-| 請 agent 來管理整個 KT | 設定 [Gems](gems.md) 的第一步 → **請外面的 agent（如 Claude Code）來管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 請 agent 來管理整個 KT | 設定 [Gems](gems.md) 的第一步 → **請外面的 agent（如 Claude Code）來管理 KT** | `/invite` → **整個 KT** | `kt link invite --kt` |
 | 看邀請了誰 | 邀請視窗 → **已邀請** | `/invite` | `kt link list` |
 | 請它離開 | 邀請視窗 → **請它離開** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
 

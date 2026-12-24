@@ -2,14 +2,19 @@
 
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.session.pearls.book import pearl_book
+from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
 from kohakuterrarium.studio.sessions.registry import session_pwd
+from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.terrarium.service.direct import question_of
 
 EXCHANGE = 1500
+MADE = 5
 
 
 def live_exchanges(
@@ -19,6 +24,24 @@ def live_exchanges(
     conversation = creature.agent.controller.conversation
     messages = conversation.snapshot_messages(preserve_pending_tail=True)
     return recent_exchanges(messages, count, limit)
+
+
+def newest_pearls(store: Any, name: str, view: dict | None = None) -> dict[str, Any]:
+    """How many Pearls a creature made, and the last ones; empty without any."""
+    pearls = list_pearls(store, name, view)
+    if not pearls:
+        return {}
+    last = [{"title": one["title"], "kind": one["kind"]} for one in pearls[-MADE:]]
+    return {"count": len(pearls), "last": last}
+
+
+async def pearls_of(agent: Any) -> dict[str, Any]:
+    """The Pearls of a running creature, as :func:`newest_pearls` tells them."""
+    book = pearl_book(agent)
+    if book.store is None:
+        return {}
+    view = selected_branch_view(agent)
+    return await book.store.run(newest_pearls, book.store, book.creature, view)
 
 
 def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict:
@@ -34,6 +57,8 @@ def member_row(creature: Any, exchanges: int = 0, limit: int = EXCHANGE) -> dict
         "guest": is_guest(creature),
         "running": creature.is_running,
         "turn": creature.turn_status() or {},
+        "problem": creature.turn_problem,
+        "screens": screens_of(creature.agent),
         "question": question
         and {
             "id": question.id,
@@ -67,4 +92,11 @@ def graph_row(
     }
 
 
-__all__ = ["EXCHANGE", "graph_row", "live_exchanges", "member_row"]
+__all__ = [
+    "EXCHANGE",
+    "graph_row",
+    "live_exchanges",
+    "member_row",
+    "newest_pearls",
+    "pearls_of",
+]

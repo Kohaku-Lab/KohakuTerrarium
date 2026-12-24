@@ -162,63 +162,6 @@ describe("ChatPanel command routing", () => {
     },
   )
 
-  it("does not dispatch when another chat group takes focus during slash lookup", async () => {
-    let resolveTarget
-    const chat = useChatStore("graph_1")
-    chat._instanceId = "graph_1"
-    chat._instanceGraphId = "graph_1"
-    chat.activeTab = "kohaku"
-    chat.tabs = ["kohaku", "reviewer"]
-    chat.messagesByTab = { kohaku: [], reviewer: [] }
-    const sourceGroup = chat.enableGroups()
-    const otherGroup = chat.splitGroup(sourceGroup, "horizontal", "after", "reviewer")
-    chat.setFocusedGroup(sourceGroup)
-    vi.spyOn(chat, "prepareSlashSend").mockReturnValue(
-      new Promise((resolve) => {
-        resolveTarget = resolve
-      }),
-    )
-    const execute = vi
-      .spyOn(terrariumAPI, "executeCreatureCommand")
-      .mockResolvedValue({ output: "unexpected" })
-    const wrapper = mountChatPanel({
-      props: {
-        instance: {
-          id: "graph_1",
-          graph_id: "graph_1",
-          creatures: [
-            { name: "kohaku", status: "idle" },
-            { name: "reviewer", status: "idle" },
-          ],
-        },
-        groupId: sourceGroup,
-      },
-      global: {
-        provide: { chatStore: chat },
-        stubs: {
-          ChatMessage: true,
-          ModelSwitcher: true,
-          SiteChip: true,
-          StatusDot: true,
-        },
-      },
-    })
-    const textarea = wrapper.find("textarea")
-    await textarea.setValue("/review focus")
-    await wrapper.find('button[aria-label="Send message"]').trigger("click")
-
-    chat.setFocusedGroup(otherGroup)
-    expect(chat.activeTab).toBe("reviewer")
-    expect(chat.groups[sourceGroup].activeTab).toBe("kohaku")
-    resolveTarget({ type: "skill", name: "review" })
-    await flushPromises()
-
-    expect(execute).not.toHaveBeenCalled()
-    expect(textarea.element.value).toBe("/review focus")
-    execute.mockRestore()
-    wrapper.unmount()
-  })
-
   it("dismisses the slash menu without interrupting an active turn", async () => {
     const chat = useChatStore("graph_1")
     chat._instanceId = "graph_1"

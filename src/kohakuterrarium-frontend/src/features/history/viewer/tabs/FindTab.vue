@@ -20,7 +20,7 @@
     <!-- Type chips -->
     <div class="flex items-center gap-1 flex-wrap kt-text-caption">
       <span class="text-warm-400 mr-1">{{ t("sessionViewer.trace.filters.types") }}:</span>
-      <button v-for="(_, chip) in TYPE_CHIPS" :key="chip" class="px-1.5 py-0.5 rounded border" :class="activeChip === chip ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleChip(chip)">{{ t(`sessionViewer.type.${chip}`) }}</button>
+      <button v-for="(_, chip) in TYPE_CHIPS" :key="chip" type="button" class="kt-choice" :aria-pressed="activeChip === chip" @click="toggleChip(chip)">{{ t(`sessionViewer.type.${chip}`) }}</button>
     </div>
 
     <!-- Empty-state banner: Semantic/Hybrid on an un-indexed session -->

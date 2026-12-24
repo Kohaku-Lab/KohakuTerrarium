@@ -6,6 +6,7 @@ from typing import Any
 from textual.containers import VerticalScroll
 
 from kohakuterrarium.builtins.command_words.outage import outage_line
+from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.tui import attention
 from kohakuterrarium.builtins.tui._injection import handle_user_input_injected
@@ -534,7 +535,9 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             case "processing_error":
                 error_type = metadata.get("error_type", "Error")
                 error_msg = metadata.get("error", rest)
-                said = said_error(error_type, str(error_msg))
+                said = said_error(
+                    error_type, str(error_msg), returns_at=metadata.get("returns_at")
+                )
                 self._tui.add_error_block(*said, target=t)
             case "service_outage" if metadata["outage"]:
                 self._tui.add_system_notice(
@@ -670,7 +673,10 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         channel = metadata.get("channel", "")
         sender = metadata.get("sender", "")
         content = metadata.get("content", "")
-        label = f"[{channel}] {sender}" if channel else name
+        fired = trigger_name(
+            metadata.get("trigger_id") or name, metadata.get("event_type", "")
+        )
+        label = f"[{channel}] {sender}" if channel else fired
         self._tui.add_trigger_message(label, content, target=t)
 
     def _handle_page_message(self, t: str, metadata: dict) -> None:

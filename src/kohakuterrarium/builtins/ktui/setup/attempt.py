@@ -1,11 +1,13 @@
 """One attempt to connect a model, on screen while it runs."""
 
 import asyncio
+import time
 from contextlib import aclosing
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Component, Node, Prompt
 
+from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.llm.sign_in.browser import has_browser
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.texts import text
@@ -15,6 +17,8 @@ if TYPE_CHECKING:
 
 
 BY_CODE = {"type": "by_code"}
+# a check that takes this many seconds says how long it has run
+SHOWN_AFTER = 3.0
 
 
 class AttemptCard:
@@ -29,6 +33,8 @@ class AttemptCard:
         self._lang = lang
         self._lines: list[str] = []
         self._running = False
+        # when the check that runs began
+        self._began = 0.0
         self._url = ""
         self._pastes = False
         self._code_instead = False
@@ -41,6 +47,7 @@ class AttemptCard:
         None when stopped.
         """
         reading = asyncio.create_task(self._read())
+        ticking = asyncio.create_task(self._tick())
         try:
             while not reading.done():
                 self._changed.clear()
@@ -66,8 +73,9 @@ class AttemptCard:
                     return None
             return await reading
         finally:
+            ticking.cancel()
             reading.cancel()
-            await asyncio.gather(reading, return_exceptions=True)
+            await asyncio.gather(reading, ticking, return_exceptions=True)
 
     def _answered(self, answer: Any) -> bool:
         """Act on what the user did; False stops the attempt."""
@@ -97,6 +105,13 @@ class AttemptCard:
                         self._sign_in(event)
         return event
 
+    async def _tick(self) -> None:
+        """A check that takes long shows for how long it runs."""
+        while True:
+            await asyncio.sleep(1)
+            if self._running and self._node is not None:
+                self._node.update(body=self._body())
+
     def _sign_in(self, event: dict[str, Any]) -> None:
         self._url = event["url"]
         self._line(event["text"]["text"])
@@ -117,6 +132,7 @@ class AttemptCard:
         self._running = False
         self._line(f"{'✓' if passed else '…'} {line}")
         self._running = not passed
+        self._began = time.monotonic()
 
     def _line(self, line: str) -> None:
         self._running = False
@@ -145,7 +161,11 @@ class AttemptCard:
         )
 
     def _body(self) -> str:
-        return "\n\n".join([*self._lines, self._text("ktui.esc")])
+        lines = list(self._lines)
+        waited = time.monotonic() - self._began
+        if self._running and waited >= SHOWN_AFTER:
+            lines[-1] += f"  {clock(waited)}"
+        return "\n\n".join([*lines, self._text("ktui.esc")])
 
     def _text(self, key: str) -> str:
         return text(key, self._lang)

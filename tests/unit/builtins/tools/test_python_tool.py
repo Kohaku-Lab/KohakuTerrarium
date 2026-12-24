@@ -28,6 +28,12 @@ class TestPythonToolSubprocess:
         assert "65536" in result.output
 
     @pytest.mark.asyncio
+    async def test_the_option_env_reaches_the_code(self):
+        tool = PythonTool(ToolConfig(env={"GREETING": "hello"}))
+        code = "import os; print(os.environ['GREETING'], len(os.environ) > 1)"
+        assert "hello True" in (await tool._execute({"code": code})).output
+
+    @pytest.mark.asyncio
     async def test_cancel_kills_the_spawned_interpreter(self, monkeypatch):
         spawned: list[asyncio.subprocess.Process] = []
         real_exec = asyncio.create_subprocess_exec

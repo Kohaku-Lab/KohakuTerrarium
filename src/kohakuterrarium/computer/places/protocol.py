@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
-from kohakuterrarium.computer.shared.picture import VIEW_QUALITY
+from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 Region = tuple[int, int, int, int]
 Report = Callable[[str], None]

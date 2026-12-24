@@ -11,9 +11,7 @@
     </div>
     <FolderBrowser v-if="pick || view === 'all'" class="flex-1 min-h-0" :folders="folders" :editable="!pick" @open="openFile" @changed="reload" />
     <div v-else v-text-place="'files'" :style="textZoom('files')" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-6" data-test="files-changes">
-      <div v-if="names.length > 1" class="flex gap-2 px-3.5 pt-3 overflow-x-auto scrollbar-none" @wheel="wheelAlong">
-        <button v-for="name in ['', ...names]" :key="name" type="button" :aria-pressed="who === name" class="kt-v2-b h-11 px-3.5 shrink-0 max-w-48 truncate border rounded-full text-sm" :class="who === name ? 'bg-iolite/12 border-iolite/50 font-semibold text-iolite dark:text-iolite-light' : 'kt-v2-line text-warm-700 dark:text-warm-300'" :data-test="`files-who-${name || 'all'}`" @click="who = name">{{ name || t("touch.files.everyone") }}</button>
-      </div>
+      <ChoiceRow v-if="names.length > 1" v-model="who" :options="['', ...names].map((name) => ({ id: name, label: name || t('touch.files.everyone') }))" class="px-3.5 mt-1.5" test-id="files-who" />
       <section v-for="part in parts" :key="part.key">
         <h2 v-if="parts.length > 1" class="m-0 px-4 pt-4 font-mono text-[13px] font-semibold text-warm-800 dark:text-warm-100 break-words">{{ pathEnd(part.pwd) }}</h2>
         <p v-if="part.error" :class="NOTE" class="!text-coral-shadow dark:!text-coral-light" role="alert">{{ part.error }}</p>
@@ -47,7 +45,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
-import { wheelAlong } from "@/design/dom/wheelAlong"
+import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"

@@ -12,7 +12,8 @@ tags:
 The desktop app and the [one-line install](terminal-commands.md) update KohakuTerrarium by themselves:
 the launcher downloads a ready-made release for your system, checks it, puts it beside the version you
 have, and switches over at the next start. An install made with `pip`, `pipx` or `git` is updated with
-that tool instead.
+that tool instead. `kt` from apt, dnf, winget or Homebrew, and the desktop app from apt or dnf, are updated by
+[that package manager](package-managers.md).
 
 An update runs no `pip`, `venv` or `git` on your machine.
 
@@ -214,8 +215,8 @@ support. `.tar.gz` is the fallback path; everything works without
 
 If you run the framework from a git checkout (`pip install -e .` in
 your own Python), the launcher is irrelevant. `kt self-update` will
-detect you're outside a launcher install and refuse with a one-line
-"use git pull" hint rather than try to manage your dev environment.
+detect you're outside a launcher install, change nothing and print the ways to
+update such an install: `pip`, `pipx`, or `git pull` in your checkout.
 
 ## Failure recovery
 

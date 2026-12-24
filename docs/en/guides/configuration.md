@@ -21,7 +21,7 @@ Env-var interpolation works anywhere: `${VAR}` or `${VAR:default}`.
 
 Connecting a provider, keys and the default model are on [Models and keys](models-and-keys.md). In a creature's config:
 
-Pick a preset from `~/.kohakuterrarium/llm_profiles.yaml` (or add one with `kt config llm add`):
+Write a model that `kt model list` shows (add one with `kt config llm add`):
 
 ```yaml
 controller:
@@ -29,7 +29,7 @@ controller:
   reasoning_effort: high
 ```
 
-You can also pin a **variation** of the preset: built-in presets expose groups like `reasoning`, `speed`, `thinking` (see [Variation groups in reference/builtins](../reference/builtins.md#variation-groups)):
+You can also pin a **variation** of the model: built-in models have groups like `reasoning`, `speed`, `thinking` (see [Variation groups in reference/builtins](../reference/builtins.md#variation-groups)):
 
 ```yaml
 controller:
@@ -296,8 +296,8 @@ discovered plugins; session settings also include loaded configurable custom too
 
 Defaults are saved in `~/.kohakuterrarium/module-defaults.json` (under
 `KT_CONFIG_DIR` when set). Global saves require the admin token when enabled.
-In the Textual TUI, press **F2 → Tools**, select a tool, and choose **Save**.
-The Rich CLI also offers `/module edit web_search` and `/module edit web_fetch`.
+In ktui, `/settings` → **Tools** lists the tools of the creature; `enter` on one opens its
+options. `/module edit web_search` opens them in your editor.
 
 Search accepts `max_results` (1–50), `need_content`, and
 optional `ori_question` (1–128 characters). Its optional `localization` setting
@@ -706,7 +706,7 @@ The folder `kt run` starts in is the working directory: it is passed to every to
 
 - **Env var not expanding.** Use `${VAR}` (with braces). `$VAR` is left literal.
 - **Child config "lost" a tool from the parent.** You declared `no_inherit: [tools]`. Remove it to extend instead.
-- **Config loads but tool isn't present.** Shorthand names are resolved against the built-in tool catalog, so typos fall through silently. Check `kt info path/to/creature`.
+- **Config loads but tool isn't present.** A tool KT does not know is left out, with a warning in the log. `kt doctor path/to/creature` names it.
 - **Provider-native tool didn't appear.** Confirm the backend advertises it through `provider_native_tools`, and that you didn't opt out with `disable_provider_tools`.
 - **Model switching feels ambiguous.** Use the canonical `provider/name` form (`/model codex/gpt-6-sol`, `/model openai/gpt-5.4`).
 - **Two conflicting settings.** CLI overrides (`--llm`) win over config; config wins over `default_model` from `llm_profiles.yaml`.

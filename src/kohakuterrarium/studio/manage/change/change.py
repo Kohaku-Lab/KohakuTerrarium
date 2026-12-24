@@ -12,8 +12,7 @@ from kohakuterrarium.studio.manage.targets import Targets, split_address
 from kohakuterrarium.studio.manage.views import (
     Member,
     SessionView,
-    meant,
-    sessions,
+    find_running,
 )
 
 # Bringing a saved session back only to stop it makes no sense.
@@ -43,7 +42,7 @@ async def change(
         raise InvalidRequestError("'args' is an object; see info('gems:change')")
     if name in RUNNING_ONLY:
         session, _ = split_address(at)
-        if meant(await sessions(service), session) is None:
+        if await find_running(service, session) is None:
             raise NotFoundError(f"{session!r} is not running")
     target = await targets.resolve(at)
     member, view = target.member, target.view

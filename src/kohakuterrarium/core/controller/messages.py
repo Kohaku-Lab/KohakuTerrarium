@@ -23,10 +23,14 @@ def _merge_text_and_parts(
 
 
 async def begin_assistant(controller: Any) -> None:
-    """Clear the captured assistant message and emit round start if routed."""
+    """Clear the captured assistant message and emit round start if routed.
+
+    A request that is only sent again goes on with the round that it began.
+    """
     controller._completed_assistant_message = None
+    begun_at, controller.round_begun_at = controller.round_begun_at, None
     router = controller.output_router
-    if router is not None:
+    if router is not None and begun_at != len(controller.conversation):
         await router.emit(OutputEvent(type="assistant_round_start", payload={}))
 
 

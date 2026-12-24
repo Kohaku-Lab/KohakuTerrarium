@@ -37,7 +37,11 @@ async def test_the_code_is_shown_while_the_sign_in_still_waits(monkeypatch):
     monkeypatch.setattr(codex, "login_async", signs_in)
     answer = await codex.codex_login_stream(node="", way="code", service=None)
     lines = (json.loads(line) async for line in answer.body_iterator)
-    assert await asyncio.wait_for(anext(lines), 5) == {
+    async with asyncio.timeout(5):
+        # A slow machine keeps the line alive before the code is there, too.
+        while (first := await anext(lines)) == {"event": "ping"}:
+            pass
+    assert first == {
         "event": "device_code",
         "verification_url": "https://x/device",
         "user_code": "AB-12",

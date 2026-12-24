@@ -10,13 +10,14 @@ from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
-from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, live_exchanges
+from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, live_exchanges, pearls_of
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.node.sessions.handles import session_listings
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.creature.naming import root_id
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
+from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.service.direct import Question, question_of
 
 
@@ -33,6 +34,9 @@ class Member:
     guest: bool = False
     running: bool = True
     turn: dict[str, Any] = field(default_factory=dict)
+    # Why its last turn failed.
+    problem: str = ""
+    screens: Collection[str] = ()
     question: Question | None = None
     # Empty for this computer.
     machine: str = ""
@@ -43,6 +47,7 @@ class Member:
     waits: bool = False
     creature: Any = None
     kept: list[dict[str, Any]] = field(default_factory=list)
+    pearls: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def of(cls, creature: Any) -> "Member":
@@ -56,6 +61,8 @@ class Member:
             guest=is_guest(creature),
             running=creature.is_running,
             turn=creature.turn_status() or {},
+            problem=creature.turn_problem,
+            screens=screens_of(creature.agent),
             question=question_of(creature),
             creature=creature,
         )
@@ -73,11 +80,14 @@ class Member:
             guest=row["guest"],
             running=row["running"],
             turn=row["turn"],
+            problem=row.get("problem", ""),
+            screens=row.get("screens", ()),
             machine=part["machine"],
             away=part["away"],
             saved=part["path"],
             waits=row.get("waits", False),
             kept=row["exchanges"],
+            pearls=row.get("pearls", {}),
         )
         if asked := row["question"]:
             choices = tuple(asked["choices"])
@@ -89,6 +99,12 @@ class Member:
         if self.creature is not None:
             return live_exchanges(self.creature, count)
         return self.kept[-count:]
+
+    async def made(self) -> dict[str, Any]:
+        """Its newest Pearls; of one elsewhere they come with its exchanges."""
+        if self.creature is not None and self.creature.agent is not None:
+            return await pearls_of(self.creature.agent)
+        return self.pearls
 
 
 @dataclass
@@ -262,6 +278,17 @@ def meant(views: Collection[SessionView], name: str) -> SessionView | None:
     )
 
 
+async def find_running(service: Any, name: str) -> SessionView | None:
+    """The running session called ``name``, on any machine.
+
+    When it is not here and nobody can tell what other machines run, that is raised.
+    """
+    found = meant(await sessions(service), name)
+    if found is None and link.reaches_others(as_engine(service)):
+        found = meant(await sessions(service, sure=True), name)
+    return found
+
+
 def with_file(views: Collection[SessionView], path: str | Path) -> SessionView | None:
     """The running session of a saved file."""
     stem = normalize_session_stem(Path(path))
@@ -276,6 +303,7 @@ def with_file(views: Collection[SessionView], path: str | Path) -> SessionView |
 __all__ = [
     "Member",
     "SessionView",
+    "find_running",
     "meant",
     "read_again",
     "running_here",
