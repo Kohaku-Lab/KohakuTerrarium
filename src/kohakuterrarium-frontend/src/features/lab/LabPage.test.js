@@ -119,7 +119,7 @@ beforeEach(() => {
   localStorage.clear()
   foldRail(false)
   observed.size = { width: 1000, height: 700 }
-  statsAPI.diskUsage.mockResolvedValue({ count: 7, total_bytes: 2 * 1024 * 1024 })
+  statsAPI.diskUsage.mockResolvedValue({ total_bytes: 2 * 1024 * 1024 })
   statsAPI.metrics.mockResolvedValue({})
   sessionApi.list.mockResolvedValue({ sessions: SAVED, total: 21 })
   sessionApi.getExchanges.mockImplementation(async (name) => ({
@@ -167,7 +167,7 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='lab-recent-saved_ab12']").text()).toContain("Research notes")
     expect(w.find("[data-test='lab-recent-status-crashed']").exists()).toBe(true)
     expect(w.find("[data-test='lab-recent']").text()).toContain("21")
-    expect(w.find("[data-test='lab-stat-saved']").text()).toContain("7")
+    expect(w.find("[data-test='lab-stat-saved']").text()).toContain("21")
     expect(w.find("[data-test='lab-empty']").exists()).toBe(false)
     // The rail beside it has the button; collapsed to icons it has not.
     expect(w.find("[data-test='lab-new']").exists()).toBe(false)
