@@ -451,6 +451,7 @@ triggers:
 - **`@my-pack/...` 解析失敗。** 先 `kt list` 確認套件有裝。Editable 安裝的話，檢查 `.link` 檔指向的目錄還存在。
 - **`kt update my-pack` 說 "skipped"。** Editable 和非 git 的套件不能透過 `kt update` 更新。Editable 直接改原始目錄，複製安裝就重裝。
 - **`kt update` 說 "installed at pinned version"。** 你安裝時指名了那個版本。執行 `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
+- **「沒有這個儲存庫，或它是私人的」。** 檢查網址。私人的要先在執行 KT 的電腦上登入 Git，例如用 `gh auth login`。在終端機裡 Git 可以問你帳號；從網頁或 app 安裝時不會停下來等你輸入。
 - **`kt update` 說 "local modifications"。** 有東西（多半是 Studio 編輯器）改了已安裝套件裡的檔案。提交或捨棄這些修改，或重新安裝。
 - **`python_dependencies` 沒裝起來。** 確認 `kt install` 在目前環境有安裝套件的權限 (用 virtualenv 或 `pip install --user`)。在 launcher 管理的安裝裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，依賴會裝進設定目錄下的 `runtime/package-deps/<abi>`，確認該設定目錄可寫。套件要求的版本和 release 自帶的套件庫版本衝突時，會拋出附衝突說明的 `PackageError`。
 - **套件工具被內建工具遮蔽。** 沒有 `type: package` 的項目是內建工具。加上 `type: package`，或替你的工具改名。

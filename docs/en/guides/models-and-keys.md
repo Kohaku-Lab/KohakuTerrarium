@@ -64,6 +64,10 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
   account when the credit is used up, another model, or compaction when the conversation is too long.
   Your message is kept. After the repair, **Continue** goes on with it (write anything in a terminal);
   the creature uses the new key or address at once.
+- **Another service says no.** A web search, an MCP server, a picture tool or the model that writes
+  the compactions has its own keys and limits. The line of the call says what is wrong; open it for
+  what helps, with a button to the right place in Settings. The creature goes on without it: a line in the chat names
+  an MCP server that could not be used, or a picture that the provider refused.
 - **The service is down, overloaded or out of reach.** The creature waits and goes on by itself:
   after 30 seconds, then 1, 2, 5 and every 10 minutes, up to 20 times. A line at the end of the
   chat says when it asks again, with **Try now**, **Change model** and **Stop trying** (`alt+t`,
