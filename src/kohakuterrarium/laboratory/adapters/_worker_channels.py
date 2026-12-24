@@ -82,13 +82,14 @@ def files_with(table: str, places: Iterable[Path]) -> dict[str, list[Path]]:
         folders = [place, *(one for one in place.iterdir() if one.is_dir())]
         for folder in folders if place.name == STAGING_FOLDER else [place]:
             for path in newest_sessions(folder):
-                if _has_rows(path, table):
+                if has_rows(path, table):
                     session_id = normalize_session_stem(Path(sent_name(path)))
                     found.setdefault(session_id, []).append(path)
     return found
 
 
-def _has_rows(path: Path, table: str) -> bool:
+def has_rows(path: Path, table: str) -> bool:
+    """Whether the session at ``path`` has anything in ``table``; no if unreadable."""
     try:
         with SessionReadView(path) as view:
             return view.has_rows(table)
@@ -141,4 +142,4 @@ def _is_whole(
     return end == rows[-1][0] + 1 and last == known[-1]
 
 
-__all__ = ["files_with", "fill_channels"]
+__all__ = ["files_with", "fill_channels", "has_rows"]

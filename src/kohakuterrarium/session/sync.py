@@ -46,10 +46,12 @@ from kohakuterrarium.session.machines import (
     MACHINE_KEYS,
     TEAM_KEY,
     ends_left_by,
+    workers_of,
 )
 from kohakuterrarium.session.parts import (
     COMPLETE_KEY,
     PART_KEY,
+    branch_of,
     PARTS_FOLDER,
     is_part,
     part_from,
@@ -59,7 +61,8 @@ from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, sto
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
-from kohakuterrarium.session.run_sync.receive import RunReceiver
+from kohakuterrarium.session.run_sync.marks import HELD, MISSING
+from kohakuterrarium.session.run_sync.receive import RunReceiver, runs_missing
 from kohakuterrarium.session.run_sync.send import RunTee
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
@@ -1243,6 +1246,12 @@ class SessionMirrorWriter:
         part = part_from(session_id, self._meta_of(session_id, MACHINE_KEYS), sender)
         return {} if part is None else {"part": part}
 
+    def _had(self, session_id: str, sender: str) -> bool:
+        """Whether ``sender`` has, or once had, a session that is still here."""
+        if session_id in self._deleted or not self.path_of(session_id).exists():
+            return False
+        return sender in workers_of(self._meta_of(session_id, MACHINE_KEYS))
+
     def _admits(self, part_id: str, body: Mapping[str, Any], sender: str) -> bool:
         """Whether there is a part, or ``body`` begins one that ``sender`` was asked for.
 
@@ -1260,6 +1269,39 @@ class SessionMirrorWriter:
             return False
         self.store_for(part_id).meta.update({"on_node": sender, PART_KEY: part})
         return True
+
+    async def _part_runs(
+        self, msg: AppMessage, part_id: str, body: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """Take the runs that a machine recorded of a session after another one had it.
+
+        They are gathered in a part of their own, which begins with the first of them.
+        The machine may have the session again by then.
+        """
+        session_id, sender = body.get("of"), msg.sender_node
+        if not _is_file_name(session_id) or is_part(session_id):
+            return {"runs": None, "kept": False}
+        if session_id in self._handed_to:
+            told = f"the session {session_id!r} is being resumed elsewhere"
+            return {"error": {"kind": "unsettled", "message": told}}
+        begun = self.path_of(part_id).exists()
+        if not self._had(session_id, sender) or (
+            begun and not self._is_from(part_id, sender)
+        ):
+            return {"runs": None, "kept": False}
+        if msg.type == "runs":
+            path = self.path_of(session_id)
+            missing = await asyncio.to_thread(runs_missing, path, body)
+            if not begun:
+                return {"runs": missing}
+            gathered = await self._runs.handle(msg.type, part_id, body)
+            both = zip(missing, gathered["runs"])
+            return {"runs": [HELD if HELD in one else MISSING for one in both]}
+        if not begun:
+            part = {"id": branch_of(part_id), "session_id": session_id}
+            part["machine"] = sender
+            self.store_for(part_id).meta.update({"on_node": sender, PART_KEY: part})
+        return await self._runs.handle(msg.type, part_id, body)
 
     def _part_done(self, part_id: str, sender: str) -> dict[str, Any]:
         """Save that a part is complete, and tell of it. One that is gone was taken."""
@@ -1332,7 +1374,11 @@ class SessionMirrorWriter:
             session_id, msg.sender_node
         ):
             return None
-        if is_part(session_id) and not self._admits(session_id, body, msg.sender_node):
+        if (
+            is_part(session_id)
+            and not runs
+            and not self._admits(session_id, body, msg.sender_node)
+        ):
             return {"ends": None, "ok": msg.type == "part_done"}
         if msg.type == "meta":
             return self._apply_meta(session_id, body, msg.sender_node)
@@ -1345,7 +1391,9 @@ class SessionMirrorWriter:
                 msg.type, session_id, body, msg.sender_node
             )
         if runs:
-            if is_part(session_id) or not self._is_from(session_id, msg.sender_node):
+            if is_part(session_id):
+                return await self._part_runs(msg, session_id, body)
+            if not self._is_from(session_id, msg.sender_node):
                 return {"runs": None, "kept": False}
             return await self._runs.handle(msg.type, session_id, body)
         if msg.type == "ends":

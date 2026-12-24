@@ -41,7 +41,7 @@ async def fill_runs(
             if await mirror_ends(node, session_id) is None:
                 break
             runs = RunTee(
-                session_id, _reader(path), node, NAMESPACE, "_host", only_new=True
+                session_id, reader_of(path), node, NAMESPACE, "_host", only_new=True
             )
             try:
                 every &= await until_deleted(session_id, runs.finish())
@@ -60,7 +60,23 @@ def _written(path: Path) -> float:
         return 0.0
 
 
-def _reader(path: Path) -> Callable[[Callable[[SessionStore], Any]], Any]:
+async def send_left_runs(
+    node: LabNode, part_id: str, session_id: str, path: Path
+) -> bool:
+    """Send the runs that ``path`` has of a session another machine has now.
+
+    Returns whether the controller has all it wants of them.
+    """
+    runs = RunTee(part_id, reader_of(path), node, NAMESPACE, "_host", of=session_id)
+    try:
+        return await runs.finish() or runs.unwanted
+    finally:
+        runs.stop()
+
+
+def reader_of(path: Path) -> Callable[[Callable[[SessionStore], Any]], Any]:
+    """What calls a function with the session at ``path``, open for that call only."""
+
     def read(from_store: Callable[[SessionStore], Any]) -> Any:
         store = SessionStore.open_readonly(path)
         try:
@@ -74,4 +90,4 @@ def _reader(path: Path) -> Callable[[Callable[[SessionStore], Any]], Any]:
     return off_loop
 
 
-__all__ = ["fill_runs"]
+__all__ = ["fill_runs", "send_left_runs"]

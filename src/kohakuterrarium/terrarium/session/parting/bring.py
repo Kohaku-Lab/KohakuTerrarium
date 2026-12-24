@@ -11,6 +11,7 @@ from kohakuterrarium.core.conversation.continuation import (
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import resolve_selected_branches
 from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session.event_ids import EventIdMap, remap_references
 from kohakuterrarium.terrarium.session.parting.turns import (
@@ -109,7 +110,7 @@ def bring_into_file(store: SessionStore, path: str | Path) -> bool:
         )
         shown = {turn: branch for turn, branch in shown.items() if turn > 0}
         add_branch(store, away, rows, shown)
-    return bool(away.creatures)
+    return bring_runs(store, path) or bool(away.creatures)
 
 
 __all__ = ["Away", "add_branch", "bring_into_file", "read_away"]
