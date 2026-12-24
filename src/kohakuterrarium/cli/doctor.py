@@ -17,8 +17,7 @@ from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.shims import shims_summary
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
-from kohakuterrarium.errors import KTError
-from kohakuterrarium.serving.desktop.webview_probe import WINDOW, describe
+from kohakuterrarium.errors import KTError, PackageError
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     package_backend,
@@ -27,8 +26,10 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     resolve_controller_llm,
 )
+from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.locations import shown_name
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.serving.desktop.webview_probe import WINDOW, describe
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.logging import get_logger
@@ -45,14 +46,6 @@ COMPILED_PACKAGES = (
     "PIL._imaging",
     "tokenizers",
 )
-
-
-def _warned(warning: str) -> str:
-    """A warning in the user's language; one of a config file begins with its path."""
-    path, colon, note = warning.partition(": ")
-    if (whole := told(warning, WORDS, say)) != warning or not colon:
-        return whole
-    return f"{path}: {told(note, WORDS, say)}"
 
 
 def _check(label: str, fn) -> tuple[bool, str]:
@@ -81,6 +74,12 @@ def _compiled_packages() -> str:
     if broken:
         raise ImportError("; ".join([*broken, *filter(None, [missing_cpp_runtime()])]))
     return ", ".join(loaded)
+
+
+def _package_libraries() -> None:
+    """Install what the packages lack; name the packages that still lack something."""
+    if failed := bring_back(again=True):
+        raise PackageError("; ".join(f"{name}: {why}" for name, why in failed.items()))
 
 
 def _package_backend_type(selector: str | None) -> str:
@@ -131,6 +130,8 @@ def doctor_cli(
         lambda: ", ".join(shown_name(p["name"]) for p in list_packages())
         or say("(none)"),
     )
+
+    run(say("libraries of packages"), _package_libraries)
 
     # Shim status is informational and never raises for missing installations.
     run(say("terminal shims"), shims_summary)
@@ -186,7 +187,7 @@ def doctor_cli(
         print(line)
         all_ok = all_ok and ok
     for warning in warnings:
-        print(f" ! {_warned(warning)}")
+        print(f" ! {told(warning, WORDS, say)}")
 
     if several := several_lines():
         print("\n".join([f" ! {several[0]}", *several[1:]]))

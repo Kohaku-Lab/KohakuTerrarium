@@ -38,6 +38,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
+from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import progress_sink
@@ -206,9 +207,10 @@ async def _resume(
             await store.run(note_unanswered, store, **cut)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
+    members = [{"name": creature.name} for creature in graph_members(engine, sid)]
     meta_for(service)[sid] = {
         "kind": kind,
-        "name": name_in_meta(meta, sid),
+        "name": name_in_meta(meta, sid, creatures=members),
         "config_path": meta.get("config_path", ""),
         "pwd": meta.get("pwd", os.getcwd()),
         "created_at": _now_iso(),

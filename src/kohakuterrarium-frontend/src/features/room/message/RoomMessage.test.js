@@ -77,7 +77,7 @@ describe("a message of a channel", () => {
       .find((b) => b.text() === "Go")
       .trigger("click")
     await flushPromises()
-    expect(chat.sent).toEqual([["North", { tab: "ch:tasks", replyTo: "m1" }]])
+    expect(chat.sent).toEqual([["North", { tab: "ch:tasks", replyTo: "m1", beside: true }]])
   })
 
   it("leads to the message it quotes, and can be answered", async () => {

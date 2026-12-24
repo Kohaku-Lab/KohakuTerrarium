@@ -111,6 +111,7 @@ async def start_creature(
     watched: bool = False,
     comes_back: bool = True,
     name_suggested: bool = False,
+    sent: str = "",
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
 
@@ -126,7 +127,8 @@ async def start_creature(
     remote worker, package references resolve against that worker's
     installed packages. Filesystem paths must be worker-side absolute
     paths; host-local files can first be copied via
-    ``POST /api/nodes/{node_id}/deploy/creature``.
+    ``POST /api/nodes/{node_id}/deploy/creature``. ``sent`` is the folder there
+    that was sent for this creature; a limited account may read it.
     """
     if on_node == "_host":
         if not runs_here(service):
@@ -165,6 +167,7 @@ async def start_creature(
             on_node=on_node,
             name=name.strip() if name and name.strip() else None,
             defaults=defaults,
+            deployed=sent,
         )
     sid = info.graph_id
     if defaults and not info.prepared:
@@ -575,7 +578,7 @@ async def _present_session(service: "TerrariumService", session_id: str) -> Sess
 async def rename_session(
     service: "TerrariumService", session_id: str, name: str
 ) -> Session:
-    """Change the display name of a session; a creature alone in it takes it too.
+    """Change the display name of a session; its creatures keep theirs.
 
     One that is just being resumed gets the name once it runs.
     """
@@ -595,7 +598,6 @@ async def _rename_session_now(
             "sessions.rename",
             session_id=session_id,
             name=name,
-            **of_team(service, graph_id=session_id),
         )
         return Session(**renamed)
     await rename_remote_session(service, session_id, name)
@@ -605,7 +607,9 @@ async def _rename_session_now(
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature and return its status; a solo one's session goes with it.
+    """Rename a creature and return its status.
+
+    A session it is alone in goes with it while that is called like the creature.
 
     The name of its machine follows when a teammate on another one has it already. One
     whose session is just being resumed gets the name once it runs.
@@ -735,10 +739,15 @@ def _is_partly_away(service, session_id: str) -> bool:
 
 
 async def apply_recipe_to_session(
-    service: "TerrariumService", session_id: str, *, config_path: str
+    service: "TerrariumService",
+    session_id: str,
+    *,
+    config_path: str,
+    watched: bool = False,
 ) -> list[str]:
     """Add a recipe's channels and creatures to a session; returns the new ids.
 
+    ``watched`` as in :func:`add_creature`.
     Sessions on other machines take no recipe.
     """
     if is_session_here(service, session_id):
@@ -748,6 +757,7 @@ async def apply_recipe_to_session(
             session_id=session_id,
             config_path=config_path,
             apart=ids_taken(service),
+            watched=watched,
         )
     if (meta_for(service).get(session_id) or {}).get("on_node"):
         raise InvalidRequestError(
@@ -764,6 +774,7 @@ async def add_creature(
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
+    sent: str = "",
 ) -> str:
     """Hot-plug a creature into an existing session.  Returns creature_id.
 
@@ -779,7 +790,7 @@ async def add_creature(
 
     The creature joins the session's member group, so it stays in the
     session until removed. ``is_privileged`` None makes it privileged, as any
-    creature the user adds.
+    creature the user adds. ``sent`` as in :func:`start_creature`.
     """
     if is_session_here(service, session_id):
         if directory_of(service) is not None:
@@ -817,6 +828,7 @@ async def add_creature(
             pwd=session_pwd(service, session_id),
             enroll=True,
             defaults=defaults,
+            deployed=sent,
         )
     if defaults and not info.prepared:
         await _start_added(

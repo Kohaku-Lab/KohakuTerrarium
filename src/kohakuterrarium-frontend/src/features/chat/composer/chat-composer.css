@@ -100,6 +100,20 @@
   min-width: 0;
 }
 
+/* In a narrow column the toolbar has a row of its own between the text and the buttons. */
+@container (max-width: 24rem) {
+  .kt-chat-composer__shell.is-stacked.is-desktop textarea {
+    order: -2;
+  }
+  .is-desktop > .kt-chat-composer__toolbar {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .is-desktop > .kt-chat-composer__action--image {
+    margin-right: auto;
+  }
+}
+
 .kt-chat-composer__file-input {
   display: none;
 }

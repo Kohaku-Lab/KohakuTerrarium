@@ -24,12 +24,14 @@ def _status(request: Request) -> dict[str, Any]:
             "active": "file",
             "available": False,
             "backend": "",
+            "locked_by": "",
         }
     return {
         "mode": secret_store.configured_mode(),
         "active": secret_store.active(),
         "available": secret_store.keychain_available(),
         "backend": secret_store.backend_name(),
+        "locked_by": secret_store.locked_by(),
     }
 
 
@@ -47,6 +49,10 @@ async def set_secret_store(
     if is_source_development(request):
         raise HTTPException(
             409, "system keychain management is unavailable in source mode"
+        )
+    if variable := secret_store.locked_by():
+        raise HTTPException(
+            409, f"{variable} in the environment of KT decides where keys are kept"
         )
     try:
         moved = switch_secret_store(body.mode)

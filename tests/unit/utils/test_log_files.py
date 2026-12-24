@@ -74,7 +74,7 @@ def test_what_is_older_than_the_settings_say_goes_and_the_rest_stays(folder, end
         put(folder, named(os.getpid(), 5), 90),
         put(folder, named(os.getpid(), 6), 90, ""),
         put(folder, "launcher.log", 90),
-        put(folder, "crawl4ai.log", 90),
+        put(folder, "other.log", 90),
         put(folder, named(ended, 7) + ".1", 90),
         put(folder, "my_" + named(ended, 7), 90),
         put(folder.parent, named(ended, 8), 90),

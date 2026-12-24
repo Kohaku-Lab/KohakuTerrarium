@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" tabindex="0" @keydown="onKeydown" @dragstart="onNativeDrag" @pointerdown.capture="answered = false">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => $emit('hover', node.type === 'group' ? null : node.id)" @node-mouse-leave="$emit('hover', null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
       <template #zoom-pane><slot name="zoom" /></template>
       <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" />
       <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
@@ -12,10 +12,10 @@
     </div>
     <button v-if="view.minimap && nodes.length > 1" class="kt-graph-minimap-hide absolute z-10 w-5 h-5 flex items-center justify-center rounded bg-warm-100/90 dark:bg-warm-800/90 text-warm-500 hover:text-iolite" :title="t('graph.toolbar.hideMinimap')" @click="view.setMinimap(false)"><span class="i-carbon-close kt-text-caption" /></button>
     <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 kt-text-caption px-2 py-1 rounded bg-coral/15 text-coral-shadow dark:text-coral-light">{{ layoutError }}</div>
-    <div v-if="!nodes.length" class="absolute inset-0 flex flex-col items-center justify-center gap-2 kt-text-body text-warm-500 pointer-events-none">
+    <div v-if="!nodes.length && !layoutError" class="absolute inset-0 flex flex-col items-center justify-center gap-2 kt-text-body text-warm-500 pointer-events-none">
       <span class="i-carbon-network-3 text-3xl text-warm-400" />
-      <span>{{ t("graph.empty.title") }}</span>
-      <span class="kt-text-caption text-warm-400">{{ t("graph.empty.hint") }}</span>
+      <span>{{ t(arranging ? "graph.empty.drawing" : "graph.empty.title") }}</span>
+      <span v-if="!arranging && !view.lockedSession" class="kt-text-caption text-warm-400">{{ t("graph.empty.hint") }}</span>
     </div>
   </div>
 </template>
@@ -50,6 +50,8 @@ const props = defineProps({
   fitSignal: { type: Number, default: 0 },
   layoutEnds: { type: Number, default: 0 },
   layoutError: { type: String, default: "" },
+  // There is something to show; its places are not known yet.
+  arranging: { type: Boolean, default: false },
   connectable: { type: Boolean, default: false },
   // What is selected lies above the rest.
   elevate: { type: Boolean, default: true },
@@ -320,6 +322,17 @@ function lineAt({ edge, event }, step = 1) {
   const id = lineNear(lines.reverse(), pointOf(event), props.view.selection?.id, step)
   return props.edges.find((e) => e.id === id)
 }
+
+let pointedNode = null
+function point(id) {
+  pointedNode = id
+  emit("hover", id)
+}
+// A node that goes away under the pointer sends no leave.
+watch(
+  () => props.nodes,
+  (nodes) => pointedNode && !nodes.some((n) => n.id === pointedNode) && point(null),
+)
 
 // The line under the pointer, and where on the canvas the pointer is.
 const pointed = shallowRef(null)

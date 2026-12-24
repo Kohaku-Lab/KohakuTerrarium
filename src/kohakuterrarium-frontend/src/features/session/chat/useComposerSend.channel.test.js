@@ -115,6 +115,10 @@ it("keeps the id of what is sent again after no answer, and gives new text anoth
 
   const first = await say("hello", lost)
   expect(composer.inputText.value).toBe("hello")
+  // What goes out beside the draft leaves it alone.
+  post.mockResolvedValueOnce({ message_id: "m" })
+  await chat.send("please stop", { tab: "ch:tasks", beside: true })
+  expect(post.mock.lastCall.at(-1)).not.toBe(first)
   expect(await say("hello", lost)).toBe(first)
   expect(await say("hello")).toBe(first)
   // Said once more, on purpose.
@@ -129,4 +133,33 @@ it("keeps the id of what is sent again after no answer, and gives new text anoth
   const fourth = await say("hello all", refused)
   expect(fourth).not.toBe(third)
   expect(await say("hello all")).not.toBe(fourth)
+})
+
+it("keeps the id of an unanswered message when a later one arrives", async () => {
+  chat._instanceId = chat._instanceGraphId = "one"
+  const outcomes = []
+  const post = vi
+    .spyOn(terrariumAPI, "sendToChannel")
+    .mockImplementation(() => new Promise((...outcome) => outcomes.push(outcome)))
+  const say = async (text) => {
+    composer.inputText.value = text
+    await nextTick()
+    const sending = composer.send()
+    await flushPromises()
+    return sending
+  }
+  const sending = [say("first"), null]
+  await flushPromises()
+  sending[1] = say("second")
+  await flushPromises()
+  outcomes[0][1](new Error("timeout"))
+  await flushPromises()
+  outcomes[1][0]({ message_id: "m" })
+  await Promise.all(sending)
+  expect(composer.inputText.value).toBe("first")
+  void say("first")
+  await flushPromises()
+  const ids = post.mock.calls.map((call) => call.at(-1))
+  expect(ids[2]).toBe(ids[0])
+  expect(ids[1]).not.toBe(ids[0])
 })

@@ -87,7 +87,7 @@ def _entry(row: Row, seconds: float) -> Entry:
         return Entry(name=name, about=where, kind=_age(seconds), action=str(path))
     saved = next((one for one in parts if one.shown), parts[0])
     about = saved.shown
-    agents = [name for one in parts for name in one.agents]
+    agents = [name for one in parts for name in one.creatures or one.agents]
     who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
     said = (who, turns if about else say("nothing said yet"), where)
@@ -114,24 +114,33 @@ def recent_sessions() -> list[dict]:
     ]
 
 
-def _called(path: Path) -> str:
-    saved = read_entry_from_disk(path)
-    return one_line(saved.shown if saved else "", 60) or normalize_session_stem(path)
+def _called(row: Row) -> str:
+    parts = (saved for part in row.parts if (saved := read_entry_from_disk(part)))
+    shown = next(filter(None, (saved.shown for saved in parts)), "")
+    return one_line(shown, 60) or normalize_session_stem(row.path)
 
 
 def saved_name(session: str) -> str:
-    """The name of the one saved session that is called ``session``, by its name or its title;
-    "" when there is none. Blocking."""
+    """The name of the one saved session that is called ``session``: by its name, its title,
+    or what the lists show in place of a title; "" when there is none. Blocking."""
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if session in map(normalize_session_stem, files):
         return session
-    wanted, found = session.strip().casefold(), []
-    for path in files:
-        saved = read_entry_from_disk(path)
-        if saved is not None and saved.title.strip().casefold() == wanted:
-            found.append(normalize_session_stem(path))
+    wanted, titled, shown = _plain(session), [], []
+    for row in listed(files, files):
+        parts = [saved for part in row.parts if (saved := read_entry_from_disk(part))]
+        about = next((one for one in parts if one.shown), None)
+        said = (about.shown, one_line(about.shown, 60)) if about else ()
+        if wanted in map(_plain, said):
+            same = titled if about.title.strip() else shown
+            same.append(normalize_session_stem(row.path))
+    found = titled or shown
     return found[0] if len(found) == 1 else ""
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.split()).casefold()
 
 
 def damage_in(path: str) -> str:
@@ -201,7 +210,7 @@ class Sessions:
                 shell.app.notify(said, "error")
                 return
             if away := out_of_reach(row, status or {}):
-                name = await asyncio.to_thread(_called, path)
+                name = await asyncio.to_thread(_called, row)
                 shell.app.notify(away_words(say, name, away), "warning", 8)
                 return
             if len(row.parts) == 1:

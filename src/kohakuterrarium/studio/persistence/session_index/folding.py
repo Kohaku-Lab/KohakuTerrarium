@@ -139,6 +139,7 @@ def _one_row(parts: list[Row]) -> Row:
         **{key: told.get(key) for key in _SUMMARY},
         "title": next((one["title"] for one in parts if one.get("title")), ""),
         "agents": _union(parts, "agents"),
+        "creatures": [name for one in parts for name in one.get("creatures") or ()],
         "owners": _union(parts, "owners"),
         "last_active": max(str(one.get("last_active") or "") for one in parts),
         "last_turn_failed": any(one.get("last_turn_failed") for one in parts),

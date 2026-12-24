@@ -41,6 +41,11 @@ def _index_path() -> Path:
     return config_path() / "keychain-index.json"
 
 
+def record_paths() -> tuple[Path, ...]:
+    """The files that change when a key goes into the keychain or leaves it."""
+    return _settings_path(), _index_path()
+
+
 def _keyring() -> ModuleType | None:
     try:
         return importlib.import_module("keyring")
@@ -72,9 +77,18 @@ def backend_name() -> str:
 _settings_file = ParsedFile(json.loads)
 
 
+def _mode_of_environment() -> str:
+    return SECRET_STORE.read("")
+
+
+def locked_by() -> str:
+    """The environment variable that decides the store; empty when the user chooses."""
+    return MODE_ENV if _mode_of_environment() else ""
+
+
 def configured_mode() -> str:
     """The chosen store: the environment override, else the saved choice, else the file."""
-    chosen = SECRET_STORE.read("")
+    chosen = _mode_of_environment()
     if not chosen:
         try:
             chosen = _settings_file.read(_settings_path()).get("mode", "")

@@ -23,7 +23,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <div class="flex flex-wrap gap-2 max-md:flex-col">
+      <div class="flex flex-wrap gap-2 tight:flex-col">
         <KButton size="sm" icon="i-carbon-copy" @click="copyDiagnostics">{{ t("about.copy") }}</KButton>
         <KButton v-if="access.isOpen('logs')" size="sm" icon="i-carbon-document" @click="logsOpen = true">{{ t("about.viewLogs") }}</KButton>
         <KButton size="sm" variant="ghost" icon="i-carbon-renew" @click="$emit('reload')">{{ t("common.refresh") }}</KButton>

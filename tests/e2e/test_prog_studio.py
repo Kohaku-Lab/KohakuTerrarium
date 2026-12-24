@@ -438,9 +438,10 @@ class TestProgStudioJourney:
             # A Drive-enabled Terrarium turns on its always-on Drive plugins on
             # every creature (the ``goal`` composition + the ``drive_runtime``
             # prompt contributor); every other builtin stays off until toggled.
-            # The UI plugins, computer, repeat_guard and persistent are on by default on
-            # every creature.
+            # The UI plugins, browser, computer, repeat_guard and persistent are on by
+            # default on every creature.
             terrarium_defaults = {
+                "browser",
                 "computer",
                 "goal",
                 "drive_runtime",

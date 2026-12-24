@@ -223,6 +223,7 @@ export function registerContribution(pkg, contribution, record = null) {
       registerDockPanel({
         key,
         label: contribution.label,
+        labelKey: contribution.labelKey,
         icon: contribution.icon,
         order: contribution.order,
         component: host,

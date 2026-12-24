@@ -11,6 +11,11 @@ const STOPPED = {
   "User manually interrupted this job.": "chat.call.stoppedByYou",
 }
 
+/** Whether `result` says that the call was refused, so that it never ran. */
+export function wasRefused(result) {
+  return Boolean(plainEnd(result)?.values.tool)
+}
+
 /** The `key` and `values` of one line for the user, or null when `result` is something else. */
 export function plainEnd(result) {
   if (typeof result !== "string") return null

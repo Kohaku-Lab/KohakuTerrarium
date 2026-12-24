@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import replace
+from difflib import SequenceMatcher
 from typing import Any
 
 from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
@@ -19,6 +20,7 @@ from kohakuterrarium.llm.profiles.api_keys import list_api_keys as list_api_keys
 from kohakuterrarium.llm.profiles.api_keys import save_api_key as save_api_key
 from kohakuterrarium.llm.profiles.backend_registry import (
     exclusive_to,
+    model_fields,
     package_backend,
     provider_title,
 )
@@ -77,6 +79,7 @@ from kohakuterrarium.llm.presets.catalog import (
 )
 from kohakuterrarium.llm.profiles.stated import (
     lay_over,
+    offered_effort,
     offered_selections,
     stated_fields,
 )
@@ -97,6 +100,9 @@ from kohakuterrarium.utils.logging import get_logger
 demo_profile = deferred("kohakuterrarium.llm.demo.profile:demo_profile")
 
 logger = get_logger(__name__)
+
+# How alike two names of models are when one may be meant by the other.
+_NEAR_NAME = 0.75
 
 # Stands for the user's default model, unless a preset has this name.
 DEFAULT_SELECTOR = "default"
@@ -660,7 +666,49 @@ def unresolved_model(selector: str, provider: str = "") -> LLMNotConfiguredError
             f"The provider {gone!r} of the model {selector!r} is gone. "
             f"Add a provider named {gone!r} again, or choose another model."
         )
-    return LLMNotConfiguredError(f"Model profile not found: {selector}")
+    text = f"Model profile not found: {selector}"
+    if near := near_models(selector):
+        text += f". Did you mean {', '.join(near)}?"
+    return LLMNotConfiguredError(text)
+
+
+def near_models(selector: str, limit: int = 3) -> list[str]:
+    """The models that ``selector`` was probably meant to name.
+
+    Those of the provider it names come first, then the usable ones.
+    """
+    asked = selector.partition("@")[0].strip().lower()
+    owner, _, bare = asked.rpartition("/")
+    usable: dict[str, bool] = {}
+    found = []
+    for provider, name in _all_preset_definitions():
+        full = f"{provider}/{name}" if provider else name
+        close = max(_likeness(asked, full.lower()), _likeness(bare, name.lower()))
+        if len(bare) > 2 and bare in name.lower():
+            close = max(close, _NEAR_NAME)
+        if close < _NEAR_NAME:
+            continue
+        if provider not in usable:
+            usable[provider] = provider_available(provider)
+        elsewhere = bool(owner) and provider.lower() != owner
+        found.append((elsewhere, not usable[provider], -close, full))
+    return [one[-1] for one in sorted(found)[:limit]]
+
+
+def _likeness(first: str, second: str) -> float:
+    return SequenceMatcher(None, first, second).ratio()
+
+
+def check_picked_model(selector: str | None) -> None:
+    """Raise when ``selector`` names no model there is."""
+    if not selector:
+        return
+    try:
+        known = resolve_controller_llm({}, llm=selector) is not None
+    except ValueError:
+        return  # The creature that gets it says what is wrong with it.
+    if not known:
+        raise unresolved_model(selector)
 
 
 def _get_profile_from_selector(
@@ -791,8 +839,36 @@ def resolve_controller_llm(
         return None
 
     if stated := stated_fields(controller_config, profile.backend_type):
-        lay_over(profile, _offering(profile), stated, picked)
+        preset = _offering(profile)
+        profile = _at_stated_effort(profile, preset, stated, picked)
+        lay_over(profile, preset, stated, picked)
     return profile
+
+
+def _at_stated_effort(
+    profile: LLMProfile,
+    preset: LLMPreset | None,
+    stated: dict[str, Any],
+    picked: dict[str, str],
+) -> LLMProfile:
+    """``profile`` with the option that the config's effort stands for.
+
+    What is said by the option, or never sent to the provider, leaves ``stated``.
+    """
+    effort = str(stated.get("reasoning_effort") or "")
+    offered = offered_effort(effort, preset) if effort and preset else None
+    if offered is None:
+        if "reasoning_effort" not in model_fields(profile.backend_type):
+            stated.pop("reasoning_effort", None)
+        return profile
+    del stated["reasoning_effort"]
+    group, option = offered
+    if group in normalize_variation_selections(picked, preset):
+        return profile
+    selections = {**profile.selected_variations, group: option}
+    return _profile_with_backend(
+        preset, load_backends().get(preset.provider), selections
+    )
 
 
 def _picked_profile(

@@ -59,7 +59,10 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 )
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.terrarium.spawn.budget import spawn_facts
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
 
@@ -836,6 +839,11 @@ class Creature:
             "parent_creature_id": self.parent_creature_id,
             "spawn": spawn_facts(self),
             "recipe_root_id": self.recipe_root_id,
+            # what its config says and KT cannot use, in the languages of the page
+            "config_notes": [
+                {"text": note, "said": in_all_languages(note)}
+                for note in getattr(agent, "config_notes", ())
+            ],
             "capabilities": creature_capabilities(agent),
             **({"guest": agent.presence()} if is_guest(agent) else {}),
             **selection_status(agent),

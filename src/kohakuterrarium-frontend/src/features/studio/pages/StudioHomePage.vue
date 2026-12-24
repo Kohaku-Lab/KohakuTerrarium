@@ -48,7 +48,7 @@
         <div v-if="!ws.recent.length" class="kt-text-caption text-warm-500 py-3">
           {{ t("studio.home.noRecent") }}
         </div>
-        <ul v-else class="flex flex-col gap-1">
+        <ul v-else class="list-none flex flex-col gap-1">
           <li v-for="path in ws.recent" :key="path">
             <button class="w-full text-left px-3 py-2 rounded-md bg-warm-100 dark:bg-warm-900 border border-warm-200 dark:border-warm-800 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800 transition-colors flex items-center gap-2" :disabled="loading" @click="openPath(path)">
               <div class="i-carbon-folder text-warm-500 shrink-0 kt-text-body" />

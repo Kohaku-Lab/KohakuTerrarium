@@ -58,9 +58,7 @@ plugins:
 | `profile` | enum | `PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL` | `WORKSPACE` | 能力設定檔。 |
 | `fs_read` / `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | 來自 profile | 檔案讀 / 寫範圍覆寫。 |
 | `network` | enum | `default` / `deny` / `allow` | 來自 profile | 網路存取覆寫。 |
-| `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | 來自 profile | 子行程能力等級。 |
-| `env` | enum | `default` / `filtered` / `inherit` | 來自 profile | 只會記錄：指令會取得全部環境變數。 |
-| `tmp` | enum | `default` / `private` / `shared` | 來自 profile | 只會記錄：指令使用系統的暫存目錄。 |
+| `syscall` | enum | `default` / `pure` / `fs` / `shell` | 來自 profile | 可以執行哪些指令：`pure` = 一律不行，`fs` = `fs_write=deny` 時不行，`shell` = 一律可以。 |
 | `fs_deny` | list[str] | 路徑 | `[]` | 在內建清單之外再拒絕的路徑（支援環境變數展開）。 |
 | `network_allowlist` | list[str] | 主機名 | `[]` | `network=allow` 時的允許清單。空清單 = 網路允許時全允許。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子行程的核心寫入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支援時啟用，`require`＝不支援時拒絕啟動，`off`＝只做規則檢查。 |
@@ -71,13 +69,13 @@ plugins:
 
 ### 各設定檔的內容
 
-| Profile     | fs_read | fs_write   | network | syscall | env      |
-|-------------|---------|------------|---------|---------|----------|
-| `PURE`      | deny    | deny       | deny    | pure    | filtered |
-| `READ_ONLY` | broad   | deny       | deny    | fs      | filtered |
-| `WORKSPACE` | broad   | workspace  | allow   | fs      | filtered |
-| `NETWORK`   | deny    | deny       | allow   | pure    | filtered |
-| `SHELL`     | broad   | workspace  | allow   | shell   | filtered |
+| Profile     | fs_read | fs_write   | network | syscall |
+|-------------|---------|------------|---------|---------|
+| `PURE`      | deny    | deny       | deny    | pure    |
+| `READ_ONLY` | broad   | deny       | deny    | fs      |
+| `WORKSPACE` | broad   | workspace  | allow   | fs      |
+| `NETWORK`   | deny    | deny       | allow   | pure    |
+| `SHELL`     | broad   | workspace  | allow   | shell   |
 
 ### 行為
 
@@ -101,7 +99,7 @@ plugins:
   | `image_gen` | `chatgpt.com`，或 Codex 後端自己的 `base_url` 主機 |
   | `grok_image_gen`、`video_gen` | `api.x.ai`（結果從 xAI 自己的主機下載） |
 
-  `web_fetch` 也會檢查每一次重新導向；它的瀏覽器（`crawl4ai`）在過濾代理之後
+  `web_fetch` 也會檢查每一次重新導向；它的瀏覽器在過濾代理之後
   執行，因此指令碼與嵌入檔案同樣遵守政策。DuckDuckGo 搜尋只有在其他搜尋引擎的
   主機也列出時才會詢問它們。
 - **網路政策服務**：啟用時外掛也透過 `runtime_services()` 發布
@@ -146,7 +144,7 @@ plugins:
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 設定檔執行指令。會在沙箱外執行工作的啟動器（`open`、`osascript`、`launchctl` 與 LaunchServices / Apple Events 服務）會被拒絕；連到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）與 iTerm2 控制 socket 的連線也一樣，因為它們會執行不受限制的指令。這是一份拒絕清單：其他本機 unix socket 仍連得到，因為預設全部拒絕也會切斷 DNS（`mDNSResponder`）與 `ssh-agent`。
   - **Linux** 使用 Landlock（核心 5.13 以上並啟用 Landlock，Ubuntu、Debian、Fedora 與 Arch 的現行核心都是；不需要 root 或額外套件），由一個在指令之前啟動的小程式套用。Landlock 只能授予權限，所以可寫目錄裡的 `fs_deny` 路徑，是改為授予它旁邊的條目來排除的。因此，被拒絕路徑的上層目錄裡不能直接建立新的東西（`fs_write=broad` 加上預設的拒絕清單時，這包括家目錄本身），而且可寫目錄與 `fs_write_allow` 的路徑在指令啟動時必須存在。指令帶著 `no_new_privs` 執行，所以 `sudo` 等 setuid 程式無法取得權限。`truncate(2)` 從核心 6.2（Landlock ABI 3）起受限制；5.19（ABI 2）之前，跨目錄的改名或連結一律被拒絕。Landlock 不管 metadata，所以對使用者擁有的檔案仍可執行 `chmod`、`chown` 與修改擴充屬性（內容與目錄條目仍受保護）。Linux 上不拒絕啟動器與控制 socket：指令仍能透過 socket 使用 `systemd-run --user`、Docker 或 tmux。
 
-  核心不限制讀取與網路，所以密鑰仍讀得到。`env` 選項會被記錄，但不會移除變數，所以伺服器環境裡的 API 金鑰每個指令都看得到。這項限制針對意外的損害（弄錯目標的 `rmtree`、不該有的 `open`）；它不是防止程式刻意逃脫的邊界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登入一次。那樣啟動的工作不受限制；不可信任的程式請用另一個使用者或在虛擬機裡執行。共用的 `/tmp` 仍可寫，所以生物仍可能損壞其他程序放在那裡的暫存檔；在工作區裡建立的硬連結也能用來寫入原檔。代理連得到本機 API，所以請設定 `locked: true`，讓它無法關掉沙箱。指令在自己的程序群組裡執行，逾時或取消會結束整棵程序樹。其他平台（Windows）在 `auto` 下不受限制地執行；要改成拒絕，用 `require`。
+  核心不限制讀取與網路，所以密鑰仍讀得到。指令會取得伺服器的全部環境變數（包括 API 金鑰）與系統的暫存目錄。這項限制針對意外的損害（弄錯目標的 `rmtree`、不該有的 `open`）；它不是防止程式刻意逃脫的邊界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登入一次。那樣啟動的工作不受限制；不可信任的程式請用另一個使用者或在虛擬機裡執行。共用的 `/tmp` 仍可寫，所以生物仍可能損壞其他程序放在那裡的暫存檔；在工作區裡建立的硬連結也能用來寫入原檔。代理連得到本機 API，所以請設定 `locked: true`，讓它無法關掉沙箱。指令在自己的程序群組裡執行，逾時或取消會結束整棵程序樹。其他平台（Windows）在 `auto` 下不受限制地執行；要改成拒絕，用 `require`。
 - **`backend=audit`**：違規會透過 agent logger 記錄而不拋出。適合
   在新 workload 上做第一輪發現。
 - **熱重設**：呼叫外掛的 `refresh_options()` 會重建內部能力結構；
@@ -439,12 +437,12 @@ plugins:
 
 ## `ui.declarative`
 
-行內 UI：模型在一般回答裡用 `<ui>` 區塊寫出 `kt.ui` 元件（表格、圖表、示意圖、數據、分頁、輸入、按鈕）。實作：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 與 `src/kohakuterrarium/builtins/kt_ui/markup.py`。
+行內 UI：模型在一般回答裡用 `<ui>` 區塊寫出 `kt.ui` 元件（表格、圖表、示意圖、數據、分頁、輸入、按鈕）。實作：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 與 `src/kohakuterrarium/builtins/kt_ui/markup/`。
 
 ### 行為
 
 - 連著的用戶端回報 `kt.ui` 時（送出 `client_hello` 後的網頁介面、Rich CLI 與 TUI），外掛在 `## Presenting your answer` 加入行內元件的部分：各元件何時使用、寫法、常用元件的屬性與一個範例。較少用的元件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名稱；`info("ui:<name>")` 回傳它們的屬性與範例。模型不能呼叫 `info` 時，每個元件都會完整寫出。無頭的生物不會得到這個部分。
-- 無法轉換或驗證的區塊會畫成錯誤框；下一次模型請求帶一則註記，寫明是哪個區塊與它的錯誤，並附上錯誤提到的每個元件的屬性（與一個範例）。
+- 區塊的讀法很寬容，一個錯誤只影響它所在的部分（見[區塊可以怎麼寫](../guides/chat-widgets.md#區塊可以怎麼寫)）。有部分沒有送達使用者，或區塊沒有 `</ui>` 時，下一次模型請求會帶一則註記說明，並附上相關元件的屬性（與一個範例）。
 - 按鈕或表單的 `send` 會把文字作為使用者的下一則訊息送出。
 
 這個外掛沒有選項（舊的 `default_surface` 選項會被接受並忽略）。見[聊天小工具指南](../guides/chat-widgets.md#行內-ui)。
@@ -512,7 +510,8 @@ slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生�
 `browser_snapshot`、`browser_act`、`browser_screenshot`、`browser_tabs`、
 `browser_eval`；見[內建項目](builtins.md#browser)）。外掛提供這些工具、擁有瀏覽器
 工作階段（與生物的子代理共用），並在生物停止、外掛卸載或在執行期間被停用時關閉它。
-需要 `browser-use` extra 與 `playwright install chromium`。
+所有生物都有這個外掛，在**設定 > 電腦和瀏覽器**開啟瀏覽器後才看得到；見
+[瀏覽器](../guides/browser.md#開啟)。
 實作：`src/kohakuterrarium/builtins/plugins/browser/plugin.py`；執行期在
 `src/kohakuterrarium/browser/`。
 
@@ -520,11 +519,13 @@ slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生�
 
 | Option | 類型 | 預設 | 用途 |
 |--------|------|------|------|
+| `use` | enum | `settings` | `settings`、`on` 或 `off`：這隻生物有沒有瀏覽器。 |
+| `fresh` | bool | false | 使用自己的瀏覽器，每次啟動都是空的，沒有保留的登入。 |
 | `headless` | bool | true | 不開視窗執行。 |
 | `channel` | str | null | 已安裝的瀏覽器 channel，例如 `chrome` 或 `msedge`。 |
 | `executable_path` | str | null | Chromium 系瀏覽器的路徑。 |
 | `viewport` | `"WxH"` / `[w, h]` | `1280x800` | 頁面尺寸（CSS 像素；寬 320–7680，高 200–4320）。 |
-| `profile_dir` | str | null | 持久化設定檔目錄；null = 每次啟動用完即丟的設定檔。 |
+| `profile_dir` | str | null | 只給這隻生物用的設定檔目錄；null = 共用、會保留的那一份。 |
 | `allow_hosts` | list[str] | `[]` | 非空時，頁面只能連到這些主機。樣式：`host`、`*.host`、`host:port`、`[v6]:port`。 |
 | `block_hosts` | list[str] | `[]` | 頁面永遠不能連到的主機；最先檢查。這裡的 IP 位址也會擋下解析到它的主機名稱。 |
 | `allow_loopback` | bool | true | 允許 loopback 位址（本機開發伺服器）。 |

@@ -283,7 +283,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
@@ -314,6 +314,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 ### `POST /api/sessions/old-files/delete`
 
 删除 `{"ids": [...]}` 所列各项的旧文件，会话本身保留。删除前会先把每个新文件完整读一遍。返回新的列表和 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（正在使用）、`changed`（旧版 KT 写入过旧文件）或 `damaged`（新文件已损坏）。
+
+### `GET /api/app/old-copies`
+
+这台电脑上 KT 自己不再使用的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安装之前的 KT）或 `libraries`（包为另一个 Python 装的库，`version` 是那个 Python 的版本）。仅限管理员。
+
+### `POST /api/app/old-copies/delete`
+
+删除 `{"ids": [...]}` 所列各项。返回新的列表，`kept` 是仍有程序在使用而留下的 id。
 
 ### `POST /api/sessions/{session_name}/resume`
 

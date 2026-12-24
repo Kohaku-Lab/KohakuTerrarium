@@ -29,7 +29,7 @@ vi.mock("@/features/drives/store/driveSettingsApi", () => ({
       settings: {
         schema_version: 1,
         registrations: {},
-        runtime: { enabled: true, retry: {}, retention: {}, dispatcher_concurrency: server.number },
+        runtime: { enabled: true, retry: {}, dispatcher_concurrency: server.number },
       },
       revision: `r${server.number}`,
     }),

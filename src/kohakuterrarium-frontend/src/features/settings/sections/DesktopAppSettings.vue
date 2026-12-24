@@ -102,9 +102,10 @@
         </SettingsRow>
         <SettingsRow v-if="showKeychain" data-setting="keychain" :title="t('settings.desktop.keychainTitle')" :hint="t('settings.desktop.keychainHint', { backend: secrets.backend })" inline>
           <template #detail>
+            <div v-if="secrets.locked_by" class="mt-1 kt-text-caption text-warm-500" data-keychain-locked>{{ t("settings.desktop.keychainLocked", { variable: secrets.locked_by }) }}</div>
             <div v-if="keychainError" class="mt-1 kt-text-caption text-coral" data-keychain-error>{{ keychainError }}</div>
           </template>
-          <el-switch :model-value="secrets.mode === 'keychain'" :loading="keychainBusy" @change="setKeychain" />
+          <el-switch :model-value="secrets.mode === 'keychain'" :loading="keychainBusy" :disabled="!!secrets.locked_by" @change="setKeychain" />
         </SettingsRow>
       </SettingsGroup>
     </div>

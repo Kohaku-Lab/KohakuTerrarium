@@ -5,7 +5,7 @@
       <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-headline">{{ digest?.summary || name }}</span>
       <span class="mt-px flex items-center gap-1.5 min-w-0 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
         <template v-if="digest?.summary"
-          ><span class="min-w-0 truncate" :class="asks.length ? 'max-w-[40%] shrink-0' : 'shrink'">{{ name }}</span
+          ><span class="min-w-0 truncate" :class="asks.length ? 'max-w-[40%] shrink-0' : 'shrink'">{{ beside }}</span
           ><span>·</span></template
         >
         <template v-if="asks.length"
@@ -32,6 +32,7 @@
 import { computed } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
+import { nameBeside } from "@/features/lab/model/labSessions"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
 import { useLongPress } from "@/platform/navigation/useLongPress"
@@ -54,6 +55,7 @@ const emit = defineEmits(["open", "more"])
 
 const { t } = useI18n()
 const name = computed(() => props.session.name)
+const beside = computed(() => nameBeside(props.session, props.digest?.summary))
 const waits = computed(() => props.asks.map((ask) => ask.who))
 const state = computed(() => props.row?.turn?.state || "")
 const busy = computed(() => (state.value ? state.value === "running" : !!props.session.counts.busy))

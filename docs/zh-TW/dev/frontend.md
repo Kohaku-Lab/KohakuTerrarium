@@ -94,6 +94,13 @@ src/kohakuterrarium-frontend/src/
 
 手寫的大小會讓 `src/style.text-scale.test.js` 失敗；有自己大小的地方也列在那裡。
 
+## 頁面的寬度
+
+分頁可能在分割窗格裡，所以頁面問的是自己的寬度，不是視窗的寬度。頁面的根元素帶 `kt-pane` class；在它裡面，窗格窄於
+48 rem 時 `narrow:` 生效，窄於 40 rem 時 `tight:` 生效，手機上兩個都生效。程式用 `design/split/` 的
+`useNarrow(element, rem)`；會自己收起的側欄用 `useSidePanel`。帶 `kt-pane` 的頁面把對話框和選單放到 `body`：較舊的瀏覽器會把
+`position: fixed` 放在窗格裡面。
+
 ## 幾個裡選一個
 
 用哪種樣式，看清單會不會變長。兩種都在 `design/choice/`，放不下時可以橫向滑動，選中的用 `aria-pressed` 表示。

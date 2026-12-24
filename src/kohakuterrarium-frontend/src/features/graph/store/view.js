@@ -13,6 +13,7 @@ import { DEFAULT_LAYERS, LAYER_IDS, projectGraph } from "@/features/graph/model/
 import { generateSampleSnapshot } from "@/features/graph/model/data/sample"
 import { DEFAULT_ASPECT } from "@/features/graph/model/layout/auto"
 import { DEFAULT_PRIVILEGED_LINKS, PRIVILEGED_LINK_MODES } from "@/features/graph/model/views/flow"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import {
   getHybridPrefSync,
   readLocalJsonPref,
@@ -41,6 +42,7 @@ export const AUTO_COLLAPSE_CREATURES = 24
 const PREFS_KEY = "kt.graph.prefs.v1"
 const POSITIONS_KEY = "kt.graph.positions.v1"
 const SCOPES_KEY = "kt.graph.scopes.v1"
+const OPENED_KEY = "kt.graph.opened.v1"
 
 const _factories = new Map()
 
@@ -74,6 +76,7 @@ export function useGraphViewStore(key = "default") {
 
 function setupView(key) {
   const live = useGraphLiveStore()
+  const { nameOf } = useSessionNames()
   const saved = { ...defaultPrefs(), ...(getHybridPrefSync(PREFS_KEY, null, { json: true }) || {}) }
 
   const sessionId = ref(readLocalJsonPref(SCOPES_KEY, {})?.[key] || null)
@@ -104,7 +107,7 @@ function setupView(key) {
   const sample = ref(null)
   const layoutNonce = ref(0)
   // Opened nodes: id → {width, height, tab}.
-  const opened = ref({})
+  const opened = ref(readLocalJsonPref(OPENED_KEY, {})?.[key] || {})
   const viewportAspect = ref(DEFAULT_ASPECT)
   const overrides = ref(readLocalJsonPref(POSITIONS_KEY, {}) || {})
 
@@ -131,9 +134,27 @@ function setupView(key) {
   const sampleModel = computed(() =>
     sample.value ? buildGraphModel(generateSampleSnapshot(sample.value)) : null,
   )
-  const model = computed(() => sampleModel.value || live.model)
+  // One text, so a new list with the same names leaves the graph as it is.
+  const names = computed(() =>
+    JSON.stringify(live.model.sessions.map((s) => nameOf(s.id, { given: [s.name] }) || s.name)),
+  )
+  /** The live graph, with its sessions called as in every list. */
+  const named = computed(() => {
+    const called = JSON.parse(names.value)
+    const sessions = live.model.sessions.map((s, i) => ({ ...s, name: called[i] }))
+    return { ...live.model, sessions }
+  })
+  const model = computed(() => sampleModel.value || named.value)
   const index = computed(() => indexModel(model.value))
   const isSample = computed(() => !!sample.value)
+
+  watch(opened, (now) => {
+    const there = indexModel(live.model)
+    const kept = Object.entries(now).filter(([id]) => there.has(id))
+    const { [key]: _before, ...others } = readLocalJsonPref(OPENED_KEY, {}) || {}
+    const mine = kept.length ? { [key]: Object.fromEntries(kept) } : {}
+    writeLocalJsonPref(OPENED_KEY, { ...others, ...mine })
+  })
 
   const effectiveSessionId = computed(() => {
     const id = sessionId.value

@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 
 vi.mock("@/platform/api/api", () => ({ runtimeGraphAPI: { snapshot: vi.fn() } }))
 vi.mock("@/platform/prefs/uiPrefs", () => ({
@@ -10,6 +11,7 @@ vi.mock("@/platform/prefs/uiPrefs", () => ({
 }))
 
 import { DEFAULT_LAYERS } from "@/features/graph/model/data/projection"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 
 import { useGraphLiveStore } from "./live"
 import { quantizeAspect, useGraphViewStore } from "./view"
@@ -52,6 +54,18 @@ beforeEach(() => {
 })
 
 describe("graph view store", () => {
+  it("calls a session as every list does, by what was said first when it has no title", async () => {
+    const view = useGraphViewStore(`t${key}`)
+    const names = () => view.model.sessions.map((s) => s.name)
+    const before = names()
+    useConversationsStore().rows = [{ runtime_id: "g", saved_name: "g", preview: "Draw a map" }]
+    await nextTick()
+    expect(names()).toEqual(["Draw a map", before[1]])
+    useConversationsStore().rows = [{ runtime_id: "g", saved_name: "g", title: "Maps" }]
+    await nextTick()
+    expect(names()).toEqual(["Maps", before[1]])
+  })
+
   it("resolves a collapsed edge with one member back to the real edge, so actions use creature ids", () => {
     const view = useGraphViewStore(`t${key}`)
     view.setSession("g")
@@ -182,6 +196,35 @@ describe("graph view store", () => {
     expect(ids().some((id) => id.startsWith("direct:"))).toBe(false)
     view.toggleLayer("direct")
     expect(ids()).toContain("direct:boss:w/")
+  })
+
+  it("has the nodes open again that were open, without those that are gone", async () => {
+    const prefs = await import("@/platform/prefs/uiPrefs")
+    const kept = {}
+    prefs.readLocalJsonPref.mockImplementation((name, none) => kept[name] ?? none)
+    prefs.writeLocalJsonPref.mockImplementation((name, value) => (kept[name] = value))
+    const load = () => {
+      setActivePinia(createPinia())
+      const live = useGraphLiveStore()
+      const { opened } = useGraphViewStore(`t${key}`)
+      live.snapshot = snapshot
+      return { live, opened, view: useGraphViewStore(`t${key}`) }
+    }
+    const first = load()
+    first.view.openNode("a", "creature", "details")
+    first.view.openNode("b", "creature")
+    first.view.sizeNode("b", { width: 700, height: 400 })
+    await nextTick()
+    expect(useGraphViewStore(`t${key}-other`).opened).toEqual({})
+
+    const then = load()
+    expect(then.opened).toEqual(first.view.opened)
+    then.live.snapshot = { graphs: [{ graph_id: "g", creatures: [creature("b")] }] }
+    then.view.sizeNode("b", { width: 500, height: 400 })
+    await nextTick()
+    expect(load().opened).toEqual({ b: { width: 500, height: 400, tab: "chat" } })
+    prefs.readLocalJsonPref.mockImplementation(() => ({}))
+    prefs.writeLocalJsonPref.mockImplementation(() => {})
   })
 
   it("drops retired layer keys from saved prefs", async () => {

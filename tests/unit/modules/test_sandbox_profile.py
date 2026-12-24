@@ -195,6 +195,11 @@ class TestParseProfile:
         assert result.fs_read == "broad"
         assert result.name == "from_dict"
 
+    def test_words_of_another_version_still_load(self):
+        old = {"env": "filtered", "tmp": "private", "syscall": "any", "network": "deny"}
+        result = parse_profile(old)
+        assert result == parse_profile({"syscall": "shell", "network": "deny"})
+
     def test_parse_name_resolves_preset(self):
         assert parse_profile("PURE") is PURE
 

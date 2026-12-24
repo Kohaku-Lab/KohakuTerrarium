@@ -11,12 +11,12 @@
       </SettingsGroup>
       <SettingsGroup :title="t('set.env.vars', { n: entries.length })" :description="t('set.env.secrets')" data-test="v2-settings-env">
         <template #action>
-          <el-input v-model="query" size="small" clearable class="!w-64 max-md:!w-40" :placeholder="t('set.filter')" />
+          <el-input v-model="query" size="small" clearable class="!w-64 tight:!w-40" :placeholder="t('set.filter')" />
           <button class="i-carbon-renew mb-1 text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('set.refresh')" @click="reload" />
         </template>
         <div v-if="loading" class="px-4 py-3 kt-text-body text-warm-400">{{ t("loading") }}</div>
         <template v-else>
-          <div v-for="[k, v] in filtered" :key="k" class="px-4 py-2 grid grid-cols-[minmax(10rem,18rem)_1fr] max-md:grid-cols-1 gap-4 max-md:gap-0.5">
+          <div v-for="[k, v] in filtered" :key="k" class="px-4 py-2 grid grid-cols-[minmax(10rem,18rem)_1fr] tight:grid-cols-1 gap-4 tight:gap-0.5">
             <span class="font-mono kt-text-caption text-iolite dark:text-iolite-light truncate" :title="k">{{ k }}</span>
             <span class="font-mono kt-text-caption text-warm-600 dark:text-warm-300 break-all">{{ v }}</span>
           </div>

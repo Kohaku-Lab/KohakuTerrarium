@@ -12,9 +12,15 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from kohakuterrarium.terrarium.graph.topology import find_components
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
+from kohakuterrarium.terrarium.multi_node.hearing import (
+    hearing,
+    note_hearing,
+    stop_hearing,
+)
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     Bridge,
+    Subscription,
     teams_changed,
 )
 from kohakuterrarium.terrarium.multi_node.replication import (
@@ -140,7 +146,7 @@ async def _join(service: "MultiNodeTerrariumService", group: list[Part]) -> list
         _link(service, one, other)
     for hearer, sender in permutations(group, 2):
         if is_there(hearer) and is_there(sender):
-            failures += await _hear(service, hearer, sender)
+            failures += await _hear(service, hearer, sender, group)
         else:
             _hear_later(service, hearer, sender)
     return failures
@@ -158,10 +164,11 @@ def as_known(
     links = {*service._cluster_links, *record.links}
     used = {_place(part): _used(part) for part in silent}
     keys = {**record.subscriptions, **service._cross_subs}
-    for _hearer, node, graph_id, channel in keys:
-        used.get((node, graph_id), set()).add(channel)
-    # A subscription does not say which graph of a machine hears: the one that is
-    # known to use the channel, else each that is linked with the sender.
+    for (hearer, node, graph_id, channel), graphs in keys.items():
+        for place in ((node, graph_id), *((hearer, graph) for graph in graphs)):
+            used.get(place, set()).add(channel)
+    # Who hears may be known by an earlier id: then the one that is known to use the
+    # channel, else each that is linked with the sender.
     known = {(node, channel) for (node, _graph), on in used.items() for channel in on}
     for hearer, node, graph_id, channel in keys:
         for place in used if (hearer, channel) not in known else ():
@@ -221,7 +228,7 @@ async def _drop_subscriptions(
     service: "MultiNodeTerrariumService", old: Collection[Part], settled: Settled
 ) -> None:
     """Drop what a machine hears of a graph that is no longer with its own."""
-    before = {part["graph_id"]: part for part in old}
+    before = {part["graph_id"] for part in old}
     for key in {**service._record.subscriptions, **service._cross_subs}:
         hearer, _sender, graph_id, channel = key
         if graph_id not in before:
@@ -230,10 +237,41 @@ async def _drop_subscriptions(
         source = [part for part in group if part["graph_id"] == graph_id]
         hears = [part for part in group if part["machine"] == hearer]
         if _having(source, channel) and _having(hears, channel):
+            await _hear_no_more(service, key, _having(hears, channel), settled)
             continue
+        stop_hearing(service, key, None)
         targets = [part for part in old if part["machine"] == hearer]
         for target in _having(targets, channel) or targets[:1]:
             await unsubscribe(service, key, target["graph_id"])
+
+
+async def _hear_no_more(
+    service: "MultiNodeTerrariumService",
+    key: Subscription,
+    hears: Collection[Part],
+    settled: Settled,
+) -> None:
+    """Drop the graphs of a machine that do not hear a channel others there hear.
+
+    The machine follows a graph that merged or split by its old id: that one is only
+    forgotten here.
+    """
+    hear, known = {part["graph_id"] for part in hears}, hearing(service, key)
+    if not hear <= known:
+        return
+    runs = {
+        part["graph_id"]
+        for group in settled.groups
+        for part in group
+        if part["machine"] == key[0]
+    }
+    waits = any(one.subscription == key for one in service._record.unheard)
+    subscribed = not waits and hear <= service._cross_subs.get(key, frozenset())
+    for graph_id in sorted(known - hear):
+        if graph_id not in runs:
+            stop_hearing(service, key, graph_id)
+        elif subscribed:
+            await unsubscribe(service, key, graph_id)
 
 
 def _cut_links(service: "MultiNodeTerrariumService", settled: Settled) -> None:
@@ -270,7 +308,10 @@ def _link(service: "MultiNodeTerrariumService", one: Part, other: Part) -> None:
 
 
 async def _hear(
-    service: "MultiNodeTerrariumService", hearer: Part, sender: Part
+    service: "MultiNodeTerrariumService",
+    hearer: Part,
+    sender: Part,
+    group: Collection[Part],
 ) -> list[str]:
     """Subscribe a part to each channel both use; what could not be done.
 
@@ -280,7 +321,12 @@ async def _hear(
         return []
     failures = []
     for name in sorted(_used(hearer) & _used(sender)):
-        failed = await subscribe(service, _place(hearer), _place(sender), name)
+        others = {
+            part["graph_id"]
+            for part in _having(group, name)
+            if part["machine"] == hearer["machine"] and part is not hearer
+        }
+        failed = await subscribe(service, _place(hearer), _place(sender), name, others)
         failures += [failed] if failed else []
     return failures
 
@@ -291,13 +337,11 @@ def _hear_later(
     """Note each channel both use, unless the machines pass it on already."""
     if hearer["machine"] == sender["machine"]:
         return
-    record = service._record
     for name in _used(hearer) & _used(sender):
         bridge = Bridge(_place(hearer), _place(sender), name)
-        key = bridge.subscription
-        if key not in service._cross_subs and key not in record.subscriptions:
-            record.subscriptions[key] = 1
-            record.unheard.add(bridge)
+        if hearer["graph_id"] not in hearing(service, bridge.subscription):
+            note_hearing(service, bridge.subscription, hearer["graph_id"])
+            service._record.unheard.add(bridge)
 
 
 def _group_with(settled: Settled, graph_id: str) -> list[Part]:

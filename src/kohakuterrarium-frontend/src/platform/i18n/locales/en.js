@@ -245,8 +245,8 @@ export default {
   "software.status.unmanaged":
     "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
   "software.package.updates": "KT was installed by {manager}, which also updates it:",
-  "software.package.noSource": "{manager} does not know our source yet.",
-  "software.package.addSource": "How to add it",
+  "software.package.noSource":
+    "{manager} does not know our source yet. Add it once; from then on KT is updated together with your system:",
   "software.status.unknown": "Not checked yet",
   "software.status.checked": "Checked {time}",
   "software.action.check": "Check for updates",
@@ -357,6 +357,8 @@ export default {
   "settings.desktop.keychainTitle": "Keep API keys in the system keychain",
   "settings.desktop.keychainHint":
     "Provider keys move out of the key file into {backend}. Turning this off moves them back.",
+  "settings.desktop.keychainLocked":
+    "{variable} is set in the environment of KT and decides this. To choose here, remove it and start KT again.",
   "settings.desktop.keychainFailed": "The keys could not be moved. Nothing was changed.",
   "desktop.openFailed": "Could not open {path}: {reason}",
   "settings.desktop.summonTitle": "Summon shortcut",
@@ -917,13 +919,18 @@ export default {
 
   "studio.picker.title": "Pick workspace folder",
   "studio.picker.up": "Up",
-  "studio.picker.roots": "Roots",
-  "studio.picker.chooseRoot": "Choose a root directory",
-  "studio.picker.allowedRoots": "Allowed roots",
+  "studio.picker.open": "Open {name}",
+  "studio.picker.roots": "Places",
+  "studio.picker.chooseRoot": "Choose where to look",
+  "studio.picker.allowedRoots": "Start from",
   "studio.picker.selectHighlighted": "Select highlighted folder",
   "studio.picker.loading": "Loading folders…",
-  "studio.picker.noRoots": "No roots available.",
-  "studio.picker.noSubdirs": "No subdirectories here.",
+  "studio.picker.noRoots": "There is no folder to start from.",
+  "studio.picker.noSubdirs": "There are no folders in here.",
+  "studio.picker.typePath": "Type or paste a path",
+  "studio.picker.newFolder": "New folder",
+  "studio.picker.folderName": "Name of the new folder",
+  "studio.picker.makeFolder": "Create",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Simple",
@@ -1104,9 +1111,9 @@ export default {
   "shell.rail.closeChat": "Close chat",
   "shell.rail.openInspector": "Open inspector",
   "shell.rail.closeInspector": "Close inspector",
-  "shell.rail.detachAll": "Detach all tabs",
+  "shell.rail.detachAll": "Close its tabs",
   "shell.rail.endConversation": "End session",
-  "shell.rail.endConfirm": "End this session? Its saved history will remain available.",
+  "shell.rail.endConfirm": "End this session? You can continue it later from History.",
   "shell.rail.endError": "Failed to end the session",
   "shell.rail.commandPalette": "Search and commands (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "Switch to light mode",
@@ -1367,6 +1374,7 @@ export default {
   "graph.group.expand": "Expand group",
   "graph.empty.title": "Nothing to show",
   "graph.empty.hint": "Start a session, or pick sample data from the toolbar.",
+  "graph.empty.drawing": "Drawing the graph…",
   "graph.empty.noChannels": "No channels in this session.",
   "graph.empty.noWires": "No output wiring.",
   "graph.layoutFailed": ({ error }) => `Layout failed: ${error}`,
@@ -1415,8 +1423,6 @@ export default {
   "graph.edgeStyle.orthogonal": "Edges: right-angle",
   "graph.edgeStyle.straight": "Edges: straight",
   "graph.edgeStyle.curved": "Edges: curved",
-  "graph.summary.layout": ({ name, crossings, hits, labels }) =>
-    `layout ${name} · ${crossings} crossings · ${hits} through nodes · ${labels} label collisions`,
   "graph.menu.more": "More actions",
   "graph.menu.newChannelFrom": "New channel from here…",
   "graph.menu.newCreatureWired": "New creature wired from here…",
@@ -1456,8 +1462,7 @@ export default {
   "graph.confirm.removeCreatureBody": ({ name }) =>
     `${name} stops and leaves the session. Its connections go with it; channels stay.`,
   "graph.confirm.interruptsTurn": "Its current turn is interrupted.",
-  "graph.confirm.privileged":
-    "This is a privileged node; the creatures it manages lose their manager.",
+  "graph.confirm.privileged": "This creature may change the whole graph.",
   "graph.confirm.removeChannel": ({ name }) => `Remove channel ${name}?`,
   "graph.confirm.removeChannelBody": ({ name, n }) =>
     `${n === 1 ? "1 creature is" : `${n} creatures are`} unwired from ${name}. Its history stays in the session file.`,
@@ -1592,7 +1597,6 @@ export default {
   "settings.drive.records": "records:",
   "settings.drive.section.limits": "Scheduler & limits",
   "settings.drive.section.retry": "Retry & backoff",
-  "settings.drive.section.retention": "Retention",
   "settings.drive.section.budgets": "Payload byte budgets",
   "settings.drive.field.dispatcherConcurrency": "Dispatcher concurrency",
   "settings.drive.field.maxActivePerCreature": "Max active per creature",
@@ -1602,12 +1606,6 @@ export default {
   "settings.drive.field.initialBackoff": "Initial backoff (s)",
   "settings.drive.field.maxBackoff": "Max backoff (s)",
   "settings.drive.field.jitter": "Jitter (0–1)",
-  "settings.drive.field.terminalDays": "Terminal (days)",
-  "settings.drive.field.deadLetterDays": "Dead-letter (days)",
-  "settings.drive.field.ackedDeliveryDays": "Ack'd delivery (days)",
-  "settings.drive.field.supersededDeliveryDays": "Superseded delivery (days)",
-  "settings.drive.field.progressMaxCount": "Progress max count",
-  "settings.drive.field.progressMaxAgeDays": "Progress max age (days)",
   "settings.drive.field.specMaxBytes": "Spec max bytes",
   "settings.drive.field.presentationMaxBytes": "Presentation max bytes",
   "settings.drive.field.metadataMaxBytes": "Metadata max bytes",

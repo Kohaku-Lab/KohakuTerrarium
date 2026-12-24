@@ -19,6 +19,7 @@ _META = (
     "pwd",
     "last_active",
     "name",
+    "summary",
     "terrarium_name",
     "config_path",
     "created_at",

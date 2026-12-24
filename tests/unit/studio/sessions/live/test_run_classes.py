@@ -69,6 +69,20 @@ def test_a_cut_off_turn_left_to_the_user_stays_so_until_the_next_one(
     assert read_run_classes(path, of_boot="two") == {}
 
 
+def test_a_turn_that_ended_with_its_host_in_this_boot_was_cut_off(tmp_path):
+    """The host of one account ends while the server goes on."""
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(str(path))
+    store.init_meta("s", "agent", "", ".", ["a", "b"])
+    rs.set_lifecycle(store, live=True)
+    rs.write_run(store, "a", rs.STARTED)
+    rs.write_run(store, "b", rs.IDLE)
+    assert read_run_classes(path) == {"a": "idle", "b": "idle"}
+    rs.mark_shutdown(store)
+    store.close(update_status=False)
+    assert read_run_classes(path) == {"a": "interrupted", "b": "idle"}
+
+
 async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
     scripted, creature_dir, tmp_path
 ):

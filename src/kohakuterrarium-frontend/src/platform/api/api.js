@@ -436,8 +436,10 @@ export const terrariumAPI = {
     return data
   },
 
-  /** `replyTo` is the id of the message in the channel that this one answers. */
-  /** Send a message to a channel; one that is sent again with the same `messageId` counts once. */
+  /**
+   * Send a message to a channel; one that is sent again with the same `messageId` counts
+   * once. `replyTo` is the id of the message in the channel that this one answers.
+   */
   async sendToChannel(id, channelName, content, sender = "human", replyTo = null, messageId = "") {
     const { data } = await api.post(
       `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channelName)}/send`,

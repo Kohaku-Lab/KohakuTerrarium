@@ -2,7 +2,7 @@
   <SettingsGroup data-place="node" v-if="settings?.can_separate" :title="t('settings.node.title')" :description="t('settings.node.hint')" data-test="node-settings">
     <div class="px-4 py-3 flex flex-col gap-3">
       <div v-if="settings.from_environment" class="kt-text-caption px-3 py-2 rounded bg-amber/10 text-amber-shadow dark:text-amber-light" data-test="node-environment">{{ t("settings.node.env", { value: settings.from_environment }) }}</div>
-      <el-radio-group class="max-md:!flex-col max-md:!items-start" :model-value="settings.process" data-test="node-process" @update:model-value="save">
+      <el-radio-group class="tight:!flex-col tight:!items-start" :model-value="settings.process" data-test="node-process" @update:model-value="save">
         <el-radio value="same">{{ t("settings.node.same") }}</el-radio>
         <el-radio value="separate">{{ t("settings.node.separate") }}</el-radio>
       </el-radio-group>

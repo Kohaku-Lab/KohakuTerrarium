@@ -47,7 +47,10 @@ export function useSessionDigests(sessions) {
   }
 
   watch(
-    () => sessions.value.map((s) => `${s.id}:${s.savedName}:${s.counts.busy ? 1 : 0}`).join(","),
+    () =>
+      sessions.value
+        .map((s) => `${s.id}:${s.savedName}:${s.counts.busy || s.counts.asks ? 1 : 0}`)
+        .join(","),
     () => sync(sessions.value),
     { immediate: true },
   )
