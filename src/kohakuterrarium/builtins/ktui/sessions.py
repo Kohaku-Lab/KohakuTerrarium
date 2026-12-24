@@ -26,6 +26,7 @@ from kohakuterrarium.studio.persistence.listed.rows import (
     row_in,
     saved_files,
 )
+from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
@@ -54,20 +55,21 @@ def session_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
 
 
-def saved_sessions(limit: int = RECENT) -> list[Entry]:
-    """The newest sessions, read from their files: what each is about, who and how far, on
-    which other machine, when. One that was merged into another is found under that one.
-    Blocking."""
+def saved_sessions(limit: int | None = None) -> list[Entry]:
+    """The sessions, the newest first: what each is about, who and how far, on which other
+    machine, when. One that was merged into another is found under that one. Blocking.
+    """
     root = session_dir()
-    if not root.exists():
+    files = saved_files(root) if root.exists() else []
+    if not files:
         return []
-    files = saved_files(root)
-    now = time.time()
+    now, known = time.time(), CurrentEntries(root)
     entries = []
-    for row in listed(files, files, limit):
-        entry = _entry(row, now - max(path.stat().st_mtime for path in row.parts))
+    for row in listed(files, files, limit, known.alone):
+        seconds = now - max(path.stat().st_mtime for path in row.parts)
+        entry = _entry(row, seconds, known)
         inside = (*row.parts[1:], *row.joined)
-        more = [_words(saved) for p in inside if (saved := read_entry_from_disk(p))]
+        more = [_words(saved) for p in inside if (saved := known.of(p))]
         entries.append(replace(entry, words=" ".join((entry.words, *more))))
     return entries
 
@@ -78,10 +80,10 @@ def _words(saved: SessionIndexEntry) -> str:
     return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
-def _entry(row: Row, seconds: float) -> Entry:
+def _entry(row: Row, seconds: float, known: CurrentEntries) -> Entry:
     path, where = row.path, ", ".join(row.machines)
     where = say("on {machine}", machine=where) if where else ""
-    parts = [saved for part in row.parts if (saved := read_entry_from_disk(part))]
+    parts = [saved for part in row.parts if (saved := known.of(part))]
     if not parts:
         name = normalize_session_stem(path)
         return Entry(name=name, about=where, kind=_age(seconds), action=str(path))
@@ -103,14 +105,14 @@ def _entry(row: Row, seconds: float) -> Entry:
 
 
 def recent_sessions() -> list[dict]:
-    """:func:`saved_sessions` as picker items (the launcher). Blocking."""
+    """The newest of :func:`saved_sessions` as picker items (the launcher). Blocking."""
     return [
         {
             "label": e.name,
             "detail": " · ".join(p for p in (e.about, e.kind) if p),
             "value": e.action,
         }
-        for e in saved_sessions()
+        for e in saved_sessions(RECENT)
     ]
 
 
@@ -127,12 +129,19 @@ def saved_name(session: str) -> str:
     files = saved_files(root) if root.exists() else []
     if session in map(normalize_session_stem, files):
         return session
+    if not files:
+        return ""
     wanted, titled, shown = _plain(session), [], []
-    for row in listed(files, files):
-        parts = [saved for part in row.parts if (saved := read_entry_from_disk(part))]
+    entries = CurrentEntries(root)
+
+    def fits(saved: SessionIndexEntry | None) -> bool:
+        said = (saved.shown, one_line(saved.shown, 60)) if saved else ()
+        return wanted in map(_plain, said)
+
+    for row in listed([file for file in files if fits(entries.of(file))], files):
+        parts = [saved for part in row.parts if (saved := entries.of(part))]
         about = next((one for one in parts if one.shown), None)
-        said = (about.shown, one_line(about.shown, 60)) if about else ()
-        if wanted in map(_plain, said):
+        if fits(about):
             same = titled if about.title.strip() else shown
             same.append(normalize_session_stem(row.path))
     found = titled or shown

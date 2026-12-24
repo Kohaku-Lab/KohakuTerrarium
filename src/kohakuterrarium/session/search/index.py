@@ -5,7 +5,7 @@ whatever branch it belongs to; which branches a search sees is decided when it
 runs. Indexing advances in short committed steps and goes on where it stopped.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -60,6 +60,8 @@ STATE_TABLE = "memory_state"
 STEP_EVENTS = 256
 STEP_ROWS = 256
 STEP_CHARS = 200_000
+# Events read at once: a step of long ones ends after a few.
+_READ_EVENTS = 32
 # Texts handed to an embedding model at once by a blocking update.
 ENCODE_ROWS = 256
 # An embedding covers the beginning of a block; hosted models refuse longer input.
@@ -69,6 +71,14 @@ _SWEEP_ROWS = 256
 _REMOVE_ROWS = 64
 
 Progress = Callable[[str, int, int], None]
+
+
+def _read_along(
+    source: ListedEvents | StoredEvents, start: int, stop: int
+) -> Iterator[dict]:
+    """The events ``start`` to ``stop``, read as far as they are used."""
+    for at in range(start, stop, _READ_EVENTS):
+        yield from source.read(at, min(stop, at + _READ_EVENTS))
 
 
 @dataclass
@@ -238,31 +248,37 @@ class HistoryIndex:
         if count > len(source):
             source.look_again()
         total = len(source)
-        events = source.read(max(count - 1, 0), min(total, count + STEP_EVENTS))
+        events = _read_along(source, max(count - 1, 0), min(total, count + STEP_EVENTS))
+        last = next(events, {}) if count else None
         if count and (
             count > total
-            or fingerprint(events[0]) != cursor["anchor"]
+            or fingerprint(last) != cursor["anchor"]
             or (source.sourced and not cursor["sourced"])
         ):
             self._retire(number)
             return 0, True
         if count == total:
             return 0, False
-        added = self._add_events(number, agent, cursor, events, first)
+        added = self._add_events(number, agent, cursor, last, events, first)
         cursor["sourced"] = cursor["sourced"] and source.sourced
         self._index.touch(number)
         self._index.commit()
         return added, cursor["count"] < total
 
     def _add_events(
-        self, number: int, agent: str, cursor: dict, events: list[dict], first: int
+        self,
+        number: int,
+        agent: str,
+        cursor: dict,
+        last: dict | None,
+        events: Iterable[dict],
+        first: int,
     ) -> int:
-        """Write the rows of new events and advance the cursor past them."""
+        """Write the rows of new events, which follow ``last``; advance the cursor."""
         head, position = self._index.head, cursor["count"]
         reader = BlockReader(agent, cursor)
-        if position:
-            reader.skip(events[0])
-            events = events[1:]
+        if last is not None:
+            reader.skip(last)
         rows: list[tuple[str, str, dict]] = []
         chars = 0
         event: dict = {}

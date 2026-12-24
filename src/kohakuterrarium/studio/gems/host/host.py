@@ -40,6 +40,8 @@ logger = get_logger(__name__)
 
 ABOUT = ("name", "creature", "model", "look", "purpose", "looks_after")
 NAME_CHARS = 60
+# All of them wake when a server starts; each session that loads takes the loop.
+LOAD_AT_ONCE = 2
 
 
 def _in_git(folder: str) -> bool:
@@ -67,6 +69,7 @@ class GemHost:
         self._elsewhere: dict[str, Gem] = {}
         self._broken: set[Path] = set()
         self._lock = asyncio.Lock()
+        self._loading = asyncio.Semaphore(LOAD_AT_ONCE)
 
     async def start(self) -> None:
         letters.register(self.engine, self)
@@ -110,7 +113,9 @@ class GemHost:
         if gem.id in self._living:
             gem.id = self._free_id(gem.id)
         try:
-            living = LivingGem(self.service, folder, gem, self._reach, self._clock)
+            living = LivingGem(
+                self.service, folder, gem, self._reach, self._clock, self._loading
+            )
         except OSError:
             folder.lock.release()
             return self._not_read(path)

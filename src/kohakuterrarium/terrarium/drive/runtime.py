@@ -405,9 +405,6 @@ class DriveRuntime:
             return
         if not creature.is_running:
             return
-        session_dir = getattr(self._engine, "_session_dir", None)
-        if session_dir is not None:
-            await recover_split_intents(session_dir)
         # Topology changes can close the repository while this task waits on the
         # barrier, so a raced reconciliation must stop before manager startup.
         repo = self._registry.repository_for(creature.graph_id)

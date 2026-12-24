@@ -55,7 +55,13 @@ class LivingGem:
     """A Gem in the one process that holds its lock."""
 
     def __init__(
-        self, service: Any, folder: GemFolder, gem: Gem, reach: Reach, clock: Clock
+        self,
+        service: Any,
+        folder: GemFolder,
+        gem: Gem,
+        reach: Reach,
+        clock: Clock,
+        loading: asyncio.Semaphore,
     ) -> None:
         self.gem = gem
         self.folder = folder
@@ -84,7 +90,9 @@ class LivingGem:
             self._changed.set,
             self._saw,
         )
-        self.session = GemSession(service, gem, self.desk, reach, folder.home, clock)
+        self.session = GemSession(
+            service, gem, self.desk, reach, folder.home, clock, loading
+        )
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
     # Life
