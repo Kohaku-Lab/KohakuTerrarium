@@ -6,13 +6,22 @@ highlight onto another row.
 """
 
 import time
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Picker, Prompt
+from kohakutui.ui import Card, Picker, Prompt
 from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui import asked
+from kohakuterrarium.builtins.ktui.asked import (
+    LATER,
+    REPORTS_DRAFT,
+    SHOW_ALL,
+    brief,
+    is_asked,
+    said,
+)
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -20,8 +29,6 @@ from kohakuterrarium.modules.output.event import OutputEvent
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
 
-LATER = "__later"
-SHOW_ALL = "__show_all"
 # option ids that decline, the plainest first
 DECLINING = (
     "deny",
@@ -34,10 +41,6 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-# lets a prompt say what is typed in it, with a KohakuTUI that can
-REPORTS_DRAFT = (
-    {"report_draft": True} if "report_draft" in {f.name for f in fields(Prompt)} else {}
-)
 ALLOW = "Allow tool: {tool}?"
 ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers of a tool approval say, by the id of the option
@@ -59,6 +62,19 @@ class Pending:
     created: float = field(default_factory=time.monotonic)
     # what stands in its dialog and was not given as the answer; None: nothing typed
     typed: str | None = None
+    # whether its dialog takes words now and not one of the answers it offers
+    in_words: bool = False
+
+    @property
+    def spec(self) -> dict | None:
+        """What it says when it was put with ``ask``."""
+        payload = self.event.payload or {}
+        return payload if is_asked(payload) else None
+
+    @property
+    def waits(self) -> bool:
+        """Whether the creature stands still until it is answered."""
+        return self.spec is None or bool(self.spec.get("wait"))
 
     @property
     def id(self) -> str:
@@ -68,6 +84,8 @@ class Pending:
     def question(self) -> str:
         """The whole question, as many lines as it has."""
         payload = self.event.payload or {}
+        if self.spec is not None:
+            return str(payload.get("title") or "")
         if self._is_approval:
             by = payload.get("subagent") or ""
             return say(ALLOW_SUB if by else ALLOW, tool=payload["tool"], name=by)
@@ -90,6 +108,8 @@ class Pending:
     def about(self) -> str:
         """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
+        if self.spec is not None:
+            return brief(self.spec)
         return str(payload.get("detail") or payload.get("body") or "").strip("\n")
 
     @property
@@ -99,7 +119,7 @@ class Pending:
         parts = [self.question] if self.title != self.question else []
         if about := (self.event.payload or {}).get("about"):
             parts.append(str(about))
-        elif self.event.type == "selection":
+        elif self.event.type == "selection" and self.spec is None:
             labels = [str(o.get("label", o.get("id", ""))) for o in self.options()]
             parts.append(" · ".join(labels))
         else:
@@ -127,6 +147,8 @@ class Pending:
 
     def answer(self, action_id: str, values: dict) -> str:
         """An answer to it in words, as its dialog shows them."""
+        if self.spec is not None:
+            return one_line(said(self.spec, action_id, values), TITLE_LIMIT)
         if "text" in values:
             return one_line(str(values["text"]), TITLE_LIMIT)
         chosen = values.get("selected", action_id)
@@ -141,6 +163,11 @@ class Pending:
             said = say("Always allow {tool} in this run")
         return {**option, "label": say(said, tool=payload["tool"])} if said else option
 
+    @property
+    def titled(self) -> str:
+        """The question in one line and who asks."""
+        return self.title + (f"  ({self.view.name})" if self.view.name else "")
+
     def deadline(self) -> str:
         """The time it waits until, such as ``14:02:31``; nothing without a limit."""
         if not self.event.timeout_s:
@@ -148,10 +175,14 @@ class Pending:
         left = self.event.timeout_s - (time.monotonic() - self.created)
         return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
-    def dialog(self, clipped: bool) -> Picker | Prompt:
+    def dialog(self, clipped: bool) -> Card | Picker | Prompt:
         """The dialog that answers it; ``clipped``: its notice does not show all of it."""
         payload = self.event.payload or {}
-        titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
+        if self.spec is not None and not self.in_words:
+            return asked.dialog(self.spec, self.titled, clipped)
+        titled = self.titled
+        if self.spec is not None:
+            return asked.words_dialog(titled, self.spec, self.typed)
         match self.event.type:
             case "ask_text":
                 value = payload.get("default") if self.typed is None else self.typed

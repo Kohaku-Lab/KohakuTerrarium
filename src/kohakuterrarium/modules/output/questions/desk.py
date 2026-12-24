@@ -97,6 +97,22 @@ class QuestionDesk:
             if version not in closed and (not one.pairs or one.pairs & live)
         ]
 
+    def open_events(self) -> list[OutputEvent]:
+        """The open questions as they were put, for a client that comes later."""
+        return [
+            OutputEvent(
+                type=one.kind,
+                id=one.id,
+                interactive=True,
+                payload={
+                    **one.spec,
+                    "wait": self._waits(one.id),
+                    "asked_at": self._asked_at.get(one.id) or one.asked_at,
+                },
+            )
+            for one in (self.open() if self.listed else ())
+        ]
+
     def look(self) -> None:
         """Read again what is open, and keep it where lists of sessions find it."""
         found = self.open()
@@ -104,7 +120,7 @@ class QuestionDesk:
             {
                 "id": one.id,
                 "text": str(one.spec.get("title") or ""),
-                "wait": bool(one.spec.get("wait")),
+                "wait": self._waits(one.id),
                 "asked_at": self._asked_at.get(one.id) or one.asked_at,
             }
             for one in found
@@ -116,6 +132,11 @@ class QuestionDesk:
         name = self._agent.config.name
         store.submit(store.note_open_questions, name, list(self.listed))
         self._noted = noted
+
+    def _waits(self, version: str) -> bool:
+        """Whether a call stands still until it is answered."""
+        reply = self._widgets.pending_replies.get(version)
+        return reply is not None and not reply.done()
 
     def find(self, any_id: str) -> OpenQuestion | None:
         """An open question by its id or that of its newest version."""

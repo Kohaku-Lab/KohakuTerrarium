@@ -355,6 +355,9 @@ class KtuiShell(ShellInput):
                 await self.focused.output.on_resume(resume_events)
             if saved is not None:
                 self.focused.output.on_saved(saved)
+            if not getattr(self.engine, "keeps_running", False):
+                for entry in self.entries.values():
+                    entry.output.show_open()
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())

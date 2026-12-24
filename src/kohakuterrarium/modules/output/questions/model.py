@@ -5,6 +5,8 @@ import secrets
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium.modules.output.event import OutputEvent
+
 # Every version is a widget of its own; its id is the question's and a number.
 _VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
 YES = "yes"
@@ -152,6 +154,22 @@ def in_full(spec: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def as_card(event: OutputEvent) -> OutputEvent | None:
+    """A question nobody stands still for, as a card without buttons, else None."""
+    spec = event.payload or {}
+    if not spec.get("question_id") or spec.get("wait"):
+        return None
+    title, _, body = in_full(spec).partition("\n")
+    body = f"{body.strip()}\n\n(Write your answer, now or later.)".strip()
+    return OutputEvent(type="card", payload={"title": title, "body": body})
+
+
+def left_open(event: OutputEvent) -> bool:
+    """Whether a widget update tells that nobody waits for the answer any more."""
+    patched = event.type == "widget" and event.update_target is not None
+    return patched and bool((event.payload or {}).get("left_open"))
+
+
 def _indented(entries: list[dict[str, Any]]) -> list[str]:
     return [f"  {line}" for one in entries for line in one["shown"].splitlines()]
 
@@ -163,7 +181,7 @@ def _shown_line(one: dict[str, Any]) -> str:
         case "link":
             return f'- {one["url"]}'
         case _:
-            return f'- {one["path"]}'
+            return f'- {one["name"]}'
 
 
 __all__ = [
@@ -176,8 +194,10 @@ __all__ = [
     "Answer",
     "answer_message",
     "answer_words",
+    "as_card",
     "as_text",
     "in_full",
+    "left_open",
     "named",
     "new_question_id",
     "read_answer",

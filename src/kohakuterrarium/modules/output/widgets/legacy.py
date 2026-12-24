@@ -18,7 +18,7 @@ from kohakuterrarium.modules.output.event import (
     UIReply,
 )
 from kohakuterrarium.modules.output.questions.desk import QuestionDesk
-from kohakuterrarium.modules.output.questions.model import split_version_id
+from kohakuterrarium.modules.output.questions.model import in_full, split_version_id
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
@@ -36,7 +36,10 @@ MAX_CLOSED_INTERACTIONS = 1024
 
 
 def legacy_fallback(kind: str, payload: dict[str, Any]) -> str:
-    """One-line text for a legacy kind, for outputs without its renderer."""
+    """Text for a legacy kind, for outputs without its renderer: one line, and all of a
+    question of ``ask``."""
+    if payload.get("question_id"):
+        return in_full(payload)
     for key in ("title", "prompt", "text", "label", "message"):
         value = payload.get(key)
         if isinstance(value, str) and value:

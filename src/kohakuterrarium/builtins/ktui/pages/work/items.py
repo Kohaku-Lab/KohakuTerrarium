@@ -61,7 +61,7 @@ def groups(
 
 
 def waiting(shell: "KtuiShell") -> list[Entry]:
-    """Approvals and questions, the oldest first."""
+    """Approvals and questions, those that somebody stands still for first."""
     now = time.monotonic()
     return [
         Entry(
@@ -69,8 +69,8 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
             about=p.title,
             kind=clock(now - p.created),
             action=f"ask:{p.id}",
-            icon="!",
-            tone="attention",
+            icon="!" if p.waits else "?",
+            tone="attention" if p.waits else "accent",
         )
         for p in shell.interactions.items
     ]

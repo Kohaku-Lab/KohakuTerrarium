@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.modules.tool.base import ToolContext, resolve_tool_path
 from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.utils.logging import get_logger
@@ -50,7 +51,11 @@ async def _item(
     guard = getattr(context, "path_guard", None)
     if guard is not None and (refused := guard.check(str(path))):
         raise ValueError(refused)
-    return await _file(path, getattr(agent, "session_store", None), question_id)
+    folder = getattr(context, "working_dir", None)
+    inside = folder is not None and path.is_relative_to(folder)
+    name = path.relative_to(folder).as_posix() if inside else str(path)
+    store = getattr(agent, "session_store", None)
+    return await _file(path, name, store, question_id)
 
 
 async def _pearl(agent: Any, text: str) -> dict[str, Any] | None:
@@ -70,8 +75,8 @@ async def _pearl(agent: Any, text: str) -> dict[str, Any] | None:
     }
 
 
-async def _file(path: Path, store: Any, question_id: str) -> dict[str, Any]:
-    item: dict[str, Any] = {"kind": "file", "path": str(path), "name": path.name}
+async def _file(path: Path, name: str, store: Any, question_id: str) -> dict[str, Any]:
+    item: dict[str, Any] = {"kind": "file", "path": str(path), "name": name}
     size = (await asyncio.to_thread(path.stat)).st_size
     if size > MAX_COPIED:
         return item | {"size": size}
@@ -83,11 +88,11 @@ async def _file(path: Path, store: Any, question_id: str) -> dict[str, Any]:
     safe = re.sub(r"[^\w.-]", "_", path.name) or "file"
     relative = f"questions/{question_id}/{digest[:16]}/{safe}"
     try:
-        await asyncio.to_thread(store.write_artifact, relative, data)
+        written = await asyncio.to_thread(store.write_artifact, relative, data)
     except Exception as error:
         logger.warning("A shown file was not copied", error=str(error))
         return item
-    return item | {"artifact": relative}
+    return item | {"url": artifact_served_url(store, relative, written)}
 
 
 __all__ = ["shown_items"]

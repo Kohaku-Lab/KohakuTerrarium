@@ -399,6 +399,14 @@ class RemoteSession(FrameDispatch):
             if event_filter is None or event_filter.matches(ev):
                 queue.put_nowait(ev)
 
+    async def read_media(self, url: str) -> bytes | None:
+        """A file of the session that the server serves; None when it cannot be read."""
+        try:
+            response = await self.http.get(url)
+        except httpx.HTTPError:
+            return None
+        return response.content if response.status_code < 400 else None
+
     async def inline_media(self, url: str) -> str:
         """A picture the server serves (``/api/...``) as a data URL (cached); the URL itself
         when it cannot be fetched or is too large."""

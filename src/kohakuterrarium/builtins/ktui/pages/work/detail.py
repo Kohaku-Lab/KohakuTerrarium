@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
+from kohakuterrarium.builtins.ktui.asked import answers, whole
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.spent import used
@@ -54,6 +55,9 @@ class Question(Detail):
         super().__init__(shell)
         self.pending = pending
         self.doc.add(Text(pending.question, bold=True, tone="attention"))
+        if pending.spec is not None:
+            shell.spawn(self._fill(pending.spec))
+            return
         about = pending.about
         if about:
             card = pending.event.type == "card"
@@ -67,12 +71,23 @@ class Question(Detail):
             )
 
     def facts(self) -> str:
-        waited = clock(time.monotonic() - self.pending.created)
-        name = self.pending.view.name
-        parts = [say("waiting {waited}", waited=waited)] + ([name] if name else [])
+        pending = self.pending
+        waited = clock(time.monotonic() - pending.created)
+        name = pending.view.name
+        since = "waiting {waited}" if pending.waits else "asked {waited} ago"
+        parts = [say(since, waited=waited)] + ([name] if name else [])
+        if not pending.waits:
+            parts.append(say("it goes on without the answer"))
         if until := self.pending.deadline():
             parts.append(say("answer by {until}", until=until))
         return " · ".join(parts)
+
+    async def _fill(self, spec: dict[str, Any]) -> None:
+        for part in await whole(spec, self.pending.view, self.shell):
+            self.doc.add(part)
+        labels = [label for _, label in answers(spec, clipped=False)]
+        said = say("answers: {answers}", answers=" · ".join(labels))
+        self.doc.add(Text(said, tone="muted"))
 
 
 class Media(Detail):

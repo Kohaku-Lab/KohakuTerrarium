@@ -27,6 +27,7 @@ from kohakutui.ui import (
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
+from kohakuterrarium.builtins.ktui.asked import shown_message
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
@@ -430,7 +431,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
                 "version {shown}/{count} · [ ] switch", shown=shown, count=count
             )
         return Cell(
-            role="user", children=[Text(text)], actions=named(actions), trailer=trailer
+            role="user",
+            children=[Text(shown_message(text))],
+            actions=named(actions),
+            trailer=trailer,
         )
 
     def adopt_turn(self, turn: int) -> None:
@@ -545,7 +549,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
     def _queue_add(self, pending_id: str, text: str) -> None:
         row = Text(
             say(
-                "  queued · {text}  (ctrl+x cancels the last)", text=one_line(text, 70)
+                "  queued · {text}  (ctrl+x cancels the last)",
+                text=one_line(shown_message(text), 70),
             ),
             tone="faint",
         )

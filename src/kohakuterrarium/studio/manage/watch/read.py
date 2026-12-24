@@ -10,7 +10,7 @@ from kohakuterrarium.studio.manage.targets import (
     running,
     session_name,
 )
-from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.terrarium.service.direct import open_questions_of
 
 AT_REST = frozenset({"idle", "completed", "interrupted", "stopped", "failed"})
 
@@ -22,10 +22,10 @@ def _end(turn: dict[str, Any]) -> tuple[int, str | None]:
 
 @dataclass
 class Baseline:
-    """What has been told: the last end of every creature, and its last question."""
+    """What has been told: the last end of every creature, and its questions."""
 
     ended: dict[str, tuple[int, str | None] | None] = field(default_factory=dict)
-    asked: dict[str, str] = field(default_factory=dict)
+    asked: dict[str, set[str]] = field(default_factory=dict)
 
     def take(self, creatures: list[Any]) -> None:
         """Take the present state as told."""
@@ -49,10 +49,12 @@ def read_session(
         turn = creature.turn_status() or {}
         key = creature.creature_id
         about = {"session": word, "title": title, "creature": creature.name}
-        question = question_of(creature)
-        if question is not None and not question.is_approval:
-            if told.asked.get(key) != question.id:
-                told.asked[key] = question.id
+        before, told.asked[key] = told.asked.get(key, set()), set()
+        for question in open_questions_of(creature):
+            if question.is_approval:
+                continue
+            told.asked[key].add(question.id)
+            if question.id not in before:
                 choices = [str(c.get("label") or c.get("id")) for c in question.choices]
                 news.append(
                     {

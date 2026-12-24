@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     describe_args,
     shown_args,
 )
+from kohakuterrarium.builtins.tools.arguments import bool_arg
 from kohakuterrarium.builtins.tools.ask.shown import shown_items
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -180,7 +181,7 @@ async def _spec(
         "question_id": question_id,
         "number": number,
         # A sub-agent is gone before a message could reach it.
-        "wait": bool(args.get("wait")) or bool(getattr(context, "subagent", "")),
+        "wait": bool_arg(args, "wait") or bool(getattr(context, "subagent", "")),
         "multiline": True,
         "placeholder": str(args.get("placeholder") or ""),
         **{

@@ -185,6 +185,40 @@ def _served(sessions: Path) -> Iterator[str]:
         set_service(None)
 
 
+def _handed_in(folder: Path) -> str:
+    shown = (folder / "lamp.diff").as_posix()
+    return (
+        f'[/ask]\n@@title=Take the new lamp?\n@@wait=false\n@@show=["{shown}"]\n'
+        '@@then=["echo lamp"]\nThe lamp is brighter.\n[ask/]'
+    )
+
+
+async def _work_handed_in(shell: KtuiShell, app: App, folder: Path) -> None:
+    """What the creature hands in and goes on without: it stands at the input and on the
+    Work page with its files, may be put off, and own words reach the creature."""
+    screen = lambda: "\n".join(app.screen())  # noqa: E731
+    changed = "--- a/lamp\n+++ b/lamp\n@@ -1 +1 @@\n-dim light\n+bright light\n"
+    (folder / "lamp.diff").write_text(changed, encoding="utf-8")
+    await _type(app, "mend it")
+    await _until(lambda: "mended, and I go on" in screen(), "it goes on")
+    await _until(lambda: "it goes on without the answer" in screen(), "its notice")
+    (folder / "lamp.diff").write_text("changed since", encoding="utf-8")
+    app.inject({"key": "f2"})
+    await _until(lambda: "2 In my own words" in screen(), "the answers by key")
+    app.inject({"key": "esc"}, {"key": "alt+3"})
+    await _until(lambda: "bright light" in screen(), "the file as it was handed in")
+    assert "echo lamp" in screen() and "Take the new lamp?" in screen()
+    app.inject({"key": "enter"})
+    await _until(lambda: "2 In my own words" in screen(), "the same dialog there")
+    app.inject({"text": "2"})
+    await _until(lambda: "esc later" in screen(), "room for words")
+    app.inject({"text": "without the lamp"}, {"key": "enter"})
+    await _until(lambda: "Take the new lamp?" not in screen(), "off the list")
+    app.inject({"key": "alt+1"})
+    await _until(lambda: "then I leave it out" in screen(), "the creature knows")
+    assert "→ without the lamp" in screen() and "F2 to answer" not in screen()
+
+
 async def _go_on_there(url: str, session_id: str) -> None:
     """Inline, a session shown after another one begins with the creature's name. Nothing
     was said in it yet: the name is all of it, also when the link comes back before the
@@ -2410,11 +2444,14 @@ class TestKtuiWorkflow:
             ScriptEntry("served answer", match="hello"),
             ScriptEntry("served again"),
             ScriptEntry(
-                "[/ask_user]\n@@question=Favourite colour?\n[ask_user/]", match="ask"
+                "[/ask]\n@@title=Favourite colour?\n@@wait=true\n[ask/]", match="ask"
             ),
+            ScriptEntry("you said blue"),
             slow,
             ScriptEntry("all of it"),
-            ScriptEntry("you said blue"),
+            ScriptEntry(_handed_in(tmp_path), match="mend it"),
+            ScriptEntry("mended, and I go on"),
+            ScriptEntry("then I leave it out", match="without the lamp"),
             ScriptEntry("said while away", match="meanwhile"),
             ending,
             still := ScriptEntry("still at it " * 12, "take long", 0.3),
@@ -2540,17 +2577,6 @@ class TestKtuiWorkflow:
         await _type(app, "ask me")
         # the question is only announced; F2 opens it and the draft waits meanwhile
         await _until(lambda: "F2 to answer" in screen(), "the question")
-        # what is sent while the question waits joins at once, what is sent into a reply
-        # waits for its end; the same words three times stand there three times
-        await _type(app, "hurry please")
-        await _until(lambda: "hurry please" in screen(), "the first taken")
-        await _type(app, "hurry please")
-        await _type(app, "hurry please")
-        assert screen().count("queued · hurry please") == 2
-        slow.delay_per_chunk = 0
-        await _until(lambda: "all of it" in screen(), "the reply to the others")
-        assert said().count("hurry please") == screen().count("hurry please") == 3
-        assert "queued" not in screen()
         app.inject({"text": "red then"})
         await _until(lambda: "red then" in screen(), "the draft")
         await _settled()
@@ -2561,6 +2587,19 @@ class TestKtuiWorkflow:
         await _until(lambda: "you said blue" in screen(), "the answer taken")
         assert "red then" in screen() and "F2 to answer" not in screen()
         app.inject(*[{"key": "backspace"}] * 8)
+
+        # what is sent into a reply waits for its end; the same words three times stand
+        # there three times
+        await _type(app, "hurry please")
+        await _until(lambda: "one moment" in screen(), "the first taken")
+        await _type(app, "hurry please")
+        await _type(app, "hurry please")
+        assert screen().count("queued · hurry please") == 2
+        slow.delay_per_chunk = 0
+        await _until(lambda: "all of it" in screen(), "the reply to the others")
+        assert said().count("hurry please") == screen().count("hurry please") == 3
+        assert "queued" not in screen()
+        await _work_handed_in(shell, app, tmp_path)
 
         await _type(app, "/help")
         await _until(lambda: "F1 lists every key" in screen(), "ktui's own help")
