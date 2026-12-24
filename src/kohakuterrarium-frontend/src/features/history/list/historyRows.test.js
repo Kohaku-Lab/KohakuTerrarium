@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   awayOn,
+  machineOf,
   baseName,
   groupByProject,
   historyRow,
@@ -202,7 +203,22 @@ it.each([
     },
     "bay, box",
   ],
+  [
+    "the machine its running team goes on without",
+    {
+      lifecycle: { live: true },
+      parts: [{ node_id: "bay" }, { node_id: "box", stop_reason: "away" }],
+    },
+    "box",
+  ],
   ["nobody, stopped by the user", { node_id: "bay", stop_reason: "user" }, ""],
 ])("waits for %s", (_what, session, machines) => {
   expect(awayOn(historyRow({ name: "s", ...session }))).toBe(machines)
+})
+
+it("names the machine a session runs on now, else the last one, never the server's own", () => {
+  expect(machineOf({ node: "desk" })).toBe("desk")
+  expect(machineOf({ node: "desk", live: { node_id: "laptop" } })).toBe("laptop")
+  expect(machineOf({ node: "desk", live: { node_id: "_host" } })).toBe("")
+  expect(machineOf({ node: "" })).toBe("")
 })

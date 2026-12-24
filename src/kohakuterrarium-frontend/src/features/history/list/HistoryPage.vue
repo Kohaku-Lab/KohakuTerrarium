@@ -59,8 +59,9 @@
               <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
                 <span class="history-label text-[13px] font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.status" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
-                  ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ awayOn(r) ? t("lab.history.status.awayOn", { machine: awayOn(r) }) : t(`lab.history.status.${r.status}`) }}</span></span
+                  ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ r.status === "away" && awayOn(r) ? t("lab.history.status.awayOn", { machine: awayOn(r) }) : t(`lab.history.status.${r.status}`) }}</span></span
                 >
+                <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
                 <span v-if="r.gemId" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gem</span>
                 <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
                 <span v-if="r.chip" class="history-recipe kt-v2-edge max-w-40 truncate text-[10px] px-1.5 rounded border font-mono text-warm-500" :title="r.chip" data-test="history-chip">{{ r.chip }}</span>
@@ -130,7 +131,7 @@ import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddin
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
-import { awayOn, groupByProject, whenLabel } from "@/features/history/list/historyRows"
+import { awayOn, groupByProject, machineOf, whenLabel } from "@/features/history/list/historyRows"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { PAGE, SORTS, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import { NO_PROJECT } from "@/features/shell/store/projects"
@@ -166,12 +167,14 @@ const entries = computed(() => {
   return groupByProject(rows.value).flatMap((head) => [{ key: `head:${head.id}`, head }, ...head.rows.map((row) => ({ key: row.key, row }))])
 })
 
-/** The config unless the label says it, the size of a team, the turns. */
+/** The config unless the label says it, the size of a team, the turns, the machines it is on. */
 function factsOf(row) {
+  const machine = machineOf(row)
   return [
     { id: "config", text: row.config === row.label ? "" : row.config },
     { id: "members", text: row.agents > 1 ? t("sessions.agentCount", { count: row.agents }) : "" },
     { id: "turns", text: row.turns ? t("lab.history.turns", { n: row.turns }) : "" },
+    { id: "machine", text: machine && t("lab.rail.projects.onNode", { node: machine }) },
   ].filter((fact) => fact.text)
 }
 

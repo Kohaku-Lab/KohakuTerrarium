@@ -64,11 +64,21 @@ export function sessionStatus(session) {
   return ""
 }
 
-/** The machines a `historyRow` waits for, or "" when it waits for none or does not say. */
+/** The machine a session is on or last ran on, all of a team; "" for the computer of the server. */
+export function machineOf(row) {
+  if (row.parts?.length) {
+    const nodes = row.parts.map((part) => part.node_id)
+    return nodes.filter((one) => one && one !== HOST).join(", ")
+  }
+  const node = row.live?.node_id || row.node
+  return node === HOST ? "" : node
+}
+
+/** The machines a `historyRow` waits for or runs without, or "" when there is none or it does not say. */
 export function awayOn({ status, node, parts }) {
-  if (status !== "away") return ""
+  if (status !== "away" && status !== "running") return ""
   const away = parts.filter((part) => part.stop_reason === "away").map((part) => part.node_id)
-  return away.join(", ") || node
+  return away.join(", ") || (status === "away" ? node : "")
 }
 
 /**
