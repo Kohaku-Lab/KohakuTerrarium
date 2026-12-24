@@ -48,11 +48,14 @@ class Arm:
 
 
 def escape(state: KeyState, arm: Arm, now: float) -> str:
-    """What esc does with no dialog open: ``close`` (the palette), ``out`` (of an inline
+    """What esc does with no dialog open: ``close`` (the palette), ``unlist`` (what completes
+    a word), ``out`` (of an inline
     block), ``back``, ``cancel_edit``, ``clear``, ``arm``, ``stop``, or ``rest`` (nothing to
     undo or stop)."""
     if state.picking:
         action = "close"
+    elif state.completing and state.typing:
+        action = "unlist"
     elif state.inside:
         action = "out"
     elif state.opened:

@@ -14,7 +14,7 @@ from kohakutui.ui import Picker, Prompt
 from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.change import Line, change_lines
-from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.format import headed, one_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -93,7 +93,16 @@ class Pending:
     def about(self) -> str:
         """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
-        return str(payload.get("detail") or payload.get("body") or "").strip("\n")
+        said = str(payload.get("detail") or payload.get("body") or "").strip("\n")
+        if self.event.type != "card":
+            return said
+        rows = [
+            headed(str(row.get("label") or ""), str(row.get("value") or ""))
+            for row in payload.get("fields") or []
+        ]
+        said = said.replace("**", "")
+        parts = (payload.get("subtitle"), said, *rows, payload.get("footer"))
+        return "\n".join(str(part) for part in parts if part)
 
     def change(self, context: int | None = None) -> list[Line] | None:
         """The change of a file it asks about, if it is that (see :func:`change_lines`)."""
@@ -165,8 +174,10 @@ class Pending:
         return {**option, "label": say(said, tool=payload["tool"])} if said else option
 
     def hold_call(self, asks: bool) -> None:
-        """Whether the call it is about waits for the answer."""
-        job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
+        """Whether the call it is about, or the one that asks it, waits for the answer."""
+        payload = self.event.payload or {}
+        call = payload.get("job_id") or payload.get("asking_job") or ""
+        job = self.view.job(str(call))
         if job is not None and job.ended is None:
             job.now(asks=asks)
             self.view.render("tool_asks", job.job_id, asks)

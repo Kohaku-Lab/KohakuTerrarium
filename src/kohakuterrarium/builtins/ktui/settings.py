@@ -44,6 +44,7 @@ from kohakuterrarium.builtins.ktui.sign_in import KEYLESS, signs_in_with_browser
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.llm.profiles.api_keys import (
+    NO_KEY,
     PROVIDER_KEY_MAP,
     get_api_key,
 )
@@ -88,6 +89,8 @@ EACH_FIRST = "how many may be alive below each one a privileged one made"
 def mask(key: str) -> str:
     if not key:
         return say("(not set)")
+    if key == NO_KEY:
+        return say("needs no key")
     return f"{key[:4]}…{key[-4:]}" if len(key) > 8 else "•" * len(key)
 
 

@@ -539,7 +539,7 @@ export default {
   "chat.queued": "待機中",
   "chat.waitingResult": "{name} の結果",
   "chat.waitingTrigger": "トリガー",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "ドライブ",
   "chat.selectTab": "タブを選択...",
   "chat.sendToChannel": "{channel} チャンネルに送信...",
   "chat.messagePlaceholder": "メッセージを入力...",

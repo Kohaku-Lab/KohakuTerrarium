@@ -244,7 +244,7 @@ Best effort 指的是**受准入控制的优化**，而不是静默恢复错误�
 
 ```bash
 kt resume --last            # 最近的会话
-kt resume                   # 互动选择 (显示最近 10 个)
+kt resume                   # 最近 10 个；按 Enter 选最新的
 kt resume 购物清单         # 用标题，或标题的一部分
 kt resume graph_1a2b        # 用文件名，或文件名的一部分
 kt resume ~/backup/run.kohakutr

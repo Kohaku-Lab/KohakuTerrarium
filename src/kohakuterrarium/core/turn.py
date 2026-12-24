@@ -72,6 +72,8 @@ class TurnCapture(BaseOutputModule):
     def __init__(self, queue: "asyncio.Queue[TurnEvent] | None" = None) -> None:
         super().__init__()
         self.chunks: list[str] = []
+        # a tool was called after the last chunk
+        self._called = False
         self.activities: list[Activity] = []
         self.error: str | None = None
         self.error_details: dict[str, Any] = {}
@@ -85,9 +87,15 @@ class TurnCapture(BaseOutputModule):
     async def write_stream(self, chunk: str) -> None:
         if not chunk:
             return
-        self.chunks.append(chunk)
+        self.chunks.append(self._apart(chunk))
         if self._queue is not None:
             self._queue.put_nowait(TextChunk(chunk))
+
+    def _apart(self, chunk: str) -> str:
+        """``chunk``, on a line of its own where tools were called after the text before."""
+        called, self._called = self._called, False
+        joins = called and not (self.chunks[-1][-1] + chunk[0]).count("\n")
+        return f"\n{chunk}" if joins else chunk
 
     def on_activity(self, activity_type: str, detail: str) -> None:
         self._record(Activity(kind=activity_type, detail=detail))
@@ -111,6 +119,9 @@ class TurnCapture(BaseOutputModule):
 
     def _record(self, activity: Activity) -> None:
         self.activities.append(activity)
+        self._called = self._called or (
+            activity.kind in _TOOL_KINDS and any(self.chunks)
+        )
         # A creature that reached one of its limits has given this answer all the same.
         ended = activity.metadata.get("creature_ended")
         if activity.kind in _ERROR_KINDS and self.error is None and not ended:
@@ -168,9 +179,9 @@ class FollowUpCapture(TurnCapture):
     async def write_stream(self, chunk: str) -> None:
         if not self.driven.ended:
             return
-        if chunk and self.replies:
-            self.replies[-1] += chunk
         await super().write_stream(chunk)
+        if chunk and self.replies:
+            self.replies[-1] += self.chunks[-1] if self.replies[-1] else chunk
 
     def _record(self, activity: Activity) -> None:
         if self.driven.ended:

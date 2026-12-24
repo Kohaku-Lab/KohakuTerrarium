@@ -428,6 +428,16 @@ class TestAcceptedBranchExecutionError:
             store.close()
 
 
+async def test_what_is_said_after_a_tool_starts_a_line_of_its_own():
+    capture = TurnCapture()
+    for chunk in ("On ", "it.", None, "Done.", None, "\nBye."):
+        if chunk is None:
+            capture.on_activity("tool_start", "bash")
+        else:
+            await capture.write_stream(chunk)
+    assert capture.text == "On it.\nDone.\nBye."
+
+
 def _follow_up():
     driven = TurnCapture()
     driven.ended = True

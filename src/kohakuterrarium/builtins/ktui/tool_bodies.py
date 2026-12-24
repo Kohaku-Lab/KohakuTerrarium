@@ -97,6 +97,10 @@ def tool_summary(
         if place is not None and place.server:
             return say("to see it: {url}", url=place.server)
         return say("to see it: {command}, then Pearls", command="kt serve")
+    if name == "show_card" and (chosen := _chosen(args, output)):
+        return one_line(chosen, limit)
+    if name == "group_add_node" and (joined := _sent(output).get("name")):
+        return one_line(say("{name} joined · @{name} or alt+↓", name=joined), limit)
     if name in SENDS and isinstance(args, dict) and args.get("message"):
         message, note = str(args["message"]), _sent(output).get("note")
         if note:
@@ -104,6 +108,16 @@ def tool_summary(
             return f"{one_line(message, limit - cell_len(said) - 3)} · {said}"
         return one_line(message, limit)
     return result_summary(output, limit)
+
+
+def _chosen(args: Any, output: str) -> str:
+    """The words of the button that was clicked, or nothing."""
+    action, _, _ = output.removeprefix("action: ").partition("\n")
+    buttons = args.get("actions") if isinstance(args, dict) else None
+    if action == output or not isinstance(buttons, list):
+        return ""
+    said = {b.get("id"): b.get("label") for b in buttons if isinstance(b, dict)}
+    return str(said.get(action) or action)
 
 
 def _made_pearl(args: Any, output: str) -> bool:

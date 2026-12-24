@@ -92,6 +92,7 @@ class AskUserTool(BaseTool):
                 "prompt": question,
                 "placeholder": placeholder,
                 "multiline": multiline,
+                "asking_job": getattr(context, "job_id", ""),
             },
         )
 

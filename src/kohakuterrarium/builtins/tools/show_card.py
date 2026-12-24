@@ -86,6 +86,8 @@ class ShowCardTool(BaseTool):
             )
 
         interactive = wants_reply and has_interactive_responder(router)
+        if interactive:
+            payload["asking_job"] = getattr(context, "job_id", "")
         event_id = f"card_{uuid4().hex[:12]}"
         event = OutputEvent(
             type="card",

@@ -54,8 +54,8 @@ TEXTS: dict[str, str] = {
     "check.answer.running": "{model} の答えを待っています",
     "check.answer.loading": "{model} を待っています。最初に読み込みが必要なモデルは、1 分ほどかかることがあります。",
     # Sign-in
-    "sign_in.code": "{url} を開いて、コード {code} を入力してください。KohakuTerrarium で自分が始めたログインの場合だけ続けてください。このコードをウェブサイトや他の人から渡された場合は、キャンセルしてください。",
-    "sign_in.browser": "{url} を開いて、そこで同意してください。",
+    "sign_in.code": "このページを開いてください: {url}\nコード {code} を入力してください。KohakuTerrarium で自分が始めたログインの場合だけ続けてください。このコードをウェブサイトや他の人から渡された場合は、キャンセルしてください。",
+    "sign_in.browser": "このページで同意してください: {url}",
     "sign_in.paste": "そのあと、ページに表示されたコードを貼り付けてください。",
     "sign_in.waiting": "ブラウザでの操作が終わるのを待っています。",
     # Results
@@ -249,7 +249,7 @@ TEXTS: dict[str, str] = {
     "cli.yes_no": "[y/N] ",
     "cli.key": "キーを貼り付けてください（表示されません）: ",
     "cli.key_optional": "キーを貼り付けてください（表示されません。なければ Enter）: ",
-    "cli.address": "アドレス: ",
+    "cli.address": "アドレス (例 http://127.0.0.1:11434): ",
     "cli.code": "コード: ",
     "cli.invalid": "番号のどれかを入力してください。",
     "cli.later_connect": "kt setup でもう一度開きます",

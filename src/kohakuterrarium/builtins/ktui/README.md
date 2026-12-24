@@ -251,7 +251,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `←→` | change a choice |
 | `alt+↑↓` | the chat above, the chat below (ctrl+pgup, ctrl+pgdn) |
 | `↓` | from the input: sub-agents, jobs, approvals (inline) |
-| `ctrl+b` | jobs |
+| `ctrl+b` | creatures, sub-agents, jobs and approvals |
 | `ctrl+t` | full screen on, off |
 | `ctrl+o` | open every folded call |
 | `esc` | one step back; it also clears the draft (↑ returns it) |

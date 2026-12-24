@@ -528,7 +528,7 @@ export default {
   "chat.queued": "대기 중",
   "chat.waitingResult": "{name} 결과",
   "chat.waitingTrigger": "트리거",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "드라이브",
   "chat.selectTab": "탭 선택...",
   "chat.sendToChannel": "{channel} 채널로 보내기...",
   "chat.messagePlaceholder": "메시지 입력...",

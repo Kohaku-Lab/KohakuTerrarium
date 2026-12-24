@@ -207,7 +207,11 @@ def written_by(data: dict) -> str:
 
 def headed(title: str, text: str) -> str:
     """A heading and its text; a longer text stands below it."""
-    return f"{title}\n{text}" if "\n" in text else f"{title}: {text}"
+    return (
+        f"{title}\n{text}"
+        if "\n" in text
+        else say("{name}: {value}", name=title, value=text)
+    )
 
 
 def model_shown(data: dict) -> str:

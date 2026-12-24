@@ -653,6 +653,13 @@ WORDS = {
         "(설정 안 됨)",
         "(nicht gesetzt)",
     ),
+    "needs no key": (
+        "不需要金鑰",
+        "不需要密钥",
+        "キーは不要",
+        "키 필요 없음",
+        "braucht keinen Schlüssel",
+    ),
     "signed in": ("已登入", "已登录", "ログイン済み", "로그인됨", "angemeldet"),
     "not signed in": (
         "未登入",
