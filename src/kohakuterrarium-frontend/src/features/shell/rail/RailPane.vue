@@ -9,7 +9,7 @@
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.rail.commandPalette')" @click="openPalette"><span class="i-carbon-search" /></button>
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md bg-iolite text-white hover:bg-iolite-shadow" :title="appMode === 'studio' ? t('studioApp.nav.new') : t('lab.new.title')" :data-control="{ terrarium: 'session.new' }[appMode]" data-test="rail-strip-new" @click="onStripNew"><span class="i-carbon-add-large" /></button>
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="railView === 'running' ? 'text-iolite' : 'text-warm-600 dark:text-warm-500'" :title="t(railView === 'running' ? 'lab.rail.running' : 'lab.rail.projects.title')" data-test="rail-strip-projects" @click="toggleCollapsed"><span :class="railView === 'running' ? 'i-carbon-activity' : 'i-carbon-folders'" /></button>
-      <button v-if="waiting.all.value.length" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="waiting.items.value.length ? 'text-amber' : 'text-warm-600 dark:text-warm-500'" :title="waitLine(waiting.all.value[0], '', t)" :aria-label="t('question.list')" data-test="rail-strip-waiting" @click="openWaiting"><span :class="waiting.items.value.length ? 'i-carbon-warning-alt' : 'i-carbon-help'" /></button>
+      <button v-if="calls.length" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="held ? 'text-amber' : 'text-warm-600 dark:text-warm-500'" :title="waitLine(calls[0], '', t)" :aria-label="t('question.list')" data-test="rail-strip-waiting" @click="openWaiting"><span :class="held ? 'i-carbon-warning-alt' : 'i-carbon-help'" /></button>
       <button v-if="update.running && !update.open" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-iolite hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('software.progress.line', { percent: update.percent })" data-test="rail-strip-update" @click="update.open = true"><span class="i-carbon-upgrade" /></button>
       <button v-for="item in STRIP" :key="item.id" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :aria-current="stripActive(item) ? 'page' : undefined" :class="stripActive(item) ? 'text-iolite' : 'text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="t(item.label)" @click="item.app ? goTo(item.app) : openShellTab(item.tab)"><span :class="item.icon" /></button>
       <span class="flex-1" />
@@ -40,7 +40,7 @@
 
           <div class="flex shrink-0 items-center gap-1 ml-3 mt-1" data-test="rail-view-switch">
             <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'projects' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'projects'" data-test="rail-view-projects" @click="setRailView('projects')">{{ t("lab.rail.view.projects") }}</button>
-            <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'running' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'running'" data-test="rail-view-running" @click="setRailView('running')">{{ t("lab.rail.view.running") }}<span v-if="railView !== 'running' && waiting.items.value.length" class="i-carbon-warning-alt inline-block align-[-2px] ml-1 text-amber" role="img" :aria-label="t('touch.lab.waiting')" data-test="rail-running-waits" /></button>
+            <button type="button" class="flex-1 px-2 py-1 rounded kt-text-body font-medium" :class="railView === 'running' ? 'bg-warm-300/60 dark:bg-warm-700 text-warm-800 dark:text-warm-200' : 'text-warm-600 dark:text-warm-400 hover:bg-warm-300/40 dark:hover:bg-warm-700/40'" :aria-pressed="railView === 'running'" data-test="rail-view-running" @click="setRailView('running')">{{ t("lab.rail.view.running") }}</button>
           </div>
 
           <div class="shrink-0 ml-3 mt-1 border-t border-warm-200 dark:border-warm-700" />
@@ -95,6 +95,7 @@ import RailRunning from "@/features/shell/rail/RailRunning.vue"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useRailView } from "@/features/shell/rail/useRailView"
 import { StudioRailNav, goStudio, useGoToApp } from "@/features/shell/rail/useOpenStudio"
+import { isPatient } from "@/features/shell/waiting/model"
 import { waitLine } from "@/features/shell/waiting/approval"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import SitePill from "@/features/cluster/SitePill.vue"
@@ -128,6 +129,9 @@ const shownWidth = computed(() => {
 })
 const waiting = useWaiting()
 const inStudio = computed(() => appMode.value === "studio")
+// Studio hides the session on the screen, and its questions with it.
+const calls = computed(() => (inStudio.value ? waiting.all : waiting.elsewhere).value)
+const held = computed(() => calls.value.some((item) => !isPatient(item)))
 const popoverOpen = ref(false)
 const newOpen = ref(false)
 // Registered rail groups (package UI extensions), below the built-in groups.
@@ -154,7 +158,7 @@ function openShellTab(tab) {
 /** Lead to the only question, or to the list of them; the sessions are shown in Terrarium mode. */
 function openWaiting() {
   if (inStudio.value) setAppMode("terrarium")
-  if (waiting.all.value.length === 1) waiting.show(waiting.all.value[0])
+  if (calls.value.length === 1) waiting.show(calls.value[0])
   else tabs.openTab({ kind: "waiting", id: "waiting" })
 }
 

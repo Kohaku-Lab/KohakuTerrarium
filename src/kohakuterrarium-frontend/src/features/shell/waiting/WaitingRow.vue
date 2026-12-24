@@ -19,11 +19,12 @@
 import { computed } from "vue"
 
 import PathText from "@/design/PathText.vue"
+import { baseName } from "@/design/folders/paths"
 import { parseLocalPath } from "@/features/chat/markdown/localPaths"
 import { whenLabel } from "@/features/history/list/historyRows"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
-import { askOf } from "@/features/shell/waiting/approval"
+import { askOf, deedOf } from "@/features/shell/waiting/approval"
 import { askedAt, isPatient, openCount } from "@/features/shell/waiting/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -33,7 +34,9 @@ const { t } = useI18n()
 const since = computed(() => whenLabel(askedAt(props.item), t))
 const more = computed(() => openCount([props.item]) - 1)
 const ask = computed(() => askOf(props.item))
-const line = computed(() => ask.value?.text || (props.session === props.item.who ? "" : props.session))
+// The title names the file already.
+const named = computed(() => ask.value?.tool && baseName(ask.value.text) === ask.value.text && deedOf(ask.value, t).includes(ask.value.text))
+const line = computed(() => (!named.value && ask.value?.text) || (props.session === props.item.who ? "" : props.session))
 // A command is never taken for one: its beginning is what counts.
 const isPath = computed(() => Boolean(ask.value?.tool && !/\s/.test(line.value) && parseLocalPath(line.value)))
 </script>

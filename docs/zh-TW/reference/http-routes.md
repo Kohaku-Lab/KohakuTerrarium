@@ -541,8 +541,9 @@ tags:
 | `DELETE /api/auth/tokens/{token_id}` |  |  |
 | `GET /api/auth/users` |  |  |
 | `POST /api/auth/users` |  | `{username*, password*, role, kind, folders}` |
+| `GET /api/auth/users/space` | What KT keeps for each account on the disk, deleted ones included; reads every folder. |  |
 | `DELETE /api/auth/users/{user_id}` |  |  |
-| `PATCH /api/auth/users/{user_id}` | Change an account; its running creatures follow at once. | `{role, is_active, kind, folders}` |
+| `PATCH /api/auth/users/{user_id}` | Change an account; its running creatures follow at once. | `{role, is_active, kind, folders, password}` |
 
 ## 從其他裝置使用
 

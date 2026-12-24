@@ -323,8 +323,8 @@ class BaseTool(UIOwnerMixin):
     # are not safe either. Calls in the background hold back nobody.
     is_concurrency_safe: bool = True
 
-    # A call only reads, talks to the user or the group, or keeps the agent's own
-    # notes; approvals may let it run without asking.
+    # A call only reads, talks to the user or the group, says who hears whom there, or
+    # keeps the agent's own notes; approvals may let it run without asking.
     changes_nothing: bool = False
 
     # Clients show what :meth:`draft` finds in a call the model still writes.

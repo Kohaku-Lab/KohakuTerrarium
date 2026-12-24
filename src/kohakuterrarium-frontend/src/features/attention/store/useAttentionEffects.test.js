@@ -379,7 +379,8 @@ describe("useAttentionEffects", () => {
       await Promise.resolve()
 
       const [title, , actions] = toast.mock.calls[0]
-      expect(title).toBe(i18n.t("chat.widget.allowTool", { tool: "bash", name: "" }))
+      const what = i18n.t("touch.ask.do.command", { what: "" })
+      expect(title).toBe(i18n.t("chat.widget.allowThat", { tool: "bash", what, name: "" }))
       expect(title).not.toBe(gate.prompt)
       expect(actions).toEqual([
         { id: "allow_once", label: i18n.t("touch.ask.allow", { tool: "bash" }) },

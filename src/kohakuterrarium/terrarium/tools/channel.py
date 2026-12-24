@@ -45,6 +45,7 @@ READ_LIMIT = 20
 @register_builtin("group_channel")
 class GroupChannelTool(GroupTool):
     across = True
+    changes_nothing = True
 
     @property
     def tool_name(self) -> str:
