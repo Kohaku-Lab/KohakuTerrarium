@@ -92,6 +92,7 @@ export default {
   "sessions.noMatch": '找不到符合 "{query}" 的工作階段',
   "sessions.agentCount": ({ count }) => `${count} 個生物`,
   "sessions.resuming": "正在恢復...",
+  "sessions.resumeConverts": "正在把這個很長的工作階段轉成新格式，只需要這一次",
   "sessions.resumePhase.starting": "準備中",
   "sessions.resumePhase.opening": "正在開啟工作階段",
   "sessions.resumePhase.copying": "正在複製工作階段",

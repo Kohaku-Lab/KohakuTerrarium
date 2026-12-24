@@ -75,6 +75,7 @@ export default {
   "sessions.noMatch": '"{query}" に一致するセッションはありません',
   "sessions.agentCount": ({ count }) => `${count} 体のクリーチャー`,
   "sessions.resuming": "再開中...",
+  "sessions.resumeConverts": "この長いセッションを新しい形式に変換しています（一度だけです）",
   "sessions.resumePhase.starting": "準備中",
   "sessions.resumePhase.opening": "セッションを開いています",
   "sessions.resumePhase.copying": "セッションをコピーしています",

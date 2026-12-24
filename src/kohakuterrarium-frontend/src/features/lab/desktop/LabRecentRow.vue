@@ -7,6 +7,7 @@
           {{ headline }}<span v-if="open && row.summary && row.summaryFrom" class="text-[11px] text-warm-400"> · {{ t(`lab.history.summary.${row.summaryFrom}`) }}</span>
         </p>
         <p v-if="row.asked && !open" class="m-0 truncate text-[11px] leading-4 text-warm-500" data-test="lab-recent-asked">{{ row.asked }}</p>
+        <p v-if="resuming === row.key && resumeNote(t, resuming)" class="m-0 text-[11px] leading-4 text-warm-500" role="status" data-test="lab-recent-note">{{ resumeNote(t, resuming) }}</p>
         <div v-if="title || STATUS_CHIP[row.status] || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
           <span v-if="STATUS_CHIP[row.status]" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[row.status]" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${row.status}`) }}</span>
           <KeptFromChip v-if="row.keptFrom" :machine="row.keptFrom" />
@@ -27,7 +28,7 @@
 </template>
 
 <script setup>
-import { resumeLabel } from "@/platform/api/resumeProgress"
+import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { computed } from "vue"
 
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
