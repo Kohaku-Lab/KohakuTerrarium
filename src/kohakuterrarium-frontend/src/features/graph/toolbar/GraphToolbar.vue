@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-toolbar border-b border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950">
+  <div class="kt-graph-toolbar border-b border-warm-200 dark:border-warm-700">
     <div class="flex flex-wrap items-center gap-2 px-2 py-1.5">
       <select v-if="!view.lockedSession" id="graph-scope" v-model="scope" class="kt-graph-select w-40" :title="t('graph.toolbar.scope')">
         <option value="">{{ t("graph.toolbar.allSessions", { n: view.model.sessions.length }) }}</option>
