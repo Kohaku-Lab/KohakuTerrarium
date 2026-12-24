@@ -6,7 +6,7 @@
         <span class="i-carbon-bot" /><span class="font-medium truncate">{{ target }}</span>
         <span class="flex-1" />
         <span v-if="loading" class="i-carbon-circle-dash animate-spin" />
-        <button class="i-carbon-renew hover:text-iolite" :title="t('widget.retry')" @click="load" />
+        <button class="i-carbon-renew hover:text-iolite" :title="t('set.refresh')" @click="load" />
       </div>
       <div v-if="away" class="px-3 py-1.5 kt-text-caption text-warm-500" role="status">{{ it("machine.away", { machine: away }) }}</div>
       <div v-else-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>

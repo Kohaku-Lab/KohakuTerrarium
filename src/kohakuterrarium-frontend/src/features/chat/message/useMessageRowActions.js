@@ -4,18 +4,23 @@ import { ElMessage } from "element-plus"
 import { useMessageEditDraft } from "./row/messageEditDrafts"
 
 import {
+  attachmentErrorText,
   buildEditedMessageParts,
   contentToEditableDraft,
-  formatBytes,
-  MAX_ATTACHMENT_BYTES,
-  MAX_IMAGE_BYTES,
-  validateAttachment,
+  namePastedFile,
+  validateAttachments,
 } from "@/features/chat/composer/chatAttachments"
+import { addReference } from "@/features/canvas/pointing/fileReference"
+import { useGivenFiles } from "@/features/chat/composer/useGivenFiles"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import {
+  insertDroppedPaths,
+  pastedPaths,
+  PATHS_DROPPED,
+} from "@/platform/desktop/useDesktopFileDrop"
 import { answerText, rowText } from "./answers.js"
 import { snapshotContent } from "./contentSnapshot.js"
 import { useMessageActions } from "./messageActions.js"
-import { fitPicture, isPictureOver } from "./pictureFit.js"
 
 const COPIED_MS = 2000
 
@@ -57,7 +62,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     clearTimeout(copiedTimer)
   })
 
-  const { getViewOwner: seamOwner, saverFor } = useMessageActions() || {}
+  const { getViewOwner: seamOwner, saverFor, droppedReference } = useMessageActions() || {}
   const viewOwner = getViewOwner ?? seamOwner
   const captureViewOwner = () => (typeof viewOwner === "function" ? viewOwner() : null)
   const targetKey = () =>
@@ -201,84 +206,98 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     editTextRestricted.value = false
   }
 
-  function _attachmentError(error) {
-    if (!error) return
-    if (error.code === "too-large") {
-      ElMessage.error(
-        `${error.name} is too large (${formatBytes(error.size)} > ${formatBytes(error.limit)})`,
-      )
-    } else if (error.code === "not-image") {
-      ElMessage.error(`${error.name} is not an image file`)
-    }
-  }
+  const onEditFileError = (error) => ElMessage.error(attachmentErrorText(error, t))
 
-  function _makeEditAttachment(file, kind, originalIndex) {
-    const error = validateAttachment(file, kind)
-    if (error) {
-      _attachmentError(error)
-      return null
-    }
-    const attachment = {
-      id: `${originalIndex == null ? "new" : "replace"}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      file,
-      name: file.name,
-      kind,
-    }
-    if (Number.isInteger(originalIndex)) attachment.originalIndex = originalIndex
-    return attachment
-  }
+  // The box takes files as the composer does; a text of several parts stays as it is.
+  const givenFiles = useGivenFiles({
+    box: () => editTextareaEl.value,
+    draft: () => [targetKey(), logicalKey(props.message), editText.value],
+    closed: () => !editing.value || editSaving.value,
+    attach: (added) => (editAttachments.value = [...editAttachments.value, ...added]),
+    onError: onEditFileError,
+    rename: namePastedFile,
+    pastedText: () => (editTextRestricted.value ? "" : pastedPaths()),
+  })
 
-  function _pushEditAttachment(file, kind) {
-    const attachment = _makeEditAttachment(file, kind)
-    if (!attachment) return false
-    editAttachments.value.push(attachment)
+  /** A file of the workspace dropped on the box, as `event` or as `paths`, is pointed at. */
+  function takeReference(dropped) {
+    const label = editSaving.value ? null : droppedReference?.(dropped)
+    if (!label) return false
+    addReference(editAttachments, label)
     return true
+  }
+
+  function onEditDrop(event) {
+    if (takeReference({ event })) event.preventDefault()
+    givenFiles.onDrop(event)
+  }
+
+  function onEditPaths(event) {
+    const { paths } = event.detail
+    if (editSaving.value || editTextRestricted.value) return
+    event.preventDefault()
+    if (takeReference({ paths })) return
+    const box = editTextareaEl.value
+    const { text, caret } = insertDroppedPaths(
+      editText.value,
+      paths,
+      box?.selectionStart,
+      box?.selectionEnd,
+    )
+    editText.value = text
+    nextTick(() => {
+      box?.focus()
+      box?.setSelectionRange(caret, caret)
+    })
+  }
+
+  // What the form of the edited message listens to.
+  const editFormEvents = {
+    paste: givenFiles.onPaste,
+    dragenter: givenFiles.onDragEnter,
+    dragleave: givenFiles.onDragLeave,
+    dragover: givenFiles.onDragOver,
+    drop: onEditDrop,
+    [PATHS_DROPPED]: onEditPaths,
   }
 
   function replaceEditAttachment(index, file, kind) {
     const current = editAttachments.value[index]
     if (!current) return false
-    const originalIndex = Number.isInteger(current.originalIndex)
-      ? current.originalIndex
-      : undefined
-    const nextKind = kind || current.kind || "file"
-    const attachment = _makeEditAttachment(file, nextKind, originalIndex)
-    if (!attachment) return false
-    const copy = [...editAttachments.value]
-    copy[index] = attachment
-    editAttachments.value = copy
+    const { attachments, errors } = validateAttachments([file], {
+      kind: kind || current.kind || "file",
+    })
+    errors.forEach(onEditFileError)
+    if (!attachments.length) return false
+    const [added] = attachments
+    if (Number.isInteger(current.originalIndex)) added.originalIndex = current.originalIndex
+    editAttachments.value = editAttachments.value.map((one, i) => (i === index ? added : one))
     return true
   }
 
-  async function onEditFileChange(e, kind = "file") {
+  function onEditFileChange(e, kind = "file") {
     const targetIndex = e.target?.dataset?.editTarget
     const files = Array.from(e.target.files || [])
     e.target.value = ""
-    const replaces = targetIndex != null && targetIndex !== ""
-    const replaced = replaces ? editAttachments.value[Number(targetIndex)] : null
-    if (replaces && !replaced) return
-    const row = rowRevision
-    const ownsTarget = captureTarget()
-    for (const chosen of replaces ? files.slice(0, 1) : files) {
-      const over = isPictureOver(chosen, kind, MAX_IMAGE_BYTES)
-      const file = over ? await fitPicture(chosen, MAX_IMAGE_BYTES) : chosen
-      if (over && !(editing.value && ownsTarget() && rowRevision === row)) return
-      if (replaces) replaceEditAttachment(editAttachments.value.indexOf(replaced), file, kind)
-      else _pushEditAttachment(file, kind)
-    }
+    if (!files.length) return
+    if (targetIndex) return replaceEditAttachment(Number(targetIndex), files[0], kind)
+    return givenFiles.addFiles(files, kind)
   }
+
+  // Files on their way into the message would be left behind by saving now.
+  const canSaveEdit = computed(
+    () =>
+      !editSaving.value &&
+      !givenFiles.preparing.value &&
+      (!!editText.value.trim() || editAttachments.value.length > 0 || editTextRestricted.value),
+  )
 
   function removeEditAttachment(index) {
     editAttachments.value.splice(index, 1)
   }
 
   async function confirmEdit(event) {
-    if (isComposingKey(event)) return
-    if (
-      editSaving.value ||
-      (!editText.value.trim() && editAttachments.value.length === 0 && !editTextRestricted.value)
-    )
-      return
+    if (isComposingKey(event) || !canSaveEdit.value) return
     const retained = draft.retain()
     const state = retained.state
     const sourceMessage = props.message
@@ -461,6 +480,9 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     editFileInputEl,
     editSaving,
     editError,
+    editFormEvents,
+    editDragOver: givenFiles.dragOver,
+    canSaveEdit,
     branchOperation,
     branchOperationBusy,
     branchOperationError,

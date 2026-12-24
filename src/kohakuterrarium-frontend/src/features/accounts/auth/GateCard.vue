@@ -8,7 +8,7 @@
       </header>
 
       <div class="kt-v2-float kt-v2-edge rounded-2xl border p-5">
-        <TokenField v-if="kind === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :action="t('hosts.token.open')" :test="tryToken" test-id="gate-token" />
+        <TokenField v-if="kind === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :own-home="!!auth.capabilities.own_home" :action="t('hosts.token.open')" :test="tryToken" test-id="gate-token" />
         <PageCode v-else-if="kind === 'page'" :url="hosts.loginHost.url" @allowed="allowed" />
         <LoginPane v-else-if="kind === 'login'" v-model:registering="registering" />
         <div v-else class="flex flex-col gap-4">

@@ -100,6 +100,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "업데이트함: {name}",
         "Aktualisiert: {name}",
     ),
+    "Already the newest: {name}": (
+        "已是最新：{name}",
+        "已是最新：{name}",
+        "すでに最新です: {name}",
+        "이미 최신입니다: {name}",
+        "Bereits aktuell: {name}",
+    ),
     "Opening: {path}": (
         "正在開啟：{path}",
         "正在打开：{path}",

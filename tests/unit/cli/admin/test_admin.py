@@ -6,6 +6,7 @@ no server involved.  Tests redirect both via ``KT_CONFIG_DIR`` /
 """
 
 import argparse
+import sys
 from pathlib import Path
 
 import pytest
@@ -25,6 +26,7 @@ from kohakuterrarium.api.auth.users import (
     get_user_by_username,
     verify_user_password,
 )
+from kohakuterrarium.cli import main
 from kohakuterrarium.cli.admin.admin import admin_cli
 from kohakuterrarium.cli.parser.admin import add_admin_subparser
 
@@ -502,6 +504,15 @@ class TestParserWiring:
             ns = parser.parse_args(["admin", verb])
             assert ns.command == "admin"
             assert ns.admin_command == verb
+
+    @pytest.mark.parametrize("place", ["before", "after"])
+    def test_home_dir_is_the_folder_it_works_in(self, cli_env, monkeypatch, place):
+        words, home = ["set-host-token"], ["--home-dir", str(cli_env / "own")]
+        words = [*home, *words] if place == "before" else [*words, *home]
+        monkeypatch.setattr(sys, "argv", ["kt", "admin", *words])
+        assert main() == 0
+        assert (cli_env / "own" / "config.toml").is_file()
+        assert not (cli_env / "config.toml").exists()
 
     def test_no_admin_command_prints_help(self, cli_env, capsys):
         rc = admin_cli(_ns(admin_command=None))

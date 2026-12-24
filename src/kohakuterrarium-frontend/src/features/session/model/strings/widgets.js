@@ -44,7 +44,6 @@ export default {
     "widget.search.mode.semantic": "Semantic",
     "widget.search.mode.hybrid": "Hybrid",
     "widget.search.at": "round {round}, part {block}",
-    "widget.retry": "Retry",
   },
   "zh-TW": {
     "widget.agents.title": "生物",
@@ -89,7 +88,6 @@ export default {
     "widget.search.mode.semantic": "語意",
     "widget.search.mode.hybrid": "混合",
     "widget.search.at": "第 {round} 輪，第 {block} 段",
-    "widget.retry": "重試",
   },
   "zh-CN": {
     "widget.agents.title": "生物",
@@ -134,7 +132,6 @@ export default {
     "widget.search.mode.semantic": "语义",
     "widget.search.mode.hybrid": "混合",
     "widget.search.at": "第 {round} 轮，第 {block} 段",
-    "widget.retry": "重试",
   },
   ja: {
     "widget.agents.title": "クリーチャー",
@@ -180,7 +177,6 @@ export default {
     "widget.search.mode.semantic": "意味",
     "widget.search.mode.hybrid": "ハイブリッド",
     "widget.search.at": "ラウンド {round}、パート {block}",
-    "widget.retry": "再試行",
   },
   ko: {
     "widget.agents.title": "크리처",
@@ -226,7 +222,6 @@ export default {
     "widget.search.mode.semantic": "의미",
     "widget.search.mode.hybrid": "하이브리드",
     "widget.search.at": "{round}라운드, {block}번째 부분",
-    "widget.retry": "다시 시도",
   },
   de: {
     "widget.agents.title": "Kreaturen",
@@ -272,6 +267,5 @@ export default {
     "widget.search.mode.semantic": "Bedeutung",
     "widget.search.mode.hybrid": "Hybrid",
     "widget.search.at": "Runde {round}, Teil {block}",
-    "widget.retry": "Erneut versuchen",
   },
 }

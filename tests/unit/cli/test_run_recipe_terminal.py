@@ -1,6 +1,7 @@
 """``kt run`` without ``--mode``: who takes what a person types, and when it ends."""
 
 import asyncio
+import io
 import sys
 
 import pytest
@@ -31,6 +32,8 @@ class _Keyboard:
 @pytest.fixture
 def keyboard(monkeypatch):
     keys = _Keyboard("say hi")
+    # A read that an earlier test gave up on belongs to the stdin of that test.
+    monkeypatch.setattr(sys, "stdin", io.StringIO())
     monkeypatch.setattr(CLIInput, "_read_line", lambda self: keys.read(self))
     return keys
 

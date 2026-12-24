@@ -25,7 +25,6 @@ from kohakuterrarium.plugins_context import (
 from kohakuterrarium.session.history.conversation_log import ConversationRecord
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
-    keep_plugin_state,
 )
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.plugin_data import plugin_data_dir
@@ -326,7 +325,7 @@ class PluginContext:
         if hold is not None:
             hold[row] = value
         elif (store := self.session_store) is not None:
-            keep_plugin_state(store, row, value)
+            store.state[row] = value
 
     @property
     def _shared_state(self) -> Any:

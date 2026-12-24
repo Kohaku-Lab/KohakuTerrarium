@@ -3,7 +3,7 @@
     <p v-if="making" :class="HINT" data-test="login-first-admin">{{ t("hosts.login.firstAdmin") }}</p>
     <template v-else-if="missing === 'ask'">
       <p :class="HINT" data-test="login-no-admin">{{ t("hosts.login.noAdmin") }}</p>
-      <CommandLine :command="ADMIN_COMMAND" />
+      <CommandLine :command="ADMIN_COMMAND" :own-home="host ? ownHome : !!auth.capabilities.own_home" />
     </template>
     <label>
       <span :class="LABEL">{{ t("hosts.login.username") }}</span>
@@ -44,6 +44,8 @@ const props = defineProps({
   registration: { type: String, default: "" },
   /** What `host` says while it has no administrator: `make` or `ask`. */
   firstAdmin: { type: String, default: "" },
+  /** Whether `host` keeps its files in another folder than the usual one. */
+  ownHome: { type: Boolean, default: false },
 })
 const emit = defineEmits(["success", "cancel"])
 /** Whether it makes a new account instead of asking for one. */

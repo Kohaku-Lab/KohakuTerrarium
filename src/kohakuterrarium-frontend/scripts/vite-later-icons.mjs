@@ -4,6 +4,7 @@
  * Every icon is a picture inside the utilities sheet. Those whose class no script of the
  * first screen names go to a sheet `icons-…`. `index.html` names it as one that is needed
  * later, right before the utilities, and `platform/pageVersion/laterIcons.js` loads it.
+ * Scripts that name the utilities get the name of the smaller sheet.
  */
 
 import { filesOf } from "./vite-first-shell.mjs"
@@ -77,6 +78,8 @@ export function laterIcons() {
         const names = [put("utilities.css", first), put("icons.css", later)]
         page.source = namePage(String(page.source), old, ...names)
         if (!page.source.includes(names[1])) this.error(`index.html does not name ${old}`)
+        for (const one of Object.values(bundle))
+          if (one.type === "chunk") one.code = one.code.replaceAll(old, names[0])
         delete bundle[old]
       },
     },

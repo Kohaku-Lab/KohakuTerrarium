@@ -76,6 +76,14 @@ it("names the command to somebody who may not make the first administrator", asy
   await open()
   expect(card().get("[data-test=command]").text()).toBe("kt admin users add NAME --role admin")
   expect(card().find("[data-test=login-first-admin]").exists()).toBe(false)
+  expect(card().find("[data-test=command-home]").exists()).toBe(false)
+  stubServers({ "": { accounts: "required", firstAdmin: "ask", ownHome: true } })
+  await useAuthStore().check()
+  await flushPromises()
+  expect(card().get("[data-test=command]").text()).toBe(
+    "kt admin users add NAME --role admin --home-dir FOLDER",
+  )
+  expect(card().find("[data-test=command-home]").exists()).toBe(true)
   stubServers({ "": { accounts: "required", firstAdmin: "make" } })
   await useAuthStore().check()
   await flushPromises()

@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
+from kohakuterrarium.builtins.tools.web import missing
 from kohakuterrarium.builtins.tools.web import fetch as web_fetch
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.modules.tool.base import ToolConfig
@@ -146,7 +147,7 @@ async def test_cancel_never_triggers_fallback(fetch_http, monkeypatch):
 
 
 def test_missing_key_disables_deepseek(monkeypatch):
-    monkeypatch.setattr(web_fetch, "has_api_key", lambda provider: False)
+    monkeypatch.setattr(missing, "has_api_key", lambda provider: False)
     tool = WebFetchTool()
     assert tool.backend == "auto"
     with pytest.raises(ValueError, match="key is not configured"):

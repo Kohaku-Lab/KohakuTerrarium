@@ -18,7 +18,7 @@ from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex import cli_login
 from kohakuterrarium.llm.codex.claims import end_of_token
 from kohakuterrarium.llm.profiles import login_consent
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
@@ -371,7 +371,8 @@ def _newer_cli_login(path: Path, spent: CodexTokens) -> CodexTokens | None:
 def _cli_problem(path: Path, what: str) -> BorrowedLoginError:
     return BorrowedLoginError(
         f"KT uses the login of the Codex CLI in {path}: {what}. Sign in again "
-        "with `codex login`, or give KT a login of its own with `kt login codex`."
+        "with `codex login`, or give KT a login of its own with "
+        f"{to_run('kt login codex', '`')}."
     )
 
 
@@ -380,7 +381,7 @@ async def valid_subscription_tokens() -> CodexTokens:
     tokens = await asyncio.to_thread(CodexTokens.load)
     if tokens is None:
         raise LLMNotConfiguredError(
-            "Codex subscription is not connected. Run: kt login codex."
+            f"Codex subscription is not connected. Run: {to_run('kt login codex')}."
             + login_consent.unread_hint("codex")
         )
     if tokens.is_expired():
@@ -412,5 +413,5 @@ async def refresh_subscription_tokens(stale: CodexTokens) -> CodexTokens:
             ):
                 return current
             raise LLMNotConfiguredError(
-                "Codex subscription login expired. Run: kt login codex"
+                f"Codex subscription login expired. Run: {to_run('kt login codex')}"
             ) from exc

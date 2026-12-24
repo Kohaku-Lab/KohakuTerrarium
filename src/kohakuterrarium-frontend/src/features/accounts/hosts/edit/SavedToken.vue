@@ -1,6 +1,6 @@
 <template>
   <section :data-test="`${testId}-row`">
-    <TokenField v-if="changing" :label="label" :hint="hint" :command="command" :action="t('common.save')" :test="save" :test-id="testId">
+    <TokenField v-if="changing" :label="label" :hint="hint" :command="command" :own-home="ownHome" :action="t('common.save')" :test="save" :test-id="testId">
       <template #actions
         ><button type="button" :class="SECONDARY" @click="changing = false">{{ t("common.cancel") }}</button></template
       >
@@ -28,6 +28,7 @@ const props = defineProps({
   label: { type: String, required: true },
   hint: { type: String, default: "" },
   command: { type: String, default: "" },
+  ownHome: { type: Boolean, default: false },
   saved: { type: Boolean, default: false },
   wrong: { type: Boolean, default: false },
   test: { type: Function, required: true },

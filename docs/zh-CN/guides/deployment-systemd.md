@@ -203,7 +203,7 @@ sudo systemctl restart kohakuterrarium-host
 接着打开网页：它会要求主机令牌，然后让你创建第一个管理员。也可以用命令，文件夹是 `--home-dir` 指定的那个：
 
 ```bash
-sudo env KT_CONFIG_DIR=/var/lib/kohakuterrarium/host kt admin users add operator --role admin
+sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
 drop-in 使用 systemd 的 ``LoadCredential=`` 指令：密钥读入 unit
