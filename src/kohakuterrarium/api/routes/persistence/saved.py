@@ -64,7 +64,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     index_reading,
 )
-from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
+from kohakuterrarium.studio.persistence.session_index.joined import as_one_index
 from kohakuterrarium.studio.persistence.session_index.refresh import (
     reconcile_guarded as _reconcile_guarded,
 )
@@ -238,8 +238,7 @@ def _list_via_index(
         taken = index.names() if kept else set()
         kept = {name: by for name, by in kept.items() if name not in taken}
         kept |= kept_names(session_dir)
-    if len(parts) > 1 or parts[0][1] is not None:
-        index = JoinedIndex(*parts)
+    index = as_one_index(*parts)
     view, locations = session_scope(index, project, user_id=user_id)
     page = index.list(
         search=search,
