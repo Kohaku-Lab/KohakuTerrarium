@@ -19,11 +19,11 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
-from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.file_answer import raw_file_answer
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -41,6 +41,7 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.studio.persistence.raw_file import raw_file
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -248,18 +249,15 @@ async def get_session_export(
 @router.get("/{session_name}/file")
 async def get_session_file(
     session_name: str, folders: SessionFolders = Depends(get_session_folders)
-) -> FileResponse:
-    """The bytes of the session file as they are, also when it is damaged."""
+) -> Response:
+    """The session as one file, also while it runs; a damaged one as it is.
+
+    A damaged file with a write-ahead log beside it is a zip archive of both.
+    """
     path = await run_in_persistence_executor(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
-    kind = "application/octet-stream"
-    return FileResponse(
-        path,
-        media_type=kind,
-        filename=path.name,
-        headers=untrusted_content_headers(kind),
-    )
+    return raw_file_answer(await run_in_persistence_executor(raw_file, path))
 
 
 async def _messages(

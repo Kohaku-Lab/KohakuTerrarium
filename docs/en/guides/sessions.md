@@ -120,8 +120,9 @@ must restore store counters and invalidate derived event indexes before reuse.
 A session whose file is damaged stays in every list with its name, and says so. When
 something of it can still be read, resuming it recovers that; the damaged file is kept
 beside the new one. When nothing can, it cannot be opened. In **History** either one can
-be downloaded as it is (**Download the file**) and deleted. KohakuTerrarium removes no
-damaged session by itself.
+be downloaded as it is (**Download the file**) and deleted. When its newest changes are
+still in a `-wal` file beside it, the download is a zip archive of both; keep the two
+together. KohakuTerrarium removes no damaged session by itself.
 
 ### Older session formats
 

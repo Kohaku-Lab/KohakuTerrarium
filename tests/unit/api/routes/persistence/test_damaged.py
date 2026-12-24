@@ -1,5 +1,8 @@
 """What the server answers about a session file that is damaged."""
 
+from io import BytesIO
+from zipfile import ZipFile
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -69,5 +72,13 @@ def test_every_view_of_a_damaged_session_says_so_and_it_can_be_saved_and_deleted
 
         raw = client.get("/api/sessions/broken/file")
         assert raw.content == broken == path.read_bytes()
+        # What a program that died has said last lies beside the file.
+        log = path.with_name(f"{path.name}-wal")
+        log.write_bytes(b"the newest rows")
+        both = client.get("/api/sessions/broken/file")
+        assert "broken%20%28damaged" in both.headers["content-disposition"]
+        with ZipFile(BytesIO(both.content)) as archive:
+            found = {name: archive.read(name) for name in archive.namelist()}
+        assert found == {path.name: broken, log.name: b"the newest rows"}
         assert client.delete("/api/sessions/broken").status_code == 200
         assert not path.exists() and listed() == {"good": ""}

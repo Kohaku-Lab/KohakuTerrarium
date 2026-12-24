@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.machines import workers_of
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words
@@ -133,6 +134,8 @@ class SessionIndexEntry:
     started_by: str = ""
     # Name and mark of the older file this one was converted from.
     converted_from: dict = field(default_factory=dict)
+    # The machines that have a copy, the one that continues it first; an older row has none.
+    workers: list[str] = field(default_factory=list)
     # How the file is damaged (``session.repair.damage``); empty for a readable one.
     damage: str = ""
 
@@ -227,6 +230,7 @@ class SessionIndexEntry:
             owners=owners_of(meta),
             started_by=starter_name(meta),
             converted_from=_older_files_of(meta),
+            workers=workers_of(meta),
         )
 
     @classmethod
@@ -313,6 +317,7 @@ class SessionIndexEntry:
             "owners",
             "started_by",
             "converted_from",
+            "workers",
             "damage",
             "_search_rowid",
         ):
@@ -351,6 +356,7 @@ class SessionIndexEntry:
         d.pop("_search_rowid", None)
         d.pop("converted_from", None)
         d.pop("team", None)
+        d.pop("workers", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

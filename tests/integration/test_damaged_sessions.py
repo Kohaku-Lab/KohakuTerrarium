@@ -593,6 +593,52 @@ async def test_a_message_that_waited_in_the_old_file_gets_its_turn_once(tmp_path
     assert had == [*FIRST, "never sent"]
 
 
+_TAKE_ALONE = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], timeout=0, isolation_level=None)
+print(db.execute("PRAGMA locking_mode=EXCLUSIVE").fetchone()[0], flush=True)
+try:
+    db.execute("PRAGMA journal_mode=DELETE").fetchone()
+    db.execute("BEGIN EXCLUSIVE")
+    print("alone")
+except sqlite3.OperationalError:
+    print("in use")
+"""
+
+
+def _locks_of_this_process(path):
+    """The locks SQLite has on a file here, which Linux drops with any closed handle."""
+    file, me = f":{path.stat().st_ino}", str(os.getpid())
+    with open("/proc/locks", encoding="utf-8") as table:
+        rows = [line.split()[1:] for line in table]
+    return sorted(
+        r for r in rows if r[0] == "POSIX" and me in r and r[4].endswith(file)
+    )
+
+
+async def _download_while_it_runs(path, taken):
+    """All that was said is in the download, and nobody else gets the file afterwards."""
+    with _store(path) as store:
+        event = {"content": "said a moment ago"}
+        store.append_event("alice", "user_input", event)
+        locks = _locks_of_this_process(path) if sys.platform == "linux" else None
+        with TestClient(create_app()) as client:
+            answer = client.get("/api/sessions/s/file")
+        assert answer.status_code == 200
+        if locks is not None:
+            assert locks and _locks_of_this_process(path) == locks
+        command = [sys.executable, "-c", _TAKE_ALONE, str(path)]
+        other = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        assert other.stdout.split("\n")[1] == "in use", other
+    taken.mkdir()
+    copy = taken / path.name
+    copy.write_bytes(answer.content)
+    with _store(copy) as store:
+        said = [e.get("content") for e in store.get_events("alice")]
+    assert said[-1] == "said a moment ago"
+    assert not list(path.parent.glob(".*.migrating*"))
+
+
 async def test_a_damaged_session_stays_listed_until_its_user_decides(
     tmp_path, monkeypatch
 ):
@@ -602,6 +648,7 @@ async def test_a_damaged_session_stays_listed_until_its_user_decides(
     old.unlink()
     index = SessionIndex(tmp_path / ".index.kvault")
     try:
+        await _download_while_it_runs(path, tmp_path / "taken")
         whole = _listed(index, tmp_path)[path.name]
         assert whole["damage"] == ""
 

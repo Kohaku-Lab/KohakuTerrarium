@@ -24,6 +24,9 @@ from kohakuterrarium.studio.persistence.artifact_use import (
     is_shared,
     shown_elsewhere,
 )
+from kohakuterrarium.studio.persistence.session_index import (
+    get_session_index_default,
+)
 from kohakuterrarium.studio.persistence.store import (
     default_session_dir,
     delete_session_files,
@@ -87,19 +90,32 @@ def describe_deletion(
 
 
 def session_ids(targets: Collection[Path]) -> set[str]:
-    """The ids that the sessions in these files gave themselves."""
-    metas = (_meta(path, ("session_id",)) for path in targets)
-    return {str(one) for meta in metas if (one := meta.get("session_id"))}
+    """The ids that the sessions in these files gave themselves.
+
+    Of a damaged file only its name is known.
+    """
+    return {
+        str(_meta(path).get("session_id") or normalize_session_stem(path))
+        for path in targets
+    }
 
 
-def _meta(path: Path, keys: tuple[str, ...]) -> dict[str, Any]:
-    """The metadata of a session; only its name is known when the file is damaged."""
+def _meta(path: Path) -> dict[str, Any]:
+    """The id of a session and its machines; empty when its file is damaged."""
     try:
-        return read_session_meta(path, keys=keys)
+        return read_session_meta(path, keys=("session_id", *MACHINE_KEYS))
     except Exception as exc:
         if not shows_damage(exc):
             raise
-        return {"session_id": normalize_session_stem(path)}
+        return {}
+
+
+def _workers_with(path: Path, session_dir: Path) -> list[str]:
+    """The machines with a copy; of a damaged file those that the session list knows."""
+    if meta := _meta(path):
+        return workers_of(meta)
+    row = get_session_index_default(session_dir).get(path.name) or {}
+    return row.get("workers") or [node for node in (row.get("node_id"),) if node]
 
 
 def _pearl_ids(path: Path) -> set[str]:
@@ -116,8 +132,9 @@ def worker_copies(targets: Collection[Path], session_dir: Path) -> list[WorkerCo
     The machine that ran it last comes first.
     """
     used = {current_file(path) for path in targets}
-    metas = [_meta(path, MACHINE_KEYS) for path in used]
-    nodes = dict.fromkeys(str(one) for meta in metas for one in workers_of(meta))
+    nodes = dict.fromkeys(
+        str(one) for path in used for one in _workers_with(path, session_dir)
+    )
     if not nodes:
         return []
     mirror = session_dir / MIRROR_FOLDER
