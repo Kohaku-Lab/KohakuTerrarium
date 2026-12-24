@@ -276,6 +276,7 @@ async def test_a_text_that_was_not_taken_is_not_lost(shell):
     shell.app.inject({"key": "enter"})
     unsent = ("notice", "not sent: eu-west", "warning", None)
     await _until(lambda: unsent in shell.view.rendered, "the text in the chat")
+    await _until(lambda: "enter submit" not in _screen(shell), "the dialog closed")
 
     away = _ask_text(shell, "b")
     await _type_answer(shell, "us-east", "› us-east")
