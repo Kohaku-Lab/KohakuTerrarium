@@ -44,7 +44,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from websockets import ConnectionClosedOK
+from websockets.exceptions import ConnectionClosed
 
 from tests.e2e._lab_harness import (
     OP_TIMEOUT,
@@ -133,8 +133,8 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
     channel_message, subagent_*, idle, error, ....  Behavior asserts
     can then key on specific frame types.
     """
-    # A socket that says why and closes at once still has its reason to read.
-    with contextlib.suppress(ConnectionClosedOK):
+    # A refusal closes the socket by itself; what it said still waits to be read.
+    with contextlib.suppress(ConnectionClosed):
         await ws.send(json.dumps({"type": "input", "content": message}))
     chunks: list[str] = []
     frames: list[dict] = []
@@ -143,7 +143,7 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
     while loop.time() < deadline:
         try:
             raw = await asyncio.wait_for(ws.recv(), timeout=idle)
-        except asyncio.TimeoutError:
+        except (asyncio.TimeoutError, ConnectionClosed):
             break
         try:
             frame = json.loads(raw)
