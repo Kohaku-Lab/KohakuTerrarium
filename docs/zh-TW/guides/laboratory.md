@@ -161,7 +161,7 @@ kt service uninstall --client --name gpu1
   生效，所以輪換出來的不會傳給它們。
 
 Windows 把項目存在你使用者的 `Run` 機碼，也可以在「啟動應用程式」清單裡關掉它，
-那裡的名稱是 **KohakuTerrarium worker**（用 pip 安裝時是 **pythonw**）；
+那裡的名稱是 **KohakuTerrarium worker**（用 pip 直接裝進 Python、沒有用虛擬環境時是 **pythonw**）；
 macOS 存在 `~/Library/LaunchAgents`。在 macOS 的「登入項目」裡關掉也有效，但
 `status` 和設定頁仍會顯示為開啟。Linux 把它存成你使用者的 systemd unit，放在
 `~/.config/systemd/user`；`systemctl --user disable` 可以關掉它。這需要你自己登入

@@ -26,7 +26,7 @@
   ${EndIf}
 !macroend
 
-; A worker that starts at login runs from the app's own Python and holds its files open.
+; A worker or server that starts at login runs from the app's own Python and holds its files open.
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro KT_OWN_FOLDER
   !insertmacro KT_RUN "before"
@@ -35,7 +35,7 @@
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst.manifest.json"
 !macroend
 
-; Starts the workers again that ran before the files were replaced.
+; Starts those again that ran before the files were replaced.
 !macro NSIS_HOOK_POSTINSTALL
   ClearErrors
   FileOpen $R8 "$PLUGINSDIR\kt-workers.txt" r

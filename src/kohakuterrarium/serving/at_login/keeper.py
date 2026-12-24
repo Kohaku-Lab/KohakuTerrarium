@@ -45,6 +45,28 @@ def start_and_wait(order: dict, log_path: Path) -> int:
         )
 
 
+def goes_on_apart(folder: Path) -> bool:
+    """Go on in the program that ``keeper`` of the order names, if this is another one.
+
+    What is called like the desktop app is ended by the installer of that app.
+    """
+    try:
+        order = json.loads((folder / ORDER).read_text(encoding="utf-8"))
+        program = Path(order.get("keeper") or sys.executable)
+        if program.name.lower() == Path(sys.executable).name.lower():
+            return False
+        subprocess.Popen(
+            [str(program), sys.argv[0]],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def keep(folder: Path, *, sleep=time.sleep, clock=time.monotonic) -> None:
     """Start the worker again after every failure, until it ends well or is switched off."""
     (folder / PID).write_text(str(os.getpid()), encoding="utf-8")
@@ -66,4 +88,6 @@ def keep(folder: Path, *, sleep=time.sleep, clock=time.monotonic) -> None:
 
 
 if __name__ == "__main__":
-    keep(Path(sys.argv[0]).resolve().parent)
+    here = Path(sys.argv[0]).resolve().parent
+    if not goes_on_apart(here):
+        keep(here)

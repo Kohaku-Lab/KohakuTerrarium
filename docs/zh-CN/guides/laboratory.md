@@ -159,7 +159,7 @@ kt service uninstall --client --name gpu1
   所以轮换出来的不会传给它们。
 
 Windows 把启动项保存在你用户的 `Run` 注册表项，也可以在“启动应用”列表里关掉它，
-那里的名称是 **KohakuTerrarium worker**（用 pip 安装时是 **pythonw**）；
+那里的名称是 **KohakuTerrarium worker**（用 pip 直接装进 Python、没有用虚拟环境时是 **pythonw**）；
 macOS 保存在 `~/Library/LaunchAgents`。在 macOS 的“登录项”里关掉也有效，但
 `status` 和设置页仍会显示为开启。Linux 把它保存为你用户的 systemd unit，放在
 `~/.config/systemd/user`；`systemctl --user disable` 可以关掉它。这需要你自己登录
