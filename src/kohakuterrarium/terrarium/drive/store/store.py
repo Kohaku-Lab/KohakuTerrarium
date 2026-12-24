@@ -72,7 +72,11 @@ from kohakuterrarium.terrarium.drive.wire import (
     unpack_drive_record,
     unpack_transition_proposal,
 )
-from kohakuterrarium.utils.file.computer import computer_refusal, is_cut_off
+from kohakuterrarium.utils.file.computer import (
+    computer_refusal,
+    file_gone,
+    is_cut_off,
+)
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
@@ -488,6 +492,9 @@ class SqliteDriveRepository(BaseDriveRepository):
         if self._read_only:
             self._open_conn_readonly()
             return
+        folder = Path(self._path).parent
+        if not folder.is_dir():
+            raise DriveStorageAwayError(str(file_gone(folder)))
         with alone_while_made(self._path):
             self._open_conn_writable()
 

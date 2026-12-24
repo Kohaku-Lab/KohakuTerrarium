@@ -8,10 +8,13 @@ the package's git repository are local; the only seam is the model
 """
 
 import json
+import sqlite3
+from contextlib import closing
 
 import httpx
 import pytest
 
+from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, free_port
 from tests.helpers.market import market
 from tests.helpers.waiting import wait_until_sync
@@ -105,6 +108,11 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     for begin in (("run", helper, "--no-session"), ("resume", saved.stem)):
         assert "Friday" not in said(*begin, lines="/stop\nWhich day?\n")
 
+    def answers_saved() -> list[str]:
+        with closing(SessionStore.open_readonly(saved)) as store:
+            events = store.get_resumable_events("helper")
+        return [e["content"] for e in events if e["type"] == "text_chunk"]
+
     # A server in the background goes on with it.
     port = free_port()
     kt.env["KT_AUTH_MULTI_USER"] = "requierd"
@@ -127,8 +135,28 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
                 params={"stream": "snapshot"},
             ).json()
             assert "The meeting moved to Friday." in json.dumps(history)
+            before = answers_saved()
+            # Another program has the file while something is said and KT is stopped.
+            with closing(sqlite3.connect(saved, isolation_level=None)) as other:
+                other.execute("BEGIN IMMEDIATE")
+                chat = (
+                    f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat"
+                )
+                late = http.post(chat, json={"message": "Which day?"}).json()[
+                    "response"
+                ]
+                stopped = said("serve", "stop")
     finally:
         said("serve", "stop")
+    [kept] = (kt.home / "kt" / "unsaved").iterdir()
+    assert str(saved) in stopped and str(kept) in stopped
+    # The next start puts it into the session.
+    said("serve", "start", "--port", str(port))
+    try:
+        assert late and not kept.exists()
+        assert answers_saved() == [*before, late]
+    finally:
+        assert str(saved) not in said("serve", "stop")
     with pytest.raises(httpx.ConnectError):
         httpx.get(f"http://127.0.0.1:{port}/healthz")
 

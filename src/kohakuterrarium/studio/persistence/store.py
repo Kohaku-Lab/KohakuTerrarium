@@ -30,6 +30,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     unique_lock_authorities as _unique_lock_authorities,
 )
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.vault.aside import forget as forget_kept
 from kohakuterrarium.studio.persistence.artifact_use import (
     remove_incoming,
     shown_elsewhere,
@@ -428,6 +429,7 @@ def delete_session_files(
     _purge_index_entries(targets, session_dir)
     for path in targets:
         _live.forget(path)
+        forget_kept(path)
     return deleted
 
 
