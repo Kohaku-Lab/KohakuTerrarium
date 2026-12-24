@@ -1,6 +1,6 @@
 ---
 title: Programmatic Drive
-summary: 從 Python 直接驅動持久承諾執行期——顯式引擎設定、自服務工具、propose/verify 完成、sidecar 持久化檔案與 resume，且不依賴 Studio。
+summary: 從 Python 直接驅動持久承諾執行期——顯式引擎設定、自服務工具、propose/verify 完成、sidecar 持久化檔案與恢復，且不依賴 Studio。
 tags:
   - guides
   - drive
@@ -47,8 +47,8 @@ async def main():
 asyncio.run(main())
 ```
 
-- **`DriveRuntimeConfig(enabled=False)` 拿掉執行期**：沒有 manager、tools、
-  prompt 或分發器，`engine.drives` 為 `None`。
+- **`DriveRuntimeConfig(enabled=False)` 拿掉執行期**：沒有 manager、工具、
+  提示詞或分發器，`engine.drives` 為 `None`。
 - 執行期啟用時，**空的 `drive_registrations=[]` 是錯誤**。引擎絕不掃描套件：
   套件帶來的種類是你傳入的實例。
 - 註冊項在任何生物啟動之前會被衝突檢查（`name` 重複或 `kind` 衝突都是
@@ -214,8 +214,8 @@ kind 可以要求一個具名驗證器、一個特定的審批 actor 類別，�
 
 `group_drive` 是 [特權節點](../concepts/multi-agent/privileged-node.md)的
 圖管理介面——一個由特權節點生成的 worker 不會收到它。執行期啟用時，引擎
-還注入一段有界的 prompt（通用 Drive 契約加上每個*已啟用*註冊項的散文，
-按名稱排序）；它從不把當前 Drive 記錄塞進 prompt——那些透過事件和
+還注入一段有界的提示詞（通用 Drive 契約加上每個*已啟用*註冊項的散文，
+按名稱排序）；它從不把當前 Drive 記錄塞進提示詞——那些透過事件和
 `drive_status` 到來。
 
 ## 你能倚靠（和不能倚靠）的投遞
@@ -238,12 +238,12 @@ assignment ID 和 readiness generation 去重。
 
 | 設定 | 持久性 |
 |---|---|
-| `Terrarium(session_dir=...)` / 附著了 session store | **persistent** —— 程序重啟後可 resume |
-| 無 session 且無 `drive_store` | **ephemeral** —— 挺過生物停止，挺不過引擎關停 |
-| `Terrarium(drive_store=...)` | **persistent**，獨立於對話 session |
+| `Terrarium(session_dir=...)` / 附著了工作階段儲存 | **persistent** —— 程序重啟後可恢復 |
+| 無工作階段且無 `drive_store` | **ephemeral** —— 挺過生物停止，挺不過引擎關停 |
+| `Terrarium(drive_store=...)` | **persistent**，獨立於對話工作階段 |
 
-當附著了 session 時，Drive 倉庫 **不** 寫進 `.kohakutr` 檔案。它活在一個
-與 session 配對的 **sidecar** 裡：
+當附著了工作階段時，Drive 倉庫 **不** 寫進 `.kohakutr` 檔案。它活在一個
+與工作階段配對的 **sidecar** 裡：
 
 ```text
 runs/run.kohakutr          <- 對話、事件、記憶（KohakuVault）
@@ -252,10 +252,10 @@ runs/run.kohakutr.drives   <- Drive 倉庫（它自己的 SQLite 資料庫）
 
 兩個要規劃的後果：
 
-- **一個持久 Drive 隨它的 sidecar 一起走。** 如果你複製或移動一個 session
+- **一個持久 Drive 隨它的 sidecar 一起走。** 如果你複製或移動一個工作階段
   並想要它的 Drive，就把 `<name>.kohakutr.drives` 和 `<name>.kohakutr`
   一起複製。裸的 `.kohakutr` 不攜帶任何 Drive 狀態。
-- **fork 一個 session 不會 fork 它的 Drive。** fork 只複製 `.kohakutr`，
+- **fork 一個工作階段不會 fork 它的 Drive。** fork 只複製 `.kohakutr`，
   所以它在建構上就帶著零個 Drive 出生——這避免兩個分支變更同一份承諾。
   合併與分裂透過行複製掛鉤顯式攜帶 Drive。
 
@@ -276,14 +276,14 @@ engine = await Terrarium.resume(
 )
 ```
 
-resume 時，在生物通過 [還原屏障](../concepts/multi-agent/drive.md)
-之前不投遞任何 Drive：conversation / 記憶 / 外掛 / session 狀態
-已還原、Drive 倉庫已附著、拓樸已重放、生物已啟動、其啟動 trigger
+恢復時，在生物通過 [還原屏障](../concepts/multi-agent/drive.md)
+之前不投遞任何 Drive：conversation / 記憶 / 外掛 / 工作階段狀態
+已還原、Drive 倉庫已附著、拓樸已重放、生物已啟動、其啟動觸發器
 已落定。只有到那時管理器才校正指派並重新引入仍然當前的 Drive——乾淨停止
 用 `drive_resume`，半途被打斷的嘗試用 `drive_recovery`（帶「可能已執行
 副作用」的警告）。
 
-如果一個被 resume 的 Drive 的註冊項在這個引擎上未啟用，記錄 **不** 被
+如果一個被恢復的 Drive 的註冊項在這個引擎上未啟用，記錄 **不** 被
 刪除或降級：它變為不可投遞，帶一個衍生可用性 `registration_disabled` /
 `registration_unavailable` / `registration_incompatible`，保持可檢視，並在
 一個相容的註冊項被啟用的那一刻校正。見

@@ -64,10 +64,10 @@ kt.__version__    # the version of KT
   - `PackageNotInstalledError(PackageError, FileNotFoundError)`：`@<pkg>/...` 指到未安装的包。
   - `PackagePathNotFoundError(PackageError, FileNotFoundError)`：包存在，但子路径不存在。
 - LLM：
-  - `LLMError(KTError)`：provider 构建或调用失败。
+  - `LLMError(KTError)`：供应商构建或调用失败。
   - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM (缺密钥、profile 不存在)。
-  - `ProviderMissingError(LLMNotConfiguredError)`：模型指明的 provider 没有设置。
-  - `UnusableResponseError(LLMError)`：provider 拒绝了请求，或返回了该轮无法使用的响应（始终不符合 schema，或在输出上限内没有写出回答）；带有 `reason`、`category`、`declined` 与 `keep_text`。
+  - `ProviderMissingError(LLMNotConfiguredError)`：模型指明的供应商没有设置。
+  - `UnusableResponseError(LLMError)`：供应商拒绝了请求，或返回了该轮无法使用的响应（始终不符合 schema，或在输出上限内没有写出回答）；带有 `reason`、`category`、`declined` 与 `keep_text`。
   - `ResponseStreamError(LLMError)`：响应失败，或没有确认完成就结束；`code` 是 `response_unconfirmed`、`response_failed` 或 `response_incomplete`。
   - `ForeignAnswerError(LLMError)`：那个地址回答的不是模型服务；带有 `address`、`body` 与 `status_code`。
   - `MediaReferenceError(LLMError)`：请求需要的图片或文件无法读取。
@@ -79,7 +79,7 @@ kt.__version__    # the version of KT
   - `SessionLockedError(SessionError, ConflictError, RuntimeError)`：另一个写入者开着这个文件；知道是谁时有 `holder_pid`。
   - `GraphManifestError(SessionNotResumableError)`：保存的图无法使用。下面有 `GraphManifestVersionError` 与 `GraphManifestPersistenceError`。
 - 轮次运行：
-  - `TurnError(KTError)`：轮次失败 (provider 错误、工具无法恢复的崩溃)。
+  - `TurnError(KTError)`：轮次失败 (供应商错误、工具无法恢复的崩溃)。
   - `TurnTimeoutError(TurnError, TimeoutError)`：轮次超出 `timeout=` 预算并被取消。
   - `FlowStoppedError(TurnError)`：有人停下了[流水线](#compose)其中一步的生物，整条流水线也跟着停。
   - `NotDoneError(TurnError)`：`.until()` 跑满了轮数；`last` 是最后一次的输出。
@@ -105,7 +105,7 @@ kt.__version__    # the version of KT
 - 外部生物 (由另一个程序运行的生物)：`ExternalCreatureError(KTError)`；下面有
   `ExternalCreatureUnsupportedError` (它做不到这件事)、
   `ExternalBackendBindingError(ExternalCreatureError, LLMNotConfiguredError)`
-  (它的 provider 被拿去当别的生物的模型) 与 `ModelSelectionRestrictedError` (它不允许这个模型)。
+  (它的供应商被拿去当别的生物的模型) 与 `ModelSelectionRestrictedError` (它不允许这个模型)。
 - 输出：`RendererUnavailable(KTError, RuntimeError)`：没有任何接上的输出能画出要求的 renderer。
 - 插件用来拒绝调用的 `PluginBlockError` 在 `kohakuterrarium.modules.plugin`。
 
@@ -139,7 +139,7 @@ except kt.errors.KTError as e:
   标准的程序化构造函数。
   - `config`：设置文件夹路径、`@pkg/...` 引用，或一个
     `AgentConfig` 实例。
-  - `llm`：provider 实例 (例如 `ScriptedLLM`)、选择器字符串
+  - `llm`：供应商实例 (例如 `ScriptedLLM`)、选择器字符串
     (profile / preset 名称、`provider/model[@variations]`，或代表用户
     默认模型的 `default`)、
     `LLMProfile`，或 `None` (从设置解析)。
@@ -182,7 +182,7 @@ except kt.errors.KTError as e:
 
 运行时扩展 (模型从下一次请求起知道每一项)：
 
-- `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；对 `tool_name` 幂等（重新加入会取代工具及其来源）。`origin` 是 `ToolOrigin`，默认为 `runtime`。
+- `agent.add_tool(tool, origin=None)`：registry + executor + 提示词一次搞定；对 `tool_name` 幂等（重新加入会取代工具及其来源）。`origin` 是 `ToolOrigin`，默认为 `runtime`。
 - `agent.set_tool_enabled(name, enabled) -> bool`：为此 Agent 关闭或打开工具（对模型隐藏、调用时拒绝、随会话保存）；返回状态是否改变。未注册的名称会抛出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 与 `agent.disabled_tools` 读取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之后加入，也会触发插件的 `on_load`。
 - `agent.add_subagent(config)`：注册一个 `SubAgentConfig`；模型从下一轮起即可调用。同名设置会被取代。
@@ -221,7 +221,7 @@ finally:
 
 ### 上下文快照
 
-- `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它截取有效对话分支的独立、不可变快照，不改变父代理。未完成的原生工具调用组会排除在外，让截取的前缀对 provider 有效。
+- `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它截取有效对话分支的独立、不可变快照，不改变父代理。未完成的原生工具调用组会排除在外，让截取的前缀对供应商有效。
 - `creature.capture_context() -> ContextSnapshot` 与 `engine.capture_context(creature) -> ContextSnapshot` 同步转交给该生物的 Agent。
 - `ContextSnapshot` 由 `kohakuterrarium` 导出。`messages` 与 `provenance` 返回新解码的容器，改动它们不会影响快照或父代理。`to_dict()` / `ContextSnapshot.from_dict(data)` 提供可序列化的往返。`conversation()` 创建另一个独立的 `Conversation`。
 - provenance 记录来源 Agent、分支路径与视图、轮次与分支 ID、事件水位、会话路径，以及可取得时的模型。它说明上下文从哪里来，不是指向来源分支的实时引用。
@@ -235,7 +235,7 @@ restored = ContextSnapshot.from_dict(serialized)
 side_context = restored.conversation()
 ```
 
-截取快照本身不调用 LLM。默认启用的 `fork` 子代理在派发时使用一份快照，并要求隔离的 provider（沿用的模型以 `fork()` 返回不同实例）；没有这种隔离的 provider 会被拒绝，不会重用。`/btw` 打开一个保留下来、给用户看的旁支对话；问题与回答都不会进入父代理的 LLM 输入。限制、接续、持久化与 `fork_enabled: false` 见[子代理指南](../guides/sub-agents.md#上下文-fork-与-btw)。
+截取快照本身不调用 LLM。默认启用的 `fork` 子代理在派发时使用一份快照，并要求隔离的供应商（沿用的模型以 `fork()` 返回不同实例）；没有这种隔离的供应商会被拒绝，不会重用。`/btw` 打开一个保留下来、给用户看的旁支对话；问题与回答都不会进入父代理的 LLM 输入。限制、接续、持久化与 `fork_enabled: false` 见[子代理指南](../guides/sub-agents.md#上下文-fork-与-btw)。
 
 ### `@kt.tool` / `FunctionTool`
 
@@ -280,7 +280,7 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
   - `error: str | None`：status 非 ok 时的失败详情。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活动。
   - `activities: list[Activity]`：该轮次的所有非文本事件。
-  - `usage: dict | None`：供应商上报的 token 用量（如果有）。
+  - `usage: dict | None`：供应商上报的 Token 用量（如果有）。
   - `duration_s: float`
   - `error_details: dict`：失败时除了 `error` 之外知道的事。`refusal` 是模型的服务拒绝了什么：
     `kind`（`key`、`credit`、`model`、`context` 等）与它的原话 `said`。
@@ -346,7 +346,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   参数与 `apply_recipe` 相同。
 - `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None) -> Terrarium`：
   新引擎 + 认领一个已保存的会话 (`SessionStore` 或路径；
-  `llm` 是选择器字符串或 provider)。`io` 与 `add_creature` 相同；默认不启动
+  `llm` 是选择器字符串或供应商)。`io` 与 `add_creature` 相同；默认不启动
   已保存设置里的输入。`workspace_overrides` 给个别生物另一个文件夹，不能和 `pwd` 一起用
   (见[会话](../guides/sessions.md))。图片文件不见时的做法由 `missing_images` 决定：
   `"warn"`、`"ignore"` 或 `"error"`。
@@ -360,7 +360,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   - `config`：路径 / `@pkg/...` 引用、`AgentConfig`、`CreatureConfig`，
     或一个已建好的 `Creature` (对已建好的生物传构建期 kwargs 会抛错)。
   - `session`：持久化控制：传路径就在那个文件创建 store；
-    `True` 在默认 session 目录创建
+    `True` 在默认会话目录创建
     (`session_dir`，否则 `KT_SESSION_DIR`，否则设置目录里的 `sessions`)；`False` 即使在 autosession 下
     也停用持久化；传 `SessionStore` 直接挂上；`None` (默认)
     跟随引擎 (autosession / 图既有的 store / 不持久化)。
@@ -390,7 +390,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 - `await engine.rename_channel(graph, old, new) -> str`
 - `await engine.remove_channel(graph, name) -> TopologyDelta`：可能触发自动分割。
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：
-  跨图连接会自动合并 (环境取联集、session store 合并)。
+  跨图连接会自动合并 (环境取联集、会话存储合并)。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：
   可能触发自动分割 (两侧各拿到一份 store 副本)。
 - `engine.environment(graph) -> Environment`：图的实时环境公开
@@ -520,7 +520,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 - `await creature.start()` / `await creature.stop()`：幂等。
 - `creature.pause()` / `creature.resume()`：同它的 Agent。
 - `creature.get_status() -> dict`：model、provider、session_id、
-  tools、subagents、pwd、channels、特权状态。
+  工具、subagents、pwd、频道、特权状态。
 - `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`：配方里写了 [`output_log: true`](configuration.md) 的成员最近的条目（`timestamp`、`content`、`entry_type`、`metadata`）与最近的文字；其他生物是空的。
 
 ---
@@ -770,7 +770,7 @@ Agent 包装器：
 带记录的运行：
 
 - `await flow.trace(x) -> Trace`：`value`（失败时抛出原因）、`ok`、`error`、
-  `steps`、`tokens`、`usage`（token 与花费，含子代理）、`duration_s`；
+  `steps`、`tokens`、`usage`（Token 与花费，含子代理）、`duration_s`；
   `str(trace)` 每一步一行。
 - `flow.stream(x)`：产出 `StepEvent(step, event)`，`event` 是 `TurnEvent`，
   最后是 `FlowEnded(trace)`。
@@ -845,7 +845,7 @@ await kt.validate.ping("openai/gpt-6.2-sol")
   `with_session`、`with_output`、`with_named_output`、`with_ephemeral`、`build()`）。
   `TestTerrariumBuilder` 对引擎做同样的事。
 - `install_llm_seam`、`real_llm_providers`、`LLM_FACTORY_TARGETS`、`RealProviderBlocked`：
-  把测试里的每个 provider 换成 `ScriptedLLM`。
+  把测试里的每个供应商换成 `ScriptedLLM`。
 
 `bootstrap.llm.create_llm_provider` +
 `bootstrap.agent_init.create_llm_provider` 这个 monkeypatch 接缝只为

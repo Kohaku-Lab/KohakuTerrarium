@@ -90,7 +90,7 @@ finally:
 ```
 
 配方會建立一張圖 / 一個工作階段，內含生態瓶設定宣告的所有
-生物。這個工作階段是完整註冊的：有自己的 session store、會以
+生物。這個工作階段是完整註冊的：有自己的工作階段儲存、會以
 名稱出現在 `studio.sessions.list()`、之後也可以恢復，
 跟 `start_terrarium` 走同一條路。
 
@@ -109,13 +109,13 @@ async with Studio() as studio:
     print(session.session_id)
 ```
 
-恢復輔助函式接受完整路徑，或可以從預設 session 目錄解析出來的
+恢復輔助函式接受完整路徑，或可以從預設工作階段目錄解析出來的
 已儲存工作階段名稱。
 
 ## 活動工作階段
 
 Studio 把一張活著的 `Terrarium` 圖叫做一個**工作階段 (session)**。
-單生物圖是生物 session；配方圖是生態瓶 session。
+單生物圖是生物工作階段；配方圖是生態瓶工作階段。
 
 ```python
 async with Studio() as studio:
@@ -278,7 +278,7 @@ modules = studio.catalog.modules.list(workspace, "tools")
 
 ## 身份
 
-身份這組涵蓋 LLM profile / backend、API 金鑰、Codex OAuth、MCP
+身份這組涵蓋 LLM profile / 後端、API 金鑰、Codex OAuth、MCP
 伺服器與 UI 偏好。
 
 ```python
@@ -417,7 +417,7 @@ HTTP 層 (`api/`) 用一個 adapter 統一轉換：`NotFoundError`
 其他 `KTError` → 500。在 Studio 上自建傳輸層的話，
 在你的邊界做同樣的對應。
 
-兩個 Studio 實例彼此獨立：session 註冊表掛在實例上
+兩個 Studio 實例彼此獨立：工作階段註冊表掛在實例上
 (錨定在它的引擎)，所以在一個程序裡嵌多個 studio（或在多使用者
 伺服器上一個請求一個）不會互相污染。
 

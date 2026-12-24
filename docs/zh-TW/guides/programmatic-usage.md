@@ -18,7 +18,7 @@ agent 是一個 async Python 物件，而整個程式化介面建立在三個承
    tool calls、usage、duration)；`run_stream()` 即時產出有型別的事件。
 2. **嚴格的錯誤。** 程式化建構子與輪次會**拋出**型別化的
    `kt.errors.*` 例外，而不是默默降級：
-   掛掉的 provider 是一個例外，不是一個乾淨的空回覆。
+   掛掉的供應商是一個例外，不是一個乾淨的空回覆。
 3. **引擎持有的工作階段。** 持久化是一個關鍵字參數
    (`session=`、`Terrarium(session_dir=...)`)，不是一套儀式。
 
@@ -29,7 +29,7 @@ agent 是一個 async Python 物件，而整個程式化介面建立在三個承
 | 介面 | 什麼時候用 |
 |---|---|
 | `Agent` | 一個 agent、不需要引擎功能。`await Agent.build(...)` 之後 `run` / `run_stream`。 |
-| `Terrarium` | 執行期引擎。每隻生物獨立的工作資料夾、session 檔、頻道、熱插拔、事件。只要跑超過一個 agent（或一個你想持久化的 agent）就用它。 |
+| `Terrarium` | 執行期引擎。每隻生物獨立的工作資料夾、工作階段檔、頻道、熱插拔、事件。只要跑超過一個 agent（或一個你想持久化的 agent）就用它。 |
 | `Creature` | 引擎內執行中的 agent：`run`、`run_stream`、`attach`、`get_status`。由 `add_creature` / `with_creature` 回傳。 |
 | `Studio` | 引擎之上的管理門面 (目錄、已儲存的工作階段、編輯器)。見 [Studio 使用指南](studio.md)。 |
 | `compose` | 請求範圍的 pipeline (`>>`、`&`、`\|`、`*`)，見[組合](composition.md)。 |
@@ -83,7 +83,7 @@ asyncio.run(main())
 
 取消呼叫方的 task 只會撤回它自己的請求。還在排隊的請求不會執行；進行中的請求會中斷它的控制器與前景 job。清理之後會重新拋出取消。明確放到背景的 job 不受影響。取消請求不會丟掉排隊中無關的 Drive 送達，也不會回報為使用者停止；那是 `agent.interrupt()` 的作用。
 
-進行中的逾時或取消最多再等十秒做清理。provider 或輸出 sink 需要更久時，agent 會保持忙碌直到它真正結束；後面的請求繼續等待。已經發生的副作用與已接受的工作階段寫入不會回復。
+進行中的逾時或取消最多再等十秒做清理。供應商或輸出 sink 需要更久時，agent 會保持忙碌直到它真正結束；後面的請求繼續等待。已經發生的副作用與已接受的工作階段寫入不會回復。
 
 提早停止迭代時，請明確關閉你擁有的串流。關閉 `creature.attach()` 得到的觀察者，只會卸下那個觀察者。
 
@@ -167,7 +167,7 @@ agent.add_subagent(subagent_cfg)
 - 選擇器字串：profile / preset 名稱、`provider/model[@variations]`，
   或代表你的預設模型的 `default`；
 - 一個 `LLMProfile` 實例；
-- 一個 provider 實例，例如測試用的 `ScriptedLLM`。
+- 一個供應商實例，例如測試用的 `ScriptedLLM`。
 
 `io=` 決定設定裡的 I/O 啟動多少：`"config"` (依宣告)、
 `"none"` (停用輸入)、`"headless"` (停用輸入且靜音預設輸出；
@@ -178,13 +178,13 @@ agent.add_subagent(subagent_cfg)
 ## 引擎：`Terrarium`
 
 每個程序一個引擎，托管所有生物；獨立 agent 就是一張單生物圖。
-需要每隻生物獨立的工作資料夾、session 檔、頻道或執行期拓樸時，
+需要每隻生物獨立的工作資料夾、工作階段檔、頻道或執行期拓樸時，
 就拿出引擎。
 
 ### 標準批次模式
 
 一個共用引擎、每個工作資料夾一隻生物，各自有自己的
-`pwd` 和 session 檔
+`pwd` 和工作階段檔
 ([`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py))：
 
 ```python
@@ -236,7 +236,7 @@ async with await Terrarium.from_recipe(
 ### 熱插拔與拓樸
 
 拓樸可以在執行期變動。跨圖的 `connect()` 會自動合併兩張圖
-(環境取聯集、session store 合併)；`disconnect()` /
+(環境取聯集、工作階段儲存合併)；`disconnect()` /
 `remove_creature()` 可能觸發自動分割。圖層的所有頻道都是廣播：
 每個監聽者都收到每一則訊息。
 
@@ -294,7 +294,7 @@ async def watch(engine):
 - `creature.run_stream(content)` → 有型別的事件
 - `creature.attach()`：**非破壞性觀察者**：一個 async context
   manager，串流這隻生物發出的每個型別化事件，包括帶外的輪次
-  (觸發器、頻道訊息)。可多消費者；預設輸出與 session store
+  (觸發器、頻道訊息)。可多消費者；預設輸出與工作階段儲存
   仍照常收到一切。
 - `await creature.chat(message)`：純文字語法糖；新程式碼請用
   有型別的驅動方法。
@@ -397,7 +397,7 @@ await agent.stop()
 
 - `Agent`：用 `async with`，或用 `try/finally` 讓 `start()` / `stop()` 成對。
 - `Terrarium`：用 `async with`：離開時跑 `shutdown()`，停止所有
-  生物，並關閉引擎建立的每個 session store。
+  生物，並關閉引擎建立的每個工作階段儲存。
 - `agent.interrupt()` / `creature.agent.interrupt()` 可以從任何
   asyncio task 取消進行中的輪次 (非阻塞)。
 
@@ -406,7 +406,7 @@ await agent.stop()
 - **`await agent.run_forever()` 一直不返回。** 那是自主主迴圈；
   要等輸入模組關閉或終止條件觸發才會退出。一次性互動請用
   `run` / `run_stream`。
-- **第一次呼叫就 `TurnError: turn failed`。** Provider 呼叫失敗了：
+- **第一次呼叫就 `TurnError: turn failed`。** 供應商呼叫失敗了：
   先跑 `kt.validate.llm("<selector>")` 和
   `await kt.validate.ping(...)`，再懷疑自己的程式碼。
 - **熱插拔進來的生物永遠收不到訊息。** 要用
@@ -419,7 +419,7 @@ await agent.stop()
   `print(result.text)` 又印了一次。傳 `io="headless"`。
 - **N 個並行 agent 把 console 弄得很吵。** 傳 `io="headless"`
   靜音設定裡的預設 stdout 輸出；文字改從
-  `run` / `run_stream` / session store 拿。
+  `run` / `run_stream` / 工作階段儲存拿。
 
 - **`TypeError: 'coroutine' object does not support the asynchronous context
   manager protocol`。** 少了一個 `await`：`async with await

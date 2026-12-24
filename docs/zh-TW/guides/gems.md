@@ -74,7 +74,7 @@ Gems 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。ser
 
 ## 它能做什麼
 
-Gems 有七個針對整個 KT 的工具：`kt_look`（什麼在執行、什麼已保存、誰在等回答、文件與設定、用了多少 token、KT 日誌裡的警告與錯誤、你打開著哪個頁面）、`kt_start`
+Gems 有七個針對整個 KT 的工具：`kt_look`（什麼在執行、什麼已保存、誰在等回答、文件與設定、用了多少 Token、KT 日誌裡的警告與錯誤、你打開著哪個頁面）、`kt_start`
 （開啟或繼續工作階段）、`kt_send`（寫給生物、頻道或你）、`kt_change`（中斷、停止、結束、改名、換模型、
 開關執行中生物的工具或外掛、加入生物、頻道與接線）、`kt_set`（照你說的改設定）、`kt_point`（在頁面上指給你看要按哪裡）、`kt_work`（它的清單與下一次時間）。此外還有它所用的生物本來的工具。
 
@@ -156,7 +156,7 @@ kt gems connect Ruby
 1. 開啟 [Discord 的機器人頁面](https://discord.com/developers/applications)，登入後按
    **New Application**。這裡取的名字就是大家看到的名字。
 2. 在左側選 **Bot**，按 **Reset Token**，再按 **Copy**。
-3. 把 token 貼進 KT。它存在 KT 的金鑰庫裡；KT 會替機器人打開「Message Content Intent」，
+3. 把權杖貼進 KT。它存在 KT 的金鑰庫裡；KT 會替機器人打開「Message Content Intent」，
    這樣它才讀得到你寫的內容。
 4. 開啟 KT 顯示的邀請連結，把機器人加進你的伺服器。只有你一個人的伺服器也可以。
 5. Gems 會在 Discord 私訊你打招呼，直接回它就好。在頻道裡則寫 `@Ruby 你好`。
@@ -207,7 +207,7 @@ kt gems connect Ruby --app telegram
 
 1. 在 Telegram 開啟 [@BotFather](https://t.me/BotFather)，傳送 `/newbot`，回答它的兩個
    問題：名字，以及以 `bot` 結尾的使用者名稱。
-2. 複製它給你的 token，貼進 KT。KT 會替機器人關閉「Group Privacy」，這樣它才讀得到你把它
+2. 複製它給你的權杖，貼進 KT。KT 會替機器人關閉「Group Privacy」，這樣它才讀得到你把它
    加進去的群組。
 3. 開啟 KT 顯示的連結，按 **Start**。KT 由此知道機器人是你的，並連上你的私訊。
 4. 要用在群組裡，就開啟第二個連結並選擇群組。群組裡的每個主題是一個單獨的地點。

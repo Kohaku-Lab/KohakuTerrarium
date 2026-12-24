@@ -279,7 +279,7 @@ modules = studio.catalog.modules.list(workspace, "tools")
 
 ## 身份
 
-身份命名空间汇总 LLM profile / backend、API key、Codex OAuth、MCP
+身份命名空间汇总 LLM profile / 后端、API key、Codex OAuth、MCP
 服务器与 UI 偏好。
 
 ```python

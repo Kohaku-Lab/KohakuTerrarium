@@ -1,6 +1,6 @@
 ---
 title: 第一個生態瓶
-summary: 用頻道與輸出接線組合兩隻生物，然後加入 root 以提供互動介面。
+summary: 用頻道和輸出接線讓兩隻生物合作，再加一隻和你對話的生物。
 tags:
   - tutorials
   - terrarium
@@ -9,15 +9,15 @@ tags:
 
 # 第一個生態瓶
 
-**問題：** 你想讓兩隻生物彼此合作（一隻 writer 產出內容，另一隻 reviewer 負責評論），而且你想看見訊息如何在它們之間流動。
+**問題：** 你想讓兩隻生物合作，一隻寫（writer），一隻看稿給意見（reviewer），還想看到訊息怎麼在它們之間來回。
 
-**完成狀態：** 你會有一份包含兩隻生物與兩個頻道的生態瓶設定，並在終端機介面裡執行，清楚看見訊息如何從一方傳到另一方。
+做完之後，你會有一份生態瓶設定檔，裡面是兩隻生物和幾個頻道。在終端機介面裡執行，就看得到訊息從一隻傳到另一隻。
 
-**前置需求：**[第一隻生物](first-creature.md)。你應該已安裝好
-`kt-biome`，並且能用 `kt ui` 啟動單一生物。
+**先決條件：** [第一隻生物](first-creature.md)。你已經安裝好
+`kt-biome`，也能用 `kt ui` 啟動一隻生物。
 
-生態瓶是**執行期引擎**：它擁有頻道圖、生物生命週期、輸出接線、以及在圖變化時跟著走的拓樸 + session 記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。完整契約請參見
-[生態瓶概念](../concepts/multi-agent/terrarium.md)。
+生態瓶是**執行引擎**：誰連著誰、輸出送到哪裡、生物什麼時候開始和結束、工作階段存在哪裡，都由它管。它自己不問模型，也不做判斷；思考的是裡面的生物。詳細的說明在
+[生態瓶](../concepts/multi-agent/terrarium.md)。
 
 ## 步驟 1：建立資料夾
 
@@ -25,7 +25,7 @@ tags:
 mkdir -p terrariums
 ```
 
-你可以把生態瓶設定放在任何地方；慣例上會在生物旁邊放一個
+設定檔放哪裡都可以，習慣上放在生物旁邊的
 `terrariums/` 資料夾。
 
 ## 步驟 2：撰寫生態瓶設定
@@ -68,13 +68,13 @@ terrarium:
     feedback: "Review notes sent back"
 ```
 
-這段接線做了什麼：
+這段設定的意思：
 
-- `listen` 會在生物上註冊 `ChannelTrigger`：當訊息落到其中一個頻道時，生物就會被喚醒並看見該訊息。
-- `can_send` 列舉出生物的 `send_channel` 工具允許寫入哪些頻道。一般生物無法觸及不在這份清單中的頻道；特權生物能在所有頻道上傳送。
-- 頻道只在 `channels:` 中宣告一次（帶可選的一行描述）。所有頻道都是廣播：每個 listener 都會收到每一次 send。
+- `listen`：這隻生物收聽的頻道。有訊息進來，它就醒來處理。
+- `can_send`：這隻生物的 `send_channel` 工具能送到哪些頻道。沒寫在這裡的，一般生物送不進去；特權生物哪裡都能送。
+- 頻道只在 `channels:` 裡寫一次，可以加一行說明。每一則訊息，所有收聽的生物都會收到。
 
-內嵌的 `system_prompt:` 會附加到繼承而來的基底提示詞後面。這裡這樣做是為了讓教學保持自成一體；實際使用時更建議用
+`system_prompt:` 會接在繼承來的提示詞後面。這裡直接寫在設定檔裡，是為了讓整個例子在同一頁；平常建議用
 `system_prompt_file:`。
 
 ## 步驟 3：執行它
@@ -83,7 +83,7 @@ terrarium:
 kt ui terrariums/writer-team.yaml
 ```
 
-ktui 裡每隻生物、每個頻道各是一個對話，用 `alt+↑` 與 `alt+↓` 切換。在生物的對話輸入 `/channels`，會印出它收聽與可送往的頻道，可以快速確認接線符合預期。
+ktui 裡每隻生物、每個頻道都是一個對話，用 `alt+↑` 與 `alt+↓` 切換。在生物的對話裡輸入 `/channels`，會列出它收聽哪些頻道、能送到哪些頻道，正好拿來檢查接得對不對。
 
 ## 步驟 4：給團隊一個任務
 
@@ -93,18 +93,18 @@ ktui 裡每隻生物、每個頻道各是一個對話，用 `alt+↑` 與 `alt+�
 write a one-paragraph product description for a smart kettle
 ```
 
-在頻道裡輸入的內容，會以 `human` 的身分送到該頻道。writer 會被喚醒、產出草稿，並送到 `review`。reviewer 會被喚醒、進行審查，然後送到 `feedback`。接著 writer 會再次被喚醒並修訂。
+你在頻道裡寫的話，會以 `human` 的名字送出。writer 醒來寫草稿，送到 `review`；reviewer 醒來看稿，把意見送到 `feedback`；writer 再醒來修改。
 
-頻道裡看得到原始訊息流，生物的對話裡看得到每一隻各自的推理。
+頻道裡看得到來往的訊息，每隻生物的對話裡看得到它自己怎麼想。
 
 ## 步驟 5：用輸出接線讓交接更可靠
 
-頻道很適合處理條件式 / 選擇性 / 廣播型的流量：reviewer 的「approve 還是 revise」決策就是一個真正的分支，應該活在頻道上。但 writer → reviewer 這條邊是**確定性的**：每次 writer 完成一輪時，reviewer 都應該看見它。若依賴 writer 的 LLM 去記得呼叫
-`send_channel("review", ...)`，就是這種團隊最容易出錯的地方。
+要看情況決定的事，適合用頻道，例如 reviewer 要說「可以了」還是「再改」。但 writer 到 reviewer 這一段**每次都一樣**：writer 一寫完，reviewer 就該看到。如果要靠模型記得呼叫
+`send_channel("review", ...)`，團隊最常就是在這裡卡住。
 
-框架提供了一個直接替代方案：**輸出接線**。在生物設定中宣告這條管線邊，runtime 就會在一輪結束時把 `creature_output` 事件直接送進目標的事件佇列，雙方都不需要呼叫 `send_channel`。
+這種時候用**輸出接線**：在設定檔裡寫明這條線，writer 每一輪結束，引擎就把它的回答直接交給 reviewer（一個 `creature_output` 事件），兩邊都不用呼叫 `send_channel`。
 
-更新 `terrariums/writer-team.yaml`：
+把 `terrariums/writer-team.yaml` 改成：
 
 ```yaml
 terrarium:
@@ -137,18 +137,18 @@ terrarium:
     approved: "Finished copy"
 ```
 
-有哪些變化：
+改了什麼：
 
-- Writer 的 `output_wiring: [reviewer]` 取代了 writer 需要往 `review` 頻道送訊息的做法。
-- `review` 頻道本身消失了，這條邊改由接線承載。
-- Reviewer 仍然使用頻道，因為「approve 還是 revise」是輸出接線無法表達的條件分支。
-- 沒有人監聽 `approved`，來回就在這裡結束。如果把核可送到 `feedback`，writer 會再被喚醒，它的下一輪又會送到 reviewer，永遠停不下來。
+- writer 的 `output_wiring: [reviewer]` 取代了它自己往 `review` 送訊息。
+- `review` 頻道不見了，這一段改由接線負責。
+- reviewer 還是用頻道，因為「可以了」還是「再改」要看情況，接線不會選。
+- 沒有人收聽 `approved`，來回到這裡就停。如果把「可以了」送到 `feedback`，writer 又會醒來，寫完又送給 reviewer，永遠停不下來。
 
-重新執行，再到 `tasks` 給一次任務：writer 不必記得呼叫 `send_channel`，草稿也會到達 reviewer，完成的文字會出現在 `approved` 頻道。
+重新執行，再到 `tasks` 給一次任務。這次 writer 不用記得送，草稿也會到 reviewer 那裡，完成的文字出現在 `approved`。
 
-## 步驟 6：為互動式使用加入 root（可選）
+## 步驟 6：加一隻和你對話的 root（可選）
 
-頻道 + 接線可以給你一個沒有對話介面的協作團隊。如果你想要一個單一對話介面（使用者只和一個 agent 對話，再由那個 agent 帶動整個團隊），就加入一個**root**：
+到這裡，團隊自己就能工作。如果你想只跟一隻生物說話，由它去帶整個團隊，就加一個 **root**：
 
 ```yaml
 terrarium:
@@ -160,22 +160,22 @@ terrarium:
     # 步驟 5 的 writer 與 reviewer
 ```
 
-在生態瓶 yaml 旁邊建立 `prompts/root.md`，它只需要承載委派風格即可；框架會自動產生拓樸感知區塊，列出團隊中的生物與頻道。每隻生物都有管理自己團隊的[群組工具](../concepts/glossary.md#group-tools--群組工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特權節點，能用在整張圖上。
+在設定檔旁邊建立 `prompts/root.md`，只要寫它怎麼分派工作；團隊裡有哪些生物和頻道，引擎會自己告訴它。每隻生物都有管理自己團隊的[群組工具](../concepts/glossary.md#group-tools--群組工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特權節點，這些工具對整張圖都能用。
 
-ktui 一打開就是 root；你和 root 對話，root 再和團隊對話。更多內容請見 [特權節點概念](../concepts/multi-agent/privileged-node.md)。
+打開 ktui 就是 root：你跟它說，它再跟團隊說。更多說明在[特權節點](../concepts/multi-agent/privileged-node.md)。
 
 ## 你學到了什麼
 
-- 生態瓶是執行期引擎。它擁有結構（頻道圖、拓樸、session、輸出接線），自己不執行 LLM。
-- 生物保持獨立；引擎只告訴它們誰能聽到什麼、誰能傳到哪裡，以及它們在一輪結束時的輸出會流向何處。
-- 兩種協作機制可以自由組合：
-  - **頻道**：條件式、選擇性、廣播。由生物自己決定是否傳送，以及傳到哪裡。
-  - **輸出接線**：確定性的管線邊。每一輪結束都會觸發，不受生物實際做了什麼影響。
-- Root 是可選的。無頭工作流程可以略過；想要單一對話介面時再加入。
+- 生態瓶是執行引擎：它管誰連著誰、頻道、接線和工作階段，自己不問模型。
+- 每隻生物還是獨立的；引擎只決定它聽得到什麼、能送到哪裡、每一輪的輸出交給誰。
+- 合作的方式有兩種，可以一起用：
+  - **頻道**：看情況。送不送、送到哪裡，由生物決定；所有收聽的都收到。
+  - **輸出接線**：每次都一樣。每一輪結束就送，不靠生物記得。
+- root 可有可無。團隊自己跑就不用；想有一個說話的對象就加。
 
 ## 接下來讀什麼
 
-- [生態瓶概念](../concepts/multi-agent/terrarium.md)：它的契約與邊界。
-- [特權節點概念](../concepts/multi-agent/privileged-node.md)：由 `root:` 指定、面向使用者的特權生物。
-- [生態瓶指南](../guides/terrariums.md)：實用導向的操作參考。
-- [Channel 概念](../concepts/modules/channel.md)：廣播語意、observers，以及頻道如何跨越模組邊界。
+- [生態瓶](../concepts/multi-agent/terrarium.md)：它負責什麼、不負責什麼。
+- [特權節點](../concepts/multi-agent/privileged-node.md)：`root:` 指定的那隻、和你說話的生物。
+- [生態瓶指南](../guides/terrariums.md)：實際怎麼用。
+- [頻道](../concepts/modules/channel.md)：訊息怎麼送到每個收聽者、怎麼從旁邊看，以及頻道怎麼連到其他模組。

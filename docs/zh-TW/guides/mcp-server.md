@@ -54,7 +54,7 @@ kt mcp-serve start --temporary
 
 ### 在 ChatGPT 中
 
-1. 開啟 [Plugins](https://chatgpt.com/plugins)，按加號按鈕，再選 **Add custom MCP server**。
+1. 開啟 [外掛](https://chatgpt.com/plugins)，按加號按鈕，再選 **Add custom MCP server**。
 2. 輸入名稱。在 **Connection** 下方的 **Server URL** 貼上命令列顯示的完整 URL。驗證方式選 **No authentication**：密鑰已經在 URL 裡。
 3. 閱讀警告，按 **I understand and want to continue**，再按 **Create as a plugin**，然後安裝這個外掛。
 4. 在對話的輸入框輸入 `@`，選擇這個外掛，然後提出要求，例如：「呼叫 `workspaces`，再顯示 `my-project` 的 `tree`。」
@@ -406,7 +406,7 @@ MCP 工具設定頂層不接受 `workspace`、控制器通知設定、LLM 設定
 
 直接工具的執行外掛使用一般 `name`、`type`、`module`、`class` 與 `options` 設定，只支援執行側能力：載入與卸載、分派、執行前後鉤子、執行時服務與轉背景。外掛在端點啟動時統一檢查，載入失敗會中止啟動；之後每個工作區載入執行環境時還會各自實例化外掛，此時失敗會使該工作區進入 `unavailable` 狀態。覆寫 LLM、Agent 生命週期、事件、compact、提示詞、可見性、指令或終止鉤子的外掛會被拒絕。
 
-這些外掛在執行時能取得的上下文只有工作資料夾、名稱與實例 ID，沒有宿主 Agent、Controller、工作階段持久化、模型切換或子代理建立能力。自訂外掛需要遵守此約定；外掛屬於受信任的本機程式碼。這裡的限制針對直接工具執行環境，不取代委派目標自己的外掛設定。
+這些外掛在執行時能取得的上下文只有工作資料夾、名稱與實例 ID，沒有宿主 Agent、控制器、工作階段持久化、模型切換或子代理建立能力。自訂外掛需要遵守此約定；外掛屬於受信任的本機程式碼。這裡的限制針對直接工具執行環境，不取代委派目標自己的外掛設定。
 
 ## 委派給本機生物或子代理
 
@@ -678,7 +678,7 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 公開連線故障不會觸發隨機網域回退，也不會建立新的工具實例。只有臨時網址會在它的 `cloudflared` 結束時換成另一個；任務與工作階段不受影響。託管通道結束後會以 1–30 秒的有界退避重試；仍在執行的通道自行處理網路重連。監督程序會定期檢查公開端點的實例身分，不下載任務內容。
 
-ngrok 子程序不繼承 HTTP 代理環境變數；cloudflared 保留它們，但不繼承會衝突的通道 token 或憑證環境變數；`tunnel-client` 保留連往 OpenAI 的代理，但不從環境繼承金鑰、目標或監聽位址。系統代理不會更改。歸屬管線讓通道守護程序能在監督程序意外結束時回收自己的子程序。
+ngrok 子程序不繼承 HTTP 代理環境變數；cloudflared 保留它們，但不繼承會衝突的通道權杖或憑證環境變數；`tunnel-client` 保留連往 OpenAI 的代理，但不從環境繼承金鑰、目標或監聽位址。系統代理不會更改。歸屬管線讓通道守護程序能在監督程序意外結束時回收自己的子程序。
 
 Windows 上短暫占用檔案的讀取者可能延遲狀態檔案的原子更新。這類診斷寫入失敗不會停止工具執行；執行狀態超過 30 秒未更新時會顯示為 `unresponsive`，而仍被持有的歸屬鎖會阻止重複啟動。
 

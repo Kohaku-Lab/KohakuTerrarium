@@ -40,7 +40,7 @@ tags:
 
 ## 呈現你的回答
 
-只要打開其中一個外掛，而且連著的用戶端畫得出來，system prompt 就會在生物自己的 prompt 之後多一段
+只要打開其中一個外掛，而且連著的用戶端畫得出來，系統提示詞就會在生物自己的提示詞之後多一段
 `## Presenting your answer`。開頭請模型在回答前先選擇最適合使用者的形式，接著是每個外掛各一段，最後說明簡短的回答與
 一般文字用普通的 Markdown。
 
@@ -61,7 +61,7 @@ plugins:
 ```
 
 網頁介面與 ktui 會回報 `kt.ui`，並畫出可以操作的區塊。Rich CLI 與 TUI 也會回報它，但把區塊印成文字（見
-[在終端機裡](#在終端機裡)）。沒有介面的執行方式與聊天機器人這類套件輸出不會回報；這時 prompt 裡沒有這一段，模型寫的是
+[在終端機裡](#在終端機裡)）。沒有介面的執行方式與聊天機器人這類套件輸出不會回報；這時提示詞裡沒有這一段，模型寫的是
 普通的 Markdown。
 
 ### 標記
@@ -297,7 +297,7 @@ plugins:
   第一則名稱在 `names` 裡的訊息（逾時或關閉時是 `None`），並在任何情況下結束時關閉小工具，取消也包含在內。小工具一出現就送出
   的回答也會保留。建議用它，而不是 `open` + `wait` + `close`。
 - **可見性。** 需要渲染器的工具宣告 `requires_renderers = frozenset({"pkg.board"})`；沒有連著的用戶端能畫它時，模型看不到這個
-  工具，prompt 裡也沒有。
+  工具，提示詞裡也沒有。
 - **前端。** 用 `kind: widget` 貢獻與 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 註冊渲染器（見
   [UI 擴充](ui-extensions.md)）。元件會得到 `widget`（`id`、`spec`、`state`、`surface`……）與 `host`（`send`、
   `setState`、`openInCanvas`、`theme`）。

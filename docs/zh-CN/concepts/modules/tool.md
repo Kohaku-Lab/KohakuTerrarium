@@ -25,18 +25,18 @@ tags:
 
 一个工具会实现：
 
-- 一个 **名称** 与简短描述（自动插入 system prompt）
+- 一个 **名称** 与简短描述（自动插入系统提示词）
 - 一份 **args schema**（`parameters`），兼容于 JSON Schema
 - 一个非同步 **`execute(args, context)` → `ToolResult`**
 - 一种 **执行模式**：`direct`（默认）、`background` 或 `stateful`
 - 可选的 **完整文件**（`get_full_documentation()`），通过 `info` 框架命令按需加载
-- 可选的 **prompt 贡献**：一小段提示，在组合好的 system prompt 里出现一次
+- 可选的 **提示词贡献**：一小段提示，在组合好的系统提示词里出现一次
 - 可选的 **并行信息**：这个工具能不能和其他会改动东西的工具同时执行
 
 工具分成两大类：
 
 - **由 executor 执行的工具**：一般情况，executor 调用工具的 Python 实现。
-- **Provider-native 工具**：由 provider 自己执行。它仍出现在 registry 与 prompt 里，但 executor 不会执行它；LLM provider 把它转成自己的工具声明，并把结构化的内容带回来。典型例子是 Codex 托管的工具与 Codex 上的 `web_search`。
+- **Provider-native 工具**：由供应商自己执行。它仍出现在 registry 与提示词里，但 executor 不会执行它；LLM provider 把它转成自己的工具声明，并把结构化的内容带回来。典型例子是 Codex 托管的工具与 Codex 上的 `web_search`。
 
 执行模式：
 
@@ -62,7 +62,7 @@ tags:
 
 工具会注册到 `Registry`（`core/registry.py`）。控制器的 stream parser 会在工具块结束时检测到它，并立刻调用 `Executor.submit_from_event(...)`。executor 会创建 `asyncio.Task`；多个工具可并行运行。
 
-在原生工具调用模式下，provider 还会收到每个已注册工具的结构化 schema。Provider-native 工具不经 executor 运行，而是作为原生能力交给 provider。
+在原生工具调用模式下，供应商还会收到每个已注册工具的结构化 schema。Provider-native 工具不经 executor 运行，而是作为原生能力交给供应商。
 
 每次工具运行都会收到一个 `ToolContext`，其中带有：
 
@@ -78,11 +78,11 @@ tags:
 
 ## 因此你可以做什么
 
-- **把工具当成消息总线**。 `send_channel` 会写入某个频道；每个监听者身上的 `ChannelTrigger` 都会收到。一个工具加上一个 trigger，就是[群聊](../patterns.md)，不需要新增任何原语。
+- **把工具当成消息总线**。 `send_channel` 会写入某个频道；每个监听者身上的 `ChannelTrigger` 都会收到。一个工具加上一个触发器，就是[群聊](../patterns.md)，不需要新增任何原语。
 - **把工具当成状态控制柄**。 `context.session.scratchpad` 就是典型的 KV API；任何协作中的工具都可以通过它会合。
-- **会安装 trigger 的工具**。 任何通用 trigger 类别（默认为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到调用者的图里。
-- **自带指引的工具**。 工具可以贡献一小段 prompt，说明怎么安全、有效地使用它。这些提示会以固定的顺序放在工具清单与框架提示之间。
-- **其实是 provider 能力的工具**。 对模型来说是工具，对运行时来说不是：provider-native 工具照常注册，由 provider 执行，框架再把它返回的产物存进会话。`image_gen` 则是普通工具，它调用 Codex 的 Images 端点，所以用其他模型时也能用。
+- **会安装触发器的工具**。 任何通用触发器类别（默认为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该触发器安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到调用者的图里。
+- **自带指引的工具**。 工具可以贡献一小段提示词，说明怎么安全、有效地使用它。这些提示会以固定的顺序放在工具清单与框架提示之间。
+- **其实是供应商能力的工具**。 对模型来说是工具，对运行时来说不是：provider-native 工具照常注册，由供应商执行，框架再把它返回的产物存进会话。`image_gen` 则是普通工具，它调用 Codex 的 Images 端点，所以用其他模型时也能用。
 - **包装子代理的工具**。 任何子代理调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
 - **会执行 Agent 的工具**。 因为工具就是普通 Python，某个工具可以内含一个 Agent，例如先用一个小型判断 Agent 检查参数，再派发真正动作的 guard 工具。参见 [patterns](../patterns.md)。
 
@@ -96,4 +96,4 @@ tags:
 - [子代理](sub-agent.md)：那个“它也是一种工具”的兄弟概念。
 - [频道](channel.md)：把工具当消息总线的另一半。
 - [模式](../patterns.md)：工具的各种非常规用法。
-- [reference/builtins.md 的 Tools 参考](../../reference/builtins.md)：完整目录。
+- [reference/builtins.md 的工具参考](../../reference/builtins.md)：完整目录。

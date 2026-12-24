@@ -111,14 +111,14 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE /api/sessions/active/{session_id}` | 停止工作階段。它仍然保存著，可以恢復。 |
 | `POST /api/sessions/active/{session_id}/end` | 結束對話：停止它，並從打開的對話中移除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用於可能沒有在執行的對話；不會為此恢復它。 |
-| `GET /api/sessions/active/{session_id}/creatures` | 工作階段在所有機器上的生物。機器離線的生物帶有 `away_since`（從 epoch 起的秒數，不知道時為 0）和 `held`：機器回來後會對它做什麼（`stop`、`kill`、`pause` 或空）。session 沒能在自己的機器上恢復的生物帶有 `return_failed`：`{error, again_at, path}`，`again_at` 是從 epoch 起的秒數，不會自動再試時為 `null`。圖以及 `GET /api/sessions` 的各列和 `parts` 也有它。 |
+| `GET /api/sessions/active/{session_id}/creatures` | 工作階段在所有機器上的生物。機器離線的生物帶有 `away_since`（從 epoch 起的秒數，不知道時為 0）和 `held`：機器回來後會對它做什麼（`stop`、`kill`、`pause` 或空）。工作階段沒能在自己的機器上恢復的生物帶有 `return_failed`：`{error, again_at, path}`，`again_at` 是從 epoch 起的秒數，不會自動再試時為 `null`。圖以及 `GET /api/sessions` 的各列和 `parts` 也有它。 |
 | `POST /api/sessions/active/{session_id}/creatures` | 加入一隻生物。內容：[`CreatureAdd`](#creatureadd)。沒有回應時與啟動相同，code 為 `add_cut_off` 或 `add_slow`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重新命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到執行中的工作階段：`{config_path}`。 |
 | `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些工作階段，哪些沒有成功。`rows` 中帶有 `failed`（原因）的沒能恢復；屬於其他機器的還有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再試一次其中一個，或不再列出它：`{path}`。 |
 
-工作階段的內容是 `{"session_id", "name", "creatures", "channels", "created_at", "config_path", "pwd",
+工作階段的內容是 `{"session_id", "name", "生物", "頻道", "created_at", "config_path", "pwd",
 "pwd_exists", "has_root", "home_node"}`。`home_node` 是執行它的機器，`_host` 表示伺服器自己。
 
 ### 頻道與接線
@@ -207,7 +207,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 外掛，以及打開或關閉其中一個：`{enabled}`。[模組](#執行中生物的模組)同時涵蓋外掛與工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供應商執行的工具的選項：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的觸發器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
-| `GET {creature}/system-prompt` | 模型實際收到的 system prompt：`{"text"}`。 |
+| `GET {creature}/system-prompt` | 模型實際收到的系統提示詞：`{"text"}`。 |
 | `GET {creature}/env` | 它的機器的 `{"pwd", "env"}`，不含看起來像憑證的值。受限帳號不能使用。 |
 | `GET \| PATCH {creature}/scratchpad` | [記憶](#get--put-apisessionssession_idcreaturescreature_idmemory)，格式是 `{key: value}`；`null` 刪除一個鍵。 |
 
@@ -285,7 +285,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 ### `GET /api/sessions/open`
 
-對話欄：正在執行的 runtime，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有
+對話欄：正在執行的執行期，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
@@ -394,7 +394,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 ### 執行中生物的模組
 
-模組是執行中生物可在執行時設定的部分：外掛、provider 原生工具（`native_tool`）或一般工具（`tool`）。
+模組是執行中生物可在執行時設定的部分：外掛、供應商原生工具（`native_tool`）或一般工具（`tool`）。
 `{creature_id}` 接受生物 id、其顯示名稱，或該生物在工作階段恢復之前用過的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
@@ -425,7 +425,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 關閉或開啟該工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存），並回傳
 `{"name": "lab_query", "enabled": false, "warning": ""}`；關閉框架工具（`info`、`skill`、
 `send_channel`、`group_send`）時 `warning` 不為空。找不到該類型與名稱的模組時回傳 404
-（provider 原生工具必須使用 `native_tool`）。
+（供應商原生工具必須使用 `native_tool`）。
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
 
@@ -433,7 +433,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留時為 `null`；`team` 為 true 表示 graph 裡有其他生物會看到團隊筆記。
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留時為 `null`；`team` 為 true 表示圖裡有其他生物會看到團隊筆記。
 
 `PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "team"` 或 `"kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
@@ -569,7 +569,7 @@ job 不存在時回傳 404。
 
 - Response：`{"status": "forgotten", "id"}`。沒有該 id 的已存專案時回傳 `404`。
 
-啟用多使用者驗證時，所有專案路由都跟隨請求的使用者（不需要 admin token）。
+啟用多使用者驗證時，所有專案路由都跟隨請求的使用者（不需要 admin 權杖）。
 
 ---
 
@@ -619,7 +619,7 @@ job 不存在時回傳 404。
 | `GET /api/gems/{gem_id}/chat` | 已安裝的聊天應用與設定步驟，以及這個 Gems 的機器人：狀態、問題、地點、誰會被聽到。擁有者把代碼傳給機器人之前有 `pair`（`{code, url}`）。 |
 | `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | 它的聊天應用裡的表情與貼圖（`[{token, key}]`），以及其中一個（`key`）的原圖。 |
 | `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
-| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的 token。 |
+| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的權杖。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 為 2，`group` 為 10）、`shows_typing`；或忘掉這個地點。 |
 | `GET /api/looks` | 帳號替 Gems 做的圖，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及檔案的大小限制。 |
 | `POST /api/looks/drafts` | 開始做一個。內容是放好圖的 zip 檔，或空的。每次回答都是整份草稿：`id`、`parts`（每張圖的 `file`、`fault`、`notes`）、`missing`、`unused`、`look`。`fault`（`code`、`text`）說明 zip 檔為什麼不能用。 |
@@ -649,7 +649,7 @@ job 不存在時回傳 404。
 
 ## Drive 記錄
 
-[Drive 執行期](../concepts/multi-agent/drive.md)的記錄。一個 *session*
+[Drive 執行期](../concepts/multi-agent/drive.md)的記錄。一個 *工作階段*
 就是一個生態瓶圖，所以 `{session_id}` 是操作所針對的 graph id。actor
 從已認證的請求推導（單租戶呼叫者是 operator 主控台；L4 使用者以自身
 身份行動，`admin` 角色授予圖權限提升）——絕不從 body 取。列表列遮蔽
@@ -689,15 +689,15 @@ Body 與語義：
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
   審批者定案時回傳 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然後用那個 `proposal_id` 呼叫 `approve`。
-- Drive 至少一次投遞並邏輯去重；沒有恰好一次保證，一個被 resume 的嘗試
+- Drive 至少一次投遞並邏輯去重；沒有恰好一次保證，一個被恢復的嘗試
   可能浮現一個復原警告（見
   [Drive](../concepts/multi-agent/drive.md)）。
 
 ### `GET /api/persistence/viewer/{session_name}/drives`
 
-一個 **已保存**（非活）session 的唯讀持久 Drive 列，直接從 session 的
-Drive sidecar（`<name>.kohakutr.drives`）讀取而不 resume 它。列是遮蔽的，
-且不攜帶 `allowed_actions`（檢視器是唯讀的）。session 檔案不存在則 `404`。
+一個 **已保存**（非活）工作階段的唯讀持久 Drive 列，直接從工作階段的
+Drive sidecar（`<name>.kohakutr.drives`）讀取而不恢復它。列是遮蔽的，
+且不攜帶 `allowed_actions`（檢視器是唯讀的）。工作階段檔案不存在則 `404`。
 
 ### Drive 端點的狀態碼
 
@@ -708,7 +708,7 @@ Drive sidecar（`<name>.kohakutr.drives`）讀取而不 resume 它。列是遮�
 | `409` | revision 衝突 / 冪等衝突 |
 | `403` | 權限拒絕（actor 無此能力） |
 | `422` | 註冊項被停用 / 不相容 / 未找到，或無效轉換 |
-| `404` | Drive / session 未找到 |
+| `404` | Drive / 工作階段未找到 |
 | `400` | body 格式錯誤 |
 | `429` | 背壓（超出每圖 / 每生物限制） |
 
@@ -773,7 +773,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
 生物的 HTML 以 `text/plain` 傳回。
 
-- `conversation` 與 `speaker` 指出顯示該檔案的 session 和生物，檔案便在該 session 所在的機器上
+- `conversation` 與 `speaker` 指出顯示該檔案的工作階段和生物，檔案便在該工作階段所在的機器上
   讀取；那台機器沒有連線時傳回 `503`，code 為 `away`。
 - `Range` 與 `If-Range` 對本伺服器和其他機器的檔案都有效：傳回 `206` 與所要的部分，檔案沒有該部分
   時傳回 `416`。對其他機器的檔案一次要求多個範圍時，傳回整個檔案。檔案在傳送途中改變時，回應會中斷。
@@ -917,7 +917,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/codex-usage`
 
-抓 Codex 過去 14 天的用量。狀態：`200`、`401` (token refresh 失敗)、`404` (沒登入)。
+抓 Codex 過去 14 天的用量。狀態：`200`、`401` (Token refresh 失敗)、`404` (沒登入)。
 
 ### Backend
 
@@ -943,10 +943,10 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `DELETE /api/settings/backends/{name}`
 
-刪除使用者自己的 provider 及其 key。內建 backend 不能刪 (`400`)。
+刪除使用者自己的供應商及其 key。內建後端不能刪 (`400`)。
 
-- Query：`presets`（預設 `false`）。設為 `true` 時，該 provider 的 preset 會一起刪除；如果預設模型、子代理模型或子生物模型用的是其中一個，這些設定也會一起清除。不設時 preset 會留在清單中並帶有 `provider_missing: true`，等重新加入同名 provider 後就能繼續使用。
-- Response：`{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`。`presets` 是已刪除的 preset，`kept_presets` 是現在沒有 provider 的 preset，格式都是 `provider/name`。`without_model` 列出每個指向這些 preset、現在找不到模型的設定，格式為 `{"kind", "name", "model"}`；`kind` 是 `default`、`subagent`、`child`、`summary`、`plugin`、`tool` 或 `gem`。
+- Query：`presets`（預設 `false`）。設為 `true` 時，該供應商的 preset 會一起刪除；如果預設模型、子代理模型或子生物模型用的是其中一個，這些設定也會一起清除。不設時 preset 會留在清單中並帶有 `provider_missing: true`，等重新加入同名供應商後就能繼續使用。
+- Response：`{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`。`presets` 是已刪除的 preset，`kept_presets` 是現在沒有供應商的 preset，格式都是 `provider/name`。`without_model` 列出每個指向這些 preset、現在找不到模型的設定，格式為 `{"kind", "name", "model"}`；`kind` 是 `default`、`subagent`、`child`、`summary`、`plugin`、`tool` 或 `gem`。
 - 執行中的工作階段會保留它現有的模型。
 
 ### Profile
@@ -990,8 +990,8 @@ Response：`{"status": "deleted", "name"}`。
 
 - Query：`model`，選擇器（`provider/preset@variation`）或模型 id。
 - Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
-  是每百萬 token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。
-  `long` 是輸入超過 `long_above` 個 token 的請求單價。`subscription` 表示由固定方案支付。
+  是每百萬 Token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。
+  `long` 是輸入超過 `long_above` 個 Token 的請求單價。`subscription` 表示由固定方案支付。
   `source` 是價目頁，`read_on` 是讀取日期。
 
 ### 工具與外掛預設值
@@ -1137,7 +1137,7 @@ Response：`{"status": "removed", "name"}`。
 用戶端送出：
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：訊息或 slash 指令。`event_id`
-  是你自己給它的 id，每則訊息都用新的。如果連線在你收到對應的 `user_input` 之前中斷，就用同一個 id 再送一次：同一個 id，creature
+  是你自己給它的 id，每則訊息都用新的。如果連線在你收到對應的 `user_input` 之前中斷，就用同一個 id 再送一次：同一個 id，生物
   只會收下一次。Slash 指令以 `language` 的語言回答，與 [`SlashCommand`](#slashcommand) 相同。
 - `{"type": "input_edit", "event_id", "content"}` 與 `{"type": "input_cancel", "event_id"}`：修改或收回還在等待的
   訊息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
@@ -1155,10 +1155,10 @@ Response：`{"status": "removed", "name"}`。
 伺服器送出：
 
 - 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、token、`capabilities`，以及正在等待的內容。
+  大小、Token、`capabilities`，以及正在等待的內容。
 - `user_input`：一則訊息，也包含其他用戶端送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的機器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
-- `activity`：工具呼叫、結果、token 等；見[事件型別](#事件型別)。
+- `activity`：工具呼叫、結果、Token 等；見[事件型別](#事件型別)。
 - `tool_args_progress`：模型還在寫的工具呼叫：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`
   （要修改的那一顆）和 `text`，即第 `part` 段，接在前面各段之後；第 0 段表示文字重新開始。`whole: true` 時 `text` 是到目前為止的
   全部，給較晚連上的用戶端。這些訊框不會保存。
@@ -1178,7 +1178,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/sessions/{session_id}/observer`
 
-只有工作階段的頻道訊息：`{"type": "channel_message", "channel", "sender", "sender_id", "content", "message_id",
+只有工作階段的頻道訊息：`{"type": "channel_message", "頻道", "sender", "sender_id", "content", "message_id",
 "timestamp"}`。名稱可能重複，`sender_id` 不會。
 
 ### `WS /ws/sessions/{session_name}/events`
@@ -1519,7 +1519,7 @@ Request / response 用到的 Pydantic 模型。
 
 ## 工作階段儲存
 
-工作階段放在 `~/.kohakuterrarium/sessions/`，副檔名 `.kohakutr` (舊的 `.kt` 也接受)。資料表結構與 resume 路徑見 [concepts/impl-notes/session-persistence](../concepts/impl-notes/session-persistence.md)。
+工作階段放在 `~/.kohakuterrarium/sessions/`，副檔名 `.kohakutr` (舊的 `.kt` 也接受)。資料表結構與恢復路徑見 [concepts/impl-notes/session-persistence](../concepts/impl-notes/session-persistence.md)。
 
 ## 給整合者的補充
 

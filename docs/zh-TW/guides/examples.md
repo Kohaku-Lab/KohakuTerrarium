@@ -57,7 +57,7 @@ kt-ui examples/terrariums/<name>
 
 每個 hook 類別各有一個範例。撰寫自己的外掛時，可把它們當成參考。
 
-| Plugin | Hooks | 等級 |
+| 外掛 | Hooks | 等級 |
 |---|---|---|
 | `hello_plugin` | `on_load`、`on_agent_start/stop` | 初學 |
 | `tool_timer` | `pre/post_tool_execute`、state | 初學 |
@@ -69,7 +69,7 @@ kt-ui examples/terrariums/<name>
 | `webhook_notifier` | `on_turn_end`、`on_interrupt`、`on_compact_start/end` | 進階入門 |
 | `turn_journal` | `on_turn_end`、`background_model`、`data_dir` | 進階 |
 
-相關指南：[Plugins](plugins.md)。每一類 hook 能做什麼，見 `examples/plugins/README.md`。
+相關指南：[外掛](plugins.md)。每一類 hook 能做什麼，見 `examples/plugins/README.md`。
 
 ## `examples/packages/`：可安裝的擴充
 

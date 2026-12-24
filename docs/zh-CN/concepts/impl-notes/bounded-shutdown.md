@@ -24,7 +24,7 @@ tags:
 `await agent.stop(grace=None, force=False)` 返回一份 `ShutdownReport`。
 
 - **没有 `grace`：** 无限期等待协作式的结清。这是默认。清理阶段直接在原处等待，所以进行中的轮次在被取消之前不会再往前走。
-- **`grace=<秒数>`：** 设置一个单调时钟的期限，由所有阶段共享（插件、处理中的 task、轮次锁、消费者、MCP、工具 job、子代理、中断的收尾函数、触发器、输入、压缩、输出、provider）。后来的请求可以把它提前，但不会重设或延后。等待使用 `asyncio.wait(timeout=...)`，到期就返回，不取消任何东西。
+- **`grace=<秒数>`：** 设置一个单调时钟的期限，由所有阶段共享（插件、处理中的 task、轮次锁、消费者、MCP、工具 job、子代理、中断的收尾函数、触发器、输入、压缩、输出、供应商）。后来的请求可以把它提前，但不会重设或延后。等待使用 `asyncio.wait(timeout=...)`，到期就返回，不取消任何东西。
 - **期限到了：** 未结清的工作是被*放弃*，而不是再取消一次。后面的每个清理阶段仍会开始，让资源可以释放，但不等待它们。调用会抛出带着报告的 `ShutdownIncompleteError`（一种 `TimeoutError`）。
 - **`force=True`：** 明确、具破坏性的升级。期限到时仍在运行的工作（不含清理阶段）会再收到一次 `cancel()`，并多得一段时间（`FORCE_SETTLE_SECONDS`，1 秒）。`force` 需要有期限。强制关闭永远不会报告为已结清，即使每个 task 都已结束。
 - **重复或同时的调用**会并入进行中的关闭。一般的重复调用不会升级。第二个调用方的 `stop(grace=g)` 会为没有期限的进行中关闭加上期限。关闭不完整之后的 `stop(force=True)` 会对被放弃的工作升级。
@@ -38,7 +38,7 @@ tags:
 | `timed_out` / `expired_stage` | 期限已过，以及在哪个阶段。 |
 | `forced` | 使用了升级的取消。 |
 | `abandoned` | 关闭不再等待的项目标签（`processing`、`job:<id>`、`subagent:<id>`、`finalizer:<name>`、`stage:<name>`）。 |
-| `errors` | 结清与关闭 provider 时的失败。 |
+| `errors` | 结清与关闭供应商时的失败。 |
 
 `settled=False, terminated=True` 表示强制关闭已完成。`terminated=False` 表示调用已返回，但工作可能还在运行。在期限内返回不代表工作已经结束。
 
@@ -50,9 +50,9 @@ tags:
 
 ### 错误的优先顺序
 
-1. 只要有工作被强制或放弃，就是 `ShutdownIncompleteError`；第一个结清或 provider 错误是它的 `__cause__`。
+1. 只要有工作被强制或放弃，就是 `ShutdownIncompleteError`；第一个结清或供应商错误是它的 `__cause__`。
 2. 否则是被中断 job 的结清失败（`RuntimeError`）。
-3. 否则是第一个 provider 关闭失败。只因此失败的已结清关闭可以重试，会再次关闭失败的 provider。
+3. 否则是第一个供应商关闭失败。只因此失败的已结清关闭可以重试，会再次关闭失败的供应商。
 
 ## 维持不变的条件
 

@@ -22,7 +22,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 輪次 / 工具呼叫 / 牆鐘預算記帳。 |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫；結束反覆發出被拒絕呼叫的輪次。 |
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
-| [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
+| [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 Token LLM 呼叫之後觸發 context 壓縮。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者核准工具呼叫。 |
 | [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁邊的網頁、文件、程式碼與圖片。 |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行內 UI：回答裡的 `<ui>` 元件（渲染器 `kt.ui`）。 |
@@ -250,7 +250,7 @@ plugins:
 - **範圍**：計數屬於外掛實例。每個 agent、每次子代理執行都有自己的實例，
   共用同一個工具也不會互相影響。被其他外掛（`sandbox`、`budget`、`permgate`）
   阻擋的呼叫沒有執行，不算失敗，而算拒絕；`sandbox`
-  在 `bash` 內部拒絕啟動的指令則兩者都算。計數不隨 session 保存。
+  在 `bash` 內部拒絕啟動的指令則兩者都算。計數不隨工作階段保存。
 - **拒絕**：沒有執行的工具或子代理呼叫：被外掛阻擋（包含本外掛）、工具不存在或已
   關閉，或子代理無法啟動。拒絕按呼叫分別計數：兩個被拒絕的呼叫交替出現時，各自都會
   達到上限；使用者拒絕多個不同的請求則不會結束輪次。任何成功的呼叫、每個新輪次都會把
@@ -288,7 +288,7 @@ Persistent 模式：agent 會跨輪持續處理任務直到完成，而不是每
 | `/persistent` 或 `/persistent status` | 顯示是否開啟、是否暫停，以及目前排了什麼。 |
 
 模式沒有選項，沒有時間上限，也沒有輪次上限。只作用在收到指令的那個
-生物，並隨 session 一起保存。
+生物，並隨工作階段一起保存。
 
 ### 行為
 
@@ -308,7 +308,7 @@ Persistent 模式：agent 會跨輪持續處理任務直到完成，而不是每
   它繼續做事的話，那段工作結束時會再問一次。
 - **中斷**：中斷 agent 會暫停模式，外掛結束的輪次也一樣（見 [`repeat_guard`](#repeat_guard)）。待觸發的喚醒會保留，但在使用者下一則訊息
   之前不會觸發；下一則訊息會恢復模式。這與 [Drive](../guides/goal.md) 的規則相同。
-- **Resume**：resume 之後模式維持原狀。session 關閉期間到期的喚醒，會在 agent
+- **恢復**：恢復之後模式維持原狀。工作階段關閉期間到期的喚醒，會在 agent
   開始執行後觸發，訊息中會寫明逾期多久。
 
 ### 範例
@@ -321,7 +321,7 @@ plugins:
 
 ## `compact.auto`
 
-在 LLM token 用量越過 compact manager 設定的門檻時，提前觸發背景 context 壓縮。
+在 LLM Token 用量越過 compact manager 設定的門檻時，提前觸發背景 context 壓縮。
 實作：`src/kohakuterrarium/builtins/plugins/compact/auto.py`。
 
 ### 設定
@@ -332,7 +332,7 @@ plugins:
 
 ### 行為
 
-每一次 LLM 呼叫之後，`post_llm_call` 都會拿 token 用量和門檻比較。如
+每一次 LLM 呼叫之後，`post_llm_call` 都會拿 Token 用量和門檻比較。如
 果超過，就呼叫 `context.compact_manager.trigger_compact()` 排程非同
 步壓縮：控制器繼續跑，summariser 在背景工作，切換發生在輪次之
 間。見
@@ -398,7 +398,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
 生物不受影響。
 
-網頁 UI 與 TUI 把核准渲染成輸出流上的內聯 prompt；CLI 也透過同一個
+網頁 UI 與 TUI 把核准渲染成輸出流上的內聯提示詞；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該
 關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。模型會被告知當時沒有人能回答。
 一輪在等待回答時因自己的 `timeout` 結束，`TurnResult.error` 與 `TurnTimeoutError`
@@ -483,7 +483,7 @@ plugins:
 - 生物不會得知使用者的「復原」；它的下一個提議會以 `stale` 回答並附上目前狀態。
 - 連線到同一隻生物的視窗彼此信任。發起請求的視窗由用戶端辨識，伺服器並不強制，所以其他已連線的用戶端也可能回答列出或提議。
 - 只要有任何已連線的用戶端會繪製 `kt.view`，工具就會提供。從不繪製它的用戶端（終端機）送出的訊息，會在 5 秒的列出等待後得到 "no window answered"。
-- 列出、提議與回覆像其他 widget 一樣記錄在 session 中。不保留的是之後再套用某個提議的方式：重播的提議會被隱藏，也無法回答。
+- 列出、提議與回覆像其他 widget 一樣記錄在工作階段中。不保留的是之後再套用某個提議的方式：重播的提議會被隱藏，也無法回答。
 
 ### 範例
 
@@ -524,7 +524,7 @@ slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生�
 | `use` | enum | `settings` | `settings`、`on` 或 `off`：這隻生物有沒有瀏覽器。 |
 | `fresh` | bool | false | 使用自己的瀏覽器，每次啟動都是空的，沒有保留的登入。 |
 | `headless` | bool | true | 不開視窗執行。 |
-| `channel` | str | null | 已安裝的瀏覽器 channel，例如 `chrome` 或 `msedge`。 |
+| `channel` | str | null | 已安裝的瀏覽器頻道，例如 `chrome` 或 `msedge`。 |
 | `executable_path` | str | null | Chromium 系瀏覽器的路徑。 |
 | `viewport` | `"WxH"` / `[w, h]` | `1280x800` | 頁面尺寸（CSS 像素；寬 320–7680，高 200–4320）。 |
 | `profile_dir` | str | null | 只給這隻生物用的設定檔目錄；null = 共用、會保留的那一份。 |

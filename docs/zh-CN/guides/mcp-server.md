@@ -54,7 +54,7 @@ kt mcp-serve start --temporary
 
 ### 在 ChatGPT 中
 
-1. 打开 [Plugins](https://chatgpt.com/plugins)，点加号按钮，再选 **Add custom MCP server**。
+1. 打开 [插件](https://chatgpt.com/plugins)，点加号按钮，再选 **Add custom MCP server**。
 2. 输入名称。在 **Connection** 下方的 **Server URL** 粘贴命令行显示的完整 URL。认证方式选 **No authentication**：密钥已经在 URL 里。
 3. 阅读警告，点 **I understand and want to continue**，再点 **Create as a plugin**，然后安装这个插件。
 4. 在对话的输入框输入 `@`，选择这个插件，然后提出要求，例如：“调用 `workspaces`，再显示 `my-project` 的 `tree`。”
@@ -406,7 +406,7 @@ MCP 工具配置顶层不接受 `workspace`、控制器通知设置、LLM 配置
 
 直接工具的执行插件使用常规 `name`、`type`、`module`、`class` 和 `options` 配置，只支持执行侧能力：加载与卸载、分发、执行前后钩子、运行时服务和转后台。插件在端点启动时统一校验，加载失败会中止启动；之后每个工作区加载运行时时还会各自实例化插件，此时失败会使该工作区进入 `unavailable` 状态。覆盖 LLM、Agent 生命周期、事件、compact、提示词、可见性、命令或终止钩子的插件会被拒绝。
 
-这些插件在运行时能获取的上下文只有工作文件夹、名称和实例 ID，没有宿主 Agent、Controller、会话持久化、模型切换或子代理创建能力。自定义插件需要遵守此约定；插件属于受信任的本地代码。这里的限制针对直接工具运行时，不替代委派目标自己的插件配置。
+这些插件在运行时能获取的上下文只有工作文件夹、名称和实例 ID，没有宿主 Agent、控制器、会话持久化、模型切换或子代理创建能力。自定义插件需要遵守此约定；插件属于受信任的本地代码。这里的限制针对直接工具运行时，不替代委派目标自己的插件配置。
 
 ## 委派给本地生物或子代理
 
@@ -678,7 +678,7 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 公开连接故障不会触发随机域名回退，也不会创建新的工具实例。只有临时网址会在它的 `cloudflared` 结束时换成另一个；任务与会话不受影响。托管隧道结束后会以 1–30 秒的有界退避重试；仍在运行的隧道自行处理网络重连。监督进程会定期检查公开端点的实例身份，不下载任务内容。
 
-ngrok 子进程不继承 HTTP 代理环境变量；cloudflared 保留它们，但不继承会冲突的隧道 token 或凭据环境变量；`tunnel-client` 保留连往 OpenAI 的代理，但不从环境继承密钥、目标或监听地址。系统代理不会更改。归属管线让隧道守护进程能在监督进程意外结束时回收自己的子进程。
+ngrok 子进程不继承 HTTP 代理环境变量；cloudflared 保留它们，但不继承会冲突的隧道令牌或凭据环境变量；`tunnel-client` 保留连往 OpenAI 的代理，但不从环境继承密钥、目标或监听地址。系统代理不会更改。归属管线让隧道守护进程能在监督进程意外结束时回收自己的子进程。
 
 Windows 上短暂占用文件的读取者可能延迟状态文件的原子更新。此类诊断写入失败不会停止工具执行；运行状态超过 30 秒未更新时会显示为 `unresponsive`，而仍被持有的归属锁会阻止重复启动。
 

@@ -12,7 +12,7 @@ tags:
 ## 它是什么
 
 **输出 (output)** 模块是生物响应其世界的方式。它接收控制器送出的所有内容
-（来自 LLM 的文字 chunk、工具开始 / 完成事件、活动通知、token 使用量更新），
+（来自 LLM 的文字 chunk、工具开始 / 完成事件、活动通知、Token 使用量更新），
 并把每一种内容路由到正确的 sink。
 
 sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、推送到 Discord，
@@ -70,7 +70,7 @@ sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、�
 
 ## 不要被它框住
 
-没有输出的生物也是合理的：有些 trigger 只会造成副作用（写档、寄 email）。
+没有输出的生物也是合理的：有些触发器只会造成副作用（写档、寄 email）。
 反过来说，输出也可以是完整模块：一个 Python 模块甚至可以决定执行一个
 迷你 Agent，来选择每个 chunk 应该如何格式化。这听起来很夸张，而且通常也
 确实如此，但它是可行的。
@@ -78,5 +78,5 @@ sink 可以不只一个。生物可以同时输出到 stdout、串流到 TTS、�
 ## 另见
 
 - [控制器](controller.md)：真正喂数据给 router 的地方。
-- [reference/builtins.md 的 Outputs 参考](../../reference/builtins.md)：内建列表。
+- [reference/builtins.md 的输出参考](../../reference/builtins.md)：内建列表。
 - [guides/custom-modules.md 指南](../../guides/custom-modules.md)：如何撰写你自己的模块。

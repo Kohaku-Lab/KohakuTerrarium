@@ -53,8 +53,8 @@ DeepSeek 與 Qwen 已經在供應商清單裡，直接輸入金鑰。其他的�
 
 先啟動伺服器；**設定與導覽**會自己找到這台電腦上的 Ollama、LM Studio、vLLM 與 llama.cpp。在別台電腦上的，請在那裡輸入位址，例如 `http://192.168.1.5:8000/v1`。
 
-- **空間。** 生物需要 32,000 個 token 以上的上下文。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：載入模型時的上下文長度；vLLM：`--max-model-len`。
-- **工具。** 沒有工具，生物只能聊天。llama.cpp：`--jinja`；vLLM：`--enable-auto-tool-choice`，加上模型的 `--tool-call-parser`；Ollama：選標有 *tools* 的模型。
+- **空間。** 生物需要 32,000 個 Token 以上的上下文。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：載入模型時的上下文長度；vLLM：`--max-model-len`。
+- **工具。** 沒有工具，生物只能聊天。llama.cpp：`--jinja`；vLLM：`--enable-auto-tool-choice`，加上模型的 `--tool-call-parser`；Ollama：選標有 *工具* 的模型。
 - **載入。** 伺服器還在載入模型時，生物會等待，聊天裡也會說明。
 
 ## 生物使用哪個模型

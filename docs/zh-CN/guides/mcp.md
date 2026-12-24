@@ -15,7 +15,7 @@ tags:
 
 MCP 是一种 client-server 协定，可通过 stdio 或 HTTP 暴露工具（以及其他原语）。KohakuTerrarium 是 client：你在设置里注册服务器后，框架会启动子程序或开启 HTTP 连接，接著把该服务器的工具，通过一组精简的 meta-tool 提供给 Agent 调用。
 
-概念先读：[tool 概念](../concepts/modules/tool.md)。MCP 工具本质上“就只是工具”，只是以动态方式暴露。
+概念先读：[工具概念](../concepts/modules/tool.md)。MCP 工具本质上“就只是工具”，只是以动态方式暴露。
 
 ## 在哪里设置
 
@@ -142,14 +142,14 @@ KT 会在运行 KT 的那台电脑上，用浏览器打开它的登录页。登�
 disable_provider_tools: [mcp_read_resource]
 ```
 
-默认（`mcp_tool_listing: compact`）会在 system prompt 中放入有界的“Available MCP Tools”区段：每台已连接服务器的名称、instructions 的首个非空行摘要，以及简短的发现指引。工具清单与参数细节不会塞进 prompt，模型按需用 `mcp_list` 探索：
+默认（`mcp_tool_listing: compact`）会在系统提示词中放入有界的“Available MCP Tools”区段：每台已连接服务器的名称、instructions 的首个非空行摘要，以及简短的发现指引。工具清单与参数细节不会塞进提示词，模型按需用 `mcp_list` 探索：
 
 - `mcp_list()` 返回有界的已连接服务器概览。
 - `mcp_list(server="sqlite")` 列出该服务器的工具摘要。
 - `mcp_list(query="query sql")` 按服务器名称、工具名称与完整描述跨服务器（或用 `server=` 限定单台）搜索。词条做 Unicode casefold，所有词都需匹配，工具名称精确匹配优先；`offset`（默认 0）/ `limit`（默认 10，上限 50）分页，并返回总数与下一页提示。
 - `mcp_list(server="sqlite", tool="query")` 查看目标工具的参数与服务器 instructions。
 
-执行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新这个 prompt 区段。把生物的 `mcp_tool_listing` 设为 `full` 会在 prompt 里列出每台 server、工具与参数，它与 `tool_doc_mode` 相互独立。
+执行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新这个提示词区段。把生物的 `mcp_tool_listing` 设为 `full` 会在提示词里列出每台 server、工具与参数，它与 `tool_doc_mode` 相互独立。
 
 接著用 `server`、`tool`、`args` 调用 `mcp_call`。在 bracket 格式下会长这样：
 
@@ -163,7 +163,7 @@ disable_provider_tools: [mcp_read_resource]
 
 如果你比较喜欢 `xml` 或 `native`，可以通过 [生物指南](creatures.md) 切换。整体语义不变：`mcp_call` 仍然使用 `server`、`tool`、`args`，而 native function schema 现在也会直接暴露这些字段。
 
-你不需要逐一把每个 MCP 工具接进设置；meta-tool 方式的好处，就是 controller 的工具清单可以保持精简。
+你不需要逐一把每个 MCP 工具接进设置；meta-tool 方式的好处，就是控制器的工具清单可以保持精简。
 
 ## 读取资源
 
@@ -254,4 +254,4 @@ URL（不含查询字符串和凭据）以及原因。**测试连接**按钮、`
 
 - [配置指南](configuration.md)：`mcp_servers:` 字段。
 - [参考 / CLI](../reference/cli.md)：`kt config mcp`、`kt mcp list`。
-- [概念 / tool](../concepts/modules/tool.md)：为什么 MCP 工具不被特别对待。
+- [概念 / 工具](../concepts/modules/tool.md)：为什么 MCP 工具不被特别对待。

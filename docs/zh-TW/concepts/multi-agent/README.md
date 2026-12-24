@@ -41,7 +41,7 @@ Claude Code、OpenClaw、Oh-My-Opencode 以及大多數現代的 coding agent �
 CrewAI、AutoGen、MetaGPT 瞄準的就是這個軸。
 
 - **什麼時候用：** 任務符合明確的多角色工作流，而且這些角色真的是不同的 agent (不同提示詞、工具、模型)，不只是一隻 agent 的不同子任務。
-- **KT 給你的東西：** [生態瓶](terrarium.md)。生態瓶是托管生物、擁有頻道圖、並在圖變化時處理拓樸 + session 記帳的執行期引擎。它自己不執行 LLM，推理活在它內部的生物裡。
+- **KT 給你的東西：** [生態瓶](terrarium.md)。生態瓶是托管生物、擁有頻道圖、並在圖變化時處理拓樸 + 工作階段記帳的執行期引擎。它自己不執行 LLM，推理活在它內部的生物裡。
 
 ## 經驗法則
 
@@ -64,7 +64,7 @@ CrewAI、AutoGen、MetaGPT 瞄準的就是這個軸。
 
 | 資源 | 引擎擁有 | 生物 / 應用提供 |
 |---|---|---|
-| [Session](../modules/session-and-environment.md) | 持久歷史、附著、合併/分裂譜系 | 記住的內容意味著什麼 |
+| [工作階段](../modules/session-and-environment.md) | 持久歷史、附著、合併/分裂譜系 | 記住的內容意味著什麼 |
 | [頻道](../modules/channel.md) | 身份、接線、廣播投遞 | 訊息意味著什麼、是否行動 |
 | [Drive](drive.md) | 身份、指派、就緒、持久投遞、復原 | 承諾意味著什麼、如何追求 |
 
@@ -75,8 +75,8 @@ Drive 下也完全有效。
 
 - [生態瓶](terrarium.md)：橫向多生物圖的執行期引擎。
 - [特權節點](privileged-node.md)：圖中持有群組工具的生物；`root:` 配方關鍵字會把一個節點提升為特權。
-- [動態圖](dynamic-graph.md)：自動合併 / 自動分裂、圖編輯器，以及 resume 時重建什麼。
-- [Drive](drive.md)：與 session、頻道並列的選用持久承諾執行期資源；至少一次投遞、所有權邊界、註冊啟用。
+- [動態圖](dynamic-graph.md)：自動合併 / 自動分裂、圖編輯器，以及恢復時重建什麼。
+- [Drive](drive.md)：與工作階段、頻道並列的選用持久承諾執行期資源；至少一次投遞、所有權邊界、註冊啟用。
 
 ## 延伸閱讀
 

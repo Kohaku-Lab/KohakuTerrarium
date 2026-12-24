@@ -124,7 +124,7 @@ tools:
 
 ## 提示詞檔案
 
-請將 system prompt 放在 Markdown 中。裡面只放**人格與指引**；工具列表、呼叫語法與完整工具文件都會自動聚合。
+請將系統提示詞放在 Markdown 中。裡面只放**人格與指引**；工具列表、呼叫語法與完整工具文件都會自動聚合。
 
 ```markdown
 <!-- prompts/system.md -->
@@ -185,7 +185,7 @@ description_i18n:
 
 ## 工具格式
 
-它控制 LLM 輸出工具呼叫（以及框架指令呼叫）時所用的語法。這會同時影響 parser 與 system prompt 中的 framework-hints 區塊。
+它控制 LLM 輸出工具呼叫（以及框架指令呼叫）時所用的語法。這會同時影響 parser 與系統提示詞中的 framework-hints 區塊。
 
 以下是 `bash` 呼叫、`command=ls` 的具體例子：
 
@@ -432,7 +432,7 @@ kt run @my-creatures/creatures/my-agent
 ## 疑難排解
 
 - **agent 不理會工具呼叫語法。** 檢查 `tool_format`。設成 `native` 時，底層供應商必須支援。
-- **system prompt 裡有兩份工具清單。** 你在 `system.md` 裡寫了一份。刪掉它；聚合器會自動加入。
+- **系統提示詞裡有兩份工具清單。** 你在 `system.md` 裡寫了一份。刪掉它；聚合器會自動加入。
 - **繼承後子層蓋掉了全部。** 純量就是這樣。要保留父層的清單，就不要在子層重新宣告。
 - **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 確認套件已安裝；套件參照位於 `~/.kohakuterrarium/packages/`。
 

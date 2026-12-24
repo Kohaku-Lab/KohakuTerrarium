@@ -64,10 +64,10 @@ kt.__version__    # the version of KT
   - `PackageNotInstalledError(PackageError, FileNotFoundError)`：`@<pkg>/...` 指到未安裝的套件。
   - `PackagePathNotFoundError(PackageError, FileNotFoundError)`：套件存在，但子路徑不存在。
 - LLM：
-  - `LLMError(KTError)`：provider 建構或呼叫失敗。
+  - `LLMError(KTError)`：供應商建構或呼叫失敗。
   - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM (缺金鑰、profile 不存在)。
-  - `ProviderMissingError(LLMNotConfiguredError)`：模型指明的 provider 沒有設定。
-  - `UnusableResponseError(LLMError)`：provider 拒絕了請求，或回傳了該輪無法使用的回應（始終不符合 schema，或在輸出上限內沒有寫出回答）；帶有 `reason`、`category`、`declined` 與 `keep_text`。
+  - `ProviderMissingError(LLMNotConfiguredError)`：模型指明的供應商沒有設定。
+  - `UnusableResponseError(LLMError)`：供應商拒絕了請求，或回傳了該輪無法使用的回應（始終不符合 schema，或在輸出上限內沒有寫出回答）；帶有 `reason`、`category`、`declined` 與 `keep_text`。
   - `ResponseStreamError(LLMError)`：回應失敗，或沒有確認完成就結束；`code` 是 `response_unconfirmed`、`response_failed` 或 `response_incomplete`。
   - `ForeignAnswerError(LLMError)`：那個位址回答的不是模型服務；帶有 `address`、`body` 與 `status_code`。
   - `MediaReferenceError(LLMError)`：請求需要的圖片或檔案無法讀取。
@@ -79,7 +79,7 @@ kt.__version__    # the version of KT
   - `SessionLockedError(SessionError, ConflictError, RuntimeError)`：另一個寫入者開著這個檔案；知道是誰時有 `holder_pid`。
   - `GraphManifestError(SessionNotResumableError)`：儲存的圖無法使用。底下有 `GraphManifestVersionError` 與 `GraphManifestPersistenceError`。
 - 輪次執行：
-  - `TurnError(KTError)`：輪次失敗 (provider 錯誤、工具無法復原的崩潰)。
+  - `TurnError(KTError)`：輪次失敗 (供應商錯誤、工具無法復原的崩潰)。
   - `TurnTimeoutError(TurnError, TimeoutError)`：輪次超出 `timeout=` 預算並被取消。
   - `FlowStoppedError(TurnError)`：有人停下了 [pipeline](#compose) 其中一步的生物，整條 pipeline 也跟著停。
   - `NotDoneError(TurnError)`：`.until()` 跑滿了輪數；`last` 是最後一次的輸出。
@@ -105,7 +105,7 @@ kt.__version__    # the version of KT
 - 外部生物 (由另一個程式執行的生物)：`ExternalCreatureError(KTError)`；底下有
   `ExternalCreatureUnsupportedError` (它做不到這件事)、
   `ExternalBackendBindingError(ExternalCreatureError, LLMNotConfiguredError)`
-  (它的 provider 被拿去當別的生物的模型) 與 `ModelSelectionRestrictedError` (它不允許這個模型)。
+  (它的供應商被拿去當別的生物的模型) 與 `ModelSelectionRestrictedError` (它不允許這個模型)。
 - 輸出：`RendererUnavailable(KTError, RuntimeError)`：沒有任何接上的輸出能畫出要求的 renderer。
 - 外掛用來拒絕呼叫的 `PluginBlockError` 在 `kohakuterrarium.modules.plugin`。
 
@@ -139,7 +139,7 @@ except kt.errors.KTError as e:
   標準的程式化建構子。
   - `config`：設定資料夾路徑、`@pkg/...` 參照，或一個
     `AgentConfig` 實例。
-  - `llm`：provider 實例 (例如 `ScriptedLLM`)、選擇器字串
+  - `llm`：供應商實例 (例如 `ScriptedLLM`)、選擇器字串
     (profile / preset 名稱、`provider/model[@variations]`，或代表使用者
     預設模型的 `default`)、
     `LLMProfile`，或 `None` (從設定解析)。
@@ -182,7 +182,7 @@ except kt.errors.KTError as e:
 
 執行期擴充 (模型從下一次請求起知道每一項)：
 
-- `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；對 `tool_name` 冪等（重新加入會取代工具及其來源）。`origin` 是 `ToolOrigin`，預設為 `runtime`。
+- `agent.add_tool(tool, origin=None)`：registry + executor + 提示詞一次搞定；對 `tool_name` 冪等（重新加入會取代工具及其來源）。`origin` 是 `ToolOrigin`，預設為 `runtime`。
 - `agent.set_tool_enabled(name, enabled) -> bool`：為此 agent 關閉或開啟工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存）；回傳狀態是否改變。未註冊的名稱會拋出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 與 `agent.disabled_tools` 讀取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之後加入，也會觸發外掛的 `on_load`。
 - `agent.add_subagent(config)`：註冊一個 `SubAgentConfig`；模型從下一輪起即可呼叫。同名設定會被取代。
@@ -221,7 +221,7 @@ finally:
 
 ### 上下文快照
 
-- `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它擷取有效對話分支的獨立、不可變快照，不改變父代理。未完成的原生工具呼叫組會排除在外，讓擷取的前綴對 provider 有效。
+- `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它擷取有效對話分支的獨立、不可變快照，不改變父代理。未完成的原生工具呼叫組會排除在外，讓擷取的前綴對供應商有效。
 - `creature.capture_context() -> ContextSnapshot` 與 `engine.capture_context(creature) -> ContextSnapshot` 同步轉交給該生物的 agent。
 - `ContextSnapshot` 由 `kohakuterrarium` 匯出。`messages` 與 `provenance` 回傳新解碼的容器，改動它們不會影響快照或父代理。`to_dict()` / `ContextSnapshot.from_dict(data)` 提供可序列化的往返。`conversation()` 建立另一個獨立的 `Conversation`。
 - provenance 記錄來源 agent、分支路徑與檢視、輪次與分支 ID、事件水位、工作階段路徑，以及可取得時的模型。它說明上下文從哪裡來，不是指向來源分支的即時參照。
@@ -235,7 +235,7 @@ restored = ContextSnapshot.from_dict(serialized)
 side_context = restored.conversation()
 ```
 
-擷取快照本身不呼叫 LLM。預設啟用的 `fork` 子代理在派發時使用一份快照，並要求隔離的 provider（沿用的模型以 `fork()` 回傳不同實例）；沒有這種隔離的 provider 會被拒絕，不會重用。`/btw` 開啟一個保留下來、給使用者看的旁支對話；問題與回答都不會進入父代理的 LLM 輸入。限制、接續、持久化與 `fork_enabled: false` 見[子代理指南](../guides/sub-agents.md#上下文-fork-與-btw)。
+擷取快照本身不呼叫 LLM。預設啟用的 `fork` 子代理在派發時使用一份快照，並要求隔離的供應商（沿用的模型以 `fork()` 回傳不同實例）；沒有這種隔離的供應商會被拒絕，不會重用。`/btw` 開啟一個保留下來、給使用者看的旁支對話；問題與回答都不會進入父代理的 LLM 輸入。限制、接續、持久化與 `fork_enabled: false` 見[子代理指南](../guides/sub-agents.md#上下文-fork-與-btw)。
 
 ### `@kt.tool` / `FunctionTool`
 
@@ -282,7 +282,7 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   - `error: str | None`：status 非 ok 時的失敗細節。
   - `tool_calls: list[Activity]`：`tool_start` / `tool_done` / `tool_error` 活動。
   - `activities: list[Activity]`：該輪次的所有非文字事件。
-  - `usage: dict | None`：provider 有回報時的 token 用量。
+  - `usage: dict | None`：供應商有回報時的 Token 用量。
   - `duration_s: float`
   - `error_details: dict`：失敗時除了 `error` 之外知道的事。`refusal` 是模型的服務拒絕了什麼：
     `kind`（`key`、`credit`、`model`、`context` 等）與它的原話 `said`。
@@ -348,7 +348,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   參數與 `apply_recipe` 相同。
 - `await Terrarium.resume(store, *, pwd=None, workspace_overrides=None, llm=None, io="none", missing_images="warn", image_repair_confirmation=None) -> Terrarium`：
   新引擎 + 認領一個已儲存的工作階段 (`SessionStore` 或路徑；
-  `llm` 是選擇器字串或 provider)。`io` 與 `add_creature` 相同；預設不啟動
+  `llm` 是選擇器字串或供應商)。`io` 與 `add_creature` 相同；預設不啟動
   已儲存設定裡的輸入。`workspace_overrides` 給個別生物另一個資料夾，不能和 `pwd` 一起用
   (見[工作階段](../guides/sessions.md))。圖片檔案不見時的做法由 `missing_images` 決定：
   `"warn"`、`"ignore"` 或 `"error"`。
@@ -362,7 +362,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   - `config`：路徑 / `@pkg/...` 參照、`AgentConfig`、`CreatureConfig`，
     或一個已建好的 `Creature` (對已建好的生物傳建構期 kwargs 會拋錯)。
   - `session`：持久化控制：傳路徑就在那個檔案建立 store；
-    `True` 在預設 session 目錄建立
+    `True` 在預設工作階段目錄建立
     (`session_dir`，否則 `KT_SESSION_DIR`，否則設定目錄裡的 `sessions`)；`False` 即使在 autosession 下
     也停用持久化；傳 `SessionStore` 直接掛上；`None` (預設)
     跟隨引擎 (autosession / 圖既有的 store / 不持久化)。
@@ -392,7 +392,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 - `await engine.rename_channel(graph, old, new) -> str`
 - `await engine.remove_channel(graph, name) -> TopologyDelta`：可能觸發自動分割。
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：
-  跨圖連接會自動合併 (環境取聯集、session store 合併)。
+  跨圖連接會自動合併 (環境取聯集、工作階段儲存合併)。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：
   可能觸發自動分割 (兩側各拿到一份 store 副本)。
 - `engine.environment(graph) -> Environment`：圖的即時環境公開
@@ -740,7 +740,7 @@ Agent 包裝器：
   短命版：每次呼叫一個全新的 agent，用完即毀。
   兩者也接受 `Terrarium` 的 `drive_*` 參數，用於私有的引擎。
 - `step(creature) -> ResidentStep`：生態瓶裡的一隻生物。不會被關閉，
-  保有自己的對話和 session。
+  保有自己的對話和工作階段。
 - `.returns(kind, *, tries=3)`：這三種和以它們結尾的 sequence 都有。答案讀成
   `kind`，也就是 pydantic 模型或 pydantic 能檢查的型別。格式不對時請生物重答；
   答了 `tries` 次還不行就拋 `TurnError`。
@@ -774,7 +774,7 @@ Agent 包裝器：
 帶紀錄的執行：
 
 - `await flow.trace(x) -> Trace`：`value` (失敗時拋出原因)、`ok`、`error`、
-  `steps`、`tokens`、`usage` (token 與花費，含子代理)、`duration_s`；
+  `steps`、`tokens`、`usage` (Token 與花費，含子代理)、`duration_s`；
   `str(trace)` 每一步一行。
 - `flow.stream(x)`：產出 `StepEvent(step, event)`，`event` 是 `TurnEvent`，
   最後是 `FlowEnded(trace)`。
@@ -802,7 +802,7 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `validate.terrarium_config(path) -> TerrariumConfig`：terrarium
   配方能解析。
 - `validate.llm(selector=None) -> str`：選擇器能解析且
-  provider 能建構 (檢查憑證，不碰網路)；回傳標準的
+  供應商能建構 (檢查憑證，不碰網路)；回傳標準的
   `provider/name[@variations]` 識別字。會拋
   `LLMNotConfiguredError` / `ValueError`。
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
@@ -833,7 +833,7 @@ await kt.validate.ping("openai/gpt-6.2-sol")
 模組：`kohakuterrarium.testing`。
 
 - `ScriptedLLM(script: list[ScriptEntry] | list[str] | None = None)`
-  (模組 `kohakuterrarium.testing.llm`)，確定性的 provider。
+  (模組 `kohakuterrarium.testing.llm`)，確定性的供應商。
   **優先直接注入**：每個建構入口都接受實例的 `llm=`：
   `Agent.build(cfg, llm=ScriptedLLM([...]))`、
   `engine.add_creature(path, llm=...)`、`compose.agent(cfg, llm=...)`。
@@ -849,7 +849,7 @@ await kt.validate.ping("openai/gpt-6.2-sol")
   `with_session`、`with_output`、`with_named_output`、`with_ephemeral`、`build()`)。
   `TestTerrariumBuilder` 對引擎做同樣的事。
 - `install_llm_seam`、`real_llm_providers`、`LLM_FACTORY_TARGETS`、`RealProviderBlocked`：
-  把測試裡的每個 provider 換成 `ScriptedLLM`。
+  把測試裡的每個供應商換成 `ScriptedLLM`。
 
 `bootstrap.llm.create_llm_provider` +
 `bootstrap.agent_init.create_llm_provider` 這個 monkeypatch 縫

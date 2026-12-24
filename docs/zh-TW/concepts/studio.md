@@ -19,7 +19,7 @@ tags:
 - LLM profile、API 金鑰、MCP、UI 偏好等**身份**狀態；
 - `Terrarium` 引擎之上的活動**工作階段生命週期**；
 - 已儲存工作階段的**持久化**：列表、恢復、fork、歷史、匯出；
-- 即時 **attach 政策**：IO 聊天、頻道觀察者、trace、log、
+- 即時 **attach 政策**：IO 聊天、頻道觀察者、trace、日誌、
   workspace 檔案、pty；
 - Studio **編輯器**：workspace 的生物 / 模組 CRUD 與 scaffolding。
 
@@ -43,7 +43,7 @@ Python 門面是 `kohakuterrarium.Studio`。HTTP API、網頁 UI、
 - `Terrarium` 托管生物，但不知道 `Studio`、HTTP 或 CLI。
 - `Studio` 包住一個 `Terrarium` 引擎 (傳 `engine=`，或讓
   `Studio()` 自己持有一個)，在上面疊管理語意。它的狀態以實例
-  為範圍：兩個 Studio 包兩個引擎，session 註冊表永遠不共享。
+  為範圍：兩個 Studio 包兩個引擎，工作階段註冊表永遠不共享。
 - `api/`、`cli/` 和前端都是 Studio 之上的 adapter。Studio
   本身拋出型別化的 `kohakuterrarium.errors` 例外；只有
   `api/` adapter 會把它們轉成 HTTP 狀態碼。
@@ -59,8 +59,8 @@ Python 門面是 `kohakuterrarium.Studio`。HTTP API、網頁 UI、
   `kt login` 和 `/api/settings`；
 - 活動 agent 與生態瓶路由各自重複一套生命週期邏輯；
 - 已儲存工作階段的檢視 / 匯出 / diff / 恢復程式碼跟執行期的
-  session 建立分家；
-- WebSocket 的聊天 / log / 檔案 / 終端端點各自有自己的 attach 政策。
+  工作階段建立分家；
+- WebSocket 的聊天 / 日誌 / 檔案 / 終端端點各自有自己的 attach 政策。
 
 Studio 把這些變成每個關注點只有一份實作。CLI 印出終端形狀的
 輸出，HTTP API 序列化 JSON，前端渲染面板，但工作都是請
@@ -122,7 +122,7 @@ web / CLI / TUI 轉接器
 ## Attach 政策
 
 不是每隻生物都是聊天機器人。監控生物可能沒有使用者輸入；
-排程生物可能只發 log；多代理團隊可能需要的是頻道觀察者
+排程生物可能只發日誌；多代理團隊可能需要的是頻道觀察者
 而不是聊天框。Studio 把**執行**一隻生物跟把 UI **attach**
 上去分開。
 
@@ -134,7 +134,7 @@ Attach 政策回答的是：「對這隻執行中的生物或工作階段，
 | IO 聊天 | 讀寫串流 | 對話型生物。 |
 | 頻道觀察者 | 唯讀串流 | 檢視圖的頻道流量，不打擾監聽者。 |
 | Trace | 唯讀串流 | 引擎事件、輪次、拓樸變化、工具活動。 |
-| Log | 唯讀串流 | 程序 / 執行期 log。 |
+| 日誌 | 唯讀串流 | 程序 / 執行期日誌。 |
 | Workspace 檔案 | 瀏覽 / 監看 | 檔案面板與編輯器刷新。 |
 | PTY | 讀寫終端 | 接到生物工作資料夾的 shell。 |
 

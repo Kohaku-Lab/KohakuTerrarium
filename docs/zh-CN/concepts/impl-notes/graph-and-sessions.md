@@ -1,6 +1,6 @@
 ---
-title: 图与 session
-summary: 生态瓶引擎如何计算连通分量、在 mutation 调用下变更拓扑，并在自动合并 / 自动分裂中保持 session store 的一致。
+title: 图与会话
+summary: 生态瓶引擎如何计算连通分量、在 mutation 调用下变更拓扑，并在自动合并 / 自动分裂中保持会话存储的一致。
 tags:
   - concepts
   - impl-notes
@@ -16,7 +16,7 @@ tags:
 立：
 
 1. **反应式拓扑。** 运行时的心智模型（谁共享 environment、谁共享
-   session）必须自动跟随连通性。如果用户拔掉两半之间最后一条频
+   会话）必须自动跟随连通性。如果用户拔掉两半之间最后一条频
    道，那两半应该在不需要操作员介入的前提下变成独立的。
 2. **历史不丢。** 合并与分裂是信息转换；一只生物之前的对话应
    该仍然能从原图的任何后代里复原。
@@ -33,14 +33,14 @@ tags:
   单。每次 mutation O(N)，可观测性昂贵（每次变更隐含全 diff），还会
   迫使任何拿着 graph id 的人作废它。
 - **懒式：不追踪分量；按需问“A 与 B 连通吗？”** mutation 便宜，但
-  共享 environment 的查询昂贵；如果图本身不存在为对象，要把 session
+  共享 environment 的查询昂贵；如果图本身不存在为对象，要把会话
   store 挂到“一个图”就难。
 - **mutation 前预测。** 在套用变更前算出 mutation 后的分量，并拒绝
   会造成意外状态的变更。太严格；拓扑变更是用户动作，不是请求许
   可。
 - **套用，再 normalise。** 变更拓扑。每次变更后只在受影响的图内重算
   分量，并发出一个 `TopologyDelta` 描述发生了什么。引擎对 delta 反
-  应：重新分配 environment、复制 session store、重指向生物、
+  应：重新分配 environment、复制会话存储、重指向生物、
   重新注入触发器、发事件。我们的做法。
 
 ## 我们实际怎么做
@@ -64,7 +64,7 @@ Mutation 是纯函数：`add_creature`、`remove_creature`、
 
 ### 连通分量（`find_components`、`_normalize_components`）
 
-连通性通过 BFS 在二部图（一边是生物、另一边是 channel）上算出。
+连通性通过 BFS 在二部图（一边是生物、另一边是频道）上算出。
 两只生物同分量，若且唯若它们之间存在一条经由它们共享（监听或
 送出）的频道的路径。`find_components` 重建 per-creature ↔ per-channel
 邻接映射，并从每一只未访问的生物跑 BFS。
@@ -83,11 +83,11 @@ delta 报告 `kind="split"` 与受影响的生物。
 2. `_merge_environment_into(engine, surviving, dropped)` 把每一个频
    道对象从被丢弃的 environment 搬到存活 environment 的
    `ChannelRegistry`。每一个既存的监听触发器对着新 env 重新注入，让
-   它的 `on_send` callback 继续指向正确的 registry 与正确的 session
+   它的 `on_send` callback 继续指向正确的 registry 与正确的会话
    store。
 3. 把每一只受影响的生物的 `graph_id` 重指向存活图（让后续拓扑
    查询落在正确的位置）。
-4. `session_coord.apply_merge(engine, delta)` 整合 session store。它
+4. `session_coord.apply_merge(engine, delta)` 整合会话存储。它
    调用 `merge_session_stores(old_stores, new_path)`，在存活图的路径
    下建立新 store，把每一个事件通过 `EventCopy` 从每一个旧
    store 复制到新 store（保留 `turn_index`、`spawned_in_turn`、
@@ -112,18 +112,18 @@ store 为准，其他 store 里的旧副本只补空缺。`handoff.hand_off_agen
 
 新种类的记录不需要在这里登记：`state` 的每个键、`lifecycle/tables.TABLE_NAMES`
 中其他数据表的每一行，以及 artifact 文件夹中的每个文件都会复制。键的某个 `:` 分段
-是记录键时，它属于该生物；其他键或文件路径只补上空缺，因此必须在各 session
-之间唯一。只有描述 session 本身的 `meta` 是按名称复制的。
+是记录键时，它属于该生物；其他键或文件路径只补上空缺，因此必须在各会话
+之间唯一。只有描述会话本身的 `meta` 是按名称复制的。
 
 ### 在变更之前先复制（`terrarium/session/session_copy.py`）
 
-一个 session 可能有数十 MB，所以 `topology_change` 会在图变更之前，先在目标
+一个会话可能有数十 MB，所以 `topology_change` 会在图变更之前，先在目标
 store 自己的线程上复制：
 
 1. 先在拓扑的副本上执行这次变更。只有合并或分裂才会继续，而且每个引擎一次只
    处理一个；下一个会等它完成后重新规划。
 2. `SessionCopy.warm` 以每块最多 256 行复制。期间生物继续写入来源 store，
-   后续几轮会补上。新文件先以 `<graph_id>.kohakutr.copy.partial` 建立（任何 session
+   后续几轮会补上。新文件先以 `<graph_id>.kohakutr.copy.partial` 建立（任何会话
    列表都不会匹配它），复制完成后才改成正式名称。
 3. 上述合并或分裂步骤随后在事件循环的单一步骤内执行。`SessionCopy.finish`
    在同一步补上最后几行并把 Agent 移到新 store，中间不可能有写入。变更会在这里
@@ -132,8 +132,8 @@ store 自己的线程上复制：
 
 在第 3 步之前，来源始终是唯一权威。取消、失败的复制与关闭引擎都让图保持原样。
 第 2 步中途崩溃会留下来源与一个 `.copy.partial` 文件；改名之后崩溃会留下来源与一份
-没有 session 身份的完整副本。引擎打开第一个 session 时，会清掉 session 目录里
-没有任何进程持有写入锁的 `.copy.partial` 文件。合并进保留图自己的文件时，会提早加入另一个 session
+没有会话身份的完整副本。引擎打开第一个会话时，会清掉会话目录里
+没有任何进程持有写入锁的 `.copy.partial` 文件。合并进保留图自己的文件时，会提早加入另一个会话
 的数据；重复合并时会认出它们，不会再加一次。
 
 两个图的生物可能以同一个名称记录。合并 store 之前，除其中一只外，其余都改用
@@ -144,7 +144,7 @@ store 自己的线程上复制：
 
 ### 名称（`terrarium/creature/naming.py`）
 
-每只生物有固定的*记录键*（`agent.config.name`）与显示用的 `name`。session
+每只生物有固定的*记录键*（`agent.config.name`）与显示用的 `name`。会话
 数据行、频道订阅者 id 与触发器 id 使用记录键；以名称建立的输出接线会解析到
 生物本身。为运行中的生物改名只改变显示名称，图 manifest 将它存为
 `display_name`。在图中另一只生物取用该名称之前，记录键与先前的名称仍然指向
@@ -164,7 +164,7 @@ store 自己的线程上复制：
    建立一个新 store，并 `EventCopy` 把完整的分裂前历史复制进
    每一个子 store。每一个子 store 在 meta 记下
    `parent_session_ids: [old_graph_id]` 与 `split_at: <timestamp>`。
-   session store 反向映射被更新，让每一个新 graph id 解析到自己的
+   会话存储反向映射被更新，让每一个新 graph id 解析到自己的
    store。
 4. 发出 `TOPOLOGY_CHANGED(kind="split", ...)`。
 
@@ -172,7 +172,7 @@ store 自己的线程上复制：
 
 ### 频道持久化 callback（`channels._ensure_channel_persistence`）
 
-当一个频道在挂著 session store 的图的 environment 里被注册时，频道
+当一个频道在挂著会话存储的图的 environment 里被注册时，频道
 上会装上一个 `on_send` callback。Callback 通过
 `store.save_channel_message()` 把每一次 send 写入 store。Callback 是
 幂等的（再次安装会替换自己），且每次调用时都会读取频道对象上当下的
@@ -189,7 +189,7 @@ store 自己的线程上复制：
 幂等的：它按 id（`channel_{subscriber_id}_{channel_name}`）拆掉任何
 既有触发器，从旧频道取消订阅，再对当下活动频道重新订阅。
 `apply_split_bookkeeping` 与 `_merge_environment_into` 路径会对每一对
-受影响的生物 × channel 调用它。
+受影响的生物 × 频道调用它。
 
 ### 实时图清单（`terrarium/graph/manifest.py`、`terrarium/resume/`）
 
@@ -214,7 +214,7 @@ store 自己的线程上复制：
   `parent_session_ids` 与 `merged_at` / `split_at` 时间戳。
 - **触发器对象永远指向活动频道。** 任何合并或分裂之后，每一个频道监
   听触发器都对着存活的 environment 拆掉重注入。
-- **拓扑形状以会话为准。** Resume 时的拓扑与配置来自它的清单，不是 recipe。
+- **拓扑形状以会话为准。** 恢复时的拓扑与配置来自它的清单，不是 recipe。
 
 ## 它住在程式码哪里
 
@@ -223,7 +223,7 @@ store 自己的线程上复制：
   `find_components`、`_normalize_components`、`_merge_graphs`。
 - `src/kohakuterrarium/terrarium/engine/engine.py`：`Terrarium` 编排。
   `add_creature`、`remove_creature`、`connect`、`disconnect`、
-  `add_channel`、`remove_channel`，加 environment / session store
+  `add_channel`、`remove_channel`，加 environment / 会话存储
   registry。
 - `src/kohakuterrarium/terrarium/channels/channels.py`：`connect_creatures`、
   `_merge_environment_into`、`_ensure_channel_persistence`、
@@ -251,6 +251,6 @@ store 自己的线程上复制：
 
 - [动态图](../multi-agent/dynamic-graph.md)：这份实现支撑的用户
   心智模型。
-- [Session 持久化](session-persistence.md)：底层的 `.kohakutr` 文
+- [会话持久化](session-persistence.md)：底层的 `.kohakutr` 文
   件格式与 per-creature resume。
 - [生态瓶](../multi-agent/terrarium.md)：引擎契约。

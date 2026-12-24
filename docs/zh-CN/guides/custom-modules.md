@@ -1,6 +1,6 @@
 ---
 title: 自定义模块
-summary: 依模块协议写出自定义 input、trigger、tool、output、sub-agent，并注册进设置。
+summary: 依模块协议写出自定义输入、触发器、工具、输出、子代理，并注册进设置。
 tags:
  - guides
  - extending
@@ -30,7 +30,7 @@ KohakuTerrarium 每个可扩展的界面都是一个 Python 协议。你实现�
 - 在 `parameters` 用 JSON schema 向模型说明参数 (或由 `get_parameters_schema()` 返回)
 - 需要 `context=ToolContext` 时设 `needs_context = True`
 - 要跑好几分钟的工作设 `execution_mode = ExecutionMode.BACKGROUND`；没有设置时，轮次会等结果
-- 选用：以 `prompt_contribution()` 提供简短的 prompt 提示
+- 选用：以 `prompt_contribution()` 提供简短的提示词提示
 - 选用：工具的调用必须与同一次回答里其他不安全的工具保持顺序时，标记 `is_concurrency_safe = False`
 - 选用：以 `media_policy = MediaPolicy(...)` 说明结果里的图片、视频、音频如何存放与显示
 - 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
@@ -83,7 +83,7 @@ tools:
 
 并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会按回答里的顺序运行这类工具的直接调用；转到后台的不会挡住其他调用。
 
-Provider-native 工具又是另一类。要做这种工具，设 `is_provider_native = True` 与 `provider_support = frozenset({...})`；executor 会略过它，由 provider 在连接的另一端处理。
+Provider-native 工具又是另一类。要做这种工具，设 `is_provider_native = True` 与 `provider_support = frozenset({...})`；executor 会略过它，由供应商在连接的另一端处理。
 
 ### 文件路径参数
 
@@ -150,7 +150,7 @@ class ShowBoardTool(BaseTool):
     requires_renderers = frozenset({"mypkg.board"})
 ```
 
-没有任何连着的输出报告全部列出的 renderer 时，模型看不到这个工具：原生工具 schema 与提示词里所有列出工具的区段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。客户端连上或离开而使可见的工具改变时，system prompt 会重建；一轮进行中时等到下一次 LLM 请求才重建。工具一直保持注册，所以恰好在离开时发送的调用仍会到达它；那时请返回文字内容。
+没有任何连着的输出报告全部列出的 renderer 时，模型看不到这个工具：原生工具 schema 与提示词里所有列出工具的区段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。客户端连上或离开而使可见的工具改变时，系统提示词会重建；一轮进行中时等到下一次 LLM 请求才重建。工具一直保持注册，所以恰好在离开时发送的调用仍会到达它；那时请返回文字内容。
 
 没有界面也有用、只是 `prompt_contribution()` 讲的是怎么画的工具，改为声明 `guidance_renderers`：工具一直可见，列出的 renderer 一个都没有连着时，只省去这段指引。
 
@@ -179,7 +179,7 @@ class ScreenshotViewer(BaseTool):
 可以时 executor 会把它存成会话的 artifact，否则保持内嵌。删除或覆盖来源文件不会改变先前的工具结果。
 预览仍会收合。
 
-刻意要暴露实时文件的工具可以返回 `file://` URL（`Path(...).resolve().as_uri()`）。provider 在发送时重新读取，
+刻意要暴露实时文件的工具可以返回 `file://` URL（`Path(...).resolve().as_uri()`）。供应商在发送时重新读取，
 web UI 则通过 `GET /api/files/raw?path=…` 提供；文件是否存在、内容是什么，由工具负责。
 
 测试：
@@ -477,7 +477,7 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 - 可选：`describe(place)`（名称；只有所有者能读到时 `alone=True`）、`fetch(file)`、
   `portrait()`（机器人的头像，让生物看得到自己在那里的样子）、`typing(place)`、`file_limit`、`files_limit`、`upload_limit`，以及 `caption_limit`
   （带文件的消息里文字最长多少）。
-- token 存在 KT 的密钥库里。不要写进日志或文件。
+- 令牌存在 KT 的密钥库里。不要写进日志或文件。
 
 ### 表情、贴纸与反应
 
@@ -587,7 +587,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-如果子代理要包另一个完整的自定义 Agent (例如接别的框架，或纯 Python 实现)，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [概念 / Sub-agent](../concepts/modules/sub-agent.md)。
+如果子代理要包另一个完整的自定义 Agent (例如接别的框架，或纯 Python 实现)，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [概念 / 子代理](../concepts/modules/sub-agent.md)。
 
 ## 打包自定义模块
 
@@ -632,8 +632,8 @@ python_dependencies:
 ## 疑难排解
 
 - **Module not found**。 `module:` 路径是相对于生物目录。如果会有歧义就用绝对路径。
-- **工具没有出现在 prompt 里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模块里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
-- **触发器不会 resume**。 在类别将 `resumable = True` 并实现 `to_resume_dict()`。
+- **工具没有出现在提示词里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模块里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
+- **触发器不会恢复**。 在类别将 `resumable = True` 并实现 `to_resume_dict()`。
 
 ## 延伸阅读
 

@@ -91,14 +91,14 @@ Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
 
 這台電腦和其他節點一樣也是一個節點，id 是 `_host`：生物在它上面執行，
 一個團隊也可以橫跨它和 worker。service 直接詢問它，不經過網路。Worker
-執行同一個 `Terrarium` class，session store 佈局也相同；它們**主動往外連**，
+執行同一個 `Terrarium` class，工作階段儲存佈局也相同；它們**主動往外連**，
 而不是接受連線。
 
 `laboratory/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
 已連線的 worker，以及它們工作階段的副本。沒有帳號的伺服器只有一個。啟用
 [使用者帳號](../guides/authentication.md#第-4-層使用者帳戶)時每個帳號有自己的，
 彼此不共用任何東西。設定 → **機器** 的開關和 `--mode lab-host` 為所有帳號的 worker 開啟同一個位址；
-worker 出示的 token 決定它加入哪一個主機。
+worker 出示的權杖決定它加入哪一個主機。
 
 ## 為什麼用 WebSocket
 
@@ -124,7 +124,7 @@ WebSocket 對設計來說並非 load-bearing：[傳輸層](#四個層級)
 
 兩個 Lab 節點之間的每一個 byte 都被框成一個 **envelope**（信封）。
 envelope 是自訂的（不是 protobuf、不是 gRPC），原因很具體：我們
-需要承載原始二進位 payload（檔案 bundle、session 事件 blob、
+需要承載原始二進位 payload（檔案 bundle、工作階段事件 blob、
 tokenizer 狀態），而不要被 flat msgpack 設計強制做的 base64 膨脹。
 
 ### 線路格式（L2）
@@ -180,7 +180,7 @@ msgpack body。兩端各自註冊 namespace 的*擴充 handler*；雙方唯一
 
 其他得不到結果的請求也會在逾時之前結束，各自拋出 `RequestEndedError` 的子類別
 （HTTP 502）：handler 拋出例外時是 `RequestFailedError`，它只說明是哪個操作，
-traceback 留在出錯節點的 log 裡；對方節點沒有連線或中途離開時是
+traceback 留在出錯節點的日誌裡；對方節點沒有連線或中途離開時是
 `RequestAbortedError`；worker 向另一個 worker 請求只有主機才能請求的內容時是
 `RequestRefusedError`。
 
@@ -236,7 +236,7 @@ Studio 永遠不需要知道一隻生物住在程序內還是遠端機器上。
 即使每個 worker 各自保留自己的引擎圖。
 
 熱插拔的運作方式相同：service 把新生物送到指定的節點。用
-`group_add_node` 生成的生物在生成者所在的節點上執行，或在 `machine` 指名的
+`group_add_node` 衍生的生物在生成者所在的節點上執行，或在 `machine` 指名的
 已連線 worker 上執行。
 
 孩子在別的節點時，主機檢查整張圖的規則與上限，先為它保留位置，再讓那個節點啟動它。
@@ -252,12 +252,12 @@ Studio 永遠不需要知道一隻生物住在程序內還是遠端機器上。
 - 變更需要的節點離線時，什麼都不會變更，回答會說明它從何時起離線；之後也不會補做。
   `group_send` 訊息則會等待。
 - 移除一隻生物時，如果它某個孩子所在的節點離線，那個孩子會在節點回來時交給上一層的
-  建立者。主機把這件事記在它的 session 資料夾裡，所以期間重新啟動也沒關係。
+  建立者。主機把這件事記在它的工作階段資料夾裡，所以期間重新啟動也沒關係。
   但如果重新啟動之後、節點回來之前，那位建立者也被移除，孩子可能就沒有建立者了。
-- 你自己刪除頻道時，在線的節點會立即刪除它；離線的節點回來後再刪除，除非圖裡那時已有同名的新頻道。主機的 session 資料夾裡會留一筆記錄等它回來，主機重新啟動後也有效。
+- 你自己刪除頻道時，在線的節點會立即刪除它；離線的節點回來後再刪除，除非圖裡那時已有同名的新頻道。主機的工作階段資料夾裡會留一筆記錄等它回來，主機重新啟動後也有效。
 - 沒有主機時，生物仍然可以變更團隊中位於自己節點的部分。
 - 圖在某個節點上的部分斷開，但其他節點上的生物仍把它們連在一起時，仍然是同一個圖。
-- Drive 留在被指派生物所在的節點。使用者在另一個節點上 resume 工作階段
+- Drive 留在被指派生物所在的節點。使用者在另一個節點上恢復工作階段
   時，它會隨工作階段一起過去。
 
 ## Session：以事件同步做鏡像
@@ -268,7 +268,7 @@ Lab 中最獨特的設計選擇是持久化的運作方式。
 
 每一隻執行中的生物有恰好一個**權威的** `SessionStore`
 （透過 KohakuVault 開的 SQLite 檔案），位於承載它的 worker 上。
-每個 session 檔案恰好只有一個 writer。生物產生的每一個事件
+每個工作階段檔案恰好只有一個 writer。生物產生的每一個事件
 都先落在那個檔案。
 
 worker 在掛上 store 的當下，也會安裝一個
@@ -280,7 +280,7 @@ worker 在掛上 store 的當下，也會安裝一個
    的 APP 訊息（snapshot 是 type `meta`、每次 append 是
    type `event`）泵送給主機。
 4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
-   成員和頻道在 resume 時也會回來。為生物選擇的內容（模型、外掛、
+   成員和頻道在恢復時也會回來。為生物選擇的內容（模型、外掛、
    工具及其選項、提示詞修改、所顯示的分支）一儲存就會送出。
 5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相
    同。送出前先詢問鏡像已有什麼。
@@ -291,65 +291,65 @@ worker 在掛上 store 的當下，也會安裝一個
    `session/store/records/state_rows.py` 裡列出的除外；被刪除的列在
    鏡像裡也會刪除。送出在沒有記錄等待時進行：短時間內的多次寫入合併
    送出，而且只送鏡像沒有的列。工作階段結束時，這些內容送達之後工作
-   階段才算送完，因為 resume 從鏡像讀取它們。超過 8 MiB 的值，或不
+   階段才算送完，因為恢復從鏡像讀取它們。超過 8 MiB 的值，或不
    是一般資料的值，留在 worker，並寫入其日誌。
    工作階段檔案旁邊的 Drive 也以同樣的方式逐列送出（type `drives` 和
    `drives_piece`）。所以機器離線時仍能讀取 Drive，工作階段在哪裡
-   resume，Drive 就在哪裡。鏡像不會因此喚醒任何生物：只有執行該工作
+   恢復，Drive 就在哪裡。鏡像不會因此喚醒任何生物：只有執行該工作
    階段的機器才會。
 7. 送出每個已結束的子代理的對話（type `runs` 和 `run_piece`），一次
    一小塊，而且只在沒有其他內容等待時送出。中斷的傳輸會從停下的地
    方繼續。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進
-自己的 session 目錄下的**鏡像 store**
+自己的工作階段目錄下的**鏡像 store**
 （`<KT_CONFIG_DIR>/sessions/mirror/<graph_id>.kohakutr`）。
 鏡像是一個真實的 `SessionStore`，跟 worker 的完全一樣，只是
 以追加方式對著線路驅動的串流開啟。
 
-Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
+Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，
 絕不從 worker 讀。鏡像是本地 SQLite，所以翻一萬筆事件不會
 每頁都做一次來回。
 
 ### 順序與耐久性
 
-- Tee 使用每 session 一個的外送 asyncio queue。事件以 append
+- Tee 使用每工作階段一個的外送 asyncio queue。事件以 append
   順序送達主機。如果連線斷了，pump 會用有界 backoff 重試；
   事件會被緩衝，不會遺失。佇列放不下的事件會從 worker 的檔案
   讀出，並先於較新的事件送出。
-- worker 上的圖合併或分割時，Tee 會先送出新 session 檔案裡有、
+- worker 上的圖合併或分割時，Tee 會先送出新工作階段檔案裡有、
   而鏡像裡沒有的內容，所以每個結果圖的鏡像都有完整歷史。
 - 鏡像 writer 先寫 meta key（這樣 `config_path` /
   `config_snapshot` 會在任何事件之前落地），然後依到達順序
   追加事件。每個 key 的寫入是隔離的：單一 key 失敗不會中止
   其他 key。
-- 從鏡像目錄以外的已儲存檔案 resume 的 session，會繼續鏡像到
+- 從鏡像目錄以外的已儲存檔案恢復的工作階段，會繼續鏡像到
   同一個檔案。`mirror/continued.json` 記錄了這些檔案，所以主機
   重新啟動之後也是如此。
-- 啟動失敗、worker 刪除了新的 session 檔案時，它會請主機也刪除
+- 啟動失敗、worker 刪除了新的工作階段檔案時，它會請主機也刪除
   對應的鏡像。
-- session 結束時，Tee 仍會把等待中的內容送完。worker 關閉時最多為
+- 工作階段結束時，Tee 仍會把等待中的內容送完。worker 關閉時最多為
   此等三秒，剩下的在下次啟動時送出：worker session 資料夾裡的
-  `mirrored-<worker>.json` 列出要檢查的 session，主機會回答鏡像裡
+  `mirrored-<worker>.json` 列出要檢查的工作階段，主機會回答鏡像裡
   已有什麼。已被刪除的鏡像不會被更動。
 - 當初沒有頻道訊息的鏡像會補上一次：能送出它們的 worker 啟動時，會
-  查看自己的 session 資料夾和歷次 resume 留下的檔案，完成後寫下
+  查看自己的工作階段資料夾和歷次恢復留下的檔案，完成後寫下
   `.kt-channels-<worker>`。
 - 完整的對話只保存在 worker 的檔案裡。歷史清單和概覽從事件重播出它。
-- 如果那時 session 已經屬於另一台機器，主機會改為給出一個「部分」
+- 如果那時工作階段已經屬於另一台機器，主機會改為給出一個「部分」
   的 id。worker 把自己的整個檔案用這個 id 送到 `mirror/parts/`，
   它不出現在任何清單裡。主機把最後一筆共同紀錄之後的列作為分支
-  附加到 session（在它執行的地方，或直接寫進檔案），然後刪除這個
-  部分。擁有 session 的機器不在線時，主機會一直等待，重新啟動後
+  附加到工作階段（在它執行的地方，或直接寫進檔案），然後刪除這個
+  部分。擁有工作階段的機器不在線時，主機會一直等待，重新啟動後
   也是如此。
-- 合併吸收了一個 session 時，它的鏡像會被關閉，resume 時會轉到合
-  併後 session 的鏡像，與單機相同。
-- 刪除 session 時，主機會刪除它的鏡像，並讓 worker 刪除自己的檔
+- 合併吸收了一個工作階段時，它的鏡像會被關閉，恢復時會轉到合
+  併後工作階段的鏡像，與單機相同。
+- 刪除工作階段時，主機會刪除它的鏡像，並讓 worker 刪除自己的檔
   案；產物只有在使用者選擇時才會刪除。worker 不在線時，主機的
-  session 資料夾裡會留一筆記錄，主機重新啟動後仍在，等 worker 重
+  工作階段資料夾裡會留一筆記錄，主機重新啟動後仍在，等 worker 重
   新加入時執行，先於主機詢問它在執行什麼。在此之前，主機不接收該
-  session 的事件。
-- 主機的鏡像檔案是 best-effort。Worker 的本地檔案永遠是 resume
+  工作階段的事件。
+- 主機的鏡像檔案是 best-effort。Worker 的本地檔案永遠是恢復
   的真理來源。
 
 ### 為什麼這樣設計
@@ -363,8 +363,8 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
    歷史查詢。worker 重新連線時，Tee 先詢問鏡像已有什麼，從
    worker 的檔案補上缺少的部分，再從下一個事件接著送。
 
-取捨是一個 session 同時存在於兩個地方。我們永遠把 worker 的
-檔案當成權威；鏡像存在是為了讀取方便，並作為我們在 resume
+取捨是一個工作階段同時存在於兩個地方。我們永遠把 worker 的
+檔案當成權威；鏡像存在是為了讀取方便，並作為我們在恢復
 時推回給 worker 的磁碟映像（見下）。
 
 ### 為什麼不分片 session
@@ -374,15 +374,15 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
 
 - KohakuVault 的 SQLite append 已經很快（每事件約 ~50 µs）。
 - 單一檔案簡化了 fork / search / viewer 的程式路徑。
-- 鏡像是忠實複本；你可以 `cp` 出來在任何節點上 resume。
+- 鏡像是忠實複本；你可以 `cp` 出來在任何節點上恢復。
 
 ## Resume：把磁碟映像推回去
 
-Resume 跑的還是同一個 `engine.adopt_session(path)`，只是在
+恢復跑的還是同一個 `engine.adopt_session(path)`，只是在
 多節點模式下，path 在主機上、引擎在 worker 上。主機橋接這個
 落差：
 
-1. 使用者在「已儲存」分頁挑一個 session 並按下 **Resume on
+1. 使用者在「已儲存」分頁挑一個工作階段並按下 **Resume on
    worker-1**。前端送出
    `POST /api/sessions/{sid}/resume {"on_node": "worker-1"}`。
 2. Route 打開鏡像檔案、checkpoint 任何在記憶體裡的寫入
@@ -396,16 +396,16 @@ Resume 跑的還是同一個 `engine.adopt_session(path)`，只是在
    或多生物（`_resume_terrarium_into_engine`）重建、附上 store，
    並啟動每一隻被 adopt 的生物。
 5. Worker 的 `WorkerSessionAttacher` 安裝新的 `SessionEventTee`；
-   被 resume 的生物產生的後續事件會流回主機的鏡像，就好像
+   被恢復的生物產生的後續事件會流回主機的鏡像，就好像
    它們本來就是在那裡生成的一樣。
 
 ### 為什麼 meta 裡要存一份 config 快照
 
 對 recipe 定義的生物，worker 可以呼叫 `Agent.from_path(...)`，
 因為 recipe 資料夾在 worker 的檔案系統上是存在的。但是 inline
-生成的生物（SDK 情境，以及使用者用 `--home-dir` 隔離 worker
+衍生的生物（SDK 情境，以及使用者用 `--home-dir` 隔離 worker
 磁碟的 recipe）通常在這台機器上沒有資料夾可以載入。為了讓那些
-生物可以在任何節點 resume，worker 的 `_ensure_store_meta`
+生物可以在任何節點恢復，worker 的 `_ensure_store_meta`
 （`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）透過
 `pack_agent_config` 擷取完整的 `AgentConfig` 並存在
 `meta["config_snapshot"]` 下。工作階段的圖清單替每隻生物保存同樣的
@@ -450,9 +450,9 @@ POST /api/sessions/{primary_sid}/resume
 Route：
 
 1. 驗證每一個指定的 worker 都已連線（避免推到某些 worker 後
-   在其他 worker 上失敗，留下半個 resume 完成的 cluster）。
+   在其他 worker 上失敗，留下半個恢復完成的 cluster）。
 2. 對每個 member：對該 member 的 `(sid, on_node)` 跑單生物
-   resume 流程。
+   恢復流程。
 3. 在每個 member 都恢復之後，**對 cluster meta 編碼的每一條
    跨節點連結重新發出 `service.connect`**，讓 `_cluster_links`
    被重新填回，頻道送出的扇出與關閉前完全一樣。
@@ -481,9 +481,9 @@ w2 生 bravo、在兩者之間形成一條跨節點頻道、把 chat 流量推�
 | 主機上由 recipe 生成的多生物圖 | ✅ 用標準的 `_resume_terrarium_into_engine` |
 | N=2 worker 的 cluster，各 1 隻生物，跨節點橋接 | ✅ 已測試（journey 32g / CF-6） |
 | 3+ worker 的 cluster | ⚠ 未測試（機制相同，只是 member 多） |
-| 每個 worker 有多隻生物的 cluster | ⚠ 未測試但應該可動：每個 worker 的 resume 各自獨立重建自己的圖 |
+| 每個 worker 有多隻生物的 cluster | ⚠ 未測試但應該可動：每個 worker 的恢復各自獨立重建自己的圖 |
 | Recipe 檔案內每隻生物標 `on_node` | ❌ 不支援：recipe schema 沒有 node 欄位。請透過個別的 `add_creature(on_node=…)` + `service.connect` 手動組裝 |
-| 目標 worker 離線時 resume | ❌ 回 404 並附上缺席 worker 的名稱，重連它或指定另一個 worker |
+| 目標 worker 離線時恢復 | ❌ 回 404 並附上缺席 worker 的名稱，重連它或指定另一個 worker |
 
 ## Identity：local-first
 
@@ -491,24 +491,24 @@ LLM 憑證是 per-process，不是 per-cluster。預設是
 **local-first**：
 
 1. Worker 的 `IdentityCache.sync_api_key(provider)` 首先讀
-   worker 自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 與 provider
+   worker 自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 與供應商
    環境變數。
 2. 只在 miss 時才透過 `studio.identity` 詢問主機。主機只在為該
    worker 啟動生物、套用 recipe 或切換模型期間借出該模型的登入。
-3. Codex OAuth token（`<KT_CONFIG_DIR>/codex-auth.json`）也一樣：
-   先 local、後 host。主機只借出 access token，自己保留 refresh
-   token，因此登入只由主機更新。
+3. Codex OAuth 權杖（`<KT_CONFIG_DIR>/codex-auth.json`）也一樣：
+   先 local、後 host。主機只借出 access 權杖，自己保留 refresh
+   權杖，因此登入只由主機更新。
 
 `--home-dir` 旗標（`kt serve`、`kt lab-client`）會設定
 `KT_CONFIG_DIR`，所以每個 worker 都可以在磁碟上攜帶自己獨立
 的憑證儲存。
 
-在 Settings → Providers 裡，使用者透過 **Manage on:** 選擇正在
+在 Settings → 供應商裡，使用者透過 **Manage on:** 選擇正在
 編輯哪一個節點的憑證儲存。在選定 worker 的情況下儲存一把 key
 會透過 Lab APP 把寫入動作送到該 worker 的 `StudioIdentityAdapter`，
 adapter 會把它持久化到 worker 本地的檔案。Codex 登入也一樣：
 在選定 worker 的情況下點 **Codex login** 會*在該 worker 上*跑
-OAuth 流程，所以瀏覽器是在 worker 的機器上開啟、產生的 token
+OAuth 流程，所以瀏覽器是在 worker 的機器上開啟、產生的權杖
 住在 worker 的磁碟上。
 
 ## 節點定向的設定
@@ -568,14 +568,14 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 
 ## Cluster-wide 摺疊
 
-使用者在網頁介面開啟一個 session 時，看到的是**一個**對話、
+使用者在網頁介面開啟一個工作階段時，看到的是**一個**對話、
 **一份**生物清單，即使 cluster 橫跨三個 worker。摺疊發生在兩個
 地方：
 
-- **列舉**（`studio.sessions.cluster_fold`）。已儲存 session 清單、
+- **列舉**（`studio.sessions.cluster_fold`）。已儲存工作階段清單、
   active session 清單、執行期圖快照，全都把同一個 cluster 的
   member 聯集到 primary sid 之下（字典序最小的 member sid =
-  primary）。前端不會為一個 cluster 看到 N 個分開的 session。
+  primary）。前端不會為一個 cluster 看到 N 個分開的工作階段。
 - **操作**（chat WebSocket、頻道、記憶、群組工具）。對單一生物
   的定址是經由 `_home` 註冊表解析，所以即使呼叫者用名字定址，
   `chat` 與 `inject_input` 也能抵達正確的 worker。
@@ -590,7 +590,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 | **Node / 節點** | 主機或 worker：任何說 Lab 協定的人。以 `node_id`（`_host` 或 client 的 `--name`）定址。 |
 | **Adapter / 轉接器** | 實作一個或多個 APP namespace 的 class（例如 `TerrariumRuntimeAdapter` 服務 `terrarium.runtime` namespace）。 |
 | **`TerrariumService`** | Studio 呼叫的 Protocol。三個實作：`Local`、`Remote`、`MultiNode`。 |
-| **Cluster / 叢集** | 一組跨節點連線的圖。記錄在 `MultiNodeTerrariumService._cluster_links`。從使用者觀點看是一個邏輯 session。 |
+| **Cluster / 叢集** | 一組跨節點連線的圖。記錄在 `MultiNodeTerrariumService._cluster_links`。從使用者觀點看是一個邏輯工作階段。 |
 | **Mirror / 鏡像** | 主機側的 worker session 檔案複本，由 `SessionEventTee` → `SessionMirrorWriter` 填充。所有讀取 API 的來源。 |
 | **Cluster fold / Cluster 摺疊** | 對 `_cluster_links` 做 union-find，把每個 member sid 對映到 cluster 的 primary sid；前端列舉或定址 cluster 時到處都用。 |
 

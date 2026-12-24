@@ -124,7 +124,7 @@ tools:
 
 ## 提示词文件
 
-请将 system prompt 放在 Markdown 中。里面只放**人格与指引**；工具栏表、调用语法与完整工具文档都会自动聚合。
+请将系统提示词放在 Markdown 中。里面只放**人格与指引**；工具栏表、调用语法与完整工具文档都会自动聚合。
 
 ```markdown
 <!-- prompts/system.md -->
@@ -185,7 +185,7 @@ description_i18n:
 
 ## 工具格式
 
-它控制 LLM 输出工具调用（以及框架命令调用）时所用的语法。这会同时影响 parser 与 system prompt 中的 framework-hints 块。
+它控制 LLM 输出工具调用（以及框架命令调用）时所用的语法。这会同时影响 parser 与系统提示词中的 framework-hints 块。
 
 以下是 `bash` 调用、`command=ls` 的具体例子：
 
@@ -432,7 +432,7 @@ kt run @my-creatures/creatures/my-agent
 ## 疑难排解
 
 - **Agent 不理会工具调用语法。** 检查 `tool_format`。设成 `native` 时，底层供应商必须支持。
-- **system prompt 里有两份工具栏表。** 你在 `system.md` 里写了一份。删掉它；聚合器会自动加入。
+- **系统提示词里有两份工具栏表。** 你在 `system.md` 里写了一份。删掉它；聚合器会自动加入。
 - **继承后子层盖掉了全部。** 纯量就是这样。要保留父层的列表，就不要在子层重新声明。
 - **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 确认包已安装；包参照位于 `~/.kohakuterrarium/packages/`。
 

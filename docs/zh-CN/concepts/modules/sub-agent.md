@@ -62,4 +62,4 @@ tags:
 - [工具](tool.md)：“它也是一种工具”这个视角。
 - [多 Agent 概览](../multi-agent/README.md)：纵向（子代理）与横向（Terrarium）的差异。
 - [子代理指南](../../guides/sub-agents.md)：配置内置/内联子代理、预算和运行时插件。
-- [reference/builtins.md 的 Sub-Agents 参考](../../reference/builtins.md)：内建子代理工具包。
+- [reference/builtins.md 的子代理参考](../../reference/builtins.md)：内建子代理工具包。

@@ -29,7 +29,7 @@ tags:
 
 ## Output / 輸出
 
-生物向外界說話的方式。一個路由器接收控制器產生的一切 (文字 chunk、工具活動、token 用量)，然後分發到一個或多個 sink：stdout、TTS、Discord、檔案。完整說明：[輸出](modules/output.md)。
+生物向外界說話的方式。一個路由器接收控制器產生的一切 (文字 chunk、工具活動、Token 用量)，然後分發到一個或多個 sink：stdout、TTS、Discord、檔案。完整說明：[輸出](modules/output.md)。
 
 ## Tool / 工具
 
@@ -47,7 +47,7 @@ LLM 可以帶參數呼叫的具名能力。shell 指令、檔案編輯、網頁�
 
 具名的廣播管道。每一個訂閱者都會收到任何送出的訊息；
 [圖](#graph--圖)層級沒有 queue / consume 的語意。頻道活在生物的私有
-session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
+工作階段或圖的共用 environment 裡。一個 `send_channel` 工具加上
 `ChannelTrigger` 就是跨生物通訊的方式。完整說明：[頻道](modules/channel.md)。
 
 ## Output wiring / 輸出接線
@@ -68,7 +68,7 @@ session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
 
 ## Memory / 記憶
 
-生物的筆記：用 `memory` 工具寫下、有名字的短文字。舊訊息被摘要之後，筆記會一字不差地跟在摘要後面。你可以在「記憶」面板或用 `/memory` 查看和修改。筆記屬於一個工作階段；*團隊*筆記由一個 graph 的所有生物共用，*保留*的筆記在以後的工作階段也有，通常是同一個專案資料夾裡的。完整說明：[歷史與壓縮](modules/history-and-compaction.md#生物的記憶)。
+生物的筆記：用 `memory` 工具寫下、有名字的短文字。舊訊息被摘要之後，筆記會一字不差地跟在摘要後面。你可以在「記憶」面板或用 `/memory` 查看和修改。筆記屬於一個工作階段；*團隊*筆記由一個圖的所有生物共用，*保留*的筆記在以後的工作階段也有，通常是同一個專案資料夾裡的。完整說明：[歷史與壓縮](modules/history-and-compaction.md#生物的記憶)。
 
 ## Slip / 紙條
 
@@ -76,11 +76,11 @@ session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
 
 ## Plugin / 外掛
 
-修改模組之間**連接方式**的程式碼，而不是 fork 某個模組。只有一個 `BasePlugin` 類別：它掛在 `pre_llm_call`、`post_tool_execute` 這類 hook 上，也可以為 system prompt 貢獻內容。`pre_*` hook 可以拋 `PluginBlockError` 來中止操作。完整說明：[外掛](modules/plugin.md)。
+修改模組之間**連接方式**的程式碼，而不是 fork 某個模組。只有一個 `BasePlugin` 類別：它掛在 `pre_llm_call`、`post_tool_execute` 這類 hook 上，也可以為系統提示詞貢獻內容。`pre_*` hook 可以拋 `PluginBlockError` 來中止操作。完整說明：[外掛](modules/plugin.md)。
 
 ## Skill mode / Skill 模式
 
-設定旋鈕 (`tool_doc_mode: brief | standard | full`)，決定 system prompt 要不要一開始就放上完整的工具說明 (`full`，比較大)，或只放名字加一行描述，附上 (`standard`) 或不附 (`brief`) 簡短指引，等 agent 需要時用 `info` 查看。純粹的取捨；其他行為沒變。完整說明：[提示詞組合](impl-notes/prompt-aggregation.md)。
+設定旋鈕 (`tool_doc_mode: brief | standard | full`)，決定系統提示詞要不要一開始就放上完整的工具說明 (`full`，比較大)，或只放名字加一行描述，附上 (`standard`) 或不附 (`brief`) 簡短指引，等 agent 需要時用 `info` 查看。純粹的取捨；其他行為沒變。完整說明：[提示詞組合](impl-notes/prompt-aggregation.md)。
 
 ## Framework commands / 框架指令
 
@@ -100,8 +100,8 @@ LLM 在一輪中可以發出的行內指示，用來和框架溝通而不發動�
 [Terrarium](#terrarium--生態瓶) 引擎之上的管理框架。一個 Python class
 （`kohakuterrarium.Studio`），透過六個命名空間（`catalog`、`identity`、
 `sessions`、`persistence`、`editors`、`attach`）暴露每個 UI 與自動化腳
-本本來都得自己重做的事：套件搜尋、LLM 設定檔與 API key、執行中 session
-的生命週期、保存的 session 的 resume / fork / export、工作區生物 / 模組
+本本來都得自己重做的事：套件搜尋、LLM 設定檔與 API key、執行中工作階段
+的生命週期、保存的工作階段的恢復 / fork / export、工作區生物 / 模組
 CRUD、attach policy 公告。網頁介面、桌面 app、`kt` CLI 與你自己的
 Python 程式碼全都委派給 Studio，而不是各自重新實作。Studio **不是** UI；
 網頁介面是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
@@ -111,9 +111,9 @@ Python 程式碼全都委派給 Studio，而不是各自重新實作。Studio **
 托管程序內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡的
 只有一隻生物的[圖](#graph--圖)；多生物團隊則是用頻道連起來的連通圖。引擎
 擁有生物 CRUD、channel CRUD、輸出接線、[熱插拔](#hot-plug--熱插拔)、
-以及在圖變更時跟著走的拓樸 + session 記帳（[自動分裂 / 自動合併](#auto-split--auto-merge--自動分裂--自動合併)）。
+以及在圖變更時跟著走的拓樸 + 工作階段記帳（[自動分裂 / 自動合併](#auto-split--auto-merge--自動分裂--自動合併)）。
 它**不**執行 LLM、也沒有自己的推理迴圈，那些都活在生物裡。它**真正
-決定**的是結構：哪些生物共享一個連通分量、哪個 session store 撐住哪個
+決定**的是結構：哪些生物共享一個連通分量、哪個工作階段儲存撐住哪個
 圖、每一輪結束的輸出該送往何處。生物不知道自己在生態瓶裡；同樣的設
 定仍然可以獨立執行。完整說明：[生態瓶](multi-agent/terrarium.md)。
 
@@ -129,8 +129,8 @@ YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、
 
 [Terrarium](#terrarium--生態瓶) 引擎裡的一個連通分量：透過頻道連起來
 的一組生物。兩隻無關的生物各自處於不同的圖；在它們之間畫一條頻道會把
-兩個圖合併（並合併兩邊的 session 歷史）。把兩半之間最後一條頻道拔掉
-則會把圖分裂（並把歷史複製到兩邊）。圖是 session 的單位：同一個圖裡
+兩個圖合併（並合併兩邊的工作階段歷史）。把兩半之間最後一條頻道拔掉
+則會把圖分裂（並把歷史複製到兩邊）。圖是工作階段的單位：同一個圖裡
 的生物共用同一個 `.kohakutr` 檔案。完整說明：[生態瓶](multi-agent/terrarium.md)。
 
 ## Root / Root 關鍵字
@@ -146,7 +146,7 @@ YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、
 
 可以用[群組工具](#group-tools--群組工具)變更整張[圖](#graph--圖)的生物：每一隻
 本身不是特權的生物，以及每一條頻道。一般生物只能變更自己底下的團隊，也就是它生成的
-生物與它們再生成的生物。使用者加入的生物是特權；由另一隻生物生成的不是，並且有
+生物與它們再衍生的生物。使用者加入的生物是特權；由另一隻生物生成的不是，並且有
 生成額度；配方中 [`root:`](#root--root-關鍵字) 節點與標記 `privileged: true` 的成員
 是特權。特權是執行期生物 handle 的屬性，與底層 agent 設定無關：同一份設定可以在
 某個生態瓶裡以特權身份執行、在另一個裡以非特權身份執行。完整說明：
@@ -173,11 +173,11 @@ YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、
 ## Auto-split / Auto-merge / 自動分裂 / 自動合併
 
 引擎對會影響連通性的拓樸變更的反應。當一次 connect 跨越兩個圖時，引擎
-會合併它們：聯集 environment、把兩個 session store 複製到一個合併後
+會合併它們：聯集 environment、把兩個工作階段儲存複製到一個合併後
 的 store（meta 裡的 `parent_session_ids` 記下血脈）。當一次 disconnect
 或生物 / 頻道的移除切斷了兩半之間的唯一路徑時，引擎會分裂圖，為每
 一邊分配新的 environment、把頻道觸發器對著新的 env 重新注入、把
-session store 複製到每一邊。所有記帳都自動完成；observer 在
+工作階段儲存複製到每一邊。所有記帳都自動完成；observer 在
 `EngineEvent` 裡看到新的圖 id 出現。
 
 ## Package / 套件
@@ -204,7 +204,7 @@ Model Context Protocol，一個把工具提供給 LLM 的外部協定。KohakuTe
 
 位於 Studio 與 Terrarium 之間的網路層，讓一個主機協調遠端 worker
 上的生物。基於 WebSocket，搭配自訂的二進位 envelope 讓檔案 blob
-與 session 事件能以原始形式承載。Studio 與 Terrarium 設計上不會
+與工作階段事件能以原始形式承載。Studio 與 Terrarium 設計上不會
 察覺 Lab 的存在。完整說明：[laboratory](laboratory.md)。
 
 ## Host / 主機
@@ -228,7 +228,7 @@ Model Context Protocol，一個把工具提供給 LLM 的外部協定。KohakuTe
 
 註冊在節點上、處理一個或多個 APP namespace 的 class。每個 Lab
 功能的 worker 側都是一個 adapter：`TerrariumRuntimeAdapter`
-（引擎操作）、`TerrariumSessionAdapter`（history + resume）、
+（引擎操作）、`TerrariumSessionAdapter`（歷史 + 恢復）、
 `TerrariumFilesAdapter`（檔案 IO）、`StudioIdentityAdapter`
 （每節點憑證）、…
 
@@ -236,13 +236,13 @@ Model Context Protocol，一個把工具提供給 LLM 的外部協定。KohakuTe
 
 一組跨節點連線的圖，形成一個邏輯的多生物圖。記錄在
 `MultiNodeTerrariumService._cluster_links`。從使用者觀點看，
-列舉、歷史、chat、resume 都把 cluster 摺疊成單一 session。
+列舉、歷史、chat、恢復都把 cluster 摺疊成單一工作階段。
 
 ## Mirror / 鏡像
 
 主機側的 worker session 檔案複本。由 worker 上的
 `SessionEventTee` 透過 `terrarium.session.sync` APP namespace
-推送 meta + events，由主機的 `SessionMirrorWriter` 寫入。每個
+推送 meta + 事件，由主機的 `SessionMirrorWriter` 寫入。每個
 Studio 讀取 API 都從鏡像出餐。
 
 ## 延伸閱讀

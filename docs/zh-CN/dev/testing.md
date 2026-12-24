@@ -42,7 +42,7 @@ tags:
   `kohakuterrarium.testing.llm.ScriptedLLM`，**同时** 在
   `bootstrap.llm.create_llm_provider` 与
   `bootstrap.agent_init.create_llm_provider` 上 monkeypatch。
-  其他一切都是真的（真的 session store、真的引擎、真的 lab
+  其他一切都是真的（真的会话存储、真的引擎、真的 lab
   client）。
 - **同一个故事的下一步，加进它的 journey。** 不同的故事就写成另一个
   测试，这样一处失败不会盖住其他的。
@@ -213,7 +213,7 @@ assert "hi" in next(iter(results.values())).get_text_output()
 `controller`、`executor`、`registry`、`router`、`session`。
 `env.inject(text)` 会调用模型一次：塞入一个 user-input event，
 读取 scripted LLM 的流式输出，解析 tool/command event，由
-executor 启动 tool，其他内容交给 `OutputRouter`。tool 的结果不会送回模型；
+executor 启动工具，其他内容交给 `OutputRouter`。工具的结果不会送回模型；
 要跑完整一轮，用 `Agent.build(config, llm=ScriptedLLM([...]))`。如果你想直
 接喂原始事件，可以用 `env.inject_event(TriggerEvent(...))`。
 
@@ -224,7 +224,7 @@ Builder 方法见 `testing/agent.py:19`：
 - `with_system_prompt(str)`
 - `with_session(key)`
 - `with_builtin_tools(list[str])`：通过 `get_builtin_tool` 解析
-- `with_tool(instance)`：注册自定义 tool
+- `with_tool(instance)`：注册自定义工具
 - `with_named_output(name, output)`
 - `with_ephemeral(bool)`
 
@@ -276,8 +276,8 @@ er.assert_before("tool_complete", "channel_message")
 
 - **用 `ScriptedLLM`，不要去 mock provider 底层。** 不要
   monkey-patch `httpx` 或 OpenAI SDK。`ScriptedLLM` 就卡在
-  `LLMProvider` 这一层，controller 也是在这里与 LLM 交互。
-- **除非你就是在测持久化，否则不要带 session store。**
+  `LLMProvider` 这一层，控制器也是在这里与 LLM 交互。
+- **除非你就是在测持久化，否则不要带会话存储。**
   harness 默认会跳过 `SessionStore`。如果是 `kt run` 的 CLI
   集成测试，就传 `--no-session` 或等价参数。
 - **记得清理。** Pytest fixture 最好一测一个 Agent，用完就
@@ -314,7 +314,7 @@ er.assert_before("tool_complete", "channel_message")
 - `test_multinode_journey.py`：`{programmatic, HTTP+WS} ×
   多节点`，通过 `RealLabWorker` 用进程内的方式驱动两个真实
   lab 工作节点，跑遍整个网页界面：生成、聊天、跨节点
-  connect、热插拔、关闭、列出已保存、resume、cluster resume。
+  connect、热插拔、关闭、列出已保存、恢复、cluster resume。
 - `test_prog_studio.py`、`test_prog_terrarium.py`：直接驱
   动 Studio + Terrarium API 的程序化 journey。
 - `test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
@@ -325,7 +325,7 @@ er.assert_before("tool_complete", "channel_message")
 ## 测试多节点代码
 
 多节点代码（Lab 适配器、`MultiNodeTerrariumService`、
-session 同步、cluster fold）至少需要一个工作节点才有意义。
+会话同步、cluster fold）至少需要一个工作节点才有意义。
 有三种 pattern：
 
 ### 单元：`_FakeNode` / `_RecordingNode`
@@ -350,7 +350,7 @@ response），使用
 
 journey 层使用 `tests/e2e/_lab_harness.RealLabWorker`：
 它针对运行在真实 WebSocket 传输上的真实 `HostEngine`，启动
-一个带完整十适配器栈（runtime、events、attach、pty、
+一个带完整十适配器栈（运行时、事件、attach、pty、
 broadcast、output-wire、files、deploy、session、
 identity-cache、catalog、identity）的真实 `ClientConnector`。
 虽然是 "真实 lab"，它共享测试的 event loop，所以断点能正常
@@ -377,8 +377,8 @@ Win32 进程边界与信号处理。
   不要走真实 LLM，最好在一秒内跑完。默认测试集应以这类测试
   为主。
 - **集成测试** 会把两个或更多子系统一起跑起来，比如
-  controller 的反馈循环配合真实 executor 和真实 tools。可以
-  访问文件系统，也可以使用真正的 session store，但最好仍控
+  控制器的反馈循环配合真实 executor 和真实工具。可以
+  访问文件系统，也可以使用真正的会话存储，但最好仍控
   制在几秒内。
 - **手动 / 慢测试**，例如真实 LLM 调用、长时间运行的
   Agent，不应进入默认测试集。给它们加上

@@ -41,7 +41,7 @@ controller:
 
 `reasoning_effort: xhigh` 则对生物得到的任何模型都这样设置，无论是默认模型还是之后选的模型。模型没有这个档位时，用最接近的较低档位。在会话里选的选项（例如 `/model anthropic/claude-opus-5.6@reasoning=low`）优先于两者。
 
-请求里每个 provider 放 effort 的位置不同；要手动设，见 [reference/configuration：Provider 专属 `extra_body` 说明](../reference/configuration.md#provider-专属-extra_body-说明)。
+请求里每个供应商放 effort 的位置不同；要手动设，见 [reference/configuration：供应商专属 `extra_body` 说明](../reference/configuration.md#provider-专属-extra_body-说明)。
 
 或是在命令行只为这次运行覆盖：
 
@@ -61,7 +61,7 @@ controller:
 
 ### 浏览供应商的模型并添加
 
-先在 **设置 → 供应商** 设好密钥或登录。兼容 OpenAI 与 Anthropic 的 backend 从各自设置的端点读取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 与 OpenCode Go 使用自家服务的目录与凭据。MiniMax 是内置的 OpenAI 兼容供应商。包可以提供自己的目录 hook。Qwen（阿里云 Model Studio）要选择发出密钥的区域并保存它的端点，默认是维吉尼亚；其他区域还需要 Model Studio 的 workspace ID。OpenCode Go 在登录前提供公开目录，设好 Go 密钥后提供工作区目录。OpenRouter 在登录前使用公开目录，有密钥时使用依用户筛选的目录。
+先在 **设置 → 供应商** 设好密钥或登录。兼容 OpenAI 与 Anthropic 的后端从各自设置的端点读取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 与 OpenCode Go 使用自家服务的目录与凭据。MiniMax 是内置的 OpenAI 兼容供应商。包可以提供自己的目录 hook。Qwen（阿里云 Model Studio）要选择发出密钥的区域并保存它的端点，默认是维吉尼亚；其他区域还需要 Model Studio 的 workspace ID。OpenCode Go 在登录前提供公开目录，设好 Go 密钥后提供工作区目录。OpenRouter 在登录前使用公开目录，有密钥时使用依用户筛选的目录。
 
 **设置 → 模型** 最上面是默认模型与压缩用的模型，接着列出每个可用供应商的模型；还没有密钥或登录的供应商排在下面，一个一行。**新增模型**（或供应商旁的 **+**）列出供应商提供的模型：按一下就加入并打开，KT 里已经有的只会打开。打开列表、选择供应商或按 **刷新** 都只读取所选的供应商；分页的目录一次读一页。端点拒绝列出模型时会显示错误，仍可用 **自行填写** 加入。已保存的模型留在本机，目录离线时仍可用完整的 `provider/name` 选用。
 
@@ -185,7 +185,7 @@ tools:
 
 默认值存在 `~/.kohakuterrarium/module-defaults.json`（设置了 `KT_CONFIG_DIR` 时在该目录下）。启用管理令牌时，保存全局设置需要它。ktui 的 `/settings` → **工具**列出生物的工具，在其中一个上按 `enter` 打开它的选项；`/module edit web_search` 则用你的编辑器打开。
 
-搜索接受 `max_results`（1–50）、`need_content` 与可选的 `ori_question`（1–128 个字符）；可选的 `localization` 是 IP 地址，不是地区码。获取接受 `max_length`（1–100000），默认 backend 是 `auto`（一串获取器）。设置 `fallback: auto` 时，DeepSeek 暂时失败后会改用这一串；政策拒绝与找不到页面不会触发。
+搜索接受 `max_results`（1–50）、`need_content` 与可选的 `ori_question`（1–128 个字符）；可选的 `localization` 是 IP 地址，不是地区码。获取接受 `max_length`（1–100000），默认后端是 `auto`（一串获取器）。设置 `fallback: auto` 时，DeepSeek 暂时失败后会改用这一串；政策拒绝与找不到页面不会触发。
 
 直连请求总时限 30 秒，最多三次尝试，并在进程内依端点限速；其他进程共享账号的远程额度。搜索与获取依成功且有结果的请求计费，见 [DeepSeek 说明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
 
@@ -256,7 +256,7 @@ subagents:
 fork_enabled: false
 ```
 
-三个检查型子代理使用 `read`、`glob`、`grep` 与 `tree`，每 12 次模型调用、每 40 次工具调用提醒一次收尾，没有上限，不自动压缩。`fork` 通过独立的 provider 实例沿用父代理的模型；无法创建另一个实例的 provider 会被拒绝。服务型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 与 `tool_call_budget: [75, 100]`。限制与 `/btw` 的打开、继续、停止命令见[子代理指南](sub-agents.md)。`/fork` 是另一回事：它复制会话。
+三个检查型子代理使用 `read`、`glob`、`grep` 与 `tree`，每 12 次模型调用、每 40 次工具调用提醒一次收尾，没有上限，不自动压缩。`fork` 通过独立的供应商实例沿用父代理的模型；无法创建另一个实例的供应商会被拒绝。服务型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 与 `tool_call_budget: [75, 100]`。限制与 `/btw` 的打开、继续、停止命令见[子代理指南](sub-agents.md)。`/fork` 是另一回事：它复制会话。
 
 对于纯 YAML 专家，使用不带 `module`/`config` 的 `type: custom`，并把 `SubAgentConfig` 字段直接写在条目里：
 
@@ -353,11 +353,11 @@ output:
       options: { webhook_url: "${DISCORD_WEBHOOK}" }
 ```
 
-内置 output 类型：`stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。没有纯 `tts` 类型：`console_tts` 与 `dummy_tts` 是出厂的 TTS 形态输出；更完整的 TTS 后端请以 `custom`/`package` 输出提供。
+内置输出类型：`stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。没有纯 `tts` 类型：`console_tts` 与 `dummy_tts` 是出厂的 TTS 形态输出；更完整的 TTS 后端请以 `custom`/`package` 输出提供。
 
 ## 怎么用插件挡工具？
 
-一个会挡掉危险指令的 lifecycle 插件：
+一个会挡掉危险指令的生命周期插件：
 
 ```yaml
 plugins:
@@ -454,7 +454,7 @@ triggers:
     prompt: "Check for anomalies."
 ```
 
-`none` input 加任何一种触发器就是标准的 monitor Agent 模式。
+`none` 输入加任何一种触发器就是标准的 monitor Agent 模式。
 
 ## 怎么设运行上限？
 
@@ -474,11 +474,11 @@ termination:
 max_iterations: 30
 ```
 
-这份预算由父 controller 使用；`budget_inherit: true` 的子代理默认也从同一份扣。
+这份预算由父控制器使用；`budget_inherit: true` 的子代理默认也从同一份扣。
 
 ## 怎么接一条确定性的 pipeline 边？
 
-当生物跑在生态瓶里时，`output_wiring` 会把每一轮结束变成一个 `creature_output` 事件，直接落到另一只生物的 queue，完全绕过 channel：
+当生物跑在生态瓶里时，`output_wiring` 会把每一轮结束变成一个 `creature_output` 事件，直接落到另一只生物的 queue，完全绕过频道：
 
 ```yaml
 output_wiring:
@@ -529,7 +529,7 @@ kt run /path/to/creature
 - **环境变量没展开。** 用 `${VAR}` (有大括号)。`$VAR` 会被当字面字符串。
 - **子 config“搞丢”了父层的某个工具。** 因为你写了 `no_inherit: [tools]`。拿掉就会改成延伸。
 - **Config 加载成功但工具不见。** KT 不认识的工具会略过，并在日志里写一条警告。`kt doctor path/to/creature` 会指出是哪一个。
-- **供应商原生的工具没出现。** 确认 backend 在 `provider_native_tools` 里列出它，而且你没有用 `disable_provider_tools` 关掉。
+- **供应商原生的工具没出现。** 确认后端在 `provider_native_tools` 里列出它，而且你没有用 `disable_provider_tools` 关掉。
 - **换模型时不确定会换到哪一个。** 用完整的 `provider/name`（`/model codex/gpt-6.2-sol`、`/model openai/gpt-6.2-sol`）。
 - **两个设置互相打架。** CLI 覆盖 (`--llm`) > config > `llm_profiles.yaml` 的 `default_model`。
 

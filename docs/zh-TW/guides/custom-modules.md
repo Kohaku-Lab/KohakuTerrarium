@@ -1,6 +1,6 @@
 ---
 title: 自訂模組
-summary: 依模組協定寫出自訂 input、trigger、tool、output、sub-agent，並註冊進設定。
+summary: 依模組協定寫出自訂輸入、觸發器、工具、輸出、子代理，並註冊進設定。
 tags:
   - guides
   - extending
@@ -30,7 +30,7 @@ KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作�
 - 在 `parameters` 用 JSON schema 向模型說明引數 (或由 `get_parameters_schema()` 回傳)
 - 需要 `context=ToolContext` 時設 `needs_context = True`
 - 要跑好幾分鐘的工作設 `execution_mode = ExecutionMode.BACKGROUND`；沒有設定時，輪次會等結果
-- 選用：以 `prompt_contribution()` 提供簡短的 prompt 提示
+- 選用：以 `prompt_contribution()` 提供簡短的提示詞提示
 - 選用：工具的呼叫必須與同一次回答裡其他不安全的工具保持順序時，標記 `is_concurrency_safe = False`
 - 選用：以 `media_policy = MediaPolicy(...)` 說明結果裡的圖片、影片、音訊如何存放與顯示
 - 選用：覆寫 `get_full_documentation()`（由 `info` 框架指令載入）
@@ -83,7 +83,7 @@ tools:
 
 並行是另一個設定：工具會不安全地改動共用狀態時（破壞性的 shell 指令、寫入同一個資源等），設 `is_concurrency_safe = False`。executor 會按回答裡的順序執行這類工具的直接呼叫；轉到背景的不會擋住其他呼叫。
 
-Provider-native 工具又是另一類。要做這種工具，設 `is_provider_native = True` 與 `provider_support = frozenset({...})`；executor 會略過它，由 provider 在連線的另一端處理。
+Provider-native 工具又是另一類。要做這種工具，設 `is_provider_native = True` 與 `provider_support = frozenset({...})`；executor 會略過它，由供應商在連線的另一端處理。
 
 ### 檔案路徑參數
 
@@ -150,7 +150,7 @@ class ShowBoardTool(BaseTool):
     requires_renderers = frozenset({"mypkg.board"})
 ```
 
-沒有任何連著的輸出回報全部列出的 renderer 時，模型看不到這個工具：原生工具 schema 與提示詞裡所有列出工具的區段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。用戶端連上或離開而使可見的工具改變時，system prompt 會重建；一輪進行中時等到下一次 LLM 請求才重建。工具一直保持註冊，所以恰好在離開時送出的呼叫仍會到達它；那時請回傳文字內容。
+沒有任何連著的輸出回報全部列出的 renderer 時，模型看不到這個工具：原生工具 schema 與提示詞裡所有列出工具的區段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。用戶端連上或離開而使可見的工具改變時，系統提示詞會重建；一輪進行中時等到下一次 LLM 請求才重建。工具一直保持註冊，所以恰好在離開時送出的呼叫仍會到達它；那時請回傳文字內容。
 
 沒有介面也有用、只是 `prompt_contribution()` 講的是怎麼畫的工具，改為宣告 `guidance_renderers`：工具一直可見，列出的 renderer 一個都沒有連著時，只省去這段指引。
 
@@ -179,7 +179,7 @@ class ScreenshotViewer(BaseTool):
 可以時 executor 會把它存成工作階段的 artifact，否則保持內嵌。刪除或覆寫來源檔案不會改變先前的工具結果。
 預覽仍會收起。
 
-刻意要暴露即時檔案的工具可以回傳 `file://` URL（`Path(...).resolve().as_uri()`）。provider 在送出時重新讀取，
+刻意要暴露即時檔案的工具可以回傳 `file://` URL（`Path(...).resolve().as_uri()`）。供應商在送出時重新讀取，
 web UI 則透過 `GET /api/files/raw?path=…` 提供；檔案是否存在、內容是什麼，由工具負責。
 
 測試：
@@ -479,7 +479,7 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 - 可選：`describe(place)`（名稱；只有擁有者讀得到時 `alone=True`）、`fetch(file)`、
   `portrait()`（機器人的頭像，讓生物看得到自己在那裡的樣子）、`typing(place)`、`file_limit`、`files_limit`、`upload_limit`，以及 `caption_limit`
   （帶檔案的訊息裡文字最長多少）。
-- token 存在 KT 的金鑰庫裡。不要寫進日誌或檔案。
+- Token 存在 KT 的金鑰庫裡。不要寫進日誌或檔案。
 
 ### 表情、貼圖與反應
 
@@ -634,8 +634,8 @@ python_dependencies:
 ## 疑難排解
 
 - **Module not found。** `module:` 路徑是相對於生物資料夾。如果會有歧義就用絕對路徑。
-- **工具沒出現在 prompt 裡。** 跑 `kt info path/to/creature`。八成是被默默拒絕了：確認 YAML 裡 `class:` 的值跟模組實際的 class 名稱有對上。(YAML key 是 `class`、不是 `class_name`；外掛為了向後相容也接 `class_name`，但 tool / input / output / trigger / 子代理都要用 `class`。)
-- **觸發器不會 resume。** 在類別設 `resumable = True` 並實作 `to_resume_dict()`。
+- **工具沒出現在提示詞裡。** 跑 `kt info path/to/creature`。八成是被默默拒絕了：確認 YAML 裡 `class:` 的值跟模組實際的 class 名稱有對上。(YAML key 是 `class`、不是 `class_name`；外掛為了向後相容也接 `class_name`，但工具 / 輸入 / 輸出 / 觸發器 / 子代理都要用 `class`。)
+- **觸發器不會恢復。** 在類別設 `resumable = True` 並實作 `to_resume_dict()`。
 
 ## 延伸閱讀
 

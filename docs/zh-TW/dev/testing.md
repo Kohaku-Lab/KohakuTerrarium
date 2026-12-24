@@ -42,7 +42,7 @@ tags:
   使用 `kohakuterrarium.testing.llm.ScriptedLLM`，在
   **兩處** `bootstrap.llm.create_llm_provider` 與
   `bootstrap.agent_init.create_llm_provider` 都做 monkeypatch。
-  其他一切都是真的（真的 session store、真的引擎、真的 lab
+  其他一切都是真的（真的工作階段儲存、真的引擎、真的 lab
   client）。
 - **同一個故事的下一步，加進它的 journey。** 不同的故事就寫成另一個
   測試，這樣一處失敗不會蓋住其他的。
@@ -93,7 +93,7 @@ pytest --no-header -q                     # 安靜一點
 
 測試要用 full asyncio 跑。async 測試函式請加 `pytest-asyncio` 的
 `@pytest.mark.asyncio`。別在測試裡自己呼叫 `asyncio.run()`，
-讓 plugin 管 event loop。
+讓外掛管 event loop。
 
 ## 需要瀏覽器的測試
 
@@ -249,7 +249,7 @@ recorder.assert_activity_count("tool_start", 1)
 狀態分開存：`writes`、`streams`、`activities`、
 `processing_starts`、`processing_ends`。`reset()` 在輪次之間
 清掉 writes 與 streams（`OutputRouter` 會呼叫這個）；
-`clear_all()` 連同 activities 與 lifecycle 計數一起清掉。
+`clear_all()` 連同 activities 與生命週期計數一起清掉。
 
 Assertion helper：`assert_no_text`、`assert_text_contains`、
 `assert_activity_count`。
@@ -273,10 +273,10 @@ er.assert_before("tool_complete", "channel_message")
 
 ## 慣例
 
-- **用 `ScriptedLLM`，別用 provider 層的 mock。** 不要
+- **用 `ScriptedLLM`，別用供應商層的 mock。** 不要
   monkey-patch `httpx` 或 OpenAI SDK。Scripted LLM 坐在
   `LLMProvider` 協定的界線上，這正是控制器跟它互動的那個點。
-- **測試裡不要用 session store，除非你就是在測持久化。**
+- **測試裡不要用工作階段儲存，除非你就是在測持久化。**
   預設 harness 會跳過 `SessionStore`。如果是 CLI integration
   test 要呼叫 `kt run`，加 `--no-session`（或對應旗標）。
 - **清乾淨。** Pytest fixture 應該每個測試建一隻 agent 然後拆掉。
@@ -312,8 +312,8 @@ er.assert_before("tool_complete", "channel_message")
 
 - `test_multinode_journey.py`：`{programmatic, HTTP+WS} ×
   多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker`
-  在程序內）跑完整個網頁介面：spawn、chat、跨節點
-  connect、熱插拔、close、列舉 saved、resume、cluster resume。
+  在程序內）跑完整個網頁介面：衍生、chat、跨節點
+  connect、熱插拔、close、列舉 saved、恢復、cluster resume。
 - `test_prog_studio.py`、`test_prog_terrarium.py`：直接驅動
   Studio + Terrarium API 的程式化 journey。
 - `test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
@@ -324,7 +324,7 @@ er.assert_before("tool_complete", "channel_message")
 ## 測試多節點程式碼
 
 多節點程式碼（Lab adapter、`MultiNodeTerrariumService`、
-session 同步、cluster fold）至少需要一個 worker 才有意義。
+工作階段同步、cluster fold）至少需要一個 worker 才有意義。
 三種 pattern：
 
 ### Unit：`_FakeNode` / `_RecordingNode`
@@ -337,7 +337,7 @@ session 同步、cluster fold）至少需要一個 worker 才有意義。
 
 ### Integration：`InProcTransport`
 
-對於橫跨實際 Lab dispatch 邏輯的 workflow（handshake → APP
+對於橫跨實際 Lab dispatch 邏輯的工作流程（handshake → APP
 request → response），用 `laboratory/_internal/transport/inproc.py`
 的 `InProcTransport`。它實作和 WebSocket transport 同一個
 `LabTransport` Protocol，但所有東西都留在同一個 event loop
@@ -375,7 +375,7 @@ process 邊界與 signal handling。
   不打真的 LLM），每個都要遠低於一秒。大部分測試都應該長這樣。
 - **Integration tests** 同時跑兩個以上的子系統，例如控制器
   的回饋迴圈配上真的 executor 與真的工具。可以碰檔案系統、用
-  真的 session store，但還是該在個位數秒內跑完。
+  真的工作階段儲存，但還是該在個位數秒內跑完。
 - **手動 / 慢測試**（真的打 LLM、跑很久的 agent）不該放進預設
   套件。請標 `@pytest.mark.slow` 或放到 `tests/manual/`。
 

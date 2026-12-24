@@ -38,20 +38,20 @@ tags:
 | `description` | str | `""` | 否 | 显示在生物的列表里。 |
 | `version` | str | `"1.0"` | 否 | 信息用。 |
 | `base_config` | str | `null` | 否 | 要继承的 parent config (`@package/path`、`creatures/<name>`、或相对路径)。 |
-| `controller` | dict | `{}` | 否 | LLM/控制器块。见 [Controller](#controller-块)。 |
-| `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行内 system prompt。 |
+| `controller` | dict | `{}` | 否 | LLM/控制器块。见 [控制器](#controller-块)。 |
+| `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行内系统提示词。 |
 | `system_prompt_file` | str | `null` | 否 | Markdown prompt 文件路径，相对于 Agent 文件夹。会沿继承链串接。 |
-| `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 变量 → 文件路径；prompt 渲染时读进来插入。 |
+| `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 变量 → 文件路径；提示词渲染时读进来插入。 |
 | `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文档)。单一工具可用 `tools:` 项目的 `doc_mode` 覆盖。 |
 | `background_jobs` | bool | `true` | 否 | `false` 时所有工具与子代理调用都在前景运行：工具 schema 不再提供 `run_in_background`，传入也会被忽略，提示词也不再提及后台工作。由用户移到后台的调用（从界面操作，或在调用运行时间发送消息）不受影响。 |
-| `mcp_tool_listing` | str | `"compact"` | 否 | MCP 启动 prompt 列表：`compact`（有界服务器名称 + instructions 第一个非空行摘要 + 探索指引；细节用 `mcp_list`）或 `full`（旧版完整列出 server / 工具 / 参数）。与 `tool_doc_mode` 独立。 |
+| `mcp_tool_listing` | str | `"compact"` | 否 | MCP 启动提示词列表：`compact`（有界服务器名称 + instructions 第一个非空行摘要 + 探索指引；细节用 `mcp_list`）或 `full`（旧版完整列出 server / 工具 / 参数）。与 `tool_doc_mode` 独立。 |
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否纳入自动生成的工具栏表。 |
 | `include_hints_in_prompt` | bool | `true` | 否 | 是否纳入框架提示 (工具调用语法、`info` / `read_job` / `jobs` / `wait` 命令示例)。 |
 | `max_messages` | int | `0` | 否 | 对话上限。`0` = 无上限。 |
 | `ephemeral` | bool | `false` | 否 | 每一轮后清空对话 (group-chat 模式)。 |
 | `session_key` | str | `null` | 否 | 用 `Agent.build` 创建、写了同一个 key 的生物共享会话状态（memory 笔记、频道）。`null`：生物用自己的；`kt run`、网页与应用里的生物一律用自己的。 |
-| `input` | dict | `{}` | 否 | Input 模块设置。见 [Input](#input)。 |
-| `output` | dict | `{}` | 否 | Output 模块设置。见 [Output](#output)。 |
+| `input` | dict | `{}` | 否 | 输入模块设置。见 [输入](#input)。 |
+| `output` | dict | `{}` | 否 | 输出模块设置。见 [输出](#output)。 |
 | `tools` | list | `[]` | 否 | 工具条目。见 [工具](#工具)。 |
 | `subagents` | list | `[]` | 否 | 明确的子代理条目；名为 `fork` 的条目会覆盖隐含的 preset。见 [子代理](#子代理)。 |
 | `fork_enabled` | bool | `true` | 否 | 默认注册内置的上下文 `fork`。`false` 会停用它并拒绝 `/btw`；不影响复制会话的 `/fork` 命令。 |
@@ -59,24 +59,24 @@ tags:
 | `compact` | dict | `null` | 否 | 压缩设置。见 [压缩](#压缩)。 |
 | `startup_trigger` | dict \| str | `null` | 否 | 启动时触发一次的触发器。`{prompt: "..."}`，或只写文字。 |
 | `termination` | dict | `null` | 否 | 终止条件。见 [终止](#终止)。 |
-| `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，删除孤立的 tool-call / tool-result 片段。 |
+| `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给供应商前，删除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作文件夹之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作文件夹只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要设置的 LLM provider 支持结构化的 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每只 Agent 的 MCP server。见 [MCP server](#生物-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 插件。见 [插件](#插件)。 |
 | `default_plugins` | list[str] | `[]` | 否 | 内置插件的名称，或 `auto-compact`；用于这只生物与它所有的子代理。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合并的 key。例如 `[tools, subagents]`。 |
-| `prompt_mode` | str | `"concat"` | 否 | 对继承来的 prompt 用 `concat` 或 `replace`。见 [继承规则](#继承规则)。 |
+| `prompt_mode` | str | `"concat"` | 否 | 对继承来的提示词用 `concat` 或 `replace`。见 [继承规则](#继承规则)。 |
 | `memory` | bool \| dict | `true` | 否 | `false` 不带 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 决定谁共享保留的笔记：`project`（默认，同一个项目文件夹的所有会话）、`creature`（这只生物的所有会话），或一个文件夹的路径（相对于生物的文件夹）。 |
 | `history` | dict | `{}` | 否 | 会话历史的搜索：`history.embedding` 的各个 key。见 [历史搜索](#历史搜索)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活着多少生物：`first`、`ratio`、`limit`。见 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每只生物的轮次输出自动路由。见 [输出接线](#输出接线)。 |
 | `skills` | list[str] | `[]` | 否 | 要打开的包 skill。包的 skill 没列在这里就是停用；`"*"` 打开找到的所有包 skill。 |
-| `skill_index_budget_bytes` | int | `4096` | 否 | system prompt 里 skill 索引的字节上限。 |
-| `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 取代 system prompt 中内置段落的文字；空字符串会拿掉那一段。Key 有 `framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`framework_hints` 是它的另一个名称，这个字段是空的时候才读。 |
-| `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自动得到的工具：当前 backend 的供应商原生工具与 MCP meta-tool。 |
+| `skill_index_budget_bytes` | int | `4096` | 否 | 系统提示词里 skill 索引的字节上限。 |
+| `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 取代系统提示词中内置段落的文字；空字符串会拿掉那一段。Key 有 `framework.execution_model`、`framework.call_syntax`、`framework.output_model`、`framework.untrusted_content`、`framework.group_model`、`framework.group_growth`。`framework_hints` 是它的另一个名称，这个字段是空的时候才读。 |
+| `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自动得到的工具：当前后端的供应商原生工具与 MCP meta-tool。 |
 | `max_iterations` | int \| null | `null` | 否 | 父控制器与继承它的子代理共享的次数预算。 |
-| `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | 子代理与它生成的生物用的模型。见 [为单一生物覆盖模型设置](#为单一生物覆盖模型设置)。 |
+| `subagent_models`、`child_models` | dict[str,str] | `{}` | 否 | 子代理与它派生的生物用的模型。见 [为单一生物覆盖模型设置](#为单一生物覆盖模型设置)。 |
 
 ### Controller 块
 
@@ -86,7 +86,7 @@ tags:
 |---|---|---|---|
 | `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 里的 profile 参照 (例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`)。可带上行内的 variation selector，例如 `anthropic/claude-opus-5.6@reasoning=xhigh`。`llm_profile` 是它的另一个名称。 |
 | `model` | str | `""` | 没设 `llm` 时用的行内 model id。也接受 `name@group=option` 形式的 selector。 |
-| `provider` | str | `""` | 当 `model` 同一个 id 绑到多个 backend 时 (例如 `openai` vs `openrouter`) 用来消除歧义。 |
+| `provider` | str | `""` | 当 `model` 同一个 id 绑到多个后端时 (例如 `openai` vs `openrouter`) 用来消除歧义。 |
 | `variation_selections` | dict[str,str] | `{}` | 每个 group 的 variation 覆盖：`{group_name: option_name}`。见 [Variation selector](#variation-selector)。 |
 | `variation` | str | `""` | 单一 option 选择的简写；会对 preset 的 group 做解析。 |
 | `auth_mode` | str | `""` | 用于没有任何 preset 描述的 inline `model`：`codex-oauth` 用 ChatGPT 订阅登录，`anthropic` 用原生 Anthropic 客户端，留空则用 OpenAI 兼容的客户端。 |
@@ -107,13 +107,13 @@ tags:
 
 1. CLI 旗标 `--llm` 胜过 YAML 里的 `controller.llm`。
 2. 否则用 `controller.llm` (preset 名称 + 可选的 `@group=option` selector)。
-3. 否则用 `controller.model`：依 model id 对内置与用户 preset registry 做比对。`controller.provider` 用来消除跨 backend 的碰撞；`name@group=option` 形式的 selector 也会被拆出来。
+3. 否则用 `controller.model`：依 model id 对内置与用户 preset registry 做比对。`controller.provider` 用来消除跨后端的碰撞；`name@group=option` 形式的 selector 也会被拆出来。
 4. 如果 `llm` 跟 `model` 都没设，fallback 到 `llm_profiles.yaml` 的 `default_model`。
-5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 与 `extra_body` 由较特定的一方决定：先是用户为这只生物或这个会话选的选项 (`--llm`、`/model`、模型菜单)，然后是 controller 区块写的值，然后是 config 自己的 selector 或已保存的默认模型带来的值，最后是模型自己的默认。选模型时没选某个值，就按 config 的；生物运行中切换模型时，只有 `temperature` 与 `reasoning_effort` 如此，其他值留给原来的模型。`extra_body` 是深层合并，其他都是取代。
+5. `temperature`、`reasoning_effort`、`service_tier`、`max_tokens` (remap 到 `max_output`) 与 `extra_body` 由较特定的一方决定：先是用户为这只生物或这个会话选的选项 (`--llm`、`/model`、模型菜单)，然后是控制器区块写的值，然后是 config 自己的 selector 或已保存的默认模型带来的值，最后是模型自己的默认。选模型时没选某个值，就按 config 的；生物运行中切换模型时，只有 `temperature` 与 `reasoning_effort` 如此，其他值留给原来的模型。`extra_body` 是深层合并，其他都是取代。
 
 ### Variation selector
 
-Preset 可以暴露 **variation groups**：两层 dict `{group_name: {option_name: patch}}`，让单一 preset 服务多组旋钮 (reasoning effort、speed、thinking level) 而不用重复创建条目。选择可以写在 preset 参照字符串里，或通过 controller 上明确的 dict 字段。
+Preset 可以暴露 **variation groups**：两层 dict `{group_name: {option_name: patch}}`，让单一 preset 服务多组旋钮 (reasoning effort、speed、thinking level) 而不用重复创建条目。选择可以写在 preset 参照字符串里，或通过控制器上明确的 dict 字段。
 
 简写形式 (`--llm`、`controller.llm`、或 `controller.model` 都能用)：
 
@@ -143,7 +143,7 @@ controller:
 - Variation patch 只能写入下列 root：`temperature`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`extra_body`、`retry_policy`。其他都会被拒绝。
 - 同一个 dotted path 上的跨 group 碰撞会 raise：两个 selection 不能同时声明 `extra_body.reasoning.effort`。
 
-`context=<size>` 对所有 preset 都能用，不需要 group。它设置 `max_context`，也就是 KT 压缩历史所依据的预算；它不会送给 provider。大小可以是整数 token 数，或 `<n>k` / `<n>m` (不分大小写，`k` = 1,000，`m` = 1,000,000，结果为整数时可以带小数：`1.5m`)。它可以和其他 group 组合：
+`context=<size>` 对所有 preset 都能用，不需要 group。它设置 `max_context`，也就是 KT 压缩历史所依据的预算；它不会送给供应商。大小可以是整数 Token 数，或 `<n>k` / `<n>m` (不分大小写，`k` = 1,000，`m` = 1,000,000，结果为整数时可以带小数：`1.5m`)。它可以和其他 group 组合：
 
 ```text
 codex/gpt-6.2-sol@reasoning=high,context=500k
@@ -156,9 +156,9 @@ codex/gpt-6.2-sol@context=500000                # 同一个预算
 
 ### Provider 专属 `extra_body` 说明
 
-`extra_body` 会被深层合并进 JSON request body，下面说明的框架设置除外。controller 区块里的 `reasoning_effort` 对下面任何 preset 都有效；写在 `extra_body` 时，每个 provider 读取的路径不同：
+`extra_body` 会被深层合并进 JSON request body，下面说明的框架设置除外。控制器区块里的 `reasoning_effort` 对下面任何 preset 都有效；写在 `extra_body` 时，每个供应商读取的路径不同：
 
-| Provider | 标准路径 | 说明 |
+| 供应商 | 标准路径 | 说明 |
 |---|---|---|
 | Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | 强度：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6.2-sol` 上用 `speed=fast` variation，它会对映到 `service_tier: priority`。直接写 `service_tier: fast` 会被 OpenAI API 拒绝。 |
 | OpenAI direct | `extra_body.reasoning.effort` | 完整级距 `none\|low\|medium\|high\|xhigh\|max`。 |
@@ -173,12 +173,12 @@ Anthropic-via-OpenRouter preset 出厂已带有 `extra_body.cache_control: {type
 
 原生 Anthropic provider 默认请求五分钟的提示缓存。设置 `extra_body.prompt_cache_ttl: 1h`，或在直连 Anthropic 的 preset 上选择 `cache=1h`（例如 `claude-opus-5.6@cache=1h`），即可改为请求一小时的缓存。一小时缓存的写入计费比五分钟的高，所以适合经常闲置超过五分钟后才继续的生物，不适合连续调用的生物。
 
-各个 Claude 模型接受的设置不同，原生 provider 会依模型调整请求：
+各个 Claude 模型接受的设置不同，原生供应商会依模型调整请求：
 
 - Opus 4.7、Sonnet 5、Haiku 5.5 及之后的版本，以及 Fable 和 Mythos，不会收到 `temperature`、`top_p`、`top_k`。
 - 模型不接受的 `thinking.type` 会改以 `adaptive` 发送。Opus 5.5、Opus 5.6、Sonnet 5.6、Fable 和 Mythos 无法关闭 thinking（`disabled`、`between_tools`）；没有设置 `output_config.effort` 时，effort 会改为 `low`。Preset 本身会设置它，所以请同时选择 `@reasoning=low`。
 
-无论使用哪个 provider，只要模型或内容过滤器拒绝请求，或整个输出上限都用在 thinking 上，该轮就会以 `UnusableResponseError` 结束。使用 Claude 时，输出始终不符合通过 `extra_body` 设置的 schema 也是如此。这类响应里的原生工具调用一律不会运行，请求也不会重送。被拒绝的请求再送一次通常还是会被拒绝，请编辑消息或改用其他模型。除了原生 Anthropic provider，在拒绝之前已收到的文字会保留在对话中。使用文字 `tool_format` 时，在那之前已完整输出的调用已经开始运行。
+无论使用哪个供应商，只要模型或内容过滤器拒绝请求，或整个输出上限都用在 thinking 上，该轮就会以 `UnusableResponseError` 结束。使用 Claude 时，输出始终不符合通过 `extra_body` 设置的 schema 也是如此。这类响应里的原生工具调用一律不会运行，请求也不会重送。被拒绝的请求再送一次通常还是会被拒绝，请编辑消息或改用其他模型。除了原生 Anthropic provider，在拒绝之前已收到的文字会保留在对话中。使用文字 `tool_format` 时，在那之前已完整输出的调用已经开始运行。
 
 只有文档中列明的值才算拒绝：`finish_reason: content_filter`、`refusal` 消息或内容部分、Responses 状态 `incomplete` 且原因为 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策类错误码。`finish_reason` 未知的回答会照常使用。
 
@@ -190,11 +190,11 @@ Responses 传输（`codex` 用 HTTP 或 WebSocket，`openai` 设了 `websocket_m
 
 这项设置不会打开模型的思考、不会补回缺少的推理，也不会把推理摘要或加密状态变成纯文字。它在发送请求前删除，不影响 Chat Completions 的推理处理，包括退回 HTTP 时。把它设在目标 preset 上；换到不接受纯文字推理的目标时用 `false`。程序中的 `with_model()` 会保留 `extra_body`，所以新模型的能力不同时要更新这项设置。
 
-从 GPT-6.2 起，OpenAI 不缓存 Responses 请求顶层的 `instructions`。对这些模型，KT 把 system prompt 作为 input 的第一条 `developer` 消息发送，它在那里和其余内容一样会被缓存。使用 ChatGPT 订阅（没有 API key 的 `codex`）时，它仍在 `instructions` 里。
+从 GPT-6.2 起，OpenAI 不缓存 Responses 请求顶层的 `instructions`。对这些模型，KT 把系统提示词作为输入的第一条 `developer` 消息发送，它在那里和其余内容一样会被缓存。使用 ChatGPT 订阅（没有 API key 的 `codex`）时，它仍在 `instructions` 里。
 
 ### Responses WebSocket 传输
 
-`openai` 与 `codex` provider 用 `extra_body.websocket_mode: true` 打开 Responses WebSocket 传输。连接资源与存活检查用 `extra_body.websocket_connection_options` 设置，值是字典或 `null`：
+`openai` 与 `codex` 供应商用 `extra_body.websocket_mode: true` 打开 Responses WebSocket 传输。连接资源与存活检查用 `extra_body.websocket_connection_options` 设置，值是字典或 `null`：
 
 ```yaml
 controller:
@@ -207,16 +207,16 @@ controller:
       ping_timeout: 120
 ```
 
-这些设置在创建 provider 时验证，并复制给每条连接。它们对那个 provider 实例固定不变，包括重新加载凭据与程序中 `with_model()` 的副本；单次调用的 `extra_body` 不会改变它们。两个框架 key 都会从发送的 HTTP 与 WebSocket 请求内容删除，退回 HTTP 时也一样。无效的值或未知的选项会使创建失败。
+这些设置在创建供应商时验证，并复制给每条连接。它们对那个供应商实例固定不变，包括重新加载凭据与程序中 `with_model()` 的副本；单次调用的 `extra_body` 不会改变它们。两个框架 key 都会从发送的 HTTP 与 WebSocket 请求内容删除，退回 HTTP 时也一样。无效的值或未知的选项会使创建失败。
 
 | 选项 | 默认 | 接受的值与行为 |
 |---|---|---|
 | `max_size` | `null` | 正整数字节或 `null`。限制每条收到的消息；`null` 取消 SDK 的接收大小上限。这不是发送请求或对话大小的上限。 |
 | `max_queue` | SDK 默认：`16` | 正整数 frame 或 `null`。接收队列的高水位；`null` 停用队列流量控制。 |
 | `write_limit` | SDK 默认：`32768` | 正整数字节。写入缓冲的高水位；它生成背压，不限制请求大小。 |
-| `open_timeout` | provider 超时 | 正的有限秒数或 `null`。打开连接的期限；`null` 停用。 |
+| `open_timeout` | 供应商超时 | 正的有限秒数或 `null`。打开连接的期限；`null` 停用。 |
 | `ping_interval` | SDK 默认：`20` | 正的有限秒数或 `null`。keepalive ping 的间隔；`null` 停用 keepalive。 |
-| `ping_timeout` | provider 超时 | 正的有限秒数或 `null`。等待 pong 的时间；`null` 取消期限但仍送 ping。 |
+| `ping_timeout` | 供应商超时 | 正的有限秒数或 `null`。等待 pong 的时间；`null` 取消期限但仍送 ping。 |
 | `close_timeout` | SDK 默认：`10` | 正的有限秒数或 `null`。关闭握手的期限；`null` 停用。 |
 | `compression` | `"deflate"` | `"deflate"` 或 `null`；`null` 停用逐消息压缩。 |
 
@@ -228,17 +228,17 @@ controller:
 | `websocket_max_message_bytes` | `null` | 通过连接发送的 `response.create` 事件的最大大小；更大的一轮改走 HTTP。服务器以代码 1009（消息太大）关闭时，会自动降到被拒绝的大小。 |
 | `websocket_fallback_after` | `3` | 连续几轮 WebSocket 放弃而改用 HTTP 之后，这个对话就留在 HTTP。完成一轮 WebSocket 会归零；`0` 表示一直重试连接。 |
 
-因字节大小被拒绝的请求（任何 HTTP 413，包括 Agent 的 HTML 页面；“payload too large”、“request_too_large”、“message too big”）会先把学到的上限降到被拒绝大小的 3/4，把图片压缩到它以下再重试；只要请求还在变小，最多三次。学到的上限之后适用于这个 provider、它的子代理与它的其他模型的每个请求，即使 `request_max_bytes: 0`。
+因字节大小被拒绝的请求（任何 HTTP 413，包括 Agent 的 HTML 页面；“payload too large”、“request_too_large”、“message too big”）会先把学到的上限降到被拒绝大小的 3/4，把图片压缩到它以下再重试；只要请求还在变小，最多三次。学到的上限之后适用于这个供应商、它的子代理与它的其他模型的每个请求，即使 `request_max_bytes: 0`。
 
 之后仍被拒绝，或因内容被拒绝（无效、不支持或过多的图片，超过长度的字段）的请求，会在有任何输出之前删除被拒绝的内容再重试：先是最新一条带图片的消息里的图片，再来是所有图片，最后是最新一轮工具。删除处放入一条附有供应商错误的注记，存下的对话也做同样的修改，所以之后的轮次不会再发送它。经过这一切仍因大小被拒绝时，退到上下文压缩。
 
-OpenAI 与 Codex 的 provider 超时默认是 **300 秒**，或传给 provider Python 构造函数的 `timeout`。在这里设置 `open_timeout` 或 `ping_timeout` 只覆盖对应的连接期限。这些是连接与心跳的设置，不是完成生成的期限：有响应的 WebSocket 可以继续生成更久；上游的生成期限仍然适用。
+OpenAI 与 Codex 的供应商超时默认是 **300 秒**，或传给 provider Python 构造函数的 `timeout`。在这里设置 `open_timeout` 或 `ping_timeout` 只覆盖对应的连接期限。这些是连接与心跳的设置，不是完成生成的期限：有响应的 WebSocket 可以继续生成更久；上游的生成期限仍然适用。
 
 布尔值、非有限的数字、零或负的限制，以及 `proxy` 或 `additional_headers` 这类无关的连接参数都会被拒绝。
 
 服务器会在 60 分钟后结束连接，所以遇到超过 50 分钟的连接时，下一次请求会建立新连接并发送完整历史。
 
-恢复机制随 WebSocket 模式打开。provider 把非空的文字交给调用端（通常是控制器）之前，传输失败或 `websocket_connection_limit_reached` 允许在新连接上以完整历史最多重送一次结果不明的请求。`response.created` 这类内部 metadata、推理与暂存的客户端函数调用不会结束这个时段；失败尝试的状态会丢弃。工具默认允许重送请求，包括图片生成与不认识的服务器工具类型。原本的生成可能已经开始，所以这一次有限的重试可能使远程重复生成；它不保证恰好运行一次。
+恢复机制随 WebSocket 模式打开。供应商把非空的文字交给调用端（通常是控制器）之前，传输失败或 `websocket_connection_limit_reached` 允许在新连接上以完整历史最多重送一次结果不明的请求。`response.created` 这类内部 metadata、推理与暂存的客户端函数调用不会结束这个时段；失败尝试的状态会丢弃。工具默认允许重送请求，包括图片生成与不认识的服务器工具类型。原本的生成可能已经开始，所以这一次有限的重试可能使远程重复生成；它不保证恰好运行一次。
 
 文字一交出，重试时段就结束，即使它还没出现在界面上：控制器可能已依它运行命令或分派工具。取消与服务器的最终错误会停止恢复。带 `background: true` 的已发送请求，或明确声明 `request_replay: forbid` 的服务器运行工具，在结果不明的失败后不会自动重送；不必等工具开始事件到达，这项保护就有效。明确的协议、政策、消息大小与应用专用的 WebSocket 关闭代码也是最终的；重试不会绕过这些限制。在响应事件之前以 `previous_response_not_found` 明确拒绝增量时，允许立刻以完整历史恢复。连接到期也立刻恢复；暂时的传输错误使用重试规则的退避与抖动。即使不允许重送，到期的连接也会关闭。
 
@@ -264,7 +264,7 @@ tools:
 
 恢复停止的日志包含 `stop_reason`、`blocked_tools`、`max_retries`、`submissions`、`uncertain_replays` 与交付／事件状态，可以分辨是工具规则阻挡还是恢复预算用完。
 
-`retry_policy.max_retries` 限制整个逻辑请求的额外发送次数，包括缓存恢复与退回 HTTP；零表示停用自动重试。退回 HTTP 时停用 SDK 隐藏的重试，所以所有发送共享同一份预算。不会另外加上总生成期限。一旦尝试过发送，用完重新连接就不再转到 HTTP 或 provider 的其他重试，即使重新连接本身在发送前就失败。完全发生在发送之前的失败，仍可以重试连接与退回 HTTP；连接忙碌时走 HTTP 的情形也一样。退回之后，重试都留在 HTTP。
+`retry_policy.max_retries` 限制整个逻辑请求的额外发送次数，包括缓存恢复与退回 HTTP；零表示停用自动重试。退回 HTTP 时停用 SDK 隐藏的重试，所以所有发送共享同一份预算。不会另外加上总生成期限。一旦尝试过发送，用完重新连接就不再转到 HTTP 或供应商的其他重试，即使重新连接本身在发送前就失败。完全发生在发送之前的失败，仍可以重试连接与退回 HTTP；连接忙碌时走 HTTP 的情形也一样。退回之后，重试都留在 HTTP。
 
 Studio 在生成指示里显示暂时的模型连接恢复或等待重试标签，并保留后台工作数量。下一次尝试的第一个正常响应事件到达时，它回到生成状态；完成、失败或取消时清除。它只属于当前生物与分支的主控制器，连上时会还原，绝不加入聊天历史。
 
@@ -279,7 +279,7 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `class` | str |（无）| 要 instantiate 的类。YAML key 是 `class`；loader 会存到 dataclass 属性 `class_name`。 |
 | `name` | str |（无）| 用于没有 `module` 的 `type: package`：已安装包里这个名称的输入。这个名称也可以直接写成 `type`。 |
 | `options` | dict | `{}` | 模块专属选项。也可以直接写在 `type` 旁边，写在那里的优先。 |
-| `prompt` | str | creature 的名字加上 `> ` | CLI prompt (用于 `cli` 与 `cli_nonblocking`；Rich CLI 跟 TUI 会忽略)。 |
+| `prompt` | str | 生物的名字加上 `> ` | CLI prompt (用于 `cli` 与 `cli_nonblocking`；Rich CLI 跟 TUI 会忽略)。 |
 | `exit_commands` | list[str] | `[]` | 除了 `/exit` 之外，结束输入的整行文字，不分大小写（`cli` 与 `cli_nonblocking`；Rich CLI 与 TUI 会忽略）。 |
 | `timeout` | float | `0.1` | 每隔几秒看一次有没有新的一行（`cli_nonblocking`）。 |
 
@@ -309,7 +309,7 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `name` | str |（无）| 工具名 (必填)。如果 `type: trigger`，必须与 trigger 的 `setup_tool_name` 相符。 |
+| `name` | str |（无）| 工具名 (必填)。如果 `type: trigger`，必须与触发器的 `setup_tool_name` 相符。 |
 | `type` | str | `"builtin"` | `builtin`、`trigger`、`custom`、`package`。 |
 | `module` | str |（无）| 给 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str |（无）| `custom`/`package` 要 instantiate 的类。YAML key 是 `class`；存到 dataclass 属性 `class_name`。 |
@@ -320,10 +320,10 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 工具类型：
 
 - `builtin`：依 `name` 对内置工具目录做解析。
-- `trigger`：把一个通用 trigger 类暴露成 LLM 可调用的 setup 工具。`name` 必须与 trigger 的 `setup_tool_name` 相符。出厂 setup 工具：`add_timer` (TimerTrigger)、`watch_channel` (ChannelTrigger)、`add_schedule` (SchedulerTrigger)。
+- `trigger`：把一个通用触发器类暴露成 LLM 可调用的 setup 工具。`name` 必须与触发器的 `setup_tool_name` 相符。出厂 setup 工具：`add_timer` (TimerTrigger)、`watch_channel` (ChannelTrigger)、`add_schedule` (SchedulerTrigger)。
 - `custom` / `package`：从 `module` + `class` 加载类。
 
-供应商原生工具依当前 backend 的 `provider_native_tools` 声明自动加入。生物不需要在 `tools:` 列出这种工具，除非要覆盖它的选项。内置的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
+供应商原生工具依当前后端的 `provider_native_tools` 声明自动加入。生物不需要在 `tools:` 列出这种工具，除非要覆盖它的选项。内置的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
 
 简写：
 
@@ -342,7 +342,7 @@ tools:
 | `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
 | `module` | str |（无）| 给 `custom`/`package` 用。 |
 | `config` | str |（无）| 模块里具名的 config 对象 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存到 dataclass 属性 `config_name`。 |
-| `description` | str |（无）| 父代理 prompt 里用到的描述。 |
+| `description` | str |（无）| 父代理提示词里用到的描述。 |
 | `tools` | list[str] | preset 的值，否则 `[]` | 子代理被允许使用的工具。对内置子代理写 `[]` 表示没有工具。 |
 | `can_modify` | bool | preset 的值，否则 `false` | 在父代理的列表中标明这个子代理会改文件。它不限制任何东西，限制靠 `tools`。 |
 | `interactive` | bool | `false` | 没有作用。旧设置中写 `true` 仍可加载，会记录一条警告，子代理以一般子代理运行。 |
@@ -378,11 +378,11 @@ subagents:
   - critic
 ```
 
-对内置名称，以及带 `module` 与 `config` 的条目，写出的每个字段会取代 preset 或模块里的同一字段，其余保持不变。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它后面；`tools`、`plugins` 这类列表会取代整个列表。留空的字段不改变任何东西；`model:` 留空表示使用父代理的模型。模块里的对象自己写的相对 prompt 文件，先在生物的文件夹找，再到模块旁边与它上层的文件夹找，直到有 config 的那一层。
+对内置名称，以及带 `module` 与 `config` 的条目，写出的每个字段会取代 preset 或模块里的同一字段，其余保持不变。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它后面；`tools`、`plugins` 这类列表会取代整个列表。留空的字段不改变任何东西；`model:` 留空表示使用父代理的模型。模块里的对象自己写的相对提示词文件，先在生物的文件夹找，再到模块旁边与它上层的文件夹找，直到有 config 的那一层。
 
 没有意义的字段会在生物加载时的警告、聊天上方的一行提示、`kt doctor <creature>` 和 `ValidationReport.warnings` 里写明，包括未知的名称，以及没有任何地方读取的 `temperature`、`stateless: false`、`modifying_tools` 与 `context_mode`。
 
-纯 YAML 内联设置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会保留在 `SubAgentConfig.extra`。条目有自己的 prompt、module 或 tools 却没有 `type: custom` 时，严格模式会抛出 `ConfigError`：
+纯 YAML 内联设置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会保留在 `SubAgentConfig.extra`。条目有自己的提示词、模块或工具却没有 `type: custom` 时，严格模式会抛出 `ConfigError`：
 
 ```yaml
 subagents:
@@ -398,7 +398,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-检查型 preset `explore`、`critic` 与 `fork` 只使用 `read`、`glob`、`grep` 与 `tree`，预算为 `turn_budget: [12, 0]`、`tool_call_budget: [40, 0]`（只提醒，没有硬性限制），没有 `max_turns` 或 `timeout`，也不自动压缩。`fork` 不写条目也会注册，除非 `fork_enabled: false`；它获取父代理的有效上下文，默认 `model: inherit`，使用独立的 provider。`explore` 与 `critic` 从新的任务上下文开始。服务型 preset（`summarize`、`memory_read`、`memory_write`）使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 与 `tool_call_budget: [75, 100]`。见[子代理指南](../guides/sub-agents.md)。
+检查型 preset `explore`、`critic` 与 `fork` 只使用 `read`、`glob`、`grep` 与 `tree`，预算为 `turn_budget: [12, 0]`、`tool_call_budget: [40, 0]`（只提醒，没有硬性限制），没有 `max_turns` 或 `timeout`，也不自动压缩。`fork` 不写条目也会注册，除非 `fork_enabled: false`；它获取父代理的有效上下文，默认 `model: inherit`，使用独立的供应商。`explore` 与 `critic` 从新的任务上下文开始。服务型 preset（`summarize`、`memory_read`、`memory_write`）使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 与 `tool_call_budget: [75, 100]`。见[子代理指南](../guides/sub-agents.md)。
 
 后台完成的通知：
 
@@ -434,7 +434,7 @@ subagents:
 | `name` | str |（无）| 触发器的名称，也是它的 id。子层 config 依它取代继承来的触发器。没有 `module` 的 `type: package` 用已安装包里这个名称的触发器。同一份列表里的名称不能重复。 |
 | `module` | str |（无）| 给 `custom`/`package` 用。 |
 | `class` | str |（无）| 要 instantiate 的类。YAML key 是 `class`；存到 dataclass 属性 `class_name`。 |
-| `prompt` | str |（无）| 触发器触发时注入的默认 prompt。 |
+| `prompt` | str |（无）| 触发器触发时注入的默认提示词。 |
 | `options` | dict | `{}` | 触发器专属选项。 |
 
 条目可以只写名称：`triggers: [timer]`，已安装的包提供的触发器也可以。`channel`、`custom` 和 `package` 只写名称不够。
@@ -497,8 +497,8 @@ output_wiring:
 
 注意：
 
-- 只有生物跑在生态瓶里时才有意义。独立生物设了 `output_wiring` 也不会发出任何东西 (resolver 是生态瓶 runtime 挂上去的；独立 Agent 拿到的是 no-op resolver，只会 log 一次)。
-- 未知 / 停掉的目标会被 log 然后跳过；不会往源头生物的 turn finalisation 丢例外。
+- 只有生物跑在生态瓶里时才有意义。独立生物设了 `output_wiring` 也不会发出任何东西 (resolver 是生态瓶运行时挂上去的；独立 Agent 拿到的是 no-op resolver，只会记进日志一次)。
+- 未知 / 停掉的目标会被记进日志然后跳过；不会往源头生物的 turn finalisation 丢例外。
 - 源头的 `_finalize_processing` 会立刻跑完：事件会立刻排进每个目标的队列，不会因为某个接收者慢就把源头卡住。
 
 ### 终止
@@ -508,7 +508,7 @@ output_wiring:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `max_turns` | int | `0` | 总共几轮。 |
-| `max_tokens` | int | `0` | 启动以来所有模型调用的输入与输出 token，含子代理与压缩。每次模型调用之前检查，所以最后一次可能超过。 |
+| `max_tokens` | int | `0` | 启动以来所有模型调用的输入与输出 Token，含子代理与压缩。每次模型调用之前检查，所以最后一次可能超过。 |
 | `max_duration` | float | `0` | 秒，不含等待人回答的时间。 |
 | `idle_timeout` | float | `0` | 只在等待的秒数：没有轮次、没有后台工作或子代理在运行、没有等你回答的问题、没有在等服务恢复，也没有暂停。 |
 | `keywords` | list[str] | `[]` | 区分大小写的 substring 比对。 |
@@ -556,7 +556,7 @@ history:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `provider` | str | `"auto"` | `model2vec`（不用 torch）、`sentence-transformer`（torch，质量较高）、`api`（OpenAI 兼容的 embedding endpoint）或 `none`（只比对文字）。`auto` 依序用 `model2vec`、`sentence-transformer` 中已安装的第一个，都没有就是 `none`。 |
-| `model` | str | 依 provider | `model2vec` 是 `@multilingual-best`，`sentence-transformer` 是 `@base`，`api` 是 `text-embedding-3-small`。 |
+| `model` | str | 依供应商 | `model2vec` 是 `@multilingual-best`，`sentence-transformer` 是 `@base`，`api` 是 `text-embedding-3-small`。 |
 | `dimensions` | int | 模型的值 | 较短的向量（`sentence-transformer`、`api`）。 |
 | `device` | str | `"cpu"` | 模型在哪里运行（`sentence-transformer`）。 |
 | `base_url` | str | `https://api.openai.com/v1` | Endpoint（`api`）。 |
@@ -580,15 +580,15 @@ Preset 别名：
 - **Dict** (`controller`、`input`、`output`、`history`、`compact`…)：浅层合并；子层 key 在顶层覆盖父层。
 - **以 identity 为 key 的 list** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 联集。撞名时**子层胜出**并原地取代 base 条目 (保留 base 顺序)。没 `name` 的项目会串接。
 - **其他 list**：子层取代父层。
-- **Prompt 文件**：`system_prompt_file` 沿继承链串接；行内 `system_prompt` 最后附上。
+- **提示词文件**：`system_prompt_file` 沿继承链串接；行内 `system_prompt` 最后附上。
 - **`reasoning_effort`**：子层在模型上写了档位 (`llm: <model>@reasoning=max`) 时，不继承父层的值。
 
 两个可以退出默认行为的命令：
 
 | 命令 | 效果 |
 |-----------|--------|
-| `no_inherit: [field, …]` | 列出的字段抛弃继承值。对纯量、dict、identity list、prompt 链都适用。 |
-| `prompt_mode: concat \| replace` | `concat` (默认) 保留继承 prompt 文件链 + 行内；`replace` 清空继承 prompt，等同 `no_inherit: [system_prompt, system_prompt_file]`。 |
+| `no_inherit: [field, …]` | 列出的字段抛弃继承值。对纯量、dict、identity list、提示词链都适用。 |
+| `prompt_mode: concat \| replace` | `concat` (默认) 保留继承提示词文件链 + 行内；`replace` 清空继承提示词，等同 `no_inherit: [system_prompt, system_prompt_file]`。 |
 
 **示例。**
 
@@ -609,7 +609,7 @@ tools:
   - { name: read, type: builtin }
 ```
 
-为特殊人格完全取代 prompt：
+为特殊人格完全取代提示词：
 
 ```yaml
 base_config: "@kt-biome/creatures/general"
@@ -653,7 +653,7 @@ spawn:
 { "first": 16, "ratio": 0.5 }
 ```
 
-被生成的生物，自己的设置只看 `limit`，而且只能降低规则给它的数字。见
+被派生的生物，自己的设置只看 `limit`，而且只能降低规则给它的数字。见
 [特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
 ---
@@ -767,10 +767,10 @@ terrarium:
 |---|---|---|---|
 | `name` | str |（无）| 生物名称。 |
 | `base_config` (或 `config`) | str |（无）| Config 路径 (Agent config)。 |
-| `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己生成的生物。 |
+| `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己派生的生物。 |
 | `channels.listen` | list[str] | `[]` | 生物消费的频道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能发布的频道。特权生物能发布到每一条频道。 |
-| `output_log` | bool | `false` | 把生物最近说的和做的留在内存里，给把 KT 当成库使用的程序读：[`creature.get_log_entries()` 与 `creature.get_log_text()`](python.md)。记录留在生物运行的地方，resume 之后从空的开始。 |
+| `output_log` | bool | `false` | 把生物最近说的和做的留在内存里，给把 KT 当成库使用的程序读：[`creature.get_log_entries()` 与 `creature.get_log_text()`](python.md)。记录留在生物运行的地方，恢复之后从空的开始。 |
 | `output_log_size` | int | `100` | 记录保留几条，超过时最旧的先丢掉。一条是一段文字或一个活动，例如一次工具调用。 |
 | `output_wiring` | list | `[]` | 框架层级把这只生物轮次结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
 
@@ -780,7 +780,7 @@ terrarium:
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `description` | str | `""` | 会写在频道拓扑 prompt 里。 |
+| `description` | str | `""` | 会写在频道拓扑提示词里。 |
 
 所有图频道都是广播：每个监听者都收到每一次 send。
 旧的 `type:` 字段仍会被解析，但引擎层直接忽略；新设置请省略它。
@@ -854,10 +854,10 @@ registrations:                    # 省略：这两项；写出：只有写到�
 
 | 字段 | 类型 | 默认 | 含义 |
 |---|---|---|---|
-| `enabled` | bool | `true` | 主开关。`false` = 引擎不拥有 Drive manager、tools、prompt 或分发器。 |
+| `enabled` | bool | `true` | 主开关。`false` = 引擎不拥有 Drive manager、工具、提示词或分发器。 |
 | `max_active_per_creature` | int ≥ 1 | `8` | 每个受指派者并发活跃 Drive 的上限。 |
 | `max_pending_per_graph` | int ≥ 1 | `100` | 每个图待投递的背压上限。 |
-| `max_consecutive_drive_turns` | int ≥ 1 | `3` | 连续这么多个 Drive 轮次后，分发让出一个位置给排队的 user / 频道 / trigger 工作。 |
+| `max_consecutive_drive_turns` | int ≥ 1 | `3` | 连续这么多个 Drive 轮次后，分发让出一个位置给排队的 user / 频道 / 触发器工作。 |
 | `dispatcher_concurrency` | int ≥ 1 | `4` | 并发投递认领的最大数。 |
 | `spec_max_bytes` / `presentation_max_bytes` / `metadata_max_bytes` / `evidence_max_bytes` | int ≥ 1 | `16384` / `8192` / `4096` / `16384` | 各载荷字段独立的字节限制。 |
 | `retry.max_attempts` | int ≥ 1 | `5` | 死信之前的投递尝试次数。 |
@@ -871,7 +871,7 @@ registrations:                    # 省略：这两项；写出：只有写到�
 [`drive_registrations:`](#包-manifest-kohakuyaml) manifest 槽位声明，或
 直接传给 `Terrarium`）*并且* 在这里启用，它的 `kind` 才能被创建、校验、
 投影或调度。仅安装绝不启用任何东西。启用运行时却没有已启用的注册项会被
-拒绝。只有已启用的注册项才被 import，也只有它们贡献 prompt 散文。
+拒绝。只有已启用的注册项才被 import，也只有它们贡献提示词散文。
 
 `unconditional_wake` 是框架的规则，和扩展自己的 `options` 分开。默认 `false`：没有 `not_before` 或 `dependency_ids` 时，Drive 停在 `waiting`，直到明确恢复。设为 `true` 时，那个注册项的 kind 会自动从 `waiting` 进入 `active`。明确的时间与依赖条件仍然决定何时进入；`paused` 与送达的就绪状态不受影响。就绪 callback 仍会收到 active 的记录，即使它们自己的送达条件还没满足。
 
@@ -923,7 +923,7 @@ Drive 记录保持按用户隔离。
 
 ## LLM profile (`~/.kohakuterrarium/llm_profiles.yaml`)
 
-这个文件可以手动编辑。保存一项设置只会改动那一项：注释、顺序、KT 不认识的键，以及为内建 provider 写的项目（例如给 `openrouter` 换一个 `base_url`）都会保留。
+这个文件可以手动编辑。保存一项设置只会改动那一项：注释、顺序、KT 不认识的键，以及为内建供应商写的项目（例如给 `openrouter` 换一个 `base_url`）都会保留。
 
 ```yaml
 version: 3
@@ -996,7 +996,7 @@ presets:
 标准的 `backend_type` 值是：
 
 - `openai`：OpenAI-compatible `/chat/completions` endpoint。
-- `anthropic`：通过官方 `anthropic` Python package 访问 Anthropic-compatible Messages API endpoint (Claude、MiniMax 的 `/anthropic/v1/messages`，以及兼容 proxy)。此 package 须为 1.x 版本。1.x 不再接受 `temperature`、`top_p`、`top_k` 参数，因此 provider 会把它们放进 `extra_body` 发送；对会拒绝这些参数的 Claude 模型 (Opus 4.7 及之后、Sonnet 5 及之后、Fable、Mythos) 则完全不送。
+- `anthropic`：通过官方 `anthropic` Python package 访问 Anthropic-compatible Messages API endpoint (Claude、MiniMax 的 `/anthropic/v1/messages`，以及兼容 proxy)。此 package 须为 1.x 版本。1.x 不再接受 `temperature`、`top_p`、`top_k` 参数，因此供应商会把它们放进 `extra_body` 发送；对会拒绝这些参数的 Claude 模型 (Opus 4.7 及之后、Sonnet 5 及之后、Fable、Mythos) 则完全不送。
 - `codex`：OpenAI Responses API。没有 `base_url` 时用 ChatGPT 订阅的 Codex OAuth 登录；写了 `base_url`（自定义的 OpenAI Responses 兼容 endpoint）则改用 API key，不用 OAuth。只看 `base_url` 决定。
 - `grok-subscription`：Grok 订阅，用它自己的登录。
 
@@ -1022,13 +1022,13 @@ presets:
       model: other-model
 ```
 
-两个选填的标记说明插件可以怎么在生物旁边使用模型（[插件 hook](plugin-hooks.md)）：preset 上的 `background: true` 让它成为该供应商做这类工作的小模型，`background: false` 则排除它。backend 上的 `parallel: false` 表示它的服务器不该同时收到另一个请求；没写时，本机或私人网络上的服务器视为如此。
+两个选填的标记说明插件可以怎么在生物旁边使用模型（[插件 hook](plugin-hooks.md)）：preset 上的 `background: true` 让它成为该供应商做这类工作的小模型，`background: false` 则排除它。后端上的 `parallel: false` 表示它的服务器不该同时收到另一个请求；没写时，本机或私人网络上的服务器视为如此。
 
-内置的 provider（`codex`、`grok-subscription`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`、`deepseek`、`qwen`、`opencode-go`、`minimax`）不能删除。`backends:` 底下同名的条目会整个取代内置的那一条，所以要写齐它的字段，包括 `backend_type`。生物的 `controller.base_url` 与 `controller.api_key_env` 不会改变 provider：它们只用于没有任何 preset 描述的 inline `model`。
+内置的供应商（`codex`、`grok-subscription`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`、`deepseek`、`qwen`、`opencode-go`、`minimax`）不能删除。`backends:` 底下同名的条目会整个取代内置的那一条，所以要写齐它的字段，包括 `backend_type`。生物的 `controller.base_url` 与 `controller.api_key_env` 不会改变供应商：它们只用于没有任何 preset 描述的 inline `model`。
 
 `subagent_models` 让用户不用修改上游生物包，就能设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户设置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 设置上的具体 selector 仍然优先；没有命中时继承父 LLM。此映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示正规化 profile selector，缺少时 fallback 到 raw model id。
 
-`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、spawn 的 `name` 或本机路径。表内 `default` 是全局 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在 spawn 时读取，修改只影响之后的 spawn。
+`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、派生的 `name` 或本机路径。表内 `default` 是全局 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在派生时读取，修改只影响之后的派生。
 
 ### 为单一生物覆盖模型设置
 
@@ -1057,7 +1057,7 @@ child_models:
 
 原生 Anthropic 客户端用同一套规则，也照 `Retry-After` 等待。Codex 客户端用同一套规则，但只用它的退避时间。LiteLLM 有自己的重试方式。
 
-`retry_policy` 写在 controller 块或 preset 上。没写的字段用默认值：
+`retry_policy` 写在控制器块或 preset 上。没写的字段用默认值：
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
@@ -1100,7 +1100,7 @@ controller:
 
 ### 新增自定义 LLM backend provider
 
-多数 provider 只需要一个 backend entry 加上一个 preset：
+多数供应商只需要一个 backend entry 加上一个 preset：
 
 ```yaml
 backends:
@@ -1117,19 +1117,19 @@ presets:
       max_output: 2048
 ```
 
-provider 暴露 OpenAI-compatible `/chat/completions` API 时使用 `backend_type: openai`；暴露 Anthropic-compatible `/v1/messages` API 时使用 `backend_type: anthropic`。API key 会先从 `~/.kohakuterrarium/api_keys.yaml` (`kt login <provider-name>` / `kt config key set <provider-name>`) 读取，再 fallback 到 `api_key_env`。
+供应商暴露 OpenAI-compatible `/chat/completions` API 时使用 `backend_type: openai`；暴露 Anthropic-compatible `/v1/messages` API 时使用 `backend_type: anthropic`。API key 会先从 `~/.kohakuterrarium/api_keys.yaml` (`kt login <provider-name>` / `kt config key set <provider-name>`) 读取，再 fallback 到 `api_key_env`。
 Anthropic backend preset 可以通过 `extra_body` 传递 SDK request field；provider beta header 可设在 preset 的 `extra_body.extra_headers`。
 
-直连的 Anthropic provider 在流式传输与非流式传输请求之前都会准备内嵌图片，包括工具结果里的图片。支持的静态图片会缩到 2000×2000 像素以内，并朝每张 512,000 字节压缩。完整的 JSON 请求超过 28 MB 时，provider 会降低每张图片的目标，但保留每个图片块。准备好的副本会缓存；来源文件与存下的对话不变。
+直连的 Anthropic provider 在流式传输与非流式传输请求之前都会准备内嵌图片，包括工具结果里的图片。支持的静态图片会缩到 2000×2000 像素以内，并朝每张 512,000 字节压缩。完整的 JSON 请求超过 28 MB 时，供应商会降低每张图片的目标，但保留每个图片块。准备好的副本会缓存；来源文件与存下的对话不变。
 
-压缩可能减少图片细节。透明会保留；转成 PNG 反而更大时，透明图片保留原本的编码。图片预算需要时，不透明的灰阶图片可能使用 JPEG。在每张目标之内的动画图片原样发送；超过的只送第一格，并像静态图片一样准备。损坏、不支持（包括高位元深度）或超过 4000 万像素的图片，由 provider 的限制决定。字节目标是尽力而为：很长的文字、文档或压不小的图片仍可能造成供应商的大小错误。
+压缩可能减少图片细节。透明会保留；转成 PNG 反而更大时，透明图片保留原本的编码。图片预算需要时，不透明的灰阶图片可能使用 JPEG。在每张目标之内的动画图片原样发送；超过的只送第一格，并像静态图片一样准备。损坏、不支持（包括高位元深度）或超过 4000 万像素的图片，由供应商的限制决定。字节目标是尽力而为：很长的文字、文档或压不小的图片仍可能造成供应商的大小错误。
 
-若要在代码里加入新的 transport 实现，请在 `src/kohakuterrarium/llm/` 下创建 `BaseLLMProvider` 子类，用 KohakuTerrarium 内部 OpenAI-shaped message dict 实现 `_stream_chat()` 与 `_complete_chat()`，把 backend type 加进 `validate_backend_type()`，并扩展 `bootstrap/llm.py` 让解析后的 `LLMProfile.backend_type` 能实例化它。provider 专属的 request/response 转换应停留在这个边界，不要为了单一 provider 改 controller 或 conversation storage。
+若要在代码里加入新的 transport 实现，请在 `src/kohakuterrarium/llm/` 下创建 `BaseLLMProvider` 子类，用 KohakuTerrarium 内部 OpenAI-shaped message dict 实现 `_stream_chat()` 与 `_complete_chat()`，把 backend type 加进 `validate_backend_type()`，并扩展 `bootstrap/llm.py` 让解析后的 `LLMProfile.backend_type` 能实例化它。供应商专属的 request/response 转换应停留在这个边界，不要为了单一供应商改控制器或 conversation storage。
 
-自定义 backend 还可以声明：
+自定义后端还可以声明：
 
-- `provider_name`：检查供应商原生工具是否支持这个 backend 时使用的身份。
-- `provider_native_tools`：要自动加入使用这个 backend 的生物的内置供应商原生工具。
+- `provider_name`：检查供应商原生工具是否支持这个后端时使用的身份。
+- `provider_native_tools`：要自动加入使用这个后端的生物的内置供应商原生工具。
 
 所有附带的 preset 请看 [builtins.md：LLM presets](builtins.md#llm-presets)；每个 preset 的 group 与 option 目录见 [builtins.md：Variation groups](builtins.md#variation-groups)；在 controller config 里怎么选特定 variation 见 [Variation selector](#variation-selector)。
 
@@ -1272,7 +1272,7 @@ anthropic: sk-ant-...
 
 在 Linux 与 macOS 上，存放密钥的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 与 `auth.db`）只有拥有者能读写（权限 `0600`）；既有文件若权限更宽，KT 下次读取时会收紧。在 Windows 上，它们沿用用户文件夹的访问规则。
 
-Codex CLI 的登录（`~/.codex/auth.json`，或 `CODEX_HOME` 下）只有在你选用后才会使用，KT 不会另存一份。它的 refresh token 只能用一次，所以 KT 会把更新后的登录写回该文件：其他内容与权限都不变；如果 CLI 先更新了，就直接用 CLI 的。文件无法写入时，KT 不会更新登录，并会说明原因。Grok CLI 与 OpenCode 的登录只会读取。
+Codex CLI 的登录（`~/.codex/auth.json`，或 `CODEX_HOME` 下）只有在你选用后才会使用，KT 不会另存一份。它的 refresh 令牌只能用一次，所以 KT 会把更新后的登录写回该文件：其他内容与权限都不变；如果 CLI 先更新了，就直接用 CLI 的。文件无法写入时，KT 不会更新登录，并会说明原因。Grok CLI 与 OpenCode 的登录只会读取。
 
 ---
 

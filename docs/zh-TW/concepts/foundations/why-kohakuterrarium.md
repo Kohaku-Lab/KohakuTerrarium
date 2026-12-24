@@ -20,7 +20,7 @@ tags:
 - 處理 `/loop`、背景工作、idle check 的觸發器系統
 - 一個為了上下文隔離而設計的子代理機制
 - 一個或多個互動介面的輸入與輸出 plumbing
-- session、持久化、resume
+- 工作階段、持久化、恢復
 - 某種形式的多代理 wiring
 
 每個團隊只要想嘗試一種新的 agent 形狀，最後都得把這些東西再蓋一次。這代表大量程式碼都花在重寫，只為了走到真正有趣的部分：*新的設計本身*。
@@ -45,9 +45,9 @@ tags:
 
 - 一套統一的事件模型。使用者輸入、計時器觸發、工具完成、頻道訊息，全都用同一種信封。
 - 六模組生物抽象。參見 [what-is-an-agent](what-is-an-agent.md)。
-- 一層 session 系統，同時負責執行期持久化與可搜尋的知識庫。
+- 一層工作階段系統，同時負責執行期持久化與可搜尋的知識庫。
 - 一個多代理執行期引擎（terrarium），托管生物、擁有頻道圖與拓樸記帳，但不執行自己的 LLM。
-- 一個管理框架（studio），處理 catalog、identity、session 生命週期、persistence 與 editor，讓每一個 UI / CLI / API 共用同一份實作。
+- 一個管理框架（studio），處理 catalog、identity、工作階段生命週期、persistence 與 editor，讓每一個 UI / CLI / API 共用同一份實作。
 - Python-native 的組合方式：每個模組都是 Python class，每個 agent 都是一個 async Python value。
 - 開箱即用的執行期介面（CLI、TUI、HTTP、WebSocket、desktop、daemon），讓你不用自己寫 transport code。
 
@@ -67,4 +67,4 @@ tags:
 
 - [什麼是 agent](what-is-an-agent.md)：這個 framework 所圍繞的定義。
 - [邊界](../boundaries.md)：什麼情況 KT 適合，什麼情況不適合。
-- [kt-biome](https://github.com/Kohaku-Lab/kt-biome)：展示用生物與 plugin 套件。
+- [kt-biome](https://github.com/Kohaku-Lab/kt-biome)：展示用生物與外掛套件。

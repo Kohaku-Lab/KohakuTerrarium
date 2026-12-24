@@ -1,6 +1,6 @@
 ---
 title: Drive
-summary: 引擎以普通事件投递的持久、可指派的运行时承诺。它是与 session、频道并列的 Terrarium 资源，绝不是一个推理循环。
+summary: 引擎以普通事件投递的持久、可指派的运行时承诺。它是与会话、频道并列的 Terrarium 资源，绝不是一个推理循环。
 tags:
   - concepts
   - multi-agent
@@ -18,37 +18,37 @@ tags:
 挺过重启，并在图在它脚下变化时自我校正。
 
 Drive 是一种 **由 Terrarium 管理的运行时资源**，与
-[session](../modules/session-and-environment.md) 或
+[会话](../modules/session-and-environment.md) 或
 [频道](../modules/channel.md) 同属一族。引擎拥有这套设施；每个图像拥有它
-的 session store 一样拥有自己的 Drive 记录。一只生物在零个 Drive
+的会话存储一样拥有自己的 Drive 记录。一只生物在零个 Drive
 下也能正常运行，以 `DriveRuntimeConfig(enabled=False)` 构建的 Terrarium 没有任何 Drive
 机制。
 
 Drive 刻意 **不是**：
 
-- 生物的第七个组件（Controller / Input / Trigger / Tool / Output /
+- 生物的第七个组件（控制器 / 输入 / 触发器 / 工具 / 输出 /
   子代理 / 插件才是全部）；
-- 由生物或 session 拥有的目标循环；
+- 由生物或会话拥有的目标循环；
 - 一个 LLM、规划器、评估器或动机官能；
-- trigger、tool、插件、session 或频道的替代品；
+- 触发器、工具、插件、会话或频道的替代品；
 - 保证某个外部副作用*恰好执行一次*的承诺。
 
 ## 它为什么存在
 
 应用程序已经用插件状态、记忆、计时器、命令和手工编排来近似持久的
 追求。这些拼块证明了这个想法可以组合，但每个应用都重造了一套微妙不同、
-通常也不完整的外层生命周期：持久身份、指派、resume 校正、带版本的变更、
+通常也不完整的外层生命周期：持久身份、指派、恢复校正、带版本的变更、
 重试、以及管理性检视。缺的那块是 **运行时协调，而非推理**，它和 Terrarium
 已经拥有的资源形状相同：
 
 | 资源 | Terrarium 在机制上拥有 | 生物 / 应用提供含义 |
 |---|---|---|
-| Session | 持久历史、附着、合并/分裂谱系 | 记住的内容意味着什么 |
+| 会话 | 持久历史、附着、合并/分裂谱系 | 记住的内容意味着什么 |
 | 频道 | 身份、接线、广播投递 | 消息意味着什么、是否行动 |
 | **Drive** | 身份、指派、就绪、持久投递、恢复 | 这份承诺意味着什么、如何追求 |
 
 Drive 还需要生物本地模块拿不到的生命周期知识：生物的
-启动/停止/移除、图成员关系、图合并/分裂、session 附着、远程归属、引擎
+启动/停止/移除、图成员关系、图合并/分裂、会话附着、远程归属、引擎
 关停。Terrarium 已经拥有这些事实，而且能在*从不调用 LLM* 的前提下协调
 它们。
 
@@ -144,8 +144,8 @@ waiting、blocked、paused 或 cancelled 的 Drive 继续，不论是谁停下�
 
 一个 Drive 通过变成一个普通的 `TriggerEvent`（`drive_ready` /
 `drive_resume` / `drive_recovery`）来成为工作，经由公共的生物入口
-投递——和任何 trigger 走同一条准入、串行化、插件、controller、tool 与
-output 路径。分发器不调用任何私有 Agent 方法，也不启动第二个推理循环；
+投递——和任何触发器走同一条准入、串行化、插件、控制器、工具与
+输出路径。分发器不调用任何私有 Agent 方法，也不启动第二个推理循环；
 生物仍是一轮串行器。
 
 诚实陈述的投递保证：
@@ -186,7 +186,7 @@ output 路径。分发器不调用任何私有 Agent 方法，也不启动第二
 
 ## 恢复屏障
 
-Drive 绝不能对着一个半恢复的运行时被投递。某些构建路径会在 session
+Drive 绝不能对着一个半恢复的运行时被投递。某些构建路径会在会话
 store 附着之前就启动生物；Drive 要求一个显式的次序：
 
 ```text
@@ -201,7 +201,7 @@ store 附着之前就启动生物；Drive 要求一个显式的次序：
 ```
 
 在这道屏障之前不投递任何 Drive。正是这一点防止一个 Drive 对着空对话或
-半恢复的图去追求目标。冷启动时次序永远是：先恢复，然后启动 trigger，
+半恢复的图去追求目标。冷启动时次序永远是：先恢复，然后启动触发器，
 最后 Drive 校正。
 
 ## 注册项：已安装不等于已启用
@@ -209,7 +209,7 @@ store 附着之前就启动生物；Drive 要求一个显式的次序：
 新的 Drive **实例** 在运行时动态创建。新的可执行 Drive **kind** 不是——
 一个 Drive 的 `kind` 由一个 **Drive 注册项** 服务，它是一个确定性的
 运行时扩展，为那个 kind 提供 schema 校验、就绪规则、事件投影、可选的
-完成验证器，以及一段有界的 prompt 贡献。注册项不运行 LLM、不写仓库、也
+完成验证器，以及一段有界的提示词贡献。注册项不运行 LLM、不写仓库、也
 不分发事件；它只回答核心问过来的确定性问题。框架自带两个，都已启用：
 `generic`（不透明 spec、手动终态提议）与 [`goal`](../../guides/goal.md)。其他
 kind 以已安装的包的形式到来。
@@ -221,7 +221,7 @@ kind 以已安装的包的形式到来。
 - **启用** —— 包的注册项只有被显式启用（在 Drive 设置里，或把实例传给
   `Terrarium(drive_registrations=[...])`）才变得可用。**已安装绝不会被
   自动启用。** 只有已启用的注册项才能为它的 kind 创建、校验、投影、
-  调度或贡献 prompt 文本。
+  调度或贡献提示词文本。
 
 注册项 `name` 重复以及 `kind` 归属冲突都是硬校验错误，会在任何应用之前
 被暴露出来。
@@ -239,7 +239,7 @@ kind 以已安装的包的形式到来。
   **fail closed（失败即拒）**；
 - 重新启用一个兼容的注册项会清除该条件并校正仍活跃的记录；不兼容的
   schema 版本需要先做一次显式迁移；
-- 通用的读取/状态视图与已保存 session 查看器全程可用。
+- 通用的读取/状态视图与已保存会话查看器全程可用。
 
 ## 持久化
 
@@ -247,21 +247,21 @@ kind 以已安装的包的形式到来。
 
 | 引擎 / 图设置 | Drive 行为 |
 |---|---|
-| 附着了 session store / autosession | **持久**；进程重启后可 resume。 |
-| 无 session 且无单独 Drive store | **仅内存**；能挺过生物停止，挺不过引擎关停。 |
-| 显式 `drive_store=` | **持久**，独立于对话 session（用于服务/守护型应用）。 |
+| 附着了会话存储 / autosession | **持久**；进程重启后可恢复。 |
+| 无会话且无单独 Drive store | **仅内存**；能挺过生物停止，挺不过引擎关停。 |
+| 显式 `drive_store=` | **持久**，独立于对话会话（用于服务/守护型应用）。 |
 
-当附着了 session 时，Drive 仓库活在一个 **与 session 配对的专用 sidecar
+当附着了会话时，Drive 仓库活在一个 **与会话配对的专用 sidecar
 文件** 里——在 `<name>.kohakutr` 旁边的 `<name>.kohakutr.drives`——这样
 Drive 的写和对话的写就绝不在同一个数据库上争抢。复制一个带持久 Drive 的
-session 意味着也要复制那个 sidecar。机制细节见
+会话意味着也要复制那个 sidecar。机制细节见
 [programmatic 指南](../../guides/programmatic-drive.md)。
 
 ## 它与 `/goal` 的关系
 
 `/goal` 功能是在通用 Drive 设施之上的 **一种选用组合**，而不是 Drive 的
 定义。它是两个独立的开关：一个 `goal` Drive *注册项*（确定性的 kind
-语义）和一个 `GoalPlugin`（`/goal` 斜杠命令及其 prompt 指导）。任一个都
+语义）和一个 `GoalPlugin`（`/goal` 斜杠命令及其提示词指导）。任一个都
 可以在没有另一个的情况下启用。见
 [Goal：Drive 之上的组合](../../guides/goal.md)。
 
@@ -279,12 +279,12 @@ session 意味着也要复制那个 sidecar。机制细节见
 
 一只生物在没有 Drive 时也完全有效，而且大多数生物永远不需要
 它。只有当承诺确实比一轮更持久 *而且* 需要引擎的协调（身份、指派、
-resume、恢复）时，才伸手去拿 Drive。一次性任务是一轮；周期性检查是
-一个 trigger；一个持久、可指派、可恢复的目标才是一个 Drive。
+恢复、恢复）时，才伸手去拿 Drive。一次性任务是一轮；周期性检查是
+一个触发器；一个持久、可指派、可恢复的目标才是一个 Drive。
 
 ## 延伸阅读
 
-- [Session 与环境](../modules/session-and-environment.md)：持久 Drive 在
+- [会话与环境](../modules/session-and-environment.md)：持久 Drive 在
   旁边持久化的每图状态。
 - [频道](../modules/channel.md)：另一个广播投递的运行时资源。
 - [Programmatic Drive](../../guides/programmatic-drive.md)：从 Python 直接

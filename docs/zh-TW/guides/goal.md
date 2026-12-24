@@ -40,7 +40,7 @@ tags:
 | 開關 | 它是什麼 | 在哪裡切換 |
 |---|---|---|
 | `goal` **註冊項** | 確定性的 `kind="goal"` 策略：schema、感知 autonomy 的就緒、投影、終態驗證器。 | [Drive 設定](../reference/configuration.md#drive-設定-drive-settingsyaml)；在 Python 裡是不含它的 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 內建外掛，貢獻 `/goal` 指令和一段說明這種驅力的簡短 prompt。 | 外掛面板（`/plugin`、工作階段的設定），或生物 `plugins:` 裡的 `enabled: false`。不在 `Terrarium` 裡的單獨 `Agent` 啟動時沒有它。 |
+| `GoalPlugin` | 內建外掛，貢獻 `/goal` 指令和一段說明這種驅力的簡短提示詞。 | 外掛面板（`/plugin`、工作階段的設定），或生物 `plugins:` 裡的 `enabled: false`。不在 `Terrarium` 裡的單獨 `Agent` 啟動時沒有它。 |
 
 - **註冊項被停用** → `drive_create(kind="goal")` 和 `/goal set` 會帶著
   清晰的訊息 fail closed；store 裡已有的任何 Drive 記錄保持可檢視。

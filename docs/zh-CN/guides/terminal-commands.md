@@ -139,7 +139,7 @@ kt-ui --daemon @kt-biome/creatures/general
 kt-ui attach --url https://kt.example.org
 ```
 
-会打开另一台电脑上的 KT 里的会话。那个 KT 要求 host token 或账号时，ktui 会问你，并把登录和
+会打开另一台电脑上的 KT 里的会话。那个 KT 要求 host 令牌或账号时，ktui 会问你，并把登录和
 API 密钥一起记在这台电脑上。要忘记它：在 ktui 里用 `/logout`，或运行 `kt attach --forget --url https://kt.example.org`。
 服务器不再接受时，ktui 会忘记它、说明原因，再问一次。
 

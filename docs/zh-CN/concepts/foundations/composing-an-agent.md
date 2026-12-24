@@ -87,20 +87,20 @@ tags:
 
 本页是架构总览。每个模块更深入的故事，都在各自的模块文件里：
 
-- [Controller](../modules/controller.md)：循环本身
-- [Input](../modules/input.md)：第一个触发器
-- [Trigger](../modules/trigger.md)：从世界到 Agent 的唤醒
-- [Output](../modules/output.md)：从 Agent 到世界
-- [Tool](../modules/tool.md)：Agent 的手
-- [Sub-Agent](../modules/sub-agent.md)：受上下文范围限制的委派者
+- [控制器](../modules/controller.md)：循环本身
+- [输入](../modules/input.md)：第一个触发器
+- [触发器](../modules/trigger.md)：从世界到 Agent 的唤醒
+- [输出](../modules/output.md)：从 Agent 到世界
+- [工具](../modules/tool.md)：Agent 的手
+- [子代理](../modules/sub-agent.md)：受上下文范围限制的委派者
 
 另外有两个横切性的部分，适合放在独立章节，而不是压在某一个模块上：
 
-- [Channel](../modules/channel.md)：工具、触发器与生态瓶共同分享的通讯基底。
+- [频道](../modules/channel.md)：工具、触发器与生态瓶共同分享的通讯基底。
 - [Session and environment](../modules/session-and-environment.md)：私有状态与共享状态的切分。
 
 ## 延伸阅读
 
 - [Agent as a Python object](../python-native/agent-as-python-object.md)：这张图在嵌入式使用时，如何映射回一般 Python。
 - [impl-notes/stream-parser](../impl-notes/stream-parser.md)：为什么工具会在 LLM 停止之前就开始执行。
-- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驱动这个循环的 system prompt 是怎么建出来的。
+- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驱动这个循环的系统提示词是怎么建出来的。

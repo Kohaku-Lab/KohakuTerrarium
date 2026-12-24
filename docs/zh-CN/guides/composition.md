@@ -265,7 +265,7 @@ for at in trace.steps:             # 函数和生物都在，按开始的顺序
 
 流水线失败时 `trace` 不会抛错：`trace.ok` 是 false，`trace.error` 是原因，
 读 `trace.value` 才会抛出来，走到那里为止的每一步都在记录里。`at.turns` 是每个
-轮次的 `TurnResult`，有工具、图片和 token。
+轮次的 `TurnResult`，有工具、图片和 Token。
 
 `stream` 边运行边给同样的内容，用的是 `run_stream` 的事件：
 

@@ -33,7 +33,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt login <openai/anthropic/...>` | 設定 → 供應商 → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 列 **編輯** 按鈕 → 彈窗 | ✅ |
-| `kt config spawn show/set` | 設定 → **生物執行** → 生成生物的空間 | ✅ |
+| `kt config spawn show/set` | 設定 → **生物執行** → 衍生生物的空間 | ✅ |
 | `kt config node show/set` | 設定 → **生物執行** → 生物在哪裡執行 | ✅ |
 | `kt config logs show/set` | 設定 → **軟體** → 日誌 | ✅ |
 | `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |

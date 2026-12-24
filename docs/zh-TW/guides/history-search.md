@@ -26,7 +26,7 @@ tags:
 
 ## 哪些內容可搜尋
 
-目前選中分支的使用者輸入、assistant 文字、工具呼叫、工具結果、trigger 內容、子代理的任務與輸出、頻道訊息，都是可搜尋的「區塊」。區塊會依輪次分組。
+目前選中分支的使用者輸入、assistant 文字、工具呼叫、工具結果、觸發器內容、子代理的任務與輸出、頻道訊息，都是可搜尋的「區塊」。區塊會依輪次分組。
 
 搜尋會回傳 `SearchResult` 紀錄，包含：
 
@@ -41,14 +41,14 @@ tags:
 
 共有三種供應商，選一個符合你環境的：
 
-| Provider | 需要什麼 | 說明 |
+| 供應商 | 需要什麼 | 說明 |
 |---|---|---|
 | `model2vec` | 不需要 torch、純 NumPy | 極快，安裝最精簡。對接近關鍵字的檢索品質不錯，但長文本語意搜尋較弱。 |
 | `sentence-transformer` | `torch` | 較慢，但語意品質強很多。也適合 GPU。 |
 | `api` | 網路 + API key | 相容 OpenAI 的遠端 embedder。品質最好，但按次計費。 |
 | `auto`（預設） |（無）| `model2vec`，它隨 KT 一起安裝；沒有它就用 `sentence-transformer`，兩者都沒有就只用關鍵字。不會用到付費服務。 |
 
-預設集的模型名稱。每個名稱屬於一個 provider，provider 沒有的名稱會出錯：
+預設集的模型名稱。每個名稱屬於一個供應商，供應商沒有的名稱會出錯：
 
 - `model2vec`：`@tiny`（約 2 MB）、`@base`（8 MB）、`@retrieval`（為搜尋而做）、`@best`、
   `@multilingual`（101 種語言）、`@multilingual-best`（51 種語言，沒有選擇時用它）、`@science`（論文）。
@@ -128,7 +128,7 @@ kt search "fix the login" "auth bug" --type tool_result --tool bash
 
 ## 從 agent 搜尋
 
-內建的 `search_history` 工具，把同一套搜尋引擎提供給 controller：
+內建的 `search_history` 工具，把同一套搜尋引擎提供給控制器：
 
 ```yaml
 # creatures/my-agent/config.yaml
@@ -178,7 +178,7 @@ history:
 
 先前的搜尋及其結果不會成為命中。只搜尋了部分歷史時會有提示。
 
-如果你要對 *外部* 資料源做 RAG，請自己做一個 custom tool，或做一個會呼叫向量資料庫的 [plugin](plugins.md)。
+如果你要對 *外部* 資料源做 RAG，請自己做一個 custom tool，或做一個會呼叫向量資料庫的 [外掛](plugins.md)。
 
 ## 在生物裡設定歷史搜尋
 
@@ -216,7 +216,7 @@ store.close()
 
 - **`No vectors in index`。** 你用了 `--mode semantic`，但還沒先執行 `kt embedding`。請先建立索引，或改用 `--mode fts`。
 - **`kt embedding` 很慢。** `sentence-transformer` 預設是 CPU-bound。請安裝支援 CUDA 的 torch，或改用 `model2vec`。
-- **Provider 安裝失敗。** `kt embedding --provider model2vec` 沒有 native 依賴，在哪裡都能跑。`sentence-transformer` 需要 `torch`；`api` 只需要相容 OpenAI 的位址與金鑰（`base_url`、`api_key_env`）。
+- **供應商安裝失敗。** `kt embedding --provider model2vec` 沒有 native 依賴，在哪裡都能跑。`sentence-transformer` 需要 `torch`；`api` 只需要相容 OpenAI 的位址與金鑰（`base_url`、`api_key_env`）。
 - **Hybrid 模式結果很多雜訊。** 把 `-k` 調低；如果查詢很多改寫語句，偏向用 `semantic` 而不是 `hybrid`；如果查的是精確片語，偏向用 `fts`。
 - **缺少命中。** 查看是否提示索引尚未完成，並檢查選中的分支：不會搜尋其他分支。工具結果只搜尋前 50,000 個字元。
 

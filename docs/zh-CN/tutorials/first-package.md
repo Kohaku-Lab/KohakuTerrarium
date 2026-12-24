@@ -222,7 +222,7 @@ python -m pytest shopkit
 
 | 改了 | 从什么时候生效 |
 |---|---|
-| `config.yaml`、prompt | 下一个使用这只生物的会话 |
+| `config.yaml`、提示词 | 下一个使用这只生物的会话 |
 | Python 代码、`kohaku.yaml` | KT 的进程下次启动：`kt run` 就是下一次命令；服务器用 `kt serve restart`；在 app，以及生物有自己进程的服务器，也可以用“设置”→**生物运行**→**重新启动生物** |
 | **工具与插件**里的设置 | 这个会话的下一次调用 |
 

@@ -26,11 +26,11 @@ tags:
 
 ## 哪些内容可搜索
 
-索引将当前选中分支的用户输入、Trigger 内容、Assistant 文本、工具调用
-及非空工具结果投影为可检索 Block。分支选择沿用 Resume 已保存的 Branch
+索引将当前选中分支的用户输入、触发器内容、Assistant 文本、工具调用
+及非空工具结果投影为可检索 Block。分支选择沿用恢复已保存的 Branch
 View，未指定时使用主干默认选择。内容准入不依赖 Processing 生命周期，
 因此迟到的后台结果和后续同步工具调用同样可以进入索引。非空 Error 与
-Output 共同使用已有的索引长度预算。Round/Block 保留为兼容性分组标签，
+输出共同使用已有的索引长度预算。Round/Block 保留为兼容性分组标签，
 Source Anchor 用于定位确切物理事件。
 
 搜索会返回 `SearchResult` 记录，包含：
@@ -46,14 +46,14 @@ Source Anchor 用于定位确切物理事件。
 
 共有三种供应商，选一个符合你环境的：
 
-| Provider | 需要什么 | 说明 |
+| 供应商 | 需要什么 | 说明 |
 |---|---|---|
 | `model2vec` | 不需要 torch、纯 NumPy | 极快，安装最精简。对接近关键字的检索质量不错，但长文本语义搜索较弱。 |
 | `sentence-transformer` | `torch` | 较慢，但语义质量强很多。也适合 GPU。 |
 | `api` | 网路 + API key | 兼容 OpenAI 的远程 embedder。质量最好，但按次计费。 |
 | `auto`（默认） | （无） | `model2vec`，它随 KT 一起安装；没有它就用 `sentence-transformer`，两者都没有就只用关键字。不会用到付费服务。 |
 
-预设模型名称。每个名称属于一个 provider，provider 没有的名称会出错：
+预设模型名称。每个名称属于一个供应商，供应商没有的名称会出错：
 
 - `model2vec`：`@tiny`（约 2 MB）、`@base`（8 MB）、`@retrieval`（为搜索而做）、`@best`、
   `@multilingual`（101 种语言）、`@multilingual-best`（51 种语言，没有选择时用它）、`@science`（论文）。
@@ -84,8 +84,8 @@ kt embedding "fix the login" \
 
 ## 重建 Session 的搜索索引
 
-先关闭使用该 Session 的**全部读写进程**，包括外部进程。
-对整个 Session 执行重建，不需要逐个指定 Agent：
+先关闭使用该会话的**全部读写进程**，包括外部进程。
+对整个会话执行重建，不需要逐个指定 Agent：
 
 ```bash
 kt history rebuild SESSION
@@ -105,8 +105,8 @@ kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --m
 
 命令先创建经过验证的 SQLite 逻辑备份，保留旧索引和已提交的 WAL 数据。
 重建在原数据库内进行。若索引更新开始后维护失败，索引与 Embedding
-配置可能处于不一致状态。**保持 Session 停止，直至重建成功或恢复备份。**
-Resume 和普通搜索不保证检测或修复部分重建的索引。即使进程中断而未能
+配置可能处于不一致状态。**保持会话停止，直至重建成功或恢复备份。**
+恢复和普通搜索不保证检测或修复部分重建的索引。即使进程中断而未能
 输出错误提示，也应遵守这一要求。保留备份，不要手动删除 WAL/SHM 文件。
 
 普通搜索不需要这些步骤。旧版本的索引会在第一次搜索时自动替换：先从事件
@@ -135,7 +135,7 @@ kt search "fix the login" "auth bug" --type tool_result --tool bash
 
 ## 从 agent 搜索
 
-内置的 `search_history` 工具，把同一套搜索引擎提供给 controller：
+内置的 `search_history` 工具，把同一套搜索引擎提供给控制器：
 
 ```yaml
 # creatures/my-agent/config.yaml
@@ -225,7 +225,7 @@ store.close()
 
 - **`No vectors in index`**。 你用了 `--mode semantic`，但还没先执行 `kt embedding`。请先建立索引，或改用 `--mode fts`。
 - **`kt embedding` 很慢**。 `sentence-transformer` 默认是 CPU-bound。请安装支持 CUDA 的 torch，或改用 `model2vec`。
-- **Provider 安装失败**。 `kt embedding --provider model2vec` 没有 native 依赖，在哪里都能跑。`sentence-transformer` 需要 `torch`；`api` 只需要兼容 OpenAI 的地址与密钥（`base_url`、`api_key_env`）。
+- **供应商安装失败**。 `kt embedding --provider model2vec` 没有 native 依赖，在哪里都能跑。`sentence-transformer` 需要 `torch`；`api` 只需要兼容 OpenAI 的地址与密钥（`base_url`、`api_key_env`）。
 - **Hybrid 模式结果噪声很多**。 把 `-k` 调低；如果查询很多改写语句，偏向用 `semantic` 而不是 `hybrid`；如果查的是精确片语，偏向用 `fts`。
 - **缺少命中**。查看是否提示索引尚未完成，并检查选中的分支：不会搜索其他分支。工具结果只搜索前 50,000 个字符。
 

@@ -1,6 +1,6 @@
 ---
 title: 工作階段持久化
-summary: 說明 .kohakutr 檔案格式、每隻生物會儲存哪些內容，以及 resume 如何重建對話狀態。
+summary: 說明 .kohakutr 檔案格式、每隻生物會儲存哪些內容，以及恢復如何重建對話狀態。
 tags:
   - concepts
   - impl-notes
@@ -13,7 +13,7 @@ tags:
 
 一隻生物的歷史資料有三個消費者，而且需求各不相同：
 
-1. **Resume。** 發生崩潰後（或執行 `kt resume --last` 時），我們需要
+1. **恢復。** 發生崩潰後（或執行 `kt resume --last` 時），我們需要
    快速重建 agent 狀態。因此我們希望序列化的內容盡可能精簡。
 2. **人類搜尋。** 使用者執行 `kt search <session> <query>` 時，
    會期待能針對所有細節進行關鍵字 + 語意搜尋。
@@ -25,11 +25,11 @@ tags:
 
 ## 曾考慮的方案
 
-- **僅儲存對話記錄。** Resume 很便宜；搜尋很糟糕
-  （沒有工具活動、沒有 trigger 觸發、沒有子代理輸出）。
-- **只有完整事件日誌，沒有快照。** 搜尋很好；resume 很慢
+- **僅儲存對話記錄。** 恢復很便宜；搜尋很糟糕
+  （沒有工具活動、沒有觸發器觸發、沒有子代理輸出）。
+- **只有完整事件日誌，沒有快照。** 搜尋很好；恢復很慢
   （必須重播所有事件）。
-- **只有快照。** Resume 很快；但沒有可搜尋的歷史。
+- **只有快照。** 恢復很快；但沒有可搜尋的歷史。
 - **雙重儲存：append-only 事件日誌 + 每輪對話快照。** 這就是我們的做法。
 
 ## 我們實際怎麼做
@@ -38,7 +38,7 @@ tags:
 其中包含下列表格：
 
 - `events`：每個事件的 append-only 日誌（文字區塊、工具呼叫、
-  工具結果、trigger 觸發、頻道訊息、token 使用量）。永不改寫。
+  工具結果、觸發器觸發、頻道訊息、Token 使用量）。永不改寫。
 - `messages`：每個 agent 與分支最近一次儲存的訊息列表，切成共用的段
   （透過 msgpack，可保留 tool-call 結構）。
 - `state`：記憶裡的筆記（方便快速啟動）與各 agent 的計數器。以 `memory_changed`
@@ -49,7 +49,7 @@ tags:
 - `subagents`：已生成子代理的對話快照，會在銷毀前儲存。
 - `jobs`：工具／子代理執行紀錄（狀態、參數、結果）。
 - `meta`：工作階段中繼資料、設定檔路徑、執行識別資訊。
-- `history_blocks`：建立在 events 上的 SQLite FTS5 索引（關鍵字搜尋）。
+- `history_blocks`：建立在事件上的 SQLite FTS5 索引（關鍵字搜尋）。
 - `history_vectors`：同一批區塊的向量（選用）。
 - `memory_state`：兩者各建立到哪裡。
 
@@ -60,7 +60,7 @@ tags:
    `Conversation` 物件。
 3. 載入 `state[agent]:*` → 還原記憶。
 4. 載入 `state[agent:triggers]` → 透過
-   `from_resume_dict` 重新建立 triggers。
+   `from_resume_dict` 重新建立觸發器。
 5. 將事件重播給 output module 的 `on_resume` → 為 TTY 使用者
    重繪 scrollback。
 6. 載入 `subagents[parent:name:run]` → 重新接回子代理對話。
@@ -71,7 +71,7 @@ tags:
 
 重試會為那一輪開一條新分支，而每條分支都單獨讀取。因此新分支會在紀錄中重複對話所保留
 的內容：問題、先前的回答及其工具、widget 與 pearl，以及中途加入的訊息。重複的列帶有
-`carried: true`，不帶 token 數。token 與工具計數、時間軸、連接的聊天應用程式以及未完成的
+`carried: true`，不帶 Token 數。Token 與工具計數、時間軸、連接的聊天應用程式以及未完成的
 工作都會略過它們。
 
 ### 磁碟上的分支路徑
@@ -159,13 +159,13 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 ## 維持不變的條件
 
 - **事件不可變。** 它們只會被追加。
-- **快照以每輪為單位。** 不是每個事件一份。Resume 相對於快照是 O(1)，
+- **快照以每輪為單位。** 不是每個事件一份。恢復相對於快照是 O(1)，
   而不是相對於整段歷史的 O(N)。
 - **不可序列化的狀態會從 config 重建。** 像 sockets、pywebview
   handles、LLM provider sessions，這些都是重新建立，而不是還原。
 - **每個工作階段一個檔案。** 可攜、可複製；`.kohakutr` 副檔名也讓工具
   能辨識它。
-- **Resume 可選擇停用。** `--no-session` 會完全停用這個 store。
+- **恢復可選擇停用。** `--no-session` 會完全停用這個 store。
 
 ## 編輯、重新執行與切換分支怎麼改動歷史
 
@@ -181,7 +181,7 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 ## 列表用 sidecar
 
 `.kohakutr` 檔案是資料的來源，但用來「列表」的形狀不對：
-當 `GET /api/sessions` 面對 1000 個 session 時，不應該為了渲染
+當 `GET /api/sessions` 面對 1000 個工作階段時，不應該為了渲染
 側邊欄就打開 1000 個 SQLite 檔案。我們在上層加了一個 write-through
 cache：
 
@@ -197,8 +197,8 @@ cache：
 `last_active`、`status`、`config_type`、`node_id`、
 `terrarium_name`、`preview`、`agents`、`parent_session_id`、
 `forked_children`…），再加上從 `stat()` 拿到的 `(mtime, size)`
-指紋。一隻 session 一列。冷列表現在只需要一次檔案開啟 + 一次表格
-掃描，與 session 數量無關；搜尋則是單一 FTS5 查詢。
+指紋。一隻工作階段一列。冷列表現在只需要一次檔案開啟 + 一次表格
+掃描，與工作階段數量無關；搜尋則是單一 FTS5 查詢。
 
 ### 索引怎麼和磁碟保持一致
 
@@ -209,7 +209,7 @@ cache：
    每 20 個事件或 5 秒（先到先發）就 upsert 一次條目。同一個 store
    既寫事件也更新索引，不會落後。
 
-2. **Pull reconcile**（`session_index/reconcile.py`）。走訪 session
+2. **Pull reconcile**（`session_index/reconcile.py`）。走訪工作階段
    目錄，把每個檔案做指紋比對，只打開 `(mtime, size)` 和索引不同
    （或索引中尚未存在）的檔案，重新讀取它們的 meta 與 preview。
    已刪除的檔案會從索引剔除。這就是 API 在 `?refresh=true` 時
@@ -220,8 +220,8 @@ cache：
    在每個 process 第一次打開時跑 reconcile。第一次開啟時跑 full
    reconcile（bootstrap）並設定 `bootstrap_completed` 旗標；之後的
    每次開啟（server 重啟）跑增量路徑，於是另一個 process 在 server
-   關閉期間產出的 sessions（例如另一個 terminal 跑的 `kt run`）會被自動
-   接進來。這裡若失敗會大聲 log，但絕不擋 server 啟動；提供
+   關閉期間產出的工作階段（例如另一個終端機跑的 `kt run`）會被自動
+   接進來。這裡若失敗會大聲記進日誌，但絕不擋 server 啟動；提供
    過期資料，仍比完全無法服務好。
 
 ### 為什麼要用 sidecar（而不是只放在記憶體）
@@ -230,7 +230,7 @@ cache：
   開起來只要做指紋差異比對，毫秒級就能恢復，不需要重新打開 N 個檔案。
 - **可以撐過搬家。** `mv ~/.kohakuterrarium/sessions /backup` 會把
   sidecar 一起帶過去；之後在 `/backup` 列表是瞬間完成。
-- **一次打開、一次查詢。** 列出 1000 個 sessions 是一次 SQLite 打開
+- **一次打開、一次查詢。** 列出 1000 個工作階段是一次 SQLite 打開
   + 一次 `ORDER BY last_active LIMIT 20`（或一次 FTS5 match）。
   沒有 sidecar 之前的路徑，光是渲染首頁都要打開 1000 個檔案。
 

@@ -14,7 +14,7 @@ tags:
 
 ## 一段話說完規則
 
-`utils/` 是葉節點。所有東西都可以匯入它；它本身不會從框架匯入任何內容。`modules/` 只放協定。`core/` 是 Creature runtime：它會匯入 `modules/` 和 `utils/`，但**絕不**匯入 `builtins/`、`terrarium/`、`studio/`、`bootstrap/`、`api/` 或 `cli/`。`bootstrap/` 與 `builtins/` 在 `core/` + `modules/` 之上組裝具體元件。`terrarium/` 托管 graph 中的生物並匯入 `core/` + `bootstrap/`。`studio/` 位於 `terrarium/` 之上，負責管理政策。`cli/` 與 `api/` 是 `studio/` / `terrarium/` 加啟動 glue 的頂層 adapter。
+`utils/` 是葉節點。所有東西都可以匯入它；它本身不會從框架匯入任何內容。`modules/` 只放協定。`core/` 是 Creature runtime：它會匯入 `modules/` 和 `utils/`，但**絕不**匯入 `builtins/`、`terrarium/`、`studio/`、`bootstrap/`、`api/` 或 `cli/`。`bootstrap/` 與 `builtins/` 在 `core/` + `modules/` 之上組裝具體元件。`terrarium/` 托管圖中的生物並匯入 `core/` + `bootstrap/`。`studio/` 位於 `terrarium/` 之上，負責管理政策。`cli/` 與 `api/` 是 `studio/` / `terrarium/` 加啟動 glue 的頂層 adapter。
 
 ## 分層
 
@@ -52,7 +52,7 @@ tags:
 這些規則服務三個目標：
 
 1. **沒有循環。** 循環會導致初始化順序脆弱、部分匯入錯誤，以及在啟動時容易出問題的匯入期副作用。
-2. **可測試性。** 如果 `core/` 永遠不匯入 `terrarium/`，你就能在不啟動多 Agent 執行期的情況下單元測試 controller。如果 `modules/` 只放協定，你就能很容易替換實作。
+2. **可測試性。** 如果 `core/` 永遠不匯入 `terrarium/`，你就能在不啟動多 Agent 執行期的情況下單元測試控制器。如果 `modules/` 只放協定，你就能很容易替換實作。
 3. **清楚的變更影響面。** 修改 `utils/` 時，所有東西都會重建。修改 `cli/` 時，其他部分都不會。分層讓你能預期變更的爆炸半徑。
 
 `core/__init__.py` 使用模組層級的 `__getattr__` 做延遲的公開匯出。函式內匯入要在 dep-graph allowlist 說明理由，而不是用來繞過循環。若模組只在某條路徑上需要較重的功能，請在檔案頂端用 `deferred("package.module:name")`（`utils/deferred.py`）寫出該函式：它在第一次呼叫時才匯入，而依賴圖與循環檢查仍會看到這條邊。
@@ -61,7 +61,7 @@ tags:
 
 靜態 AST 分析器。會以 UTF-8 讀取並走訪 `src/kohakuterrarium/` 下每個 `.py`，解析 `import` / `from ... import`，並把每條邊分類為：
 
-- **runtime**：在模組載入時於頂層執行的匯入。
+- **執行期**：在模組載入時於頂層執行的匯入。
 - **TYPE_CHECKING**：受 `if TYPE_CHECKING:` 保護，不會進入執行期圖。
 - **in-function**：函式內匯入。預設/循環視圖會包含這些邊，以便找出隱藏循環；`--module-only` 只看頂層匯入。
 

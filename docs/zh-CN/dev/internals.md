@@ -11,9 +11,9 @@ tags:
 
 这里一共整理了 16 条流程，分为三组：
 
-1. **Agent runtime**：生命周期、controller 循环、tool pipeline、sub-agent、trigger、prompt 聚合、plugin。
-2. **Persistence & memory**：session 持久化、压缩。
-3. **Multi-agent & serving**：terrarium runtime、channel、environment 和 session 的区别、serving 层、compose 代数、package 系统、MCP。
+1. **Agent runtime**：生命周期、控制器循环、tool pipeline、子代理、触发器、提示词聚合、插件。
+2. **Persistence & memory**：会话持久化、压缩。
+3. **Multi-agent & serving**：terrarium runtime、频道、environment 和会话的区别、serving 层、compose 代数、package 系统、MCP。
 
 最后还有一节 [跨流程不变量](#跨流程不变量)，专门列出整个系统都必须遵守的硬规则。
 
@@ -27,11 +27,11 @@ CLI 入口在 `cli/run.py:run_agent_cli()`。它会验证配置文件路径、�
 
 `Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 会依固定顺序跑一连串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_subagents`、`_init_output`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。Mixin 的堆叠是 `AgentInitMixin` (`bootstrap/agent_init.py`) + `AgentHandlersMixin` (`core/agent/turn/handlers.py`) + `AgentToolsMixin` (`core/agent/tools/dispatch.py`)，再加上：`AgentConstructMixin` (`Agent.build` / `Agent.from_path`)、`AgentTurnMixin` (有类型的 `run` / `run_stream`)、`AgentExtensionsMixin`、`AgentMessagesMixin`、`AgentModelMixin`、`AgentCompactMixin`、`AgentLifecycleMixin`。
 
-Registry 初始化有三个阶段：接上生物声明的工具、丢掉当前 provider 不支持的 provider-native 工具，再自动注入该 provider 声明的 provider-native 工具 (除非生物明确退出)。
+Registry 初始化有三个阶段：接上生物声明的工具、丢掉当前供应商不支持的 provider-native 工具，再自动注入该供应商声明的 provider-native 工具 (除非生物明确退出)。
 
 `await agent.start()` (`core/agent/startup.py`) 会启动输入与输出模块、在需要时接上 TUI callback、启动 trigger manager、接完成事件的 callback、开始在旁边连接 MCP server (`core/agent/mcp_start.py`)、初始化 `CompactManager`、加载插件、发布 session info，最后启动终止条件检查器。
 
-`await agent.run_forever()` (`core/agent/turn/drive.py`) 是自主主循环：如果是 resume，就先重放 session 事件、还原触发器、发出 startup trigger，然后进入循环：`event = await input.get_input()` → `_process_event(event)`。(`agent.run(content)` 不是主循环，而是有类型的单轮驱动，返回 `TurnResult`；`run_stream` 是它的流式传输版本。) `stop()` 会反向拆掉每个东西。Agent 拥有这些字段：`llm`、`registry`、`executor`、`session`、`environment`、`subagent_manager`、`output_router`、`controller`、`input`、`trigger_manager`、`compact_manager`、`plugins`。
+`await agent.run_forever()` (`core/agent/turn/drive.py`) 是自主主循环：如果是恢复，就先重放会话事件、还原触发器、发出 startup trigger，然后进入循环：`event = await input.get_input()` → `_process_event(event)`。(`agent.run(content)` 不是主循环，而是有类型的单轮驱动，返回 `TurnResult`；`run_stream` 是它的流式传输版本。) `stop()` 会反向拆掉每个东西。Agent 拥有这些字段：`llm`、`registry`、`executor`、`session`、`environment`、`subagent_manager`、`output_router`、`controller`、`input`、`trigger_manager`、`compact_manager`、`plugins`。
 
 观念层面的说明请看 [concepts/foundations/composing-an-agent.md](../concepts/foundations/composing-an-agent.md)。
 
@@ -47,7 +47,7 @@ Registry 初始化有三个阶段：接上生物声明的工具、丢掉当前 p
 
 1. 收集事件、建出这一轮的 context。
 2. 组 messages、从 LLM 流式传输。
-3. 流式内容进来时就边剖析 tool / sub-agent / command 块。
+3. 流式内容进来时就边剖析工具 / 子代理 / command 块。
 4. 每个检测到的就通过 `asyncio.create_task` 派发：工具是**在流式输出过程中**启动的，不是等 LLM 讲完才跑。
 5. 流式输出结束后，`asyncio.gather` 等所有 direct 模式的完成。
 6. 把合并后的反馈事件推回去、决定要不要再跑一轮。
@@ -71,7 +71,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 - 工具在它的块被 parse 出来的那一刻就启动，不是排队等 LLM 讲完。
 - 同一轮的多个工具会并行跑 (`asyncio.gather`)。
 - 标记 `is_concurrency_safe = False` 的工具，其直接调用按同一次回答里的顺序运行（`core/jobs/call_order.py`），安全的工具仍然并行。后台的调用会等写在它前面的，但不会挡住任何调用。
-- Provider-native 工具会告知 provider，但绝不通过工具运行器运行。
+- Provider-native 工具会告知供应商，但绝不通过工具运行器运行。
 - LLM 流式传输从不会因为工具运行而被卡住。
 
 细节参考 [concepts/modules/tool.md](../concepts/modules/tool.md) 与 [impl-notes/stream-parser.md](../concepts/impl-notes/stream-parser.md)。
@@ -90,17 +90,17 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 
 `modules/trigger/base.py` 定义了 `BaseTrigger`：一个会 yield `TriggerEvent` 的 async generator。`to_resume_dict()` / `from_resume_dict()` 负责持久化。
 
-内建 trigger 包括 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 与 `ContextUpdateTrigger`。`TriggerManager`（`core/trigger_manager.py`）会维护 trigger 字典及其对应的后台 task。启动时，它会为每个 trigger 启动一个 task，不断迭代 `fire()`，并将事件推进 Agent 队列。`CallableTriggerTool`（`modules/trigger/callable.py`）会包装通用 trigger 类，使 Agent 能在运行时热插 trigger。
+内建触发器包括 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 与 `ContextUpdateTrigger`。`TriggerManager`（`core/trigger_manager.py`）会维护触发器字典及其对应的后台 task。启动时，它会为每个触发器启动一个 task，不断迭代 `fire()`，并将事件推进 Agent 队列。`CallableTriggerTool`（`modules/trigger/callable.py`）会包装通用触发器类，使 Agent 能在运行时热插触发器。
 
-恢复 session 时，trigger 状态会根据 session store 中的 `state[agent:triggers]`重建。
+恢复会话时，触发器状态会根据会话存储中的 `state[agent:triggers]`重建。
 
 相关文档见 [concepts/modules/trigger.md](../concepts/modules/trigger.md)。
 
 ### 1.6 Prompt 聚合
 
-`prompt/aggregator.py:aggregate_system_prompt` 组出最终的 system prompt：先是 `system.md`，用 `render_template_safe` 渲染（未定义的变量变成空字符串），再加上这只生物真的用得到的框架段落。关于频道与团队的文字来自 `terrarium/runtime_prompt.py`，图变更时重新组合；已读过提示词的模型会得知差异。
+`prompt/aggregator.py:aggregate_system_prompt` 组出最终的系统提示词：先是 `system.md`，用 `render_template_safe` 渲染（未定义的变量变成空字符串），再加上这只生物真的用得到的框架段落。关于频道与团队的文字来自 `terrarium/runtime_prompt.py`，图变更时重新组合；已读过提示词的模型会得知差异。
 
-这些部分会用双换行拼接。`system.md` 中 **不要自己写** tool 列表、tool call 语法或完整 tool 文档。这些内容要么由框架自动拼接，要么通过框架命令 `info` 按需获取。
+这些部分会用双换行拼接。`system.md` 中 **不要自己写** 工具列表、tool call 语法或完整工具文档。这些内容要么由框架自动拼接，要么通过框架命令 `info` 按需获取。
 
 相关文档见 [impl-notes/prompt-aggregation.md](../concepts/impl-notes/prompt-aggregation.md)。
 
@@ -108,7 +108,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 
 只有一个插件类 `BasePlugin`（`modules/plugin/base.py`），由 `bootstrap/plugins.py` 加载，manager 在 `modules/plugin/`。
 
-**Prompt 贡献** (`get_prompt_content`、`presentation_contribution`) 由 manager 依 priority 收集，aggregate 时由 aggregator 放入；工具列表、工具指引、skills 与 group 块是框架部分，不是插件。
+**提示词贡献** (`get_prompt_content`、`presentation_contribution`) 由 manager 依 priority 收集，aggregate 时由 aggregator 放入；工具列表、工具指引、skills 与 group 块是框架部分，不是插件。
 
 **Lifecycle hook** 挂进 Agent 的事件流。manager 在每次调用 hook 之前评估 `should_apply` / `applies_to`，支持插件提供的控制器命令与终止检查函数，并把 `pre_*` hook 抛出的 `PluginBlockError` 当作否决。
 
@@ -128,12 +128,12 @@ LLM 之后的路径是一条改写链：插件可以改写最终的助手文字�
 
 写入发生的时机：
 
-- 每次工具调用、文字 chunk、触发器触发、token 用量发出 (事件日志)，
+- 每次工具调用、文字 chunk、触发器触发、Token 用量发出 (事件日志)，
 - 每一轮结束时 (conversation 快照)，
 - 记忆改变时，
 - 频道 send。
 
-Resume (`session/resume/resume.py`)：加载 `meta`、每个 Agent 的 conversation 快照、还原记忆/state、还原触发器、把事件重放给输出模块 (拿来当 scrollback)、把子代理的对话再接回来。不可 resume 的状态 (开着的文件、LLM 连接、TUI、asyncio task) 从 config 重建。
+Resume (`session/resume/resume.py`)：加载 `meta`、每个 Agent 的 conversation 快照、还原记忆/state、还原触发器、把事件重放给输出模块 (拿来当 scrollback)、把子代理的对话再接回来。不可恢复的状态 (开着的文件、LLM 连接、TUI、asyncio task) 从 config 重建。
 
 `session/search/index.py` + `session/search/embedding.py` 在事件日志上提供 FTS5 与向量搜索。Embedding 供应商：`model2vec`、`sentence-transformer`、`api`。向量跟事件块并排存，以便做混合搜索。
 
@@ -141,9 +141,9 @@ Resume (`session/resume/resume.py`)：加载 `meta`、每个 Agent 的 conversat
 
 ### 2.2 上下文压缩
 
-`core/compact/manager.py:CompactManager` 每轮结束后都会运行。`should_compact(prompt_tokens)` 会检查 prompt token 是否超过 `max_context` 的 80%（可通过 `compact.threshold` 和 `compact.max_tokens` 调整）。触发后，它会先发出一个 `compact_start` activity event，再启动后台 task 运行 summarizer LLM。由 `core/compact/writing.py` 执行：先用为压缩选定的模型，没有选或它失败时用生物自己的模型。summary 会在 **轮与轮之间** 以原子方式插入对话。live zone，也就是最近 `keep_recent_turns` 轮，永远不会被总结。
+`core/compact/manager.py:CompactManager` 每轮结束后都会运行。`should_compact(prompt_tokens)` 会检查 prompt Token 是否超过 `max_context` 的 80%（可通过 `compact.threshold` 和 `compact.max_tokens` 调整）。触发后，它会先发出一个 `compact_start` activity event，再启动后台 task 运行 summarizer LLM。由 `core/compact/writing.py` 执行：先用为压缩选定的模型，没有选或它失败时用生物自己的模型。summary 会在 **轮与轮之间** 以原子方式插入对话。live zone，也就是最近 `keep_recent_turns` 轮，永远不会被总结。
 
-这样可以保证 controller 不会在一轮执行到一半时，突然发现前面的消息消失。完整原因见 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
+这样可以保证控制器不会在一轮执行到一半时，突然发现前面的消息消失。完整原因见 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
 
 ---
 
@@ -153,23 +153,23 @@ Resume (`session/resume/resume.py`)：加载 `meta`、每个 Agent 的 conversat
 
 `terrarium/engine/engine.py:Terrarium` 是运行时引擎：每进程一个，托管所有生物。引擎拥有：
 
-- `_topology: TopologyState`：纯数据 graph 模型 (`terrarium/graph/topology.py`)，记录哪些生物共享哪个 graph、哪些频道存在、谁 listen / send。
+- `_topology: TopologyState`：纯数据图模型 (`terrarium/graph/topology.py`)，记录哪些生物共享哪个图、哪些频道存在、谁 listen / send。
 - `_creatures: dict[str, Creature]`：运行中的 wrapper (`terrarium/creature/host.py`)。
-- `_environments: dict[str, Environment]`：每个 graph 一份；持有 `shared_channels`。
-- `_session_stores: dict[str, SessionStore]`：每个挂着 store 的 graph 一份。
+- `_environments: dict[str, Environment]`：每个图一份；持有 `shared_channels`。
+- `_session_stores: dict[str, SessionStore]`：每个挂着 store 的图一份。
 - `_subscribers: list[_Subscriber]`：`EngineEvent` 发布订阅。
 
-独立 Agent 是只有一只生物的 graph；recipe 是用频道连起来的 connected graph。`Terrarium.with_creature(config)` 是独立 Agent 的捷径；`Terrarium.from_recipe(recipe)` 通过 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (声明频道、为每只生物加一条 direct channel、若有 root 加 `report_to_root`、接 listen / send 边、启动一切)。生物除了通过频道和 (选择性的) 嵌进 system prompt 的拓扑提示外，不会知道自己处于生态瓶中。
+独立 Agent 是只有一只生物的图；recipe 是用频道连起来的 connected graph。`Terrarium.with_creature(config)` 是独立 Agent 的捷径；`Terrarium.from_recipe(recipe)` 通过 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (声明频道、为每只生物加一条 direct channel、若有 root 加 `report_to_root`、接 listen / send 边、启动一切)。生物除了通过频道和 (选择性的) 嵌进系统提示词的拓扑提示外，不会知道自己处于生态瓶中。
 
-**频道注入**。当一只生物加入了一个有它要 listen 的频道的 graph，`terrarium/channels/channels.py:inject_channel_trigger` 会往它的 `trigger_manager` 加一个 `ChannelTrigger`。这是 layer 模型里唯一被允许的向下注入：在 graph 里的生物 *会* 知道自己有同伴 (它得知道)，但只通过引擎给它的 handle。独立生物不会有任何注入。
+**频道注入**。当一只生物加入了一个有它要 listen 的频道的图，`terrarium/channels/channels.py:inject_channel_trigger` 会往它的 `trigger_manager` 加一个 `ChannelTrigger`。这是 layer 模型里唯一被允许的向下注入：在图里的生物 *会* 知道自己有同伴 (它得知道)，但只通过引擎给它的 handle。独立生物不会有任何注入。
 
-**热插拔**。拓扑可以在运行时变更。`Terrarium.connect(a, b, channel=...)` 可能合并两个 graph (environment 取并集，频道汇集，挂着的 session store 通过 `terrarium/session/coord.py:apply_merge` 合成一份)。`Terrarium.disconnect` 可能拆 graph (parent session 通过 `apply_split` 复制到两边)。`terrarium/graph/topology.py` 里的纯数据拓扑 mutator 返回 `TopologyDelta`，其 `kind in {"nothing", "merge", "split"}` 驱动这些 live 更新。
+**热插拔**。拓扑可以在运行时变更。`Terrarium.connect(a, b, channel=...)` 可能合并两个 graph (environment 取并集，频道汇集，挂着的会话存储通过 `terrarium/session/coord.py:apply_merge` 合成一份)。`Terrarium.disconnect` 可能拆 graph (parent session 通过 `apply_split` 复制到两边)。`terrarium/graph/topology.py` 里的纯数据拓扑 mutator 返回 `TopologyDelta`，其 `kind in {"nothing", "merge", "split"}` 驱动这些 live 更新。
 
-**Session 合并 / 分裂**。Session 的单位是 graph 的连通分量。不影响 graph 成员的拓扑变更会沿用既有的 store。`terrarium/session/coord.py` 实现两条分支并发出 `TOPOLOGY_CHANGED` 事件。
+**会话合并 / 分裂**。会话的单位是图的连通分量。不影响图成员的拓扑变更会沿用既有的 store。`terrarium/session/coord.py` 实现两条分支并发出 `TOPOLOGY_CHANGED` 事件。
 
 **事件 bus**。`terrarium/events.py:EngineEvent` 是统一的可观测面。kind 涵盖 text chunk、频道消息、拓扑变更、session fork、生物生命周期、processing start / end、error。`Terrarium.subscribe(filter)` 返回与 `EventFilter` 匹配的事件 async iterator。每个订阅者各有一个 queue；取消 iterator 会自动撤销订阅。
 
-HTTP route 走 `api/deps.py:get_service()` 与 Studio 的 route / session 模块。
+HTTP route 走 `api/deps.py:get_service()` 与 Studio 的 route / 会话模块。
 
 细节参考 [concepts/multi-agent/terrarium.md](../concepts/multi-agent/terrarium.md) 与 [concepts/multi-agent/privileged-node.md](../concepts/multi-agent/privileged-node.md)。
 
@@ -180,7 +180,7 @@ HTTP route 走 `api/deps.py:get_service()` 与 Studio 的 route / session 模块
 - `SubAgentChannel`：队列型，一个消息只会发送给一个 consumer，FIFO。支持 `send` / `receive` / `try_receive`。
 - `AgentChannel`：广播型。每个订阅者都会通过 `ChannelSubscription` 拿到自己的队列。后订阅的消费者收不到历史消息。生物在接上监听的那一刻就订阅，即使之后才启动；启动后会读到这段时间的消息。
 
-Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_channels` 下（整个生态瓶共用），要么挂在 `session.channels` 下（单只生物私有）。自动创建的 channel 包括每只生物一个广播频道，以及 `report_to_root`。`ChannelTrigger` 会把某个 channel 绑定到 Agent 的事件流上，将收到的消息转换为 `channel_message` event。
+频道都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_channels` 下（整个生态瓶共用），要么挂在 `session.channels` 下（单只生物私有）。自动创建的频道包括每只生物一个广播频道，以及 `report_to_root`。`ChannelTrigger` 会把某个频道绑定到 Agent 的事件流上，将收到的消息转换为 `channel_message` 事件。
 
 相关文档见 [concepts/modules/channel.md](../concepts/modules/channel.md)。
 
@@ -189,7 +189,7 @@ Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_ch
 - `Environment`（`core/environment.py`）保存整个生态瓶级别的状态：`shared_channels`、可选的共享 context dict、session bookkeeping。
 - `Session`（`core/session.py`）保存单只生物的状态：私有 channel registry（也可能直接别名到 environment 的）、`scratchpad`、`tui` 引用、`extra` dict。
 
-每个 Agent 实例都有一个 session。到了生态瓶中，environment 是所有生物共享的，session 则各自独立。生物之间不能直接访问彼此的 session。共享状态只能通过 `environment.shared_channels` 传递，不要绕过它。
+每个 Agent 实例都有一个会话。到了生态瓶中，environment 是所有生物共享的，会话则各自独立。生物之间不能直接访问彼此的会话。共享状态只能通过 `environment.shared_channels` 传递，不要绕过它。
 
 相关文档见 [concepts/modules/session-and-environment.md](../concepts/modules/session-and-environment.md)。
 
@@ -197,7 +197,7 @@ Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_ch
 
 `studio/` 是 Terrarium 引擎之上的管理门面。它拥有目录、身份 / 设置、活动会话、已保存会话的持久化、attach 策略与编辑器流程。`api/` 路由与 CLI 命令应该把这些策略委派给 Studio 的命名空间，而不是各自复制。
 
-`api/deps.py:get_service()` 给 route handler 发出请求的账号的 `TerrariumService`；需要这台电脑的运行时图时使用它的引擎。Session 的聊天 / 控制路由走 Studio 的 session 模块与引擎支撑的 `Creature.chat()` 语义。
+`api/deps.py:get_service()` 给 route handler 发出请求的账号的 `TerrariumService`；需要这台电脑的运行时图时使用它的引擎。会话的聊天 / 控制路由走 Studio 的会话模块与引擎支撑的 `Creature.chat()` 语义。
 
 `serving/` 放启动辅助 (`web.py`、`desktop/`、`tunnel/`) 与进程的指标汇整 (`process_metrics.py`)。
 
@@ -227,15 +227,15 @@ Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_ch
 
 术语：
 
-- **Extension**：包提供的一个 Python 模块 (tool / plugin / LLM preset)。
-- **Plugin**：一个 lifecycle-hook 实现。
+- **Extension**：包提供的一个 Python 模块 (工具 / 插件 / LLM preset)。
+- **插件**：一个 lifecycle-hook 实现。
 - **Package**：可安装的单位，里面可以装上面任何东西加上 config。
 
 ### 3.7 MCP 集成
 
 `mcp/client.py:MCPClientManager.connect(cfg)` 开一个 stdio 或 HTTP MCP session、调用 `session.initialize()`、通过 `list_tools` 探索工具、结果缓存到 `self._servers[name]`。`disconnect(name)` 清理。
 
-每台配置好的 server 连上后，会注册 meta 工具并刷新 prompt 块；第一轮会等这些 server（`McpStart.wait`）。默认（`mcp_tool_listing: compact`）会建一段有界的“Available MCP Tools”块，只包含每台已连接 server 的名称、instructions 第一个非空行与探索指引；设为 `full` 则列出每个 server、工具与参数。运行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新同一块。Agent 通过内置的 `mcp_call(server, tool, args)` meta 工具调用 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。`mcp_list_resources(server)` 与 `mcp_read_resource(server, uri)` 通过同一个 session 按需读取资源。
+每台配置好的 server 连上后，会注册 meta 工具并刷新提示词块；第一轮会等这些 server（`McpStart.wait`）。默认（`mcp_tool_listing: compact`）会建一段有界的“Available MCP Tools”块，只包含每台已连接 server 的名称、instructions 第一个非空行与探索指引；设为 `full` 则列出每个 server、工具与参数。运行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新同一块。Agent 通过内置的 `mcp_call(server, tool, args)` meta 工具调用 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。`mcp_list_resources(server)` 与 `mcp_read_resource(server, uri)` 通过同一个会话按需读取资源。
 
 Transport：`stdio` (子进程走 stdin/stdout) 与 `streamable_http`、`http` / `sse`。
 
@@ -252,6 +252,6 @@ Transport：`stdio` (子进程走 stdin/stdout) 与 `streamable_http`、`http` /
 - **非阻塞压缩。** 对话的替换是原子的，而且只发生在轮次之间。控制器绝对不会在 LLM 调用中间看到消息消失。
 - **事件可堆叠性。** 一连串同类的可堆叠事件会合并成一条 user message；不可堆叠事件永远会切断批次。
 - **Backpressure。** 队列满时，`controller.push_event` 会 await。失控的触发器会被节流，而不是丢事件。
-- **生态瓶的 session 隔离。** 生物绝不碰别人的 session。共享状态一律走 `environment.shared_channels`，没有例外。
+- **生态瓶的会话隔离。** 生物绝不碰别人的会话。共享状态一律走 `environment.shared_channels`，没有例外。
 
 如果你改了上面任何一条流程，请回头检查这些不变条件。

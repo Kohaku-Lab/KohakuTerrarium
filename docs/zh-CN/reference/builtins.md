@@ -1,6 +1,6 @@
 ---
 title: 内置模块
-summary: 随附的工具、子代理、trigger、输入与输出：参数形式、行为与默认值。
+summary: 随附的工具、子代理、触发器、输入与输出：参数形式、行为与默认值。
 tags:
   - reference
   - builtins
@@ -158,7 +158,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### Provider-native 媒体
 
-**`image_gen`**：以 Codex 订阅的 Images 端点生成或编辑图片（默认 `gpt-image-2.6-sunburst`，可用工具选项 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物会自动加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下时，任何模型都能用。它是一般的工具：结果带有图片，session store 会把生成的文件存进会话的 artifacts 目录。
+**`image_gen`**：以 Codex 订阅的 Images 端点生成或编辑图片（默认 `gpt-image-2.6-sunburst`，可用工具选项 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物会自动加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下时，任何模型都能用。它是一般的工具：结果带有图片，会话存储会把生成的文件存进会话的 artifacts 目录。
 
 - 参数：`prompt`；`transparent_background`；编辑时用 `referenced_image_paths`（最多 5 个本机文件）或 `num_last_images_to_include`（对话中最近的 1 到 5 张图片）；工具选项设了 `gif: true` 时另有 `gif`（`frame_count`、`frame_duration_ms`）。
 - 尺寸、质量与静态图片的格式由后端决定。
@@ -179,7 +179,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
  **`memory`**：生物的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每只生物都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 
 - 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被替换的文本）、`where`（`session` | `team` | `kept`）。
-- 保留（`kept`）的笔记在以后的会话也有；是哪些由配置的 `memory.folder` 决定。团队（`team`）的笔记由这个 graph 的所有生物共用，有一个以上的生物时才提供。不写 `where` 时依次找会话、团队、保留的笔记，新的笔记属于会话。
+- 保留（`kept`）的笔记在以后的会话也有；是哪些由配置的 `memory.folder` 决定。团队（`team`）的笔记由这个图的所有生物共用，有一个以上的生物时才提供。不写 `where` 时依次找会话、团队、保留的笔记，新的笔记属于会话。
 - 已知格式的密钥在保存笔记时会被遮住。
 
  **`search_history`**：搜索本会话之前说过、做过的事。每个命中都附带前后的事件；工具事件各占一行。`search_memory` 是它的旧名，在配置和调用中仍然有效。
@@ -191,7 +191,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### 通信
 
- **`send_message`**：向某个 channel 发送消息。会先解析生物本地 channel，再解析环境中的共享 channel。直接执行。
+ **`send_message`**：向某个频道发送消息。会先解析生物本地频道，再解析环境中的共享频道。直接执行。
 
 - 参数：`channel`（必填）、`message`（必填）、`reply_to`。
 
@@ -206,23 +206,23 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - 参数：`name`、`arguments`、`query`、`offset`（默认 0）、`limit`（默认 10，最大 50）。
 
- **`stop_task`**：依 id 取消正在执行的后台任务。任务结束后才回答，之后不会再有它的消息。移除 trigger 用 `delete_trigger`。直接执行。
+ **`stop_task`**：依 id 取消正在执行的后台任务。任务结束后才回答，之后不会再有它的消息。移除触发器用 `delete_trigger`。直接执行。
 
 - 参数：`job_id`（必填，由启动它的调用返回）。
 
 ### 可安装的 trigger（以 `type: trigger` 形式暴露为工具）
 
-每个通用 trigger 类别都会通过
+每个通用触发器类别都会通过
 `modules/trigger/callable.py:CallableTriggerTool` 包装成各自的工具。生物可以在 `tools:`
-下面列出 trigger 的 `setup_tool_name`，并指定
+下面列出触发器的 `setup_tool_name`，并指定
 `type: trigger` 来选择启用。工具描述会带上 `**Trigger**: ` 前缀，
-让 LLM 知道调用它会安装一个长期存在的副作用。这三个工具都会立即返回已安装的 trigger ID；trigger 本身则在后台执行。
+让 LLM 知道调用它会安装一个长期存在的副作用。这三个工具都会立即返回已安装的 trigger ID；触发器本身则在后台执行。
 
  **`add_timer`**（包装 `TimerTrigger`）：安装周期性计时器。
 
 - 参数：`interval`（秒，必填）、`prompt`（必填）、`immediate`（bool，默认 false）。
 
- **`watch_channel`**（包装 `ChannelTrigger`）：监听具名 channel。
+ **`watch_channel`**（包装 `ChannelTrigger`）：监听具名频道。
 
 - 参数：`channel_name`（必填）、`prompt`（可选，支持 `{content}`）、`filter_sender`（可选）。
 - Agent 自己的名称会自动设置为 `ignore_sender`，以避免自我触发。
@@ -234,8 +234,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 ### 组工具（图编辑器）
 
 这些工具检查或变更调用者所在的[图](../concepts/glossary.md#graph--图)。生态瓶
-的每只生物都有，会造成变更的那些用在自己的团队上：自己、它生成的生物，
-以及它们再生成的生物。
+的每只生物都有，会造成变更的那些用在自己的团队上：自己、它派生的生物，
+以及它们再派生的生物。
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)则用在整张图上，其他特权
 节点除外。完整规则见
 [特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
@@ -248,7 +248,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
   参数：`to`（必填）、`message`（必填）。
 - **`group_status`**：成员（状态、由谁生成、下面可以有多少）、频道（监听者、发送者、由谁
-  建立、是否关闭）、输出接线、还能生成多少，以及可生成的生物。列出所有机器上
+  建立、是否关闭）、输出接线、还能生成多少，以及可派生的生物。列出所有机器上
   的成员，以及机器从何时起离线。
   参数：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：生成一只生物作为调用者的孩子，可附上第一件任务。调用者
@@ -286,7 +286,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 `explore`、`critic` 与 `fork` 用 `budget` 插件提醒收尾：每 12 次模型调用、每 40 次工具调用一次，不会被强制停下，且不自动压缩。`explore` 与 `critic` 的上下文与 diff 由父代理提供；较大的工作交给图里的生物。
 
-`fork` 从父代理上下文的独立快照开始，并通过隔离的 provider 沿用同一个模型；`fork()` 无法返回不同实例的 provider 会被拒绝，不会共享。`fork_enabled: false` 会停用上下文 fork 与 `/btw`；启用时，`subagents:` 里名为 `fork` 的项目会取代默认。
+`fork` 从父代理上下文的独立快照开始，并通过隔离的供应商沿用同一个模型；`fork()` 无法返回不同实例的供应商会被拒绝，不会共享。`fork_enabled: false` 会停用上下文 fork 与 `/btw`；启用时，`subagents:` 里名为 `fork` 的项目会取代默认。
 
 其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
@@ -307,9 +307,9 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`cli`**：Stdin 提示。选项：`prompt`、`exit_commands`。
 
- **`cli_nonblocking`**：与 `cli` 相同的接口，但会在按键之间把控制权交回事件循环（当输入期间有 trigger 触发时很有用）。不读斜杠命令。选项：`prompt`、`exit_commands`、`timeout`（两次查看键盘之间的秒数，默认 `0.1`）。
+ **`cli_nonblocking`**：与 `cli` 相同的接口，但会在按键之间把控制权交回事件循环（当输入期间有触发器触发时很有用）。不读斜杠命令。选项：`prompt`、`exit_commands`、`timeout`（两次查看键盘之间的秒数，默认 `0.1`）。
 
- **`none`**：不接收输入。供仅使用 trigger 的 Agent 使用。
+ **`none`**：不接收输入。供仅使用触发器的 Agent 使用。
 
 音频/ASR 实现不是内置输入。conversational 示例在 `examples/agent-apps/conversational/custom/` 下提供 opt-in 的 `ASRModule`/Whisper 自定义输入文件；请通过 `type: custom` 加载。
 
@@ -372,7 +372,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 显示或修改由供应商运行的工具的选项，只对这个会话有效。`--reset` 清除。 |
 | `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 列出或切换程序式 skill。 |
 | `/<skill-name> [args]` | | 运行已启用的程序式 skill（没有同名命令时）。 |
-| `/system_prompt` | `/sysprompt`, `/system-prompt` | 显示模型实际收到的 system prompt。 |
+| `/system_prompt` | `/sysprompt`, `/system-prompt` | 显示模型实际收到的系统提示词。 |
 | `/triggers` | `/trigger` | 列出活动中的触发器。 |
 | `/workspace [path]` | `/pwd`, `/cwd` | 显示或切换工作文件夹。 |
 | `/env [filter]` | `/environment` | 列出环境变量。看起来像凭据的值会隐藏。 |
@@ -406,18 +406,18 @@ LLM 可输出的内嵌命令，可取代工具调用。它们会直接与框架�
 
 ## LLM providers
 
-内置 provider 类型 (backend)：
+内置供应商类型 (backend)：
 
-| Provider | Backend type | Transport | 说明 |
+| 供应商 | Backend type | Transport | 说明 |
 |---|---|---|---|
 | `codex` | `codex` | OpenAI Responses API | 通过 `CodexOAuthProvider` 路由。没有 `base_url` 时用 ChatGPT 订阅的 OAuth（`kt login codex`）；有 `base_url` 时用 API key 连到自定义的 OpenAI Responses 端点（不用 OAuth）。附带 `image_gen` 等 provider-native 工具。 |
 | `openai` | `openai` | OpenAI `/chat/completions` | API-key 验证 (`OPENAI_API_KEY`)。 |
 | `openrouter` | `openai` | 对 OpenRouter 的 OpenAI-compat | API-key 验证 (`OPENROUTER_API_KEY`)；统一的 `reasoning` 参数。 |
-| `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 验证 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 专属旋钮走 `extra_body` (`thinking.*`、`output_config.*`)。除非停用，会自动加上 prompt 缓存标记。 |
+| `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 验证 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 专属旋钮走 `extra_body` (`thinking.*`、`output_config.*`)。除非停用，会自动加上提示词缓存标记。 |
 | `gemini` | `openai` | Google 的 OpenAI-compat endpoint | API-key 验证 (`GEMINI_API_KEY`)。 |
 | `mimo` | `openai` | 小米 MiMo | `kt login mimo`。 |
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 验证 (`KIMI_CODE_API_KEY`)。 |
-| `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 验证 (`GLM_CODING_API_KEY`)，使用 Bearer token。 |
+| `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 验证 (`GLM_CODING_API_KEY`)，使用 Bearer 令牌。 |
 
 标准的 backend type 是 `openai`、`anthropic` 与 `codex`。旧的 `codex-oauth` backend type 值在读取时会默默迁移 (见 [configuration 参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml))。
 
@@ -569,13 +569,13 @@ LLM 可输出的内嵌命令，可取代工具调用。它们会直接与框架�
 - **已经停用的模型**：它的名称会运行同一供应商的后继模型，并在日志里写一行。后继模型没有的选项会略去。
 - **带路线的名称**（`claude-opus-5.6-or`、`gpt-5.5-api`、`gemini-3.8-flash-direct`、`or-gpt-5.4`）指
   `openrouter`、`openai` 或厂商自己 API 的预设。
-- **短名**（`opus`、`sol`、`gemini`）跟着一个系列最新的模型走：creature 配置、`--llm` 或 `default_model` 写
-  `opus`，就运行已安装的 KT 所对应的模型。运行中选定模型的 session 会保留那个模型。要固定用一个模型，写全名：
+- **短名**（`opus`、`sol`、`gemini`）跟着一个系列最新的模型走：生物配置、`--llm` 或 `default_model` 写
+  `opus`，就运行已安装的 KT 所对应的模型。运行中选定模型的会话会保留那个模型。要固定用一个模型，写全名：
   `anthropic/claude-opus-5.5`。
 
 同名的用户预设始终优先。
 
-每个预设各有自己的 token 窗口（`max_context` / `max_output`），`kt model show <name>` 会显示。
+每个预设各有自己的 Token 窗口（`max_context` / `max_output`），`kt model show <name>` 会显示。
 `controller.max_tokens` 会覆盖 `max_output`；要调整压缩窗口，请设置 `compact.max_tokens`。
 
 已安装的包所提供的 `llm_presets` 也会并入内置预设；见
@@ -604,7 +604,7 @@ variation group 让一个预设提供多个可调的选项，不必复制整个�
 
 ## Prompt 区段
 
-`prompt/aggregator.py` 由带门控的框架区段组合出 system prompt：生物的基础 prompt、`## Available Functions` 与 `## Function Documentation`（文本工具格式或 `full` 文档模式）、`## Tool guidance`、插件贡献、`## Skills`、group 区块（仅限处于图中的生物）以及执行模型。主题不存在的区段不会输出。
+`prompt/aggregator.py` 由带门控的框架区段组合出系统提示词：生物的基础提示词、`## Available Functions` 与 `## Function Documentation`（文本工具格式或 `full` 文档模式）、`## Tool guidance`、插件贡献、`## Skills`、group 区块（仅限处于图中的生物）以及执行模型。主题不存在的区段不会输出。
 
 插件通过在 `BasePlugin` 子类上覆盖 `get_prompt_content(context)` 来增加文本，并通过生物 config 里的 `plugins` 字段注册。hook 请见 [plugin-hooks.md](plugin-hooks.md)。工具通过 `prompt_contribution()` 向汇总的 `## Tool guidance` 区段贡献一行或短段落的指引。
 
@@ -638,7 +638,7 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 - `mcp_connect`：连接到 config 里宣告的某个 server。
 - `mcp_disconnect`：切断连接。
 
-Server 摘要在 system prompt 里以 `## Available MCP Tools` 章节呈现（默认由 `mcp_tool_listing: compact` 保持有界；设为 `full` 可恢复旧版完整清单）。Transport：`stdio`（子进程）、`streamable_http`（现代 HTTP MCP），以及旧式 `http`/`sse` SSE 端点。
+Server 摘要在系统提示词里以 `## Available MCP Tools` 章节呈现（默认由 `mcp_tool_listing: compact` 保持有界；设为 `full` 可恢复旧版完整清单）。Transport：`stdio`（子进程）、`streamable_http`（现代 HTTP MCP），以及旧式 `http`/`sse` SSE 端点。
 
 Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManager`。
 
@@ -652,6 +652,6 @@ Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManag
 
 ## 延伸阅读
 
-- 概念：[工具概念](../concepts/modules/tool.md)、[子代理概念](../concepts/modules/sub-agent.md)、[channel 概念](../concepts/modules/channel.md)、[模式概念](../concepts/patterns.md)。
+- 概念：[工具概念](../concepts/modules/tool.md)、[子代理概念](../concepts/modules/sub-agent.md)、[频道概念](../concepts/modules/channel.md)、[模式概念](../concepts/patterns.md)。
 - 指南：[生物指南](../guides/creatures.md)、[自定义模块指南](../guides/custom-modules.md)、[插件指南](../guides/plugins.md)。
 - 参考：[配置参考](configuration.md)、[plugin-hooks](plugin-hooks.md)、[Python API 参考](python.md)、[CLI 参考](cli.md)。

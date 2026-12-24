@@ -1,6 +1,6 @@
 ---
 title: 会话持久化
-summary: 说明.kohakutr 文件格式、每只生物会保存哪些内容，以及 resume 如何重建对话状态。
+summary: 说明.kohakutr 文件格式、每只生物会保存哪些内容，以及恢复如何重建对话状态。
 tags:
   - concepts
   - impl-notes
@@ -13,7 +13,7 @@ tags:
 
 一只生物的历史数据有三个消费者，而且需求各不相同：
 
-1. **Resume**。 发生崩溃后（或执行 `kt resume --last` 时），我们需要
+1. **恢复**。 发生崩溃后（或执行 `kt resume --last` 时），我们需要
   快速重建 Agent 状态。因此我们希望序列化的内容尽可能精简。
 2. **人类搜索**。 用户执行 `kt search <session> <query>` 时，
   会期待能针对所有细节进行关键字 + 语义搜索。
@@ -25,11 +25,11 @@ tags:
 
 ## 曾考虑的方案
 
-- **仅保存对话记录**。 Resume 很便宜；搜索很糟糕
-  （没有工具活动、没有 trigger 触发、没有子代理输出）。
-- **只有完整事件日志，没有快照**。 搜索很好；resume 很慢
+- **仅保存对话记录**。 恢复很便宜；搜索很糟糕
+  （没有工具活动、没有触发器触发、没有子代理输出）。
+- **只有完整事件日志，没有快照**。 搜索很好；恢复很慢
   （必须重播所有事件）。
-- **只有快照**。 Resume 很快；但没有可搜索的历史。
+- **只有快照**。 恢复很快；但没有可搜索的历史。
 - **双重保存：append-only 事件日志 + 每轮对话快照**。 这就是我们的做法。
 
 ## 我们实际怎么做
@@ -38,7 +38,7 @@ tags:
 其中包含下列表格：
 
 - `events`：每个事件的 append-only 日志（文字区块、工具调用、
-  工具结果、trigger 触发、频道消息、token 使用量）。永不改写。
+  工具结果、触发器触发、频道消息、Token 使用量）。永不改写。
 - `messages`：每个 Agent 与分支最近一次保存的消息列表，切成共用的段
   （通过 msgpack，可保留 tool-call 结构）。
 - `state`：记忆里的笔记（方便快速启动）与各 Agent 的计数器。以 `memory_changed`
@@ -49,7 +49,7 @@ tags:
 - `sub-agents`：已生成子代理的对话快照，会在销毁前保存。
 - `jobs`：工具／子代理执行记录（状态、参数、结果）。
 - `meta`：会话中继数据、配置文件路径、执行识别信息。
-- `history_blocks`：建立在 events 上的 SQLite FTS5 索引（关键字搜索）。
+- `history_blocks`：建立在事件上的 SQLite FTS5 索引（关键字搜索）。
 - `history_vectors`：同一批区块的向量（选用）。
 - `memory_state`：两者各建立到哪里。
 
@@ -60,7 +60,7 @@ tags:
   `Conversation` 对象。
 3. 加载 `state[agent]:*` → 还原记忆。
 4. 加载 `state[agent:triggers]` → 通过
-  `from_resume_dict` 重新建立 triggers。
+  `from_resume_dict` 重新建立触发器。
 5. 将事件重播给 output module 的 `on_resume` → 为 TTY 用户
   重绘 scrollback。
 6. 加载 `subagents[parent:name:run]` → 重新接回子代理对话。
@@ -71,7 +71,7 @@ tags:
 
 重试会为那一轮开一条新分支，而每条分支都单独读取。因此新分支会在日志中重复对话所保留
 的内容：问题、先前的回答及其工具、widget 与 pearl，以及中途加入的消息。重复的行带有
-`carried: true`，不带 token 数。token 与工具计数、时间线、连接的聊天应用以及未完成的
+`carried: true`，不带 Token 数。令牌与工具计数、时间线、连接的聊天应用以及未完成的
 任务都会跳过它们。
 
 ### 磁盘上的分支路径
@@ -159,13 +159,13 @@ SQLite 每次提交都会把动到的页整页写出，所以写入量取决于�
 ## 维持不变的条件
 
 - **事件不可变**。 它们只会被追加。
-- **快照以每轮为单位**。 不是每个事件一份。Resume 相对于快照是 O(1)，
+- **快照以每轮为单位**。 不是每个事件一份。恢复相对于快照是 O(1)，
   而不是相对于整段历史的 O(N)。
 - **不可序列化的状态会从 config 重建**。 像 sockets、pywebview
   handles、LLM provider sessions，都是重新建立，而不是还原。
 - **每个会话一个文件**。 可携、可复制；`.kohakutr` 副档名也让工具
   能辨识它。
-- **Resume 可选择停用**。 `--no-session` 会完全停用这个 store。
+- **恢复可选择停用**。 `--no-session` 会完全停用这个 store。
 
 ## 编辑、重新运行与切换分支怎么改动历史
 
@@ -181,7 +181,7 @@ SQLite 每次提交都会把动到的页整页写出，所以写入量取决于�
 ## 列表用 sidecar
 
 `.kohakutr` 文件是数据的来源，但用来“列表”的形状不对：
-当 `GET /api/sessions` 面对 1000 个 session 时，不应该为了渲染
+当 `GET /api/sessions` 面对 1000 个会话时，不应该为了渲染
 侧边栏就打开 1000 个 SQLite 文件。我们在上层加了一个 write-through
 cache：
 
@@ -197,8 +197,8 @@ cache：
 `last_active`、`status`、`config_type`、`node_id`、
 `terrarium_name`、`preview`、`agents`、`parent_session_id`、
 `forked_children`…），再加上从 `stat()` 拿到的 `(mtime, size)`
-指纹。一只 session 一列。冷列表现在只需要一次文件打开 + 一次表格
-扫描，与 session 数量无关；搜索则是单一 FTS5 查询。
+指纹。一只会话一列。冷列表现在只需要一次文件打开 + 一次表格
+扫描，与会话数量无关；搜索则是单一 FTS5 查询。
 
 ### 索引怎么和磁盘保持一致
 
@@ -209,7 +209,7 @@ cache：
    每 20 个事件或 5 秒（先到先发）就 upsert 一次条目。同一个 store
    既写事件也更新索引，不会落后。
 
-2. **Pull reconcile**（`session_index/reconcile.py`）。走访 session
+2. **Pull reconcile**（`session_index/reconcile.py`）。走访会话
    目录，把每个文件做指纹比对，只打开 `(mtime, size)` 和索引不同
    （或索引中尚未存在）的文件，重新读取它们的 meta 与 preview。
    已删除的文件会从索引剔除。这就是 API 在 `?refresh=true` 时
@@ -220,8 +220,8 @@ cache：
    在每个进程第一次打开时跑 reconcile。第一次开启时跑 full
    reconcile（bootstrap）并设置 `bootstrap_completed` 旗标；之后的
    每次开启（server 重启）跑增量路径，于是另一个进程在 server
-   关闭期间产出的 sessions（例如另一个终端跑的 `kt run`）会被自动
-   接进来。这里若失败会大声 log，但绝不挡 server 启动：提供
+   关闭期间产出的会话（例如另一个终端跑的 `kt run`）会被自动
+   接进来。这里若失败会大声记进日志，但绝不挡 server 启动：提供
    过期数据，仍比完全无法服务好。
 
 ### 为什么要用 sidecar（而不是只放在内存）
@@ -230,7 +230,7 @@ cache：
   开起来只要做指纹差异比对，毫秒级就能恢复，不需要重新打开 N 个文件。
 - **可以撑过搬家**。 `mv ~/.kohakuterrarium/sessions /backup` 会把
   sidecar 一起带过去；之后在 `/backup` 列表是瞬间完成。
-- **一次打开、一次查询**。 列出 1000 个 sessions 是一次 SQLite 打开
+- **一次打开、一次查询**。 列出 1000 个会话是一次 SQLite 打开
   + 一次 `ORDER BY last_active LIMIT 20`（或一次 FTS5 match）。
   没有 sidecar 之前的路径，光是渲染首页都要打开 1000 个文件。
 

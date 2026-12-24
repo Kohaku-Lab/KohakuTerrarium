@@ -22,9 +22,9 @@ tags:
 |------|------|------|
 | Ctrl+1 | 聊天 | 对话、生物与频道列表、工具栏 |
 | Ctrl+2 | 关系图 | 生物、频道与连接的实时状态 |
-| Ctrl+3 | 状态 | 生物、频道、驱力、任务、token 用量、上下文、压缩记录 |
+| Ctrl+3 | 状态 | 生物、频道、驱力、任务、Token 用量、上下文、压缩记录 |
 | Ctrl+4 | 工作区 | 文件、编辑器与聊天 |
-| Ctrl+5 | 调试 | 服务器日志、trace、system prompt 与它的变化、事件 |
+| Ctrl+5 | 调试 | 服务器日志、trace、系统提示词与它的变化、事件 |
 | Ctrl+6 | 设置 | 模型、工具与插件、工作区、环境、触发器、费用、扩展 |
 
 标签页拆成多个分组且焦点不在会话时，对应到某个分组的数字改为聚焦该分组，见[拆分标签页](split-tabs.md)。
@@ -129,4 +129,4 @@ tags:
 
 - [UI 扩展](ui-extensions.md)：加入自己的标签页、面板、渲染器与命令。
 - [Serving](serving.md)：用 `kt web` / `kt app` / `kt serve` 打开网页界面。
-- [Development / Frontend](../dev/frontend.md)：给贡献者的架构文档。
+- [Development / 前端](../dev/frontend.md)：给贡献者的架构文档。

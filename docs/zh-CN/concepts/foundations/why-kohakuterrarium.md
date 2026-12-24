@@ -20,7 +20,7 @@ tags:
 - 处理 `/loop`、后台任务、idle check 的触发器系统
 - 一个为了上下文隔离而设计的子代理机制
 - 一个或多个互动界面的输入与输出 plumbing
-- session、持久化、resume
+- 会话、持久化、恢复
 - 某种形式的多 Agent wiring
 
 每个团队只要想尝试一种新的 Agent 形状，最后都得把这些东西再盖一次。这代表大量代码都花在重写，只为了走到真正有趣的部分：*新的设计本身*。
@@ -45,7 +45,7 @@ tags:
 
 - 一套统一的事件模型。用户输入、计时器触发、工具完成、频道消息，全都用同一种信封。
 - 六模块生物抽象。参见 [what-is-an-Agent](what-is-an-agent.md)。
-- 一层 session 系统，同时负责运行时持久化与可搜索的知识库。
+- 一层会话系统，同时负责运行时持久化与可搜索的知识库。
 - 一个多 Agent wiring 层（terrarium），它纯粹是结构性的，本身没有自己的 LLM。
 - Python-native 的组合方式：每个模块都是 Python class，每个 Agent 都是一个 async Python value。
 - 开箱即用的运行时界面（CLI、TUI、HTTP、WebSocket、desktop、daemon），让你不用自己写 transport code。
@@ -66,4 +66,4 @@ tags:
 
 - [什么是 Agent](what-is-an-agent.md)：这个框架围绕的定义。
 - [边界](../boundaries.md)：什么情况 KT 适合，什么情况不适合。
-- [kt-biome](https://github.com/Kohaku-Lab/kt-biome)：展示用生物与 plugin 包。
+- [kt-biome](https://github.com/Kohaku-Lab/kt-biome)：展示用生物与插件包。

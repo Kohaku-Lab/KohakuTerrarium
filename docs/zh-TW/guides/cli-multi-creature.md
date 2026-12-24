@@ -66,7 +66,7 @@ working 與 waiting 的生物永遠以名稱可見（它們是需要你注意的
 - roster 裡的 `▸` 移到你正在寫給的生物
 - live 區域(進行中的串流 + 活躍工具)切到該生物的緩衝
 - **底部列**會依照新生物的 agent 重繪：模型名稱、上下文預算、
-  token 累計都反映 `physics` 實際在跑的內容,而不是 `clawd` 之前的內容
+  Token 累計都反映 `physics` 實際在跑的內容,而不是 `clawd` 之前的內容
 - **未送出的草稿與你之前定位的生物一起保留**：切回來時半寫
   的訊息還在
 - **終端捲動歷史會清空並重新回放**:新焦點生物的每一則已提交
@@ -112,8 +112,8 @@ CLI 裡最慢的互動動作。
 | `/start` / `/start <name>` | 啟動已停止的生物 |
 | `/spawn <creature>` | 從資料夾或 `@package/creatures/…` 名稱啟動一個新生物（僅特權焦點） |
 | `/jobs` | 列出焦點生物正在執行的 jobs |
-| `/channels` | 列出焦點生物參與的 channels |
-| `/memory` | 顯示焦點生物記憶裡的筆記；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看與修改，`share <name>` 分享給整個 graph，`keep <name>` 讓以後的工作階段也有這則筆記 |
+| `/channels` | 列出焦點生物參與的頻道 |
+| `/memory` | 顯示焦點生物記憶裡的筆記；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看與修改，`share <name>` 分享給整個圖，`keep <name>` 讓以後的工作階段也有這則筆記 |
 
 ## Ctrl+A：生物總覽
 

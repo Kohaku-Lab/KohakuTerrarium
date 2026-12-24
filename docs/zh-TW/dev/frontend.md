@@ -39,7 +39,7 @@ npm run test   --prefix src/kohakuterrarium-frontend
 - **Element Plus 2.11** 提供 dialog、dropdown、select、tooltip
 - **Monaco Editor** 用來編程式碼
 - **Vditor** 用來編 markdown
-- **xterm.js** 撐 terminal
+- **xterm.js** 撐終端機
 - **highlight.js** 給 canvas code viewer
 
 ## 目錄結構
@@ -81,7 +81,7 @@ src/kohakuterrarium-frontend/src/
 ## 文字大小
 
 文字的大小由它的角色決定，用尺度裡的 class（在 `uno.config.js`；大小本身是 `style.css` 裡的 `--kt-fs-*`，手機與平板另有一組）。
-樣式表裡用 token。
+樣式表裡用 Token。
 
 | Class | 大小 | 用在 |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 
-由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、token 用量、session info 與壓縮事件。
+由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、Token 用量、session info 與壓縮事件。
 
 上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`features/chat/store/recovery.js` 拒絕過時的 request / sequence 標記，並在一輪結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
 
@@ -170,7 +170,7 @@ agent 工作資料夾下的 PTY shell。訊息：
 
 ## 畫布的發布
 
-畫布偵測器既看對話記錄的增長，也看工具結果的替換，所以 controller 閒置時，背景完成的工作仍能更新較早的訊息。做出圖片的 job 在即時事件與保存的歷史中都保留 `canvas_preview` metadata；改了檔案的 job 在 `change` 裡帶著改動的行 (`utils/file/change.py`)。較早的記錄沒有這個 metadata 時，成功的 `canvas` 圖片結果會直接提供圖片與路徑。
+畫布偵測器既看對話記錄的增長，也看工具結果的替換，所以控制器閒置時，背景完成的工作仍能更新較早的訊息。做出圖片的 job 在即時事件與保存的歷史中都保留 `canvas_preview` metadata；改了檔案的 job 在 `change` 裡帶著改動的行 (`utils/file/change.py`)。較早的記錄沒有這個 metadata 時，成功的 `canvas` 圖片結果會直接提供圖片與路徑。
 
 關閉畫布的記錄存在瀏覽器裡，依接上的對象區分。工具 job 的 ID 用來辨認同一份發布，不論訊息是即時還是重播、路徑是相對還是解析後的。由訊息得來的圖片與文字區塊仍使用訊息 ID，因此從即時轉為歷史、重新編號之後，關閉狀態只能盡力保留。
 
@@ -184,13 +184,13 @@ agent 工作資料夾下的 PTY shell。訊息：
 - `ViewProposalBar.vue` 顯示待處理的提議（套用 / 取消），套用後提供本地復原。檢視把它放在自己的控制項上方。
 - `register.js` 註冊 renderer。由 `main.js` 呼叫，所以網頁介面會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
 
-目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定 session 時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
+目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定工作階段時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
 
 ## 主題
 
 `platform/theme/theme.js` 管 dark/light 模式。元件用 `useThemeStore().dark` 反應式讀取。CSS 以 `html.dark` class 做暗色覆寫。UnoCSS 的 `dark:` prefix 整個 app 都通。
 
-Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 token，不自己建立另一個配色範圍。
+Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 Token，不自己建立另一個配色範圍。
 
 在 scoped 的 Vue 樣式裡使用全域暗色選擇器時，把完整的選擇器放進 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 組合起來，可能編譯成單獨的 `.dark` 規則而失去目標元件的選擇器。
 

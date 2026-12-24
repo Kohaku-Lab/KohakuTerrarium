@@ -20,7 +20,7 @@ tags:
 大多數 agent 系統都暴露兩層：
 
 1. 一層設定層（YAML、JSON）來描述「這隻 agent」。
-2. 一個 runtime（通常是 server 或 CLI）去讀設定並產生行為。
+2. 一個執行期（通常是 server 或 CLI）去讀設定並產生行為。
 
 而你真正想建立在上面的行為，通常又得放進第三層：另一個 process、另一個 container、另一套 plugin system。為了做一件其實可以只是函式呼叫的事情，卻多了很多跳躍。
 
@@ -54,7 +54,7 @@ async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engin
         print(chunk, end="")
 ```
 
-當你還需要 catalog / settings / session / persistence 政策時，用 `Studio`：
+當你還需要 catalog / settings / 工作階段 / persistence 政策時，用 `Studio`：
 
 ```python
 from kohakuterrarium import Studio
@@ -83,23 +83,23 @@ await agent.stop()
 
 ### Plugin 裡放 agent（智慧護欄）
 
-做一個 `pre_tool_execute` plugin，實作內容是跑一隻小型巢狀 agent 來判斷是否允許工具呼叫。外層生物的主對話可以保持乾淨；護欄自己的推理在自己的上下文裡完成。
+做一個 `pre_tool_execute` 外掛，實作內容是跑一隻小型巢狀 agent 來判斷是否允許工具呼叫。外層生物的主對話可以保持乾淨；護欄自己的推理在自己的上下文裡完成。
 
 ### Plugin 裡放 agent（無縫記憶）
 
-一個 `pre_llm_call` plugin 先跑一隻很小的 retrieval agent，去搜尋 session 的事件日誌（或外部向量資料庫），挑出相關的過去內容，然後把它注入 LLM 訊息。從外層生物的角度看，它的記憶只是「自然地變好了」。
+一個 `pre_llm_call` 外掛先跑一隻很小的 retrieval agent，去搜尋工作階段的事件日誌（或外部向量資料庫），挑出相關的過去內容，然後把它注入 LLM 訊息。從外層生物的角度看，它的記憶只是「自然地變好了」。
 
 ### Trigger 裡放 agent（自適應觀察者）
 
-不是寫 `timer: 60s`，而是做一個自訂 trigger，在 `fire()` 本體裡每次 tick 都跑一隻小 agent。這隻 agent 會看目前狀態，決定是否該喚醒外層生物。這種環境感知式智慧，不需要依賴固定規則。
+不是寫 `timer: 60s`，而是做一個自訂觸發器，在 `fire()` 本體裡每次 tick 都跑一隻小 agent。這隻 agent 會看目前狀態，決定是否該喚醒外層生物。這種環境感知式智慧，不需要依賴固定規則。
 
 ### Tool 裡放 agent（上下文隔離的專家）
 
-做一個工具，呼叫時會 spawn 一隻全新的 agent 來完成工作。對 LLM 來說，它呼叫這個工具的方式跟其他工具完全一樣；但從實作面看，這個工具本身就是一整套子系統。當你需要完全隔離的子系統（不同模型、不同工具、不同 prompt）時，這就很好用。
+做一個工具，呼叫時會衍生一隻全新的 agent 來完成工作。對 LLM 來說，它呼叫這個工具的方式跟其他工具完全一樣；但從實作面看，這個工具本身就是一整套子系統。當你需要完全隔離的子系統（不同模型、不同工具、不同提示詞）時，這就很好用。
 
 ### Output 模組裡放 agent（路由接待員）
 
-做一個 output 模組，專門決定每一段文字該送去哪裡。簡單規則可以用 switch statement；如果路由判斷很細膩，就接一隻 agent 進來讀串流並做決策。
+做一個輸出模組，專門決定每一段文字該送去哪裡。簡單規則可以用 switch statement；如果路由判斷很細膩，就接一隻 agent 進來讀串流並做決策。
 
 ## 這讓哪些交叉引用成為可能
 

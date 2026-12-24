@@ -333,7 +333,7 @@ options，以及停用後再啟用外掛。它只認得這個程序啟動的瀏�
 | `use` | `settings`、`on`、`off` | `settings` | 這隻生物有沒有瀏覽器：跟著**設定 > 電腦和瀏覽器**、一定有，或一定沒有。 |
 | `fresh` | bool | `false` | 使用自己的瀏覽器，每次啟動都是空的，沒有保留的登入。 |
 | `headless` | bool | `true` | 不開視窗執行。設成 `false` 可以看著瀏覽器操作。 |
-| `channel` | string | 無 | 使用已安裝的瀏覽器 channel，例如 `chrome` 或 `msedge`。 |
+| `channel` | string | 無 | 使用已安裝的瀏覽器頻道，例如 `chrome` 或 `msedge`。 |
 | `executable_path` | string | 無 | 要執行的 Chromium 系瀏覽器路徑。 |
 | `viewport` | `"WIDTHxHEIGHT"` 或 `[w, h]` | `1280x800` | 頁面尺寸（CSS 像素）；寬 320–7680，高 200–4320。 |
 | `profile_dir` | string | 無 | 只給這隻生物用的設定檔目錄。不設定表示用共用的那一份。 |
@@ -350,7 +350,7 @@ options，以及停用後再啟用外掛。它只認得這個程序啟動的瀏�
 
 ### 啟動
 
-設了 `executable_path` 時只會試那一個瀏覽器；設了 `channel` 時只試那個 channel。
+設了 `executable_path` 時只會試那一個瀏覽器；設了 `channel` 時只試那個頻道。
 兩者都沒設時，外掛依序嘗試 KohakuTerrarium 下載的 Chromium、Playwright 內附的 Chromium、
 已安裝的 Google Chrome、Microsoft Edge。這只用在生物自己的瀏覽器；共用的瀏覽器由設定裡的
 **使用的瀏覽器** 決定。沒有主機資源的生物（見[多使用者主機](#多使用者主機)）只試內附的
@@ -698,7 +698,7 @@ kt run examples/agent-apps/web_tester --llm <model>
   `allow_hosts` 裡就把它加進去；也檢查一下 sandbox 的 `network_allowlist`。
   link-local 位址無法放行。
 - **每次呼叫都是「dialog pending」。** 有一個 `confirm` 或 `prompt` 對話框開著。
-  在 `browser_act` 裡用 `dialog` 動作回答它（`accept` 設 true 或 false，prompt
+  在 `browser_act` 裡用 `dialog` 動作回答它（`accept` 設 true 或 false，提示詞
   用 `text`）。
 - **「ref eN is no longer on the page」/「now points at a different element」。**
   頁面在模型上次看到之後變了。重新快照，改用新的 ref。

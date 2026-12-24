@@ -57,7 +57,7 @@ kt-ui examples/terrariums/<name>
 
 每个 hook 类别各有一个示例。编写自己的插件时，可把它们当成参考。
 
-| Plugin | Hooks | 等级 |
+| 插件 | Hooks | 等级 |
 |---|---|---|
 | `hello_plugin` | `on_load`、`on_agent_start/stop` | 初学 |
 | `tool_timer` | `pre/post_tool_execute`、state | 初学 |

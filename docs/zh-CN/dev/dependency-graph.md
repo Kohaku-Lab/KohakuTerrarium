@@ -14,7 +14,7 @@ tags:
 
 ## 一句话说清规则
 
-`utils/` 是叶子节点，所有内容都可以导入它；它自身不从框架导入任何内容。`modules/` 只放协议。`core/` 是生物运行时：它会导入 `modules/` 和 `utils/`，但 **绝不** 导入 `builtins/`、`terrarium/`、`studio/`、`bootstrap/`、`api/` 或 `cli/`。`bootstrap/` 和 `builtins/` 在 `core/` + `modules/` 之上装配具体组件。`terrarium/` 托管 graph 中的生物并导入 `core/` + `bootstrap/`。`studio/` 位于 `terrarium/` 之上，负责管理策略。`cli/` 与 `api/` 是 `studio/` / `terrarium/` 加启动 glue 的顶层适配器。
+`utils/` 是叶子节点，所有内容都可以导入它；它自身不从框架导入任何内容。`modules/` 只放协议。`core/` 是生物运行时：它会导入 `modules/` 和 `utils/`，但 **绝不** 导入 `builtins/`、`terrarium/`、`studio/`、`bootstrap/`、`api/` 或 `cli/`。`bootstrap/` 和 `builtins/` 在 `core/` + `modules/` 之上装配具体组件。`terrarium/` 托管图中的生物并导入 `core/` + `bootstrap/`。`studio/` 位于 `terrarium/` 之上，负责管理策略。`cli/` 与 `api/` 是 `studio/` / `terrarium/` 加启动 glue 的顶层适配器。
 
 ## 分层
 
@@ -52,7 +52,7 @@ tags:
 这些规则服务三个目标：
 
 1. **没有循环。** 循环会导致初始化顺序脆弱、部分导入错误，以及在启动时容易出问题的导入期副作用。
-2. **可测试性。** 如果 `core/` 永远不导入 `terrarium/`，你就能在不启动多 Agent 运行时的情况下单元测试 controller。如果 `modules/` 只放协议，你就能很容易替换实现。
+2. **可测试性。** 如果 `core/` 永远不导入 `terrarium/`，你就能在不启动多 Agent 运行时的情况下单元测试控制器。如果 `modules/` 只放协议，你就能很容易替换实现。
 3. **清楚的变更影响面。** 修改 `utils/` 时，所有东西都会重建。修改 `cli/` 时，其他部分都不会。分层让你能预期变更的爆炸半径。
 
 `core/__init__.py` 使用模块层级的 `__getattr__` 做延迟的公开导出。函数内导入要在 dep-graph allowlist 说明理由，而不是用来绕过循环。若模块只在某条路径上需要较重的功能，请在文件顶部用 `deferred("package.module:name")`（`utils/deferred.py`）写出该函数：它在第一次调用时才导入，而依赖图与循环检查仍会看到这条边。
@@ -61,7 +61,7 @@ tags:
 
 静态 AST 分析器。会以 UTF-8 读取并遍历 `src/kohakuterrarium/` 下每个 `.py`，解析 `import` / `from ... import`，并把每条边分类为：
 
-- **runtime**：在模块加载时于顶层运行的导入。
+- **运行时**：在模块加载时于顶层运行的导入。
 - **TYPE_CHECKING**：受 `if TYPE_CHECKING:` 保护，不会进入运行时图。
 - **in-function**：函数内导入。默认/循环视图会包含这些边，以便找出隐藏循环；`--module-only` 只看顶层导入。
 

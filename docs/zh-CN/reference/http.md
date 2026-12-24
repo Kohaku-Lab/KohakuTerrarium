@@ -108,14 +108,14 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE /api/sessions/active/{session_id}` | 停止会话。它仍然保存着，可以恢复。 |
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用于可能没有在运行的对话；不会为此恢复它。 |
-| `GET /api/sessions/active/{session_id}/creatures` | 会话在所有机器上的生物。机器离线的生物带有 `away_since`（从 epoch 起的秒数，不知道时为 0）和 `held`：机器回来后会对它做什么（`stop`、`kill`、`pause` 或空）。session 没能在自己的机器上恢复的生物带有 `return_failed`：`{error, again_at, path}`，`again_at` 是从 epoch 起的秒数，不会自动再试时为 `null`。图以及 `GET /api/sessions` 的各行和 `parts` 也有它。 |
+| `GET /api/sessions/active/{session_id}/creatures` | 会话在所有机器上的生物。机器离线的生物带有 `away_since`（从 epoch 起的秒数，不知道时为 0）和 `held`：机器回来后会对它做什么（`stop`、`kill`、`pause` 或空）。会话没能在自己的机器上恢复的生物带有 `return_failed`：`{error, again_at, path}`，`again_at` 是从 epoch 起的秒数，不会自动再试时为 `null`。图以及 `GET /api/sessions` 的各行和 `parts` 也有它。 |
 | `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。没有回应时与启动相同，code 为 `add_cut_off` 或 `add_slow`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
 | `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。`rows` 中带有 `failed`（原因）的没能恢复；属于其他机器的还有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再试一次其中一个，或不再列出它：`{path}`。 |
 
-会话的内容是 `{"session_id", "name", "creatures", "channels", "created_at", "config_path", "pwd",
+会话的内容是 `{"session_id", "name", "生物", "频道", "created_at", "config_path", "pwd",
 "pwd_exists", "has_root", "home_node"}`。`home_node` 是运行它的机器，`_host` 表示服务器自己。
 
 ### 频道与接线
@@ -204,7 +204,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供应商运行的工具的选项：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
-| `GET {creature}/system-prompt` | 模型实际收到的 system prompt：`{"text"}`。 |
+| `GET {creature}/system-prompt` | 模型实际收到的系统提示词：`{"text"}`。 |
 | `GET {creature}/env` | 它的机器的 `{"pwd", "env"}`，不含看起来像凭据的值。受限账号不能使用。 |
 | `GET \| PATCH {creature}/scratchpad` | [记忆](#get--put-apisessionssession_idcreaturescreature_idmemory)，格式是 `{key: value}`；`null` 删除一个键。 |
 
@@ -282,7 +282,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 ### `GET /api/sessions/open`
 
-会话栏：正在运行的 runtime，加上仍标记为打开的已存对话。返回 JSON 数组；每行有
+会话栏：正在运行的运行时，加上仍标记为打开的已存对话。返回 JSON 数组；每行有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
@@ -391,7 +391,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 ### 运行中生物的模块
 
-模块是运行中生物可在运行时配置的部分：插件、provider 原生工具（`native_tool`）或一般工具（`tool`）。
+模块是运行中生物可在运行时配置的部分：插件、供应商原生工具（`native_tool`）或一般工具（`tool`）。
 `{creature_id}` 接受生物 id、其显示名称，或该生物在会话恢复之前用过的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
@@ -422,7 +422,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 关闭或开启该工具（对模型隐藏、调用时拒绝、随会话保存），并返回
 `{"name": "lab_query", "enabled": false, "warning": ""}`；关闭框架工具（`info`、`skill`、
 `send_channel`、`group_send`）时 `warning` 不为空。找不到该类型与名称的模块时返回 404
-（provider 原生工具必须使用 `native_tool`）。
+（供应商原生工具必须使用 `native_tool`）。
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
 
@@ -430,7 +430,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留时为 `null`；`team` 为 true 表示 graph 里有其他生物会看到团队笔记。
+生物记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留时为 `null`；`team` 为 true 表示图里有其他生物会看到团队笔记。
 
 `PUT` 接受 `{"name", "text", "base", "where"}` 并返回笔记；会话的笔记以 `"where": "team"` 或 `"kept"` 保存就会移过去；`text: null` 删除该笔记。带上 `base`（你编辑的那一版的 `change_id`，新笔记用 `""`）时，若笔记在那之后改过就不动它，并放在 `conflict` 返回；不带则一律保存。不能用的名字返回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
@@ -566,7 +566,7 @@ job 不存在时返回 404。
 
 - Response：`{"status": "forgotten", "id"}`。没有该 id 的已存项目时返回 `404`。
 
-开启多用户认证时，所有项目路由都跟随请求的用户（不需要 admin token）。
+开启多用户认证时，所有项目路由都跟随请求的用户（不需要 admin 令牌）。
 
 ---
 
@@ -616,7 +616,7 @@ job 不存在时返回 404。
 | `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gems 的机器人：状态、问题、地点、谁会被听到。所有者把代码发给机器人之前有 `pair`（`{code, url}`）。 |
 | `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | 它的聊天应用里的表情与贴纸（`[{token, key}]`），以及其中一个（`key`）的原图。 |
 | `POST /api/gems/{gem_id}/chat/links` | 连接机器人：`app`、`token`、`language`。不行时是 400，并用一句话说明该按哪里。 |
-| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的 token。 |
+| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的令牌。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 为 2，`group` 为 10）、`shows_typing`；或忘掉这个地点。 |
 | `GET /api/looks` | 账号替 Gems 做的图，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及文件的大小限制。 |
 | `POST /api/looks/drafts` | 开始做一个。内容是放好图的 zip 文件，或空的。每次回答都是整份草稿：`id`、`parts`（每张图的 `file`、`fault`、`notes`）、`missing`、`unused`、`look`。`fault`（`code`、`text`）说明 zip 文件为什么不能用。 |
@@ -646,7 +646,7 @@ job 不存在时返回 404。
 
 ## Drive 记录
 
-[Drive 运行时](../concepts/multi-agent/drive.md)的记录。一个 *session*
+[Drive 运行时](../concepts/multi-agent/drive.md)的记录。一个 *会话*
 就是一个生态瓶图，所以 `{session_id}` 是操作所针对的 graph id。
 actor 从已认证的请求推导（单租户调用者是 operator 控制台；L4 用户以
 自身身份行动，`admin` 角色授予图权限提升）——绝不从 body 取。列表行
@@ -686,15 +686,15 @@ Body 与语义：
 - `propose` 在策略立即接受时返回更新后的 detail，或在需要验证器/另一个
   审批者定案时返回 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然后用那个 `proposal_id` 调用 `approve`。
-- Drive 至少一次投递并逻辑去重；没有恰好一次保证，一个被 resume 的尝试
+- Drive 至少一次投递并逻辑去重；没有恰好一次保证，一个被恢复的尝试
   可能浮现一个恢复警告（见
   [Drive](../concepts/multi-agent/drive.md)）。
 
 ### `GET /api/persistence/viewer/{session_name}/drives`
 
-一个 **已保存**（非活）session 的只读持久 Drive 行，直接从 session 的
-Drive sidecar（`<name>.kohakutr.drives`）读取而不 resume 它。行是遮蔽的，
-且不携带 `allowed_actions`（查看器是只读的）。session 文件不存在则 `404`。
+一个 **已保存**（非活）会话的只读持久 Drive 行，直接从会话的
+Drive sidecar（`<name>.kohakutr.drives`）读取而不恢复它。行是遮蔽的，
+且不携带 `allowed_actions`（查看器是只读的）。会话文件不存在则 `404`。
 
 ### Drive 端点的状态码
 
@@ -705,7 +705,7 @@ Drive sidecar（`<name>.kohakutr.drives`）读取而不 resume 它。行是遮�
 | `409` | revision 冲突 / 幂等冲突 |
 | `403` | 权限拒绝（actor 无此能力） |
 | `422` | 注册项被停用 / 不兼容 / 未找到，或无效转换 |
-| `404` | Drive / session 未找到 |
+| `404` | Drive / 会话未找到 |
 | `400` | body 格式错误 |
 | `429` | 背压（超出每图 / 每生物限制） |
 
@@ -770,7 +770,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
 生物的 HTML 以 `text/plain` 返回。
 
-- `conversation` 与 `speaker` 指出显示该文件的 session 和生物，文件便在该 session 所在的机器上
+- `conversation` 与 `speaker` 指出显示该文件的会话和生物，文件便在该会话所在的机器上
   读取；那台机器没有连接时返回 `503`，code 为 `away`。
 - `Range` 与 `If-Range` 对本服务器和其他机器的文件都有效：返回 `206` 与所要的部分，文件没有该部分
   时返回 `416`。对其他机器的文件一次要求多个范围时，返回整个文件。文件在传送途中改变时，响应会中断。
@@ -914,7 +914,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/codex-usage`
 
-抓 Codex 过去 14 天的用量。状态：`200`、`401` (token refresh 失败)、`404` (没登录)。
+抓 Codex 过去 14 天的用量。状态：`200`、`401` (Token refresh 失败)、`404` (没登录)。
 
 ### Backend
 
@@ -940,10 +940,10 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `DELETE /api/settings/backends/{name}`
 
-删除用户自己的 provider 及其 key。内置 backend 不能删 (`400`)。
+删除用户自己的供应商及其 key。内置后端不能删 (`400`)。
 
-- Query：`presets`（默认 `false`）。设为 `true` 时，该 provider 的 preset 会一起删除；如果默认模型、子代理模型或子生物模型用的是其中一个，这些设置也会一起清除。不设时 preset 会留在列表中并带有 `provider_missing: true`，等重新添加同名 provider 后就能继续使用。
-- Response：`{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`。`presets` 是已删除的 preset，`kept_presets` 是现在没有 provider 的 preset，格式都是 `provider/name`。`without_model` 列出每个指向这些 preset、现在找不到模型的设置，格式为 `{"kind", "name", "model"}`；`kind` 是 `default`、`subagent`、`child`、`summary`、`plugin`、`tool` 或 `gem`。
+- Query：`presets`（默认 `false`）。设为 `true` 时，该供应商的 preset 会一起删除；如果默认模型、子代理模型或子生物模型用的是其中一个，这些设置也会一起清除。不设时 preset 会留在列表中并带有 `provider_missing: true`，等重新添加同名供应商后就能继续使用。
+- Response：`{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`。`presets` 是已删除的 preset，`kept_presets` 是现在没有供应商的 preset，格式都是 `provider/name`。`without_model` 列出每个指向这些 preset、现在找不到模型的设置，格式为 `{"kind", "name", "model"}`；`kind` 是 `default`、`subagent`、`child`、`summary`、`plugin`、`tool` 或 `gem`。
 - 运行中的会话会保留它现有的模型。
 
 ### Profile
@@ -987,8 +987,8 @@ Response：`{"status": "deleted", "name"}`。
 
 - Query：`model`，选择器（`provider/preset@variation`）或模型 id。
 - Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
-  是每百万 token 的美元单价 `{input, cached, cache_write, output}`，不知道价格时为 `null`。
-  `long` 是输入超过 `long_above` 个 token 的请求单价。`subscription` 表示由固定方案支付。
+  是每百万 Token 的美元单价 `{input, cached, cache_write, output}`，不知道价格时为 `null`。
+  `long` 是输入超过 `long_above` 个 Token 的请求单价。`subscription` 表示由固定方案支付。
   `source` 是价目页，`read_on` 是读取日期。
 
 ### 工具与插件默认值
@@ -1134,7 +1134,7 @@ Response：`{"status": "removed", "name"}`。
 客户端发送：
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：消息或 slash 命令。`event_id`
-  是你自己给它的 id，每条消息都用新的。如果连接在你收到对应的 `user_input` 之前断开，就用同一个 id 再发一次：同一个 id，creature
+  是你自己给它的 id，每条消息都用新的。如果连接在你收到对应的 `user_input` 之前断开，就用同一个 id 再发一次：同一个 id，生物
   只会收下一次。Slash 命令以 `language` 的语言回答，与 [`SlashCommand`](#slashcommand) 相同。
 - `{"type": "input_edit", "event_id", "content"}` 与 `{"type": "input_cancel", "event_id"}`：修改或收回还在等待的
   消息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
@@ -1152,10 +1152,10 @@ Response：`{"status": "removed", "name"}`。
 服务器发送：
 
 - 首先是频道里已有的消息（`history: true`），接着每只生物各一个 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、token、`capabilities`，以及正在等待的内容。
+  大小、Token、`capabilities`，以及正在等待的内容。
 - `user_input`：一条消息，也包含其他客户端送的。`input_queued`：它在等运行中的这一轮。`input_waits`：它在等离线的机器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
-- `activity`：工具调用、结果、token 等；见[事件类型](#事件型别)。
+- `activity`：工具调用、结果、Token 等；见[事件类型](#事件型别)。
 - `tool_args_progress`：模型还在写的工具调用：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`
   （要修改的那一颗）和 `text`，即第 `part` 段，接在前面各段之后；第 0 段表示文字重新开始。`whole: true` 时 `text` 是到目前为止的
   全部，给较晚连上的客户端。这些帧不会保存。
@@ -1175,7 +1175,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/sessions/{session_id}/observer`
 
-只有会话的频道消息：`{"type": "channel_message", "channel", "sender", "sender_id", "content", "message_id",
+只有会话的频道消息：`{"type": "channel_message", "频道", "sender", "sender_id", "content", "message_id",
 "timestamp"}`。名称可能重复，`sender_id` 不会。
 
 ### `WS /ws/sessions/{session_name}/events`
@@ -1516,7 +1516,7 @@ Request / response 用到的 Pydantic 模型。
 
 ## 会话存储
 
-会话保存在 `~/.kohakuterrarium/sessions/`，扩展名为 `.kohakutr`（旧的 `.kt` 也支持）。数据表结构和 resume 路径请参见 [会话持久化概念](../concepts/impl-notes/session-persistence.md)。
+会话保存在 `~/.kohakuterrarium/sessions/`，扩展名为 `.kohakutr`（旧的 `.kt` 也支持）。数据表结构和恢复路径请参见 [会话持久化概念](../concepts/impl-notes/session-persistence.md)。
 
 ## 给整合者的补充
 

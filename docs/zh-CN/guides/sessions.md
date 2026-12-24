@@ -52,15 +52,15 @@ tags:
 | 表 | 用途 |
 |---|---|
 | `meta` | 会话元数据、配置快照、生态瓶拓扑 |
-| `state` | 每个 Agent 的记忆笔记、轮次计数、累计 token 用量、可恢复触发器 |
-| `events` | 追加式日志：每个文本块、工具调用、触发、token 用量事件 |
+| `state` | 每个 Agent 的记忆笔记、轮次计数、累计 Token 用量、可恢复触发器 |
+| `events` | 追加式日志：每个文本块、工具调用、触发、Token 用量事件 |
 | `channels` | 按频道名索引的频道消息历史 |
 | `subagents` | 按父 Agent + 名称 + 运行编号索引的子代理对话快照 |
 | `jobs` | 工具与子代理的任务记录 |
 | `messages` | 每个 Agent 与分支保存的对话，切成共用的段（用于快速恢复） |
 | `conversation` | 每个 Agent 最新保存的对话由哪些消息组成 |
 | `event_paths` | 每个事件所在的分支 |
-| `turn_rollup` | 每一轮的 token 与花费 |
+| `turn_rollup` | 每一轮的 Token 与花费 |
 | `history_blocks`, `history_vectors` | 事件上的关键字（FTS5）与向量索引（供 `kt search`；向量由 `kt embedding` 创建） |
 
 事件数据是追加式的，版本管理走 KohakuVault 的自动打包。二进制产物
@@ -129,9 +129,9 @@ tags:
 
 编辑未压缩的尾部时，可以复用来源输入未变的摘要。编辑被该摘要消费过的轮次时，则会在不使用依赖该轮次的摘要的情况下重建目标前缀。返回较早分支或恢复其兼容 checkpoint 时，使用该分支的有效上下文，包括保留的媒体和调用／结果关系。仅为恢复历史，不会重新执行原工具或摘要过程。
 
-压缩向摘要模型发送文本投影，而不是把原始图片交给模型做视觉分析。已被所选摘要替代的媒体，不必重新出现在后续 provider 请求中，但原始事件和仍可用的产物文件仍保留在保存的历史中。摘要未消费的后来工具结果，不会仅因其调用来自祖先轮次就一并被覆盖；仍适用既有来源记录和上下文省略规则。
+压缩向摘要模型发送文本投影，而不是把原始图片交给模型做视觉分析。已被所选摘要替代的媒体，不必重新出现在后续供应商请求中，但原始事件和仍可用的产物文件仍保留在保存的历史中。摘要未消费的后来工具结果，不会仅因其调用来自祖先轮次就一并被覆盖；仍适用既有来源记录和上下文省略规则。
 
-checkpoint 可能已包含经过省略的工具输出，而原始历史重建可能在重新应用当前省略策略前恢复该输出的完整表示。这些表示不必是完全相同的字典。应在相同摘要、用户输入保留和省略策略下比较有效上下文；合法的完整表示恢复，不等于重新带回已被所选摘要消费的媒体。本地媒体只针对 provider 最终有效输入检查可用性，因此排除的媒体不会阻断续聊，必需媒体缺失仍显式失败。这些规则适用于稳定历史，不包含压缩或后台工作仍在运行时的历史操作。
+checkpoint 可能已包含经过省略的工具输出，而原始历史重建可能在重新应用当前省略策略前恢复该输出的完整表示。这些表示不必是完全相同的字典。应在相同摘要、用户输入保留和省略策略下比较有效上下文；合法的完整表示恢复，不等于重新带回已被所选摘要消费的媒体。本地媒体只针对供应商最终有效输入检查可用性，因此排除的媒体不会阻断续聊，必需媒体缺失仍显式失败。这些规则适用于稳定历史，不包含压缩或后台工作仍在运行时的历史操作。
 
 ### 从干净的文字 checkpoint 直接继续
 
@@ -149,7 +149,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由 KT 生成，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表内容：要找会话就用标题。`kt run` 与 `kt resume` 结束时会打印这个名称。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **存储**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
+`<name>` 由 KT 生成，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表内容：要找会话就用标题。`kt run` 与 `kt resume` 结束时会打印这个名称。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：供应商生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **存储**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
 
 什么都没发生的 `kt run` 不会留下会话文件。只要有过一轮、频道里有消息、有 Drive、取了名称、改动过图，或还有消息在等待，文件就会保留。用 `--session <path>` 指定的文件一律保留，无法读取的文件也是。
 
@@ -318,19 +318,19 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 ## Web UI 中的开放会话
 
-页面左侧的 **运行中** 只列出当前仍附加 runtime 的会话。持久化会话的生命周期仍是独立维度：
+页面左侧的 **运行中** 只列出当前仍附加运行时的会话。持久化会话的生命周期仍是独立维度：
 
-- **在线且开放：** runtime 已附加，因此会话显示在 Rail 中。
-- **休眠且开放：** 当前没有附加 runtime。保存的会话仍可从 **历史** 打开，但不在这个清单里。
+- **在线且开放：** 运行时已附加，因此会话显示在 Rail 中。
+- **休眠且开放：** 当前没有附加运行时。保存的会话仍可从 **历史** 打开，但不在这个清单里。
 - **已结束：** 用户显式结束会话。保存的历史仍可在 **历史** 中查看。
 
-关闭 Chat 或 Inspector 标签页只会 detach 该视图，不会停止或结束会话，因此仍在线的 runtime 会保留在 Rail 中。后端将已停止或断线的生物报告为非活跃后，对应行会在下一次刷新时消失。**历史** 页的 **查看** 只读取；**恢复** 会重新启动它。
+关闭 Chat 或 Inspector 标签页只会 detach 该视图，不会停止或结束会话，因此仍在线的运行时会保留在 Rail 中。后端将已停止或断线的生物报告为非活跃后，对应行会在下一次刷新时消失。**历史** 页的 **查看** 只读取；**恢复** 会重新启动它。
 
-每个新持久化的会话都有稳定的 `conversation_id`。runtime graph ID 在重启或恢复后可以变化，文件也可以移动或重命名，但这些变化不会产生重复记录。`GET /api/sessions/open` 使用该 identity 聚合在线 runtime 与带开放 marker 的已保存 session，并让在线行优先；Rail 只渲染 `is_live: true` 的行。Session index 与查询按已认证用户的 session directory 隔离，因此一个用户的索引不会返回另一个用户的数据。
+每个新持久化的会话都有稳定的 `conversation_id`。runtime graph ID 在重启或恢复后可以变化，文件也可以移动或重命名，但这些变化不会产生重复记录。`GET /api/sessions/open` 使用该 identity 聚合在线运行时与带开放 marker 的已保存会话，并让在线行优先；Rail 只渲染 `is_live: true` 的行。Session index 与查询按已认证用户的 session directory 隔离，因此一个用户的索引不会返回另一个用户的数据。
 
-保存的生命周期 marker 是显式的。引入 marker 之前创建的旧 session 仍可在历史中访问。普通 runtime Stop 保留开放 marker，并记录 paused/dormant 状态；显式 **End** 清除 marker 并记录 terminal 状态。本地、远程与 cluster 操作都会在 Rail 刷新前同步保存文件中的 marker。
+保存的生命周期 marker 是显式的。引入 marker 之前创建的旧会话仍可在历史中访问。普通 runtime Stop 保留开放 marker，并记录 paused/dormant 状态；显式 **End** 清除 marker 并记录终端状态。本地、远程与 cluster 操作都会在 Rail 刷新前同步保存文件中的 marker。
 
-Resume 按保存会话执行 singleflight：两个浏览器同时请求时只执行一次服务端恢复；取消一个等待者不会取消共享恢复，失败后仍可重试。Cluster resume 采用 all-or-error 语义：任何成员恢复失败或保存的连接无法重建时，服务端会补偿已恢复成员、清理 partial runtime metadata、保留原始保存生命周期，并返回非成功响应，而不是留下 degraded partial cluster。
+恢复按保存会话执行 singleflight：两个浏览器同时请求时只执行一次服务端恢复；取消一个等待者不会取消共享恢复，失败后仍可重试。Cluster resume 采用 all-or-error 语义：任何成员恢复失败或保存的连接无法重建时，服务端会补偿已恢复成员、清理 partial runtime metadata、保留原始保存生命周期，并返回非成功响应，而不是留下 degraded partial cluster。
 
 ## 在 Studio 中找到已保存的会话
 
@@ -377,7 +377,7 @@ Resume 按保存会话执行 singleflight：两个浏览器同时请求时只执
 
 每个事件都在 `parent_branch_path` 写出先前每一轮的分支，所以在长的会话里，路径比事件还大。`shared_paths=true` 时，一页把每条路径只在 `history_page.branch_paths` 送一次，事件用 `parent_branch_path_ref` 以位置指出自己的路径。一个条目是 `[kept, added]`：前一个条目的前 `kept` 对，接着 `added`。页面因字节上限而结束时，这样也能放进更多事件。
 
-刷新同一段历史的最新处时，保留先前加载的页面。从不完整范围算出的 token 总数只是部分。很大的记录可能是带有 `_history_truncated` 与 `_history_detail` 的预览；向运行中生物端点的 `history/detail`，或已保存历史端点的 `{target}/detail`，发送 `stream`、`history_id` 与 `ref=_history_detail`，就能展开一笔。要离线查看全部，用下面的 `SessionReader`。
+刷新同一段历史的最新处时，保留先前加载的页面。从不完整范围算出的令牌总数只是部分。很大的记录可能是带有 `_history_truncated` 与 `_history_detail` 的预览；向运行中生物端点的 `history/detail`，或已保存历史端点的 `{target}/detail`，发送 `stream`、`history_id` 与 `ref=_history_detail`，就能展开一笔。要离线查看全部，用下面的 `SessionReader`。
 
 ## 中断与恢复工作流
 
@@ -447,11 +447,11 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 恢复会重建会话保存的图，每只生物使用自己的工作文件夹；不会对你的进程做 `os.chdir`。目录失效时怎么替换，见 [CLI 恢复](#cli-恢复)。
 
-文件存不下 Python 对象。如果 creature 的模型、工具或插件是以对象传入的（`llm=provider`、`tools=[...]`），重新打开后会用它设置里的模型，也没有那些工具和插件；`NotRestoredWarning` 会说明少了什么。在 `resume` 传入 `llm=` 可以重新给所有 creature 一个模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回来。
+文件存不下 Python 对象。如果生物的模型、工具或插件是以对象传入的（`llm=provider`、`tools=[...]`），重新打开后会用它设置里的模型，也没有那些工具和插件；`NotRestoredWarning` 会说明少了什么。在 `resume` 传入 `llm=` 可以重新给所有生物一个模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回来。
 
-以对象传入模型的 creature，凡是设置里没有另外指定模型的地方都用这个对象：它自己的轮次、压缩、会话标题、子代理，以及它在同一台机器上启动的 creature。对象没办法送到另一台机器；在那里启动的 creature 会用那台机器的默认模型，`group_add_node` 的结果会说明这一点。
+以对象传入模型的生物，凡是设置里没有另外指定模型的地方都用这个对象：它自己的轮次、压缩、会话标题、子代理，以及它在同一台机器上启动的生物。对象没办法送到另一台机器；在那里启动的生物会用那台机器的默认模型，`group_add_node` 的结果会说明这一点。
 
-用 Python 创建、由较早版本保存的团队，文件里可能只有第一个 creature 的设置。其他 creature 会保留对话和最后的系统提示词，并使用默认的模型和工具。
+用 Python 创建、由较早版本保存的团队，文件里可能只有第一个生物的设置。其他生物会保留对话和最后的系统提示词，并使用默认的模型和工具。
 
 ### 读取：`SessionReader`
 

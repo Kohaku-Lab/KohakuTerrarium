@@ -92,17 +92,17 @@ loop:
 ## 因此你可以做什么
 
 - **在会话中途切换 LLM**。 `/model` 用户命令或 `switch_model`
-  API 会原地切换 LLM provider。控制器不在乎自己正在和哪个 provider
+  API 会原地切换 LLM provider。控制器不在乎自己正在和哪个供应商
   对话。
-- **动态 system prompt**。 `update_system_prompt(...)` 追加或替换提示词，从下一次
+- **动态系统提示词**。 `update_system_prompt(...)` 追加或替换提示词，从下一次
   请求起生效。对话进行中时，模型在最新一条消息旁边读到追加的文字，提示词本身在下一次压缩后
-  才包含它，供应商的 prompt 缓存因此保持有效。替换则立刻重建提示词：旧的文字不再存在，
+  才包含它，供应商的提示词缓存因此保持有效。替换则立刻重建提示词：旧的文字不再存在，
   缓存也随之失效（见
-  [prompt 组合](../impl-notes/prompt-aggregation.md)）。
+  [提示词组合](../impl-notes/prompt-aggregation.md)）。
 - **重生某一轮**。 `regenerate_last_response()` 会告诉控制器用当前
   状态重新执行上一个 LLM 调用。那一轮中在这个回答之前的内容会保留，对话与日志的新分支
   都有：先前的回答及其工具、中途加入的消息，以及后台任务送达的结果。
-- **从任何地方注入事件**。 因为一切都经过事件队列，plugin、工具，
+- **从任何地方注入事件**。 因为一切都经过事件队列，插件、工具，
   或外部 Python 程序都可以调用 `agent.inject_event(...)`，控制器会
   按顺序处理它。
 
@@ -118,4 +118,4 @@ loop:
 - [组成一个 Agent](../foundations/composing-an-agent.md)：控制器位在什么位置。
 - [impl-notes/stream-parser](../impl-notes/stream-parser.md)：为什么工具会在 LLM 停下前就开始。
 - [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：控制器实际在驱动的是哪一份提示词。
-- [reference/python.md 的 Agent、Controller 参考](../../reference/python.md)：签名。
+- [reference/python.md 的 Agent、控制器参考](../../reference/python.md)：签名。

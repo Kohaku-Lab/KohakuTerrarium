@@ -69,7 +69,7 @@ factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFact
   把啟動成本攤平到多個 compose agent 上 (此時關閉 runnable
   只會移除它的生物，不會動到你的引擎)。
 - `pwd`：生物的工作資料夾 (不動全域 chdir)。
-- `llm`：profile 名稱、`LLMProfile` 或 provider 實例，文法同
+- `llm`：profile 名稱、`LLMProfile` 或供應商實例，文法同
   `Agent.build` / `Terrarium.add_creature`。
 - `io`：`"none"` (預設) 不啟動設定裡的輸入，`"headless"` 連輸出也靜音，
   `"config"` 兩者都啟動。
@@ -96,7 +96,7 @@ r2 = await coder("Task 2")                    # 又是另一個全新的 agent
 的當下就拋，而不是之後變成一個空回覆。
 
 第三個 `step(creature)` 用的是已經住在生態瓶裡的生物。它保有自己的對話、
-session 和在生態瓶裡的位置，pipeline 只決定什麼時候問它：
+工作階段和在生態瓶裡的位置，pipeline 只決定什麼時候問它：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -108,7 +108,7 @@ async with Terrarium(session_dir="sessions") as engine:
     print(await draft("Write a label for the fern."))
 ```
 
-這個團隊的兩隻生物存在同一個 session 裡，之後可以在網頁、ktui 或用
+這個團隊的兩隻生物存在同一個工作階段裡，之後可以在網頁、ktui 或用
 `kt resume` 打開。pipeline 本身不會存下來：再跑一次就是從第一步開始。
 
 一步就是生物的一個 turn。生物留在背景跑的工作，下一步不會等。
@@ -259,7 +259,7 @@ for at in trace.steps:             # 函式和生物都在，依開始的順序
 
 pipeline 失敗時 `trace` 不會拋錯：`trace.ok` 是 false，`trace.error` 是原因，
 讀 `trace.value` 才會拋出來，走到那裡為止的每一步都在紀錄裡。`at.turns` 是每個
-turn 的 `TurnResult`，有工具、圖片和 token。
+turn 的 `TurnResult`，有工具、圖片和 Token。
 
 `stream` 邊跑邊給同樣的內容，用的是 `run_stream` 的事件：
 

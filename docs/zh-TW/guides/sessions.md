@@ -51,16 +51,16 @@ tags:
 | 表 | 用途 |
 |---|---|
 | `meta` | 工作階段 metadata、設定快照、生態瓶拓樸 |
-| `state` | 各 agent 的記憶筆記、輪次計數、累積 token 用量、可恢復的觸發器 |
-| `events` | append-only 日誌：每個文字 chunk、工具呼叫、觸發、token 用量事件 |
+| `state` | 各 agent 的記憶筆記、輪次計數、累積 Token 用量、可恢復的觸發器 |
+| `events` | append-only 日誌：每個文字 chunk、工具呼叫、觸發、Token 用量事件 |
 | `channels` | 以頻道名稱為 key 的頻道訊息歷史 |
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
 | `jobs` | 工具與子代理的 job 紀錄 |
 | `messages` | 各 agent 與分支儲存的對話，切成共用的段 (為了快速恢復) |
 | `conversation` | 每個 agent 最新儲存的對話由哪些訊息組成 |
 | `event_paths` | 每個事件所在的分支 |
-| `turn_rollup` | 每一輪的 token 與花費 |
-| `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用；向量由 `kt embedding` 建立) |
+| `turn_rollup` | 每一輪的 Token 與花費 |
+| `history_blocks`, `history_vectors` | 事件的關鍵字（FTS5）與向量索引 (給 `kt search` 用；向量由 `kt embedding` 建立) |
 
 事件資料是 append-only 的，版本管理透過 KohakuVault 的 auto-pack。二進位產物可以放在旁邊的 `<session>.artifacts/` 目錄，所以如果一次執行產生了圖片或其他二進位輸出，封存時要把 `.kohakutr` 檔和它的 artifacts 目錄一起帶走。
 
@@ -118,9 +118,9 @@ tags:
 
 編輯未壓縮的尾端時，可以重用來源輸入未變的摘要。編輯被該摘要消費過的輪次時，則會在不使用依賴該輪次的摘要的情況下重建目標前綴。返回較早分支或恢復其相容 checkpoint 時，使用該分支的有效上下文，包括保留的媒體與呼叫／結果關係。僅為恢復歷程，不會重新執行原工具或摘要程序。
 
-壓縮向摘要模型傳送文字投影，而不是把原始圖片交給模型做視覺分析。已被所選摘要替代的媒體，不必重新出現在後續 provider 請求中，但原始事件與仍可用的產物檔案仍保留在儲存的歷程中。摘要未消費的後來工具結果，不會僅因其呼叫來自祖先輪次就一併被涵蓋；仍適用既有來源紀錄與上下文省略規則。
+壓縮向摘要模型傳送文字投影，而不是把原始圖片交給模型做視覺分析。已被所選摘要替代的媒體，不必重新出現在後續供應商請求中，但原始事件與仍可用的產物檔案仍保留在儲存的歷程中。摘要未消費的後來工具結果，不會僅因其呼叫來自祖先輪次就一併被涵蓋；仍適用既有來源紀錄與上下文省略規則。
 
-checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可能在重新套用目前省略策略前恢復該輸出的完整表示。這些表示不必是完全相同的字典。應在相同摘要、使用者輸入保留與省略策略下比較有效上下文；合法的完整表示恢復，不等於重新帶回已被所選摘要消費的媒體。本機媒體只針對 provider 最終有效輸入檢查可用性，因此排除的媒體不會阻斷續聊，必要媒體缺少仍明確失敗。這些規則適用於穩定歷程，不包含壓縮或背景工作仍在執行時的歷程操作。
+checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可能在重新套用目前省略策略前恢復該輸出的完整表示。這些表示不必是完全相同的字典。應在相同摘要、使用者輸入保留與省略策略下比較有效上下文；合法的完整表示恢復，不等於重新帶回已被所選摘要消費的媒體。本機媒體只針對供應商最終有效輸入檢查可用性，因此排除的媒體不會阻斷續聊，必要媒體缺少仍明確失敗。這些規則適用於穩定歷程，不包含壓縮或背景工作仍在執行時的歷程操作。
 
 ### 從乾淨的文字 checkpoint 直接繼續
 
@@ -138,7 +138,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由 KT 產生，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表內容：要找工作階段就用標題。`kt run` 與 `kt resume` 結束時會印出這個名稱。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
+`<name>` 由 KT 產生，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表內容：要找工作階段就用標題。`kt run` 與 `kt resume` 結束時會印出這個名稱。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：供應商產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
 
 什麼都沒發生的 `kt run` 不會留下工作階段檔。只要有過一輪、頻道裡有訊息、有 Drive、取了名稱、改動過圖，或還有訊息在等待，檔案就會保留。用 `--session <path>` 指定的檔案一律保留，無法讀取的檔案也是。
 
@@ -205,7 +205,7 @@ key 的 agent 探索不會消除舊工作階段缺少持久化計數器時的 St
 - **Job 紀錄**：長時間執行的工具與子代理的輸出。
 - **可恢復的觸發器**：任何 `resumable: True` 的 `BaseTrigger` 子類別會序列化進 `state`，恢復時還原。
 - **設定快照**：執行當下完整解析後的設定，所以就算磁碟上的設定改了，恢復也能重建 agent。
-- **二進位產物**：產生的圖片等二進位輸出，寫在 session 檔旁邊的 `<session>.artifacts/` 下。
+- **二進位產物**：產生的圖片等二進位輸出，寫在工作階段檔旁邊的 `<session>.artifacts/` 下。
 
 ## 恢復
 
@@ -302,19 +302,19 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 ## Web UI 中的開放工作階段
 
-頁面左側的 **執行中** 只列出目前仍附加 runtime 的工作階段。持久化工作階段的生命週期仍是獨立維度：
+頁面左側的 **執行中** 只列出目前仍附加執行期的工作階段。持久化工作階段的生命週期仍是獨立維度：
 
-- **在線且開放：** runtime 已附加，因此工作階段顯示在 Rail 中。
-- **休眠且開放：** 目前沒有附加 runtime。儲存的工作階段仍可從 **歷史** 開啟，但不在這個清單裡。
+- **在線且開放：** 執行期已附加，因此工作階段顯示在 Rail 中。
+- **休眠且開放：** 目前沒有附加執行期。儲存的工作階段仍可從 **歷史** 開啟，但不在這個清單裡。
 - **已結束：** 使用者明確結束工作階段。儲存的歷史仍可在 **歷史** 中檢視。
 
-關閉 Chat 或 Inspector 分頁只會 detach 該檢視，不會停止或結束工作階段，因此仍在線的 runtime 會保留在 Rail 中。後端將已停止或斷線的生物回報為非活躍後，對應列會在下一次重新整理時消失。**歷史** 頁的 **檢視** 只讀取；**恢復** 會重新啟動它。
+關閉 Chat 或 Inspector 分頁只會 detach 該檢視，不會停止或結束工作階段，因此仍在線的執行期會保留在 Rail 中。後端將已停止或斷線的生物回報為非活躍後，對應列會在下一次重新整理時消失。**歷史** 頁的 **檢視** 只讀取；**恢復** 會重新啟動它。
 
-每個新持久化的工作階段都有穩定的 `conversation_id`。runtime graph ID 在重新啟動或恢復後可以改變，檔案也可以移動或重新命名，但這些變化不會產生重複記錄。`GET /api/sessions/open` 使用此 identity 聚合在線 runtime 與帶開放 marker 的已儲存 session，並讓在線列優先；Rail 只渲染 `is_live: true` 的列。Session index 與查詢依已驗證使用者的 session directory 隔離，因此一位使用者的索引不會回傳另一位使用者的資料。
+每個新持久化的工作階段都有穩定的 `conversation_id`。runtime graph ID 在重新啟動或恢復後可以改變，檔案也可以移動或重新命名，但這些變化不會產生重複記錄。`GET /api/sessions/open` 使用此 identity 聚合在線執行期與帶開放 marker 的已儲存工作階段，並讓在線列優先；Rail 只渲染 `is_live: true` 的列。Session index 與查詢依已驗證使用者的 session directory 隔離，因此一位使用者的索引不會回傳另一位使用者的資料。
 
-儲存的生命週期 marker 是明確的。引入 marker 之前建立的舊 session 仍可在歷史中存取。一般 runtime Stop 會保留開放 marker，並記錄 paused/dormant 狀態；明確 **End** 會清除 marker 並記錄 terminal 狀態。本機、遠端與 cluster 操作都會在 Rail 重新整理前同步儲存檔中的 marker。
+儲存的生命週期 marker 是明確的。引入 marker 之前建立的舊工作階段仍可在歷史中存取。一般 runtime Stop 會保留開放 marker，並記錄 paused/dormant 狀態；明確 **End** 會清除 marker 並記錄終端機狀態。本機、遠端與 cluster 操作都會在 Rail 重新整理前同步儲存檔中的 marker。
 
-Resume 依儲存工作階段執行 singleflight：兩個瀏覽器同時要求時只執行一次伺服器端恢復；取消其中一個等待者不會取消共享恢復，失敗後仍可重試。Cluster resume 採 all-or-error 語意：任何成員恢復失敗或儲存的連線無法重建時，伺服器會補償已恢復成員、清理 partial runtime metadata、保留原始儲存生命週期，並回傳非成功回應，而不是留下 degraded partial cluster。
+恢復依儲存工作階段執行 singleflight：兩個瀏覽器同時要求時只執行一次伺服器端恢復；取消其中一個等待者不會取消共享恢復，失敗後仍可重試。Cluster resume 採 all-or-error 語意：任何成員恢復失敗或儲存的連線無法重建時，伺服器會補償已恢復成員、清理 partial runtime metadata、保留原始儲存生命週期，並回傳非成功回應，而不是留下 degraded partial cluster。
 
 ## 在 Studio 中找到已儲存的工作階段
 
@@ -361,7 +361,7 @@ Resume 依儲存工作階段執行 singleflight：兩個瀏覽器同時要求時
 
 每個事件都在 `parent_branch_path` 寫出先前每一輪的分支，所以在長的工作階段裡，路徑比事件還大。`shared_paths=true` 時，一頁把每條路徑只在 `history_page.branch_paths` 送一次，事件用 `parent_branch_path_ref` 以位置指出自己的路徑。一個條目是 `[kept, added]`：前一個條目的前 `kept` 對，接著 `added`。頁面因位元組上限而結束時，這樣也能放進更多事件。
 
-重新整理同一段歷史的最新處時，保留先前載入的頁面。從不完整範圍算出的 token 總數只是部分。很大的記錄可能是帶有 `_history_truncated` 與 `_history_detail` 的預覽；向執行中生物端點的 `history/detail`，或已儲存歷史端點的 `{target}/detail`，送出 `stream`、`history_id` 與 `ref=_history_detail`，就能展開一筆。要離線檢視全部，用下面的 `SessionReader`。
+重新整理同一段歷史的最新處時，保留先前載入的頁面。從不完整範圍算出的權杖總數只是部分。很大的記錄可能是帶有 `_history_truncated` 與 `_history_detail` 的預覽；向執行中生物端點的 `history/detail`，或已儲存歷史端點的 `{target}/detail`，送出 `stream`、`history_id` 與 `ref=_history_detail`，就能展開一筆。要離線檢視全部，用下面的 `SessionReader`。
 
 ## 中斷與恢復的工作流
 
@@ -431,11 +431,11 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 恢復會重建工作階段保存的圖，每隻生物使用自己的工作資料夾；不會對你的程序做 `os.chdir`。目錄失效時怎麼替換，見 [CLI 恢復](#cli-恢復)。
 
-檔案存不下 Python 物件。如果 creature 的模型、工具或外掛是以物件傳入的（`llm=provider`、`tools=[...]`），重新開啟後會用它設定裡的模型，也沒有那些工具和外掛；`NotRestoredWarning` 會說明少了什麼。在 `resume` 傳入 `llm=` 可以重新給所有 creature 一個模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回來。
+檔案存不下 Python 物件。如果生物的模型、工具或外掛是以物件傳入的（`llm=provider`、`tools=[...]`），重新開啟後會用它設定裡的模型，也沒有那些工具和外掛；`NotRestoredWarning` 會說明少了什麼。在 `resume` 傳入 `llm=` 可以重新給所有生物一個模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回來。
 
-以物件傳入模型的 creature，凡是設定裡沒有另外指定模型的地方都用這個物件：它自己的輪次、壓縮、工作階段標題、子代理，以及它在同一台機器上啟動的 creature。物件沒辦法送到另一台機器；在那裡啟動的 creature 會用那台機器的預設模型，`group_add_node` 的結果會說明這一點。
+以物件傳入模型的生物，凡是設定裡沒有另外指定模型的地方都用這個物件：它自己的輪次、壓縮、工作階段標題、子代理，以及它在同一台機器上啟動的生物。物件沒辦法送到另一台機器；在那裡啟動的生物會用那台機器的預設模型，`group_add_node` 的結果會說明這一點。
 
-用 Python 建立、由較早版本儲存的團隊，檔案裡可能只有第一個 creature 的設定。其他 creature 會保留對話和最後的系統提示詞，並使用預設的模型和工具。
+用 Python 建立、由較早版本儲存的團隊，檔案裡可能只有第一個生物的設定。其他生物會保留對話和最後的系統提示詞，並使用預設的模型和工具。
 
 ### 讀取：`SessionReader`
 

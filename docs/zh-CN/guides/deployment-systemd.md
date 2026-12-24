@@ -53,7 +53,7 @@ sudo systemctl status kohakuterrarium-all.service
 - `/etc/systemd/system/kohakuterrarium-all.service`：unit 文件
 - `/etc/kohakuterrarium/all.env`：`KT_HOST_TOKEN`
 
-后者归 root、权限 `0600`：token 只在这里，既不在 unit 里，也不在进程参数里。AIO 服务还会把它的 token 写到自己的日志和文件夹里的 `host-token`。
+后者归 root、权限 `0600`：令牌只在这里，既不在 unit 里，也不在进程参数里。AIO 服务还会把它的令牌写到自己的日志和文件夹里的 `host-token`。
 
 确认健康端点：
 
@@ -96,13 +96,13 @@ sudo systemctl enable --now kohakuterrarium-client@worker-b.service
 - `/etc/systemd/system/kohakuterrarium-host.service`
 - `/etc/systemd/system/kohakuterrarium-client@.service`（模板）
 - `/etc/kohakuterrarium/host.env`
-- `/etc/kohakuterrarium/client.env`：共享（URL + token）
+- `/etc/kohakuterrarium/client.env`：共享（URL + 令牌）
 
 `client.env` 承载 `KT_HOST_URL` + `KT_HOST_TOKEN`。对 `--client` 来说，`--home-dir` 是上层目录：每个 worker 的 home 是其下以 worker 名称命名的目录。要为单个 worker 覆盖变量，请自行创建 `/etc/kohakuterrarium/client.<name>.env`；unit 会在它存在时读取。
 
 ### 模式 3：分布式（host 在边缘 VPS，worker 在别处）
 
-命令与模式 2 相同，只是部署在不同机器上。host VPS 上仅安装 `--host` unit；每个 worker 机器上仅安装 `--client` 实例，并把 `--host-url wss://your-host/lab` 与共享 token 传进去。
+命令与模式 2 相同，只是部署在不同机器上。host VPS 上仅安装 `--host` unit；每个 worker 机器上仅安装 `--client` 实例，并把 `--host-url wss://your-host/lab` 与共享令牌传进去。
 
 用 nginx 在 host 的 `8001`（与 `8100` 如果直接对外）前面做反向代理，详见[反向代理指南](deployment-reverse-proxy.md)。
 
@@ -147,7 +147,7 @@ cat ./kohakuterrarium-host.service
 
 ## 更换设置
 
-用另一个 token 或地址再次运行 `kt service install` 会写入新的设置。运行中的服务在你重启它之前仍用旧的；安装器会打印重启的命令。同一台电脑的所有 worker 共用 `client.env`：
+用另一个令牌或地址再次运行 `kt service install` 会写入新的设置。运行中的服务在你重启它之前仍用旧的；安装器会打印重启的命令。同一台电脑的所有 worker 共用 `client.env`：
 
 ```bash
 sudo systemctl restart 'kohakuterrarium-client@*.service'
@@ -160,7 +160,7 @@ sudo systemctl status kohakuterrarium-host.service
 sudo journalctl -u kohakuterrarium-host.service -f --output cat
 ```
 
-`--output cat` 会去掉 systemd 的逐行元数据，让 KohakuTerrarium 的日志原样输出。[token 屏蔽过滤器](../reference/cli.md)会在内容进 journal 前将 `?token=...` query 串与 JSON `"token"` key 替换为遮罩，因此 `journalctl` 可以直接分享给协助排查的人。
+`--output cat` 会去掉 systemd 的逐行元数据，让 KohakuTerrarium 的日志原样输出。[令牌屏蔽过滤器](../reference/cli.md)会在内容进 journal 前将 `?token=...` query 串与 JSON `"token"` key 替换为遮罩，因此 `journalctl` 可以直接分享给协助排查的人。
 
 ## 卸载
 
@@ -177,7 +177,7 @@ sudo kt service uninstall --host
 - **`sudo: kt: command not found`** → `kt` 不在 root 的 `PATH` 上。给出完整路径（`which kt`），或按上文创建 `/usr/local/bin/` 软链接。
 - **unit 以 `status=203/EXEC` 失败** → 服务读不到 `kt` 或它的 Python，例如其中之一在 `/root` 下。请把两者装在所有用户都能读的地方。
 - **`/healthz` 200 但 `/readyz` 503 超过 30s** → Lab 传输没绑定。`journalctl -u kohakuterrarium-host -e` 看是否出现 `address already in use`，端口 `8100` 可能被占用。
-- **worker 实例连不上** → 查它的设置：`sudo cat /etc/kohakuterrarium/client.env`，以及你自己创建过的 `client.<name>.env`。token 与 URL 必须与 host 一致；改动后请重启 worker。
+- **worker 实例连不上** → 查它的设置：`sudo cat /etc/kohakuterrarium/client.env`，以及你自己创建过的 `client.<name>.env`。令牌与 URL 必须与 host 一致；改动后请重启 worker。
 
 ## 锁定 API：通过 systemd credentials 启用 `[auth]`
 

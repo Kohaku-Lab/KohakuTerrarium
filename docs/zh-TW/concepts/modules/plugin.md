@@ -1,6 +1,6 @@
 ---
 title: Plugin
-summary: 在不 fork 模組的前提下修改模組之間的連接方式。只有一個 BasePlugin 類別：lifecycle hook 加可選的 prompt 貢獻。
+summary: 在不 fork 模組的前提下修改模組之間的連接方式。只有一個 BasePlugin 類別：lifecycle hook 加可選的提示詞貢獻。
 tags:
   - concepts
   - module
@@ -11,25 +11,25 @@ tags:
 
 ## 它是什麼
 
-**plugin** 改的是 *模組之間的連接*，不是模組本身。模組是積木；plugin 則是跑在接縫上的東西。
+**外掛** 改的是 *模組之間的連接*，不是模組本身。模組是積木；外掛則是跑在接縫上的東西。
 
-plugin 是一個 `BasePlugin` subclass，可以做其中一件或兩件事：
+外掛是一個 `BasePlugin` subclass，可以做其中一件或兩件事：
 
 - **掛進執行期事件**，例如 LLM 呼叫前後、工具呼叫前後、子代理產生前後。
-- **貢獻 prompt 文字**：控制器建構 system prompt 時，聚合器把它放進去。
+- **貢獻提示詞文字**：控制器建構系統提示詞時，聚合器把它放進去。
 
-plugin 是在 *不 fork 任何模組* 的前提下加行為的主要方式。
+外掛是在 *不 fork 任何模組* 的前提下加行為的主要方式。
 
 ## 為什麼它存在
 
 大多數實用的 agent 行為，既不是新工具，也不是新 LLM，而是一條跑在它們之間的規則。例如：
 
 - 「每次 bash 呼叫前，都先用安全政策檢查一次。」
-- 「每次 LLM 呼叫後，都統計 token 方便計費。」
+- 「每次 LLM 呼叫後，都統計 Token 方便計費。」
 - 「每次 LLM 呼叫前，都把相關的歷史事件撈出來注入訊息裡。」
-- 「永遠在 system prompt 前面加上一段專案專屬指示。」
+- 「永遠在系統提示詞前面加上一段專案專屬指示。」
 
-這些事情都可以靠 subclass 某個模組來做，但那樣既侵入又脆弱：你 fork 了、上游改了、你就得 rebase。plugin 讓你可以碰接縫，不必動積木。
+這些事情都可以靠 subclass 某個模組來做，但那樣既侵入又脆弱：你 fork 了、上游改了、你就得 rebase。外掛讓你可以碰接縫，不必動積木。
 
 ## 我們怎麼定義它
 
@@ -38,10 +38,10 @@ plugin 是在 *不 fork 任何模組* 的前提下加行為的主要方式。
 一個 `BasePlugin` subclass，具備：
 
 - `name` 與 `priority`（數值越低，在外掛貢獻中越靠前）
-- `get_prompt_content(context) → str | None`，回傳一段 prompt 文字（若回傳 `None`，代表不提供任何內容）
+- `get_prompt_content(context) → str | None`，回傳一段提示詞文字（若回傳 `None`，代表不提供任何內容）
 - 可選的 `presentation_contribution(context)`，貢獻 `## Presenting your answer` 區段
 
-聚合器（`prompt/aggregator.py`）向 plugin manager 依 priority 取得這些貢獻，放進 system prompt。工具清單、工具指引、skills 與 group 區塊是框架區段，不是 plugin。
+聚合器（`prompt/aggregator.py`）向 plugin manager 依 priority 取得這些貢獻，放進系統提示詞。工具清單、工具指引、skills 與 group 區塊是框架區段，不是外掛。
 
 ### Lifecycle hook
 
@@ -73,19 +73,19 @@ hook 之外還有兩個擴充點：
 
 ## 因此你可以做什麼
 
-- **安全護欄。** 用 `pre_tool_execute` plugin 拒絕危險指令。
-- **Token 記帳。** 用 `post_llm_call` 統計 token 並寫進外部儲存。
+- **安全護欄。** 用 `pre_tool_execute` 外掛拒絕危險指令。
+- **Token 記帳。** 用 `post_llm_call` 統計 Token 並寫進外部儲存。
 - **無縫記憶。** 用 `pre_llm_call` 對歷史事件做 embedding lookup，把相關上下文加在最後，本質上就是不透過工具呼叫，直接對 session history 做 RAG。
-- **智慧護欄。** 用 `pre_tool_execute` plugin 跑一個小型的 *nested agent*，判斷某個動作能不能做。plugin 是 Python，agent 也是 Python，所以這是合法的。參見 [patterns](../patterns.md)。
-- **Prompt 組合。** 用 plugin 的 `get_prompt_content` 注入由生物的記憶或 session metadata 動態推導出的指示。指示改變時，模型會在最新訊息旁讀到新的。
+- **智慧護欄。** 用 `pre_tool_execute` 外掛跑一個小型的 *nested agent*，判斷某個動作能不能做。外掛是 Python，agent 也是 Python，所以這是合法的。參見 [patterns](../patterns.md)。
+- **提示詞組合。** 用外掛的 `get_prompt_content` 注入由生物的記憶或 session metadata 動態推導出的指示。指示改變時，模型會在最新訊息旁讀到新的。
 
 ## 不要被邊界綁住
 
-plugin 是可選的。沒有 plugin 的生物也能正常運作。但當你開始覺得「我需要一種遍佈整個迴圈的新行為」，答案幾乎總是 plugin，而不是新模組。
+外掛是可選的。沒有外掛的生物也能正常運作。但當你開始覺得「我需要一種遍佈整個迴圈的新行為」，答案幾乎總是外掛，而不是新模組。
 
 ## 延伸閱讀
 
-- [Controller](controller.md)：hooks 在哪裡觸發。
-- [Prompt aggregation](../impl-notes/prompt-aggregation.md)：plugin 貢獻怎麼插進去。
-- [Patterns：smart guard, seamless memory](../patterns.md)：plugin 裡包 agent。
+- [控制器](controller.md)：hooks 在哪裡觸發。
+- [Prompt aggregation](../impl-notes/prompt-aggregation.md)：外掛貢獻怎麼插進去。
+- [Patterns：smart guard, seamless memory](../patterns.md)：外掛裡包 agent。
 - [reference/plugin-hooks.md](../../reference/plugin-hooks.md)：每個 hook 的簽章。

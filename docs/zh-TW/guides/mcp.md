@@ -15,7 +15,7 @@ tags:
 
 MCP 是一種 client-server 協定，可透過 stdio 或 HTTP 暴露工具（以及其他原語）。KohakuTerrarium 是 client：你在設定裡註冊伺服器後，框架會啟動子程序或開啟 HTTP 連線，接著把該伺服器的工具，透過一組精簡的 meta-tool 提供給 agent 呼叫。
 
-概念先讀：[tool](../concepts/modules/tool.md)，MCP 工具本質上「就只是工具」，只是以動態方式暴露。
+概念先讀：[工具](../concepts/modules/tool.md)，MCP 工具本質上「就只是工具」，只是以動態方式暴露。
 
 ## 在哪裡設定
 
@@ -142,14 +142,14 @@ KT 會在執行 KT 的那台電腦上，用瀏覽器打開它的登入頁。登�
 disable_provider_tools: [mcp_read_resource]
 ```
 
-預設（`mcp_tool_listing: compact`）會在 system prompt 放入有界的「Available MCP Tools」區段：每台已連線伺服器的名稱、instructions 的第一個非空行摘要，以及簡短的探索指引。工具清單與參數細節不會塞進 prompt，模型按需用 `mcp_list` 探索：
+預設（`mcp_tool_listing: compact`）會在系統提示詞放入有界的「Available MCP Tools」區段：每台已連線伺服器的名稱、instructions 的第一個非空行摘要，以及簡短的探索指引。工具清單與參數細節不會塞進提示詞，模型按需用 `mcp_list` 探索：
 
 - `mcp_list()` 回傳有界的已連線伺服器概覽。
 - `mcp_list(server="sqlite")` 列出該伺服器的工具摘要。
 - `mcp_list(query="query sql")` 依伺服器名稱、工具名稱與完整描述跨伺服器（或用 `server=` 限定單台）搜尋。詞條做 Unicode casefold，所有詞都需匹配，工具名稱精確匹配優先；`offset`（預設 0）/ `limit`（預設 10，上限 50）分頁，並回傳總數與下一頁提示。
 - `mcp_list(server="sqlite", tool="query")` 檢視目標工具的參數與伺服器 instructions。
 
-執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理這個 prompt 區段。把生物的 `mcp_tool_listing` 設為 `full` 會在 prompt 裡列出每台 server、工具與參數，它與 `tool_doc_mode` 相互獨立。
+執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理這個提示詞區段。把生物的 `mcp_tool_listing` 設為 `full` 會在提示詞裡列出每台 server、工具與參數，它與 `tool_doc_mode` 相互獨立。
 
 接著用 `server`、`tool`、`args` 呼叫 `mcp_call`。在 bracket 格式下會長這樣：
 
@@ -163,7 +163,7 @@ disable_provider_tools: [mcp_read_resource]
 
 如果你比較喜歡 `xml` 或 `native`，可以透過 [`tool_format`](creatures.md) 切換。整體語意不變：`mcp_call` 仍然使用 `server`、`tool`、`args`，而 native function schema 現在也會直接暴露這些欄位。
 
-你不需要逐一把每個 MCP 工具接進設定；meta-tool 方式的好處，就是 controller 的工具清單可以保持精簡。
+你不需要逐一把每個 MCP 工具接進設定；meta-tool 方式的好處，就是控制器的工具清單可以保持精簡。
 
 ## 讀取資源
 
@@ -254,4 +254,4 @@ URL（不含查詢字串和憑證）以及原因。**測試連線**按鈕、`mcp
 
 - [設定檔](configuration.md)：`mcp_servers:` 欄位。
 - [參考 / CLI](../reference/cli.md)：`kt config mcp`、`kt mcp list`。
-- [概念 / tool](../concepts/modules/tool.md)：為什麼 MCP 工具不被特別對待。
+- [概念 / 工具](../concepts/modules/tool.md)：為什麼 MCP 工具不被特別對待。

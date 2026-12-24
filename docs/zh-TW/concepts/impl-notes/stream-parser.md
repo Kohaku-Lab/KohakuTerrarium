@@ -82,5 +82,5 @@ LLM 輸出的串流會逐塊送入 parser 狀態機。Parser 會依照目前設�
 
 - [Composing an agent](../foundations/composing-an-agent.md)：從輪次層級
   理解本頁所放大的流程。
-- [Tool](../modules/tool.md)：執行模式（direct / background /
+- [工具](../modules/tool.md)：執行模式（direct / background /
   stateful）。

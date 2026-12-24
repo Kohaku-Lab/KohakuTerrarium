@@ -14,7 +14,7 @@ tags:
 **生態瓶 (terrarium)** 是托管程序內所有執行中生物的執行期引擎。它自己
 不執行 LLM、也沒有自己的推理迴圈；LLM 與推理都活在它所托管的生物
 裡。它**真正擁有**的是*結構*：哪些生物共享一個連通分量、它們之間有哪
-些頻道、每一輪結束的輸出送往何處、哪個 session store 撐住哪個圖，
+些頻道、每一輪結束的輸出送往何處、哪個工作階段儲存撐住哪個圖，
 以及拓樸變更時跟著走的記帳。每個程序一個引擎；同一個引擎裡可以共存
 多個互不相連的圖。
 
@@ -30,7 +30,7 @@ tags:
 3. **輸出接線**：輪次結束的事件送進指定目標。
 4. **生命週期**：start、stop、shutdown。
 5. **拓樸記帳**：連通性變化時圖的自動分裂 / 自動合併。
-6. **Session 合併 / 分裂**，跟著拓樸記帳走。
+6. **工作階段合併 / 分裂**，跟著拓樸記帳走。
 7. **可觀測性**：一切可觀察的事都進 `EngineEvent` stream。
 
 這就是它全部的契約。它一概不涉及 LLM；它做的全是引擎為內部生物代勞
@@ -64,7 +64,7 @@ tags:
 
 ### 引擎全貌：執行所有 graph 的 runtime
 
-引擎是程序層級的 host。一個程序一個引擎。引擎裡可以同時存在任意多張 graph（你的團隊、臨時拉起來快速對話的獨立生物、沒有同儕的監控生物），每張都是獨立的 connected component。拓樸不是凍結的；channel 可以在 runtime 跨 graph 拉起來（造成 graph 合併），也可以拆掉（可能讓 graph 分裂回去）。
+引擎是程序層級的 host。一個程序一個引擎。引擎裡可以同時存在任意多張圖（你的團隊、臨時拉起來快速對話的獨立生物、沒有同儕的監控生物），每張都是獨立的 connected component。拓樸不是凍結的；頻道可以在執行期跨圖拉起來（造成圖合併），也可以拆掉（可能讓圖分裂回去）。
 
 ```
               +-----------------------------------------+
@@ -89,14 +89,14 @@ tags:
             |     每一邊都拿到 parent session 的副本。
 ```
 
-每一件可觀察的事（文字片段、工具活動、channel 訊息、拓樸變更）都從同一個事件匯流排（`EngineEvent` + `EventFilter`）流出。無論你有一張 graph 或十二張，都用一個 filter 訂閱。上面那張 per-graph 的心智模型只是這個引擎的一種 **投影**。
+每一件可觀察的事（文字片段、工具活動、頻道訊息、拓樸變更）都從同一個事件匯流排（`EngineEvent` + `EventFilter`）流出。無論你有一張圖或十二張，都用一個 filter 訂閱。上面那張 per-graph 的心智模型只是這個引擎的一種 **投影**。
 
 超出單一團隊場景之後，這個層次給你的：
 
-- **一個程序多個 session**：服務端可以並排 host 上百個使用者 session，不需要每張 graph 都拉一個獨立的執行期程序。
-- **runtime 跨 graph 重接線**：在兩個獨立 run 之間畫一條 channel 就能合併它們；session 歷史會自動合併。
+- **一個程序多個工作階段**：服務端可以並排 host 上百個使用者工作階段，不需要每張圖都拉一個獨立的執行期程序。
+- **執行期跨圖重接線**：在兩個獨立 run 之間畫一條頻道就能合併它們；工作階段歷史會自動合併。
 - **統一可觀測性**：一個訂閱 filter 涵蓋所有事件。
-- **保留分層無知**：生物仍然不知道自己在引擎裡。它只知道自己的 agent、工具，和它所在 graph 注入的 channel handle。
+- **保留分層無知**：生物仍然不知道自己在引擎裡。它只知道自己的 agent、工具，和它所在圖注入的 channel handle。
 
 ## 為什麼它存在
 
@@ -140,24 +140,24 @@ terrarium:
 
 ## 我們怎麼實作它
 
-- `terrarium/engine/engine.py`：`Terrarium` 類別。每個程序一個。擁有拓樸狀態、live 生物、environment、掛著的 session store、訂閱者列表。是 async context manager (`async with Terrarium() as t:`)，並附 classmethod factory (`from_recipe`、`with_creature`、`resume`，最後一個尚未實作)。
-- `terrarium/graph/topology.py`：純資料 graph 模型 (`TopologyState`、
+- `terrarium/engine/engine.py`：`Terrarium` 類別。每個程序一個。擁有拓樸狀態、live 生物、environment、掛著的工作階段儲存、訂閱者列表。是 async context manager (`async with Terrarium() as t:`)，並附 classmethod factory (`from_recipe`、`with_creature`、`resume`，最後一個尚未實作)。
+- `terrarium/graph/topology.py`：純資料圖模型 (`TopologyState`、
   `GraphTopology`、`ChannelInfo`、`TopologyDelta`)。沒有 live agent 參
-  考；不需 asyncio 就能測。連通分量透過 BFS 在「生物 ↔ channel」
+  考；不需 asyncio 就能測。連通分量透過 BFS 在「生物 ↔ 頻道」
   二部圖上算出；mutation 會回傳一個 delta 描述 `merge` /
   `split` / `nothing`。引擎在它上面疊 live state。
 - `terrarium/creature/host.py`：`Creature`，引擎對每隻生物的 wrapper。把以前獨立 agent 與頻道感知的兩個面合成同一個型別。
 - `terrarium/recipe/loader.py`：走完一份 `TerrariumConfig` 套到引擎上：宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、注入頻道觸發器、啟動一切。
-- `terrarium/channels/channels.py`：頻道注入 (當一隻生物加入了一個有它要 listen 的頻道的 graph，引擎會往它的 agent 加一個 `ChannelTrigger`)，以及 `connect_creatures` / `disconnect_creatures` 的本體。
-- `terrarium/root.py`：`assign_root` 輔助函式。給一隻已經在 graph 裡的生物，把它指定為該 graph 的 Root：宣告（或重用）一個 `report_to_root` 頻道、把 graph 內每隻其它生物接成在該頻道上送訊息、讓 Root 在每個既有頻道上 listen，並把 `creature.is_root = True` 翻起來。純粹是 channel + wiring；工具註冊和使用者 IO 掛接留給上層處理。當你以 imperative 方式建 graph 又想要傳統「一團隊一 Root」拓樸而不走 recipe 檔案時使用。
-- `terrarium/session/coord.py`：Session 合併 / 分裂策略。Graph 合併時把兩邊舊 store 合成一份新的；Graph 分裂時把 parent store 複製到兩邊。
+- `terrarium/channels/channels.py`：頻道注入 (當一隻生物加入了一個有它要 listen 的頻道的圖，引擎會往它的 agent 加一個 `ChannelTrigger`)，以及 `connect_creatures` / `disconnect_creatures` 的本體。
+- `terrarium/root.py`：`assign_root` 輔助函式。給一隻已經在圖裡的生物，把它指定為該圖的 Root：宣告（或重用）一個 `report_to_root` 頻道、把圖內每隻其它生物接成在該頻道上送訊息、讓 Root 在每個既有頻道上 listen，並把 `creature.is_root = True` 翻起來。純粹是頻道 + wiring；工具註冊和使用者 IO 掛接留給上層處理。當你以 imperative 方式建圖又想要傳統「一團隊一 Root」拓樸而不走 recipe 檔案時使用。
+- `terrarium/session/coord.py`：工作階段合併 / 分裂策略。圖合併時把兩邊舊 store 合成一份新的；圖分裂時把 parent store 複製到兩邊。
 - `terrarium/events.py`：`EngineEvent` 分類，加 `EventFilter`、`ConnectionResult`、`DisconnectionResult`。
 
 新程式碼請直接用 `Terrarium`。頂層 re-export 是穩定的：`from kohakuterrarium import Terrarium, Creature, EngineEvent, EventFilter`。
 
 ## 因此你可以做什麼
 
-- **明確分工的專家團隊。** 兩隻 `swe` 生物透過 `tasks` / `review` / `feedback` 頻道拓樸協作，而 reviewer 角色則由 prompt 驅動。
+- **明確分工的專家團隊。** 兩隻 `swe` 生物透過 `tasks` / `review` / `feedback` 頻道拓樸協作，而 reviewer 角色則由提示詞驅動。
 - **面向使用者的特權節點。** 見 [privileged-node](privileged-node.md)。它讓使用者只和一隻 agent 對話，再由那隻 agent 去編排整個團隊。
 - **透過輸出接線建立確定性的 pipeline 邊。** 在生物設定裡宣告它的輪次結束輸出要自動流向下一階段，不需要依賴 LLM 記得呼叫 `send_channel`。
 - **熱插拔專家。** 不需重啟，就能在工作階段中途加入新生物；現有頻道會直接接上。可以透過命令式 API（`engine.add_creature`、`connect`、`disconnect`）使用，也可以由圖中的生物透過[群組工具](../glossary.md#group-tools--群組工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
@@ -167,7 +167,7 @@ terrarium:
 
 頻道是原本的答案，而且現在仍然是正確答案，適合處理**條件性與選用流量**：會核准*或*要求修改的 critic、任何人都可讀的狀態廣播、群聊式側通道。這些都依賴生物自己呼叫 `send_channel`。
 
-輸出接線則是另一條框架層級的路徑：生物在設定裡宣告 `output_wiring`，執行期就會在一輪結束時，把 `creature_output` TriggerEvent 直接送進目標的事件佇列。沒有頻道、沒有工具呼叫：這個事件走的是和其他 trigger 相同的路徑。
+輸出接線則是另一條框架層級的路徑：生物在設定裡宣告 `output_wiring`，執行期就會在一輪結束時，把 `creature_output` TriggerEvent 直接送進目標的事件佇列。沒有頻道、沒有工具呼叫：這個事件走的是和其他觸發器相同的路徑。
 
 把接線用在**確定性的 pipeline 邊**（「下一步一定要交給 runner」）。把頻道留給接線無法表達的條件式 / 廣播 / 觀察情境。兩者可以在同一個生態瓶裡自然組合：kt-biome 的 `deep_research` 與 `swe_team` 生態瓶正是這樣做的。
 

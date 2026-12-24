@@ -56,7 +56,7 @@ docker compose -f examples/deployment/compose-all.yml up -d
 docker compose -f examples/deployment/compose-all.yml logs -f kt
 ```
 
-啟動後第一行 log 會顯示自動產生的 token（或回顯你設定的環境變數）：
+啟動後第一行日誌會顯示自動產生的權杖（或回顯你設定的環境變數）：
 
 ```
 [aio] Lab token: 8a3f7c…
@@ -80,7 +80,7 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 
 ## 模式 2：host + N 個同機 worker
 
-適用於你希望 worker 程序相互隔離（per-worker LLM 憑證 / per-worker 計算），但又不需要跨機器部署的情形。使用 Docker secret 讓共享 token 永遠不出現在 `docker inspect` 中。
+適用於你希望 worker 程序相互隔離（per-worker LLM 憑證 / per-worker 計算），但又不需要跨機器部署的情形。使用 Docker secret 讓共享權杖永遠不出現在 `docker inspect` 中。
 
 ```yaml
 # examples/deployment/compose-host-clients.yml（節錄）
@@ -128,7 +128,7 @@ secrets:
     file: ./secrets/kt_host_token
 ```
 
-產生 token 後啟動：
+產生權杖後啟動：
 
 ```bash
 cd examples/deployment
@@ -193,7 +193,7 @@ volumes:
   kt-worker-home-data: {}
 ```
 
-跨公網請使用 `wss://`（TLS-WebSocket）。`ws://` 位址也能連上，但途中的其他人讀得到 token、對話和模型登入資訊：共享 token 僅驗證 worker 身分，不加密通道。
+跨公網請使用 `wss://`（TLS-WebSocket）。`ws://` 位址也能連上，但途中的其他人讀得到權杖、對話和模型登入資訊：共享權杖僅驗證 worker 身分，不加密通道。
 
 ## 健康檢測
 
@@ -213,7 +213,7 @@ volumes:
 - MCP server 註冊（`mcp_servers.yaml`）
 - Codex OAuth token（`codex-auth.json`）
 - Session store（`sessions/*.kohakutr`）
-- Host 自動產生的 token（`host-token`）
+- Host 自動產生的權杖（`host-token`）
 
 把該磁碟區當作資料庫目錄等級處理：備份、視威脅模型決定是否落盤加密，且不要在 host 間共用。
 
@@ -284,10 +284,10 @@ AIO 映像檔內建的 worker 會等到有管理員之後再連線，並歸該�
 
 ## 故障排除
 
-- **worker 在 `/api/nodes` 始終 `unreachable`** → 查 worker 容器 log,是否出現 `lab-client: missing required configuration`（缺 token）或 `connection refused`（`KT_HOST_URL` 錯）。
-- **host log 反覆出現 `auth_failed`** → worker 端 token 與 host 不一致;重新產生並重新分發 file secret。
+- **worker 在 `/api/nodes` 始終 `unreachable`** → 查 worker 容器日誌,是否出現 `lab-client: missing required configuration`（缺權杖）或 `connection refused`（`KT_HOST_URL` 錯）。
+- **host log 反覆出現 `auth_failed`** → worker 端權杖與 host 不一致;重新產生並重新分發 file secret。
 - **`/healthz` 回 200 但 `/readyz` 回 503** → host 還在啟動 Lab 傳輸,等待或檢視 host log。
-- **瀏覽器每個請求都回 401** → ``host_token`` 已設定但 ``loopback_bypass = false`` 且瀏覽器在非 loopback 來源。需透過 ``Authorization: Bearer`` 提供 token（L2 啟用時前端連線狀態機會自動提示）。
+- **瀏覽器每個請求都回 401** → ``host_token`` 已設定但 ``loopback_bypass = false`` 且瀏覽器在非 loopback 來源。需透過 ``Authorization: Bearer`` 提供權杖（L2 啟用時前端連線狀態機會自動提示）。
 
 ## 另請參閱
 

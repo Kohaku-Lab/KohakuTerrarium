@@ -88,7 +88,7 @@ class MyHarnessCreature(ExternalCreature):
 | `interrupt` | `interrupt_turn()` 要求 harness 停止 | 中斷只標記輪次並取消它正在等待的 KT 工具呼叫；輪次在 harness 結束時結束 |
 | `resume` | 儲存並恢復 harness 狀態；在另一台機器上，或 `restore_harness` 拋出例外時，會開始新的對話，聊天裡會說明（類別上的 `resumes_anywhere = True`：狀態在每台機器上都有效） | 恢復的工作階段啟動新的 harness；工作階段歷史仍可見 |
 | `model` | 允許的切換會呼叫 `set_model()` | 拒絕切換模型並給出明確訊息 |
-| `usage` | `host.emit_usage()` 更新 token 與上下文佔用；帶 `cost_usd` 時也更新代理程式回報的金額 | 沒有用量更新 |
+| `usage` | `host.emit_usage()` 更新 Token 與上下文佔用；帶 `cost_usd` 時也更新代理程式回報的金額 | 沒有用量更新 |
 | `activity` | `host.emit_activity()` 顯示內建工具呼叫 | 不顯示內建工具呼叫 |
 | `thoughts` | `host.emit_thought()` 顯示推理內容 | 捨棄推理內容 |
 | `images` | 傳入輸入圖片；`host.emit_image()` 顯示圖片 | 圖片以簡短說明取代；輸出圖片被捨棄 |
@@ -101,7 +101,7 @@ class MyHarnessCreature(ExternalCreature):
 
 `self.host` 是一個 `ExternalHost`。
 
-- **`system_prompt()`**：渲染後的 `system.md`（或以 `update_system_prompt(replace=True)` 設定的提示詞）、外掛提供時的「Presenting your answer」段落、生物宣告 `tools` 時的群組與 MCP 段落，以及所有 `update_system_prompt` 附加內容。從不包含 KT 的工具清單、工具文件、呼叫語法、輸出格式與執行模型段落。harness 的對話持續期間它一直回傳同樣的文字，harness 的 prompt 快取因此保持有效；開啟或恢復對話時原樣傳入。
+- **`system_prompt()`**：渲染後的 `system.md`（或以 `update_system_prompt(replace=True)` 設定的提示詞）、外掛提供時的「Presenting your answer」段落、生物宣告 `tools` 時的群組與 MCP 段落，以及所有 `update_system_prompt` 附加內容。從不包含 KT 的工具清單、工具文件、呼叫語法、輸出格式與執行模型段落。harness 的對話持續期間它一直回傳同樣的文字，harness 的提示詞快取因此保持有效；開啟或恢復對話時原樣傳入。
 - **`tools()`** 回傳生物可見且已開啟之工具的 `ExternalTool(name, description, parameters)`（工具開關與外掛可見性生效）。**`execute_tool(name, args, call_id)`** 透過 `pre_tool_dispatch`、執行器及其 `pre/post_tool_execute` 鏈（sandbox、permgate、repeat guard、budget 等）執行真正的 KT 工具，像模型工具呼叫一樣記錄，並回傳 `ExternalToolResult(text, images, is_error, job_id, metadata)`。呼叫一律執行完成才返回；中斷會取消它們。
 - **`subagents()`** / **`run_subagent(name, task, call_id)`** 執行一般的 KT 子代理。子代理需要自己的模型：繼承父模型的子代理會以明確的錯誤失敗，上下文分叉類子代理不會提供。
 - **`pre_tool_hook(name, args)`** 為 harness 內建工具執行 `pre_tool_execute` 外掛鏈但不執行任何東西，回傳 `HookDecision`（`allow`、帶新 `args` 的 `modify`、或帶 `message` 的 `deny`）。請依相近的 KT 工具命名內建工具（`bash`、`read`、`write` 等），讓感知路徑與指令的外掛套用其規則。
@@ -127,7 +127,7 @@ llm_presets:
 ```
 
 - 選擇綁定後端的模型（`llm=`、`llm_profile:`、預設模型、recipe、恢復的工作階段）時，建構的是綁定的類別而不是一般生物。所有建構路徑都經過 `Agent(...)`，由它做出選擇。
-- 外部生物的 `agent.llm` 是一個身分控制代碼（模型名稱、識別碼、上下文大小），供狀態顯示使用。任何把它當作模型使用的嘗試都會拋出 `ExternalBackendBindingError`。存在時，provider `class` 用於模型列表（`model_discovery`）與 `kt doctor`；KT 從不把它建構為模型。
+- 外部生物的 `agent.llm` 是一個身分控制代碼（模型名稱、識別碼、上下文大小），供狀態顯示使用。任何把它當作模型使用的嘗試都會拋出 `ExternalBackendBindingError`。存在時，供應商 `class` 用於模型列表（`model_discovery`）與 `kt doctor`；KT 從不把它建構為模型。
 - KT 在其他地方都拒絕把綁定後端當作模型：一般生物的模型、壓縮或摘要模型、子代理模型、`validate.ping`。`validate.llm` / `kt doctor` 改為檢查生物類別能否匯入。
 
 ### 模型選擇旗標
@@ -149,7 +149,7 @@ llm_backends:
 
 - 每次切換模型都會檢查旗標：`agent.switch_model()`、CLI 與 TUI 中的 `/model`、Studio，以及 HTTP 切換路由（回傳 `400`）。拒絕時拋出 `ModelSelectionRestrictedError`（一種 `ValueError`），目前模型保持不變。
 - 選擇器使用同一規則。模型列表（`/api/settings/models`、`/api/configs/models`、profiles、後端記錄與類型、探索結果列）帶有 `exclusive_to`：`creature_class` 的 id，或 `null`。生物狀態帶有 `creature_class`（後端綁定了該生物的類別時為其 id）和 `locked_backend`（後端名稱，或 `null`）。Web 模型切換器隱藏 `exclusive_to` 與目前生物類別不同的後端；設定了 `locked_backend` 時只顯示該後端。`/model` 與 TUI 選擇器只列出可選擇的模型。
-- 兩個旗標都關閉時，KT 不加入任何選擇規則。一般生物選擇已綁定後端的模型時仍會進入 provider 建構流程，該流程拒絕已綁定的後端（`ExternalBackendBindingError`）。宣告了 `model` 的外部生物會在下一輪之前透過 `set_model()` 收到每次選擇（包括其他後端的模型），並可以在其中拒絕；失敗時恢復舊模型。未宣告 `model` 時，所有切換都會以 `ExternalCreatureUnsupportedError` 拒絕。
+- 兩個旗標都關閉時，KT 不加入任何選擇規則。一般生物選擇已綁定後端的模型時仍會進入供應商建構流程，該流程拒絕已綁定的後端（`ExternalBackendBindingError`）。宣告了 `model` 的外部生物會在下一輪之前透過 `set_model()` 收到每次選擇（包括其他後端的模型），並可以在其中拒絕；失敗時恢復舊模型。未宣告 `model` 時，所有切換都會以 `ExternalCreatureUnsupportedError` 拒絕。
 
 ## 測試套件
 

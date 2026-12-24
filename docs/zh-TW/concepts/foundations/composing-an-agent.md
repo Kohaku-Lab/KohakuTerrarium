@@ -87,20 +87,20 @@ tags:
 
 本頁是架構總覽。每個模組更深入的故事，都在各自的模組文件裡：
 
-- [Controller](../modules/controller.md)：迴圈本身
-- [Input](../modules/input.md)：第一個觸發器
-- [Trigger](../modules/trigger.md)：從世界到 agent 的喚醒
-- [Output](../modules/output.md)：從 agent 到世界
-- [Tool](../modules/tool.md)：agent 的手
-- [Sub-agent](../modules/sub-agent.md)：受上下文範圍限制的委派者
+- [控制器](../modules/controller.md)：迴圈本身
+- [輸入](../modules/input.md)：第一個觸發器
+- [觸發器](../modules/trigger.md)：從世界到 agent 的喚醒
+- [輸出](../modules/output.md)：從 agent 到世界
+- [工具](../modules/tool.md)：agent 的手
+- [子代理](../modules/sub-agent.md)：受上下文範圍限制的委派者
 
 另外有兩個橫切性的部分，適合放在獨立章節，而不是壓在某一個模組上：
 
-- [Channel](../modules/channel.md)：工具、觸發器與生態瓶共同分享的通訊基底。
+- [頻道](../modules/channel.md)：工具、觸發器與生態瓶共同分享的通訊基底。
 - [Session and environment](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
 
 ## 延伸閱讀
 
 - [Agent as a Python object](../python-native/agent-as-python-object.md)：這張圖在嵌入式使用時，如何映射回一般 Python。
 - [impl-notes/stream-parser](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止之前就開始執行。
-- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的 system prompt 是怎麼建出來的。
+- [impl-notes/prompt-aggregation](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的系統提示詞是怎麼建出來的。

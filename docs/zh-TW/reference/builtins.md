@@ -1,6 +1,6 @@
 ---
 title: 內建模組
-summary: 隨附的工具、子代理、trigger、輸入與輸出：參數形式、行為與預設值。
+summary: 隨附的工具、子代理、觸發器、輸入與輸出：參數形式、行為與預設值。
 tags:
   - reference
   - builtins
@@ -161,7 +161,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 ### Provider-native 媒體
 
-**`image_gen`**：以 Codex 訂閱的 Images 端點產生或編輯圖片（預設 `gpt-image-2.6-sunburst`，可用工具選項 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物會自動加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下時，任何模型都能用。它是一般的工具：結果帶有圖片，session store 會把產生的檔案存進工作階段的 artifacts 目錄。
+**`image_gen`**：以 Codex 訂閱的 Images 端點產生或編輯圖片（預設 `gpt-image-2.6-sunburst`，可用工具選項 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物會自動加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下時，任何模型都能用。它是一般的工具：結果帶有圖片，工作階段儲存會把產生的檔案存進工作階段的 artifacts 目錄。
 
 - 參數：`prompt`；`transparent_background`；編輯時用 `referenced_image_paths`（最多 5 個本機檔案）或 `num_last_images_to_include`（對話中最近的 1 到 5 張圖片）；工具選項設了 `gif: true` 時另有 `gif`（`frame_count`、`frame_duration_ms`）。
 - 尺寸、品質與靜態圖片的格式由後端決定。
@@ -182,7 +182,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 **`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要之後一字不差地回來。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
 
 - 參數：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被取代的文字）、`where`（`session` | `team` | `kept`）。
-- 保留（`kept`）的筆記在以後的工作階段也有；是哪些由設定的 `memory.folder` 決定。團隊（`team`）的筆記由這個 graph 的所有生物共用，有一個以上的生物時才提供。不寫 `where` 時依序找工作階段、團隊、保留的筆記，新的筆記屬於工作階段。
+- 保留（`kept`）的筆記在以後的工作階段也有；是哪些由設定的 `memory.folder` 決定。團隊（`team`）的筆記由這個圖的所有生物共用，有一個以上的生物時才提供。不寫 `where` 時依序找工作階段、團隊、保留的筆記，新的筆記屬於工作階段。
 - 已知格式的金鑰在儲存筆記時會被遮住。
 
 **`search_history`**：搜尋本工作階段先前說過、做過的事。每個命中都附帶前後的事件；工具事件各佔一行。`search_memory` 是它的舊名，在設定與呼叫中仍然有效。
@@ -194,7 +194,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 ### 通訊
 
-**`send_message`**：向某個 channel 發出訊息。會先解析生物本地 channel，再解析環境中的共用 channel。直接執行。
+**`send_message`**：向某個頻道發出訊息。會先解析生物本地頻道，再解析環境中的共用頻道。直接執行。
 
 - 參數：`channel`（必填）、`message`（必填）、`reply_to`。
 
@@ -209,23 +209,23 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 - 參數：`name`、`arguments`、`query`、`offset`（預設 0）、`limit`（預設 10，最大 50）。
 
-**`stop_task`**：依 id 取消正在執行的背景工作。工作結束後才回答，之後不會再有它的訊息。移除 trigger 用 `delete_trigger`。直接執行。
+**`stop_task`**：依 id 取消正在執行的背景工作。工作結束後才回答，之後不會再有它的訊息。移除觸發器用 `delete_trigger`。直接執行。
 
 - 參數：`job_id`（必填，由啟動它的呼叫回傳）。
 
 ### 可安裝的 trigger（以 `type: trigger` 形式暴露為工具）
 
-每個通用 trigger 類別都會透過
+每個通用觸發器類別都會透過
 `modules/trigger/callable.py:CallableTriggerTool` 包裝成各自的工具。生物可以在 `tools:`
-底下列出 trigger 的 `setup_tool_name`，並指定
+底下列出觸發器的 `setup_tool_name`，並指定
 `type: trigger` 來選擇啟用。工具描述會以前綴
-`**Trigger**: ` 開頭，讓 LLM 知道呼叫它會安裝一個長期存在的副作用。這三個工具都會立即回傳已安裝的 trigger id；trigger 本身則在背景中執行。
+`**Trigger**: ` 開頭，讓 LLM 知道呼叫它會安裝一個長期存在的副作用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。
 
 **`add_timer`**（包裝 `TimerTrigger`）：安裝週期性計時器。
 
 - 參數：`interval`（秒，必填）、`prompt`（必填）、`immediate`（bool，預設 false）。
 
-**`watch_channel`**（包裝 `ChannelTrigger`）：監聽具名 channel。
+**`watch_channel`**（包裝 `ChannelTrigger`）：監聽具名頻道。
 
 - 參數：`channel_name`（必填）、`prompt`（可選，支援 `{content}`）、`filter_sender`（可選）。
 - agent 自己的名稱會自動設為 `ignore_sender`，以避免自我觸發。
@@ -237,8 +237,8 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 ### 群組工具（圖編輯器）
 
 這些工具檢查或變更呼叫者所在的[圖](../concepts/glossary.md#graph--圖)。生態瓶
-的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它生成的生物，以及它們再
-生成的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張
+的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它衍生的生物，以及它們再
+衍生的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張
 圖上，其他特權節點除外。完整規則見
 [特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他機器上的成員
 也適用。機器離線時，仍可移除它的成員和頻道，也可停止、暫停或強制停止成員，等它回來就會執行；在那之前，啟動或繼續可以取消。其他變更不會做。
@@ -250,7 +250,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
   特權節點，在其他機器上也可以。那台機器離線時訊息會等待（`held_for`）。
   參數：`to`（必填）、`message`（必填）。
 - **`group_status`**：成員（狀態、由誰生成、底下可以有多少）、頻道（監聽者、發送者、由誰
-  建立、是否關閉）、輸出接線、還能生成多少，以及可生成的生物。列出所有機器上的
+  建立、是否關閉）、輸出接線、還能生成多少，以及可衍生的生物。列出所有機器上的
   成員，以及機器從何時起離線。
   參數：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：生成一隻生物作為呼叫者的孩子，可附上第一件任務。呼叫者底下
@@ -288,7 +288,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 `explore`、`critic` 與 `fork` 用 `budget` 外掛提醒收尾：每 12 次模型呼叫、每 40 次工具呼叫一次，不會被強制停下，且不自動壓縮。`explore` 與 `critic` 的上下文與 diff 由父代理提供；較大的工作交給圖裡的生物。
 
-`fork` 從父代理上下文的獨立快照開始，並透過隔離的 provider 沿用同一個模型；`fork()` 無法回傳不同實例的 provider 會被拒絕，不會共用。`fork_enabled: false` 會停用上下文 fork 與 `/btw`；啟用時，`subagents:` 裡名為 `fork` 的項目會取代預設。
+`fork` 從父代理上下文的獨立快照開始，並透過隔離的供應商沿用同一個模型；`fork()` 無法回傳不同實例的供應商會被拒絕，不會共用。`fork_enabled: false` 會停用上下文 fork 與 `/btw`；啟用時，`subagents:` 裡名為 `fork` 的項目會取代預設。
 
 其餘內建子代理載入 `auto-compact`，turn 限制 `40/60`、工具呼叫 `75/100`。
 
@@ -309,9 +309,9 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 **`cli`**：Stdin 提示。選項：`prompt`、`exit_commands`。
 
-**`cli_nonblocking`**：介面與 `cli` 相同，但在每個按鍵之間會把控制權交回 event loop (輸入過程中 trigger 會觸發時特別有用)。不讀斜線指令。選項：`prompt`、`exit_commands`、`timeout`（兩次查看鍵盤之間的秒數，預設 `0.1`）。
+**`cli_nonblocking`**：介面與 `cli` 相同，但在每個按鍵之間會把控制權交回 event loop (輸入過程中觸發器會觸發時特別有用)。不讀斜線指令。選項：`prompt`、`exit_commands`、`timeout`（兩次查看鍵盤之間的秒數，預設 `0.1`）。
 
-**`none`**：不接收輸入。供僅使用 trigger 的 agent 使用。
+**`none`**：不接收輸入。供僅使用觸發器的 agent 使用。
 
 音訊/ASR 實作不是內建輸入。conversational 範例在 `examples/agent-apps/conversational/custom/` 底下提供 opt-in 的 `ASRModule`/Whisper 自訂輸入檔；請透過 `type: custom` 載入。
 
@@ -337,7 +337,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 其他路由型別：
 
 - `tui`：渲染到 Textual TUI 的 widget 樹。
-- `custom` / `package`：透過 module + class 載入。
+- `custom` / `package`：透過模組 + class 載入。
 
 沒有純 `tts` 這個 registry key。真正的 TTS 後端 (Fish、Edge、OpenAI 等) 以 custom/package 輸出的形式出貨，繼承 `TTSModule`。
 
@@ -373,7 +373,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 顯示或修改由供應商執行的工具的選項，只對這個工作階段有效。`--reset` 清除。 |
 | `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 列出或切換程序式 skill。 |
 | `/<skill-name> [args]` | | 執行已啟用的程序式 skill（沒有同名指令時）。 |
-| `/system_prompt` | `/sysprompt`, `/system-prompt` | 顯示模型實際收到的 system prompt。 |
+| `/system_prompt` | `/sysprompt`, `/system-prompt` | 顯示模型實際收到的系統提示詞。 |
 | `/triggers` | `/trigger` | 列出作用中的觸發器。 |
 | `/workspace [path]` | `/pwd`, `/cwd` | 顯示或切換工作資料夾。 |
 | `/env [filter]` | `/environment` | 列出環境變數。看起來像憑證的值會隱藏。 |
@@ -407,18 +407,18 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 ## LLM providers
 
-內建 provider 類型 (backend)：
+內建供應商類型 (backend)：
 
-| Provider | Backend type | Transport | 說明 |
+| 供應商 | Backend type | Transport | 說明 |
 |---|---|---|---|
 | `codex` | `codex` | OpenAI Responses API | 透過 `CodexOAuthProvider` 路由。沒有 `base_url` 時用 ChatGPT 訂閱的 OAuth（`kt login codex`）；有 `base_url` 時用 API key 連到自訂的 OpenAI Responses 端點（不用 OAuth）。附帶 `image_gen` 等 provider-native 工具。 |
 | `openai` | `openai` | OpenAI `/chat/completions` | API-key 驗證 (`OPENAI_API_KEY`)。 |
 | `openrouter` | `openai` | 對 OpenRouter 的 OpenAI-compat | API-key 驗證 (`OPENROUTER_API_KEY`)；統一的 `reasoning` 參數。 |
-| `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 驗證 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 專屬旋鈕走 `extra_body` (`thinking.*`、`output_config.*`)。除非停用，會自動加上 prompt 快取標記。 |
+| `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 驗證 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 專屬旋鈕走 `extra_body` (`thinking.*`、`output_config.*`)。除非停用，會自動加上提示詞快取標記。 |
 | `gemini` | `openai` | Google 的 OpenAI-compat endpoint | API-key 驗證 (`GEMINI_API_KEY`)。 |
 | `mimo` | `openai` | 小米 MiMo | `kt login mimo`。 |
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 驗證 (`KIMI_CODE_API_KEY`)。 |
-| `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 驗證 (`GLM_CODING_API_KEY`)，使用 Bearer token。 |
+| `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 驗證 (`GLM_CODING_API_KEY`)，使用 Bearer 權杖。 |
 
 標準的 backend type 是 `openai`、`anthropic` 與 `codex`。舊的 `codex-oauth` backend type 值在讀取時會默默遷移 (見 [configuration 參考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml))。
 
@@ -570,13 +570,13 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 - **已經停用的模型**：它的名稱會執行同一供應商的後繼模型，並在日誌裡寫一行。後繼模型沒有的選項會略去。
 - **帶路線的名稱**（`claude-opus-5.6-or`、`gpt-5.5-api`、`gemini-3.8-flash-direct`、`or-gpt-5.4`）指
   `openrouter`、`openai` 或廠商自己 API 的預設。
-- **短名**（`opus`、`sol`、`gemini`）跟著一個系列最新的模型走：creature 設定、`--llm` 或 `default_model` 寫
-  `opus`，就執行已安裝的 KT 所對應的模型。執行中選定模型的 session 會保留那個模型。要固定用一個模型，寫全名：
+- **短名**（`opus`、`sol`、`gemini`）跟著一個系列最新的模型走：生物設定、`--llm` 或 `default_model` 寫
+  `opus`，就執行已安裝的 KT 所對應的模型。執行中選定模型的工作階段會保留那個模型。要固定用一個模型，寫全名：
   `anthropic/claude-opus-5.5`。
 
 同名的使用者預設始終優先。
 
-每個預設各有自己的 token 視窗（`max_context` / `max_output`），`kt model show <name>` 會顯示。
+每個預設各有自己的 Token 視窗（`max_context` / `max_output`），`kt model show <name>` 會顯示。
 `controller.max_tokens` 會覆蓋 `max_output`；要調整壓縮視窗，請設定 `compact.max_tokens`。
 
 已安裝的套件所提供的 `llm_presets` 也會併入內建預設；見
@@ -605,7 +605,7 @@ variation group 讓一個預設提供多個可調的選項，不必複製整個�
 
 ## Prompt 區段
 
-`prompt/aggregator.py` 由帶門控的框架區段組合出 system prompt：生物的基礎 prompt、`## Available Functions` 與 `## Function Documentation`（文字工具格式或 `full` 文件模式）、`## Tool guidance`、外掛貢獻、`## Skills`、group 區塊（僅限處於圖中的生物）以及執行模型。主題不存在的區段不會輸出。
+`prompt/aggregator.py` 由帶門控的框架區段組合出系統提示詞：生物的基礎提示詞、`## Available Functions` 與 `## Function Documentation`（文字工具格式或 `full` 文件模式）、`## Tool guidance`、外掛貢獻、`## Skills`、group 區塊（僅限處於圖中的生物）以及執行模型。主題不存在的區段不會輸出。
 
 外掛透過在 `BasePlugin` 子類別上覆寫 `get_prompt_content(context)` 來增加文字，並在生物 config 的 `plugins` 欄位註冊。hook 見 [plugin-hooks.md](plugin-hooks.md)。工具透過 `prompt_contribution()` 向彙整的 `## Tool guidance` 區段貢獻一行或短段落的指引。
 
@@ -618,7 +618,7 @@ variation group 讓一個預設提供多個可調的選項，不必複製整個�
 | 運算子 | 意義 |
 |---|---|
 | `a >> b` | 串行 (會自動攤平)。`>> {key: fn}` 形成 Router。 |
-| `a & b` | 乘積 (`asyncio.gather`；廣播 input)。 |
+| `a & b` | 乘積 (`asyncio.gather`；廣播輸入)。 |
 | `a \| b` | Fallback (攔例外、試下一個)。 |
 | `a * N` | 重試 (額外 N 次)。 |
 
@@ -633,7 +633,7 @@ Runnable 方法：`.map(f)` (輸出後處理)、`.contramap(f)` (輸入前處理
 內建 MCP meta-tool。有 MCP 伺服器的生物會自動得到 `mcp_list` 與 `mcp_call`，伺服器有資源時也會得到兩個資源工具；最後兩個需列在 `tools:` 中：
 
 - `mcp_list`：有界的 server 概覽、單伺服器工具摘要、關鍵詞搜尋，或檢視單一工具的參數與 server instructions。
-- `mcp_call`：在指定 server 上呼叫 tool。
+- `mcp_call`：在指定 server 上呼叫工具。
 - `mcp_list_resources`：列出某個 server 的資源與資源範本。
 - `mcp_read_resource`：在該 server 已開啟的工作階段上依 URI 讀取一個資源。
 - `mcp_connect`：連上 config 裡宣告的 server。
@@ -653,6 +653,6 @@ Python 介面：`kohakuterrarium.mcp` 的 `MCPServerConfig`、`MCPClientManager`
 
 ## 延伸閱讀
 
-- 概念：[tool](../concepts/modules/tool.md)、[sub-agent](../concepts/modules/sub-agent.md)、[channel](../concepts/modules/channel.md)、[patterns](../concepts/patterns.md)。
-- 指南：[生物](../guides/creatures.md)、[custom modules](../guides/custom-modules.md)、[plugins](../guides/plugins.md)。
+- 概念：[工具](../concepts/modules/tool.md)、[子代理](../concepts/modules/sub-agent.md)、[頻道](../concepts/modules/channel.md)、[patterns](../concepts/patterns.md)。
+- 指南：[生物](../guides/creatures.md)、[custom modules](../guides/custom-modules.md)、[外掛](../guides/plugins.md)。
 - 參考：[configuration](configuration.md)、[plugin-hooks](plugin-hooks.md)、[python](python.md)、[cli](cli.md)。

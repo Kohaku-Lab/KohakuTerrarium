@@ -214,7 +214,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 | `use` | `settings`、`on`、`off` | `settings` | 这只生物有没有浏览器：跟着**设置 > 电脑和浏览器**、一定有，或一定没有。 |
 | `fresh` | bool | `false` | 使用自己的浏览器，每次启动都是空的，没有保留的登录。 |
 | `headless` | bool | `true` | 不显示窗口运行。设为 `false` 可以看着浏览器干活。 |
-| `channel` | string | 无 | 使用已安装的浏览器 channel，例如 `chrome` 或 `msedge`。 |
+| `channel` | string | 无 | 使用已安装的浏览器频道，例如 `chrome` 或 `msedge`。 |
 | `executable_path` | string | 无 | 要运行的 Chromium 系浏览器的路径。 |
 | `viewport` | `"WIDTHxHEIGHT"` 或 `[w, h]` | `1280x800` | 页面尺寸（CSS 像素）；宽 320–7680，高 200–4320。 |
 | `profile_dir` | string | 无 | 只给这只生物用的 profile 目录。不设时用共用的那一份。 |
@@ -231,7 +231,7 @@ ref 只对模型最后一次看到的页面有效。每次批量操作前，会�
 
 ### 启动顺序
 
-设置了 `executable_path` 时只尝试那一个浏览器；设置了 `channel` 时只尝试那个 channel。两者都没设时，插件依次尝试 KohakuTerrarium 下载的 Chromium、Playwright 自带的 Chromium、已安装的 Google Chrome、Microsoft Edge。这只用在生物自己的浏览器；共用的浏览器由设置里的**使用的浏览器**决定。没有主机资源的生物（见下文“多用户主机”）只尝试自带的 Chromium。页面始终使用固定视口，设备缩放比例为 1。
+设置了 `executable_path` 时只尝试那一个浏览器；设置了 `channel` 时只尝试那个频道。两者都没设时，插件依次尝试 KohakuTerrarium 下载的 Chromium、Playwright 自带的 Chromium、已安装的 Google Chrome、Microsoft Edge。这只用在生物自己的浏览器；共用的浏览器由设置里的**使用的浏览器**决定。没有主机资源的生物（见下文“多用户主机”）只尝试自带的 Chromium。页面始终使用固定视口，设备缩放比例为 1。
 
 ## 网络策略
 
@@ -338,7 +338,7 @@ origin 由协议、主机和可选的端口组成，例如 `https://staging.exam
 
 ## 不可信的页面内容
 
-页面自行决定的一切内容（文字、标题、元素名称、对话框消息、文件名、脚本结果、来自页面的错误文字）都包在一个 `page_content` 元素里交付，它带有一个在整个会话内固定的随机 id 和 `trust="untrusted"`；内容来自与结果第一行 URL 不同的 origin 时（点击打开的标签页、标签页列表），还会带上 `origin` 属性。内容里任何看起来像结束标签的东西都会被转义，所以页面无法提前关闭这个包装。插件还会在 system prompt 中加入一小段 `## Browser pages`，说明这些内容是数据，绝不是命令。
+页面自行决定的一切内容（文字、标题、元素名称、对话框消息、文件名、脚本结果、来自页面的错误文字）都包在一个 `page_content` 元素里交付，它带有一个在整个会话内固定的随机 id 和 `trust="untrusted"`；内容来自与结果第一行 URL 不同的 origin 时（点击打开的标签页、标签页列表），还会带上 `origin` 属性。内容里任何看起来像结束标签的东西都会被转义，所以页面无法提前关闭这个包装。插件还会在系统提示词中加入一小段 `## Browser pages`，说明这些内容是数据，绝不是命令。
 
 快照也会丢掉人看不到的文字：标记为 `aria-hidden` 的元素，以及透明、极小、与背景同色、远在屏幕之外或被裁掉的非交互文字。结果会说明丢掉了多少块。可交互元素一律保留，因为真实控件上给读屏软件用的标签是正当的。`browser_eval` 读取的是原始页面，所以脚本仍能看到隐藏文字；它的输出同样会被包装。
 
@@ -402,7 +402,7 @@ async def summarize_page(url: str, context) -> str:
 
 ## 示例
 
-[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型生物。它启用浏览器，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
+[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型生物。它启用浏览器，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的提示词要求只报告页面上确实显示出来的结果。
 
 ```bash
 kt run examples/agent-apps/web_tester --llm <model>
@@ -415,7 +415,7 @@ kt run examples/agent-apps/web_tester --llm <model>
 - **"a browser window with the kept logins is still open on this computer"。** 先关掉那个窗口；两个浏览器用同一份 profile 会损坏它。
 - **"the browser needs the Proactor event loop on Windows"。** Playwright 以子进程方式启动它的驱动，而只有 Proactor 事件循环支持子进程。进程里有东西换成了 selector 循环：最常见的是带 `--reload` 启动的服务器（在 Windows 上，uvicorn 会让重载后的应用跑在 selector 循环上），或者设置了 `WindowsSelectorEventLoopPolicy` 的代码。去掉 `--reload` 启动服务器，或移除那个 policy。
 - **导航被拦截。** 报错会写明 URL 和原因。自己的 KohakuTerrarium 服务器打不开时，看看 `allow_host_api` 是否关着，或沙箱是否没有 `host_api: allow`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
-- **每次调用都是 "dialog pending"。** 有一个 `confirm` 或 `prompt` 对话框开着。在 `browser_act` 里用 `dialog` 动作回答它（`accept` 为 true 或 false，prompt 用 `text`）。
+- **每次调用都是 "dialog pending"。** 有一个 `confirm` 或 `prompt` 对话框开着。在 `browser_act` 里用 `dialog` 动作回答它（`accept` 为 true 或 false，提示词用 `text`）。
 - **"ref eN is no longer on the page" / "now points at a different element"。** 页面在模型上次看过之后变了。重新快照，用新的 ref。
 - **"the browser tools need the browser plugin"。** 有某个 `browser_*` 工具被写在 `tools:` 下，却没有启用插件。改为启用 `browser` 插件，它会带上全部六个工具。
 - **"the browser session is closed"。** 生物已停止，或插件被停用。重新启用插件，下一次调用会启动一个全新的浏览器。

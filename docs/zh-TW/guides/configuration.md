@@ -41,7 +41,7 @@ controller:
 
 `reasoning_effort: xhigh` 則對生物得到的任何模型都這樣設定，不論是預設模型還是之後選的模型。模型沒有這個檔位時，用最接近的較低檔位。在工作階段裡選的選項（例如 `/model anthropic/claude-opus-5.6@reasoning=low`）優先於兩者。
 
-請求裡每個 provider 放 effort 的位置不同；要手動設，見 [reference/configuration：Provider 專屬 `extra_body` 說明](../reference/configuration.md#provider-專屬-extra_body-說明)。
+請求裡每個供應商放 effort 的位置不同；要手動設，見 [reference/configuration：供應商專屬 `extra_body` 說明](../reference/configuration.md#provider-專屬-extra_body-說明)。
 
 或是在命令列只為這次執行覆寫：
 
@@ -61,7 +61,7 @@ controller:
 
 ### 瀏覽供應商的模型並加入
 
-先在 **設定 → 供應商** 設好金鑰或登入。相容 OpenAI 與 Anthropic 的 backend 從各自設定的端點讀取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 與 OpenCode Go 使用自家服務的目錄與憑證。MiniMax 是內建的 OpenAI 相容供應商。套件可以提供自己的目錄 hook。Qwen（阿里雲 Model Studio）要選擇發出金鑰的區域並儲存它的端點，預設是維吉尼亞；其他區域還需要 Model Studio 的 workspace ID。OpenCode Go 在登入前提供公開目錄，設好 Go 金鑰後提供工作區目錄。OpenRouter 在登入前使用公開目錄，有金鑰時使用依使用者篩選的目錄。
+先在 **設定 → 供應商** 設好金鑰或登入。相容 OpenAI 與 Anthropic 的後端從各自設定的端點讀取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 與 OpenCode Go 使用自家服務的目錄與憑證。MiniMax 是內建的 OpenAI 相容供應商。套件可以提供自己的目錄 hook。Qwen（阿里雲 Model Studio）要選擇發出金鑰的區域並儲存它的端點，預設是維吉尼亞；其他區域還需要 Model Studio 的 workspace ID。OpenCode Go 在登入前提供公開目錄，設好 Go 金鑰後提供工作區目錄。OpenRouter 在登入前使用公開目錄，有金鑰時使用依使用者篩選的目錄。
 
 **設定 → 模型** 最上面是預設模型與壓縮用的模型，接著列出每個可用供應商的模型；還沒有金鑰或登入的供應商排在下面，一個一行。**新增模型**（或供應商旁的 **+**）列出供應商提供的模型：點一下就加入並打開，KT 裡已經有的只會打開。打開清單、選擇供應商或按 **重新整理** 都只讀取所選的供應商；分頁的目錄一次讀一頁。端點拒絕列出模型時會顯示錯誤，仍可用 **自行填寫** 加入。已儲存的模型留在本機，目錄離線時仍可用完整的 `provider/name` 選用。
 
@@ -185,7 +185,7 @@ tools:
 
 預設值存在 `~/.kohakuterrarium/module-defaults.json`（設定了 `KT_CONFIG_DIR` 時在該目錄下）。啟用管理權杖時，儲存全域設定需要它。ktui 的 `/settings` → **工具**列出生物的工具，在其中一個上按 `enter` 打開它的選項；`/module edit web_search` 則用你的編輯器打開。
 
-搜尋接受 `max_results`（1–50）、`need_content` 與選用的 `ori_question`（1–128 個字元）；選用的 `localization` 是 IP 位址，不是地區碼。擷取接受 `max_length`（1–100000），預設 backend 是 `auto`（一串擷取器）。設定 `fallback: auto` 時，DeepSeek 暫時失敗後會改用這一串；政策拒絕與找不到頁面不會觸發。
+搜尋接受 `max_results`（1–50）、`need_content` 與選用的 `ori_question`（1–128 個字元）；選用的 `localization` 是 IP 位址，不是地區碼。擷取接受 `max_length`（1–100000），預設後端是 `auto`（一串擷取器）。設定 `fallback: auto` 時，DeepSeek 暫時失敗後會改用這一串；政策拒絕與找不到頁面不會觸發。
 
 直連請求總時限 30 秒，最多三次嘗試，並在程序內依端點限速；其他程序共用帳號的遠端額度。搜尋與擷取依成功且有結果的請求計費，見 [DeepSeek 說明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
 
@@ -256,7 +256,7 @@ subagents:
 fork_enabled: false
 ```
 
-三個檢查型子代理使用 `read`、`glob`、`grep` 與 `tree`，每 12 次模型呼叫、每 40 次工具呼叫提醒一次收尾，沒有上限，不自動壓縮。`fork` 透過獨立的 provider 實例沿用父代理的模型；無法建立另一個實例的 provider 會被拒絕。服務型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 與 `tool_call_budget: [75, 100]`。限制與 `/btw` 的打開、繼續、停止指令見[子代理指南](sub-agents.md)。`/fork` 是另一回事：它複製工作階段。
+三個檢查型子代理使用 `read`、`glob`、`grep` 與 `tree`，每 12 次模型呼叫、每 40 次工具呼叫提醒一次收尾，沒有上限，不自動壓縮。`fork` 透過獨立的供應商實例沿用父代理的模型；無法建立另一個實例的供應商會被拒絕。服務型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 與 `tool_call_budget: [75, 100]`。限制與 `/btw` 的打開、繼續、停止指令見[子代理指南](sub-agents.md)。`/fork` 是另一回事：它複製工作階段。
 
 對於純 YAML 專家，使用不帶 `module`/`config` 的 `type: custom`，並把 `SubAgentConfig` 欄位直接寫在條目裡：
 
@@ -357,7 +357,7 @@ output:
 
 ## 怎麼用外掛擋工具？
 
-一個會擋掉危險指令的 lifecycle 外掛：
+一個會擋掉危險指令的生命週期外掛：
 
 ```yaml
 plugins:
@@ -454,7 +454,7 @@ triggers:
     prompt: "Check for anomalies."
 ```
 
-`none` input 加任何一種觸發器就是標準的 monitor agent 模式。
+`none` 輸入加任何一種觸發器就是標準的 monitor agent 模式。
 
 ## 怎麼設執行上限？
 
@@ -474,7 +474,7 @@ termination:
 max_iterations: 30
 ```
 
-這份預算由父 controller 使用；`budget_inherit: true` 的子代理預設也從同一份扣。
+這份預算由父控制器使用；`budget_inherit: true` 的子代理預設也從同一份扣。
 
 ## 怎麼接一條確定性的 pipeline 邊？
 
@@ -529,7 +529,7 @@ kt run /path/to/creature
 - **環境變數沒展開。** 用 `${VAR}` (有大括號)。`$VAR` 會被當字面字串。
 - **子 config「搞丟」了父層的某個工具。** 因為你寫了 `no_inherit: [tools]`。拿掉就會改成延伸。
 - **Config 載入成功但工具不見。** KT 不認識的工具會略過，並在記錄裡寫一筆警告。`kt doctor path/to/creature` 會指出是哪一個。
-- **供應商原生的工具沒出現。** 確認 backend 在 `provider_native_tools` 裡列出它，而且你沒有用 `disable_provider_tools` 關掉。
+- **供應商原生的工具沒出現。** 確認後端在 `provider_native_tools` 裡列出它，而且你沒有用 `disable_provider_tools` 關掉。
 - **換模型時不確定會換到哪一個。** 用完整的 `provider/name`（`/model codex/gpt-6.2-sol`、`/model openai/gpt-6.2-sol`）。
 - **兩個設定互相打架。** CLI 覆寫 (`--llm`) > config > `llm_profiles.yaml` 的 `default_model`。
 

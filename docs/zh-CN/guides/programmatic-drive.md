@@ -1,6 +1,6 @@
 ---
 title: Programmatic Drive
-summary: 从 Python 直接驱动持久承诺运行时——显式引擎配置、自服务工具、propose/verify 完成、sidecar 持久化文件与 resume，且不依赖 Studio。
+summary: 从 Python 直接驱动持久承诺运行时——显式引擎配置、自服务工具、propose/verify 完成、sidecar 持久化文件与恢复，且不依赖 Studio。
 tags:
   - guides
   - drive
@@ -47,8 +47,8 @@ async def main():
 asyncio.run(main())
 ```
 
-- **`DriveRuntimeConfig(enabled=False)` 去掉运行时**：没有 manager、tools、
-  prompt 或分发器，`engine.drives` 为 `None`。
+- **`DriveRuntimeConfig(enabled=False)` 去掉运行时**：没有 manager、工具、
+  提示词或分发器，`engine.drives` 为 `None`。
 - 运行时启用时，**空的 `drive_registrations=[]` 是错误**。引擎绝不扫描包：
   包带来的种类是你传入的实例。
 - 注册项在任何生物启动之前会被冲突检查（`name` 重复或 `kind` 冲突都是
@@ -214,15 +214,15 @@ actor，并在每次调用上强制 owner / scope / ACL 与注册可用性，所
 
 `group_drive` 是 [特权节点](../concepts/multi-agent/privileged-node.md)的
 图管理界面——一个由特权节点生成的 worker 不会收到它。运行时启用时，引擎
-还注入一段有界的 prompt（通用 Drive 契约加上每个*已启用*注册项的散文，
-按名称排序）；它从不把当前 Drive 记录塞进 prompt——那些通过事件和
+还注入一段有界的提示词（通用 Drive 契约加上每个*已启用*注册项的散文，
+按名称排序）；它从不把当前 Drive 记录塞进提示词——那些通过事件和
 `drive_status` 到来。
 
 ## 你能倚靠（和不能倚靠）的投递
 
 一个 Drive 作为普通的 `TriggerEvent`（`drive_ready` / `drive_resume` /
 `drive_recovery`）成为工作，经由公共生物入口投递，并像任何轮次一样
-落定。保证是 **至少一次**，在逻辑上按 delivery ID、revision、lifecycle
+落定。保证是 **至少一次**，在逻辑上按 delivery ID、revision、生命周期
 epoch、assignment ID 和 readiness generation 去重。
 
 **没有恰好一次保证。** 如果一个有副作用的工具绝不能重复施加，就给它自己
@@ -238,12 +238,12 @@ epoch、assignment ID 和 readiness generation 去重。
 
 | 设置 | 持久性 |
 |---|---|
-| `Terrarium(session_dir=...)` / 附着了 session store | **persistent** —— 进程重启后可 resume |
-| 无 session 且无 `drive_store` | **ephemeral** —— 挺过生物停止，挺不过引擎关停 |
-| `Terrarium(drive_store=...)` | **persistent**，独立于对话 session |
+| `Terrarium(session_dir=...)` / 附着了会话存储 | **persistent** —— 进程重启后可恢复 |
+| 无会话且无 `drive_store` | **ephemeral** —— 挺过生物停止，挺不过引擎关停 |
+| `Terrarium(drive_store=...)` | **persistent**，独立于对话会话 |
 
-当附着了 session 时，Drive 仓库 **不** 写进 `.kohakutr` 文件。它活在一个
-与 session 配对的 **sidecar** 里：
+当附着了会话时，Drive 仓库 **不** 写进 `.kohakutr` 文件。它活在一个
+与会话配对的 **sidecar** 里：
 
 ```text
 runs/run.kohakutr          <- 对话、事件、记忆（KohakuVault）
@@ -252,10 +252,10 @@ runs/run.kohakutr.drives   <- Drive 仓库（它自己的 SQLite 数据库）
 
 两个要规划的后果：
 
-- **一个持久 Drive 随它的 sidecar 一起走。** 如果你复制或移动一个 session
+- **一个持久 Drive 随它的 sidecar 一起走。** 如果你复制或移动一个会话
   并想要它的 Drive，就把 `<name>.kohakutr.drives` 和 `<name>.kohakutr`
   一起复制。裸的 `.kohakutr` 不携带任何 Drive 状态。
-- **fork 一个 session 不会 fork 它的 Drive。** fork 只复制 `.kohakutr`，
+- **fork 一个会话不会 fork 它的 Drive。** fork 只复制 `.kohakutr`，
   所以它在构造上就带着零个 Drive 出生——这避免两个分支变更同一份承诺。
   合并与分裂通过行拷贝钩子显式携带 Drive。
 
@@ -276,14 +276,14 @@ engine = await Terrarium.resume(
 )
 ```
 
-resume 时，在生物通过 [恢复屏障](../concepts/multi-agent/drive.md)
-之前不投递任何 Drive：conversation / 记忆 / 插件 / session 状态
-已恢复、Drive 仓库已附着、拓扑已重放、生物已启动、其启动 trigger
+恢复时，在生物通过 [恢复屏障](../concepts/multi-agent/drive.md)
+之前不投递任何 Drive：conversation / 记忆 / 插件 / 会话状态
+已恢复、Drive 仓库已附着、拓扑已重放、生物已启动、其启动触发器
 已落定。只有到那时管理器才校正指派并重新引入仍然当前的 Drive——干净停止
 用 `drive_resume`，半途被打断的尝试用 `drive_recovery`（带“可能已执行
 副作用”的警告）。
 
-如果一个被 resume 的 Drive 的注册项在这个引擎上未启用，记录 **不** 被
+如果一个被恢复的 Drive 的注册项在这个引擎上未启用，记录 **不** 被
 删除或降级：它变为不可投递，带一个派生可用性 `registration_disabled` /
 `registration_unavailable` / `registration_incompatible`，保持可检视，并在
 一个兼容的注册项被启用的那一刻校正。见

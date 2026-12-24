@@ -11,13 +11,13 @@ tags:
 
 給想把多隻生物組起來合作的讀者。
 
-**生態瓶** 是托管程序內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡只有一隻生物的圖；多生物團隊則是用頻道連起來的連通圖。引擎負責生命週期、共用頻道、熱插拔、輸出接線、以及在圖變化時跟著走的拓樸 + session 記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。引擎**真正決定**的是結構：哪些生物共享一個連通分量、哪個頻道觸發器在哪隻 agent 上點火、每一輪結束的輸出送往何處、哪個 session store 撐住哪個圖。生物本身不知道自己在生態瓶裡：它們只知道自己 listen 哪些頻道名字、能送到哪些頻道名字，而引擎讓那些名字變成真的。
+**生態瓶** 是托管程序內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡只有一隻生物的圖；多生物團隊則是用頻道連起來的連通圖。引擎負責生命週期、共用頻道、熱插拔、輸出接線、以及在圖變化時跟著走的拓樸 + 工作階段記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。引擎**真正決定**的是結構：哪些生物共享一個連通分量、哪個頻道觸發器在哪隻 agent 上點火、每一輪結束的輸出送往何處、哪個工作階段儲存撐住哪個圖。生物本身不知道自己在生態瓶裡：它們只知道自己 listen 哪些頻道名字、能送到哪些頻道名字，而引擎讓那些名字變成真的。
 
 `terrarium.yaml` 設定檔是一份 **recipe**：「加這些生物、宣告這些頻道、接這些邊」的序列，套用到引擎上。
 
 觀念預備：[生態瓶](../concepts/multi-agent/terrarium.md)、[特權節點](../concepts/multi-agent/privileged-node.md)、[動態圖](../concepts/multi-agent/dynamic-graph.md)、[頻道](../concepts/modules/channel.md)。
 
-我們把生態瓶當作橫向多代理的**提案架構**：這些零件湊得起來 (接線 + 頻道 + 熱插拔 + 觀察 + 向 root 回報 lifecycle)，kt-biome 的三個生態瓶把它們完整跑過一輪。還在摸索的是慣用寫法；看下面的 [如實定位](#如實定位) 與 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+我們把生態瓶當作橫向多代理的**提案架構**：這些零件湊得起來 (接線 + 頻道 + 熱插拔 + 觀察 + 向 root 回報生命週期)，kt-biome 的三個生態瓶把它們完整跑過一輪。還在摸索的是慣用寫法；看下面的 [如實定位](#如實定位) 與 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 在哪裡設定
 
@@ -27,7 +27,7 @@ tags:
 | 啟動 | **新工作階段** → **由配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
 | 在執行中的工作階段加入生物或頻道 | 工作階段裡 **生物** 或 **頻道** 旁的 **+**；關係圖 → **新增** | 關係圖頁（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
 | 改變誰聽得到誰 | 頻道的成員；關係圖 | 關係圖頁 | 配方裡的 `channels` 與 `output_wiring` |
-| 設定團隊能長多大 | 設定 → **生物執行**；單隻生物則在關係圖裡它的詳細資料 | `ctrl+k` → **生成的生物** | `kt config spawn` |
+| 設定團隊能長多大 | 設定 → **生物執行**；單隻生物則在關係圖裡它的詳細資料 | `ctrl+k` → **衍生的生物** | `kt config spawn` |
 
 ## 設定結構
 
@@ -128,7 +128,7 @@ async with Terrarium(
 
 ## 頻道怎麼接起來
 
-每隻生物的每個 `listen:` 項目，執行期會註冊一個 `ChannelTrigger`，訊息到的時候叫醒控制器。System prompt 會收到一小段拓樸描述，告訴生物自己 listen 哪些頻道、可以送到哪些；對特權生物來說，後者是圖中的每一條頻道。
+每隻生物的每個 `listen:` 項目，執行期會註冊一個 `ChannelTrigger`，訊息到的時候叫醒控制器。系統提示詞會收到一小段拓樸描述，告訴生物自己 listen 哪些頻道、可以送到哪些；對特權生物來說，後者是圖中的每一條頻道。
 
 每隻生物都有 `send_channel` 工具，參數是 `channel` 與 `message`；`reply_to` 用來回答某一則訊息，並引用它的開頭。每則訊息都帶著一個短的 id。
 
@@ -169,7 +169,7 @@ Recipe 裡的 `root:` 關鍵字會把圖內的一隻生物提升為[特權節點
 - 收 `report_to_root`，其他每隻生物都被接線為可送往該頻道。
 - 能在圖中的每一條頻道上傳送，和每隻特權生物一樣，不需要 `can_send`。
 - 在整張圖上使用[群組工具](../concepts/glossary.md#group-tools--群組工具)。其他成員有同樣的工具，用在自己的團隊上。
-- 自動收到一段產生的「圖感知」prompt，列出當前的生物、頻道、listen / send 接線、輸出接線邊；該段會在拓樸變化時刷新。
+- 自動收到一段產生的「圖感知」提示詞，列出當前的生物、頻道、listen / send 接線、輸出接線邊；該段會在拓樸變化時刷新。
 - 生態瓶跑 TUI/CLI 時，它就是面向使用者的介面。
 
 想要一個單一對話介面時用 root；純背景合作的流程就不用。
@@ -181,7 +181,7 @@ terrarium:
     system_prompt_file: prompts/root.md   # 該團隊專屬的派工 prompt
 ```
 
-kt-biome 不附通用 `root` 生物。每個生態瓶自己擁有 `root:` 區塊與對應的 `prompts/root.md`：prompt 可以直接點名真實的團員 (「寫程式 → 送到 `driver`」)，因為它住在它 orchestrate 的團隊旁邊。框架會自動提供管理工具組與拓樸概況。
+kt-biome 不附通用 `root` 生物。每個生態瓶自己擁有 `root:` 區塊與對應的 `prompts/root.md`：提示詞可以直接點名真實的團員 (「寫程式 → 送到 `driver`」)，因為它住在它 orchestrate 的團隊旁邊。框架會自動提供管理工具組與拓樸概況。
 
 設計理由請看 [concepts/multi-agent/privileged-node](../concepts/multi-agent/privileged-node.md)。
 
@@ -203,7 +203,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-跨圖的 `connect()` 會合併兩個圖：environment 取聯集，掛著的 session store 合併成一份（`parent_session_ids` 記下血脈），新的 listener 會被注入 `ChannelTrigger`。`disconnect()` 可能把圖拆回兩邊、並把 parent session 複製到兩側。參考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
+跨圖的 `connect()` 會合併兩個圖：environment 取聯集，掛著的工作階段儲存合併成一份（`parent_session_ids` 記下血脈），新的 listener 會被注入 `ChannelTrigger`。`disconnect()` 可能把圖拆回兩邊、並把 parent session 複製到兩側。參考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 合併後的工作階段保留使用者取的名稱。兩邊都沒有或都有時，沿用 `into` 所指生物的工作階段名稱；沒有給 `into` 時，沿用生物較多的那個，再看哪個較早開始。
 
@@ -211,7 +211,7 @@ async with Terrarium() as engine:
 
 同樣的 mutation 也開放給圖中的生物透過群組工具呼叫：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。生物用它們演化自己的團隊，特權節點則演化整張圖。團隊能長多大有上限，見[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 
-熱插拔很適合臨時補一個專員、又不用重啟。既有頻道會自動吸收新的 listener；新生物會在它的 system prompt 看到自己的頻道拓樸。
+熱插拔很適合臨時補一個專員、又不用重啟。既有頻道會自動吸收新的 listener；新生物會在它的系統提示詞看到自己的頻道拓樸。
 
 ## 觀察模式 (debug 用)
 
@@ -278,7 +278,7 @@ asyncio.run(main())
 以下情況用 **輸出接線**：
 
 - 這條邊是決定性的：某隻生物的輸出永遠往下一站。
-- 你要 lifecycle 觀察，但又不想生物自己記得呼叫 `send_channel`。
+- 你要生命週期觀察，但又不想生物自己記得呼叫 `send_channel`。
 - Pipeline 是線性的 (或是迴圈型、但迴圈回頭仍然無條件)。
 
 以下情況留在 **頻道**：
@@ -291,7 +291,7 @@ asyncio.run(main())
 
 ### 接收端看到接線事件時會怎樣
 
-事件會落進目標生物的事件佇列，走跟其他觸發器一樣的路徑：忙碌的接收端在下一個工具輪次邊界取走它，閒置的接收端會開啟一輪。TUI 上接收端的 tab 會照一般輪次的樣子渲染 (prompt 注入、LLM 文字、工具)。註冊在接收端的外掛透過既有的 `on_event` hook 看得到這個事件，沒有新的外掛 API。
+事件會落進目標生物的事件佇列，走跟其他觸發器一樣的路徑：忙碌的接收端在下一個工具輪次邊界取走它，閒置的接收端會開啟一輪。TUI 上接收端的 tab 會照一般輪次的樣子渲染 (提示詞注入、LLM 文字、工具)。註冊在接收端的外掛透過既有的 `on_event` hook 看得到這個事件，沒有新的外掛 API。
 
 ## 如實定位
 
@@ -305,11 +305,11 @@ asyncio.run(main())
 
 - **團隊卡住、沒人傳訊息。** 最常見原因：寄件方靠 `send_channel`，但 LLM 忘記呼叫。兩種解：
   - 對確定性 pipeline 邊加 `output_wiring:`，框架不會忘。
-  - 條件式邊必須留在頻道的話，就加強寄件方 prompt 對該頻道的提醒。
+  - 條件式邊必須留在頻道的話，就加強寄件方提示詞對該頻道的提醒。
   在 ktui 或網頁上打開那條頻道，即時看流量。
 - **生物沒對頻道訊息做反應。** 確認 `listen` 有這個頻道名字、`ChannelTrigger` 有註冊 (在它的對話輸入 `/channels` 會印出接線)。
-- **Root 看不到生物在幹嘛。** 宣告 `root:` 時會自動接好 `report_to_root` 頻道，所以每隻生物都已經能往那裡回報。用程式生成的生物要確認在 root 的圖裡 (在別張圖建立的，`connect()` 之前看不到)。不靠 `send_channel` 的 lifecycle ping，就把 `{to: root, with_content: false}` 加進 `output_wiring`。
-- **接線目標沒收到東西。** 確認目標生物在同一個生態瓶、且正在跑。接線以生物名字 (或魔術字串 `root`) 解析；不存在或停掉的目標會被 log 下來然後跳過。
+- **Root 看不到生物在幹嘛。** 宣告 `root:` 時會自動接好 `report_to_root` 頻道，所以每隻生物都已經能往那裡回報。用程式衍生的生物要確認在 root 的圖裡 (在別張圖建立的，`connect()` 之前看不到)。不靠 `send_channel` 的 lifecycle ping，就把 `{to: root, with_content: false}` 加進 `output_wiring`。
+- **接線目標沒收到東西。** 確認目標生物在同一個生態瓶、且正在跑。接線以生物名字 (或魔術字串 `root`) 解析；不存在或停掉的目標會被記進日誌下來然後跳過。
 - **生物很多的時候啟動很慢。** 每隻生物各自起自己的 LLM provider 與 trigger manager；啟動時間大致隨生物數線性增加。
 
 ## 延伸閱讀

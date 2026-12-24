@@ -13,7 +13,7 @@ tags:
 
 共有三个命令：`kt web`（前景 Web 服务器）、`kt app`（通过 pywebview 开桌面窗口）、`kt serve`（分离式 daemon）。它们共用同一个 FastAPI 后端与 Vue 前端；差别在生命周期与传输方式。
 
-概念先读：[Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。serving 这层本质上只是核心 runtime 的另一个 consumer。
+概念先读：[Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。serving 这层本质上只是核心运行时的另一个 consumer。
 
 ## 在哪里设置
 
@@ -30,7 +30,7 @@ tags:
 
 ## 我该用哪一个？
 
-| Surface | Lifecycle | 使用时机 |
+| Surface | 生命周期 | 使用时机 |
 |---|---|---|
 | `kt web` | 前景执行；Ctrl+C 即结束 | 你想在本地浏览器打开 `http://127.0.0.1:8001`。 |
 | `kt app` | 自己的窗口；关闭就结束，除非里面住着 [Gems](gems.md) | 想把 KT 当成应用，而不是浏览器标签页。 |

@@ -80,7 +80,7 @@ src/kohakuterrarium-frontend/src/
 ## 文字大小
 
 文字的大小由它的角色决定，用尺度里的 class（在 `uno.config.js`；大小本身是 `style.css` 里的 `--kt-fs-*`，手机与平板另有一组）。
-样式表里用 token。
+样式表里用 Token。
 
 | Class | 大小 | 用在 |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ### Chat（`/ws/sessions/{session_id}/creatures/{creature_id}/chat`）
 
-由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、token 用量、session info 与压缩事件。
+由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、Token 用量、session info 与压缩事件。
 
 上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在一轮结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
 
@@ -174,7 +174,7 @@ Agent 工作文件夹下的 PTY shell。消息格式如下：
 
 ## 画布的发布
 
-画布检测器既看对话记录的增长，也看工具结果的替换，所以 controller 闲置时，后台完成的工作仍能更新较早的消息。做出图片的 job 在实时事件与保存的历史中都保留 `canvas_preview` metadata；改了文件的 job 在 `change` 里带着改动的行 (`utils/file/change.py`)。较早的记录没有这个 metadata 时，成功的 `canvas` 图片结果会直接提供图片与路径。
+画布检测器既看对话记录的增长，也看工具结果的替换，所以控制器闲置时，后台完成的工作仍能更新较早的消息。做出图片的 job 在实时事件与保存的历史中都保留 `canvas_preview` metadata；改了文件的 job 在 `change` 里带着改动的行 (`utils/file/change.py`)。较早的记录没有这个 metadata 时，成功的 `canvas` 图片结果会直接提供图片与路径。
 
 关闭画布的记录存在浏览器里，依接上的对象区分。工具 job 的 ID 用来辨认同一份发布，不论消息是实时还是重放、路径是相对还是解析后的。由消息得来的图片与文字块仍使用消息 ID，因此从实时转为历史、重新编号之后，关闭状态只能尽力保留。
 
@@ -188,13 +188,13 @@ Agent 工作文件夹下的 PTY shell。消息格式如下：
 - `ViewProposalBar.vue` 显示待处理的提议（应用 / 取消），应用后提供本地恢复。视图把它放在自己的控件上方。
 - `register.js` 注册 renderer。由 `main.js` 调用，所以网页界面会声明 `kt.view`，共享 chat 包不会。renderer 在所有窗口中都是 `hidden`：视图上的提议列就是界面，工具调用块是聊天中的记录。
 
-当前唯一的视图是 Trace 分页（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，状态 `{errors_only, agent}`，target 是选择器当前显示的 Agent，action `set_errors_only`。任何 Trace 筛选条件（包括选择器）变动或重新绑定 session 时 revision 都会前进。选择器的值是 session namespace，等于作为 chat 分页名称的生物名称；附加 Agent 的 namespace 不会对应到任何分页，所以不会提供。新增视图照同样的方式：在 setup 中注册、卸载时注销，并通过视图自己的状态应用变更，让用户和生物走同一条路。
+当前唯一的视图是 Trace 分页（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，状态 `{errors_only, agent}`，target 是选择器当前显示的 Agent，action `set_errors_only`。任何 Trace 筛选条件（包括选择器）变动或重新绑定会话时 revision 都会前进。选择器的值是 session namespace，等于作为 chat 分页名称的生物名称；附加 Agent 的 namespace 不会对应到任何分页，所以不会提供。新增视图照同样的方式：在 setup 中注册、卸载时注销，并通过视图自己的状态应用变更，让用户和生物走同一条路。
 
 ## 主题
 
 `platform/theme/theme.js` 管 dark/light 模式。组件用 `useThemeStore().dark` 反应式读取。CSS 以 `html.dark` class 做暗色覆盖。UnoCSS 的 `dark:` prefix 整个 app 都通。
 
-Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 token，不自己创建另一个配色范围。
+Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 Token，不自己创建另一个配色范围。
 
 在 scoped 的 Vue 样式里使用全局暗色选择器时，把完整的选择器放进 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 组合起来，可能编译成单独的 `.dark` 规则而失去目标组件的选择器。
 

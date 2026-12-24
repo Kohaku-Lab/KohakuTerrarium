@@ -63,7 +63,7 @@ tags:
 
 1. [生态瓶](multi-agent/terrarium.md)：Lab 包覆的引擎。
 2. [Studio](studio.md)：Lab 在单机与多节点之间保持一致的管理表面。
-3. [Laboratory](laboratory.md)：线路协议、session 同步、resume、identity 模型。
+3. [Laboratory](laboratory.md)：线路协议、会话同步、恢复、identity 模型。
 4. 操作手册：[guides/laboratory.md](../guides/laboratory.md)。
 
 ### 贡献者 / 深入阅读

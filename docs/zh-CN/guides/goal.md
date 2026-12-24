@@ -40,7 +40,7 @@ tags:
 | 开关 | 它是什么 | 在哪里切换 |
 |---|---|---|
 | `goal` **注册项** | 确定性的 `kind="goal"` 策略：schema、感知 autonomy 的就绪、投影、终态验证器。 | [Drive 设置](../reference/configuration.md#drive-设置-drive-settingsyaml)；在 Python 里是不含它的 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 内置插件，贡献 `/goal` 命令和一段说明这种驱力的简短 prompt。 | 插件面板（`/plugin`、会话的设置），或生物 `plugins:` 里的 `enabled: false`。不在 `Terrarium` 里的单独 `Agent` 启动时没有它。 |
+| `GoalPlugin` | 内置插件，贡献 `/goal` 命令和一段说明这种驱力的简短提示词。 | 插件面板（`/plugin`、会话的设置），或生物 `plugins:` 里的 `enabled: false`。不在 `Terrarium` 里的单独 `Agent` 启动时没有它。 |
 
 - **注册项被停用** → `drive_create(kind="goal")` 和 `/goal set` 会带着
   清晰的消息 fail closed；store 里已有的任何 Drive 记录保持可检视。
