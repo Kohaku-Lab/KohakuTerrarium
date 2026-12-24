@@ -1,6 +1,13 @@
 """What is said when this computer refuses a file or a folder."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "KT keeps its settings and sessions in {path}, and may not make that folder. Name another one in the environment variable KT_CONFIG_DIR.": (
+        "KT 的設定和工作階段放在 {path}，但沒有權限建立這個資料夾。請用環境變數 KT_CONFIG_DIR 指定另一個。",
+        "KT 的设置和会话放在 {path}，但没有权限建立这个文件夹。请用环境变量 KT_CONFIG_DIR 指定另一个。",
+        "KT は設定とセッションを {path} に保存しますが、そのフォルダーを作る権限がありません。環境変数 KT_CONFIG_DIR で別のフォルダーを指定してください。",
+        "KT는 설정과 세션을 {path}에 보관하지만 그 폴더를 만들 권한이 없습니다. 환경 변수 KT_CONFIG_DIR로 다른 폴더를 지정하세요.",
+        "KT bewahrt Einstellungen und Sitzungen in {path} auf und darf diesen Ordner nicht anlegen. Nenne einen anderen in der Umgebungsvariablen KT_CONFIG_DIR.",
+    ),
     "The disk is full, so {path} could not be written. Free some space.": (
         "磁碟滿了，所以沒辦法寫入 {path}。請清出一些空間。",
         "磁盘满了，所以没办法写入 {path}。请清出一些空间。",
