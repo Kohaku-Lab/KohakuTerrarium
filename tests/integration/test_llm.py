@@ -1240,15 +1240,13 @@ class TestLlmIntegration:
         # adds no ``run_in_background`` argument.
         read_schema = by_name["read"]
         assert isinstance(read_schema, ToolSchema)
-        assert read_schema.parameters == {
-            "type": "object",
-            "properties": {
-                "path": {"type": "string", "description": "File path to read"},
-                "offset": {"type": "integer", "description": "Line offset (optional)"},
-                "limit": {"type": "integer", "description": "Max lines (optional)"},
-            },
-            "required": ["path"],
+        fields = read_schema.parameters["properties"]
+        assert {name: field["type"] for name, field in fields.items()} == {
+            "path": "string",
+            "offset": "integer",
+            "limit": "integer",
         }
+        assert read_schema.parameters["required"] == ["path"]
         # The OpenAI wire format wraps the schema under type/function.
         assert read_schema.to_api_format() == {
             "type": "function",

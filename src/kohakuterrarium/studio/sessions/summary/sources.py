@@ -56,16 +56,18 @@ def compaction_text(summary: str) -> str:
     return one_line(_SENTENCE_END.split(text, 1)[0])
 
 
-def llm_request(messages: list | None, compaction: str = "") -> list[dict]:
+def llm_request(
+    messages: list | None, compaction: str = "", first: str = ""
+) -> list[dict]:
     """The chat request ``llm_text`` sends: opening prompt, latest exchanges, compaction."""
-    parts = [
-        f"Opening request:\n{one_line(first_prompt(messages, _PROMPT_LIMIT), 600)}"
-    ]
+    opening = first or first_prompt(messages, _PROMPT_LIMIT)
+    parts = [f"Opening request:\n{one_line(opening, 600)}"]
     if compaction:
         parts.append(f"Summary of earlier context:\n{one_line(compaction, 1200)}")
     for item in recent_exchanges(messages, 3, 600):
+        who = "User" if "by" not in item else item["by"] or "Event"
         parts.append(
-            f"User: {item['user']}\nAssistant: {item['reply'] or '(no reply)'}"
+            f"{who}: {item['user']}\nAssistant: {item['reply'] or '(no reply)'}"
         )
     parts.append(LLM_MARKER)
     return [
@@ -74,13 +76,17 @@ def llm_request(messages: list | None, compaction: str = "") -> list[dict]:
     ]
 
 
-async def llm_text(llm: Any, messages: list | None, compaction: str = "") -> str:
+async def llm_text(
+    llm: Any, messages: list | None, compaction: str = "", first: str = ""
+) -> str:
     """One line from ``llm`` (anything with the provider ``chat`` stream)."""
-    if not first_prompt(messages):
+    if not (first or first_prompt(messages)):
         return ""
     out = ""
     async for chunk in llm.chat(
-        llm_request(messages, compaction), stream=True, max_tokens=LLM_MAX_TOKENS
+        llm_request(messages, compaction, first),
+        stream=True,
+        max_tokens=LLM_MAX_TOKENS,
     ):
         out += chunk
     lines = [line for line in out.strip().splitlines() if line.strip()]

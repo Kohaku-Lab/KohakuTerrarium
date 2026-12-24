@@ -43,8 +43,11 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "type": "object",
         "properties": {
             "path": {"type": "string", "description": "File path to read"},
-            "offset": {"type": "integer", "description": "Line offset (optional)"},
-            "limit": {"type": "integer", "description": "Max lines (optional)"},
+            "offset": {
+                "type": "integer",
+                "description": "First line to read, as numbered (PDF: first page)",
+            },
+            "limit": {"type": "integer", "description": "Lines (PDF: pages) to read"},
         },
         "required": ["path"],
     },
@@ -427,7 +430,11 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100000,
-                "description": "Maximum output characters (default 100000)",
+                "description": "Maximum characters of the page (default 100000)",
+            },
+            "offset": {
+                "type": "integer",
+                "description": "Character to start at, to go on in a long page",
             },
         },
         "required": ["url"],

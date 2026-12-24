@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.file.text_form import TextForm, read_form
+
 NBFORMAT_CELL_ID_MINOR = 5
 _VALID_CELL_TYPES = {"code", "markdown", "raw"}
 _CELL_REF_RE = re.compile(r"^cell-(\d+)$")
@@ -18,6 +20,7 @@ class NotebookData:
 
     path: Path
     raw_content: str
+    form: TextForm
     data: dict[str, Any]
 
 
@@ -46,24 +49,21 @@ class NotebookEditFailure(Exception):
 
 def load_notebook(path: Path) -> NotebookData:
     """Load and validate a notebook JSON file."""
-    try:
-        content = path.read_text(encoding="utf-8")
-    except UnicodeDecodeError as e:
-        raise NotebookError(f"Notebook is not valid UTF-8 text: {e}") from e
+    content, form = read_form(path)
     try:
         data = json.loads(content)
     except json.JSONDecodeError as e:
         raise NotebookError(f"Notebook is not valid JSON: {e}") from e
     validate_notebook(data)
-    return NotebookData(path=path, raw_content=content, data=data)
+    return NotebookData(path=path, raw_content=content, form=form, data=data)
 
 
-def write_notebook(path: Path, data: dict[str, Any]) -> str:
-    """Write notebook JSON in a stable, Jupyter-friendly format."""
+def write_notebook(path: Path, data: dict[str, Any], form: TextForm) -> str:
+    """Write notebook JSON in a stable, Jupyter-friendly format, in the file's own form."""
     content = json.dumps(data, indent=1, ensure_ascii=False)
     if not content.endswith("\n"):
         content += "\n"
-    path.write_text(content, encoding="utf-8")
+    path.write_bytes(form.to_bytes(content))
     return content
 
 
@@ -220,7 +220,10 @@ def truncate_text(text: str, max_chars: int) -> str:
     """Truncate text with a compact notice."""
     if max_chars <= 0 or len(text) <= max_chars:
         return text
-    return text[:max_chars] + f"\n... (truncated, {len(text)} chars total)"
+    return text[:max_chars] + (
+        f"\n... (the first {max_chars} of {len(text)} characters; "
+        "max_source_chars and max_output_chars set how many)"
+    )
 
 
 def summarize_output(output: dict[str, Any], max_chars: int) -> str:

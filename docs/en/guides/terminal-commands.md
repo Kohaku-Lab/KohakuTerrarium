@@ -147,6 +147,25 @@ ended. A server older than your install (updated since it started) is restarted 
 no sessions. Attached to a server on this machine, the Debug page's Logs view shows its log
 too.
 
+### A server somewhere else
+
+```sh
+kt-ui attach --url https://kt.example.org
+```
+
+opens a session of a KT on another computer. If that KT asks for a host token or an account,
+ktui asks you for it, once per run.
+
+The creature works on the computer of the server, so `@` completes the files there. `/attach`,
+a pasted path and `alt+v` take files of the computer you sit at; ktui sends them over with the
+message.
+
+When the line breaks, go on typing. A row above the input says that the connection is lost,
+and how many of your messages the server does not have yet. Messages, answers to approvals and
+channel posts wait and go out once, in their order, when the line is back; `ctrl+x` takes the
+last waiting message back into the input. On leaving, ktui prints what never reached the server,
+so that you can copy it.
+
 ### First run
 
 `kt` alone opens `kt-ui`. With no model connected yet, it starts your first creature and lists

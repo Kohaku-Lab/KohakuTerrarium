@@ -137,7 +137,7 @@ Claude Code 這類工具會注意到背景指令結束了。在 Codex 裡，`kt-
 ## 它交給你決定的事
 
 agent 用 `kt-link ask user` 問你，或把做好的東西交給你點頭，用的是和生物相同的[卡片](proposals.md)。卡片在工作階段的聊天或
-agent 自己的頁面上，也在**等你決定**裡。你的回答經由 `kt-link wait` 送到它那裡。
+agent 自己的頁面上，也在**等你決定**裡；用 `kt attach` 時兩種都看得到，上面寫著是哪個 agent 問的。你的回答經由 `kt-link wait` 送到它那裡。
 
 ```
 kt-link ask user "要哪個顏色？" --option "藍色: 和標誌一樣" --option "紅色"

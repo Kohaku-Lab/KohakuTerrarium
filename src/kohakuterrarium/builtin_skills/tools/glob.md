@@ -14,15 +14,13 @@ time, newest first.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| pattern | string | yes | Glob such as `**/*.py` |
+| pattern | string | yes | Glob such as `**/*.py`; may begin with a whole path |
 | path | string | no | Directory to search from; defaults to the working directory |
-| limit | integer | no | Maximum paths to return |
+| limit | integer | no | Maximum paths to return, default 100 |
 | gitignore | boolean | no | Follow scoped `.gitignore` rules; default true. Set false to disable this filtering |
 
 ## Behavior
 
-- Recency ordering means the files someone touched most recently come first,
-  which is usually what you want when orienting in a repo.
 - Recursive and non-recursive patterns respect directory-scoped `.gitignore`
   rules, including anchored paths, nested overrides and `!` re-inclusion.
   Excluded parents must be re-included before their children can be searched.

@@ -57,7 +57,7 @@ Positional：
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。UTF-8，否則依系統的編碼。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在生物設定裡寫 `background_jobs: false`。 |
 | `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續回合也計入。沒有人能回答的問題也計入時間。 |
-| `--task-background-wait` | 秒 | (無) | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束。 |
+| `--task-background-wait` | 秒 | 見下文 | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束，`inf` 表示不論多久都等每一個工作。 |
 
 行為：
 
@@ -73,7 +73,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 ```
 
 - 原本由人輸入文字的地方，改讀標準輸入的每一行：一行是一個 turn，空白行略過，`/` 指令照樣可用。
-- 讀完之後，進行中的 turn 與背景工作會做完（和 `--task` 一樣），然後結束：`0`，或在有 turn
+- 讀完之後，進行中的 turn 與背景工作會做完（和 `--task` 一樣，只等請求的伺服器除外），然後結束：`0`，或在有 turn
   失敗、輸入無法讀取時為 `1`。`/exit` 會在它前面的 turn 之後立刻結束。
 - 還會被觸發器喚醒的生物，或另有自己輸入來源的團隊，會繼續執行到你停止為止；
   除非那些行裡有 `/exit`。
@@ -90,8 +90,11 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
 
 - 生物把輸入當作一個回合執行（包含工具與子代理）。仍在執行的背景工作會讓
   行程繼續等待：工作的結果會開啟新的回合，沒有這類工作後行程才結束。只剩背景
-  工作在執行時，stderr 會列出它們的名字，之後每小時再列一次；自己不會結束的工作（例如開發伺服器）
-  會讓行程一直等到你停下它，或給定的 `--task-background-wait` 到期。
+  工作在執行時，stderr 會列出它們的名字，之後每小時再列一次。
+- 生物啟動的伺服器（例如開發伺服器）不會讓行程一直等：其他工作都結束後，它連續一分鐘
+  只在連接埠上等候、沒有人連上、什麼都沒輸出，stderr 就會寫出它的名字，執行以 `0` 結束，伺服器也一起結束。
+  加上 `--task-background-wait inf` 就連它也等，直到你停下它。其他不會自己結束的指令
+  （例如監看檔案的）一律會等。
 - stdout 只輸出最後一段有內容的回覆。錯誤與工作階段提示輸出到 stderr。生物設定的輸入與
   預設輸出不會掛載。
 - 結束碼：`0` 執行完成；`1` 執行失敗（或生物無法啟動，包括模型沒有憑證）；
@@ -194,6 +197,8 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `KT_SERVER_URL`，沒有則是這台機器上的 server | 要連線的 KT server。 |
 | `--creature` | str |（無）| 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
+
+server 會問來的是誰時，直接在終端機裡回答：先是 host token，再來是帳號與密碼。它們只在這次執行期間保留；設定 `KT_HOST_TOKEN` 就不會問 token。連線中斷時會怎樣，見[別處的伺服器](../guides/terminal-commands.md#別處的伺服器)。
 
 ### `kt setup`
 
@@ -784,6 +789,8 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 #### `kt serve restart`
 
 先 `stop`，再用執行中的 server 啟動時的旗標 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有旗標；這次給的旗標會取代之前的。`--no-resume` 只對這次重新啟動有效。
+
+KT 2.x 的 server 也這樣換到已安裝的版本。2.x 只記錄了位址、連接埠、`--dev` 和日誌等級：`--mode`、`--lab-bind`、`--lab-token` 要再給一次。
 
 ```
 kt serve restart [--timeout 30] [flags of start]

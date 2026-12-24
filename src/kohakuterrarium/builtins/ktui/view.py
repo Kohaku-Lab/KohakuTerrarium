@@ -151,6 +151,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
+        # those of them that the server is not known to have
+        self._unsent: set[str] = set()
         self._init_inbound()
         self._init_commands()
         self._init_times()
@@ -557,23 +559,39 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
     # -- queued input ---------------------------------------------------
 
     def queue(self, pending_id: str, text: str) -> None:
-        self._queue_remove(pending_id)
+        """Shows a message as waiting; one that stands there keeps its place."""
+        if pending_id in self._queued:
+            self._queued[pending_id] = (text, self._queued[pending_id][1])
+            self.mark_sent(pending_id)
+            return
         self._queued[pending_id] = (text, None)
         if self.focused:
             self._queue_add(pending_id, text)
 
-    def _queue_add(self, pending_id: str, text: str) -> None:
-        row = Text(
-            say(
-                "  queued · {text}  (ctrl+x cancels the last)",
-                text=one_line(shown_message(text), 70),
-            ),
-            tone="faint",
+    def mark_sent(self, pending_id: str, sent: bool = True) -> None:
+        """Whether the server has a message that stands in the queue."""
+        if pending_id not in self._queued:
+            return
+        (self._unsent.discard if sent else self._unsent.add)(pending_id)
+        text, node = self._queued[pending_id]
+        if node is not None:
+            node.update(value=self._queue_line(pending_id, text))
+
+    def _queue_line(self, pending_id: str, text: str) -> str:
+        said = (
+            "  not sent yet · {text}  (ctrl+x cancels the last)"
+            if pending_id in self._unsent
+            else "  queued · {text}  (ctrl+x cancels the last)"
         )
+        return say(said, text=one_line(shown_message(text), 70))
+
+    def _queue_add(self, pending_id: str, text: str) -> None:
+        row = Text(self._queue_line(pending_id, text), tone="faint")
         node = self.app.live.add(row) if self.focused else None
         self._queued[pending_id] = (text, node)
 
     def _queue_remove(self, pending_id: str) -> None:
+        self._unsent.discard(pending_id)
         _, node = self._queued.pop(pending_id, ("", None))
         if node is not None:
             node.remove()

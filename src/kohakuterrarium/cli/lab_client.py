@@ -260,7 +260,7 @@ def _tell(host: str, change: LinkChange, reason: str, *, first: bool) -> None:
         case LinkChange.LOST:
             text = f"The connection to {host} is lost. What runs here goes on."
         case LinkChange.NOT_YET:
-            said = f"{reason[:1].upper()}{reason[1:]}"
+            said = f"{reason[:1].upper()}{reason[1:]}".rstrip(".。 ")
             text = f"{said}. KT tries again until it works; Ctrl+C stops."
         case LinkChange.CONNECTED if not first:
             text = f"Connected to {host} again."

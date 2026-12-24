@@ -121,7 +121,7 @@ class BrowserActTool(BrowserTool):
                 "actions": {
                     "type": "array",
                     "description": (
-                        "Ends at a failure. role+name also find controls not seen "
+                        "Ends at a failure. role+name find controls not seen "
                         "yet; row (text beside it) or nth picks one. Unused: "
                         '"", 0, [], {}, false'
                     ),
@@ -137,7 +137,7 @@ class BrowserActTool(BrowserTool):
                 FILES_ARG: {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Paths for upload",
+                    "description": "Upload to ref or x, y",
                 },
                 TAB_ARG: tab_schema(),
             },

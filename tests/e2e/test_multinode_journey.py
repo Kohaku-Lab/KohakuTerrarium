@@ -32,6 +32,7 @@ do NOT add more test functions.
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -43,6 +44,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
+from websockets.exceptions import ConnectionClosed
 
 from tests.e2e._lab_harness import (
     OP_TIMEOUT,
@@ -131,7 +133,9 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
     channel_message, subagent_*, idle, error, ....  Behavior asserts
     can then key on specific frame types.
     """
-    await ws.send(json.dumps({"type": "input", "content": message}))
+    # A refusal closes the socket by itself; what it said still waits to be read.
+    with contextlib.suppress(ConnectionClosed):
+        await ws.send(json.dumps({"type": "input", "content": message}))
     chunks: list[str] = []
     frames: list[dict] = []
     loop = asyncio.get_event_loop()
@@ -139,7 +143,7 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
     while loop.time() < deadline:
         try:
             raw = await asyncio.wait_for(ws.recv(), timeout=idle)
-        except asyncio.TimeoutError:
+        except (asyncio.TimeoutError, ConnectionClosed):
             break
         try:
             frame = json.loads(raw)
@@ -3550,8 +3554,9 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
             if not asked and graph_id in str((args, kwargs)):
                 asked.append(asyncio.create_task(host.http.delete(url, timeout=60)))
                 # A deletion ends the building; a stop waits for it.
-                never = asyncio.wait_for(asyncio.Event().wait(), 30)
-                await (never if ends else asyncio.sleep(0.5))
+                if ends:
+                    await asyncio.wait_for(asyncio.Event().wait(), 30)
+                await asyncio.sleep(0.5)
             return await adopt(*args, **kwargs)
 
         return patch.object(Terrarium, "adopt_session", built)

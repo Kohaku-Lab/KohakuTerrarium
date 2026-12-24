@@ -60,6 +60,8 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
             chrome=SimpleNamespace(chatting=True),
             _sending={},
         )
+        turns = []
+        shell.spawn = turns.append
         actions = MessageActions(shell)
         if action == "retry":
             await actions.retry(entry, 2)
@@ -67,6 +69,7 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
         else:
             actions.editing = (creature.creature_id, 2)
             assert await actions.submit_edit("new follow-up")
+            await turns[0]
             last = "new follow-up"
 
         sent = [

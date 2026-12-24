@@ -284,7 +284,7 @@ class TestBrowserIntegration:
             assert site.hits["/workflow.html"] == 1
             assert '- heading "Team settings" [level=1]' in page
             assert "- main:" in page and "- main [ref=" not in page
-            assert "Page text left out" not in page
+            assert "more lines" not in page
 
             # Snapshot: refs for every control the workflow uses.
             snapshot = await creature.call("browser_snapshot")

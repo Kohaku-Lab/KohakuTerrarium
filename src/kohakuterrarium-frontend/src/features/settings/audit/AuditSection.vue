@@ -28,6 +28,7 @@
       </article>
     </div>
     <p v-for="node in audit.silent" :key="node" class="kt-text-caption text-warm-500" data-test="audit-silent">{{ t("audit.silent", { node }) }}</p>
+    <PageHosts />
     <AccountReach v-if="auth.isAdmin" />
   </SectionShell>
 </template>
@@ -39,6 +40,7 @@ import AccountReach from "@/features/accounts/admin/AccountReach.vue"
 import KButton from "@/design/ActionButton.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import { onShownAgain } from "@/features/session/settings/useSectionTarget"
+import PageHosts from "@/features/settings/audit/PageHosts.vue"
 import { useAuditStore } from "@/features/settings/audit/audit"
 import { allowedName } from "@/features/shell/waiting/approval"
 import { useAuthStore } from "@/platform/hosts/auth"

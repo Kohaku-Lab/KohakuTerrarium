@@ -14,7 +14,7 @@ import { useDriveActions } from "@/features/drives/store/useDriveActions"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { driveSettingsAPI } from "@/features/drives/store/driveSettingsApi"
 
-/** The button that creates a drive or a goal, with its form. The form offers the kinds the session's machine runs now, goals first, for the creature whose conversation is open. */
+/** The button that creates a drive, with its form. The form offers the kinds the session's machine runs now, `goal` first, for the creature whose conversation is open. */
 const ctx = useSessionV2()
 const { t } = useDriveText()
 const { store } = useSessionDrives(ctx)

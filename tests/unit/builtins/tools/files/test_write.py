@@ -37,15 +37,13 @@ class TestWriteToolAtomicReplace:
         self, tmp_path, content, existing
     ):
         path = tmp_path / "target.txt"
-        reference = tmp_path / "reference.txt"
-        reference.write_text(content, encoding="utf-8")
         if existing:
             path.write_bytes(b"original")
         result = await WriteTool().execute(
             {"path": str(path), "content": content},
             context=_context(tmp_path, path if existing else None),
         )
-        expected = reference.read_bytes()
+        expected = content.encode()
         assert result.error is None
         assert f", {len(expected)} bytes)" in result.output
         assert path.read_bytes() == expected
@@ -129,6 +127,7 @@ class TestWriteToolAtomicReplace:
     ):
         path = tmp_path / "target.txt"
         path.write_text("original", encoding="utf-8")
+        os.utime(path, (1, 1))
         lines_of = read_module._lines_of
 
         def with_a_command_beside(*args):

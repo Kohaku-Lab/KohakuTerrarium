@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
+from weakref import WeakValueDictionary
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.tools.execution_context import (
@@ -93,6 +94,7 @@ class Executor(ExecutorContextMixin):
         self._memory_path: Path | None = None
         self._file_read_state: Any = None  # FileReadState, set by agent
         self._path_guard: Any = None  # PathBoundaryGuard, set by agent
+        self._processes: WeakValueDictionary[str, Any] = WeakValueDictionary()
 
     def register_tool(self, tool: Tool) -> None:
         """Register a tool for execution; under limits, not one that runs code."""
@@ -198,6 +200,10 @@ class Executor(ExecutorContextMixin):
         if status is not None:
             status.output_file = path
 
+    def process_of(self, job_id: str) -> Any:
+        """The process of a command that runs as this job, if it is one."""
+        return self._processes.get(job_id)
+
     async def _wait_for_turn(self, call: OrderedCall) -> None:
         """Wait for the calls before ``call``; that takes nothing from its time limit."""
         started = time.monotonic()
@@ -300,6 +306,7 @@ class Executor(ExecutorContextMixin):
             context = self._build_tool_context(asker)
             context.job_id = job_id
             context.report_output_file = partial(self._set_output_file, job_id)
+            context.report_process = partial(self._processes.__setitem__, job_id)
 
             # Call-site wrapping keeps shared tool instances free of agent-specific
             # plugin state.

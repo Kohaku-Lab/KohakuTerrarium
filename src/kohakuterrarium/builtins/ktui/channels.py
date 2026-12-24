@@ -322,7 +322,12 @@ class ChannelView:
             return
         if self.focused and self.shell.mode == "fullscreen":
             self.shell.app.scroll_to(top=False)
-        sent = await channel.send(ChannelMessage(sender=HUMAN, content=text))
+        try:
+            sent = await channel.send(ChannelMessage(sender=HUMAN, content=text))
+        except RemoteError as exc:
+            self.shell.app.notify(str(exc), "error")
+            self.shell.back_to_input(text)
+            return
         if missing := sent and _missing(sent):
             self.shell.app.notify(missing, "warning")
 
