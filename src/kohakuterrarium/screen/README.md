@@ -38,7 +38,8 @@ does not say.
 At the end of a turn `builtins/plugins/screens.py` keeps one picture of each screen that
 the creature itself worked at: a JPEG of at most 960x600 under `screens/` in the
 session's files, and an activity `screen_kept` in its log with the first call of the turn
-there (`job_id`) and `{place, picture, title, url, private}`.
+there (`job_id`) and `{place, picture, title, url, private}`. The folder goes with the
+session when it is deleted, also when its other pictures stay.
 
 ## Who has it
 

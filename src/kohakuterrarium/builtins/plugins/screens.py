@@ -29,9 +29,9 @@ class TurnPictures:
         store = context.session_store
         for place, job_id in first.items():
             source = source_of(place)
-            if source is None:
-                continue
-            told = await keep(source, uuid4().hex, store and store.write_artifact)
+            told = {"place": place, "picture": ""}
+            if source is not None:
+                told = await keep(source, uuid4().hex, store and store.write_artifact)
             router.notify_activity(
                 SCREEN_KEPT, "", metadata={"job_id": job_id, "screen": told}
             )
