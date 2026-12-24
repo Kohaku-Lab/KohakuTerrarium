@@ -236,6 +236,35 @@ describe("HistoryPage: a session the open list does not know yet", () => {
   })
 })
 
+describe("HistoryPage: a server that brings its sessions back", () => {
+  it("says so until each one runs, or did not come back, then asks no more", async () => {
+    vi.useFakeTimers()
+    const listed = (...reasons) => ({
+      sessions: ["saved", "other"].map((name, i) => ({ name, stop_reason: reasons[i] })),
+      total: 2,
+    })
+    api.list.mockResolvedValue(listed("coming", "coming"))
+    const w = mountPage()
+    await flushPromises()
+    const says = (name, status) => row(w, name).find(`[data-test="history-status-${status}"]`)
+    expect(says("saved", "coming").exists() && says("other", "coming").exists()).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(api.list).toHaveBeenCalledTimes(1)
+    useConversationsStore().rows = [liveRow()]
+    await flushPromises()
+    expect(says("saved", "running").exists() && says("other", "coming").exists()).toBe(true)
+    expect(api.list).toHaveBeenCalledTimes(2)
+
+    api.list.mockResolvedValue(listed(null, "crash"))
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(says("other", "crashed").exists()).toBe(true)
+    expect(api.list).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(api.list).toHaveBeenCalledTimes(3)
+  })
+})
+
 describe("HistoryPage: resume", () => {
   it("resumes where the session last ran and opens it named by the server", async () => {
     const tabs = useTabsStore()
@@ -447,6 +476,18 @@ describe("HistoryPage: what each session is", () => {
     expect(other.find('[data-test="history-config"]').text()).toBe("swe")
     expect(other.find('[data-test="history-line"]').text()).toBe("history.failed")
     expect(r.find('[data-test="history-failed"]').exists()).toBe(false)
+  })
+
+  it("says only in an opened row that a session came from an older version", async () => {
+    api.list.mockResolvedValue({
+      sessions: [{ name: "saved", migrated_from_version: 2 }],
+      total: 1,
+    })
+    const w = mountPage()
+    await flushPromises()
+    expect(w.text()).not.toContain("lab.history.migrated")
+    await row(w, "saved").find('[data-test="history-expand"]').trigger("click")
+    expect(row(w, "saved").text()).toContain("lab.history.migrated")
   })
 
   it("expands to quote the latest exchanges, and collapses again", async () => {

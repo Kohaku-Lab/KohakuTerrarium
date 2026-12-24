@@ -440,7 +440,9 @@ def make_first_admin(
             raise _name_refused(e, req.username) from e
         except users_db.AdminExistsError as e:
             raise HTTPException(404, _HAS_ADMIN) from e
-        return _start_session(conn, response, user, req.client_kind, auth_config)
+        answer = _start_session(conn, response, user, req.client_kind, auth_config)
+    account_changes(request.app).look_soon()
+    return answer
 
 
 @router.post("/login")
