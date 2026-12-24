@@ -54,7 +54,7 @@
       <!-- Create -->
       <div class="flex items-center gap-2 max-w-md">
         <input v-model="newName" type="text" autocomplete="off" class="input-field min-w-0 font-mono" :placeholder="t('auth.account.tokenNamePlaceholder')" @keydown.enter="onCreateToken" />
-        <el-button class="shrink-0" size="small" type="primary" :loading="createBusy" :disabled="!newName.trim()" @click="onCreateToken">
+        <el-button class="shrink-0 !h-auto self-stretch" size="small" type="primary" :loading="createBusy" :disabled="!newName.trim()" @click="onCreateToken">
           <span class="i-carbon-add mr-1" />
           {{ t("auth.account.createToken") }}
         </el-button>

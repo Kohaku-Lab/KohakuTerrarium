@@ -25,7 +25,7 @@
    * touch viewports gets readable defaults without per-component
    * overrides.
    */
-  --kt-fs-micro: 0.65rem; /* badge counter / superscript */
+  --kt-fs-micro: max(11px, 0.6875rem); /* badge counter / superscript */
   --kt-fs-caption: 0.75rem; /* section header (ATTACHED / QUICK), tab labels */
   --kt-fs-body: 0.875rem; /* default body / rail item / chat tab / header title */
   --kt-fs-emphasis: 1rem; /* prominent body */
@@ -114,33 +114,35 @@ html.dark[data-kt-material] .kt-rail-pane {
   }
 }
 
-/* "smaller" is the compact 14px scale with Element Plus's own pixel sizes; the default is 16px. */
+/* Element Plus in the sizes of the page's own words and buttons, at every reading size. */
+:root {
+  --el-font-size-extra-small: max(11px, 0.75rem);
+  --el-font-size-small: max(11px, 0.8125rem);
+  --el-font-size-base: 0.875rem;
+  --el-font-size-medium: 1rem;
+  --el-font-size-large: 1.125rem;
+  --el-component-size-small: 1.75rem;
+  --el-component-size: 2rem;
+  --el-component-size-large: 2.5rem;
+}
+
+/* The default is 16px; "smaller" is the compact 14px scale. */
 html[data-reading-size="smaller"] {
   --kt-reading-root-size: 14px;
 }
 
 html:not([data-reading-size="smaller"]):not([data-reading-size="larger"]) {
   --kt-reading-root-size: 16px;
-  --el-font-size-extra-small: 0.857rem;
-  --el-font-size-small: 0.929rem;
-  --el-font-size-base: 1rem;
-  --el-font-size-medium: 1.143rem;
-  --el-font-size-large: 1.286rem;
-  --el-component-size-small: 1.714rem;
-  --el-component-size: 2.286rem;
-  --el-component-size-large: 2.857rem;
+}
+
+/* On the graph a written size is a size of the drawing, which has a zoom of its own. */
+.kt-graph-surface {
+  --kt-word-px: 1px;
+  --kt-word-least: 0px;
 }
 
 html[data-reading-size="larger"] {
   --kt-reading-root-size: 18px;
-  --el-font-size-extra-small: 0.857rem;
-  --el-font-size-small: 0.929rem;
-  --el-font-size-base: 1rem;
-  --el-font-size-medium: 1.143rem;
-  --el-font-size-large: 1.286rem;
-  --el-component-size-small: 1.714rem;
-  --el-component-size: 2.286rem;
-  --el-component-size-large: 2.857rem;
 }
 
 html.dark {
@@ -365,6 +367,14 @@ body {
   word-break: break-word;
 }
 
+/* A list of choices never leaves the window; a longer choice ends in "…". */
+.el-select__popper.el-popper {
+  max-width: calc(100vw - 1rem);
+}
+.el-message__content {
+  line-height: 1.35;
+}
+
 /* ===== Touch screens ================================================
  *
  * The app keeps clear of the camera cut-out, the home bar and a keyboard laid
@@ -445,6 +455,46 @@ body {
   .md-content .code-pin-btn {
     margin-left: 0;
   }
+}
+
+/* A field, a choice and a button of one size are of one height. */
+.el-button:not(.is-link, .el-button--small, .el-button--large) {
+  height: var(--el-component-size);
+}
+.el-button.el-button--small {
+  --el-button-size: var(--el-component-size-small);
+}
+/* Parts that Element Plus writes in fixed pixels grow with the reading size too. */
+.el-segmented,
+.el-select .el-select__wrapper {
+  font-size: var(--el-font-size-base);
+}
+.el-checkbox {
+  --el-checkbox-font-size: var(--el-font-size-base);
+}
+.el-radio {
+  --el-radio-font-size: var(--el-font-size-base);
+}
+.el-tag {
+  --el-tag-font-size: var(--el-font-size-extra-small);
+}
+:is(.el-input--small, .el-button--small) {
+  font-size: var(--el-font-size-extra-small);
+}
+.el-select--small .el-select__wrapper {
+  font-size: var(--el-font-size-extra-small);
+}
+.el-button.el-button--large {
+  --el-button-size: var(--el-component-size-large);
+}
+.el-select .el-select__wrapper {
+  min-height: var(--el-component-size);
+}
+.el-select--small .el-select__wrapper {
+  min-height: var(--el-component-size-small);
+}
+.el-select--large .el-select__wrapper {
+  min-height: var(--el-component-size-large);
 }
 
 /* The controls of Element Plus at the size of a finger, on the pages for touch
@@ -834,6 +884,9 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 }
 :where(input, textarea)::placeholder {
   color: var(--color-text-muted);
+}
+input:placeholder-shown {
+  text-overflow: ellipsis;
 }
 
 /* Element Plus specific component overrides */

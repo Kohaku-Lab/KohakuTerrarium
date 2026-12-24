@@ -81,6 +81,13 @@ export default defineConfig({
       /^(border(?:-[trbl])?|outline|ring|stroke|fill|accent)-iolite(?:\/(\d+))?$/,
       ([, line, percent]) => ({ [LINES[line]]: token("mark-iolite", percent) }),
     ],
+    // Words of a written size grow with the reading size too, and none is smaller than 11px.
+    [
+      /^text-\[([\d.]+)px\]$/,
+      ([, px]) => ({
+        "font-size": `max(${px}px, ${px} * var(--kt-word-px, 0.0625rem), var(--kt-word-least, 11px))`,
+      }),
+    ],
     // The quiet grey of words is a token; lines and fills keep the stone.
     [/^text-warm-500$/, () => ({ color: "var(--kt-color-warm-500)" })],
     ["fill-warm-500", { fill: "var(--kt-color-warm-500)" }],

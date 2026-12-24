@@ -679,7 +679,7 @@ onUnmounted(() => {
 
 .model-switcher-heading {
   margin-bottom: 0.25rem;
-  font-size: 10px;
+  font-size: var(--kt-fs-micro);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -811,7 +811,7 @@ html.dark .provider-tabs {
 }
 .provider-tab-count {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--kt-fs-micro);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--kg-muted);
@@ -949,7 +949,7 @@ html.dark .source-tab.is-active {
 .variation-group-title {
   margin-bottom: 0.25rem;
   overflow: hidden;
-  font-size: 10px;
+  font-size: var(--kt-fs-micro);
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;

@@ -241,7 +241,7 @@ function submitProgress() {
 
 <style scoped>
 .drive-section-title {
-  font-size: 10px;
+  font-size: var(--kt-fs-micro);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--kg-faint);

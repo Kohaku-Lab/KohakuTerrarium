@@ -271,7 +271,7 @@
 
 .kt-conversation-compact__metadata {
   color: var(--kt-conversation-muted);
-  font-size: 0.625rem;
+  font-size: var(--kt-fs-micro);
 }
 
 .kt-conversation-compact__said {
