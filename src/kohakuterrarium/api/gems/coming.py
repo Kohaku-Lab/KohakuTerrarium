@@ -2,14 +2,18 @@
 
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.files import normalize_session_stem
-from kohakuterrarium.studio.gems.record.folder import GemFolder
-from kohakuterrarium.studio.gems.record.model import GemState
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
+from kohakuterrarium.utils.deferred import deferred
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.gems.record.model import GemState
+
+gem_folder = deferred("kohakuterrarium.studio.gems.record.folder:GemFolder")
 
 _ENDED = (run_state.STOP_CRASH, run_state.STOP_SHUTDOWN)
 
@@ -25,7 +29,7 @@ def say_gems_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> 
         return
     looked = not keeper.may_come()
     roots = {gems_folder(folder) for folder, _owner in folders.listed()}
-    gems = [GemFolder(path).load() for root in roots for path in saved_gems(root)]
+    gems = [gem_folder(path).load() for root in roots for path in saved_gems(root)]
     coming = {
         normalize_session_stem(Path(gem.state.session_path))
         for gem in gems
@@ -36,7 +40,7 @@ def say_gems_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> 
             row["stop_reason"] = run_state.STOP_COMING
 
 
-def _comes(state: GemState, looked: bool) -> bool:
+def _comes(state: "GemState", looked: bool) -> bool:
     """Whether its session is being opened, or will be once the Gems are looked for."""
     if not state.session_path or state.last_wake is None:
         return False
