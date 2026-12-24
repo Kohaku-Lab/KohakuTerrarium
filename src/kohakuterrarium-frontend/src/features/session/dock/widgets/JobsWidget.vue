@@ -1,19 +1,19 @@
 <template>
   <div class="h-full min-h-0 overflow-y-auto py-1" data-test="v2-widget-jobs">
-    <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
-    <div v-if="!rows.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.jobs.empty") }}</div>
+    <div v-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
+    <div v-if="!rows.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("widget.jobs.empty") }}</div>
     <div v-for="j in rows" :key="j.id" class="flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60">
-      <span class="shrink-0 text-sm" :class="j.type === 'subagent' ? 'i-carbon-bot text-taaffeite' : 'i-carbon-tool-kit text-sapphire dark:text-sapphire-light'" />
+      <span class="shrink-0 kt-text-body" :class="j.type === 'subagent' ? 'i-carbon-bot text-taaffeite' : 'i-carbon-tool-kit text-sapphire dark:text-sapphire-light'" />
       <div class="min-w-0 flex-1">
-        <div class="text-[13px] text-warm-800 dark:text-warm-100 truncate font-medium">{{ j.name }}</div>
-        <div class="text-[11px] text-warm-400 truncate">
+        <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate font-medium">{{ j.name }}</div>
+        <div class="kt-text-caption text-warm-400 truncate">
           {{ j.type === "subagent" ? t("widget.jobs.subagent") : t("widget.jobs.tool") }}<template v-if="j.tab"> · {{ tabLabel(j.tab, ctx.chat._rootSourceName) }}</template> · <span class="font-mono">{{ elapsed(j) }}</span>
         </div>
         <WaitingLine :job-id="j.id" class="mt-0.5" />
       </div>
-      <button v-if="j.type === 'subagent'" class="h-6 px-2 rounded text-[11px] text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" @click="view(j)">{{ t("widget.jobs.view") }}</button>
-      <span v-if="j.cancelling" class="text-[11px] text-warm-400 shrink-0">{{ t("widget.jobs.cancelling") }}</span>
-      <button v-else class="h-6 px-2 rounded text-[11px] text-coral hover:bg-coral/10 shrink-0" @click="stop(j)">{{ t("widget.stop") }}</button>
+      <button v-if="j.type === 'subagent'" class="h-6 px-2 rounded kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" @click="view(j)">{{ t("widget.jobs.view") }}</button>
+      <span v-if="j.cancelling" class="kt-text-caption text-warm-400 shrink-0">{{ t("widget.jobs.cancelling") }}</span>
+      <button v-else class="h-6 px-2 rounded kt-text-body text-coral hover:bg-coral/10 shrink-0" @click="stop(j)">{{ t("widget.stop") }}</button>
     </div>
   </div>
 </template>

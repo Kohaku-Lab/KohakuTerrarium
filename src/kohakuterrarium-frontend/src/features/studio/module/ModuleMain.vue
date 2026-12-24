@@ -3,12 +3,12 @@
     <!-- Mode + warnings strip -->
     <div class="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-warm-200 dark:border-warm-800 bg-warm-50/60 dark:bg-warm-950/60">
       <ModeToggle :model-value="mode" :disabled="switching" @update:model-value="$emit('mode-change', $event)" />
-      <span v-if="readOnlyBannerActive" class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber/20 text-amber-shadow dark:text-amber">
+      <span v-if="readOnlyBannerActive" class="kt-text-caption font-medium px-1.5 py-0.5 rounded bg-amber/20 text-amber-shadow dark:text-amber">
         {{ t("studio.module.raw.auto") }}
       </span>
       <div class="flex-1" />
-      <span v-if="warnings.length" :title="warningsTitle" class="text-[11px] text-amber-shadow dark:text-amber flex items-center gap-1">
-        <div class="i-carbon-warning-alt text-sm" />
+      <span v-if="warnings.length" :title="warningsTitle" class="kt-text-caption text-amber-shadow dark:text-amber flex items-center gap-1">
+        <div class="i-carbon-warning-alt kt-text-body" />
         {{ t("studio.module.warnings", { n: warnings.length }) }}
       </span>
     </div>
@@ -28,10 +28,10 @@
         <IoForm v-else-if="kind === 'inputs' || kind === 'outputs'" :kind="kind" :name="name" :form="form" :execute-body="executeBody" @patch="$emit('patch-form', $event.path, $event.value)" @execute-body-change="$emit('execute-body-change', $event)" @save="$emit('save')" />
         <div v-else class="h-full flex flex-col items-center justify-center gap-2 text-warm-500 px-6 text-center">
           <div class="i-carbon-code text-3xl text-warm-400" />
-          <div class="text-sm">
+          <div class="kt-text-body">
             {{ t("studio.module.simpleNotAvailable", { kind }) }}
           </div>
-          <div class="text-xs">
+          <div class="kt-text-caption">
             {{ t("studio.module.simpleNotAvailableHint") }}
           </div>
         </div>

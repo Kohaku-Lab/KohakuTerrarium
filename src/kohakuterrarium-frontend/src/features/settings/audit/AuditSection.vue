@@ -21,7 +21,7 @@
               <KButton v-if="ITEM_FIXES[finding.fix]" class="ml-auto shrink-0" size="sm" variant="ghost" :disabled="busy" :data-fix="finding.fix" @click="run(ITEM_FIXES[finding.fix], finding, item)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
             </li>
           </ul>
-          <button v-if="finding.items.length > shownItems(finding).length" type="button" class="mt-1 kt-text-caption text-iolite dark:text-iolite-light hover:underline" data-test="audit-more" @click="opened.add(finding.id)">{{ t("audit.more", { n: finding.items.length - FEW }) }}</button>
+          <button v-if="finding.items.length > shownItems(finding).length" type="button" class="mt-1 kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="audit-more" @click="opened.add(finding.id)">{{ t("audit.more", { n: finding.items.length - FEW }) }}</button>
         </div>
         <KButton v-if="FIXES[finding.fix]" class="shrink-0 max-md:ml-5" size="sm" :disabled="busy" :data-fix="finding.fix" @click="run(FIXES[finding.fix], finding)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
       </article>

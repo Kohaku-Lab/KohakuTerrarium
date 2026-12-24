@@ -1,7 +1,7 @@
 <template>
   <ol class="m-0 p-0 list-none flex flex-col gap-3" data-test="setup-program-steps">
     <li v-for="(step, i) in steps" :key="step" class="flex items-start gap-3">
-      <span class="w-5 shrink-0 text-[13px] leading-5 text-warm-500" aria-hidden="true">{{ i + 1 }}.</span>
+      <span class="w-5 shrink-0 kt-text-caption leading-5 text-warm-500" aria-hidden="true">{{ i + 1 }}.</span>
       <div class="flex-1 min-w-0 flex flex-col items-start gap-1.5">
         <template v-if="step === 'install'">
           <p :class="HINT">{{ t("connect.install", { program: source.provider_name }) }}</p>
@@ -10,7 +10,7 @@
         <template v-else-if="step === 'command'">
           <p :class="HINT">{{ t("connect.signIn") }}</p>
           <div class="flex flex-wrap items-center gap-2">
-            <code class="font-mono text-sm text-warm-800 dark:text-warm-100 select-all break-all">{{ source.command }}</code>
+            <code class="font-mono kt-text-code text-warm-800 dark:text-warm-100 select-all break-all">{{ source.command }}</code>
             <button type="button" :class="SECONDARY" data-control="setup.command" data-test="setup-command" @click="copy">{{ t(copied ? "setup.copied" : "setup.copy") }}</button>
           </div>
         </template>

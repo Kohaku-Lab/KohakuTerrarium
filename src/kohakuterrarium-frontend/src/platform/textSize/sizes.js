@@ -2,7 +2,6 @@
 
 import { reactive } from "vue"
 
-import { useDensity } from "@/platform/device/useDensity"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { TEXT_PLACES } from "@/platform/textSize/places"
 
@@ -10,7 +9,6 @@ const KEY = "kt.textSizes"
 const STEP = 0.1
 
 const chosen = reactive({})
-const { isCompact } = useDensity()
 
 const rounded = (value) => Math.round(value * 100) / 100
 
@@ -33,10 +31,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("storage", ({ key }) => (key === KEY || key === null) && readAgain())
 }
 
-function usualSize(place) {
-  const { usual, phone = usual } = TEXT_PLACES[place]
-  return isCompact.value ? phone : usual
-}
+const usualSize = (place) => TEXT_PLACES[place].usual
 
 /** The factor by which `place` is larger than the page around it. */
 export const textSize = (place) => chosen[place] ?? usualSize(place)

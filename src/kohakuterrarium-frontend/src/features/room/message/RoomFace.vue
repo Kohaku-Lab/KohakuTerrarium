@@ -1,7 +1,7 @@
 <template>
   <span class="room-face relative shrink-0 rounded-full flex items-center justify-center font-semibold uppercase bg-warm-200 dark:bg-warm-700 text-warm-700 dark:text-warm-200" aria-hidden="true">
     {{ Array.from(name)[0] || "" }}
-    <span v-if="state" class="room-face__mark absolute flex items-center justify-center rounded-full"><CreatureMark :state="state" class="text-[10px]" /></span>
+    <span v-if="state" class="room-face__mark absolute flex items-center justify-center rounded-full"><CreatureMark :state="state" class="kt-text-micro" /></span>
   </span>
 </template>
 
@@ -16,7 +16,7 @@ defineProps({ name: { type: String, default: "" }, state: { type: String, defaul
 .room-face {
   width: 1.75rem;
   height: 1.75rem;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .room-face__mark {
   right: -2px;

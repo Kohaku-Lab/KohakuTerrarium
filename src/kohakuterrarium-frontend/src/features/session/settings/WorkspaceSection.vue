@@ -4,7 +4,7 @@
     <SettingsGroup>
       <SettingsRow :title="t('set.workspace.current')">
         <template #detail
-          ><code class="block mt-0.5 font-mono text-sm text-warm-800 dark:text-warm-100 break-all">{{ currentPwd || "—" }}</code></template
+          ><code class="block mt-0.5 font-mono kt-text-code text-warm-800 dark:text-warm-100 break-all">{{ currentPwd || "—" }}</code></template
         >
       </SettingsRow>
       <SettingsRow :title="t('set.workspace.next')" :hint="t('set.workspace.pathHint')" :status="processing ? t('set.workspace.busy') : ''" tone="warn">
@@ -16,15 +16,15 @@
       <SettingsRow v-if="recent.length" :title="t('set.workspace.recent')">
         <template #detail>
           <div class="mt-1.5 flex flex-wrap gap-1.5">
-            <button v-for="p in recent" :key="p" class="px-2 py-0.5 rounded-full border kt-v2-edge font-mono text-[11px] text-warm-600 dark:text-warm-300 hover:border-iolite/50 hover:text-iolite max-w-full truncate" :title="p" @click="draft = p">{{ p }}</button>
+            <button v-for="p in recent" :key="p" class="px-2 py-0.5 rounded-full border kt-v2-edge font-mono kt-text-body text-warm-600 dark:text-warm-300 hover:border-iolite/50 hover:text-iolite max-w-full truncate" :title="p" @click="draft = p">{{ p }}</button>
           </div>
         </template>
       </SettingsRow>
     </SettingsGroup>
     <template #actions>
       <span class="flex-1" />
-      <button class="h-8 px-3 rounded-md text-sm text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="!dirty || saving" @click="reset">{{ t("set.reset") }}</button>
-      <button class="h-8 px-4 rounded-md text-sm bg-iolite text-white disabled:opacity-40" :disabled="!canSave" data-test="v2-settings-cwd-apply" @click="apply">{{ saving ? t("set.saving") : t("set.workspace.switch") }}</button>
+      <button class="h-8 px-3 rounded-md kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="!dirty || saving" @click="reset">{{ t("set.reset") }}</button>
+      <button class="h-8 px-4 rounded-md kt-text-body bg-iolite text-white disabled:opacity-40" :disabled="!canSave" data-test="v2-settings-cwd-apply" @click="apply">{{ saving ? t("set.saving") : t("set.workspace.switch") }}</button>
     </template>
   </SectionShell>
 </template>

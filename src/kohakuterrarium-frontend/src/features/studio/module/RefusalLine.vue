@@ -1,6 +1,6 @@
 <template>
-  <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-xs border-b bg-amber/10 dark:bg-amber/15 border-amber/30 text-amber-shadow dark:text-amber" role="status" :title="text" data-test="module-refusal">
-    <div class="i-carbon-warning-alt text-sm shrink-0" />
+  <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption border-b bg-amber/10 dark:bg-amber/15 border-amber/30 text-amber-shadow dark:text-amber" role="status" :title="text" data-test="module-refusal">
+    <div class="i-carbon-warning-alt kt-text-body shrink-0" />
     <span class="min-w-0 truncate">{{ text }}</span>
   </div>
 </template>

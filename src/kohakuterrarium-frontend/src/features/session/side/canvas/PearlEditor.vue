@@ -165,7 +165,7 @@ function keepMine() {
   gap: 0.375rem;
   padding: 0.375rem 0.5rem 0.375rem 0.75rem;
   border-bottom: 1px solid var(--color-border, rgba(160, 160, 160, 0.25));
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
 }
 .pearl-edit-behind {
   flex-wrap: wrap;
@@ -180,7 +180,7 @@ function keepMine() {
   border-bottom: 1px solid var(--color-border, rgba(160, 160, 160, 0.25));
   background: var(--kg-wash-amber);
   color: var(--kg-ink-amber);
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
 }
 .pearl-edit-said {
   flex: 1 1 14rem;

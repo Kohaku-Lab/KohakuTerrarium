@@ -8,19 +8,19 @@
     </header>
     <div class="flex-1 min-h-0 overflow-y-auto pb-3" :class="collapsed ? 'px-1.5' : 'px-2'">
       <section v-for="group in groups" :key="group.id" class="mb-3">
-        <h4 v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-warm-400">
+        <h4 v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 pb-1 kt-text-micro font-semibold uppercase tracking-wide text-warm-400">
           <span>{{ t(`rail.${group.id}`) }}</span> <span class="font-mono font-normal">{{ group.items.length }}</span>
           <span class="flex-1" />
           <button type="button" class="w-5 h-5 rounded flex items-center justify-center normal-case text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(group.id === 'agents' ? 'add.addAgent' : 'add.addChannel')" :data-test="`rail-add-${group.id}`" @click="ctx.openAdd(group.id === 'agents' ? 'creature' : 'channel')"><span class="i-carbon-add" /></button>
         </h4>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
         <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="kt-v2-rail-row relative" :class="{ 'can-pair': !collapsed && canPair(o), 'is-beside': !collapsed && o.key === beside }">
-          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg text-[13px] transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && configOf(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
+          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && configOf(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
             <template v-if="collapsed">
-              <span class="relative w-7 h-7 flex items-center justify-center text-[11px] font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
+              <span class="relative w-7 h-7 flex items-center justify-center kt-text-micro font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
                 <template v-else>{{ labelOf(o).slice(0, 1) }}</template>
-                <span v-if="o.kind === 'creature'" class="kt-v2-panel absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full flex items-center justify-center"><CreatureMark :state="stateOf(o)" class="text-[9px]" /></span>
+                <span v-if="o.kind === 'creature'" class="kt-v2-panel absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full flex items-center justify-center"><CreatureMark :state="stateOf(o)" class="kt-text-micro" /></span>
                 <span v-if="unread(o)" class="absolute -right-0.5 -top-0.5 w-2 h-2 rounded-full bg-amber" />
               </span>
             </template>
@@ -29,15 +29,15 @@
               <span v-else class="w-3 shrink-0 flex justify-center"><CreatureMark :state="stateOf(o)" /></span>
               <span v-if="o.kind === 'creature'" class="min-w-0 flex-1 flex flex-col text-left leading-tight">
                 <InlineName class="truncate" :value="labelOf(o)" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
-                <span v-if="configOf(o)" class="truncate text-[11px] font-normal text-warm-500" :data-test="`rail-config-${o.key}`">{{ configOf(o) }}</span>
+                <span v-if="configOf(o)" class="truncate kt-text-caption font-normal text-warm-500" :data-test="`rail-config-${o.key}`">{{ configOf(o) }}</span>
               </span>
               <InlineName v-else class="truncate flex-1 text-left" :value="labelOf(o)" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
               <span v-if="o.privileged" class="kt-v2-rail-mark i-carbon-security text-iolite/80 shrink-0" />
               <GuestMark v-if="o.guest" class="kt-v2-rail-mark" />
-              <span v-if="unread(o)" class="kt-v2-rail-mark px-1.5 rounded-full bg-amber-shadow text-white text-[10px] leading-4 font-bold shrink-0">{{ chat.unreadCounts[o.key] }}</span>
+              <span v-if="unread(o)" class="kt-v2-rail-mark px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold shrink-0">{{ chat.unreadCounts[o.key] }}</span>
             </template>
           </button>
-          <WaitingLine v-if="!collapsed" marked :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 text-[11px]" @pick="chat.openTab(o.key)" />
+          <WaitingLine v-if="!collapsed" marked :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 kt-text-caption" @pick="chat.openTab(o.key)" />
           <button v-if="!collapsed && (canPair(o) || o.key === beside)" type="button" class="kt-v2-rail-pair absolute right-1 top-1 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')" :aria-label="`${t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')}: ${labelOf(o)}`" :data-test="`beside-${o.key}`" @click="o.key === beside ? emit('close-beside') : emit('open-beside', o.key)"><span :class="o.key === beside ? 'i-carbon-close' : 'i-carbon-split-screen'" /></button>
         </div>
         <button v-if="collapsed && group.id === 'agents'" type="button" class="w-full h-9 flex items-center justify-center" :title="t('add.title')" data-test="rail-add-collapsed" @click="ctx.openAdd('creature')">

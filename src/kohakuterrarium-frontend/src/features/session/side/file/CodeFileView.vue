@@ -165,11 +165,11 @@ watch(
 <style scoped>
 .kt-file-code {
   position: relative;
-  --row: 20px;
+  --row: 21px;
   --pad: 10px;
   background: var(--kg-code);
   color: var(--kg-text);
-  font-size: 12px;
+  font-size: var(--kt-fs-code);
 }
 .kt-file-code--picking {
   cursor: crosshair;

@@ -36,7 +36,7 @@ const compareLabel = computed(() => t(props.comparing ? "pearl.compareOff" : "pe
   border-bottom: 1px solid var(--color-border, rgba(160, 160, 160, 0.25));
   background: var(--kg-wash-amber);
   color: var(--kg-ink-amber);
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
   white-space: nowrap;
 }
 .pearl-notice-text {
@@ -52,7 +52,7 @@ const compareLabel = computed(() => t(props.comparing ? "pearl.compareOff" : "pe
   width: 2rem;
   height: 2rem;
   border-radius: 0.5rem;
-  font-size: 1rem;
+  font-size: var(--kt-fs-emphasis);
 }
 .pearl-notice-icon:hover,
 .pearl-notice-icon-on {

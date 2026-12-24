@@ -1,12 +1,12 @@
 <template>
   <ul v-if="inputs.length" class="m-0 p-0 list-none w-full max-w-lg flex flex-col gap-1.5 text-left" data-test="machine-waiting">
-    <li v-for="one in inputs" :key="one.event_id" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber/5 border border-amber/20 text-sm" :class="{ 'opacity-50': leaving === one.event_id }">
-      <span class="i-carbon-time text-amber/60 text-xs shrink-0" />
+    <li v-for="one in inputs" :key="one.event_id" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': leaving === one.event_id }">
+      <span class="i-carbon-time text-amber/60 kt-text-body shrink-0" />
       <div class="min-w-0 flex-1 flex flex-wrap items-center gap-x-2">
         <span class="min-w-0 flex-1 basis-48 truncate text-warm-600 dark:text-warm-300">{{ extractTextPreview(one.content) }}</span>
-        <span class="shrink-0 text-xs text-warm-500" :title="t('machine.waitsForHint', { machine: one.machine })">{{ t("machine.waitsFor", { machine: one.machine, time: momentLabel(one.typed_at * 1000, locale) }) }}</span>
+        <span class="shrink-0 kt-text-caption text-warm-500" :title="t('machine.waitsForHint', { machine: one.machine })">{{ t("machine.waitsFor", { machine: one.machine, time: momentLabel(one.typed_at * 1000, locale) }) }}</span>
       </div>
-      <button type="button" class="kt-tap-around shrink-0 i-carbon-close text-sm text-warm-400 hover:text-coral" :title="t('machine.takeBack')" :aria-label="t('machine.takeBack')" :disabled="!!leaving" @click="takeBack(one)" />
+      <button type="button" class="kt-tap-around shrink-0 i-carbon-close kt-text-body text-warm-400 hover:text-coral" :title="t('machine.takeBack')" :aria-label="t('machine.takeBack')" :disabled="!!leaving" @click="takeBack(one)" />
     </li>
   </ul>
 </template>

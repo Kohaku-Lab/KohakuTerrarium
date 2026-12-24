@@ -9,7 +9,7 @@
             <ChatColumn ref="columnRef" :strip="false">
               <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
             </ChatColumn>
-            <button v-if="membersHidden" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 text-xs text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
+            <button v-if="membersHidden" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
             <MembersPanel v-if="activeChannel && !isCompact && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :channel="activeChannel" @hide="membersOver = false" />
           </div>
         </section>

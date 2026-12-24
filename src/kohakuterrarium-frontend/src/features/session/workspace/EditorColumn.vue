@@ -1,32 +1,32 @@
 <template>
   <main v-text-place="'fileText'" class="h-full min-w-0 min-h-0 flex flex-col" data-test="v2-editor-column">
     <div class="h-9 shrink-0 flex items-center gap-0.5 px-2 border-b kt-v2-line overflow-x-auto scrollbar-none" @wheel="wheelAlong">
-      <button v-for="path in editor.openFilePaths" :key="path" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs shrink-0 max-w-48" :class="!activeDiff && editor.activeFilePath === path ? 'bg-warm-100 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="path" @click="selectFile(path)">
+      <button v-for="path in editor.openFilePaths" :key="path" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md kt-text-body shrink-0 max-w-48" :class="!activeDiff && editor.activeFilePath === path ? 'bg-warm-100 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="path" @click="selectFile(path)">
         <span v-if="editor.openFiles[path]?.dirty" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
         <span class="truncate">{{ baseName(path) }}</span>
-        <span class="i-carbon-close text-[11px] text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeFile(path)" />
+        <span class="i-carbon-close kt-text-caption text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeFile(path)" />
       </button>
-      <button v-for="d in diffs" :key="d.id" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs shrink-0 max-w-48" :class="activeDiff === d.id ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="d.path" @click="activeDiff = d.id">
+      <button v-for="d in diffs" :key="d.id" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md kt-text-body shrink-0 max-w-48" :class="activeDiff === d.id ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="d.path" @click="activeDiff = d.id">
         <span class="i-carbon-compare shrink-0" />
         <span class="truncate">{{ baseName(d.path) }}</span>
-        <span class="i-carbon-close text-[11px] text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeDiff(d.id)" />
+        <span class="i-carbon-close kt-text-caption text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeDiff(d.id)" />
       </button>
       <span class="flex-1" />
       <template v-if="!activeDiff && editor.activeFile">
-        <button v-for="view in availableViews" :key="view.key" class="h-6 px-2 rounded text-[11px] flex items-center gap-1 shrink-0" :class="activeView?.key === view.key ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="view.label" :data-test="`ext-file-view-${view.id}`" @click="toggleView(view)"><span :class="view.icon" />{{ view.label }}</button>
-        <button v-if="isMarkdown" class="h-6 px-2 rounded text-[11px] flex items-center gap-1 shrink-0" :class="richMarkdown ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" @click="toggleRich"><span :class="richMarkdown ? 'i-carbon-document' : 'i-carbon-code'" />{{ richMarkdown ? t("ws.rich") : t("ws.code") }}</button>
-        <button class="h-6 px-2 rounded text-[11px] text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.revert") }}</button>
-        <button class="h-6 px-2.5 rounded text-[11px] bg-iolite text-white disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.saveFile(editor.activeFilePath)">{{ t("ws.save") }}</button>
+        <button v-for="view in availableViews" :key="view.key" class="h-6 px-2 rounded kt-text-body flex items-center gap-1 shrink-0" :class="activeView?.key === view.key ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="view.label" :data-test="`ext-file-view-${view.id}`" @click="toggleView(view)"><span :class="view.icon" />{{ view.label }}</button>
+        <button v-if="isMarkdown" class="h-6 px-2 rounded kt-text-body flex items-center gap-1 shrink-0" :class="richMarkdown ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" @click="toggleRich"><span :class="richMarkdown ? 'i-carbon-document' : 'i-carbon-code'" />{{ richMarkdown ? t("ws.rich") : t("ws.code") }}</button>
+        <button class="h-6 px-2 rounded kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.revert") }}</button>
+        <button class="h-6 px-2.5 rounded kt-text-body bg-iolite text-white disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.saveFile(editor.activeFilePath)">{{ t("ws.save") }}</button>
       </template>
-      <span v-else-if="currentDiff" class="text-[11px] text-warm-400 font-mono truncate max-w-72" :title="currentDiff.path">{{ currentDiff.path }}</span>
-      <TextSizeButton v-if="currentDiff || editor.activeFile" place="fileText" class="w-7 h-7 rounded-md text-sm text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" />
+      <span v-else-if="currentDiff" class="kt-text-caption text-warm-400 font-mono truncate max-w-72" :title="currentDiff.path">{{ currentDiff.path }}</span>
+      <TextSizeButton v-if="currentDiff || editor.activeFile" place="fileText" class="w-7 h-7 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" />
     </div>
 
-    <div v-if="!activeDiff && editor.activeFile?.saveError" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b text-xs text-coral" role="alert">
+    <div v-if="!activeDiff && editor.activeFile?.saveError" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b kt-text-caption text-coral" role="alert">
       <span class="i-carbon-warning-alt shrink-0" />
       <span class="flex-1 min-w-0 truncate">{{ t("ws.saveFailed", { error: editor.activeFile.saveError }) }}</span>
     </div>
-    <div v-if="!activeDiff && editor.activeFile?.conflict" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b text-xs bg-amber/10 text-amber-shadow dark:text-amber-light" role="alert">
+    <div v-if="!activeDiff && editor.activeFile?.conflict" class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-1.5 border-b kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="alert">
       <span class="i-carbon-warning-alt shrink-0" />
       <span class="flex-1 min-w-0">{{ t("ws.conflict") }}</span>
       <button class="shrink-0 hover:underline" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.reload") }}</button>
@@ -45,7 +45,7 @@
           <template #change><ChangeStrip v-if="shownMark" :key="openMark" :mark="shownMark" @close="openMark = ''" @problem="undoProblem = $event" /></template>
         </MonacoEditor>
       </template>
-      <div v-else class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center text-warm-400 text-sm">
+      <div v-else class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center text-warm-400 kt-text-body">
         <span class="i-carbon-document text-3xl opacity-30" />
         <span>{{ editor.loading ? t("loading") : t("ws.pickFile") }}</span>
       </div>

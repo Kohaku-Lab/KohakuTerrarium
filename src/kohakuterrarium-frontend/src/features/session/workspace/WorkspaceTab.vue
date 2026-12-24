@@ -13,11 +13,11 @@
 
     <section v-if="chatOpen" class="kt-v2-canvas kt-v2-edge relative shrink-0 min-h-0 flex flex-col border-l" :style="{ width: `${chat.width.value}px` }" data-test="v2-ws-chat">
       <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': chat.dragging.value }" :title="t('ws.resize')" data-test="v2-ws-chat-grip" @pointerdown="chat.startDrag" @dblclick="chat.reset" />
-      <header class="kt-v2-panel kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b text-xs font-medium text-warm-700 dark:text-warm-200">
+      <header class="kt-v2-panel kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200">
         <span class="i-carbon-chat" />
         <span class="flex-1">{{ t("tab.chat") }}</span>
-        <TextSizeButton place="chat" class="text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" />
-        <button class="i-carbon-side-panel-close text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 rotate-180" :title="t('ws.hideChat')" @click="setChat(false)" />
+        <TextSizeButton place="chat" class="kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" />
+        <button class="i-carbon-side-panel-close kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 rotate-180" :title="t('ws.hideChat')" @click="setChat(false)" />
       </header>
       <div class="flex-1 min-h-0 flex flex-col">
         <ChatColumn narrow />

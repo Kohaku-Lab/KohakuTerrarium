@@ -5,10 +5,10 @@
          long path can't all fit on one row at <640px). -->
     <header class="sticky top-0 z-10 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-4 sm:px-6 py-3 bg-warm-50/95 dark:bg-warm-950/95 backdrop-blur border-b border-warm-200 dark:border-warm-800">
       <div class="flex items-center gap-3 flex-1 min-w-0">
-        <div class="i-carbon-folder text-warm-500 text-lg shrink-0" />
+        <div class="i-carbon-folder text-warm-500 kt-text-title shrink-0" />
         <div class="flex-1 min-w-0">
-          <div class="text-xs text-warm-500 leading-tight">{{ t("studio.workspace.kind") }}</div>
-          <div class="font-mono text-sm text-warm-800 dark:text-warm-200 truncate" :title="resolvedRoot">
+          <div class="kt-text-caption text-warm-500 leading-tight">{{ t("studio.workspace.kind") }}</div>
+          <div class="font-mono kt-text-body text-warm-800 dark:text-warm-200 truncate" :title="resolvedRoot">
             {{ resolvedRoot || "—" }}
           </div>
         </div>
@@ -24,23 +24,23 @@
     </header>
 
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-8">
-      <div v-if="ws.error" class="px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light text-sm border border-coral/20">
+      <div v-if="ws.error" class="px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light kt-text-body border border-coral/20">
         {{ ws.error.message || String(ws.error) }}
       </div>
 
       <!-- Creatures section -->
       <section>
         <div class="flex items-baseline justify-between mb-3">
-          <h2 class="text-base font-semibold text-warm-800 dark:text-warm-200 flex items-center gap-2">
-            <div class="i-carbon-bot text-lg text-iolite dark:text-iolite-light" />
+          <h2 class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-200 flex items-center gap-2">
+            <div class="i-carbon-bot kt-text-title text-iolite dark:text-iolite-light" />
             {{ t("studio.dashboard.creatures") }}
-            <span class="text-xs font-normal text-warm-500"> ({{ ws.creatures.length }}) </span>
+            <span class="kt-text-caption font-normal text-warm-500"> ({{ ws.creatures.length }}) </span>
           </h2>
           <KButton variant="primary" icon="i-carbon-add" @click="newCreatureOpen = true">
             {{ t("studio.dashboard.newCreature") }}
           </KButton>
         </div>
-        <div v-if="!ws.creatures.length" class="rounded-xl border border-dashed border-warm-300 dark:border-warm-700 px-5 py-8 text-center text-sm text-warm-500">
+        <div v-if="!ws.creatures.length" class="rounded-xl border border-dashed border-warm-300 dark:border-warm-700 px-5 py-8 text-center kt-text-body text-warm-500">
           {{ t("studio.dashboard.noCreatures") }}
         </div>
         <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -48,10 +48,10 @@
             <div class="flex items-start gap-2 mb-2">
               <div class="i-carbon-bot text-warm-500 group-hover:text-iolite shrink-0 mt-0.5" />
               <div class="flex-1 min-w-0">
-                <div class="font-medium text-sm text-warm-800 dark:text-warm-200 truncate">
+                <div class="font-medium kt-text-body text-warm-800 dark:text-warm-200 truncate">
                   {{ c.name }}
                 </div>
-                <div v-if="c.description" class="text-xs text-warm-500 line-clamp-2 mt-0.5">
+                <div v-if="c.description" class="kt-text-caption text-warm-500 line-clamp-2 mt-0.5">
                   {{ c.description }}
                 </div>
               </div>
@@ -59,15 +59,15 @@
                    "appears on hover" UX while staying always-visible
                    on touch (where there is no hover state). -->
               <button class="w-9 h-9 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded text-warm-400 hover:bg-coral/20 hover:text-coral hover-only-action shrink-0" :title="t('studio.dashboard.deleteCreature')" @click.stop="confirmDelete(c)">
-                <div class="i-carbon-trash-can text-base sm:text-sm" />
+                <div class="i-carbon-trash-can kt-text-emphasis sm:kt-text-body" />
               </button>
             </div>
-            <div v-if="c.base_config" class="text-[11px] text-warm-500 flex items-center gap-1 mt-2">
-              <div class="i-carbon-chevron-right text-[10px]" />
+            <div v-if="c.base_config" class="kt-text-caption text-warm-500 flex items-center gap-1 mt-2">
+              <div class="i-carbon-chevron-right kt-text-micro" />
               <span class="font-mono truncate">{{ c.base_config }}</span>
             </div>
-            <div v-if="c.error" class="text-[11px] text-coral mt-2 flex items-center gap-1">
-              <div class="i-carbon-warning text-[10px]" />
+            <div v-if="c.error" class="kt-text-caption text-coral mt-2 flex items-center gap-1">
+              <div class="i-carbon-warning kt-text-micro" />
               <span class="truncate">{{ c.error }}</span>
             </div>
           </div>
@@ -77,8 +77,8 @@
       <!-- Modules section -->
       <section>
         <div class="flex items-baseline justify-between mb-3">
-          <h2 class="text-base font-semibold text-warm-800 dark:text-warm-200 flex items-center gap-2">
-            <div class="i-carbon-application text-lg text-iolite dark:text-iolite-light" />
+          <h2 class="kt-text-emphasis font-semibold text-warm-800 dark:text-warm-200 flex items-center gap-2">
+            <div class="i-carbon-application kt-text-title text-iolite dark:text-iolite-light" />
             {{ t("studio.dashboard.modules") }}
           </h2>
           <KButton variant="primary" icon="i-carbon-add" @click="newModuleOpen = true">
@@ -89,25 +89,25 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div v-for="kind in moduleKinds" :key="kind" class="rounded-xl bg-white dark:bg-warm-900 border border-warm-200 dark:border-warm-800 p-4">
             <div class="flex items-center justify-between mb-2">
-              <div class="text-sm font-medium text-warm-800 dark:text-warm-200">
+              <div class="kt-text-body font-medium text-warm-800 dark:text-warm-200">
                 {{ t(`studio.module.kinds.${kind}`) }}
               </div>
-              <div class="text-[11px] text-warm-500">({{ (ws.modulesByKind[kind] || []).length }})</div>
+              <div class="kt-text-caption text-warm-500">({{ (ws.modulesByKind[kind] || []).length }})</div>
             </div>
             <ul v-if="(ws.modulesByKind[kind] || []).length" class="flex flex-col gap-1">
               <li v-for="m in ws.modulesByKind[kind]" :key="`${m.source}:${m.name}`">
                 <button class="w-full text-left px-2 py-1.5 rounded flex items-center gap-2" :class="isEditable(m) ? 'hover:bg-warm-100 dark:hover:bg-warm-800 cursor-pointer' : 'cursor-default opacity-80'" :title="isEditable(m) ? m.name : t('studio.dashboard.readOnlyModule', { source: sourceLabel(m) })" @click="isEditable(m) && openModule(kind, m.name)">
-                  <div :class="[isEditable(m) ? 'i-carbon-document' : m.source && m.source.startsWith('package:') ? 'i-carbon-package' : 'i-carbon-document-attachment', 'text-warm-500 text-sm shrink-0']" />
-                  <span class="text-sm text-warm-800 dark:text-warm-200 font-mono truncate flex-1">
+                  <div :class="[isEditable(m) ? 'i-carbon-document' : m.source && m.source.startsWith('package:') ? 'i-carbon-package' : 'i-carbon-document-attachment', 'text-warm-500 kt-text-body shrink-0']" />
+                  <span class="kt-text-body text-warm-800 dark:text-warm-200 font-mono truncate flex-1">
                     {{ m.name }}
                   </span>
-                  <span v-if="!isEditable(m)" class="text-[10px] font-medium px-1 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500">
+                  <span v-if="!isEditable(m)" class="kt-text-micro font-medium px-1 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500">
                     {{ sourceLabel(m) }}
                   </span>
                 </button>
               </li>
             </ul>
-            <div v-else class="text-xs text-warm-500 py-2">
+            <div v-else class="kt-text-caption text-warm-500 py-2">
               {{ t("studio.dashboard.noModules") }}
             </div>
           </div>

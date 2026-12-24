@@ -2,7 +2,7 @@
   <div class="relative overflow-hidden rounded-xl bg-black aspect-square max-h-80 w-full" data-test="qr-camera">
     <video ref="video" class="w-full h-full object-cover" playsinline muted />
     <span class="absolute inset-[18%] rounded-2xl border-2 border-solid border-white/80 pointer-events-none" />
-    <button type="button" class="absolute bottom-3 left-1/2 -translate-x-1/2 h-11 px-4 rounded-full border-none bg-black/65 text-white text-sm whitespace-nowrap" @click="$emit('cancel')">{{ t("common.cancel") }}</button>
+    <button type="button" class="absolute bottom-3 left-1/2 -translate-x-1/2 h-11 px-4 rounded-full border-none bg-black/65 text-white kt-text-body whitespace-nowrap" @click="$emit('cancel')">{{ t("common.cancel") }}</button>
   </div>
 </template>
 

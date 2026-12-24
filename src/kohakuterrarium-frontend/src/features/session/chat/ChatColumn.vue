@@ -16,7 +16,7 @@
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
       <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="w-full" :class="narrow ? '' : 'kt-v2-read'">
-          <div v-if="historyError" class="mb-1.5 flex items-center gap-2 text-xs text-coral" role="alert">
+          <div v-if="historyError" class="mb-1.5 flex items-center gap-2 kt-text-caption text-coral" role="alert">
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
@@ -28,7 +28,7 @@
     </div>
     <div v-if="empty && !$slots.above" class="flex-1 min-h-0" />
     <div v-if="dragOver" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-      <span class="kt-v2-float kt-v2-edge rounded-lg border px-3 py-1.5 text-xs text-iolite dark:text-iolite-light shadow-sm"><span class="i-carbon-attachment mr-1 align-[-2px]" />{{ t("chat.dropHint") }}</span>
+      <span class="kt-v2-float kt-v2-edge rounded-lg border px-3 py-1.5 kt-text-caption text-iolite dark:text-iolite-light shadow-sm"><span class="i-carbon-attachment mr-1 align-[-2px]" />{{ t("chat.dropHint") }}</span>
     </div>
   </div>
 </template>
@@ -275,7 +275,7 @@ function renderMessage(message, context) {
           key: `history-detail:${key}`,
           "data-history-detail": key,
           disabled: detailPending.value !== null,
-          class: "self-start text-xs text-iolite hover:underline",
+          class: "self-start kt-text-caption text-iolite hover:underline",
           onClick: () => loadHistoryDetail(key),
         },
         it("sessionViewer.detail.title"),

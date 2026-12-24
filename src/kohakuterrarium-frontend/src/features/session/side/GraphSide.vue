@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-graph">
     <GraphSurface v-if="sessionId" class="flex-1 min-h-0" :store-key="`v2:${sessionId}`" :session-id="sessionId" lock-session />
-    <div v-else class="flex-1 flex items-center justify-center text-xs text-warm-400">{{ t("side.graph.none") }}</div>
+    <div v-else class="flex-1 flex items-center justify-center kt-text-caption text-warm-400">{{ t("side.graph.none") }}</div>
   </div>
 </template>
 

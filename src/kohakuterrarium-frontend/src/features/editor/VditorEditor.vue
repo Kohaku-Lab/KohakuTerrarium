@@ -165,13 +165,13 @@ onBeforeUnmount(() => {
 .vditor {
   border: none !important;
   border-radius: 0 !important;
-  font-size: 13px !important;
+  font-size: var(--kt-fs-body) !important;
   max-width: 100% !important;
 }
 .vditor-ir pre.vditor-reset,
 .vditor-sv pre.vditor-reset,
 .vditor-wysiwyg pre.vditor-reset {
-  font-size: calc(13px * var(--kt-editor-text, 1)) !important;
+  font-size: calc(1rem * var(--kt-editor-text, 1)) !important;
   line-height: 1.5 !important;
   padding: 8px 16px !important;
   word-wrap: break-word !important;
@@ -187,7 +187,7 @@ onBeforeUnmount(() => {
   font-size: 1.1em !important;
 }
 .vditor-toolbar {
-  font-size: 12px !important;
+  font-size: var(--kt-fs-caption) !important;
   padding: 2px 4px !important;
 }
 .vditor-toolbar__item {

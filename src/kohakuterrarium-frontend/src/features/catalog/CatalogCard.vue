@@ -3,21 +3,21 @@
     <!-- Header: icon + name + version + badges -->
     <div class="flex items-start gap-3">
       <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-gradient-to-br" :class="gradientClass">
-        <span :class="iconClass" class="text-white text-[15px]" aria-hidden="true" />
+        <span :class="iconClass" class="text-white kt-text-emphasis" aria-hidden="true" />
       </div>
 
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <h3 class="text-[13px] font-semibold text-warm-800 dark:text-warm-200 truncate">{{ pkg.name }}</h3>
-          <span class="text-[12px] font-mono text-warm-500">{{ versionLabel }}</span>
-          <span v-if="isOfficial" class="chip-amber !text-[12px]" :title="t('library.official.hint')">{{ t("library.official") }}</span>
+          <h3 class="kt-text-body font-semibold text-warm-800 dark:text-warm-200 truncate">{{ pkg.name }}</h3>
+          <span class="kt-text-caption font-mono text-warm-500">{{ versionLabel }}</span>
+          <span v-if="isOfficial" class="chip-amber !kt-text-caption" :title="t('library.official.hint')">{{ t("library.official") }}</span>
         </div>
-        <p class="m-0 mt-0.5 text-[12px] text-warm-500">{{ [pkg.author, pkg.license, contributions].filter(Boolean).join(" · ") }}</p>
+        <p class="m-0 mt-0.5 kt-text-caption text-warm-500">{{ [pkg.author, pkg.license, contributions].filter(Boolean).join(" · ") }}</p>
       </div>
     </div>
 
     <!-- Description -->
-    <p v-if="pkg.description" class="text-[12px] text-warm-600 dark:text-warm-400 leading-snug line-clamp-2">
+    <p v-if="pkg.description" class="kt-text-caption text-warm-600 dark:text-warm-400 leading-snug line-clamp-2">
       {{ pkg.description }}
     </p>
 
@@ -28,17 +28,17 @@
 
     <!-- Actions -->
     <div class="flex items-center justify-end gap-1.5 pt-1 mt-auto">
-      <span v-if="withdrawn" class="mr-auto text-[12px] text-amber-shadow dark:text-amber-light" data-test="card-withdrawn">{{ t("library.withdrawn") }}</span>
-      <span v-if="installed" class="flex items-center py-1 text-[12px] text-warm-500" data-test="card-installed">
+      <span v-if="withdrawn" class="mr-auto kt-text-caption text-amber-shadow dark:text-amber-light" data-test="card-withdrawn">{{ t("library.withdrawn") }}</span>
+      <span v-if="installed" class="flex items-center py-1 kt-text-caption text-warm-500" data-test="card-installed">
         <span class="i-carbon-checkmark mr-1" />
         {{ installed.version && installed.version !== "?" ? t("library.installedVersion", { version: installed.version }) : t("library.installed") }}
       </span>
-      <button v-if="installed && update && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !text-[12px]" :disabled="updating" data-test="card-update" @click="$emit('update', installed)">
+      <button v-if="installed && update && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !kt-text-body" :disabled="updating" data-test="card-update" @click="$emit('update', installed)">
         <span :class="updating ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="mr-1" />
         {{ t("library.update.toDo", { version: update }) }}
       </button>
-      <button v-else-if="!installed && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !text-[12px]" :data-control="`package.install:${pkg.name}`" @click="$emit('install', pkg)">
-        <span class="i-carbon-download text-[12px] mr-1" />
+      <button v-else-if="!installed && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !kt-text-body" :data-control="`package.install:${pkg.name}`" @click="$emit('install', pkg)">
+        <span class="i-carbon-download kt-text-body mr-1" />
         {{ t("library.install") }}
       </button>
     </div>

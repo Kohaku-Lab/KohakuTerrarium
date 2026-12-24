@@ -2,7 +2,7 @@
   <div class="h-full overflow-auto px-4 py-4 flex flex-col gap-4">
     <!-- Identity -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.identity") }}
       </h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -26,10 +26,10 @@
          so the creature pool can render per-key forms. -->
     <section class="flex flex-col gap-2">
       <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("studio.module.form.optionsSchema") }}
         </h3>
-        <p class="text-[11px] text-warm-500 mt-0.5">{{ t("studio.module.form.optionsSchemaHint") }}</p>
+        <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studio.module.form.optionsSchemaHint") }}</p>
       </div>
       <OptionsSchemaEditor :model-value="form.options_schema || []" @update:model-value="patch('options_schema', $event)" />
     </section>
@@ -37,25 +37,25 @@
     <!-- Hook checklist -->
     <section class="flex flex-col gap-2">
       <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("studio.module.form.hooks") }}
         </h3>
-        <p class="text-[11px] text-warm-500 mt-0.5">{{ t("studio.module.form.hooksHint") }}</p>
+        <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studio.module.form.hooksHint") }}</p>
       </div>
       <HookChecklist :model-value="form.enabled_hooks || []" @update:model-value="patch('enabled_hooks', $event)" />
     </section>
 
     <!-- One body editor per enabled hook -->
     <section v-if="(form.enabled_hooks || []).length" class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.hookBodies") }}
       </h3>
       <div v-for="(hook, idx) in form.enabled_hooks" :key="hook.name" class="flex flex-col gap-1">
         <div class="flex items-center gap-2">
-          <span class="text-[11px] font-mono text-warm-700 dark:text-warm-300">
+          <span class="kt-text-caption font-mono text-warm-700 dark:text-warm-300">
             {{ hook.name }}
           </span>
-          <span v-if="hookSig(hook.name)" class="text-[11px] text-warm-500">
+          <span v-if="hookSig(hook.name)" class="kt-text-caption text-warm-500">
             {{ hookSig(hook.name) }}
           </span>
         </div>

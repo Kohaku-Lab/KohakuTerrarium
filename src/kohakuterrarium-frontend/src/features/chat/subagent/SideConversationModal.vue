@@ -4,12 +4,12 @@
       ><span class="flex items-center gap-2 text-iolite dark:text-iolite-light"><span class="i-carbon-chat" />{{ thread.title || t("btw.title") }}</span></template
     >
     <div ref="content" tabindex="-1" class="h-[65dvh] min-h-0 flex flex-col gap-3 kt-conversation-host">
-      <div class="text-xs text-warm-600 dark:text-warm-300">{{ t("btw.from", { name: thread.parent }) }}</div>
-      <p class="m-0 text-xs text-warm-500">{{ t("btw.about") }}</p>
+      <div class="kt-text-caption text-warm-600 dark:text-warm-300">{{ t("btw.from", { name: thread.parent }) }}</div>
+      <p class="m-0 kt-text-caption text-warm-500">{{ t("btw.about") }}</p>
       <SubagentConversationPanel :key="thread.key" :session-id="thread.sessionId" :parent="thread.parent" :job-id="thread.job_id" :name="thread.name || 'fork'" :run="thread.run" :status="thread.status" live side-conversation fill @metadata="onMetadata" />
     </div>
     <template #footer
-      ><div class="flex items-center gap-2 text-xs text-warm-500">
+      ><div class="flex items-center gap-2 kt-text-caption text-warm-500">
         <span>{{ t("btw.reopen") }}</span
         ><code class="select-all break-all">/btw --open {{ thread.job_id }}</code>
       </div></template

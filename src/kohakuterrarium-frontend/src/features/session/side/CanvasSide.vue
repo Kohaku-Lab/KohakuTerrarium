@@ -6,7 +6,7 @@
         <span class="canvas-title-text"
           ><b>{{ active.name }}</b></span
         >
-        <span class="i-carbon-chevron-down shrink-0 text-[10px] text-warm-400" />
+        <span class="i-carbon-chevron-down shrink-0 kt-text-micro text-warm-400" />
       </button>
       <span v-else class="canvas-title-text px-2">{{ v2t("side.canvas.title") }}</span>
       <button v-if="version" type="button" class="canvas-version" :class="{ 'canvas-version-old': older }" :aria-expanded="menu === 'versions'" data-test="canvas-versions" @click="toggle('versions')">{{ t("pearl.version", { n: version.number }) }}</button>
@@ -30,8 +30,8 @@
 
     <div v-if="!active" class="flex-1 flex flex-col items-center justify-center gap-1.5 px-8 text-center" data-test="canvas-empty">
       <span class="i-carbon-application-web mb-1 text-2xl text-warm-400" />
-      <b class="text-sm font-medium text-warm-700 dark:text-warm-200">{{ t("pearl.empty") }}</b>
-      <span class="text-xs text-warm-500">{{ t("pearl.what") }} {{ t("pearl.emptyHint") }}</span>
+      <b class="kt-text-body font-medium text-warm-700 dark:text-warm-200">{{ t("pearl.empty") }}</b>
+      <span class="kt-text-caption text-warm-500">{{ t("pearl.what") }} {{ t("pearl.emptyHint") }}</span>
     </div>
     <div v-else class="flex-1 min-h-0">
       <PearlEditor v-if="editing" :key="active.key" :pearl="active.pearl" />
@@ -90,7 +90,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   padding: 0 0.5rem;
   border-bottom-width: 1px;
   color: var(--color-text, inherit);
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
 }
 .canvas-title {
   display: flex;
@@ -128,14 +128,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   padding: 0 0.5rem;
   border-radius: 0.375rem;
   color: var(--color-text-muted, #7a7570);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-variant-numeric: tabular-nums;
 }
 .canvas-draft {
   flex: none;
   padding: 0 0.5rem;
   color: var(--kg-ink-amber);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-variant-numeric: tabular-nums;
 }
 .canvas-version-old {
@@ -164,7 +164,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
 }
 .canvas-point-text {
   display: none;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   white-space: nowrap;
 }
 @container (min-width: 34rem) {

@@ -1,15 +1,15 @@
 <template>
   <div class="h-full min-h-0 flex flex-col overflow-hidden">
-    <div class="px-4 py-2 shrink-0 flex items-center gap-2 text-[12px] text-warm-500">
+    <div class="px-4 py-2 shrink-0 flex items-center gap-2 kt-text-caption text-warm-500">
       <span class="i-carbon-flow" />
       <span>{{ detail.live ? t("saved.live") : t("saved.stored") }}</span>
       <DriveCountBadges :counts="store.counts" />
-      <span class="ml-auto text-[11px] text-warm-400">{{ t("saved.readOnly") }}</span>
+      <span class="ml-auto kt-text-caption text-warm-400">{{ t("saved.readOnly") }}</span>
     </div>
     <div class="flex-1 min-h-0 flex">
       <div class="saved-list-pane" :class="{ 'w-full': !store.selected }">
-        <div v-if="store.loading" class="text-warm-400 text-xs py-6 text-center">{{ t("list.loading") }}</div>
-        <div v-else-if="store.list.length === 0" class="text-warm-400 text-xs py-8 text-center px-3">{{ t("saved.none") }}</div>
+        <div v-if="store.loading" class="text-warm-400 kt-text-caption py-6 text-center">{{ t("list.loading") }}</div>
+        <div v-else-if="store.list.length === 0" class="text-warm-400 kt-text-caption py-8 text-center px-3">{{ t("saved.none") }}</div>
         <div v-else class="flex flex-col">
           <DriveSummaryRow v-for="r in store.list" :key="r.drive_id" :record="r" :selected="store.selectedId === r.drive_id" :flags="store.deliveryFlags[r.drive_id]" @select="store.select" />
         </div>

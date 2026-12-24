@@ -1,13 +1,13 @@
 <template>
   <LaterDialog v-model="open" :title="t('shortcuts.title')" width="460px" :close-on-click-modal="true" append-to-body>
-    <div class="flex flex-col gap-3 text-sm">
+    <div class="flex flex-col gap-3 kt-text-body">
       <section v-for="group in groups" :key="group.label" class="flex flex-col gap-1.5">
-        <h3 class="text-xs font-semibold uppercase tracking-wide text-warm-400">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wide text-warm-400">
           {{ group.label }}
         </h3>
         <div v-for="row in group.rows" :key="row.keys.join('+')" class="flex items-center gap-3">
           <div class="flex-1 text-warm-700 dark:text-warm-300">{{ row.desc }}</div>
-          <div class="flex gap-1 font-mono text-[11px]">
+          <div class="flex gap-1 font-mono kt-text-caption">
             <kbd v-for="k in row.keys" :key="k" class="px-1.5 py-0.5 rounded bg-warm-100 dark:bg-warm-800 border border-warm-200 dark:border-warm-700 text-warm-700 dark:text-warm-200">{{ k }}</kbd>
           </div>
         </div>

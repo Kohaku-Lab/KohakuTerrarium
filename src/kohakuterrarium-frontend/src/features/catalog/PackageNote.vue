@@ -1,5 +1,5 @@
 <template>
-  <div v-if="pkg" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] leading-snug text-warm-600 dark:text-warm-300" data-test="package-note">
+  <div v-if="pkg" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 kt-text-caption leading-snug text-warm-600 dark:text-warm-300" data-test="package-note">
     <span class="i-carbon-box text-warm-500 shrink-0" />
     <p class="m-0 flex-1 min-w-48">{{ says.join(" ").replaceAll("。 ", "。") }}</p>
     <slot />

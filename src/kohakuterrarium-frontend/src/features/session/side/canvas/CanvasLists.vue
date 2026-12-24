@@ -5,7 +5,7 @@
         <div class="canvas-head">{{ group.head }}</div>
         <div v-for="entry in group.items" :key="entry.key" class="canvas-item-row">
           <button type="button" class="canvas-item" :class="{ 'canvas-item-on': entry.key === active?.key }" data-test="canvas-entry" @click="$emit('entry', entry)">
-            <span :class="entry.icon" class="shrink-0 text-base" />
+            <span :class="entry.icon" class="shrink-0 kt-text-emphasis" />
             <span class="canvas-item-text"
               ><b>{{ entry.name }}</b
               ><small v-if="entry.pearl">{{ entryDetail(entry.pearl) }}</small
@@ -28,7 +28,7 @@
     </template>
     <template v-else>
       <button v-for="action in actions" :key="action.id" type="button" class="canvas-item" :class="{ 'canvas-item-red': action.red }" :data-test="`canvas-${action.id}`" @click="$emit('action', action.id)">
-        <span :class="action.icon" class="shrink-0 text-base" /><span class="canvas-item-text">{{ action.label }}</span>
+        <span :class="action.icon" class="shrink-0 kt-text-emphasis" /><span class="canvas-item-text">{{ action.label }}</span>
       </button>
     </template>
   </div>
@@ -90,18 +90,18 @@ function versionDetail(item) {
 <style scoped>
 .canvas-lists {
   padding: 0.375rem;
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
 }
 .canvas-head {
   padding: 0.375rem 0.625rem 0.25rem;
   color: var(--color-text-muted, #7a7570);
-  font-size: 0.6875rem;
+  font-size: var(--kt-fs-caption);
 }
 .canvas-foot {
   margin: 0.25rem 0 0;
   padding: 0.375rem 0.625rem 0.25rem;
   color: var(--color-text-muted, #7a7570);
-  font-size: 0.6875rem;
+  font-size: var(--kt-fs-caption);
 }
 .canvas-item-row {
   display: flex;
@@ -152,7 +152,7 @@ function versionDetail(item) {
 }
 .canvas-item-text > small {
   color: var(--color-text-muted, #7a7570);
-  font-size: 0.6875rem;
+  font-size: var(--kt-fs-caption);
 }
 .canvas-item-drop {
   display: grid;
@@ -172,7 +172,7 @@ function versionDetail(item) {
 }
 @media (max-width: 767px) {
   .canvas-lists {
-    font-size: 0.9375rem;
+    font-size: var(--kt-fs-emphasis);
   }
   .canvas-item {
     min-height: 3rem;
@@ -180,7 +180,7 @@ function versionDetail(item) {
   .canvas-item-text > small,
   .canvas-head,
   .canvas-foot {
-    font-size: 0.75rem;
+    font-size: var(--kt-fs-caption);
   }
   .canvas-item-drop {
     width: 2.75rem;
