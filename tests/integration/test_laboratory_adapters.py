@@ -53,6 +53,9 @@ from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence.resume import remote_transfer
+from kohakuterrarium.api.routes.persistence.resume.absent import (
+    bring_back,
+)
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
@@ -910,14 +913,31 @@ class TestWorkerSessionResume:
                     for creature in engine.list_creatures()
                 )
 
-            async def page():
-                url = f"http://kt/sessions/{team}/resume"
+            async def page(name=team):
+                url = f"http://kt/sessions/{name}/resume"
                 transport = httpx.ASGITransport(app=cluster.app)
                 async with httpx.AsyncClient(transport=transport) as http:
                     return await http.post(url)
 
             async def agent():
                 return await resume_session(service, member)
+
+            # One that was ended stays so while its team comes back by itself and is
+            # opened at the same time, until it is asked for.
+            ended = beta.graph_id
+            await lifecycle.stop_session(service, team)
+            assert runs() == []
+            store = SessionStore(service.mirror.path_of(ended))
+            store.meta["conversation_open"] = False
+            store.close(update_status=False)
+            _, answer = await asyncio.gather(
+                bring_back(service, service.mirror.path_of(team)), page()
+            )
+            assert answer.status_code == 200, answer.text
+            assert "absent" not in answer.json() and runs() == ["alpha"]
+            answer = await page(ended)
+            assert answer.status_code == 200, answer.text
+            assert runs() == ["alpha", "beta"]
 
             for order in ((page, agent), (agent, page)):
                 for creature in service.engine.list_creatures():
