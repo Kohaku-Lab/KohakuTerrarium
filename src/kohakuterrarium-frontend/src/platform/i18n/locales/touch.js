@@ -1530,7 +1530,7 @@ export default {
     "touch.settings.admin": "Verwaltung",
     "touch.settings.device": "Dieses Gerät",
     "touch.session.inside": "Inhalt: Kreaturen, Aufgaben, Werkzeuge",
-    "touch.session.conversations": "Unterhaltungen",
+    "touch.session.conversations": "Gespräche",
     "touch.session.someBusy": ({ n, busy }) =>
       `${n === 1 ? "1 Kreatur" : `${n} Kreaturen`}, ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`,
     "touch.session.allIdle": ({ n }) => (n === 1 ? "1 Kreatur, frei" : `${n} Kreaturen, alle frei`),
@@ -1549,7 +1549,7 @@ export default {
     "touch.session.context": "Kontext",
     "touch.session.tools": "Werkzeuge",
     "touch.session.actions": "Diese Sitzung",
-    "touch.session.stop": "Sitzung beenden",
+    "touch.session.stop": "Sitzung stoppen",
     "touch.session.waitsBelow": "Wartet auf dich: unten antworten",
     "touch.lab.pick": "Links eine Sitzung wählen oder eine neue starten.",
     "touch.session.gone": "Diese Sitzung läuft nicht mehr.",

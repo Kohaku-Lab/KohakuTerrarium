@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.studio.audit.texts import TEXTS
+from kohakuterrarium.utils.switches import Unread
 
 # Who can make use of it: other people, or only whoever runs this KohakuTerrarium.
 OTHERS = "others"
@@ -43,4 +44,10 @@ class Finding:
         }
 
 
-__all__ = ["CHOSEN", "NOTE", "OTHERS", "OWNER", "Finding"]
+def unread_findings(unread: list[Unread]) -> list[Finding]:
+    """The settings whose value means nothing, each with what it takes."""
+    items = tuple({"label": one.setting, "detail": one.takes} for one in unread)
+    return [Finding("settings.unread", OWNER, items=items)] if items else []
+
+
+__all__ = ["CHOSEN", "NOTE", "OTHERS", "OWNER", "Finding", "unread_findings"]

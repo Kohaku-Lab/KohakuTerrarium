@@ -50,12 +50,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "로그를 터미널에도 표시. auto: ktui가 터미널을 쓰지 않을 때만",
         "Das Protokoll auch im Terminal zeigen. auto: nur wenn ktui das Terminal nicht belegt",
     ),
-    "Save the session in this file (default: a new one in ~/.kohakuterrarium/sessions/)": (
-        "把工作階段存到這個檔案（預設：在 ~/.kohakuterrarium/sessions/ 建立新檔）",
-        "把会话保存到这个文件（默认：在 ~/.kohakuterrarium/sessions/ 新建）",
-        "セッションをこのファイルに保存（既定：~/.kohakuterrarium/sessions/ に新規作成）",
-        "세션을 이 파일에 저장(기본값: ~/.kohakuterrarium/sessions/에 새로 만듦)",
-        "Die Sitzung in dieser Datei speichern (Standard: eine neue in ~/.kohakuterrarium/sessions/)",
+    "Save the session in this file (default: a new one in %(folder)s)": (
+        "把工作階段存到這個檔案（預設：在 %(folder)s 建立新檔）",
+        "把会话保存到这个文件（默认：在 %(folder)s 新建）",
+        "セッションをこのファイルに保存（既定：%(folder)s に新規作成）",
+        "세션을 이 파일에 저장(기본값: %(folder)s에 새로 만듦)",
+        "Die Sitzung in dieser Datei speichern (Standard: eine neue in %(folder)s)",
     ),
     "Do not save the session": (
         "不儲存這個工作階段",
@@ -146,7 +146,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "对话里的图片不见时怎么做，不再询问",
         "会話の画像がなくなっているときの扱い（質問しない）",
         "대화의 이미지가 없을 때 처리 방법(묻지 않음)",
-        "Was geschieht, wenn Bilder der Unterhaltung fehlen, ohne Rückfrage",
+        "Was geschieht, wenn Bilder des Gesprächs fehlen, ohne Rückfrage",
     ),
     "Resume the most recent session": (
         "繼續最近的工作階段",

@@ -316,8 +316,23 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
 
 
 def server_address_lines(app, host: str, port: int) -> list[str]:
-    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it."""
-    return _address_lines(host, port, app.state.auth_config.guards_every_request)
+    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it and
+    on settings that nobody can read."""
+    protected = app.state.auth_config.guards_every_request
+    return [*_address_lines(host, port, protected), *_unread_lines(app)]
+
+
+def _unread_lines(app) -> list[str]:
+    lines = []
+    for one in app.state.unread_settings:
+        logger.warning(
+            "A setting is not understood", given=one.setting, takes=one.takes
+        )
+        lines.append(
+            f"WARNING: {one.setting} is not understood and counts as not set. "
+            f"It takes: {one.takes}"
+        )
+    return lines
 
 
 def worker_join_lines(app) -> list[str]:

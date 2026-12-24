@@ -40,6 +40,7 @@ from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxP
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.switches import SANDBOX_UNLOCK
 from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
 
 logger = get_logger(__name__)
@@ -70,7 +71,7 @@ NETWORK_DENIED = "network access denied"
 HOST_API_DENIED = "is a KohakuTerrarium API server on this machine"
 DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 
-UNLOCK_ENV = "KT_SANDBOX_ALLOW_UNLOCK"
+UNLOCK_ENV = SANDBOX_UNLOCK.name
 
 
 class SandboxPlugin(BasePlugin):
@@ -233,7 +234,7 @@ class SandboxPlugin(BasePlugin):
         return self._enabled and self._locked()
 
     def _locked(self) -> bool:
-        return bool(self.options.get("locked")) and os.environ.get(UNLOCK_ENV) != "1"
+        return bool(self.options.get("locked")) and not SANDBOX_UNLOCK.read(False)
 
     def options_for_child(
         self, configured: dict[str, Any], working_dir: str, *, active: bool
