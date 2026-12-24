@@ -1251,7 +1251,6 @@ export default {
   "auth.account.newPassword": "New password",
   "auth.account.confirmPassword": "Confirm new password",
   "auth.account.passwordMismatch": "New passwords do not match.",
-  "auth.account.passwordChanged": "Password changed.",
   "auth.account.passwordWrong": "Current password is incorrect.",
   "auth.account.passwordFailed": ({ error }) => `Could not change password: ${error}`,
   "auth.account.tokens": "API tokens",

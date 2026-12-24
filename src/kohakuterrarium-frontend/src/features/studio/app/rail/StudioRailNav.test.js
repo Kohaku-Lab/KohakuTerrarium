@@ -111,6 +111,22 @@ describe("StudioRailNav", () => {
     w.unmount()
   })
 
+  it("leads from a project of one's own to the one of the server", async () => {
+    const summary = { ...SUMMARY, ref_prefix: null, own_project: true }
+    useStudioWorkspaceStore().summary = summary
+    const servers = { ...summary, root: "/server", ref_prefix: "@", is_project: false }
+    api.workspaceAPI.open.mockResolvedValue(servers)
+    const w = mount(StudioRailNav, { attachTo: document.body })
+    const shown = () => w.get("[data-test='studio-ws-switch']").text()
+    expect(shown()).toBe("studioApp.ws.mine")
+    await w.get("[data-test='studio-ws-switch']").trigger("click")
+    await w.get("[data-test='studio-ws-server']").trigger("click")
+    await flushPromises()
+    expect(api.workspaceAPI.open).toHaveBeenLastCalledWith("@/")
+    expect(shown()).toBe("studioApp.ws.server")
+    w.unmount()
+  })
+
   it("lists terrariums and offers to run one", async () => {
     useStudioWorkspaceStore().summary = {
       ...SUMMARY,

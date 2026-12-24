@@ -1417,7 +1417,6 @@ export default {
   "auth.account.newPassword": "新密码",
   "auth.account.confirmPassword": "确认新密码",
   "auth.account.passwordMismatch": "两次输入的新密码不一致。",
-  "auth.account.passwordChanged": "已更改密码。",
   "auth.account.passwordWrong": "当前密码不正确。",
   "auth.account.passwordFailed": "无法更改密码：{error}",
   "auth.account.tokens": "API 令牌",

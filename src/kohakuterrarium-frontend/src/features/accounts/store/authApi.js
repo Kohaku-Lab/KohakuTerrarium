@@ -37,8 +37,8 @@ export const authApi = {
     (await api.post(`${PREFIX}/accounts/off`, null, { timeout: 0 })).data,
 
   // ── Account self-service (current user) ────────────────────────
-  /** Change the current user's password.  Backend verifies ``current``
-   *  before honouring the change; a wrong current password 401s. */
+  /** Change the current user's password; a wrong current one is a 401. Every other browser
+   *  login ends: `{ ended, left }`, how many, and the programs and tokens that still get in. */
   async changePassword({ currentPassword, newPassword }) {
     const { data } = await api.post(`${PREFIX}/me/password`, {
       current_password: currentPassword,
@@ -46,6 +46,12 @@ export const authApi = {
     })
     return data
   },
+
+  /** Where the account is logged in, `[{ id, kind, name, created_at, last_used_at, this }]`;
+   *  `kind` is `browser`, `program` or `token`. */
+  listLogins: async () => (await api.get(`${PREFIX}/logins`)).data.logins || [],
+
+  endLogin: async (id) => (await api.delete(`${PREFIX}/logins/${encodeURIComponent(id)}`)).data,
 
   /** List the current user's API tokens (metadata only — no plaintext). */
   async listTokens() {
@@ -98,6 +104,9 @@ export const authApi = {
   /** New accounts need an invitation, whose link works from now on. */
   inviteOnly: async () =>
     (await api.put(`${PREFIX}/admin/registration`, { mode: "invite_only" })).data,
+
+  /** Whom everybody else is told to ask; empty for nobody by name. */
+  setContact: async (contact) => (await api.put(`${PREFIX}/contact`, { contact })).data,
 
   // ── Admin: invitations ─────────────────────────────────────────
   async listInvitations() {

@@ -12,6 +12,7 @@ import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { reloadPage } from "@/platform/pageVersion/reloadPage"
 import { dropUnsentPrefs, readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { forgetUnsentWork } from "@/platform/prefs/unsentWork"
 
 /**
  * Covers the page while its server wants a token or a login first, or while
@@ -55,7 +56,7 @@ watch(
     if (!before || before === now) return
     dropUnsentPrefs()
     forgetTabs()
-    writeLocalPref("kt.newSession.draft", null)
+    forgetUnsentWork()
     reloadPage()
   },
   { immediate: true },

@@ -1478,7 +1478,6 @@ export default {
   "auth.account.newPassword": "새 비밀번호",
   "auth.account.confirmPassword": "새 비밀번호 확인",
   "auth.account.passwordMismatch": "새 비밀번호가 일치하지 않습니다.",
-  "auth.account.passwordChanged": "비밀번호를 변경했습니다.",
   "auth.account.passwordWrong": "현재 비밀번호가 올바르지 않습니다.",
   "auth.account.passwordFailed": "비밀번호를 변경하지 못했습니다: {error}",
   "auth.account.tokens": "API 토큰",
