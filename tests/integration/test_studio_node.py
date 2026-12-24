@@ -20,6 +20,8 @@ from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
+from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
@@ -187,6 +189,17 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     path = await ask("sessions.path", name=sid)
     built = await ask("sessions.build_search_index", path=path, provider="none")
     assert built["agents"] == ["alice"]
+
+    # What another machine recorded of it alone.
+    part = await _recorded_elsewhere(engine._session_stores[sid], root / "part")
+    await ask("sessions.bring_in", session_id=sid, path=str(part), staged=True)
+    assert not part.parent.exists()
+    whole = await ask("sessions.history_page", name=sid, target="alice", **page)
+    [line] = [e for e in whole["events"] if e["type"] == "file_note"]
+    assert (line["machine"], line["messages"], line["turn"]) == ("desk", 2, 2)
+    told, *_ = await ask("sessions.messages", name=sid, agent="alice")
+    texts = [str(one["content"]) for one in told]
+    assert texts[texts.index("alone") + 1] == "I went on."
 
     # Its files, its sub-agents, its plugins.
     where = {"creature_id": alice, "path": "notes.txt", "private_closed": True}
@@ -380,6 +393,28 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert kept == {"files": 0, "bytes": 0, "desks": 1}
     assert await place.desks() == []
     assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
+
+
+async def _recorded_elsewhere(store: SessionStore, folder: Path) -> Path:
+    """The file of a machine that had the session of ``store`` and one more turn."""
+    folder.mkdir()
+    part = SessionStore(folder / "part.kohakutr")
+    part.init_meta("of-desk", "agent", "", "/on/desk", ["alice"])
+    part.meta[PART_KEY] = {"session_id": store.session_id, "machine": "desk"}
+    for event in await store.run(store.get_events, "alice"):
+        part.append_event("alice", event["type"], dict(event))
+    said = (("user_message", "alone"), ("text_chunk", "I went on."))
+    for kind, text in said:
+        part.append_event(
+            "alice",
+            kind,
+            {"content": text},
+            turn_index=2,
+            branch_id=1,
+            parent_branch_path=[(1, 1)],
+        )
+    part.close()
+    return Path(part.path)
 
 
 async def _use_a_computer(ask, sid: str) -> FakePlace:
