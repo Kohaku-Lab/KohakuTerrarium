@@ -750,14 +750,18 @@ class TestSockets:
         """The connection of the watcher is never closed under a reading thread."""
         reading, go_on, told = threading.Event(), threading.Event(), []
 
+        async def nothing_more():
+            return
+
         class Slow(account_changes.AccountChanges):
             def compare(self, conn):
                 reading.set()
                 go_on.wait(10)
                 told.append(len(list_users(conn)))
+                return True
 
         monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0)
-        task = await account_changes.watch_accounts(Slow(_app()))
+        task = await account_changes.watch_accounts(Slow(_app()), nothing_more)
         with connection() as conn:
             set_kind(conn, TESS, "limited")
         assert await asyncio.to_thread(reading.wait, 10)

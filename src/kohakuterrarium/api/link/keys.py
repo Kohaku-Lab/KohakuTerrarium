@@ -4,7 +4,7 @@ import secrets
 import sqlite3
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -166,29 +166,30 @@ class LinkKeys:
         with self._open() as conn:
             conn.execute("DELETE FROM links WHERE guest_id = ?", (guest_id,))
 
-    def of_whole_kt(self, user_id: int | None = None) -> list[Link]:
-        """Who manages the whole KT of ``user_id``, and the invitations still open."""
-        with self._open() as conn:
-            rows = conn.execute(
-                "SELECT * FROM links WHERE graph_id = '' AND user_id IS ? "
-                "AND (expires_at IS NULL OR expires_at > ?) ORDER BY rowid",
-                (user_id, time.time()),
-            ).fetchall()
-        return [_link(row) for row in rows]
+    def of_whole_kt(self, owners: Collection[int | None] = (None,)) -> list[Link]:
+        """Who manages the whole KT of ``owners``, and the invitations still open."""
+        return self._of(owners, "graph_id = ''")
 
     def of_session(
-        self, graph_id: str, session_name: str, user_id: int | None = None
+        self,
+        graph_id: str,
+        session_name: str,
+        owners: Collection[int | None] = (None,),
     ) -> list[Link]:
-        """The guests ``user_id`` has in a session and the invitations still open."""
+        """The guests ``owners`` have in a session and the invitations still open."""
+        of_it = "(graph_id = ? OR (session_name != '' AND session_name = ?))"
+        return self._of(owners, of_it, graph_id, session_name)
+
+    def _of(
+        self, owners: Collection[int | None], where: str, *values: str
+    ) -> list[Link]:
         with self._open() as conn:
             rows = conn.execute(
-                "SELECT * FROM links WHERE (graph_id = ? "
-                "OR (session_name != '' AND session_name = ?)) "
-                "AND user_id IS ? AND (expires_at IS NULL OR expires_at > ?) "
-                "ORDER BY rowid",
-                (graph_id, session_name, user_id, time.time()),
+                f"SELECT * FROM links WHERE {where} "
+                "AND (expires_at IS NULL OR expires_at > ?) ORDER BY rowid",
+                (*values, time.time()),
             ).fetchall()
-        return [_link(row) for row in rows]
+        return [_link(row) for row in rows if row["user_id"] in owners]
 
 
 def _link(row: sqlite3.Row) -> Link:

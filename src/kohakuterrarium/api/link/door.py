@@ -3,13 +3,15 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from fastapi import HTTPException
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.dependencies import get_auth_config
+from kohakuterrarium.api.auth.first_admin import first_admin
 from kohakuterrarium.api.auth.host_paths import host_paths_for
 from kohakuterrarium.api.auth.open_sockets import RightsChangedError, open_sockets
 from kohakuterrarium.api.auth.users import get_user_by_id
@@ -44,6 +46,7 @@ _NO_CODE = "This code is not valid: it was used or is older than 10 minutes. Ask
 _SENT_AWAY = "You were removed from this session. Ask the user for a new invitation."
 _NOT_OPEN = "The session is not open now. Try again when the user has opened it."
 _ACCOUNT_OFF = "The account that invited you is switched off."
+_NO_ADMIN = "This KT has accounts now, but no administrator yet. Try again later."
 
 
 @dataclass(frozen=True)
@@ -99,6 +102,20 @@ async def find_open(service: "TerrariumService", link: Link) -> OpenSession | No
     )
 
 
+def _owned(conn: HTTPConnection, link: Link) -> Link:
+    """``link`` with the account it works for, also one from before there were any."""
+    config = get_auth_config(conn)
+    if link.user_id is not None or not config.multi_user_enabled:
+        return link
+    # Without a login the sessions of nobody are open to everybody.
+    if config.multi_user == "optional" and not link.whole_kt:
+        return link
+    first = first_admin()
+    if first is None:
+        raise GuestRefusedError(_NO_ADMIN, void=False)
+    return replace(link, user_id=first.id)
+
+
 def _owner(link: Link) -> "User | None":
     """The account that invited the guest; without it the key is void."""
     if link.user_id is None:
@@ -137,7 +154,10 @@ async def _seat(
     if session is None:
         raise ConflictError(_NOT_OPEN)
     others = await asyncio.to_thread(
-        keys.of_session, session.graph_id, session.session_name, link.user_id
+        keys.of_session,
+        session.graph_id,
+        session.session_name,
+        (link.user_id, None),
     )
     seat = await service.seat_guest(
         session.residents[0],
@@ -186,22 +206,23 @@ async def join(conn: HTTPConnection, code: str, name: str) -> dict[str, Any]:
         raise GuestRefusedError(_NO_CODE)
     key, link = accepted
     try:
-        async with _as_inviter(conn, link) as inviter:
+        owned = await asyncio.to_thread(_owned, conn, link)
+        async with _as_inviter(conn, owned) as inviter:
             if link.whole_kt:
-                seat = await _seat_manager(conn, inviter, keys, link, name)
+                seat = await _seat_manager(conn, inviter, keys, owned, name)
             else:
-                seat = await _seat(inviter.service, keys, link, name)
+                seat = await _seat(inviter.service, keys, owned, name)
     except BaseException:
         await asyncio.to_thread(keys.give_back, code, link)
         raise
     return {"key": key, **seat}
 
 
-async def _holder(keys: LinkKeys, key: str) -> Link:
+async def _holder(conn: HTTPConnection, keys: LinkKeys, key: str) -> Link:
     link = await asyncio.to_thread(keys.find, key)
     if link is None:
         raise GuestRefusedError(_NO_KEY)
-    return link
+    return await asyncio.to_thread(_owned, conn, link)
 
 
 async def call(
@@ -215,7 +236,7 @@ async def call(
     ``leave`` also gives the key back.
     """
     keys = LinkKeys()
-    link = await _holder(keys, key)
+    link = await _holder(conn, keys, key)
     verb, body = await read()
     if verb == "leave":
         await asyncio.to_thread(keys.forget, link.guest_id)
@@ -242,7 +263,7 @@ async def call(
                 if verb == "leave":
                     return {"left": True}
                 # The key may have been given back or taken away meanwhile.
-                link = await _holder(keys, key)
+                link = await _holder(conn, keys, key)
                 if unseated:
                     await _seat(service, keys, link, link.name)
 
@@ -278,7 +299,7 @@ async def _manage(
                     return await request
                 except (RightsChangedError, symbiont.SymbiontGoneError):
                     # Its account, its engine or its key has changed.
-                    link = await _holder(keys, key)
+                    link = await _holder(conn, keys, key)
 
 
 def _connection_of(conn: HTTPConnection, link: Link) -> Any:
