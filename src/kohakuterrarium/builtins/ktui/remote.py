@@ -29,7 +29,11 @@ from kohakuterrarium.builtins.ktui.absence import (
     absence_of,
     session_away,
 )
-from kohakuterrarium.builtins.ktui.remote_errors import NotRunning, RemoteError
+from kohakuterrarium.builtins.ktui.remote_errors import (
+    AddCutOff,
+    NotRunning,
+    RemoteError,
+)
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_news import follow_news
 from kohakuterrarium.builtins.ktui.remote_proxies import (
@@ -129,9 +133,12 @@ class RemoteSession(FrameDispatch):
             raise RemoteError(say("server not reachable: {why}", why=exc)) from exc
         if response.status_code >= 400:
             try:
-                detail = response.json().get("detail")
+                said = response.json()
+                detail = said.get("detail")
             except Exception:
-                detail = response.text
+                said, detail = {}, response.text
+            if said.get("code") == "add_cut_off":
+                raise AddCutOff(str(said.get("machine")), response.status_code)
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
             raise RemoteError(said_by_server(str(detail)), response.status_code)

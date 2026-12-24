@@ -1,6 +1,11 @@
 /** What the page says about other machines of a laboratory, in every supported locale. */
 export default {
   en: {
+    "machine.startCutOff":
+      "The connection to {machine} broke while this session was starting. If it did start, it appears in the list when {machine} is back.",
+    "machine.addCutOff":
+      "The connection to {machine} broke while this creature was being added. If it was added, it appears in the session when {machine} is back.",
+    "machine.lineBroke": "Connection to {machine} broke",
     "lab.history.status.away": "machine away",
     "lab.history.status.awayOn": "{machine} away",
     "lab.history.status.awayHint": "The machine this session ran on is not connected",
@@ -56,6 +61,11 @@ export default {
     "machine.partGone": "What ran on {machine} is no longer saved here.",
   },
   "zh-TW": {
+    "machine.startCutOff":
+      "工作階段啟動途中，與 {machine} 的連線中斷了。如果已經啟動，{machine} 回來後它就會出現在清單裡。",
+    "machine.addCutOff":
+      "加入生物途中，與 {machine} 的連線中斷了。如果已經加入，{machine} 回來後它就會出現在工作階段裡。",
+    "machine.lineBroke": "與 {machine} 的連線中斷了",
     "lab.history.status.away": "機器不在線",
     "lab.history.status.awayOn": "{machine} 不在線",
     "lab.history.status.awayHint": "執行此工作階段的機器沒有連線",
@@ -110,6 +120,11 @@ export default {
     "machine.partGone": "在 {machine} 上執行的部分已不再保存在這裡。",
   },
   "zh-CN": {
+    "machine.startCutOff":
+      "会话启动途中，与 {machine} 的连接断开了。如果已经启动，{machine} 回来后它就会出现在列表里。",
+    "machine.addCutOff":
+      "添加生物途中，与 {machine} 的连接断开了。如果已经添加，{machine} 回来后它就会出现在会话里。",
+    "machine.lineBroke": "与 {machine} 的连接断开了",
     "lab.history.status.away": "机器不在线",
     "lab.history.status.awayOn": "{machine} 不在线",
     "lab.history.status.awayHint": "运行此会话的机器没有连接",
@@ -164,6 +179,11 @@ export default {
     "machine.partGone": "在 {machine} 上运行的部分已不再保存在这里。",
   },
   ja: {
+    "machine.startCutOff":
+      "セッションの開始中に {machine} との接続が切れました。開始できていれば、{machine} が戻ったときに一覧に表示されます。",
+    "machine.addCutOff":
+      "クリーチャーの追加中に {machine} との接続が切れました。追加できていれば、{machine} が戻ったときにセッションに表示されます。",
+    "machine.lineBroke": "{machine} との接続が切れました",
     "lab.history.status.away": "マシン未接続",
     "lab.history.status.awayOn": "{machine} 未接続",
     "lab.history.status.awayHint": "このセッションを実行していたマシンが接続されていません",
@@ -223,6 +243,11 @@ export default {
     "machine.partGone": "{machine} で動いていた部分は、もうここに保存されていません。",
   },
   ko: {
+    "machine.startCutOff":
+      "세션을 시작하는 중에 {machine}과(와)의 연결이 끊어졌습니다. 시작되었다면 {machine}이(가) 돌아왔을 때 목록에 나타납니다.",
+    "machine.addCutOff":
+      "크리처를 추가하는 중에 {machine}과(와)의 연결이 끊어졌습니다. 추가되었다면 {machine}이(가) 돌아왔을 때 세션에 나타납니다.",
+    "machine.lineBroke": "{machine}과(와)의 연결이 끊어졌습니다",
     "lab.history.status.away": "컴퓨터 연결 끊김",
     "lab.history.status.awayOn": "{machine} 연결 끊김",
     "lab.history.status.awayHint": "이 세션을 실행하던 컴퓨터가 연결되어 있지 않습니다",
@@ -282,6 +307,11 @@ export default {
     "machine.partGone": "{machine}에서 실행된 부분은 더 이상 여기에 저장되어 있지 않습니다.",
   },
   de: {
+    "machine.startCutOff":
+      "Die Verbindung zu {machine} brach ab, während diese Sitzung startete. Falls sie gestartet ist, erscheint sie in der Liste, sobald {machine} wieder da ist.",
+    "machine.addCutOff":
+      "Die Verbindung zu {machine} brach ab, während diese Kreatur hinzugefügt wurde. Falls sie hinzugefügt ist, erscheint sie in der Sitzung, sobald {machine} wieder da ist.",
+    "machine.lineBroke": "Verbindung zu {machine} abgebrochen",
     "lab.history.status.away": "Maschine nicht verbunden",
     "lab.history.status.awayOn": "{machine} nicht verbunden",
     "lab.history.status.awayHint": "Die Maschine, auf der diese Sitzung lief, ist nicht verbunden",

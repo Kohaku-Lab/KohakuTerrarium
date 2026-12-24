@@ -171,6 +171,15 @@ describe("graph actions", () => {
     )
   })
 
+  it("does not call a creature failed whose machine was lost before it answered", async () => {
+    const data = { code: "add_cut_off", machine: "box", detail: "It may be there." }
+    sessionAPI.addCreature.mockRejectedValue({ response: { status: 502, data } })
+    await useGraphActions(makeView()).addCreature("g1", { name: "x", configPath: "x" })
+    const [toast] = useNotificationsStore().toasts
+    expect(toast.title).toBe("Connection to box broke")
+    expect(toast.body).toBe("It may be there.")
+  })
+
   it("reports a failed call as an error toast and resolves null", async () => {
     sessionAPI.removeCreature.mockRejectedValue({ response: { data: { detail: "privileged" } } })
     const actions = useGraphActions(makeView())

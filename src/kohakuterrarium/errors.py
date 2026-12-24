@@ -92,6 +92,29 @@ class WorkspaceFileError(KTError):
         return {"code": self.code, "detail": str(self)}
 
 
+class StartCutOffError(KTError, ConnectionError):
+    """The connection to a machine broke before it said whether a start worked.
+
+    ``code`` is ``start_cut_off`` for a session and ``add_cut_off`` for a creature
+    that ``joins`` one.
+    """
+
+    def __init__(self, machine: str, *, joins: bool = False) -> None:
+        told = (
+            f"The connection to {machine} broke while this creature was being added. "
+            f"If it was added, it appears in the session when {machine} is back."
+            if joins
+            else f"The connection to {machine} broke while this session was starting. "
+            f"If it did start, it appears in the list when {machine} is back."
+        )
+        super().__init__(told)
+        self.code = "add_cut_off" if joins else "start_cut_off"
+        self.machine = machine
+
+    def payload(self) -> dict[str, str]:
+        return {"code": self.code, "detail": str(self), "machine": self.machine}
+
+
 class PluginToolConflictError(ConflictError, ValueError):
     """A plugin contributed a tool whose name is already taken."""
 

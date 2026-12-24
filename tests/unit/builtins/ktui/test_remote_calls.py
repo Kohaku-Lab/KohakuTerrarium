@@ -3,12 +3,14 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
+import httpx
 import pytest
 
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import project_view
 from kohakuterrarium.builtins.ktui.pages.work.goals import _history
+from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives, view_of
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import RemoteChannel
@@ -17,7 +19,9 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
 )
+from kohakuterrarium.errors import StartCutOffError
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
+from kohakuterrarium.utils.language import prefer
 
 
 class _Session:
@@ -197,3 +201,23 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
     assert level == "warning"
     await ChannelView.send(view, "again")
     assert notify.call_count == 1
+
+
+async def test_a_creature_added_as_its_machine_was_lost_is_told_in_the_users_words():
+    told = StartCutOffError("box", joins=True)
+    answer = httpx.Response(502, json=told.payload())
+    session = RemoteSession("http://server", "s1", token="")
+    await session.http.aclose()
+    session.http = httpx.AsyncClient(
+        base_url="http://server", transport=httpx.MockTransport(lambda _: answer)
+    )
+    async with session.http:
+        with pytest.raises(RemoteError) as said:
+            await session.engine.add_creature("@kt-biome/creatures/general")
+        assert str(said.value) == str(told)
+        prefer("de")
+        try:
+            with pytest.raises(RemoteError, match="^Die Verbindung zu box brach ab"):
+                await session.engine.add_creature("@kt-biome/creatures/general")
+        finally:
+            prefer(None)

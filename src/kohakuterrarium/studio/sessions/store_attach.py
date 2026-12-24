@@ -86,6 +86,7 @@ async def attach_session_store_for_creature(
         session_stores[sid] = store
         # Channel persistence resolves stores through the engine-owned map.
         engine._session_stores[sid] = store
+        engine._owned_sessions.add(sid)
         if minted.created:
             creature.created_session = str(store.path)
         minted = None
