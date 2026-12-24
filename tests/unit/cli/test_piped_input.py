@@ -112,7 +112,7 @@ async def test_input_that_cannot_be_read_is_a_failure(
     text = io.TextIOWrapper(io.BytesIO(b"\xff\xfe\n"), encoding="utf-8")
     monkeypatch.setattr("sys.stdin", text)
     assert await _run(_creature(tmp_path)) == 1
-    assert "cannot read the input" in capsys.readouterr().err
+    assert "The input cannot be read" in capsys.readouterr().err
 
 
 async def test_a_background_job_reports_back_before_the_run_ends(

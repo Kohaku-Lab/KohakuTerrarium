@@ -76,6 +76,12 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
     return _numbered(matches, _asked(matches, "Number [1-{count}]: "))
 
 
+def none_fits(query: str) -> bool:
+    """Whether no saved session is called like ``query``, in its name or its title."""
+    root = session_dir()
+    return not (root.exists() and _meant(query, newest_sessions(root)))
+
+
 def shown_title(file: Path) -> str:
     """The title of a session, else what the lists show in its place; "" when new."""
     if title := str(_meta(file).get("name") or "").strip():

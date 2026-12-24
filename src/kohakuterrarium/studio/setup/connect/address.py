@@ -29,6 +29,8 @@ def normalize(address: str, api: str = "openai") -> str:
         SetupProblem: It is no web address, or it carries a login.
     """
     text = address.strip().rstrip("/")
+    if re.match(r"[a-z]+:/(?!/)", text, re.IGNORECASE):
+        raise problem("address_invalid", "edit_address", "other_way")
     if "://" not in text:
         text = f"{'http' if is_near(text) else 'https'}://{text}"
     try:

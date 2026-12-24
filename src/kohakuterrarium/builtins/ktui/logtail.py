@@ -1,9 +1,9 @@
 """Everything that would print over the UI goes to the Logs tab instead.
 
 While ktui runs, ``sys.stdout`` / ``sys.stderr`` (``print``, plugins writing to stderr),
-Python warnings and log records are kept as lines here: KT's own loggers from INFO, every
-other logger (plugins, libraries; Python's last-resort handler would print those) from
-WARNING. Writes made by native code straight to the file descriptors are not caught.
+the error output of started programs and native code, Python warnings and log records are
+kept as lines here: KT's own loggers from INFO, every other logger (plugins, libraries;
+Python's last-resort handler would print those) from WARNING.
 """
 
 import io
@@ -12,6 +12,8 @@ import sys
 import threading
 from collections import deque
 from typing import Any, Callable
+
+from kohakuterrarium.builtins.ktui.native_stderr import NativeStderr
 
 LOG_LINES = 300
 
@@ -46,6 +48,7 @@ class LogTail(logging.Handler):
         self._saved: tuple[Any, Any] | None = None
         self._root: logging.Handler | None = None
         self._had_warnings = False
+        self._native = NativeStderr(lambda line: self.add(f"[err] {line}", True))
 
     def emit(self, record: logging.LogRecord) -> None:
         try:
@@ -75,12 +78,15 @@ class LogTail(logging.Handler):
 
     # -- capture --------------------------------------------------------
 
-    def capture(self) -> None:
-        """Takes stdio, warnings and the loggers until :meth:`give_back`."""
+    def capture(self, prints: bool = True) -> None:
+        """Takes stdio, warnings and the loggers until :meth:`give_back`; without
+        ``prints`` the standard output stays the terminal's."""
         if self._saved is not None:
             return
         self._saved = (sys.stdout, sys.stderr)
-        sys.stdout = _Stream(self, "out", sys.stdout)
+        self._native.take()
+        if prints:
+            sys.stdout = _Stream(self, "out", sys.stdout)
         sys.stderr = _Stream(self, "err", sys.stderr)
         # left as found at the end (another part of the program may have turned it on)
         self._had_warnings = getattr(logging, "_warnings_showwarning", None) is not None
@@ -97,6 +103,7 @@ class LogTail(logging.Handler):
             if isinstance(stream, _Stream):
                 stream.flush()
         sys.stdout, sys.stderr = self._saved
+        self._native.give_back()
         self._saved = None
         if not self._had_warnings:
             logging.captureWarnings(False)
