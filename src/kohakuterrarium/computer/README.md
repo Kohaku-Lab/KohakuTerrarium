@@ -167,9 +167,18 @@ picture is put together from the windows of the desk alone.
   browser, or while it cannot open, the user's browser opens, and the creature is told.
 - **What the driver leaves out.** `hand/own/` posts keys, text and clicks to the part of
   a window that listens, with Ctrl, Shift and Alt set only for its thread; scrolls pages
-  through UI Automation; and draws menus the driver gives no picture of. Typed text
-  counts only when it is seen in the picture. The pointer, the front and the keyboard of
-  the user are not used.
+  through UI Automation; and draws menus the driver gives no picture of. The pointer, the
+  front and the keyboard of the user are not used.
+- **Keys and text** go through `hand/own/keyboard.py` first, as the driver calls keys sent
+  that never arrived. A character that has a key is posted as that key, as MuseScore and
+  games take nothing else; an input method leaves posted keys alone. Before a key that
+  needs Shift, and between keys and characters without one, it waits until the program
+  took what came before. A program that reads the keyboard itself (raw input), such as
+  Blender, gets no keys here.
+- **Without an effect.** `shared/effect.py` compares the window before and after `type`
+  and `key`, here and on a Linux desktop; when nothing changed the creature gets a
+  sentence, and the list goes on. On Linux `linux/hand/method.py` switches fcitx or ibus
+  to plain letters while keys are pressed.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot

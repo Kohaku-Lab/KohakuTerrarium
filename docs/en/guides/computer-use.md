@@ -113,6 +113,8 @@ What was tried:
 | File Explorer | clicks, shortcuts, renaming |
 | Windows Terminal | typing, Enter, arrow keys, Ctrl+C |
 | Calculator | its buttons; no keys |
+| MuseScore | clicks, notes by their letters; sometimes no keys until you click into it once |
+| Blender | clicks and menus; no keys, as it hears only the real keyboard |
 | Discord, Slack, Microsoft Office | not tested |
 
 **Websites** open in KohakuTerrarium's own browser when the creature has the
@@ -129,7 +131,9 @@ in it.
 Reading words needs Microsoft's Visual C++ runtime, which most computers have. Where it is
 missing, the row in the settings links to Microsoft's installer; all else works without it.
 
-When something does not get through, the creature is told so and what to use instead.
+When something does not get through, the creature is told so and what to use instead. It is
+also told when nothing is seen to change after it typed or pressed a key. An input method
+that is on, such as Bopomofo, does not get in the way of what it types.
 
 - **Its own programs first.** It works in the programs it opened. It also sees which
   windows you have open, and when you ask for one, as in "change this picture in my
@@ -163,6 +167,11 @@ Know this before you open it:
 - **The password again** after each restart of the computer, and perhaps after sleep.
 - **Programs that start with Windows** start there once more and need memory.
 - **Questions of Windows for an administrator** cannot be answered there.
+
+Text is typed there with the keys of the keyboard, as programs such as games read nothing
+else, and an input method is set to plain letters meanwhile. Characters without a key, such
+as Chinese, are sent as text. When the window does not change, the creature is told so, and
+can paste from the clipboard instead.
 
 What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
 reset` leaves the seat as it is. On its row in the settings:
