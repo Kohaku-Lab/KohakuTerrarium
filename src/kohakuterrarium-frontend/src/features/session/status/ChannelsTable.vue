@@ -11,7 +11,7 @@
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </div>
-    <table v-else class="w-full kt-text-body">
+    <table v-else class="w-full kt-text-body whitespace-nowrap">
       <thead class="kt-text-caption text-warm-400 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.name") }}</th>

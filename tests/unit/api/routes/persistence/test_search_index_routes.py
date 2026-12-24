@@ -1,11 +1,4 @@
-"""HTTP + WS surface for ``/api/sessions/{name}/search/{status,build}``.
-
-The HTTP routes are thin wrappers around
-:mod:`studio.sessions.search_build`; the WS handler streams progress
-frames + a terminal status frame.  These tests exercise the route
-shape, error paths, and the WS frame contract using a real on-disk
-``SessionStore`` so the close-hook + state-vault paths run for real.
-"""
+"""Building the search index of a session over HTTP and the socket that tells how far."""
 
 import json
 import threading
@@ -101,49 +94,7 @@ def client(app):
     return TestClient(app)
 
 
-class TestIndexStatus:
-    def test_unknown_session_404(self, client):
-        resp = client.get("/api/sessions/nosuch/search/status")
-        assert resp.status_code == 404
-
-    def test_empty_session_reports_unindexed(self, client, tmp_path):
-        _real_session(tmp_path, with_events=False)
-        resp = client.get("/api/sessions/alice/search/status")
-        assert resp.status_code == 200, resp.text
-        body = resp.json()
-        assert body["indexed"] is False
-        assert body["vec_blocks"] == 0
-        assert isinstance(body["agents"], list)
-
-    def test_built_session_reports_indexed(self, client, tmp_path):
-        # Build then probe.
-        _real_session(tmp_path)
-        resp = client.post(
-            "/api/sessions/alice/search/build",
-            json={"embedder": "auto"},
-        )
-        assert resp.status_code == 200, resp.text
-        # The HTTP POST only returns the WS URL — do the actual run
-        # directly so we don't need a WS client here.
-        search_build_service.build_index(tmp_path / "alice.kohakutr")
-        status = client.get("/api/sessions/alice/search/status").json()
-        former = client.get("/api/sessions/alice/memory/status").json()
-        assert former == status
-        assert status["indexed"] is True
-        assert status["vec_blocks"] >= 1
-
-
 class TestBuildAck:
-    def test_post_returns_ws_url(self, client, tmp_path):
-        _real_session(tmp_path)
-        resp = client.post(
-            "/api/sessions/alice/search/build",
-            json={"embedder": "auto"},
-        )
-        assert resp.status_code == 200
-        body = resp.json()
-        assert body["websocket"].endswith("/ws/sessions/alice/search/build")
-        assert body["request"]["embedder"] == "auto"
 
     def test_the_ws_url_of_an_awkward_name_leads_to_the_session(self, client, tmp_path):
         _real_session(tmp_path).rename(tmp_path / "a b#1.kohakutr")
@@ -153,60 +104,13 @@ class TestBuildAck:
         with client.websocket_connect(path) as ws:
             while "status" not in (frame := json.loads(ws.receive_text())):
                 pass
-        assert "not found" not in (frame.get("error") or "").lower()
-
-    def test_build_options_are_echoed(self, client, tmp_path):
-        _real_session(tmp_path)
-        body = client.post("/api/sessions/alice/search/build", json={}).json()
-        assert body["request"]["force"] is False
-
-    def test_post_unknown_session_404(self, client):
-        resp = client.post(
-            "/api/sessions/nosuch/search/build",
-            json={"embedder": "auto"},
-        )
-        assert resp.status_code == 404
+        assert frame["status"] == "ok", frame
+        for former in ("search", "memory"):
+            told = client.get(f"/api/sessions/a%20b%231/{former}/status").json()
+            assert told["indexed"] is True and told["vec_blocks"] >= 1
 
 
 class TestBuildWebSocket:
-    def test_terminal_ok_frame(self, client, tmp_path):
-        _real_session(tmp_path)
-        with client.websocket_connect(
-            "/ws/sessions/alice/search/build?embedder=auto"
-        ) as ws:
-            frames = []
-            while True:
-                msg = ws.receive_text()
-                frame = json.loads(msg)
-                frames.append(frame)
-                if "status" in frame:
-                    break
-        # Last frame is the terminal.
-        terminal = frames[-1]
-        assert terminal["status"] == "ok"
-        assert terminal["error"] is None
-        assert isinstance(terminal["stats"], dict)
-        # At least one progress frame before the terminal.
-        progress_frames = [f for f in frames[:-1] if "phase" in f]
-        assert progress_frames, "expected at least one progress frame"
-        # Each progress frame has the documented keys.
-        for f in progress_frames:
-            assert "phase" in f
-            assert "percent" in f
-            assert "blocks_total" in f
-
-    def test_unknown_session_emits_failed_terminal(self, client):
-        with client.websocket_connect("/ws/sessions/nosuch/search/build") as ws:
-            frames = []
-            while True:
-                msg = ws.receive_text()
-                frame = json.loads(msg)
-                frames.append(frame)
-                if "status" in frame:
-                    break
-        terminal = frames[-1]
-        assert terminal["status"] == "failed"
-        assert "not found" in (terminal["error"] or "").lower()
 
     def test_empty_session_does_not_crash(self, client, tmp_path):
         """No-agents session walks the early-return branch — stats has

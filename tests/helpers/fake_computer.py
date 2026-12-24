@@ -31,6 +31,8 @@ from kohakuterrarium.computer.places.protocol import (
     Window,
     Words,
 )
+from kohakuterrarium.computer.shared.picture import VIEW_QUALITY, for_a_person
+from kohakuterrarium.computer.shared.watch import changed
 from kohakuterrarium.computer.steps.kinds import KINDS
 
 SIZE = (400, 300)
@@ -75,6 +77,8 @@ class FakeScreen:
         self.desktop = desktop
         self.closed = False
         self._seen: bytes | None = None
+        # the size and quality of each picture for a person
+        self.asked: list[tuple[tuple[int, int] | None, int]] = []
         # as with a real one, a connection learns of a new size by its own pictures
         self.size = desktop.image.size
 
@@ -95,13 +99,19 @@ class FakeScreen:
             image = image.crop((x, y, x + width, y + height))
         return _saved(image, "PNG")
 
-    async def view(self, *, fresh: bool = False) -> bytes | None:
-        picture = _saved(self._alive().image, "JPEG")
-        self.size = self.desktop.image.size
-        if picture == self._seen and not fresh:
+    async def view(
+        self, *, fresh=False, fit=None, quality=VIEW_QUALITY, wait=0.0
+    ) -> bytes | None:
+        async def look() -> bytes | None:
+            image = self._alive().image
+            self.size = image.size
+            seen, self._seen = self._seen, image.tobytes()
+            return self._seen if fresh or seen != self._seen else None
+
+        if await changed(look, wait) is None:
             return None
-        self._seen = picture
-        return picture
+        self.asked.append((fit, quality))
+        return for_a_person(self.desktop.image, fit, quality)
 
     async def windows(self) -> list[Window]:
         return list(self._alive().windows)

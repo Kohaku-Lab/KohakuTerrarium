@@ -4,9 +4,11 @@ import argparse
 import asyncio
 import logging
 import os
+import signal
 import socket
 import subprocess
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import httpx
@@ -14,6 +16,7 @@ import uvicorn
 from mcp.types import LATEST_PROTOCOL_VERSION
 
 from kohakuterrarium.api.mcp_tools import create_app
+from kohakuterrarium.api.remote_access.shared_address import has_open
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import (
     management_snapshot,
@@ -25,13 +28,21 @@ from kohakuterrarium.mcp_server.origins import answer_at
 from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.serving.tunnel.cloudflared.program import kept_program
 from kohakuterrarium.serving.tunnel.cloudflared.temporary import TemporaryAddress
-from kohakuterrarium.serving.tunnel.openai.client import probe_client
+from kohakuterrarium.serving.tunnel.openai.client import (
+    ANSWER_SECONDS,
+    SILENT,
+    probe_client,
+)
 from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
 
 logger = logging.getLogger(__name__)
+
+# How often to look whether the page has the same address open, in seconds.
+_LOOK_SECONDS = 3
+_STOP_SECONDS = 10
 
 
 async def _publish(store, snapshot):
@@ -74,11 +85,17 @@ async def probe_public(record, instance_id: str) -> tuple[bool, str | None]:
         return False, "Public endpoint unavailable or not an MCP JSON response"
 
 
-async def _probe(store, record, instance_id: str) -> tuple[bool, str | None]:
-    """Whether a client outside reaches this instance through the chosen way in."""
+async def _probe(
+    store, record, instance_id: str, running_for: float
+) -> tuple[bool, str | None]:
+    """Whether a client outside reaches this instance through the chosen way in.
+
+    ``running_for`` is how many seconds ago the tunnel program was started.
+    """
     if record.tunnel == "openai":
         state = await probe_client(store.openai_url_path)
-        return state.ready, state.said
+        overdue = state.silent and running_for >= ANSWER_SECONDS
+        return state.ready, SILENT if overdue else state.said
     return await probe_public(record, instance_id)
 
 
@@ -100,7 +117,18 @@ class _Guarded:
         # The guardian ends the tunnel when this pipe closes; if this process
         # crashes, the system closes it.
         self._process.stdin.close()
-        await asyncio.to_thread(self._process.wait, 10)
+        try:
+            await asyncio.to_thread(self._process.wait, _STOP_SECONDS)
+        except subprocess.TimeoutExpired:
+            await asyncio.to_thread(self._kill)
+
+    def _kill(self) -> None:
+        """End a guardian that hangs, with everything it started."""
+        if os.name == "posix":
+            with suppress(ProcessLookupError, PermissionError):
+                os.killpg(self.pid, signal.SIGKILL)
+        self._process.kill()
+        self._process.wait()
 
 
 def _open_way(store: EndpointStore, record, run_id: str):
@@ -130,6 +158,7 @@ def _start_tunnel(store: EndpointStore, run_id: str):
             stderr=log,
             close_fds=True,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            start_new_session=os.name == "posix",
         )
 
 
@@ -146,17 +175,37 @@ async def _note_address(store, record, run_id: str, security, origin) -> bool:
     return True
 
 
+async def _look_at_page(store: EndpointStore, record, snapshot) -> None:
+    """Note in ``snapshot`` whether KT's page has the address of this run open too."""
+    if not record.place:
+        return
+    try:
+        shared = await asyncio.to_thread(has_open, store.home_dir, record.place)
+    except OSError:
+        logger.warning("Could not look whether the page has the address open")
+    else:
+        snapshot["address_shared"] = shared
+
+
+async def _keep_looking(store: EndpointStore, record, snapshot) -> None:
+    while True:
+        await asyncio.sleep(_LOOK_SECONDS)
+        await _look_at_page(store, record, snapshot)
+
+
 async def _monitor(
     store, record, server, serving, snapshot, management, health, security=None
 ):
     temporary = record.tunnel == "cloudflare_quick"
     given = 0
     tunnel = probing = None
-    next_probe = next_start = 0.0
+    next_probe = next_start = opened = 0.0
     retry_delay = 1.0
     snapshot.update(
         tunnel_state="external" if record.tunnel == "external" else "starting"
     )
+    await _look_at_page(store, record, snapshot)
+    looking = asyncio.create_task(_keep_looking(store, record, snapshot))
     try:
         while not serving.done() and not stop_requested(store, snapshot["run_id"]):
             now = time.monotonic()
@@ -195,6 +244,7 @@ async def _monitor(
                         next_start = now + retry_delay
                         retry_delay = min(retry_delay * 2, 30)
                     else:
+                        opened = now
                         snapshot.update(
                             tunnel_pid=tunnel.pid, tunnel_state="connecting"
                         )
@@ -222,7 +272,7 @@ async def _monitor(
                 and now >= next_probe
             ):
                 probing = asyncio.create_task(
-                    _probe(store, record, snapshot["instance_id"])
+                    _probe(store, record, snapshot["instance_id"], now - opened)
                 )
             if probing is not None and probing.done():
                 ok, error = probing.result()
@@ -250,6 +300,8 @@ async def _monitor(
             await _publish(store, snapshot)
             await asyncio.sleep(0.25)
     finally:
+        looking.cancel()
+        await asyncio.gather(looking, return_exceptions=True)
         if probing is not None:
             probing.cancel()
             await asyncio.gather(probing, return_exceptions=True)
@@ -342,6 +394,7 @@ async def serve(store: EndpointStore, run_id: str) -> None:
         snapshot.update(
             local_ready=False,
             public_ready=False,
+            address_shared=False,
             tunnel_pid=None,
             updated_at=time.time(),
             management={"protocol_version": 1, "state": "stopped"},

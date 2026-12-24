@@ -24,7 +24,7 @@
       </div>
 
       <SettingsGroup v-if="!saved" :title="t('settings.models.section.model')">
-        <ModelIdentity :form="form" :backends="backends" :provider-label="backendLabel" @provider="changeProvider" />
+        <ModelIdentity v-model:model="form.model" v-model:name="form.name" :provider="form.provider" :backends="backends" :provider-label="backendLabel" @provider="changeProvider" />
       </SettingsGroup>
 
       <SettingsGroup :title="t('settings.models.usual.title')" :description="t('settings.models.usual.hint')">
@@ -47,7 +47,7 @@
       <button type="button" class="self-start flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100" :aria-expanded="advancedOpen" data-all-settings @click="advancedOpen = !advancedOpen"><span :class="advancedOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />{{ t("settings.models.allSettings") }}</button>
       <template v-if="advancedOpen">
         <SettingsGroup v-if="saved && !preset.built_in" :title="t('settings.models.section.model')">
-          <ModelIdentity :form="form" :backends="backends" :provider-label="backendLabel" named @provider="changeProvider" />
+          <ModelIdentity v-model:model="form.model" v-model:name="form.name" :provider="form.provider" :backends="backends" :provider-label="backendLabel" named @provider="changeProvider" />
         </SettingsGroup>
 
         <SettingsGroup :title="t('settings.models.section.defaults')" :description="t('settings.models.section.defaultsHint')">

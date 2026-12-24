@@ -4,7 +4,7 @@
       <div class="flex items-center gap-3">
         <span class="shrink-0 w-4 h-4" :class="machine.icon" aria-hidden="true" />
         <div class="flex-1 min-w-0">
-          <div class="font-mono kt-text-body text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ machine.nodeId }}</div>
+          <div class="font-mono kt-text-body text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ machineName(machine.nodeId, t) }}</div>
           <div class="kt-text-caption text-warm-500">
             <span :class="machine.tone" :data-test="machine.away ? 'site-absent-status' : undefined">{{ machine.status }}</span
             ><template v-if="machine.count"> · {{ machine.count }}</template>
@@ -29,6 +29,7 @@ import { computed } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { machineName } from "@/features/cluster/machineName"
 import { machineStatus } from "@/features/cluster/machineStatus"
 import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"

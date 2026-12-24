@@ -21,6 +21,8 @@ from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.cli import serve_tunnel
 from kohakuterrarium.cli.parser.server import add_tunnel_subparser
 from kohakuterrarium.cli.serve_tunnel import serve_tunnel_cli
+from kohakuterrarium.mcp_server.endpoint import EndpointStore
+from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
 
 from tests.helpers.fake_internet import FakeInternet, name_known
@@ -187,6 +189,23 @@ def test_an_ngrok_key_is_asked_for_without_showing_it(served, monkeypatch, capsy
     assert _run(url, "--way", "ngrok") == 1
     said = capsys.readouterr().out
     assert "ERR_NGROK_105" in said and key not in said
+    assert "mcp-serve" not in said
+
+    # ``kt mcp-serve`` has the address: ngrok refuses, and the command says who has it.
+    way.setup.forget()
+    key = "2abcDEF_" * 5
+    monkeypatch.setattr(builtins, "input", lambda _: "calm-owl.invalid")
+    (folder / "refuse").touch()
+    store = EndpointStore(remote.folder.parent)
+    origin = "https://calm-owl.invalid"
+    store.save_active("run", store.build(None, public_origin=origin))
+    write_json(store.runtime_path, {"run_id": "run"})
+    with store.instance_lock:
+        for command in (["--way", "ngrok"], ["status"]):
+            _run(url, *command)
+            assert "kt mcp-serve stop" in capsys.readouterr().out
+    _run(url, "status")
+    assert "mcp-serve" not in capsys.readouterr().out
 
 
 def test_public_requests_are_allowed_and_refused_again(served, capsys):

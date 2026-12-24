@@ -298,20 +298,26 @@ async def capture_compact_metadata(
     messages: Sequence[Any],
     keep_count: int,
     compact_round: int,
+    newest: int | None = None,
 ) -> dict:
     """Capture replacement coverage and summary inputs before generation.
 
     ``messages`` are detached copies: they are read on the store's thread.
+    ``newest`` is the last turn that ``keep_count`` counts; one that began since
+    is not among those kept.
     """
     captured_agent = SimpleNamespace(
         _turn_index=getattr(agent, "_turn_index", None),
         _branch_id=getattr(agent, "_branch_id", None),
         _parent_branch_path=list(getattr(agent, "_parent_branch_path", None) or []),
     )
+    path = {
+        pair
+        for pair in current_path(captured_agent)
+        if newest is None or pair[0] <= newest
+    }
     run = getattr(store, "run", None)
-    read = partial(
-        _read_compact_inputs, store, agent_name, captured_agent, messages, keep_count
-    )
+    read = partial(_read_compact_inputs, store, agent_name, path, messages, keep_count)
     inputs = await run(read) if callable(run) else read()
     return build_compact_metadata(
         captured_agent,
@@ -335,14 +341,17 @@ class _CompactInputs(NamedTuple):
 
 
 def _read_compact_inputs(
-    store: Any, agent_name: str, agent: Any, messages: Sequence[Any], keep_count: int
+    store: Any,
+    agent_name: str,
+    path: set[tuple[int, int]],
+    messages: Sequence[Any],
+    keep_count: int,
 ) -> _CompactInputs:
     """Read a compaction's inputs, through the event digest when it can answer."""
-    indexed = _indexed_compact_inputs(store, agent_name, agent, messages, keep_count)
+    indexed = _indexed_compact_inputs(store, agent_name, path, messages, keep_count)
     if indexed is not None:
         return indexed
     events = read_agent_events(store, agent_name)
-    path = current_path(agent)
     return _CompactInputs(
         compute_replaced_range(events, keep_count, path) if events else None,
         job_origin_pairs(events),
@@ -351,7 +360,11 @@ def _read_compact_inputs(
 
 
 def _indexed_compact_inputs(
-    store: Any, agent_name: str, agent: Any, messages: Sequence[Any], keep_count: int
+    store: Any,
+    agent_name: str,
+    path: set[tuple[int, int]],
+    messages: Sequence[Any],
+    keep_count: int,
 ) -> _CompactInputs | None:
     """The same inputs from the digest and the few events ``messages`` name."""
     digest_of = getattr(store, "event_digest", None)
@@ -371,7 +384,7 @@ def _indexed_compact_inputs(
         with store.digest_lock:
             if not (digest.regular and digest.complete):
                 return None
-            replaced = digest.replaced_range(current_path(agent), keep_count)
+            replaced = digest.replaced_range(path, keep_count)
             call_seqs, result_seqs = digest.job_seqs(jobs, result_ids)
         calls = store.get_events_at_seqs(agent_name, call_seqs)
         results = store.get_events_with_previous(agent_name, result_seqs)
@@ -383,6 +396,16 @@ def _indexed_compact_inputs(
         job_origin_pairs([calls[seq] for seq in sorted(calls)]),
         _consumed_result_ids(messages, results),
     )
+
+
+def newest_turn(messages: Sequence[Any]) -> int | None:
+    """The last turn that ``messages`` or their summary name, if they name any."""
+    turns = []
+    for msg in messages:
+        metadata = _message_metadata(msg)
+        turns.append(metadata.get("turn_index"))
+        turns += [turn for turn, _ in compact_source_path_from_event(metadata) or ()]
+    return max((t for t in turns if type(t) is int and t > 0), default=None)
 
 
 def live_turn_window(

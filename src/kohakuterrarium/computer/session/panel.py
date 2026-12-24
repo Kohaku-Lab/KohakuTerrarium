@@ -7,9 +7,14 @@ Frames to the panel are ``{"type": "state", …}`` and ``{"type": "frame",
 "jpeg": bytes}``, and ``{"type": "missed", "sent": bool}`` when an input of the
 user did not reach the screen, or may not have. The panel sends ``start``, ``take``,
 ``give_back``, ``keep`` and ``{"type": "input", "step": {…}}``.
+
+Pictures are taken when the screen changes. A panel that sends ``{"type": "view",
+"fit": [width, height] | null}`` gets them no larger than that and says ``shown``
+after each; the next one waits for it, so a slow line gets fewer pictures, not old ones.
 """
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from typing import Any
@@ -23,13 +28,24 @@ from kohakuterrarium.computer.errors import (
 from kohakuterrarium.computer.places.protocol import Screen
 from kohakuterrarium.computer.session.control import USER
 from kohakuterrarium.computer.session.session import ComputerSession
+from kohakuterrarium.computer.shared.picture import VIEW_QUALITY
 from kohakuterrarium.computer.steps.check import checked_steps
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-WATCH_EVERY_S = 0.2
-WORK_EVERY_S = 0.1
+# How often the panel is told what is new beside the picture.
+TELL_EVERY_S = 0.1
+# One look at a screen that stands still.
+STILL_S = 1.0
+# After this long without a change, a moving picture is sent once more, sharp.
+SETTLED_S = 0.15
+MOVING_EVERY_S = 1 / 30
+MOVING_QUALITY = 55
+# Pictures on the way to a panel that says when it has shown one.
+AHEAD = 2
+# For a panel that does not say it.
+UNPACED_EVERY_S = 0.2
 # An input waits this long for a connection that is being made again.
 HOLD_S = 2.0
 INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "type"})
@@ -49,11 +65,18 @@ class Panel:
         self._connecting = asyncio.Lock()
         self._told: dict[str, Any] | None = None
         self._missing = False
+        self._fit: tuple[int, int] | None = None
+        self._refit = True
+        self._paced = False
+        self._on_the_way = 0
+        self._room = asyncio.Event()
+        self._room.set()
 
     async def run(self) -> None:
         """Serve the panel until its connection ends."""
         self._session.control.come()
-        jobs = {asyncio.create_task(self._show()), asyncio.create_task(self._listen())}
+        parts = (self._report(), self._show(), self._listen())
+        jobs = {asyncio.create_task(part) for part in parts}
         try:
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
             for job in done:
@@ -65,31 +88,70 @@ class Panel:
             self._session.control.leave()
             await self._drop_viewer()
 
-    async def _show(self) -> None:
-        fresh, was_offered = True, False
+    async def _report(self) -> None:
+        """Keep the panel told who has the screen and what goes on there."""
+        was_offered = False
         while True:
             await self._tell()
             offered = "returns_in" in self._told
-            if self._session.running:
+            if offered and not was_offered:
+                # what the user left pressed would stay so for the creature
                 try:
-                    viewer = await self._connected()
-                    if offered and not was_offered:
-                        # what the user left pressed would stay so for the creature
-                        await viewer.let_go()
-                    was_offered = offered
-                    picture = await viewer.view(fresh=fresh)
-                    if picture is not None:
-                        await self._send({"type": "frame", "jpeg": picture})
-                    fresh = False
+                    await self._let_go()
                 except ComputerError as exc:
-                    logger.debug("The view of a screen ended", error=str(exc))
-                    fresh = True
-                    await self._drop_viewer()
-            elif self._viewer is not None:
-                fresh = True
-                await self._drop_viewer()
-            busy = self._session.control.holder == USER
-            await asyncio.sleep(WORK_EVERY_S if busy else WATCH_EVERY_S)
+                    logger.debug("Nothing was let go", error=str(exc))
+            was_offered = offered
+            await asyncio.sleep(TELL_EVERY_S)
+
+    async def _show(self) -> None:
+        while True:
+            try:
+                if self._session.running:
+                    await self._follow(await self._connected())
+            except ComputerError as exc:
+                logger.debug("The view of a screen ended", error=str(exc))
+            await self._drop_viewer()
+            await asyncio.sleep(TELL_EVERY_S)
+
+    async def _follow(self, viewer: Screen) -> None:
+        """Send pictures while the screen runs: quick ones while it moves, then a sharp one."""
+        self._refit = True
+        last, blurred, settled = 0.0, False, False
+        while self._session.running and viewer is self._viewer:
+            await self._room.wait()
+            fresh, self._refit = self._refit or settled, False
+            began = time.monotonic()
+            moving = not fresh and began - last < SETTLED_S
+            wait = SETTLED_S if blurred else STILL_S
+            picture = await viewer.view(
+                fresh=fresh,
+                fit=self._fit,
+                quality=MOVING_QUALITY if moving else VIEW_QUALITY,
+                wait=wait,
+            )
+            if picture is None:
+                # less than the whole wait: an input of the user came between
+                settled = blurred and time.monotonic() - began >= wait
+                continue
+            last, blurred, settled = time.monotonic(), moving, False
+            await self._send_picture(picture)
+            every = MOVING_EVERY_S if self._paced else UNPACED_EVERY_S
+            await asyncio.sleep(max(0.0, began + every - time.monotonic()))
+
+    async def _send_picture(self, picture: bytes) -> None:
+        if self._paced:
+            self._on_the_way += 1
+            if self._on_the_way >= AHEAD:
+                self._room.clear()
+        await self._send({"type": "frame", "jpeg": picture})
+
+    def _set_view(self, fit: Any) -> None:
+        self._paced = True
+        sides = fit if isinstance(fit, (list, tuple)) and len(fit) == 2 else ()
+        wanted = tuple(side for side in sides if type(side) is int and side > 0)
+        fit = wanted if len(wanted) == 2 else None
+        self._refit = self._refit or fit != self._fit
+        self._fit = fit
 
     async def _listen(self) -> None:
         while True:
@@ -102,6 +164,11 @@ class Panel:
     async def _take_message(self, message: dict[str, Any]) -> None:
         control = self._session.control
         match message.get("type"):
+            case "view":
+                self._set_view(message.get("fit"))
+            case "shown":
+                self._on_the_way = max(0, self._on_the_way - 1)
+                self._room.set()
             case "start":
                 await self._connected()
             case "take":

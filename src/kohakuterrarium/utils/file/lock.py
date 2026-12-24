@@ -90,6 +90,16 @@ class FileLock:
         except (OSError, IndexError):
             return ""
 
+    def is_taken(self) -> bool:
+        """Whether anybody holds it, found out without taking it."""
+        if self._fh is not None:
+            return True
+        try:
+            with open(self.path, "rb", buffering=0) as fh:
+                return self._is_locked(fh)
+        except FileNotFoundError:
+            return False
+
     def _read_record(self) -> list[str]:
         with open(self.path, "rb") as fh:
             fh.seek(_PID_OFFSET)
@@ -196,6 +206,24 @@ class FileLock:
                 fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError as e:
                 raise FileLockBusy(str(e)) from e
+
+    @staticmethod
+    def _is_locked(fh: IO[bytes]) -> bool:
+        if sys.platform == "win32":
+            # The anchor byte cannot be read while somebody else holds it.
+            try:
+                fh.read(1)
+            except PermissionError:
+                return True
+            return False
+        import fcntl
+
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except OSError:
+            return True
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        return False
 
     @staticmethod
     def _release(fh: IO[bytes]) -> None:

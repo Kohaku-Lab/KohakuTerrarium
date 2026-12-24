@@ -2,16 +2,15 @@
 
 import asyncio
 import base64
-import io
 from typing import Any
 
 from kohakuterrarium.computer.errors import UserWorksHereError
 from kohakuterrarium.computer.pictures import opened
 from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
+from kohakuterrarium.computer.shared.picture import VIEW_QUALITY, for_a_person
+from kohakuterrarium.computer.shared.watch import changed
 from kohakuterrarium.computer.shared.words import words_of
-
-VIEW_QUALITY = 70
 
 
 class WindowsScreen:
@@ -46,12 +45,25 @@ class WindowsScreen:
             (await self._hand.ask("picture", region=region))["data"]
         )
 
-    async def view(self, *, fresh: bool = False) -> bytes | None:
-        png = await self.picture()
-        if png == self._seen and not fresh:
+    async def view(
+        self,
+        *,
+        fresh: bool = False,
+        fit: tuple[int, int] | None = None,
+        quality: int = VIEW_QUALITY,
+        wait: float = 0.0,
+    ) -> bytes | None:
+        async def look() -> bytes | None:
+            png = await self.picture()
+            if png == self._seen and not fresh:
+                return None
+            self._seen = png
+            return png
+
+        png = await changed(look, wait)
+        if png is None:
             return None
-        self._seen = png
-        return await asyncio.to_thread(_for_a_person, png)
+        return await asyncio.to_thread(lambda: for_a_person(opened(png), fit, quality))
 
     async def windows(self) -> list[Window]:
         return [Window(**row) for row in (await self._hand.ask("windows"))["windows"]]
@@ -84,9 +96,3 @@ class WindowsScreen:
 
     async def close(self) -> None:
         """The hand goes on, as the programs of the desk end with it."""
-
-
-def _for_a_person(png: bytes) -> bytes:
-    out = io.BytesIO()
-    opened(png).save(out, "JPEG", quality=VIEW_QUALITY)
-    return out.getvalue()

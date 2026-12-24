@@ -85,7 +85,11 @@ that also [starts it when you log in](#start-a-worker-when-you-log-in).
 - **WSL and Docker on this computer** have a `127.0.0.1` of their own, so the command for
   that address does not work there. With Docker Desktop, keep **Only on this computer**
   and put `host.docker.internal` in as own address. For WSL, choose
-  **In my home network**.
+  **In my home network**, and let the firewall of Windows pass the port; only in WSL's
+  `mirrored` network mode is `127.0.0.1` the one of Windows.
+- **A second KT on this computer** joins at the address the page shows, not at
+  `127.0.0.1`, while **In my home network** is chosen. `kt client` names the right
+  address when it finds nothing at `127.0.0.1`.
 
 With user accounts only an administrator sees the switch and may change it. Settings →
 **Check** lists an address that is open in your network, with a button that closes it.

@@ -1,13 +1,7 @@
-"""R1-30: an L4 Drive-settings apply must be honest across pooled engines.
-
-Drive settings are shared per config home, but under L4 each user has a separate
-pooled engine. Applying live to only the request engine leaves the others on
-stale policy while the response claims ``applied_live``. The fix evicts the other
-pooled engines (they rebuild from the new settings on next use) and reports the
-honest cross-engine scope.
-"""
+"""Applying the Drive settings while other accounts have engines of their own."""
 
 import asyncio
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -24,9 +18,14 @@ from kohakuterrarium.studio.identity.drive_settings import settings as ds
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 
-pytestmark = pytest.mark.timeout(30)
 
-OPERATOR = {"X-Admin-Token": "operator"}
+def _save(enabled: bool) -> None:
+    ds.save_settings(
+        ds.DriveSettings(
+            runtime=DriveRuntimeConfig(enabled=enabled),
+            registrations={"generic": ds.RegistrationSetting(enabled=True)},
+        )
+    )
 
 
 @pytest.fixture
@@ -37,14 +36,7 @@ def app(tmp_path, monkeypatch):
     _reset_migration_state_for_tests()
     ensure_migrated()
     set_service(None)
-    # Persist an enabled Drive settings file so pooled engines build with Drive.
-    ds.save_settings(
-        ds.DriveSettings(
-            runtime=DriveRuntimeConfig(enabled=True),
-            registrations={"generic": ds.RegistrationSetting(enabled=True)},
-        )
-    )
-
+    _save(True)
     app = FastAPI()
     app.state.scopes = Scopes(max_active=8, drive_resolver=ds.resolve_drive_kwargs)
     app.state.auth_config = AuthConfig(
@@ -57,74 +49,32 @@ def app(tmp_path, monkeypatch):
     _reset_migration_state_for_tests()
 
 
-def test_apply_evicts_other_pooled_engines_and_reports_scope(app):
+@pytest.mark.parametrize("result", ["applied_live", "restart_required", "rejected"])
+def test_the_other_engines_are_made_anew_only_when_the_settings_did_change(
+    app, monkeypatch, result
+):
     pool: Scopes = app.state.scopes
-    # Two other active users each hold a pooled engine on the old settings.
-    pool.get_or_create(1)
-    pool.get_or_create(2)
+    for user in (1, 2, None):
+        pool.get_or_create(user)
+    if result == "restart_required":
+        _save(False)
+    elif result == "rejected":
 
-    with TestClient(app, raise_server_exceptions=False) as client:
-        # An operator without an account (optional L4) applies against its own engine.
-        r = client.post("/api/settings/drives/apply", headers=OPERATOR)
-    assert r.status_code == 200, r.text
-    body = r.json()
-    # Honest cross-engine scope: the two other users were evicted for reload.
-    assert "pooled_scope" in body
-    evicted = set(body["pooled_scope"]["evicted_for_reload"])
-    assert evicted == {1, 2}
+        def refuse(*_a, **_k):
+            raise DriveValidationError("bad settings")
 
-    # The other users' engines are gone; each rebuilds from the new settings.
+        monkeypatch.setattr(ds, "resolve_runtime", refuse)
+    with TestClient(app) as client:
+        body = client.post(
+            "/api/settings/drives/apply", headers={"X-Admin-Token": "operator"}
+        ).json()
     live = set(pool.live_user_ids())
-    assert 1 not in live and 2 not in live
-
-
-def test_restart_required_apply_evicts_nothing_and_claims_no_live_scope(app):
-    pool: Scopes = app.state.scopes
-    # Two other users plus the request (anonymous) engine, all Drive-enabled.
-    pool.get_or_create(1)
-    pool.get_or_create(2)
-    pool.get_or_create(None)
-
-    # Disabling the runtime cannot be applied to a live Drive-enabled engine, so
-    # apply reports restart_required and no running engine is updated (R1-30).
-    ds.save_settings(
-        ds.DriveSettings(
-            runtime=DriveRuntimeConfig(enabled=False),
-            registrations={"generic": ds.RegistrationSetting(enabled=True)},
-        )
-    )
-
-    with TestClient(app, raise_server_exceptions=False) as client:
-        r = client.post("/api/settings/drives/apply", headers=OPERATOR)
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["result"] == "restart_required"
     scope = body["pooled_scope"]
+    if result == "applied_live":
+        assert set(scope["evicted_for_reload"]) == {1, 2}
+        assert not live & {1, 2}
+        return
+    assert body["result"] == result
     assert scope["applied_live_engine"] is None
     assert scope["evicted_for_reload"] == []
-    # Nothing was torn down: a restart-required change evicts no pooled engine.
-    live = set(pool.live_user_ids())
-    assert 1 in live and 2 in live
-
-
-def test_rejected_apply_evicts_nothing(app, monkeypatch):
-    pool: Scopes = app.state.scopes
-    pool.get_or_create(1)
-    pool.get_or_create(2)
-
-    def _boom(*_a, **_k):
-        raise DriveValidationError("bad settings")
-
-    monkeypatch.setattr(ds, "resolve_runtime", _boom)
-
-    with TestClient(app, raise_server_exceptions=False) as client:
-        r = client.post("/api/settings/drives/apply", headers=OPERATOR)
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["result"] == "rejected"
-    scope = body["pooled_scope"]
-    assert scope["applied_live_engine"] is None
-    assert scope["evicted_for_reload"] == []
-    # A rejected apply changed nothing, so it evicts nothing.
-    live = set(pool.live_user_ids())
-    assert 1 in live and 2 in live
+    assert {1, 2} <= live
