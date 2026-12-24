@@ -1,10 +1,16 @@
 """Tell a creature with its next message what the user changed in its pearls."""
 
+from dataclasses import replace
 from difflib import SequenceMatcher
 from typing import Any
 
 from kohakuterrarium.core.slips.model import Slip
-from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook
+from kohakuterrarium.core.slips.saved import drop_slips, leave_slip, saved_rows
+from kohakuterrarium.session.pearls.book import (
+    KeptVersion,
+    PearlBook,
+    saved_version,
+)
 from kohakuterrarium.session.pearls.failed import SOURCE as FAILURES
 from kohakuterrarium.session.pearls.failed import forget_failure
 from kohakuterrarium.session.pearls.texts import changes_between
@@ -33,14 +39,38 @@ async def tell_change(
         if waiting is not None:
             agent.withdraw_slip(waiting.id)
         return
+    slip = change_slip(before, now)
     agent.add_slip(
-        change_note(before, now),
-        source=SOURCE,
-        key=now.pearl_id,
+        slip.text,
+        source=slip.source,
+        key=slip.key,
         in_summary=True,
-        meta={"from": before.number, "to": now.number},
+        meta=slip.meta,
         lasting=True,
     )
+
+
+def leave_change(
+    store: Any,
+    agent: str,
+    before: KeptVersion,
+    now: KeptVersion,
+    pair: tuple[int, int] | None,
+) -> None:
+    """:func:`tell_change` for a creature that does not run (requires blocking).
+
+    ``pair`` is the turn and branch of the change.
+    """
+    pearl_id = now.pearl_id
+    for row in saved_rows(store, agent):
+        if (row.get("source"), row.get("key")) == (SOURCE, pearl_id):
+            number = (row.get("meta") or {}).get("from")
+            before = saved_version(store, agent, pearl_id, number) or before
+    if _same(before, now):
+        drop_slips(store, agent, pearl_id, NOTED_BY)
+        return
+    slip = replace(change_slip(before, now), pair=pair)
+    leave_slip(store, agent, slip, instead_of=NOTED_BY)
 
 
 def tell_deletion(agent: Any, record: dict[str, Any]) -> None:
@@ -68,6 +98,18 @@ def deletion_slip(record: dict[str, Any]) -> Slip:
         key=pearl_id,
         in_summary=True,
         meta={"deleted": True},
+        lasting=True,
+    )
+
+
+def change_slip(before: KeptVersion, now: KeptVersion) -> Slip:
+    """What the creature reads of a change by the user."""
+    return Slip(
+        text=change_note(before, now),
+        source=SOURCE,
+        key=now.pearl_id,
+        in_summary=True,
+        meta={"from": before.number, "to": now.number},
         lasting=True,
     )
 
@@ -107,4 +149,11 @@ def _line_counts(before: str, now: str) -> tuple[int, int]:
     return added, removed
 
 
-__all__ = ["NOTED_BY", "change_note", "deletion_slip", "tell_change", "tell_deletion"]
+__all__ = [
+    "NOTED_BY",
+    "change_note",
+    "deletion_slip",
+    "leave_change",
+    "tell_change",
+    "tell_deletion",
+]

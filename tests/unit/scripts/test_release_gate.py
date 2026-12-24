@@ -14,6 +14,9 @@ BUILDS = {
     "build-release-tree",
     "build-terminal-runtime",
     "build-desktop-tauri",
+    "build-linux-packages",
+    "build-portable",
+    "package-indexes",
 }
 PUBLISHERS = {
     "build-docker",
@@ -21,7 +24,10 @@ PUBLISHERS = {
     "publish-channel-manifests",
     "github-release",
     "build-android-nightly",
+    "publish-package-indexes",
+    "publish-winget",
 }
+DRY_RUN_CHECKS = {"check-homebrew"}
 
 
 def _needs(name: str) -> set[str]:
@@ -31,7 +37,14 @@ def _needs(name: str) -> set[str]:
 
 
 def test_every_job_is_a_known_build_or_publisher():
-    assert set(JOBS) == {"meta", "release-ready"} | BUILDS | PUBLISHERS
+    known = {"meta", "release-ready"} | BUILDS | PUBLISHERS | DRY_RUN_CHECKS
+    assert set(JOBS) == known
+
+
+@pytest.mark.parametrize("check", sorted(DRY_RUN_CHECKS))
+def test_a_check_of_the_dry_run_holds_no_release_up(check):
+    assert JOBS[check]["if"] == "needs.meta.outputs.publish != 'true'"
+    assert not any(check in _needs(job) for job in JOBS)
 
 
 @pytest.mark.parametrize("publisher", sorted(PUBLISHERS))
@@ -64,6 +77,20 @@ def test_images_are_built_before_anything_else_is_published(publisher):
     assert "build-docker" in _needs(publisher)
 
 
+@pytest.mark.parametrize("publisher", ["publish-package-indexes", "publish-winget"])
+def test_package_managers_hear_of_files_that_are_there(publisher):
+    assert "github-release" in _needs(publisher)
+
+
 @pytest.mark.parametrize("build", sorted(BUILDS))
 def test_builds_do_not_wait_for_publishers(build):
     assert not _needs(build) & PUBLISHERS
+
+
+def test_the_package_lists_start_no_build_of_the_site():
+    """Cloudflare Pages builds each branch that is pushed without its mark in front."""
+    steps = JOBS["publish-package-indexes"]["steps"]
+    pushes = [step["run"] for step in steps if "package-index" in step.get("run", "")]
+    messages = re.findall(r'git commit .*-m "([^"]*)"', "\n".join(pushes))
+    assert messages
+    assert all(message.lower().startswith("[cf-pages-skip]") for message in messages)

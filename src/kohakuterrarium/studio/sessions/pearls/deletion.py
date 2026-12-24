@@ -12,9 +12,10 @@ from kohakuterrarium.session.pearls.record import new_version_id
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
 from kohakuterrarium.studio.persistence.deletion import worker_copies
 from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, copy_from
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.running import where_running
 from kohakuterrarium.studio.sessions.deleting import mirror_of
-from kohakuterrarium.studio.sessions.pearl_copies import (
+from kohakuterrarium.studio.sessions.pearls.copies import (
     PearlCopy,
     delete_in_mirror,
     delete_there,
@@ -65,6 +66,18 @@ async def delete_pearl_of(
     It is gone here at once. Returns the machines that still have to delete it.
     ``running`` is the session id and the machine when it is known to run.
     """
+    async with one_resume(path):
+        return await _delete(service, path, session_dir, creature, pearl_id, running)
+
+
+async def _delete(
+    service: Any,
+    path: Path,
+    session_dir: Path,
+    creature: str,
+    pearl_id: str,
+    running: tuple[str, str] | None,
+) -> list[str]:
     version_id = new_version_id()
     what = {"creature": creature, "pearl_id": pearl_id, "version_id": version_id}
     running = running or await where_running(service, path)

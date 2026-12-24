@@ -1,9 +1,9 @@
 <template>
-  <div class="h-full flex flex-col bg-warm-100 dark:bg-[#211F1D]" :class="showFocusRing ? 'ring-1 ring-inset ring-iolite/40' : ''" @focusin="onGroupFocus" @mousedown="onGroupFocus">
+  <div class="h-full flex flex-col bg-warm-100 dark:bg-[#211F1D]">
     <SideConversationHost :side="sideConversation" />
     <div role="tablist" class="flex items-end gap-0 px-4 pt-2 shrink-0 min-w-0">
       <div class="flex items-end overflow-x-auto scrollbar-none min-w-0">
-        <div v-for="tab in viewTabs" :key="tab" role="tab" tabindex="0" :draggable="!!props.groupId" :aria-selected="viewActiveTab === tab" class="relative flex items-center gap-1.5 px-3.5 py-2 kt-text-body font-medium cursor-pointer select-none rounded-t-lg -mb-px transition-colors shrink-0" :class="[isCompact ? 'min-h-11' : '', viewActiveTab === tab ? 'bg-white dark:bg-warm-900 text-warm-800 dark:text-warm-200 border border-warm-200 dark:border-warm-700 border-b-white dark:border-b-warm-900 z-10' : `${isCompact ? 'text-warm-600 dark:text-warm-400' : 'text-warm-400 dark:text-warm-500'} hover:text-warm-600 dark:hover:text-warm-400 border border-transparent`]" @click="onTabClick(tab)" @keydown.enter="onTabClick(tab)" @keydown.space.prevent="onTabClick(tab)" @dragstart="onTabDragStart($event, tab)" @dragend="onTabDragEnd" @dragover.prevent="onTabStripDragOver($event)" @drop.prevent.stop="onTabStripDrop($event, viewTabs.indexOf(tab))">
+        <div v-for="tab in chat.tabs" :key="tab" role="tab" tabindex="0" :aria-selected="viewActiveTab === tab" class="relative flex items-center gap-1.5 px-3.5 py-2 kt-text-body font-medium cursor-pointer select-none rounded-t-lg -mb-px transition-colors shrink-0" :class="[isCompact ? 'min-h-11' : '', viewActiveTab === tab ? 'bg-white dark:bg-warm-900 text-warm-800 dark:text-warm-200 border border-warm-200 dark:border-warm-700 border-b-white dark:border-b-warm-900 z-10' : `${isCompact ? 'text-warm-600 dark:text-warm-400' : 'text-warm-400 dark:text-warm-500'} hover:text-warm-600 dark:hover:text-warm-400 border border-transparent`]" @click="chat.setActiveTab(tab)" @keydown.enter="chat.setActiveTab(tab)" @keydown.space.prevent="chat.setActiveTab(tab)" @dragover.prevent @drop.prevent.stop>
           <template v-if="tab === 'root'">
             <span class="w-2 h-2 rounded-full bg-amber shrink-0" />
             <span>{{ t("common.rootAgent") }}</span>
@@ -19,7 +19,7 @@
             <SiteChip v-if="getCreatureHomeNode(tab)" :node-id="getCreatureHomeNode(tab)" />
           </template>
 
-          <button v-if="!readOnly && tab !== 'root' && (viewTabs.length > 1 || multipleGroupsExist)" class="ml-1 w-7 h-7 sm:w-4 sm:h-4 flex items-center justify-center rounded-sm text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 transition-colors" :aria-label="t('chat.closeTab', { tab })" @click.stop="closeTab(tab)">
+          <button v-if="!readOnly && tab !== 'root' && chat.tabs.length > 1" class="ml-1 w-7 h-7 sm:w-4 sm:h-4 flex items-center justify-center rounded-sm text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 transition-colors" :aria-label="t('chat.closeTab', { tab })" @click.stop="closeTab(tab)">
             <div class="i-carbon-close kt-text-body sm:kt-text-micro" />
           </button>
         </div>
@@ -50,13 +50,6 @@
     </div>
 
     <div ref="bubbleEl" class="flex-1 mx-4 mb-4 bg-white dark:bg-warm-900 rounded-b-xl rounded-tr-xl border border-warm-200 dark:border-warm-700 border-t-0 overflow-hidden flex flex-col shadow-sm relative" :class="{ 'ring-2 ring-iolite/40 ring-inset': dragOver }" @dragenter="onBubbleDragEnter" @dragleave="onBubbleDragLeave" @dragover="onBubbleDragOver" @drop.capture="endFileDrag" @drop="onBubbleDrop">
-      <template v-if="props.groupId && tabDragHoverEdge">
-        <div v-if="tabDragHoverEdge === 'left'" class="absolute inset-y-0 left-0 w-1/4 bg-iolite/15 dark:bg-iolite-light/12 border-r-2 border-iolite/50 pointer-events-none z-20" />
-        <div v-if="tabDragHoverEdge === 'right'" class="absolute inset-y-0 right-0 w-1/4 bg-iolite/15 dark:bg-iolite-light/12 border-l-2 border-iolite/50 pointer-events-none z-20" />
-        <div v-if="tabDragHoverEdge === 'top'" class="absolute inset-x-0 top-0 h-1/4 bg-iolite/15 dark:bg-iolite-light/12 border-b-2 border-iolite/50 pointer-events-none z-20" />
-        <div v-if="tabDragHoverEdge === 'bottom'" class="absolute inset-x-0 bottom-0 h-1/4 bg-iolite/15 dark:bg-iolite-light/12 border-t-2 border-iolite/50 pointer-events-none z-20" />
-        <div v-if="tabDragHoverEdge === 'center'" class="absolute inset-0 bg-iolite/8 dark:bg-iolite-light/8 border-2 border-iolite/40 rounded pointer-events-none z-20" />
-      </template>
       <div class="h-0.5 w-full bg-gradient-to-r from-iolite/30 via-taaffeite/20 to-aquamarine/30" />
 
       <div v-if="dragOver && !readOnly" class="absolute inset-0 z-10 flex items-center justify-center bg-iolite/5 dark:bg-iolite/10 backdrop-blur-sm pointer-events-none">
@@ -145,7 +138,6 @@ import { _parseSlashCommand, useChatStore } from "@/features/chat/store/chat"
 import { runsAsCommand } from "@/features/chat/store/commandResults"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
-import { useChatTabDrag } from "@/features/chat/panel/useChatTabDrag"
 import { appendDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { useI18n } from "@/platform/i18n/i18n"
 import { terrariumAPI, agentAPI } from "@/platform/api/api"
@@ -163,10 +155,7 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false },
   emptyTitle: { type: String, default: "" },
   emptySubtitle: { type: String, default: "" },
-  groupId: { type: String, default: null },
 })
-
-const emit = defineEmits(["focus-group"])
 
 const injectedChat = inject("chatStore", null)
 const chat = injectedChat || useChatStore(props.instance?.id || props.instance?.graph_id || undefined)
@@ -194,14 +183,11 @@ const queueExpanded = ref(false)
 const dragOver = ref(false)
 let fileDragDepth = 0
 
-const viewGroup = computed(() => (props.groupId ? chat.groups?.[props.groupId] || null : null))
-const viewTabs = computed(() => (viewGroup.value ? viewGroup.value.tabs : chat.tabs))
-const viewActiveTab = computed(() => (viewGroup.value ? viewGroup.value.activeTab : chat.activeTab))
+const viewActiveTab = computed(() => chat.activeTab)
 const sideConversation = useSideConversation({ chat, tabKey: viewActiveTab })
 const viewInstanceId = computed(() => props.instance?.id || chat._instanceId || null)
 const movePending = computed(() => chat.isWorkspaceMovePending?.(viewInstanceId.value) ?? false)
 const scrollScope = computed(() => ({
-  groupId: props.groupId,
   instanceId: viewInstanceId.value,
   tab: viewActiveTab.value,
 }))
@@ -233,50 +219,9 @@ const viewModelInfo = computed(() => {
 })
 const nameOfModel = useModelNames()
 const viewModelDisplay = computed(() => viewModelInfo.value.llmName || viewModelInfo.value.model || "")
-const isFocusedGroup = computed(() => !!(props.groupId && chat.focusedGroupId === props.groupId))
-
-const multipleGroupsExist = computed(() => Object.keys(chat.groups || {}).length > 1)
-
-const showFocusRing = computed(() => isFocusedGroup.value && multipleGroupsExist.value)
-
-function onTabClick(tab) {
-  if (props.groupId) {
-    chat.setGroupActiveTab(props.groupId, tab)
-    chat.setFocusedGroup(props.groupId)
-    emit("focus-group", props.groupId)
-  } else {
-    chat.setActiveTab(tab)
-  }
-}
-
-function onGroupFocus() {
-  if (!props.groupId) return
-  if (chat.focusedGroupId !== props.groupId) {
-    chat.setFocusedGroup(props.groupId)
-  }
-  emit("focus-group", props.groupId)
-}
 
 const { activeDescendant: slashActiveDescendant, choose: chooseSlashEntry, dismiss: dismissSlashMenu, entries: slashMatches, error: slashInventoryError, loading: slashInventoryLoading, move: moveSlashSelection, open: slashMenuOpen, reopen: reopenSlashMenu, selectedIndex: slashSelectedIndex } = useSlashCommandCompletion({ chat, inputText, activeTabKey: viewActiveTab })
 
-const tabDrag = useChatTabDrag(chat)
-const tabDragHoverEdge = computed(() => (props.groupId ? tabDrag.isHoveringEdgeOf(props.groupId) : null))
-
-function onTabDragStart(ev, tab) {
-  if (!props.groupId) return
-  tabDrag.onTabDragStart(ev, props.groupId, tab)
-}
-function onTabDragEnd() {
-  tabDrag.onTabDragEnd()
-}
-function onTabStripDragOver(ev) {
-  if (!props.groupId) return
-  tabDrag.onTabStripDragOver(ev, props.groupId)
-}
-function onTabStripDrop(ev, dstIndex) {
-  if (!props.groupId) return
-  tabDrag.onTabStripDrop(ev, props.groupId, dstIndex)
-}
 function hasDraggedFiles(ev) {
   return Array.from(ev.dataTransfer?.types || []).includes("Files")
 }
@@ -291,15 +236,9 @@ function onBubbleDragLeave(ev) {
     fileDragDepth = Math.max(0, fileDragDepth - 1)
     if (!fileDragDepth) dragOver.value = false
   }
-  if (props.groupId) tabDrag.onBubbleDragLeave(ev, props.groupId)
 }
 function onBubbleDragOver(ev) {
   const types = Array.from(ev.dataTransfer?.types || [])
-  const isTabDrag = props.groupId && types.includes("application/x-kt-tab")
-  if (isTabDrag) {
-    tabDrag.onBubbleDragOver(ev, props.groupId)
-    return
-  }
   if (hasDraggedFiles(ev) || types.includes("text/uri-list") || types.includes("text/plain")) {
     ev.preventDefault()
   }
@@ -337,8 +276,7 @@ function draftKey() {
   const instanceId = props.instance?.id || chat._instanceId || ""
   const tab = viewActiveTab.value || ""
   if (!instanceId || !tab || props.readOnly) return ""
-  const suffix = props.groupId ? `.${props.groupId}` : ""
-  return `kt.chat.draft.${instanceId}.${tab}${suffix}`
+  return `kt.chat.draft.${instanceId}.${tab}`
 }
 
 function restoreDraft() {
@@ -415,10 +353,7 @@ const viewToolArgsProgress = computed(() => chat.toolArgsProgressForTab?.(viewAc
 const showKohakUwUingIndicator = computed(() => {
   if (viewModelRecovery.value) return true
   if (viewRunningJobCount.value > 0) return true
-  if (!props.groupId || isFocusedGroup.value) {
-    return chat.processing && chat.viewingRunningBranch
-  }
-  return viewProcessing.value
+  return chat.processing && chat.viewingRunningBranch
 })
 
 function onTranscriptViewportReady(viewport) {
@@ -462,7 +397,7 @@ function renderTranscriptMessage(message, context) {
 }
 
 const kohakuwuingLabel = computed(() => {
-  const streaming = !props.groupId || isFocusedGroup.value ? chat.processing && chat.viewingRunningBranch : viewProcessing.value
+  const streaming = chat.processing && chat.viewingRunningBranch
   const bgCount = viewRunningJobCount.value
   if (viewModelRecovery.value) return recoveryLabel(viewModelRecovery.value, bgCount, t)
   const writing = toolArgsProgressLabel(viewToolArgsProgress.value, t)
@@ -546,10 +481,9 @@ const isNearBottom = ref(true)
 const forceScrollOnNextMessageUpdate = ref(true)
 const { scrollPositions, windowStarts } = chatViewState(chat)
 
-function getScrollKey(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value, groupId = props.groupId) {
+function getScrollKey(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value) {
   if (!instanceId || !tab) return ""
-  const suffix = groupId ? `:${groupId}` : ""
-  return `${instanceId}:${tab}${suffix}`
+  return `${instanceId}:${tab}`
 }
 
 // Live tail is selected by an estimated render-unit budget. An explicit
@@ -681,18 +615,18 @@ function updateNearBottom() {
   lastObservedScrollTop = el.scrollTop
 }
 
-function saveScrollPosition(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value, groupId = props.groupId) {
+function saveScrollPosition(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value) {
   const el = messagesEl.value
-  const key = getScrollKey(instanceId, tab, groupId)
+  const key = getScrollKey(instanceId, tab)
   if (!el || !key) return
   // A reader following the tail comes back to the tail, not to an offset the conversation has outgrown.
   if (isNearBottom.value && !isHistoryMode.value) scrollPositions.delete(key)
   else scrollPositions.set(key, el.scrollTop)
 }
 
-function restoreScrollPosition(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value, groupId = props.groupId) {
+function restoreScrollPosition(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value) {
   const el = messagesEl.value
-  const key = getScrollKey(instanceId, tab, groupId)
+  const key = getScrollKey(instanceId, tab)
   if (!el || !key) return false
   const saved = scrollPositions.get(key)
   if (saved == null) {
@@ -830,13 +764,13 @@ watch(
       scrollStateFrame = null
     }
     if (previousScope?.instanceId && previousScope.tab) {
-      saveScrollPosition(previousScope.instanceId, previousScope.tab, previousScope.groupId)
+      saveScrollPosition(previousScope.instanceId, previousScope.tab)
     }
-    restoreHistory(getScrollKey(scope.instanceId, scope.tab, scope.groupId))
+    restoreHistory(getScrollKey(scope.instanceId, scope.tab))
     restoreDraft()
     nextTick(() => {
       if (scope !== scrollScope.value) return
-      const hadSavedScroll = restoreScrollPosition(scope.instanceId, scope.tab, scope.groupId)
+      const hadSavedScroll = restoreScrollPosition(scope.instanceId, scope.tab)
       forceScrollOnNextMessageUpdate.value = !hadSavedScroll
     })
   },
@@ -881,9 +815,6 @@ function onBubbleDrop(e) {
     composerEl.value?.addFiles(e.dataTransfer?.files || [], undefined, "drop")
     return
   }
-  if (!props.groupId || !Array.from(e.dataTransfer?.types || []).includes("application/x-kt-tab")) return
-  e.stopPropagation()
-  tabDrag.onBubbleDrop(e, props.groupId)
 }
 
 const onAttachmentError = (error) => ElMessage.error(attachmentErrorText(error, t))
@@ -926,7 +857,6 @@ async function send() {
       chooseSlashEntry(slashMatches.value[slashSelectedIndex.value] || slashMatches.value[0])
       return
     }
-    if (props.groupId) onGroupFocus()
     let slashTarget = null
     try {
       slashTarget = await chat.prepareSlashSend(
@@ -1062,7 +992,6 @@ async function send() {
 
 async function triggerCompact() {
   if (props.readOnly) return
-  if (props.groupId) onGroupFocus()
   try {
     const sid = chat._instanceGraphId || chat._instanceId
     const tab = viewActiveTab.value || "root"
@@ -1121,7 +1050,6 @@ async function surfaceCommandResult(response, target = null) {
 
 async function triggerClear() {
   if (props.readOnly) return
-  if (props.groupId) onGroupFocus()
   try {
     await ElMessageBox.confirm(t("chat.clearConfirm"), t("chat.clearContext"), {
       type: "warning",
@@ -1145,7 +1073,6 @@ async function triggerClear() {
 function onGlobalKeydown(e) {
   if (props.readOnly) return
   if (e.defaultPrevented) return
-  if (props.groupId && !isFocusedGroup.value) return
   if (e.key === "Escape" && viewProcessing.value) {
     chat.interrupt(viewActiveTab.value)
   }

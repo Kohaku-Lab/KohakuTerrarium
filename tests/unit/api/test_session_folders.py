@@ -44,6 +44,8 @@ ANN, BEN, BOSS = 1, 2, 3
 PREFIX_RE = re.compile(r"^/(?:api|ws)/.*?\{session_name\}")
 
 _PEARL = "/{creature}/{pearl_id}"
+_VERSION = f"{_PEARL}/versions/{{version_id}}"
+_OWN_VERSION = {"based_on": "v1", "content": "edited", "title": "edited"}
 # What each route needs besides the name. ``{project}`` is a project of the caller.
 ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/artifacts/{filepath:path}"): {"path": "/artifacts/a.png"},
@@ -88,13 +90,28 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("DELETE", ""): {},
     ("GET", _PEARL): {"path": "/alice/p1"},
     ("DELETE", _PEARL): {"path": "/alice/p1"},
+    ("GET", _VERSION): {"path": "/alice/p1/versions/v1"},
+    ("GET", f"{_VERSION}/content"): {"path": "/alice/p1/versions/v1/content"},
+    ("POST", f"{_PEARL}/versions"): {
+        "path": "/alice/p1/versions",
+        "json": _OWN_VERSION,
+    },
+    ("POST", f"{_VERSION}/restore"): {"path": "/alice/p1/versions/v1/restore"},
+    ("POST", f"{_PEARL}/state"): {
+        "path": "/alice/p1/state",
+        "json": {"state": {"a": 1}},
+    },
+    ("POST", f"{_PEARL}/messages"): {
+        "path": "/alice/p1/messages",
+        "json": {"name": "x"},
+    },
 }
 # The sessions of this test lack what these need, so their own answer is an error.
 INCOMPLETE = {
     "/history/{target}/detail",
     "/subagents/conversation",
     "/project",
-    _PEARL,
+    *(rest for _, rest in ROUTES if rest.startswith(_PEARL)),
 }
 # Reads the caller's own running sessions and opens no file.
 LIVE_ONLY = {("WS", "/events")}

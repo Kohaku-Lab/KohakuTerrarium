@@ -254,7 +254,7 @@
 import { computed, h, inject, provide, reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
-import { errorTitle, noModelReason, stopReason } from "./messageError.js"
+import { errorText as wholeError, errorTitle, noModelReason } from "./messageError.js"
 import NoModelRow from "./NoModelRow.vue"
 import { isSettled } from "@/features/chat/message/fileNote.js"
 import AssistantText from "./AssistantText.vue"
@@ -341,7 +341,7 @@ const bgResultGroups = computed(() => {
 const errorExpanded = ref(false)
 
 const noModel = computed(() => noModelReason(props.message.content))
-const errorText = computed(() => (props.message.role === "error" ? (stopReason(t, props.message) || contentToText(props.message.content)).trim() : ""))
+const errorText = computed(() => (props.message.role === "error" ? wholeError(t, props.message, contentToText(props.message.content), locale.value) : ""))
 // The row itself shows a short one-line error whole; only a longer one opens.
 const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shadow dark:text-amber" : "text-coral-shadow dark:text-coral-light/80"))
 const errorHasMore = computed(() => errorText.value !== errorFirstLine.value)

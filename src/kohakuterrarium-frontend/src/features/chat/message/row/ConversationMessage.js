@@ -17,9 +17,9 @@ import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
-import { useSharedT } from "@/platform/i18n/sharedT"
+import { useSharedLocale, useSharedT } from "@/platform/i18n/sharedT"
 import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
-import { errorTitle, stopReason } from "./messageError.js"
+import { errorText, errorTitle } from "./messageError.js"
 
 function plainText(content) {
   return h("div", { class: "kt-conversation-text" }, content || "")
@@ -58,6 +58,7 @@ export default defineComponent({
   emits: ["reply", "widget-message", "widget-state"],
   setup(props, { emit }) {
     const t = useSharedT()
+    const locale = useSharedLocale()
     const compactExpanded = ref(false)
     const branchButton = (message) => {
       const other = props.selectBranch && otherBranch(message)
@@ -368,7 +369,7 @@ export default defineComponent({
           { class: ["kt-conversation-banner", message.stopped ? "is-stopped" : "is-error"] },
           [
             h("strong", errorTitle(t, message)),
-            h("pre", stopReason(t, message) || message.content || ""),
+            h("pre", errorText(t, message, message.content || "", locale.value)),
           ],
         )
       } else if (role === "channel") {

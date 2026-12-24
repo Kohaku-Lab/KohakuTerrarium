@@ -64,6 +64,7 @@ afterEach(() => vi.useRealTimers())
 
 const count = (w) => w.find('[data-test="pearls-count"]').text()
 const search = (w, words) => w.find('[data-test="pearls-search"]').setValue(words)
+const openSession = (w, id) => w.find(`[data-test="pearl-session-${id}"]`).trigger("click")
 const tile = (w, id) => w.find(`[data-test="pearl-tile-${id}"]`)
 
 describe("PearlsPage", () => {
@@ -170,12 +171,12 @@ describe("PearlsPage", () => {
     there = there.slice(0, 1)
     const gone = Object.assign(new Error("404"), { response: { status: 404 } })
     tabs.createSession.mockRejectedValue(gone)
-    await tile(w, "d2").trigger("click")
+    await openSession(w, "d2")
     await flushPromises()
     expect(tile(w, "d2").exists()).toBe(false)
     expect(ElMessage.warning).toHaveBeenCalledOnce()
     // One that is still listed failed for another reason.
-    await tile(w, "d1").trigger("click")
+    await openSession(w, "d1")
     await flushPromises()
     expect(ElMessage.error).toHaveBeenCalledOnce()
     w.unmount()
@@ -276,17 +277,21 @@ describe("PearlsPage", () => {
     notices.unmount()
   })
 
-  it("opens a pearl in its running session, or resumes the session first", async () => {
+  it("opens a pearl by itself, and in its running session or one resumed first", async () => {
     pearlsAPI.everywhere.mockResolvedValue(answer([made("d1", "s1"), made("d2", "s 2")]))
     conversations.rows = [{ saved_name: "s1", runtime_id: "g1", is_live: true }]
     const w = mount(PearlsPage)
     await flushPromises()
-    await tile(w, "d1").trigger("click")
+    await tile(w, "d2").trigger("click")
+    expect(tabs.activeTab).toMatchObject({ id: "pearl:s%202/lead/d2", name: "Title d2" })
+    expect(tabs.createSession).not.toHaveBeenCalled()
+
+    await openSession(w, "d1")
     await flushPromises()
     expect(conversations.openSurface).toHaveBeenCalledWith(conversations.rows[0], "chat")
     expect(tabs.createSession).not.toHaveBeenCalled()
 
-    await tile(w, "d2").trigger("click")
+    await openSession(w, "d2")
     await flushPromises()
     expect(tabs.createSession).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "resume", sessionName: "s 2", onNode: "box" }),
@@ -297,17 +302,17 @@ describe("PearlsPage", () => {
       g9: { pearlId: "d2", creature: "lead" },
     })
 
-    // The tab that waits for a machine offers the saved copy of this pearl.
+    // The tab that waits for a machine shows this pearl once that is back.
     vi.spyOn(tabs, "openWaiting").mockResolvedValueOnce(true)
-    await tile(w, "d2").trigger("click")
+    await openSession(w, "d2")
     await flushPromises()
     expect(wanted.bySession["s 2"]).toEqual({ pearlId: "d2", creature: "lead" })
 
     tabs.createSession.mockRejectedValueOnce(new Error("machine away"))
-    await tile(w, "d2").trigger("click")
+    await openSession(w, "d2")
     await flushPromises()
     expect(ElMessage.error.mock.lastCall[0]).toContain("machine away")
     expect(tile(w, "d2").attributes("aria-busy")).toBe("false")
-    expect(tile(w, "d2").find("button").attributes("disabled")).toBeUndefined()
+    expect(w.find('[data-test="pearl-session-d2"]').attributes("disabled")).toBeUndefined()
   })
 })

@@ -12,10 +12,11 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import (
-    find_pearl,
+    find_version,
     in_chat,
+    listed_pearl,
+    one_pearl,
     shown_pearls,
-    version_detail,
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import (
@@ -43,11 +44,40 @@ def pearls_of_file(path: Path) -> list[dict[str, Any]]:
 
 
 def pearl_of_file(path: Path, creature: str, pearl_id: str) -> dict[str, Any]:
-    """The newest version of one pearl of the session at ``path``, read-only.
+    """One pearl of the session at ``path`` with its versions, read-only.
 
-    An image comes as the name of its ``artifact``.
+    ``state`` is what a page keeps. The pearl of another ``creature`` is found too,
+    when that one has none with this id.
     """
-    return _read(path, partial(_newest, creature, pearl_id))
+    return _read(path, partial(_one, creature, pearl_id))
+
+
+def version_of_file(
+    path: Path, creature: str, pearl_id: str, version_id: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """``(pearl, version)`` for one version of a pearl of the session at ``path``."""
+    return _read(path, partial(_version, creature, pearl_id, version_id))
+
+
+def pearl_stamp(path: Path, creature: str, pearl_id: str) -> Any:
+    """Something that differs once the pearl does (requires blocking).
+
+    For a session nobody has open it is the state of its file, which is not opened.
+    """
+    if live_store_for(path) is not None:
+        try:
+            return pearl_of_file(path, creature, pearl_id)
+        except NotFoundError:
+            return None
+    return [_file_stamp(one) for one in (path, Path(f"{path}-wal"))]
+
+
+def _file_stamp(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
 
 
 def _read(path: Path, read: Callable[[SessionStore, Path], _T]) -> _T:
@@ -75,15 +105,17 @@ def _ask_running(
         return None
 
 
-def _newest(
+def _one(
     creature: str, pearl_id: str, store: SessionStore, _path: Path
 ) -> dict[str, Any]:
-    found = find_pearl(store, creature, pearl_id)
-    if found is None or found[0] != creature:
-        raise NotFoundError("This pearl is not in the session.")
-    _, pearl, version, content = found
-    detail = version_detail(pearl, version, content)
-    return {**detail, "number": version["number"], "artifact": version["artifact"]}
+    name, pearl = one_pearl(store, creature, pearl_id)
+    return {"creature": name, "pearl": listed_pearl(pearl), "state": pearl["state"]}
+
+
+def _version(
+    creature: str, pearl_id: str, version_id: str, store: SessionStore, _path: Path
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    return find_version(store, creature, pearl_id, version_id)
 
 
 def _rows(store: SessionStore, path: Path) -> list[dict[str, Any]]:

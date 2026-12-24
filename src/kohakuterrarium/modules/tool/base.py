@@ -304,6 +304,13 @@ class BaseTool(UIOwnerMixin):
             or self.config.background_after <= 0
         )
 
+    def only_reads(self, args: dict[str, Any]) -> bool:
+        """Whether this call changes nothing, for a tool whose other calls do.
+
+        A call that does several things only reads when each of them does.
+        """
+        return False
+
     def stands_for(self, args: dict[str, Any]) -> tuple[str, ...]:
         """Other tools whose work this call does too.
 

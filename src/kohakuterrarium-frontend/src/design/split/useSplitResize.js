@@ -1,10 +1,9 @@
 /**
- * Resize-handle math for two-child split nodes (``ChatGroupNode.vue``,
- * ``SplitTreeNode.vue``).
+ * Resize-handle math for two-child split nodes (``SplitTreeNode.vue``).
  *
  * REACTIVITY CONTRACT — caller must pass ``getNode``, NOT a destructured
- * ``node`` value. Why: the chat-internal tree mutates a leaf into a
- * split (and vice versa) on the SAME ``ChatGroupNode`` instance. Vue
+ * ``node`` value. Why: a leaf of the tree becomes a split (and vice
+ * versa) on the SAME ``SplitTreeNode`` instance. Vue
  * reuses the component (no re-mount, no fresh setup) and just patches
  * ``props.node``. A destructured ``node`` parameter would freeze on
  * the original value at call time — when a leaf becomes a horizontal

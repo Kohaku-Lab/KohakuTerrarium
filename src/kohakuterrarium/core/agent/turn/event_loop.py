@@ -631,7 +631,7 @@ class AgentEventLoopMixin:
             self._run_controller_loop(controller, all_round_text)
         )
         self._processing_task = loop_task
-        response_stream_failed = False
+        model_failed = response_stream_failed = False
         try:
             await loop_task
         except asyncio.CancelledError:
@@ -640,15 +640,18 @@ class AgentEventLoopMixin:
                 "interrupt", "[system] Processing interrupted"
             )
         except Exception as e:
+            model_failed = e is controller.model_fault
             error_type = type(e).__name__
             error_msg = str(e)
             self._record_rerun_execution_error(primary, e)
             logger.error("Processing error", error_type=error_type, error=error_msg)
             error_metadata = {"error_type": error_type, "error": error_msg}
-            if e is controller.model_fault and passing_fault(e) is not None:
+            if model_failed and passing_fault(e) is not None:
                 error_metadata["passing"] = True
+                if (returns_at := self.outage.returns_at(e)) is not None:
+                    error_metadata["returns_at"] = returns_at
             if isinstance(e, (ResponseStreamError, UnusableResponseError)):
-                response_stream_failed = True
+                model_failed = response_stream_failed = True
                 error_metadata["response_outcome"] = e.response_outcome
             self.output_router.notify_activity(
                 "processing_error",
@@ -657,9 +660,9 @@ class AgentEventLoopMixin:
             )
             metrics.observe_error("controller")
         finally:
-            self._release_direct_collectors(settle_uncollected=response_stream_failed)
+            self._release_direct_collectors(settle_uncollected=model_failed)
             self._processing_task = None
-        if response_stream_failed and self._interrupt_finalizers:
+        if model_failed and self._interrupt_finalizers:
             # Settle direct results before the turn snapshot. The wait is
             # cancellable independently of the finalizers that own the jobs.
             self._processing_task = asyncio.create_task(

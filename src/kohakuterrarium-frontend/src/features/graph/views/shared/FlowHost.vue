@@ -36,6 +36,8 @@ import { GEM } from "@/design/format/colors"
 import { lineNear } from "@/features/graph/model/layout/route/near"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/features/graph/model/views/fit"
 import { usePinch } from "@/features/graph/views/shared/usePinch"
+import { useTyping } from "@/features/graph/views/shared/useTyping"
+import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 
 const props = defineProps({
   flowId: { type: String, required: true },
@@ -45,6 +47,7 @@ const props = defineProps({
   edges: { type: Array, required: true },
   nodeTypes: { type: Object, required: true },
   fitSignal: { type: Number, default: 0 },
+  layoutEnds: { type: Number, default: 0 },
   layoutError: { type: String, default: "" },
   connectable: { type: Boolean, default: false },
   // What is selected lies above the rest.
@@ -75,6 +78,8 @@ watch([rootEl, () => viewport.value.zoom], ([el, zoom]) => el?.style.setProperty
 // Selected text around a port is not dragged when a line is pulled from it.
 const onNativeDrag = (e) => e.target.closest?.(".vue-flow__handle") && e.preventDefault()
 const canvasSize = shallowRef({ width: 0, height: 0 })
+const keyboard = useSoftKeyboard()
+useTyping({ el: rootEl, size: canvasSize, open: keyboard.isOpen, getViewport, setViewport })
 
 let resizeObserver = null
 let refitTimer = null
@@ -82,6 +87,8 @@ onMounted(() => {
   if (typeof ResizeObserver === "undefined" || !rootEl.value) return
   resizeObserver = new ResizeObserver(([entry]) => {
     canvasSize.value = { width: entry.contentRect.width, height: entry.contentRect.height }
+    // What an on-screen keyboard leaves of the canvas is for writing: nothing is arranged for it.
+    if (keyboard.isOpen.value) return
     props.view.setViewportSize(entry.contentRect.width, entry.contentRect.height)
     // A canvas that resizes under an untouched fit (toolbar wrap, window resize) is fitted again.
     clearTimeout(refitTimer)
@@ -140,19 +147,34 @@ watch(
     await nextTick()
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const moved = fit()
-    rearranged?.(moved)
+    // One that was under way before is not the one asked for.
+    if (asked?.fits !== props.fitSignal) asked?.answer(moved || placesNow() !== asked.places)
   },
 )
 
 const placesNow = () => JSON.stringify(props.nodes.map((n) => [n.id, n.position]))
-let rearranged = null
+// Who waits for a new arrangement: {answer, places, fits}, the last two as they were before it.
+let asked = null
 
-/** Arrange the nodes anew; resolves to whether anything moved. */
+/** Arrange the nodes anew; resolves to false when that left everything as it was. */
 function rearrange() {
-  const before = placesNow()
-  props.view.relayout()
-  return new Promise((resolve) => (rearranged = (moved) => resolve(moved || placesNow() !== before)))
+  asked?.answer(true)
+  return new Promise((resolve) => {
+    const answer = (changed) => {
+      asked = null
+      resolve(changed)
+    }
+    asked = { answer, places: placesNow(), fits: props.fitSignal }
+    props.view.relayout()
+  })
 }
+
+// An arrangement that failed or had no nodes is followed by no fit.
+watch(
+  () => props.layoutEnds,
+  () => asked?.fits === props.fitSignal && asked.answer(true),
+)
+onBeforeUnmount(() => asked?.answer(true))
 
 /** Bring all into view; false when it is already. Never zooms below legible text: the minimap covers what falls outside. */
 function fit() {
@@ -279,10 +301,19 @@ function onNodeContextMenu({ event, node }) {
 
 const pointOf = (event) => screenToFlowCoordinate({ x: event.clientX, y: event.clientY })
 
+const linesUnder = ({ clientX, clientY }) => [...new Set(document.elementsFromPoint(clientX, clientY).map((el) => el.closest(".vue-flow__edge")))].filter((el) => el && rootEl.value.contains(el))
+
+/** Take the line at the place of `event`, as a click on it does; false when none is there. */
+function takeLine(event) {
+  const [top] = linesUnder(event)
+  const edge = top && props.edges.find((e) => e.id === top.dataset.id)
+  if (edge) onEdgeClick({ event, edge })
+  return !!edge
+}
+
 /** The line meant at the place of `event`, where Vue Flow gives the one on top; a click takes the next of those on each other. */
 function lineAt({ edge, event }, step = 1) {
-  const under = new Set(document.elementsFromPoint(event.clientX, event.clientY).map((el) => el.closest(".vue-flow__edge")))
-  const paths = new Map([...under].filter((el) => el && rootEl.value.contains(el)).map((el) => [el.dataset.id, el.querySelector(".vue-flow__edge-path").getAttribute("d")]))
+  const paths = new Map(linesUnder(event).map((el) => [el.dataset.id, el.querySelector(".vue-flow__edge-path").getAttribute("d")]))
   if (paths.size < 2) return edge
   const lines = props.edges.filter((e) => paths.has(e.id)).map((e) => ({ id: e.id, path: paths.get(e.id) }))
   const id = lineNear(lines.reverse(), pointOf(event), props.view.selection?.id, step)
@@ -428,5 +459,5 @@ function middle() {
   return { x: x + width / 2, y: y + height / 2 }
 }
 
-defineExpose({ fit, rearrange, reveal, readableRoom, middle, beside, placeOf, toFlow: screenToFlowCoordinate, zoom: () => getViewport().zoom })
+defineExpose({ fit, rearrange, reveal, takeLine, readableRoom, middle, beside, placeOf, toFlow: screenToFlowCoordinate, zoom: () => getViewport().zoom })
 </script>

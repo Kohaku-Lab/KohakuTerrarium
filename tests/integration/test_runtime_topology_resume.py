@@ -175,7 +175,12 @@ def _write_recipe(root: Path) -> Path:
                 "name": "duo",
                 "creatures": [
                     {"name": "alice", "base_config": str(root / "creature_alice")},
-                    {"name": "bob", "base_config": str(root / "creature_bob")},
+                    {
+                        "name": "bob",
+                        "base_config": str(root / "creature_bob"),
+                        "output_log": True,
+                        "output_log_size": 1,
+                    },
                 ],
                 "channels": {},
                 "max_creatures": 9,
@@ -462,6 +467,11 @@ class TestRuntimeTopologyResume:
         )
         assert muted(engine2, "alice") == {"mute-first"}
         assert muted(engine2, "bob") == set()
+        # The log that the recipe asked for goes on, as long as it was.
+        async for _ in service2.chat("bob", "and now"):
+            pass
+        bob2.output_log.on_activity("probe", "the newest")
+        assert [e.content for e in bob2.get_log_entries()] == ["the newest"]
         alice2 = engine2.get_creature("alice").agent
         alice2.skills.disable("mute-later")
         store2 = engine2._session_stores[sid]

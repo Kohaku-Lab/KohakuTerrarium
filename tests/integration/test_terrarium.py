@@ -94,7 +94,6 @@ from kohakuterrarium.terrarium.creature.ops import build_runtime_graph_snapshot_
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
-from kohakuterrarium.terrarium.output_log import OutputLogCapture
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
@@ -1265,6 +1264,42 @@ class TestTerrariumIntegration:
             await asyncio.wait_for(turn, timeout=5)
             assert target.exists()
 
+        # A gate that lets reading pass decides per call: `group_channel` reads the
+        # room without a question and asks before it changes who speaks there.
+        for change in (
+            {"action": "create"},
+            {"action": "wire", "creature_ids": [kid_id], "direction": "listen"},
+        ):
+            done = await GroupChannelTool()._execute(
+                {"channel": "room", **change}, context=ctx
+            )
+            assert done.error is None, done.error
+        kid = engine.get_creature(kid_id).agent
+        kid.plugin_options.set(
+            "permgate", {"gated_tools": [], "allowlist": [], "skip_unchanging": True}
+        )
+        for action, asks in (("read", False), ("wire", True)):
+            call = f"@@action={action}\n@@channel=room\n@@direction=send"
+            kid.llm.script = [
+                ScriptEntry(f"[/group_channel]\n{call}\n[group_channel/]"),
+                ScriptEntry("done"),
+            ]
+            kid.llm.call_count = 0
+            turn = asyncio.create_task(
+                engine.get_creature(kid_id).inject_input(f"{action} the room")
+            )
+            if asks:
+                await asyncio.wait_for(asked_by(kid_id), timeout=5)
+                (question,) = kid.output_router.widgets.pending_replies
+                kid.output_router.submit_reply(
+                    UIReply(event_id=question, action_id="deny")
+                )
+            await asyncio.wait_for(turn, timeout=5)
+            told = str(kid.controller.conversation.to_messages()[-2])
+            assert ("blocked" in told) is asks
+            assert ("Channel `room`" in told) is not asks
+        assert "room" not in engine.get_creature(kid_id).send_channels
+
         await service.shutdown()
 
     async def test_auto_split_on_bridge_removal_then_auto_merge(
@@ -2051,6 +2086,7 @@ class TestTerrariumIntegration:
                     config_data=_cfg("writer"),
                     base_dir=tmp_path,
                     listen_channels=["findings"],
+                    output_log=True,
                 ),
             ],
             channels=[ChannelConfig(name="findings", channel_type="broadcast")],
@@ -2461,39 +2497,13 @@ class TestTerrariumIntegration:
                 "scout", {"to": "no_such_target", "with_content": True}
             )
 
-        # --- OutputLogCapture — tee a creature's output into a ring buffer.
-        # ``creature_host`` exposes ``output_log`` + ``get_log_entries`` /
-        # ``get_log_text`` for observability; wrap writer's output module,
-        # drive a turn, and read the captured text back.
-        original_output = writer_creature.agent.output_router.default_output
-        capture = OutputLogCapture(original_output, max_entries=50)
-        writer_creature.agent.output_router.default_output = capture
-        writer_creature.output_log = capture
-        await capture.start()
-        await capture.write("captured-line-one")
-        await capture.write_stream("streamed-")
-        await capture.write_stream("chunk")
-        await capture.flush()
-        capture.on_activity("probe", "activity-detail")
-        entries = writer_creature.get_log_entries(last_n=10)
-        assert any(e.content == "captured-line-one" for e in entries)
-        assert any(e.entry_type == "stream_flush" for e in entries)
-        assert any(e.entry_type == "activity" for e in entries)
-        log_text = writer_creature.get_log_text(last_n=10)
-        assert "captured-line-one" in log_text
-        assert "streamed-chunk" in log_text
-        assert capture.entry_count >= 3
-        # ``preview`` truncates long content; ``clear`` empties the buffer.
-        long_entry = entries[0]
-        assert long_entry.preview(max_len=5) == long_entry.content[:5] + (
-            "..." if len(long_entry.content) > 5 else ""
-        )
-        capture.clear()
-        assert capture.entry_count == 0
-        await capture.stop()
-        # restore writer's original output module.
-        writer_creature.agent.output_router.default_output = original_output
-        writer_creature.output_log = None
+        # The recipe asked for a log of writer: the turns above are in it, what it
+        # did beside what it said.
+        writer = engine.get_creature("writer")
+        assert writer.get_log_text(last_n=1).endswith("ack")
+        kinds = {entry.entry_type for entry in writer.get_log_entries()}
+        assert {"stream_flush", "activity"} <= kinds
+        assert engine.get_creature("scout").get_log_entries() == []
 
         # --- renames inside a wired graph ---------------------------------
         # writer becomes editor, then scout takes the free name "writer".

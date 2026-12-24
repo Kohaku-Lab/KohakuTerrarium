@@ -57,7 +57,11 @@ function measure() {
   covered.value = isTouch() && isTyping() && hidden > KEYBOARD_MIN ? Math.round(hidden) : 0
   document.documentElement.style.setProperty("--kt-keyboard", `${covered.value}px`)
   // Safari scrolls the page to the field; the shell has already made room for it.
-  if (covered.value && (view.offsetTop || window.scrollY)) window.scrollTo(0, 0)
+  // Chrome in desktop mode moves only its view of the page, which `scrollTo` leaves there.
+  if (covered.value && (view.offsetTop || window.scrollY)) {
+    window.scrollTo(0, 0)
+    if (view.offsetTop) document.documentElement.scrollIntoView()
+  }
   if (!bridged) setOpen(isTouch() && isTyping() && tallest.height - visible > KEYBOARD_MIN)
 }
 

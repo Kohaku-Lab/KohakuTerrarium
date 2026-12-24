@@ -13,6 +13,8 @@
  * source of truth even when a registered plugin has unloaded).
  */
 
+import { readPearlTab } from "@/features/canvas/alone/pearlTab"
+
 const SINGLETONS = new Set([
   "dashboard",
   "catalog",
@@ -73,6 +75,9 @@ export function parseTabId(id) {
   }
   if (id.startsWith("session:")) {
     return { kind: "session-viewer", id, name: id.slice("session:".length) }
+  }
+  if (id.startsWith("pearl:")) {
+    return readPearlTab(id) && { kind: "pearl", id }
   }
   if (id.startsWith("graph:")) {
     return { kind: "graph", id, target: id.slice("graph:".length) }

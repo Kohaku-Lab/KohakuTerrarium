@@ -25,6 +25,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 
@@ -47,8 +48,11 @@ from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
 from kohakuterrarium.studio.node.sessions.news import SessionNews
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
+
+stamp_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:stamp_of")
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -150,6 +154,14 @@ async def _packages(caller: Caller, _: str) -> Any:
     return await run_in_io_executor(packages_fingerprint)
 
 
+async def _pearl(caller: Caller, address: str) -> Any:
+    names = [unquote(part) for part in address.split("/")]
+    if len(names) != 3:
+        return None
+    path = await asyncio.to_thread(caller.folders.exact, names[0])
+    return await stamp_of(caller.service(), path, *names[1:])
+
+
 @dataclass(frozen=True)
 class Kind:
     """How to read one kind of list, every how many beats, and whether it names a session.
@@ -170,6 +182,8 @@ KINDS: dict[str, Kind] = {
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
     "session": Kind(_session, of_session=True, news=True),
+    # ``pearl:<session>/<creature>/<pearl>``, each part encoded like in a URL.
+    "pearl": Kind(_pearl, of_session=True, news=True, turns=True),
     "drives": Kind(_drives, beats=2, of_session=True),
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, beats=7),

@@ -12,6 +12,7 @@ from kohakuterrarium.cli.words import (
     check,
     errors,
     link,
+    notes,
     packages,
     serve,
     session,
@@ -55,6 +56,7 @@ WORDS: Table = (
     | damage.WORDS
     | errors.WORDS
     | link.WORDS
+    | notes.WORDS
     | packages.WORDS
     | serve.WORDS
     | session.WORDS

@@ -393,6 +393,10 @@ class AppMultiCreatureMixin:
                 except Exception:
                     pass
         state.record_event(payload)
+        if kind == "text":
+            state.note_answer(payload.get("text", ""))
+        elif kind in ("flush", "processing_start", "processing_end"):
+            state.end_answer()
         if is_focus:
             state.reset_unread()
         else:

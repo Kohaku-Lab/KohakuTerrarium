@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import api from "@/platform/api/api"
@@ -28,6 +29,20 @@ it("a page that shows the server's words gets readable ones", async () => {
   }
   const error = await api.post("/settings/keys", {}, { adapter }).catch((err) => err)
   expect(error.response.data.detail).toBe("The request came from another page and was refused.")
+})
+
+it("who is asked to log in sees a sentence behind the login", async () => {
+  const adapter = async (config) => {
+    const { response } = refusal("auth_required")
+    const headers = { "x-auth-required": "user" }
+    throw Object.assign(new Error("401"), {
+      config,
+      response: { ...response, status: 401, headers },
+    })
+  }
+  vi.spyOn(useAuthStore(), "requestLogin").mockRejectedValue(new Error("cancelled"))
+  const error = await api.get("/sessions", { adapter }).catch((err) => err)
+  expect(error.response.data.detail).toBe("Log in to see this.")
 })
 
 const PROCESS = "Der Prozess, in dem die Kreaturen laufen, "

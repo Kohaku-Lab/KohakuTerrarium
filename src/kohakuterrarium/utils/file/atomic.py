@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import IO, Any
 
 PATIENCE = 10
+# DACL_SECURITY_INFORMATION
+_ACCESS_LIST = 4
 
 
 def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
@@ -30,14 +32,34 @@ def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
         if keep_access and path.exists():
             _replace_keeping_access(name, path)
         else:
-            _replace(name, path)
+            replace_file(name, path)
     except BaseException:
         Path(name).unlink(missing_ok=True)
         raise
 
 
-def _replace(source: str, target: Path) -> None:
-    """Rename over ``target``; Windows refuses for a moment while somebody reads it."""
+def write_user_file(path: Path, data: bytes) -> None:
+    """Replace a file of the user's own work with ``data`` (requires blocking).
+
+    It keeps its access; a new one gets that of any file the user makes.
+    """
+    new = not path.exists()
+    if new:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    try:
+        write_atomic(path, data, keep_access=True)
+    except BaseException:
+        if new:
+            path.unlink(missing_ok=True)
+        raise
+
+
+def replace_file(source: str | Path, target: Path) -> None:
+    """Rename over ``target``; Windows refuses for a moment while somebody reads it.
+
+    Requires blocking.
+    """
     for _ in range(PATIENCE):
         try:
             os.replace(source, target)
@@ -47,14 +69,36 @@ def _replace(source: str, target: Path) -> None:
     os.replace(source, target)
 
 
+def remove_file(path: Path) -> None:
+    """Delete ``path`` if it is there; Windows refuses for a moment after the program
+    that wrote it was ended.
+
+    Requires blocking.
+    """
+    for _ in range(PATIENCE):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            time.sleep(0.02)
+    path.unlink(missing_ok=True)
+
+
+def _copy_access_list(source: Path, target: str) -> None:
+    """Give ``target`` who may use ``source`` on Windows, as far as it can be read."""
+    security = ctypes.WinDLL("advapi32")
+    size = ctypes.c_ulong()
+    asked = (ctypes.c_wchar_p(str(source)), _ACCESS_LIST)
+    security.GetFileSecurityW(*asked, None, 0, ctypes.byref(size))
+    held = ctypes.create_string_buffer(size.value)
+    if size.value and security.GetFileSecurityW(*asked, held, size, ctypes.byref(size)):
+        security.SetFileSecurityW(ctypes.c_wchar_p(target), _ACCESS_LIST, held)
+
+
 def _replace_keeping_access(source: str, target: Path) -> None:
     if os.name == "nt":
-        # ReplaceFileW gives the new file the access list of the old one.
-        replaced = ctypes.windll.kernel32.ReplaceFileW(
-            ctypes.c_wchar_p(str(target)), ctypes.c_wchar_p(source), None, 0, None, None
-        )
-        if replaced:
-            return
+        # ReplaceFileW would do both, but leaves a moment without any file.
+        _copy_access_list(target, source)
     else:
         old, new = target.stat(), os.stat(source)
         if (old.st_uid, old.st_gid) != (new.st_uid, new.st_gid):
@@ -63,7 +107,7 @@ def _replace_keeping_access(source: str, target: Path) -> None:
             except PermissionError:
                 pass
         os.chmod(source, stat.S_IMODE(old.st_mode))
-    _replace(source, target)
+    replace_file(source, target)
 
 
 def open_to_read(path: Path, *, encoding: str | None = None) -> IO[Any]:
@@ -98,4 +142,12 @@ def read_json(path: Path) -> Any:
         return None
 
 
-__all__ = ["open_to_read", "read_json", "write_atomic", "write_json"]
+__all__ = [
+    "open_to_read",
+    "read_json",
+    "remove_file",
+    "replace_file",
+    "write_atomic",
+    "write_json",
+    "write_user_file",
+]

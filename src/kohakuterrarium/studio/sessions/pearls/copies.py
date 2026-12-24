@@ -123,7 +123,7 @@ async def writer_of(
         finally:
             mirror.release(mirrored[0])
         return
-    store = await asyncio.to_thread(SessionStore, path)
+    store = await asyncio.to_thread(SessionStore, path, writer_lock=True)
     try:
         yield store
     finally:
@@ -146,6 +146,12 @@ async def delete_in_mirror(
             await store.run(follow_deletion, store, *args)
             await reindex(store)
             return
+
+
+async def away_machine(service: Any, path: Path) -> str:
+    """The machine that goes on with a saved session, while it is not connected."""
+    owner = await asyncio.to_thread(owner_of, path)
+    return "" if not owner or is_connected(service, owner) else owner
 
 
 def owner_of(path: Path) -> str:
@@ -176,6 +182,7 @@ def _done(session_dir: Path, number: int) -> None:
 
 __all__ = [
     "PearlCopy",
+    "away_machine",
     "delete_in_mirror",
     "delete_there",
     "delete_waiting_pearls",

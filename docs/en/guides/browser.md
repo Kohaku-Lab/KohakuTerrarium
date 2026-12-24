@@ -737,7 +737,7 @@ signature.
 - Not supported: attaching to your own running Chrome or its default profile;
   stealth, anti-bot evasion or CAPTCHA solving (a CAPTCHA or a two-factor
   prompt should be handed to the user); controlling the desktop or other
-  applications.
+  applications (see [Computer use](computer-use.md)).
 - Not yet built: a dedicated browsing sub-agent, a prompt-injection classifier,
   provider-native computer-use tools, and memory of past browsing workflows.
 
@@ -750,7 +750,7 @@ the browser with `allow_hosts` limited to `localhost` and
 prompt that asks it to report only what the page showed.
 
 ```bash
-kt run examples/agent-apps/web_tester --llm <your preset>
+kt run examples/agent-apps/web_tester --llm <model>
 ```
 
 ## Troubleshooting
