@@ -1,0 +1,46 @@
+/**
+ * Notifications through a service worker (`public/notices-sw.js`): the only ones a browser
+ * on a phone shows. The worker tells the page which one was tapped, or opens the page anew
+ * when the phone had closed it.
+ */
+
+const FILE = `${import.meta.env.BASE_URL}notices-sw.js`
+const KEPT = 50
+
+// By the id of the notification: what it was about.
+const shown = new Map()
+
+const container = () => (window.isSecureContext && navigator.serviceWorker) || null
+
+/** Call `open({event, scope, tab})` for each tap; `event` only when this page showed it. Returns the end of it. */
+export function onNoticeTapped(open) {
+  const workers = container()
+  if (!workers) return () => {}
+  const heard = ({ data }) => {
+    if (data?.type === "kt-notice") open({ ...data, event: shown.get(data.id) })
+  }
+  workers.addEventListener("message", heard)
+  return () => workers.removeEventListener("message", heard)
+}
+
+/** Have the worker ready before the first notification; the page may be asleep by then. */
+export async function readyNotices() {
+  const workers = container()
+  if (!workers) return null
+  await workers.register(FILE)
+  return workers.ready
+}
+
+/** Show `event` with these words; a second one about the same takes the place of the first. */
+export async function showNotice(title, body, event) {
+  const worker = await readyNotices()
+  if (!worker) return
+  const { scope = "", tab = "" } = event
+  const id = event.eventId || crypto.randomUUID()
+  shown.set(id, event)
+  if (shown.size > KEPT) shown.delete(shown.keys().next().value)
+  const place = scope ? `?open=session/${encodeURIComponent(scope)}` : ""
+  const page = `${import.meta.env.BASE_URL}${place}`
+  const icon = `${import.meta.env.BASE_URL}favicon.png`
+  await worker.showNotification(title, { body, icon, tag: id, data: { id, scope, tab, page } })
+}
