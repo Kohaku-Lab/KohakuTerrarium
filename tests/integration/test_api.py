@@ -4144,7 +4144,7 @@ class _IntegMultiNodeService:
             return None
         return SimpleNamespace(graph_id=graph_id, creature_ids=members)
 
-    async def connect(self, sender_id, receiver_id, *, channel=None):
+    async def connect(self, sender_id, receiver_id, *, channel=None, into=None):
         from kohakuterrarium.terrarium.events import ConnectionResult
 
         # Capture ``channel`` so route tests can pin that the merge

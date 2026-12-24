@@ -135,7 +135,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
-| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個。 |
+| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個，名稱沿用接收方的工作階段；使用者取的名稱優先於 KT 自動取的。 |
 | `POST {topology}/disconnect` | 切斷連接，內容相同。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（工作階段 b 的一個生物）和 `direction`（`send` 或 `listen`），就只把這個生物接到工作階段 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個工作階段各取一個生物相連。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[輸出接線](../guides/terrariums.md#輸出接線)，或新增一條：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
@@ -1210,6 +1210,7 @@ Request / response 用到的 Pydantic 模型。
 | `pwd` | str \| None | 否 | 工作目錄；不寫時是伺服器的 `workdir`。 |
 | `name` | str \| None | 否 | |
 | `on_node` | str \| None | 否 | 機器；不寫時是伺服器自己。 |
+| `name_suggested` | bool | 否 | `false`。`name` 由用戶端自動產生，不是使用者輸入的。 |
 | `watched` | bool | 否 | `false`。有人看著這個工作階段，可以被詢問。 |
 
 ### `CreatureAdd`

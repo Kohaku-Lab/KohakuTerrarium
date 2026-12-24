@@ -747,6 +747,7 @@ export const useTabsStore = defineStore("tabs", {
       sessionName,
       pwd,
       name = null,
+      nameSuggested = false,
       attachMode = "chat",
       alsoOpenInspector = false,
       onNode = "_host",
@@ -788,7 +789,7 @@ export const useTabsStore = defineStore("tabs", {
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")
-        id = await instances.create(kind, configPath, pwd, name, { onNode })
+        id = await instances.create(kind, configPath, pwd, name, { onNode, nameSuggested })
       }
       let inst = null
       try {

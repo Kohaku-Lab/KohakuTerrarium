@@ -287,6 +287,16 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.refresh_summary", name=sid)
     await ask("sessions.add_owner", name=sid, owner="7")
     renamed = await ask("sessions.rename", session_id=sid, name="Greeting")
+    # In a team on several machines it is called like another part, until that is apart.
+    await ask("sessions.name_chosen", session_id=sid)
+    lent = {"name": "Harbour", "chosen": False, "source": "graph_far"}
+    await ask("sessions.lend_name", session_id=sid, **lent)
+    found = await ask("sessions.name_fact", session_id=sid)
+    assert (found["name"], found["chosen"]) == ("Harbour", False)
+    apart = {"session_id": sid, "apart_from": ["graph_far"]}
+    assert await ask("sessions.own_name", **apart) == "Greeting"
+    found = await ask("sessions.name_fact", session_id=sid)
+    assert (found["name"], found["chosen"]) == ("Greeting", True)
     assert renamed["name"] == "Greeting"
     alone = await ask("sessions.team", name=sid)
     assert (Path(alone["path"]).is_file(), alone["team"]) == (True, {})

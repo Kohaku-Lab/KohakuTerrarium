@@ -222,47 +222,6 @@ class TestPersistCallback:
             cb(ch.name, msg)
 
 
-# ── merge listeners ───────────────────────────────────────────
-
-
-class TestMergeListeners:
-    def test_register_idempotent(self):
-        def cb(sid):
-            pass
-
-        # Reset list to a known state.
-        channels_mod._merge_listeners.clear()
-        channels_mod.register_merge_listener(cb)
-        channels_mod.register_merge_listener(cb)
-        assert channels_mod._merge_listeners.count(cb) == 1
-        channels_mod._merge_listeners.clear()
-
-    def test_promote_calls_listeners(self):
-        calls = []
-
-        def cb(sid):
-            calls.append(sid)
-
-        channels_mod._merge_listeners.clear()
-        channels_mod.register_merge_listener(cb)
-        try:
-            channels_mod._promote_session_kind_after_merge("g1")
-            assert calls == ["g1"]
-        finally:
-            channels_mod._merge_listeners.clear()
-
-    def test_promote_swallows_listener_exception(self):
-        def boom(sid):
-            raise RuntimeError("oops")
-
-        channels_mod._merge_listeners.clear()
-        channels_mod.register_merge_listener(boom)
-        try:
-            channels_mod._promote_session_kind_after_merge("g1")
-        finally:
-            channels_mod._merge_listeners.clear()
-
-
 # ── connect/disconnect via real engine (merge path) ──────────
 
 

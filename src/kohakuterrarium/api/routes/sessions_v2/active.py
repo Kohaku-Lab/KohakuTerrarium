@@ -59,6 +59,7 @@ class CreaturePayload(BaseModel):
     llm: str | None = None
     pwd: str | None = None
     name: str | None = None
+    name_suggested: bool = False
     on_node: str | None = None  # Omission targets the lab host.
     watched: bool = False  # A person sees the session and can be asked.
 
@@ -122,6 +123,7 @@ async def create_creature_session(
             llm=req.llm,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             on_node=node,
             watched=req.watched,
         )
@@ -150,6 +152,7 @@ async def create_terrarium_session(
             config_path=req.config_path,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             llm=req.llm,
             on_node=node,
             watched=req.watched,
@@ -182,6 +185,7 @@ async def create_agent_compat(
             llm=req.llm,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             on_node=node,
             watched=req.watched,
         )
@@ -215,6 +219,7 @@ async def create_terrarium_compat(
             config_path=req.config_path,
             pwd=pwd,
             name=req.name,
+            name_suggested=req.name_suggested,
             llm=req.llm,
             on_node=node,
             watched=req.watched,

@@ -5,7 +5,8 @@ from port to port, changes and cuts one on its card, talks to a creature inside
 its node, sees on its card that it waits for an answer, moves it, zooms, loads the page again, does the same with a finger on
 a small screen, talks on in the other views and stops the session from the
 canvas. After every step each line on the page ends in the middle of two ports,
-and the server has exactly the connections the page draws.
+and the server has exactly the connections the page draws. Then others join a team,
+which keeps its name.
 
 Needs what ``test_page.py`` needs.
 """
@@ -73,7 +74,7 @@ WORDS = """(e) => parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClient
 WRITER = """name: writer
 system_prompt: You write.
 tool_format: bracket
-tools: [{name: ask_user, type: builtin}]
+tools: [{name: ask_user, type: builtin}, {name: canvas, type: builtin}]
 """
 
 JOINS = {"say": "in", "out": "hear", "give": "take"}
@@ -121,6 +122,11 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
                 "match": "Which colour",
                 "response": "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
             },
+            {
+                "match": "Draw us a map",
+                "response": "[/canvas]\n@@action=make\n@@kind=page\n@@title=Map\n"
+                "@@content=<html><body>Here</body></html>\n[canvas/]",
+            },
             {"response": "Blue it is."},
         ],
     )
@@ -142,7 +148,8 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         return only
 
     def creature(name):
-        return next(c for c in graph()["creatures"] if c["name"] == name)
+        graphs = server.get("/api/runtime/graph")["graphs"]
+        return next(c for g in graphs for c in g["creatures"] if c["name"] == name)
 
     def node(name):
         return page.locator(f'.vue-flow__node[data-id$="{name}"]')
@@ -206,14 +213,16 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.wait_for_timeout(300)
         assert page.evaluate(PATHS) == lines, f"lines jump at the end: {step}"
 
+    def start(kind, folder, **more):
+        body = {"config_path": str(tmp_path / folder), "pwd": str(kt.work), **more}
+        made = server.http.post(f"/api/sessions/active/{kind}", json=body)
+        assert made.status_code < 300, made.text
+        return made.json()
+
     # A server that other machines may join; none does.
     lab = ("--mode", "lab-host", "--lab-bind", f"127.0.0.1:{free_port()}")
     with kt.serve(*lab, "--lab-token", "for-this-test") as server:
-        made = server.http.post(
-            "/api/sessions/active/terrariums",
-            json={"config_path": str(tmp_path / "team"), "pwd": str(kt.work)},
-        )
-        assert made.status_code < 300, made.text
+        start("terrariums", "team")
         # The team has one name, its own, in the Lab, the list beside it and its tab.
         look = browser.new_page(
             viewport={"width": 1440, "height": 900}, locale="en-US", color_scheme="dark"
@@ -253,6 +262,43 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             go()
             there.wait_for(timeout=SHOWN)
         assert look.evaluate("location.href").rstrip("/") == server.url.rstrip("/")
+
+        # What lies over the conversation goes first, and a message not sent yet stays.
+        look.go_forward()
+        talk.wait_for(timeout=SHOWN)
+        box = look.locator(".kt-chat-composer textarea:visible")
+        box.fill("Draw us a map")
+        box.press("Enter")
+        look.locator("[data-test=pearl-viewer]:visible").wait_for(timeout=SHOWN)
+        box.fill("not sent yet")
+        look.locator("[data-test=canvas-more]:visible").click()
+        look.locator("[data-test=canvas-fullscreen]").click()
+        full = look.locator("[data-test=app-frame-exit]:visible")
+        window = look.locator(".kt-v2-window")
+        full.wait_for(timeout=SHOWN)
+        look.go_back()
+        full.wait_for(state="hidden")
+        look.locator("[data-test=v2-dock-canvas]").click()
+        window.wait_for(timeout=SHOWN)
+        look.wait_for_timeout(300)
+        look.go_back()
+        window.wait_for(state="hidden")
+        assert box.input_value() == "not sent yet"
+        look.go_back()
+        in_lab.wait_for(timeout=SHOWN)
+        look.go_forward()
+        box.wait_for(timeout=SHOWN)
+        assert box.input_value() == "not sent yet"
+        # One that was left open does not cut off the way forward.
+        look.locator("[data-test=v2-dock-canvas]").click()
+        window.wait_for(timeout=SHOWN)
+        look.locator("[data-test=rail-settings]").click()
+        settings.wait_for(timeout=SHOWN)
+        look.wait_for_timeout(300)
+        for go, there in ((look.go_back, box), (look.go_forward, settings)):
+            go()
+            there.wait_for(timeout=SHOWN)
+            look.wait_for_timeout(300)
         look.close()
 
         page = browser.new_page(viewport={"width": 1500, "height": 900}, locale="en-US")
@@ -517,5 +563,33 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             what="the session is stopped",
             timeout=20,
         )
+
+        # Who joins a session by a line to somebody in it does not rename it, unless a
+        # person named the one and not the other.
+        start("terrariums", "team")
+        page.goto(server.url)
+        its_name = page.locator("[data-test=lab-tile-name]")
+        for more, called in (
+            ({}, "writers"),
+            ({"name": "scribe-2", "name_suggested": True}, "writers"),
+            ({"name": "Night shift"}, "Night shift"),
+            ({"name": "Day shift"}, "Night shift"),
+        ):
+            alone = start("agents", "creature", **more)
+            wait_until_sync(lambda: its_name.count() == 2, what="both in the Lab")
+            joined = server.http.post(
+                f"/api/sessions/topology/{alone['session_id']}/connect",
+                json={
+                    "sender": alone["agent_id"],
+                    "receiver": creature("Mika")["creature_id"],
+                },
+            )
+            assert joined.status_code < 300, joined.text
+            wait_until_sync(lambda: its_name.count() == 1, what="one in the Lab")
+            wait_until_sync(
+                lambda: its_name.inner_text() == called, what=f"it is {called}"
+            )
+            (row,) = server.get("/api/sessions/active")
+            assert (row["name"], graph()["name"]) == (called, called)
 
     assert errors == []

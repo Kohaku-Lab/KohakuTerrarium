@@ -119,7 +119,7 @@ class _FakeService:
         self.calls.append(("remove_channel", gid, name))
         return TopologyDelta(kind="nothing")
 
-    async def connect(self, sid, rid, *, channel=None):
+    async def connect(self, sid, rid, *, channel=None, into=None):
         return ConnectionResult(channel=channel or "ch", delta_kind="nothing")
 
     async def disconnect(self, sid, rid, *, channel=None):
