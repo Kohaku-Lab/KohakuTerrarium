@@ -89,8 +89,12 @@ A KT server that runs in the background goes on with the version it was started 
 Removing a package leaves `~/.kohakuterrarium` as it is. To delete your sessions and settings too, remove
 that folder yourself.
 
-A `.deb` or `.rpm` you downloaded from the release page works too, but nothing updates it until you add the
-source above.
+A `.deb` or `.rpm` you downloaded from the release page works too. Nothing updates it until you add the
+source above, which takes one command; from then on KT is updated together with your system. The package never
+adds the source by itself: `kt self-update` and Settings → **Software** show the command.
+
+The desktop app of KT 2 kept its updates in your home folder. Once KT comes from apt or dnf these copies are
+not used any more: Settings → **Storage** → **Old copies of KT** shows their size and deletes them.
 
 An older version can be installed by its number, for example `sudo apt install --allow-downgrades kt=3.0.0`
 or `sudo dnf downgrade kt-3.0.0`. The source keeps the newest five.

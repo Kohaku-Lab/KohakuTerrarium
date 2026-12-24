@@ -11,11 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.launcher.package_install import (
-    HOW_TO_ADD_SOURCE,
-    PackageInstall,
-    package_install,
-)
+from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 
 NAMES = ("kt.exe", "kt.cmd") if os.name == "nt" else ("kt",)
 _PYTHON = re.compile(r'KT_PYTHON="?([^"\n]+)"')
@@ -73,19 +69,22 @@ def several_lines() -> list[str]:
 
 def update_lines(package: PackageInstall) -> list[str]:
     """How the package manager updates KT, and how it learns of our source."""
-    lines = [
-        say(
-            "KT was installed by {manager}, which also updates it:",
-            manager=package.manager,
-        ),
+    manager = package.manager
+    lines = []
+    if add_source := package.add_source_command():
+        lines += [
+            say(
+                "{manager} does not know our source yet. Add it once; from then on KT is "
+                "updated together with your system:",
+                manager=manager,
+            ),
+            f"  {add_source}",
+        ]
+    return [
+        *lines,
+        say("KT was installed by {manager}, which also updates it:", manager=manager),
         f"  {package.update_command()}",
     ]
-    if not package.has_source:
-        lines += [
-            say("{manager} does not know our source yet:", manager=package.manager),
-            f"  {HOW_TO_ADD_SOURCE}",
-        ]
-    return lines
 
 
 __all__ = ["KtCommand", "kt_commands", "several_lines", "update_lines"]

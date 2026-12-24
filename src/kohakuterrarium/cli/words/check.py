@@ -29,6 +29,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "데스크톱 창",
         "Desktopfenster",
     ),
+    "libraries of packages": (
+        "套件需要的函式庫",
+        "包需要的库",
+        "パッケージが使うライブラリ",
+        "패키지가 쓰는 라이브러리",
+        "Bibliotheken der Pakete",
+    ),
     "compiled packages": (
         "編譯過的函式庫",
         "编译过的库",
@@ -302,12 +309,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",
         "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
     ),
-    "{manager} does not know our source yet:": (
-        "{manager} 還沒有我們的套件來源：",
-        "{manager} 还没有我们的软件源：",
-        "{manager} にはまだ KT の配布元が登録されていません:",
-        "{manager}에 아직 KT 저장소가 등록되어 있지 않습니다:",
-        "{manager} kennt unsere Paketquelle noch nicht:",
+    "{manager} does not know our source yet. Add it once; from then on KT is "
+    "updated together with your system:": (
+        "{manager} 還沒有我們的套件來源。加入一次，之後 KT 就會跟著系統一起更新：",
+        "{manager} 还没有我们的软件源。添加一次，之后 KT 就会随系统一起更新：",
+        "{manager} にはまだ KT の配布元が登録されていません。一度登録すれば、KT はシステムと一緒に更新されます:",
+        "{manager}에 아직 KT 저장소가 등록되어 있지 않습니다. 한 번 등록하면 KT가 시스템과 함께 업데이트됩니다:",
+        "{manager} kennt unsere Paketquelle noch nicht. Füge sie einmal hinzu; danach wird KT zusammen mit deinem System aktualisiert:",
     ),
     "More than one KT is installed. A terminal runs the first of these:": (
         "這台電腦裝了不只一個 KT。終端機執行的是第一個：",
