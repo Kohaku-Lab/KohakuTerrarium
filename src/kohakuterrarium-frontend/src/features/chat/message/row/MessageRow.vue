@@ -152,7 +152,8 @@
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
-      <div v-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
+      <NoModelRow v-if="noModel !== null" :reason="noModel" />
+      <div v-else-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
         <span v-if="message.stopped" class="i-carbon-stop-outline text-sm shrink-0 self-center" />
         <span v-else class="font-bold text-sm">&#x2717;</span>
         <span class="font-semibold text-xs shrink-0">{{ errorTitle(t, message) }}</span>
@@ -165,7 +166,7 @@
         <span v-if="errorFirstLine" class="text-xs font-mono truncate max-w-[60%]" :class="errorDetailTone">{{ errorFirstLine }}</span>
         <span class="i-carbon-chevron-down opacity-60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
       </div>
-      <div v-if="errorHasMore && errorExpanded" class="px-3 pb-2 text-xs font-mono whitespace-pre-wrap" :class="errorDetailTone">
+      <div v-if="noModel === null && errorHasMore && errorExpanded" class="px-3 pb-2 text-xs font-mono whitespace-pre-wrap" :class="errorDetailTone">
         {{ errorText }}
       </div>
     </div>
@@ -252,7 +253,8 @@
 <script setup>
 import { computed, h, inject, provide, reactive, ref } from "vue"
 
-import { errorTitle, stopReason } from "./messageError.js"
+import { errorTitle, noModelReason, stopReason } from "./messageError.js"
+import NoModelRow from "./NoModelRow.vue"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "@/features/chat/message/CommandResultMessage.vue"
 import ConversationMessage from "./ConversationMessage.js"
@@ -335,6 +337,7 @@ const bgResultGroups = computed(() => {
 })
 const errorExpanded = ref(false)
 
+const noModel = computed(() => noModelReason(props.message.content))
 const errorText = computed(() => (props.message.role === "error" ? (stopReason(t, props.message) || contentToText(props.message.content)).trim() : ""))
 // The row itself shows a short one-line error whole; only a longer one opens.
 const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shadow dark:text-amber" : "text-coral-shadow dark:text-coral-light/80"))

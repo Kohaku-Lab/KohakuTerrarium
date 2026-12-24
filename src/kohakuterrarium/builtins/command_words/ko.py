@@ -568,4 +568,8 @@ WORDS = {
     "{name} is deleted.": "{name}을(를) 삭제했습니다.",
     "size unknown": "크기 알 수 없음",
     "session {id}": "세션 {id}",
+    "No model is connected": "연결된 모델이 없습니다",
+    "Connect one with {command}, then send the message again. The conversation is kept.": (
+        "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
+    ),
 }

@@ -640,4 +640,8 @@ WORDS = {
     "{name} is deleted.": "{name} ist gelöscht.",
     "size unknown": "Größe unbekannt",
     "session {id}": "Sitzung {id}",
+    "No model is connected": "Kein Modell ist verbunden",
+    "Connect one with {command}, then send the message again. The conversation is kept.": (
+        "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
+    ),
 }
