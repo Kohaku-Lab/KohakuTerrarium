@@ -8,7 +8,7 @@ vi.mock("@/features/session/model/sessionContext", () => ({ useSessionV2: () => 
 vi.mock("@/features/session/chat/useComposerSend", () => ({
   useComposerSend: () => state.composer,
 }))
-vi.mock("@/features/session/chat/useTranscriptViewport", () => ({
+vi.mock("@/features/chat/transcript/useTranscriptViewport", () => ({
   useTranscriptViewport: () => state.viewport,
 }))
 vi.mock("@/features/session/model/v2Strings", () => ({ useV2T: () => (key) => key }))
@@ -60,7 +60,15 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots =
   }
   wrapper = shallowMount(ChatColumn, {
     slots,
-    global: { stubs: { JumpToLatest: false, Teleport: false, Transition: true } },
+    global: {
+      stubs: {
+        ChatTranscript: false,
+        ChatTranscriptSection: false,
+        JumpToLatest: false,
+        Teleport: false,
+        Transition: true,
+      },
+    },
   })
 }
 
@@ -81,8 +89,7 @@ describe("ChatColumn jump to latest", () => {
 
   it("says it reconnects, except while the notice above names a missing machine", async () => {
     show()
-    const says = () =>
-      wrapper.findComponent({ name: "ChatTranscriptSection" }).props("reconnecting")
+    const says = () => wrapper.find(".kt-transcript-reconnect").exists()
     state.ctx.chat.wsStatus = "reconnecting"
     await flushPromises()
     expect(says()).toBe(true)
@@ -95,16 +102,17 @@ describe("ChatColumn jump to latest", () => {
     show()
     state.viewport.earlierState.value = "failed"
     state.viewport.hasOlderHistory.value = true
-    const top = () => wrapper.findComponent({ name: "ChatTranscriptSection" }).props()
+    const retry = () => wrapper.find("[data-history-retry]").exists()
+    const earlier = () => wrapper.find(".kt-transcript-earlier").exists()
     await flushPromises()
-    expect(top()).toMatchObject({ earlierState: "failed", canLoadEarlier: true })
+    expect(retry()).toBe(true)
     state.composer.gone.value = true
     await flushPromises()
-    expect(top()).toMatchObject({ earlierState: "gone", earlierStatus: "", canLoadEarlier: false })
+    expect([retry(), earlier()]).toEqual([false, false])
     // Those that the page holds already can still be shown.
     state.viewport.windowStart.value = 5
     await flushPromises()
-    expect(top().canLoadEarlier).toBe(true)
+    expect(earlier()).toBe(true)
   })
 
   it("sends a phone to the answer below only while the machine can take it", async () => {
@@ -120,14 +128,14 @@ describe("ChatColumn jump to latest", () => {
     state.ctx.chat.machineAwayAt = () => state.ctx.chat.awayName
     state.ctx.chat.viewsRunningBranch = () => true
     state.viewport.processing.value = true
-    const section = () => wrapper.findComponent({ name: "ChatTranscriptSection" })
-    const drawn = () => section().props("renderMessage")(approval, {}).type.__name
+    const drawn = () =>
+      ["WaitsBelow", "ChatMessage"].filter((name) => wrapper.findComponent({ name }).exists())
     await flushPromises()
-    expect(drawn()).toBe("WaitsBelow")
+    expect(drawn()).toEqual(["WaitsBelow"])
     state.ctx.chat.awayName = "desk"
     await flushPromises()
-    expect(drawn()).toBe("ChatMessage")
-    expect(section().props("processingLabel")).not.toBe("chat.processingAsk")
+    expect(drawn()).toEqual(["ChatMessage"])
+    expect(wrapper.text()).not.toContain("chat.processingAsk")
   })
 
   it("says that a question waits for the user, not that the creature writes", async () => {
@@ -142,8 +150,7 @@ describe("ChatColumn jump to latest", () => {
     state.ctx.chat.viewsRunningBranch = () => true
     state.viewport.processing.value = true
     await flushPromises()
-    const label = () =>
-      wrapper.findComponent({ name: "ChatTranscriptSection" }).props("processingLabel")
+    const label = () => wrapper.get(".kt-transcript-processing__label").text()
     expect(label()).toBe("chat.processingAsk")
     const asks = (uiEventType) => ({ ...approval, uiEventType, payload: {} })
     state.viewport.messages.value = [asks("ask_text")]

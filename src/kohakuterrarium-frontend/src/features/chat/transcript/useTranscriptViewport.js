@@ -48,8 +48,8 @@ import {
   restorePrependAnchor,
   restoreReadingAnchor,
 } from "@/features/chat/transcript/readingAnchor"
-import { createReaderGesture, isUpKey, isWriting } from "@/features/session/chat/readerGesture"
-import { createRowsAround, placeOf } from "@/features/session/chat/rowsAround"
+import { createReaderGesture, isUpKey, isWriting } from "@/features/chat/transcript/readerGesture"
+import { createRowsAround, placeOf } from "@/features/chat/transcript/rowsAround"
 import { smoothScroll } from "@/platform/device/motion"
 
 const NEAR_BOTTOM_PX = 80

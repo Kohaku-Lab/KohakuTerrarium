@@ -10,7 +10,7 @@ vi.mock("@/features/session/model/sessionContext", () => ({ useSessionV2: () => 
 vi.mock("@/features/session/chat/useComposerSend", () => ({
   useComposerSend: () => state.composer,
 }))
-vi.mock("@/features/session/chat/useTranscriptViewport", () => ({
+vi.mock("@/features/chat/transcript/useTranscriptViewport", () => ({
   useTranscriptViewport: () => state.viewport,
 }))
 vi.mock("@/features/session/model/v2Strings", () => ({ useV2T: () => (key) => key }))
