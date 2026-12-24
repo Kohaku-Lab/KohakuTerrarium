@@ -578,4 +578,10 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "{service} のサービスが応答しません。",
+    "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",
+    "Trying again at {time} ({nth} of {of}).": "{time} に再試行します（{of} 回中 {nth} 回目）。",
+    "Trying again at {time} (try {nth}).": "{time} に再試行します（{nth} 回目）。",
+    "The service answers again at {time}.": "サービスは {time} に再開します。",
 }

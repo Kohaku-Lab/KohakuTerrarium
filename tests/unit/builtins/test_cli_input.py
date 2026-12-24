@@ -4,8 +4,12 @@ import asyncio
 import io
 import threading
 
+import pytest
+
 from kohakuterrarium.builtins.inputs import cli
 from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
+from kohakuterrarium.builtins.user_commands.exit import ExitCommand
+from kohakuterrarium.modules.user_command.base import UserCommandContext
 
 
 class _UnreadableStdin:
@@ -260,3 +264,25 @@ def test_only_piped_lines_are_turns_of_their_own(monkeypatch):
     assert CLIInput().serial_turns is False
     monkeypatch.setattr(cli.sys, "stdin", None)
     assert CLIInput().serial_turns is True
+
+
+@pytest.mark.parametrize("kind", [CLIInput, NonBlockingCLIInput])
+async def test_a_configured_exit_word_ends_the_input(monkeypatch, kind):
+    """Also where slash commands are installed, as every run does."""
+    monkeypatch.setattr(cli.sys, "stdin", io.StringIO("hello\nBYE\n"))
+    monkeypatch.setattr(cli.sys, "stdout", io.StringIO())
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    source = kind(exit_commands=["bye"])
+    context = UserCommandContext(input_module=source)
+    source.set_user_commands({"exit": ExitCommand()}, context)
+    await source.start()
+
+    async def next_event():
+        while not source.exit_requested:
+            if (event := await source.get_input()) is not None:
+                return event
+
+    async with asyncio.timeout(10):
+        assert (await next_event()).content == "hello"
+        assert await next_event() is None
+    await source.stop()

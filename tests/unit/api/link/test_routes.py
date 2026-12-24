@@ -106,6 +106,8 @@ class TestInvitation:
     def test_a_wrong_code_and_a_wrong_key_open_nothing(self, server):
         client, engine, _run, session = server
         session("ada")
+        nowhere = "/api/sessions/nowhere/guests/invitations"
+        assert client.post(nowhere, json={}).status_code == 404
         assert join(client, "aaaa-bbbb-cccc-dddd").status_code == 403
         assert call(client, "nonsense", "who").status_code == 403
         assert call(client, "", "who").status_code == 403
@@ -132,11 +134,6 @@ class TestInvitation:
         broken = client.post("/api/link/call", content=b"{", headers=with_key)
         assert broken.status_code == 422
         assert call(client, key, "send", to="@ada", text="x" * 200_000).is_success
-
-    def test_an_unknown_session_is_not_invited_to(self, server):
-        client, *_ = server
-        answer = client.post("/api/sessions/nowhere/guests/invitations", json={})
-        assert answer.status_code == 404
 
     def test_a_taken_back_code_is_void(self, server):
         client, _engine, _run, session = server
@@ -180,15 +177,6 @@ class TestCalls:
         bad = call(client, one, "send", to="@ada", text=" ")
         assert bad.status_code == 400
 
-    def test_a_removed_guest_stays_out(self, server):
-        client, engine, _run, session = server
-        sid = session("ada")
-        seat = join(client, invite(client, sid)["code"]).json()
-        guest = seat["guest_id"]
-        assert client.delete(f"/api/sessions/{sid}/guests/{guest}").status_code == 200
-        assert call(client, seat["key"], "who").status_code == 403
-        assert len(engine.list_creatures()) == 1
-
     def test_removing_it_from_the_graph_ends_its_key_too(self, server):
         client, engine, run, session = server
         sid = session("ada")
@@ -201,11 +189,14 @@ class TestCalls:
         assert "removed from this session" in detail["message"]
         assert client.get(f"/api/sessions/{sid}/guests").json()["guests"] == []
 
-    def test_removing_it_on_the_web_page_ends_its_key_at_once(self, server):
+    @pytest.mark.parametrize("page", ["guests", "active creatures"])
+    def test_removing_it_on_the_web_page_ends_its_key_at_once(self, server, page):
         client, engine, _run, session = server
         sid = session("ada")
         seat = join(client, invite(client, sid)["code"]).json()
-        path = f"/api/sessions/active/{sid}/creatures/{seat['guest_id']}"
+        path = f"/api/sessions/{sid}/guests/{seat['guest_id']}"
+        if page != "guests":
+            path = f"/api/sessions/active/{sid}/creatures/{seat['guest_id']}"
         assert client.delete(path).status_code == 200
         assert client.get(f"/api/sessions/{sid}/guests").json()["guests"] == []
         assert call(client, seat["key"], "who").status_code == 403

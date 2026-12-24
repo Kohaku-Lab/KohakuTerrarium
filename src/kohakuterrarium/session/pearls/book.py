@@ -174,6 +174,17 @@ def _kept(
     )
 
 
+def saved_version(
+    store: Any, agent: str, pearl_id: str, number: int | None = None
+) -> KeptVersion | None:
+    """A version of a pearl of ``agent`` on the branch the session shows.
+
+    It is the newest one without ``number`` (requires blocking).
+    """
+    found = find_pearl(store, agent, pearl_id, number)
+    return _kept(*found) if found and found[0] == agent else None
+
+
 def pearl_book(agent: Any) -> PearlBook:
     """The one book of ``agent``."""
     held = getattr(agent, "__dict__", {}).get("_pearl_book")
@@ -182,4 +193,4 @@ def pearl_book(agent: Any) -> PearlBook:
     return held
 
 
-__all__ = ["KeptVersion", "PearlBook", "pearl_book"]
+__all__ = ["KeptVersion", "PearlBook", "pearl_book", "saved_version"]

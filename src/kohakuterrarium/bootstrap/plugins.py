@@ -145,11 +145,13 @@ def _load_one(
     class_name = cfg.get("class", cfg.get("class_name", ""))
     options = cfg.get("options", {})
 
+    ptype = cfg.get("type", "package")
     # Name-only entries prefer the built-in catalog before installed packages.
     if name and not module:
         resolved = _resolve_from_catalog(name) or _resolve_from_packages(name)
         if resolved:
             module, class_name = resolved
+            ptype = "package"
         else:
             if strict:
                 raise ConfigError(
@@ -165,7 +167,6 @@ def _load_one(
         logger.warning("Plugin missing module/class", plugin_name=name)
         return None
 
-    ptype = cfg.get("type", "package")
     if module.startswith("kohakuterrarium."):
         ptype = "package"
     try:

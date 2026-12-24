@@ -840,6 +840,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
     """A new route that takes a path fails until it asks for the caller's folders."""
     app = _app()
     filler = {
+        "name_suggested": False,
         "listen_channels": [],
         "send_channels": [],
         "config_yaml": None,

@@ -17,6 +17,7 @@ from typing import Any
 from rich.markup import escape
 from rich.panel import Panel
 
+from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.terminal_attention import set_attention
 from kohakuterrarium.core.compact.shown import skipped_words
@@ -174,11 +175,22 @@ class AppOutputMixin:
             self.live_region.footer._max_context = max_ctx
         self._invalidate()
 
-    def on_processing_error(self, error_type: str, error: str) -> None:
+    def on_processing_error(
+        self, error_type: str, error: str, returns_at: str | None = None
+    ) -> None:
         """Surface a processing error as a red notice in scrollback."""
         self._flush_assistant_message()
-        kind, text = map(escape, said_error(error_type, error))
+        kind, text = map(escape, said_error(error_type, error, returns_at=returns_at))
         self.committer.text(f"[red]✗ {kind}:[/red] {text}")
+        self._invalidate()
+
+    def on_service_outage(self, told: dict[str, Any] | None) -> None:
+        """Commit when the silent service of a model is asked again; None: it was."""
+        self.live_region.hold_clock(told is not None)
+        if told is None:
+            return
+        self._flush_assistant_message()
+        self.committer.text(f"[yellow]◷ {escape(outage_line(told))}[/yellow]")
         self._invalidate()
 
     def on_interrupt_notice(self, detail: str = "") -> None:

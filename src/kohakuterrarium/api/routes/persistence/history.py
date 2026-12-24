@@ -18,6 +18,7 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.saved_parts import (
     first_that_has,
@@ -203,6 +204,7 @@ async def get_session_history_index(
     async def stands(metas: list[tuple[Part, dict[str, Any]]]) -> dict[str, Any]:
         row = {"name": parts[0].name, **standing(metas, live, service)}
         await asyncio.to_thread(say_coming, request.app, folders, [row])
+        await asyncio.to_thread(say_gems_coming, request.app, folders, [row])
         return {key: row[key] for key in ("lifecycle", "stop_reason")}
 
     if len(parts) == 1:

@@ -2,7 +2,8 @@
 
 Unlike node-management routes, this endpoint returns an empty standalone
 snapshot instead of 404 so deployment dashboards can represent a single-host
-installation without a separate error path.
+installation without a separate error path. A machine that is away is told also while
+no other may join.
 """
 
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 
 from kohakuterrarium import __version__
+from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.api.routes.lab_clients import workers_service
 from kohakuterrarium.laboratory._internal.protocol import LAB_PROTOCOL_VERSION
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -45,7 +47,7 @@ async def lab_status(
         "clients": [],
         "away": [],
     }
-    if lab_mode != "lab-host":
+    if not has_workers(state, service):
         return out
     host = service.host
     readable = host.unencrypted_clients()

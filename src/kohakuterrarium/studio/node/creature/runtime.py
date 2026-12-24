@@ -21,8 +21,15 @@ async def require_input(service: Any, *, creature_id: str) -> None:
 
 @node_op("creatures.go_on")
 async def go_on(service: Any, *, creature_id: str) -> bool:
-    """Have a creature go on with the turn that ended with its process."""
+    """Have a creature go on with a turn that a restart or its service cut off."""
     return service.engine.get_creature(creature_id).go_on()
+
+
+@node_op("creatures.outage")
+async def outage(service: Any, *, creature_id: str, stop: bool = False) -> bool:
+    """Ask a silent service again now, or with ``stop`` not at all."""
+    desk = service.engine.get_creature(creature_id).agent.outage
+    return desk.stop_trying() if stop else desk.try_now()
 
 
 @node_op("creatures.event")

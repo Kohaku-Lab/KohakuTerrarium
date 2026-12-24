@@ -27,7 +27,7 @@
           <ModelRow v-for="r in recents" :key="r.selector" :name="r.name" :detail="r.detail" :busy="going === r.selector" :disabled="!!going" :data-test="`model-recent-${r.name}`" @click="switchTo(r.selector)" />
         </template>
         <h3 :class="CAP">{{ t("touch.model.all") }}</h3>
-        <ChoiceRow :model-value="provider" :options="providers.map((p) => ({ id: p.name, label: providerName(p.name), count: p.count, dim: !p.available }))" class="px-4 pb-2" data-test="model-providers" test-id="model-provider" @update:model-value="picked = $event" />
+        <ChoiceRow :model-value="provider" :options="providers.map((p) => ({ id: p.name, label: providerName(p.name, true, p.title), count: p.count, dim: !p.available }))" class="px-4 pb-2" data-test="model-providers" test-id="model-provider" @update:model-value="picked = $event" />
         <ModelRow v-for="m in presets" :key="keyOf(m)" :name="m.name" :detail="about(m)" :current="m === currentEntry" :busy="going === keyOf(m)" :disabled="!!going" :data-test="`model-${m.name}`" @click="use(m)" />
       </template>
       <p v-if="!(searching ? found : presets).length" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(inventory.initialLoading.value ? "touch.session.loading" : "touch.model.none") }}</p>
@@ -97,12 +97,13 @@ const recents = computed(() =>
     .map((selector) => ({ selector, entry: findEntry(models.value, selector) }))
     .filter(({ entry }) => entry && entry !== currentEntry.value)
     .slice(0, RECENT_SHOWN)
-    .map(({ selector, entry }) => ({ selector, name: entry.name, detail: [providerName(providerOf(entry)), selector.split("@")[1]?.replaceAll(",", " · ")].filter(Boolean).join(" · ") })),
+    .map(({ selector, entry }) => ({ selector, name: entry.name, detail: [nameOf(entry), selector.split("@")[1]?.replaceAll(",", " · ")].filter(Boolean).join(" · ") })),
 )
 
+const nameOf = (m) => providerName(providerOf(m), true, m.provider_title)
 const keyOf = (m) => buildSelector(providerOf(m), m.name)
 function about(m, withProvider = false) {
-  return [withProvider && providerName(providerOf(m)), m.model !== m.name && m.model, m.is_default && t("touch.model.default"), !m.available && t(m.provider_missing ? "switcher.providerMissing" : "touch.model.noKey")].filter(Boolean).join(" · ")
+  return [withProvider && nameOf(m), m.model !== m.name && m.model, m.is_default && t("touch.model.default"), !m.available && t(m.provider_missing ? "switcher.providerMissing" : "touch.model.noKey")].filter(Boolean).join(" · ")
 }
 
 function use(m) {

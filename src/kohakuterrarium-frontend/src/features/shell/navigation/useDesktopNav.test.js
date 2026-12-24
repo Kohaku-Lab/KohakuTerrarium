@@ -79,6 +79,21 @@ describe("useDesktopNav", () => {
     expect(await go(-3)).toBe("dashboard")
   })
 
+  it("has the address of a pearl while that is shown, and not before or after", async () => {
+    const pearl = { kind: "pearl", id: "pearl:s1/lead/w1" }
+    const shown = () => window.location.search
+    start()
+    await open(settings, pearl)
+    expect(shown()).toBe("?open=pearl/s1/lead/w1")
+    await go(-1)
+    expect([tabs.activeId, shown()]).toEqual(["settings", ""])
+    await go(1)
+    expect([tabs.activeId, shown()]).toEqual([pearl.id, "?open=pearl/s1/lead/w1"])
+    tabs.closeTab(pearl.id)
+    await wait()
+    expect(shown()).toBe("")
+  })
+
   it("opens another page where Forward led, as any site does", async () => {
     start()
     await open(attach("a"), attach("b"))

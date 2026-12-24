@@ -20,9 +20,17 @@
     "shortDescription": "Universal agent framework desktop app",
     "targets": ["msi", "nsis", "dmg", "app", "deb", "rpm", "appimage"],
     "icon": [
-      "../../../src/kohakuterrarium/app_icon.png",
-      "../../../src/kohakuterrarium/app_icon.icns",
-      "../../../src/kohakuterrarium/app_icon.ico"
+      "../../icons/hicolor/128x128.png",
+      "../../icons/hicolor/16x16.png",
+      "../../icons/hicolor/22x22.png",
+      "../../icons/hicolor/24x24.png",
+      "../../icons/hicolor/32x32.png",
+      "../../icons/hicolor/48x48.png",
+      "../../icons/hicolor/64x64.png",
+      "../../icons/hicolor/256x256.png",
+      "../../icons/hicolor/512x512.png",
+      "../../icons/app.icns",
+      "../../../src/kohakuterrarium/app_icons/app.ico"
     ],
     "resources": {
       "../stage/python": "python",
@@ -41,15 +49,19 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "installerHooks": "nsis-hooks.nsh"
+        "installerHooks": "nsis-hooks.nsh",
+        "installerIcon": "../../../src/kohakuterrarium/app_icons/app.ico",
+        "uninstallerIcon": "../../../src/kohakuterrarium/app_icons/app.ico"
       }
     },
     "linux": {
       "deb": {
         "section": "devel",
+        "desktopTemplate": "main.desktop",
         "depends": ["libayatana-appindicator3-1"]
       },
       "rpm": {
+        "desktopTemplate": "main.desktop",
         "depends": ["libayatana-appindicator-gtk3"]
       }
     },

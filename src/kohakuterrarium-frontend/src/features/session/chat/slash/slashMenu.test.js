@@ -146,7 +146,7 @@ describe("the slash menu of a session", () => {
     const asked = vi.fn()
     const off = onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, (event) => asked(event.detail))
     await pick("model")
-    expect(asked).toHaveBeenCalledExactlyOnceWith({ instanceId: "g1" })
+    expect(asked).toHaveBeenCalledExactlyOnceWith({ instanceId: "g1", tab: "alice" })
     phone.value = true
     composer.inputText.value = "/"
     await flushPromises()

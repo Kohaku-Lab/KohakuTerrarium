@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.dependencies import get_auth_config, verify_admin_
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import list_users
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.machines.joining import Joining
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pairing.devices import UNUSED_DAYS
 from kohakuterrarium.api.remote_access.ways.home import PLACE as HOME
@@ -131,6 +132,16 @@ def machine_findings(laboratory: HostEngine | None) -> list[Finding]:
     return [Finding("lab.unencrypted", OTHERS, items=items, fix="lab_guide")]
 
 
+def joining_findings(joining: Joining | None) -> list[Finding]:
+    """The address other machines can join at, unless only this computer reaches it."""
+    if joining is None or not joining.reaches_out:
+        return []
+    creatures = str(joining.overview()["creatures"])
+    values = {"address": joining.address or "", "creatures": creatures}
+    fix = "machines" if joining.given else "machines_off"
+    return [Finding("reach.machines", OWNER, values, fix=fix)]
+
+
 @router.get("")
 async def read_audit(
     request: Request,
@@ -145,6 +156,7 @@ async def read_audit(
         *unread_findings(request.app.state.unread_settings),
         *account_findings(await asyncio.to_thread(users_of, config)),
         *machine_findings(getattr(service, "host", None)),
+        *joining_findings(request.app.state.joining),
         *remote_findings(remote.overview()),
     ]
     logins = [{**f.as_dict(), "node": ""} for f in reach]

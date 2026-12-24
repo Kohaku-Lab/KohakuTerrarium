@@ -7,7 +7,7 @@ points return :class:`UpdateResult` for consistent CLI, API, and splash output.
 
 import datetime as _dt
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -20,11 +20,14 @@ from kohakuterrarium.launcher.downloader import (
 )
 from kohakuterrarium.launcher.feeds import FeedError, ReleaseTarget, resolve_feed
 from kohakuterrarium.launcher.log import get_logger
+from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import (
     RELEASE_ARCHIVE_SUFFIXES,
     bundled_release_dir,
     lock_path,
+    package_releases_dir,
     runtime_dir,
+    site_packages_dir,
     versions_dir,
 )
 from kohakuterrarium.launcher.tree_ops import (
@@ -34,6 +37,7 @@ from kohakuterrarium.launcher.tree_ops import (
     partial_dir_for,
     promote_partial,
     read_active_pointer,
+    read_manifest,
     remove_partial,
     revert_active_pointer,
     smoke_test_tree,
@@ -74,9 +78,9 @@ def _safe_progress(cb: ProgressCallback, phase: str, percent: float, msg: str) -
         get_logger().debug("progress callback raised: %s", e)
 
 
-def _pick_bundled_tarball() -> Path | None:
-    """Return the newest-version release archive in the bundled-release dir."""
-    root = bundled_release_dir()
+def _pick_bundled_tarball(root: Path | None = None) -> Path | None:
+    """Return the newest-version release archive in ``root``, or in the shell's folder."""
+    root = root or bundled_release_dir()
     if root is None:
         return None
     candidates = [
@@ -296,6 +300,74 @@ def adopt_newer_bundle(progress: ProgressCallback | None = None) -> UpdateResult
         return UpdateResult(ok=False, error=f"another update is in progress: {e}")
 
 
+def package_release(
+    package: PackageInstall,
+    progress: ProgressCallback | None = None,
+    *,
+    fresh: bool = False,
+) -> Path:
+    """The release tree ``package`` runs: its own, or its archive unpacked once.
+
+    ``fresh`` unpacks the archive again. Raises :class:`TreeOpError`.
+    """
+    if package.in_place:
+        return package.release
+    tarball = _pick_bundled_tarball(package.packed)
+    if tarball is None:
+        raise TreeOpError(f"the package {package.package} brings no release")
+    final = package_releases_dir() / _bundled_version_from_filename(tarball)
+    if site_packages_dir(final).is_dir() and not fresh:
+        return final
+    try:
+        with UpdateLock(lock_path()):
+            _unpack_package_release(tarball, final, progress or _noop_progress)
+    except (DownloadError, LockBusy, OSError) as e:
+        raise TreeOpError(f"could not unpack the release: {e}") from e
+    return final
+
+
+def _unpack_package_release(
+    tarball: Path, final: Path, progress: ProgressCallback
+) -> None:
+    """Put ``tarball`` in place as ``final``; only the version before it stays too."""
+    partial = final.with_name(f"{final.name}.partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    _safe_progress(progress, "extract", 20.0, f"Unpacking {final.name}")
+    extract_tarball(tarball, partial)
+    _safe_progress(progress, "smoke", 80.0, "Smoke testing")
+    smoke_test_tree(partial)
+    before = sorted(
+        (tree for tree in final.parent.iterdir() if tree not in (final, partial)),
+        key=lambda tree: tree.stat().st_mtime,
+        reverse=True,
+    )
+    for tree in [final, *before[1:]]:
+        shutil.rmtree(tree, ignore_errors=True)
+    partial.replace(final)
+    _safe_progress(progress, "done", 100.0, f"Installed {final.name}")
+
+
+def package_channel(cfg: _settings.AppSettings, tree: Path) -> _settings.AppSettings:
+    """``cfg`` on the channel the package's release ``tree`` came from: the channel and
+    pin of the settings belong to installs the launcher updates."""
+    channel = read_manifest(tree).get("channel") or "stable"
+    return replace(cfg, channel=channel, pinned_version=None)
+
+
+def newer_than_package(
+    package: PackageInstall, *, force_refresh: bool = False
+) -> str | None:
+    """The newest version of the package's channel when it is newer than the package.
+
+    Raises :class:`FeedError` or :class:`TreeOpError`.
+    """
+    tree = package_release(package)
+    cfg = package_channel(_settings.load(), tree)
+    newest = resolve_feed(cfg, force_refresh=force_refresh).version
+    running = str(read_manifest(tree).get("version") or "")
+    return newest if is_newer(newest, running) else None
+
+
 def first_install(progress: ProgressCallback | None = None) -> UpdateResult:
     """Install and activate the initial release under the update lock.
 
@@ -391,6 +463,8 @@ def reset(progress: ProgressCallback | None = None) -> UpdateResult:
 
 def probe_only() -> UpdateResult:
     """Resolve the latest feed target without downloading or activating it."""
+    if (package := package_install()) is not None:
+        return _probe_package(package)
     cfg = _settings.load()
     try:
         target = resolve_feed(cfg, force_refresh=True)
@@ -406,9 +480,25 @@ def probe_only() -> UpdateResult:
     )
 
 
+def _probe_package(package: PackageInstall) -> UpdateResult:
+    try:
+        newer = newer_than_package(package, force_refresh=True)
+        running = str(read_manifest(package_release(package)).get("version") or "")
+    except (FeedError, TreeOpError) as e:
+        return UpdateResult(ok=False, error=str(e))
+    return UpdateResult(
+        ok=True,
+        version=newer or running,
+        skipped_reason=None if newer else "up-to-date",
+    )
+
+
 __all__ = [
     "UpdateResult",
     "ProgressCallback",
+    "newer_than_package",
+    "package_channel",
+    "package_release",
     "first_install",
     "run_update",
     "maybe_update",

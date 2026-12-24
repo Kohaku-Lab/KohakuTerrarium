@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-from kohakuterrarium.serving.ending import wait_ended
+from kohakuterrarium.serving.ending import PHONE_REQUESTS_SECONDS, wait_ended
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir, ensure_extracted
 
@@ -78,6 +78,7 @@ def _serve_and_report() -> int:
         requested_port=requested_port,
         host="127.0.0.1",
         log_level="warning",
+        requests_seconds=PHONE_REQUESTS_SECONDS,
     )
     # Publish only the port whose socket uvicorn has confirmed as bound.
     _write_port_file(bound_port)

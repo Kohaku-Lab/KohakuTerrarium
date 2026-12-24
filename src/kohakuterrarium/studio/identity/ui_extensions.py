@@ -7,13 +7,12 @@ of any knowledge about users or hosts. Reads are cached for
 """
 
 import json
-import os
-import tempfile
 import threading
 import time
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -81,16 +80,7 @@ def set_enabled(package: str, enabled: bool | None) -> dict[str, bool]:
             choices.pop(package, None)
         else:
             choices[package] = bool(enabled)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(
-            dir=path.parent, prefix=".ui_extensions.", suffix=".tmp"
-        )
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(choices, f, indent=2, sort_keys=True)
-            os.replace(tmp, path)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+        text = json.dumps(choices, indent=2, sort_keys=True)
+        write_atomic(path, text.encode("utf-8"))
         _cache.update(path=path, at=time.monotonic(), choices=dict(choices))
     return dict(choices)

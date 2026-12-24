@@ -2,16 +2,17 @@
  * Cluster store — single owner of lab-host cluster state.
  *
  * Modes:
- *   - "standalone": no lab.  ``sites`` is empty, ``isCluster`` false.
+ *   - "standalone": no other machine may join.  ``isCluster`` is false
+ *                   unless one that did is away.
  *   - "lab-host"  : at least the host is connected.  ``sites`` lists
  *                   this server and every connected worker.
  *
  * Hydration:
- *   - ``hydrate()`` reads ``GET /api/nodes`` — a 200 response means
- *     lab-host mode (sites list populated); 404 means standalone.
- *   - This single endpoint carries both mode discovery and the site
- *     inventory, keeping the cluster store decoupled from the studio
- *     API surface.
+ *   - ``hydrate()`` reads the mode and who is away from ``GET /api/lab/status``,
+ *     and the site inventory from ``GET /api/nodes``, which is 404 while no
+ *     machine may join and none is away.
+ *   - ``follow()`` does so again whenever the user lets machines join or not
+ *     any more, while the server runs.
  *
  * Machines that are not there:
  *   - ``away`` lists the ones that were connected and left, with the ids
@@ -37,7 +38,7 @@
  */
 
 import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
@@ -69,14 +70,6 @@ export const useClusterStore = defineStore("cluster", () => {
   const sites = ref([])
   const error = ref("")
   const lastHydratedAt = ref(0)
-  // Most recent freshly-rotated pairing token, used by the
-  // Spawn-Client wizard to pre-fill the join command. Lives in
-  // memory only — never persisted, so reloading the page clears it.
-  const latestToken = ref("")
-  function setLatestToken(tok) {
-    latestToken.value = tok || ""
-  }
-
   /** @type {import('vue').Ref<Array<{nodeId: string, since: number|null, sessions: string[], removed: string[], creatures: Record<string, string>|null, stopping: Record<string, string>}>>} */
   const away = ref([])
   /** Ids of the connected machines as the lab status says, or null before the first answer. */
@@ -87,7 +80,8 @@ export const useClusterStore = defineStore("cluster", () => {
   let stopWatching = null
   let statusRequest = 0
 
-  const isCluster = computed(() => mode.value === "lab-host")
+  /** Whether other machines may join, or one that did is away. */
+  const isCluster = computed(() => mode.value === "lab-host" || away.value.length > 0)
   const siteCount = computed(() => sites.value.length)
   // Pickers only appear when there's a real choice to make.
   const showPickers = computed(() => isCluster.value && siteCount.value >= 2)
@@ -144,6 +138,7 @@ export const useClusterStore = defineStore("cluster", () => {
     const scope = getRuntimeScope()
     const status = await nodesAPI.labStatus()
     if (mine !== statusRequest || scope !== getRuntimeScope()) return status
+    if (status?.mode) mode.value = status.mode
     connected.value = (status?.clients || []).map((client) => client.node_id)
     away.value = (status?.away || [])
       .filter((machine) => !connected.value.includes(machine.node_id))
@@ -193,8 +188,9 @@ export const useClusterStore = defineStore("cluster", () => {
       if (isCluster.value) {
         // The status is a cheap answer; the node list waits for silent machines.
         known = refreshAway()
-      } else if ((await askStatus())?.mode !== "lab-host") {
-        return alone()
+      } else {
+        await askStatus()
+        if (!isCluster.value) return alone()
       }
       resp = await nodesAPI.list()
     } catch (e) {
@@ -206,7 +202,6 @@ export const useClusterStore = defineStore("cluster", () => {
       lastHydratedAt.value = Date.now()
       return
     }
-    mode.value = "lab-host"
     sites.value = (resp?.nodes || []).map((n) => ({
       nodeId: n.node_id,
       isHost: !!n.is_host,
@@ -237,6 +232,24 @@ export const useClusterStore = defineStore("cluster", () => {
     stopWatching = null
     interval.stop()
     interval = null
+  }
+
+  /** Read the machines now and whenever they may join or not any more; returns how to stop. */
+  function follow() {
+    const stopJoining = watchKind("joining", {
+      watching: () => {},
+      changed: hydrate,
+      down: () => {},
+    })
+    const stopMode = watch(isCluster, (is) => (is ? startPolling() : stopPolling()), {
+      immediate: true,
+    })
+    void hydrate()
+    return () => {
+      stopJoining()
+      stopMode()
+      stopPolling()
+    }
   }
 
   /** Reset to a clean state — used by tests and on workspace switch. */
@@ -281,7 +294,6 @@ export const useClusterStore = defineStore("cluster", () => {
     sites,
     error,
     lastHydratedAt,
-    latestToken,
     away,
     connected,
     silent,
@@ -307,7 +319,7 @@ export const useClusterStore = defineStore("cluster", () => {
     stopPolling,
     reset,
     markSiteOffline,
-    setLatestToken,
+    follow,
   }
 })
 

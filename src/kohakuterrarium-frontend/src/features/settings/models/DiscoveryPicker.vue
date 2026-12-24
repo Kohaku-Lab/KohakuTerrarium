@@ -83,7 +83,7 @@ const usableFirst = (a, b) => Number(Boolean(b.available)) - Number(Boolean(a.av
 const available = computed(() => props.backends.filter((b) => b.model_discovery).sort(usableFirst))
 const chosen = computed(() => available.value.find((b) => b.name === provider.value))
 function labelOf(backend) {
-  const name = providerName(backend.name, backend.built_in !== false)
+  const name = providerName(backend.name, backend.built_in !== false, backend.title)
   return backend.available ? name : `${name} · ${t("settings.models.noKey")}`
 }
 const matches = computed(() => {

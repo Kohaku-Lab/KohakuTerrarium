@@ -10,22 +10,44 @@ const lab = vi.hoisted(() => ({
   setStartAtLogin: vi.fn(),
 }))
 vi.mock("@/platform/api/api", async (original) => ({ ...(await original()), labAPI: lab }))
+const joining = vi.hoisted(() => ({ read: vi.fn(), change: vi.fn(), token: vi.fn() }))
+vi.mock("@/features/settings/lab/joining/api", () => ({ joiningAPI: joining }))
 
 import SitesPane from "./SitesPane.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useJoiningStore } from "@/features/settings/lab/joining/joining"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
+
+const SWITCH = {
+  state: "closed",
+  given: false,
+  address: null,
+  reason: "",
+  detail: "",
+  place: "home",
+  port: 8100,
+  own_address: "",
+  home_address: "192.168.1.20",
+  machines: 0,
+  creatures: 0,
+}
+const OPEN = { ...SWITCH, state: "open", address: "ws://192.168.1.20:8100" }
 
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   lab.startsAtLogin.mockResolvedValue({ workers: {} })
+  lab.listBlocked.mockResolvedValue({ blocked: [] })
+  joining.read.mockResolvedValue(SWITCH)
+  joining.token.mockResolvedValue("code")
 })
 afterEach(() => useDensity().setOverride("auto"))
 
 const show = async () => {
   const wrapper = mount(SitesPane, {
-    global: { components: { ElSwitch }, stubs: { SpawnClientWizard: true } },
+    global: { components: { ElSwitch }, stubs: { ElDialog: true } },
   })
   await flushPromises()
   return wrapper
@@ -144,4 +166,54 @@ it("shows the machines on a touch screen without a table, each with its switch a
   await flushPromises()
   expect(lab.unblockClient).toHaveBeenCalledWith("thrown-out")
   expect(wrapper.find("[data-test='site-away-thrown-out']").exists()).toBe(false)
+})
+
+it.each([
+  ["port_in_use", {}, "another program uses port 8100"],
+  ["address_not_here", { own_address: "10.0.0.9" }, "10.0.0.9 is no address of this computer"],
+  ["no_network", { home_address: null }, "KT opens it by itself"],
+  ["failed", { detail: "something else" }, "something else"],
+])("says what is in the way and what to do: %s", async (reason, more, says) => {
+  joining.read.mockResolvedValue({ ...SWITCH, state: "waiting", reason, ...more })
+  const wrapper = await show()
+  expect(wrapper.get("[data-row-status]").text()).toContain(says)
+  expect(wrapper.find("[data-control='machine.add']").exists()).toBe(false)
+})
+
+it("has no switch where the start command decides, and none for a plain account", async () => {
+  joining.read.mockResolvedValue({ ...OPEN, given: true })
+  const wrapper = await show()
+  expect(wrapper.find("[data-control='machine.switch']").exists()).toBe(false)
+  expect(wrapper.text()).toContain("--mode lab-host")
+  expect(wrapper.find("[data-control='machine.add']").exists()).toBe(true)
+  wrapper.unmount()
+
+  vi.spyOn(useAuthStore(), "mayChangeHost", "get").mockReturnValue(false)
+  joining.read.mockClear()
+  expect((await show()).find("[data-test='join-switch']").exists()).toBe(false)
+  expect(joining.read).not.toHaveBeenCalled()
+})
+
+it("warns beside the home network until the address of the user is encrypted", async () => {
+  joining.read.mockResolvedValue(OPEN)
+  const wrapper = await show()
+  const warning = () => wrapper.find("[data-test='join-unencrypted']").exists()
+  expect(warning()).toBe(true)
+  joining.change.mockResolvedValue({ ...OPEN, own_address: "wss://kt.example" })
+  await useJoiningStore().change({ address: "wss://kt.example" })
+  await flushPromises()
+  expect(warning()).toBe(false)
+})
+
+it("writes the command with the pass code, and forgets that when nobody may join", async () => {
+  joining.read.mockResolvedValue(OPEN)
+  await show()
+  const store = useJoiningStore()
+  expect(store.command()).toBe("kt client --host ws://192.168.1.20:8100 --token=code")
+  expect(store.command({ name: "attic", atLogin: true })).toBe(
+    "kt service install --client --name attic --host-url ws://192.168.1.20:8100 --host-token=code",
+  )
+  joining.change.mockResolvedValue(SWITCH)
+  await store.change({ on: false })
+  expect(store.command()).toBe("")
 })

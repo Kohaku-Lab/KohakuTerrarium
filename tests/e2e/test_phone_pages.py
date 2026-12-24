@@ -154,7 +154,12 @@ def test_the_pages_of_the_phone(tmp_path, browser):
 
             for name, (steps, mark) in INSIDE.items():
                 page.goto(f"{server.url}/?open=history")
-                for step in ["touch-nav-dashboard", "lab-headline", "strip-jar", *steps]:
+                for step in [
+                    "touch-nav-dashboard",
+                    "lab-headline",
+                    "strip-jar",
+                    *steps,
+                ]:
                     tap(step)
                 look(name, mark)
 

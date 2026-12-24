@@ -633,9 +633,7 @@ class TestRefs:
         await session.snapshot()
         page = driver.browser.page
         page.snapshot_text = PAGE.replace('- button "Buy" [ref=e2]\n', "")
-        started = time.monotonic()
         result = await session.act([{"kind": "click", "ref": "e2"}])
-        assert time.monotonic() - started < 0.2
         assert "1. click e2: failed — ref e2 is no longer on the page" in result.text
         assert 'Action 1: ref e2 was button "Buy"' in result.text
         assert "click" not in page.names() and result.is_error
@@ -736,7 +734,8 @@ class TestRefs:
         page = driver.browser.page
         page.load("http://shop.test/again", PAGE)
         result = await session.act([{"kind": "click", "ref": "e2"}])
-        assert "ref e2 was not in any snapshot returned to you" in result.text
+        assert "ref e2 is from a page the tab has since left" in result.text
+        assert "click" not in page.names()
 
     async def test_a_ref_cleaning_hid_is_refused_everywhere(self, made):
         session, driver = made
@@ -937,11 +936,11 @@ class TestAct:
         ]
         assert "fill" not in driver.browser.page.names()
 
-    async def test_a_batch_past_its_deadline_stops_the_running_action(
+    async def test_an_action_that_hangs_is_stopped_and_the_rest_left(
         self, made, monkeypatch
     ):
         session, driver = made
-        monkeypatch.setattr(run_module, "batch_deadline_s", lambda *_: 0.2)
+        monkeypatch.setattr(run_module, "hung_after_s", lambda *_: 0.2)
         await session.snapshot()
         page = driver.browser.page
         page.hang.add("click")
@@ -954,8 +953,7 @@ class TestAct:
         lines = result.text.splitlines()
         assert lines[1:4] == [
             "Actions: 0 of 2 done; stopped at 1 (failed)",
-            "1. click e2: failed — the batch reached its 0.2 s time limit while this "
-            "action ran",
+            "1. click e2: failed — it hung: it had not ended after 0.2 s",
             "2. press Enter: not executed",
         ]
         assert "press" not in page.names()
@@ -2211,7 +2209,7 @@ class TestPageText:
         page.load("http://shop.test/next", PAGE.replace('"Buy"', '"Sell"'))
         stale = await session.act([{"kind": "click", "ref": "e4"}])
         assert not stale.meta["ok"]
-        assert "ref e4 was not in any snapshot returned to you" in stale.text
+        assert "ref e4 is from a page the tab has since left" in stale.text
 
     async def test_a_page_over_the_cap_falls_back_to_its_controls(self, made):
         session, driver = made

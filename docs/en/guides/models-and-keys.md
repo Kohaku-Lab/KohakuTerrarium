@@ -22,6 +22,7 @@ is already there.
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
 | Delete a provider; each place asks whether its models go too | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
+| Choose what happens [when a service does not answer](#when-the-model-does-not-answer) | Settings → **Providers** | | `kt config provider outage` |
 | Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Your models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
@@ -50,7 +51,7 @@ have a key for, `kt model list --all` every one; variations such as the reasonin
 |---|---|
 | Keys | `~/.kohakuterrarium/api_keys.yaml`, or the [system keychain](desktop-app.md#api-keys-in-the-system-keychain) |
 | Codex sign-in | `~/.kohakuterrarium/codex-auth.json` |
-| Presets, providers, default model | `~/.kohakuterrarium/llm_profiles.yaml` |
+| Models, providers, default model | `~/.kohakuterrarium/llm_profiles.yaml` |
 
 A key you stored counts before one in the environment, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
 `kt config key list` shows which providers have one.
@@ -60,11 +61,22 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
 - **No model set.** Choose a default model, or start with `--llm`.
 - **The provider refuses the key.** Enter it again and send the message again: an open session uses
   the new key and keeps its conversation.
+- **The service is down, overloaded or out of reach.** The creature waits and goes on by itself:
+  after 30 seconds, then 1, 2, 5 and every 10 minutes, up to 20 times. A line at the end of the
+  chat says when it asks again, with **Try now**, **Change model** and **Stop trying** (`alt+t`,
+  `/model` and `alt+x` in ktui). A message of yours goes at once, and so does the question to
+  another model. A sub-agent waits in the same way. When it has given up,
+  **Continue** goes on from there. Whether it waits, how often and how soon is set per provider
+  under **When a service does not answer** in Settings → **Providers**, or with
+  `kt config provider outage`; for one creature in
+  [its config](../reference/configuration.md#while-a-service-does-not-answer).
+- **No credit or quota left.** Nothing is tried again, unless the provider says that it returns within 6
+  hours. When it names a later time, such as that of a weekly limit, the error says so.
 - **Not sure what is wrong.** `kt doctor` checks the credentials, `kt doctor --ping` makes one real
   request, which the provider charges.
 
 ## See also
 
-- [Configuration](configuration.md): browse a provider's models, presets, GPT-6 through Codex.
+- [Configuration](configuration.md): browse a provider's models, GPT-6 through Codex.
 - [Cost](cost.md): what a session spends, and how to spend less.
-- [Configuration reference](../reference/configuration.md): every field of providers and presets.
+- [Configuration reference](../reference/configuration.md): every field of providers and models.

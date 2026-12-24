@@ -486,6 +486,10 @@ body {
 .el-button.el-button--small {
   --el-button-size: var(--el-component-size-small);
 }
+/* Its corners are those of the page's own buttons. */
+.el-button:not(.is-round, .is-circle) {
+  border-radius: 0.5rem;
+}
 /* Parts that Element Plus writes in fixed pixels grow with the reading size too. */
 .el-segmented,
 .el-select .el-select__wrapper {

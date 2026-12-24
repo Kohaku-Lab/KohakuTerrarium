@@ -23,17 +23,16 @@ def invite(keys, graph_id="g1", session_name="s1", **kwargs):
 
 def test_a_code_becomes_a_key_once(keys):
     code, link = invite(keys, privileged=True, user_id=7)
-    key, accepted = keys.accept(code)
+    assert keys.find(code) is None
+    # Somebody types it by hand.
+    key, accepted = keys.accept(f"  {code.upper().replace('-', ' ')} ")
     assert accepted == link
-    assert keys.accept(code) is None
+    assert keys.accept(code) is None and keys.accept(key) is None
+    keys.seated(link.guest_id, name="claude", graph_id="g5", session_name="s5")
     held = keys.find(key)
     assert (held.guest_id, held.privileged, held.user_id) == (link.guest_id, True, 7)
+    assert (held.name, held.graph_id, held.session_name) == ("claude", "g5", "s5")
     assert not held.is_invitation
-
-
-def test_a_code_may_be_typed_by_hand(keys):
-    code, _ = invite(keys)
-    assert keys.accept(f"  {code.upper().replace('-', ' ')} ") is not None
 
 
 def test_a_code_starts_with_a_letter(keys, monkeypatch):
@@ -73,13 +72,6 @@ def test_a_code_works_again_after_joining_failed(keys):
     assert keys.accept(code) is not None
 
 
-def test_neither_code_nor_key_opens_as_the_other(keys):
-    code, _ = invite(keys)
-    assert keys.find(code) is None
-    key, _ = keys.accept(code)
-    assert keys.accept(key) is None
-
-
 def test_secrets_are_not_in_the_file(keys, tmp_path):
     code, _ = invite(keys)
     key, _ = keys.accept(code)
@@ -102,13 +94,6 @@ def test_guests_of_a_session_by_graph_or_by_name(keys):
     assert keys.of_session("g9", "") == []
     keys.forget(here.guest_id)
     assert [li.guest_id for li in keys.of_session("g1", "s1")] == [resumed.guest_id]
-
-
-def test_a_seat_is_remembered(keys):
-    key, link = keys.accept(invite(keys)[0])
-    keys.seated(link.guest_id, name="claude", graph_id="g5", session_name="s5")
-    held = keys.find(key)
-    assert (held.name, held.graph_id, held.session_name) == ("claude", "g5", "s5")
 
 
 def test_accounts_with_sessions_of_one_name_do_not_see_each_others_guests(keys):

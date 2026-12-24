@@ -27,6 +27,7 @@ from kohakuterrarium.studio.sessions.summary.writer import (
     count_turns,
     summarize,
 )
+from kohakuterrarium.terrarium.session.joined_name import write_name
 
 
 async def reindex(store: Any) -> None:
@@ -36,7 +37,7 @@ async def reindex(store: Any) -> None:
 
 
 def _apply_title(store: Any, title: str) -> dict:
-    store.meta["name"] = title
+    write_name(store.meta, title, chosen=bool(title))
     return {"title": title}
 
 

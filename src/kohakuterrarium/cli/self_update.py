@@ -6,8 +6,10 @@ verb is a thin client over :mod:`launcher.update_runner`:
 - **Launcher install** (active pointer + interpreter under
   ``runtime/versions/``) → call :func:`launcher.update_runner.run_update`
   with optional one-shot overrides (`--channel`, `--feed-url`, `--pin`).
+- **System package** (apt, dnf, brew, winget) → name the command of that package
+  manager; the files are left alone.
 - **Anything else** (dev install via ``pip install -e .``, lab worker
-  node, system package, pipx) → refuse with a one-line explanation.
+  node, pipx) → refuse with a one-line explanation.
   No more "fall back to pip" — the framework process running outside
   the launcher is by definition not something we manage.
 """
@@ -18,6 +20,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from kohakuterrarium.cli.installs import several_lines, update_lines
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher import settings as _launcher_settings
 from kohakuterrarium.launcher.feeds import (
@@ -25,6 +28,7 @@ from kohakuterrarium.launcher.feeds import (
     resolve_feed,
 )
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import site_packages_dir, terminal_dir, version_dir
 from kohakuterrarium.launcher.tree_ops import read_active_pointer
 from kohakuterrarium.launcher.update_runner import (
@@ -84,22 +88,40 @@ def _tell_other_ways(version: str) -> int:
     return 2
 
 
+def _check(current: str) -> int:
+    """Print the newest version; 0 when it is newer, 1 when it runs already, 2 unknown."""
+    result = probe_only()
+    if not result.ok:
+        _print(f"kt self-update: probe failed — {result.error}")
+        return 2
+    _print(f"kt self-update: current={current}; latest={result.version}")
+    return 0 if result.skipped_reason != "up-to-date" else 1
+
+
+def _tell_package(package: PackageInstall, current: str) -> int:
+    """Say what is newest and which command of the package manager installs it."""
+    _check(current)
+    for line in (*update_lines(package), *several_lines()):
+        _print(line)
+    return 2
+
+
 def self_update_cli(args: argparse.Namespace) -> int:
     """Run update, probe, dry-run, or rollback for a launcher install."""
     cur = _current_version() or "unknown"
+    package = package_install()
 
-    if not is_launcher_install():
+    if package is None and not is_launcher_install():
         return _tell_other_ways(cur)
+    if args.check_only and package is not None:
+        return _check(cur)
+    if package is not None:
+        return _tell_package(package, cur)
 
     _apply_overrides(args)
 
     if args.check_only:
-        result = probe_only()
-        if not result.ok:
-            _print(f"kt self-update: probe failed — {result.error}")
-            return 2
-        _print(f"kt self-update: current={cur}; latest={result.version}")
-        return 0 if result.skipped_reason != "up-to-date" else 1
+        return _check(cur)
 
     if args.rollback:
         result = rollback()
@@ -132,12 +154,19 @@ def self_update_cli(args: argparse.Namespace) -> int:
         return 1
     if result.skipped_reason == "up-to-date":
         _print(f"kt self-update: already on {result.version}; no change")
+        _tell_of_others()
         return 0
     refreshed = refresh_terminal_launcher()
     if refreshed:
         _print(f"kt self-update: launcher refreshed in {refreshed}")
     _print(f"kt self-update: updated to {result.version}; restart the app to use it")
+    _tell_of_others()
     return 0
+
+
+def _tell_of_others() -> None:
+    for line in several_lines():
+        _print(line)
 
 
 def refresh_terminal_launcher() -> Path | None:

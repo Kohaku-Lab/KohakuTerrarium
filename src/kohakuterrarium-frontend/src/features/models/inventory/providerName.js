@@ -14,8 +14,12 @@ const KNOWN = {
   "glm-coding": "GLM Coding",
 }
 
-/** What a provider is called on the screen: a built-in one by its brand, any other by its own name. */
-export const providerName = (name, builtIn = true) => (builtIn && KNOWN[name]) || name
+/**
+ * What a provider is called on the screen: one of a package by the `title` the package gives it,
+ * a built-in one by its brand, any other by its own name.
+ */
+export const providerName = (name, builtIn = true, title = "") =>
+  title || (builtIn && KNOWN[name]) || name
 
 const SIGN_IN = new Set(["codex", "grok-subscription"])
 

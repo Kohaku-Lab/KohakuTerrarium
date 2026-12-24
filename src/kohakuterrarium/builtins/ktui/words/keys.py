@@ -663,4 +663,26 @@ WORDS = {
     ),
     "drag": ("拖曳", "拖动", "ドラッグ", "드래그", "Ziehen"),
     "space": ("空白鍵", "空格", "スペース", "스페이스", "Leertaste"),
+    "try now": ("現在就試", "现在就试", "今すぐ試す", "지금 시도", "jetzt versuchen"),
+    "stop trying": (
+        "不再嘗試",
+        "不再尝试",
+        "再試行をやめる",
+        "그만 시도",
+        "nicht mehr versuchen",
+    ),
+    "while the service of a model does not answer: ask it now": (
+        "模型的服務沒有回應時：現在就再試",
+        "模型的服务没有响应时：现在就再试",
+        "モデルのサービスが応答しない間：今すぐ試す",
+        "모델 서비스가 응답하지 않을 때: 지금 다시 시도",
+        "wenn der Dienst eines Modells nicht antwortet: jetzt versuchen",
+    ),
+    "while the service of a model does not answer: stop trying": (
+        "模型的服務沒有回應時：不再嘗試",
+        "模型的服务没有响应时：不再尝试",
+        "モデルのサービスが応答しない間：再試行をやめる",
+        "모델 서비스가 응답하지 않을 때: 그만 시도",
+        "wenn der Dienst eines Modells nicht antwortet: nicht mehr versuchen",
+    ),
 }

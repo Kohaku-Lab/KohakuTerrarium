@@ -10,11 +10,15 @@
  * Flow:
  *
  *   1. onCreate
- *     - Build the UI (status text + WebView)
+ *     - Build the UI (status text + WebView) + the probe thread
+ *
+ *      onStart, each time the app becomes visible
  *     - ``startForegroundService(KohakuHostService)`` — kicks off
- *       Python boot + notification on the service side
- *     - Spin up a probe thread that polls the service's port
- *       file + hits ``/healthz``; once 200, ``loadFrontend(port)``
+ *       Python boot + notification on the service side, also when
+ *       the system ended the service while the app was away
+ *     - The probe thread polls the service's port file + hits
+ *       ``/healthz``; once 200, ``loadFrontend(port)``, unless this
+ *       very host is on the page already
  *
  *   2. onNewIntent — handles ``ktconnect://`` deep links (the
  *      activity is ``singleTop`` per the manifest so re-entries
@@ -73,6 +77,8 @@ public class MainActivity extends Activity {
     private String pendingConnectUri;
     private int connectUriReplayCount = 0;
     private boolean webViewLoaded = false;
+    // When the host on the page wrote its port file; 0 for none.
+    private volatile long shownHost = 0;
     private volatile boolean destroyed = false;
 
     @Override
@@ -84,14 +90,20 @@ public class MainActivity extends Activity {
         portFile = new File(configDir, KohakuHostService.PORT_FILENAME);
 
         setupUi();
-        startHostService();
 
         probeThread = new HandlerThread("kt-host-probe");
         probeThread.start();
         probeHandler = new Handler(probeThread.getLooper());
-        pollForHostReady();
 
         handleConnectIntent(getIntent());
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        startHostService();
+        probeHandler.removeCallbacksAndMessages(null);
+        pollForHostReady();
     }
 
     @Override
@@ -170,11 +182,13 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 if (destroyed) return;
+                final long host = portFile.lastModified();
                 int port = readBoundPort();
                 if (port > 0 && probeHost(port)) {
                     final int boundPort = port;
                     mainHandler.post(() -> {
-                        if (destroyed) return;
+                        if (destroyed || host == shownHost) return;
+                        shownHost = host;
                         loadFrontend(boundPort);
                     });
                     return;

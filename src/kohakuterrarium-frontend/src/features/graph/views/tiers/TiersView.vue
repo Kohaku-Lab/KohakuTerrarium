@@ -1,5 +1,5 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" :line-words="wordsOf" @hover="hoverId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @show-card="showCard" @request-delete="$emit('request-delete')" @focus-search="$emit('focus-search')">
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-ends="layoutEnds" :layout-error="layoutError" :line-words="wordsOf" @fit="$emit('fit')" @hover="hoverId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @show-card="showCard" @request-delete="$emit('request-delete')" @focus-search="$emit('focus-search')">
     <PlaceCard v-if="card && (subject || card.request)" :view="view" :actions="actions" :at="cardAt" :subject="subject" :request="card.request" @ask="ask" @close="closeCard" @went="goTo" />
   </FlowHost>
 </template>
@@ -28,7 +28,7 @@ const props = defineProps({
   actions: { type: Object, required: true },
   flowId: { type: String, required: true },
 })
-defineEmits(["request-delete", "focus-search", "menu"])
+defineEmits(["fit", "request-delete", "focus-search", "menu"])
 
 const { t } = useI18n()
 const host = ref(null)
@@ -47,6 +47,7 @@ const {
   routes,
   layoutError,
   fitSignal,
+  layoutEnds,
 } = useViewLayout({
   view: props.view,
   input,

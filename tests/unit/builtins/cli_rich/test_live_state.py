@@ -38,12 +38,11 @@ class TestLiveRegionState:
         assert s.text_buffer == ""
         assert s.active_blocks == {}
 
-    def test_record_event_pushes_into_ring_and_bumps_counters(self):
+    def test_record_event_pushes_into_ring(self):
         s = LiveRegionState(creature_id="c1")
         s.record_event("event-1", now=100.0)
         s.record_event("event-2", now=200.0)
         assert len(s.recent_events) == 2
-        assert s.unread_since_focus == 2
         assert s.last_event_at == 200.0
 
     def test_record_event_ring_has_finite_cap(self):
@@ -54,15 +53,6 @@ class TestLiveRegionState:
         assert len(s.recent_events) <= 128
         # Oldest dropped — last event survived.
         assert s.recent_events[-1][1] == "e199"
-
-    def test_reset_unread_zeroes_counter_without_touching_ring(self):
-        s = LiveRegionState(creature_id="c1")
-        s.record_event("e1")
-        s.record_event("e2")
-        assert s.unread_since_focus == 2
-        s.reset_unread()
-        assert s.unread_since_focus == 0
-        assert len(s.recent_events) == 2
 
     def test_recent_event_payloads_filters_by_time_window(self):
         import time as _time

@@ -45,7 +45,7 @@ async def _edit_saved(
     action: Callable[[Any], Awaitable[dict]],
 ) -> dict:
     """Run ``action`` on the store of a saved session and refresh its index row."""
-    path = await asyncio.to_thread(folders.find, session_name)
+    path = await asyncio.to_thread(folders.exact, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     store = await asyncio.to_thread(SessionStore, path)

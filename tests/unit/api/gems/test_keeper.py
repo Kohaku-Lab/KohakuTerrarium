@@ -1,5 +1,7 @@
 """``api/gems/keeper.py`` and the ``/api/gems`` routes of a server that runs."""
 
+import asyncio
+import threading
 import time
 from functools import partial
 
@@ -20,8 +22,10 @@ from kohakuterrarium.api.auth.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.looks import own_looks
+from kohakuterrarium.studio.gems.host import session
 from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
+from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from tests.helpers.gem_life import CREATURE
 from tests.helpers.look_files import EXAMPLE, drawing
@@ -60,6 +64,17 @@ def _wakes(client, gem="ruby"):
     return entries if entries and idle else None
 
 
+def _reasons(client, name):
+    """Why the session of a Gems does not run, by the list and by its own page."""
+    [row] = [
+        row
+        for row in client.get("/api/sessions?refresh=true").json()["sessions"]
+        if row["name"] == name
+    ]
+    page = client.get(f"/api/sessions/{row['name']}/history").json()
+    return {row["stop_reason"], page["stop_reason"]}
+
+
 def _keepers(client):
     """Who keeps the open conversations, the same as History says."""
     opened = []
@@ -79,7 +94,7 @@ def _keepers(client):
     return sorted(names.values(), key=bool)
 
 
-def test_a_gem_over_http_and_after_a_restart(folder):
+def test_a_gem_over_http_and_after_a_restart(folder, monkeypatch):
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
         assert client.get(GEMS).json() == [] and not keeper.has_any()
@@ -128,6 +143,8 @@ def test_a_gem_over_http_and_after_a_restart(folder):
         )
         assert mine.status_code == 200, mine.text
         assert _keepers(client) == [None, RUBY]
+        listed = client.get("/api/sessions").json()["sessions"]
+        [its] = [row["name"] for row in listed if row["kept_by"] == RUBY]
         assert client.post(f"{GEMS}/ruby/rest").json()["state"] == "resting"
         ended = client.post(f"{GEMS}/ruby/rest", json={"end": True}).json()
         assert ended["state"] == "waiting"
@@ -157,9 +174,22 @@ def test_a_gem_over_http_and_after_a_restart(folder):
         assert worn["look"] == "own-kitty"
 
     set_service(None)
+    opens = threading.Event()
+
+    async def slowly(*args, **options):
+        while not opens.is_set():
+            await asyncio.sleep(0.01)
+        return await resume_session(*args, **options)
+
+    monkeypatch.setattr(session, "resume_session", slowly)
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
+        # The user reads that it comes back, from the start on until it is there.
+        assert _reasons(client, its) == {"coming"}
         assert _until(keeper.has_any)
+        assert _reasons(client, its) == {"coming"}
+        opens.set()
+        _until(lambda: _reasons(client, its) == {None})
         (row,) = client.get(GEMS).json()
         assert row["purpose"] == "tidy" and row["error"] == ""
         assert _keepers(client) == [None, RUBY]

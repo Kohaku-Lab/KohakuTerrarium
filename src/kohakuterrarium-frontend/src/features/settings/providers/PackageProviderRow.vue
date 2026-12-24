@@ -1,5 +1,5 @@
 <template>
-  <ProviderRow :name="backend.name" :identifier="backend.backend_type" :status="status" :tone="tone" :subtitle="t('settings.providers.fromPackage', { name: backend.package })" />
+  <ProviderRow :name="backend.title || backend.name" :identifier="backend.backend_type" :status="status" :tone="tone" :subtitle="t('settings.providers.fromPackage', { name: backend.package })" />
 </template>
 <script setup>
 import { computed } from "vue"

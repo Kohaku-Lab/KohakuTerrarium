@@ -151,6 +151,9 @@ class EventAppendMixin:
         ``turn_index`` identifies a logical user turn across reruns. Sibling
         ``branch_id`` values represent alternate responses; replay selects the
         latest branch unless a caller requests another.
+
+        While the agent runs, queue the call with ``submit`` or ``run``: what a
+        checkpoint covers is what was queued before it.
         """
         if self._flush is None:
             raise PermissionError(f"Session store is read-only: {self._path}")

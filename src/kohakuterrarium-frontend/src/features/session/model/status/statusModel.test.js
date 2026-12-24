@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
+import { V2_STRINGS } from "@/features/session/model/v2Strings"
+
 import {
+  STATE_TONE,
   agentRows,
   channelRows,
   contextRows,
@@ -12,6 +15,29 @@ import {
   percentOf,
   usageRows,
 } from "./statusModel"
+
+describe("what a creature does", () => {
+  const outage = { service: "relay", who: "" }
+
+  it.each([
+    ["nothing", {}, "idle"],
+    ["a turn", { processing: { c: true } }, "processing"],
+    ["a silent service", { processing: { c: true }, outages: { c: outage } }, "outage"],
+    [
+      "a silent service of its sub-agent",
+      { processing: { c: true }, outages: { c: { ...outage, who: "explore" } } },
+      "processing",
+    ],
+  ])("is told with %s, in words and a colour", (_, live, state) => {
+    const [row] = agentRows({ creatures: [{ name: "c", running: true }] }, live)
+    expect(row.state).toBe(state)
+    expect(STATE_TONE[state]).toBeTruthy()
+    // The texts of the app say this one, as elsewhere.
+    if (state === "outage") return
+    for (const words of Object.values(V2_STRINGS))
+      expect(words[`status.state.${state}`]).toBeTruthy()
+  })
+})
 
 describe("status figures", () => {
   it("formats tokens and uptime", () => {

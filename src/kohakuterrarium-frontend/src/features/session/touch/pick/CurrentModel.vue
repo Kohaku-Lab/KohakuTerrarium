@@ -3,7 +3,7 @@
     <div class="px-4 pt-3 flex items-center gap-3">
       <span class="flex-1 min-w-0">
         <span class="block break-words text-[15.5px] leading-[21px] font-semibold text-iolite dark:text-iolite-light">{{ pick.name || t("touch.model.unknown") }}</span>
-        <span v-if="pick.provider" class="block truncate text-[12.5px] leading-[18px] text-warm-600 dark:text-warm-400">{{ pick.provider }}</span>
+        <span v-if="pick.provider" class="block truncate text-[12.5px] leading-[18px] text-warm-600 dark:text-warm-400">{{ providerName(pick.provider, true, entry?.provider_title) }}</span>
       </span>
       <span :class="busy ? 'i-carbon-circle-dash animate-spin text-aquamarine' : 'i-carbon-checkmark text-iolite dark:text-iolite-light'" class="text-lg shrink-0" />
     </div>
@@ -41,6 +41,7 @@ import { computed, ref, watch } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
 import { buildSelector, keepOffered, parseSelector, variationGroups } from "@/features/session/model/phone/modelPick"
+import { providerName } from "@/features/models/inventory/providerName"
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
 import { contextText, formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"
 import { useI18n } from "@/platform/i18n/i18n"

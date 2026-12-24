@@ -35,12 +35,12 @@
       </div>
 
       <!-- Model lives in the status footer. Info-only reminder here. -->
-      <div class="mt-3 flex items-center gap-2 px-3 py-1.5 rounded bg-warm-100/60 dark:bg-warm-900/60 kt-text-caption text-warm-500">
-        <div class="i-carbon-information kt-text-caption" />
-        <span class="flex-1">
+      <div class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 rounded bg-warm-100/60 dark:bg-warm-900/60 kt-text-caption text-warm-500">
+        <div class="i-carbon-information kt-text-caption shrink-0" />
+        <span class="flex-1 min-w-40">
           {{ t("studio.creature.identity.modelHint") }}
         </span>
-        <span class="font-mono text-warm-700 dark:text-warm-300">
+        <span class="min-w-0 [overflow-wrap:anywhere] font-mono text-warm-700 dark:text-warm-300">
           {{ modelSummary }}
         </span>
       </div>

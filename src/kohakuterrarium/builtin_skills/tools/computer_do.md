@@ -1,6 +1,6 @@
 ---
 name: computer_do
-description: 'Do a list of mouse, keyboard, wait, check and script steps on your computer. Use it to work on the screen; it returns a new picture.'
+description: 'Do a list of steps on the screen of your computer. Use it to work there: put the steps of one intent in one call; returns a new picture.'
 category: builtin
 tags: [computer, screen]
 ---
@@ -53,6 +53,7 @@ windows and a picture of the screen afterwards.
 | drag | `path` of two points or more; `button`, `with`, `ms` for the whole way |
 | scroll | `dy` notches down, `dx` right, negative for the other way; `x`, `y`; `with` |
 | key | `keys` such as `ctrl+shift+s`; `count`; `ms` held down |
+| menu | `text` such as `File > Save`, where a menu bar closes when it is clicked; not on every computer |
 | type | `text`, line breaks are Enter; `ms` between characters |
 | wait | `ms`, or `until` a condition with `timeout` seconds (15) |
 | check | `that` condition, with `timeout` seconds (2) |

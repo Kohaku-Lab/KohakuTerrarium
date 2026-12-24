@@ -35,6 +35,7 @@ export function buildSessions(model, nameOf = (_id, name) => name) {
       .sort((a, b) => Number(b.privileged) - Number(a.privileged))
     const counts = {}
     for (const c of creatures) counts[c.status] = (counts[c.status] || 0) + 1
+    const busy = creatures.filter((c) => c.status === "busy")
     const hosts = sortHosts([...new Set(creatures.map((c) => c.hostId || HOST_SITE))])
     return {
       id: s.id,
@@ -49,6 +50,8 @@ export function buildSessions(model, nameOf = (_id, name) => name) {
       size: creatures.length,
       counts,
       status: sessionStatus(creatures),
+      // Whoever works here waits for the service of its model.
+      outage: busy.length > 0 && busy.every((c) => c.outage),
       channelIds: [...s.channelIds],
     }
   })
