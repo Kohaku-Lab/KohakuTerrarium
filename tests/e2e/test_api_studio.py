@@ -641,9 +641,10 @@ class TestApiStudioJourney:
         # every creature (the ``goal`` composition + the ``drive_runtime``
         # prompt contributor); every other builtin (sandbox, budget, permgate,
         # …) stays off until explicitly toggled.
-        # The UI plugins, computer, repeat_guard and persistent are on by default on
-        # every creature.
+        # The UI plugins, browser, computer, repeat_guard and persistent are on by
+        # default on every creature.
         terrarium_defaults = {
+            "browser",
             "computer",
             "goal",
             "drive_runtime",

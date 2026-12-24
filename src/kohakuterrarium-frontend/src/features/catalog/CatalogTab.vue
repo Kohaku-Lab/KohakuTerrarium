@@ -1,10 +1,10 @@
 <template>
   <div class="kt-tap kt-pane h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
-    <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
+    <div class="flex items-center gap-2 px-3 tight:px-4 pt-3 shrink-0 flex-wrap">
       <Segments v-model="activeTab" :options="tabs" test-id="library" />
 
-      <div class="relative flex-1 min-w-[12rem] tight:basis-[calc(100%-5rem)] tight:order-1">
+      <div class="relative flex-1 min-w-[12rem] tight:basis-[calc(100%-6.5rem)] tight:order-1">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
         <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !kt-text-body" :placeholder="searchPlaceholder" />
       </div>
@@ -29,20 +29,20 @@
     </div>
 
     <!-- Tags (browse-tab only) -->
-    <ChoiceRow v-if="activeTab === 'browse' && allTags.length" :model-value="activeTag || ''" :options="[{ id: '', label: t('library.allTags') }, ...allTags.map((tag) => ({ id: tag, label: tag }))]" class="shrink-0 mt-0.5 px-3 [@media(pointer:fine)]:flex-wrap [@media(pointer:fine)]:!gap-1.5" test-id="library-tag" @update:model-value="activeTag = $event === activeTag ? null : $event || null" />
+    <ChoiceRow v-if="activeTab === 'browse' && allTags.length" :model-value="activeTag || ''" :options="[{ id: '', label: t('library.allTags') }, ...allTags.map((tag) => ({ id: tag, label: tag }))]" class="shrink-0 mt-0.5 px-3 tight:px-4 [@media(pointer:fine)]:flex-wrap [@media(pointer:fine)]:!gap-1.5" test-id="library-tag" @update:model-value="activeTag = $event === activeTag ? null : $event || null" />
 
     <!-- Status / error banner -->
-    <div v-if="errorText" class="mx-3 mt-2 rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral shrink-0 flex items-center gap-3">
+    <div v-if="errorText" class="mx-3 tight:mx-4 mt-2 rounded border border-coral/40 px-3 py-2 kt-text-caption text-coral shrink-0 flex items-center gap-3">
       <span class="flex-1 min-w-0">{{ errorText }}</span>
       <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
-    <div v-else-if="activeTab === 'browse' && marketplace.unanswered.length" class="mx-3 mt-2 rounded border border-amber/40 bg-amber/10 px-3 py-1.5 kt-text-caption text-amber-shadow dark:text-amber-light shrink-0 flex items-center gap-3" data-test="library-unanswered">
+    <div v-else-if="activeTab === 'browse' && marketplace.unanswered.length" class="mx-3 tight:mx-4 mt-2 rounded border border-amber/40 bg-amber/10 px-3 py-1.5 kt-text-caption text-amber-shadow dark:text-amber-light shrink-0 flex items-center gap-3" data-test="library-unanswered">
       <span class="flex-1 min-w-0 [overflow-wrap:anywhere]" :title="marketplace.unanswered.map((source) => source.error).join('\n')">{{ silentText }}</span>
       <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
 
     <!-- Content -->
-    <div class="flex-1 overflow-y-auto p-3">
+    <div class="flex-1 overflow-y-auto p-3 tight:px-4">
       <LibraryModules v-if="activeTab === 'modules'" ref="modulesEl" :query="query" @count="moduleCount = $event" />
       <!-- Loading skeleton (only when truly empty) -->
       <div v-else-if="loading && currentList.length === 0" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
@@ -90,7 +90,7 @@
     </div>
 
     <!-- Status footer -->
-    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between kt-text-caption text-warm-500 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
+    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between kt-text-caption text-warm-500 px-3 tight:px-4 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
       <span>
         {{ activeTab === "browse" ? t("library.shown.browse", { shown: currentList.length, total: marketplace.packages.length }) : t("library.shown.installed", { shown: currentList.length, total: installed.length }) }}
       </span>
