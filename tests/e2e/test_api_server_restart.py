@@ -414,9 +414,8 @@ def test_crashed_server_restores_running_sessions(tmp_path):
             alpha_row["last_reply"],
             alpha_row["turn_count"],
         ) == ("quick question", "Quick answer.", 2)
-        down = "crash" if sys.platform == "win32" else "shutdown"
         assert (alpha_row["stop_reason"], by_title["gamma-gone"]["stop_reason"]) == (
-            down,
+            "shutdown",
             "user",
         )
         quote = s3.client.get(

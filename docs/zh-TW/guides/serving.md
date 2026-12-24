@@ -24,7 +24,7 @@ tags:
 | 看紀錄 | 工作階段的 **除錯** 頁 | `kt serve logs` |
 | 開機時自動啟動 (Linux) | | `kt service install` |
 | 從其他裝置使用 | 設定 → **在外面使用** | `kt serve tunnel` |
-| [讓生物在自己的程序裡執行](#讓生物在自己的程序裡執行) | 設定 → **生物執行** → **生物在哪裡執行** | `kt config node set process separate` |
+| [讓生物在伺服器裡執行，而不是自己的程序](#讓生物在自己的程序裡執行) | 設定 → **生物執行** → **生物在哪裡執行** | `kt config node set process same` |
 | 有自己的程序時：重新啟動生物，頁面不受影響 | 設定 → **生物執行** → **重新啟動生物** | |
 
 ## 我該用哪一個？
@@ -144,7 +144,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 ## 讓生物在自己的程序裡執行
 
-設定 [`node.process: separate`](../reference/configuration.md#節點程序-nodejson) 後，伺服器只負責頁面，每個帳號的生物在旁邊的一個程序裡執行：
+伺服器只負責頁面，每個帳號的生物在旁邊的一個程序裡執行；設定 [`node.process: same`](../reference/configuration.md#節點程序-nodejson) 則全部放在伺服器裡：
 
 - **它很忙。** 生物卡住程序超過 3 秒時顯示為忙碌。列表顯示最後知道的內容，訊息在那一步做完後才讀。
 - **它結束了。** KT 會重新啟動它並開啟它的工作階段。被中斷的回合會標出來，只有按下**繼續**（或傳送訊息）才會接著做。排在它後面的訊息會送出。

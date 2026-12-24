@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.cli.shims import refresh_installed_shims
+from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.serving.desktop.shell_process import ShellProcess
 from kohakuterrarium.serving.desktop.stay.server import StayingServer
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
@@ -68,6 +69,7 @@ def _join_server(server, timeout: float = 5.0) -> None:
 
 
 def create_app(**kwargs):
+    start_early()
     from kohakuterrarium.api.app import create_app as factory
 
     return factory(**kwargs)

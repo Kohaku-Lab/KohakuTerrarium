@@ -424,6 +424,15 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _creatures_in_this_process(request, monkeypatch):
+    """Creatures run where a test can reach them; a server of the e2e tier runs as shipped."""
+    if _E2E_DIR in Path(request.node.path).parents:
+        monkeypatch.delenv("KT_NODE_PROCESS", raising=False)
+    else:
+        monkeypatch.setenv("KT_NODE_PROCESS", "same")
+
+
+@pytest.fixture(autouse=True)
 def _isolated_home(tmp_path_factory, monkeypatch):
     """Give every test a private home and temp root under a uuid-named folder.
 

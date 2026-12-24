@@ -4,10 +4,12 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium import errors
 from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
     WorkspaceFileError,
+    error_text,
 )
 from kohakuterrarium.terrarium.service.node import registry
 from kohakuterrarium.terrarium.service.node.calls import finish_job, follow_job
@@ -16,6 +18,7 @@ from kohakuterrarium.terrarium.service.node.link import (
     CreatureNotHostedHere,
     NodeFailedError,
     NodeLostError,
+    unpack_error,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.node_link import WAYS, node_under_test
@@ -23,6 +26,22 @@ from tests.helpers.node_link import WAYS, node_under_test
 
 class OddError(Exception):
     """An error class that only the node knows."""
+
+
+_ERRORS = [
+    cls
+    for cls in vars(errors).values()
+    if isinstance(cls, type)
+    and issubclass(cls, errors.KTError)
+    and cls is not errors.KTError
+]
+
+
+@pytest.mark.parametrize("cls", _ERRORS, ids=lambda cls: cls.__name__)
+def test_every_error_of_kt_comes_back_as_itself(cls):
+    sent = {"types": [cls.__name__], "message": "it's so", "state": {"at": 1}}
+    found = unpack_error(sent)
+    assert (type(found), error_text(found), found.at) == (cls, "it's so", 1)
 
 
 @pytest.fixture

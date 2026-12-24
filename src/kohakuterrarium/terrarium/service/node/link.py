@@ -85,6 +85,17 @@ def _framework_errors() -> dict[str, type[Exception]]:
     return found
 
 
+def _bare(cls: type[Exception], message: str) -> Exception:
+    """An error of ``cls`` with this text, without what its own constructor asks for."""
+    maker: type = cls
+    # ``__base__`` leads to the builtin class that decides the layout of ``cls``.
+    while "__new__" not in vars(maker):
+        maker = maker.__base__
+    error = maker.__new__(cls, message)
+    BaseException.__init__(error, message)
+    return error
+
+
 def pack_error(exc: BaseException) -> dict[str, Any]:
     """An error as data: its class name, its text and its plain attributes."""
     names = [cls.__name__ for cls in type(exc).__mro__ if issubclass(cls, Exception)]
@@ -108,8 +119,7 @@ def unpack_error(data: Any) -> Exception:
         cls = known.get(name)
         if cls is None or cls is KTError:
             continue
-        error = cls.__new__(cls)
-        Exception.__init__(error, message)
+        error = _bare(cls, message)
         state = data.get("state")
         if isinstance(state, dict):
             vars(error).update(state)

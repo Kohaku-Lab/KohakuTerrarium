@@ -2,7 +2,6 @@
 
 import asyncio
 import secrets
-from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -48,9 +47,9 @@ RIGHTS_SECONDS = 1.0
 class ApartNode(HostNode):
     """The host of an account, and the process its creatures run in.
 
-    The process starts when something needs it, and requests wait until it is there;
-    :meth:`begin` and :meth:`wake` start it before. ``order`` has what stays the same for every start; ``at_work`` is the one of
-    :class:`NodeKeeper`.
+    The process starts with :meth:`begin`, or when something needs it; requests wait
+    until it is there. ``order`` has what stays the same for every start; ``at_work``
+    is the one of :class:`NodeKeeper`.
     """
 
     def __init__(
@@ -129,12 +128,9 @@ class ApartNode(HostNode):
     def has_creatures(self) -> bool:
         return bool(self.directory.creatures())
 
-    async def begin(self, *, on_start: Callable[[], None] | None = None) -> None:
+    async def begin(self) -> None:
         await self.open()
-        if on_start is None:
-            self.keeper.wake()
-        else:
-            self.keeper.on_change.append(lambda _status: on_start())
+        self.keeper.wake()
 
     @property
     def is_limited(self) -> bool:
