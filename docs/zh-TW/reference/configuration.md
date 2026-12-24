@@ -37,6 +37,7 @@ tags:
 | `name` | str | 資料夾的名稱 | 否 | 生物名稱。生態瓶的成員必須有名稱。 |
 | `description` | str | `""` | 否 | 顯示在生物的清單裡。 |
 | `version` | str | `"1.0"` | 否 | 資訊用。 |
+| `look` | str | 隨機 | 否 | 生物一開始的[形象](../guides/settings.md#生物的圖片)：`aquamarine`、`black-jade`、`celestite`、`coral`、`fluorite`、`iolite`、`jade`、`kohaku`、`kt`、`lapis`、`moss-agate`、`obsidian`、`onyx`、`opal`、`rubellite`、`sapphire`、`shell`、`sunstone`、`taaffeite`，或你自己做的圖的 id（`own-…`）。在工作階段裡換過的優先。 |
 | `base_config` | str | `null` | 否 | 從哪一隻生物改起（`@package/path`、`creatures/<name>`，或相對路徑）。 |
 | `controller` | dict | `{}` | 否 | LLM/控制器區塊。見 [控制器](#controller-區塊)。 |
 | `system_prompt` | str | `"You are a helpful assistant."` | 否 | 行內系統提示詞。 |
@@ -528,6 +529,7 @@ output_wiring:
 | `command` | str |（無）| stdio 執行檔。 |
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
+| `cwd` | str | 工作資料夾 | stdio 伺服器執行的資料夾；相對路徑從工作資料夾算起。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |
@@ -1176,6 +1178,7 @@ presets:
 | `command` | str |（無）| stdio 執行檔。 |
 | `args` | list[str] | `[]` | stdio 參數。 |
 | `env` | dict[str,str] | `{}` | stdio 環境變數。 |
+| `cwd` | str | 工作資料夾 | stdio 伺服器執行的資料夾；相對路徑從工作資料夾算起。 |
 | `url` | str |（無）| `streamable_http`、`http` 或 `sse` transport 的 URL。 |
 | `headers` | dict[str,str] | `{}` | 送到 `url` 的 HTTP header，例如 `Authorization`。 |
 | `connect_timeout` | float | 不限 | 連線最多花幾秒。 |

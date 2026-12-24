@@ -51,6 +51,8 @@ class FakeChatGPT:
         self.turns: list[Output | Callable[[], Output]] = []
         # (the way it came, its body), for every request of a turn.
         self.asked: list[tuple[str, dict[str, Any]]] = []
+        # What a picture took, as the service counts it.
+        self.drew = {"input_tokens": 100, "output_tokens": 1000}
         self.requests: list[tuple[str, dict[str, Any]]] = []
         # Off: an open socket closes after its answer, and no new one opens.
         self.sockets = True
@@ -135,7 +137,7 @@ class FakeChatGPT:
         async def draw(what: str, request: Request):
             self.requests.append((what, await request.json()))
             picture = {"b64_json": PIXEL, "generation_id": "gen_1"}
-            return {"data": [picture], "output_format": "png"}
+            return {"data": [picture], "output_format": "png", "usage": self.drew}
 
         @app.get("/wham/usage")
         async def usage():

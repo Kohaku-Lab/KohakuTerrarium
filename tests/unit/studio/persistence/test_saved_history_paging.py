@@ -12,6 +12,7 @@ from kohakuvault import KVault
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.io import key_text
 from kohakuterrarium.studio.persistence.history import (
     history_index_from_store,
     history_page_from_store,
@@ -117,7 +118,9 @@ def test_index_viewer_agents_are_key_only_and_do_not_expand_history_targets(
     # A session without a name is called by what was said first: the beginning of one
     # conversation is read for it.
     assert index["preview"] == "alice"
-    assert 0 < len(reads) < 50 and all(key.startswith(b"alice:e") for key in reads)
+    assert 0 < len(reads) < 50 and all(
+        key_text(key).startswith("alice:e") for key in reads
+    )
     assert (
         build_summary_payload(store, "discovery", None)["agents"]
         == index["viewer_agents"]

@@ -49,6 +49,7 @@ from kohakuterrarium.llm.codex.auth import (
     register_codex_lender,
     register_codex_resolver,
 )
+from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
@@ -286,7 +287,8 @@ async def _work(
         print(f"lab-client {args.name!r} connected to {args.host}", flush=True)
         if sys.stdout.isatty() and (note := login_note(args.name, bool(args.home_dir))):
             print(note)
-        await asyncio.Event().wait()
+        # For as long as it serves: what is newer than the packages of this machine.
+        await keep_looking()
 
 
 async def _run_worker(args: argparse.Namespace) -> None:

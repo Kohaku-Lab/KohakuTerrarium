@@ -77,6 +77,8 @@ class BaseEmbedder(ABC):
 
     dimensions: int = 0
     model_name: str = ""
+    # Tokens a service counted and nobody has recorded yet.
+    unrecorded: int = 0
 
     @property
     def identity(self) -> str:
@@ -187,7 +189,7 @@ class APIEmbedder(BaseEmbedder):
             headers={"Authorization": f"Bearer {api_key}"},
             timeout=30.0,
         )
-        self._service = _host_of(base_url)
+        self._service = self.provider_name = _host_of(base_url)
         self._model = self.model_name = model
         self.dimensions = dimensions or 1536
         self._request_dims = dimensions
@@ -204,7 +206,9 @@ class APIEmbedder(BaseEmbedder):
             resp = self._client.post("/embeddings", json=body)
             resp.raise_for_status()
         try:
-            rows = sorted(resp.json()["data"], key=lambda row: row["index"])
+            answer = resp.json()
+            self.unrecorded += _tokens_of(answer)
+            rows = sorted(answer["data"], key=lambda row: row["index"])
             vecs = [row["embedding"] for row in rows]
         except (ValueError, KeyError, TypeError) as exc:
             raise EmbeddingRefusedError(Refusal("address", self._service)) from exc
@@ -213,6 +217,14 @@ class APIEmbedder(BaseEmbedder):
         if self.dimensions == 0:
             self.dimensions = result.shape[1]
         return result
+
+
+def _tokens_of(answer: Any) -> int:
+    """The tokens an answer of an embeddings endpoint says it took."""
+    usage = answer.get("usage") if isinstance(answer, dict) else None
+    usage = usage if isinstance(usage, dict) else {}
+    count = usage.get("prompt_tokens") or usage.get("total_tokens")
+    return count if type(count) is int and count > 0 else 0
 
 
 class NullEmbedder(BaseEmbedder):

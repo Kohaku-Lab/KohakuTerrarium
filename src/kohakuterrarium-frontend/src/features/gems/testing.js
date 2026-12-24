@@ -52,6 +52,7 @@ export function fakeGemsAPI() {
     wake: vi.fn(async () => gemRow({ state: "working" })),
     rest: vi.fn(async () => gemRow({ state: "resting" })),
     diary: vi.fn(async () => ({ entries: [], more: false })),
+    used: vi.fn(async () => ({ days: 7, tokens: 0 })),
     work: vi.fn(empty),
     addWork: vi.fn(async () => null),
     changeWork: vi.fn(async () => null),

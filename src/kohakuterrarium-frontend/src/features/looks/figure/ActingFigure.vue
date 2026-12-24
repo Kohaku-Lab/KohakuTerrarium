@@ -182,8 +182,12 @@ onBeforeUnmount(() => {
   props.stage?.leave(me)
 })
 
-/** Whether a point of the page lies in the box of a figure that looks where the pointer is. */
-defineExpose({ holds: (at) => acts.value && inBox(root.value, at) })
+defineExpose({
+  /** Whether a point of the page lies in the box of a figure that looks where the pointer is. */
+  holds: (at) => acts.value && inBox(root.value, at),
+  /** Whether a point of the page lies on what is drawn of her. */
+  meets,
+})
 </script>
 
 <style scoped>

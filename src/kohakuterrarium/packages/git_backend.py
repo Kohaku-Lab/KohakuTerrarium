@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -180,6 +181,29 @@ def head_commit(target: Path) -> str:
     return (_head_sha_dulwich(target) or b"").decode()
 
 
+def upstream_commit(target: Path) -> str:
+    """The newest commit of the branch a checkout follows, asked of where it came from.
+
+    Empty without an answer. Nobody is asked for a login, in no terminal and no window.
+    """
+    if _has_native_git():
+        return _upstream_native(target)
+    try:
+        found = _import_dulwich().ls_remote(_origin_dulwich(target))
+        refs = getattr(found, "refs", found)
+        return (refs.get(_branch_dulwich(target)) or b"").decode()
+    except Exception:
+        return ""
+
+
+def contains(target: Path, commit: str) -> bool:
+    """Whether a checkout is at ``commit``, or beyond it."""
+    if _has_native_git():
+        asked = ("merge-base", "--is-ancestor", commit, "HEAD")
+        return _said("-C", str(target), *asked) is not None
+    return _is_ancestor_dulwich(target, commit.encode())
+
+
 def origin(target: Path) -> str:
     """The address a checkout was cloned from; empty when it cannot be read."""
     return _origin(target) if _has_native_git() else _origin_dulwich(target)
@@ -246,6 +270,52 @@ def _pull_native(target: Path) -> None:
         _git("-C", str(target), "pull", "--ff-only")
     except subprocess.CalledProcessError as exc:
         raise _failed("Git pull failed", exc, _origin(target)) from exc
+
+
+_ANSWER_SECONDS = 10
+
+
+def _said(*args: str, env: dict[str, str] | None = None) -> str | None:
+    """What git answers without a word to anybody; None when it fails or takes too long."""
+    # Into a file: what git started may hold a pipe open after git was ended.
+    with tempfile.TemporaryFile() as answer:
+        try:
+            subprocess.run(
+                ["git", *args],
+                check=True,
+                stdin=subprocess.DEVNULL,
+                stdout=answer,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                timeout=_ANSWER_SECONDS,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        answer.seek(0)
+        return answer.read().decode(errors="replace").strip()
+
+
+def _upstream_native(target: Path) -> str:
+    here = ("-C", str(target))
+    branch = _said(*here, "symbolic-ref", "-q", "HEAD")
+    if not branch:
+        return ""
+    follows = f"branch.{branch.removeprefix('refs/heads/')}"
+    remote = _said(*here, "config", "--get", f"{follows}.remote") or "origin"
+    ref = _said(*here, "config", "--get", f"{follows}.merge") or branch
+    env = {
+        **os.environ,
+        "GIT_ASKPASS": "",
+        "GIT_TERMINAL_PROMPT": "0",
+        "GCM_INTERACTIVE": "never",
+    }
+    if "GIT_SSH_COMMAND" not in env and not _said(
+        *here, "config", "--get", "core.sshCommand"
+    ):
+        env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
+    answer = _said(*here, "ls-remote", remote, ref, env=env)
+    return answer.split()[0] if answer else ""
 
 
 def _git(*args: str) -> None:
@@ -493,6 +563,20 @@ def _origin_dulwich(target: Path) -> str:
             repo.close()
     except Exception:
         return ""
+
+
+def _branch_dulwich(target: Path) -> bytes:
+    """The ref a checkout is on; empty when it cannot be read."""
+    try:
+        from dulwich.repo import Repo  # noqa: PLC0415
+
+        repo = Repo(str(target))
+        try:
+            return repo.refs.follow(b"HEAD")[0][-1]
+        finally:
+            repo.close()
+    except Exception:
+        return b""
 
 
 def _head_sha_dulwich(target: Path) -> bytes | None:

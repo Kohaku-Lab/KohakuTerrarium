@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.looks.made.limits import DRAFT, NAME_CHARS, PARTS
+from kohakuterrarium.looks.own import MADE, MADE_ID, own_looks
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.logging import get_logger
@@ -23,12 +24,9 @@ logger = get_logger(__name__)
 # Only who makes a look needs it.
 open_drafts = deferred("kohakuterrarium.looks.made.draft:Drafts")
 
-# KT's own looks have no such beginning, so none of them ever takes the id of one here.
-MADE = "own-"
 LOOK = "look.json"
 # What the page needs to draw one.
 _WHOLE = {"name", "color", "loops", "pictures", "version"}
-_ID = re.compile(rf"{MADE}[a-z0-9]+(-[a-z0-9]+)*")
 
 
 def looks_folder(session_dir: Path) -> Path:
@@ -53,7 +51,7 @@ class MadeLooks:
         for folder in self._folders:
             for path in folder.glob(f"{MADE}*/{LOOK}"):
                 name = path.parent.name
-                if name in found or not _ID.fullmatch(name):
+                if name in found or not MADE_ID.fullmatch(name):
                     continue
                 look = read_json(path)
                 if not isinstance(look, dict) or not _WHOLE <= look.keys():
@@ -64,6 +62,13 @@ class MadeLooks:
 
     def has(self, look: str) -> bool:
         return self._find(look) is not None
+
+    def check(self, look: str) -> None:
+        """Raise when neither KT nor the account has ``look``."""
+        if look not in own_looks() and not self.has(look):
+            made = [f"{one['id']} ({one['name']})" for one in self.all()]
+            known = ", ".join([*own_looks(), *made])
+            raise InvalidRequestError(f"There is no look {look!r}: {known}")
 
     def picture(self, look: str, name: str) -> Path:
         """The file of one picture of a look or of a draft."""
@@ -113,7 +118,7 @@ class MadeLooks:
         return folder
 
     def _find(self, look: str) -> Path | None:
-        if not _ID.fullmatch(look):
+        if not MADE_ID.fullmatch(look):
             return None
         places = (folder / look for folder in self._folders)
         return next((path for path in places if (path / LOOK).is_file()), None)

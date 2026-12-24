@@ -4,6 +4,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from kohakuterrarium.core.config.check.wording import is_name
+from kohakuterrarium.looks import named
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.near_words import close_to
 
@@ -23,7 +24,7 @@ prompt_context_files input triggers tools subagents fork_enabled output compact
 startup_trigger termination max_iterations default_plugins session_key mcp_servers
 plugins memory history output_wiring skills disable_provider_tools
 skill_index_budget_bytes framework_hint_overrides framework_hints subagent_models
-child_models spawn base_config no_inherit prompt_mode
+child_models spawn base_config no_inherit prompt_mode look
 """.split())
 _COMPACT_KEYS = frozenset(
     "max_tokens at_most threshold target keep_recent_turns enabled cooldown_seconds"
@@ -46,7 +47,7 @@ _LIST_KEYS = {
     "tools": _ENTRY_KEYS | {"doc", "doc_mode"},
     "plugins": _ENTRY_KEYS | {"class_name", "description"},
     "mcp_servers": frozenset(
-        "name transport command args env url headers connect_timeout".split()
+        "name transport command args env url headers cwd connect_timeout".split()
     ),
     "output_wiring": frozenset(
         "to with_content prompt prompt_format allow_self_trigger".split()
@@ -145,6 +146,8 @@ def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[st
                 f"`{key}` is a mapping, so only its names count; "
                 f"write a list: `{key}: [{names}]`"
             )
+    if (look := data.get("look")) and not named(look):
+        notes.append(f"There is no look '{look}', so the creature gets one at random")
     listed = data.get("mcp_servers")
     if listed and not isinstance(listed, list):
         notes.append("`mcp_servers` is not a list, so it adds no server")

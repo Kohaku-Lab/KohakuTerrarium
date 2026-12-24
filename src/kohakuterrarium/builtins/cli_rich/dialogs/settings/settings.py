@@ -24,12 +24,12 @@ CLI overlay, ``kt config``, and the settings page stay in lock-step.
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
 from kohakuterrarium.builtins.cli_rich.dialogs.settings.drives import (
     DriveSettingsSection,
 )
 from kohakuterrarium.builtins.cli_rich.dialogs.settings.model import TABS
 from kohakuterrarium.builtins.cli_rich.dialogs.settings.render import render_overlay
+from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     get_api_key,
@@ -48,9 +48,16 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_backend,
     set_default_model,
 )
-from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, choice_for_transport
+from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
 from kohakuterrarium.studio.identity.llm.backends import remove_backend
 from kohakuterrarium.studio.identity.llm.uses import told
+from kohakuterrarium.studio.identity.mcp.form import (
+    fields_of,
+    offered,
+    save_all,
+    server_from,
+)
+from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -247,19 +254,8 @@ class SettingsOverlay:
     def _load_mcp(self) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         for s in load_servers():
-            rows.append(
-                {
-                    "name": s.get("name", ""),
-                    "transport": s.get("transport", "stdio"),
-                    "command": s.get("command", ""),
-                    "url": s.get("url", ""),
-                    "connect_timeout": s.get("connect_timeout", None),
-                    "args": s.get("args", []),
-                    "env": s.get("env", {}),
-                    "headers": s.get("headers", {}),
-                    "raw": s,
-                }
-            )
+            shown = {"name": "", "transport": "stdio", "command": "", "url": ""}
+            rows.append({**shown, "connect_timeout": None, **s})
         rows.append({"name": "+ Add new MCP server…", "is_add_row": True})
         return rows
 
@@ -308,6 +304,9 @@ class SettingsOverlay:
                 self._confirm_apply(False)
                 return True
             return True  # Confirm mode owns all printable input.
+        if self.tab == "MCP" and self._pastes_server(char):
+            self._paste_server(char)
+            return True
         if self.mode == "form":
             field_ = self._form_current_field()
             if field_ is None:
@@ -526,55 +525,78 @@ class SettingsOverlay:
             context={"original_name": row["name"] if row else ""},
         )
 
-    def _build_mcp_form(self, row: dict[str, Any] | None) -> FormState:
-        editing = row is not None
+    def _build_mcp_form(
+        self, row: dict[str, Any] | None, new: bool = False
+    ) -> FormState:
+        editing = row is not None and not new
+        values = fields_of(row or {})
+
+        def text(label: str, key: str, hint: str) -> FormField:
+            return FormField(label=label, key=key, value=values[key], hint=hint)
+
         return FormState(
-            title=("Edit MCP server" if editing else "Add MCP server"),
+            title=(
+                "Edit MCP server"
+                if editing
+                else "Add MCP server (paste its README's JSON, command or address)"
+            ),
             action=("edit_mcp" if editing else "add_mcp"),
             fields=[
-                FormField(
-                    label="Name",
-                    key="name",
-                    value=(row["name"] if row else ""),
-                    hint="unique id",
-                ),
+                text("Name", "name", "unique id"),
                 FormField(
                     label="Transport",
                     key="transport",
-                    value=choice_for_transport(row["transport"] if row else None),
+                    value=values["transport"],
                     options=list(_TRANSPORTS),
                     hint="← → to cycle",
                 ),
-                FormField(
-                    label="Command",
-                    key="command",
-                    value=(row.get("command", "") if row else ""),
-                    hint="executable for stdio",
-                ),
-                FormField(
-                    label="URL",
-                    key="url",
-                    value=(row.get("url", "") if row else ""),
-                    hint="endpoint for streamable_http / sse",
-                ),
-                FormField(
-                    label="Timeout",
-                    key="connect_timeout",
-                    value=(
-                        ""
-                        if not row or row.get("connect_timeout") in (None, "")
-                        else str(row.get("connect_timeout"))
-                    ),
-                    hint="seconds (optional)",
-                ),
+                text("Command", "command", "stdio: the program"),
+                text("Args", "args", "stdio: its arguments"),
+                text("Env", "env", "stdio: KEY=value KEY2=value"),
+                text("Folder", "cwd", "stdio: where it runs (optional)"),
+                text("URL", "url", "streamable_http / sse: the endpoint"),
+                text("Headers", "headers", 'streamable_http / sse: "Name: value"'),
+                text("Timeout", "connect_timeout", "seconds (optional)"),
             ],
-            context={
-                "original_name": row["name"] if row else "",
-                "preserved_args": row.get("args", []) if row else [],
-                "preserved_env": row.get("env", {}) if row else {},
-                "preserved_headers": row.get("headers", {}) if row else {},
-            },
+            context={"original_name": row["name"] if editing else ""},
         )
+
+    def _pastes_server(self, text: str) -> bool:
+        """Whether ``text`` is meant to be a whole server and not one field of it."""
+        if self.mode == "list":
+            return len(text) > 1
+        if self._form is None or self._form.action != "add_mcp":
+            return False
+        field_ = self._form_current_field()
+        in_name = field_ is not None and field_.key == "name"
+        return "{" in text or (in_name and (" " in text or "://" in text))
+
+    def _paste_server(self, text: str) -> None:
+        """Take what the README of an MCP server gives: one fills the form."""
+        try:
+            offer = offered(text)
+        except MCPConfigError as e:
+            self._flash = str(e)
+            if self._form is not None:
+                self._form.message = str(e)
+            return
+        if len(offer.servers) > 1:
+            save_all(offer.servers)
+            self._form, self.mode = None, "list"
+            names = ", ".join(one["name"] for one in offer.servers)
+            self._flash = f"MCP servers saved: {names}"
+            self._refresh_tab("MCP")
+        else:
+            [server] = offer.servers
+            self._form = self._build_mcp_form(server, new=True)
+            self.mode = "form"
+        if offer.blanks:
+            left = ", ".join(dict.fromkeys(one.value for one in offer.blanks))
+            said = f"Still to fill in: {left}"
+            if self._form is None:
+                self._flash = f"{self._flash}. {said}"
+            else:
+                self._form.message = said
 
     def _form_current_field(self) -> FormField | None:
         if self._form is None or not self._form.fields:
@@ -672,26 +694,7 @@ class SettingsOverlay:
                 if not name:
                     self._form.message = "Name is required"
                     return
-                servers = load_servers()
-                original = ctx.get("original_name", "")
-                servers = [s for s in servers if s.get("name") not in {name, original}]
-                servers.append(
-                    {
-                        "name": name,
-                        "transport": values.get("transport", "stdio"),
-                        "command": values.get("command", ""),
-                        "url": values.get("url", ""),
-                        "connect_timeout": (
-                            float(values["connect_timeout"])
-                            if values.get("connect_timeout")
-                            else None
-                        ),
-                        "args": ctx.get("preserved_args", []),
-                        "env": ctx.get("preserved_env", {}),
-                        "headers": ctx.get("preserved_headers", {}),
-                    }
-                )
-                save_servers(servers)
+                save_all([server_from(values)], ctx.get("original_name", ""))
                 self._flash = f"MCP server saved: {name}"
                 self._refresh_tab("MCP")
         except Exception as e:

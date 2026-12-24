@@ -209,8 +209,11 @@ class HistoryIndex:
         return self._vectors.model
 
     def remember_model(self, settings: dict[str, Any]) -> None:
-        """Have later searches use these settings; those that name no model are not kept."""
-        settings = {key: value for key, value in settings.items() if value}
+        """Have later searches use these settings, but keep no key; those that name no
+        model are not kept."""
+        settings = {
+            key: value for key, value in settings.items() if value and key != "api_key"
+        }
         if settings.get("provider") in (None, "auto", "none") or settings == self.model:
             return
         with self._writing:

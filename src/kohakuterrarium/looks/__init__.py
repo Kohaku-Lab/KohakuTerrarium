@@ -6,6 +6,6 @@ given at random. The pictures belong to the web page: ``features/looks``.
 """
 
 from kohakuterrarium.looks.choice import pick
-from kohakuterrarium.looks.own import own_looks
+from kohakuterrarium.looks.own import named, own_looks
 
-__all__ = ["own_looks", "pick"]
+__all__ = ["named", "own_looks", "pick"]

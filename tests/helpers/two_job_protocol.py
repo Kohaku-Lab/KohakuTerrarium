@@ -581,25 +581,18 @@ async def exercise_two_job_trace(tmp_path, monkeypatch, trace, *, resume=False):
                 assert (
                     request.count(marker) == 1
                 ), f"resumed job {index} outcome: {request}"
-            restored_results = [
-                (m.metadata.get("job_id"), m.content)
-                for m in restored.controller.conversation.get_messages()
-                if m.role == "tool" and m.metadata.get("job_id") in runtime.jobs
-            ]
-            expected_results = [
-                (
-                    runtime.jobs[index],
-                    (
-                        f"[Tool {runtime.jobs[index]} cancelled]"
-                        if state.jobs[index].cancelled
-                        else f"TWO_RESULT_{index}"
-                    ),
+            messages = restored.controller.conversation.get_messages()
+            for index, job in enumerate(runtime.jobs):
+                marker = (
+                    f"[Tool {job} cancelled]"
+                    if state.jobs[index].cancelled
+                    else f"TWO_RESULT_{index}"
                 )
-                for index in range(2)
-            ]
-            assert (
-                restored_results == expected_results
-            ), "restored tool results and ownership"
+                [told] = [m for m in messages if marker in str(m.content)]
+                owned = {told.metadata.get("job_id")}.union(
+                    told.metadata.get("job_ids") or ()
+                )
+                assert job in owned, "restored tool results and ownership"
         finally:
             await restored.stop()
             store.close()

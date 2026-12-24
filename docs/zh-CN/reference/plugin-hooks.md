@@ -199,14 +199,14 @@ class HouseRules(BasePlugin):
     priority = 50                      # 越小越靠前
     prompt_renderers = frozenset()     # 这些 renderer 出现或离开时，文字会变
 
-    def get_prompt_content(self, context: PluginContext) -> str | None:
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
         return "Answer in short sentences."
 
     def presentation_contribution(self, context: PluginContext) -> str | None:
         return None
 ```
 
-- `get_prompt_content(context) -> str | None`：返回要插入的文字块；返回 `None` 代表不提供内容。KT 在生物的每次请求前询问；与模型手上的不同时，新文字放在最新消息旁告诉它，系统提示词则从下一次重建起包含它。没有改变时请返回相同的文字，并且要快：这个 hook 不是 async。
+- `get_prompt_content(context) -> str | dict[str, str] | None`：返回要插入的文字块；返回 `None` 代表不提供内容。KT 在生物的每次请求前询问；与模型手上的不同时，新文字放在最新消息旁告诉它，系统提示词则从下一次重建起包含它。没有改变时请返回相同的文字，并且要快：这个 hook 不是 async。`dict` 是好几个有名称的部分，哪个改变就只告诉模型那一个；每个部分的开头请写自己的标题。
 - `presentation_contribution(context) -> str | None`：返回此插件在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：插件贡献之间的排序键。
 

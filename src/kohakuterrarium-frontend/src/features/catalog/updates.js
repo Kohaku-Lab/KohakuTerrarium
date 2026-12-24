@@ -12,7 +12,7 @@ export function isWithdrawn(entry) {
 }
 
 /** A tag is written with a leading v, the version of a manifest without. */
-const plain = (version) => String(version || "").replace(/^v(?=\d)/, "")
+export const plain = (version) => String(version || "").replace(/^v(?=\d)/, "")
 
 /** `{ numbers, rest }` of a version such as 1.2.0-rc.1, or null for the name of a branch. */
 function parts(version) {
@@ -32,8 +32,8 @@ function isNewer(a, b) {
   return !left.rest || (Boolean(right.rest) && left.rest > right.rest)
 }
 
-/** The tag an installed package can be updated to, "" when there is none. */
+/** The tag an installed package can be updated to, "" when there is none. The `tag` it was taken at counts before the version of its manifest. */
 export function updateFor(installed, entry) {
   const tag = offeredVersion(entry)?.tag || ""
-  return isNewer(tag, installed?.version) ? tag : ""
+  return isNewer(tag, installed?.tag || installed?.version) ? tag : ""
 }

@@ -33,6 +33,11 @@ def cost(**fields):
             " · price unknown for 7 tokens",
             "$0.50 · subscription · unknown",
         ),
+        (
+            cost(covered_media=2, unpriced_media=2, pictures=2),
+            "part of your subscription · price unknown for 2 pictures and videos",
+            "subscription · unknown",
+        ),
     ],
 )
 def test_money_says_who_pays_and_what_is_not_known(spent, said, short):
@@ -67,8 +72,9 @@ def test_a_sub_agent_counts_with_its_largest_report():
         usage.report(report)
     usage.report({"job_id": "b", "total_tokens": 5, "unpriced_tokens": 5})
     usage.report({"job_id": "", "total_tokens": 5, "cost_usd": 4.0})
-    assert usage.child_cost() == cost(cost_usd=0.3, unpriced_tokens=5)
-    assert usage.whole_cost()["cost_usd"] == pytest.approx(1.3)
+    usage.report({"job_id": "c", "total_tokens": 0, "pictures": 1, "cost_usd": 0.5})
+    assert usage.child_cost() == cost(cost_usd=0.8, unpriced_tokens=5, pictures=1)
+    assert usage.whole_cost()["cost_usd"] == pytest.approx(1.8)
 
 
 def test_a_conversation_kept_short_is_measured_against_that_length():

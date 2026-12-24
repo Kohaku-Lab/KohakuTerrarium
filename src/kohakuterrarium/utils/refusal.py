@@ -36,6 +36,7 @@ TITLES = {
     "denied": "{service} does not let KT in without a valid sign-in",
     "program": "The program of {service} cannot be started",
     "ended": "The program of {service} stopped right away",
+    "starting": "{service} has not answered yet",
     "no_server": "What answers at the address of {service} is not an MCP server",
     "repository": "{service} has no such repository, or it is private",
 }

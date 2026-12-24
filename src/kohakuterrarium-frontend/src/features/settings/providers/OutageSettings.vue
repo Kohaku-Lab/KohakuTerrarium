@@ -1,33 +1,30 @@
 <template>
-  <section v-if="rows.length" class="kt-v2-card p-4 provider-section" data-place="service-outage" data-provider-section="outage">
-    <h3 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ t("settings.outage.title") }}</h3>
-    <p class="mt-1.5 kt-text-caption leading-normal text-warm-500">{{ t("settings.outage.hint") }}</p>
-    <div class="mt-2 divide-y divide-warm-100 dark:divide-warm-800">
-      <div v-for="row in rows" :key="row.name" class="py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2" :data-test="`outage-${row.name}`">
-        <label class="flex items-center gap-3 flex-1 min-w-48">
-          <el-switch :model-value="row.outage.enabled" size="small" :aria-label="`${row.name}: ${t('settings.outage.on')}`" @update:model-value="save(row, { enabled: $event })" />
-          <span class="min-w-0 truncate kt-text-body text-warm-800 dark:text-warm-100" :title="row.name">{{ row.name }}</span>
+  <SettingsGroup v-if="rows.length" :title="t('settings.outage.title')" :description="t('settings.outage.hint')" data-place="service-outage" data-provider-section="outage">
+    <div v-for="row in rows" :key="row.name" class="px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2" :data-test="`outage-${row.name}`">
+      <label class="flex items-center gap-3 flex-1 min-w-48">
+        <el-switch :model-value="row.outage.enabled" size="small" :aria-label="`${row.name}: ${t('settings.outage.on')}`" @update:model-value="save(row, { enabled: $event })" />
+        <span class="min-w-0 truncate kt-text-body text-warm-800 dark:text-warm-100" :title="row.name">{{ row.name }}</span>
+      </label>
+      <div v-if="row.outage.enabled" class="flex flex-wrap items-center gap-x-5 gap-y-2 kt-text-caption text-warm-500">
+        <label class="flex items-center gap-2" :title="t('settings.outage.endless')">
+          <span>{{ t("settings.outage.tries") }}</span>
+          <el-input-number :model-value="row.outage.tries" class="!w-24" size="small" controls-position="right" :min="0" :max="MOST_TRIES" :step="1" step-strictly :value-on-clear="USUAL_TRIES" :aria-label="`${row.name}: ${t('settings.outage.tries')}`" @change="save(row, { tries: $event })" />
         </label>
-        <div v-if="row.outage.enabled" class="flex flex-wrap items-center gap-x-5 gap-y-2 kt-text-caption text-warm-500">
-          <label class="flex items-center gap-2" :title="t('settings.outage.endless')">
-            <span>{{ t("settings.outage.tries") }}</span>
-            <el-input-number :model-value="row.outage.tries" class="!w-24" size="small" controls-position="right" :min="0" :max="MOST_TRIES" :step="1" step-strictly :value-on-clear="USUAL_TRIES" :aria-label="`${row.name}: ${t('settings.outage.tries')}`" @change="save(row, { tries: $event })" />
-          </label>
-          <label class="flex items-center gap-2">
-            <span>{{ t("settings.outage.first") }}</span>
-            <el-input-number :model-value="row.outage.first_wait" class="!w-24" size="small" controls-position="right" :min="1" :max="LONGEST_FIRST" :value-on-clear="USUAL_FIRST" :aria-label="`${row.name}: ${t('settings.outage.first')}`" @change="save(row, { first_wait: $event })" />
-          </label>
-        </div>
+        <label class="flex items-center gap-2">
+          <span>{{ t("settings.outage.first") }}</span>
+          <el-input-number :model-value="row.outage.first_wait" class="!w-24" size="small" controls-position="right" :min="1" :max="LONGEST_FIRST" :value-on-clear="USUAL_FIRST" :aria-label="`${row.name}: ${t('settings.outage.first')}`" @change="save(row, { first_wait: $event })" />
+        </label>
       </div>
     </div>
-    <p class="mt-1 kt-text-caption text-warm-500">{{ t("settings.outage.tries") }} {{ t("settings.outage.endless") }}</p>
-  </section>
+    <p class="px-4 py-3 kt-text-caption text-warm-500">{{ t("settings.outage.tries") }} {{ t("settings.outage.endless") }}</p>
+  </SettingsGroup>
 </template>
 
 <script setup>
 import { computed } from "vue"
 import { ElMessage } from "element-plus"
 
+import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { withOutage } from "@/features/settings/providers/outage"
 import { apiErrorDetail } from "@/platform/api/apiErrors"

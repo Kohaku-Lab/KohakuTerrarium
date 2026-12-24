@@ -1,6 +1,20 @@
 """``--help`` of setting KT up, of packages and of the web page."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "What your sessions used and cost in the last days": (
+        "最近幾天各個工作階段用了多少、花了多少",
+        "最近几天各个会话用了多少、花了多少",
+        "ここ数日のセッションの使用量と費用",
+        "최근 며칠 동안 세션이 쓴 양과 비용",
+        "Was deine Sitzungen in den letzten Tagen brauchten und kosteten",
+    ),
+    "How many days, today included (default: 7)": (
+        "幾天，包含今天（預設 7）",
+        "几天，包含今天（默认 7）",
+        "日数、今日を含む（既定: 7）",
+        "며칠 동안인지, 오늘 포함(기본값: 7)",
+        "Wie viele Tage, mit heute (Vorgabe: 7)",
+    ),
     # kt setup
     "Connect a model. Asks in a terminal; with --source it asks nothing.": (
         "連接模型。在終端機裡會一步步問你；加上 --source 就不問。",
@@ -36,6 +50,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "モデルサーバーのアドレス（--source server と一緒に）",
         "모델 서버의 주소(--source server와 함께)",
         "Adresse eines Modellservers (mit --source server)",
+    ),
+    "Forget the sign-in kept on this computer for the server at --url": (
+        "忘掉這台電腦上為 --url 的伺服器記住的登入",
+        "忘掉这台电脑上为 --url 的服务器记住的登录",
+        "--url のサーバー用にこのコンピューターに残したサインインを消す",
+        "--url 서버용으로 이 컴퓨터에 남겨 둔 로그인을 지우기",
+        "Die auf diesem Computer gemerkte Anmeldung am Server hinter --url vergessen",
     ),
     "kind of API behind --url; told from the address without it": (
         "--url 的 API 種類；不寫就從位址判斷",

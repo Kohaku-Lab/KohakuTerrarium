@@ -45,6 +45,7 @@ describe("useSlashCommandCompletion", () => {
             { name: "Info", enabled: true },
             { name: "disabled-review", enabled: false },
             { name: "manual-only", enabled: true, invocation_blocked: true },
+            { name: "model-only", enabled: true, user_invocable: false },
             { name: "research", enabled: true },
           ],
         },
@@ -61,6 +62,7 @@ describe("useSlashCommandCompletion", () => {
     expect(completion.entries.value.map((entry) => `${entry.type}:${entry.name}`)).toEqual([
       "command:btw",
       "command:goal",
+      "skill:manual-only",
       "skill:research",
     ])
     inputText.value = "/bt"

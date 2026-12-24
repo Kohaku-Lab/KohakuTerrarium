@@ -285,18 +285,20 @@ class HouseRules(BasePlugin):
     priority = 50                      # lower = earlier
     prompt_renderers = frozenset()     # renderer ids whose attach/detach changes the text
 
-    def get_prompt_content(self, context: PluginContext) -> str | None:
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
         return "Answer in short sentences."
 
     def presentation_contribution(self, context: PluginContext) -> str | None:
         return None
 ```
 
-- `get_prompt_content(context) -> str | None`: Return the text block to
+- `get_prompt_content(context) -> str | dict[str, str] | None`: Return the text block to
   insert, or `None` to contribute nothing. KT asks before each request of a
   creature; a text that differs from the one the model has is told beside the newest
   message, and the system prompt has it from its next build on. Return the same text
-  while nothing changed, and answer quickly: the hook is not async.
+  while nothing changed, and answer quickly: the hook is not async. A `dict` holds
+  several parts by name, each told alone when it changes; begin each with a heading of
+  its own.
 - `presentation_contribution(context) -> str | None`: Return this plugin's
   part of `## Presenting your answer`, or `None`.
 - `priority`: ordering key among plugin contributions.

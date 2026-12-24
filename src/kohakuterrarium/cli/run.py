@@ -253,7 +253,7 @@ async def _run_task(
 
     if background_wait == 0:
         result = await agent.run(
-            task, timeout=timeout, source="task", raise_on_error=False
+            task, timeout=timeout, source="task", raise_on_error=False, commands=True
         )
     else:
         result = await agent.run_until_settled(
@@ -269,9 +269,11 @@ async def _run_task(
             ),
             source="task",
             raise_on_error=False,
+            commands=True,
         )
-    if result.text:
-        print(result.text)
+    told = [one.detail for one in result.activities if one.kind == "command_result"]
+    if answer := result.text or "\n".join(told):
+        print(answer)
     if result.ok:
         return 0
     if result.status == "timeout":

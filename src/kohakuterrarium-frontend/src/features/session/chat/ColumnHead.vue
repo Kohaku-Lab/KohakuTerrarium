@@ -2,7 +2,7 @@
   <header class="kt-v2-panel kt-v2-line h-9 shrink-0 flex items-center gap-2 pl-4 pr-2 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200" data-test="v2-column-head">
     <span v-if="option?.kind === 'channel'" class="text-aquamarine-shadow dark:text-aquamarine-light">#</span>
     <CreatureMark v-else-if="option" :state="creatureState(option.status, creatureWork(ctx.chat, tabKey))" />
-    <LookFace v-if="option?.creature" :id="option.creature.look" :size="22" />
+    <LookButton v-if="option?.creature" :look="option.creature.look" :size="22" :changes="ctx.canChangeLook(option.creature)" @change="ctx.changeLook(option.creature)" />
     <span class="truncate">{{ option?.name || "" }}</span>
     <SiteChip v-if="otherMachine(option?.creature)" :node-id="otherMachine(option.creature)" always-show data-test="v2-column-machine" />
     <span class="flex-1" />
@@ -16,7 +16,7 @@ import { computed } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import LookFace from "@/features/looks/figure/LookFace.vue"
+import LookButton from "@/features/looks/choose/LookButton.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { channelMembers, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"

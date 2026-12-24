@@ -50,7 +50,7 @@ describe("HudOverlay", () => {
 
     const rows = wrapper.findAll("[data-hud-session]")
     expect(rows.map((row) => row.find("span span:nth-child(2)").text())).toEqual(["Build", "Notes"])
-    expect(rows[0].text()).toContain("2.5k")
+    expect(rows[0].text()).toContain("2.5K")
     expect(rows[0].findAll("[data-hud-creature]")).toHaveLength(1)
     wrapper.unmount()
   })
