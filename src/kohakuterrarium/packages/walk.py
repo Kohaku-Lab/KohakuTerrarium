@@ -56,7 +56,7 @@ def list_packages() -> list[dict]:
 def missing_packages() -> list[dict]:
     """The records of linked packages whose folder is not there: a name and that folder."""
     return [
-        {**_package_record(name, Path(folder), {}, editable=True), "missing": True}
+        {**_package_record(name, Path(folder), editable=True), "missing": True}
         for name, folder in missing_links().items()
     ]
 

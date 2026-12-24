@@ -180,7 +180,6 @@ class TestRecordedServer:
             assert serve.serve_cli(parser.parse_args(["serve", command])) == 0
             assert "left alone" in capsys.readouterr().out
         assert len(spawned) == 2
-
         assert process.poll() is None
 
     @pytest.mark.parametrize("run", ["usual", "own"])

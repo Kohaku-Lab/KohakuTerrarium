@@ -222,6 +222,7 @@ class AgentTurnMixin:
         enough: Callable[[], Awaitable[bool]] | None = None,
         source: str = "programmatic",
         raise_on_error: bool = True,
+        commands: bool = False,
     ) -> TurnResult:
         """Drive a turn, then every turn its background work brings back.
 
@@ -241,7 +242,7 @@ class AgentTurnMixin:
                 for jobs that did not change.
             enough: Asked every few seconds while only background jobs run;
                 ``True`` ends the wait and leaves them running.
-            source, raise_on_error: As for :meth:`run`.
+            source, raise_on_error, commands: As for :meth:`run`.
         """
         started = time.monotonic()
         clock = WorkClock()
@@ -250,8 +251,8 @@ class AgentTurnMixin:
         self.output_router.add_secondary(follow_up)
         try:
             with self._turn_waits.followed(clock):
-                result = await self._drive_turn(
-                    content, driven, timeout=timeout, source=source
+                result = await self._take_input(
+                    content, driven, timeout, source, commands
                 )
                 if result.ok:
                     failure = await self._wait_until_settled(

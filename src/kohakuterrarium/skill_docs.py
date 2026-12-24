@@ -141,7 +141,8 @@ def read_skill_text(path: "Path | str") -> str | None:
 def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     """Return raw YAML frontmatter and the remaining markdown body.
 
-    Invalid or absent frontmatter yields an empty mapping.
+    Absent frontmatter yields an empty mapping; of an invalid one the lines count that
+    can be read alone.
     """
     if not isinstance(text, str):
         return {}, ""
@@ -164,7 +165,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
         parsed = yaml.safe_load(frontmatter_text)
     except yaml.YAMLError as e:
         logger.warning("Failed to parse skill frontmatter", error=str(e))
-        parsed = {}
+        parsed = _line_by_line(frontmatter_text)
     except Exception as e:  # noqa: BLE001 - parser failures degrade to no metadata
         logger.warning(
             "Unexpected error parsing skill frontmatter",
@@ -178,6 +179,22 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
         parsed = {}
 
     return parsed, content
+
+
+def _line_by_line(frontmatter: str) -> dict[str, Any]:
+    """The ``key: value`` lines of a frontmatter that is no YAML as a whole."""
+    found: dict[str, Any] = {}
+    for line in frontmatter.splitlines():
+        key, colon, value = line.partition(":")
+        if not colon or not key.strip() or key[:1] in " \t#-":
+            continue
+        if value.strip()[:1] == ":":
+            continue
+        try:
+            found[key.strip()] = yaml.safe_load(value)
+        except yaml.YAMLError:
+            found[key.strip()] = value.strip()
+    return found
 
 
 def _split_frontmatter(

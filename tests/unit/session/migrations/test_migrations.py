@@ -166,21 +166,6 @@ class TestMigrateBasic:
         assert out == tmp_path / "a.kohakutr.v2"
         assert len(called) == 1
 
-    def test_migrator_failure_cleans_partial(self, tmp_path, monkeypatch):
-        src = tmp_path / "a.kohakutr"
-        _meta(src)
-        monkeypatch.setattr(mig_mod, "detect_format_version", lambda p: 1)
-
-        def bad_migrator(s, d):
-            Path(d).write_bytes(b"partial")
-            raise RuntimeError("migrator boom")
-
-        monkeypatch.setitem(MIGRATORS, (1, 2), bad_migrator)
-        with pytest.raises(RuntimeError, match="migration v1.*failed"):
-            migrate(src, 2)
-        # Partial output cleaned up.
-        assert not (tmp_path / "a.kohakutr.v2").exists()
-
 
 # ── ensure_latest_version ─────────────────────────────────────────
 

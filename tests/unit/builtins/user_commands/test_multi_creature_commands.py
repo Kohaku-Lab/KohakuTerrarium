@@ -238,7 +238,7 @@ class TestMemory:
         c.agent.session.scratchpad.set("skills.enabled", "{}")
 
         out = (await command.execute("", ctx)).output
-        assert out == f"## budget (you)\n300 EUR\n\n## plan\n{long}"
+        assert out == f"## plan\n{long}\n\n## budget (you)\n300 EUR"
         assert (await command.execute(" plan ", ctx)).output == long
         assert "no note 'x'" in (await command.execute("x", ctx)).error
 

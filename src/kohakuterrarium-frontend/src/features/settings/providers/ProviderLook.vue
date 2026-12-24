@@ -1,5 +1,5 @@
 <template>
-  <div v-if="look" class="flex items-start gap-2 pb-3 kt-text-caption" role="status" data-provider-look>
+  <div v-if="look" class="flex items-start gap-2 px-4 pb-3 kt-text-caption" role="status" data-provider-look>
     <span class="mt-0.5 shrink-0" :class="look.busy ? 'i-carbon-circle-dash animate-spin text-warm-400' : look.ok ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-warning-alt text-coral'" aria-hidden="true" />
     <p v-if="look.busy" class="m-0 text-warm-500">{{ t("settings.providers.looking") }}</p>
     <div v-else class="min-w-0 [overflow-wrap:anywhere]">

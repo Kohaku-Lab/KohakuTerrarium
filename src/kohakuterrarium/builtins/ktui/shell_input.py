@@ -7,6 +7,7 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.user_command import UserCommand
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.terrarium.creature.kept_inputs import (
@@ -205,6 +206,9 @@ class ShellInput:
             self._turns.discard(task)
             if remote:
                 target.view.mark_sent(pending_id)
+            if guest_of(target.creature):
+                # whether it heard that, now and not at the next look
+                self.spawn(self.engine.session.follow_members())
             answered()
 
         turn.add_done_callback(_sent)

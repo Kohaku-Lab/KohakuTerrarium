@@ -20,7 +20,7 @@ Opens a session to an MCP server so its tools become callable.
 | url | string | no | HTTP server URL |
 | env | object | no | Extra environment variables for a stdio server |
 | headers | object | no | HTTP headers for a server at `url` |
-| connect_timeout | number | no | Seconds to wait for the connection |
+| connect_timeout | number | no | Seconds to wait for its answer (default 20 with `url`, 180 with `command`) |
 
 ## Behavior
 

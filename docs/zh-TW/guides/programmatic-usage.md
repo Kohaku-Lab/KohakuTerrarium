@@ -89,10 +89,15 @@ asyncio.run(main())
 ```python
 from contextlib import aclosing
 
+from kohakuterrarium import Activity
+
+agent = await Agent.build("@kt-biome/creatures/general", io="headless")
+await agent.start()
+
 async with aclosing(agent.run_stream("Inspect the project.")) as events:
     async for event in events:
-        if should_stop(event):
-            break  # aclosing withdraws this stream's request
+        if isinstance(event, Activity) and event.kind == "tool_start":
+            break  # aclosing 會撤回這個串流的請求
 ```
 
 ## 什麼會拋錯、什麼時候拋
@@ -131,17 +136,24 @@ except errors.TurnError as e:
 
 ```python
 import kohakuterrarium as kt
+from kohakuterrarium.modules.plugin.base import BasePlugin
 
 @kt.tool
 def check_stock(item: str) -> str:
     """Look up how many units of an item are in stock."""
-    return lookup(item)
+    return f"{item}: 3 in stock"
+
+class Trace(BasePlugin):
+    name = "trace"
+
+    async def post_tool_execute(self, result, **kwargs):
+        print("done:", kwargs["tool_name"])
 
 agent = await kt.Agent.build(
     "@kt-biome/creatures/general",
-    llm="default",                 # 你的預設模型，或一個名稱；打錯字會在這裡就拋錯
-    tools=[check_stock],           # 實例，進到初始提示詞
-    plugins=[MyTracePlugin()],
+    llm="default",                 # 你的預設模型，或模型名稱；打錯會在這裡拋出
+    tools=[check_stock],           # 實例，一開始就在提示詞裡
+    plugins=[Trace()],
 )
 ```
 
@@ -149,9 +161,22 @@ agent = await kt.Agent.build(
 就知道每一項改變：
 
 ```python
-agent.add_tool(other_tool)
-await agent.add_plugin(plugin)     # 啟動後加入也會觸發 on_load
-agent.add_subagent(subagent_cfg)
+from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
+
+@kt.tool
+def order(item: str) -> str:
+    """Order one more unit of an item."""
+    return f"{item}: ordered"
+
+agent.add_tool(order)
+await agent.add_plugin(BudgetPlugin(turn_budget=[40, 60]))     # 啟動之後加入，on_load 也會執行
+agent.add_subagent(SubAgentConfig(
+    name="buyer",
+    description="Compare the suppliers of an item.",
+    system_prompt="Compare the suppliers and answer in one table.",
+    tools=["web_search"],
+))
 ```
 
 `llm=` 在所有地方都接受四種形狀 (`Agent.build`、
@@ -183,15 +208,19 @@ agent.add_subagent(subagent_cfg)
 
 ```python
 import asyncio
+from pathlib import Path
+
 from kohakuterrarium import Terrarium
+
+PROMPT = "Grade this submission."
 
 async def grade_one(engine, folder, gate):
     async with gate:
         creature = await engine.add_creature(
             "@kt-biome/creatures/general",
             llm="default",
-            pwd=folder,                                   # 不動全域 os.chdir
-            session=folder / "scoring_session.kohakutr",  # 之後可恢復
+            pwd=folder,                                   # 不用全域的 os.chdir
+            session=folder / "scoring_session.kohakutr",  # 之後可以恢復
             io="headless",
         )
         try:
@@ -202,11 +231,14 @@ async def grade_one(engine, folder, gate):
             await engine.remove_creature(creature)
 
 async def main():
+    folders = [one for one in Path("submissions").glob("*") if one.is_dir()]
     gate = asyncio.Semaphore(8)
     async with Terrarium() as engine:
         results = await asyncio.gather(*(grade_one(engine, d, gate) for d in folders))
     for name, r in results:
         print(name, r.status, r.duration_s, (r.usage or {}).get("total_tokens"))
+
+asyncio.run(main())
 ```
 
 ### 配方
@@ -296,9 +328,10 @@ async def watch(engine):
   `"stopped"` / `"error"`；`creature.get_status()` 拿完整 dict。
 
 ```python
-async with creature.attach() as stream:
-    async for ev in stream:
-        log(ev)          # 工具啟動、文字、錯誤，全部都有
+async def listen(creature):
+    async with creature.attach() as stream:
+        async for ev in stream:
+            print(ev)          # 工具開始、文字、錯誤：全部
 ```
 
 ## 放在你自己的網頁服務後面
@@ -306,9 +339,16 @@ async with creature.attach() as stream:
 `kt serve` 是帶著 KT 自己網頁的伺服器。要把一組生物放在你自己的網頁或 API 後面，就讓引擎跟著你的服務啟動，並給每位訪客一組生物：
 
 ```python
+import asyncio
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, WebSocket
+
+from kohakuterrarium import Terrarium, TextChunk
+
 @asynccontextmanager
 async def lifespan(app):
-    async with Terrarium() as engine:        # one engine for the whole service
+    async with Terrarium() as engine:        # 整個服務共用一個引擎
         app.state.engine = engine
         yield
 
@@ -332,7 +372,7 @@ async def talk(socket: WebSocket):
             await engine.remove_creature(member)
 
 async def show(member, socket):
-    async with member.attach() as events:    # also what another creature woke it for
+    async with member.attach() as events:    # 被別的生物叫醒時也收得到
         async for event in events:
             if isinstance(event, TextChunk):
                 await socket.send_json({"who": member.name, "text": event.text})
@@ -352,17 +392,18 @@ async def show(member, socket):
 持久化由引擎持有，一個關鍵字參數就能打開：
 
 ```python
-# Autosession：每張圖自動拿到 runs/<graph_id>.kohakutr。
+# 自動存檔：每張圖自動得到 runs/<graph_id>.kohakutr。
 engine = Terrarium(session_dir="runs/")
 
-# 或逐生物指定：精確檔案、True (預設目錄)、False (關閉)，或一個 store。
-c = await engine.add_creature("@kt-biome/creatures/general",
-                              session="runs/student-42.kohakutr")
-await engine.shutdown()        # 一個工作階段檔同時只由一個引擎開著
+# 或逐個生物指定：檔案路徑、True（預設資料夾）、False（不存），或一個 store。
+for student in (42, 43):
+    await engine.add_creature("@kt-biome/creatures/general",
+                              session=f"runs/student-{student}.kohakutr")
+await engine.shutdown()        # 一個檔案同時只能由一個引擎開著
 
-# 之後恢復：開新引擎，或恢復進運行中的引擎。
+# 之後：恢復到新的引擎，或恢復到正在執行的引擎。
 engine2 = await Terrarium.resume("runs/student-42.kohakutr")
-graph_id = await engine2.adopt_session("runs/other.kohakutr")
+graph_id = await engine2.adopt_session("runs/student-43.kohakutr")
 ```
 
 `engine.shutdown()` 會關閉它建立的每個 store。已完成的檔案用
@@ -377,7 +418,9 @@ graph_id = await engine2.adopt_session("runs/other.kohakutr")
 import kohakuterrarium as kt
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["Hello!"]), io="headless")
+agent = await kt.Agent.build(
+    "@kt-biome/creatures/general", llm=ScriptedLLM(["Hello!"]), io="headless"
+)
 await agent.start()
 result = await agent.run("hi")
 assert result.text == "Hello!"

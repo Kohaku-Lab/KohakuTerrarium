@@ -1,5 +1,5 @@
 <template>
-  <SectionShell :title="t('settings.section.modules')" :hint="t('settings.modules.sessionHint')">
+  <SectionShell :title="t('settings.section.modules')" :hint="t('settings.modules.sessionHint')" bare>
     <template #aside><CreaturePicker v-model="target" /></template>
     <ModuleSettings v-if="target" :key="`${sessionId}:${target}`" :session-id="sessionId" :creature-id="target" :home="home" />
   </SectionShell>

@@ -3,6 +3,7 @@ reach: entries of the registry, slow, silent and odd servers. The SDK's session 
 transports are stand-ins; the results they give are the SDK's own types."""
 
 import asyncio
+import re
 from types import SimpleNamespace
 
 import anyio
@@ -20,7 +21,12 @@ from mcp.types import (
     TextResourceContents,
 )
 
-from kohakuterrarium.errors import MCPConfigError, MCPConnectionError, MCPTimeoutError
+from kohakuterrarium.errors import (
+    MCPConfigError,
+    MCPConnectionError,
+    MCPTimeoutError,
+    MCPToolError,
+)
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
 
 METHOD_NOT_FOUND = McpError(ErrorData(code=-32601, message="Method not found"))
@@ -61,8 +67,8 @@ class _Session:
             await asyncio.Event().wait()
         return self.init
 
-    async def list_tools(self):
-        return SimpleNamespace(tools=_answer(self.tools))
+    async def list_tools(self, cursor=None):
+        return SimpleNamespace(tools=_answer(self.tools), nextCursor=None)
 
     async def call_tool(self, name, arguments=None):
         self.calls.append((name, arguments))
@@ -110,7 +116,7 @@ def sdk(monkeypatch):
     def install(*sessions, transport=None):
         transport = transport or _Transport()
         waiting = list(sessions)
-        monkeypatch.setattr("mcp.ClientSession", lambda r, w: waiting.pop(0))
+        monkeypatch.setattr("mcp.ClientSession", lambda r, w, **_: waiting.pop(0))
         for name in (
             "stdio.stdio_client",
             "sse.sse_client",
@@ -193,15 +199,19 @@ class TestFromEntry:
 
 
 class TestConnect:
-    @pytest.mark.parametrize(
-        ("env", "given"), [({"TOKEN": "abc"}, {"TOKEN": "abc"}), ({}, None)]
-    )
-    async def test_a_program_gets_its_arguments_and_environment(self, sdk, env, given):
+    async def test_a_program_gets_its_arguments_and_no_key_it_does_not_name(
+        self, sdk, monkeypatch
+    ):
+        monkeypatch.setenv("HTTPS_PROXY", "http://proxy:1")
+        monkeypatch.setenv("OPENAI_API_KEY", "not for it")
+        monkeypatch.setenv("KT_SOMETHING", "not for it")
         transport = sdk(_Session())
-        await _connected(command="mytool", args=["--flag", "v"], env=env)
+        await _connected(command="mytool", args=["--flag"], env={"TOKEN": "abc"})
         started = transport.opened_with["target"]
-        assert (started.command, started.args) == ("mytool", ["--flag", "v"])
-        assert started.env == given
+        assert (started.command, started.args) == ("mytool", ["--flag"])
+        given = {key.upper(): value for key, value in started.env.items()}
+        assert (given["TOKEN"], given["HTTPS_PROXY"]) == ("abc", "http://proxy:1")
+        assert "not for it" not in given.values()
 
     @pytest.mark.parametrize("kind", ["sse", "streamable_http"])
     async def test_an_address_gets_the_configured_headers(self, sdk, kind):
@@ -226,13 +236,14 @@ class TestConnect:
                 "instructions": "",
                 "has_resources": False,
                 "tools": [{"name": "add", "description": "", "input_schema": {}}],
+                "wrote": "",
             }
         ]
 
     @pytest.mark.parametrize(
         ("config", "said"),
         [
-            ({}, ""),
+            ({}, "; it wrote nothing so far"),
             (
                 {"transport": "streamable_http", "url": "http://h/mcp"},
                 "; last HTTP response was 202 Accepted for POST http://h/mcp",
@@ -288,11 +299,11 @@ class TestCallTool:
             (
                 [{"text": "head"}, {"data": "MTIzNDU="}],
                 False,
-                "head\n[binary data: 5 bytes]",
+                r"head\n\[binary data, 5 bytes, saved to \S+\]",
             ),
-            ([{"link": 1}], False, "namespace(link=1)"),
-            ([], False, "(no output)"),
-            ([{"text": "bad input"}], True, "[MCP Error] bad input"),
+            ([{"link": 1}], False, r"namespace\(link=1\)"),
+            ([], False, r"\(no output\)"),
+            ([{"text": "bad input"}], True, "bad input"),
         ],
         ids=["lines", "binary", "unknown", "empty", "error"],
     )
@@ -303,7 +314,12 @@ class TestCallTool:
         session = _Session(tools=[_tool("t")], result=result)
         sdk(session)
         manager = await _connected()
-        assert await manager.call_tool("srv", "t", {"k": 1}) == text
+        try:
+            told = await manager.call_tool("srv", "t", {"k": 1})
+        except MCPToolError as e:
+            assert is_error
+            told = str(e)
+        assert re.fullmatch(text, told)
         assert await manager.call_tool_result("srv", "t", {"k": 1}) is result
         assert session.calls == [("t", {"k": 1})] * 2
 
@@ -383,9 +399,11 @@ class TestResources:
             BlobResourceContents(uri=uri, blob="AAEC", mimeType="image/png"),
             BlobResourceContents(uri=uri, blob="AA=="),
         ]
-        assert await manager.read_resource("srv", uri) == (
-            "hello\n[binary data: image/png, 3 bytes]\n"
-            "[binary data: unknown type, 1 bytes]"
+        read = await manager.read_resource("srv", uri)
+        assert re.fullmatch(
+            r"hello\n\[image/png, 3 bytes, saved to \S+\.png\]\n"
+            r"\[binary data, 1 bytes, saved to \S+\]",
+            read,
         )
         with pytest.raises(ValueError, match="Invalid resource URI: not a uri"):
             await manager.read_resource("srv", "not a uri")

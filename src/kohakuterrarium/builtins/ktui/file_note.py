@@ -58,6 +58,30 @@ def _answering(note: Mapping[str, Any]) -> Iterator[str]:
     yield say("{command} answers again here.", command=ANSWER_AGAIN)
 
 
+def _without_key(note: dict) -> str:
+    """The line about a secret that is not here, with where to give it."""
+    if note.get("options"):
+        return say(
+            "This creature works without {key}, which is not on the computer it runs on: "
+            "give it again in the options of “{options}”.",
+            key=note["key"],
+            options=note["options"],
+        )
+    if note.get("file"):
+        return say(
+            "This creature works without {key}, which is not on the computer it runs on: "
+            "write it into {file}, then open the session again.",
+            key=note["key"],
+            file=note["file"],
+        )
+    return say(
+        "This creature works without {key}, which is not on the computer it runs on: "
+        "give it there with “{command}”, then open the session again.",
+        key=note["key"],
+        command=note["command"],
+    )
+
+
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
     if note.get("side"):
@@ -153,6 +177,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(line, server=note["server"]),
                 said_service_error(note["error"]),
             ]
+        case "key_missing":
+            said = [_without_key(note)]
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]

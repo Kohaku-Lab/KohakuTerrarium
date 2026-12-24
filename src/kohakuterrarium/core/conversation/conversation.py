@@ -27,6 +27,7 @@ from kohakuterrarium.llm.message import (
 )
 from kohakuterrarium.core.conversation.calls import sendable_calls
 from kohakuterrarium.core.conversation.locator import opens_reply
+from kohakuterrarium.core.conversation.old_pictures import without_old_pictures
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
     loaded_metadata,
@@ -268,8 +269,9 @@ class Conversation:
         ``include_metadata`` is for session snapshots only; provider calls leave
         it disabled so internal message identity never reaches the wire.
         ``slips`` is for provider calls only; it puts the slips a message
-        carries into its text, leaves out answers that say nothing and makes
-        calls saved with a fault sound; ``known_names`` of tools stay as they are.
+        carries into its text, leaves out answers that say nothing and old
+        pictures of a screen, and makes calls saved with a fault sound;
+        ``known_names`` of tools stay as they are.
         """
         messages = normalize_tool_names(messages_to_dicts(self._messages))
         if include_metadata:
@@ -288,6 +290,7 @@ class Conversation:
             )
         if slips:
             messages = [m for m in messages if not says_nothing(m)]
+            messages = without_old_pictures(messages)
         return messages
 
     def _with_notices(

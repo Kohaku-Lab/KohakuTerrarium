@@ -24,6 +24,7 @@ from kohakuterrarium.core.agent.shutdown import (
     log_late_failure,
     spawn_stage,
 )
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.agent.turn.input import stop_input
 from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState, JobType
 from kohakuterrarium.utils.logging import get_logger
@@ -532,13 +533,14 @@ class AgentLifecycleMixin:
             meta = getattr(self, "_direct_job_meta", {}).get(job_id) or {}
             tool_call_id = meta.get("tool_call_id")
             controller = getattr(self, "controller", None)
+            told = None
             if tool_call_id and controller is not None:
                 if controller.conversation.owes_tool_response(
                     tool_call_id, meta.get("announcement")
                 ):
                     metadata["tool_call_id"] = tool_call_id
                     try:
-                        controller.conversation.append(
+                        told = controller.conversation.append(
                             "tool",
                             error,
                             tool_call_id=tool_call_id,
@@ -556,6 +558,8 @@ class AgentLifecycleMixin:
                 f"[{name}] INTERRUPTED: {error}",
                 metadata=metadata,
             )
+            if told is not None:
+                record_told(self, told, jobs=[job_id])
             logger.info(
                 "Finalized in-flight job on stop",
                 job_id=job_id,

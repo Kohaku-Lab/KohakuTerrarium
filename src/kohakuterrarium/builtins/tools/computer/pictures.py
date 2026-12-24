@@ -12,6 +12,10 @@ from kohakuterrarium.computer.pictures import (
     part_different,
 )
 from kohakuterrarium.computer.places.protocol import Region
+from kohakuterrarium.core.conversation.old_pictures import (
+    SCREEN_SOURCE,
+    WHOLE_SCREEN,
+)
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 
 if TYPE_CHECKING:
@@ -24,6 +28,7 @@ ENLARGED_SIDE = 1280
 # How much of the screen may differ for only that part to be shown.
 PART_SHARE = 1 / 6
 NOW = "now"
+PART_OF = "part of the screen "
 SAME = "{when} looks the same as in your last whole picture."
 PART = (
     "{when} looks as in your last whole picture except in "
@@ -54,7 +59,8 @@ async def shown(
     when = "The screen" if name == NOW else f"The screen at step {name}"
     if region is not None:
         heading = [] if name == NOW else [f"Picture of step {name}, {list(region)}:"]
-        return _with(heading, await _image(png, name, enlarge=True))
+        png = await asyncio.to_thread(enlarged, png, ENLARGED_SIDE)
+        return _with(heading, await _image(png, PART_OF + name))
     part = None
     if reader.remembers and session.whole is not None:
         part = await asyncio.to_thread(part_different, session.whole, png)
@@ -62,11 +68,11 @@ async def shown(
         return [TextPart(text=SAME.format(when=when))]
     if part is not None and _is_small(part, session):
         cut = await asyncio.to_thread(cut_out, png, part)
-        return _with([PART.format(*part, when=when)], await _image(cut, name))
+        return _with([PART.format(*part, when=when)], await _image(cut, PART_OF + name))
     if reader.remembers:
         session.whole = png
     heading = [] if name == NOW else [f"Picture of step {name}:"]
-    return _with(heading, await _image(png, name))
+    return _with(heading, await _image(png, WHOLE_SCREEN + name))
 
 
 def _is_small(part: Region, session: "ComputerSession") -> bool:
@@ -78,13 +84,11 @@ def _with(heading: list[str], image: ImagePart) -> list[ContentPart]:
     return [*(TextPart(text=line) for line in heading), image]
 
 
-async def _image(png: bytes, name: str, enlarge: bool = False) -> ImagePart:
-    if enlarge:
-        png = await asyncio.to_thread(enlarged, png, ENLARGED_SIDE)
+async def _image(png: bytes, name: str) -> ImagePart:
     data, mime = await asyncio.to_thread(fitted, png, PICTURE_BYTES)
     return ImagePart(
         url=f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}",
         detail="high",
-        source_type="computer",
-        source_name=f"screen {name}",
+        source_type=SCREEN_SOURCE,
+        source_name=name,
     )

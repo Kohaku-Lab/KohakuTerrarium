@@ -1469,6 +1469,27 @@ async def _exercise_settled_media_history(tmp_path):
             )
             assert Path(marker.split("Path: ", 1)[1]).read_bytes() == b"SETTLED_FILE"
 
+        def assert_first_media(agent, llm, expected):
+            """The view in which the result came: by itself, if the model was told."""
+            if not notify:
+                assert_settled_media(agent, llm, expected)
+                return
+            for messages in (
+                agent.controller.conversation.to_messages(),
+                llm.last_messages,
+            ):
+                [told] = [m for m in messages if "settled caption" in str(m["content"])]
+                assert told["role"] == "user"
+                assert error in told["content"][0]["text"]
+                assert [part["type"] for part in told["content"]][1] == "image_url"
+                assert "same.txt" in str(told["content"][2:])
+            [stored] = [
+                m
+                for m in agent.controller.conversation.to_messages()
+                if "settled caption" in str(m["content"])
+            ]
+            assert stored["content"][1:] == expected[1:3]
+
         async with Terrarium(session_dir=settled_dir) as engine:
             node = await engine.add_creature(
                 AgentConfig(
@@ -1541,7 +1562,7 @@ async def _exercise_settled_media_history(tmp_path):
             await media_agent.inject_input(
                 "original continuation", branch_view=original_view
             )
-            assert_settled_media(media_agent, media_llm, saved_parts)
+            assert_first_media(media_agent, media_llm, saved_parts)
             await media_agent.inject_input(
                 "sibling continuation", branch_view=sibling_view
             )
@@ -1573,6 +1594,9 @@ async def _exercise_settled_media_history(tmp_path):
                 ("excluded", excluded_view, True),
             ]:
                 await restored_bg.inject_input(f"cold {label}", branch_view=view)
+                if label == "original":
+                    assert_first_media(restored_bg, cold_bg_llm, saved_parts)
+                    continue
                 assert_settled_media(
                     restored_bg, cold_bg_llm, saved_parts, excluded=excluded
                 )
@@ -4523,9 +4547,23 @@ class TestCoreIntegration:
                 target = [e for e in events if e["type"] == "user_message"][-1]
                 recorded_call = next(e for e in events if e["type"] == "tool_call")
                 assert recorded_call["name"] == "scratchpad"
-                expected_id = (
-                    "call_history_1" if llm.native else recorded_call["call_id"]
-                )
+                job = recorded_call["call_id"]
+
+                def told(messages):
+                    """The calls among ``messages``, or the jobs that a text names."""
+                    if not llm.native:
+                        texts = [str(message.get("content")) for message in messages]
+                        assert not any("tool_calls" in message for message in messages)
+                        return [job for text in texts if f"## {job} - OK" in text]
+                    results = [message.get("tool_call_id") for message in messages]
+                    return [
+                        call["function"]["name"]
+                        for message in messages
+                        for call in message.get("tool_calls") or []
+                        if results.count(call["id"]) == 1
+                    ]
+
+                expected = ["scratchpad"] if llm.native else [job]
                 selector = UserMessageSelector(
                     target["event_id"], target["turn_index"], target["branch_id"]
                 )
@@ -4533,17 +4571,7 @@ class TestCoreIntegration:
                     creature.creature_id, 0, "edited", target=selector
                 )
                 assert result["branch_id"] == 2
-                calls = [
-                    call
-                    for message in llm.last_messages
-                    for call in message.get("tool_calls") or []
-                ]
-                assert [(call["id"], call["function"]["name"]) for call in calls] == [
-                    (expected_id, "scratchpad")
-                ]
-                assert any(
-                    m.get("tool_call_id") == expected_id for m in llm.last_messages
-                )
+                assert told(llm.last_messages) == expected
                 assert (await creature.run("followup", timeout=5)).text == "OK"
                 session_path = agent.session_store.path
             resumed = await Terrarium.resume(
@@ -4560,14 +4588,7 @@ class TestCoreIntegration:
                     await restored.run("after resume", timeout=5)
                 ).text == "resumed OK"
                 messages = restored.agent.controller.conversation.to_messages()
-                calls = [
-                    call
-                    for message in messages
-                    for call in message.get("tool_calls") or []
-                ]
-                assert [(call["id"], call["function"]["name"]) for call in calls] == [
-                    (expected_id, "scratchpad")
-                ]
+                assert told(messages) == expected
 
         def prefix(messages):
             rows = []
@@ -4789,13 +4810,19 @@ class TestCoreIntegration:
                             ("assistant", "later done"),
                             ("user", "save ack snapshot"),
                         ]
-                    original_tail = (
-                        [("assistant", "later done"), ("assistant", "completion done")]
-                        if notify
-                        else [("assistant", "snapshot done")]
-                    )
+                    if notify:
+                        # There the result was told by itself, after the answer.
+                        first = expected.copy()
+                        first[-2] = ("tool", "b1", "slowbg", ack.content)
+                        first += [
+                            ("assistant", "later done"),
+                            ("user", f"[Tool {job_id} completed]\nbackground-finished"),
+                            ("assistant", "completion done"),
+                        ]
+                    else:
+                        first = [*expected, ("assistant", "snapshot done")]
                     await agent.inject_input("continue original", branch_view=original)
-                    assert prefix(llm.last_messages) == expected + original_tail + [
+                    assert prefix(llm.last_messages) == first + [
                         ("user", "continue original")
                     ]
                     await agent.inject_input("continue sibling", branch_view=sibling)

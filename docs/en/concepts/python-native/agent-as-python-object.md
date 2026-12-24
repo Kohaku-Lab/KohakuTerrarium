@@ -77,7 +77,8 @@ from kohakuterrarium import Terrarium
 
 async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engine:
     swe = engine["swe"]
-    await swe.inject_input("Fix the auth bug.")
+    async for chunk in swe.chat("Fix the auth bug."):
+        print(chunk, end="")
 ```
 
 When you need catalog/settings/session/persistence policy as well as

@@ -36,7 +36,7 @@ class RemoteFiles:
         self._listed: dict[str, tuple[float, list[Entry]]] = {}
 
     @property
-    def _root(self) -> PurePath:
+    def folder(self) -> PurePath:
         """The creature's folder, a path of its own machine."""
         written = self._agent.pwd
         kind = PurePosixPath if written.startswith("/") else PureWindowsPath
@@ -69,7 +69,7 @@ class RemoteFiles:
         """What completes ``query``, as ``path_suggestions`` has it for files here."""
         folder = query.replace("\\", "/").rpartition("/")[0]
         try:
-            entries = await self._entries(self._root / folder)
+            entries = await self._entries(self.folder / folder)
         except RemoteError:
             return []
         return completions(entries, query)
@@ -130,9 +130,9 @@ class RemoteFiles:
         places: list[PurePath] = []
         for part in list(parts):
             for word in file_words(str(part.get("text") or "")):
-                path = self._root / word
+                path = self.folder / word
                 if path not in places and await self._is_file(path):
                     places.append(path)
         if not places and isinstance(content, str):
             return content
-        return parts + [place_part(path, self._root).to_dict() for path in places]
+        return parts + [place_part(path, self.folder).to_dict() for path in places]

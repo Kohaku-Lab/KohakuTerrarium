@@ -23,7 +23,8 @@ export const driveKind = (id) => (id ? `drives:${id}` : "")
 
 /**
  * @param {string | (() => string)} kind  what the callback fetches; a function when it can change
- * @param {() => unknown} callback  resolves to `false` when nothing was fetched, to be asked again
+ * @param {(why: {told: boolean}) => unknown} callback  resolves to `false` when nothing was
+ *   fetched, to be asked again; `told` when the feed has just said that there is something new
  * @param {number} intervalMs
  * @param {{immediate?: boolean}} [opts]
  * @returns {{ start: () => void, stop: () => void, isRunning: () => boolean }}
@@ -36,6 +37,7 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
   let live = false
   let downSince = 0
   let stale = true
+  let news = false
   let askedAt = 0
 
   const interval = createVisibilityInterval(beat, intervalMs, opts)
@@ -50,12 +52,13 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
     follow()
     const now = Date.now()
     if (!due(now)) return undefined
-    stale = false
+    const told = live && news
+    stale = news = false
     askedAt = now
     const settle = (done) => {
       if (done === false) stale = true
     }
-    const result = callback()
+    const result = callback({ told })
     if (typeof result?.then !== "function") {
       settle(result)
       return undefined
@@ -72,7 +75,7 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
       if (Date.now() - askedAt >= intervalMs) interval.run?.()
     },
     changed() {
-      stale = true
+      stale = news = true
       interval.run?.()
     },
     down() {

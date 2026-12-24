@@ -571,9 +571,6 @@ export default {
   "chat.toolBatchExpand": "ツールの呼び出しを開く",
   "chat.toolBatchCollapse": "ツールの呼び出しを折りたたむ",
 
-  "chat.cumulativeInputTokens": "累計入力トークン",
-  "chat.cachedInputTokens": "キャッシュ済み入力トークン",
-  "chat.cumulativeOutputTokens": "累計出力トークン",
   "chat.contextTitle": "コンテキスト: {current} / {limit}",
   "chat.skillInstructions": "スキルの指示",
 
@@ -1280,7 +1277,7 @@ export default {
   "settings.desc.providers": "モデルの入手元。サブスクリプションと API キー、その使用量。",
   "settings.desc.models": "クリーチャーが使うモデルと、選べるほかのモデル。",
   "settings.desc.mcp":
-    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。追加したものは次のセッションから使えます。",
+    "MCP サーバーは、カレンダーやデータベースなどのツールをクリーチャーに足します。追加したものは次のメッセージから使えます。",
   "settings.desc.runtime":
     "クリーチャーがいつ確認するか、画面について何を知るか、チームがどこまで増えてよいか。",
   "settings.desc.account": "この KohakuTerrarium に誰がログインできるか。",

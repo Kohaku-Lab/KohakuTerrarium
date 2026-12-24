@@ -1001,7 +1001,11 @@ class TestApiCreatureJourney:
             (p["saved"], p["session_count"], p["running_count"]) for p in found
         ] == [(False, 1, 1)]
         project = found[0]
-        assert saved["project"] == {"id": project["id"], "name": project["name"]}
+        assert saved["project"] == {
+            "id": project["id"],
+            "name": project["name"],
+            "above": "",
+        }
         resp = client.patch(
             f"/api/projects/{project['id']}", json={"name": "Journey", "pinned": True}
         )

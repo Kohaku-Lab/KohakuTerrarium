@@ -1,6 +1,15 @@
 // Texts of the model picker, the same in the page and in the VS Code view.
 export default {
   en: {
+    "switcher.older": "{version} of {package} is there.",
+    "switcher.older.state": "There is a newer state of {package}.",
+    "switcher.older.noList":
+      "{package} {installed} is installed, {version} is there; a newer version may bring the list of models.",
+    "switcher.older.stateNoList":
+      "There is a newer state of {package}; it may bring the list of models.",
+    "switcher.older.linked":
+      "{version} of {package} is out; this one is a link to your own folder.",
+    "switcher.older.library": "To the Library",
     "switcher.loadingModels": "Loading models…",
     "switcher.noModel": "No model",
     "switcher.dialog": "Change model",
@@ -54,6 +63,13 @@ export default {
     "switcher.catalogsFailed": "Could not load provider catalogs.",
   },
   "zh-TW": {
+    "switcher.older": "{package} 已經有 {version}。",
+    "switcher.older.state": "{package} 已經有更新的內容。",
+    "switcher.older.noList":
+      "已安裝 {package} {installed}，現在有 {version}；新版可能會帶來模型清單。",
+    "switcher.older.stateNoList": "{package} 有更新的內容；可能會帶來模型清單。",
+    "switcher.older.linked": "{package} 的 {version} 已發布；這個是指向你自己資料夾的連結。",
+    "switcher.older.library": "前往資源庫",
     "switcher.loadingModels": "正在載入模型…",
     "switcher.noModel": "沒有模型",
     "switcher.dialog": "更換模型",
@@ -106,6 +122,13 @@ export default {
     "switcher.catalogsFailed": "無法載入供應商的模型清單。",
   },
   "zh-CN": {
+    "switcher.older": "{package} 已经有 {version}。",
+    "switcher.older.state": "{package} 已经有更新的内容。",
+    "switcher.older.noList":
+      "已安装 {package} {installed}，现在有 {version}；新版可能会带来模型列表。",
+    "switcher.older.stateNoList": "{package} 有更新的内容；可能会带来模型列表。",
+    "switcher.older.linked": "{package} 的 {version} 已发布；这个是指向你自己文件夹的链接。",
+    "switcher.older.library": "前往资源库",
     "switcher.loadingModels": "正在加载模型…",
     "switcher.noModel": "没有模型",
     "switcher.dialog": "更换模型",
@@ -158,6 +181,15 @@ export default {
     "switcher.catalogsFailed": "无法加载供应商的模型列表。",
   },
   ja: {
+    "switcher.older": "{package} の {version} があります。",
+    "switcher.older.state": "{package} の新しい内容があります。",
+    "switcher.older.noList":
+      "{package} {installed} がインストールされています。{version} が出ており、新しい版ならモデルの一覧が付くかもしれません。",
+    "switcher.older.stateNoList":
+      "{package} にはより新しい内容があります。モデルの一覧が付くかもしれません。",
+    "switcher.older.linked":
+      "{package} の {version} が公開されています。これは自分のフォルダーへのリンクです。",
+    "switcher.older.library": "ライブラリへ",
     "switcher.loadingModels": "モデルを読み込んでいます…",
     "switcher.noModel": "モデルなし",
     "switcher.dialog": "モデルを変更",
@@ -212,6 +244,15 @@ export default {
     "switcher.catalogsFailed": "プロバイダーのカタログを読み込めません。",
   },
   ko: {
+    "switcher.older": "{package} {version} 버전이 있습니다.",
+    "switcher.older.state": "{package}의 새 내용이 있습니다.",
+    "switcher.older.noList":
+      "{package} {installed}이(가) 설치되어 있고 {version}이(가) 나와 있습니다. 새 버전에는 모델 목록이 있을 수 있습니다.",
+    "switcher.older.stateNoList":
+      "{package}에 더 새로운 상태가 있습니다. 모델 목록이 있을 수 있습니다.",
+    "switcher.older.linked":
+      "{package} {version} 버전이 나왔습니다. 이 패키지는 내 폴더로 연결된 링크입니다.",
+    "switcher.older.library": "라이브러리로",
     "switcher.loadingModels": "모델을 불러오는 중…",
     "switcher.noModel": "모델 없음",
     "switcher.dialog": "모델 변경",
@@ -265,6 +306,15 @@ export default {
     "switcher.catalogsFailed": "제공자 카탈로그를 불러올 수 없습니다.",
   },
   de: {
+    "switcher.older": "Von {package} ist {version} da.",
+    "switcher.older.state": "Von {package} gibt es einen neueren Stand.",
+    "switcher.older.noList":
+      "{package} {installed} ist installiert, {version} ist da; eine neuere Version bringt vielleicht die Liste der Modelle mit.",
+    "switcher.older.stateNoList":
+      "Von {package} gibt es einen neueren Stand; er bringt vielleicht die Liste der Modelle mit.",
+    "switcher.older.linked":
+      "Von {package} ist {version} erschienen; dieses hier ist ein Link auf einen eigenen Ordner.",
+    "switcher.older.library": "Zur Bibliothek",
     "switcher.loadingModels": "Modelle werden geladen…",
     "switcher.noModel": "Kein Modell",
     "switcher.dialog": "Modell wechseln",
