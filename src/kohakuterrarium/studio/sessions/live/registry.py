@@ -47,9 +47,10 @@ class LiveSessions:
         file.parent.mkdir(parents=True, exist_ok=True)
         self.file = file
         shrink_pages(file)
+        self._hold = FileHold(file)
         self._kv = KVault(str(file), table=_TABLE, page_size=PAGE_SIZE)
         self._kv.enable_auto_pack()
-        self._hold = FileHold(file)
+        self._hold.take()
 
     def add(
         self,

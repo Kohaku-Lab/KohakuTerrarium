@@ -1,11 +1,10 @@
 """Bring a session file from elsewhere on disk into the session folder."""
 
 import sqlite3
-from contextlib import closing
 from pathlib import Path
 
 from kohakuterrarium.session.files import is_session_file_name
-from kohakuterrarium.session.migrations.v4.copying import reading
+from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
@@ -59,8 +58,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
         finish_mended(target, source)
         return name
     try:
-        with reading(source) as reader, closing(sqlite3.connect(target)) as writer:
-            reader.backup(writer)
+        copy_database(source, target)
     except sqlite3.DatabaseError as exc:
         target.unlink(missing_ok=True)
         raise SessionImportError(f"{source.name} is not a session file") from exc

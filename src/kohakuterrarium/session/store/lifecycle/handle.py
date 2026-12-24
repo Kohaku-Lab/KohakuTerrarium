@@ -20,7 +20,6 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
 from kohakuterrarium.session.vault.held import HeldWrites
-from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -101,9 +100,9 @@ class StoreHandleMixin:
             policy=self._table_policy,
             writes=self._writes,
         )
+        self._hold.take()
         if self._readonly:
             return
-        self._hold = FileHold(self._path)
         self._flush = EventFlushPipeline(
             self._writes,
             every_n=self._flush_every_n_events,

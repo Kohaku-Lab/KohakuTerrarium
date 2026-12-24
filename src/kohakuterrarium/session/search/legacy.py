@@ -8,6 +8,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from kohakuterrarium.session.vault.apart.process import connect_private, run_apart
+
 # Full-text tables of the current and the former index, with their columns.
 _TEXT_TABLES = {
     "history_blocks": ("content", "facets"),
@@ -35,7 +37,7 @@ def _columns(db: sqlite3.Connection, table: str) -> list[tuple[str, str, int]]:
 
 
 def _legacy_index_only(path: Path) -> bool:
-    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    db = connect_private(path)
     try:
         if db.execute(
             "SELECT 1 FROM sqlite_master WHERE type IN ('trigger', 'view') LIMIT 1"
@@ -88,11 +90,8 @@ def copy_legacy_index_only(source: Path) -> bool:
     tmp = Path(tempfile.mkdtemp(prefix="kt-session-read-"))
     try:
         target = tmp / source.name
-        shutil.copy2(source, target)
-        for suffix in ("-wal", "-shm"):
-            sidecar = Path(f"{source}{suffix}")
-            if sidecar.exists():
-                shutil.copy2(sidecar, Path(f"{target}{suffix}"))
+        parts = [(f"{source}{end}", f"{target}{end}") for end in ("", "-wal", "-shm")]
+        run_apart("copy_files", parts)
         return _legacy_index_only(target)
     finally:
         for attempt in range(4):

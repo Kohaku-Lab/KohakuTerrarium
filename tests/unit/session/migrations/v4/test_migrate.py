@@ -14,6 +14,7 @@ import kohakuterrarium.session.migrations.v4.migrate as migrate_module
 from kohakuterrarium.session.migrations.v4 import conversations, copying
 from kohakuterrarium.session.migrations.v4.migrate import migrate_v2, migrate_v3
 from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.occupancy.gate import resource_gate
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.segments import Segments
 from kohakuterrarium.session.store.records.snapshot import (
@@ -386,6 +387,24 @@ def test_the_next_attempt_removes_what_a_killed_one_left(tmp_path, monkeypatch):
     assert target.exists() and not list(tmp_path.glob(".*.migrating*"))
 
 
+def test_nothing_here_replaces_or_deletes_a_file_while_it_is_copied(
+    tmp_path, monkeypatch
+):
+    source, target = tmp_path / "s.kohakutr.v2", tmp_path / "copy"
+    _build(source, 2, turns=1)
+    copy, admitted = copying.database_copy, []
+
+    def meanwhile(*files):
+        admitted.append(resource_gate.try_fast(source, eligible=True).lease)
+        copy(*files)
+
+    monkeypatch.setattr(copying, "database_copy", meanwhile)
+    copying.copy_database(source, target)
+    assert admitted == [None] and target.exists()
+    after = resource_gate.try_fast(source, eligible=True).lease
+    after.finish(source_released=True)
+
+
 def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
     source = tmp_path / "s.kohakutr.v2"
     _build(source, 2, turns=2)
@@ -396,7 +415,7 @@ def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
             Path(f"{building}{name}").write_bytes(b"partial")
         raise sqlite3.OperationalError("database or disk is full")
 
-    monkeypatch.setattr(copying, "_backup", full)
+    monkeypatch.setattr(copying, "database_copy", full)
     with pytest.raises(sqlite3.OperationalError, match="full"):
         migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
     assert source.read_bytes() == before

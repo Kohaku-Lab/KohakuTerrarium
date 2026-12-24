@@ -4,19 +4,21 @@ import os
 import shutil
 import sqlite3
 import time
-from collections.abc import Callable, Iterator
-from contextlib import ExitStack, closing, contextmanager
+from collections.abc import Callable
+from contextlib import ExitStack, closing
 from hashlib import blake2b
 from pathlib import Path
 from uuid import uuid4
 
 from kohakuterrarium.session.migrations.artifacts import copy_artifacts
-from kohakuterrarium.session.occupancy.gate import acquire_legacy
-from kohakuterrarium.session.occupancy.registry import (
-    close_beside,
-    live_store_for,
+from kohakuterrarium.session.occupancy.gate import acquire_legacy, occupied
+from kohakuterrarium.session.occupancy.registry import live_store_for
+from kohakuterrarium.session.vault.apart.process import (
+    connect_private,
+    database_copy,
+    watched,
 )
-from kohakuterrarium.session.repair.check import is_corruption
+from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
@@ -57,7 +59,7 @@ def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], None]) ->
         cleanup.callback(discard, building)
         cleanup.callback(discard, packed)
         for attempt in range(1, COPIES + 1):
-            with _watched(source) as changed:
+            with watched(source) as changed:
                 report_progress("copying")
                 copy_database(source, building)
                 rewrite(building)
@@ -94,46 +96,13 @@ def is_being_built(target: Path) -> bool:
     return any(target.parent.glob(f".{_mark(target)}-*{BUILDING_SUFFIX}"))
 
 
-@contextmanager
-def reading(source: Path) -> Iterator[sqlite3.Connection]:
-    """A connection that only reads ``source``, which a live store may have open."""
-    uri = f"{source.resolve().as_uri()}?mode=ro"
-    db = sqlite3.connect(uri, uri=True, check_same_thread=False)
-    try:
-        yield db
-    finally:
-        close_beside(source, db.close)
-
-
-@contextmanager
-def _watched(source: Path) -> Iterator[Callable[[], bool]]:
-    """Tell whether anyone wrote to ``source`` since the block began."""
-    with reading(source) as db:
-
-        def version() -> int:
-            return db.execute("PRAGMA data_version").fetchone()[0]
-
-        before = version()
-        yield lambda: version() != before
-
-
 def copy_database(source: Path, target: Path) -> None:
-    """Copy ``source`` through SQLite's backup, write-ahead data included."""
+    """Copy ``source`` with what a live store of this process has still in memory."""
     live = live_store_for(source)
     if live is not None:
         live.flush()
-    lease = acquire_legacy(source, "migration_source_copy")
-    released = False
-    try:
-        _backup(source, target)
-        released = True
-    finally:
-        lease.finish(source_released=released)
-
-
-def _backup(source: Path, target: Path) -> None:
-    with reading(source) as reader, closing(sqlite3.connect(target)) as writer:
-        reader.backup(writer)
+    with occupied(source, "migration_source_copy"):
+        database_copy(source, target)
 
 
 def copy_drives(source: Path, building: Path) -> Path | None:
@@ -142,7 +111,7 @@ def copy_drives(source: Path, building: Path) -> Path | None:
     if not drives.exists():
         return None
     copy = Path(drive_sidecar_path(building))
-    _backup(drives, copy)
+    database_copy(drives, copy)
     return copy
 
 
@@ -163,7 +132,7 @@ def _seal(building: Path, packed: Path) -> None:
     lease = acquire_legacy(building, "migration_seal")
     released = False
     try:
-        with closing(sqlite3.connect(building, isolation_level=None)) as db:
+        with closing(connect_private(building, isolation_level=None)) as db:
             try:
                 for table in UNUSED_TABLES:
                     db.execute(f"DROP TABLE IF EXISTS {table}")
