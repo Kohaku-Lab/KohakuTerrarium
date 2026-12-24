@@ -50,6 +50,8 @@ TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # Rows of the settings page that ``kt_set`` does not change, by the text on them, and the
 # entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
 TOLD_ROWS = {
+    "browser.logins": "computer-places",
+    "browser.program": "computer-places",
     "computer.new.": "computer-places",
     "computer.place.": "computer-places",
     "density.layout": "look",
@@ -102,6 +104,7 @@ ROUTES = {
     "/api/app/at-login": "at-login",
     "/api/app/check": "version",
     "/api/app/feeds": "updates",
+    "/api/app/old-copies": "left-files",
     "/api/app/open-session": None,
     "/api/app/rollback": "version",
     "/api/app/secret-store": "tray",
@@ -150,7 +153,8 @@ class _Node:
 
     async def node_call(self, name, args, *, node):
         if name == "browser.settings":
-            return {"open": False, "program": {"status": "can_set_up", "uses": ""}}
+            program = {"status": "can_set_up", "uses": ""}
+            return {"open": False, "program": program, "logins": {"used": True}}
         if name == "computer.settings":
             place = {"id": "wsl", "chosen": False, "status": "missing", "detail": "x"}
             return {"known": [place]}

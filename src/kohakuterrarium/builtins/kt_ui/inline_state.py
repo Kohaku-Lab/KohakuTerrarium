@@ -14,9 +14,12 @@ import json
 import re
 from typing import Any
 
-from kohakuterrarium.builtins.kt_ui.markup import convert_block, split_message
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+convert_block = deferred("kohakuterrarium.builtins.kt_ui.markup:convert_block")
+split_message = deferred("kohakuterrarium.builtins.kt_ui.markup:split_message")
 
 logger = get_logger(__name__)
 

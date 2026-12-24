@@ -42,7 +42,7 @@ export const LABELS = {
   "updates.channel": "software.channel.title",
   "updates.stay_on": "software.pin.title",
   "updates.source": "software.source.title",
-  "computer-places.browser": "browser.title",
+  "computer-places.browser": "browser.open",
   "computer-places.places": "computer.places.title",
   "computer-places.network": "computer.new.network",
   "computer-places.project_folder": "computer.new.project_folder",
