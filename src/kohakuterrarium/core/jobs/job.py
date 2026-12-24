@@ -68,6 +68,8 @@ class JobStatus:
     output_file: Path | None = None
     # the job before this one that has to be done first
     waiting_for: str = ""
+    # its call was answered without it: nobody gets its result any more
+    answered: bool = False
 
     @property
     def duration(self) -> float:
@@ -354,7 +356,7 @@ class JobStore:
         """Format all jobs for controller context."""
         lines = []
 
-        running = self.get_running_jobs()
+        running = [job for job in self.get_running_jobs() if not job.answered]
         if running:
             lines.append(_RUNNING)
             for job in running:

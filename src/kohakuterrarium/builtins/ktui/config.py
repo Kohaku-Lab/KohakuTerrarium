@@ -7,10 +7,12 @@ override the file for one run without writing it.
 import json
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
+from typing import Any
 
 
 from kohakuterrarium.builtins.ktui.frame.ground import AUTO
 from kohakuterrarium.builtins.ktui.frame.look import CHOICES
+from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.file.computer import computer_refusal
@@ -77,6 +79,12 @@ class KtuiConfig:
     def speak(self) -> None:
         """Everything this process says is in the chosen language from now on."""
         prefer(self.language)
+
+    @property
+    def calls(self) -> dict[str, Any]:
+        """How tool calls are drawn: folded, and how many make a batch."""
+        high = self.verbosity == "high"
+        return {"collapse_tools": not high, "batch_size": 0 if high else BATCH_SIZE}
 
     def normalized(self) -> "KtuiConfig":
         """Replaces unknown choices with the defaults."""

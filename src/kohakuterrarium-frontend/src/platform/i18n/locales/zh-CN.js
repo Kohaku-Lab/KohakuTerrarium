@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "会话排序",
 
@@ -1256,7 +1258,7 @@ export default {
   "graph.channel.latest": ({ sender }) => `最新来自 ${sender}`,
   "graph.channel.postPlaceholder": "以你的身份发送到此频道…",
   "graph.channel.noMembers": "没有生物连接到这个频道。",
-  "graph.group.counts": ({ n, busy }) => `${n} 只生物 · ${busy} 只工作中`,
+  "graph.group.counts": ({ n, busy }) => counted([n, `${n} 只生物`], [busy, `${busy} 只工作中`]),
   "graph.group.collapse": "收起分组",
   "graph.group.expand": "展开分组",
   "graph.empty.title": "没有可显示的内容",
@@ -1379,7 +1381,12 @@ export default {
   "graph.section.lineage": "派生关系",
   "graph.section.members": "成员",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
-    `${creatures} 只生物 · ${busy} 只工作中 · ${channels} 个频道 · ${wires} 条接线`,
+    counted(
+      [creatures, `${creatures} 只生物`],
+      [busy, `${busy} 只工作中`],
+      [channels, `${channels} 个频道`],
+      [wires, `${wires} 条接线`],
+    ),
   "graph.asks.count": "{n} 个等你决定",
   "graph.asks.next": "打开下一只等你决定的生物的聊天",
   "graph.summary.sample": "示例数据",

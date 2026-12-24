@@ -20,10 +20,19 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 )
 
 
-def merge_exchanges(per_member: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
-    """The last exchanges of the first member that somebody talked to."""
-    answers = [payload for _member_sid, payload in per_member]
-    return next((one for one in answers if one.get("exchanges")), answers[0])
+def merge_exchanges(
+    per_member: list[tuple[str, dict[str, Any]]], session_name: str
+) -> dict[str, Any]:
+    """The last exchanges of a member that somebody talked to, first of ``session_name``.
+
+    Where that one has no summary, it is told with that of another member.
+    """
+    ordered = sorted(per_member, key=lambda one: one[0] != session_name)
+    answers = [payload for _member_sid, payload in ordered]
+    talked = next((one for one in answers if one.get("exchanges")), answers[0])
+    about = next((one for one in (talked, *answers) if one.get("summary")), talked)
+    keys = ("summary", "summary_source")
+    return {**talked, **{key: about[key] for key in keys if key in about}}
 
 
 def merge_exports(

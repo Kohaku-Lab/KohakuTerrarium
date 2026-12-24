@@ -102,12 +102,12 @@ WORDS = {
         "다른 크리처 보기",
         "eine andere Kreatur zeigen",
     ),
-    "settings: display, models, keys, providers, MCP": (
-        "設定：顯示、模型、金鑰、供應商、MCP",
-        "设置：显示、模型、密钥、供应商、MCP",
-        "設定：表示、モデル、キー、プロバイダー、MCP",
-        "설정: 화면, 모델, 키, 제공자, MCP",
-        "Einstellungen: Anzeige, Modelle, Schlüssel, Anbieter, MCP",
+    "settings: display, models, creatures, providers, MCP, KT itself": (
+        "設定：顯示、模型、生物、供應商、MCP、KT 本身",
+        "设置：显示、模型、生物、供应商、MCP、KT 本身",
+        "設定：表示、モデル、クリーチャー、プロバイダー、MCP、KT 本体",
+        "설정: 표시, 모델, 크리처, 제공자, MCP, KT 자체",
+        "Einstellungen: Anzeige, Modelle, Kreaturen, Anbieter, MCP, KT selbst",
     ),
     "colour theme (remembered)": (
         "色彩主題（會記住）",
