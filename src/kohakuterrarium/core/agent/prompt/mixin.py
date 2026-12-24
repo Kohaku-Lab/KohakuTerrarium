@@ -37,6 +37,7 @@ from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
+from kohakuterrarium.llm.room import Room, room_of
 from kohakuterrarium.prompt.aggregator import plugin_sections
 from kohakuterrarium.prompt.sections import (
     MANAGED,
@@ -58,9 +59,13 @@ TIMES_KEPT = 4
 
 
 def model_identity(llm: Any) -> str:
-    """What a provider's cache belongs to: the kind of provider, its address, the model."""
-    base = getattr(llm, "base_url", "") or ""
-    return f"{type(llm).__name__}|{base}|{getattr(llm, 'model', '') or ''}"
+    """What a provider's cache belongs to: the kind of provider, its address, the model.
+
+    A model with a small context has another prompt for each size of it.
+    """
+    base, room = getattr(llm, "base_url", "") or "", room_of(llm)
+    size = f"|{room.tokens}" if room.small else ""
+    return f"{type(llm).__name__}|{base}|{getattr(llm, 'model', '') or ''}{size}"
 
 
 class AgentPromptMixin:
@@ -83,6 +88,10 @@ class AgentPromptMixin:
         self._sent_schemas: tuple[str, list[ToolSchema]] = ("", [])
         # Which sent prompt the newest request carried, and when.
         self._asked: tuple[str, float] = ("", 0.0)
+        # The context that the prompt was composed for.
+        self._prompt_room = Room()
+        # The notes about the server of the model that the user has read.
+        self.told_of_model: set[tuple[Any, ...]] = set()
         # What the next request tells the model.
         self._prompt_addition: Slip | None = None
 
@@ -171,6 +180,26 @@ class AgentPromptMixin:
             ):
                 self.set_system_prompt_section(owner, text)
 
+    def follow_room(self) -> None:
+        """Take over how much context the model has now, for its prompt and compaction."""
+        room = room_of(self.llm)
+        if room == self._prompt_room:
+            return
+        before, self._prompt_room = self._prompt_room, room
+        if self.compact_manager is not None:
+            self.compact_manager.follow_room(self.llm)
+        if room.small or before.small:
+            self.refresh_system_prompt()
+
+    def renew_for_room(self) -> bool:
+        """Build a sent prompt anew when its model turned out to have a small context."""
+        before = self._prompt_room
+        self.follow_room()
+        if self._prompt_room == before or not self._prompt_room.small:
+            return False
+        self.renew_system_prompt()
+        return True
+
     def follow_working_folder(self) -> None:
         """Compose again when the prompt tells of another folder than the present one."""
         told = getattr(self, "_prompt_folder", None)
@@ -222,15 +251,18 @@ class AgentPromptMixin:
         message = self._system_message()
         if message is None:
             return
+        self.follow_room()
         self.follow_prompt_sources()
         messages = self.controller.conversation.get_messages()
         now = time.time()
-        live = self._live_schemas()
+        self.executor.answer_room = room_of(self.llm).shared()
         record = self._sent_prompt(message)
+        if record is not None and record.model == model_identity(self.llm):
+            self._keep_sent_tools(record)
         if record is not None:
             drop_changes(messages, record.id)
             change = self._change_since(
-                record, told_prompt(messages, record), live, now
+                record, told_prompt(messages, record), self._live_schemas(), now
             )
             if change is not None:
                 if change:
@@ -243,6 +275,7 @@ class AgentPromptMixin:
             self.renew_system_prompt()
         forget_sent_prompt(messages)
         self._write_system_prompt(message)
+        live = self._live_schemas()
         record = SentPrompt(
             text=digest(message.content),
             model=model_identity(self.llm),
@@ -254,6 +287,15 @@ class AgentPromptMixin:
         )
         self._sent_schemas = (record.id, live)
         keep_sent_prompt(message, record)
+
+    def _keep_sent_tools(self, record: SentPrompt) -> None:
+        """Go on with the tools of the sent prompt, also those the model asked for."""
+        names = {name for name, _ in record.tools}
+        if self._sent_schemas[0] == record.id:
+            if any(schema.name not in names for schema in self._live_schemas()):
+                return
+        if any([self.registry.ask_for(name) for name in names]):
+            self.refresh_system_prompt()
 
     def _change_since(
         self, record: SentPrompt, told: Told, live: list[ToolSchema], now: float

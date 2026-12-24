@@ -1,0 +1,129 @@
+"""Integration test for a model of one's own with little context.
+
+One creature with many tools works a while with each kind of server. Ollama leaves out
+old messages without a word, so a request that is too long fails nowhere: the server
+tells what it had to leave out.
+"""
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.session.file_note import CALLS_AS_TEXT, FILE_NOTE, LITTLE_ROOM
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.testing.llm_seam import real_llm_providers
+from tests.helpers.fake_model_server import Answer
+from tests.helpers.small_server import Seen, small_server
+
+pytestmark = pytest.mark.timeout(180)
+
+CREATURE = Path(__file__).parent.parent / "fixtures" / "creatures" / "budget_ref"
+CODE = "4711"
+LINE = "def handler_{}(request, context):  # gives back the value of the key\n"
+
+
+def _in_text(name: str, arguments: str) -> Answer:
+    said = f'<tool_call>\n{{"name": "{name}", "arguments": {arguments}}}\n</tool_call>'
+    return Answer(f"I will look.\n{said}")
+
+
+@pytest.mark.parametrize(
+    ("kind", "room", "tools", "tells"),
+    [
+        ("ollama", 8_192, True, True),
+        ("ollama", 32_768, True, True),
+        ("ollama", 8_192, False, True),
+        ("llamacpp", 8_192, True, False),
+        ("lmstudio", 16_384, True, True),
+        ("vllm", 8_192, False, True),
+        ("vllm", 200_000, True, True),
+    ],
+)
+async def test_a_creature_works_within_the_context_of(
+    tmp_path, kind, room, tools, tells
+):
+    work, plan = tmp_path / "work", []
+    work.mkdir()
+    rows = [LINE.format(number) for number in range(1_500)]
+    (work / "big.py").write_text("".join(rows), "utf-8")
+
+    def model(seen: Seen) -> Answer:
+        if "You are summarizing" in seen.text:
+            known = CODE if CODE in seen.text else "nothing"
+            return Answer(f"### Key Facts\nThe code is {known}\n")
+        return plan.pop(0) if plan else Answer("Done.")
+
+    def call(name: str, arguments: str) -> Answer:
+        if not tools:
+            return _in_text(name, arguments)
+        return Answer(raw_calls=((f"call_{len(server.seen)}", name, arguments),))
+
+    creature = tmp_path / "creature"
+    shutil.copytree(CREATURE, creature)
+    config = (creature / "config.yaml").read_text("utf-8")
+    config = config.replace("controller:", "controller:\n  llm: own/small", 1)
+    (creature / "config.yaml").write_text(config, "utf-8")
+
+    with (
+        real_llm_providers(),
+        small_server(kind, room, model, calls_tools=tools, tells=tells) as server,
+    ):
+        save_backend(LLMBackend("own", "openai", base_url=server.base_url))
+        save_api_key("own", "any")
+        preset = LLMPreset("small", model=server.name, provider="own")
+        preset.max_context = 256_000
+        save_profile(preset)
+
+        async def turn(host, text: str, *answers: Answer) -> list[Seen]:
+            plan[:], begun = answers, len(server.seen)
+            result = await host.run(text, timeout=60)
+            await host.agent.wait_until_settled()
+            assert result.status == "ok", result.error
+            # LM Studio loads a model with a question of one letter.
+            seen = [s for s in server.seen[begun:] if len(s.text) > 1]
+            asked = [s for s in seen if "You are summarizing" not in s.text]
+            assert "tool_call>" not in result.text
+            return asked
+
+        async with Terrarium(session_dir=str(tmp_path / "s")) as engine:
+            host = await engine.add_creature(str(creature), pwd=str(work))
+            first = (await turn(host, f"The code is {CODE}."))[0]
+            # What has no room is named, and all of it is there when there is room.
+            assert ("critic" in first.text) or ("critic" in first.names)
+            if room >= 100_000:
+                assert "critic" in first.names and "## More tools" not in first.text
+            for number in range(6):
+                at = number * 40
+                read = call("read", f'{{"path": "big.py", "offset": {at + 1}}}')
+                asked = await turn(host, f"read {number}", read, Answer("Read."))
+                # The model reads what it called for before a summary takes its place.
+                assert f"handler_{at}(" in asked[-1].text
+
+            asked = await turn(host, "criticise", call("info", '{"name": "critic"}'))
+            if tools:
+                assert "critic" in asked[-1].names
+            else:
+                assert not asked[-1].names and '"name": "critic"' in asked[-1].text
+            assert CODE in asked[-1].text
+            store = host.agent.session_store
+            saved, name = store.path, host.agent.config.name
+            events = store.get_events(name)
+            notes = {e["kind"]: e for e in events if e["type"] == FILE_NOTE}
+
+        async with await Terrarium.resume(str(saved), pwd=str(work)) as engine:
+            again = await turn(engine.list_creatures()[0], "And now?")
+            assert CODE in again[0].text
+            assert again[0].names == asked[-1].names or not tells
+
+    assert not any(seen.lost for seen in server.seen)
+    # Only one that tells nothing has to refuse, once in each process, and one
+    # that takes no tools and does not say so before.
+    assert len(server.refused) == 2 * (not tells) + (not tools and kind != "ollama")
+    assert (CALLS_AS_TEXT in notes) == (not tools)
+    assert (LITTLE_ROOM in notes) == (tells and room < 32_000)
+    if LITTLE_ROOM in notes:
+        assert notes[LITTLE_ROOM]["room"] == room
