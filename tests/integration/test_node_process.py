@@ -61,6 +61,27 @@ input: {{type: none}}
 output: {{type: none}}
 """
 
+# A creature that is not ready before the file `hold` in its folder is gone.
+TAKES_LONG = """import asyncio
+from pathlib import Path
+
+from kohakuterrarium.modules.plugin.base import BasePlugin
+
+HERE = Path(__file__).parent
+
+
+class Slow(BasePlugin):
+    name = "slow"
+
+    async def on_load(self, context):
+        (HERE / "loading").touch()
+        while (HERE / "hold").exists():
+            await asyncio.sleep(0.05)
+"""
+TAKES_LONG_CONFIG = CREATURE.format(name="late") + (
+    "plugins: [{name: slow, type: custom, module: ./slow.py, class: Slow}]\n"
+)
+
 PACKAGE = """name: {name}
 version: 1.0.0
 ui: {{api: "{name}_page:router"{more}}}
@@ -600,6 +621,43 @@ class TestNodeProcessIntegration:
             told = ["a long story", "another story"]
             assert _breaks({"events": events}) == told
             _until(lambda: [g["id"] for g in get("/api/gems")] == ["ruby"])
+            # A session whose creature was still getting ready comes back as started.
+            late = tmp_path / "late"
+            late.mkdir()
+            (late / "hold").touch()
+            (late / "slow.py").write_text(TAKES_LONG, encoding="utf-8")
+            (late / "config.yaml").write_text(TAKES_LONG_CONFIG, encoding="utf-8")
+            body = {"config_path": str(late), "name": "Later", "watched": True}
+            with ThreadPoolExecutor(1) as pool:
+                url = "/api/sessions/active/creature"
+                starts = pool.submit(client.post, url, json=body)
+                _until((late / "loading").exists)
+                psutil.Process(keeper.status.pid).kill()
+                told = starts.result(30)
+            assert told.status_code == 502, told.text
+            assert told.json()["code"] == "start_cut_off"
+            (late / "hold").unlink()
+            (later,) = _until(
+                lambda: [
+                    one for one in get("/api/sessions/active") if one["name"] == "Later"
+                ]
+            )
+            world("here I am")
+            (one,) = get(f"/api/sessions/active/{later['session_id']}")["creatures"]
+            place = f"sessions/{later['session_id']}/creatures/{one['creature_id']}"
+            with client.websocket_connect(f"/ws/{place}/chat") as ws:
+                ws.send_json({"type": "input", "content": "are you there?"})
+                _read_until(ws, "processing_end")
+            assert "are you there?" in json.dumps(get(f"/api/{place}/history"))
+            late_row = row_of(later["session_id"])["saved_name"]
+
+            def reason():
+                rows = get("/api/sessions")["sessions"]
+                return [r["stop_reason"] for r in rows if r["name"] == late_row]
+
+            _until(lambda: reason() == [None])
+            gone = client.delete(f"/api/sessions/{late_row}")
+            assert gone.status_code == 200, gone.text
             # The server ends with one more message behind a running turn.
             world(SLOW)
             assert client.post("/api/node/restart").status_code == 200

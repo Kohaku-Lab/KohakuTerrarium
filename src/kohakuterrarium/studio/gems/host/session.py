@@ -161,6 +161,7 @@ class GemSession:
             pwd=await asyncio.to_thread(self._folder),
             name=self._gem.name,
             watched=False,
+            comes_back=False,
         )
         await self._enter(session.session_id)
         store = self._engine._session_stores[session.session_id]

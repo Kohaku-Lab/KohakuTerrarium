@@ -106,11 +106,13 @@ async def start_creature(
     name: str | None = None,
     on_node: str = "_host",
     watched: bool = False,
+    comes_back: bool = True,
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
 
     ``watched`` says that a person sees the session, who may be asked before
-    it changes something.
+    it changes something. Without ``comes_back`` a start on this computer that is cut
+    off is not taken up again by KT: whoever asked for it starts anew.
 
     ``config_path`` may be a path or a ``@pkg/...`` reference; ``config``
     is an already-loaded :class:`AgentConfig`.  Exactly one is required.
@@ -136,6 +138,7 @@ async def start_creature(
                 pwd=pwd,
                 name=name,
                 watched=watched,
+                comes_back=comes_back,
             )
         return Session(**started)
 

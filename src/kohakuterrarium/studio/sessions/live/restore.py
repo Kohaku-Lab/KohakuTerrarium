@@ -27,6 +27,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_run_classes,
     read_waiting_inputs,
 )
+from kohakuterrarium.studio.sessions.live.unfinished import remove_unfinished
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
@@ -81,7 +82,7 @@ async def restore_row(
         classes = await asyncio.to_thread(read_run_classes, target)
         jobs = await asyncio.to_thread(read_killed_jobs, target)
         inputs = await asyncio.to_thread(read_waiting_inputs, target)
-        registry.update(path, coming=run_state.BOOT_ID)
+        registry.update(path, coming=run_state.BOOT_ID, starting=None)
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
         logger.warning("session restore failed", path=str(target), error=str(exc))
@@ -158,6 +159,20 @@ def _forget_unless_running(path: str) -> None:
         live_sessions().remove(path)
 
 
+async def _cleared_up(row: dict) -> bool:
+    """Whether a session whose start was cut off is not to be opened: its row goes then."""
+    start = row.get("starting")
+    if not start:
+        return False
+    again = not start["comes_back"]
+    removed = await asyncio.to_thread(
+        remove_unfinished, row["path"], even_recorded=again
+    )
+    if removed or again:
+        live_sessions().remove(row["path"])
+    return removed or again
+
+
 async def restore_live_sessions(
     service_for_dir: ServiceForDir,
     refusal_for: RefusalFor | None = None,
@@ -181,6 +196,9 @@ async def restore_live_sessions(
             or _hosted_by_another_server(row)
             or _held_elsewhere(row["path"])
         ):
+            continue
+        if await _cleared_up(row):
+            outcomes.append({"path": row["path"], "status": "never_started"})
             continue
         try:
             target = await _target_of(row["path"])
