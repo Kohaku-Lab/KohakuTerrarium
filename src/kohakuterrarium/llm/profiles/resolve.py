@@ -62,6 +62,7 @@ from kohakuterrarium.llm.presets.changes import changes_of
 from kohakuterrarium.llm.presets.store import (
     model_settings,
     load_presets,
+    remote_default,
     shipped_preset,
 )
 from kohakuterrarium.llm.presets.store import preset_from_data as _preset_from_data
@@ -277,6 +278,8 @@ def _default_model(available: Callable[[str], bool]) -> str:
         if "/" in explicit:
             return explicit
         return _upgrade_bare_default(explicit) or explicit
+    if lent := remote_default():
+        return lent
     for provider_name, bare_name in _PROVIDER_DEFAULT_MODELS:
         if available(provider_name):
             return f"{provider_name}/{bare_name}"

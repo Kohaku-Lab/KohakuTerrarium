@@ -108,6 +108,11 @@ class IdentityCache:
         body = await self._request("get_compact_model", {})
         return str(body.get("model") or "")
 
+    async def get_default_model(self) -> str:
+        """The host's default model now, ``""`` without one."""
+        body = await self._request("get_default_model", {})
+        return str(body.get("model") or "")
+
     async def get_codex_token(self) -> dict[str, Any]:
         """Return Codex OAuth tokens cached with the API-key TTL."""
         return await self._fetch(

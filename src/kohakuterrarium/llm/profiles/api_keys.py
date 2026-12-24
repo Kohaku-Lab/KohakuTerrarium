@@ -156,12 +156,7 @@ def get_api_key(provider_or_env: str) -> str:
         if key:
             return key
         # Resolver misses are terminal so credentials never leak from another source.
-        logger.warning(
-            "api-key resolver returned empty; set the key on this "
-            "worker (KT_CONFIG_DIR/api_keys.yaml) OR on the host "
-            "identity store (POST /api/settings/keys)",
-            provider=provider,
-        )
+        logger.debug("no key on this worker, none lent by the host", provider=provider)
         return ""
 
     # Standalone resolution prefers the persisted key over environment fallbacks.
