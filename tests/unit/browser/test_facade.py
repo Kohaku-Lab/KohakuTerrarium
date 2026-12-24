@@ -7,7 +7,7 @@ import sys
 import pytest
 
 import kohakuterrarium.browser as browser
-from kohakuterrarium.browser import access, errors, options, read
+from kohakuterrarium.browser import access, errors, options, policy, read
 from kohakuterrarium.browser import session as session_package
 from kohakuterrarium.browser.session import reading
 
@@ -20,6 +20,7 @@ EXPECTED = {
     "BrowserResult": session_package,
     "BrowserSession": session_package,
     "PageRead": reading,
+    "Reach": policy,
     "read_page": read,
     "BrowserError": errors,
     "BrowserUnavailableError": errors,
