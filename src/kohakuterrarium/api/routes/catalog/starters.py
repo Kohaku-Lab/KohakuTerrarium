@@ -1,9 +1,10 @@
 """Starting points for new creatures and modules, and what each would write."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.editors.starters import (
     UnknownStarterError,
     list_starters,
@@ -22,7 +23,7 @@ render_module = deferred("kohakuterrarium.studio.editors.modules_crud:render_mod
 config_var_of = deferred("kohakuterrarium.studio.editors.wiring:config_var_of")
 wiring_entry = deferred("kohakuterrarium.studio.editors.wiring:wiring_entry")
 
-router = APIRouter()
+router = Router()
 
 
 class PreviewBody(BaseModel):

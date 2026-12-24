@@ -5,12 +5,13 @@ Inspector access. Unknown or stopped targets return 404 so callers can omit the
 hint without treating it as a runtime failure.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/policies/{creature_id}")

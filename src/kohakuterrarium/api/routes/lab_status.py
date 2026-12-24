@@ -8,15 +8,16 @@ no other may join.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import Depends, Request
 
 from kohakuterrarium import __version__
 from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.api.routes.lab_clients import workers_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.laboratory._internal.protocol import LAB_PROTOCOL_VERSION
 from kohakuterrarium.terrarium.multi_node.record import record_of
 
-router = APIRouter()
+router = Router()
 
 
 @router.get("/status")

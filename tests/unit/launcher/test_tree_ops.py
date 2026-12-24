@@ -179,3 +179,11 @@ class TestSmoke:
         site.mkdir(parents=True)
         (site / "__init__.py").write_text("# no version assigned\n", encoding="utf-8")
         assert _t.smoke_test_tree(root) == "<no-version>"
+
+
+def test_a_compiled_release_starts_without_compiling(tmp_path):
+    package = tmp_path / "v1" / "site-packages" / "kohakuterrarium" / "core"
+    package.mkdir(parents=True)
+    (package / "agent.py").write_text("NAME = 1\n", encoding="utf-8")
+    _t.compile_release(tmp_path / "v1")
+    assert list(package.glob("__pycache__/agent.*.pyc"))
