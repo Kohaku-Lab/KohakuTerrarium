@@ -10,8 +10,9 @@ from typing import Any
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.former_names import current_type
 from kohakuterrarium.session.store.events.lineage import ROOT, LineageTree
+from kohakuterrarium.session.store.events.tally import TurnTally
 
-VERSION = 8
+VERSION = 9
 MARK_EVERY = 256
 CHUNK_ROWS = 1024
 STUB_TYPE = "digest_stub"
@@ -97,6 +98,8 @@ class EventDigest(LineageTree):
         self.apps: dict[str, int] = {}
         # Question id -> sequence of its row, while its end is not recorded.
         self.questions: dict[str, int] = {}
+        # What the turns did, and where their token usage is.
+        self.tally = TurnTally()
         self.dirty_pairs: set[int] = set()
         self._pair_order: dict[tuple[int, int], int] = {}
         # The recorded path met last, and its node.
@@ -144,6 +147,7 @@ class EventDigest(LineageTree):
             self.last = [seq, eid]
         if self.count % MARK_EVERY == 0:
             self.marks.append([self.seq, self.max_id])
+        self.tally.fold(seq, event)
         kind = current_type(event.get("type"))
         if kind in COMPACT_TYPES:
             self.compacts.append([seq, eid if type(eid) is int else 0])
@@ -466,6 +470,9 @@ class EventDigest(LineageTree):
             "loose": len(self.loose),
             "rewinds": len(self.rewinds),
             "joined": len(self.joined),
+            "turns": len(self.tally.turns),
+            "usage": len(self.tally.usage),
+            "calls": self.tally.calls,
             "apps": dict(self.apps),
             "questions": dict(self.questions),
         }
@@ -491,6 +498,8 @@ class EventDigest(LineageTree):
         loose: list,
         rewinds: list,
         joined: list,
+        turns: list,
+        usage: list,
     ) -> "EventDigest":
         """Rebuild a digest from its persisted head record and row tables."""
         digest = cls()
@@ -520,6 +529,7 @@ class EventDigest(LineageTree):
         digest.loose = [list(row) for row in loose]
         digest.rewinds = [list(row) for row in rewinds]
         digest.joined = [list(row) for row in joined]
+        digest.tally = TurnTally.restore(header["calls"], turns, usage)
         digest.apps = dict(header["apps"])
         digest.questions = dict(header["questions"])
         return digest

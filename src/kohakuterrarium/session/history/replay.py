@@ -1,7 +1,5 @@
 """Normalize, branch-select, and replay persisted session events."""
 
-import json
-from collections.abc import Hashable
 from typing import Any, Iterable
 
 from kohakuterrarium.core.compact.branch import (
@@ -32,6 +30,9 @@ from kohakuterrarium.session.history.branch_paths import (  # noqa: F401 - re-ex
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
 from kohakuterrarium.session.store.events.digest import REWOUND_EVENT
+from kohakuterrarium.session.store.events.duplicates import (  # noqa: F401 - re-exported
+    dedupe_adjacent_duplicate_events,
+)
 
 # Parent paths identify the selected branches of earlier turns. Legacy events
 # derive this ancestry from event order when no explicit path was persisted.
@@ -274,67 +275,6 @@ def select_live_event_ids(
             continue
         live.add(eid)
     return live
-
-
-# Fields that identify a stored row rather than what it records.
-_ROW_FIELDS = frozenset({"event_id", "ts"})
-_SCALARS = frozenset({str, int, float, bool, type(None)})
-_ABSENT = object()
-
-
-def _event_signature_value(value: Any) -> Hashable:
-    try:
-        hash(value)
-    except TypeError:
-        return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
-    return value
-
-
-def _records_equal(one: dict[str, Any], other: dict[str, Any]) -> bool:
-    """Whether two events record the same thing in two stored rows.
-
-    Scalars compare directly. Containers compare as canonical JSON, and only
-    once every scalar agrees; one object shared by both events is equal.
-    """
-    containers = []
-    fields = 0
-    for key, value in other.items():
-        if key in _ROW_FIELDS:
-            continue
-        fields += 1
-        previous = one.get(key, _ABSENT)
-        if previous is value:
-            continue
-        if previous is _ABSENT:
-            return False
-        if type(previous) in _SCALARS and type(value) in _SCALARS:
-            if previous != value:
-                return False
-        else:
-            containers.append((previous, value))
-    if fields != sum(key not in _ROW_FIELDS for key in one):
-        return False
-    return all(
-        _event_signature_value(previous) == _event_signature_value(value)
-        for previous, value in containers
-    )
-
-
-def dedupe_adjacent_duplicate_events(
-    events: Iterable[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    """Collapse identical adjacent persisted events.
-
-    Duplicate sink attachment can persist equivalent neighboring rows with distinct
-    identifiers and timestamps. Replay consumers collapse them while the raw log
-    remains unchanged.
-    """
-    out: list[dict[str, Any]] = []
-    for evt in events:
-        if out and _records_equal(out[-1], evt):
-            continue
-        out.append(evt)
-    return out
 
 
 def _clean_tool_name(evt: dict) -> str:

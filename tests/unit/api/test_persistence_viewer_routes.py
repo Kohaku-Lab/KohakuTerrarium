@@ -443,10 +443,13 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
         store.append_event(
             "alice", "user_message", {"content": f"q{turn}"}, turn_index=turn
         )
+        store.append_event(
+            "alice", "token_usage", {"prompt_tokens": turn}, turn_index=turn
+        )
     order = []
     read_slice = LiveReadView._read_slice
 
-    def observed(view, at, end):
+    def observed(view, *where):
         order.append("slice")
         if len(order) == 1:
             if stopped:
@@ -454,7 +457,7 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
                 assert _closing(store).wait(5)
             else:
                 store.submit(order.append, "write")
-        return read_slice(view, at, end)
+        return read_slice(view, *where)
 
     monkeypatch.setattr(LiveReadView, "_read_slice", observed)
     monkeypatch.setattr(live_reads, "SLICE_SECONDS", 0)
@@ -475,7 +478,9 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
         if route.startswith("export"):
             assert "q29" in resp.text
         elif route == "events":
-            assert resp.json()["count"] == 29
+            assert resp.json()["count"] == 58
+        elif route == "summary":
+            assert resp.json()["totals"]["tokens"]["prompt"] == sum(range(1, 30))
         elif route == "turns":
             assert len(resp.json()["turns"]) == 29
     finally:
