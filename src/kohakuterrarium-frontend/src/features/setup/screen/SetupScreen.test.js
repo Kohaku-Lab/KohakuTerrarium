@@ -36,7 +36,7 @@ vi.mock("@/features/setup/sessions", () => ({
 
 import SetupScreen from "./SetupScreen.vue"
 import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
-import SetupSection from "@/features/setup/settings/SetupSection.vue"
+import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
 import { connectModel, connecting, ownFolder, setup } from "@/features/setup/state"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -286,7 +286,7 @@ describe("SetupScreen", () => {
     api.view.mockResolvedValue(view)
     api.detect.mockResolvedValue(view)
     connecting.value = true
-    const section = mount(SetupSection, { global: { stubs: { DirectoryPicker: true } } })
+    const section = mount(ConnectPart, { global: { stubs: { DirectoryPicker: true } } })
     await flushPromises()
     wire.scripts.push([problem("refused", [action("retry")])])
     await section.find('[data-test="setup-source-env"] button').trigger("click")
@@ -296,7 +296,7 @@ describe("SetupScreen", () => {
     await click(section, "setup-section-back")
     expect(at(section, "setup-sources").exists()).toBe(true)
     await click(section, "setup-section-back")
-    expect(at(section, "setup-again").exists()).toBe(true)
+    expect(connecting.value).toBe(false)
     section.unmount()
   })
 

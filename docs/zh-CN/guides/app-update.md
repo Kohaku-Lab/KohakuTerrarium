@@ -17,11 +17,11 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | 命令行 |
 |---|---|---|
-| 看版本、检查、更新 | 设置 → **软件** → **检查更新**、**更新到 …** | `kt self-update --check-only`、`kt self-update` |
-| 回到前一个版本 | 设置 → **软件** → **回滚到 …** | `kt self-update --rollback` |
-| 选择启动时怎么做 | 设置 → **软件** → **自动更新** | |
-| 选择通道 | 设置 → **软件** → **更新渠道** | `kt self-update --channel <name>` |
-| 停在某个版本、使用镜像 | 设置 → **软件** → **高级** | `--pin <version>`、`--feed-url <url>` |
+| 看版本、检查、更新 | 设置 → **版本与更新** → **检查更新**、**更新到 …** | `kt self-update --check-only`、`kt self-update` |
+| 回到前一个版本 | 设置 → **版本与更新** → **回滚到 …** | `kt self-update --rollback` |
+| 选择启动时怎么做 | 设置 → **版本与更新** → **自动更新** | |
+| 选择通道 | 设置 → **版本与更新** → **要哪种版本** | `kt self-update --channel <name>` |
+| 停在某个版本、使用镜像 | 设置 → **版本与更新** → **高级** | `--pin <version>`、`--feed-url <url>` |
 | 更新窗口本身 | 设置 → **桌面应用** → [应用更新](desktop-app.md#更新) | |
 
 ## 工作方式
@@ -61,7 +61,7 @@ tags:
 
 | 入口 | 怎么用 |
 |---|---|
-| **设置 → 软件** | **检查更新**，再按 **更新到 …** |
+| **设置 → 版本与更新** | **检查更新**，再按 **更新到 …** |
 | `kt self-update` | 立刻更新 |
 | `kt self-update --check-only` | 解析并打印出最新版；有更新返回 0，已是最新返回 1 |
 | `kt self-update --dry-run` | 解析并打印出将要安装的内容 |
@@ -78,7 +78,7 @@ tags:
 | `beta` | 预发布候选 | 帮我们验证下个大版本 |
 | `nightly` | 每日自动构建 | 追前缘 / 贡献者 |
 
-在 **设置 → 软件 → 更新渠道** 选择，或用 `kt self-update --channel <name>`；选择会保留。
+在 **设置 → 版本与更新 → 要哪种版本** 选择，或用 `kt self-update --channel <name>`；选择会保留。
 
 ## 版本固定
 
@@ -87,7 +87,7 @@ tags:
 - 新版本破坏了你依赖的行为，你想留时间报告 + 等修复。
 - 受管部署在多节点上统一一个已知版本。
 
-`kt self-update --pin 3.0.0` 设置；`--pin ""` 清除。**设置 → 软件 → 高级 → 固定版本** 列出该通道的版本。
+`kt self-update --pin 3.0.0` 设置；`--pin ""` 清除。**设置 → 版本与更新 → 高级 → 固定版本** 列出该通道的版本。
 
 ## 自定义 feed（镜像 / 离线服务器）
 
@@ -97,7 +97,7 @@ tags:
 - `<channel>.json` 清单放在 `<your-base-url>/<channel>.json`。
 - 清单里的 tarball URL 指向你放工件的位置（你的镜像、内网、对象存储…）。
 
-在 **设置 → 软件 → 高级 → 发布来源** 选 **自定义镜像** 并贴上 base URL，或运行：
+在 **设置 → 版本与更新 → 高级 → 发布来源** 选 **自定义镜像** 并粘贴 base URL，或运行：
 
 ```
 kt self-update --feed-url https://internal.mirror/kt --channel stable
@@ -144,7 +144,7 @@ feed 完全相同的通道 + 固定语义。
 | `notify-on-launch` | 每天检查；有新版本就跳横幅 |
 | `auto-on-launch` | 在 KohakuTerrarium 启动前先检查并安装 |
 
-在 **设置 → 软件 → 自动更新** 设置。
+在 **设置 → 版本与更新 → 自动更新** 设置。
 
 ## 回滚
 
@@ -155,7 +155,7 @@ feed 完全相同的通道 + 固定语义。
 kt self-update --rollback
 ```
 
-或在 **设置 → 软件** 按 **回滚到 …**。更新后，启动器会保留当前版本，以及最近的 `update.keep-versions` 个其他版本（默认 3），更旧的会删除。
+或在 **设置 → 版本与更新** 按 **回滚到 …**。更新后，启动器会保留当前版本，以及最近的 `update.keep-versions` 个其他版本（默认 3），更旧的会删除。
 
 ## 配置文件
 
@@ -224,4 +224,4 @@ fallback 路径；如果你的镜像供应 `.tar.gz` 工件，没有 `zstandard`
 ## 参见
 
 - [设置参考](../reference/configuration.md)：所有设置字段
-- [CLI 参考](../reference/cli.md)：全部 `kt self-update` 标志
+- [命令行参考](../reference/cli.md)：全部 `kt self-update` 标志

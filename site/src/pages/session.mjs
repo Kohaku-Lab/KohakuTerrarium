@@ -16,7 +16,7 @@ const MOMENTS = [
   ['+3 s', 'idle working idle'],
   ['+10 s', 'idle working working'],
   ['+13 s', 'idle waiting idle'],
-  ['+30 s', 'working idle working'],
+  ['+49 s', 'working idle working'],
   ['', 'idle idle idle'],
   ['', 'idle idle idle'],
 ]

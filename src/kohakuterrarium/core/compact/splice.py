@@ -1,14 +1,8 @@
-"""Atomic conversation splicing and boundary selection.
-
-Split out of :mod:`compact` to keep that module under the file-size
-guard.
-"""
+"""Where a conversation is cut, and how the summary takes the place of what is before."""
 
 import asyncio
 from copy import deepcopy
-from dataclasses import dataclass
 from datetime import datetime
-from operator import is_
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import estimate_message_tokens
@@ -19,23 +13,6 @@ from kohakuterrarium.llm.message import create_message
 REATTACHED = "compact_reattached"
 
 _COPY_SLICE = 256  # messages copied before the event loop gets its turn
-
-
-@dataclass(frozen=True)
-class CompactPlan:
-    """The boundary chosen for a conversation, and the messages it was chosen from."""
-
-    conversation: Any
-    messages: list
-    boundary: int
-
-    def holds(self, conversation: Any, messages: list) -> bool:
-        """Whether ``conversation`` still consists of the very same messages."""
-        return (
-            conversation is self.conversation
-            and len(messages) == len(self.messages)
-            and all(map(is_, messages, self.messages))
-        )
 
 
 async def detached_copies(messages: list) -> list:
@@ -76,7 +53,6 @@ def splice_conversation(
     boundary: int,
     summary: str,
     compact_round: int,
-    expected_last: Any = None,
     expected_content: list | None = None,
     retain_latest_user: bool = False,
     source_path: set[tuple[int, int]] | None = None,
@@ -95,8 +71,6 @@ def splice_conversation(
     messages = conversation.get_messages()
 
     if boundary > len(messages) or boundary <= 1:
-        return False
-    if expected_last is not None and messages[boundary - 1] is not expected_last:
         return False
     if expected_content is not None and not same_content(
         messages[1:boundary], expected_content

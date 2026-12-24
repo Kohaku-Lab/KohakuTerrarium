@@ -42,6 +42,16 @@ def mark_slip(agent: Any, slip: Slip, pair: Pair | None) -> None:
         notes_of(agent).mark_ids(ids, pair)
 
 
+def start_notes(agent: Any) -> tuple[list[NoteChange], list[NoteChange]]:
+    """All notes of ``agent``, and those that fit whole into the block with them."""
+    notes = notes_of(agent)
+    if notes is None:
+        return [], []
+    current, shared = list(notes.current().values()), shared_notes(agent)
+    whole = render_block(current, _budget(agent), PLAIN, **shared)[1]
+    return [*current, *all_of(shared)], whole
+
+
 def block_slip(agent: Any) -> Slip | None:
     """All notes for a creature whose context no longer holds them."""
     notes = notes_of(agent)

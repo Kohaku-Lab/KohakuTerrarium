@@ -8,11 +8,11 @@
     </div>
     <div v-else class="flex flex-col py-1">
       <PoolGroup :title="t('studioApp.pool.workspace')" :count="ownModules.length" :expanded="expanded.workspace" data-test="pool-workspace" @toggle="expanded.workspace = !expanded.workspace">
-        <PoolItem v-for="m in ownModules" :key="`${m.kind}/${m.name}`" :label="m.name" :description="t(`studioApp.kind.${m.kind}.noun`)" :wired="(m.users || []).includes(creature.name)" :icon="kindMeta(m.kind).icon" source="workspace" :data-test="`pool-own-${m.kind}-${m.name}`" @hover="() => {}" @leave="() => {}" @click="toggleOwn(m)" />
+        <PoolItem v-for="m in ownModules" :key="`${m.kind}/${m.name}`" :label="m.name" :description="m.description || t(`studioApp.kind.${m.kind}.noun`)" :wired="(m.users || []).includes(creature.name)" :icon="kindMeta(m.kind).icon" source="workspace" :data-test="`pool-own-${m.kind}-${m.name}`" @click="toggleOwn(m)" />
         <button type="button" class="w-full px-5 py-1.5 flex items-center gap-2 text-left kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="pool-make-own" @click="makeOwn"><span class="i-carbon-add" />{{ t("studioApp.pool.own") }}</button>
       </PoolGroup>
       <PoolGroup v-for="g in groups" :key="g.key" :title="g.label" :count="g.items.length" :empty-hint="g.emptyHint" :expanded="expanded[g.key]" @toggle="expanded[g.key] = !expanded[g.key]">
-        <PoolItem v-for="item in g.items" :key="item.name" :label="item.name" :description="item.description" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @hover="onHover(g.key, item.name)" @leave="onLeave" @click="onClick(g.key, item)" />
+        <PoolItem v-for="item in g.items" :key="item.name" :label="item.name" :description="item.description" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @click="onClick(g.key, item)" />
       </PoolGroup>
     </div>
   </ItemPool>
@@ -27,7 +27,6 @@ import { goStudio } from "@/features/studio/app/useStudioRoute"
 import ItemPool from "@/features/studio/frame/ItemPool.vue"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
-import { useStudioUiStore } from "@/features/studio/store/ui"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { moduleAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -38,7 +37,6 @@ import PoolItem from "./PoolItem.vue"
 const { t } = useI18n()
 const catalog = useStudioCatalogStore()
 const creature = useStudioCreatureStore()
-const ui = useStudioUiStore()
 const ws = useStudioWorkspaceStore()
 
 const search = ref("")
@@ -126,14 +124,6 @@ const groups = computed(() => [
   },
 ])
 
-function onHover(kind, name) {
-  ui.setHoverTarget({ source: "pool", kind, name })
-}
-
-function onLeave() {
-  ui.clearHoverTarget()
-}
-
 /** Pool groups use plural kinds (``tools``/``subagents``/…) but
  *  ``creature.toggleModule`` wants the singular ("tool", …). */
 function normalizeKind(poolKind) {
@@ -183,6 +173,5 @@ function onClick(kind, item) {
     // Override the default entryType for non-builtin sources.
     ...(item.source !== "builtin" ? { type: entryType } : {}),
   })
-  ui.setHoverTarget({ source: "pool", kind, name: item.name, pinned: true })
 }
 </script>

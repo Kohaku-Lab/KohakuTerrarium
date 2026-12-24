@@ -16,9 +16,9 @@ export default {
   'ses.h.a': ['Start it in a terminal.', '在終端機開始，', '在终端开始，'],
   'ses.h.b': ['Say yes from your phone.', '用手機點頭', '用手机点头'],
   'ses.p': [
-    'The session lives on your own computer, so the terminal, the browser, the desktop app and your phone all show the same one. This one is real, and 36 seconds long.',
-    'Session 住在你自己的電腦上，所以終端機、瀏覽器、桌面程式和手機看到的都是同一個。這一段是真的，全長 36 秒。',
-    'Session 住在你自己的电脑上，所以终端、浏览器、桌面应用和手机看到的都是同一个。这一段是真的，全长 36 秒。',
+    'The session lives on your own computer, so the terminal, the browser, the desktop app and your phone all show the same one. This one is real and took about a minute.',
+    'Session 住在你自己的電腦上，所以終端機、瀏覽器、桌面程式和手機看到的都是同一個。這一段是真的，大約一分鐘。',
+    'Session 住在你自己的电脑上，所以终端、浏览器、桌面应用和手机看到的都是同一个。这一段是真的，大约一分钟。',
   ],
   'ses.1': ['You ask', '你開口', '你开口'],
   'ses.1.p': [

@@ -57,6 +57,9 @@ with tables:
 - `history_blocks`: SQLite FTS5 index over events (keyword search).
 - `history_vectors`: vectors of the same blocks (optional).
 - `memory_state`: how far both have been built.
+  A running session and `kt embedding` keep these three tables here. A search of a
+  saved session writes to `.kt-search/<session>.kohakutr.search` beside it instead,
+  and uses the vectors of the session file again.
 - `*.artifacts/` sibling directory: binary outputs such as generated
   images, stored next to the `.kohakutr` file rather than inside SQLite.
 

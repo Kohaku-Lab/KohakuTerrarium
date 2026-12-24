@@ -4,9 +4,11 @@ Builds the session viewer's tree payload from lineage metadata and
 agents attached to the same store.
 """
 
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index.relations import forks_of
 
 
 def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]:
@@ -20,7 +22,7 @@ def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]
     session_id = str(meta.get("session_id") or session_name)
     lineage = meta.get("lineage") or {}
     fork_meta = lineage.get("fork") if isinstance(lineage, dict) else None
-    forked_children = meta.get("forked_children") or []
+    forked_children = forks_of(Path(store.path), meta)
     attached = store.discover_attached_agents()
 
     nodes: list[dict[str, Any]] = []
@@ -63,8 +65,6 @@ def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]
 
     # Child stubs avoid opening every forked session file.
     for child in forked_children:
-        if not isinstance(child, dict):
-            continue
         child_id = child.get("session_id")
         if not child_id:
             continue

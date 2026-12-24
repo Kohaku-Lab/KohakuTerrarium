@@ -65,6 +65,7 @@ store/
     ├── resume_point.py  clean empty-tail continuation publication
     ├── snapshot.py      independent conversation checkpoints per branch lineage
     ├── segments.py      Segments                conversations cut into shared pieces
+    ├── forked.py        carry_checkpoints       the checkpoints a fork takes along, cut at its point
     ├── key_order.py                             the order of keys in messages and events
     └── storage.py       ConversationTable       whole or segments, as the file has it
 ```

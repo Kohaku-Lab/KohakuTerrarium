@@ -57,7 +57,7 @@ tags:
 | `kohakuterrarium.startAutomatically` | 打开画面时，没有 KT 在运行就启动。默认开启 |
 | `kohakuterrarium.command` | `kt` 的完整路径，例如虚拟环境里的那一个。留空就用 `PATH` 上的，或一行安装放的那一个 |
 
-扩展会在端口 8001 到 8050，`kt serve start` 记下的地址，以及桌面应用里查找 KT。要用别的 KT，运行命令 **设置 KohakuTerrarium 的地址**；用 **自动查找 KohakuTerrarium** 改回来。设了[主机令牌或账户](authentication.md)时，页面会要你登录一次，并存在 VS Code 的机密存储里。
+扩展会在端口 8001 到 8050，`kt serve start` 记下的地址，以及桌面应用里查找 KT。要用别的 KT，运行命令 **设置 KohakuTerrarium 的地址**；用 **自动查找 KohakuTerrarium** 改回来。设了[主机令牌或账号](authentication.md)时，页面会要你登录一次，并存在 VS Code 的机密存储里。
 
 ## 版本
 

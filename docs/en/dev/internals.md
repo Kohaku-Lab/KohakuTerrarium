@@ -264,18 +264,18 @@ See [impl-notes/session-persistence.md](../concepts/impl-notes/session-persisten
 
 ### 2.2 Context compaction
 
-`core/compact/manager.py:CompactManager` runs after every turn.
-`should_compact(prompt_tokens)` checks whether prompt tokens exceed
-80% of `max_context` (configurable via `compact.threshold` and
-`compact.max_tokens`). On trigger it emits a `compact_start` activity
+`core/compact/manager.py:CompactManager` is asked after every answer and
+at the end of a turn. `should_compact()` checks whether the next request
+exceeds 80% of `max_context` (configurable via `compact.threshold` and
+`compact.max_tokens`). A `CompactRound` (`core/compact/round.py`) emits a `compact_start` activity
 event, spawns a background task that runs the summarizer LLM
 (`core/compact/writing.py`: the model chosen for compaction, else or
 when it fails the creature's own), and
-atomically splices the summary into the conversation *between* turns.
+atomically splices the summary into the conversation.
 The live zone (the last `keep_recent_turns` turns) is never summarized.
 
-The atomic-splice design means the controller never sees messages
-vanish mid-turn. See
+An edit of a summarized message meanwhile gives the summary up, and
+messages added meanwhile stay behind it. See
 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)
 for the full reasoning.
 

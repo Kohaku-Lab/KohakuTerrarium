@@ -19,7 +19,7 @@
             <template v-if="collapsed">
               <span class="relative w-7 h-7 flex items-center justify-center kt-text-micro font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
-                <template v-else>{{ labelOf(o).slice(0, 1) }}</template>
+                <LookFace v-else :id="o.creature.look" :size="28">{{ labelOf(o).slice(0, 1) }}</LookFace>
                 <span v-if="o.kind === 'creature'" class="kt-v2-panel absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full flex items-center justify-center"><CreatureMark :state="stateOf(o)" class="kt-text-micro" /></span>
                 <span v-if="unread(o)" class="absolute -right-0.5 -top-0.5 w-2 h-2 rounded-full bg-amber" />
               </span>

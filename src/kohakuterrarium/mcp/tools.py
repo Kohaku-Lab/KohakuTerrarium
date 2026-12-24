@@ -8,7 +8,6 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.errors import MCPError
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
@@ -54,16 +53,10 @@ def _refresh_mcp_prompt(context: Any) -> None:
     if agent is None:
         return
     refresh = getattr(agent, "_inject_mcp_tools_into_prompt", None)
-    if callable(refresh):
-        try:
-            refresh()
-        except Exception as e:
-            logger.warning("Failed to refresh MCP prompt", error=str(e))
-        return
-    if not callable(getattr(agent, "set_system_prompt_section", None)):
+    if not callable(refresh):
         return
     try:
-        inject_mcp_tools_into_prompt(agent)
+        refresh()
     except Exception as e:
         logger.warning("Failed to refresh MCP prompt", error=str(e))
 

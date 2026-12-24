@@ -361,9 +361,10 @@ src/kohakuterrarium/
 │   │                         #   (controller, context, messages, metrics, plugins, recovery)
 │   ├── conversation/         # Context management (multimodal aware): conversation, elide,
 │   │                         #   sanitize, snapshot, branch, continuation, pinned, ...
-│   ├── compact/              # Non-blocking context compaction (manager, branch, splice, text)
+│   ├── compact/              # Non-blocking context compaction (manager = when, round = one from
+│   │                         #   start to end, window, splice, writing, branch; see README.md)
 │   ├── config/               # load (parsing), types (AgentConfig, ...), merge, serde, resolve
-│   ├── jobs/                 # Background job runner: executor, job, label, single_flight,
+│   ├── jobs/                 # Background job runner: executor, job, label,
 │   │                         #   backgroundify (mid-flight direct→background promotion)
 │   ├── tools/                # Tool-call plumbing: dispatch, output (normalization),
 │   │                         #   gate, native_validation, provider_tools, execution_context

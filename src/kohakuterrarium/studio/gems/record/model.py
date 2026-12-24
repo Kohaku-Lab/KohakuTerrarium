@@ -21,6 +21,8 @@ class GemState:
     chosen_at: float | None = None
     chosen_for: str = ""
     rest_until: float | None = None
+    # When a rest until the next morning began; None for another end.
+    rest_from: float | None = None
     # Failed or cut wakes in a row, and what they were for.
     failures: int = 0
     unfinished: list[str] = field(default_factory=list)

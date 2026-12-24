@@ -1,6 +1,6 @@
 export default {
   "settings.section.modules": "工具與外掛",
-  "settings.desc.modules": "只用於新的工作階段。生物自己的設定優先，已有的工作階段不會改變。",
+  "settings.desc.modules": "工具和外掛在新的工作階段裡怎麼運作。生物自己有設定時，以它的為準。",
   "settings.modules.sessionHint": "編輯所選生物在這個工作階段裡的設定。修改會跟著工作階段儲存。",
   "settings.modules.tools": "工具",
   "settings.modules.plugins": "外掛",

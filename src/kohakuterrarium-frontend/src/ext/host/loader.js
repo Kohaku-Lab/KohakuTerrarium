@@ -35,7 +35,6 @@ import {
   applyStartupFallbacks,
   consumeStartupFallback,
 } from "@/ext/overlay/overlayStartup"
-import { registerOverlaySettings } from "@/ext/overlay/overlaySettings"
 import { startWorkContextTracking } from "@/ext/host/workContext"
 import { contributionKey, extState, findPackage, runtime } from "@/ext/host/state"
 import { inEditor } from "@/platform/desktop/vscode/editor"
@@ -425,7 +424,6 @@ let _started = false
 export function startUiExtensions() {
   if (_started) return
   _started = true
-  registerOverlaySettings()
   startWorkContextTracking()
   installCommandShortcuts()
   runtime.ensureLoaded = ensurePackageLoaded

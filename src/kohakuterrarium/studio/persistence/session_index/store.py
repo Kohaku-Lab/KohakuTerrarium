@@ -43,6 +43,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     merged_under,
     nodes_of,
     places_of,
+    with_forks,
     with_stop_reasons,
 )
 from kohakuterrarium.utils.file.computer import (
@@ -480,7 +481,7 @@ class SessionIndex:
         Folders of this computer are where they are after a move of KT.
         """
         with self._write_lock:
-            kept = list(self._kept().values())
+            kept = with_forks(list(self._kept().values()))
         moved, now = has_moved(), cache(now_at)
         for entry in map(dict, kept):
             if moved and not entry.get("node_id"):

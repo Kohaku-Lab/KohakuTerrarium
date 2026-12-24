@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({ getNode: vi.fn(), saveNode: vi.fn(), restart: vi
 vi.mock("@/platform/api/api", () => ({ settingsAPI: api, ownNodeAPI: { restart: api.restart } }))
 
 import NodeSettingsPanel from "./NodeSettingsPanel.vue"
+import RestartCreatures from "@/features/settings/behaviour/RestartCreatures.vue"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 
 const ElRadioGroup = {
@@ -39,13 +40,12 @@ it("says that a changed choice waits for the next start", async () => {
 })
 
 it("restarts creatures in a process of their own and names what stayed closed", async () => {
-  const wrapper = await show(view({ process: "separate" }))
+  const wrapper = mount(RestartCreatures)
   expect(has(wrapper, "node-restart")).toBe(false)
   const node = useNodeProcessStore()
   node.status = { separate: true, state: "ready", left_out: ["alice_1"] }
   await flushPromises()
-  expect(has(wrapper, "node-next")).toBe(false)
-  expect(wrapper.find("[data-test='node-left-out']").text()).toContain("alice_1")
+  expect(wrapper.text()).toContain("alice_1")
   api.restart.mockResolvedValue({ separate: true, state: "restarting", left_out: [] })
   await wrapper.find("[data-test='node-restart']").trigger("click")
   await flushPromises()

@@ -57,6 +57,7 @@ from kohakuterrarium.llm.responses.models import model_caches_only_input
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
+from kohakuterrarium.llm.responses.sealed import INCLUDE_SEALED, refuses_sealed
 from kohakuterrarium.llm.recovery.errors import (
     ErrorClass,
     RetryPolicy,
@@ -146,6 +147,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         self._last_assistant_extra_fields: dict[str, Any] = {}
         self._reasoning = ResponsesReasoningCollector()
         self._outcome = ResponsesOutcome()
+        self.sealed_refused = False
         self.prompt_cache_key: str | None = None
 
     @property
@@ -331,6 +333,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         )
         clone._tokens = self._tokens
         clone._request_image_limit = self._request_image_limit
+        clone.sealed_refused = self.sealed_refused
         self.share_request_ceiling(clone)
         clone.extra_body = dict(self.extra_body)
         clone._token_lock = self._token_lock
@@ -388,6 +391,16 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                         raise
                     if declined := declined_by_error(exc, self.model):
                         raise declined from exc
+                    if not (emitted or self.sealed_refused) and refuses_sealed(exc):
+                        self.sealed_refused = True
+                        logger.warning(
+                            "Reasoning of earlier answers refused; going on without it",
+                            error=str(exc),
+                        )
+                        recovery = fresh_recovery(recovery, self._retry_policy)
+                        if recovery is not None:
+                            kwargs["_ws_recovery"] = recovery
+                        continue
                     refused = isinstance(exc, ResponseStreamError)
                     if refused and not exc.context_overflow:
                         raise
@@ -490,8 +503,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         requested = await asyncio.to_thread(global_image_count)
         image_limit = min(requested, self._request_image_limit or requested)
         phases = not self._api_key or host_takes_phases(self._base_url)
+        sealed = phases and not self.sealed_refused
         echo_options = dict(
-            model=self.model, extra_body=deepcopy(self.extra_body), phases=phases
+            model=self.model,
+            extra_body=deepcopy(self.extra_body),
+            phases=phases,
+            sealed=sealed,
         )
         api_input = await asyncio.to_thread(
             to_responses_input,
@@ -499,6 +516,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             model=self.model,
             replay_reasoning=self.extra_body.get("responses_reasoning_replay"),
             phases=phases,
+            sealed=sealed,
         )
         api_input = (await self._fit_request({"input": api_input}, "codex"))["input"]
 
@@ -687,7 +705,11 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     def _wire_extra_body(self) -> dict[str, Any]:
         """Return extra_body wire fields (framework knobs and reasoning removed)."""
         knobs = ws_options.FRAMEWORK_KNOBS | {"reasoning"}
-        return {k: v for k, v in self.extra_body.items() if k not in knobs}
+        wire = {k: v for k, v in self.extra_body.items() if k not in knobs}
+        if not self._api_key:
+            include = list(wire.get("include") or [])
+            wire["include"] = list(dict.fromkeys([*include, INCLUDE_SEALED]))
+        return wire
 
     def _process_stream_event(
         self,
