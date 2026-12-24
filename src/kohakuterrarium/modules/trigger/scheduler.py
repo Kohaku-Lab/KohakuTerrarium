@@ -101,15 +101,14 @@ class SchedulerTrigger(BaseTrigger):
         if not self._running or not self._stop_event:
             return None
 
-        wait_seconds = self._seconds_until_next()
-        if wait_seconds <= 0:
-            wait_seconds = 1
-
-        try:
-            await asyncio.wait_for(self._stop_event.wait(), timeout=wait_seconds)
-            return None
-        except asyncio.TimeoutError:
-            pass
+        due = datetime.now() + timedelta(seconds=self._seconds_until_next())
+        # The timer can end shortly before the clock shows the time.
+        while (left := (due - datetime.now()).total_seconds()) > 0:
+            try:
+                await asyncio.wait_for(self._stop_event.wait(), timeout=left)
+                return None
+            except asyncio.TimeoutError:
+                continue
 
         if not self._running:
             return None

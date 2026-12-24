@@ -6,7 +6,7 @@ short wait, and returns None when stopped.
 """
 
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -98,15 +98,23 @@ class TestFire:
         asyncio.create_task(_stopper())
         assert await asyncio.wait_for(t.wait_for_trigger(), timeout=2) is None
 
-    async def test_nonpositive_wait_clamped_to_one_second(self, monkeypatch):
-        # Contract: wait_seconds <= 0 is clamped to 1 to avoid a busy loop.
-        # Stop immediately so we don't actually wait the full second.
-        t = SchedulerTrigger(prompt="p")
-        monkeypatch.setattr(t, "_seconds_until_next", lambda: -5)
+    async def test_one_time_fires_once_with_a_timer_that_ends_early(self, monkeypatch):
+        """A second turn would start when the timer ends before the clock is there."""
+        real, slow = scheduler_mod.datetime, []
+
+        class Clock(real):
+            @classmethod
+            def now(cls, tz=None):
+                # The clock comes to 10:00 only after the timer has ended twice.
+                minute = datetime(2026, 5, 14, 10, 0) - timedelta(milliseconds=10)
+                slow.append(1)
+                return minute + timedelta(milliseconds=3 * len(slow))
+
+        monkeypatch.setattr(scheduler_mod, "datetime", Clock)
+        t = SchedulerTrigger(hourly_at=0, prompt="p")
         await t.start()
-        await t.stop()
-        # stop_event is set, so the clamped wait_for returns None at once.
-        assert await asyncio.wait_for(t.wait_for_trigger(), timeout=2) is None
+        event = await asyncio.wait_for(t.wait_for_trigger(), timeout=5)
+        assert event.context["time"] >= "2026-05-14T10:00"
 
 
 class TestResume:
