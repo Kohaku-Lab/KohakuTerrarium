@@ -114,6 +114,15 @@ describe("FileSide", () => {
     )
   })
 
+  it("shows what an undo beside it put back", async () => {
+    files["src/a.py"] = "new\n"
+    await open({ path: "src/a.py" })
+    files["src/a.py"] = "old\n"
+    session.undo.times.value += 1
+    await flushPromises()
+    expect(wrapper.get("[data-test=file-code] code").text()).toContain("old")
+  })
+
   it("asks about selected text by its lines, and finds the lines of a reference again", async () => {
     files["src/a.py"] = "one\ntwo\nthree\nfour\n"
     const place = { lines: [1, 1], text: "three" }

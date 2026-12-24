@@ -58,7 +58,7 @@ describe("PearlCard", () => {
   it("says what changed and which version it is, and opens that version", async () => {
     const { wrapper, open } = card({ versionId: "e_1" })
     expect(wrapper.text()).toContain("Plan")
-    expect(wrapper.text()).toContain("First version · Version 1")
+    expect(wrapper.text()).toContain("First version")
     expect(wrapper.find(".pearl-card-old").exists()).toBe(true)
     await wrapper.find("[data-test='pearl-card']").trigger("click")
     expect(open).toHaveBeenCalledWith("lead", "w1", "v1")

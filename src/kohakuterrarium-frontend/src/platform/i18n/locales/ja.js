@@ -615,6 +615,7 @@ export default {
   "graph.group.expand": "グループを開く",
   "graph.empty.title": "表示するものがありません",
   "graph.empty.hint": "セッションを開始するか、ツールバーからサンプルデータを選んでください。",
+  "graph.empty.drawing": "グラフを描いています…",
   "graph.empty.noChannels": "このセッションにチャンネルはありません。",
   "graph.empty.noWires": "出力の配線はありません。",
   "graph.layoutFailed": "配置に失敗しました: {error}",
@@ -662,8 +663,6 @@ export default {
   "graph.edgeStyle.orthogonal": "線: 直角",
   "graph.edgeStyle.straight": "線: 直線",
   "graph.edgeStyle.curved": "線: 曲線",
-  "graph.summary.layout":
-    "配置 {name} · 交差 {crossings} · ノード通過 {hits} · ラベルの重なり {labels}",
   "graph.menu.more": "その他の操作",
   "graph.menu.newChannelFrom": "ここから新しいチャンネル…",
   "graph.menu.newCreatureWired": "ここから配線した新しいクリーチャー…",
@@ -704,8 +703,7 @@ export default {
   "graph.confirm.removeCreatureBody":
     "{name} は停止してセッションから外れます。接続も一緒に外れますが、チャンネルは残ります。",
   "graph.confirm.interruptsTurn": "今のターンは中断されます。",
-  "graph.confirm.privileged":
-    "これは特権ノードです。管理されているクリーチャーは管理者を失います。",
+  "graph.confirm.privileged": "このクリーチャーはグラフ全体を変更できます。",
   "graph.confirm.removeChannel": "チャンネル {name} を削除しますか？",
   "graph.confirm.removeChannelBody":
     "{n} 体のクリーチャーが {name} から外れます。履歴はセッションファイルに残ります。",
@@ -1155,13 +1153,18 @@ export default {
 
   "studio.picker.title": "ワークスペースフォルダーを選択",
   "studio.picker.up": "上へ",
-  "studio.picker.roots": "ルート",
-  "studio.picker.chooseRoot": "ルートディレクトリを選択",
-  "studio.picker.allowedRoots": "許可されたルート",
+  "studio.picker.open": "{name} を開く",
+  "studio.picker.roots": "場所",
+  "studio.picker.chooseRoot": "どこから探すかを選択",
+  "studio.picker.allowedRoots": "ここから探す",
   "studio.picker.selectHighlighted": "選択中のフォルダーを使用",
   "studio.picker.loading": "フォルダーを読み込み中…",
-  "studio.picker.noRoots": "利用できるルートはありません。",
-  "studio.picker.noSubdirs": "ここにはサブディレクトリがありません。",
+  "studio.picker.noRoots": "開始できるフォルダーがありません。",
+  "studio.picker.noSubdirs": "この中にフォルダーはありません。",
+  "studio.picker.typePath": "パスを入力または貼り付け",
+  "studio.picker.newFolder": "新しいフォルダー",
+  "studio.picker.folderName": "新しいフォルダーの名前",
+  "studio.picker.makeFolder": "作成",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
   "studio.module.mode.simple": "Simple",
@@ -1493,9 +1496,9 @@ export default {
   "shell.rail.closeChat": "チャットを閉じる",
   "shell.rail.openInspector": "インスペクターを開く",
   "shell.rail.closeInspector": "インスペクターを閉じる",
-  "shell.rail.detachAll": "すべてのタブを切り離す",
+  "shell.rail.detachAll": "このセッションのタブを閉じる",
   "shell.rail.endConversation": "セッションを終了",
-  "shell.rail.endConfirm": "このセッションを終了しますか？保存された履歴は残ります。",
+  "shell.rail.endConfirm": "このセッションを終了しますか？あとで履歴から続けられます。",
   "shell.rail.endError": "セッションを終了できませんでした",
   "shell.rail.commandPalette": "検索とコマンド（Cmd/Ctrl+K）",
   "shell.rail.themeToLight": "ライトモードに切り替え",

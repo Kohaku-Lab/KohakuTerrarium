@@ -1,14 +1,14 @@
 <template>
-  <div class="ui-event-card" :class="{ 'ui-event-done': isResolved }">
+  <div class="ui-event-card" :class="isResolved ? 'ui-event-done' : 'ui-event-open'">
     <div class="ui-event-header">
       <span class="i-carbon-list-checked text-iolite kt-text-body" />
       <span class="kt-text-body font-medium text-iolite">{{ spec.multi ? t("chat.widget.pickMany") : t("chat.widget.pickOne") }}</span>
       <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
-    <div v-if="spec.prompt" class="kt-text-body py-2 px-1">{{ spec.prompt }}</div>
-    <div v-if="!isResolved" class="flex flex-col gap-2">
+    <div v-if="spec.prompt" class="ui-event-prompt kt-text-body py-2 px-1">{{ spec.prompt }}</div>
+    <div v-if="!isResolved" class="ui-event-shrinks gap-2">
       <template v-if="spec.multi">
-        <el-checkbox-group v-model="multiSelectedValues">
+        <el-checkbox-group v-model="multiSelectedValues" class="ui-event-options">
           <div v-for="opt in spec.options || []" :key="opt.id" class="flex flex-col py-1">
             <el-checkbox :label="opt.id" :value="opt.id">{{ opt.label || opt.id }}</el-checkbox>
             <span v-if="opt.description" class="kt-text-caption text-warm-400 ml-7">{{ opt.description }}</span>
@@ -16,7 +16,7 @@
         </el-checkbox-group>
       </template>
       <template v-else>
-        <el-radio-group v-model="singleSelectedValue">
+        <el-radio-group v-model="singleSelectedValue" class="ui-event-options">
           <div v-for="opt in spec.options || []" :key="opt.id" class="flex flex-col py-1">
             <el-radio :label="opt.id" :value="opt.id">{{ opt.label || opt.id }}</el-radio>
             <span v-if="opt.description" class="kt-text-caption text-warm-400 ml-6">{{ opt.description }}</span>
@@ -25,7 +25,7 @@
       </template>
       <!-- The Submit/Cancel pair wraps below the options at a narrow width
            instead of overflowing the card, like the confirm row. -->
-      <div class="flex gap-2 flex-wrap mt-2">
+      <div class="shrink-0 flex gap-2 flex-wrap mt-2">
         <el-button type="primary" :disabled="!hasSelection" @click="onSubmit">{{ t("chat.widget.submit") }}</el-button>
         <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
       </div>

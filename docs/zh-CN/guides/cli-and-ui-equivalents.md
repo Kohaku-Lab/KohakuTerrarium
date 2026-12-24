@@ -39,7 +39,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config show / path` | 设置 → **存储** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 存储 → 行 **编辑** | ✅ |
 | `kt setup` | 设置 → **设置与导览** | ✅ |
-| `kt config drive` | 设置 → 生物运行 → **驱动种类** | ✅ |
+| `kt config drive` | 设置 → 生物运行 → **驱力种类** | ✅ |
 
 ## 会话（Sessions）
 
@@ -51,7 +51,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt embedding <session> --provider --model --dimensions` | 历史 → 行的菜单 → **构建嵌入向量**（或搜索标签里的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 没有：会话必须在各处都关闭 | 🔧 |
-| `kt drive ...` | 打开的会话的 **驱动**；已保存的在 历史 → **查看** → **驱动** | ✅ |
+| `kt drive ...` | 打开的会话的 **驱力**；已保存的在 历史 → **查看** → **驱力** | ✅ |
 | `kt link invite/list/remove` | agent 列表旁的 **+** → **外面的 Agent**，见[共生者](symbionts.md) | ✅ |
 | `kt gems ...` | 侧边栏的 **Gems**，见 [Gems](gems.md) | ✅ |
 
