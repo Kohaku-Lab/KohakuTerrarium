@@ -195,6 +195,7 @@ class TestGemsIntegration:
         # session makes none.
         await self._sessions(life, minds)
         await self._questions(life, minds)
+        await self._work_in_a_talk(life, minds)
         await self._others(life, minds)
         await self._asked_about_kt(life, minds)
         await self._asked_to_change_kt(life, minds)
@@ -299,6 +300,32 @@ class TestGemsIntegration:
         await life.pass_time(3 * 60)
         assert life.wakes(start)[-1]["said"] == "Fine."
         assert len(life.wakes(start)) == 3
+
+    async def _work_in_a_talk(self, life: Life, minds: Minds) -> None:
+        """The user asks for work in the chat, and it tells there what came of it."""
+
+        def look(started: str) -> str:
+            return call("kt_look", at=re.search(r"helper_\w+", started)[0])
+
+        agent = life.ruby.session.creature.agent
+        minds.gem = [call("kt_start", task="count it", title="Asked"), "It runs."]
+        start, read = life.clock.now() + 1, len(minds.read)
+        await agent.run("count it for me")
+        await life.settled()
+        started = minds.read[-1]
+        minds.gem = [look(started), "It is 42."]
+        await agent.run("and?")
+        assert "Work finished: 42." in minds.read[-1]
+        await life.pass_time(120)
+        assert life.wakes(start) == [], "it has seen the answer already"
+        # The diary says what the turn that started the work cost, not the other one.
+        talk = life.talks()[-1]
+        assert [did["do"] for did in talk["did"]] == ["started"]
+        assert (talk["calls"], talk["tokens"]) == (
+            1,
+            {"in": 2000, "cached": 0, "out": 20},
+        )
+        assert len(minds.read) == read + 4
 
     async def _others(self, life: Life, minds: Minds) -> None:
         """A creature of the user writes to the Gem, which answers it."""

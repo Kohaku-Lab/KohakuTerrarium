@@ -11,7 +11,7 @@ from tests.helpers.gem_life import MONDAY, new_life
 
 class NoteBook:
     def __init__(self):
-        self.told, self.follows = [], {}
+        self.told, self.follows, self.seen = [], {}, []
         self.hears = True
 
     def work(self, args):
@@ -35,6 +35,9 @@ class NoteBook:
 
     def unfollow(self, path):
         self.follows.pop(path, None)
+
+    def saw(self, path, creatures):
+        self.seen = creatures
 
 
 class Desk:

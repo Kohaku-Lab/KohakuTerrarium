@@ -67,7 +67,7 @@ class Manage:
         service, reach, targets = self._service, self._reach, self.targets
         match name:
             case "kt_look":
-                return await look(service, reach, caller, args)
+                return await look(service, reach, caller, book, args)
             case "kt_start":
                 return await start(
                     service,

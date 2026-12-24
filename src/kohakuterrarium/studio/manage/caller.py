@@ -79,5 +79,8 @@ class Book(Protocol):
     def unfollow(self, session_path: str) -> None:
         """Hear nothing more from it; the caller itself has stopped it."""
 
+    def saw(self, session_path: str, creatures: list[str]) -> None:
+        """It has just read the last answers of these creatures of a session."""
+
 
 __all__ = ["Book", "Caller", "Outcome", "Reach"]
