@@ -1945,7 +1945,7 @@ class TestKtuiWorkflow:
                 lambda: any("Settings" in line for line in app.screen()), "/config"
             )
             screen = "\n".join(app.screen())
-            for section in ("display", "models", "creatures"):
+            for section in ("display", "models", "behaviour"):
                 assert section in screen, screen
             app.inject({"text": "tool calls"})
             await asyncio.sleep(0.3)
@@ -1963,7 +1963,7 @@ class TestKtuiWorkflow:
             await _until(lambda: "on · a bell with" in _page_text(app), "and on")
             # what holds for the whole KT is switched in the list as well
             assert approvals.asks()
-            app.inject({"key": "ctrl+u"}, {"text": "ask first"}, {"key": "enter"})
+            app.inject({"key": "ctrl+u"}, {"text": "ask before"}, {"key": "enter"})
             await _until(lambda: not approvals.asks(), "no asking")
             await _until(lambda: "off · before they" in _page_text(app), "said there")
             app.inject({"key": "enter"})
@@ -2322,7 +2322,7 @@ class TestKtuiWorkflow:
                 lambda: guard.get_options()["repeat_failures"] == 7, "the number set"
             )
             await says("Plugins for helper")
-            await find("theme", "Look")
+            await find("theme", "Appearance")
             theme = shell.config.theme
             app.inject({"key": "right"})
             await _until(lambda: KtuiConfig.load().theme != theme, "the theme saved")

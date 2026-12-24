@@ -1296,7 +1296,7 @@ export default {
   "settings.section.appearance": "外観",
   "settings.section.notifications": "通知",
   "settings.section.desktop": "デスクトップ",
-  "settings.section.runtime": "ふるまい",
+  "settings.section.runtime": "動作",
   "settings.section.software": "バージョンと更新",
   "settings.section.storage": "ファイル",
   "settings.desc.appearance": "テーマ、言語、文字サイズ、拡大率。",
