@@ -35,6 +35,7 @@ from kohakuterrarium.core.tools.output import (
     cut_error,
     RECORDED_TOOLS,
     discard_raw_output_file,
+    most_output,
     normalize_tool_output,
     render_content_text,
 )
@@ -61,7 +62,6 @@ from kohakuterrarium.modules.subagent.result import (  # noqa: F401
     SubAgentResult,
     build_subagent_framework_hints,
 )
-from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
 from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolCallEvent
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
@@ -974,12 +974,11 @@ class SubAgent:
                     tool_name=tool_call.name,
                 )
                 return content, change
-            max_output = tool.output_limit if isinstance(tool, BaseTool) else 0
             # Preserve compatibility with tools predating the ToolResult contract.
             if isinstance(result, str):
                 normalized = normalize_tool_output(
                     result,
-                    max_output=max_output,
+                    max_output=most_output(tool),
                     tool_name=tool_call.name,
                 )
                 content = f"[{tool_call.name}]\n{normalized.text}"
@@ -991,14 +990,16 @@ class SubAgent:
             change = result_metadata.get("change")
             normalized = normalize_tool_output(
                 result.output,
-                max_output=max_output,
+                max_output=most_output(tool),
                 tool_name=tool_call.name,
                 saved_to=result_metadata.get("raw_output_path"),
                 media_policy=resolve_media_policy(tool, result_metadata),
             )
-            if tool_call.name in RECORDED_TOOLS and not normalized.metadata.get(
-                "truncated"
-            ):
+            if normalized.metadata.get("truncated"):
+                if whole := normalized.metadata.get("raw_output_path"):
+                    if guard := getattr(context, "path_guard", None):
+                        guard.allow_session_path(whole)
+            elif tool_call.name in RECORDED_TOOLS:
                 discard_raw_output_file(result_metadata)
             self._note_call(
                 tool_call,
@@ -1030,9 +1031,10 @@ class SubAgent:
                     output_preview=(text_output or "")[:100].replace("\n", " "),
                 )
             else:
-                error = cut_error(result.error or "Unknown error", max_output)
-                printed = f"\n{normalized.text}" if normalized.text else ""
-                content = f"[{tool_call.name}] Error: {error}{printed}"
+                error = cut_error(result.error or "Unknown error", tool)
+                content = f"[{tool_call.name}] Error: {error}"
+                if normalized.text:
+                    content += f"\n{normalized.text}"
                 logger.warning(
                     "Sub-agent tool failed",
                     subagent_name=self.config.name,
@@ -1040,8 +1042,7 @@ class SubAgent:
                     error=error,
                 )
         except (Exception, SystemExit) as e:
-            limit = tool.output_limit if isinstance(tool, BaseTool) else 0
-            fault = cut_error(fault_text(e), limit)
+            fault = cut_error(fault_text(e), tool)
             content = f"[{tool_call.name}] Error: {fault}"
             self._note_call(tool_call, fault)
             logger.error(

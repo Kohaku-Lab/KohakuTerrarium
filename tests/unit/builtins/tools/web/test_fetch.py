@@ -106,6 +106,22 @@ async def test_a_page_is_read_by_the_first_way_that_shows_it(
     assert len(opened) == browsers
 
 
+async def test_the_error_page_of_a_site_is_not_the_page(fetch_http):
+    """The reader service gives the menus of a site around its "not found"."""
+    menus = "[Home](https://example.com/home)\n" * 300
+
+    def handle(request):
+        if request.url.host != "r.jina.ai":
+            return httpx.Response(404)
+        head = "Title: Gone\n\nWarning: Target URL returned error 404: Not Found\n\n"
+        return httpx.Response(200, text=head + menus)
+
+    fetch_http(handle)
+    result = await WebFetchTool()._execute({"url": "https://example.com/old"})
+    assert not result.success and "404" in result.error
+    assert len(result.error) < 600
+
+
 async def test_a_page_that_no_way_reads_says_what_each_met(fetch_http):
     fetch_http(lambda request: httpx.Response(403))
     result = await WebFetchTool()._execute({"url": "https://example.com"})

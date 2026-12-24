@@ -127,6 +127,24 @@ async def test_a_turn_without_end_is_stopped_and_tried_again(life, ruby):
     assert "took too long" in stopped["error"]
 
 
+async def test_a_clock_that_was_ahead_neither_stops_nor_silences_it(life, ruby):
+    right = life.clock.now()
+    await _hang(life, ruby)
+    life.clock.set(right + 300 * DAY)
+    ruby._changed.set()
+    await asyncio.sleep(0.1)
+    assert ruby.state() == "working", "its turn took no time"
+    life.minds.release()
+    await life.settled()
+    await ruby.rest()
+    assert ruby.state() == "resting"
+    life.clock.set(right + HOUR)
+    await life.settled()
+    assert ruby.state() == "resting"
+    await life.pass_time(DAY)
+    assert [w for w in life.wakes(right + HOUR) if w["ended"] < right + 2 * DAY]
+
+
 async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
     await _hang(life, ruby)
     resting = asyncio.create_task(ruby.rest())

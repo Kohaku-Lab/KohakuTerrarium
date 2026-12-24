@@ -29,6 +29,7 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
+from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
     cut_error,
     normalize_tool_result,
@@ -199,7 +200,10 @@ class Executor(ExecutorContextMixin):
         """Let the calls behind this one start in ``seconds``, also if it never ends."""
         asyncio.get_running_loop().call_later(seconds, self.let_go, job_id)
 
-    def _set_output_file(self, job_id: str, path: Path) -> None:
+    def _set_output_file(self, job_id: str, path: Path, guard: Any = None) -> None:
+        """Note the file a job writes to, which its creature may read."""
+        if guard is not None:
+            guard.allow_session_path(str(path))
         status = self.job_store.get_status(job_id)
         if status is not None:
             status.output_file = path
@@ -228,7 +232,7 @@ class Executor(ExecutorContextMixin):
             return ""
         so_far = output_so_far(status)
         printed = f":\n{so_far}\n" if so_far else " is empty."
-        return f" Its output so far ({status.output_file}){printed}"
+        return f" Its output so far ({shown_file(str(status.output_file))}){printed}"
 
     def waits_for_user(self, job_id: str) -> bool:
         """Whether this job has asked the user something and has no answer yet."""
@@ -332,7 +336,9 @@ class Executor(ExecutorContextMixin):
             await commit_records(getattr(self._agent, "session_store", None))
             context = self._build_tool_context(asker)
             context.job_id = job_id
-            context.report_output_file = partial(self._set_output_file, job_id)
+            context.report_output_file = partial(
+                self._set_output_file, job_id, guard=context.path_guard
+            )
             context.report_process = partial(self._processes.__setitem__, job_id)
 
             # Call-site wrapping keeps shared tool instances free of agent-specific
@@ -382,16 +388,17 @@ class Executor(ExecutorContextMixin):
             made_of = None
             if isinstance(result.metadata, dict):
                 made_of = result.metadata.pop(MADE_OF, None)
-            max_output = tool.output_limit if isinstance(tool, BaseTool) else 0
             if result.error is not None:
-                result.error = cut_error(result.error, max_output)
+                result.error = cut_error(result.error, tool)
             normalized, metadata = normalize_tool_result(
                 tool,
                 result,
-                max_output=max_output,
                 job_id=job_id,
                 artifact_store=self._artifact_store,
             )
+            whole = metadata.get("raw_output_path")
+            if whole and (guard := getattr(context, "path_guard", None)):
+                guard.allow_session_path(whole)
             if made_of:
                 urls = [kept["url"] for kept in metadata.get("artifacts") or []]
                 await keep_generated(self._agent, urls, **made_of)
@@ -462,8 +469,7 @@ class Executor(ExecutorContextMixin):
             return self._refuse(job_id, str(block), "", is_direct)
 
         except (Exception, SystemExit) as e:
-            limit = tool.output_limit if isinstance(tool, BaseTool) else 0
-            error = cut_error(fault_text(e), limit)
+            error = cut_error(fault_text(e), tool)
             logger.error("Tool execution failed", job_id=job_id, error=error[:500])
 
             self.job_store.update_status(

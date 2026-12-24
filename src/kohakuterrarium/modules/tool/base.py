@@ -35,7 +35,14 @@ class DefaultTimeout(float):
 
 
 class DefaultMaxOutput(int):
-    """An output limit nobody asked for; an asked-for limit is an ordinary number."""
+    """An output limit nobody asked for, in bytes; it also holds for tokens.
+
+    An asked-for limit is an ordinary number.
+    """
+
+
+# About 25,000 tokens of English.
+DEFAULT_MAX_OUTPUT = DefaultMaxOutput(96 * 1024)
 
 
 @dataclass
@@ -46,7 +53,7 @@ class ToolConfig:
     # Seconds after which a call without a time limit of its own moves to the
     # background; 0 keeps it in its turn, where the default limit ends it.
     background_after: float = 60.0
-    max_output: int = DefaultMaxOutput(256 * 1024)
+    max_output: int = DEFAULT_MAX_OUTPUT
     working_dir: str | None = None
     env: dict[str, str] = field(default_factory=dict)
     notify_controller_on_background_complete: bool = True
@@ -397,7 +404,7 @@ class BaseTool(UIOwnerMixin):
         """Bytes of text that a result may hold; 0 for any number."""
         limit = self.config.max_output
         if self.printed_limit and isinstance(limit, DefaultMaxOutput):
-            return self.printed_limit
+            return DefaultMaxOutput(self.printed_limit)
         return limit
 
     def only_reads(self, args: dict[str, Any]) -> bool:
