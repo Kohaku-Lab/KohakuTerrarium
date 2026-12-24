@@ -91,7 +91,7 @@ def _ringing(living: LivingGem) -> list[dict[str, Any]]:
 
 
 def _who(gem: Gem) -> dict[str, Any]:
-    names = ("id", "name", "creature", "model", "color", "purpose", "looks_after")
+    names = ("id", "name", "creature", "model", "look", "purpose", "looks_after")
     return {name: getattr(gem, name) for name in names}
 
 

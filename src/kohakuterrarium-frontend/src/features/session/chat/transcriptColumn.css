@@ -29,6 +29,14 @@
   padding-bottom: 1rem;
   scroll-padding-bottom: 1rem;
 }
+/* What a figure on the composer keeps free of lines, as a part of the list, so that its growth is followed. */
+.kt-v2-transcript :deep(.kt-conversation-list::after) {
+  flex: none;
+  height: var(--kt-figure-room, 0px);
+  margin-top: -0.75rem;
+  transition: height var(--kt-figure-room-ease, 0s) ease-out;
+  content: "";
+}
 /* The buttons of an answer hang below it where a mouse points; with a finger they have a row of their own. */
 @media not (pointer: coarse) {
   .kt-v2-transcript :deep(.kt-conversation-list :is(.kt-below-answer, .kt-conversation-file-note)) {
