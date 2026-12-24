@@ -314,15 +314,12 @@ class AppMultiCreatureMixin:
         if focus is None or not getattr(focus, "is_privileged", False):
             self.on_processing_error("@all", "requires a privileged focused creature")
             return
-        for c in self.engine.list_creatures():
-            try:
-                await inject_typed(c, text, "cli")
-            except Exception as e:  # pragma: no cover - defensive
-                logger.exception(
-                    "broadcast inject failed",
-                    creature_id=c.creature_id,
-                    error=str(e),
-                )
+        await asyncio.gather(
+            *(
+                self.inject_to_creature(c.creature_id, text)
+                for c in self.engine.list_creatures()
+            )
+        )
 
     async def _handle_creature_event(
         self, creature_id: str, kind: str, payload: dict
