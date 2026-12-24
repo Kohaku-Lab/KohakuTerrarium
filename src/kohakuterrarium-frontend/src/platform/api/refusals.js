@@ -4,6 +4,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { translate } from "@/platform/i18n/i18n"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
+import { readSaid } from "@/platform/api/said"
 import { reloadPage } from "@/platform/pageVersion/reloadPage"
 
 const TEXTS = {
@@ -61,4 +62,5 @@ export function readRefusal(error) {
     data.detail = translate(useLocaleStore().locale, "node.stoppedUntil", { time: data.time })
   else if (code in TEXTS)
     data.detail = translate(useLocaleStore().locale, TEXTS[code], { page: pageOrigin() })
+  else readSaid(error)
 }

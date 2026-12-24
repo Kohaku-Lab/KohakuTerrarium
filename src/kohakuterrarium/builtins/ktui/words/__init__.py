@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.words import (
     states,
     work,
 )
+from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.terrarium.service.node import words as unanswered_words
@@ -75,7 +76,7 @@ def said_by_server(detail: str) -> str:
     for known in OF_THE_SERVER:
         if (values := values_of(known, detail)) is not None:
             return say(known, **values)
-    return detail
+    return config_words.translated(detail)
 
 
 def many(n: int, one: str, more: str, /, **values: Any) -> str:
@@ -89,4 +90,4 @@ def tell(app: kohakutui.App) -> None:
         app.set_words({sentence: say(sentence) for sentence in kohakutui.WORDS})
 
 
-__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "say", "tell"]
+__all__ = ["LANGUAGES", "TABLES", "WORDS", "many", "said_by_server", "say", "tell"]

@@ -1,4 +1,4 @@
-"""What ``kt doctor`` says of a config that has a part without effect."""
+"""What is said of a part of a config that has no effect."""
 
 WORDS: dict[str, tuple[str, ...]] = {
     "`{where}` is a key KT does not know; did you mean `{meant}`?": (
@@ -22,12 +22,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{key}`이(가) 숫자가 아니어서 대화 압축이 실패합니다: {value}",
         "`{key}` ist keine Zahl, deshalb scheitert das Zusammenfassen: {value}",
     ),
-    "`{place}` is a channel trigger that names no `channel`, so nothing fires it; write for example `{example}`": (
-        "`{place}` 是頻道觸發器，但沒有寫 `channel`，所以永遠不會觸發；例如寫成 `{example}`",
-        "`{place}` 是频道触发器，但没有写 `channel`，所以永远不会触发；例如写成 `{example}`",
-        "`{place}` はチャンネルのトリガーですが `channel` がないため、動くことがありません。例: `{example}`",
-        "`{place}`은(는) 채널 트리거인데 `channel`이 없어 아무것도 실행하지 못합니다. 예: `{example}`",
-        "`{place}` ist ein Kanal-Auslöser ohne `channel`, nichts löst ihn aus; schreib zum Beispiel `{example}`",
+    "`{place}` is a channel trigger that names no `channel`, so nothing fires it": (
+        "`{place}` 是頻道觸發器，但沒有寫 `channel`，所以永遠不會觸發",
+        "`{place}` 是频道触发器，但没有写 `channel`，所以永远不会触发",
+        "`{place}` はチャンネルのトリガーですが `channel` がないため、動くことがありません",
+        "`{place}`은(는) 채널 트리거인데 `channel`이 없어 아무것도 실행하지 못합니다",
+        "`{place}` ist ein Kanal-Auslöser ohne `channel`, nichts löst ihn aus",
+    ),
+    "`{key}` has no effect; put the text in `{path}` of the creature's folder": (
+        "`{key}` 沒有作用；請把文字放進生物資料夾的 `{path}`",
+        "`{key}` 没有作用；请把文本放进生物文件夹的 `{path}`",
+        "`{key}` は効きません。テキストはクリーチャーのフォルダーの `{path}` に置いてください",
+        "`{key}`은(는) 효과가 없습니다. 텍스트를 크리처 폴더의 `{path}`에 넣으세요",
+        "`{key}` hat keine Wirkung; leg den Text in `{path}` im Ordner der Kreatur ab",
     ),
     "`mcp_servers` is not a list, so it adds no server": (
         "`mcp_servers` 不是清單，所以沒有加入任何伺服器",
@@ -36,12 +43,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`mcp_servers`이(가) 목록이 아니어서 서버가 추가되지 않습니다",
         "`mcp_servers` ist keine Liste und fügt deshalb keinen Server hinzu",
     ),
-    "`{place}` adds no server; write for example `{example}`": (
-        "`{place}` 沒有加入任何伺服器；例如寫成 `{example}`",
-        "`{place}` 没有加入任何服务器；例如写成 `{example}`",
-        "`{place}` はサーバーを追加しません。例: `{example}`",
-        "`{place}`은(는) 서버를 추가하지 않습니다. 예: `{example}`",
-        "`{place}` fügt keinen Server hinzu; schreib zum Beispiel `{example}`",
+    "`{place}` adds no server": (
+        "`{place}` 沒有加入任何伺服器",
+        "`{place}` 没有加入任何服务器",
+        "`{place}` はサーバーを追加しません",
+        "`{place}`은(는) 서버를 추가하지 않습니다",
+        "`{place}` fügt keinen Server hinzu",
     ),
     "Skipping unavailable builtin sub-agent '{name}'. The remaining configuration will still load. Update kt-biome or remove this entry; use explore/critic for bounded inspection and graph creatures for substantial delegated work.": (
         "沒有「{name}」這個內建子代理，已略過，其餘設定照常載入。請更新 kt-biome 或移除這一項；小範圍的查看用 explore 或 critic，較大的工作交給圖上的生物。",

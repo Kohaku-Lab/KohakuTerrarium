@@ -1,10 +1,13 @@
 """Mistakes in the files of a creature or a recipe: which file and key is named."""
 
+import re
+
 import pytest
 
 from kohakuterrarium.bootstrap.triggers import create_trigger
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.words import LANGUAGES, in_all_languages
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.trigger import TimerTrigger
 from kohakuterrarium.terrarium.config import load_terrarium_config
@@ -20,6 +23,17 @@ def _creature(folder, own, base=None):
         (folder / "base").mkdir()
         (folder / "base" / "config.yaml").write_text(base, encoding="utf-8")
     return folder
+
+
+def _said_everywhere(english, *kept):
+    """``english`` in every language keeps ``kept`` and leaves no English words behind."""
+    said = in_all_languages(english)
+    assert set(said) == set(LANGUAGES), english
+    for language, text in said.items():
+        assert all(one in text for one in kept), text
+        prose = re.sub(r"`[^`]*`|'[^']*'|\{.*\}", "", text.replace(kept[0], ""))
+        if language != "de":
+            assert not re.search(r"[a-z]{2,} [a-z]{2,}", prose), text
 
 
 # What is written, and the key the sentence must name.
@@ -62,6 +76,8 @@ def test_an_unreadable_part_is_named_with_its_file(tmp_path, text, key):
         Agent(load_agent_config(folder), llm=ScriptedLLM(["ok"]))
     said = str(told.value)
     assert said.startswith(str(folder / "config.yaml")) and key in said
+    named = [key] if " " not in key else []
+    _said_everywhere(said, str(folder / "config.yaml"), *named)
 
 
 @pytest.mark.parametrize(
@@ -172,6 +188,7 @@ def test_what_has_no_effect_is_noted_and_loads(tmp_path, text, key, meant):
     [note] = load_agent_config(folder).notes
     assert note.startswith(str(folder / "config.yaml"))
     assert f"`{key}`" in note and meant in note
+    _said_everywhere(note, str(folder / "config.yaml"), key, meant)
 
 
 def test_known_and_unlike_keys_get_no_note(tmp_path):
@@ -206,6 +223,7 @@ def test_a_mistake_in_a_recipe_is_named_with_its_file(tmp_path, text, names):
         load_terrarium_config(path)
     said = str(told.value)
     assert said.startswith(str(path)) and all(name in said for name in names)
+    _said_everywhere(said, str(path))
 
 
 def test_empty_blocks_and_slips_of_a_recipe_load(tmp_path):

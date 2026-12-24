@@ -568,7 +568,8 @@ async def _apply_cli_topology(
             logger.warning(
                 "kt run --add failed", config=cfg_path, error=str(exc), exc_info=True
             )
-            print(f"Warning: --add {cfg_path} failed: {exc}", file=sys.stderr)
+            why = told(str(exc), sentences.WORDS, say)
+            print(f"Warning: --add {cfg_path} failed: {why}", file=sys.stderr)
     for ch_name in extra_channels:
         try:
             await engine.add_channel(graph_id, ch_name)

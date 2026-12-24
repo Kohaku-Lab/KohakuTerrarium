@@ -511,6 +511,7 @@ class TestApiStudioJourney:
         bad_result = resp.json()
         assert bad_result["ok"] is False
         assert [e["code"] for e in bad_result["errors"]] == ["unknown_builtin_tool"]
+        assert "no_such_tool" in bad_result["errors"][0]["said"]["ja"]
 
         # 6. Sessions: start a live session from the workspace creature
         #    directory (frontend: agentAPI.create with the creature path).

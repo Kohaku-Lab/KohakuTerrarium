@@ -47,14 +47,6 @@ COMPILED_PACKAGES = (
 )
 
 
-def _warned(warning: str) -> str:
-    """A warning in the user's language; one of a config file begins with its path."""
-    path, colon, note = warning.partition(": ")
-    if (whole := told(warning, WORDS, say)) != warning or not colon:
-        return whole
-    return f"{path}: {told(note, WORDS, say)}"
-
-
 def _check(label: str, fn) -> tuple[bool, str]:
     """Run one check; return (ok, detail)."""
     try:
@@ -186,7 +178,7 @@ def doctor_cli(
         print(line)
         all_ok = all_ok and ok
     for warning in warnings:
-        print(f" ! {_warned(warning)}")
+        print(f" ! {told(warning, WORDS, say)}")
 
     if several := several_lines():
         print("\n".join([f" ! {several[0]}", *several[1:]]))

@@ -79,6 +79,21 @@ it("a stopped process says when it tries again", () => {
   expect(unansweredFrom(error)).toBeNull()
 })
 
+it("says what is wrong with a config in the page's language", () => {
+  const answer = () => ({ detail: "`tools` must be a list", said: { de: "`tools` muss" } })
+  const asked = (data) => ({ response: { data } })
+  for (const [locale, words] of [
+    ["de", "`tools` muss"],
+    ["en", "`tools` must be a list"],
+    ["ko", "`tools` must be a list"],
+  ]) {
+    useLocaleStore().setLocale(locale)
+    const error = asked(answer())
+    readRefusal(error)
+    expect(error.response.data.detail).toBe(words)
+  }
+})
+
 it("leaves every other error as it is", () => {
   const other = refusal("branch_conflict")
   readRefusal(other)
