@@ -4,7 +4,8 @@
 person opens the pages of the menu, the window of a new session and every
 settings page, in a narrow window with the larger text in German and on a
 phone. ``_plain_faults.js`` says what is wrong with each: words or signs on
-each other, tiny words, things out of the window. The graph is left out.
+each other, tiny words, things out of the window. The graph is left out. No settings
+page moves when its scroll bar comes.
 
 Then they open a session: the tab they are on has one colour with what lies
 under it, however wide the column at the left is, and in no width of the window
@@ -50,6 +51,19 @@ SETTLED = """() => document.querySelector("#app > *:not(.boot)")
   && document.getAnimations().every((a) => a.playState !== "running" || a.effect.getTiming().iterations === Infinity)"""
 
 
+# How much narrower the part of a settings page that scrolls gets when its scroll bar comes.
+SHIFT = """() => {
+  const beside = document.querySelector("[data-settings-layout]").lastElementChild
+  const scrolls = (el) => el.offsetParent && getComputedStyle(el).overflowY === "auto"
+  const part = [beside, ...beside.querySelectorAll("*")].find(scrolls)
+  if (!part) return "nothing scrolls"
+  for (const child of part.children) child.style.display = "none"
+  const short = part.clientWidth
+  part.append(Object.assign(document.createElement("div"), { style: "height: 5000px" }))
+  return part.scrollHeight > part.clientHeight ? short - part.clientWidth : "nothing scrolls"
+}"""
+
+
 def _look(page, name: str, found: dict) -> None:
     page.wait_for_load_state("networkidle", timeout=SHOWN)
     page.wait_for_function(SETTLED, timeout=SHOWN)
@@ -93,6 +107,8 @@ def test_no_page_shows_a_plain_fault(tmp_path, browser):
             for name in SETTINGS:
                 page.goto(f"{server.url}/?open=settings/{name}")
                 _look(page, f"settings {name}, {at}", found)
+                if not phone and (shift := page.evaluate(SHIFT)):
+                    found[f"scroll bar of settings {name}, {at}"] = [str(shift)]
             page.context.close()
     assert found == {}
 
