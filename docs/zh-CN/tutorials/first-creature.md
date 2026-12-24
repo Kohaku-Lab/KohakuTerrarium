@@ -115,7 +115,7 @@ House rules:
 - when unsure, ask rather than guess
 ```
 
-`base_config` 会继承 SWE 生物中的全部内容，包括 LLM 默认配置、工具集、sub-agents，以及上游 system prompt。你的 `system.md` 会追加到继承来的 prompt 后面，形成完整的继承链。其他未设置的部分会继续沿用继承值。
+`base_config` 会继承 SWE 生物中的全部内容，包括 LLM 预设、工具集、sub-agents，以及上游 system prompt。你的 `system.md` 会追加到继承来的 prompt 后面，形成完整的继承链。其他未设置的部分会继续沿用继承值。
 
 ## 第 6 步：添加工具
 

@@ -509,13 +509,13 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 - `gemini-3.5-flash-lite-or`
 - `nano-banana` (Nano Banana 2.1 生圖模型，OpenRouter)
 
-### 已棄用的預設
+### 已棄用的預設集
 
-已退役的預設仍可解析，會落到同一 provider 上的後繼預設並記錄警告：
+已退役的預設集仍可解析，會落到同一 provider 上的後繼預設集並記錄警告：
 `gemini-3.1-pro` → `gemini-4-argon`、`gemini-3.5-flash` → `gemini-3.8-flash`、
 `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite`（`gemini` 與 `openrouter`，
 含 `-direct` / `-or` 名稱）。
-已刪除的預設在原路由上不再解析。同名的使用者預設優先。
+已刪除的預設集在原路由上不再解析。同名的使用者預設集優先。
 
 ### Google Gemma (OpenRouter)
 

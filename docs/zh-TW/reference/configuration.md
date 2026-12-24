@@ -897,7 +897,7 @@ presets:
 
 舊值 `codex-oauth` 為了向後相容仍會被接受，讀取時會正規化為 `codex`。
 
-`backend_type: openai` 的後端可用 `api_dialect` 指定閘道實際接受的請求格式。模型預設中的同名欄位優先於後端；兩者皆省略時，沿用原有的 URL 偵測。`generic` 明確停用廠商專屬處理；`gemini` 省略工作階段快取鍵、還原工具呼叫的思考簽章，並將工具傳回的圖片移到使用者訊息；`anthropic` 加上提示快取標記；`opencode-go` 使用 Go 工作階段路由。這些選項不會更換客戶端或憑證。同一閘道服務多種模型時，可只在 Gemini 預設中設定 `api_dialect: gemini`，其他預設繼續繼承後端設定。
+`backend_type: openai` 的後端可用 `api_dialect` 指定閘道實際接受的請求格式。模型預設集中的同名欄位優先於後端；兩者皆省略時，沿用原有的 URL 偵測。`generic` 明確停用廠商專屬處理；`gemini` 省略工作階段快取鍵、還原工具呼叫的思考簽章，並將工具傳回的圖片移到使用者訊息；`anthropic` 加上提示快取標記；`opencode-go` 使用 Go 工作階段路由。這些選項不會更換客戶端或憑證。同一閘道服務多種模型時，可只在 Gemini 預設集中設定 `api_dialect: gemini`，其他預設集繼續繼承後端設定。
 
 ```yaml
 backends:
