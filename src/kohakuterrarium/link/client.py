@@ -615,14 +615,19 @@ def decide_cmd(args: argparse.Namespace) -> None:
 
 
 def _patiently(request: Callable[[], dict], until: float | None) -> dict[str, Any]:
-    """Repeat a request while KT is down or its session is closed, for an hour."""
-    pause, told = 2.0, False
+    """Repeat a request while KT is down or its session is closed, for an hour.
+
+    A KT that ends may answer 500 to what it cuts off; a second 500 in a row is a fault.
+    """
+    pause, told, before = 2.0, False, 0
     until = min(until or math.inf, time.time() + _GIVES_UP)
     while True:
         try:
             return request()
         except LinkError as exc:
             waits = isinstance(exc, Unreachable) or exc.status in (409, 502, 503, 504)
+            waits = waits or (exc.status == 500 and before != 500)
+            before = exc.status
             if not waits or time.time() + pause > until:
                 raise
             if not told:

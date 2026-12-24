@@ -193,6 +193,7 @@ class TestWait:
 
     def test_goes_on_when_kt_was_away(self, kt, capsys):
         kt.answers["wait"] = [
+            LinkError("KT answered with status 500.", 500),
             Unreachable("KT does not answer."),
             LinkError("The session is not open now.", 409),
             news(message("back")),
@@ -211,6 +212,11 @@ class TestWait:
         kt.answers["wait"] = [Unreachable("KT does not answer.")] * 1000
         assert main(["wait"]) == 1
         assert 3500 < clock[0] - 1000.0 <= 3600
+
+    def test_waiting_ends_when_kt_has_a_fault(self, kt, capsys):
+        kt.answers["wait"] = [LinkError("KT answered with status 500.", 500)] * 3
+        assert main(["wait"]) == 1
+        assert len(kt.answers["wait"]) == 1
 
 
 class TestAsk:

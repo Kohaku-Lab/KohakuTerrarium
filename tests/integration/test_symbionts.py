@@ -19,6 +19,7 @@ from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.serving.ending import REQUESTS_SECONDS
 from kohakuterrarium.serving.running_server import RunningServer
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -48,7 +49,11 @@ class _Server:
         await self.life.begin()
         set_service(self.life.service)
         config = uvicorn.Config(
-            app := create_app(), host="127.0.0.1", port=self.port, log_level="error"
+            app := create_app(),
+            host="127.0.0.1",
+            port=self.port,
+            log_level="critical",
+            timeout_graceful_shutdown=REQUESTS_SECONDS,
         )
         # How ``kt serve`` was started, which only the server knows.
         home, options = self.life.folder / "home", ["--port", "9000"]
