@@ -6,7 +6,7 @@
     </div>
     <div class="flex flex-col gap-0.5">
       <RailItem v-for="conversation in rows" :key="conversation.id" :instance="conversation" />
-      <div v-if="rows.length === 0" class="px-3 py-2 text-[11px] text-warm-600 dark:text-warm-400 italic tabular-nums">{{ counting ? line : t("lab.rail.runningEmpty") }}</div>
+      <div v-if="counting || rows.length === 0" class="px-3 py-2 text-[11px] text-warm-600 dark:text-warm-400 italic tabular-nums">{{ counting ? line : t("lab.rail.runningEmpty") }}</div>
     </div>
   </div>
 </template>

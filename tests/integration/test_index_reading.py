@@ -45,6 +45,12 @@ class Reader:
             assert self.goes_on.wait(30)
         return self._read_file(path)
 
+    def __enter__(self) -> None:
+        return None
+
+    def __exit__(self, *_exc) -> None:
+        self.goes_on.set()
+
 
 @pytest.fixture
 def reader(monkeypatch, tmp_path):
@@ -52,7 +58,7 @@ def reader(monkeypatch, tmp_path):
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
     for number in range(FILES):
         store = SessionStore(str(tmp_path / f"s{number}.kohakutr"))
-        store.init_meta(f"s{number}", "agent", "/p", str(tmp_path), ["alice"])
+        store.init_meta(f"s{number}", "agent", "/p", str(tmp_path / "old"), ["alice"])
         store.append_event("alice", "user_input", {"content": f"hello {number}"})
         store.close()
     get_session_index_default(tmp_path)
@@ -70,7 +76,7 @@ def reader(monkeypatch, tmp_path):
 
 
 def test_every_list_waits_for_the_one_look_that_began_with_the_server(reader, tmp_path):
-    with TestClient(create_app()) as client, ThreadPoolExecutor(3) as pool:
+    with TestClient(create_app()) as client, ThreadPoolExecutor(3) as pool, reader:
 
         def reading() -> dict | None:
             return client.get(READING).json()["reading"]
@@ -81,22 +87,36 @@ def test_every_list_waits_for_the_one_look_that_began_with_the_server(reader, tm
 
         lists = ("/api/sessions", "/api/sessions/open", "/api/projects")
         asked = [pool.submit(client.get, path) for path in lists]
-        # What needs no list goes on, a deletion too.
+        # What needs no list goes on: a new session, those that run, a deletion.
+        creature = tmp_path / "work" / "mika"
+        creature.mkdir(parents=True)
+        (creature / "config.yaml").write_text("name: mika\nsystem_prompt: Help.\n")
+        begun = client.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(creature), "pwd": str(tmp_path / "work")},
+        ).json()
+        (runs,) = client.get("/api/sessions/open?running=true").json()
+        assert (runs["runtime_id"], runs["project"]["name"]) == (
+            begun["session_id"],
+            "work",
+        )
         assert client.delete("/api/sessions/s11").status_code == 200
         assert not any(answer.done() for answer in asked)
 
         reader.goes_on.set()
         saved, _open, projects = (answer.result(timeout=30).json() for answer in asked)
         names = {row["name"] for row in saved["sessions"]}
-        assert names == {f"s{number}" for number in range(FILES - 1)}
-        assert projects["projects"][0]["session_count"] == FILES - 1
-        assert set(reader.read.values()) == {1}
+        old = {f"s{number}" for number in range(FILES - 1)}
+        assert names - {runs["saved_name"]} == old
+        counts = {one["name"]: one["session_count"] for one in projects["projects"]}
+        assert counts["old"] == FILES - 1
+        assert {reader.read[f"s{number}.kohakutr"] for number in range(FILES)} == {1}
         assert reading() is None
 
     # The next start has an index of its own version and reads no file.
     with TestClient(create_app()) as client:
-        assert client.get("/api/sessions").json()["total"] == FILES - 1
-        assert set(reader.read.values()) == {1}
+        assert client.get("/api/sessions").json()["total"] == FILES
+        assert {reader.read[f"s{number}.kohakutr"] for number in range(FILES)} == {1}
 
 
 def test_a_server_that_stops_meanwhile_leaves_the_rest_for_the_next(

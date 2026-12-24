@@ -16,6 +16,8 @@ import { projectMoveMessage } from "@/features/shell/store/projectMove"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const POLL_INTERVAL_MS = 5000
+// The first list takes longer when the server reads its session files first.
+const RUNNING_AFTER_MS = 400
 
 export const useConversationsStore = defineStore("conversations", {
   state: () => ({
@@ -23,6 +25,9 @@ export const useConversationsStore = defineStore("conversations", {
     loading: false,
     // Whether this server has been asked once, with or without an answer.
     asked: false,
+    // Whether the rows have every session that runs; the others may still be missing.
+    runningKnown: false,
+    _runningFetch: null,
     _pollInterval: null,
     _subscribers: 0,
     _inflightFetch: null,
@@ -75,6 +80,8 @@ export const useConversationsStore = defineStore("conversations", {
       if (this._workspaceMove) return Promise.resolve(false)
       if (this._queuedFetch) return this._queuedFetch
       if (this._inflightFetch) {
+        // A session may have started since the ones that run were read.
+        if (this.runningKnown) void this._fetchRunning()
         return force ? this._queueFetch() : this._inflightFetch
       }
       return this._startFetch()
@@ -85,6 +92,7 @@ export const useConversationsStore = defineStore("conversations", {
       const hostScope = this._hostScope
       const renameGeneration = useSessionRenameStore().generation
       this.loading = true
+      const early = this.asked ? null : setTimeout(() => this._fetchRunning(), RUNNING_AFTER_MS)
 
       const task = (async () => {
         try {
@@ -95,6 +103,7 @@ export const useConversationsStore = defineStore("conversations", {
           )
             return false
           this.rows = conversations.map((row) => mapConversation(row, hostScope))
+          this.runningKnown = true
           this._warnMoveErrors(hostScope)
           return true
         } catch (err) {
@@ -103,9 +112,11 @@ export const useConversationsStore = defineStore("conversations", {
           }
           return false
         } finally {
+          clearTimeout(early)
           if (this._inflightFetch === task) {
             this._inflightFetch = null
             this.asked = true
+            this.runningKnown = true
             if (!this._queuedFetch) this.loading = false
           }
         }
@@ -113,6 +124,24 @@ export const useConversationsStore = defineStore("conversations", {
 
       this._inflightFetch = task
       return task
+    },
+
+    /** Until the first list is there: read the sessions that run, which needs no wait. */
+    async _fetchRunning() {
+      const list = this._inflightFetch
+      if (this.asked || !list || this._runningFetch === list) return
+      this._runningFetch = list
+      const hostScope = this._hostScope
+      try {
+        const running = await sessionAPI.listOpen({ running: true })
+        if (this.asked || this._inflightFetch !== list || hostScope !== this._hostScope) return
+        this.rows = running.map((row) => mapConversation(row, hostScope))
+        this.runningKnown = true
+      } catch (err) {
+        console.warn("The running sessions could not be read early:", err)
+      } finally {
+        if (this._runningFetch === list) this._runningFetch = null
+      }
     },
 
     _queueFetch() {
@@ -163,6 +192,7 @@ export const useConversationsStore = defineStore("conversations", {
       } else if (this._hostScope !== hostScope) {
         this._invalidateFetches({ clearRows: true })
         this.asked = false
+        this.runningKnown = false
         this._hostScope = hostScope
       }
       return hostScope

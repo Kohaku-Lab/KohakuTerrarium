@@ -1038,9 +1038,9 @@ export const sessionAPI = {
     return data
   },
 
-  /** Conversations that are still open, whether live or dormant. */
-  async listOpen() {
-    const { data } = await api.get("/sessions/open")
+  /** Conversations that are still open, whether live or dormant; `running` gives the live ones. */
+  async listOpen({ running = false } = {}) {
+    const { data } = await api.get("/sessions/open", running ? { params: { running } } : undefined)
     return data
   },
 

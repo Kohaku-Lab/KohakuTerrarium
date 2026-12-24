@@ -30,7 +30,10 @@ from kohakuterrarium.studio.persistence.projects import (
     live_locations,
 )
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
-from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+from kohakuterrarium.studio.persistence.session_index import (
+    get_session_index_default,
+    open_session_index,
+)
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
@@ -374,6 +377,26 @@ def build_open_rows_with_projects(
     return rows
 
 
+def build_running_rows(
+    service: TerrariumService,
+    session_dir: Path,
+    facts: dict[str, dict[str, Any]],
+    user_id: int | None = None,
+) -> list[dict[str, Any]]:
+    """The rows of what runs, with their projects; waits for no look at the files."""
+    with one_look():
+        rows, _paths, _ids = _live_rows(service, facts)
+        rows.sort(key=lambda row: str(row.get("last_active", "")), reverse=True)
+        view = build_view(
+            open_session_index(session_dir),
+            user_id=user_id,
+            live=live_locations(rows),
+            strict=False,
+        )
+        annotate_rows(view, rows)
+    return rows
+
+
 def _fold_turn(turns: list[dict | None]) -> dict | None:
     if not turns or None in turns:
         return None
@@ -462,11 +485,18 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
 
 
 async def open_session_rows(
-    service: TerrariumService, session_dir: Path, user_id: int | None
+    service: TerrariumService,
+    session_dir: Path,
+    user_id: int | None,
+    *,
+    running: bool = False,
 ) -> list[dict]:
-    """The user's conversations that are live or not ended, with their running turns."""
+    """The user's conversations that are live or not ended, with their running turns.
+
+    ``running`` leaves out those that are not live.
+    """
     rows = await run_in_persistence_executor(
-        build_open_rows_with_projects,
+        build_running_rows if running else build_open_rows_with_projects,
         service,
         session_dir,
         await live_facts(service),
@@ -487,7 +517,12 @@ async def list_open_sessions(
     session_dir: Path = Depends(resolve_request_session_dir),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
+    running: bool = False,
 ):
-    """Return conversations that are live or not explicitly ended by the user."""
+    """Return conversations that are live or not explicitly ended by the user.
+
+    ``running=true`` gives only the live ones, also while the saved ones are still
+    being read after a start.
+    """
     user_id = user.id if user is not None else None
-    return await open_session_rows(service, session_dir, user_id)
+    return await open_session_rows(service, session_dir, user_id, running=running)
