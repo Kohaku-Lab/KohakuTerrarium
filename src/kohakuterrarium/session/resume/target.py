@@ -1,6 +1,7 @@
 """Resolve retired session files only when resuming execution."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,8 @@ from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     archive_family,
 )
+from kohakuterrarium.session.vault.apart.program import is_corruption
+from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.utils.deferred import deferred
 
 # Only a resume that opens the file mends it.
@@ -99,6 +102,19 @@ def _highest_file(path: Path) -> Path:
     return max(known, default=(0, path))[1]
 
 
+@contextmanager
+def _readable(path: Path) -> Iterator[None]:
+    """Say in words that nothing can be read of the file at ``path``."""
+    try:
+        yield
+    except Exception as exc:
+        if not (is_damage(exc) or is_corruption(exc)):
+            raise
+        raise SessionNotResumableError(
+            f"{path.name} is not a session file, or so damaged that KT cannot read it"
+        ) from exc
+
+
 def resolve_resume_path(
     path: str | Path, *, session_dir: str | Path | None = None
 ) -> Path:
@@ -119,9 +135,10 @@ def resolve_resume_path(
                 "Resume successor is outside the session directory"
             )
         # A damaged file is mended before an older one is taken in its place.
-        for file in dict.fromkeys((_highest_file(current), current_file(current))):
-            mend_if_broken(file, thorough=True)
-        current = current_file(current)
+        with _readable(current):
+            for file in dict.fromkeys((_highest_file(current), current_file(current))):
+                mend_if_broken(file, thorough=True)
+            current = current_file(current)
         current = current.resolve()
         if root is not None and not current.is_relative_to(root):
             raise SessionNotResumableError(
@@ -134,7 +151,9 @@ def resolve_resume_path(
             if len(seen) == 1:
                 raise FileNotFoundError(f"Session is missing: {current}")
             raise SessionNotResumableError(f"Resume successor is missing: {current}")
-        with SessionReadView(current) as view:
+        with _readable(current), SessionReadView(current) as view:
+            if not view.has_rows("meta"):
+                raise SessionNotResumableError(f"There is no session in {current.name}")
             meta = {
                 key: view.get("meta", key)
                 for key in (

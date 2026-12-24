@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
+from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import (
     get_present_service,
     get_service_factory,
@@ -283,3 +284,21 @@ def test_a_machine_that_is_not_there_is_not_found(tmp_path, nodes):
     client = TestClient(_app(tmp_path, service))
     answer = client.post("/sessions/saved/resume", json={"on_node": "w1"})
     assert answer.status_code == 404
+
+
+@pytest.mark.parametrize("content", [b"only some words " * 300, b""])
+def test_a_file_that_holds_no_session_is_named_with_the_reason(
+    tmp_path, monkeypatch, content
+):
+    """On the whole server: the others are listed, and this one says what is wrong."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    _write_workspace_session(tmp_path / "good.kohakutr", tmp_path, tmp_path)
+    (tmp_path / "notes.kohakutr").write_bytes(content)
+    with TestClient(create_app(), raise_server_exceptions=False) as client:
+        listed = client.get("/api/sessions?refresh=true")
+        assert "good" in [row["name"] for row in listed.json()["sessions"]]
+        for asked in ("resume/preflight", "resume"):
+            answer = client.post(f"/api/sessions/notes/{asked}", json={})
+            assert answer.status_code == 409, answer.text
+            assert "notes.kohakutr" in answer.json()["detail"]
+    assert (tmp_path / "notes.kohakutr").read_bytes() == content
