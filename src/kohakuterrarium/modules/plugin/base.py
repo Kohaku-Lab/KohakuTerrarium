@@ -19,9 +19,6 @@ from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
 from kohakuterrarium.modules.plugin.usage import record_usage
-from kohakuterrarium.plugins_context import (
-    spawn_child_agent as _default_spawn_child_agent_helper,
-)
 from kohakuterrarium.session.history.conversation_log import ConversationRecord
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
@@ -106,8 +103,9 @@ class PluginContext:
         self.model = model
         self._host_agent = _host_agent
         self._plugin_name = _plugin_name
-        self._spawn_child_agent_helper = (
-            _spawn_child_agent_helper or _default_spawn_child_agent_helper
+        # A running agent brings its own, so that every context of it has one.
+        self._spawn_child_agent_helper = _spawn_child_agent_helper or getattr(
+            _host_agent, "spawn_for_plugin", None
         )
 
     def __repr__(self) -> str:
@@ -403,8 +401,9 @@ class PluginContext:
         role: str = "child",
     ) -> "Agent":
         """Build a child agent attached to the host session under the plugin role."""
-        helper = self._spawn_child_agent_helper
-        return helper(self, config_path_or_dict, role)
+        if self._spawn_child_agent_helper is None:
+            raise RuntimeError("A child agent needs a plugin of a running agent.")
+        return self._spawn_child_agent_helper(self, config_path_or_dict, role)
 
 
 class BasePlugin(UIOwnerMixin):

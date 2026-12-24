@@ -10,6 +10,7 @@ import pytest
 
 import kohakuterrarium.serving.web as web_mod
 from kohakuterrarium.api import account_mode
+from kohakuterrarium.api import started
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
@@ -151,14 +152,14 @@ class TestAddressLines:
     def test_the_address_can_be_opened_and_the_risk_is_named(
         self, monkeypatch, host, url, reaches_out
     ):
-        monkeypatch.setattr(web_mod, "_lan_address", lambda: "192.168.1.5")
+        monkeypatch.setattr(started, "lan_address", lambda: "192.168.1.5")
         everywhere = host in ("0.0.0.0", "", "::")
         for app, warned in ((_app(), reaches_out), (_app(host_token="t"), False)):
             first, *notes = web_mod.server_address_lines(app, host, 8001)
             assert first == url and len(notes) == everywhere + warned
             assert not everywhere or notes[0].endswith("http://192.168.1.5:8001")
             assert not warned or "no login" in notes[-1]
-        monkeypatch.setattr(web_mod, "_lan_address", lambda: None)
+        monkeypatch.setattr(started, "lan_address", lambda: None)
         assert len(web_mod.server_address_lines(app, host, 8001)) == 1
 
     @pytest.mark.parametrize(

@@ -20,8 +20,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from kohakuterrarium.cli.installs import several_lines, update_lines
 from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.install.told import several_lines, update_lines
 from kohakuterrarium.launcher import settings as _launcher_settings
 from kohakuterrarium.launcher.feeds import (
     FeedError,

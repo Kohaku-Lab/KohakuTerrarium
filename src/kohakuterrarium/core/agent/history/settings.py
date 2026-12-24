@@ -3,9 +3,11 @@
 from collections.abc import Mapping
 from typing import Any
 
+MODEL_SELECTION_STATE_KEY = "model_selection"
+
 # The end of the key ``<creature>:<setting>`` in the state of a session.
 SETTINGS = (
-    "model_selection",
+    MODEL_SELECTION_STATE_KEY,
     "llm_profile",
     "plugin_selection",
     "plugins_known",

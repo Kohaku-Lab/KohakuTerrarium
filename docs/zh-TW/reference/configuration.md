@@ -1125,7 +1125,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 壓縮可能減少圖片細節。透明會保留；轉成 PNG 反而更大時，透明圖片保留原本的編碼。圖片預算需要時，不透明的灰階圖片可能使用 JPEG。在每張目標之內的動畫圖片原樣送出；超過的只送第一格，並像靜態圖片一樣準備。損壞、不支援（包括高位元深度）或超過 4000 萬像素的圖片，由 provider 的限制決定。位元組目標是盡力而為：很長的文字、文件或壓不小的圖片仍可能造成供應商的大小錯誤。
 
-若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `bootstrap/llm.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
+若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `llm/create.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
 
 自訂 backend 還可以宣告：
 

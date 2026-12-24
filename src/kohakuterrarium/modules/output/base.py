@@ -72,6 +72,8 @@ class BaseOutputModule(ABC):
 
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None
+    # Whether it drops all it gets, so that nothing is lost when it is not told.
+    discards: bool = False
 
     def __init__(self):
         self._running = False
