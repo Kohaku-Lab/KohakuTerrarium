@@ -51,6 +51,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "내장 도구 '{name}'이(가) 없습니다",
         "Ein eingebautes Werkzeug '{name}' gibt es nicht",
     ),
+    "The working_dir of the tool '{name}' is not a folder: {path}": (
+        "工具「{name}」的 `working_dir` 不是資料夾：{path}",
+        "工具“{name}”的 `working_dir` 不是文件夹：{path}",
+        "ツール「{name}」の `working_dir` はフォルダーではありません: {path}",
+        "도구 '{name}'의 `working_dir`이(가) 폴더가 아닙니다: {path}",
+        "`working_dir` des Werkzeugs '{name}' ist kein Ordner: {path}",
+    ),
     "no builtin tool named '{name}'": (
         "沒有「{name}」這個內建工具",
         "没有“{name}”这个内置工具",
