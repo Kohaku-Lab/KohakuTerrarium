@@ -55,6 +55,10 @@ on the service of the returned node exactly as the standalone code path
 operates on its single one.  The engine itself never sees
 the user.
 
+An account that was deleted or is not active gets no node: `Scopes` reads that
+when it is about to make one, under the lock that also stops one, so a caller that
+read the accounts earlier cannot bring its creatures back.
+
 This isolation has two payoffs:
 
 1. **Single-tenant code stays single-tenant.**  No `user_id` parameters

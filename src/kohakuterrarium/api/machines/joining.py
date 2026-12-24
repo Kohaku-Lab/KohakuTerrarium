@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from kohakuterrarium.api.auth.first_admin import COMMAND
+from kohakuterrarium.api.auth.scopes import AccountShutError
 from kohakuterrarium.api.auth.worker_tokens import (
     NoOwnerError,
     UnknownTokenError,
@@ -248,7 +249,10 @@ class Joining:
                 raise NotYetError(f"no administrator yet: {COMMAND}") from None
             except UnknownTokenError:
                 return None
-            node = await asyncio.to_thread(node_of, self._app, user)
+            try:
+                node = await asyncio.to_thread(node_of, self._app, user)
+            except AccountShutError:
+                return None
             return await node.open()
 
         door = Door(WebSocketTransport(), host_of)
