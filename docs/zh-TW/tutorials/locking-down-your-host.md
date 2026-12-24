@@ -400,6 +400,7 @@ python -c "import secrets;print(secrets.token_hex(32))" | \
 sudo systemctl daemon-reload
 sudo systemctl restart kohakuterrarium-host
 
+# 安裝服務時用 --home-dir 指定的資料夾。
 sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
