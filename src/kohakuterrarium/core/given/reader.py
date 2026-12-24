@@ -271,6 +271,7 @@ class GivenFiles:
         for part in parts:
             if part["type"] == "image_url":
                 out += await self._placed(content_part_from_dict(part))
+                part = _without_place(part)
             if part["type"] != "text":
                 out.append(part)
                 continue
@@ -295,6 +296,14 @@ class GivenFiles:
             index, instead = next(left)
             placed += [] if index in named else instead
         return placed
+
+
+def _without_place(part: dict[str, Any]) -> dict[str, Any]:
+    """A picture as the model gets it; its place is told in words."""
+    if not (part.get("meta") or {}).get("place"):
+        return part
+    meta = {key: said for key, said in part["meta"].items() if key != "place"}
+    return {**part, "meta": meta}
 
 
 def _is_given_picture(address: str) -> bool:

@@ -30,7 +30,7 @@ def _part_wire(part: Any, fields: dict[str, Any]) -> dict[str, Any]:
     initial = part._initial_fields
     for key, value in fields.items():
         if isinstance(value, dict):
-            nested = result.setdefault(key, {})
+            nested = result[key] = result.get(key) or {}
             for subkey, subvalue in value.items():
                 if subkey in nested or subvalue != initial.get(key, {}).get(subkey):
                     nested[subkey] = subvalue
