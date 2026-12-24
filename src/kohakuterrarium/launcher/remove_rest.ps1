@@ -9,7 +9,8 @@ function Remove-All([string[]] $Paths, [string] $Beside) {
     $left = @($Paths | Where-Object { Test-Path -LiteralPath $_ })
     if (-not $left) { return }
     $files = @(Get-ChildItem -LiteralPath $left -Recurse -File -Force)
-    $rest = Join-Path $Beside "removed-$PID"
+    $name = "removed-$((New-Guid).Guid.Substring(0, 8))"
+    $rest = Join-Path $Beside $name
     $null = New-Item -ItemType Directory -Force $rest
     # Windows lets a program in use be moved on its own disk, but not deleted.
     foreach ($file in $files) {
@@ -20,6 +21,6 @@ function Remove-All([string[]] $Paths, [string] $Beside) {
     }
     $once = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
     if (-not (Test-Path $once)) { $null = New-Item $once }
-    Set-ItemProperty $once "KohakuTerrarium removed-$PID" "cmd /d /c rd /s /q `"$rest`" & rd `"$Beside`" & rd `"$(Split-Path $Beside)`""
+    Set-ItemProperty $once "KohakuTerrarium $name" "cmd /d /c rd /s /q `"$rest`" & rd `"$Beside`" & rd `"$(Split-Path $Beside)`""
     $rest
 }
