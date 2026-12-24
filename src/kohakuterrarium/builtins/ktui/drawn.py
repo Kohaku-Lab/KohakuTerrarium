@@ -15,7 +15,12 @@ Call = tuple[str, tuple]
 
 # replies that begin and end alike are one: a part may be missing where a connection was lost
 ENDS = 24
-STARTS = {"tool_start": "tool", "subagent_start": "subagent"}
+STARTS = {
+    "tool_start": "tool",
+    "subagent_start": "subagent",
+    "tool_runs": "tool",
+    "subagent_runs": "subagent",
+}
 JOB_ENDS = {"tool_end": "tool", "subagent_end": "subagent"}
 NOTICES = {"notice", "error", "image", "media", "compact_end", "line", "open_question"}
 # drawn as it happens and from the history with times that differ a little

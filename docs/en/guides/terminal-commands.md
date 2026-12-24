@@ -127,15 +127,21 @@ kt-ui attach --url https://kt.example.org
 ```
 
 opens a session of a KT on another computer. If that KT asks for a host token or an account,
-ktui asks you for it, once per run.
+ktui asks you for it, and keeps the sign-in on this computer, with your API keys. To forget it:
+`/logout` in ktui, or `kt attach --forget --url https://kt.example.org`. When the server does not
+take it any more, ktui forgets it, says so and asks again.
 
-The creature works on the computer of the server, so `@` completes the files there. `/attach`,
-a pasted path and `alt+v` take files of the computer you sit at; ktui sends them over with the
-message.
+The creature works on the computer of the server, so `@` completes the files there and a `!`
+command runs there, in the folder of the creature; its line names that computer. An account that
+may not run commands is told so. `/attach`, a pasted path and `alt+v` take files of the computer
+you sit at; ktui sends them over with the message.
+
+The page and other terminals may have the same session open. Each shows at once what the others
+send, answer, stop and choose; the text you are still typing is yours alone.
 
 When the line breaks, go on typing. A row above the input says that the connection is lost,
-and how many of your messages the server does not have yet. Messages, answers to approvals and
-channel posts wait and go out once, in their order, when the line is back; `ctrl+x` takes the
+and how many of your messages the server does not have yet. Messages, answers to approvals,
+clicks in widgets and channel posts wait and go out once, in their order, when the line is back; `ctrl+x` takes the
 last waiting message back into the input. On leaving, ktui prints what never reached the server,
 so that you can copy it.
 

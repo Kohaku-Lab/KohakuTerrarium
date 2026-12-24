@@ -174,6 +174,13 @@ def trigger_line(data: dict, name: str = "") -> str:
     return f"⚡ {name or say('trigger')}" + (f": {said}" if said else "")
 
 
+def cleared_line(data: dict) -> str:
+    """That the context was cleared, and how much of it."""
+    count = data.get("messages_cleared", 0)
+    messages = many(count, "{n} message", "{n} messages")
+    return say("context cleared · {messages}", messages=messages)
+
+
 def stop_line(data: dict) -> str:
     """That a turn ended before its end, and that the user stopped it."""
     return say("○ Stopped by you" if data.get("stopped_by") else "○ interrupted")

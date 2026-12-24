@@ -82,7 +82,7 @@ LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 FREEZE_ON = {
     "divider", "user_message", "text", "notice", "markdown_notice", "error", "card",
     "status_on", "compact_start", "tool_start", "subagent_start", "inbound",
-    "command_start",
+    "command_start", "tool_runs", "subagent_runs",
 }  # fmt: skip
 
 
@@ -197,6 +197,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             if job.kind == "tool" and (job.background or job.took() >= WORTH_LISTING):
                 self.finished.append(job)
         return job
+
+    def _known_job(self, job: Job, began: float | None) -> None:
+        """A job that the history tells of, running since ``began``."""
+        if began is not None:
+            job.started -= max(0.0, time.time() - began)
+        self.jobs.setdefault(job.job_id, job)
 
     # -- dispatch -------------------------------------------------------
 
@@ -648,18 +654,33 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         )
         self._cells[job_id] = self._runs.parent(job_id).add(spec)
 
+    def _tool_runs(
+        self,
+        job_id: str,
+        name: str,
+        detail: str,
+        background: bool,
+        began: float | None,
+        args: Any,
+    ) -> None:
+        """A call of the history that has not ended."""
+        self._known_job(Job(job_id, name, "tool", detail, background, args=args), began)
+        self._tool_start(job_id, name, detail, False)
+        if background:
+            self._promote(job_id, name)
+
     def _tool_waits(self, job_id: str, waiting_for: str) -> None:
         """The call waits for another job, or goes on when ``waiting_for`` is empty."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
+            note = say("waiting for {name}", name=waiting_for) if waiting_for else None
             cell.update(summary=note)
 
     def _tool_asks(self, job_id: str, asks: bool) -> None:
         """The call waits for the user, or goes on."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            cell.update(summary=say("waiting for your answer") if asks else "")
+            cell.update(summary=say("waiting for your answer") if asks else None)
 
     def _tool_end(
         self,

@@ -25,9 +25,10 @@ class Road:
         self._open: set[socket.socket] = set()
         threading.Thread(target=self._accept, daemon=True).start()
 
-    def cut(self, answers_only: bool = False) -> None:
-        """Nothing gets through; with ``answers_only`` the server still hears everything."""
-        self._there, self._back = answers_only, False
+    def cut(self, answers_only: bool = False, words_only: bool = False) -> None:
+        """Nothing gets through; with ``answers_only`` the server still hears everything,
+        with ``words_only`` the terminal does."""
+        self._there, self._back = answers_only, words_only
 
     def mend(self) -> None:
         self._there = self._back = True

@@ -8,12 +8,21 @@ from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
-from kohakuterrarium.builtins.ktui.remote_outbox import CANCEL, INPUT, REPLY, Outbox
+from kohakuterrarium.builtins.ktui.remote_outbox import (
+    BLOCK_STATE,
+    CANCEL,
+    CLICK,
+    INPUT,
+    REPLY,
+    STATE,
+    Outbox,
+)
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.file_note import AWAY, FILE_NOTE
 from kohakuterrarium.studio.node.attach.input_ops import INPUT_TAKEN
+from kohakuterrarium.studio.node.attach.widget_frames import CONFIRMS
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
@@ -22,6 +31,8 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# the frames of widgets, by what their answer calls them
+OF_WIDGETS = {"message": CLICK, "state": STATE, "inline_ui_state": BLOCK_STATE}
 # frame fields that are not activity metadata
 FRAME_KEYS = {"type", "activity_type", "name", "detail", "id", "source", "ts"}
 
@@ -97,6 +108,13 @@ class FrameDispatch:
             said = say("your answer did not arrive: {text}", text=typed)
         self.on_state("warning", said)
 
+    def _click_settled(self, frame: dict) -> None:
+        """Says it when a click in a widget came too late or was one too many."""
+        status = frame.get("status")
+        if frame.get("kind") == "message" and status in ("unknown", "rate_limited"):
+            said = say("reply not taken ({status})", status=status)
+            self.on_state("warning", said)
+
     async def _too_late(self, frame: dict) -> None:
         """A message was not taken back: says so and draws it, if the creature had it."""
         creature = self._by_name(str(frame.get("source", "")))
@@ -140,6 +158,9 @@ class FrameDispatch:
                 self.outbox.answer(REPLY, event_id)
             case "input_cancel_ack":
                 self.outbox.answer(CANCEL, event_id)
+            case "widget_ack":
+                about = OF_WIDGETS.get(str(frame.get("kind")), "")
+                self.outbox.answer(about, frame.get(CONFIRMS))
             case "activity":
                 waiting = frame.get("waiting") or ()
                 self.outbox.known({str(one.get("id")) for one in waiting})
@@ -160,6 +181,9 @@ class FrameDispatch:
             return
         if kind == "ui_reply_ack":
             self._answer_settled(frame)
+            return
+        if kind == "widget_ack":
+            self._click_settled(frame)
             return
         if kind == "input_cancel_ack":
             if frame.get("status") == "already_sent":
@@ -194,6 +218,8 @@ class FrameDispatch:
             agent._turn_index, agent._branch_id = turn, branch
             if kind != "user_input" and hasattr(out, "view"):
                 out.view.adopt_turn(turn)
+            if kind == "processing_start" and agent.begins(turn, branch):
+                await out.on_rerun(turn)
         if kind in ("processing_start", "processing_end") or (
             frame.get("activity_type") == CHANGED_EVENT
         ):

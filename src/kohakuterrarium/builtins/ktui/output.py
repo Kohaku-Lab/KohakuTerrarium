@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.ktui.drawn import JOB_ENDS, Call, Recorded
 from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
+    cleared_line,
     delivered_line,
     headed,
     model_shown,
@@ -36,13 +37,14 @@ from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.turns import (
     RESUME_TURNS,
     Part,
+    in_background,
     part_of,
     shown_branches,
 )
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
@@ -107,8 +109,16 @@ class KtuiOutput(BaseOutputModule):
         """The reply being written, from its beginning, as a server sends it on connecting."""
         await self.write_stream(self.view.drawn.beyond(text))
 
+    async def on_rerun(self, turn: int) -> None:
+        """Another client has ``turn``, which is drawn here, answered again."""
+        entries = self.shell.entries.values()
+        entry = next((e for e in entries if e.output is self), None)
+        if entry is not None:
+            await self.shell.messages.rerun_elsewhere(entry, turn)
+
     async def on_processing_start(self) -> None:
-        self._take_held(self._held.keys() - self.view.waiting_ids)
+        on_the_way = getattr(self.agent, "on_the_way", frozenset())
+        self._take_held(self._held.keys() - self.view.waiting_ids - on_the_way)
         self.view.processing = True
         self.view.turn_began = time.monotonic()
         self.view.turn_starts()
@@ -205,6 +215,7 @@ class KtuiOutput(BaseOutputModule):
                 branch_view=shown_branches(self.agent),
                 last_turns=RESUME_TURNS,
                 running=getattr(self.agent, "processing", False),
+                background=in_background(self.agent, self.view.jobs),
             )
         self._count_unshown()
         self.shell.refresh()
@@ -219,8 +230,10 @@ class KtuiOutput(BaseOutputModule):
 
     def on_saved(self, part: Part) -> None:
         """Draws the last turns of a session that was resumed."""
+        running = getattr(self.agent, "processing", False)
+        beside = in_background(self.agent, self.view.jobs)
         with self.shell.app.batch():
-            draw(self.view, part, True, getattr(self.agent, "processing", False))
+            draw(self.view, part, True, running, beside)
         self._count_unshown()
         self.shell.refresh()
 
@@ -245,6 +258,7 @@ class KtuiOutput(BaseOutputModule):
             "model": before.model,
             "max_context": before.max_context,
             "context_limit": before.context_limit,
+            "last_prompt": before.last_prompt,
         }
         recorded = Recorded(Usage(**known))
         store = getattr(self.agent, "session_store", None)
@@ -252,7 +266,8 @@ class KtuiOutput(BaseOutputModule):
             "branches": shown_branches(self.agent),
             "unread": getattr(store, "unread", False),
         }
-        draw(recorded, part_of(events, **how), running=running)
+        beside = in_background(self.agent, view.jobs)
+        draw(recorded, part_of(events, **how), running=running, background=beside)
         new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
         for method, args in recorded.calls:
             if method == "user_message" and args[1]:
@@ -271,10 +286,11 @@ class KtuiOutput(BaseOutputModule):
         for method, args in new:
             view.render(method, *args)
         view.usage = recorded.usage
-        view.usage.last_prompt = view.usage.last_prompt or before.last_prompt
         self._count_unshown()
         self._keep_children(before)
         self._ended_meanwhile(recorded.calls)
+        for job_id in beside & view.jobs.keys():
+            self._to_background(job_id)
         self._questions(events)
         self.shell.refresh()
         return False
@@ -435,11 +451,10 @@ class KtuiOutput(BaseOutputModule):
                 view.traces.cancelled(job_id)
                 view.render("cancelled", job_id, str(label), kind, _took(job))
             case "task_promoted":
-                job = view.jobs.get(job_id)
-                if job is not None:
-                    job.background = True
-                view.traces.promoted(job_id)
-                view.render("promote", job_id, job.name if job else (name or job_id))
+                if job_id in view.jobs:
+                    self._to_background(job_id)
+                else:
+                    view.render("promote", job_id, name or job_id)
             case "tool_waiting":
                 job = view.jobs.get(job_id)
                 if job is not None:
@@ -482,15 +497,8 @@ class KtuiOutput(BaseOutputModule):
                 if "prompt_tokens" in md:
                     view.usage.add_beside(md)
             case "context_cleared":
-                cleared = many(
-                    md.get("messages_cleared", 0), "{n} message", "{n} messages"
-                )
-                view.render(
-                    "notice",
-                    say("context cleared · {messages}", messages=cleared),
-                    "accent",
-                    None,
-                )
+                view.render("notice", cleared_line(md), "accent", None)
+                view.usage.last_prompt = 0
             case "wire_inbound":
                 view.render("inbound", inbound_of(md))
             case "trigger_fired" if md.get("channel"):
@@ -569,6 +577,14 @@ class KtuiOutput(BaseOutputModule):
             self.view.traces.start(job_id, name, detail, background)
         method = "tool_start" if kind == "tool" else "subagent_start"
         self.view.render(method, job_id, name, detail, background)
+
+    def _to_background(self, job_id: str) -> None:
+        """A listed job outlives the turn from now on."""
+        job = self.view.jobs[job_id]
+        if not job.background:
+            job.background = True
+            self.view.traces.promoted(job_id)
+            self.view.render("promote", job_id, job.name)
 
     def _usage(self, md: dict) -> None:
         self.view.usage.add(md)

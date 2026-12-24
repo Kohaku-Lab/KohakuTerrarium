@@ -50,7 +50,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
-| `user_command.py` | `UserCommand`: a `!` command: runs until it ends or is stopped, is a job of the creature meanwhile, keeps the newest part of its output |
+| `user_command.py` | `UserCommand`: a `!` command, here or where the session is: runs until it ends or is stopped, is a job of the creature meanwhile, keeps the newest part of its output |
 | `view_commands.py` | `CommandCells`: the cells of `!` commands; inline, one that still runs is closed when something follows it |
 | `plain.py` | `Plain`: terminal output without escape sequences |
 | `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
@@ -65,10 +65,11 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `remote_news.py` | The server's change feed: the members of a session in a server are read again as soon as they change |
 | `remote_history.py` | The history of a creature in a server as it is held here: its last turns, what came since, and further back when older turns are asked for |
 | `remote_outbox.py` | `Outbox`: frames in their order, and what the user said kept until the server has it |
+| `remote_shell.py` | `RemoteShellLine`: a `!` command that runs on the machine of a creature in a server |
 | `remote_parts.py` | Smaller stand-ins: triggers, widget and `<ui>` state, a channel, modules |
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
-| `server_login.py` | `sign_in`: asks for the host token or the account of a server that wants one |
-| `servers.py` | Finding the KT servers of this machine and what each says of its machines, their running sessions (to stop, rename or delete one) and the log file of `kt serve` |
+| `server_login.py` | `sign_in`: asks for the host token or the account of a server that wants one, and says that it is kept |
+| `servers.py` | Finding the KT servers of this machine and what each says of its machines, their running sessions (to stop, rename or delete one) and the log file of `kt serve`; the sign-ins kept on this computer |
 | `app_pass.py` | `AppPass`: the way into the server of the desktop app, signed with the key file of this user |
 | `launcher.py` | The `kt-ui` launcher: running (attach, stop), recent (resume, rename, delete) and installed (start) |
 | `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
@@ -273,7 +274,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `ctrl+x` | cancel the last queued message; one that was not sent goes back into the input |
 | `/` | commands (in an empty input) |
 | `@` | name a file (the creature is told where it is) or a creature |
-| `!` | run a shell command in the creature's folder |
+| `!` | run a shell command in the creature's folder, on its computer |
 | `ctrl+r` | search what was sent before |
 | `ctrl+g` | write the message in $EDITOR |
 | `alt+v` | attach the picture on the clipboard (a file: /attach) |

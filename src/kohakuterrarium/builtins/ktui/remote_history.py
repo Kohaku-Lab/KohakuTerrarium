@@ -27,6 +27,8 @@ class RemoteHistory:
         # what the creature asks the user, and when that was read last
         self.questions: list[OutputEvent] = []
         self.questions_at = 0.0
+        # the calls that run on beside the turns, by the same reading
+        self.background: set[str] = set()
         self._id: str | None = None
         self._lock = asyncio.Lock()
 
@@ -34,6 +36,11 @@ class RemoteHistory:
     def unread(self) -> bool:
         """Whether the history has more before the events held."""
         return self._before is not None
+
+    @property
+    def last_turn(self) -> int:
+        """The number of the newest turn held; 0 when none is."""
+        return max((e.get("turn_index") or 0 for e in self.events), default=0)
 
     def get_events(self, name: str) -> list[dict]:
         return list(self.events)
@@ -52,6 +59,7 @@ class RemoteHistory:
                 page = body.get("history_page") or {}
                 if not count:
                     self.questions, self.questions_at = _asked(body), asked
+                    self.background = _beside(body)
                     branches = normalize_branch_view(body.get("branch_view")) or {}
                     history_id = page.get("history_id")
                     if history_id != self._id:
@@ -93,6 +101,14 @@ class RemoteHistory:
     def _holds(events: list[dict], branches: dict[int, int], turns: int) -> bool:
         said = sum(event.get("type") in USER_KINDS for event in events)
         return said >= turns and turns_in(events, branches) >= turns
+
+
+def _beside(body: dict) -> set[str]:
+    """The jobs in the background; between two turns every running one is."""
+    going = body.get("background_job_ids") or ()
+    if not body.get("is_processing"):
+        going = [*going, *(body.get("live_job_ids") or ())]
+    return set(going)
 
 
 def _asked(body: dict) -> list[OutputEvent]:

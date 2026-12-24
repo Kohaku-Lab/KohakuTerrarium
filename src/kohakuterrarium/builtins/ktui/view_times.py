@@ -18,7 +18,15 @@ PAUSE_SECONDS = 15 * 60
 LONG_TURN_SECONDS = 30
 # what is drawn when a message comes, and what shows that the conversation goes on
 MESSAGES = {"user_message", "inbound"}
-GOES_ON = {"text", "tool_start", "tool_end", "subagent_start", "subagent_end"}
+GOES_ON = {
+    "text",
+    "tool_start",
+    "tool_end",
+    "tool_runs",
+    "subagent_start",
+    "subagent_end",
+    "subagent_runs",
+}
 
 
 class TimeLines:

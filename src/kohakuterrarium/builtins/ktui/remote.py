@@ -63,6 +63,7 @@ from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.session.history.page_paths import whole_paths
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
@@ -274,6 +275,19 @@ class RemoteSession(FrameDispatch):
         path = f"/api/sessions/{self.session_id}/export?{query}"
         return (await self._request("GET", path, timeout=120)).text
 
+    async def title(self) -> str:
+        """The name the session was given; empty when it has none."""
+        rows = await self.get("/api/sessions/open") or []
+        mine = (r for r in rows if r.get("runtime_id") == self.session_id)
+        return str(next(mine, {}).get("title") or "")
+
+    async def rename(self, title: str) -> None:
+        """Gives the session its name, however long the server is away."""
+        path = f"/api/sessions/{self.session_id}/title"
+        give = partial(self._request, "PUT", path, {"title": title}, TRY_SECONDS)
+        with self.outbox.beside(title):
+            await self.surely(give)
+
     async def post(
         self,
         path: str,
@@ -326,6 +340,12 @@ class RemoteSession(FrameDispatch):
                 say("session {session_id} has no creatures", session_id=self.session_id)
             )
         await asyncio.gather(*map(self._read, self._present()))
+
+    def home_of(self, creature_id: str) -> str:
+        """The machine of a creature; empty when it is the server's own."""
+        creature = self.creatures.get(creature_id)
+        home = creature.home if creature is not None else HOST_NODE
+        return "" if home == HOST_NODE else home
 
     def _present(self) -> list[RemoteCreature]:
         """The creatures whose machine is there."""

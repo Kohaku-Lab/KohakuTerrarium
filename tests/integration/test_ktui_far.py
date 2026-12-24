@@ -6,8 +6,13 @@ server is a real one behind a port that can stop passing things on.
 
 import asyncio
 import os
-from collections.abc import Callable
+import subprocess
+import sys
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -21,14 +26,16 @@ from kohakuterrarium.builtins.ktui import (
     remote,
     remote_line,
     remote_parts,
+    remote_shell,
     shell,
 )
 from kohakuterrarium.builtins.ktui.server_login import sign_in
+from kohakuterrarium.builtins.ktui.servers import keep, kept_servers, let_in
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.engine.cli import ktui_remote
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.local_server import serving
 from tests.helpers.road import Road, road_to
 from tests.helpers.waiting import wait_until
@@ -44,8 +51,67 @@ plugins: [{name: permgate}]
 """
 
 
+TWO_CONFIG = """name: alice
+system_prompt: test
+tool_format: bracket
+input: {type: none}
+output: {type: stdout}
+tools:
+  - {name: vote, type: custom, module: ./tools.py, class: Vote}
+  - {name: slow, type: custom, module: ./tools.py, class: Slow}
+"""
+TOOLS = """import asyncio
+from pathlib import Path
+
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class Vote(BaseTool):
+    needs_context = True
+    tool_name = "vote"
+    description = "Ask with buttons. Use it to vote."
+
+    async def _execute(self, args, **kwargs):
+        buttons = [
+            {"type": "button", "label": name.title(), "send": name}
+            for name in ("noodles", "rice")
+        ]
+        spec = {"root": {"type": "stack", "children": buttons}}
+        widgets = kwargs["context"].widgets
+        got = await widgets.ask("kt.ui", spec, names=None, timeout_s=60, title="lunch")
+        return ToolResult(output=f"chosen: {got and got.name}")
+
+
+class Slow(BaseTool):
+    needs_context = True
+    tool_name = "slow"
+    description = "Wait for a file. Use it when time does not matter."
+
+    async def _execute(self, args, **kwargs):
+        go = Path(kwargs["context"].working_dir) / args["file"]
+        while not go.exists():
+            await asyncio.sleep(0.02)
+        return ToolResult(output="the slow thing is over")
+"""
+# a program that notes each run of it, and ends when there is a file "go"
+WORK = """import time
+from pathlib import Path
+
+with open("runs", "a") as runs:
+    runs.write("x")
+print("begun in", Path.cwd().name, flush=True)
+while not Path("go").exists():
+    time.sleep(0.02)
+print("ended " + "well", flush=True)
+"""
+
+
 def _writes(name: str) -> str:
     return f"[/write]\n@@path={name}\nwritten from afar\n[write/]"
+
+
+def _slow(file: str) -> str:
+    return f"[/slow]\n@@file={file}\n[slow/]"
 
 
 class _Terminal:
@@ -130,14 +196,56 @@ def _posted(url: str, session_id: str) -> list[str]:
     return [m["content"] for m in response.json()["messages"]]
 
 
-def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
-    monkeypatch, tmp_path, capsys
-):
-    """Signing in, an approval and messages given while the server hears them and its
-    answers are lost, more of them while nothing gets through, an edit then, files of this
-    computer and of the other one, and leaving with something unsent."""
+class _Other:
+    """Another client in the same session, as the page is: it has a line of its own."""
+
+    def __init__(self, url: str, session_id: str) -> None:
+        self._url, self._id = url, session_id
+
+    async def asks(self, method: str, path: str, body: Any = None) -> Any:
+        ask = partial(httpx.request, method, f"{self._url}{path}", json=body)
+        headers = {"X-KT-Host-Token": TOKEN}
+        response = await asyncio.to_thread(partial(ask, headers=headers, timeout=30))
+        assert response.status_code < 400, response.text
+        return response.json()
+
+    async def does(self, what: str, **body: Any) -> Any:
+        path = f"/api/sessions/{self._id}/creatures/alice/{what}"
+        return await self.asks("POST", path, body)
+
+    async def history(self) -> dict:
+        path = f"/api/sessions/{self._id}/creatures/alice/history"
+        return await self.asks("GET", path)
+
+    async def sees(self, seen: Callable[[dict], Any], what: str) -> Any:
+        """What ``seen`` finds in the history once it finds something."""
+        for _ in range(200):
+            if found := seen(await self.history()):
+                return found
+            await asyncio.sleep(0.05)
+        raise AssertionError(f"not seen: {what}")
+
+    async def rests(self, said: str) -> None:
+        """Waits until the turn that answered ``said`` is over."""
+        await self.sees(
+            lambda h: said in str(h["events"]) and not h["is_processing"], said
+        )
+
+    async def title(self) -> str:
+        (row,) = await self.asks("GET", "/api/sessions/open")
+        return row["title"]
+
+    async def names_it(self, title: str) -> None:
+        await self.asks("PUT", f"/api/sessions/{self._id}/title", {"title": title})
+
+
+@contextmanager
+def _server(
+    monkeypatch, tmp_path: Path, config: str, script: list
+) -> Iterator[tuple[Road, str, str, Path, Path]]:
+    """A server with one creature, and the road to it: the road, the address behind it, the
+    session, the folder here and the folder there."""
     monkeypatch.setenv("LC_ALL", "C.UTF-8")
-    monkeypatch.delenv("KT_HOST_TOKEN", raising=False)
     monkeypatch.setenv("KT_AUTH_HOST_TOKEN", TOKEN)
     monkeypatch.setenv("KT_AUTH_LOOPBACK_BYPASS", "0")
     sessions, here, there = (tmp_path / name for name in ("sessions", "here", "there"))
@@ -145,19 +253,21 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
         folder.mkdir()
     monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
     monkeypatch.chdir(here)
-    (there / "config.yaml").write_text(CONFIG, encoding="utf-8")
+    (there / "config.yaml").write_text(config, encoding="utf-8")
+    (there / "tools.py").write_text(TOOLS, encoding="utf-8")
     # a line that is gone is noticed at once
     monkeypatch.setattr(remote, "ASK_AFTER", 0.3)
     monkeypatch.setattr(remote, "GIVE_UP_AFTER", 1.0)
     monkeypatch.setattr(remote, "RETRY_PAUSES", (0.1,))
     monkeypatch.setattr(remote, "TRY_SECONDS", 1.0)
     monkeypatch.setattr(remote_parts, "TRY_SECONDS", 1.0)
+    monkeypatch.setattr(remote_shell, "TRY_SECONDS", 1.0)
+    monkeypatch.setattr(remote_shell, "PAUSE_SECONDS", 0.1)
     monkeypatch.setattr(remote_line, "LOOK_SECONDS", 0.05)
     monkeypatch.setattr(remote_line, "SILENT_AFTER", 0.5)
     monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
     monkeypatch.setattr(ktui_remote, "LEAVE_SECONDS", 0.2)
     approvals.choose(True)
-    script = ["good day", _writes("one.txt"), _writes("two.txt"), *["noted"] * 30]
     provider = ScriptedLLM(script)
     for module in (llm, agent_init):
         monkeypatch.setattr(module, "create_llm_provider", lambda *a, **k: provider)
@@ -171,11 +281,63 @@ def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
                 session_id = made.json()["session_id"]
                 news = {"name": "notes"}
                 http.post(f"/api/sessions/topology/{session_id}/channels", json=news)
-            asyncio.run(_sign_in(road.url))
-            asyncio.run(_from_afar(road, url, session_id, here, there, monkeypatch))
+            yield road, url, session_id, here, there
     finally:
         set_service(None)
+
+
+def _what_attach_says(*args: str) -> str:
+    """What ``kt attach`` says in a process without a terminal."""
+    command = [sys.executable, "-m", "kohakuterrarium", "attach", *args]
+    ended = subprocess.run(
+        command, capture_output=True, stdin=subprocess.DEVNULL, timeout=60
+    )
+    return (ended.stdout + ended.stderr).decode()
+
+
+def test_a_line_that_goes_loses_nothing_and_sends_nothing_twice(
+    monkeypatch, tmp_path, capsys
+):
+    """Signing in for this run and the next ones, an approval and messages given while the
+    server hears them and its answers are lost, more of them while nothing gets through, an
+    edit then, files of this computer and of the other one, and leaving with something
+    unsent."""
+    monkeypatch.delenv("KT_HOST_TOKEN", raising=False)
+    script = ["good day", _writes("one.txt"), _writes("two.txt"), *["noted"] * 30]
+    with _server(monkeypatch, tmp_path, CONFIG, script) as (road, url, sid, *folders):
+        asks = "asks for its host token"
+        assert asks in _what_attach_says("nothing", "--url", road.url)
+        let_in(road.url, token="a token of before")
+        assert keep(road.url)
+        asyncio.run(_sign_in(road.url))
+        assert kept_servers() == [road.url]
+        assert asks not in _what_attach_says("nothing", "--url", road.url)
+        story = partial(_story, url=url, session_id=sid)
+        asyncio.run(_from_afar(story, road, sid, *folders, monkeypatch))
+        _what_attach_says("--forget", "--url", road.url)
+        assert kept_servers() == []
     assert "last words" in capsys.readouterr().err
+
+
+def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
+    """A command of the user, a choice in a widget and a call that goes to the background
+    while the line is gone; then another client writes, has a message answered again, names
+    the session, stops a turn and clears, and the terminal shows it."""
+    monkeypatch.setenv("KT_HOST_TOKEN", TOKEN)
+    script = [
+        "good day",
+        "[/vote]\n[vote/]",
+        "thanks for the vote",
+        _slow("one") + "\n" + _slow("two"),
+        "it goes on without me",
+        "now it is done",
+        *[ScriptEntry("heard: {found}", find="(.+)")] * 3,
+        _slow("never"),
+        "well then",
+    ]
+    with _server(monkeypatch, tmp_path, TWO_CONFIG, script) as (road, url, sid, *of):
+        story = partial(_together, other=_Other(url, sid))
+        asyncio.run(_from_afar(story, road, sid, *of, monkeypatch))
 
 
 async def _sign_in(url: str) -> None:
@@ -184,7 +346,7 @@ async def _sign_in(url: str) -> None:
     terminal = _Terminal(app)
     try:
         asked = asyncio.create_task(sign_in(url, app))
-        await terminal.shows("Host token of")
+        await terminal.shows("does not take the host token of before", "Host token of")
         terminal.line("something else")
         await terminal.shows("this is not its host token", "Host token of")
         terminal.line(TOKEN)
@@ -195,7 +357,12 @@ async def _sign_in(url: str) -> None:
 
 
 async def _from_afar(
-    road: Road, url: str, session_id: str, here: Path, there: Path, monkeypatch
+    story: Callable[..., Awaitable[None]],
+    road: Road,
+    session_id: str,
+    here: Path,
+    there: Path,
+    monkeypatch,
 ) -> None:
     apps: list[App] = []
 
@@ -210,7 +377,7 @@ async def _from_afar(
     try:
         await wait_until(lambda: apps or run.done(), what="the terminal")
         assert apps, run.result()
-        await _story(_Terminal(apps[0]), road, url, session_id, here, there)
+        await story(_Terminal(apps[0]), road, here, there)
         assert await asyncio.wait_for(run, 20) == 0
     finally:
         for app in apps:
@@ -219,7 +386,7 @@ async def _from_afar(
 
 
 async def _story(
-    terminal: _Terminal, road: Road, url: str, session_id: str, here: Path, there: Path
+    terminal: _Terminal, road: Road, here: Path, there: Path, url: str, session_id: str
 ) -> None:
     await terminal.shows("message alice")
     terminal.line("hello")
@@ -305,4 +472,117 @@ async def _story(
 
     road.cut()
     terminal.line("last words")
+    terminal.line("/exit")
+
+
+def _two_that_run(history: dict) -> list[tuple[str, str]]:
+    """Both slow calls with the file each waits for, once both run."""
+    running = history["live_job_ids"]
+    if len(running) < 2:
+        return []
+    called = [e for e in history["events"] if e["type"] == "tool_call"]
+    return [
+        (e["call_id"], e["args"]["file"]) for e in called if e["call_id"] in running
+    ]
+
+
+async def _together(
+    terminal: _Terminal, road: Road, here: Path, there: Path, other: _Other
+) -> None:
+    await terminal.shows("message alice")
+    terminal.line("hello")
+    await terminal.shows("good day")
+    go = there / "go"
+
+    # a command of the user runs there, once, and is followed over a gap
+    (there / "work.py").write_text(WORK, encoding="utf-8")
+    road.cut(answers_only=True)
+    terminal.line(f'!"{Path(sys.executable).as_posix()}" work.py')
+    await wait_until((there / "runs").exists, what="the run of the command")
+    await terminal.shows("connection lost")
+    road.mend()
+    await terminal.shows("begun in there")
+    go.touch()
+    await terminal.shows("ended well")
+    assert (there / "runs").read_text() == "x"
+    go.unlink()
+
+    # a choice in a widget is taken once, and known to be
+    terminal.line("let us vote")
+    await terminal.shows("[ Rice ]")
+    road.cut(answers_only=True)
+    terminal.keys("tab")
+    await terminal.shows("enter press")
+    terminal.keys("down", "enter")
+    await other.rests("chosen: rice")
+    await terminal.shows("connection lost", "not sent yet: ")
+    road.mend()
+    await terminal.shows("thanks for the vote")
+    await terminal.hides("not sent yet")
+    assert "not taken" not in terminal.screen
+    terminal.keys("esc")
+
+    # one of two calls goes to the background while nothing gets through, and then the turn
+    # ends without it
+    terminal.line("the slow things")
+    calls = await other.sees(_two_that_run, "the slow calls")
+    await terminal.shows("one", "two")
+    road.cut()
+    beside, file = calls[0]
+    await other.does(f"promote/{beside}")
+    await terminal.shows("connection lost")
+    road.mend()
+    await terminal.shows("moved to the background")
+    road.cut()
+    (there / calls[1][1]).touch()
+    await other.rests("it goes on without me")
+    road.mend()
+    await terminal.shows("it goes on without me", "moved to the background")
+    assert "no result" not in terminal.screen
+    (there / file).touch()
+    await terminal.shows("now it is done")
+
+    # what the server does not have yet does not stand between the words of others
+    road.cut(words_only=True)
+    terminal.line("my words")
+    await terminal.shows("not sent yet · my words")
+    await other.does("input", content="your words", event_id="the-words-of-others")
+    await terminal.shows("heard: your words")
+    assert "› my words" not in terminal.screen
+    road.mend()
+    await terminal.shows("heard: my words")
+    order = ["› your words", "heard: your words", "› my words", "heard: my words"]
+    places = [terminal.screen.index(text) for text in order]
+    assert places == sorted(places)
+
+    # a message answered again elsewhere has its new answer in the place of the old one
+    await other.rests("heard: my words")
+    await other.does("regenerate")
+    await terminal.shows("version 2/2")
+    await other.rests("heard: my words")
+    await terminal.shows("heard: my words")
+    assert terminal.screen.count("heard: my words") == 1
+    assert terminal.screen.count("› my words") == 1
+
+    # each finds the name that the other gave
+    terminal.line("/rename named here")
+    for _ in range(100):
+        if await other.title() == "named here":
+            break
+        await asyncio.sleep(0.05)
+    await other.names_it("named there")
+    terminal.line("/rename")
+    await terminal.shows("named there")
+
+    # the other one stops a turn, and clears while nothing gets through
+    terminal.line("once more")
+    await other.sees(lambda h: h["live_job_ids"], "the second slow call")
+    await other.does("interrupt")
+    await terminal.shows("Stopped by you")
+    await other.sees(lambda h: not h["is_processing"], "the end of the turn")
+    road.cut()
+    await terminal.shows("connection lost")
+    await other.does("command", command="clear", args="--force")
+    road.mend()
+    await terminal.shows("context cleared")
     terminal.line("/exit")

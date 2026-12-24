@@ -172,6 +172,11 @@ class Sessions:
     def _store(self) -> Any:
         return getattr(self.shell.focused.agent, "session_store", None)
 
+    def _there(self) -> Any:
+        """The session as its server holds it; None for one of this process."""
+        engine = self.shell.engine
+        return engine.session if getattr(engine, "keeps_running", False) else None
+
     async def resume(self) -> None:
         shell = self.shell
         current = str(getattr(self._store(), "path", None) or "")
@@ -225,13 +230,21 @@ class Sessions:
         if store is None:
             shell.app.notify(say("this session is not saved"), "warning")
             return
-        if not title:
-            name = getattr(store, "meta", {}).get("name") or say("(untitled)")
-            shell.app.notify(
-                say("title: {name} · /rename <new title>", name=name), "info"
-            )
+        there = self._there()
+        try:
+            if not title:
+                name = await there.title() if there else store.meta.get("name")
+                said = say(
+                    "title: {name} · /rename <new title>",
+                    name=name or say("(untitled)"),
+                )
+                shell.app.notify(said, "info")
+                return
+            await (there.rename(title) if there else set_title(store, title))
+        except RemoteError as exc:
+            why = one_line(str(exc), 90)
+            shell.app.notify(say("not saved: {why}", why=why), "error")
             return
-        await set_title(store, title)
         shell.app.notify(say("session renamed: {title}", title=title), "success")
 
     async def export(self, args: str) -> None:
