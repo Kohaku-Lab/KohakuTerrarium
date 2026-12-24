@@ -2633,6 +2633,7 @@ const _chatStoreOptions = {
     _reconnectDelay: RECONNECT_MS,
     /** @type {(() => void) | null} Ends the wait for the session's machine. */
     _machineWatchStop: null,
+    _silenceWatchStop: null,
     /** @type {boolean} No connection was open yet since the session was opened here. */
     awaitsFirstConnection: false,
     /** Whether the creature's machine spoke over the present connection. */
@@ -3592,6 +3593,7 @@ const _chatStoreOptions = {
         else this._onMessage(data)
       }
       const silence = markRaw(effectScope(true))
+      this._silenceWatchStop = markRaw(() => silence.stop())
       let lost = false
       ws.onclose = (event) => {
         silence.stop()
@@ -7407,6 +7409,8 @@ const _chatStoreOptions = {
       this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null
+      this._silenceWatchStop?.()
+      this._silenceWatchStop = null
       closeAllLiveWidgets(this)
       this._clearOwnWidgetStates()
       this._clearInlineUiTimers()

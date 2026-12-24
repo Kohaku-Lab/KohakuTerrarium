@@ -20,9 +20,18 @@ import { applyTaskListRule } from "./taskList.js"
 const katexPlugin =
   typeof markdownItKatex === "function" ? markdownItKatex : markdownItKatex?.default
 
-// The kinds of text of a few open conversations; the one used longest ago goes first.
+// The kinds of text of one conversation; the one used longest ago goes first.
 const KEPT = 8
-const engines = []
+// Kept by what the conversation provides, so they go when it is closed.
+const ofConversation = new WeakMap()
+const ofNone = []
+
+function enginesFor({ openFile, mentions, symbols, stickers }) {
+  const host = openFile || mentions || symbols || stickers
+  if (!host) return ofNone
+  if (!ofConversation.has(host)) ofConversation.set(host, [])
+  return ofConversation.get(host)
+}
 
 /**
  * The instance for texts with these properties: `breaks` keeps single newlines,
@@ -31,6 +40,7 @@ const engines = []
  * null), `label(key)` gives the words on a code block.
  */
 export function markdownEngine(wants) {
+  const engines = enginesFor(wants)
   const at = engines.findIndex((one) => Object.keys(wants).every((k) => one.wants[k] === wants[k]))
   const [found] = at < 0 ? [{ wants, md: create(wants) }] : engines.splice(at, 1)
   engines.push(found)
