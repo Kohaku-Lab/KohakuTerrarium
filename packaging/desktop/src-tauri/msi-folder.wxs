@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- The folder that setup.exe wrote down, and the app in it when it is still there. -->
+    <Property Id="KTSETUPDIR">
+      <RegistrySearch Id="KtSetupDir" Root="HKCU" Key="Software\{{manufacturer}}\{{product_name}}" Type="raw" />
+    </Property>
+    <Property Id="KTSETUPAPP">
+      <RegistrySearch Id="KtSetupAppDir" Root="HKCU" Key="Software\{{manufacturer}}\{{product_name}}" Type="directory">
+        <FileSearch Id="KtSetupApp" Name="{{main_binary_name}}.exe" />
+      </RegistrySearch>
+    </Property>
+
+    <!-- A folder without an app is no place to install to: the .msi takes its own. -->
+    <CustomAction Id="KtOwnFolder" Property="INSTALLDIR" Value="{}" Execute="firstSequence" />
+    <InstallUISequence>
+      <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
+    </InstallExecuteSequence>
+
+    <ComponentGroup Id="KtFolder" />
+  </Fragment>
+</Wix>

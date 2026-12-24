@@ -47,6 +47,10 @@
       }
     ],
     "windows": {
+      "wix": {
+        "fragmentPaths": ["msi-folder.wxs"],
+        "componentGroupRefs": ["KtFolder"]
+      },
       "nsis": {
         "installMode": "currentUser",
         "installerHooks": "nsis-hooks.nsh",

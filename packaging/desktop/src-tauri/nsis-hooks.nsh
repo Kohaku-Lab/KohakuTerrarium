@@ -74,9 +74,15 @@
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\KohakuTerrarium"
   ${If} $UpdateMode <> 1
     !insertmacro KT_RUN "removed"
-    ; Where the app was. A later .msi would install there instead of its own folder.
-    DeleteRegKey HKCU "${MANUPRODUCTKEY}"
-    DeleteRegKey /ifempty HKCU "${MANUKEY}"
+    ; What setup.exe wrote down about itself: a later .msi would install into that folder.
+    ; An installed .msi has values of its own in the same key.
+    ReadRegStr $R7 HKCU "${MANUPRODUCTKEY}" ""
+    ${If} $R7 == $INSTDIR
+      DeleteRegValue HKCU "${MANUPRODUCTKEY}" ""
+      DeleteRegValue HKCU "${MANUPRODUCTKEY}" "Installer Language"
+      DeleteRegKey /ifempty HKCU "${MANUPRODUCTKEY}"
+      DeleteRegKey /ifempty HKCU "${MANUKEY}"
+    ${EndIf}
     SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=1000
     SetOutPath "$TEMP"
     RMDir "$INSTDIR"
