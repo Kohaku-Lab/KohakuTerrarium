@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature import model_names
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.manifest import capture_manifest
+from kohakuterrarium.terrarium.multi_node.absent import expect_back
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
@@ -458,6 +459,15 @@ async def test_a_list_keeps_a_creature_that_was_started_since_it_was_asked(slow_
         service.take_in(creature_to_info(new), "w2")
         slow_list.finish()
         assert new.creature_id in {one.creature_id for one in await asking}
+
+
+async def test_a_list_leaves_out_a_member_expected_back_since_it_was_asked(slow_list):
+    async with lead_on_w1() as (service, _engines, lead):
+        far = replace(creature_to_info(lead), creature_id="far", graph_id="far")
+        asking = await slow_list(service)
+        assert expect_back(service, "far", [far], "w2", ("w1", lead.graph_id))
+        slow_list.finish()
+        assert [one.creature_id for one in await asking] == [lead.creature_id]
 
 
 @pytest.mark.parametrize("lists", ["in order", "an older one last", "w2 before w1"])
