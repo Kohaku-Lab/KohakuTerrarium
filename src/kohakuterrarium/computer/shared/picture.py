@@ -15,7 +15,9 @@ def for_a_person(
         share = min(fit[0] / image.width, fit[1] / image.height)
         if share < 1:
             size = (round(image.width * share), round(image.height * share))
-            image = image.resize((max(1, size[0]), max(1, size[1])), Image.BILINEAR)
+            image = image.resize(
+                (max(1, size[0]), max(1, size[1])), Image.BILINEAR, reducing_gap=1.0
+            )
     out = io.BytesIO()
     image.save(out, "JPEG", quality=quality)
     return out.getvalue()

@@ -294,3 +294,28 @@ class FakeScrolling:
                 self.api.there[window].colour = "green"
 
         return [partial(told, way) for way in range(3)]
+
+
+@dataclass
+class FakePrint:
+    """How a window looks, asked of Windows; ``undrawn`` are those it cannot draw."""
+
+    api: FakeApi
+    window: int
+    undrawn: set[int]
+    asked: list[int]
+    freed: list[int]
+    last: tuple[Any, ...] | None = None
+
+    def take(self, frame):
+        self.asked.append(self.window)
+        there = self.api.there[self.window]
+        now = there.colour, frame[2:]
+        changed, self.last = now != self.last, now
+        if not changed or self.window in self.undrawn:
+            return changed, None
+        return True, Image.new("RGB", frame[2:], there.colour)
+
+    def free(self):
+        self.freed.append(self.window)
+        self.last = None

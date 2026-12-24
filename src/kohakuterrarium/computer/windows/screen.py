@@ -1,16 +1,15 @@
 """The screen of one creature on Windows: its own windows and nothing else."""
 
-import asyncio
 import base64
 from typing import Any
 
 from kohakuterrarium.computer.errors import UserWorksHereError
-from kohakuterrarium.computer.pictures import opened
 from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
-from kohakuterrarium.computer.shared.picture import VIEW_QUALITY, for_a_person
-from kohakuterrarium.computer.shared.watch import changed
+from kohakuterrarium.computer.shared.picture import VIEW_QUALITY
 from kohakuterrarium.computer.shared.words import words_of
+
+NONE_SEEN = -1
 
 
 class WindowsScreen:
@@ -22,7 +21,8 @@ class WindowsScreen:
     def __init__(self, hand: HandConnection, size: tuple[int, int]) -> None:
         self._hand = hand
         self._size = size
-        self._seen: bytes | None = None
+        # the number of the look that was given last
+        self._seen = NONE_SEEN
         self.at_work: AtWork | None = None
 
     @classmethod
@@ -53,17 +53,15 @@ class WindowsScreen:
         quality: int = VIEW_QUALITY,
         wait: float = 0.0,
     ) -> bytes | None:
-        async def look() -> bytes | None:
-            png = await self.picture()
-            if png == self._seen and not fresh:
-                return None
-            self._seen = png
-            return png
-
-        png = await changed(look, wait)
-        if png is None:
-            return None
-        return await asyncio.to_thread(lambda: for_a_person(opened(png), fit, quality))
+        said = await self._hand.aside(
+            "view",
+            seen=NONE_SEEN if fresh else self._seen,
+            fit=fit,
+            quality=quality,
+            wait=wait,
+        )
+        self._seen = said["number"]
+        return base64.b64decode(said["data"]) if said["data"] else None
 
     async def windows(self) -> list[Window]:
         return [Window(**row) for row in (await self._hand.ask("windows"))["windows"]]
