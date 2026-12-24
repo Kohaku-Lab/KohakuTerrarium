@@ -1,8 +1,8 @@
 """Finding the one control an action or condition calls by role and name."""
 
 import asyncio
-import re
 import json
+import re
 from collections.abc import Iterator, Sequence
 from difflib import SequenceMatcher
 from typing import Protocol
@@ -20,8 +20,8 @@ from kohakuterrarium.browser.snapshot import (
 )
 
 LOOK_AGAIN_S = 0.25
-# A letter or digit of a script that puts spaces between words.
-_LETTER = r"[^\W_\u3040-\u30ff\u3400-\u9fff]"
+# A digit, or a letter of a script that puts spaces around every word.
+_LETTER = r"[\dA-Za-z\u00c0-\u052f\u1e00-\u1fff]"
 # How long a control is looked for whose ref is gone.
 GONE_LOOK_S = 1.0
 SHOWN_CONTROLS = 5

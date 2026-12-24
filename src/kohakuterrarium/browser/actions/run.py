@@ -20,7 +20,6 @@ from kohakuterrarium.browser.actions.kinds import (
     Condition,
     Control,
 )
-from kohakuterrarium.browser.actions.tick import tick
 from kohakuterrarium.browser.actions.report import (
     DONE,
     FAILED,
@@ -29,6 +28,7 @@ from kohakuterrarium.browser.actions.report import (
     BatchReport,
     Outcome,
 )
+from kohakuterrarium.browser.actions.tick import tick
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     DialogOpenedError,

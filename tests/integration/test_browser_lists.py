@@ -36,7 +36,10 @@ draw();
 NOTE = """<!doctype html><title>Note</title><label>Note <input></label>
 <button onclick="fetch('/saved')">Save</button>
 <div id=bar style="position:fixed;inset:0;background:#fff">We use cookies.
-<button onclick="bar.remove()">Accept</button></div>"""
+<button onclick="bar.remove(); veil.hidden = ask.hidden = false">Accept</button></div>
+<div id=veil hidden style="position:fixed;inset:0;background:#0006"></div>
+<div id=ask hidden role=dialog style="position:fixed;top:300px">How do you like it?
+<button onclick="veil.remove(); ask.remove()">Maybe later</button></div>"""
 
 
 SANDBOX = """\
@@ -194,8 +197,16 @@ async def test_a_creature_works_through_an_order_book_in_long_lists(
         covered = await act(click(ref_of(note, "button", "Save")))
         assert "something lies over it" in covered, covered
         assert "over it lies: We use cookies." in covered and "/saved" not in site.hits
-        uncovered = await act(
+        # Under a layer without text it is the open dialog that is named.
+        behind = await act(
             click(ref_of(covered, "button", "Accept")),
+            click(ref_of(note, "button", "Save")),
+        )
+        assert "Actions: 1 of 2 done" in behind, behind
+        assert "How do you like it?" in behind and "/saved" not in site.hits
+        assert 'it has button "Maybe later"' in behind, behind
+        uncovered = await act(
+            click(ref_of(behind, "button", "Maybe later")),
             click(ref_of(note, "button", "Save")),
         )
         assert "Actions: 2 of 2 done" in uncovered and site.hits["/saved"] == 1
@@ -242,8 +253,9 @@ async def test_a_creature_works_through_an_order_book_in_long_lists(
             {"kind": "open", "url": site.url("/note")},
             {"kind": "open", "url": site.url("/book.csv")},
             {"kind": "click", "name": "Accept"},
+            {"kind": "click", "name": "Maybe later"},
         )
-        assert "Actions: 3 of 3 done" in fetched, fetched
+        assert "Actions: 4 of 4 done" in fetched, fetched
         assert "it is a download; the page stays" in fetched
         assert "Downloaded: book.csv" in fetched
         assert (work / "browser-downloads" / "book.csv").read_bytes() == b"Anna,3"

@@ -13,7 +13,8 @@ from kohakuterrarium.browser.snapshot import (
 )
 
 TEXT_SHOWN = 160
-# ``{text, controls}`` of the topmost element over the middle of ``element``.
+# ``{text, controls, dialog}`` of the topmost element over the middle of ``element``.
+# For a layer without text they are those of the open dialog, and ``dialog`` is true.
 COVER_JS = """element => {
   const box = element.getBoundingClientRect();
   const page = element.getRootNode();
@@ -26,9 +27,17 @@ COVER_JS = """element => {
   while (over.parentElement && !over.parentElement.contains(element)) {
     over = over.parentElement;
   }
+  let dialog = false;
+  if (!(over.innerText || '').trim()) {
+    const kinds = 'dialog[open], [role=dialog], [role=alertdialog], [aria-modal=true]';
+    const open = [...new Set([page, element.ownerDocument])]
+      .flatMap(root => [...root.querySelectorAll(kinds)])
+      .filter(node => node.checkVisibility() && (node.innerText || '').trim());
+    if (open.length) { over = open[open.length - 1]; dialog = true; }
+  }
   const said = node => (node.getAttribute('aria-label') || node.innerText || '').trim();
   return {
-    text: (over.innerText || '').slice(0, 400),
+    dialog, text: (over.innerText || '').slice(0, 400),
     controls: [...over.querySelectorAll('button, a[href], [role=button]')]
       .slice(0, 5).map(node => said(node).slice(0, 200)),
   };
@@ -69,7 +78,8 @@ def told_cover(
         for node, _, _ in walk(list(nodes))
         if node.ref and is_interactive(node) and node.name in names
     ][: len(names)]
-    said = f"over it lies: {text or 'something without text'}"
+    over = "the layer of an open dialog: " if found.get("dialog") else ""
+    said = f"over it lies: {over}{text or 'something without text'}"
     if controls:
         said += "; it has " + ", ".join(
             f'{node.role} "{(node.name or "")[:NAME_SHOWN]}" [ref={node.ref}]'

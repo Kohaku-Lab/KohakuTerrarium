@@ -108,12 +108,12 @@ class TestFindingByName:
             ("order 12", ["e3"]),
             ("Order", []),
             ("Order 3", []),
-            ("安娜", ["e4"]),
+            ("안나", ["e4"]),
         ],
     )
     async def test_words_of_the_row_choose_one_of_many(self, made, row, pressed):
         session, page = made
-        names = ("Order 1", "Order 12", "安娜的订单")
+        names = ("Order 1", "Order 12", "안나의 주문")
         page.snapshot_text = "- table:\n" + "\n".join(
             f'  - row "{name} Edit":\n    - cell "{name}"\n'
             f'    - button "Edit" [ref=e{number}]'
