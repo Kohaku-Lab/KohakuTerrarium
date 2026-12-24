@@ -2,6 +2,7 @@
 
 import shutil
 from dataclasses import asdict, dataclass, field, fields
+from functools import cached_property
 from pathlib import Path
 
 from kohakuterrarium.studio.manage.record.work import WorkList
@@ -53,8 +54,11 @@ class SymbiontFolder:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.lock = FileLock(path / "lock")
-        self.work = WorkList(path / "work.json")
         self.timeline = EntryLog(path / "timeline.jsonl")
+
+    @cached_property
+    def work(self) -> WorkList:
+        return WorkList(self.path / "work.json")
 
     def load(self) -> Symbiont | None:
         """The stored one; ``None`` when its file cannot be read."""

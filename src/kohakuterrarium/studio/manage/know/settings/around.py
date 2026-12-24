@@ -82,7 +82,11 @@ def _gems(here: Here) -> str:
 def _links(here: Here) -> list[str]:
     lines = []
     for name, path in _gems_there(here):
-        record = ChatRecord.load(path / "chat" / "door.json")
+        try:
+            record = ChatRecord.load(path / "chat" / "door.json")
+        except OSError as exc:
+            lines.append(f"of {name}: cannot be read now ({exc.strerror})")
+            continue
         for link in record.links:
             places = [p.address for p in record.places if p.link == link.id]
             state = (

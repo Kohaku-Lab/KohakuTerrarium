@@ -1,6 +1,7 @@
 """``studio/gems/host/host.py``."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -9,6 +10,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.studio.chat.record import ChatRecord, Link
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
@@ -36,6 +38,28 @@ async def test_a_wrong_description_makes_nothing(life, ruby, tmp_path):
     assert ruby.gem.purpose == ""
     assert life.host.living() == [ruby]
     assert [p.name for p in ruby.folder.path.parent.iterdir()] == ["ruby"]
+
+
+async def test_one_whose_bots_cannot_be_read_waits_and_keeps_them(
+    life, ruby, monkeypatch
+):
+    door, read = ruby.folder.path / "chat" / "door.json", Path.open
+    await life.end()
+    record = ChatRecord.load(door)
+    record.links.append(Link("a", "discord"))
+    record.save()
+
+    def held(self, *args, **kwargs):
+        if self == door:
+            raise PermissionError(13, "in use", str(self))
+        return read(self, *args, **kwargs)
+
+    with monkeypatch.context() as while_held:
+        while_held.setattr(Path, "open", held)
+        await life.begin()
+        assert life.host.living() == [] == life.host.elsewhere()
+    await life.host.tend()
+    assert [link.id for link in life.ruby.places.door.record.links] == ["a"]
 
 
 async def test_a_result_rings_only_where_the_user_wants_it(life, ruby):
