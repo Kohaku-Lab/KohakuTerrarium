@@ -254,6 +254,7 @@ DOCUMENTED_SYMBOLS: list[tuple[str, str]] = [
     ("kohakuterrarium.browser", "BrowserSession.read_page"),
     ("kohakuterrarium.browser", "BrowserSession.close"),
     ("kohakuterrarium.browser", "BrowserOptions"),
+    ("kohakuterrarium.browser", "Reach"),
     ("kohakuterrarium.browser", "BrowserOptions.from_mapping"),
     ("kohakuterrarium.browser", "BrowserResult"),
     ("kohakuterrarium.browser", "PageRead"),
