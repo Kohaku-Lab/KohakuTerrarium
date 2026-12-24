@@ -42,8 +42,8 @@ from kohakuterrarium.session.history.conversation_log import (
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.creature.host_resources import engine_of
-from kohakuterrarium.terrarium.creature.info import creature_info
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.project_key import project_key
 
 logger = get_logger(__name__)
 
@@ -263,8 +263,11 @@ class AgentSessionMixin:
     def creature_info(self) -> CreatureInfo:
         """Who this agent is in its engine, and where it works (blocking)."""
         executor = getattr(self, "executor", None)
-        return creature_info(
-            self, Path(getattr(executor, "_working_dir", None) or Path.cwd())
+        folder = Path(getattr(executor, "_working_dir", None) or Path.cwd())
+        describe = getattr(engine_of(self), "creature_info", None)
+        name = self.config.name
+        return (describe(self, folder) if describe else None) or CreatureInfo(
+            name, name, project_key(folder), folder, name
         )
 
     @property

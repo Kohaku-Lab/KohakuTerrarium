@@ -12,7 +12,7 @@ from kohakuterrarium.builtins.ktui.models.items import model_id, model_items
 from kohakuterrarium.builtins.ktui.models.offers import offer_items
 from kohakuterrarium.builtins.ktui.pages.graph.picture import at_work, resting
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
-    CREATURES,
+    BEHAVIOUR,
     KT_ITSELF,
     MODELS,
     SECTIONS,
@@ -257,7 +257,7 @@ def settings(shell: "KtuiShell") -> list[Entry]:
             icon="≡",
         )
         for s in SECTIONS
-        if s.id in (MODELS, CREATURES, KT_ITSELF)
+        if s.id in (MODELS, BEHAVIOUR, KT_ITSELF)
         for row in shell.settings.items_of(s.listed)
     ]
     return sections + rows

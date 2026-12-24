@@ -188,9 +188,13 @@ Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_m
 
 一次回答可以有幾則訊息，先是進度，再是結果。它們顯示為同一段文字裡的不同段落。送回 ChatGPT 訂閱、OpenAI 與 Azure OpenAI 時，每則各自成為一則訊息，並帶著自己的 `phase`（`commentary` 或 `final_answer`）；其他端點收到的文字不帶它。
 
+這三者也會交出加密的推理（`reasoning.encrypted_content`）。KT 把它和回答一起儲存，並放回原來的位置送回，所以重新啟動之後、換了連線或在 fork 裡重新送出整段對話時，內容和服務端原本持有的對話相同。如果服務端讀不了它（例如它是用另一個帳號產生的），就會收到不帶推理的對話。provider 自己執行的工具（例如網頁搜尋）的輸出不會再送回。
+
 這項設定不會打開模型的思考、不會補回缺少的推理，也不會把推理摘要或加密狀態變成純文字。它在送出請求前移除，不影響 Chat Completions 的推理處理，包括退回 HTTP 時。把它設在目標 preset 上；換到不接受純文字推理的目標時用 `false`。程式中的 `with_model()` 會保留 `extra_body`，所以新模型的能力不同時要更新這項設定。
 
 從 GPT-6.2 起，OpenAI 不快取 Responses 請求頂層的 `instructions`。對這些模型，KT 把 system prompt 當作 input 的第一則 `developer` 訊息送出，它在那裡和其餘內容一樣會被快取。使用 ChatGPT 訂閱（沒有 API key 的 `codex`）時，它仍在 `instructions` 裡。
+
+重新啟動、換到另一個行程、匯入檔案或 fork 之後繼續的工作階段，從開頭起送出和之前相同的位元組，並使用同一個 `prompt_cache_key`；creature 加入或離開 graph 時也保留自己的 key。快取還在不在由 provider 決定：過一段時間就會失效，它的另一台機器上也可能沒有。
 
 ### Responses WebSocket 傳輸
 
@@ -1125,7 +1129,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 壓縮可能減少圖片細節。透明會保留；轉成 PNG 反而更大時，透明圖片保留原本的編碼。圖片預算需要時，不透明的灰階圖片可能使用 JPEG。在每張目標之內的動畫圖片原樣送出；超過的只送第一格，並像靜態圖片一樣準備。損壞、不支援（包括高位元深度）或超過 4000 萬像素的圖片，由 provider 的限制決定。位元組目標是盡力而為：很長的文字、文件或壓不小的圖片仍可能造成供應商的大小錯誤。
 
-若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `bootstrap/llm.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
+若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `llm/create.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
 
 自訂 backend 還可以宣告：
 

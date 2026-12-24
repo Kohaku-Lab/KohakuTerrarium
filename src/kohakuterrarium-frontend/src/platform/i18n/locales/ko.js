@@ -912,22 +912,14 @@ export default {
   "studio.creature.identity.reasoningHint":
     "모델 추론 깊이입니다. 상속하면 모델 기본값을 사용합니다.",
   "studio.creature.identity.toolFormatHint":
-    "도구 호출을 인코딩하는 방식입니다. native는 모델의 도구 호출 API를 사용합니다.",
+    "도구 호출을 쓰는 형식입니다. 요즘 모델은 native에 맞춰져 있습니다.",
   "studio.creature.identity.temperatureHint": "비워 두면 모델 기본값을 사용합니다.",
   "studio.creature.identity.temperatureDefault": "기본값(모델 정의)",
   "studio.creature.identity.maxMessages": "최대 메시지",
   "studio.creature.identity.maxMessagesPlaceholder": "0(무제한)",
-  "studio.creature.identity.modelHint":
-    "모델은 아래 상태 표시줄에서 선택합니다. 설정하지 않으면 런타임에 사용자가 선택할 수 있습니다.",
 
   // ─── Model picker (status footer) ───────────────────────────
-  "studio.model.pickerTitle": "모델 선택",
   "studio.model.refresh": "새로고침",
-  "studio.model.letUserChoose": "사용자가 선택(기본값 상속)",
-  "studio.model.letUserChooseHint":
-    "모델을 고정하지 않습니다. 런타임은 사용자의 기본값(`kt model default`)을 사용합니다.",
-  "studio.model.letUserChooseShort": "사용자 기본값",
-  "studio.model.orPick": "또는 특정 프리셋 선택",
   "studio.model.userDefault": "default",
   "studio.model.notAvailable": "(사용 불가)",
 
@@ -952,43 +944,37 @@ export default {
 
   "studio.common.loading": "로드 중…",
   "studio.common.error": "오류",
-  "studio.common.empty": "아직 아무것도 없습니다.",
   "studio.common.cancel": "취소",
   "studio.common.confirm": "확인",
   "studio.common.delete": "삭제",
   "studio.common.close": "닫기",
 
-  "studio.creature.pool.title": "모듈 풀",
+  "studio.creature.pool.title": "사용할 수 있는 것",
   "studio.creature.pool.noTools": "카탈로그에 도구가 없습니다.",
   "studio.creature.pool.noSubagents": "카탈로그에 하위 에이전트가 없습니다.",
   "studio.creature.pool.noTriggers": "카탈로그에 트리거가 없습니다.",
   "studio.creature.pool.noPlugins": "카탈로그에 플러그인이 없습니다.",
 
-  "studio.creature.identity.title": "식별 정보",
   "studio.creature.identity.name": "이름",
   "studio.creature.identity.version": "버전",
-  "studio.creature.identity.baseConfig": "기본 설정",
-  "studio.creature.identity.noBase": "(없음 — 독립 크리처)",
+  "studio.creature.identity.baseConfig": "바탕이 되는 크리처",
+  "studio.creature.identity.noBase": "(없음, 독립 크리처)",
   "studio.creature.identity.description": "설명",
   "studio.creature.identity.noDescription": "(설명 없음)",
-  "studio.creature.identity.controller": "컨트롤러",
-  "studio.creature.identity.modelDefault": "(`kt model default`의 기본값)",
   "studio.creature.identity.reasoning": "추론 강도",
   "studio.creature.identity.toolFormat": "도구 형식",
   "studio.creature.identity.temperature": "온도",
 
   "studio.creature.systemPrompt.title": "시스템 프롬프트",
   "studio.creature.systemPrompt.none": "(구성된 시스템 프롬프트 없음)",
-  "studio.creature.systemPrompt.modeConcat": "concat 모드 — {base}의 기본 프롬프트 앞에 추가됨",
-  "studio.creature.systemPrompt.modeReplace": "replace 모드 — 기본 프롬프트를 버림",
+  "studio.creature.systemPrompt.modeConcat": "{base}의 프롬프트 뒤에 이어집니다",
+  "studio.creature.systemPrompt.modeReplace": "바탕이 된 크리처의 프롬프트를 대신합니다",
 
-  "studio.creature.modules.title": "연결된 모듈",
-  "studio.creature.modules.empty": "연결된 모듈이 없습니다. 왼쪽 항목을 클릭해 추가하세요.",
-  "studio.creature.modules.addHint":
-    "풀의 항목을 클릭해 추가하거나 오른쪽 상세 패널에서 Add 버튼으로 명시적으로 추가하세요.",
+  "studio.creature.modules.title": "사용하는 것",
+  "studio.creature.modules.empty": "아직 없습니다. 왼쪽 항목을 클릭하면 추가됩니다.",
   "studio.creature.modules.remove": "제거",
-  "studio.creature.modules.convertOverride": "오버라이드로 변환",
-  "studio.creature.modules.inheritedFrom": "base_config에서 상속됨",
+  "studio.creature.modules.convertOverride": "이 크리처용으로 설정",
+  "studio.creature.modules.inheritedFrom": "바탕이 된 크리처에서 물려받음",
   "studio.creature.modules.expand": "옵션 펼치기",
   "studio.creature.modules.collapse": "접기",
 
@@ -999,24 +985,8 @@ export default {
   "studio.creature.advanced.mcp": "MCP 서버",
   "studio.creature.advanced.compact": "압축",
 
-  "studio.creature.detail.summary": "요약",
-  "studio.creature.detail.catalog": "카탈로그 항목",
-  "studio.creature.detail.slot": "연결된 슬롯",
-  "studio.creature.detail.name": "크리처",
-  "studio.creature.detail.resolvedModel": "해결된 모델",
-  "studio.creature.detail.inheritance": "상속",
-  "studio.creature.detail.tools": "도구",
-  "studio.creature.detail.subagents": "하위 에이전트",
-  "studio.creature.detail.triggers": "트리거",
-  "studio.creature.detail.plugins": "플러그인",
-  "studio.creature.detail.hoverHint":
-    "자세한 정보를 보려면 풀 또는 연결 목록의 항목 위에 마우스를 올리세요.",
-  "studio.creature.detail.noDescription": "(사용 가능한 설명 없음)",
-  "studio.creature.detail.executionMode": "실행 모드",
-  "studio.creature.detail.needsContext": "컨텍스트 필요",
   "studio.creature.detail.add": "추가",
   "studio.creature.detail.remove": "제거",
-  "studio.creature.detail.wired": "연결됨",
 
   "studio.creature.validation.warnings": ({ count }) => `효과가 없는 설정 ${count}개`,
   "studio.creature.validation.title": ({ count }) =>
@@ -1038,11 +1008,11 @@ export default {
   "studio.picker.makeFolder": "만들기",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
-  "studio.module.mode.simple": "Simple",
+  "studio.module.mode.simple": "양식",
   "studio.module.mode.simpleHint": "폼 기반 편집기입니다. 대부분의 도구에 안전합니다.",
-  "studio.module.mode.raw": "Raw",
+  "studio.module.mode.raw": "전체 파일",
   "studio.module.mode.rawHint": "전체 Python 소스를 직접 편집합니다.",
-  "studio.module.raw.auto": "auto-raw",
+  "studio.module.raw.auto": "파일로만 편집 가능",
   "studio.module.refused.body": "{part} {line}번째 줄이 올바른 Python이 아닙니다: {reason}",
   "studio.module.refused.source": "{line}번째 줄이 올바른 Python이 아닙니다: {reason}",
   "studio.module.refused.toForm": "이 소스는 양식으로 표시할 수 없습니다: {reason}",
@@ -1051,8 +1021,7 @@ export default {
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
     `${kind}용 폼 기반 편집기는 아직 연결되어 있지 않습니다.`,
-  "studio.module.simpleNotAvailableHint":
-    "전체 Python 소스를 직접 편집하려면 위에서 Raw 모드로 전환하세요.",
+  "studio.module.simpleNotAvailableHint": "위의 '전체 파일'로 전환해 편집하세요.",
 
   "studio.module.guard.notEditable": ({ kind, name }) =>
     `${kind}/${name}은(는) 여기에서 편집할 수 없습니다.`,
@@ -1063,38 +1032,31 @@ export default {
     `${kind}/${name}에 해당하는 워크스페이스 파일이 없습니다.`,
   "studio.module.notFound.hint": "대시보드에서 생성하거나 이름이 올바른지 확인하세요.",
 
-  "studio.module.preview.title": "사용자 측 미리보기",
-  "studio.module.preview.hint":
-    "크리처가 이 모듈을 연결했을 때 보게 되는 내용입니다. 저장할 때마다 업데이트됩니다.",
-  "studio.module.preview.schemaTitle": "옵션 폼",
-  "studio.module.preview.noParams": "이 모듈에는 구성 가능한 옵션이 없습니다.",
+  "studio.module.preview.schemaTitle": "크리처가 설정할 수 있는 옵션",
   "studio.module.preview.usedInTitle": "사용 중인 크리처",
   "studio.module.preview.renameTitle": "이름을 바꾸면 기존 연결이 깨집니다",
   "studio.module.preview.renameHint": ({ old, count }) =>
     `${count}개의 크리처가 현재 ${old}을(를) 연결하고 있습니다. 해당 연결을 업데이트하지 않고 이름을 바꾸면 런타임에 실패합니다.`,
 
-  "studio.module.peers.empty": "이 종류의 다른 워크스페이스 모듈은 아직 없습니다.",
-
-  "studio.module.form.identity": "식별 정보",
+  "studio.module.form.identity": "기본 정보",
   "studio.module.form.toolName": "도구 이름",
   "studio.module.form.toolNameHint":
-    "스네이크 케이스입니다. 파일 이름의 기준과 도구 호출 식별자로 사용됩니다.",
+    "모델이 호출할 때 쓰는 이름이자 파일 이름입니다. like_this 형태로 씁니다.",
   "studio.module.form.className": "클래스 이름",
   "studio.module.form.classNameHint": "PascalCase입니다. 비워 두면 도구 이름에서 파생됩니다.",
   "studio.module.form.description": "설명",
-  "studio.module.form.descriptionHint": "컨트롤러가 도구를 선택할 때 보는 한 줄 설명입니다.",
+  "studio.module.form.descriptionHint": "모델이 사용할지 정할 때 읽는 한 줄입니다.",
   "studio.module.form.descriptionPlaceholder": "이 도구가 하는 일.",
   "studio.module.form.behavior": "동작",
   "studio.module.form.executionMode": "실행 모드",
   "studio.module.form.executionModeHint":
-    "direct = 블로킹, background = 실행 후 업데이트, stateful = 다중 턴.",
-  "studio.module.form.flags": "플래그",
-  "studio.module.form.needsContext": "ToolContext 주입(working_dir, session 등)",
-  "studio.module.form.requireManualRead": "사용 전 ##info## 읽기 필요",
+    "direct: 크리처가 답을 기다립니다. background: 먼저 진행하고 결과는 나중에 받습니다. stateful: 여러 턴에 걸쳐 진행합니다.",
+  "studio.module.form.needsContext": "코드에 `context`도 전달(작업 폴더, 세션)",
+  "studio.module.form.requireManualRead": "크리처는 처음 쓰기 전에 문서를 읽어야 함",
   "studio.module.form.params": "매개변수",
-  "studio.module.form.executeBody": "_execute 본문",
+  "studio.module.form.executeBody": "코드",
   "studio.module.form.executeBodyHint":
-    "`async def _execute(self, args)`의 본문입니다. ToolResult를 반환하세요.",
+    'Python입니다. 위의 매개변수는 args에 들어 있고, return ToolResult(output="…")로 답합니다.',
 
   "studio.module.params.empty": "아직 매개변수가 없습니다.",
   "studio.module.params.add": "매개변수 추가",
@@ -1105,12 +1067,11 @@ export default {
   "studio.module.params.moveUp": "위로 이동",
   "studio.module.params.moveDown": "아래로 이동",
 
-  "studio.module.doc.sectionTitle": "스킬 문서",
+  "studio.module.doc.sectionTitle": "문서",
   "studio.module.doc.edit": "편집",
-  "studio.module.doc.empty":
-    "아직 함께 둘 .md 파일이 없습니다. 편집을 클릭해 만드세요. 런타임에는 프레임워크가 이를 `##info##`로 노출합니다.",
+  "studio.module.doc.empty": "아직 작성된 내용이 없습니다.",
   "studio.module.doc.hint":
-    "모듈 파일 옆에 있는 Markdown 문서입니다. 크리처가 도구의 전체 문서를 요청할 때 이를 읽습니다.",
+    "크리처가 사용법을 찾아볼 때 읽는 내용입니다. 모듈 옆에 있는 Markdown 파일입니다.",
   "studio.module.doc.tabLabel": "문서",
   "studio.module.doc.headTitle": ({ name }) => `문서 — ${name}`,
   "studio.module.doc.confirmClose":
@@ -1592,6 +1553,9 @@ export default {
   "lab.rail.projects.running": "{n}개 실행 중",
   "lab.rail.projects.sessions": "세션 {n}개",
   "lab.new.title": "새 세션",
+  "lab.new.run": "{name} 실행",
+  "lab.studio.open": "Studio에서 {name} 열기",
+  "lab.studio.edit": "Studio에서 수정",
   "lab.new.mode.creature": "설정으로",
   "lab.new.mode.creature.hint": "크리처 하나로 시작합니다. 나중에 스스로 팀을 늘릴 수 있습니다",
   "lab.new.mode.terrarium": "레시피로",

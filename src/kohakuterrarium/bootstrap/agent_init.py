@@ -4,6 +4,7 @@ Agent subsystem initialization delegated to focused bootstrap factories.
 
 import importlib
 from dataclasses import fields
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -11,6 +12,7 @@ from kohakuterrarium.bootstrap.io import create_input, create_output
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider, create_llm_provider
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.bootstrap.subagents import init_subagents
 from kohakuterrarium.bootstrap.tools import init_tools
@@ -306,6 +308,7 @@ class AgentInitMixin:
             job_store=self.executor.job_store,  # Shared jobs let parent commands await children.
             tool_format=parent_tool_format,
             default_plugin_specs=default_plugin_specs,
+            init_plugins=init_plugins,
         )
         # Reuse the parent executor's working directory and safety guards.
         self.subagent_manager._parent_executor = self.executor
@@ -574,6 +577,7 @@ class AgentInitMixin:
             executor=self.executor,
             registry=self.registry,
         )
+        controller.make_file_reader = partial(get_builtin_tool, "read")
         if hasattr(self, "output_router"):
             controller.output_router = self.output_router
         if getattr(self, "plugins", None):
