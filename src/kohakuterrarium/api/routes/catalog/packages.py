@@ -40,6 +40,7 @@ from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import write_user_file
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 
 _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
@@ -134,7 +135,7 @@ async def install(req: InstallRequest):
         raise HTTPException(409, f"Install failed: {e}")
     except Exception as e:
         logger.error("Install failed", url=req.url, error=str(e))
-        raise HTTPException(400, f"Install failed: {e}")
+        raise HTTPException(400, f"Install failed: {hide_logins(str(e))}")
 
 
 @router.post("/uninstall", dependencies=[Depends(verify_admin_token)])

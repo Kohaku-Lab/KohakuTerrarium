@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-pane flex flex-col gap-6 max-w-3xl">
+  <div class="settings-pane flex flex-col gap-6 max-w-4xl">
     <template v-if="auth.mayChangeHost && joining.status">
       <JoinSwitch />
       <AddMachine v-if="joining.address" />

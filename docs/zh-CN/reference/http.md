@@ -283,7 +283,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
@@ -315,6 +315,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 删除 `{"ids": [...]}` 所列各项的旧文件，会话本身保留。删除前会先把每个新文件完整读一遍。返回新的列表和 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（正在使用）、`changed`（旧版 KT 写入过旧文件）或 `damaged`（新文件已损坏）。
 
+### `GET /api/app/old-copies`
+
+这台电脑上 KT 自己不再使用的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安装之前的 KT）或 `libraries`（包为另一个 Python 装的库，`version` 是那个 Python 的版本）。仅限管理员。
+
+### `POST /api/app/old-copies/delete`
+
+删除 `{"ids": [...]}` 所列各项。返回新的列表，`kept` 是仍有程序在使用而留下的 id。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢复一个已存的会话，以及团队中机器已连接的其他成员。
@@ -328,7 +336,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 会话 metadata 与可用 target。
 
-- Response：`{"session_name", "meta", "targets"}`，targets 包含代理名称、`"root"`、`"ch:<channel>"`。
+- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含代理名称、`"root"`、`"ch:<channel>"`。`summary` 是会话的摘要，`preview` 是没有名字也没有摘要的会话里第一句说的话。
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
@@ -407,7 +415,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-切换模块。插件的响应为 `{"name", "enabled"}`。对 `tool` / `native_tool`，会为此生物
+打开或关闭模块：`{"enabled": true}` 或 `{"enabled": false}` 是它应有的状态，没有请求体时则翻转。插件的响应为 `{"name", "enabled"}`。对 `tool` / `native_tool`，会为此生物
 关闭或开启该工具（对模型隐藏、调用时拒绝、随会话保存），并返回
 `{"name": "lab_query", "enabled": false, "warning": ""}`；关闭框架工具（`info`、`skill`、
 `send_channel`、`group_send`）时 `warning` 不为空。找不到该类型与名称的模块时返回 404
@@ -435,7 +443,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。回应中的 `waiting` 列出要等机器回来才会移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。带上 `message_id`（消息应有的 id）时，重复发送的消息只算一次。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 频道消息的一页；`around=<message_id>` 返回包含该消息的那一页。回复其他消息的消息带有 `reply_to` 与 `quote`（`sender`、`sender_id` 与前 120 个字符）。 |
 
 ### 运行中生物的 job
@@ -1026,7 +1034,7 @@ KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson
 
 #### `PATCH /api/settings/mcp/{name}`
 
-body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段）。Response：`{"status": "saved", "name", "server"}`。
+body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段）。`based_on` 是修改时所依据的列表条目：服务器在此期间已变更时返回 409，不保存。Response：`{"status": "saved", "name", "server"}`。
 
 #### `POST /api/settings/mcp/{name}/test`
 
@@ -1078,7 +1086,7 @@ Response：`{"status": "removed", "name"}`。
 |---|---|
 | `/api/configs/creatures`、`/api/configs/terrariums` | `/api/catalog/creatures-scan`、`/api/catalog/terrariums-scan` |
 | `/api/configs/…` | `/api/catalog/…`，用于 `models`、`commands` 与 `server-info` |
-| `/api/registry/…` | `/api/catalog/packages/…`；`/api/registry/remote` 是 `/api/catalog/registry` |
+| `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
 | `/api/studio/…` | `/api/catalog/…`，用于 `creatures`、`modules`、`skills`、`templates`、`validate` 与 `workspace` |
 | `/api/studio/module_schema`、`/api/studio/workspace/manifest/sync` | `/api/catalog/schema`、`/api/catalog/manifest/sync` |
@@ -1254,6 +1262,8 @@ Request / response 用到的 Pydantic 模型。
 |---|---|---|---|
 | `content` | `str \| list[ContentPartPayload]` | 是 | |
 | `sender` | str | 否 | `"human"` |
+| `reply_to` | `str \| None` | 否 | `null` |
+| `message_id` | str | 否 | `""` |
 
 ### `WireChannel`
 

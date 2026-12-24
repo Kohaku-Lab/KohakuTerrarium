@@ -1,7 +1,7 @@
 <template>
   <SectionShell :title="t('settings.section.modules')" :hint="t('settings.modules.sessionHint')">
     <template #aside><CreaturePicker v-model="target" /></template>
-    <ModuleSettings v-if="target" :key="`${sessionId}:${target}`" :session-id="sessionId" :creature-id="target" />
+    <ModuleSettings v-if="target" :key="`${sessionId}:${target}`" :session-id="sessionId" :creature-id="target" :home="home" />
   </SectionShell>
 </template>
 
@@ -18,5 +18,10 @@ import { useI18n } from "@/platform/i18n/i18n"
 const { t } = useI18n()
 const session = useSessionV2()
 const target = useSectionTarget(session)
+const home = computed(() => {
+  const { creatures = [], home_node: node } = session.instance.value || {}
+  const creature = creatures.find((one) => [one.name, one.creature_id].includes(target.value))
+  return creature?.home_node || node || "_host"
+})
 const sessionId = computed(() => session.sessionId.value)
 </script>

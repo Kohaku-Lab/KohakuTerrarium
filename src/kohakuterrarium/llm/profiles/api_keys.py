@@ -32,6 +32,19 @@ def _keys_path() -> Path:
     return config_path() / "api_keys.yaml"
 
 
+def keys_stamp() -> tuple:
+    """A value that differs after a key stored on this computer was changed."""
+    return tuple(_file_stamp(p) for p in (_keys_path(), *secret_store.record_paths()))
+
+
+def _file_stamp(path: Path) -> tuple[int, int] | None:
+    try:
+        found = path.stat()
+    except OSError:
+        return None
+    return found.st_mtime_ns, found.st_size
+
+
 # Sent and stored for a server that asks for no key, because every client sends one.
 NO_KEY = "not-needed"
 

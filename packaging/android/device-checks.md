@@ -1,7 +1,8 @@
 # Checks on a real Android phone
 
-What no test here can see: how the app ends on a real device.  About 15 minutes.
-Walk the list with an APK of the workflow `android.yml` before it is released.
+What no test here can see: a first installation, and how the app ends on a real device.
+About 25 minutes.  Walk the list with an APK of the workflow `android.yml` before it is
+released: on GitHub, Actions -> the Android workflow -> Run workflow, with **sign** on.
 
 ## Before you start
 
@@ -10,7 +11,7 @@ Walk the list with an APK of the workflow `android.yml` before it is released.
   result without **sign**) does not install over it.  Never uninstall KT to make room for
   one: that deletes its sessions, keys and settings.  Use another phone instead.
 - **The phone:** 64-bit ARM, Android 8 or later.  Check 3 needs Android 15 or later.
-- **In KT on the phone:** a model that works, and one new session.
+- **In KT on the phone:** a model that works, and one new session.  Check 0 needs neither.
 - **The computer, for the log:** USB debugging on the phone, then
 
   ```bash
@@ -29,6 +30,22 @@ once the text is running.
 - the session is open again, by itself;
 - the text of the turn is there, up to about the moment the app was ended;
 - below it stands "This turn was cut off before it was done.", and the creature goes on.
+
+## 0. A phone that never had KT
+
+Use a phone without KT, or a second user of the phone.  Do not uninstall a KT in use.
+
+| Do | You must see |
+|---|---|
+| Open the APK from the file manager or the browser | Android asks once whether that app may install others, then installs KT |
+| Open KT and allow notifications | "Starting KohakuTerrarium host…", then the setup page; note how long it took |
+| Choose the demo without a key and finish its first lesson | Answers come, and the approval box works |
+| Install a package from the Library | It installs; the phone has no git |
+| Restart the phone and open KT | The session of the demo is there |
+| Install a newer signed APK over it | Android says "update"; the session is there, and the setup does not come again |
+
+Wrong: "Host failed to start within 30s" at the first start, "App not installed", or a setup
+that asks a second time.
 
 ## 1. Swipe the app away during a turn
 

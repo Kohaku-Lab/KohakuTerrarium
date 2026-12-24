@@ -58,6 +58,7 @@ import {
 } from "@/features/shell/tabs/store/splitTree"
 
 const RECENTLY_CLOSED_MAX = 10
+const SESSION_TABS = ["attach", "inspector", "session-viewer"]
 const SNAPSHOT_VERSION = 2
 
 /** ID of the never-closeable home tab. */
@@ -662,12 +663,20 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
+    /** Close the tabs of the saved session `name`, which was deleted. */
+    closeDeleted(name) {
+      for (const tab of Object.values(this.byId)) {
+        const shown = tab.kind === "session-viewer" ? tab.name : tab.saved_name || tab.target
+        if (SESSION_TABS.includes(tab.kind) && shown === name) this.closeTab(tab.id)
+      }
+    },
+
     /** Refresh presentation fields without changing identity, placement, or focus. */
     updateSurfaceMeta(target, meta = {}) {
       let changed = false
       for (const tab of Object.values(this.byId)) {
         if (tab.target !== target || !["attach", "inspector"].includes(tab.kind)) continue
-        for (const key of ["config_name", "type"]) {
+        for (const key of ["config_name", "type", "saved_name"]) {
           const value = meta[key]
           // An id takes no name away.
           if (key === "config_name" && !isSessionName(value, target)) continue
@@ -857,6 +866,7 @@ export const useTabsStore = defineStore("tabs", {
         id: t.id,
         target: t.target,
         config_name: t.config_name,
+        saved_name: t.saved_name,
         type: t.type,
         name: t.name,
         slug: t.slug,

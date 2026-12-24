@@ -34,6 +34,11 @@ def config_problem(
     """Raise :class:`ConfigError` in strict mode; otherwise log and note it."""
     if strict:
         raise ConfigError(message) from cause
+    config_note(message, **log_fields)
+
+
+def config_note(message: str, **log_fields: Any) -> None:
+    """Log and note a part of a config that is missing or has no effect."""
     logger.warning(message, **log_fields)
     if (notes := _notes.get()) is not None:
         notes.append(message)

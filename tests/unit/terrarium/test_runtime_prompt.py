@@ -193,7 +193,7 @@ class TestBuildRuntimeGraphSection:
             t.get_creature("kid").spawn = SpawnConfig(limit=0)
             kid = section("kid")
             assert kid.count("`lead` created you. Ask it when") == 1
-            assert "Spawn a creature" not in kid and "are your team" not in kid
+            assert "one-shot work" not in kid and "are your team" not in kid
             assert "You may join any open channel" in kid
         finally:
             await t.shutdown()

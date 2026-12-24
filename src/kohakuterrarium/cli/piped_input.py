@@ -14,6 +14,7 @@ from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
 from kohakuterrarium.modules.tool.base import has_interactive_responder
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
@@ -38,10 +39,7 @@ _WAIT_NOTICE_S = 3600.0
 
 def stdin_is_piped() -> bool:
     """Whether standard input is a pipe, a file or missing instead of a terminal."""
-    try:
-        return sys.stdin is None or not sys.stdin.isatty()
-    except ValueError:
-        return True
+    return not is_terminal(sys.stdin)
 
 
 def read_lines(agent: "Agent") -> None:

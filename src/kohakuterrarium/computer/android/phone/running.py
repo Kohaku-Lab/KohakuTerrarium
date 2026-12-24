@@ -21,6 +21,8 @@ from kohakuterrarium.computer.errors import (
 
 # The ports an emulator may have, beyond those where others look for one.
 PORTS = range(5586, 5682, 2)
+# Its pictures are asked for at a port of their own, this much above its console.
+PICTURES = 3000
 START_S = 300.0
 SLEEP_S = 90.0
 FIND_S = 20.0
@@ -33,6 +35,13 @@ QUIET = (
 )
 # The storage of the user appears some seconds after Android says it is up.
 BOOTED = "[ -d /sdcard/ ] && getprop sys.boot_completed"
+# A phone that is saved while something moves on its screen may never draw again.
+SCREEN_OFF = (
+    "input keyevent SLEEP; for i in 1 2 3 4 5 6 7 8 9 10; do "
+    "dumpsys power | grep -q mWakefulness=Asleep && break; sleep 0.1; done; sleep 0.5"
+)
+SCREEN_ON = "input keyevent WAKEUP"
+SCREEN_S = 10.0
 
 
 class RunningPhone:
@@ -47,7 +56,7 @@ class RunningPhone:
         program: Program | None,
     ) -> None:
         self.name = name
-        self._folder = folder
+        self.folder = folder
         self.console = console
         self.phone = phone
         self._program = program
@@ -55,10 +64,12 @@ class RunningPhone:
     async def alive(self) -> bool:
         if self._program is not None and not self._program.alive:
             return False
-        return await _name_at(self.console, self._folder) == self.name
+        return await _name_at(self.console, self.folder) == self.name
 
     async def sleep(self) -> None:
         """Save everything as it is and end; what hangs is ended without saving."""
+        with suppress(ScreenError):
+            await self.phone.shell(SCREEN_OFF, timeout=SCREEN_S)
         with suppress(OSError, asyncio.TimeoutError):
             await asyncio.wait_for(_console(self.console, "kill"), SLEEP_S)
         now = asyncio.get_running_loop().time
@@ -124,12 +135,14 @@ class Starter:
         try:
             command = [str(self._emulator()), "-avd", name]
             command += ["-ports", f"{console},{console + 1}", "-gpu", drawing]
+            command += ["-grpc", str(console + PICTURES), "-grpc-use-token"]
             program = await Program.start(
                 [*command, *QUIET, *options], environment, log
             )
             running = self._running(name, console, program)
             try:
                 await self._wait(running, program, log)
+                await running.phone.shell(SCREEN_ON, timeout=SCREEN_S)
             except BaseException:
                 await asyncio.shield(running.sleep())
                 raise
@@ -152,7 +165,8 @@ class Starter:
     async def _choose_port(self) -> int:
         async with self._choosing:
             for console in PORTS:
-                free = usable(console) and usable(console + 1)
+                ports = (console, console + 1, console + PICTURES)
+                free = all(usable(port) for port in ports)
                 if console not in self._taken and free:
                     self._taken.add(console)
                     return console

@@ -54,8 +54,9 @@ def test_flatten_text_marks_attachments_and_bounds_length():
         {"type": "audio"},
         {},
     ]
-    assert flatten_text(parts) == "bare hi [image] [file] [audio] [attachment]"
+    assert flatten_text(parts) == "bare hi [image] [audio] [attachment]"
     assert flatten_text({"type": "text", "text": "one"}) == "one"
+    assert flatten_text([{"type": "file"}, {"type": "text", "text": " "}]) == "[file]  "
     assert flatten_text(42) == "42"
 
 

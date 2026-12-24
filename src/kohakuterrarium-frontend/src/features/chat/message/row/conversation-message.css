@@ -326,6 +326,12 @@
   border-top: 1px dashed var(--kt-conversation-border);
 }
 
+.kt-conversation-stopped {
+  padding-inline: 0.5rem;
+  color: var(--kt-conversation-muted);
+  font-size: var(--kt-fs-caption);
+}
+
 .kt-conversation-file-note {
   padding: 0.5rem 0.75rem;
   border-inline-start: 2px solid var(--kt-conversation-border);

@@ -23,7 +23,10 @@ export const addApi = {
     return data
   },
   async addCreature(sid, body) {
-    const { data } = await detached.post(`/sessions/active/${enc(sid)}/creatures`, body)
+    const { data } = await detached.post(`/sessions/active/${enc(sid)}/creatures`, {
+      ...body,
+      watched: true,
+    })
     return data
   },
   async startThere(body) {
@@ -58,6 +61,7 @@ export const addApi = {
   async applyRecipe(sid, configPath) {
     const { data } = await detached.post(`/sessions/active/${enc(sid)}/recipes`, {
       config_path: configPath,
+      watched: true,
     })
     return data
   },

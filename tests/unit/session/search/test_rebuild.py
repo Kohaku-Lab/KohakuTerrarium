@@ -1,6 +1,7 @@
 """Offline rebuild: preservation, explicit vector policy, admission and recovery."""
 
 import hashlib
+import os
 import sqlite3
 import subprocess
 import sys
@@ -126,8 +127,9 @@ def test_vector_choice_dry_run_and_drop_all_dimensions(tmp_path, capsys, monkeyp
     )
     original = events(path)
     before = digest(path)
-    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
-    assert rebuild_index_cli(str(path)) == 1
+    with open(os.devnull, encoding="utf-8") as nobody:
+        monkeypatch.setattr(sys, "stdin", nobody)
+        assert rebuild_index_cli(str(path)) == 1
     assert "--vectors rebuild" in capsys.readouterr().out
     assert rebuild_index_cli(str(path), dry_run=True) == 0
     assert digest(path) == before and not backups(path)

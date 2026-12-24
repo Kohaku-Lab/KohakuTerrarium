@@ -100,7 +100,7 @@ def test_a_translation_has_the_places_of_its_sentence(language):
 
 def test_every_sentence_of_a_table_is_translated():
     chosen = [
-        *(row[1] for row in help_command._TERMINAL_KEYS if row),
+        *(row[1] for keys in help_command.EVERY_KEY for row in keys if row),
         *(text for texts in memory._DONE.values() for text in texts),
         *(text for _, text in memory._MOVES.values()),
         *(text for _, one, more in memory._STAY for text in (one, more)),

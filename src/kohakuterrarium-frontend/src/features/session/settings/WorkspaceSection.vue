@@ -8,7 +8,7 @@
         >
       </SettingsRow>
       <SettingsRow :title="t('set.workspace.next')" :hint="t('set.workspace.pathHint')" :status="processing ? t('set.workspace.busy') : ''" tone="warn">
-        <el-input v-model="draft" class="!w-96 max-md:!w-full" :placeholder="currentPwd || '/absolute/path'" :disabled="saving" :list="recent.length ? listId : undefined" data-test="v2-settings-cwd" @keydown.enter="apply" />
+        <el-input v-model="draft" class="!w-96 tight:!w-full" :placeholder="currentPwd || '/absolute/path'" :disabled="saving" :list="recent.length ? listId : undefined" data-test="v2-settings-cwd" @keydown.enter="apply" />
         <datalist v-if="recent.length" :id="listId">
           <option v-for="p in recent" :key="p" :value="p" />
         </datalist>

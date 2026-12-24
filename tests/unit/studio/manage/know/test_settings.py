@@ -12,6 +12,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.serving.running_server import RunningServer
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
 from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
@@ -83,6 +84,7 @@ ROUTES = {
     "/api/settings/codex-login": "subscriptions",
     "/api/settings/codex-login-stream": "subscriptions",
     "/api/settings/codex-reset-consume": "usage",
+    "/api/settings/browser": "computer-places",
     "/api/settings/computer": "computer-places",
     "/api/settings/config-files": "config-files",
     "/api/settings/default-model": "models",
@@ -147,6 +149,8 @@ class _Node:
         return self
 
     async def node_call(self, name, args, *, node):
+        if name == "browser.settings":
+            return {"open": False, "program": {"status": "can_set_up", "uses": ""}}
         if name == "computer.settings":
             place = {"id": "wsl", "chosen": False, "status": "missing", "detail": "x"}
             return {"known": [place]}
@@ -224,8 +228,8 @@ def test_every_page_a_link_can_open_is_told_of():
     pages = set(re.findall(r"^  (\w+): ", listed.partition("\n}\n")[0], re.M))
     told = {entry.page.split("/")[0] for entry in ENTRIES if entry.page}
     told |= {control.place.split("/")[0] for control in controls().values()}
-    # One pearl is opened by its own link, from the page of all.
-    assert pages == told | {"guide", "pearl"}
+    # One pearl belongs to the page of all; `tabs` are the addresses of older versions.
+    assert pages == told | {"guide", "pearl", "tabs"}
     rail = (FRONTEND / "features/shell/rail/RailNav.vue").read_text("utf-8")
     assert set(re.findall(r'\{ id: "(\w+)", label', rail)) <= pages
 
@@ -420,6 +424,17 @@ async def test_one_entry_a_section_and_a_search(tmp_path):
     assert [line.split(":")[0] for line in found.splitlines()[2:]] == ["modules"]
     assert "\nkeys: " in await show(here, search="OpenRouter")
     assert "No setting fits" in await show(here, search="zebra")
+    videos = tmp_path / "sessions" / "big.artifacts" / "videos"
+    videos.mkdir(parents=True)
+    (videos / "a.mp4").write_bytes(b"0" * 3_000_000)
+    space = await show(here, "sessions")
+    assert "3.0 MB. Largest: big 3.0 MB" in space and "copies kept here" not in space
+    # The copy of a session that runs on another machine lies in a folder of its own.
+    (tmp_path / "sessions" / MIRROR_FOLDER).mkdir()
+    (tmp_path / "sessions" / MIRROR_FOLDER / "far.kohakutr").write_bytes(b"0" * 10**6)
+    space = await show(here, "sessions")
+    assert "4.0 MB. Largest: big 3.0 MB, far 1.0 MB" in space
+    assert "copies kept here" in space
     with pytest.raises(NotFoundError, match="there are: account"):
         await show(here, "nothing")
 
@@ -492,7 +507,7 @@ CHANGES = {
         {"source": "http://mirror.example"},
     ),
     "computer-places": (
-        {"places": ["linux.docker"], "network": "off"},
+        {"browser": "on", "places": ["linux.docker"], "network": "off"},
         {"places": ["the moon"]},
     ),
     "at-login": ({"start_at_login": "on"}, {"start_at_login": "perhaps"}),

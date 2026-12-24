@@ -23,7 +23,7 @@
         <div class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-body" role="radiogroup" :aria-label="t('sessions.sortBy')">
           <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
         </div>
-        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
+        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" placement="bottom-end" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
           <el-option value="" :label="t('lab.history.allProjects')" />
           <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
           <el-option :value="NO_PROJECT" :label="t('lab.history.noProject')" />

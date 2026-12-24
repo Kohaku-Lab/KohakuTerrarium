@@ -33,7 +33,8 @@ if TYPE_CHECKING:
 # The name of this computer among the nodes.
 HOST_NODE = "_host"
 
-# Two worker graphs that are one team, and a channel one worker hears of another.
+# Two worker graphs that are one team, and a channel one worker hears of another: the
+# hearer, the sender, its graph, the name.
 Link = frozenset[tuple[str, str]]
 Subscription = tuple[str, str, str, str]
 
@@ -95,7 +96,8 @@ class HostRecord:
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
-    subscriptions: dict[Subscription, int] = field(default_factory=dict)
+    # With the graphs of the hearer that hear by it, as ``_cross_subs`` of the service.
+    subscriptions: dict[Subscription, frozenset[str]] = field(default_factory=dict)
     # Channels to pass on once both graphs run: the process of one had ended, or it
     # was away when they became a team.
     unheard: set[Bridge] = field(default_factory=set)
@@ -156,9 +158,9 @@ class HostRecord:
         for link in service._cluster_links:
             if any(node == node_id for node, _graph in link):
                 self.links[link] = refs.get(link, 1)
-        for key, count in service._cross_subs.items():
+        for key, graphs in service._cross_subs.items():
             if node_id in key[:2]:
-                self.subscriptions[key] = count
+                self.subscriptions[key] = self.subscriptions.get(key, graphs) | graphs
 
     def add_creature(self, node_id: str, info: "CreatureInfo") -> None:
         """Know a creature that was just started, before its worker lists it."""
@@ -238,13 +240,14 @@ class HostRecord:
                 del self.links[link]
                 service._cluster_links.add(link)
                 service._cluster_link_refs[link] = refs
-        for key, count in list(self.subscriptions.items()):
+        for key, graphs in list(self.subscriptions.items()):
             hearer, sender, graph, _channel = key
             if self._is_gone(sender, graph, reports):
                 del self.subscriptions[key]
                 self.unended[key] = None
             elif hearer in reports and graph in reports.get(sender, ()):
-                service._cross_subs[key] = self.subscriptions.pop(key)
+                del self.subscriptions[key]
+                service._cross_subs[key] = service._cross_subs.get(key, graphs) | graphs
         return back
 
     def _await_restarted(
@@ -294,9 +297,10 @@ class HostRecord:
         ends = tuple(link)
         return {
             Bridge(hearer, sender, key[3])
-            for key in {*self.subscriptions, *service._cross_subs}
+            for held in (self.subscriptions, service._cross_subs)
+            for key, graphs in held.items()
             for hearer, sender in (ends, ends[::-1])
-            if key[:3] == (hearer[0], *sender)
+            if key[:3] == (hearer[0], *sender) and hearer[1] in graphs
         }
 
     def _is_gone(
@@ -402,8 +406,8 @@ class HostRecord:
             if not any(graph in gone for _node, graph in link)
         }
         self.subscriptions = {
-            key: count
-            for key, count in self.subscriptions.items()
+            key: graphs
+            for key, graphs in self.subscriptions.items()
             if key[2] not in gone
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
@@ -482,7 +486,7 @@ class GraphHeld:
     deleted_channels: tuple[DeletedChannel, ...] = ()
     removed_creatures: tuple[RemovedCreature, ...] = ()
     links: Mapping[Link, int] = field(default_factory=dict)
-    subscriptions: Mapping[Subscription, int] = field(default_factory=dict)
+    subscriptions: Mapping[Subscription, frozenset[str]] = field(default_factory=dict)
     unheard: frozenset[Bridge] = frozenset()
     awaited: frozenset[tuple[str, str]] = frozenset()
     returns: GraphReturn = field(default_factory=GraphReturn)
@@ -506,7 +510,11 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
         deleted,
         removed,
         links,
-        {key: n for key, n in record.subscriptions.items() if key[2] == graph_id},
+        {
+            key: graphs if key[2] == graph_id else frozenset({graph_id})
+            for key, graphs in record.subscriptions.items()
+            if graph_id in (key[2], *graphs)
+        },
         frozenset(
             one
             for one in record.unheard
@@ -523,8 +531,8 @@ def put_back(service: object, held: GraphHeld) -> None:
     record.away |= held.away
     for link, refs in held.links.items():
         record.links.setdefault(link, refs)
-    for key, count in held.subscriptions.items():
-        record.subscriptions.setdefault(key, count)
+    for key, graphs in held.subscriptions.items():
+        record.subscriptions[key] = record.subscriptions.get(key, graphs) | graphs
     record.unheard |= held.unheard
     record.awaited |= held.awaited
     record.returns.put_back(held.returns)
@@ -582,6 +590,7 @@ __all__ = [
     "GraphHeld",
     "HostRecord",
     "Resumed",
+    "Subscription",
     "TeamKeeper",
     "awaited_graphs",
     "cut_off_on",

@@ -63,6 +63,11 @@ logger = get_logger(__name__)
 
 READ_MAX_CHARS = 1_000_000
 READ_MAX_CHARS_LIMIT = 10_000_000
+# A page that shows less is looked at again: every step, until it is quiet, up to the wait.
+SHOWS_ENOUGH = 500
+SHOW_STEP_S = 0.25
+SHOW_QUIET_S = 1.5
+SHOW_WAIT_S = 8.0
 
 
 @dataclass(frozen=True)
@@ -105,6 +110,7 @@ class SessionReadMixin:
     _secrets: SecretStore
 
     def _init_read(self) -> None:
+        self.show_wait = SHOW_WAIT_S
         self._read_owned: weakref.WeakSet[PageDriver] = weakref.WeakSet()
         self._read_page: PageDriver | None = None
         self._read_nav = asyncio.Event()
@@ -244,6 +250,8 @@ class SessionReadMixin:
         except PageClosedError:
             raise NavigationError("the page was closed during the read") from None
         content = await self._read_content(page, limit)
+        if response.status is None or response.status < 400:
+            content = await self._read_shown(page, limit, content)
         title = await self._read_title(page)
         self._raise_read_blocked(url, mark, page.url)
         return self._page_read(page.url, response.status, title, content, limit)
@@ -289,6 +297,27 @@ class SessionReadMixin:
             raise PageNavigatingError(
                 "the page kept navigating; read it again"
             ) from None
+
+    async def _read_shown(
+        self, page: PageDriver, limit: int, content: PageContent
+    ) -> PageContent:
+        """``content``, read again while a page drawn by its scripts still shows little.
+
+        Such a page is done once its text has not grown for a moment; one that
+        shows nothing at all gets the whole wait.
+        """
+        clock = asyncio.get_running_loop().time
+        until = clock() + self.show_wait
+        grew = clock()
+        while content.text_chars < SHOWS_ENOUGH and "<script" in content.html:
+            shown = len(content.text.strip())
+            if clock() >= until or (shown and clock() - grew >= SHOW_QUIET_S):
+                break
+            await asyncio.sleep(SHOW_STEP_S)
+            content = await self._read_content(page, limit)
+            if len(content.text.strip()) > shown:
+                grew = clock()
+        return content
 
     async def _read_title(self, page: PageDriver) -> str:
         timeout = self.options.action_timeout_s

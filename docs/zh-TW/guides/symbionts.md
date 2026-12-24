@@ -123,7 +123,7 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 | `kt-link read 'SESSION/#channel'` | 讀某個頻道說過的話；每則的編號可以用 `send 'SESSION/#channel' "text" --reply '#1a2b3c'` 回覆 |
 | `kt-link listen SESSION`、`mute SESSION` | 聽或不聽某個工作階段 |
 | `kt-link wait --only SESSION` | 只等那裡的消息 |
-| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 開一個工作階段 |
+| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 開一個工作階段；加上 `--machine NAME` 就開在另一台已加入的機器上 |
 | `kt-link allow ID`、`deny ID` | 回覆一個許可請求 |
 
 `send` 和 `ask` 沒有給文字時會從標準輸入讀。`--json` 輸出給程式用。

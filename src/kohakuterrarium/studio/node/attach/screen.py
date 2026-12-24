@@ -1,7 +1,8 @@
-"""The ``attach.screen`` stream: the computer a creature works at, for the user."""
+"""The screens of a node for the user: those of its creatures, and the browser to sign in with."""
 
-from kohakuterrarium.computer.session.panel import Panel
-from kohakuterrarium.terrarium.creature.screens import PLUGIN, screens_of
+from kohakuterrarium.browser.kept.session import sign_in_session
+from kohakuterrarium.screen.panel import Panel
+from kohakuterrarium.terrarium.creature.screens import screen_of, screens_of
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -14,19 +15,34 @@ async def attach_screen(
 ) -> None:
     """Show the screen of ``creature_id`` in ``place`` until the client leaves.
 
-    The stream ends at once, with no places named, for a creature without a computer.
+    The stream ends at once, with no places named, for a creature without a screen.
     A caller with limits gets none, as with the terminal.
     """
     if current_limits() is not None:
         raise PermissionError("Your account is limited and has no computer.")
     agent = service.engine.get_creature(creature_id).agent
-    places = screens_of(agent)
-    if not places:
+    source = await screen_of(agent, place)
+    if source is None:
         port.ready({"place": "", "places": []})
         return
-    session = agent.plugins.get_plugin(PLUGIN).session(place)
-    port.ready({"place": session.place.id, "places": places})
-    await Panel(session, port.send, port.receive).run()
+    port.ready({"place": source.where, "places": screens_of(agent)})
+    await Panel(source, port.send, port.receive).run()
 
 
-__all__ = ["attach_screen"]
+@node_stream("attach.sign_in")
+async def attach_sign_in(service: LocalTerrariumService, port: NodePort) -> None:
+    """Show a tab of the browser that keeps the logins, for the user to sign in.
+
+    It is no creature's, and closes when the client leaves; the logins stay.
+    """
+    if current_limits() is not None:
+        raise PermissionError("Your account is limited and has no computer.")
+    session = sign_in_session(service.engine.data_dir)
+    port.ready({"place": session.where, "places": [session.where]})
+    try:
+        await Panel(session, port.send, port.receive).run()
+    finally:
+        await session.close()
+
+
+__all__ = ["attach_screen", "attach_sign_in"]

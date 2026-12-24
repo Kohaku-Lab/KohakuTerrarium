@@ -29,8 +29,8 @@
     </nav>
   </div>
 
-  <div v-else class="kt-tap kt-v2-canvas h-full flex min-h-0" data-settings-layout>
-    <nav class="kt-v2-panel kt-v2-edge w-56 shrink-0 flex flex-col gap-0.5 p-3 border-r overflow-y-auto" :aria-label="t('common.settings')" data-settings-nav>
+  <div v-else ref="rootEl" class="kt-tap kt-v2-canvas kt-pane h-full flex min-h-0" data-settings-layout>
+    <nav v-show="!narrow || showList || !current" class="kt-v2-panel kt-v2-edge flex flex-col gap-0.5 p-3 overflow-y-auto" :class="narrow ? 'flex-1 min-w-0' : 'w-56 shrink-0 border-r'" :aria-label="t('common.settings')" data-settings-nav>
       <el-input v-model="query" size="small" clearable class="mb-1" :placeholder="t('settings.nav.search')" data-settings-search @keydown.esc="query = ''">
         <template #prefix><span class="i-carbon-search" /></template>
       </el-input>
@@ -52,13 +52,20 @@
       </template>
       <p v-if="nothing" class="px-3 py-4 kt-text-caption text-warm-400">{{ t("settings.nav.empty") }}</p>
     </nav>
-    <div class="flex-1 min-w-0" :class="current?.width === 'fill' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto [scrollbar-gutter:stable]'"><slot /></div>
+    <div v-show="!narrow || (!showList && current)" class="flex-1 min-w-0 flex flex-col">
+      <header v-if="narrow && current" class="kt-v2-chrome kt-v2-line shrink-0 h-10 flex items-center gap-1 px-2 border-b">
+        <button type="button" class="w-7 h-7 shrink-0 rounded-md flex items-center justify-center text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('common.settings')" :aria-label="t('common.settings')" data-settings-list @click="showList = true"><span class="i-carbon-arrow-left" /></button>
+        <h2 class="min-w-0 truncate kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ sectionLabel(current) }}</h2>
+      </header>
+      <div class="flex-1 min-h-0" :class="current?.width === 'fill' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto [scrollbar-gutter:stable]'"><slot /></div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
+import { useNarrow } from "@/design/split/useNarrow"
 import SettingsDevice from "@/features/settings/layout/SettingsDevice.vue"
 import { provideInnerPage } from "@/features/settings/layout/innerPage"
 import TouchPage from "@/features/shell/touch/TouchPage.vue"
@@ -85,6 +92,9 @@ const { isCompact } = useDensity()
 const query = ref("")
 // On a phone the section list is the first screen, unless a section was opened on purpose.
 const showList = ref(false)
+// A pane of little width shows the list or a section, too.
+const rootEl = ref(null)
+const narrow = useNarrow(rootEl, 40)
 const inner = provideInnerPage()
 
 const current = computed(() => props.groups.flatMap((group) => group.sections).find((section) => section.id === props.modelValue) || null)

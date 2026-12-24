@@ -104,7 +104,10 @@ it("sends something beside the draft, which stays", async () => {
   const part = { type: "file", file: { name: "a.py", content: "{}" } }
   await composer.sendBeside("Fix this.", [{ name: "a.py", kind: "pointing", existingPart: part }])
   expect(send).toHaveBeenCalledTimes(1)
-  expect(send.mock.calls[0]).toEqual([[{ type: "text", text: "Fix this." }, part], { tab: "root" }])
+  expect(send.mock.calls[0]).toEqual([
+    [{ type: "text", text: "Fix this." }, part],
+    { tab: "root", beside: true },
+  ])
   expect(text.value).toBe("half a thought")
 })
 

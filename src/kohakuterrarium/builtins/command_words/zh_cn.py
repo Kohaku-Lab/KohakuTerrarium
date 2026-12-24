@@ -41,7 +41,7 @@ WORDS = {
     ),
     "Compact conversation context now": "立即压缩对话上下文",
     "Inspect + manage Drive records (list/show/create/pause/…)": (
-        "查看并管理驱动记录（list/show/create/pause/…）"
+        "查看并管理驱力记录（list/show/create/pause/…）"
     ),
     "Edit a past user message and re-run from it": "编辑之前的用户消息并从该处重新运行",
     "List process environment variables (credential keys redacted). Optional substring filter: /env [<filter>]": (
@@ -52,8 +52,10 @@ WORDS = {
     "Show available commands": "显示可用命令",
     "List running jobs for the focused creature": "列出当前聚焦的生物正在运行的作业",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "显示或修改记忆：[name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "显示或修改记忆：[名称] | set <名称> <内容> | share <名称> | keep <名称> | delete <名称> | clear"
     ),
+    "<name>": "<名称>",
+    "<text>": "<内容>",
     "List models or switch: /model [name]": "列出模型或切换：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "在运行时列出、查看、启用/停用或编辑模块选项（插件 + 工具 + 供应商原生工具）。/module enable|disable|set|edit|reset <name> …"
@@ -89,7 +91,7 @@ WORDS = {
         "显示或切换生物的工作目录：/workspace [<path>]"
     ),
     "Manage durable Goal drives (set/show/list/pause/…)": (
-        "管理持久化目标驱动（set/show/list/pause/…）"
+        "管理持久化目标驱力（set/show/list/pause/…）"
     ),
     "Desktops of the creatures: list, reset, delete <id>": (
         "生物使用的桌面：list、reset、delete <id>"
@@ -242,7 +244,7 @@ WORDS = {
     "TUI shortcuts:": "TUI 快捷键：",
     "Open module manager": "打开模块管理",
     "Open model picker": "打开模型选择",
-    "Open Drive panel": "打开驱动面板",
+    "Open Drive panel": "打开驱力面板",
     "Interrupt, or close a modal": "中断，或关闭对话框",
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 模型选择（输入不带参数的 `/model` 打开）："
@@ -446,15 +448,15 @@ WORDS = {
     ),
     "Confirm with {command}": "用 {command} 确认",
     # /drives and /goal
-    "Drive": "驱动",
-    "Drives": "驱动",
-    "Drive created": "已创建驱动",
-    "Drive woken": "已唤醒驱动",
-    "Drive paused": "已暂停驱动",
-    "Drive resumed": "已继续驱动",
-    "Drive cancelled": "已取消驱动",
-    "No drives in this graph.": "这个图里没有驱动。",
-    "no such drive: {name}": "没有这个驱动：{name}",
+    "Drive": "驱力",
+    "Drives": "驱力",
+    "Drive created": "已创建驱力",
+    "Drive woken": "已唤醒驱力",
+    "Drive paused": "已暂停驱力",
+    "Drive resumed": "已继续驱力",
+    "Drive cancelled": "已取消驱力",
+    "No drives in this graph.": "这个图里没有驱力。",
+    "no such drive: {name}": "没有这个驱力：{name}",
     "recorded progress on {name}": "已记录 {name} 的进度",
     "/drives needs a running terrarium service; none is available in this context": (
         "/drives 需要运行中的生态瓶，这里没有"
@@ -466,12 +468,12 @@ WORDS = {
     "--{name} must be an integer, got {value!r}": "--{name} 必须是整数，写的是 {value!r}",
     "--{name} must be valid JSON: {error}": "--{name} 必须是有效的 JSON：{error}",
     "--{name} must be a JSON object": "--{name} 必须是 JSON 对象",
-    "registration unavailable: {error}": "这种驱动没有启用：{error}",
+    "registration unavailable: {error}": "这种驱力没有启用：{error}",
     "conflict: {error}; run /drives show <id> to refetch the revision": (
         "冲突：{error}；用 /drives show <id> 重新获取版本"
     ),
     "permission denied: {error}": "没有权限：{error}",
-    "drive error: {error}": "驱动出错：{error}",
+    "drive error: {error}": "驱力出错：{error}",
     "title": "标题",
     "last change": "最近更改",
     "revision": "版本",
@@ -514,7 +516,7 @@ WORDS = {
         "这里还有 {n} 个进行中的目标：{goals}；可用 /goal pause|cancel <id> 暂停或取消"
     ),
     "drive {name} is not a goal (kind={kind!r}); use /drives for it": (
-        "驱动 {name} 不是目标（kind={kind!r}），请用 /drives"
+        "驱力 {name} 不是目标（kind={kind!r}），请用 /drives"
     ),
     "cannot {action} goal {name}: status is {status}; eligible statuses: {allowed}": (
         "不能对目标 {name} 执行 {action}：状态是 {status}，可用的状态：{allowed}"
@@ -526,7 +528,7 @@ WORDS = {
     "invalid goal: {error}": "目标无效：{error}",
     "no such goal: {name}": "没有这个目标：{name}",
     "the Goal drive registration is not enabled on this terrarium; enable it in Drive settings": (
-        "这个生态瓶没有启用目标，请到驱动设置启用"
+        "这个生态瓶没有启用目标，请到驱力设置启用"
     ),
     "at the goal limit: {error}; pause or cancel a live goal (/goal list, then /goal pause|cancel <id>) before setting another": (
         "目标数量已满：{error}；先暂停或取消一个（/goal list，再 /goal pause|cancel <id>）"
@@ -567,14 +569,10 @@ WORDS = {
     "size unknown": "大小未知",
     "session {id}": "会话 {id}",
     "No model is connected": "还没有连接模型",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "没有叫“{name}”的模型。是不是 {names}？"
+    ),
     "Model profile not found: {name}": "没有叫“{name}”的模型。",
-    "Unknown built-in tool: '{name}'": ("没有叫“{name}”的内置工具"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}：`system_prompt_file` 写的 {path} 不存在"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}：KT 不认识 `{key}` 这个设置；是不是 `{meant}`？"
-    ),
     "The service of the model cannot be reached": "连不上模型的服务",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 连接模型，再把消息发一次。对话都还在。"

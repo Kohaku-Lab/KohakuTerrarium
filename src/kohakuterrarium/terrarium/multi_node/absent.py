@@ -40,6 +40,7 @@ def known_row(info: "CreatureInfo", node: str) -> dict[str, Any]:
         "turn": info.turn,
         "guest": info.guest,
         "look": info.look,
+        "screens": list(info.screens),
     }
 
 

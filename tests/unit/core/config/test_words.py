@@ -1,0 +1,78 @@
+"""The table of what can be wrong with a config, in the languages of the web page."""
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+
+import kohakuterrarium
+from kohakuterrarium.core.config.words import (
+    LANGUAGES,
+    PIECES,
+    SENTENCES,
+    in_all_languages,
+    translated,
+)
+
+SOURCE = Path(kohakuterrarium.__file__).parent
+# Where a config file is read and what it names is built.
+READERS = """bootstrap/agent_init.py bootstrap/io.py bootstrap/plugins.py
+bootstrap/subagents.py bootstrap/tools.py bootstrap/triggers.py core/config/load.py
+core/config/resolve.py core/config/check/creature.py core/output_wiring.py
+core/termination.py llm/recovery/outage.py modules/tool/doc_mode.py skills/settings.py
+terrarium/config.py""".split()
+RAISE = {"ConfigError", "ConfigNotFoundError", "ValueError", "at_place"}
+
+
+def _fields(text):
+    return set(re.findall(r"\{(\w+)\}", text))
+
+
+def test_every_sentence_has_its_values_in_every_language():
+    for text, others in (SENTENCES | PIECES).items():
+        assert len(others) == len(LANGUAGES), text
+        for other in others:
+            assert _fields(other) <= _fields(text), (text, other)
+
+
+def _written(node):
+    """The sentence of a literal, with stand-ins for its values; None for another node."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if not isinstance(node, ast.JoinedStr):
+        return None
+    return "".join(
+        (
+            part.value
+            if isinstance(part, ast.Constant)
+            else "'x'" if part.conversion == ord("r") else "number"
+        )
+        for part in node.values
+    )
+
+
+@pytest.mark.parametrize("file", READERS)
+def test_no_sentence_about_a_config_is_only_in_english(file):
+    tree = ast.parse((SOURCE / file).read_text(encoding="utf-8"))
+    calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
+    said = [
+        _written(argument)
+        for call in calls
+        if getattr(call.func, "id", "")
+        in RAISE | {"config_note", "config_problem", "unusable"}
+        for argument in call.args
+    ]
+    assert [
+        one for one in said if one and " " in one and not in_all_languages(one)
+    ] == []
+
+
+def test_what_nobody_translated_stays_as_it_is():
+    for text in ("", "connection refused: 10.0.0.1: x", "a: b: c", "`tools` is odd"):
+        assert translated(text, "ja") == text and in_all_languages(text) == {}
+
+
+def test_the_unknown_reason_inside_a_known_sentence_stays():
+    said = translated("a.yaml: Failed to load plugin 'p' (m.C): boom: 5", "zh-TW")
+    assert said.startswith("a.yaml: 無法載入外掛") and said.endswith("boom: 5")

@@ -78,9 +78,10 @@ class LogTail(logging.Handler):
 
     # -- capture --------------------------------------------------------
 
-    def capture(self, prints: bool = True) -> None:
+    def capture(self, prints: bool = True, own: bool = True) -> None:
         """Takes stdio, warnings and the loggers until :meth:`give_back`; without
-        ``prints`` the standard output stays the terminal's."""
+        ``prints`` the standard output stays the terminal's, without ``own`` KT's
+        records go to its log file only."""
         if self._saved is not None:
             return
         self._saved = (sys.stdout, sys.stderr)
@@ -91,7 +92,8 @@ class LogTail(logging.Handler):
         # left as found at the end (another part of the program may have turned it on)
         self._had_warnings = getattr(logging, "_warnings_showwarning", None) is not None
         logging.captureWarnings(True)
-        logging.getLogger("kohakuterrarium").addHandler(self)
+        if own:
+            logging.getLogger("kohakuterrarium").addHandler(self)
         self._root = _Root(self)
         logging.getLogger().addHandler(self._root)
 

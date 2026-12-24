@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 
 vi.mock("@/platform/api/api", () => ({ runtimeGraphAPI: { snapshot: vi.fn() } }))
 vi.mock("@/platform/prefs/uiPrefs", () => ({
@@ -112,6 +113,32 @@ describe("graph view store", () => {
     expect(view.collapsed.size).toBe(0)
   })
 
+  it("keeps the groups as they were left while creatures come and go", async () => {
+    const live = useGraphLiveStore()
+    const team = (n) => ({
+      graphs: [
+        {
+          graph_id: "g",
+          creatures: Array.from({ length: n }, (_, i) =>
+            creature(`c${i}`, { home_node: i % 2 ? "w1" : "_host" }),
+          ),
+        },
+      ],
+    })
+    live.snapshot = team(24)
+    const view = useGraphViewStore(`t${key}`)
+    view.setSession("g")
+    await Promise.resolve()
+    expect(view.collapsed.size).toBe(0)
+    const [first] = view.projection.groups
+    view.toggleCollapse(first.id)
+    for (const n of [25, 26, 24]) {
+      live.snapshot = team(n)
+      await Promise.resolve()
+      expect([...view.collapsed]).toEqual([first.id])
+    }
+  })
+
   it("switches to generated sample data without touching the live snapshot", () => {
     const view = useGraphViewStore(`t${key}`)
     view.sample = "small"
@@ -156,6 +183,35 @@ describe("graph view store", () => {
     expect(ids().some((id) => id.startsWith("direct:"))).toBe(false)
     view.toggleLayer("direct")
     expect(ids()).toContain("direct:boss:w/")
+  })
+
+  it("has the nodes open again that were open, without those that are gone", async () => {
+    const prefs = await import("@/platform/prefs/uiPrefs")
+    const kept = {}
+    prefs.readLocalJsonPref.mockImplementation((name, none) => kept[name] ?? none)
+    prefs.writeLocalJsonPref.mockImplementation((name, value) => (kept[name] = value))
+    const load = () => {
+      setActivePinia(createPinia())
+      const live = useGraphLiveStore()
+      const { opened } = useGraphViewStore(`t${key}`)
+      live.snapshot = snapshot
+      return { live, opened, view: useGraphViewStore(`t${key}`) }
+    }
+    const first = load()
+    first.view.openNode("a", "creature", "details")
+    first.view.openNode("b", "creature")
+    first.view.sizeNode("b", { width: 700, height: 400 })
+    await nextTick()
+    expect(useGraphViewStore(`t${key}-other`).opened).toEqual({})
+
+    const then = load()
+    expect(then.opened).toEqual(first.view.opened)
+    then.live.snapshot = { graphs: [{ graph_id: "g", creatures: [creature("b")] }] }
+    then.view.sizeNode("b", { width: 500, height: 400 })
+    await nextTick()
+    expect(load().opened).toEqual({ b: { width: 500, height: 400, tab: "chat" } })
+    prefs.readLocalJsonPref.mockImplementation(() => ({}))
+    prefs.writeLocalJsonPref.mockImplementation(() => {})
   })
 
   it("drops retired layer keys from saved prefs", async () => {

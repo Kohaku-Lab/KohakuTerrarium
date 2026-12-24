@@ -10,13 +10,11 @@ from dataclasses import dataclass
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.presets.catalog import get_all_presets
-from kohakuterrarium.llm.presets.groups import REASONING_ORDER
+from kohakuterrarium.llm.presets.groups import REASONING_GROUPS, REASONING_ORDER
 from kohakuterrarium.llm.presets.store import load_presets, preset_from_data
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMPreset, ModelIdentity
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
-
-_REASONING_GROUPS = ("reasoning", "thinking")
 
 
 @dataclass(frozen=True)
@@ -59,7 +57,7 @@ def small_preset(own: ModelIdentity) -> str:
 def least_reasoning(preset: LLMPreset, selections: dict[str, str]) -> dict[str, str]:
     """``selections`` with the least reasoning that ``preset`` offers."""
     chosen = dict(selections)
-    for group in _REASONING_GROUPS:
+    for group in REASONING_GROUPS:
         options = preset.variation_groups.get(group) or {}
         least = next((name for name in REASONING_ORDER if name in options), None)
         if least is not None:

@@ -1168,6 +1168,11 @@ class TestWorkerSessionResume:
                 told.append(text)
                 graph_id = moved.json()["session"]["session_id"]
                 assert await say("w1", graph_id, text) == told
+                opened = (await http.get("/sessions/open")).json()
+                [live] = [row for row in opened if row["is_live"]]
+                # Nobody named it: the lists call it by what was said first.
+                assert live["title"] == ""
+                assert (live["summary"] or live["preview"]) == "at home"
                 await lifecycle.stop_session(service, graph_id)
                 assert saved()[sid][0] == told
                 async with await Terrarium.resume(
@@ -1183,8 +1188,9 @@ class TestWorkerSessionResume:
             title = {"title": "Meeting notes"}
             renamed = await http.put(f"/sessions/{sid}/title", json=title)
             assert renamed.json() == title
-            # Renaming the creature renames it, and the session it is alone in, for good.
-            for title, called in (("Meeting notes", "own"), ("Other", "Other")):
+            # A creature that gets another name leaves the session its own.
+            title = "Meeting notes"
+            for called in ("own", "Other"):
                 moved = await http.post(
                     f"/sessions/{sid}/resume", json={"on_node": "w1"}
                 )
@@ -1212,7 +1218,7 @@ class TestWorkerSessionResume:
                 status = await lifecycle.rename_creature(service, creature_id, "Other")
                 assert status["name"] == "Other"
                 assert workers["w1"][1].get_creature(creature_id).name == "Other"
-                assert lifecycle.get_session(service, graph_id).name == "Other"
+                assert lifecycle.get_session(service, graph_id).name == title
                 await lifecycle.stop_session(service, graph_id)
 
             # It goes on on the other worker and then here, and knows where it was.
@@ -1731,7 +1737,7 @@ class TestWorkerSessionResume:
             await all_have_it(ask(on_node="w1"))
             await say("eight")
 
-            # Named while it comes back, it has that name; so has its creature.
+            # Named while it comes back, it has that name; its creature has its own.
             [alpha] = [one["creature_id"] for one in started.creatures]
             of_creature = f"/active/agents/{alpha}/rename"
             for method, url, body in (
@@ -1749,7 +1755,7 @@ class TestWorkerSessionResume:
                 assert named.status_code == 200, named.text
                 await all_have_it(ask())
                 [row] = (await http.get("/sessions/open")).json()
-                assert row["config_name"] == [*body.values()][0]
+                assert row["config_name"] == "Harbour"
             assert [one.name for one in engine().list_creatures()] == ["pilot"]
             assert (await http.post(of_creature, json={"name": "alpha"})).is_success
 

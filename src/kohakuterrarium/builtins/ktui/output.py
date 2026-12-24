@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     parse_detail,
     page_line,
+    stop_line,
     trigger_line,
     written_by,
 )
@@ -323,7 +324,11 @@ class KtuiOutput(BaseOutputModule):
         match kind:
             case "tool_start":
                 self._job_start(
-                    job_id, name, "tool", args_preview(name, md.get("args")), md
+                    job_id,
+                    name,
+                    "tool",
+                    args_preview(name, md.get("args"), view.room(name)),
+                    md,
                 )
             case "tool_done" | "tool_error":
                 error = rest if kind == "tool_error" else ""
@@ -352,8 +357,9 @@ class KtuiOutput(BaseOutputModule):
             case s if s.startswith("subagent_tool_"):
                 activity = s.removeprefix("subagent_tool_")
                 tool = str(md.get("tool", ""))
-                sub_detail = args_preview(tool, md.get("args")) or one_line(
-                    md.get("detail", rest), 60
+                room = view.room(f"  {tool}")
+                sub_detail = args_preview(tool, md.get("args"), room) or one_line(
+                    md.get("detail", rest), room
                 )
                 view.traces.tool(job_id, activity, tool, sub_detail)
                 view.render("subagent_tool", job_id, activity, tool, sub_detail)
@@ -461,7 +467,7 @@ class KtuiOutput(BaseOutputModule):
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")
-                view.render("notice", say("○ interrupted"), "attention", None)
+                view.render("notice", stop_line(md), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
             case "command_error":

@@ -15,6 +15,20 @@ export default {
   "settings.modules.groupByOrigin": "Group by origin",
   "settings.modules.originHint":
     "Tools marked builtin run on this machine. When another source replaces a tool of the same name, the list shows the active one.",
+  "settings.modules.standing.browser.shared":
+    "Works in the shared browser, with the logins from the settings.",
+  "settings.modules.standing.browser.limited":
+    "Uses an empty browser of its own, because its network is limited. The logins from the settings do not count in it.",
+  "settings.modules.standing.browser.own":
+    "Uses a browser of its own, as its options say. The logins from the settings do not count in it.",
+  "settings.modules.standing.browser.apart":
+    "Uses an empty browser of its own, because its account may not use the programs of the computer.",
+  "settings.modules.standing.browser.closed": "The browser is not turned on.",
+  "settings.modules.standing.browser.missing": "The browser is turned on, but there is none yet.",
+  "settings.modules.standing.computer.closed": "No computer to work at is turned on.",
+  "settings.modules.standing.on":
+    "This creature runs on {machine}, so the switch for that machine counts.",
+  "settings.modules.standing.open": "Open settings",
   "settings.modules.off": "off",
   "settings.modules.toggleWarning": "{name} is off. {warning}",
   "settings.modules.toggleMissing": "{name} is no longer on this creature. The list was refreshed.",
@@ -116,13 +130,8 @@ export default {
   "settings.moduleField.network.doc":
     "Override network access for supported web and subprocess operations.",
   "settings.moduleField.syscall.label": "Subprocess capabilities",
-  "settings.moduleField.syscall.doc": "Capability marker for subprocess operations.",
-  "settings.moduleField.env.label": "Environment variables",
-  "settings.moduleField.env.doc":
-    "Recorded only: commands get every environment variable, whatever is chosen here.",
-  "settings.moduleField.tmp.label": "Temporary directory",
-  "settings.moduleField.tmp.doc":
-    "Recorded only: commands use the temporary directory of the system.",
+  "settings.moduleField.syscall.doc":
+    "Which commands the creature may run. “Filesystem” allows them unless file writing is denied; “Shell” always allows them.",
   "settings.moduleField.fs_deny.label": "Blocked paths",
   "settings.moduleField.fs_deny.doc": "Deny these paths even when broader file access is allowed.",
   "settings.moduleField.network_allowlist.label": "Allowed hosts",
@@ -193,11 +202,6 @@ export default {
   "settings.moduleValue.pure": "Pure computation",
   "settings.moduleValue.fs": "Filesystem",
   "settings.moduleValue.shell": "Shell",
-  "settings.moduleValue.any": "Any",
-  "settings.moduleValue.filtered": "Filtered",
-  "settings.moduleValue.inherit": "Inherit",
-  "settings.moduleValue.private": "Private",
-  "settings.moduleValue.shared": "Shared",
   "settings.moduleValue.require": "Required",
   "settings.moduleValue.modal": "Dialog",
   "settings.moduleValue.chat": "Chat",

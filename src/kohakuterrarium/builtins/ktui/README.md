@@ -42,7 +42,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in the session or managing the whole KT: the line that lets one join, who was invited, taking one out |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
-| `sessions.py` | The saved sessions (`/resume`, the launcher), `/rename`, `/export` |
+| `sessions.py` | The saved sessions, those of other machines included (`/resume`, the launcher), `/rename`, `/export` |
 | `palette/` | ctrl+k and `/`: what is listed (`sources`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
@@ -62,7 +62,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `remote_history.py` | The history of a creature in a server as it is held here: its last turns, what came since, and further back when older turns are asked for |
 | `remote_parts.py` | Smaller stand-ins: triggers, widget and `<ui>` state, a channel, modules |
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
-| `servers.py` | Finding a KT server, its running sessions (and stopping one) and its log file |
+| `servers.py` | Finding the KT servers of this machine and what each says of its machines, their running sessions (to stop, rename or delete one) and the log file of `kt serve` |
+| `app_pass.py` | `AppPass`: the way into the server of the desktop app, signed with the key file of this user |
 | `launcher.py` | The `kt-ui` launcher: running (attach, stop), recent (resume, rename, delete) and installed (start) |
 | `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
@@ -73,7 +74,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `notices.py` | `tell_about`: a notice above the input that takes the place of the last one about the same (the connection, an edit); below it with an engine that knows no keys |
 | `transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
-| `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup_lex.split_message`); lines that may open a block are held back until decided |
+| `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup.split_message`); lines that may open a block are held back until decided |
 | `ui/block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
 | `ui/slot.py` | `Slot`: redraws a block onto the nodes of the previous pass, so focus and scroll survive a state change; only props and data that changed are sent |
 | `ui/components.py` | The terminal form of every kt.ui component, put together from the modules below |
@@ -220,8 +221,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   seen). A cleared draft comes back with ↑, in
   this run only. Inline, esc with nothing to do also lets the live `<ui>` blocks go to
   scrollback.
-- **ctrl+c** clears the draft, else stops the same at once; with nothing to stop a second
-  one leaves. Three within a second each leave whatever is open, as KohakuTUI would end the
+- **ctrl+c** clears the draft, else stops the same at once, else closes the dialog that is
+  open; with nothing of that a second one leaves. Three within a second each leave whatever is open, as KohakuTUI would end the
   process then. A channel has no creature to stop.
 - **Selecting text** (full screen): a drag selects and copies on release; shift+drag is the
   terminal's own selection (option+drag in iTerm2). A double-click takes a word or a path, a triple-click a

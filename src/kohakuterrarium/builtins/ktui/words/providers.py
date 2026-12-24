@@ -434,6 +434,13 @@ WORDS = {
         "비워 두면 제공자 값",
         "leer: die des Anbieters",
     ),
+    "Service tier": (
+        "服務層級",
+        "服务层级",
+        "サービス階層",
+        "서비스 등급",
+        "Dienststufe",
+    ),
     "Reasoning effort": (
         "推理強度",
         "推理强度",

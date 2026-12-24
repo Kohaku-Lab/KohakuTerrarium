@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 flex flex-col overflow-hidden">
+  <div class="kt-pane h-full min-h-0 flex flex-col overflow-hidden">
     <!-- Header strip — full viewport width so the session name +
          metadata line up with the tabs and content below. -->
     <div class="px-4 flex items-center gap-3 shrink-0" :class="touch ? 'pt-2.5 pb-1' : 'py-3'">
@@ -19,13 +19,18 @@
       </div>
     </div>
 
+    <div v-if="gone" class="flex-1 min-h-0 flex flex-col items-center justify-center gap-3 px-6 text-center kt-text-body text-warm-600 dark:text-warm-400" role="status" data-test="saved-gone">
+      <span class="i-carbon-warning-alt kt-text-h1" />
+      <p class="m-0">{{ t("sessionViewer.gone") }}</p>
+      <button type="button" class="kt-tap-around text-iolite dark:text-iolite-light hover:underline" @click="openPlace(['history'])">{{ t("lab.history.title") }}</button>
+    </div>
     <!-- Tab strip — full width so it underlines all tabs across the
          page edge to edge. -->
-    <div class="px-4 shrink-0 border-b border-warm-200 dark:border-warm-700">
+    <div v-if="!gone" class="px-4 shrink-0 border-b border-warm-200 dark:border-warm-700">
       <div class="flex gap-0 overflow-x-auto" :class="touch ? 'scrollbar-none' : ''" @wheel="wheelAlong">
-        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 kt-text-body whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="[touch ? 'min-h-11' : '', detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300']" @click="detail.setTab(tab.id)">
+        <button v-for="tab in tabs" :key="tab.id" :title="tab.label" :aria-label="tab.label" class="px-4 tight:px-2.5 py-2 kt-text-body whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="[touch ? 'min-h-11' : '', detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300']" @click="detail.setTab(tab.id)">
           <div :class="tab.icon" class="kt-text-emphasis shrink-0" />
-          <span>{{ tab.label }}</span>
+          <span :class="touch || detail.activeTab === tab.id ? '' : 'tight:hidden'">{{ tab.label }}</span>
         </button>
       </div>
     </div>
@@ -33,10 +38,10 @@
     <!-- Body: tree pane + tab content. No max-width — the tree pane
          is a fixed 260px column and the tab content takes the rest of
          the viewport. -->
-    <div class="flex-1 min-h-0 overflow-hidden" :class="touch && detail.activeTab === 'conv' ? '' : 'px-4 pb-4 pt-3'">
-      <div class="h-full min-h-0 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-3">
+    <div v-if="!gone" class="flex-1 min-h-0 overflow-hidden" :class="touch && detail.activeTab === 'conv' ? '' : 'px-4 pb-4 pt-3'">
+      <div class="h-full min-h-0 grid grid-cols-[260px_minmax(0,1fr)] lt-lg:grid-cols-1 narrow:grid-cols-1 gap-3">
         <!-- Tree pane (collapses on small screens) -->
-        <div class="hidden lg:block min-h-0 overflow-hidden">
+        <div class="lt-lg:hidden narrow:hidden min-h-0 overflow-hidden">
           <SessionTreePane :display-name="detail.meta?.name || team || row.recipe || displayName" />
         </div>
         <!-- Tab content -->
@@ -45,7 +50,7 @@
         </div>
       </div>
     </div>
-    <ResumeBar v-if="touch" :name="sessionName" :label="displayName" :meta="detail.meta" :parts="detail.parts" :line="detail.activeTab !== 'conv'" />
+    <ResumeBar v-if="touch && !gone" :name="sessionName" :label="displayName" :meta="detail.meta" :parts="detail.parts" :line="detail.activeTab !== 'conv'" />
   </div>
 </template>
 
@@ -63,6 +68,7 @@ import { provideScope } from "@/platform/scope/useScope"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
+import { openPlace } from "@/features/shell/places/places"
 import { useDensity } from "@/platform/device/useDensity"
 import { dateText } from "@/platform/time/dateText"
 import { machineName } from "@/features/cluster/machineName"
@@ -99,7 +105,7 @@ const detail = useSessionDetailStore(sessionName.value)
 /** The session as History lists it. */
 const row = computed(() => {
   const meta = detail.meta || {}
-  return historyRow({ ...meta, name: "", title: meta.name, summary: detail.summaryLine, terrarium_name: meta.terrarium_name || meta.config_name })
+  return historyRow({ ...meta, name: "", title: meta.name, summary: detail.summaryLine, preview: detail.firstSaid, terrarium_name: meta.terrarium_name || meta.config_name })
 })
 const displayName = useSavedSessionTitle(
   () => sessionName.value,
@@ -119,6 +125,8 @@ const { machine } = useSessionMachine(
 )
 /** The machine this session waits for, as the page of the open session names it. */
 const away = computed(() => (props.live || machine.value?.silent || detail.parts.length ? null : machine.value))
+/** Nothing is saved under this name. */
+const gone = computed(() => !props.live && !away.value && detail.metaStatus === "not-found")
 /** What is not there of a team on several machines. */
 const missing = computed(() =>
   detail.parts

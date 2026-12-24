@@ -37,14 +37,6 @@ export const DEFAULT_DRIVE_RUNTIME = Object.freeze({
   metadata_max_bytes: 4096,
   evidence_max_bytes: 16384,
   retry: { max_attempts: 5, initial_backoff_s: 2, max_backoff_s: 300, jitter: 0.1 },
-  retention: {
-    terminal_days: 90,
-    acknowledged_delivery_days: 30,
-    superseded_delivery_days: 7,
-    dead_letter_days: 90,
-    progress_max_count: 500,
-    progress_max_age_days: 90,
-  },
 })
 
 function defaultSettings() {

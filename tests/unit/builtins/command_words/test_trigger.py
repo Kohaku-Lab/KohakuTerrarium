@@ -12,6 +12,8 @@ from kohakuterrarium.builtins.command_words.trigger import trigger_name
         ("timer_builtin", "", "計時器"),
         ("timer_builtin", "TimerTrigger", "計時器"),
         ("context_builtin", "context_update", "情境變化"),
+        ("timer_builtin_2", "", "計時器 2"),
+        ("custom_RainTrigger_12", "", "RainTrigger 12"),
         ("rain_builtin", "", "rain"),
         ("custom_RainTrigger", "", "RainTrigger"),
         ("trigger_3fa9c1de", "timer", "計時器"),

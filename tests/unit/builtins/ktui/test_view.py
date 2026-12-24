@@ -44,6 +44,24 @@ def test_a_sent_message_is_shown_as_a_message(app):
     assert [line.value for line in opened.children] == [args["message"], "It waits."]
 
 
+@pytest.mark.parametrize("columns", [60, 150])
+def test_a_folded_call_says_as_much_as_one_line_has_room_for(columns):
+    size = (columns, 24)
+    app = App(backend="test", size=size, mode="fullscreen").start()
+    try:
+        view = CreatureView(app, "c", "coder", columns=lambda: columns)
+        line = " ".join(f"word{n}" for n in range(40))
+        view.render("tool_start", "j1", "bash", "", False)
+        view.render("tool_end", "j1", "bash", line, "", 0.1, {})
+        app.sync()
+        told = [row for row in app.screen() if "word0" in row]
+        assert len(told) == 1 and told[0].rstrip().endswith("…")
+        assert len(told[0].rstrip()) > columns - 15
+        assert not any("word39" in row for row in app.screen())
+    finally:
+        app.stop()
+
+
 DENIED = refusal.blocked("write", "deny")
 
 
@@ -277,6 +295,25 @@ def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):
     replay(lines.view, events, dividers=False)
     shown = lines.screen()
     places = ["The answer is whole.", "compacted · round 1", "compacted · round 2"]
+    assert [shown.count(place) for place in places] == [1, 1, 1]
+    assert sorted(places, key=shown.index) == places
+
+
+def test_a_recorded_stop_of_the_user_stands_behind_what_was_said_until_then(app):
+    lines = Lines(app, inline=False)
+    events = [
+        {"type": "user_input", "content": "first"},
+        {"type": "text_chunk", "content": "Half an ans"},
+        {"type": "activity:interrupt", "stopped_by": "user"},
+        {"type": "processing_end"},
+        {"type": "user_input", "content": "second"},
+        {"type": "text_chunk", "content": "Cut by a machine"},
+        {"type": "activity:interrupt"},
+        {"type": "processing_end"},
+    ]
+    replay(lines.view, events, dividers=False)
+    shown = lines.screen()
+    places = ["Half an ans", "Stopped by you", "second"]
     assert [shown.count(place) for place in places] == [1, 1, 1]
     assert sorted(places, key=shown.index) == places
 
