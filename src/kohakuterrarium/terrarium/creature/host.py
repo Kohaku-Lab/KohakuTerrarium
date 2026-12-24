@@ -162,6 +162,8 @@ class Creature:
     former_ids: tuple[str, ...] = ()
     # The id of its picture (see ``kohakuterrarium.looks``); empty until it is in a graph.
     look: str = ""
+    # Its Drives that stopped and need the user, as the Drive runtime last told.
+    stopped_drives: list[dict[str, Any]] = field(default_factory=list)
     # The session file that was created when this creature was added, if any.
     created_session: str | None = None
     # Set while a turn or jobs of it ended with its process and nobody has had it go on.

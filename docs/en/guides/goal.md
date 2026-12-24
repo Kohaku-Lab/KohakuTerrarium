@@ -34,6 +34,7 @@ and APIs in the [programmatic guide](programmatic-drive.md).
 | Take `/goal` from a creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `goal` | `/plugin` → `goal` | `plugins:` in its config |
 | Start a Drive | `/goal <objective>` in the chat, or **Drives** → **New Drive** | `/goal <objective>`, or `n` on the Work page (`alt+3`) | |
 | Pause, change or end it | **Drives** | Work | `kt drive` |
+| Let one that stopped go on, or call it done | Its card at the end of the chat, in **For you to decide** and on its own page | Work → **Needs you** | |
 
 ## Two independent toggles
 
@@ -248,6 +249,16 @@ turns the Drive itself started. When a budget is exhausted:
 
 Budget exhaustion is a "stop and ask", not a success. This is a hard
 rule across the whole Drive runtime.
+
+The status stays `active`, but no page calls such a Drive active: it reads **stopped**, with
+what is used up ("40 of 40 runs used") and the last line of what its last turn said. It waits
+for you, also after a restart, until you give it more (the same amount again is filled in) or
+call it done. A Drive that its creature blocked or reports as done waits for you the same way;
+one you blocked yourself does not. One that only waits longer, because nothing got done, reads
+**resting** with the time it goes on.
+
+A program gives it more with `POST /api/sessions/{session_id}/drives/{drive_id}/go-on` and ends
+it with `/finish` ([all routes](../reference/http-routes.md)).
 
 ## Interrupting pauses the Drive
 
