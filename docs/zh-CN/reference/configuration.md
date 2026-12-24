@@ -188,9 +188,13 @@ Responses 传输（`codex` 用 HTTP 或 WebSocket，`openai` 设了 `websocket_m
 
 一次回答可以有几则消息，先是进度，再是结果。它们显示为同一段文字里的不同段落。送回 ChatGPT 订阅、OpenAI 与 Azure OpenAI 时，每则各自成为一则消息，并带着自己的 `phase`（`commentary` 或 `final_answer`）；其他端点收到的文字不带它。
 
+这三者也会交出加密的推理（`reasoning.encrypted_content`）。KT 把它和回答一起保存，并放回原来的位置送回，所以重新启动之后、换了连接或在 fork 里重新送出整段对话时，内容和服务端原本持有的对话相同。如果服务端读不了它（例如它是用另一个账号产生的），就会收到不带推理的对话。provider 自己执行的工具（例如网页搜索）的输出不会再送回。
+
 这项设置不会打开模型的思考、不会补回缺少的推理，也不会把推理摘要或加密状态变成纯文字。它在发送请求前删除，不影响 Chat Completions 的推理处理，包括退回 HTTP 时。把它设在目标 preset 上；换到不接受纯文字推理的目标时用 `false`。程序中的 `with_model()` 会保留 `extra_body`，所以新模型的能力不同时要更新这项设置。
 
 从 GPT-6.2 起，OpenAI 不缓存 Responses 请求顶层的 `instructions`。对这些模型，KT 把 system prompt 作为 input 的第一条 `developer` 消息发送，它在那里和其余内容一样会被缓存。使用 ChatGPT 订阅（没有 API key 的 `codex`）时，它仍在 `instructions` 里。
+
+重新启动、换到另一个进程、导入文件或 fork 之后继续的会话，从开头起送出和之前相同的字节，并使用同一个 `prompt_cache_key`；creature 加入或离开 graph 时也保留自己的 key。缓存还在不在由 provider 决定：过一段时间就会失效，它的另一台机器上也可能没有。
 
 ### Responses WebSocket 传输
 
