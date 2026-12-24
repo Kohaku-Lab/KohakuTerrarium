@@ -30,13 +30,14 @@ def found_all() -> None:
 
 
 def follow(pkg_dir: Path, *, wanted: bool) -> None:
-    """Remember whether the libraries of the package in ``pkg_dir`` are wanted."""
+    """Remember whether the libraries of the package in ``pkg_dir`` are wanted, which
+    makes every Python look again."""
     if not brings_python():
         return
-    before = left_out()
-    after = before - {str(pkg_dir)} if wanted else before | {str(pkg_dir)}
-    if after != before:
-        _write({**_read(), "left_out": sorted(after)})
+    unwanted = left_out() - {str(pkg_dir)}
+    if not wanted:
+        unwanted.add(str(pkg_dir))
+    _write({"left_out": sorted(unwanted)})
 
 
 def left_out() -> set[str]:

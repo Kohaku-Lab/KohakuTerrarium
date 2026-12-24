@@ -69,23 +69,25 @@ async def test_the_libraries_come_again_with_a_newer_python(
     apt = PackageInstall("apt", "kt", tmp_path / "usr-lib-kt")
     for module in (manifest, state):
         monkeypatch.setattr(module, "package_install", lambda: apt)
+    # KT ran before there was any package.
+    assert restore.bring_back() == {}
     deep = write_wheel(index, "demo-deep", "1.0.0", {"demo_deep.py": "WORD = 'hi'\n"})
     code = {"demo_top.py": "from demo_deep import WORD\n"}
     write_wheel(index, "demo-top", "1.0.0", code, requires=("demo-deep",))
     install_package(str(package(tmp_path, "extra", "demo-top>=1  # the word")))
     # its user wants no libraries for this one
     install_package(str(package(tmp_path, "bare", "demo-nowhere")), deps="never")
-    creature = "@extra/creatures/one"
-    assert "word_of_the_library" in (await Agent.build(creature)).tools
 
-    # The newer KT looks where nothing is yet, and one library is out of reach.
+    # The next KT looks where nothing is yet, and one library is out of reach.
     own = paths.package_deps_prefix()
     former = own.rename(own.with_name("cp30"))
+    assert list(former.rglob("demo_deep.py"))
     before = [entry for entry in sys.path if not entry.startswith(str(own))]
     monkeypatch.setattr(sys, "path", before)
     for name in ("demo_top", "demo_deep", "extra_tool"):
         sys.modules.pop(name, None)
     away = deep.rename(tmp_path / deep.name)
+    creature = "@extra/creatures/one"
     with pytest.raises(Exception, match="demo_top"):
         await Agent.build(creature)
     doctor_cli()
