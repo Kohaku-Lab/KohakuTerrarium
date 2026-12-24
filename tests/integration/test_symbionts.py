@@ -35,6 +35,8 @@ pytestmark = pytest.mark.timeout(240)
 
 
 LAB_TOKEN = "lab-Zebra4711"
+# News comes a second after what it is about.
+NO_NEWS_S = "2"
 
 
 class _Server:
@@ -129,13 +131,13 @@ class TestSymbionts:
 
             # An answer it asked for comes once, not again as news.
             assert await kt_link("ask", work, "how much?") == "Work finished: 42.\n"
-            assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+            assert await kt_link("wait", "--for", NO_NEWS_S) == "No new messages.\n"
 
             # A session of the user: silent, until it writes there itself.
             mine = await life.creature("helper", "Mine")
             here = life.file_of(mine)
             await mine.agent.run("hello")
-            assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+            assert await kt_link("wait", "--for", NO_NEWS_S) == "No new messages.\n"
             assert f'{here} "Mine"' in await kt_link("who")
 
             # The user is asked there. That wakes it not, and it may answer.
@@ -144,7 +146,7 @@ class TestSymbionts:
                 await wait_until(
                     lambda: (mine.turn_status() or {}).get("state") == "waiting"
                 )
-                assert await kt_link("wait", "--for", "4") == "No new messages.\n"
+                assert await kt_link("wait", "--for", NO_NEWS_S) == "No new messages.\n"
                 waiting = await kt_link("call", "kt_look", '{"at": "waiting"}')
                 assert f"{here}/Mine waits for approval of ask_user" in waiting
                 assert "Blue or red?" in waiting
@@ -298,7 +300,7 @@ class TestSymbionts:
             assert shown["unread"] == 0
 
             # KT restarts while it waits: it goes on waiting, and nothing is lost.
-            await kt_link("wait", "--for", "3")
+            await kt_link("wait", "--for", NO_NEWS_S)
             waiting = asyncio.create_task(kt_link("wait"))
             await _is_waiting(page)
             await server.stop()

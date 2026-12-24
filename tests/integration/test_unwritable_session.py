@@ -6,7 +6,7 @@ import io
 import shutil
 import subprocess
 import sys
-from contextlib import closing, contextmanager
+from contextlib import asynccontextmanager, closing, contextmanager
 from functools import partial
 from pathlib import Path
 
@@ -222,56 +222,74 @@ async def test_the_team_and_the_answers_change_while_the_disk_is_full(tmp_path):
         assert [one["creature_id"] for one in team] == [creature.creature_id]
 
 
-@pytest.mark.timeout(120)
-@pytest.mark.parametrize(("locked", "talks"), [("alice", True), ("bob", False)])
-async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked, talks):
-    sessions = tmp_path / "sessions"
-    async with Terrarium(session_dir=sessions) as engine:
+@asynccontextmanager
+async def _two_people(tmp_path):
+    """An engine with alice and bob, who each talked in a session of their own."""
+    async with Terrarium(session_dir=tmp_path / "sessions") as engine:
         people = {
             name: await engine.add_creature(
-                _alice(tmp_path, name=name), llm=ScriptedLLM(["yes"] * 4)
+                _alice(tmp_path, name=name), llm=ScriptedLLM(["yes"] * 3)
             )
             for name in ("alice", "bob")
         }
-        alice, bob = people.values()
-
-        def graphs():
-            return {name: person.graph_id for name, person in people.items()}
-
-        def path_of(person):
-            return engine._session_stores[person.graph_id].path
-
         for person in people.values():
             await _say(person, "before")
+        yield engine, people
 
-        apart = graphs()
-        with _locked(path_of(people[locked])):
+
+def _path_of(engine, person):
+    return engine._session_stores[person.graph_id].path
+
+
+def _graphs(people):
+    return {name: person.graph_id for name, person in people.items()}
+
+
+async def _all_is_kept(engine, people, talked):
+    """Everybody goes on, and the files have what was said, also by ``talked``."""
+    for person in people.values():
+        await _say(person, "after")
+    paths = {name: _path_of(engine, person) for name, person in people.items()}
+    await engine.shutdown()
+    for name, path in paths.items():
+        with closing(SessionStore.open_readonly(path)) as store:
+            said = _said(store.get_events(name))
+        middle = ["meanwhile", "yes"] if name == talked else []
+        assert said == ["before", "yes", *middle, "after", "yes"]
+
+
+@pytest.mark.parametrize(("locked", "talks"), [("alice", True), ("bob", False)])
+async def test_a_team_joins_once_the_file_is_free(tmp_path, locked, talks):
+    async with _two_people(tmp_path) as (engine, people):
+        alice, bob = people.values()
+        apart = _graphs(people)
+        with _locked(_path_of(engine, people[locked])):
             if talks:
                 await _say(people[locked], "meanwhile")
             with pytest.raises(Exception, match="locked"):
                 await engine.connect(alice, bob, channel="talk")
-            assert graphs() == apart
+            assert _graphs(people) == apart
         await engine.connect(alice, bob, channel="talk")
         assert alice.graph_id == bob.graph_id
+        await engine.disconnect(alice, bob, channel="talk")
+        await _all_is_kept(engine, people, locked if talks else None)
 
-        together = graphs()
-        with _locked(path_of(alice)):
+
+@pytest.mark.parametrize("talks", [True, False])
+async def test_a_team_parts_once_the_file_is_free(tmp_path, talks):
+    async with _two_people(tmp_path) as (engine, people):
+        alice, bob = people.values()
+        await engine.connect(alice, bob, channel="talk")
+        together = _graphs(people)
+        with _locked(_path_of(engine, alice)):
             if talks:
-                await _say(people[locked], "meanwhile")
+                await _say(alice, "meanwhile")
             with pytest.raises(Exception, match="locked"):
                 await engine.disconnect(alice, bob, channel="talk")
-            assert graphs() == together
+            assert _graphs(people) == together
         await engine.disconnect(alice, bob, channel="talk")
         assert alice.graph_id != bob.graph_id
-        for person in people.values():
-            await _say(person, "after")
-        paths = {name: path_of(person) for name, person in people.items()}
-
-    for name, path in paths.items():
-        with closing(SessionStore.open_readonly(path)) as store:
-            said = _said(store.get_events(name))
-        middle = ["meanwhile", "yes"] * 2 if talks and name == locked else []
-        assert said == ["before", "yes", *middle, "after", "yes"]
+        await _all_is_kept(engine, people, "alice" if talks else None)
 
 
 async def test_ktui_shows_a_message_that_waits_for_the_file(tmp_path, monkeypatch):
