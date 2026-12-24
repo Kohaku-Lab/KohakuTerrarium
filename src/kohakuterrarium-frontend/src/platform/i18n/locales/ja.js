@@ -525,6 +525,8 @@ export default {
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
   "app.errorAtLine": "{line} 行目: {message}",
+  "app.notLoaded":
+    "{host} からは読み込めません。ページはネットワークに接続できず、使えるのは決まったホストだけです。",
   "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
   "app.openLinkTitle": "アプリのリンクを開きますか？",

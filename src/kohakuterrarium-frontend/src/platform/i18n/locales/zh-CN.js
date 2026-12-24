@@ -596,6 +596,7 @@ export default {
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "无法从 {host} 加载：页面没有网络，只能用已知的主机。",
   "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
   "app.openLinkTitle": "打开应用中的链接？",

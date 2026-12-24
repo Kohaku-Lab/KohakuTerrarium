@@ -596,6 +596,7 @@ export default {
   "app.loading": "正在載入應用程式…",
   "app.scriptError": "應用程式發生錯誤：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "無法從 {host} 載入：頁面沒有網路，只能用已知的主機。",
   "app.errorTold": "生物也會看到這個錯誤。",
   "app.dismiss": "關閉",
   "app.openLinkTitle": "開啟應用程式中的連結？",

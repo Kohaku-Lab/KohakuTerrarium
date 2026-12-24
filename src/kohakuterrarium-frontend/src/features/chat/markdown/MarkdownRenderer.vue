@@ -20,6 +20,7 @@ import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.j
 import { applyMentionRule, mentionTarget, useMentions } from "./mentions.js"
 import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
 import { applySymbolRule, useSymbols } from "./symbols.js"
+import { applyLongCellRule } from "./longCells.js"
 import { applyTaskListRule } from "./taskList.js"
 import "../message/code-theme.css"
 
@@ -166,6 +167,7 @@ md.renderer.rules.fence = (tokens, idx, options, env, renderer) => {
 // CommonMark flanking rules leave unrendered.
 md.use(markdownItCjkFriendly)
 applyTaskListRule(md)
+applyLongCellRule(md)
 
 const katexPlugin = typeof markdownItKatex === "function" ? markdownItKatex : markdownItKatex?.default
 if (typeof katexPlugin === "function") {
@@ -709,6 +711,9 @@ html.dark .md-content code {
 .md-content td {
   border: 1px solid var(--color-border);
   padding: 0.3em 0.6em;
+}
+.md-content .md-cell-long {
+  min-width: 9em;
 }
 .md-content th {
   background: rgba(0, 0, 0, 0.04);
