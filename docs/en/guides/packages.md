@@ -20,7 +20,7 @@ Concept primer: [boundaries](../concepts/boundaries.md). Packages are how the fr
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Find and install | **Library** → **Browse** | | `kt marketplace search`, `kt install @<name>` |
-| Install from a URL or a folder | **Library** → **Install from source** | | `kt install <url or folder>` |
+| Install from an address, a folder or a zip file | **Library** → **Install from source** | | `kt install <address, folder or zip>` |
 | See what is installed | **Library** → **Installed** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Packages** | `kt list` |
 | Update | **Library** → **Installed** → **Update** | | `kt update <name>`, `kt update --all` |
 | Uninstall | **Library** → **Installed** → **Uninstall** | | `kt uninstall <name>` |
@@ -105,6 +105,11 @@ llm_presets:
 python_dependencies:
   - httpx>=0.27
   - pymupdf>=1.24
+
+packages:                       # other packages this one needs
+  - "@kt-biome"
+  - name: pots                  # when the address is not called like the package
+    from: https://github.com/you/pottery.git
 ```
 
 Folder layout:
@@ -162,14 +167,23 @@ same environment KohakuTerrarium runs in. In a launcher-managed
 install (the desktop app) whose interpreter site-packages is
 read-only or part of a macOS app, they go into KohakuTerrarium's own per-ABI prefix
 (`runtime/package-deps/<abi>` under the config directory) instead,
-constrained to the versions the running release already ships. Pass
-`--no-deps` to skip them; a failed dependency install raises a
-`PackageError` instead of being downgraded to a warning.
+constrained to the versions the running release already ships. Pass `--no-deps` to skip them. When a library cannot be installed, the package itself is
+in place all the same: `kt install` says what is missing and ends with code 1, the page
+shows it at the package, and **Install them** (or `kt update <name>`) tries again. In
+Python the error is `PackageLibrariesError`.
 
 When a KT that brings its own Python comes with a newer one, it installs these
 libraries again at its first start, for every package that was not installed with
 `--no-deps`. Without a network it starts without them, says so, and tries again at the next start;
 `kt doctor` tries at once.
+
+### Other packages it needs
+
+A creature may build on one of another package (`base_config: "@kt-biome/creatures/swe"`)
+or use its tools. Name such a package under `packages:`: what `kt install` takes, or `name`
+and `from`. It is then installed along with yours, if it is not there yet, and a creature
+that starts without it names the command that installs it. What the configs use without
+naming it here is told at the install. Studio writes the list when it makes a package.
 
 ### Further manifest slots
 
@@ -330,13 +344,17 @@ kt install @myfork/kt-biome       # name restricted to a specific source
 
 The `@`-prefix form resolves through the marketplace ([see below](#the-marketplace-and-name-resolution)) to a git URL, then clones into `~/.kohakuterrarium/packages/<name>/` the same way `kt install <git-url>` does. **Editable mode is unsupported for `@` specs**: clone first, then install with `-e`.
 
-### Git URL (clone)
+### Git address (clone)
 
 ```bash
 kt install https://github.com/you/my-pack.git
+kt install git@github.com:you/my-pack.git
+kt install https://github.com/you/my-pack.git@v0.2.0   # a tag, a branch or a commit
 ```
 
-Clones into `~/.kohakuterrarium/packages/my-pack/`. Update with `kt update my-pack`.
+Clones into `~/.kohakuterrarium/packages/my-pack/`. Update with `kt update my-pack`; one
+installed with a version stays at it. When the repository has another name than its
+`kohaku.yaml` says, both names work in `@name/…`.
 
 ### Local path (copy)
 
@@ -344,7 +362,17 @@ Clones into `~/.kohakuterrarium/packages/my-pack/`. Update with `kt update my-pa
 kt install ./my-pack
 ```
 
-Copies the folder in. Update by re-running `kt install` or editing the copy directly.
+Copies the folder in. Install it again to get its changes.
+
+### Zip file
+
+```bash
+kt install ./my-pack.zip
+kt install https://github.com/you/my-pack/archive/refs/tags/v0.2.0.zip
+```
+
+Installs the package in the file, whether it lies at the top or in a folder. In the page,
+**Choose a zip file…** takes one from the device you sit at.
 
 ### Local path (editable)
 
@@ -354,11 +382,22 @@ kt install ./my-pack -e
 
 Writes `~/.kohakuterrarium/packages/my-pack.link` pointing at the source directory. Edits in the source are visible immediately, with no re-install needed. Great for iterating during development.
 
+### Files you changed
+
+**An update keeps them.** A file that the new version did not change stays as you left it. When
+both changed it, the new version counts, and yours goes to
+`~/.kohakuterrarium/package-changes/<package>/<time>/`; the update names the folder. The same
+holds when you install over the package, and files you changed are kept there after an
+uninstall as well.
+
 ### Uninstall
 
 ```bash
 kt uninstall my-pack
 ```
+
+Creatures of the package that run go on until their session ends. The packages it brought
+along stay.
 
 ## Resolving `@pkg/path`
 
@@ -392,7 +431,7 @@ from kohakuterrarium import packages
 # installed it returns immediately (no version check, even for pins).
 packages.ensure("@kt-biome")
 
-# Explicit installs (marketplace spec / git URL / local dir):
+# Explicit installs (marketplace spec / git address / folder / zip file):
 packages.install_package_spec("@kt-biome@v1.2.0")
 packages.install_package("https://github.com/you/my-pack.git")
 packages.install_package("./my-pack", editable=True)
@@ -499,13 +538,13 @@ Opens `config.yaml` in `$EDITOR` (falls back to `$VISUAL`, then `nano`; Notepad 
 
 ## Publishing
 
-1. Push the repo to git (GitHub, GitLab, self-hosted: anything `git clone` handles).
-2. Tag a version: `git tag v0.1.0 && git push --tags`.
-3. Bump `version:` in `kohaku.yaml` for each release.
-4. **Optional but recommended**: list your package on TerrariumMarket so users can install with `kt install @your-package`.  Open a PR adding `entries/<your-package>/entry.yaml` + `entries/<your-package>/README.md` to [Kohaku-Lab/TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket); CI validates the schema + tag existence; a maintainer merges.  See [the contributing guide](https://github.com/Kohaku-Lab/TerrariumMarket/blob/main/CONTRIBUTING.md) for the walkthrough.
-5. Otherwise, just share the URL: `kt install https://your/repo.git`.
+1. Push the repository to any git server and tag a version: `git tag v0.1.0`, then
+   `git push --tags`. `version:` in `kohaku.yaml` says the same number.
+2. Share the address: `kt install https://your/repo.git`. That is all a package needs.
+3. To be found under **Library** → **Browse** and installed as `@your-package`, list it on
+   [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket).
 
-Listing on TerrariumMarket is **not required**: packages are still just git repos with a `kohaku.yaml`, and the direct-URL install path is unchanged.  The marketplace is a discovery layer over that, not a replacement.
+[Share a package](../tutorials/sharing-a-package.md) goes through all three.
 
 ### Versioning
 
@@ -552,10 +591,11 @@ This lets a creature inside one package reference extensions declared in another
 ## Troubleshooting
 
 - **`@my-pack/...` fails to resolve.** `kt list` to confirm the package is installed. For editable installs, check the `.link` file points at an existing directory.
-- **`kt update my-pack` says "skipped".** Editable and non-git packages can't be updated through `kt update`. Edit the source (editable) or reinstall (copy).
+- **`kt update my-pack` says "skipped".** A linked folder is used where it lies, and a copied one has no address to ask. Install the folder or zip file again.
+- **An update changed nothing in a running KT.** New Python code of a package counts after the next start of KT; the update says so.
 - **`kt update` refuses with "installed at pinned version".** You asked for that exact version at install time. Run `kt install @my-pack@<newversion>`, or `kt install @my-pack` for the newest.
 - **"has no such repository, or it is private".** Check the address. For a private one, sign in to Git on the computer that runs KT, for example with `gh auth login`. In a terminal Git may ask for the login; for the page and the app it never waits for one.
-- **`kt update` refuses with "local modifications".** Something (often a Studio editor) changed files inside the installed package. Commit or discard them, or reinstall.
+- **`kt update` refuses with "local modifications".** The package is a git checkout of your own that is only linked. Commit or discard the changes there.
 - **`python_dependencies` didn't install.** Confirm `kt install` had permission to install packages in the current environment (use a virtualenv or `pip install --user`). In a launcher-managed install the dependencies go to `runtime/package-deps/<abi>` under the config directory when the interpreter's site-packages is read-only or part of a macOS app; make sure that config directory is writable. A package that needs a different version of a library the release ships fails with a `PackageError` naming the conflict.
 - **Package tool shadows a builtin.** An entry without `type: package` is the built-in tool. Add `type: package`, or rename your tool.
 

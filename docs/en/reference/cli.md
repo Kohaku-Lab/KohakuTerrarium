@@ -350,7 +350,7 @@ For a pip install on Windows it creates nothing and names the command to use ins
 
 ### `kt install`
 
-Install a package from the marketplace, a git URL or a local path.
+Install a package from the marketplace, a git address, a folder or a zip file, and the packages it needs.
 
 ```
 kt install <source> [-e|--editable] [--name <name>] [--no-deps]
@@ -365,12 +365,18 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 `<source>` may be:
 
 - A marketplace name: `@name`, `@name@version` or `@source/name`.
-- A git URL (cloned into `~/.kohakuterrarium/packages/<name>`).
-- A local directory (copied, or linked with `-e`).
+- A git address, with `@version` behind it for a tag, branch or commit (cloned into
+  `~/.kohakuterrarium/packages/<name>`).
+- A folder (copied, or linked with `-e`).
+- A zip file, by path or web address.
+
+Ends with code 1 when the package could not be installed, or is installed but a Python
+library it needs is not.
 
 ### `kt uninstall`
 
-Remove an installed package.
+Remove an installed package. Files you changed in it are kept below
+`~/.kohakuterrarium/package-changes/`.
 
 ```
 kt uninstall <name>
@@ -378,7 +384,9 @@ kt uninstall <name>
 
 ### `kt update`
 
-Update one git-backed package, or all with `--all`. Skips editable and non-git packages.
+Update one package from git or the marketplace, or all with `--all`. Skips linked and
+copied ones, except for Python libraries they lack. Your own changes in it
+[stay or are kept](../guides/packages.md#files-you-changed).
 
 ```
 kt update [target] [--all]

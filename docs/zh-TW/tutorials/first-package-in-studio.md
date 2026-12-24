@@ -65,14 +65,14 @@ modules/tools/reserve.py
 
 ## 步驟 6：在另一台電腦上
 
-把資料夾 `plant-shop` 帶過去，或推到一個 git 位址。然後在那個 KT 的網頁上用**資源庫** → **從來源安裝**，填入資料夾或位址，或在終端機執行：
+把 `plant-shop` 用資料夾或 zip 檔帶過去，或推到一個 git 位址。然後在那個 KT 的網頁上用**資源庫** → **從來源安裝**，填入資料夾、zip 檔或位址，或在終端機執行：
 
 ```bash
 kt install ./plant-shop
 kt ui @plant-shop/creatures/clerk
 ```
 
-生物用到別的套件（例如 `kt-biome`）嗎？做成套件時網頁會告訴你，套件的 `README.md` 裡也有寫：在那裡也要安裝它。工具會匯入的 Python 函式庫，寫進 `kohaku.yaml`：
+生物用到別的套件（例如 `kt-biome`）嗎？KT 會寫進 `kohaku.yaml`，安裝時就一起裝好。只存在你電腦上的套件沒辦法一起帶走：做成套件時網頁會告訴你，`README.md` 裡也有寫。工具會匯入的 Python 函式庫，寫進 `kohaku.yaml`：
 
 ```yaml
 python_dependencies:
@@ -82,5 +82,6 @@ python_dependencies:
 ## 接下來
 
 - [第一個套件](first-package.md)：自己動手寫同樣的東西，還有一個有設定的外掛和一個測試。
+- [分享套件](sharing-a-package.md)：版本、更新和市集。
 - [套件](../guides/packages.md)：套件還能放什麼，以及怎麼發布。
 - [生物](../guides/creatures.md)：生物的設定檔能寫的一切。

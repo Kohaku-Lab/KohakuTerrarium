@@ -194,13 +194,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path}이(가) 없습니다.",
         "Unter {path} gibt es nichts.",
     ),
-    "Package not installed: {name}. Run: {command} (marketplace) or kt install <url-or-path>": (
-        "還沒有安裝 {name}。先執行：{command}",
-        "还没有安装 {name}。先执行：{command}",
-        "{name} はまだインストールされていません。先に実行してください: {command}",
-        "{name}이(가) 아직 설치되어 있지 않습니다. 먼저 실행하세요: {command}",
-        "{name} ist noch nicht installiert. Führe zuerst aus: {command}",
-    ),
     "{name} is a link to {folder}, which is not there. If that folder was moved, tell KT where it is: {command}": (
         "{name} 是連到 {folder} 的連結，但那個資料夾不在了。如果是搬走了，請告訴 KT 新位置：{command}",
         "{name} 是连到 {folder} 的链接，但那个文件夹不在了。如果是搬走了，请告诉 KT 新位置：{command}",

@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.cli import packages as packages_cli
 from kohakuterrarium.packages import locations
+from kohakuterrarium.studio.catalog.packages.packages import Installed
 from tests.unit.cli.documented.grammar import problem
 
 
@@ -48,8 +49,8 @@ def test_install_and_update_say_when_the_author_has_not_tried_it(
 ):
     (tmp_path / "demo" / "creatures").mkdir(parents=True)
     monkeypatch.setattr(locations, "PACKAGES_DIR", tmp_path)
-    monkeypatch.setattr(packages_cli, "install_package_op", lambda *a, **k: "demo")
-    monkeypatch.setattr(packages_cli, "untried_note", lambda name: f"untried {name}")
+    done = Installed("demo", ["untried demo"])
+    monkeypatch.setattr(packages_cli, "install_and_tell", lambda *a, **k: done)
     assert packages_cli.install_cli("@demo") == 0
     assert "untried demo" in capsys.readouterr().out
 

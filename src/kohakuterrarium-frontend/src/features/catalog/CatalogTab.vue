@@ -118,11 +118,14 @@ import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
 import { packageName } from "@/features/catalog/packageName"
+import { usersOf } from "@/features/catalog/packageUse"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
+import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
-import { packagesAPI, registryAPI } from "@/platform/api/api"
+import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
+import { inPageLanguage } from "@/platform/api/said"
 import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
@@ -200,10 +203,8 @@ const installedByName = computed(() => {
   }
   return found
 })
-// "Update all" target list: non-editable packages.  ``registryAPI.updateAll``
-// already filters out non-git internally, so we just exclude editable
-// here.  Empty list → button is disabled.
-const gitInstalled = computed(() => installed.value.filter((p) => !p.editable))
+// What "Update all" has to do; without any the button is disabled.
+const gitInstalled = computed(() => installed.value.filter((p) => p.updates))
 
 const searchPlaceholder = computed(() => {
   if (activeTab.value === "modules") return moduleCount.value ? t("library.search.modulesN", { n: moduleCount.value }) : t("library.search.modules")
@@ -247,6 +248,8 @@ function clearFilters() {
 // Bound store getter passed to the accordion so it can flag
 // "update available" per-row without importing the store itself.
 const marketplaceByName = (name) => marketplace.byName(name)
+/** The entry of the marketplace for an installed package, which may have another name here. */
+const listedAs = (pkg) => marketplaceByName(pkg.name) || marketplaceByName(pkg.manifest_name)
 
 async function loadInstalled() {
   installedLoading.value = true
@@ -296,16 +299,23 @@ async function onInstalled() {
   activeTab.value = "installed"
 }
 
-async function onSourceInstalled() {
-  installFromSourceOpen.value = false
+// The dialog stays while it has something to tell.
+async function onSourceInstalled({ notes = [] }) {
+  if (!notes.length) installFromSourceOpen.value = false
   await loadInstalled()
   activeTab.value = "installed"
 }
 
 async function onUninstall(pkg) {
+  const { graphs = [] } = await runtimeGraphAPI.snapshot().catch(() => ({}))
+  const { running, needing } = usersOf(pkg, installed.value, graphs)
+  const lines = [t("library.uninstall.ask", { name: pkg.name })]
+  if (running.length) lines.push(t("library.uninstall.running", { names: running.join(", ") }))
+  if (needing.length) lines.push(t("library.uninstall.needed", { names: needing.join(", ") }))
   try {
-    await ElMessageBox.confirm(t("library.uninstall.ask", { name: pkg.name }), t("library.confirm"), {
+    await ElMessageBox.confirm(lines.join("\n"), t("library.confirm"), {
       type: "warning",
+      customStyle: { whiteSpace: "pre-line" },
       confirmButtonText: t("library.uninstall"),
       cancelButtonText: t("library.cancel"),
     })
@@ -313,12 +323,19 @@ async function onUninstall(pkg) {
     return
   }
   try {
-    await registryAPI.uninstall(pkg.name)
-    ElMessage.success(t("library.uninstall.done", { name: pkg.name }))
+    const { notes } = await registryAPI.uninstall(pkg.name)
     await loadInstalled()
+    tell(t("library.uninstall.done", { name: pkg.name }), notes)
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
   }
+}
+
+/** Says that something worked: a line that goes by, or a box when there are `notes`. */
+function tell(done, notes = []) {
+  if (!notes.length) return ElMessage.success(done)
+  const lines = notes.map((note) => inPageLanguage(note, "text")).join("\n\n")
+  ElMessageBox.alert(lines, done, { closeOnPressEscape: true, closeOnClickModal: true, confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line", overflowWrap: "anywhere" } }).catch(() => {})
 }
 
 async function onUpdate(pkg) {
@@ -326,10 +343,13 @@ async function onUpdate(pkg) {
   next.add(pkg.name)
   updatingSet.value = next
   try {
-    const r = await registryAPI.update(pkg.name)
-    if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))
-    else ElMessage.success([t("library.update.done", { name: pkg.name }), ...(r?.message || "").split("\n").slice(1)].join(" · "))
+    // A copied one has no address to ask, but the marketplace may have it.
+    const listed = pkg.updates || pkg.lacks?.length ? null : listedAs(pkg)
+    const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name }) : await registryAPI.update(pkg.name)
     await loadInstalled()
+    if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))
+    else if (r?.status === "skipped") ElMessage.info(t("library.update.none", { name: pkg.name }))
+    else tell(t(r?.complete === false ? "library.update.incomplete" : "library.update.done", { name: pkg.name }), r?.notes)
   } catch (err) {
     const message = saidOfUpdate(t, err?.response?.data?.detail || err?.message || String(err))
     ElMessage.error({ message, customClass: "whitespace-pre-line" })
@@ -345,7 +365,7 @@ async function onUpdateAll() {
   updatingAll.value = true
   try {
     const r = await registryAPI.updateAll()
-    const lines = (r.messages || []).map((line) => saidOfUpdate(t, line)).join("\n")
+    const lines = (r.lines || []).map((line) => saidOfUpdate(t, inPageLanguage(line, "text"))).join("\n")
     await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line" } }).catch(() => {})
     await loadInstalled()
   } catch (err) {

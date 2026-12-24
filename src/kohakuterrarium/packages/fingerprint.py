@@ -1,23 +1,39 @@
 """Whether the files of an installed package are still those it came with."""
 
 import hashlib
+from collections.abc import Iterator
 from pathlib import Path
 
 # KT's own record inside an installed package; no part of it.
 INFO_NAME = ".kt_install_info.json"
 
 
+def _files(root: Path, *left_out: str) -> Iterator[tuple[str, str]]:
+    """Name and digest of each file, without KT's record and what running it leaves."""
+    left_out = ("__pycache__", *left_out)
+    for path in sorted(root.rglob("*")):
+        inside = path.relative_to(root)
+        if path.name == INFO_NAME or any(part in left_out for part in inside.parts):
+            continue
+        if path.is_file():
+            yield inside.as_posix(), digest(path)
+
+
+def digest(file: Path) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
 def fingerprint(root: Path) -> str:
     """Names and contents of the files of a package, without what running it leaves there."""
     found = hashlib.sha256()
-    for path in sorted(root.rglob("*")):
-        inside = path.relative_to(root)
-        if path.name == INFO_NAME or "__pycache__" in inside.parts:
-            continue
-        if path.is_file():
-            content = hashlib.sha256(path.read_bytes()).hexdigest()
-            found.update(f"{inside.as_posix()}\n{content}\n".encode())
+    for name, content in _files(root):
+        found.update(f"{name}\n{content}\n".encode())
     return found.hexdigest()
 
 
-__all__ = ["INFO_NAME", "fingerprint"]
+def file_digests(root: Path) -> dict[str, str]:
+    """The digest of each file of a package, without git's own."""
+    return dict(_files(root, ".git"))
+
+
+__all__ = ["INFO_NAME", "digest", "file_digests", "fingerprint"]

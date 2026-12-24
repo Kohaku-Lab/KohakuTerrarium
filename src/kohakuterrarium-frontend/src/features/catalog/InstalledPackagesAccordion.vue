@@ -21,6 +21,14 @@
               <span class="i-carbon-warning-alt kt-text-body mr-0.5" />
               {{ t("library.link.missing") }}
             </span>
+            <span v-if="pkg.problem" class="kt-text-caption text-coral min-w-0 [overflow-wrap:anywhere]" data-test="problem">
+              <span class="i-carbon-warning-alt kt-text-body mr-0.5" />
+              {{ inPageLanguage(pkg.problem, "text") }}
+            </span>
+            <span v-if="pkg.lacks?.length" class="kt-text-caption text-coral" data-test="lacks">
+              <span class="i-carbon-warning-alt kt-text-body mr-0.5" />
+              {{ t("library.lacks", { names: pkg.lacks.join(", ") }) }}
+            </span>
             <span v-if="pkg.editable && !pkg.local" class="chip-iolite !kt-text-caption" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
             <span v-if="latestFor(pkg) && pkg.editable" class="kt-text-caption text-warm-500" data-test="newer-than-link">{{ t("library.update.linked", { version: latestFor(pkg) }) }}</span>
             <span v-else-if="latestFor(pkg)" class="chip-aqua !kt-text-caption" :title="t('library.update.available', { version: latestFor(pkg) })">
@@ -44,9 +52,9 @@
             <button v-if="!pkg.editable" type="button" class="btn-ghost !kt-text-body" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
               <span class="i-carbon-edit kt-text-body" />
             </button>
-            <button v-if="canUpdate(pkg)" type="button" class="kt-tap-around btn-primary !min-h-7 !py-0.5 !px-1.5 !kt-text-body" :disabled="updatingSet.has(pkg.name)" :title="latestFor(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
+            <button v-if="canUpdate(pkg)" type="button" class="kt-tap-around btn-primary !min-h-7 !py-0.5 !px-1.5 !kt-text-body" :disabled="updatingSet.has(pkg.name)" :title="updateTitle(pkg)" data-test="update" @click="$emit('update', pkg)">
               <span :class="updatingSet.has(pkg.name) ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="kt-text-body mr-1" />
-              {{ t("library.update") }}
+              {{ pkg.lacks?.length ? t("library.lacks.get") : t("library.update") }}
             </button>
             <button v-if="!pkg.local" type="button" class="btn-ghost !kt-text-body text-coral" data-test="uninstall" :title="t('library.uninstall.of', { name: pkg.name })" @click="$emit('uninstall', pkg)">
               <span class="i-carbon-trash-can kt-text-body" />
@@ -101,6 +109,7 @@ import { packageName } from "@/features/catalog/packageName"
 import { updateFor } from "@/features/catalog/updates"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -178,12 +187,15 @@ function latestFor(pkg) {
   if (pkg.missing) return ""
   return updateFor(pkg, props.marketplaceByName(pkg.name) || props.marketplaceByName(pkg.manifest_name))
 }
+/** Whether there is a newer version to ask for, or a library to fetch. */
 function canUpdate(pkg) {
-  // Editable installs can't be git-updated.  Non-editable packages
-  // are assumed git-backed here (the legacy registryAPI.update
-  // handler returns a friendly skip for non-git, so this stays
-  // permissive).
-  return !pkg.editable
+  return Boolean(pkg.updates || pkg.lacks?.length || (!pkg.editable && latestFor(pkg)))
+}
+function updateTitle(pkg) {
+  if (pkg.lacks?.length) return t("library.lacks", { names: pkg.lacks.join(", ") })
+  const version = latestFor(pkg)
+  if (!version) return t("library.update.pull")
+  return t(pkg.updates ? "library.update.toDo" : "library.update.instead", { version })
 }
 
 const uiBusy = reactive(new Set())

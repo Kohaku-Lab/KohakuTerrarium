@@ -57,6 +57,7 @@
         <span class="i-carbon-checkmark-filled kt-text-body" />
         <span>{{ t("library.installedOk", { name: installedName || pkg.name }) }}</span>
       </section>
+      <InstallNotes v-if="phase === 'success'" :notes="notes" />
 
       <section v-if="phase === 'error'" class="flex items-start gap-2 py-2 text-coral kt-text-caption">
         <span class="i-carbon-warning-alt-filled kt-text-body shrink-0 mt-0.5" />
@@ -80,6 +81,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import InstallNotes from "@/features/catalog/InstallNotes.vue"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -97,6 +99,7 @@ const phase = ref("idle") // idle | installing | success | error
 const errorMessage = ref("")
 const refused = computed(() => saidOfService(t, errorMessage.value))
 const installedName = ref("")
+const notes = ref([])
 const selectedTag = ref("")
 
 const visible = computed({
@@ -130,6 +133,7 @@ watch(
     phase.value = "idle"
     errorMessage.value = ""
     installedName.value = ""
+    notes.value = []
     selectedTag.value = suggested.value?.tag || pkg?.versions?.[0]?.tag || ""
   },
   { immediate: true },
@@ -142,10 +146,11 @@ async function onInstall() {
   // Name the version only when it is not the suggested one: a named version stays pinned.
   const spec = selectedTag.value && selectedTag.value !== suggested.value?.tag ? `@${props.pkg.name}@${selectedTag.value}` : `@${props.pkg.name}`
   try {
-    const name = await marketplace.install(spec)
-    installedName.value = name
+    const done = await marketplace.install(spec)
+    installedName.value = done.name
+    notes.value = done.notes || []
     phase.value = "success"
-    emit("installed", { name })
+    emit("installed", { name: done.name })
   } catch (err) {
     phase.value = "error"
     errorMessage.value = err?.response?.data?.detail || err?.message || String(err)

@@ -1,7 +1,7 @@
 """What one machine leaves open whichever creatures run: its packages and defaults."""
 
 from kohakuterrarium.packages.bundled import is_as_brought
-from kohakuterrarium.packages.install import untried_note
+from kohakuterrarium.packages.installed.record import untried_note
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.audit.finding import OWNER, Finding
 from kohakuterrarium.studio.setup.approvals import asks

@@ -188,7 +188,7 @@ const PAGES = [
 // What stays as it is in every language: addresses, file names, fixed values.
 const ADDRESSES = /(?:https?|ktconnect):\S+|registry\.yaml|\/path\/to\/pack|@[\w/.-]+|v1\b|\.link/g
 const NAMES = new Set(
-  "git URL URI JSON UI Studio Drives LLM MCP API QR KT KohakuTerrarium ktconnect sub root manual continue_when_ready self_propose user_confirm verifier goal d1"
+  "git URL URI JSON UI Studio Drives LLM MCP API QR KT KohakuTerrarium ktconnect zip sub root manual continue_when_ready self_propose user_confirm verifier goal d1"
     .replaceAll("_", " ")
     .split(" "),
 )

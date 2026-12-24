@@ -33,6 +33,7 @@ from kohakuterrarium.studio.editors.yaml.manifest import (
 )
 from kohakuterrarium.utils.deferred import deferred
 
+comes_from = deferred("kohakuterrarium.packages.installed.record:comes_from")
 install_package_op = deferred(
     "kohakuterrarium.studio.catalog.packages.packages:install_package_op"
 )
@@ -245,7 +246,13 @@ def _found(base: Path, parts: list[str], root: Path) -> Iterator[Path]:
             return
 
 
-def _write(taken: _Taken, root: Path, name: str) -> None:
+def _sources_of(needs: set[str]) -> dict[str, str]:
+    """What installs each package of ``needs`` on another computer, where that is known."""
+    found = {name: comes_from(name) for name in sorted(needs)}
+    return {name: source for name, source in found.items() if source}
+
+
+def _write(taken: _Taken, root: Path, name: str, sources: dict[str, str]) -> None:
     """Write the files and the manifest of the package below ``root``."""
     for file in sorted(taken.files):
         target = root / file.relative_to(taken.root)
@@ -269,13 +276,18 @@ def _write(taken: _Taken, root: Path, name: str) -> None:
     doc.update({"name": name, "version": "0.1.0"})
     if libraries := taken.manifest.get("python_dependencies"):
         doc["python_dependencies"] = libraries
+    if sources:
+        doc["packages"] = [
+            source if source == f"@{other}" else {"name": other, "from": source}
+            for other, source in sources.items()
+        ]
     for key, entry in taken.entries:
         append_entry(ensure_list(doc, key), entry)
     save_manifest(manifest, doc)
 
     first = next(iter(sorted((root / "creatures").glob("*/config.y*ml"))), None)
     talk = f"kt ui @{name}/creatures/{first.parent.name}" if first else ""
-    more = ", ".join(sorted(taken.needs))
+    more = ", ".join(sorted(taken.needs - sources.keys()))
     about = _README.format(
         name=name,
         start=f"Start it: `{talk}`\n" if talk else "",
@@ -288,8 +300,8 @@ def make_package(ws: Any, name: str, folder: str | Path, parts: list[str]) -> di
     """Write the package ``name`` into ``folder`` and install it from there.
 
     ``parts`` are paths in the workspace: folders of creatures and terrariums, files of
-    modules. Answers with the ``name``, the ``root`` it is in, and the other packages it
-    ``needs``.
+    modules. Answers with the ``name``, the ``root`` it is in, the other packages it
+    ``brings``, which are installed with it, and what else it ``needs``.
 
     Raises:
         ValueError: the name is none for a package, or a part lies outside.
@@ -308,11 +320,17 @@ def make_package(ws: Any, name: str, folder: str | Path, parts: list[str]) -> di
         if not path.exists():
             raise FileNotFoundError(part)
         taken.take(path)
+    sources = _sources_of(taken.needs)
     root.mkdir(parents=True, exist_ok=True)
     try:
-        _write(taken, root, name)
+        _write(taken, root, name, sources)
         install_package_op(str(root), editable=True, deps="never")
     except BaseException:
         shutil.rmtree(root, ignore_errors=True)
         raise
-    return {"name": name, "root": str(root), "needs": sorted(taken.needs)}
+    return {
+        "name": name,
+        "root": str(root),
+        "brings": [*sources],
+        "needs": sorted(taken.needs - sources.keys()),
+    }

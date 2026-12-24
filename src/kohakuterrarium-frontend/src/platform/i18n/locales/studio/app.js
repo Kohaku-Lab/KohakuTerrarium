@@ -10,6 +10,7 @@ export default {
     "studioApp.away.how":
       "Take this folder to the other computer, or put it on a git address, and install it there:",
     "studioApp.away.page": "In the page of that KT: Library → Install from source.",
+    "studioApp.away.brings": "KT installs these along with it: {names}",
     "studioApp.away.needs": "It also needs there: {names}",
     "studioApp.away.dialog": "Make a package",
     "studioApp.away.name": "Name of the package",
@@ -29,8 +30,8 @@ export default {
     "studioApp.package.of": "This belongs to the package {name}.",
     "studioApp.package.shared": "Everybody on this server uses it.",
     "studioApp.package.readOnly": "You cannot change it here.",
-    "studioApp.package.lost": "An update of the package replaces your changes.",
-    "studioApp.package.stop": "While it has changes, the package cannot be updated.",
+    "studioApp.package.kept":
+      "An update keeps your changes. Where the new version changed the same file, yours is put aside.",
     "studioApp.package.notAlone":
       "A copy of this file alone does not work: it needs the rest of the package.",
     "studioApp.package.copy": "Make a copy of my own",
@@ -147,6 +148,7 @@ export default {
     "studioApp.away.make": "做成套件…",
     "studioApp.away.how": "把這個資料夾帶到另一台電腦，或放到一個 git 位址，在那裡安裝：",
     "studioApp.away.page": "在那個 KT 的網頁上：資源庫 → 從來源安裝。",
+    "studioApp.away.brings": "KT 會一起裝好：{names}",
     "studioApp.away.needs": "那裡還需要：{names}",
     "studioApp.away.dialog": "做成套件",
     "studioApp.away.name": "套件名稱",
@@ -166,8 +168,7 @@ export default {
     "studioApp.package.of": "這屬於套件 {name}。",
     "studioApp.package.shared": "這台伺服器上的每個人都用它。",
     "studioApp.package.readOnly": "你不能在這裡改它。",
-    "studioApp.package.lost": "套件更新時，你的變更會被蓋掉。",
-    "studioApp.package.stop": "有變更的時候，這個套件不能更新。",
+    "studioApp.package.kept": "更新時會保留你的變更；新版本也改了的檔案，你的那份會另外收好。",
     "studioApp.package.notAlone": "只複製這個檔案不能用：它需要套件的其他部分。",
     "studioApp.package.copy": "做一份我自己的",
     "studioApp.package.copied": "{name} 現在是你自己的，已經打開。",
@@ -272,6 +273,7 @@ export default {
     "studioApp.away.make": "做成包…",
     "studioApp.away.how": "把这个文件夹带到另一台电脑，或放到一个 git 地址，在那里安装：",
     "studioApp.away.page": "在那个 KT 的网页上：资源库 → 从来源安装。",
+    "studioApp.away.brings": "KT 会一起装好：{names}",
     "studioApp.away.needs": "那里还需要：{names}",
     "studioApp.away.dialog": "做成包",
     "studioApp.away.name": "包名称",
@@ -291,8 +293,7 @@ export default {
     "studioApp.package.of": "这属于包 {name}。",
     "studioApp.package.shared": "这台服务器上的每个人都用它。",
     "studioApp.package.readOnly": "你不能在这里改它。",
-    "studioApp.package.lost": "包更新时，你的更改会被覆盖。",
-    "studioApp.package.stop": "有更改的时候，这个包不能更新。",
+    "studioApp.package.kept": "更新时会保留你的更改；新版本也改了的文件，你的那份会另外收好。",
     "studioApp.package.notAlone": "只复制这个文件不能用：它需要包的其他部分。",
     "studioApp.package.copy": "做一份我自己的",
     "studioApp.package.copied": "{name} 现在是你自己的，已经打开。",
@@ -398,6 +399,7 @@ export default {
     "studioApp.away.how":
       "このフォルダーを別のコンピューターに移すか git のアドレスに置いて、そこでインストールします:",
     "studioApp.away.page": "その KT のページでは: ライブラリ → ソースからインストール。",
+    "studioApp.away.brings": "KT が一緒にインストールします: {names}",
     "studioApp.away.needs": "そこではこれも必要です: {names}",
     "studioApp.away.dialog": "パッケージを作る",
     "studioApp.away.name": "パッケージの名前",
@@ -417,8 +419,8 @@ export default {
     "studioApp.package.of": "これはパッケージ {name} のものです。",
     "studioApp.package.shared": "このサーバーの全員が使っています。",
     "studioApp.package.readOnly": "ここでは変更できません。",
-    "studioApp.package.lost": "パッケージを更新すると、変更は上書きされます。",
-    "studioApp.package.stop": "変更がある間は、このパッケージを更新できません。",
+    "studioApp.package.kept":
+      "更新しても変更は残ります。新しいバージョンでも変わったファイルは、自分の分を別の場所に取っておきます。",
     "studioApp.package.notAlone":
       "このファイルだけのコピーは動きません。パッケージのほかの部分が必要です。",
     "studioApp.package.copy": "自分用のコピーを作る",
@@ -533,6 +535,7 @@ export default {
     "studioApp.away.how":
       "이 폴더를 다른 컴퓨터로 옮기거나 git 주소에 올린 다음 그곳에서 설치하세요:",
     "studioApp.away.page": "그 KT의 페이지에서는: 라이브러리 → 소스에서 설치.",
+    "studioApp.away.brings": "KT가 함께 설치합니다: {names}",
     "studioApp.away.needs": "그곳에 이것도 필요합니다: {names}",
     "studioApp.away.dialog": "패키지 만들기",
     "studioApp.away.name": "패키지 이름",
@@ -552,8 +555,8 @@ export default {
     "studioApp.package.of": "이것은 패키지 {name}에 속합니다.",
     "studioApp.package.shared": "이 서버의 모든 사람이 사용합니다.",
     "studioApp.package.readOnly": "여기서는 바꿀 수 없습니다.",
-    "studioApp.package.lost": "패키지를 업데이트하면 변경한 내용이 덮어써집니다.",
-    "studioApp.package.stop": "변경한 내용이 있는 동안에는 이 패키지를 업데이트할 수 없습니다.",
+    "studioApp.package.kept":
+      "업데이트해도 변경한 내용은 남습니다. 새 버전에서도 바뀐 파일은 직접 바꾼 것을 따로 보관합니다.",
     "studioApp.package.notAlone":
       "이 파일만 복사하면 작동하지 않습니다. 패키지의 다른 부분이 필요합니다.",
     "studioApp.package.copy": "내 사본 만들기",
@@ -663,6 +666,7 @@ export default {
     "studioApp.away.how":
       "Bring diesen Ordner auf den anderen Computer oder an eine git-Adresse und installiere ihn dort:",
     "studioApp.away.page": "Auf der Seite jenes KT: Bibliothek → Aus Quelle installieren.",
+    "studioApp.away.brings": "KT installiert diese gleich mit: {names}",
     "studioApp.away.needs": "Dort braucht es außerdem: {names}",
     "studioApp.away.dialog": "Paket machen",
     "studioApp.away.name": "Name des Pakets",
@@ -683,9 +687,8 @@ export default {
     "studioApp.package.of": "Das gehört zum Paket {name}.",
     "studioApp.package.shared": "Alle auf diesem Server benutzen es.",
     "studioApp.package.readOnly": "Du kannst es hier nicht ändern.",
-    "studioApp.package.lost": "Ein Update des Pakets ersetzt deine Änderungen.",
-    "studioApp.package.stop":
-      "Solange es Änderungen hat, lässt sich das Paket nicht aktualisieren.",
+    "studioApp.package.kept":
+      "Ein Update behält deine Änderungen. Hat die neue Version dieselbe Datei geändert, wird deine beiseitegelegt.",
     "studioApp.package.notAlone":
       "Eine Kopie nur dieser Datei funktioniert nicht: Sie braucht den Rest des Pakets.",
     "studioApp.package.copy": "Eigene Kopie machen",

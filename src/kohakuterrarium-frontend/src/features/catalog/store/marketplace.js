@@ -94,12 +94,11 @@ export const useMarketplaceStore = defineStore("marketplace", {
     /**
      * Install ``@<name>`` via the backend route.  Blocks until done
      * — callers showing a progress UI should switch to the WebSocket
-     * surface once that wiring lands.  Returns the resolved package
-     * name on success; throws otherwise (caller handles toast).
+     * surface once that wiring lands.  Returns the answer, with the
+     * package's name and notes; throws otherwise (caller handles toast).
      */
     async install(spec) {
-      const data = await marketplaceAPI.install({ spec })
-      return data.name
+      return await marketplaceAPI.install({ spec })
     },
 
     async addSource({ url, alias = null }) {

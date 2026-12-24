@@ -26,7 +26,7 @@ it.each([
 ])("version %s with %s in the marketplace offers an update: %s", (version, tag, offered) => {
   const list = mount(InstalledPackagesAccordion, {
     props: {
-      packages: [{ name: "p", version }],
+      packages: [{ name: "p", version, updates: true }],
       marketplaceByName: () => ({ versions: [{ tag: "v9.0.0", yanked: true }, { tag }] }),
       updatingSet: new Set(),
     },
@@ -47,7 +47,7 @@ const PACKAGES = [
     local: true,
   },
   { name: "mine", version: "1.0.0", path: "/code/mine", editable: true, local: false },
-  { name: "kept", version: "1.0.0", path: "/kt/packages/kept", editable: false, local: false },
+  { name: "kept", version: "1.0.0", path: "/kt/packages/kept", editable: false, updates: true },
 ]
 
 function rows() {
@@ -100,4 +100,22 @@ it("a linked folder opens in Studio, a package in the packages folder shows its 
   ])
   await sections[1].find("[data-test=open-studio]").trigger("click")
   expect(list.emitted("open-studio")).toEqual([[PACKAGES[1]]])
+})
+
+it("offers an update only where there is one to ask for, and the libraries that are missing", () => {
+  const copied = { name: "copied", version: "1.0.0", editable: false, updates: false, lacks: [] }
+  const list = mount(InstalledPackagesAccordion, {
+    props: {
+      packages: [copied, { ...copied, name: "half", lacks: ["rapidfuzz"] }],
+      marketplaceByName: () => null,
+      updatingSet: new Set(),
+    },
+    global: {
+      stubs: { "el-collapse": { template: "<div><slot /></div>" }, "el-collapse-item": Row },
+    },
+  })
+  const [whole, half] = list.findAll("section")
+  expect(whole.find("[data-test=update]").exists()).toBe(false)
+  expect(half.find("[data-test=lacks]").exists()).toBe(true)
+  expect(half.find("[data-test=update]").text()).toBe("library.lacks.get")
 })

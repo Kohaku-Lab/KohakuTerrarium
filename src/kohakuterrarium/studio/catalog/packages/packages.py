@@ -5,22 +5,32 @@ HTTP and CLI adapters. Functions return plain values so presentation and error
 rendering remain outside the catalog layer.
 """
 
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
+from kohakuterrarium.core.config.words import in_all_languages
+from kohakuterrarium.errors import PackageLibrariesError
+from kohakuterrarium.packages.installed.needed import notes_on_use
+from kohakuterrarium.packages.installed.report import Report
+from kohakuterrarium.packages.locations import get_package_root, installed_name
 from kohakuterrarium.packages.locations import packages_dir as _locations_packages_dir
+from kohakuterrarium.packages.manifest import _load_manifest, manifest_notes
 from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_path
 from kohakuterrarium.packages.walk import list_packages, missing_packages
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.secrets import hide_logins
 
 told_apart = deferred("kohakuterrarium.utils.refusal:told_apart")
-can_update = deferred("kohakuterrarium.packages.install:can_update")
+can_update = deferred("kohakuterrarium.packages.installed.record:can_update")
+complete_package = deferred("kohakuterrarium.packages.install:complete_package")
 head_commit = deferred("kohakuterrarium.packages.git_backend:head_commit")
-installs_again = deferred("kohakuterrarium.packages.install:installs_again")
+installs_again = deferred("kohakuterrarium.packages.installed.record:installs_again")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
-untried_note = deferred("kohakuterrarium.packages.install:untried_note")
+lacking = deferred("kohakuterrarium.packages.libraries.restore:lacking")
+read_record = deferred("kohakuterrarium.packages.installed.record:read_record")
+untried_note = deferred("kohakuterrarium.packages.installed.record:untried_note")
 uninstall_package = deferred("kohakuterrarium.packages.install:uninstall_package")
 update_package = deferred("kohakuterrarium.packages.install:update_package")
 invalidate_scan_caches = deferred(
@@ -33,6 +43,21 @@ def list_installed_packages() -> list[dict]:
     return list_packages()
 
 
+def packages_with_state() -> list[dict]:
+    """The installed packages, each with whether it ``updates``, the Python libraries it
+    ``lacks``, and its ``problem`` as ``text`` and ``said`` when it cannot be read."""
+    return [
+        package
+        | {
+            "problem": problem and {"text": problem, "said": in_all_languages(problem)},
+            "updates": not package["editable"] and can_update(Path(package["path"])),
+            "lacks": lacking(Path(package["path"])),
+        }
+        for package in list_packages()
+        for problem in (package["problem"],)
+    ]
+
+
 def list_missing_packages() -> list[dict]:
     """The packages that are links to a folder that is not there."""
     return missing_packages()
@@ -41,6 +66,43 @@ def list_missing_packages() -> list[dict]:
 def packages_dir() -> Path:
     """Return the configured package root without exposing location internals."""
     return _locations_packages_dir()
+
+
+@dataclass
+class Installed:
+    """An installed package and what there is to tell about it.
+
+    It is not ``complete`` while Python libraries are missing; ``new_code`` is set when
+    other Python code took the place of the one that was there.
+    """
+
+    name: str
+    notes: list[str] = field(default_factory=list)
+    complete: bool = True
+    new_code: bool = False
+
+    def told(self, *, running: bool) -> list[dict]:
+        """The notes for a page, each ``text`` and ``said``, as :func:`in_all_languages`
+        gives it; ``running`` adds what only a server has to tell."""
+        notes = [*self.notes]
+        if running and self.new_code:
+            notes.append(
+                f"KT uses the new Python code of {self.name} after its next start"
+            )
+        return [{"text": note, "said": in_all_languages(note)} for note in notes]
+
+
+def package_notes(name: str) -> list[str]:
+    """What is worth knowing about an installed package before it is used."""
+    root = get_package_root(name)
+    if root is None:
+        return []
+    untried = untried_note(name)
+    return [
+        *([untried] if untried else []),
+        *manifest_notes(root),
+        *notes_on_use(root, _load_manifest(root), name),
+    ]
 
 
 def install_package_op(
@@ -52,15 +114,42 @@ def install_package_op(
 ) -> str:
     """Install a package and return its registered name.
 
-    Exceptions remain transport-neutral. Successful installation invalidates
-    discovery caches so newly declared creatures and terrariums are visible on
-    the next catalog read.
+    Exceptions remain transport-neutral. An installation invalidates discovery
+    caches so newly declared creatures and terrariums are visible on the next
+    catalog read, also one whose Python libraries are missing.
     """
-    name = install_package_spec(
-        source, editable=editable, name_override=name, deps=deps
+    try:
+        return install_package_spec(
+            source, editable=editable, name_override=name, deps=deps
+        )
+    finally:
+        invalidate_scan_caches()
+
+
+def install_and_tell(
+    source: str,
+    editable: bool = False,
+    name: str | None = None,
+    *,
+    deps: str = "auto",
+) -> Installed:
+    """Install a package and what it needs, with everything there is to tell.
+
+    Missing Python libraries are a note here, for the package is in place.
+    """
+    report, missing = Report(), []
+    try:
+        name = install_package_spec(
+            source, editable=editable, name_override=name, deps=deps, report=report
+        )
+    except PackageLibrariesError as error:
+        name, missing = error.package, [str(error)]
+    finally:
+        invalidate_scan_caches()
+    notes = [*missing, *report.notes, *package_notes(name)]
+    return Installed(
+        name, [hide_logins(note) for note in notes], not missing, bool(report.new_code)
     )
-    invalidate_scan_caches()
-    return name
 
 
 def install_failed(error: Exception) -> str:
@@ -69,9 +158,9 @@ def install_failed(error: Exception) -> str:
     return text if told_apart(text) else f"Install failed: {text}"
 
 
-def uninstall_package_op(name: str) -> bool:
+def uninstall_package_op(name: str, *, report: Report | None = None) -> bool:
     """Uninstall a package and invalidate discovery only when removal occurs."""
-    removed = uninstall_package(name)
+    removed = uninstall_package(name, report=report)
     if removed:
         invalidate_scan_caches()
     return removed
@@ -89,8 +178,9 @@ def normalize_package_name(target: str) -> str:
     return target
 
 
-# How the answer about a package begins that had nothing new to get.
+# How the answer about a package begins that had nothing new to get, or has no updates.
 NEWEST = "Already the newest: "
+SKIPPED = "Skipped "
 
 
 def update_package_op(name: str) -> tuple[int, str]:
@@ -98,29 +188,55 @@ def update_package_op(name: str) -> tuple[int, str]:
 
     Editable and non-git packages are intentional skips rather than failures.
     """
-    packages = {pkg["name"]: pkg for pkg in list_packages()}
-    pkg = packages.get(name)
+    code, message, updated = update_and_tell(name)
+    return code, "\n".join([message, *updated.notes])
+
+
+def update_and_tell(name: str) -> tuple[int, str, Installed]:
+    """The exit code, a line about what became of the update, and the package.
+
+    One that has no updates, or none to get, still gets the libraries it lacks.
+    """
+    name = installed_name(name) or name
+    pkg = next((one for one in list_packages() if one["name"] == name), None)
     if not pkg:
-        return 1, f"Package not found: {name}"
-    if pkg["editable"]:
-        return 0, f"Skipped editable package: {name}"
+        return 1, f"Package not found: {name}", Installed(name)
+    root, report = Path(pkg["path"]), Report()
+    lacked = lacking(root)
+    # The version that was asked for stays, and only its libraries are fetched.
+    stays = bool(lacked and _pinned_to(name))
+    follows = not pkg["editable"] and can_update(root) and not stays
+    if not follows and not lacked:
+        kind = "editable" if pkg["editable"] else "non-git"
+        return 0, f"{SKIPPED}{kind} package: {name}", Installed(name)
 
-    if not can_update(Path(pkg["path"])):
-        return 0, f"Skipped non-git package: {name}"
-
-    was = head_commit(Path(pkg["path"]))
+    was, missing = head_commit(root), []
     try:
-        update_package(name)
+        if follows:
+            update_package(name, report=report)
+        else:
+            complete_package(name, report=report)
+    except PackageLibrariesError as error:
+        missing = [str(error)]
     except Exception as e:
-        return 1, f"Failed to update {name}: {e}"
-    if was and was == head_commit(Path(pkg["path"])):
-        return 0, f"{NEWEST}{name}"
+        return 1, f"Failed to update {name}: {e}", Installed(name)
+    finally:
+        # A new revision may change what the manifest offers.
+        invalidate_scan_caches()
+    if follows and not lacked and was and was == head_commit(root):
+        return 0, f"{NEWEST}{name}", Installed(name)
+    notes = [*missing, *report.notes, *package_notes(name)]
+    done = Installed(
+        name, [hide_logins(note) for note in notes], not missing, bool(report.new_code)
+    )
+    return int(bool(missing)), f"Updated: {name}", done
 
-    # A new revision may change manifest visibility, so cached discovery is no
-    # longer authoritative after a successful update.
-    invalidate_scan_caches()
-    note = untried_note(name)
-    return 0, f"Updated: {name}" + (f"\n{note}" if note else "")
+
+def _pinned_to(name: str) -> str:
+    """The version of an installed package that the user asked for, or nothing."""
+    root = get_package_root(name)
+    record = (read_record(root) if root is not None else None) or {}
+    return str(record.get("version") or "") if record.get("pinned") else ""
 
 
 def update_all_packages_op() -> tuple[int, list[str], int, int]:
@@ -134,19 +250,16 @@ def update_all_packages_op() -> tuple[int, list[str], int, int]:
     updated = 0
     skipped = 0
     for pkg in packages:
-        if pkg["editable"]:
-            messages.append(f"Skipped editable package: {pkg['name']}")
-            skipped += 1
-            continue
-        if not can_update(Path(pkg["path"])):
-            messages.append(f"Skipped non-git package: {pkg['name']}")
+        pinned = _pinned_to(pkg["name"])
+        if pinned and not lacking(Path(pkg["path"])):
+            messages.append(f"{SKIPPED}pinned package: {pkg['name']} stays at {pinned}")
             skipped += 1
             continue
         code, msg = update_package_op(pkg["name"])
         messages.append(msg)
         if code:
             exit_code = code
-        elif msg.startswith(NEWEST):
+        elif msg.startswith((NEWEST, SKIPPED)):
             skipped += 1
         else:
             updated += 1

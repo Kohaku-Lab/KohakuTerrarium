@@ -113,7 +113,11 @@ def _package_roots() -> Iterator[tuple[str, Path]]:
 
 def _declared(root: Path) -> Iterator[str]:
     """What a package asks pip for, one requirement or pip option each."""
-    yield from map(str, _load_manifest(root).get("python_dependencies") or [])
+    try:
+        yield from map(str, _load_manifest(root).get("python_dependencies") or [])
+    except PackageError:
+        # The list of packages says that it cannot be read.
+        pass
     listed = root / "requirements.txt"
     if listed.is_file():
         try:
@@ -124,6 +128,26 @@ def _declared(root: Path) -> Iterator[str]:
         for line in lines:
             if line := re.sub(r"(^|\s)#.*", "", line).strip():
                 yield line
+
+
+def lacking(root: Path) -> list[str]:
+    """The libraries that the package at ``root`` names and this Python does not have.
+
+    What only pip can read, such as an address, is not among them.
+    """
+    found = []
+    for need in _declared(root):
+        try:
+            one = requirements.Requirement(need)
+        except requirements.InvalidRequirement:
+            continue
+        if one.marker is not None and not one.marker.evaluate({"extra": ""}):
+            continue
+        try:
+            importlib.metadata.distribution(one.name)
+        except importlib.metadata.PackageNotFoundError:
+            found.append(one.name)
+    return found
 
 
 def _is_missing(need: str, *, extras: Iterable[str] = (), seen: set | None = None):
@@ -196,4 +220,4 @@ def _one_process() -> Iterator[None]:
         lock.__exit__()
 
 
-__all__ = ["bring_back"]
+__all__ = ["bring_back", "lacking"]

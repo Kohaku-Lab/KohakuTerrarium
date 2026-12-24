@@ -13,6 +13,10 @@ import InstallConfirmModal from "./InstallConfirmModal.vue"
 
 const stubs = {
   "el-dialog": { template: "<div><slot /><slot name='footer' /></div>" },
+  InstallNotes: {
+    props: ["notes"],
+    template: "<p data-test='install-notes'>{{ notes.map((n) => n.text).join() }}</p>",
+  },
   "el-button": { template: "<button @click=\"$emit('click')\"><slot /></button>" },
 }
 const version = (tag, fits, framework = "") => ({ tag, fits, framework, yanked: false })
@@ -26,7 +30,7 @@ const press = async (w) => {
   await flushPromises()
 }
 
-beforeEach(() => install.mockReset().mockResolvedValue("demo"))
+beforeEach(() => install.mockReset().mockResolvedValue({ name: "demo", notes: [] }))
 
 describe("InstallConfirmModal", () => {
   it("offers the newest version that fits, unpinned, and pins any other", async () => {
@@ -40,6 +44,13 @@ describe("InstallConfirmModal", () => {
     expect(w.text()).toContain("library.confirm.untried >=9")
     await press(w)
     expect(install).toHaveBeenLastCalledWith("@demo@v3")
+  })
+
+  it("stays with what there is to tell about the package", async () => {
+    install.mockResolvedValue({ name: "demo", notes: [{ text: "demo needs pots", said: {} }] })
+    const w = open([version("v1", true)])
+    await press(w)
+    expect(w.find("[data-test=install-notes]").text()).toBe("demo needs pots")
   })
 
   it("still installs when no version fits, with the package's range in the note", async () => {

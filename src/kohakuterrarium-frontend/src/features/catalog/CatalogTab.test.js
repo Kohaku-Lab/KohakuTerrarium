@@ -1,16 +1,20 @@
 import { flushPromises, mount, shallowMount } from "@vue/test-utils"
+import { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
 const listPackages = vi.hoisted(() => vi.fn())
+const install = vi.hoisted(() => vi.fn())
+const snapshot = vi.hoisted(() => vi.fn())
 const refresh = vi.hoisted(() => vi.fn(async () => ({})))
 const installed = vi.hoisted(() => ({ list: vi.fn(async () => []), update: vi.fn() }))
 vi.mock("@/features/catalog/store/marketplaceApi", () => ({
-  marketplaceAPI: { listPackages, refresh },
+  marketplaceAPI: { listPackages, refresh, install },
 }))
 vi.mock("@/platform/api/api", () => ({
   packagesAPI: { list: installed.list },
   registryAPI: { update: installed.update },
+  runtimeGraphAPI: { snapshot },
 }))
 
 const openWorkspace = vi.hoisted(() => vi.fn())
@@ -58,7 +62,7 @@ it("updates a package on its card, marks a withdrawn one, and names the source t
   const unanswered = [{ ...sources[1], error: "404" }]
   listPackages.mockResolvedValue({ packages, sources, unanswered })
   // Installed under a name of its own.
-  const mine = { name: "my-biome", manifest_name: "biome", version: "1.4.0" }
+  const mine = { name: "my-biome", manifest_name: "biome", version: "1.4.0", updates: true }
   installed.list.mockResolvedValue([mine])
   const w = shallowMount(CatalogTab, { global: { stubs: { CatalogCard: false } } })
   await flushPromises()
@@ -121,4 +125,28 @@ it("shows only the packages with the tag pressed on a card", async () => {
   await flushPromises()
   expect(names().filter((name) => ["biome", "lens"].includes(name))).toEqual(["biome"])
   w.unmount()
+})
+
+it("gives a copied package the version of the marketplace, and names who uses one before it goes", async () => {
+  const entry = { name: "plants", description: "", versions: [{ tag: "v2.0.0", fits: true }] }
+  listPackages.mockResolvedValue({ packages: [entry], sources: [] })
+  const mine = { name: "plant-shop", manifest_name: "plants", version: "1.0.0", updates: false }
+  installed.list.mockResolvedValue([mine, { name: "garden", version: "1.0.0", needs: ["plants"] }])
+  const w = shallowMount(CatalogTab)
+  await flushPromises()
+  const { onUpdate, onUninstall } = w.vm.$.setupState
+  const box = vi.spyOn(ElMessageBox, "alert").mockResolvedValue()
+  install.mockResolvedValue({ name: "plant-shop", notes: [{ text: "your own changes stay" }] })
+  await onUpdate(mine)
+  expect(install).toHaveBeenCalledWith({ spec: "@plants", name: "plant-shop" })
+  expect(box.mock.calls[0][0]).toBe("your own changes stay")
+
+  snapshot.mockResolvedValue({
+    graphs: [{ creatures: [{ name: "bob", config_ref: "@plants/creatures/bob" }] }],
+  })
+  const ask = vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
+  await onUninstall(mine)
+  expect(ask.mock.calls[0][0]).toContain("bob")
+  expect(ask.mock.calls[0][0]).toContain("garden")
+  installed.list.mockResolvedValue([])
 })

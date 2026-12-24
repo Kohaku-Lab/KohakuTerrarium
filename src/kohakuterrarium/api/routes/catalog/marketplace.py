@@ -4,9 +4,11 @@ Reads remain public, while source changes, refreshes, and installs require the
 configured admin token because they mutate local state or perform outbound work.
 """
 
+import tempfile
+from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
@@ -16,7 +18,9 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
     install_flight,
     install_identity,
 )
+from kohakuterrarium.api.routes.catalog.packages import installed_answer
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.packages.locations import is_package_name
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
@@ -26,8 +30,9 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceUnavailableError,
 )
 from kohakuterrarium.studio.catalog.packages.packages import (
+    Installed,
     install_failed,
-    install_package_op,
+    install_and_tell,
 )
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
@@ -170,19 +175,39 @@ async def remove_source(target: str) -> dict[str, Any]:
 
 @router.post("/install", dependencies=[Depends(verify_admin_token)])
 async def install_by_spec(req: InstallSpecRequest) -> dict[str, Any]:
-    """Resolve and install a package spec, blocking until completion."""
+    """Resolve and install a package spec, blocking until completion.
+
+    ``notes`` are what there is to tell about the package, each ``text`` and ``said``.
+    """
     spec = req.spec.strip()
     if not spec:
         raise HTTPException(400, "spec is required")
+    done = await _install(spec, req.name, req.editable)
+    return {**installed_answer(done), "spec": hide_logins(spec)}
+
+
+@router.post("/install-file", dependencies=[Depends(verify_admin_token)])
+async def install_file(request: Request, filename: str) -> dict[str, Any]:
+    """Install the package in a zip file, which is the body of the request."""
+    # The name of the file is that of a package without a manifest.
+    name = Path(filename.replace("\\", "/")).name
+    if not name.lower().endswith(".zip") or not is_package_name(name):
+        raise HTTPException(400, f"{filename} is not a zip file")
+    with tempfile.TemporaryDirectory(prefix="kt-upload-") as folder:
+        file = Path(folder) / name
+        with file.open("wb") as stream:
+            async for part in request.stream():
+                await run_in_io_executor(stream.write, part)
+        return installed_answer(await _install(str(file), None, False))
+
+
+async def _install(spec: str, name: str | None, editable: bool) -> Installed:
     try:
-        name = await install_flight.run(
-            install_identity(spec, req.name),
+        return await install_flight.run(
+            install_identity(spec, name),
             spec,
             lambda: run_in_io_executor(
-                install_package_op,
-                source=spec,
-                name=req.name,
-                editable=req.editable,
+                install_and_tell, source=spec, name=name, editable=editable
             ),
         )
     except InstallConflictError as exc:
@@ -199,4 +224,3 @@ async def install_by_spec(req: InstallSpecRequest) -> dict[str, Any]:
     except Exception as exc:
         logger.error("Marketplace install failed", spec=spec, error=str(exc))
         raise HTTPException(500, install_failed(exc)) from exc
-    return {"status": "installed", "name": name, "spec": hide_logins(spec)}

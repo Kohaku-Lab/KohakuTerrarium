@@ -5,13 +5,16 @@ Supports YAML, JSON, and TOML formats with environment variable interpolation.
 """
 
 import json
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from kohakuterrarium.errors import ConfigError, ConfigNotFoundError
+from kohakuterrarium.errors import (
+    ConfigError,
+    ConfigNotFoundError,
+    PackageNotInstalledError,
+)
 from kohakuterrarium.core.config.check.creature import check_creature, check_paths
 from kohakuterrarium.core.config.check.notes import creature_notes
 from kohakuterrarium.core.config.check.wording import (
@@ -22,6 +25,7 @@ from kohakuterrarium.core.config.check.wording import (
     is_number,
     told_with,
     wrong_kind,
+    parsed,
 )
 from kohakuterrarium.core.config.files import CONFIG_NAMES, with_found_files
 from kohakuterrarium.core.config.history import move_former_embedding
@@ -128,21 +132,6 @@ def _load_config_file(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise at_place(str(path), wrong_kind("the file", data, A_MAPPING))
     return data
-
-
-def parsed(kind: str, read: Callable[[], Any]) -> Any:
-    """What ``read`` returns; ConfigError when the text is not valid ``kind``."""
-    try:
-        return read()
-    except yaml.MarkedYAMLError as exc:
-        mark = exc.problem_mark or exc.context_mark
-        spot = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
-        why = exc.problem or exc.context
-        raise ConfigError(f"not valid {kind}{spot}: {why}") from exc
-    except (yaml.YAMLError, json.JSONDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise ConfigError(f"not valid {kind}: {exc}") from exc
-    except UnicodeDecodeError as exc:
-        raise ConfigError(f"not saved as UTF-8: {exc}") from exc
 
 
 def _resolve_base_config_path(base_config: str, child_dir: Path) -> Path | None:
@@ -453,6 +442,13 @@ def _resolve_inheritance(
         return config_data
 
     base_path = _resolve_base_config_path(base_config_ref, agent_path)
+    if not base_path and base_config_ref.startswith("@"):
+        try:
+            base_path = resolve_package_path(base_config_ref)
+        except PackageNotInstalledError as error:
+            raise ConfigNotFoundError(str(error)) from error
+        except (FileNotFoundError, ValueError):
+            pass
     if not base_path:
         raise ConfigNotFoundError(
             f"base_config {base_config_ref!r} could not be resolved "

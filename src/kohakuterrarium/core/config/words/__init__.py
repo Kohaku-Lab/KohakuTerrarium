@@ -13,6 +13,7 @@ from kohakuterrarium.core.config.words import (
     files,
     kinds,
     notes,
+    packages,
     parts,
     pieces,
     recipes,
@@ -42,6 +43,7 @@ SENTENCES = _ordered(
     | files.WORDS
     | kinds.WORDS
     | notes.WORDS
+    | packages.WORDS
     | parts.WORDS
     | recipes.WORDS
     | settings.WORDS

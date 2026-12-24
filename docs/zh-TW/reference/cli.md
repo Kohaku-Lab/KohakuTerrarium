@@ -294,7 +294,7 @@ kt shims {install | status | uninstall}
 
 ### `kt install`
 
-從 marketplace、git URL 或本地路徑安裝套件。
+從市集、git 網址、資料夾或 zip 檔安裝套件，連同它需要的其他套件。
 
 ```
 kt install <source> [-e|--editable] [--name <name>] [--no-deps]
@@ -309,12 +309,15 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 `<source>` 可以是：
 
 - Marketplace 名稱：`@name`、`@name@version` 或 `@source/name`。
-- Git URL (clone 到 `~/.kohakuterrarium/packages/<name>`)。
-- 本地資料夾 (複製進去；若加 `-e` 則 link)。
+- Git 網址，後面可以加 `@版本` 指定 tag、分支或 commit（clone 到 `~/.kohakuterrarium/packages/<name>`）。
+- 資料夾（複製進去；加 `-e` 則是連結）。
+- Zip 檔的路徑或網址。
+
+套件沒裝成，或裝好了但缺了需要的 Python 函式庫時，以代碼 1 結束。
 
 ### `kt uninstall`
 
-移除已安裝的套件。
+移除已安裝的套件。你在裡面改過的檔案會留在 `~/.kohakuterrarium/package-changes/` 底下。
 
 ```
 kt uninstall <name>
@@ -322,7 +325,7 @@ kt uninstall <name>
 
 ### `kt update`
 
-更新一個 git 來源的套件，或用 `--all` 更新全部。會跳過 editable 與非 git 的套件。
+更新一個從 git 或市集安裝的套件，或用 `--all` 更新全部。連結和複製進來的會跳過，但會補上缺少的 Python 函式庫。你自己的修改[會保留](../guides/packages.md#你改過的檔案)。
 
 ```
 kt update [target] [--all]

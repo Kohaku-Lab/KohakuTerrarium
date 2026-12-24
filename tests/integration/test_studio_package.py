@@ -15,6 +15,7 @@ from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.manifest import manifest_notes
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.git_tree import Tree
 
 TOOL = """
 from stock import PLANTS
@@ -116,11 +117,15 @@ def client(monkeypatch, tmp_path):
 @pytest.mark.parametrize("kind", ["local project", "plain folder"])
 def test_a_package_takes_what_its_creature_uses(client, tmp_path, monkeypatch, kind):
     """The creature it is built on, tools by file and by name, the file one imports; not
-    what is not used, and it says which other package it needs."""
+    what is not used, and another package it needs comes along where
+    KT knows an address of it, or is named as needed."""
     path, folder = "@", tmp_path / "here" / "project"
     if kind == "plain folder":
         folder = tmp_path / "mine"
         path = str(folder)
+        garden = Tree(tmp_path / "garden")
+        garden.commit()
+        install_package(garden.root.as_uri())
     _workspace(folder, "@" if path == "@" else folder.as_posix())
     client.post("/api/studio/workspace/open", json={"path": path}).raise_for_status()
 
@@ -130,7 +135,9 @@ def test_a_package_takes_what_its_creature_uses(client, tmp_path, monkeypatch, k
 
     answer = make("plant-shop", ["creatures/clerk"])
     assert answer.status_code == 201, answer.text
-    assert answer.json()["needs"] == ["garden"]
+    known = kind == "plain folder"
+    assert answer.json()["brings" if known else "needs"] == ["garden"]
+    assert answer.json()["needs" if known else "brings"] == []
     made = Path(answer.json()["root"])
     files = {f.relative_to(made).as_posix() for f in made.rglob("*") if f.is_file()}
     assert files == {
@@ -144,7 +151,7 @@ def test_a_package_takes_what_its_creature_uses(client, tmp_path, monkeypatch, k
         "modules/tools/stock.py",
         "modules/tools/water.py",
     }
-    assert "garden" in (made / "README.md").read_text("utf-8")
+    assert ("garden" in (made / "README.md").read_text("utf-8")) is not known
     if path == "@":
         prompt = (made / "creatures/seller/prompts/system.md").read_text("utf-8")
         assert "@plant-shop/creatures/clerk" in prompt
@@ -160,7 +167,8 @@ def test_a_package_takes_what_its_creature_uses(client, tmp_path, monkeypatch, k
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "there"))
     shutil.move(folder, tmp_path / "gone")
     install_package(str(made))
-    install_package(str(tmp_path / "garden"))
+    if not known:
+        install_package(str(tmp_path / "garden"))
     report = validate.creature(
         "@plant-shop/creatures/clerk", llm_binding=ScriptedLLM(["ok"])
     )

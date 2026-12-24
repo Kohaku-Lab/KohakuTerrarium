@@ -8,7 +8,10 @@ it, avoiding a cycle between those public modules.
 
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
+
+import yaml
 
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
@@ -183,6 +186,57 @@ def is_entry(name: str) -> bool:
     return any(os.path.normcase(entry) in named for entry in os.listdir(folder))
 
 
+# An install, an update or a removal that is on its way, or could not finish.
+_LEFTOVER = re.compile(r"\.(?:tmp|bak|gone)-[0-9a-f]{8}$")
+
+
+def is_leftover(entry: str) -> bool:
+    """Whether what lies in the packages folder as ``entry`` is no installed package."""
+    return bool(_LEFTOVER.search(entry))
+
+
+@lru_cache(maxsize=256)
+def _named_by(manifest: Path, _changed: int) -> str:
+    try:
+        said = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError):
+        return ""
+    return str(said.get("name") or "") if isinstance(said, dict) else ""
+
+
+def _own_name(root: Path) -> str:
+    """The name in the manifest of the package at ``root``."""
+    for file in (root / "kohaku.yaml", root / "kohaku.yml"):
+        try:
+            return _named_by(file, file.stat().st_mtime_ns)
+        except OSError:
+            continue
+    return ""
+
+
+def installed_name(name: str) -> str:
+    """The name under which package ``name`` is installed; empty when it is not.
+
+    One installed under another name, that of its repository for example, is found by the
+    name its manifest gives it, which is what it calls itself in its own references.
+    """
+    if is_entry(name):
+        return name
+    folder = _packages_dir()
+    if not is_package_name(name) or not folder.is_dir():
+        return ""
+    for entry in sorted(folder.iterdir()):
+        if entry.suffix == LINK_SUFFIX:
+            called, root = entry.stem, read_link(entry.stem)
+        elif entry.is_dir() and not is_leftover(entry.name):
+            called, root = entry.name, entry
+        else:
+            continue
+        if root is not None and _own_name(root) == name:
+            return called
+    return ""
+
+
 def get_package_root(name: str) -> Path | None:
     """Get the real root directory of an installed package.
 
@@ -192,6 +246,7 @@ def get_package_root(name: str) -> Path | None:
     1. ``.link`` pointer file for editable installs.
     2. Direct directory under :data:`PACKAGES_DIR`.
     3. Legacy symlink under :data:`PACKAGES_DIR`.
+    4. The package whose manifest has that name (:func:`installed_name`).
 
     What is no name of a package, such as a path, has no root.
     """
@@ -214,6 +269,9 @@ def get_package_root(name: str) -> Path | None:
         if real.is_dir():
             return real
 
+    # A link without its folder is that package all the same.
+    if _link_target(name) is None and (other := installed_name(name)):
+        return get_package_root(other) if other != name else None
     return None
 
 

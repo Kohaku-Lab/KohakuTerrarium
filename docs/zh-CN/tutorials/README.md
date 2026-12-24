@@ -22,6 +22,7 @@ tags:
 - [第一个插件](first-plugin.md)：拦截工具调用并添加审计。
 - [第一个包](first-package.md)：把工具、有设置的插件和生物放进一个用 `kt install` 安装的文件夹。
 - [在 Studio 做第一个包](first-package-in-studio.md)：在网页上做一只有自己工具的生物，带到另一台电脑。
+- [分享包](sharing-a-package.md)：用 git 地址给别人、发布下一个版本、上架到市场。
 
 ## 在服务器上跑起来之后
 
