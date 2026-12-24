@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.errors import LLMError, LLMNotConfiguredError
 from kohakuterrarium.llm.codex import cli_login
 from kohakuterrarium.llm.codex.claims import end_of_token
 from kohakuterrarium.llm.profiles import login_consent
@@ -85,6 +85,14 @@ def clear_codex_lender() -> None:
 
 class BorrowedLoginError(LLMNotConfiguredError):
     """The login of the Codex CLI cannot be used or kept fresh any more."""
+
+
+class LoginServiceError(LLMError, ConnectionError):
+    """The sign-in server did not answer, so the login could not be renewed yet."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.refusal = {"kind": "away", "note": message}
 
 
 @dataclass
@@ -252,6 +260,20 @@ async def _refresh_own(tokens: CodexTokens) -> CodexTokens:
     return new_tokens
 
 
+def renewal_fault(error: Exception) -> LLMError:
+    """What a failed :func:`refresh_tokens` means: wait for the server, or sign in."""
+    status = getattr(getattr(error, "response", None), "status_code", 0)
+    if isinstance(error, httpx.TransportError) or status == 429 or status >= 500:
+        why = str(error) or type(error).__name__
+        return LoginServiceError(
+            f"The Codex sign-in has to be renewed, but its server does not answer: {why}"
+        )
+    return LLMNotConfiguredError(
+        f"The Codex sign-in has expired and could not be renewed ({error}). "
+        f"Sign in with {to_run('kt login codex', chr(39))} or in the web UI's settings."
+    )
+
+
 def _is_refusal(error: "httpx.HTTPStatusError") -> bool:
     """Whether the server refused the refresh token itself."""
     return error.response.status_code in (400, 401, 403)
@@ -401,7 +423,7 @@ async def refresh_subscription_tokens(stale: CodexTokens) -> CodexTokens:
             return current
         try:
             return await refresh_tokens(stale)
-        except BorrowedLoginError:
+        except LLMNotConfiguredError:
             raise
         except Exception as exc:
             # Another process may have renewed it in the meantime.
@@ -412,6 +434,4 @@ async def refresh_subscription_tokens(stale: CodexTokens) -> CodexTokens:
                 and current.access_token != stale.access_token
             ):
                 return current
-            raise LLMNotConfiguredError(
-                f"Codex subscription login expired. Run: {to_run('kt login codex')}"
-            ) from exc
+            raise renewal_fault(exc) from exc

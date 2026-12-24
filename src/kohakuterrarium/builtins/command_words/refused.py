@@ -6,7 +6,15 @@ from kohakuterrarium.llm.recovery.refusal import TITLES, Refusal, told_apart
 from kohakuterrarium.utils.config_dir import to_run
 
 _AGAIN = "Enter it again with {command}."
-_SIGN_IN = "Sign in again with {command}."
+_SIGN_IN = "Sign in with {command}."
+_OUTSIDE = (
+    "Sign in with this command, in a terminal on the computer where the creature "
+    "works: {command}"
+)
+_PROGRAM = (
+    "Install or update it on the computer where the creature works, or choose "
+    "another model with {choose}."
+)
 _PAY = "Pay for it at {page}, or choose another model with {choose}."
 _CREDIT = "Pay for it there, or choose another model with {choose}."
 _LIMIT = "It comes back later, or you raise it in your account. {choose} chooses another model until then."
@@ -22,11 +30,13 @@ _ADDRESS = (
 _LATER = "Try again a little later, or choose another model with {choose}."
 _RUNS = "Check that it runs and that its address is right: {command}."
 _KEPT = "Your message is kept: write anything after that, and the creature goes on."
+_RESEND = "This message did not get through: send it again once it works."
 _SAID = "{service} said: {said}"
 
 _HELP = {
     "key": _AGAIN,
     "sign_in": _SIGN_IN,
+    "program": _PROGRAM,
     "credit": _CREDIT,
     "limit": _LIMIT,
     "model": _MODEL,
@@ -57,6 +67,8 @@ def said_refusal(
     command = setup
     if kind in ("key", "sign_in") and provider and not setup.startswith("/"):
         command = to_run(f"kt login {provider}")
+    if refusal.command:
+        help_text, command = _OUTSIDE, refusal.command
     if kind == "address" or kind == "away" and refusal.own:
         help_text = _ADDRESS if kind == "address" else _RUNS
         command = to_run(f"kt config provider edit {provider}".rstrip())
@@ -67,7 +79,9 @@ def said_refusal(
     choose = "--llm" if script else "/model"
     lines = [say(help_text, command=command, choose=choose, page=refusal.page)]
     if not script and kind not in _CHANGES:
-        lines.append(say(_KEPT))
+        lines.append(say(_RESEND if refusal.again else _KEPT))
+    if refusal.note:
+        lines.append(refusal.note)
     if refusal.said:
         lines.append(say(_SAID, service=refusal.service, said=refusal.said))
     return say(TITLES[kind], **names), "\n".join(lines)
@@ -101,11 +115,18 @@ _WORDS = {
         "{service} nimmt den Schlüssel nicht an",
     ),
     TITLES["sign_in"]: (
-        "{service} 的登入已經失效",
-        "{service} 的登录已经失效",
-        "{service} へのサインインは無効になっています",
-        "{service} 로그인이 더 이상 유효하지 않습니다",
-        "Die Anmeldung bei {service} gilt nicht mehr",
+        "{service} 需要登入",
+        "{service} 需要登录",
+        "{service} へのサインインが必要です",
+        "{service}에 로그인해야 합니다",
+        "{service} braucht deine Anmeldung",
+    ),
+    TITLES["program"]: (
+        "{service} 無法啟動",
+        "{service} 无法启动",
+        "{service} を起動できません",
+        "{service}을(를) 시작할 수 없습니다",
+        "{service} lässt sich nicht starten",
     ),
     TITLES["credit"]: (
         "{service} 的帳戶沒有餘額了",
@@ -199,11 +220,25 @@ _WORDS = {
         "Gib ihn mit {command} noch einmal ein.",
     ),
     _SIGN_IN: (
-        "用 {command} 重新登入。",
-        "用 {command} 重新登录。",
-        "{command} でもう一度サインインしてください。",
-        "{command}(으)로 다시 로그인하세요.",
-        "Melde dich mit {command} noch einmal an.",
+        "用 {command} 登入。",
+        "用 {command} 登录。",
+        "{command} でサインインしてください。",
+        "{command}(으)로 로그인하세요.",
+        "Melde dich mit {command} an.",
+    ),
+    _OUTSIDE: (
+        "在生物所在的電腦上打開終端機，用這個指令登入：{command}",
+        "在生物所在的电脑上打开终端，用这个命令登录：{command}",
+        "クリーチャーが動いているコンピューターの端末で、このコマンドを使ってサインインしてください：{command}",
+        "크리처가 일하는 컴퓨터의 터미널에서 이 명령으로 로그인하세요: {command}",
+        "Melde dich mit diesem Befehl an, in einem Terminal auf dem Computer, auf dem die Kreatur arbeitet: {command}",
+    ),
+    _PROGRAM: (
+        "在生物所在的電腦上安裝或更新它，或用 {choose} 換一個模型。",
+        "在生物所在的电脑上安装或更新它，或用 {choose} 换一个模型。",
+        "クリーチャーが動いているコンピューターにインストールするか更新するか、{choose} で別のモデルを選んでください。",
+        "크리처가 일하는 컴퓨터에 설치하거나 업데이트하거나, {choose}(으)로 다른 모델을 고르세요.",
+        "Installiere oder aktualisiere es auf dem Computer, auf dem die Kreatur arbeitet, oder wähle mit {choose} ein anderes Modell.",
     ),
     _PAY: (
         "到 {page} 儲值，或用 {choose} 換一個模型。",
@@ -295,6 +330,13 @@ _WORDS = {
         "メッセージは残っています。そのあと何か書けば、クリーチャーが続けます。",
         "메시지는 그대로 있습니다. 그다음 아무 말이나 쓰면 크리처가 이어서 합니다.",
         "Deine Nachricht bleibt erhalten: Schreib danach irgendetwas, dann macht die Kreatur weiter.",
+    ),
+    _RESEND: (
+        "這則訊息沒有送到：能用之後請再送一次。",
+        "这条消息没有送到：能用之后请再发一次。",
+        "このメッセージは届いていません。使えるようになったら、もう一度送ってください。",
+        "이 메시지는 전달되지 않았습니다. 다시 쓸 수 있게 되면 한 번 더 보내세요.",
+        "Diese Nachricht kam nicht an: Schick sie noch einmal, sobald es geht.",
     ),
     _SAID: (
         "{service} 的原話：{said}",

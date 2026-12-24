@@ -27,7 +27,12 @@ from kohakuterrarium.llm.base import (
 )
 from kohakuterrarium.llm.cache_lifetime import openai_lifetime
 from kohakuterrarium.llm.client_slot import import_sdk, sdk_imported
-from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
+from kohakuterrarium.llm.codex.auth import (
+    CodexTokens,
+    LoginServiceError,
+    refresh_tokens,
+    renewal_fault,
+)
 from kohakuterrarium.llm.codex.effort import wire_effort
 from kohakuterrarium.llm.codex.format import (
     extract_instructions,
@@ -164,7 +169,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
         Raises:
             LLMNotConfiguredError: Nobody is signed in, or the sign-in ran out
-                and could not be renewed. Only an explicit login signs in.
+                and is refused. Only an explicit login signs in.
+            LoginServiceError: The server that renews it does not answer.
         """
         if self._api_key:
             self._rebuild_client()
@@ -179,10 +185,9 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             except Exception as e:
                 logger.warning("Token refresh failed", error=str(e))
                 self._tokens = None
-                raise LLMNotConfiguredError(
-                    f"The Codex sign-in has expired and could not be renewed ({e}). "
-                    f"{_sign_in_hint()}"
-                ) from e
+                if isinstance(e, LLMNotConfiguredError):
+                    raise
+                raise renewal_fault(e) from e
 
         self._rebuild_client()
 
@@ -249,10 +254,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             else:
                 try:
                     self._tokens = await refresh_tokens(self._tokens)
-                except Exception:
+                except Exception as exc:
                     reloaded = CodexTokens.load()
                     if reloaded is None or reloaded.is_expired():
-                        raise
+                        if isinstance(exc, LLMNotConfiguredError):
+                            raise
+                        raise renewal_fault(exc) from exc
                     self._tokens = reloaded
             await self._reset_ws_session()
             self._rebuild_client()
@@ -281,6 +288,9 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                     logger.warning("Token refresh failed", error=str(exc))
                     recovered = CodexTokens.load()
                     if recovered is None or recovered.access_token == previous_access:
+                        fault = renewal_fault(exc)
+                        if isinstance(fault, LoginServiceError):
+                            raise fault from exc
                         return False
                     self._tokens = recovered
             if self._tokens.access_token == previous_access:

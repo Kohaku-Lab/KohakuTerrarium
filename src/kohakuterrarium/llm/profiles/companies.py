@@ -47,7 +47,11 @@ _KNOWN = (
     ProviderInfo("opencode-go", "OpenCode Go", "https://opencode.ai"),
     ProviderInfo("codex", "ChatGPT"),
     ProviderInfo("grok-subscription", "Grok"),
-    ProviderInfo("claude-code", "Claude Code"),
+    ProviderInfo(
+        "claude-code",
+        "Claude Code",
+        billing_page="https://claude.ai/settings/billing",
+    ),
     ProviderInfo("agy", "Google Antigravity"),
     ProviderInfo("ollama", "Ollama"),
     ProviderInfo("lmstudio", "LM Studio"),

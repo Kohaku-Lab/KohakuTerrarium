@@ -33,6 +33,7 @@ CREATURE = """\
 name: painter
 system_prompt: "You draw what is asked."
 retry_policy: {base_delay: 0, jitter: 0}
+outage: {first_wait: 0.05}
 input: {type: none}
 output: {type: stdout}
 """
@@ -137,6 +138,16 @@ def _turn(ws, message: str) -> str:
                 text += frame["content"]
             case "processing_end" if not frame.get("awaiting_background"):
                 return text
+
+
+def _refusal(ws, message: str) -> dict:
+    """What the page is told of a turn that the service refuses."""
+    ws.send_json({"type": "input", "content": message})
+    while True:
+        frame = ws.receive_json()
+        if refusal := frame.get("refusal"):
+            return refusal
+        assert frame.get("type") != "processing_end", "the turn was not refused"
 
 
 def _saved_login() -> dict:
@@ -286,6 +297,19 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         assert "2. [example.com](https://example.com/gills)" in result
         assert "3. [" not in result
 
+        # The login has to be renewed while its server is down: the turn waits.
+        _renews_to(chatgpt, "after the wait")
+        chatgpt.issuer.down = 6
+        chatgpt.turns = [says("Here again.")]
+        assert _turn(ws, "still there?") == "Here again."
+        assert chatgpt.issuer.down == 0
+
+        # It is refused for good: the page leads to the sign-in, not to a wait.
+        chatgpt.good = set()
+        chatgpt.issuer.token = (400, {"error": "invalid_grant"})
+        refusal = _refusal(ws, "and now?")
+        assert (refusal["kind"], refusal["service"]) == ("sign_in", "ChatGPT")
+
     # The usage page is down: what the last answers said is shown in its place.
     chatgpt.usage = None
     usage = client.get(f"{SETTINGS}/codex-usage").json()
@@ -294,8 +318,6 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
     assert [s["primary"]["used_percent"] for s in usage["snapshots"]] == [61.5, 7.0]
 
     # Nothing renews the login any more: the chat says what to do.
-    chatgpt.good = set()
-    chatgpt.issuer.token = (400, {"error": "invalid_grant"})
     login = config_dir() / "codex-auth.json"
     login.write_text(json.dumps({**_saved_login(), "expires_at": 1}), encoding="utf-8")
     assert client.get(f"{SETTINGS}/codex-status").json()["expired"] is True

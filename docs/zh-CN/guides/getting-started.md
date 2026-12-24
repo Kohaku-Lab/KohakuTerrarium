@@ -187,6 +187,8 @@ kt serve stop
 - **写入 `~/.kohakuterrarium/` 时出现 `Permission denied`**。 框架会在首次执行时建立该目录。若它已存在但属于其他用户（常见于 `sudo pip install` 之后），请修正权限：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 显示 "no model set"**。 还没有连接模型。请执行 `kt setup` 或 `kt model default <name>`，或传入 `--llm <name>`。
 - **生物说没有可用的模型，或说你没有登录 Codex**。 设置好 key 或执行 `kt login codex`，再发送一次消息：已经打开的会话会直接用上，对话会保留。
+- **Claude Code 或 Antigravity 需要登录。** KT 没有它们的登录。在生物所在的电脑上打开终端，执行消息里写的命令（`claude auth login`、`agy acp --login`），再回到聊天里继续。
+- **方案的额度用完了。** 6 小时内会恢复时，生物会等，然后自己接着做。更晚的话，消息里会写什么时候恢复；在那之前可以换一个模型。
 - **不确定模型能不能用**。 `kt doctor` 检查凭证是否存在；`kt doctor --ping` 会用它们发出一次真实请求。
 - **`kt app` 说需要 pywebview。** 执行它写出的命令。Linux 上的窗口还需要[系统的 webview](desktop-app.md#linux-上的-kt-app)，没有时会改用浏览器打开。`kt web` 两者都不需要。
 
