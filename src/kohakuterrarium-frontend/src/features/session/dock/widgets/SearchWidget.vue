@@ -11,6 +11,7 @@
       </div>
     </form>
     <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
+    <SearchReading v-if="reading !== null" :percent="reading" :found="!!results.length" class="shrink-0 px-3 py-1" />
     <div class="flex-1 min-h-0 overflow-y-auto pb-2">
       <div v-if="!searched" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.search.hint") }}</div>
       <div v-else-if="!results.length && !loading" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.search.empty") }}</div>
@@ -31,12 +32,13 @@
 <script setup>
 import { onMounted, ref } from "vue"
 
+import SearchReading from "@/features/history/search/SearchReading.vue"
+import { useHistorySearch } from "@/features/history/search/useHistorySearch"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { savedSessionName } from "@/features/session/model/savedSession"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useDensity } from "@/platform/device/useDensity"
-import { sessionAPI } from "@/platform/api/api"
 
 /** History search; a result opens its creature's conversation. */
 defineProps({ mode: { type: String, default: "widget" } })
@@ -47,12 +49,9 @@ const t = useV2T()
 const { isCompact } = useDensity()
 const query = ref("")
 const mode_ = ref("auto")
-const results = ref([])
-const loading = ref(false)
-const error = ref("")
-const searched = ref(false)
 const inputEl = ref(null)
-let gen = 0
+const search = useHistorySearch(() => savedSessionName(ctx))
+const { results, loading, error, searched, reading } = search
 
 function formatScore(score) {
   return typeof score === "number" ? score.toFixed(2) : String(score)
@@ -63,25 +62,8 @@ function setMode(m) {
   if (searched.value) run()
 }
 
-async function run() {
-  const q = query.value.trim()
-  const name = savedSessionName(ctx)
-  if (!q || !name) return
-  const mine = ++gen
-  loading.value = true
-  error.value = ""
-  searched.value = true
-  try {
-    const data = await sessionAPI.searchHistory(name, { q, mode: mode_.value, k: 20 })
-    if (mine === gen) results.value = data?.results || []
-  } catch (err) {
-    if (mine === gen) {
-      error.value = err?.response?.data?.detail || err?.message || String(err)
-      results.value = []
-    }
-  } finally {
-    if (mine === gen) loading.value = false
-  }
+function run() {
+  return search.run({ q: query.value.trim(), mode: mode_.value, k: 20 })
 }
 
 function open(r) {
@@ -96,5 +78,8 @@ function open(r) {
   ctx.closeWidget()
 }
 
-onMounted(() => inputEl.value?.focus())
+onMounted(() => {
+  inputEl.value?.focus()
+  search.prepare()
+})
 </script>

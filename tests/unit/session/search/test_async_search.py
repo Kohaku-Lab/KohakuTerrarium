@@ -214,7 +214,13 @@ async def test_a_history_that_is_still_being_indexed_answers_with_a_notice(
     hits, notice = await search(memory, None, mode="fts")
     assert [hit.content for hit in hits] == ["alice needle"]
     assert "oldest 1 of 2 events" in notice
+    # Somebody who does not wait gets the same at once, whatever was asked for: the
+    # model would only see the part that is indexed.
+    hits, _ = await asyncio.wait_for(search(memory, None, mode="auto", wait=0), 5)
+    assert [hit.content for hit in hits] == ["alice needle"]
+    assert hits.reading == await memory.prepare(["alice", "bob"]) == (1, 2)
     gate.release.set()
+    assert await memory.prepare(["alice", "bob"], SETTLE) is None
     monkeypatch.setattr(live_module, "SEARCH_WAIT", SETTLE)
     hits, notice = await search(memory, None, mode="fts")
     assert len(hits) == 2 and notice is None

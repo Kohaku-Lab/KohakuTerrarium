@@ -34,9 +34,11 @@
 
     <!-- Results -->
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light text-sm">{{ error }}</div>
+      <SearchReading v-if="reading !== null" :percent="reading" :found="!!results.length" class="pb-2" />
+      <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light text-sm">{{ t("sessionViewer.find.failed") }}: {{ error }}</div>
+      <template v-else-if="reading !== null && !results.length" />
       <div v-else-if="loading && !results.length" class="card p-4 text-secondary text-sm">{{ t("common.loading") }}</div>
-      <div v-else-if="!results.length" class="card p-4 text-secondary text-sm">{{ submitted ? t("sessionViewer.find.empty") : t("sessionViewer.find.hint") }}</div>
+      <div v-else-if="!results.length" class="card p-4 text-secondary text-sm">{{ searched ? t("sessionViewer.find.empty") : t("sessionViewer.find.hint") }}</div>
 
       <div v-else class="flex flex-col gap-2">
         <div class="text-[11px] text-warm-400">{{ t("sessionViewer.find.foundN", { n: filteredResults.length }) }}</div>
@@ -60,6 +62,8 @@
 import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import SearchReading from "@/features/history/search/SearchReading.vue"
+import { useHistorySearch } from "@/features/history/search/useHistorySearch"
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
@@ -92,14 +96,10 @@ const query = ref("")
 const mode = ref("auto")
 const agent = ref("")
 const activeChip = ref("")
-const loading = ref(false)
-const error = ref("")
-const submitted = ref(false)
-const results = ref([])
 const hasIndex = ref(false)
 const buildModalOpen = ref(false)
-// The latest search; answers to earlier ones are dropped.
-let searches = 0
+const search = useHistorySearch(() => detail.name)
+const { results, loading, error, searched, reading } = search
 
 const agents = computed(() => detail.agents || [])
 
@@ -140,7 +140,7 @@ const filteredResults = computed(() => {
 
 function toggleChip(chip) {
   activeChip.value = activeChip.value === chip ? "" : chip
-  if (submitted.value) runSearch()
+  if (searched.value) runSearch()
 }
 
 function badgeClass(type) {
@@ -151,37 +151,19 @@ function badgeClass(type) {
   return "text-warm-500"
 }
 
-async function runSearch() {
-  const q = query.value.trim()
-  if (!q || !detail.name) return
-  const mine = ++searches
-  loading.value = true
-  submitted.value = true
-  error.value = ""
-  try {
-    const data = await sessionAPI.searchHistory(detail.name, {
-      q,
-      mode: mode.value,
-      k: 50,
-      agent: agent.value || null,
-      types: TYPE_CHIPS[activeChip.value],
-    })
-    if (mine === searches) results.value = data.results || []
-  } catch (e) {
-    if (mine !== searches) return
-    error.value = `${t("sessionViewer.find.failed")}: ${e?.message || e}`
-    results.value = []
-  } finally {
-    if (mine === searches) loading.value = false
-  }
+function runSearch() {
+  return search.run({
+    q: query.value.trim(),
+    mode: mode.value,
+    k: 50,
+    agent: agent.value || null,
+    types: TYPE_CHIPS[activeChip.value],
+  })
 }
 
 function onClear() {
-  searches++
-  loading.value = false
-  results.value = []
-  submitted.value = false
-  error.value = ""
+  search.reset()
+  search.prepare()
 }
 
 function openTurn(r) {

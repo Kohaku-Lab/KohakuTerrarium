@@ -9,6 +9,7 @@ run as a worker-thread open/search/close unit.
 """
 
 import asyncio
+import time
 from collections.abc import Sequence
 from contextlib import ExitStack
 from functools import partial
@@ -40,6 +41,9 @@ live_history_for_store = deferred(
 )
 
 logger = get_logger(__name__)
+
+# How long one request goes on indexing a saved session nobody waits for.
+SAVED_SLICE = 0.5
 
 
 def _live_store_for_path(
@@ -98,6 +102,7 @@ def _search_session_sync(
     wanted: HistoryFilter,
     live_agent: Any,
     live_store: SessionStore | None,
+    wait: float | None = None,
 ) -> dict[str, Any]:
     """Run store reads, embedder load, indexing, and the query as one unit.
 
@@ -116,8 +121,13 @@ def _search_session_sync(
                 # a live creature retains ownership of its shared SessionStore.
                 stack.callback(store.close, update_status=False)
 
+            history = HistoryIndex(str(path), store=store)
+            stack.callback(history.close)
+            names = store.load_meta().get("agents", [])
+            reading = None if wait is None else _index_saved(history, names, wait)
+
             # FTS does not need an embedder, avoiding unnecessary model downloads.
-            if mode == "fts":
+            if mode == "fts" or reading:
                 embedder = None
             else:
                 embed_config = session_embedding(
@@ -129,12 +139,11 @@ def _search_session_sync(
                     _ = e  # Search can fall back to FTS when embedding is unavailable.
                     embedder = None
 
-            history = HistoryIndex(str(path), embedder=embedder, store=store)
-            stack.callback(history.close)
+            if embedder is not None:
+                history.attach_embedder(embedder)
 
             # Incremental indexing skips events already in the index.
-            meta = store.load_meta()
-            for agent_name in meta.get("agents", []):
+            for agent_name in names if not reading else ():
                 history.update(agent_name)
 
             # Preserve the adapter contract by degrading unsupported semantic requests to FTS.
@@ -162,11 +171,39 @@ def _search_session_sync(
         raise SessionError(f"History search failed: {type(e).__name__}: {e}")
 
     return _search_response(
-        path, q, mode, k, results, warning=getattr(results, "warning", None)
+        path,
+        q,
+        mode,
+        k,
+        results,
+        warning=getattr(results, "warning", None),
+        reading=reading,
     )
 
 
-def _search_response(path, q, mode, k, results, warning=None):
+def _index_saved(
+    history: Any, names: Sequence[str], seconds: float
+) -> tuple[int, int] | None:
+    """Index a saved session for so long; ``(indexed, recorded)`` events if not done."""
+    deadline = time.monotonic() + seconds
+    for name in names:
+        while history.index_step(name):
+            if time.monotonic() >= deadline:
+                return history.event_coverage(names)
+    return None
+
+
+def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
+    with ExitStack() as stack:
+        store = SessionStore(path)
+        stack.callback(store.close, update_status=False)
+        history = HistoryIndex(str(path), store=store)
+        stack.callback(history.close)
+        names = store.load_meta().get("agents", [])
+        return _index_saved(history, names, seconds)
+
+
+def _search_response(path, q, mode, k, results, warning=None, reading=None):
     response = {
         "session_name": normalize_session_stem(path),
         "query": q,
@@ -190,7 +227,42 @@ def _search_response(path, q, mode, k, results, warning=None):
     }
     if warning:
         response["warning"] = warning
+    if reading:
+        response["reading"] = reading_payload(reading)
     return response
+
+
+def reading_payload(reading: tuple[int, int] | None) -> dict[str, int]:
+    """How far a history is read, for a client; empty when it is complete."""
+    return dict(zip(("done", "total"), reading)) if reading else {}
+
+
+async def prepare_search(
+    path: Path, *, engine: Terrarium | None = None, wait: float = 0.0
+) -> dict[str, int]:
+    """Bring the search index of a session on; ``{done, total}`` events, or empty.
+
+    That of a running session is completed in the background. That of a saved one
+    only comes on during the call, so that its file is free in between.
+    """
+    path = Path(path)
+    if not path.exists():
+        raise SessionNotFoundError(f"Session not found: {path}")
+    _agent, store = _live_store_for_path(engine, path)
+    try:
+        if store is None:
+            seconds = max(wait, SAVED_SLICE)
+            return reading_payload(
+                await asyncio.to_thread(_prepare_saved, path, seconds)
+            )
+        history = await store.run(live_history_for_store, store)
+        meta = await store.run(store.load_meta)
+        return reading_payload(await history.prepare(meta.get("agents", []), wait))
+    except Exception as exc:
+        logger.exception("Preparing a history search failed", path=str(path))
+        raise SessionError(
+            f"Preparing the search failed: {type(exc).__name__}: {exc}"
+        ) from exc
 
 
 async def search_session_history(
@@ -203,6 +275,7 @@ async def search_session_history(
     types: Sequence[str] | None = None,
     tool: str | None = None,
     engine: Terrarium | None = None,
+    wait: float | None = None,
 ) -> dict[str, Any]:
     """Run an FTS5 / vector / hybrid search across a saved session.
 
@@ -217,6 +290,9 @@ async def search_session_history(
     index / embedding model exists, and the old endpoint answered that
     with FTS-fallback results.  Degrade here (log + fall back to FTS)
     instead of bubbling the ValueError into a 500.
+
+    With ``wait`` a history not indexed after so many seconds is searched by keywords
+    as far as it is, and ``reading`` says how far.
 
     Raises :class:`SessionNotFoundError` when ``path`` does not exist
     (BEFORE opening anything — ``SessionStore(path)`` would otherwise
@@ -246,6 +322,7 @@ async def search_session_history(
         wanted=wanted,
         live_agent=live_agent,
         live_store=live_store,
+        wait=wait,
     )
     if live_store is not None:
         try:
@@ -267,8 +344,9 @@ async def search_session_history(
                 k=k,
                 wanted=wanted,
                 semantic_fallback=True,
+                wait=wait,
             )
-            return _search_response(path, q, mode, k, results, warning)
+            return _search_response(path, q, mode, k, results, warning, results.reading)
         except Exception as exc:
             raise SessionError(
                 f"History search failed: {type(exc).__name__}: {exc}"

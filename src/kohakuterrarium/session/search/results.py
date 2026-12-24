@@ -49,6 +49,8 @@ class SearchHits(list[SearchResult]):
     ) -> None:
         super().__init__(items)
         self.warning = warning
+        # ``(indexed, recorded)`` events while the index is not complete.
+        self.reading: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
