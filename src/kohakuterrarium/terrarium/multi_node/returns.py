@@ -54,6 +54,8 @@ class Returns:
         self.cut_off: set[Place] = set()
         # Those of them that are being brought back now.
         self.coming: set[Place] = set()
+        # Members of running teams that are being brought back now.
+        self.rejoining: set[Place] = set()
         self.failed: dict[Place, FailedReturn] = {}
         # Those the user does not want to have tried any more.
         self.given_up: set[Place] = set()
