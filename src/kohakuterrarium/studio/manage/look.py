@@ -11,7 +11,7 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
-from kohakuterrarium.studio.manage.catalog import projects, startables
+from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
 from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.point.point import look_at_page
 from kohakuterrarium.studio.manage.targets import (
@@ -23,9 +23,7 @@ from kohakuterrarium.studio.manage.targets import (
     split_address,
 )
 from kohakuterrarium.studio.persistence.projects import session_scope
-from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
-from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
@@ -68,7 +66,7 @@ async def look(
         return Outcome(await _channel(service, reach, session, rest[1:], count))
     if session_id is not None:
         return Outcome(_session(service, session_id, rest, last))
-    path = await saved_file(reach.session_dir, session)
+    path = await saved_file(reach, session)
     if path is not None:
         return Outcome(await asyncio.to_thread(_file, path, rest, last))
     project = await asyncio.to_thread(_project_id, reach, at)
@@ -180,7 +178,7 @@ async def _channel(
             session_id, name, limit=last, recorded=True
         )
     else:
-        path = await saved_file(reach.session_dir, session)
+        path = await saved_file(reach, session)
         if path is None:
             raise NotFoundError(f"No session is called {session!r}")
         rows = await asyncio.to_thread(_saved_channel, path, name, last)
@@ -238,8 +236,7 @@ def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
 
 def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
     """The saved sessions that fit, without ``own``, the one the caller lives in."""
-    index = get_session_index_default(reach.session_dir)
-    reconcile_guarded(reach.session_dir, index, full_rescan=False)
+    index = saved_sessions(reach)
     view, locations = session_scope(index, project, user_id=reach.user_id)
     page = index.list(search=search, limit=LISTED, locations=locations)
     lines, passed = [], 0

@@ -24,7 +24,7 @@ class TestSummarizeQuestion:
         assert one == {"id": "w", "tool": "bash", "subagent": "", "text": "ls -la"}
         several = _call(("path", "a.py"), ("content", "x"), subagent="explore")
         two = summarize_question("w", several)
-        assert (two["text"], two["subagent"]) == ("path: a.py", "explore")
+        assert (two["text"], two["subagent"]) == ("a.py", "explore")
         assert summarize_question("w", _call())["text"] == ""
 
     def test_another_question_has_its_first_line_and_no_tool(self):

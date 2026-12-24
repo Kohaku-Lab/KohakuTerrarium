@@ -7,7 +7,7 @@ or preferences; operators must choose the user that receives migrated state.
 
 from pathlib import Path
 
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 
 
 def user_config_dir(user_id: int) -> Path:
@@ -31,7 +31,7 @@ def user_ui_prefs_path(user_id: int) -> Path:
 
 def shared_session_dir() -> Path:
     """Return the shared session directory used without user isolation or for migration."""
-    return config_dir() / "sessions"
+    return saved_sessions_dir()
 
 
 def shared_ui_prefs_path() -> Path:

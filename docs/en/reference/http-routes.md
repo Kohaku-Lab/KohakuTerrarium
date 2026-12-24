@@ -381,7 +381,7 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/settings/backend-types` | Return every backend type a backend record may use. |  |
-| `GET /api/settings/backends` | Return all configured LLM backends. |  |
+| `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |

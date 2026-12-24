@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines import HIDDEN_PEARLS
@@ -48,6 +49,12 @@ def hidden_pearls(store: Any) -> list[dict[str, Any]]:
     ]
 
 
+def recorded_version(store: Any, agent: str, version_id: str) -> dict[str, Any] | None:
+    """The event that recorded ``version_id``, on any branch."""
+    rows = _recorded(store, agent, None, every=True)
+    return next((row for row in rows if row.get("version_id") == version_id), None)
+
+
 def hidden_files(store: Any) -> set[str]:
     """The artifacts that went with a deletion this file knows and does not record."""
     if not store.meta.get(HIDDEN_PEARLS):
@@ -71,12 +78,15 @@ def _recorded(
 ) -> list[dict[str, Any]]:
     """What the session records of pearls.
 
-    An app keeps one state for all branches, so state events always count.
+    Without ``branch_view`` the branch counts that the session shows. An app keeps one
+    state for all branches, so state events always count.
     """
+    shown = branch_view or load_persisted_branch_view(store, agent)
+    view = _coerce_branch_view(shown)
     digest = store.event_digest(agent)
     with store.digest_lock:
         seqs = digest.pearl_seqs() if digest.complete else None
-        selected = {} if every else digest.select(_coerce_branch_view(branch_view))
+        selected = {} if every else digest.select(view)
     if seqs is None:
         events = store.get_events(agent)
     else:

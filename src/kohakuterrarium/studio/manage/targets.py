@@ -13,6 +13,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
@@ -104,21 +105,25 @@ def split_address(text: str) -> tuple[str, str]:
     return session, rest
 
 
-async def saved_file(session_dir: Path, name: str) -> Path | None:
+async def saved_file(reach: Reach, name: str) -> Path | None:
     """The file of the saved session with exactly that name."""
     if ":" in name:
         return None
-    return await asyncio.to_thread(
-        resolve_session_path, name, session_dir, partial=False
-    )
+    for folder in reach.session_dirs:
+        path = await asyncio.to_thread(
+            resolve_session_path, name, folder, partial=False
+        )
+        if path is not None:
+            return path
+    return None
 
 
 class Targets:
     """Resolve addresses, bringing a saved session back when it is needed."""
 
-    def __init__(self, service: Any, session_dir: Path) -> None:
+    def __init__(self, service: Any, reach: Reach) -> None:
         self._service = service
-        self._session_dir = session_dir
+        self._reach = reach
         self._resuming = asyncio.Lock()
 
     async def resolve(self, address: str) -> Target:
@@ -147,7 +152,7 @@ class Targets:
             session_id = find_running(self._service, name)
             if session_id is not None:
                 return session_id
-            path = await saved_file(self._session_dir, name)
+            path = await saved_file(self._reach, name)
             if path is None:
                 raise NotFoundError(
                     f"No session is called {name!r}. kt_look shows them all"
