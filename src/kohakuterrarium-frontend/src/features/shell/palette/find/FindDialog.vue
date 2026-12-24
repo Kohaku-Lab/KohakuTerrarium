@@ -47,6 +47,7 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
 import { windowsFollowBack } from "@/platform/navigation/windowBack"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/settingsTexts"
 
 /** The one search of the shell: sessions, pearls, Gems, pages, settings and commands under one field, chosen by touch, pointer or keyboard. */
 registerBuiltinSettingsSections()
