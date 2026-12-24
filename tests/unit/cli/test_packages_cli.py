@@ -43,7 +43,11 @@ def test_install_names_what_the_package_has(
     assert [problem("kt", line, complete=True) for line in shown] == [""] * len(shown)
 
 
-def test_install_and_update_say_when_the_author_has_not_tried_it(monkeypatch, capsys):
+def test_install_and_update_say_when_the_author_has_not_tried_it(
+    monkeypatch, tmp_path, capsys
+):
+    (tmp_path / "demo" / "creatures").mkdir(parents=True)
+    monkeypatch.setattr(locations, "PACKAGES_DIR", tmp_path)
     monkeypatch.setattr(packages_cli, "install_package_op", lambda *a, **k: "demo")
     monkeypatch.setattr(packages_cli, "untried_note", lambda name: f"untried {name}")
     assert packages_cli.install_cli("@demo") == 0

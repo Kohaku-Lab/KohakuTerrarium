@@ -12,7 +12,12 @@ from pathlib import Path
 from kohakuterrarium.cli.nearby import refs_of, tell_meant
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts
-from kohakuterrarium.packages.locations import is_local_project, shown_name
+from kohakuterrarium.packages.locations import (
+    get_package_root,
+    is_local_project,
+    shown_name,
+)
+from kohakuterrarium.packages.manifest import manifest_notes
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     list_installed_packages,
@@ -147,6 +152,8 @@ def install_cli(
         print(say(there if editable else "{name} is installed.", name=pkg_name))
     if note := untried_note(pkg_name):
         print(reason(note))
+    for note in manifest_notes(get_package_root(pkg_name)):
+        print(say("Warning: {text}", text=reason(note)))
     if not ways:
         return 0
     if commands := _ways_to_start(pkg_name):

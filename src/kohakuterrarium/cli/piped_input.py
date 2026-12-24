@@ -13,6 +13,7 @@ from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
 from kohakuterrarium.modules.tool.base import has_interactive_responder
+from kohakuterrarium.session.file_note import FILE_NOTE
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
@@ -68,6 +69,17 @@ class WaitNotes(BaseOutputModule):
             print(outage_line(metadata["outage"]), file=sys.stderr)
         elif activity_type == "processing_error" and (metadata or {}).get("returns_at"):
             print(returns_line(metadata["returns_at"]), file=sys.stderr)
+
+
+class TaskNotes(WaitNotes):
+    """Names on stderr what the session says beside the answer as well."""
+
+    def on_activity_with_metadata(
+        self, activity_type: str, detail: str, metadata: dict[str, Any] | None
+    ) -> None:
+        super().on_activity_with_metadata(activity_type, detail, metadata)
+        if activity_type == FILE_NOTE:
+            print(detail, file=sys.stderr)
 
 
 class _Notes(WaitNotes):
