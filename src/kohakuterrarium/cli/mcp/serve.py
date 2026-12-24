@@ -12,13 +12,21 @@ from kohakuterrarium.mcp_server.migration import migrate
 from kohakuterrarium.mcp_server.records import workspace_identity
 from kohakuterrarium.utils.logging import enable_file_logging
 from kohakuterrarium.mcp_server.service import (
-    connection_url,
+    connection,
     restart,
     rotate,
     start,
     status,
     stop,
 )
+
+
+def _how_to_connect(record) -> str:
+    """What the client is given: the private URL, or the tunnel to choose."""
+    return record.url or (
+        "No URL in this mode. In ChatGPT, choose Tunnel under Connection and this tunnel:"
+        f"\n{record.openai_tunnel_id}"
+    )
 
 
 def _register_current_folder(store: EndpointStore) -> str | None:
@@ -76,7 +84,7 @@ def mcp_serve_cli(args) -> int:
                 )
             return 0
         if command == "url":
-            print(connection_url(store, configured=args.configured))
+            print(_how_to_connect(connection(store, configured=args.configured)))
             return 0
         folder_note = None
         if command == "start":
@@ -99,10 +107,13 @@ def mcp_serve_cli(args) -> int:
         elif command == "rotate":
             print("MCP secret rotated; endpoint remains stopped.")
             print(f"Configuration environment: {result['home_dir']}")
-            print(
-                "Use 'kt mcp-serve start' to start and 'kt mcp-serve url' to copy "
-                "the new URL (use the same --home-dir). Update your MCP clients."
-            )
+            if store.load().url:
+                print(
+                    "Use 'kt mcp-serve start' to start and 'kt mcp-serve url' to copy "
+                    "the new URL (use the same --home-dir). Update your MCP clients."
+                )
+            else:
+                print("Use 'kt mcp-serve start' to start. ChatGPT needs no change.")
         else:
             print(
                 f"MCP: {result['state']}; local={result.get('local_ready', False)}; public={result.get('public_ready', False)}"
@@ -120,8 +131,13 @@ def mcp_serve_cli(args) -> int:
                 ("Configured", result.get("configured")),
             ):
                 if settings:
+                    way = (
+                        f"tunnel={settings['openai_tunnel_id']}"
+                        if settings["tunnel"] == "openai"
+                        else f"origin={settings['public_origin']}"
+                    )
                     print(
-                        f"{label}: mode={settings['tunnel']}; origin={settings['public_origin']}; port={settings['port']}"
+                        f"{label}: mode={settings['tunnel']}; {way}; port={settings['port']}"
                     )
             if result.get("restart_required"):
                 print("Pending setup settings; stop and start to apply:")
@@ -130,7 +146,9 @@ def mcp_serve_cli(args) -> int:
             if result.get("error"):
                 print(result["error"])
             if command in {"start", "restart"} and result.get("public_ready"):
-                print("Connection URL (keep private): " + connection_url(store))
+                record = connection(store)
+                private = "Connection URL (keep private): " if record.url else ""
+                print(private + _how_to_connect(record))
         return (
             0
             if command not in {"start", "restart"}

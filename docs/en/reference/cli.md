@@ -1118,7 +1118,7 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | `kt mcp-serve restart [--wait 30]` | Applies changed settings. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
-| `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. |
+| `kt mcp-serve url [--configured]` | The connection URL. `--configured`: the one the next start will use. In the `openai` mode, the tunnel to choose in ChatGPT. |
 | `kt mcp-serve rotate` | New secret; the endpoint must be stopped. |
 | `kt mcp-serve workspace add <name> <path>` | Register a folder. |
 | `kt mcp-serve workspace list` | |
@@ -1133,11 +1133,12 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | Flag | Description |
 |---|---|
 | `--non-interactive` | Ask nothing; unset values keep what is saved. |
-| `--mode` | `ngrok`, `cloudflare` or `external` (you run the HTTPS entry yourself). |
-| `--origin` | Public HTTPS address, without a path. |
+| `--mode` | `ngrok`, `cloudflare`, `external` (you run the HTTPS entry yourself) or `openai` (OpenAI's own tunnel, for ChatGPT). |
+| `--origin` | Public HTTPS address, without a path. Not in the `openai` mode. |
 | `--port` | Local port. |
 | `--ngrok-bin`, `--ngrok-config`, `--clear-ngrok-config` | ngrok program and config file. |
 | `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials` | Cloudflare tunnel. |
+| `--tunnel-client-bin`, `--openai-tunnel-id`, `--openai-key-file` | OpenAI's tunnel: its program, the ID, and a file that holds the key alone. |
 | `--probe-proxy`, `--clear-probe-proxy` | Local HTTP proxy for the check of the public address. |
 | `--config`, `--clear-config` | YAML file with the tools and delegation targets to offer. |
 

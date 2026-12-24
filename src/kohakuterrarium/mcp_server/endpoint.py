@@ -10,9 +10,10 @@ from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, load_global_config
+from kohakuterrarium.mcp_server.openai_tunnel import TUNNEL_ID, check_key_file
 from kohakuterrarium.mcp_server.records import (
     https_origin,
     read_json,
@@ -23,27 +24,50 @@ from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.lock import FileLock
 
+# The settings each managed tunnel has of its own.
+MODE_SETTINGS = {
+    "ngrok": ("ngrok_bin", "ngrok_config"),
+    "cloudflare": (
+        "cloudflared_bin",
+        "cloudflare_tunnel_id",
+        "cloudflare_credentials",
+    ),
+    "openai": ("tunnel_client_bin", "openai_tunnel_id", "openai_key_file"),
+}
+_MODE_NAMES = {"ngrok": "ngrok", "cloudflare": "Cloudflare", "openai": "OpenAI"}
+_PATHS = {"tools_config", "ngrok_config", "cloudflare_credentials", "openai_key_file"}
+_PROGRAMS = {"ngrok_bin", "cloudflared_bin", "tunnel_client_bin"}
+
 
 class Endpoint(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     version: Literal[2] = 2
     home_dir: str
-    public_origin: str
+    public_origin: str | None = None
     secret: str = Field(repr=False, pattern=r"^[A-Za-z0-9_-]{43,128}$")
     port: int = Field(default=8765, ge=1, le=65535)
-    tunnel: Literal["ngrok", "cloudflare", "external"] = "ngrok"
+    tunnel: Literal["ngrok", "cloudflare", "external", "openai"] = "ngrok"
     ngrok_bin: str = "ngrok"
     ngrok_config: str | None = None
     cloudflared_bin: str = "cloudflared"
     cloudflare_tunnel_id: str | None = None
     cloudflare_credentials: str | None = None
+    tunnel_client_bin: str = "tunnel-client"
+    openai_tunnel_id: str | None = None
+    openai_key_file: str | None = None
     tools_config: str | None = None
     probe_proxy: str | None = None
 
     @field_validator("public_origin")
     @classmethod
     def validate_origin(cls, value):
-        return https_origin(value)
+        return None if value is None else https_origin(value)
+
+    @model_validator(mode="after")
+    def validate_way_in(self):
+        if (self.public_origin is None) != (self.tunnel == "openai"):
+            raise ValueError("every mode but openai has a public origin")
+        return self
 
     @field_validator("probe_proxy")
     @classmethod
@@ -71,21 +95,17 @@ class Endpoint(BaseModel):
         return value.rstrip("/")
 
     @property
-    def url(self):
-        return self.public_origin + "/mcp/" + self.secret
+    def url(self) -> str | None:
+        """The URL for the client; OpenAI's tunnel has none."""
+        return self.public_origin and self.public_origin + "/mcp/" + self.secret
 
     def serialized(self):
         excluded = set()
         if self.probe_proxy is None:
             excluded.add("probe_proxy")
-        if self.tunnel != "cloudflare":
-            excluded.update(
-                {
-                    "cloudflared_bin",
-                    "cloudflare_tunnel_id",
-                    "cloudflare_credentials",
-                }
-            )
+        for mode in ("cloudflare", "openai"):
+            if self.tunnel != mode:
+                excluded.update(MODE_SETTINGS[mode])
         return self.model_dump(exclude=excluded)
 
     def summary(self):
@@ -107,6 +127,7 @@ class EndpointStore:
         self.response_path = self.directory / "response.json"
         self.command_lock = FileLock(self.directory / "command.lock")
         self.instance_lock = FileLock(self.directory / "instance.lock")
+        self.openai_url_path = self.directory / "openai-tunnel.url"
         self.registry = WorkspaceRegistry(self.directory / "workspaces.json")
 
     @property
@@ -165,20 +186,28 @@ class EndpointStore:
             "cloudflared_bin",
             "cloudflare_tunnel_id",
             "cloudflare_credentials",
+            "tunnel_client_bin",
+            "openai_tunnel_id",
+            "openai_key_file",
             "tools_config",
             "probe_proxy",
         ):
             value = options.get(name)
             if value is not None:
-                if name in {"tools_config", "ngrok_config", "cloudflare_credentials"}:
+                if name in _PATHS:
                     value = str(Path(value).expanduser().resolve())
-                if name in {"ngrok_bin", "cloudflared_bin"} and (
-                    "/" in value or "\\" in value
-                ):
+                if name in _PROGRAMS and ("/" in value or "\\" in value):
                     value = str(Path(value).expanduser().resolve())
                 data[name] = value
-        if "public_origin" not in data:
-            raise ValueError("First setup requires --origin")
+        mode = data.get("tunnel", "ngrok")
+        if mode == "openai":
+            if options.get("public_origin") or options.get("probe_proxy"):
+                raise ValueError(
+                    "The openai mode has no public address: leave out --origin and --probe-proxy"
+                )
+            data.update(public_origin=None, probe_proxy=None)
+        elif not data.get("public_origin"):
+            raise ValueError("This mode requires --origin, the public HTTPS address")
         for flag, name in (
             ("clear_tools_config", "tools_config"),
             ("clear_ngrok_config", "ngrok_config"),
@@ -188,29 +217,13 @@ class EndpointStore:
                 if options.get(name) is not None:
                     raise ValueError("Cannot set and clear a configuration together")
                 data[name] = None
-        mode = data.get("tunnel", "ngrok")
-        if mode != "ngrok":
-            if any(
-                options.get(key)
-                for key in ("ngrok_bin", "ngrok_config", "clear_ngrok_config")
-            ):
-                raise ValueError("ngrok settings require ngrok mode")
-            data.update(ngrok_bin="ngrok", ngrok_config=None)
-        if mode != "cloudflare":
-            if any(
-                options.get(key)
-                for key in (
-                    "cloudflared_bin",
-                    "cloudflare_tunnel_id",
-                    "cloudflare_credentials",
-                )
-            ):
-                raise ValueError("Cloudflare settings require cloudflare mode")
-            data.update(
-                cloudflared_bin="cloudflared",
-                cloudflare_tunnel_id=None,
-                cloudflare_credentials=None,
-            )
+        for other, names in MODE_SETTINGS.items():
+            if other == mode:
+                continue
+            if any(options.get(key) or options.get(f"clear_{key}") for key in names):
+                raise ValueError(f"{_MODE_NAMES[other]} settings require {other} mode")
+            for key in names:
+                data.pop(key, None)
         try:
             return Endpoint.model_validate(data)
         except ValueError:
@@ -251,6 +264,17 @@ class EndpointStore:
                 raise ValueError(
                     "Invalid Cloudflare tunnel ID or credentials file"
                 ) from None
+
+        if record.tunnel == "openai":
+            if not shutil.which(record.tunnel_client_bin):
+                raise ValueError("tunnel-client executable not found")
+            if not record.openai_tunnel_id or not record.openai_key_file:
+                raise ValueError("OpenAI tunnel ID and key file are required")
+            if not TUNNEL_ID.fullmatch(record.openai_tunnel_id):
+                raise ValueError(
+                    "Invalid OpenAI tunnel ID: it is tunnel_ and 32 letters or digits"
+                )
+            check_key_file(Path(record.openai_key_file))
 
     def tools(self, record):
         return (

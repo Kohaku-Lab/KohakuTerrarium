@@ -14,7 +14,6 @@ import uvicorn
 from mcp.types import LATEST_PROTOCOL_VERSION
 
 from kohakuterrarium.api.mcp_tools import create_app
-from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import (
     management_snapshot,
@@ -22,6 +21,8 @@ from kohakuterrarium.mcp_server.management import (
     serve_management,
     stop_requested,
 )
+from kohakuterrarium.mcp_server.openai_tunnel import probe_openai
+from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
@@ -69,7 +70,15 @@ async def probe_public(record, instance_id: str) -> tuple[bool, str | None]:
         return False, "Public endpoint unavailable or not an MCP JSON response"
 
 
+async def _probe(store, record, instance_id: str) -> tuple[bool, str | None]:
+    """Whether a client outside reaches this instance through the chosen way in."""
+    if record.tunnel == "openai":
+        return await probe_openai(store.openai_url_path)
+    return await probe_public(record, instance_id)
+
+
 def _start_tunnel(store: EndpointStore, run_id: str):
+    store.openai_url_path.unlink(missing_ok=True)
     fd = os.open(
         store.directory / "tunnel.log", os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o600
     )
@@ -144,7 +153,7 @@ async def _monitor(store, record, server, serving, snapshot, management, health)
                 and now >= next_probe
             ):
                 probing = asyncio.create_task(
-                    probe_public(record, snapshot["instance_id"])
+                    _probe(store, record, snapshot["instance_id"])
                 )
             if probing is not None and probing.done():
                 ok, error = probing.result()
@@ -215,7 +224,7 @@ async def serve(store: EndpointStore, run_id: str) -> None:
             config,
             secret=record.secret,
             port=record.port,
-            public_origin=record.public_origin,
+            public_origin=record.public_origin or "",
             registry=store.registry,
             base_dir=store.home_dir,
         )

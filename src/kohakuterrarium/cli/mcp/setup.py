@@ -23,22 +23,26 @@ def _wizard(store, original, options):
     defaults = original.summary() if original else {}
     print(f"Configuration environment: {store.process_directory}")
     print(
-        "ngrok/cloudflare: KT manages the tunnel; external: you maintain the HTTPS entry."
+        "ngrok/cloudflare: KT manages the tunnel; external: you maintain the HTTPS entry;"
+    )
+    print(
+        "openai: KT manages OpenAI's own tunnel, for ChatGPT, without a public address."
     )
     mode = _prompt(
-        "Mode (ngrok/cloudflare/external)",
+        "Mode (ngrok/cloudflare/external/openai)",
         options["tunnel"] or defaults.get("tunnel", "ngrok"),
     )
-    if mode not in {"ngrok", "cloudflare", "external"}:
-        raise ValueError("Mode must be ngrok, cloudflare or external")
+    if mode not in {"ngrok", "cloudflare", "external", "openai"}:
+        raise ValueError("Mode must be ngrok, cloudflare, external or openai")
     options["tunnel"] = mode
-    options["public_origin"] = (
-        _prompt(
-            "Public HTTPS origin",
-            options["public_origin"] or defaults.get("public_origin", ""),
+    if mode != "openai":
+        options["public_origin"] = (
+            _prompt(
+                "Public HTTPS origin",
+                options["public_origin"] or defaults.get("public_origin") or "",
+            )
+            or None
         )
-        or None
-    )
     options["port"] = int(
         _prompt(
             "Local port",
@@ -89,7 +93,24 @@ def _wizard(store, original, options):
         options["cloudflare_credentials"] = (
             _prompt("Cloudflare tunnel credentials file", credentials) or None
         )
+    if mode == "openai":
+        for name, label, fallback in (
+            ("tunnel_client_bin", "tunnel-client executable", "tunnel-client"),
+            ("openai_tunnel_id", "OpenAI tunnel ID", ""),
+            ("openai_key_file", "File with the OpenAI key", ""),
+        ):
+            saved = options[name] or defaults.get(name) or fallback
+            options[name] = _prompt(label, saved) or None
     return options
+
+
+def _new_connection(candidate) -> str:
+    """What changes for the client when the way in is another one."""
+    if candidate.public_origin:
+        return (
+            "Public origin changed: update the connection URL in ChatGPT after restart."
+        )
+    return "No connection URL any more: after restart, choose the tunnel in ChatGPT."
 
 
 def setup_cli(args, store) -> int:
@@ -103,6 +124,9 @@ def setup_cli(args, store) -> int:
         "cloudflared_bin": args.cloudflared_bin,
         "cloudflare_tunnel_id": args.cloudflare_tunnel_id,
         "cloudflare_credentials": args.cloudflare_credentials,
+        "tunnel_client_bin": args.tunnel_client_bin,
+        "openai_tunnel_id": args.openai_tunnel_id,
+        "openai_key_file": args.openai_key_file,
         "probe_proxy": args.probe_proxy,
         "clear_probe_proxy": args.clear_probe_proxy,
         "tools_config": args.config,
@@ -122,9 +146,7 @@ def setup_cli(args, store) -> int:
                 if key not in previous or previous[key] != value:
                     print(f"  {key}: {previous.get(key)!r} -> {value!r}")
             if previous and previous["public_origin"] != candidate.public_origin:
-                print(
-                    "Public origin changed: update the connection URL in ChatGPT after restart."
-                )
+                print(_new_connection(candidate))
             print(
                 "Existing instances keep their running settings until stopped and started again."
             )
@@ -141,19 +163,25 @@ def setup_cli(args, store) -> int:
         print(json.dumps(result, ensure_ascii=False))
     else:
         print(f"MCP configuration saved for {store.process_directory}.")
-        print(
-            f"Mode: {candidate.tunnel}; origin: {candidate.public_origin}; local port: {candidate.port}"
+        way = (
+            f"origin: {candidate.public_origin}"
+            if candidate.public_origin
+            else f"tunnel: {candidate.openai_tunnel_id}"
         )
+        print(f"Mode: {candidate.tunnel}; {way}; local port: {candidate.port}")
         if result["origin_changed"]:
-            print(
-                "Public origin changed: update the connection URL in ChatGPT after restart."
-            )
+            print(_new_connection(candidate))
         if result["restart_required"]:
             print("Pending settings: run kt mcp-serve restart.")
         elif result["running"]:
             print("The existing instance is unchanged.")
         else:
             print(
-                "Run kt mcp-serve start to go online, then copy its private connection URL."
+                "Run kt mcp-serve start to go online, then "
+                + (
+                    "copy its private connection URL."
+                    if candidate.public_origin
+                    else "choose the tunnel in ChatGPT."
+                )
             )
     return 0

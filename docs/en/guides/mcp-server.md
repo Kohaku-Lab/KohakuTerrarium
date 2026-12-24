@@ -30,7 +30,7 @@ The other direction, a creature that calls tools of an MCP server, is on [MCP](m
 
 ## Connect ChatGPT
 
-ChatGPT on the web reaches this computer through a public HTTPS address. The steps below use ngrok, whose free plan gives every account one fixed address; for another way in, see [Prerequisites and ingress modes](#prerequisites-and-ingress-modes).
+ChatGPT on the web reaches this computer through a public HTTPS address. The steps below use ngrok, whose free plan gives every account one fixed address; without a public address it works through [OpenAI's own tunnel](#without-a-public-address-openais-own-tunnel); for other ways in, see [Prerequisites and ingress modes](#prerequisites-and-ingress-modes).
 
 **On this computer**
 
@@ -71,17 +71,49 @@ OpenAI changes these menus from time to time; [their page](https://developers.op
 
 Anyone who has the URL can read and write files and run commands on this computer, also outside the registered folder, so keep it like a password. By default ChatGPT asks before it uses a tool that can change something. The connection works while the computer is on and the server runs: after a restart of the computer, run `kt mcp-serve start` again; the URL stays the same. If KT is already open [from outside](use-from-outside.md) through the same ngrok address, only one of the two can use it.
 
+### Without a public address: OpenAI's own tunnel
+
+OpenAI's [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) lets ChatGPT reach this computer without a public address and without ngrok. Its program `tunnel-client` runs here and fetches the requests from OpenAI.
+
+> **Not yet tried with a real OpenAI account.** The mode was tried with OpenAI's program and a stand-in for its service.
+
+You need all of this on OpenAI's side before you begin:
+
+- An OpenAI Platform organization (a personal account has one of its own) in which you may use tunnels: the rights **Read** and **Manage** to create one, **Read** and **Use** to run it.
+- A tunnel, created under [Tunnels](https://platform.openai.com/settings/organization/tunnels) and associated with the ChatGPT workspace you use. Note its ID, `tunnel_…`.
+- An [API key](https://platform.openai.com/settings/organization/api-keys) with the tunnel rights **Read** and **Use**.
+- The right to add your own MCP server in ChatGPT.
+
+Then:
+
+1. Download [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) for your system and unpack it. KT does not download it.
+2. With a text editor, save the API key alone in a file, for example `openai.key`. KT keeps only the path of the file.
+3. Set up the mode, register the folder ChatGPT is to work in, and start:
+
+   ```powershell
+   kt mcp-serve setup --non-interactive --mode openai --openai-tunnel-id tunnel_0123456789abcdef0123456789abcdef --openai-key-file ./openai.key --tunnel-client-bin ./tunnel-client
+   cd ./my-project
+   kt mcp-serve workspace add myproject .
+   kt mcp-serve start
+   ```
+
+   `start` is ready when `tunnel-client` reaches both this server and OpenAI. Otherwise it says why, for example that OpenAI refused the key.
+4. In ChatGPT, follow steps 5 to 8 above with one difference: under **Connection**, select **Tunnel** and choose your tunnel, or paste its ID. There is no URL to paste; `kt mcp-serve url` shows the ID again.
+
+Whoever may use the tunnel in the organizations and workspaces it is associated with can use these tools, so associate it only with your own. OpenAI ends a request after 120 seconds and limits it to 10 MiB: have longer commands run in the background, see [Background execution, queries and waiting](#background-execution-queries-and-waiting).
+
 ## First-time setup
 
 ### Prerequisites and ingress modes
 
-Install a KT version that provides `kt mcp-serve`, and prepare a stable public HTTPS entry point. Choose an ingress mode:
+Install a KT version that provides `kt mcp-serve`, and prepare a stable public HTTPS entry point (the `openai` mode needs none). Choose an ingress mode:
 
 | Mode | What you prepare | What KT manages |
 | --- | --- | --- |
 | `ngrok` | An installed and authenticated ngrok, an account, and a fixed HTTPS domain | Starting, supervising and reaping the ngrok tunnel process |
 | `cloudflare` | An installed cloudflared, a locally managed tunnel, its UUID and credentials file, and a fixed hostname routed to that tunnel | Generating a dedicated local ingress configuration and supervising cloudflared |
 | `external` | A stable HTTPS entry point you maintain yourself, forwarding requests to a loopback port on this machine | Only the local MCP service; it never starts or stops the external tunnel |
+| `openai` | OpenAI's `tunnel-client`, a tunnel and a key at OpenAI; for ChatGPT and other OpenAI products only. See [OpenAI's own tunnel](#without-a-public-address-openais-own-tunnel) | Starting, supervising and reaping `tunnel-client` |
 
 The local port defaults to 8765. In `external` mode, forward the entry point to `http://127.0.0.1:8765`, adjusting the port if you choose another. An HTTPS reverse proxy is needed even if the host itself is publicly reachable: KT listens only on loopback and does not terminate TLS. For setting up the entry point, see [Reverse-proxy deployment](deployment-reverse-proxy.md).
 
@@ -190,8 +222,8 @@ Readiness-related fields in `status --json`:
 | Field | Values and meaning |
 | --- | --- |
 | `state` | `starting`: starting up; `ready`: listening locally and the latest public check passed; `offline`: running locally, but the public check failed or the tunnel is not running; `degraded`: running, but the local management channel is unhealthy, see `management`; `failed`: startup or runtime error, see `error`; `stopped`: not running; `unresponsive`: the process still holds the instance lock, but its runtime status has not been updated for more than 30 seconds or cannot be read |
-| `local_ready` / `public_ready` | Whether the local listener is ready / whether the latest public check passed |
-| `tunnel_state` | In managed `ngrok` or `cloudflare` mode: `starting`, `connecting`, `online`, `reconnecting` or `stopped`; always `external` in `external` mode |
+| `local_ready` / `public_ready` | Whether the local listener is ready / whether the latest public check passed. In `openai` mode the second one says whether `tunnel-client` reaches this server and OpenAI answers it |
+| `tunnel_state` | In managed `ngrok`, `cloudflare` or `openai` mode: `starting`, `connecting`, `online`, `reconnecting` or `stopped`; always `external` in `external` mode |
 | `public_checked_at` | Unix timestamp (seconds) of the latest public check. After a passing check it is repeated roughly every 10 seconds; after a failing one, roughly every 2 seconds |
 | `management` | State of the local management channel used by `workspace` commands while running; its `state` is `ready`, `busy`, `degraded`, `failed`, `stopping` or `stopped` |
 | `error` | The most recent error message, never containing the secret |
@@ -469,7 +501,7 @@ kt mcp-serve stop
 kt mcp-serve start
 ```
 
-Changing the origin does not rotate the secret (use `rotate` for that; see [Leaked secret or corrupted endpoint record](#leaked-secret-or-corrupted-endpoint-record)), but after restarting you must update the connection URL in the client. Switching modes clears the previous mode's tunnel-specific settings; settings for another mode are rejected.
+Changing the origin does not rotate the secret (use `rotate` for that; see [Leaked secret or corrupted endpoint record](#leaked-secret-or-corrupted-endpoint-record)), but after restarting you must update the connection URL in the client. Switching modes clears the previous mode's tunnel-specific settings; settings for another mode are rejected. The `openai` mode keeps no origin, so switching away from it needs `--origin` again. KT versions without this mode cannot read a saved `openai` setup; switch to another mode before downgrading.
 
 ### Active and pending configuration
 
@@ -477,7 +509,7 @@ Changing the origin does not rotate the secret (use `rotate` for that; see [Leak
 
 At startup, the endpoint configuration and the tool configuration's contents are written together into a private `active.json` snapshot bound to the run identity. The current instance, all of its tunnel retries, and workspace runtimes loaded later all use this snapshot, never adopting pending configuration mid-run. After you edit the tool configuration file, the `tools_revision` difference appears in `pending_changes`; it takes effect after a restart.
 
-**The snapshot does not include the contents of delegation target definitions, the ngrok configuration file, or the Cloudflare credentials file.** Delegation target definitions are read when a delegation instance is created, so edits affect newly created instances; changes to a tunnel configuration or credentials file may affect the next tunnel retry. Status comparison does not detect those file contents.
+**The snapshot does not include the contents of delegation target definitions, the ngrok configuration file, the Cloudflare credentials file, or the OpenAI key file.** Delegation target definitions are read when a delegation instance is created, so edits affect newly created instances; changes to a tunnel configuration or credentials file may affect the next tunnel retry. Status comparison does not detect those file contents.
 
 ### Concurrent edits
 
@@ -572,9 +604,9 @@ Configuration options belong to **`setup`**, not `start`:
 
 | Command | Main options |
 | --- | --- |
-| `setup` | `--mode`, `--origin`, `--port`, `--config`, `--ngrok-bin`, `--ngrok-config`, `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials`, `--probe-proxy`, `--clear-probe-proxy`, `--clear-config`, `--clear-ngrok-config`, `--non-interactive` |
+| `setup` | `--mode`, `--origin`, `--port`, `--config`, `--ngrok-bin`, `--ngrok-config`, `--cloudflared-bin`, `--cloudflare-tunnel-id`, `--cloudflare-credentials`, `--tunnel-client-bin`, `--openai-tunnel-id`, `--openai-key-file`, `--probe-proxy`, `--clear-probe-proxy`, `--clear-config`, `--clear-ngrok-config`, `--non-interactive` |
 | `start` / `restart` | `--wait`, which only controls the startup wait; configuration options are not accepted |
-| `url` | `--configured`, to get the URL the next start will use |
+| `url` | `--configured`, to get the URL the next start will use. In `openai` mode it names the tunnel to choose instead |
 | `rotate` | No dedicated options; replaces the secret while the service is stopped, keeping other settings |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` accepts `--force` |
 | `migrate` | `--workspace PATH` and `--name NAME` (both required), `--legacy-state-dir PATH` |
@@ -600,7 +632,7 @@ Exit codes:
 
 With `--json`, a failing command prints `{"error": "..."}`.
 
-Before saving, the origin and local dependencies are validated: the tool configuration is parsed, the selected managed executable must be found, an explicitly specified ngrok configuration file must be readable, and Cloudflare credentials must match the tunnel UUID. ngrok validates its configuration file contents when it starts; the local port is checked at startup.
+Before saving, the origin and local dependencies are validated: the tool configuration is parsed, the selected managed executable must be found, an explicitly specified ngrok configuration file must be readable, Cloudflare credentials must match the tunnel UUID, and the OpenAI key file must hold one key as plain text. ngrok validates its configuration file contents when it starts; the local port is checked at startup.
 
 ### Process and tunnel recovery
 
@@ -608,7 +640,7 @@ The background supervisor holds an operating-system file lock per configuration 
 
 A public outage never triggers a random-domain fallback or creates a new tool instance. When a managed tunnel exits, it is retried with bounded 1–30 second backoff; a still-running tunnel handles its own network reconnects. The supervisor periodically rechecks the public instance identity without downloading job contents.
 
-The ngrok child does not inherit HTTP proxy environment variables; cloudflared keeps them but does not inherit conflicting tunnel token or credentials environment variables. The system proxy is not changed. An ownership pipe lets the tunnel guardian reap its child if the supervisor exits unexpectedly.
+The ngrok child does not inherit HTTP proxy environment variables; cloudflared keeps them but does not inherit conflicting tunnel token or credentials environment variables; `tunnel-client` keeps proxies for the way to OpenAI, but no keys, targets or listeners from the environment. The system proxy is not changed. An ownership pipe lets the tunnel guardian reap its child if the supervisor exits unexpectedly.
 
 On Windows, readers briefly holding a file can delay atomic updates of the status file. Such diagnostic write failures do not stop tool execution; when the runtime status has not been updated for more than 30 seconds it is shown as `unresponsive`, and a still-held ownership lock prevents a duplicate launch.
 
@@ -623,7 +655,7 @@ Creatures use KT headless I/O while keeping named outputs and triggers. Terrariu
 - **Registered workspace mode**: pass a global tool configuration without `workspace` (`GlobalToolsConfig`) and `registry=WorkspaceRegistry(...)`, optionally with `base_dir`. It behaves like `kt mcp-serve`: it provides the `workspaces` tool, and the other tools require `workspace_id`.
 - **Fixed workspace mode**: pass an `MCPToolsConfig` bound to a `workspace`, without `registry` or `base_dir`. It serves that single directory, provides no `workspaces` tool, and its tools do not accept `workspace_id`.
 
-Run its lifespan and **disable host access logs**. All requests, including discovery, require the exact secret path. The SDK sees a redacted path and enforces allowed Host/Origin values. Do not mount an unguarded copy, and do not publish the Studio management API alongside it.
+Run its lifespan and **disable host access logs**. All requests, including discovery, require the exact secret path, or the path `/mcp` with the secret in the header `KT-MCP-Secret`. The SDK sees a redacted path and enforces allowed Host/Origin values. Do not mount an unguarded copy, and do not publish the Studio management API alongside it.
 
 ## See also
 

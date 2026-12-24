@@ -11,6 +11,9 @@ from urllib.parse import urlsplit
 
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
+# Carries the endpoint's secret for a client that keeps it out of its URL.
+SECRET_HEADER = "KT-MCP-Secret"
+
 
 def workspace_identity(path: Path) -> str:
     return os.path.normcase(str(path.expanduser().resolve()))
