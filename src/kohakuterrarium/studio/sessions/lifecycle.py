@@ -111,6 +111,7 @@ async def start_creature(
     watched: bool = False,
     comes_back: bool = True,
     name_suggested: bool = False,
+    sent: str = "",
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
 
@@ -126,7 +127,8 @@ async def start_creature(
     remote worker, package references resolve against that worker's
     installed packages. Filesystem paths must be worker-side absolute
     paths; host-local files can first be copied via
-    ``POST /api/nodes/{node_id}/deploy/creature``.
+    ``POST /api/nodes/{node_id}/deploy/creature``. ``sent`` is the folder there
+    that was sent for this creature; a limited account may read it.
     """
     if on_node == "_host":
         if not runs_here(service):
@@ -165,6 +167,7 @@ async def start_creature(
             on_node=on_node,
             name=name.strip() if name and name.strip() else None,
             defaults=defaults,
+            deployed=sent,
         )
     sid = info.graph_id
     if defaults and not info.prepared:
@@ -764,6 +767,7 @@ async def add_creature(
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
+    sent: str = "",
 ) -> str:
     """Hot-plug a creature into an existing session.  Returns creature_id.
 
@@ -779,7 +783,7 @@ async def add_creature(
 
     The creature joins the session's member group, so it stays in the
     session until removed. ``is_privileged`` None makes it privileged, as any
-    creature the user adds.
+    creature the user adds. ``sent`` as in :func:`start_creature`.
     """
     if is_session_here(service, session_id):
         if directory_of(service) is not None:
@@ -817,6 +821,7 @@ async def add_creature(
             pwd=session_pwd(service, session_id),
             enroll=True,
             defaults=defaults,
+            deployed=sent,
         )
     if defaults and not info.prepared:
         await _start_added(
