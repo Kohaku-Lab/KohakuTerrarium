@@ -41,15 +41,18 @@ export function useRailTurn(getInstance) {
     { immediate: true },
   )
   const elapsed = computed(() => {
-    if (!state.value || state.value === "idle") return ""
+    if (!activeStates.has(state.value)) return ""
     // The time in which a model's service was waited for is no work.
-    const { started_at, ended_at, now: serverNow, waits_since, waited_s } = turn.value
+    const { started_at, now: serverNow, waits_since, waited_s } = turn.value
     const offset = millis(serverNow) - getInstance()._receivedAt
-    const end = activeStates.has(state.value)
-      ? now.value + (Number.isFinite(offset) ? offset : 0)
-      : ended_at
+    const end = now.value + (Number.isFinite(offset) ? offset : 0)
     return formatTurnElapsed(started_at, waits_since || end, waited_s || 0)
   })
   const doing = computed(() => state.value && doingOf(turn.value))
-  return { state: doing, elapsed }
+  /** When a session that rests was last at work. */
+  const restsSince = computed(() => {
+    if (!state.value || activeStates.has(state.value)) return null
+    return turn.value.ended_at || getInstance().last_active || null
+  })
+  return { state: doing, elapsed, restsSince }
 }

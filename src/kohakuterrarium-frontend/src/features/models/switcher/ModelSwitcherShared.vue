@@ -72,7 +72,7 @@
                 </div>
               </template>
               <template v-else>
-                <button v-for="preset in filteredPresets" :key="preset.name" type="button" :tabindex="preset.name === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" @click="selectPreset(preset.name)">
+                <button v-for="preset in shownPresets" :key="preset.name" type="button" :tabindex="preset.name === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" @click="selectPreset(preset.name)">
                   <div class="flex items-center gap-2 w-full">
                     <span class="font-medium kt-text-body truncate">{{ preset.name }}</span>
                     <span v-if="preset.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>
@@ -82,6 +82,7 @@
                     {{ preset.model }}<span v-if="preset.provider_missing"> · {{ t("switcher.providerMissing") }}</span>
                   </div>
                 </button>
+                <button v-if="shownPresets.length < filteredPresets.length" type="button" class="variation-chip" data-test="model-more" @click="allPresets = true">{{ t("switcher.showMore", { count: filteredPresets.length - shownPresets.length }) }}</button>
                 <div v-if="!filteredPresets.length && !inventoryError" class="text-warm-400 kt-text-caption italic p-2 text-center">{{ loading ? t("switcher.loadingSaved") : t("switcher.noPresetMatch") }}</div>
               </template>
             </div>
@@ -139,7 +140,7 @@ import { ArrowDown } from "@element-plus/icons-vue"
 
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
 import { modelName } from "@/features/models/inventory/modelName"
-import { byFamily } from "@/features/models/inventory/modelOrder"
+import { byFamily, fold } from "@/features/models/inventory/modelOrder"
 import { providerName } from "@/features/models/inventory/providerName"
 import { useDensity } from "@/platform/device/useDensity"
 import { formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"
@@ -188,10 +189,12 @@ const drawerSize = computed(() => (isCompact.value ? "85%" : "min(640px, 90vw)")
 const draftProvider = ref("")
 const draftPreset = ref("")
 const draftSelections = reactive({})
-const catalog = useSwitcherCatalog(ctx.inventory, popoverVisible, draftProvider, Boolean(ctx.setting))
+const catalog = useSwitcherCatalog(ctx.inventory, popoverVisible, draftProvider)
 const catalogLimit = ref(50)
+const allPresets = ref(false)
 watch([draftProvider, searchQuery, popoverVisible], () => {
   catalogLimit.value = 50
+  allPresets.value = false
 })
 const { visible: catalogVisible, showSaved, selectedId, busy: catalogBusy, error: catalogError, providersError } = catalog
 const catalogBackend = computed(() => (catalog.backend.value && rowSelectable(catalog.backend.value, access.value) ? catalog.backend.value : undefined))
@@ -271,24 +274,29 @@ const filteredPresets = computed(() => {
     })
   return byFamily(found).sort((a, b) => {
     if (a.available !== b.available) return a.available ? -1 : 1
-    return Number(b.source === "user") - Number(a.source === "user")
+    return Number(b.source === "user") - Number(a.source === "user") || Number(b.front !== false) - Number(a.front !== false)
   })
 })
+// Without a search the recommended ones and the chosen one; the others behind "more".
+const shownPresets = computed(() => (allPresets.value || searchQuery.value.trim() ? filteredPresets.value : fold(filteredPresets.value, (m) => m.name === draftPreset.value).front))
 
 // The one row of the list that Tab reaches: the chosen one, or the first.
 const tabStop = computed(() => {
-  const names = showCatalog.value ? filteredCatalog.value.slice(0, catalogLimit.value).map((row) => row.id) : filteredPresets.value.map((m) => m.name)
+  const names = showCatalog.value ? filteredCatalog.value.slice(0, catalogLimit.value).map((row) => row.id) : shownPresets.value.map((m) => m.name)
   const chosen = showCatalog.value ? selectedId.value : draftPreset.value
   return names.includes(chosen) ? chosen : names[0]
 })
 
-// A search without a match in the list shown goes on to the saved models that match.
+// A search without a match in the list shown goes on to the saved models that match, then to the provider's own list.
 watch([searchQuery, catalogBusy], () => {
   if (!searchQuery.value.trim() || catalogBusy.value || (showCatalog.value ? filteredCatalog : filteredPresets).value.length) return
   const query = searchQuery.value.trim().toLowerCase()
   const holds = (name) => selectableModels.value.some((m) => providerOf(m) === name && `${m.name} ${m.model} ${name}`.toLowerCase().includes(query))
   const provider = [draftProvider.value, ...providerOptions.value.map((p) => p.name)].find(holds)
-  if (!provider) return
+  if (!provider) {
+    if (catalogBackend.value) showSaved.value = false
+    return
+  }
   selectProvider(provider)
   showSaved.value = true
 })

@@ -1,14 +1,21 @@
 """What a creature puts to the user with ``ask``: its card, its dialog and all of it."""
 
 import re
-from dataclasses import fields
+from dataclasses import dataclass, fields
+from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Code, Component, Diff, Markdown, Picker, Prompt, Text
 
+from kohakuterrarium.builtins.ktui.asked.lines import (
+    is_patch,
+    lines_of,
+    new_in_patch,
+)
+from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
 
 if TYPE_CHECKING:
@@ -22,16 +29,27 @@ REPORTS_DRAFT = (
 OWN_WORDS = "__own"
 LATER = "__later"
 SHOW_ALL = "__show_all"
+REMARK = "__remark"
+REMARKS = "__remarks"
+REPLACED = "replaced by a newer version"
 _OPTION = "option:"
 # more answers than keys 1 to 9 stand in a list instead
 MOST_KEYS = 9
 MAX_SHOWN = 200_000
-_DIFFS = {".diff", ".patch"}
 _IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
+_NO_TEXT = {".pdf", ".zip", ".mp3", ".wav", ".ogg", ".mp4", ".webm", ".mov", ".docx"}
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 _ANSWER = re.compile(
     r'\[answer to q_[0-9a-f]{6} "(?P<title>[^\n]*?)"(?: from (?P<by>[^\n\]]*))?\] '
 )
+
+
+@dataclass
+class Former:
+    """The version of a question before the one that is open, and what the user said to it."""
+
+    spec: dict[str, Any]
+    said: str = ""
 
 
 def is_asked(payload: dict | None) -> bool:
@@ -79,9 +97,16 @@ def name_of(item: dict[str, Any]) -> str:
     return str(item.get("name") or item.get("path") or "")
 
 
-def answers(spec: dict[str, Any], clipped: bool) -> list[tuple[str, str]]:
-    """What one can answer, ``(id, label)``, the likely ones first."""
-    found = [
+def answers(
+    spec: dict[str, Any], clipped: bool, remarks: int = 0
+) -> list[tuple[str, str]]:
+    """What one can answer, ``(id, label)``, the likely ones first. ``remarks``: how many
+    are kept, which go with any answer."""
+    found = []
+    if remarks:
+        label = many(remarks, "Send the {n} remark", "Send the {n} remarks")
+        found.append((REMARKS, label))
+    found += [
         (f"{_OPTION}{one['id']}", str(one["label"]))
         for one in spec.get("options") or ()
     ]
@@ -89,6 +114,8 @@ def answers(spec: dict[str, Any], clipped: bool) -> list[tuple[str, str]]:
         found.append((YES, say("Yes")))
     found.append((OWN_WORDS, say("In my own words")))
     found.append((NO, say("No, or not now")))
+    if any(map(_is_text, _all_shown(spec))):
+        found.append((REMARK, say("Say something to a line")))
     if clipped:
         found.append((SHOW_ALL, say("Show all of it")))
     return found
@@ -99,9 +126,11 @@ def only_words(spec: dict[str, Any]) -> bool:
     return is_asked(spec) and not (spec.get("options") or spec.get("takes_yes"))
 
 
-def dialog(spec: dict[str, Any], title: str, clipped: bool) -> Card | Picker:
+def dialog(
+    spec: dict[str, Any], title: str, clipped: bool, remarks: int = 0
+) -> Card | Picker:
     """The answers by key: 1 to 9, or a list when there are more."""
-    offered = answers(spec, clipped)
+    offered = answers(spec, clipped, remarks)
     if len(offered) <= MOST_KEYS:
         actions = [
             {"id": one, "label": f"{number} {label}"}
@@ -128,21 +157,33 @@ def reply_of(chosen: str) -> tuple[str, dict[str, Any]]:
     """The action and the values of a pressed answer."""
     if chosen.startswith(_OPTION):
         return "submit", {"selected": chosen.removeprefix(_OPTION)}
+    if chosen == REMARKS:
+        return "submit", {}
     return chosen, {}
 
 
 def said(spec: dict[str, Any], action_id: str, values: dict[str, Any]) -> str:
     """An answer as others read it."""
+    remarks = [words_of(one) for one in values.get("remarks") or ()]
+    text = str(values.get("text") or "")
     if action_id in (YES, NO):
         word = say("yes") if action_id == YES else say("not now")
-        return " · ".join(
-            part for part in (word, str(values.get("text") or "")) if part
-        )
+        return " · ".join(part for part in (word, text, *remarks) if part)
     names = {str(one["id"]): str(one["label"]) for one in spec.get("options") or ()}
     picked = values.get("selected")
     picked = picked if isinstance(picked, list) else [picked] if picked else []
     parts = [names.get(str(one), str(one)) for one in picked]
-    return " · ".join(part for part in (*parts, str(values.get("text") or "")) if part)
+    return " · ".join(part for part in (*parts, text, *remarks) if part)
+
+
+def words_of(remark: dict[str, str]) -> str:
+    return f"{remark['place']}: {remark['text']}"
+
+
+def unsent(values: dict[str, Any]) -> str:
+    """What the user typed for an answer, to be copied when it did not arrive."""
+    typed = [str(values.get("text") or ""), *map(words_of, values.get("remarks") or ())]
+    return "\n".join(part for part in typed if part.strip())
 
 
 def shown_message(text: str) -> str:
@@ -155,10 +196,20 @@ def shown_message(text: str) -> str:
 
 
 async def whole(
-    spec: dict[str, Any], view: "CreatureView", shell: "KtuiShell"
+    spec: dict[str, Any],
+    view: "CreatureView",
+    shell: "KtuiShell",
+    former: Former | None = None,
 ) -> list[Component]:
-    """Everything the question says, with the files as they were when it was asked."""
+    """Everything the question says, with the files as they were when it was asked, and
+    what is new in them since the ``former`` version."""
     parts: list[Component] = []
+    if former is not None:
+        number = former.spec.get("number")
+        if former.said:
+            said = say("You said to version {n}: {text}", n=number, text=former.said)
+            parts.append(Text(said, tone="accent"))
+        parts += await _news(spec, former, view, shell)
     if spec.get("text"):
         parts.append(Markdown(source=spec["text"]))
     for option in spec.get("options") or ():
@@ -193,6 +244,63 @@ async def whole(
     return parts
 
 
+async def _news(
+    spec: dict[str, Any], former: Former, view: "CreatureView", shell: "KtuiShell"
+) -> list[Component]:
+    """What changed in the files that the version before showed too."""
+    known = {name_of(one): one for one in _all_shown(former.spec)}
+    parts: list[Component] = []
+    for item in _all_shown(spec):
+        name = name_of(item)
+        old = known.get(name)
+        if not _is_text(item) or old is None or old.get("url") == item.get("url"):
+            continue
+        texts = [await _text(str(one.get("url")), view, shell) for one in (old, item)]
+        if None in texts or texts[0] == texts[1]:
+            continue
+        if is_patch(name):
+            change = new_in_patch(*texts)
+            shown = Diff(text=change, path=name) if change else None
+        else:
+            shown = Diff(old=texts[0], new=texts[1], path=name)
+        if shown is not None:
+            number = former.spec.get("number")
+            parts += [Text(say("New since version {n}:", n=number), bold=True), shown]
+    return parts + ([Text(say("All of it:"), bold=True)] if parts else [])
+
+
+async def places(
+    spec: dict[str, Any], view: "CreatureView", shell: "KtuiShell"
+) -> list[dict[str, Any]]:
+    """The lines of its files as rows of a list; the value of a row is its place."""
+    rows = []
+    for item in filter(_is_text, _all_shown(spec)):
+        name = name_of(item)
+        text = await _text(str(item["url"]), view, shell) or ""
+        rows += [
+            {
+                "label": f"{line.number:>4}  {one_line(line.text, 160)}",
+                "value": line.place(name),
+                "group": line.file or name,
+            }
+            for line in lines_of(name, text)
+        ]
+    return rows
+
+
+def _all_shown(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the question shows, its options included."""
+    of_options = (one.get("show") or () for one in spec.get("options") or ())
+    return [*(spec.get("show") or ()), *chain.from_iterable(of_options)]
+
+
+def _is_text(item: dict[str, Any]) -> bool:
+    """Whether it is a file with lines, as far as its name says."""
+    ending = Path(name_of(item)).suffix.lower()
+    known = item.get("kind") == "file" and item.get("url")
+    return bool(known) and ending not in _IMAGES | _NO_TEXT
+
+
 async def _shown(
     item: dict[str, Any], view: "CreatureView", shell: "KtuiShell"
 ) -> Component:
@@ -209,7 +317,7 @@ async def _shown(
     text = await _text(url, view, shell)
     if text is None:
         return Text(f"↗ {name}", link=link_of(url, view.media), tone="accent")
-    if ending in _DIFFS:
+    if is_patch(name):
         return Diff(text=text, path=name)
     if ending == ".md":
         return Markdown(source=text)

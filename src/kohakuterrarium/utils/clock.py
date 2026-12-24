@@ -1,10 +1,76 @@
-"""The clock of what waits for a time of day, however long that is."""
+"""The clocks of this computer: the one on the wall, and what stands still in a sleep."""
 
 import asyncio
+import ctypes
+import os
+import sys
+import threading
 import time
+from collections.abc import Callable
 
 # A sleeping machine and a changed clock are noticed after this long at the latest.
 LOOK_AGAIN_S = 60.0
+# How often a process looks whether it stood still, and how late a look proves it.
+_LOOK_S = 2.0
+_LATE_S = 5.0
+
+
+def elapsed() -> float:
+    """Seconds since some moment; a sleep counts, a changed clock does not."""
+    if sys.platform == "linux":
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    if sys.platform == "darwin":
+        # Unlike ``time.monotonic`` it goes on while the computer sleeps.
+        return time.clock_gettime(time.CLOCK_MONOTONIC)
+    return time.monotonic()
+
+
+class AwakeTime:
+    """The seconds in which this process could work.
+
+    A time in which the computer slept, or the process was held, is left out. The
+    first use starts a thread that looks every ``_LOOK_S`` seconds.
+    """
+
+    def __init__(self, total: Callable[[], float] = elapsed) -> None:
+        self._total = total
+        self._lock = threading.Lock()
+        self._seen: float | None = None
+        self._stood = 0.0
+
+    def __call__(self) -> float:
+        """Now, on a clock that stands still with this process."""
+        with self._lock:
+            now = self._total()
+            if self._seen is None:
+                threading.Thread(
+                    target=self._look_on, name="kt-awake", daemon=True
+                ).start()
+            elif (late := now - self._seen - _LOOK_S) > _LATE_S:
+                self._stood += late
+            self._seen = now
+            return now - self._stood
+
+    def stood_still(self) -> float:
+        """Seconds that were left out so far."""
+        self()
+        return self._stood
+
+    def _look_on(self) -> None:
+        while True:
+            time.sleep(_LOOK_S)
+            self()
+
+
+awake = AwakeTime()
+
+
+def follow_time_zone() -> None:
+    """Have local times follow a time zone that was changed while this process runs."""
+    if hasattr(time, "tzset"):
+        time.tzset()
+    elif os.name == "nt":
+        ctypes.CDLL("ucrtbase")._tzset()
 
 
 class Clock:
@@ -13,13 +79,30 @@ class Clock:
     def now(self) -> float:
         return time.time()
 
+    def elapsed(self) -> float:
+        """Seconds since some moment, whatever the clock on the wall is set to."""
+        return elapsed()
+
+    def stood_still(self) -> float:
+        """Seconds so far in which the computer slept or this process was held."""
+        return awake.stood_still()
+
+    async def wait(self, seconds: float, changed: asyncio.Event) -> None:
+        """Return after ``seconds``, those of a sleep included, or when ``changed`` is set."""
+        end = elapsed() + seconds
+        while (left := end - elapsed()) > 0 and not changed.is_set():
+            try:
+                await asyncio.wait_for(changed.wait(), min(left, LOOK_AGAIN_S))
+            except asyncio.TimeoutError:
+                continue
+
     async def wait_until(self, at: float, changed: asyncio.Event) -> None:
         """Return when it is ``at`` or ``changed`` is set."""
         while (left := at - self.now()) > 0 and not changed.is_set():
             try:
                 await asyncio.wait_for(changed.wait(), min(left, LOOK_AGAIN_S))
             except asyncio.TimeoutError:
-                continue
+                follow_time_zone()
 
 
-__all__ = ["Clock", "LOOK_AGAIN_S"]
+__all__ = ["AwakeTime", "Clock", "LOOK_AGAIN_S", "awake", "elapsed", "follow_time_zone"]

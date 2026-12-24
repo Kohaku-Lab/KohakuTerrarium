@@ -51,6 +51,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "모델 서버의 주소(--source server와 함께)",
         "Adresse eines Modellservers (mit --source server)",
     ),
+    "Forget the sign-in kept on this computer for the server at --url": (
+        "忘掉這台電腦上為 --url 的伺服器記住的登入",
+        "忘掉这台电脑上为 --url 的服务器记住的登录",
+        "--url のサーバー用にこのコンピューターに残したサインインを消す",
+        "--url 서버용으로 이 컴퓨터에 남겨 둔 로그인을 지우기",
+        "Die auf diesem Computer gemerkte Anmeldung am Server hinter --url vergessen",
+    ),
     "kind of API behind --url; told from the address without it": (
         "--url 的 API 種類；不寫就從位址判斷",
         "--url 的 API 种类；不写就从地址判断",
@@ -123,8 +130,8 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     # kt doctor, kt login
     "Also check this creature or recipe: a folder, or @package/creatures/name": (
-        "也檢查這個生物或配方：資料夾，或 @套件/creatures/名稱",
-        "也检查这个生物或配方：文件夹，或 @包/creatures/名称",
+        "也檢查這隻生物或配方：資料夾，或 @套件/creatures/名稱",
+        "也检查这只生物或配方：文件夹，或 @包/creatures/名称",
         "このクリーチャーかレシピも確認：フォルダー、または @パッケージ/creatures/名前",
         "이 크리처나 레시피도 점검: 폴더 또는 @패키지/creatures/이름",
         "Auch diese Kreatur oder dieses Rezept prüfen: ein Ordner oder @paket/creatures/name",

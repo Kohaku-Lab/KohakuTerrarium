@@ -11,17 +11,19 @@ import json
 import sqlite3
 from collections.abc import Callable, Hashable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.drives.rows import row_key
+from kohakuterrarium.session.drives.rows import let_go_of, row_key
 from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA, DRIVE_SCHEMA_VERSION
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
     DriveError,
     DriveSchemaVersionError,
+    DriveStorageAwayError,
     DriveStorageError,
 )
 from kohakuterrarium.terrarium.drive.models import (
@@ -70,6 +72,7 @@ from kohakuterrarium.terrarium.drive.wire import (
     unpack_drive_record,
     unpack_transition_proposal,
 )
+from kohakuterrarium.utils.file.computer import computer_refusal, is_cut_off
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
@@ -126,7 +129,14 @@ class _SqliteDriveTransaction:
         await self._repo._ensure_open()
         # Read-only sidecars require a deferred transaction because they cannot lock writes.
         stmt = "BEGIN" if self._repo._read_only else "BEGIN IMMEDIATE"
-        await self._repo._run(lambda c: self._begin_sync(c, stmt))
+        try:
+            await self._repo._run(lambda c: self._begin_sync(c, stmt))
+        except DriveStorageError:
+            if self._repo._opened:
+                raise
+            # The connection was let go, as its file had gone away; it may be back.
+            await self._repo._ensure_open()
+            await self._repo._run(lambda c: self._begin_sync(c, stmt))
 
     @staticmethod
     def _begin_sync(conn: sqlite3.Connection, stmt: str) -> None:
@@ -437,7 +447,7 @@ class SqliteDriveRepository(BaseDriveRepository):
             )
         loop = asyncio.get_running_loop()
         try:
-            return await loop.run_in_executor(self._executor, lambda: fn(self._conn))
+            return await loop.run_in_executor(self._executor, self._on_worker, fn)
         except RuntimeError as exc:
             # Closing can race with scheduling, so normalize executor shutdown errors.
             if self._closed or "after shutdown" in str(exc):
@@ -448,15 +458,29 @@ class SqliteDriveRepository(BaseDriveRepository):
         except sqlite3.Error as exc:
             if self._read_only:
                 raise _readonly_open_error(self._path, exc) from exc
-            raise DriveStorageError(
-                f"Drive store {self._path!r} failed: {exc}"
+            why = computer_refusal(exc, self._path)
+            away = is_cut_off(exc, self._path)
+            raise (DriveStorageAwayError if away else DriveStorageError)(
+                str(why or f"Drive store {self._path!r} failed: {exc}")
             ) from exc
+
+    def _on_worker(self, fn: Callable[[sqlite3.Connection], Any]) -> Any:
+        try:
+            return fn(self._conn)
+        except sqlite3.Error as exc:
+            if not self._read_only and is_cut_off(exc, self._path):
+                # The next transaction opens the file that is there then.
+                self._opened = False
+                with suppress(OSError, sqlite3.Error):
+                    self._close_conn()
+                let_go_of(self._path)
+            raise
 
     async def _ensure_open(self) -> None:
         if self._opened:
             return
         await self._run(lambda _c: self._open_conn())
-        self._opened = True
+        self._opened = self._conn is not None
 
     def _open_conn(self) -> None:
         if self._conn is not None:

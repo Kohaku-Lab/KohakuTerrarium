@@ -118,6 +118,17 @@ with the key whose public half is in `tauri.conf.json`. The private half is the
 installers and no updater artifacts. The Python runtime updates separately through
 the launcher.
 
+### Where Windows installs to
+
+`setup.exe` installs into the user's `AppData\Local`, the `.msi` into Program Files. Both keep
+their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes the folder of
+`setup.exe` for its own. The uninstaller of `setup.exe` therefore deletes its values
+(`installer.ps1`), and the `.msi` ignores a folder of `setup.exe` without an app in it
+(`msi-hooks.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+
+Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
+and `bootstrap/` with the libraries of packages in them. An update does neither.
+
 ### A newer Python
 
 The installers, the terminal runtime and the release trees must have the same minor version of
@@ -127,8 +138,9 @@ Python; the builds stop when they differ. Change together:
 - `.github/workflows/release.yml`: `py` and `abi` of every release tree, and the `-cp3xx` names
   of the artifacts that later jobs download.
 
-The Windows installer removes the `python/` folder of an app that had another minor version. The
-launcher runs only releases for its own Python (`runs_here` in `launcher/tree_ops.py`).
+The Windows installer removes the `python/` and `bootstrap/` folders of an app that had another
+minor version. The launcher runs only releases for its own Python (`runs_here` in
+`launcher/tree_ops.py`).
 
 Not tried with another Python: macOS, arm64, the app that updates itself over the network, the
 Linux desktop packages, and the release workflow. Try them before such a release.

@@ -60,7 +60,7 @@ Flags:
 | `--log-stderr` | `auto\|on\|off` | `auto` | Show the log in the terminal (stderr) too; it always goes to its file in `~/.kohakuterrarium/logs/`. `auto` = when `--log-level` is given and `--mode` is not `cli`, `tui` or `ktui`; without `--log-level` only errors, and for a task or typed or piped lines not those either, since the run prints them itself. `on` = always; `off` = never. A service that wants the whole log on stderr starts with `--log-stderr on`. |
 | `--session` | path | auto | Session file to write; a relative path starts at the current folder. Without a path, a new file in the session folder. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
-| `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
+| `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
@@ -226,6 +226,7 @@ Leaving detaches; the session goes on. `session` is its title or id.
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
+kt attach --forget [--url URL]
 ```
 
 | Flag | Type | Default | Description |
@@ -233,10 +234,12 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `KT_SERVER_URL`, else the servers of this machine | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
+| `--forget` | flag | off | Forget the sign-in kept for the server at `--url`; without it, for the only server that has one. |
 
 A server that asks who comes gets its answer in the terminal: the host token, then the
-account and its password. They are kept for this run only; `KT_HOST_TOKEN` gives the token
-without a question. What happens when the line to the server breaks:
+account and its password. The sign-in is kept on this computer with the API keys, by the address
+of the server, until you forget it or the server does not take it any more. `KT_HOST_TOKEN` gives
+the token without a question. What happens when the line to the server breaks:
 [A server somewhere else](../guides/terminal-commands.md#a-server-somewhere-else).
 
 ### `kt setup`
@@ -385,10 +388,11 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 
 ### `kt uninstall`
 
-Remove an installed package.
+Remove an installed package. Without a name it lists the installed ones and says how to remove
+KohakuTerrarium itself: [`kt self-uninstall`](#kt-self-uninstall).
 
 ```
-kt uninstall <name>
+kt uninstall [<name>]
 ```
 
 ### `kt update`
@@ -544,7 +548,7 @@ Print the full preset: name, provider, backend type, model,
 `max_context` / `max_output`, base URL, `api_key_env`, temperature,
 reasoning effort, service tier, current variation selections (if any),
 the preset's declared variation groups with selector examples (e.g.
-`anthropic/claude-opus-4.7@reasoning=xhigh`), and `extra_body`.
+`anthropic/claude-opus-5.6@reasoning=xhigh`), and `extra_body`.
 
 ```
 kt config llm show <name>
@@ -1134,21 +1138,21 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands, their entry on your PATH, the start of the server and of workers at
-login, and the runtime that the installer put in place. A background server that runs from
-it is stopped first.
+Remove KohakuTerrarium from this computer, whichever way it was installed. It lists what goes and what stays and
+asks once: the background server, the start of the server and of workers at login, the commands KT made and their
+entry on your PATH, the runtime of the one-line install, and what KT downloaded. A program that pip, uv, pipx,
+a [package manager](../guides/package-managers.md) or the desktop app put there stays; the last line names the
+command that removes it.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`: also remove config, sessions and packages (all of
-  `~/.kohakuterrarium`).
+- `--purge`: also remove sessions, settings, keys and packages (all of `~/.kohakuterrarium`), the desktops of
+  creatures, and what KT keeps in the keychain of the system.
 - `-y`, `--yes`: do not ask.
 
-A KohakuTerrarium that pip or pipx installed stays; remove it with
-`pip uninstall kohakuterrarium` or `pipx uninstall kohakuterrarium`. For one of a
-[package manager](../guides/package-managers.md) it names the command that removes the package.
+Exit code `1` when nothing was removed. [What goes and what stays](../guides/terminal-commands.md#remove-kt-and-come-back).
 
 ---
 

@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "세션 정렬",
   "settings.oauth.login": "로그인",
@@ -153,8 +155,6 @@ export default {
   "advanced.newFileHint": "이 파일은 아직 존재하지 않습니다 — 저장하면 생성됩니다.",
   "advanced.saved": ({ name }) => `${name} 저장됨`,
   "advanced.notExist": "(미생성)",
-  "advanced.unsaved": "저장되지 않은 변경",
-  "advanced.discardConfirm": "저장되지 않은 변경을 버리시겠습니까?",
   "about.installWrapper": "(wrapper 관리 venv)",
   "about.installUser": "(사용자 설치)",
   "about.runtime": "런타임",
@@ -517,18 +517,16 @@ export default {
   "app.loading": "앱 불러오는 중…",
   "app.scriptError": "앱 오류: {error}",
   "app.errorAtLine": "{line}번째 줄: {message}",
-  "app.notLoaded":
-    "{host}에서 불러올 수 없습니다. 페이지는 네트워크가 없고 정해진 호스트만 쓸 수 있습니다.",
+  "app.notLoaded": "{host}에서 불러올 수 없습니다. https 주소만 허용할 수 있습니다.",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
-  "app.notAllowed": "{hosts}은(는) 허용된 호스트가 아니어서 불러오지 않았습니다.",
+  "app.notAllowed":
+    "{hosts}을(를) 불러오지 않았습니다. 허용하면 페이지가 그곳에서 불러오고 데이터를 보낼 수도 있습니다.",
   "app.allowHere": "여기서 허용",
   "app.allowAlways": "항상 허용",
-  "app.allowHint": "이 페이지는 {hosts}에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다",
-  "app.allowAlwaysHint":
-    "모든 페이지가 {hosts}에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다",
-  "app.hosts": "모든 페이지가 불러올 수 있는 호스트",
-  "app.hostsHint":
-    "페이지 위에서 허용한 호스트입니다. 페이지는 여기에서 그림, 스타일, 글꼴, 스크립트를 불러올 수 있습니다.",
+  "app.allowHint": "이 페이지는 {hosts}에서 불러오고 데이터를 보낼 수 있습니다",
+  "app.allowAlwaysHint": "모든 페이지가 {hosts}에서 불러오고 데이터를 보낼 수 있습니다",
+  "app.hosts": "모든 페이지가 불러오고 보낼 수 있는 호스트",
+  "app.hostsHint": "페이지 위에서 허용한 호스트입니다.",
   "app.hostRemove": "제거",
   "app.dismiss": "닫기",
   "chat.processingWaitingBg": "KohakUwUing... (백그라운드 {n}개 대기 중)",
@@ -559,7 +557,6 @@ export default {
   "chat.attachmentTooLarge": "{name}의 크기는 {size}로, 첨부 한도 {limit}을(를) 넘습니다.",
   "chat.attachmentNotImage": "{name}은(는) 인식할 수 있는 이미지가 아닙니다.",
   "chat.disconnected": "연결이 끊겼습니다. 다시 연결하는 중…",
-  "chat.dropToAttach": "파일을 놓아 첨부",
   "chat.queueShowMore": "대기 중 {count}개 더",
   "chat.showEarlier": "이전 메시지 {count}개 보기",
   "chat.queueCollapse": "간략히 보기",
@@ -613,7 +610,7 @@ export default {
   "graph.channel.latest": "최근: {sender}",
   "graph.channel.postPlaceholder": "내 이름으로 이 채널에 보내기…",
   "graph.channel.noMembers": "이 채널에 연결된 크리처가 없습니다.",
-  "graph.group.counts": "크리처 {n} · 작업 중 {busy}",
+  "graph.group.counts": ({ n, busy }) => counted([n, `크리처 ${n}`], [busy, `작업 중 ${busy}`]),
   "graph.group.collapse": "그룹 접기",
   "graph.group.expand": "그룹 펼치기",
   "graph.empty.title": "표시할 내용 없음",
@@ -740,7 +737,13 @@ export default {
   "graph.section.wires": "출력 연결",
   "graph.section.lineage": "생성 관계",
   "graph.section.members": "구성원",
-  "graph.summary.counts": "크리처 {creatures} · 작업 중 {busy} · 채널 {channels} · 연결 {wires}",
+  "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
+    counted(
+      [creatures, `크리처 ${creatures}`],
+      [busy, `작업 중 ${busy}`],
+      [channels, `채널 ${channels}`],
+      [wires, `연결 ${wires}`],
+    ),
   "graph.asks.count": "답을 기다리는 중 {n}",
   "graph.asks.next": "답을 기다리는 다음 크리처의 채팅 열기",
   "graph.summary.sample": "예시 데이터",
@@ -1037,7 +1040,6 @@ export default {
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.pickerTitle": "모델 선택",
-  "studio.model.search": "모델 또는 제공자 검색…",
   "studio.model.refresh": "새로고침",
   "studio.model.letUserChoose": "사용자가 선택(기본값 상속)",
   "studio.model.letUserChooseHint":
@@ -1046,7 +1048,6 @@ export default {
   "studio.model.orPick": "또는 특정 프리셋 선택",
   "studio.model.userDefault": "default",
   "studio.model.notAvailable": "(사용 불가)",
-  "studio.model.noMatch": "일치하는 모델이 없습니다.",
 
   // ─── Module options dialog ──────────────────────────────────
   "studio.moduleOptions.module": "모듈 경로",
@@ -1786,10 +1787,7 @@ export default {
   "lab.running": "실행 중",
   "lab.recent": "최근",
   "lab.nothingRunning": "실행 중인 것이 없음",
-  "lab.count.runningWord": "개 실행 중",
-  "lab.count.creaturesWord": "개 크리처",
   "lab.count.workingWord": "개 작업 중",
-  "lab.count.machinesWord": "대의 컴퓨터",
   "lab.count.creatures": "크리처 {n}개",
   "lab.count.working": "{n}개 작업 중",
   "lab.count.machines": "컴퓨터 {n}대",
@@ -1804,7 +1802,6 @@ export default {
   "lab.session.open": "채팅 열기",
   "lab.session.chat": "채팅",
   "lab.session.noSummary": "아직 요약이 없습니다",
-  "lab.recentPanel.resize": "끌어서 크기 조절 · 두 번 클릭하면 초기화",
   "lab.recentPanel.collapse": "최근 세션 숨기기",
   "lab.recentPanel.expand": "최근 세션 보기",
   "lab.recentRow.viewHistory": "기록 보기",
@@ -1814,7 +1811,6 @@ export default {
   "lab.hero.hint":
     "크리처 하나로도, 채널에서 대화하는 팀으로도 시작할 수 있습니다. 크리처는 나중에 자기 팀을 늘릴 수 있습니다.",
   "lab.stats.open": "통계 열기",
-  "lab.stats.saved": "저장 {n}개",
   "lab.stats.disk": "디스크 {n}",
   "studioApp.nav.overview": "개요",
   "studioApp.nav.new": "새로 만들기",

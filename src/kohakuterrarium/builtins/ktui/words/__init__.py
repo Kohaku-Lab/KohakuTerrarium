@@ -21,6 +21,7 @@ from kohakuterrarium.builtins.ktui.words import (
     graph,
     keys,
     providers,
+    server,
     settings,
     states,
     work,
@@ -51,6 +52,7 @@ TABLES = (
     blocks,
     engine,
     files,
+    server,
     kinds,
     damage_words,
     node_words,
@@ -59,6 +61,7 @@ TABLES = (
 )
 # what the server says by itself
 OF_THE_SERVER = (
+    *server.ANSWERS,
     *damage_words.WORDS,
     *node_words.WORDS,
     *unanswered_words.WORDS,

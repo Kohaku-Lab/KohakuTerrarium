@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.core.compact.words import without_words
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.resume.resume import resume_agent
 from tests.helpers.resumed_context import assert_same_history
@@ -292,6 +293,14 @@ class _CompactRuntime:
                 ]
                 + self.original_messages[-2:]
             )
+            said = [
+                message["content"]
+                for message in self.original_messages[1:-2]
+                if message["role"] == "user"
+            ]
+            summary = messages[1]["content"]
+            assert all(text in summary for text in said), "words of the user"
+            messages[1]["content"] = without_words(summary)
         assert messages == expected, "system/summary/live-tail prompt"
 
     async def release(self):

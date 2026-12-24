@@ -22,8 +22,8 @@ tags:
 |---|---|---|---|
 | 邀请 Agent 进入一个会话 | Agent 列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在关系图页按 `i` | `kt link invite` |
 | 请 Agent 来管理整个 KT | 设置 [Gems](gems.md) 的第一步 → **请外面的 Agent（如 Claude Code）来管理 KT** | `/invite` → **整个 KT** | `kt link invite --kt` |
-| 看邀请了谁 | 邀请窗口 → **已邀请** | `/invite` | `kt link list` |
-| 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
+| 看谁在、在哪里、最后做了什么 | 邀请窗口 → **已邀请** | `/invite`，或在关系图页按 `i` | `kt link list` |
+| 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` → **移除** | `kt link remove <name>` |
 
 ## 邀请
 
@@ -47,8 +47,8 @@ kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
 先用那个地址打开 KT 再邀请，或用 `kt link invite --at http://my-machine:8001`。没有安装 KT 的机器只需要
 Python；那段文字也写了 Agent 怎么取得程序。
 
-想让 Agent 一直会用这个命令，把 `kt-link skill` 的输出存到它放 skill 的地方。第一次 `kt-link join`
-也会告诉它怎么看这份说明。
+想让 Agent 一直会用这个命令，把 `kt-link skill` 的输出存到它放 skill 的地方。只来一次则不需要：
+`kt-link join` 会打印出它在那个位置要知道的事。
 
 Codex 需要两样东西。它的沙盒不能联网，所以在 `~/.codex/rules/default.rules` 加一行，让这个命令出去：
 
@@ -137,7 +137,7 @@ Claude Code 这类工具会注意到后台命令结束了。在 Codex 里，`kt-
 ## 它交给你决定的事
 
 Agent 用 `kt-link ask user` 问你，或把做好的东西交给你点头，用的是和生物相同的[卡片](proposals.md)。卡片在会话的聊天或
-Agent 自己的页面上，也在**等你决定**里；用 `kt attach` 时两种都看得到，上面写着是哪个 Agent 问的。你的回答经由 `kt-link wait` 送到它那里。
+Agent 自己的页面上，也在**等你决定**里；用 `kt attach` 时两种都看得到，上面写着是哪个 Agent 问的；管理 KT 的 Agent 写消息给你时也会显示，要回复就在 `/invite` 选它 → **写消息给它**。你的回答经由 `kt-link wait` 送到它那里。
 
 ```
 kt-link ask user "要哪个颜色？" --option "蓝色: 和标志一样" --option "红色"

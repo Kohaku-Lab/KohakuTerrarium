@@ -1,16 +1,11 @@
 /** What a line of the graph says of itself: who gives whom what, through what. Pure. */
 
-const SHOWN = 6
-
-const list = (names) =>
-  names.length > SHOWN
-    ? `${names.slice(0, SHOWN).join(", ")} +${names.length - SHOWN}`
-    : names.join(", ")
+import { nameList } from "@/platform/i18n/nameList"
 
 function channelWords(edge, { nameOf, itemOf, t }) {
   const name = nameOf(edge.source)
   const channel = itemOf(edge.target)
-  const names = (ids) => list(ids.filter((id) => id !== edge.source).map(nameOf))
+  const names = (ids) => nameList(ids.filter((id) => id !== edge.source).map(nameOf))
   const words = [t(`graph.line.${edge.mode}`, { name, channel: edge.channelName })]
   if (channel && edge.mode !== "listen") {
     const hearing = names(channel.listeners)
@@ -33,7 +28,7 @@ export function lineWords(edge, { nameOf, itemOf, t }) {
   // An arrow a view draws for several channels, or for wires alone.
   if (edge.kind === "channel" && edge.members)
     return edge.labels.length
-      ? [t("graph.line.via", { ...ends, channels: list(edge.labels) })]
+      ? [t("graph.line.via", { ...ends, channels: nameList(edge.labels) })]
       : [t("graph.line.ping", ends)]
   if (edge.count > 1) return [t("graph.line.bundle", { ...ends, n: edge.count })]
   switch (edge.kind) {
@@ -47,7 +42,7 @@ export function lineWords(edge, { nameOf, itemOf, t }) {
       return words
     }
     case "via":
-      return [t("graph.line.via", { ...ends, channels: list(edge.labels || []) })]
+      return [t("graph.line.via", { ...ends, channels: nameList(edge.labels || []) })]
     case "authority":
       return [t("graph.line.lineage", ends)]
     default:

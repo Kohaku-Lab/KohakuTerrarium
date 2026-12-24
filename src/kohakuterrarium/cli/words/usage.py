@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "What the sessions of this KT recorded, with sub-agents, compaction, session summaries, web searches by a model, pictures, videos and embeddings by an API. Money is worked out from list prices; what the provider bills is what counts. Not in it: answers cut off before the provider told their tokens.": (
         "這個 KT 的工作階段記下的用量，包含子代理、壓縮、工作階段摘要、用模型做的網路搜尋、圖片、影片和用 API 做的嵌入。金額依公開定價計算，以供應商的帳單為準。不包含：在供應商回報 Token 數之前就中斷的回答。",
-        "这个 KT 的会话记下的用量，包含子智能体、压缩、会话摘要、用模型做的网络搜索、图片、视频和用 API 做的嵌入。金额按公开定价计算，以供应商的账单为准。不包含：在供应商报告 Token 数之前就中断的回答。",
+        "这个 KT 的会话记下的用量，包含子代理、压缩、会话摘要、用模型做的网络搜索、图片、视频和用 API 做的嵌入。金额按公开定价计算，以供应商的账单为准。不包含：在供应商报告 Token 数之前就中断的回答。",
         "この KT のセッションが記録した使用量です。サブエージェント、圧縮、セッションの要約、モデルによるウェブ検索、画像、動画、API による埋め込みを含みます。金額は定価からの計算で、正しいのは提供元の請求額です。含まれないもの：提供元がトークン数を知らせる前に途切れた回答。",
         "이 KT의 세션이 기록한 사용량입니다. 하위 에이전트, 압축, 세션 요약, 모델을 쓰는 웹 검색, 이미지, 동영상, API 임베딩이 포함됩니다. 금액은 정가로 계산한 것이며, 실제 기준은 제공업체의 청구서입니다. 포함되지 않는 것: 제공업체가 토큰 수를 알리기 전에 끊긴 답변.",
         "Was die Sitzungen dieses KT festgehalten haben, mit Sub-Agenten, Verdichtung, Zusammenfassungen der Sitzungen, Websuchen durch ein Modell, Bildern, Videos und Embeddings über eine API. Das Geld ist aus Listenpreisen berechnet; es gilt die Rechnung des Anbieters. Nicht dabei: Antworten, die abbrachen, bevor der Anbieter ihre Tokens nannte.",
@@ -182,7 +182,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "sub-agent {name}": (
         "子代理 {name}",
-        "子智能体 {name}",
+        "子代理 {name}",
         "サブエージェント {name}",
         "하위 에이전트 {name}",
         "Sub-Agent {name}",

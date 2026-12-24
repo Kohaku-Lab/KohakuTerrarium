@@ -32,7 +32,7 @@ always yours to decide: what they say to it stands on the card under their name,
 | To do | Web page, desktop app | ktui, terminal |
 |---|---|---|
 | See all that waits for you, in every session | **For you to decide** in the left column | |
-| Answer one | The card in the chat, beside it or in that list; that of an agent managing KT also on its page | The card in the chat; that of an agent managing KT beside any session opened with `kt attach` |
+| Answer one | The card in the chat, beside it or in that list; that of an agent managing KT also on its page | The card in the chat; that of a [Gems](gems.md) or an agent managing KT beside any session opened with `kt attach` |
 | Say whether creatures ask before they change something | See [Asking before changes](asking-before-changes.md) | The same page |
 
 ## Look and talk to a place
@@ -43,6 +43,9 @@ pearls. Files are copied when the creature asks, so you see what it handed in.
 Click a line, or click or drag on a picture, and write what you think of that place. Your remarks go to the
 creature together. The next version takes the place of the card; **Only what is new** shows what changed
 since the last one.
+
+In ktui, press `alt+3` to see it all on the Work page and `F2` to answer; **Say something to a line** lets you
+pick a line. Of the next version, what is new comes first there.
 
 A creature can name the commands it ran as proof. KT looks up the newest run of each in the session and
 marks it as worked or failed; one without a mark has no run there.

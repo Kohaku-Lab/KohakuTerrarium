@@ -307,7 +307,8 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         # write stays where the creature made it. A text format records no source
         # turns: its summary has the notes as they are and stays on its branch.
         summary = await _compact(agent, summaries)
-        assert f"{SUMMARY}\n\n{AFTER_SUMMARY}" in summary and summary.endswith(END)
+        written, notes = summary.split(AFTER_SUMMARY)
+        assert SUMMARY in written and "turn 1" in written and notes.endswith(END)
         native = tool_format == "native"
         assert ("NOTE-ONE" in summary) == native == ("NOTE-TWO" not in summary)
         assert KEY not in summary and "SHORT" in summary

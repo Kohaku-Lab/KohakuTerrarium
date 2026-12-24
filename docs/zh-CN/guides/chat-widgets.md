@@ -214,7 +214,12 @@ plugins:
 | `kt.on("theme" \| "data" \| "state", fn)` | 由宿主推送的变化 |
 
 应用的样式请用界面的变量：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按钮）、
-`--kt-accent-text`（强调色的文字）、`--kt-font`、`--kt-mono`。
+`--kt-accent-text`（强调色的文字）、`--kt-font`、`--kt-mono`。状态用 `--kt-done`（完成）、`--kt-waiting`（等待）和
+`--kt-failed`（失败），画圆点、长条或线；写字时用同样的名称加上 `-text`。
+
+`<link rel="stylesheet" href="kohaku-gems">` 让页面用 KT 的外观：按钮、字段、卡片、列表、表格和图标都是 `kg-` 开头的 class。
+页面不需要联网，会跟着深色和浅色主题；下载的页面会把它一起带走（约 60 KB），页面自己的样式优先。你没有指定外观时生物会用它，
+各个组件的写法用 `info` 读 `canvas:gems`。
 复选框、输入栏与滚动条会配合页面自己画的底色：浅色底就用浅色，深色主题下也一样。页面自己设置 `color-scheme` 时由页面决定。
 
 一个页面放多少才够、该长什么样子，写在给生物看的 `canvas` 说明里（对 `canvas` 使用 `info`）：每个页面、表格和图表各回答一个问题，
@@ -235,12 +240,12 @@ plugins:
   和 `prompt` 不会显示任何东西。
 - `<img src="photos/lake.png">` 会按照从生物工作文件夹算起的路径显示图片，条件是文件名出现在页面或它的 `data` 里。页面只拿到那张图片，
   不能读取或列出文件。
-- Content-Security-Policy 放在应用自己的标记之前。`connect-src` 永远是 `'none'`：应用不能 fetch、不能打开 WebSocket，也
-  不能送 beacon。应用自己声明的政策只能让它更严格。
+- Content-Security-Policy 放在应用自己的标记之前。`connect-src` 只有用户在页面上方允许的主机：
+  没有允许时，应用不能 fetch、不能打开 WebSocket，也不能送 beacon。应用自己声明的政策只能让它更严格。
 - `allowed_hosts` 开放从列出的主机加载脚本、样式、字体与图片。预设有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、
   Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。列表可以混合预设与主机名称：`[common, cdn.example.org]`。
   这些主机几乎提供任何公开包，所以列表放宽的是能运行哪些代码，而不是数据该送到哪里。用户可以在页面
-  上方再允许其他主机，只给这个页面或给所有页面；从一台主机加载东西时，网址本身就能告诉它一些内容。
+  上方再允许其他主机，只给这个页面或给所有页面；之后页面可以从那里加载、请求数据，也能发送数据过去。
 - 页面没有指定颜色、或用了 `--kt-*` 名称的文字，在元素自己的底色上看不清楚时，浅底上会变深，深底上会变浅。
 
 ### 修改珍珠

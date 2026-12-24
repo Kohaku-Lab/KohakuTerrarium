@@ -46,6 +46,11 @@ class CommandCells:
         about = cell.add(Text("", tone="faint"))
         self._commands[job_id] = _Command(cell, left_out, about)
 
+    def _command_on(self, job_id: str, machine: str) -> None:
+        """It runs on another computer."""
+        if (shown := self._commands.get(job_id)) is not None:
+            shown.cell.update(title=f"! {machine}")
+
     def _command_output(self, job_id: str, text: str, gap: bool, about: str) -> None:
         """More output; ``gap``: what came right before it is not known."""
         shown = self._commands.get(job_id)

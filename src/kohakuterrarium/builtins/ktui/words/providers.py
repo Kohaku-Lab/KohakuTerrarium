@@ -3,7 +3,6 @@
 WORDS = {
     # the lists
     "providers": ("供應商", "供应商", "プロバイダー", "제공자", "Anbieter"),
-    "built in": ("內建", "内置", "内蔵", "내장", "ab Werk"),
     "+ add a provider": (
         "+ 新增供應商",
         "+ 添加供应商",
@@ -242,7 +241,7 @@ WORDS = {
     ),
     "The model of the sub-agent {name}": (
         "子代理 {name} 的模型",
-        "子智能体 {name} 的模型",
+        "子代理 {name} 的模型",
         "サブエージェント {name} のモデル",
         "하위 에이전트 {name}의 모델",
         "Das Modell des Sub-Agent {name}",
@@ -591,7 +590,7 @@ WORDS = {
         "MCP-Server hinzufügen",
     ),
     "Transport": ("傳輸方式", "传输方式", "接続方式", "전송 방식", "Transport"),
-    "Command": ("命令", "命令", "コマンド", "명령", "Befehl"),
+    "Command": ("指令", "命令", "コマンド", "명령", "Befehl"),
     "stdio: the program to run": (
         "stdio：要執行的程式",
         "stdio：要运行的程序",
@@ -790,6 +789,13 @@ WORDS = {
         "プロバイダーに接続できません。もう一度試してください。",
         "제공자에 연결할 수 없습니다. 다시 시도하세요.",
         "Der Anbieter ist nicht erreichbar. Versuch es noch einmal.",
+    ),
+    "Nothing answers at the address of this provider. Start its model server, then try again.": (
+        "這個供應商的位址沒有回應。請先啟動它的模型伺服器，再試一次。",
+        "这个供应商的地址没有回应。请先启动它的模型服务器，再试一次。",
+        "このプロバイダーのアドレスから応答がありません。モデルサーバーを起動してから、もう一度試してください。",
+        "이 제공자의 주소에서 응답이 없습니다. 모델 서버를 시작한 뒤 다시 시도하세요.",
+        "Unter der Adresse dieses Anbieters antwortet nichts. Starte seinen Modellserver und versuch es noch einmal.",
     ),
     "The provider returned an invalid model list.": (
         "供應商傳回的模型清單無效。",

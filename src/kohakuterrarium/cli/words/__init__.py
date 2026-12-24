@@ -16,6 +16,7 @@ from kohakuterrarium.cli.words import (
     serve,
     session,
     tunnel,
+    uninstall,
     usage,
 )
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
@@ -55,6 +56,7 @@ WORDS: Table = (
     | serve.WORDS
     | session.WORDS
     | tunnel.WORDS
+    | uninstall.WORDS
     | usage.WORDS
 )
 say = speaker(WORDS)

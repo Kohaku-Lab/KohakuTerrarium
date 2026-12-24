@@ -44,16 +44,16 @@ _EXEC_TOOL_BACKGROUND = (
 )
 
 _EXEC_BACKGROUND_WORK = """
-Starting background work returns no result and gives you no extra turn. You are
-invoked again when it finishes or fails. Before ending your response, start every
-independent background task you already know you need. Do not poll, sleep, restart,
-or duplicate background work; if you need a result before your next step, wait for
-it instead of backgrounding it.
+Background work reports once: you are invoked again when it finishes or fails.
+Before ending your response, start every independent background task you already
+know you need, and write what you started and what comes next. Do not poll, sleep,
+restart, or duplicate background work; if you need a result before your next step,
+wait for it instead of backgrounding it.
 """
 
 _EXEC_LONG_RUNNING = """
-A server, watcher, or daemon may never finish. To work with one, use a startup
-action that completes while the process keeps running.
+A server, watcher, or daemon may never finish. Start its command in the background:
+you get what it printed first and its job id, and work on beside it.
 """
 
 _EXEC_SUBAGENT_ISOLATION = """

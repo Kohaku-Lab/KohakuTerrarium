@@ -294,3 +294,20 @@ describe("ModelSwitcherShared latest_preset", () => {
     wrapper.unmount()
   })
 })
+
+it("shows the recommended models and the one in use, the others on request", async () => {
+  const model = (name, front) => ({ provider: "acme", name, model: name, available: true, front })
+  const context = makeContext({
+    models: [model("older", false), model("current", false), model("best", true)],
+    currentModel: "acme/current",
+  })
+  const wrapper = mountShared(context)
+  await flushPromises()
+  await wrapper.find(".model-pill").trigger("click")
+  await flushPromises()
+  const names = () => wrapper.findAll(".model-row .truncate").map((one) => one.text())
+  expect(new Set(names())).toEqual(new Set(["best", "current"]))
+  await wrapper.get("[data-test=model-more]").trigger("click")
+  expect(new Set(names())).toEqual(new Set(["best", "older", "current"]))
+  expect(wrapper.find("[data-test=model-more]").exists()).toBe(false)
+})
