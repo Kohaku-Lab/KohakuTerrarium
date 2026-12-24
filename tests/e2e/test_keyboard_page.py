@@ -143,6 +143,9 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         assert len(hears("status", "One page is enough for it.")) == 1
         assert not [t for _, t in page.evaluate("() => heard") if t.endswith("One")]
 
+        chosen = page.locator("[data-test^=switch-][aria-current]")
+        first = chosen.get_attribute("data-test").removeprefix("switch-")
+
         # A question is said at once; answered, it leaves the focus in the message.
         page.keyboard.type("Which colour?")
         page.keyboard.press("Enter")
@@ -152,6 +155,12 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         page.keyboard.press("Enter")
         hears("status", "Blue it is.")
         comes_to("[data-test=v2-composer-area] textarea")
+
+        # To another creature of the team and back.
+        for name in ("Ren", first):
+            go_to(f"[data-test='switch-{name}']", "Shift+Tab")
+            page.keyboard.press("Enter")
+            page.locator(f"[data-test='switch-{name}'][aria-current]").wait_for()
 
         # The graph: from node to node, a line from port to port, a conversation in a node.
         go_to("[data-test=v2-tab-chat]", "F6")
