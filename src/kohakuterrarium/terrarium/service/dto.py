@@ -18,6 +18,7 @@ from kohakuterrarium.external.access import (
     normalize_capabilities,
 )
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.spawn.budget import Place
 
 
@@ -161,6 +162,8 @@ class CreatureInfo:
     guest: dict[str, Any] | None = field(default=None, compare=False)
     # Its place in the line of creators; see ``spawn.budget.Place``.
     place: dict[str, Any] | None = field(default=None, compare=False)
+    # The places it works at with mouse and keyboard, and its browser.
+    screens: tuple[str, ...] = field(default=(), compare=False)
     # In the answer to a start: it has the defaults that came with the request.
     prepared: bool = field(default=False, compare=False)
 
@@ -239,6 +242,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         capabilities=creature_capabilities(agent),
         guest=agent.presence() if is_guest(agent) else None,
         place=Place.of(creature).to_dict() if hasattr(creature, "spawn") else None,
+        screens=tuple(screens_of(agent)),
     )
 
 

@@ -29,6 +29,12 @@ const place = (id, status, more = {}) => ({
   ...more,
 })
 
+const NO_BROWSER = {
+  open: false,
+  program: { status: "not_here", uses: "" },
+  logins: { used: false, signing_in: false },
+}
+
 let server
 let wrapper
 
@@ -37,6 +43,7 @@ function serve(known, desks = []) {
   server = { places: [], network: true, project_folder: true, known, desks }
   Object.assign(server, { calls: [], fail: null, licences: [] })
   api.request.mockImplementation(async ({ method, url, params, data }) => {
+    if (url.startsWith("/settings/browser")) return { data: NO_BROWSER }
     const path = url.replace("/settings/computer", "")
     server.calls.push([method, path, params.node, data])
     if (server.fail && method !== "get") throw server.fail

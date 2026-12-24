@@ -39,7 +39,7 @@ function textOf(value) {
   return steps ? value.map((step) => step.do).join(", ") : JSON.stringify(value)
 }
 
-function argsOf(call) {
+export function argsOf(call) {
   if (typeof call.args !== "string") return call.args || {}
   try {
     const parsed = JSON.parse(call.args)

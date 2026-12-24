@@ -1,29 +1,29 @@
 <template>
-  <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
+  <div class="kt-tap kt-pane h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
       <Segments v-model="activeTab" :options="tabs" test-id="library" />
 
-      <div class="relative flex-1 min-w-[12rem] max-sm:basis-[calc(100%-6.5rem)]">
+      <div class="relative flex-1 min-w-[12rem] tight:basis-[calc(100%-5rem)] tight:order-1">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
         <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !kt-text-body" :placeholder="searchPlaceholder" />
       </div>
 
-      <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
+      <button type="button" class="btn-icon tight:order-1 !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
         <span class="i-carbon-renew kt-text-body" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
+      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary tight:order-2 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
         <span class="i-carbon-renew kt-text-body mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
         {{ t("library.updateAll") }}
       </button>
 
-      <button v-if="auth.mayChangeHost" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !kt-text-body" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
+      <button v-if="auth.mayChangeHost" type="button" class="btn-secondary tight:order-2 !py-1 !px-2 !kt-text-body" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
         <span class="i-carbon-add kt-text-body mr-1" />
         {{ t("library.fromSource") }}
       </button>
 
-      <button v-if="auth.mayChangeHost" type="button" class="btn-icon !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
+      <button v-if="auth.mayChangeHost" type="button" class="btn-icon tight:order-1 !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
         <span class="i-carbon-settings kt-text-body" />
       </button>
     </div>
@@ -45,7 +45,7 @@
     <div class="flex-1 overflow-y-auto p-3">
       <LibraryModules v-if="activeTab === 'modules'" ref="modulesEl" :query="query" @count="moduleCount = $event" />
       <!-- Loading skeleton (only when truly empty) -->
-      <div v-else-if="loading && currentList.length === 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+      <div v-else-if="loading && currentList.length === 0" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
         <div v-for="i in 6" :key="i" class="card p-3 animate-pulse flex flex-col gap-2">
           <div class="flex gap-2">
             <div class="w-9 h-9 rounded-lg bg-warm-200 dark:bg-warm-800" />
@@ -72,7 +72,7 @@
       </div>
 
       <!-- Browse: card grid -->
-      <div v-else-if="activeTab === 'browse'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+      <div v-else-if="activeTab === 'browse'" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
         <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
       </div>
 
@@ -344,7 +344,7 @@ async function onUpdateAll() {
   try {
     const r = await registryAPI.updateAll()
     const lines = (r.messages || []).join("\n")
-    await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close") }).catch(() => {})
+    await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line" } }).catch(() => {})
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
