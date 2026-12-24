@@ -36,6 +36,7 @@ from kohakuterrarium.studio.identity.llm.profiles import (
     split_identifier,
 )
 from kohakuterrarium.studio.identity.settings import config_paths
+from kohakuterrarium.utils.config_dir import to_run
 
 
 def list_cli(include_builtins: bool = False) -> int:
@@ -54,7 +55,7 @@ def list_cli(include_builtins: bool = False) -> int:
         _print_models(entries)
     else:
         print(say("No provider is set up yet, so no model can be used."))
-        print(say("Set one up: {command}", command="kt login"))
+        print(say("Set one up: {command}", command=to_run("kt login")))
     print()
     if not include_builtins:
         command = "kt model list --all"
@@ -112,9 +113,9 @@ def add_or_update_cli(name: str | None = None) -> int:
             existing = get_profile_for_identifier(name or "")
         except ValueError:
             existing = None
-    profile_name = arg_name or _prompt("Preset name")
+    profile_name = arg_name or _prompt("Name")
     if not profile_name:
-        print("Preset name is required.")
+        print("A name is required.")
         return 1
 
     providers = sorted(load_backends().keys())
@@ -157,7 +158,7 @@ def add_or_update_cli(name: str | None = None) -> int:
         ),
     )
     identifier = f"{profile.provider}/{profile.name}"
-    print(f"Saved preset: {identifier}")
+    print(f"Saved model: {identifier}")
     if _confirm("Set as default model?", default=False):
         set_default(identifier)
         print(f"Default model set to: {identifier}")
@@ -172,17 +173,17 @@ def delete_cli(name: str) -> int:
         print(str(e))
         return 1
     if not profile:
-        print(f"Preset not found: {name}")
+        print(f"Model not found: {name}")
         return 1
     if not _confirm(
-        f"Delete preset '{profile.provider}/{profile.name}'?", default=False
+        f"Delete model '{profile.provider}/{profile.name}'?", default=False
     ):
         print("Cancelled.")
         return 0
     if remove_profile(profile.name, profile.provider):
-        print(f"Deleted preset: {profile.provider}/{profile.name}")
+        print(f"Deleted model: {profile.provider}/{profile.name}")
         return 0
-    print(f"Preset not found: {name}")
+    print(f"Model not found: {name}")
     return 1
 
 

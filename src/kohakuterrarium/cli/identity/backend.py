@@ -89,7 +89,7 @@ def delete_cli(name: str, presets: bool | None = None) -> int:
     backend = get_backend(name)
     own = presets_of(name) if backend and not is_builtin_backend(backend) else []
     if presets is None and own and sys.stdin.isatty():
-        print(f"Presets of {name}: {', '.join(own)}")
+        print(f"Models of {name}: {', '.join(own)}")
         presets = _confirm("Delete them too?")
     try:
         deleted = remove_backend(name, bool(presets))

@@ -37,7 +37,7 @@ const open = usePointedPlace(
   border-radius: 999px;
   background: var(--kg-wash-iolite);
   color: var(--kg-ink-iolite);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   text-align: left;
 }
 .pointing-chip-open {

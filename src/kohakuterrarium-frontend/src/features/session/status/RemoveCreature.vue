@@ -1,6 +1,6 @@
 <template>
   <ConfirmCard v-if="request" :key="request.title" :request="request" @cancel="$emit('close')" @done="$emit('close')" />
-  <p v-else class="m-0 text-xs text-warm-500" role="status">{{ live.error || t("common.loading") }}</p>
+  <p v-else class="m-0 kt-text-caption text-warm-500" role="status">{{ live.error || t("common.loading") }}</p>
 </template>
 
 <script setup>

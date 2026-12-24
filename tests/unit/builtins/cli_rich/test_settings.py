@@ -52,8 +52,8 @@ def test_deleting_a_provider_names_its_presets_and_can_take_them(key, kept):
     save_profile(LLMPreset("fast", "m1", "relay"))
     set_default_model("relay/fast")
     overlay = _asked_to_delete("relay")
-    assert "Its presets: fast" in overlay._confirm.message
-    assert "[P] Yes, and its presets too" in overlay.render(120)
+    assert "Its models: fast" in overlay._confirm.message
+    assert "[P] Yes, and its models too" in overlay.render(120)
     overlay.handle_text(key)
     assert "relay" not in load_backends()
     assert (("relay", "fast") in load_presets()) is kept

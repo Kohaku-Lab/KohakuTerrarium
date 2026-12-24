@@ -243,6 +243,13 @@ tags:
 | `POST /api/gems/{gem_id}/work` |  | `{what, state, note, wake}` |
 | `DELETE /api/gems/{gem_id}/work/{item_id}` |  |  |
 | `PATCH /api/gems/{gem_id}/work/{item_id}` |  | `{what, state, note, wake}` |
+| `GET /api/looks` | The looks, and the limits for the files of a new one. |  |
+| `POST /api/looks` | Make a look of a draft. | `{draft*, name*}` |
+| `POST /api/looks/drafts` | Begin a look; the body is a zip file with its pictures, or empty. |  |
+| `DELETE /api/looks/drafts/{draft}/{part}` |  |  |
+| `PUT /api/looks/drafts/{draft}/{part}` | Take the body as one picture of a draft; `name` is that of its file. | `?name` |
+| `DELETE /api/looks/{look}` | Remove a look; `gems` names the new one of each Gems that had it. |  |
+| `GET /api/looks/{look}/{picture}.webp` | One picture of a look or a draft: `still`, `face` or the sheet of a loop. |  |
 
 ## 共生者
 
@@ -400,7 +407,7 @@ tags:
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
 | `GET /api/settings/config-files/{name}/content` | Read one whitelisted configuration file through the I/O executor. |  |
 | `PUT /api/settings/config-files/{name}/content` | Admin-gated write of one whitelisted configuration file. | `{content*, sha256_expected}` |
-| `GET /api/settings/default-model` | Return the configured default model profile name. |  |
+| `GET /api/settings/default-model` | The default model with its options, and whether it has one that is unknown. |  |
 | `POST /api/settings/default-model` | Persist the default model, resolving the request to `provider/name`. | `{name*}` |
 | `GET /api/settings/drives` | Return availability, enablement, and load status for the target node. | `?node` |
 | `PUT /api/settings/drives` | Persist validated settings under an explicit optimistic precondition. | `?node` `{settings*, expected_revision, expected_exists}` |

@@ -1,7 +1,7 @@
 <template>
   <div class="h-full min-h-0 overflow-y-auto p-4 max-sm:px-0 flex flex-col gap-4">
     <!-- Header row: aggregate toggle (default ON) + agent picker (when single-mode) -->
-    <div class="flex flex-wrap items-center gap-3 text-[12px]">
+    <div class="flex flex-wrap items-center gap-3 kt-text-caption">
       <el-checkbox v-model="aggregateMode">{{ t("sessionViewer.cost.aggregate") }}</el-checkbox>
       <div v-if="!aggregateMode && agents.length > 1" class="flex items-center gap-2">
         <span class="text-warm-400">{{ t("sessionViewer.trace.filters.agent") }}:</span>
@@ -9,29 +9,29 @@
           <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
         </el-select>
       </div>
-      <span class="ml-auto text-warm-400 text-[11px]">{{ aggregateMode ? t("sessionViewer.cost.aggregateHint") : "" }}</span>
+      <span class="ml-auto text-warm-400 kt-text-caption">{{ aggregateMode ? t("sessionViewer.cost.aggregateHint") : "" }}</span>
     </div>
 
     <!-- Loading / empty -->
-    <div v-if="rollup.loading && !turns.length" class="card p-4 text-secondary text-sm">{{ t("common.loading") }}</div>
-    <div v-else-if="!turns.length" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.trace.empty") }}</div>
+    <div v-if="rollup.loading && !turns.length" class="card p-4 text-secondary kt-text-body">{{ t("common.loading") }}</div>
+    <div v-else-if="!turns.length" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.trace.empty") }}</div>
 
     <template v-else>
       <!-- Totals (now includes cached) -->
-      <div class="card p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-[13px]">
+      <div class="card p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 kt-text-body">
         <Stat :label="t('sessionViewer.overview.turns')" :value="String(turns.length)" />
         <Stat :label="t('common.in')" :value="formatTokens(totalIn)" />
         <Stat :label="t('common.completion')" :value="formatTokens(totalOut)" />
         <Stat :label="t('common.cached')" :value="formatTokens(totalCached)" />
         <div class="flex flex-col gap-0.5" data-test="cost-total">
-          <span class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.total") }}</span>
+          <span class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.total") }}</span>
           <CostAmount class="font-medium" :cost="totalCost" :digits="2" />
         </div>
       </div>
 
       <!-- Per-turn bar chart -->
       <div class="card p-3 flex flex-col gap-2">
-        <div class="flex items-center text-[11px] text-warm-400">
+        <div class="flex items-center kt-text-caption text-warm-400">
           <span>{{ costAvailable ? t("sessionViewer.cost.unit.cost") : t("sessionViewer.cost.unit.tokens") }}</span>
           <span class="ml-auto font-mono">{{ t("sessionViewer.cost.range", { n: lastTurnIndex }) }}</span>
         </div>
@@ -42,8 +42,8 @@
 
       <!-- All-turns list with expandable per-agent breakdown -->
       <div class="card p-3 flex flex-col gap-1">
-        <div class="text-[11px] uppercase tracking-wider text-warm-400 mb-1">{{ t("sessionViewer.cost.perTurn") }}</div>
-        <div class="cost-row grid items-center gap-2 text-[10px] text-warm-400 px-1 pb-1 border-b border-warm-200 dark:border-warm-700">
+        <div class="kt-text-micro uppercase tracking-wider text-warm-400 mb-1">{{ t("sessionViewer.cost.perTurn") }}</div>
+        <div class="cost-row grid items-center gap-2 kt-text-micro text-warm-400 px-1 pb-1 border-b border-warm-200 dark:border-warm-700">
           <span>#</span>
           <span></span>
           <span class="text-right">{{ t("common.in") }}</span>
@@ -53,12 +53,12 @@
           <span></span>
         </div>
         <template v-for="t2 in turns" :key="t2.turn_index">
-          <button class="cost-row grid items-center gap-2 text-[12px] text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="toggleTurn(t2.turn_index)">
+          <button class="cost-row grid items-center gap-2 kt-text-body text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="toggleTurn(t2.turn_index)">
             <span class="font-mono text-warm-500">#{{ t2.turn_index }}</span>
             <span class="flex max-sm:flex-wrap items-center gap-2 max-sm:gap-0.5 min-w-0">
-              <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
-              <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
-              <span v-if="(t2.breakdown || []).length > 1" class="text-warm-400 text-[10px]">{{ t("sessionViewer.cost.nAgents", { n: t2.breakdown.length }) }}</span>
+              <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light kt-text-micro font-mono">{{ t("sessionViewer.mark.error") }}</span>
+              <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light kt-text-micro font-mono">{{ t("sessionViewer.mark.compact") }}</span>
+              <span v-if="(t2.breakdown || []).length > 1" class="text-warm-400 kt-text-micro">{{ t("sessionViewer.cost.nAgents", { n: t2.breakdown.length }) }}</span>
             </span>
             <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(t2.tokens_in) }}</span>
             <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(t2.tokens_out) }}</span>
@@ -68,8 +68,8 @@
           </button>
           <!-- Per-agent breakdown when expanded -->
           <div v-if="expandedTurns.has(t2.turn_index) && (t2.breakdown || []).length" class="ml-4 mb-2 pl-3 border-l border-warm-200 dark:border-warm-700 flex flex-col gap-0.5">
-            <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="cost-row grid items-center gap-2 text-[11px] py-0.5">
-              <span class="font-mono text-[10px]" :class="b.kind === 'attached' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
+            <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="cost-row grid items-center gap-2 kt-text-caption py-0.5">
+              <span class="font-mono kt-text-micro" :class="b.kind === 'attached' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
               <span class="cost-agent font-mono text-warm-500 truncate">{{ b.agent }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_in) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_out) }}</span>
@@ -83,12 +83,12 @@
 
       <!-- Top spenders for quick navigation -->
       <div v-if="topSpenders.length" class="card p-3 flex flex-col gap-2">
-        <div class="text-[11px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.topSpenders") }}</div>
+        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.topSpenders") }}</div>
         <div class="flex flex-col gap-1">
-          <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 text-[12px] px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
+          <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 kt-text-body px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
             <span class="flex-1 min-w-0 text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>
-            <span class="font-mono text-warm-400 shrink-0 text-[11px]">{{ t("sessionViewer.tokens.inOutCached", { in: formatTokens(ht.tokens_in), out: formatTokens(ht.tokens_out), cached: formatTokens(ht.tokens_cached || 0) }) }}</span>
+            <span class="font-mono text-warm-400 shrink-0 kt-text-caption">{{ t("sessionViewer.tokens.inOutCached", { in: formatTokens(ht.tokens_in), out: formatTokens(ht.tokens_out), cached: formatTokens(ht.tokens_cached || 0) }) }}</span>
           </button>
         </div>
       </div>
@@ -206,7 +206,7 @@ watch(
 )
 
 const Stat = (props) => {
-  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "text-[10px] uppercase tracking-wider text-warm-400" }, props.label), h("span", { class: "font-medium text-warm-700 dark:text-warm-300" }, String(props.value ?? "—"))])
+  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro uppercase tracking-wider text-warm-400" }, props.label), h("span", { class: "font-medium text-warm-700 dark:text-warm-300" }, String(props.value ?? "—"))])
 }
 Stat.props = ["label", "value"]
 </script>

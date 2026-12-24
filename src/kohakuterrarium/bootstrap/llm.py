@@ -11,7 +11,11 @@ from kohakuterrarium.llm.base import LLMConfig, LLMProvider
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.llm.demo.profile import demo_language
 from kohakuterrarium.llm.profiles import api_keys as _api_keys, login_consent
-from kohakuterrarium.llm.profiles.api_keys import backend_api_key, PROVIDER_KEY_MAP
+from kohakuterrarium.llm.profiles.api_keys import (
+    PROVIDER_KEY_MAP,
+    backend_api_key,
+    usable_key,
+)
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
     INTERNAL_BACKEND_TYPES,
@@ -30,6 +34,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.llm.scripted_model import scripted_factory, scripted_models
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.logging import get_logger
@@ -232,12 +237,13 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         codex_base_url = _resolved_base_url(profile)
         codex_key: str | None = None
         if codex_base_url:
-            codex_key = backend_api_key(profile.provider, key_env) or None
+            codex_key = usable_key(profile.provider, key_env, codex_base_url) or None
             if not codex_key:
+                login = to_run(f"kt login {profile.provider or profile.name}", "'")
                 raise LLMNotConfiguredError(
                     f"API key required for the custom OpenAI Responses "
                     f"endpoint '{profile.name}' ({codex_base_url}). Set it "
-                    f"via 'kt login {profile.provider or profile.name}' or "
+                    f"via {login} or "
                     f"the {profile.api_key_env or 'provider'} key."
                 )
         provider = CodexOAuthProvider(
@@ -267,7 +273,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         _apply_backend_native_identity(provider, profile)
         return provider
 
-    api_key = backend_api_key(profile.provider, key_env)
+    api_key = usable_key(profile.provider, key_env, profile.base_url)
     if not api_key:
         # Workers use the controller's identity store as the canonical key source.
         if _api_keys._resolver is not None:
@@ -279,9 +285,10 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
                 f"{profile.provider or 'openai'}`` (on the host).  The "
                 f"worker's own env / file is intentionally NOT consulted."
             )
+        login = to_run(f"kt login {profile.provider or 'openai'}", "'")
         raise ValueError(
             f"API key not found for profile '{profile.name}'. "
-            f"Use 'kt login {profile.provider or 'openai'}' or set "
+            f"Use {login} or set "
             f"{profile.api_key_env or 'OPENAI_API_KEY'} environment variable."
         )
 
@@ -369,9 +376,10 @@ def create_llm_from_profile_name(name: str) -> LLMProvider:
 def _create_from_inline(config: AgentConfig) -> LLMProvider:
     """Create a provider from legacy inline controller fields."""
     if not config.model:
+        setup = to_run("kt setup", "'")
         raise ValueError(
             f"{NO_MODEL_CHOSEN}. "
-            "Run 'kt setup' in a terminal to connect one and make it the default, "
+            f"Run {setup} in a terminal to connect one and make it the default, "
             "or add 'llm: <profile>' to your creature config."
         )
 
@@ -398,7 +406,8 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
             f"Set the {config.api_key_env} environment variable."
             if config.api_key_env
             else "Configure an api_key_env in the agent config or use "
-            "'kt login <provider>'."
+            + to_run("kt login <provider>", "'")
+            + "."
         )
         raise LLMNotConfiguredError(
             f"API key not found for inline model {config.model!r}. {env_hint}"

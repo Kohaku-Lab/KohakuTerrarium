@@ -1,7 +1,7 @@
 <template>
   <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 max-sm:px-0">
     <!-- Picker row -->
-    <div class="flex flex-wrap items-center gap-2 text-[12px]">
+    <div class="flex flex-wrap items-center gap-2 kt-text-caption">
       <span class="text-warm-400">{{ t("sessionViewer.diff.pickOther") }}:</span>
       <el-select v-model="otherName" filterable size="small" :placeholder="t('sessionViewer.diff.pickOther')" :loading="listLoading" style="min-width: 220px">
         <el-option v-for="s in otherChoices" :key="s.name" :value="s.name" :label="s.name" />
@@ -15,24 +15,24 @@
 
     <!-- Body -->
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light text-sm">{{ error }}</div>
-      <div v-else-if="loading" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.diff.loading") }}</div>
-      <div v-else-if="!result" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.diff.empty") }}</div>
+      <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light kt-text-body">{{ error }}</div>
+      <div v-else-if="loading" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.diff.loading") }}</div>
+      <div v-else-if="!result" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.diff.empty") }}</div>
 
       <div v-else class="flex flex-col gap-3">
         <!-- Summary -->
-        <div class="card p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-[12px]">
+        <div class="card p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 kt-text-caption">
           <Stat :label="t('sessionViewer.diff.shared')" :value="String(result.shared_prefix_length)" />
           <Stat :label="`${result.a.session_name}`" :value="t('sessionViewer.diff.messages', { n: result.a.total_messages })" />
           <Stat :label="`${result.b.session_name}`" :value="t('sessionViewer.diff.messages', { n: result.b.total_messages })" />
           <Stat :label="t('sessionViewer.diff.changed')" :value="result.identical ? '0' : `${result.a_only.length}+${result.b_only.length}`" />
         </div>
 
-        <div v-if="result.identical" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.diff.identical") }}</div>
+        <div v-if="result.identical" class="card p-4 text-secondary kt-text-body">{{ t("sessionViewer.diff.identical") }}</div>
 
         <!-- A only -->
         <div v-if="result.a_only.length" class="card p-3 flex flex-col gap-2">
-          <div class="text-[11px] uppercase tracking-wider text-aquamarine">
+          <div class="kt-text-micro uppercase tracking-wider text-aquamarine">
             {{ t("sessionViewer.diff.added") }} <span class="text-warm-400">({{ result.a.session_name }})</span>
           </div>
           <DiffList :rows="result.a_only" tone="add" />
@@ -40,7 +40,7 @@
 
         <!-- B only -->
         <div v-if="result.b_only.length" class="card p-3 flex flex-col gap-2">
-          <div class="text-[11px] uppercase tracking-wider text-coral-shadow dark:text-coral-light">
+          <div class="kt-text-micro uppercase tracking-wider text-coral-shadow dark:text-coral-light">
             {{ t("sessionViewer.diff.removed") }} <span class="text-warm-400">({{ result.b.session_name }})</span>
           </div>
           <DiffList :rows="result.b_only" tone="remove" />
@@ -108,7 +108,7 @@ watch(
 )
 
 const Stat = (props) => {
-  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "text-[10px] uppercase tracking-wider text-warm-400 truncate" }, props.label), h("span", { class: "font-medium text-warm-700 dark:text-warm-300 truncate" }, String(props.value ?? "—"))])
+  return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "kt-text-micro uppercase tracking-wider text-warm-400 truncate" }, props.label), h("span", { class: "font-medium text-warm-700 dark:text-warm-300 truncate" }, String(props.value ?? "—"))])
 }
 Stat.props = ["label", "value"]
 
@@ -122,7 +122,7 @@ const DiffList = (props) => {
         "div",
         {
           key: i,
-          class: `text-[12px] px-2 py-1.5 border-l-2 ${tone} flex items-start gap-2`,
+          class: `kt-text-caption px-2 py-1.5 border-l-2 ${tone} flex items-start gap-2`,
         },
         [
           h("span", { class: "font-mono text-warm-500 w-16 shrink-0" }, r.role || "-"),

@@ -25,6 +25,7 @@ from kohakuterrarium.studio.identity.codex.account import (
     fetch_usage,
     list_reset_credits,
 )
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -59,7 +60,8 @@ def _print_page(url: str) -> None:
     print()
     print(url)
     print()
-    print("Browser on another computer? Use: kt login codex --device-auth")
+    code = to_run("kt login codex --device-auth")
+    print(f"Browser on another computer? Use: {code}")
     print("Waiting for you to finish there (Ctrl+C cancels)...", flush=True)
 
 

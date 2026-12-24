@@ -1,21 +1,21 @@
 <template>
   <div class="flex flex-col gap-2" data-test="module-wiring">
-    <p v-if="error" class="text-[11px] text-coral" role="alert">{{ error }}</p>
-    <p v-else-if="!creatures.length" class="text-[11px] text-warm-500 italic">{{ t("studioApp.wiring.noCreatures") }}</p>
+    <p v-if="error" class="kt-text-caption text-coral" role="alert">{{ error }}</p>
+    <p v-else-if="!creatures.length" class="kt-text-caption text-warm-500 italic">{{ t("studioApp.wiring.noCreatures") }}</p>
     <div v-else class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
       <div v-for="c in creatures" :key="c.name" class="px-2.5 py-1.5 flex items-center gap-2">
         <input type="checkbox" class="shrink-0" :checked="users.includes(c.name)" :disabled="busy === c.name || !info" :aria-label="c.name" :data-test="`wiring-toggle-${c.name}`" @change="toggle(c.name, $event.target.checked)" />
         <span class="i-carbon-bee text-iolite shrink-0" />
-        <button type="button" class="text-[12px] font-mono text-warm-700 dark:text-warm-200 hover:text-iolite truncate text-left" :data-test="`wiring-open-${c.name}`" @click="$emit('open', c.name)">{{ c.name }}</button>
-        <span v-if="busy === c.name" class="i-carbon-circle-dash animate-spin text-warm-400 text-xs ml-auto" />
+        <button type="button" class="kt-text-body font-mono text-warm-700 dark:text-warm-200 hover:text-iolite truncate text-left" :data-test="`wiring-open-${c.name}`" @click="$emit('open', c.name)">{{ c.name }}</button>
+        <span v-if="busy === c.name" class="i-carbon-circle-dash animate-spin text-warm-400 kt-text-body ml-auto" />
       </div>
     </div>
     <div v-if="snippet" class="flex flex-col gap-1">
-      <div class="flex items-center gap-2 text-[11px] text-warm-500">
+      <div class="flex items-center gap-2 kt-text-caption text-warm-500">
         <span class="flex-1">{{ t("studioApp.create.wiring") }}</span>
         <button type="button" class="hover:text-iolite flex items-center gap-1" data-test="wiring-copy" @click="copy(snippet)"><span class="i-carbon-copy" />{{ copied ? t("studioApp.wiring.copied") : t("studioApp.wiring.copy") }}</button>
       </div>
-      <pre class="kt-v2-card px-2.5 py-2 text-[11px] font-mono text-warm-700 dark:text-warm-200 whitespace-pre overflow-x-auto" data-test="wiring-snippet">{{ snippet }}</pre>
+      <pre class="kt-v2-card px-2.5 py-2 kt-text-caption font-mono text-warm-700 dark:text-warm-200 whitespace-pre overflow-x-auto" data-test="wiring-snippet">{{ snippet }}</pre>
     </div>
   </div>
 </template>

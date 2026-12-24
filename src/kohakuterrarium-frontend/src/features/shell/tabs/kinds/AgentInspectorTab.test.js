@@ -83,7 +83,7 @@ describe("AgentInspectorTab — view owner", () => {
         return () => h("div")
       },
     })
-    useInstancesStore().list = [{ id: "g1", session_id: "s1", creatures: [] }]
+    useInstancesStore().list = [{ id: "g1", session_id: "s1", creatures: [{ name: "writer" }] }]
     useChatStore("g1").initForInstance = vi.fn()
     const wrapper = mount(AgentInspectorTab, {
       props: { tab: { target: "g1" } },

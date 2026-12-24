@@ -12,6 +12,7 @@
 
 import { onBeforeUnmount, shallowReactive } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
 import { joinOf, matchingPort } from "@/features/graph/model/join"
 import { PORTS, portPoint } from "@/features/graph/model/ports"
 
@@ -93,7 +94,6 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
   }
 
   function onMove(e) {
-    if (!press || e.pointerId !== press.pointerId) return
     if (!press.pulling) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < START_PX) return
       press.pulling = true
@@ -110,9 +110,9 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
   }
 
   function onUp(e) {
-    if (!press || e.pointerId !== press.pointerId) return
+    if (e.type === "pointercancel") return cancel()
     const { pulling, nodeId, port } = press
-    release()
+    press = null
     if (!pulling) return pick(nodeId, port)
     const { from, bare, to } = state
     finish(to)
@@ -126,10 +126,8 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
   }
 
   function release() {
+    press?.letGo()
     press = null
-    window.removeEventListener("pointermove", onMove)
-    window.removeEventListener("pointerup", onUp)
-    window.removeEventListener("pointercancel", cancel)
   }
 
   /** The port closest to the pointer: the areas of ports overlap for a finger, those of two nodes too. */
@@ -151,10 +149,9 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
     if (e.button !== 0 || !act.allowed()) return
     e.stopPropagation()
     const { nodeId, port } = portUnder(e, { nodeId: onNode, port: onPort })
-    press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, nodeId, port, pulling: false }
-    window.addEventListener("pointermove", onMove)
-    window.addEventListener("pointerup", onUp)
-    window.addEventListener("pointercancel", cancel)
+    release()
+    const letGo = holdPointer(e, { move: onMove, end: onUp })
+    press = { x: e.clientX, y: e.clientY, nodeId, port, pulling: false, letGo }
   }
 
   /** The pointer or the focus reaches a port (`null`: leaves it) while another is picked. */

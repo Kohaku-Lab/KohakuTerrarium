@@ -10,6 +10,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
+from kohakuterrarium.builtins.tools.web import missing
 from kohakuterrarium.builtins.tools.web import search as web_search
 from kohakuterrarium.builtins.tools.web.search import (
     DeepSeekSearchBackend,
@@ -78,7 +79,7 @@ def test_search_guidance_is_backend_specific_and_encouraging():
 
 
 def test_codex_login_does_not_change_the_default_backend(monkeypatch):
-    monkeypatch.setattr(web_search, "codex_search_available", lambda: True)
+    monkeypatch.setattr(missing, "codex_search_available", lambda: True)
 
     tool = WebSearchTool()
 
@@ -476,8 +477,8 @@ class TestDeepSeekSearch:
         assert result.metadata["fallback_from"] == "deepseek"
 
     def test_schema_marks_deepseek_unavailable_without_key(self, monkeypatch):
-        monkeypatch.setattr(web_search, "has_api_key", lambda provider: False)
-        monkeypatch.setattr(web_search, "codex_search_available", lambda: False)
+        monkeypatch.setattr(missing, "has_api_key", lambda provider: False)
+        monkeypatch.setattr(missing, "codex_search_available", lambda: False)
 
         tool = WebSearchTool()
         schema = tool.runtime_option_schema()
@@ -524,7 +525,7 @@ class TestDeepSeekSearch:
                 )
 
         monkeypatch.setattr(web_search, "CodexSubscriptionSearchBackend", _CodexBackend)
-        monkeypatch.setattr(web_search, "codex_search_available", lambda: True)
+        monkeypatch.setattr(missing, "codex_search_available", lambda: True)
 
         tool = WebSearchTool()
         options = tool.validate_runtime_options(

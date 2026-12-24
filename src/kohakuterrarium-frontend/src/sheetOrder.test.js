@@ -14,7 +14,11 @@ describe("a stylesheet loaded later", () => {
   afterEach(() => document.head.replaceChildren())
 
   it("goes before the sheets that are meant to win over it", () => {
-    for (const name of ["element-plus", "startup", "utilities"]) document.head.append(sheet(name))
+    for (const name of ["element-plus", "startup", "icons", "utilities"])
+      document.head.append(sheet(name))
+    // The icons are only named until they load.
+    document.head.children[2].rel = "prefetch"
+    document.head.children[2].dataset.later = ""
     for (const name of ["styles-views", "session", "element-views", "styles-touch"])
       placeSheet(sheet(name))
     expect(order()).toEqual([
@@ -23,6 +27,7 @@ describe("a stylesheet loaded later", () => {
       "startup",
       "styles-views",
       "styles-touch",
+      "icons",
       "utilities",
       "session",
     ])

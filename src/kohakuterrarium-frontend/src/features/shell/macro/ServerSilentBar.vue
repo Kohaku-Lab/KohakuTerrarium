@@ -1,5 +1,5 @@
 <template>
-  <div v-if="silent" ref="bar" class="kt-silent-bar fixed top-0 inset-x-0 z-50 px-3 py-1.5 text-xs text-center break-words border-b border-amber/40 text-warm-800 dark:text-warm-100" role="alert" data-test="server-silent"><span class="i-carbon-connection-signal-off inline-block align-[-2px] mr-1.5 text-amber" aria-hidden="true" />{{ t("remote.silent") }}</div>
+  <div v-if="silent" ref="bar" class="kt-silent-bar fixed top-0 inset-x-0 z-50 px-3 py-1.5 kt-text-body text-center break-words border-b border-amber/40 text-warm-800 dark:text-warm-100" role="alert" data-test="server-silent"><span class="i-carbon-connection-signal-off inline-block align-[-2px] mr-1.5 text-amber" aria-hidden="true" />{{ t("remote.silent") }}</div>
 </template>
 
 <script setup>

@@ -11,7 +11,7 @@ import { SHELL_ROOTS } from "./vite-view-chunks.mjs"
 const MEDIA = { touch: TOUCH_MEDIA, desk: DESKTOP_MEDIA }
 
 /** The scripts of `bundle` that `chunks` bring. */
-function filesOf(bundle, chunks) {
+export function filesOf(bundle, chunks) {
   const files = new Set()
   const queue = [...chunks]
   while (queue.length) {

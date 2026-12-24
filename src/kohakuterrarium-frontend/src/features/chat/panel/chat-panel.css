@@ -49,7 +49,7 @@
   padding: 0.25rem 0.625rem;
   border-color: color-mix(in srgb, var(--kc-iolite) 20%, transparent);
   background: color-mix(in srgb, var(--kc-iolite) 8%, transparent);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 :deep(.kt-chat-composer__shell) {
@@ -69,7 +69,7 @@
   outline: 0;
   background: transparent;
   color: var(--kc-text);
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
   line-height: 1.625;
 }
 

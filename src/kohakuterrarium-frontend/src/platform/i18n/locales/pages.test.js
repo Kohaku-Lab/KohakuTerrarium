@@ -180,10 +180,9 @@ const PAGES = [
   [CodeEditorTab, { tab: { id: "1" } }],
   [PlaceholderTab, { tab: { id: "1" } }],
   [InspectorHeader, { target: "@@", instance: { status: "running", type: "@@" } }],
-  ...["dashboard", "saved-sessions", "catalog", "settings", "graph", "stats"].map((kind) => [
-    TabItem,
-    { tab: { id: kind, kind } },
-  ]),
+  ...["dashboard", "saved-sessions", "pearls", "catalog", "settings", "graph", "stats"].map(
+    (kind) => [TabItem, { tab: { id: kind, kind } }],
+  ),
   [ConversationMessage, { message: { role: "error", errorType: "Stopped", stopped: true } }],
 ]
 // What stays as it is in every language: addresses, file names, fixed values.

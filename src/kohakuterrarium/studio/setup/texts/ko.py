@@ -155,6 +155,7 @@ TEXTS: dict[str, str] = {
     "view.not_ready.detail": "이 서버의 운영자가 아직 모델을 연결하지 않았습니다. 운영자에게 문의하세요.",
     "view.admin_first.title": "이 서버에는 아직 관리자가 없습니다",
     "view.admin_first.detail": "이 서버는 계정을 사용합니다. 서버에서 첫 관리자를 만드세요: kt admin users add {example} --role admin",
+    "view.own_home": "FOLDER 자리에 이 서버를 시작할 때 쓴 폴더를 넣으세요.",
     "view.sign_in.title": "먼저 로그인하세요",
     "view.sign_in.detail": "이 서버를 쓰려면 계정이 필요합니다.",
     "view.admin_token.title": "관리자 토큰이 필요합니다",

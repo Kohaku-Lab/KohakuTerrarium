@@ -1,9 +1,10 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { defineComponent, h } from "vue"
+import { defineComponent, h, ref } from "vue"
 
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
 
 import PearlCard from "./PearlCard.vue"
 import { providePearlHost } from "./pearlHost.js"
@@ -27,12 +28,14 @@ const versions = [
     change: { kind: "edited" },
   },
 ]
+const artifact = { ...versions[1], artifact: "pearls/w1/v2.png" }
 const pearl = { pearl_id: "w1", versions, latest: versions[1] }
 
-function card(props, host = {}) {
+function card(props, host = {}, media = null) {
   const open = vi.fn()
   const Host = defineComponent({
     setup() {
+      if (media) provideMediaResolver(media)
       if (host)
         providePearlHost({
           creatureOf: (tab) => (tab === "root" ? "lead" : tab),
@@ -105,6 +108,33 @@ describe("PearlCard of an image", () => {
   it("shows the picture of its own version", async () => {
     expect((await pictureOf()).attributes("src")).toBe("data:w1/v2")
     expect((await pictureOf({ versionId: "e_1" })).attributes("src")).toBe("data:w1/v1")
+  })
+
+  it("says why it has no picture until its machine is back, out of view too", async () => {
+    let outOfView
+    class Observer {
+      constructor(tell) {
+        this.observe = () => tell([{ isIntersecting: true }])
+        this.disconnect = () => {}
+        outOfView = () => tell([{ isIntersecting: false }])
+      }
+    }
+    vi.stubGlobal("IntersectionObserver", Observer)
+    const again = ref(0)
+    const store = { find: () => ({ ...pearl, scope: {}, versions: [artifact], latest: artifact }) }
+    pearlsAPI.image.mockRejectedValueOnce(new Error("no answer"))
+    const { wrapper } = card(image, { store }, { again, whyNot: async () => "desk is away" })
+    await flushPromises()
+    await wrapper.find("img").trigger("error")
+    await flushPromises()
+    expect(wrapper.text()).toContain("desk is away")
+
+    pearlsAPI.image.mockReturnValueOnce(new Promise(() => {}))
+    outOfView()
+    again.value += 1
+    await flushPromises()
+    expect(wrapper.text()).not.toContain("desk is away")
+    vi.unstubAllGlobals()
   })
 
   it("leaves it out where the chat drew it already, or only the name changed", async () => {

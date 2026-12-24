@@ -38,8 +38,9 @@ class RunTee(Follower):
 
     ``read`` calls a function with the session's store. Before each piece ``free`` is
     waited for, so that everything else goes first, and the newest run is the first of
-    them. A run whose number the copy has for another one replaces it, unless
-    ``only_new``.
+    them. A run whose number the copy has for another one goes there too, unless
+    ``only_new``. ``of`` is the session whose runs these are, when the controller has
+    given that to another machine meanwhile.
     """
 
     def __init__(
@@ -52,10 +53,12 @@ class RunTee(Follower):
         *,
         free: Callable[[], Awaitable[None]] = _at_once,
         only_new: bool = False,
+        of: str = "",
     ) -> None:
         self._read = read
         self._free = free
         self._only_new = only_new
+        self._of = {"of": of} if of else {}
         self._at_close: dict[RunKey, dict[str, Any]] | None = None
         self._last = last_to(node, target)
         super().__init__(session_id, node, namespace, target, what="sub-agent runs")
@@ -77,8 +80,11 @@ class RunTee(Follower):
         done = True
         for start in range(0, len(keys), _RUNS_PER_QUESTION):
             some = keys[start : start + _RUNS_PER_QUESTION]
-            marks = [[*key, *mark(metas[key])] for key in some]
-            answer = await self._ask("runs", runs=marks, only_new=self._only_new)
+            marks = [
+                [*key, *mark(metas[key]), metas[key].get("job_id")] for key in some
+            ]
+            how = {"only_new": self._only_new, **self._of}
+            answer = await self._ask("runs", runs=marks, **how)
             if answer["runs"] is None:
                 raise NotTakenError(self._session_id)
             for key, standing in zip(some, answer["runs"]):
@@ -125,7 +131,7 @@ class RunTee(Follower):
         if meta is None:
             return True
         meta = json_safe(meta)
-        about = {"run": list(key)}
+        about = {"run": list(key), **self._of}
         if text is None:
             return (await self._ask("run_piece", **about, meta=meta))["kept"]
         digest = await asyncio.to_thread(hashlib.sha256, text)

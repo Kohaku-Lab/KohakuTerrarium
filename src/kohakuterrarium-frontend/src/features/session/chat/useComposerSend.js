@@ -15,7 +15,6 @@
 import { ElMessage, ElMessageBox } from "element-plus"
 import { computed, nextTick, ref, watch } from "vue"
 
-import { attachmentErrorText, namePastedFile } from "@/features/session/chat/composerAttachments"
 import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
 import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
@@ -26,7 +25,11 @@ import { runsAsCommand } from "@/features/chat/store/commandResults"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { terrariumAPI } from "@/platform/api/api"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
-import { buildMessageParts } from "@/features/chat/composer/chatAttachments"
+import {
+  attachmentErrorText,
+  buildMessageParts,
+  namePastedFile,
+} from "@/features/chat/composer/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { draftKeyFor } from "@/features/session/chat/drafts"
 import { useI18n } from "@/platform/i18n/i18n"

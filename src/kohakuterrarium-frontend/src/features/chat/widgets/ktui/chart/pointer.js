@@ -1,5 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
+import { cssZoom } from "@/platform/textSize/cssZoom"
+
 /**
  * The place of a chart that is being read, by pointer, touch or arrow keys.
  *
@@ -13,7 +15,8 @@ export function useChartPointer({ pick, count, seriesCount }) {
 
   function point(event) {
     const box = event.currentTarget.getBoundingClientRect()
-    at.value = pick(event.clientX - box.left, event.clientY - box.top)
+    const zoom = cssZoom(event.currentTarget)
+    at.value = pick((event.clientX - box.left) / zoom, (event.clientY - box.top) / zoom)
   }
   const leave = (event) => {
     if (event.pointerType !== "touch") at.value = null

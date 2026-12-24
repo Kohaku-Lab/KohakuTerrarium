@@ -1,6 +1,6 @@
 <template>
   <el-dialog v-model="visible" :title="t('codexLogin.title')" width="min(520px, calc(100vw - 2rem))" align-center :close-on-click-modal="false" @close="onCancel">
-    <div v-if="phase === 'running' && !signIn" class="flex flex-col items-center gap-3 py-6 text-[13px] text-warm-500">
+    <div v-if="phase === 'running' && !signIn" class="flex flex-col items-center gap-3 py-6 kt-text-body text-warm-500">
       <span class="i-carbon-renew text-2xl text-amber kohaku-pulse" aria-hidden="true" />
       <span>{{ t("codexLogin.starting") }}</span>
     </div>
@@ -15,13 +15,13 @@
       </p>
     </div>
 
-    <div v-if="phase === 'success'" class="flex items-center gap-2 py-2 text-[13px] text-sage-ink font-medium">
-      <span class="i-carbon-checkmark-filled text-lg" aria-hidden="true" />
+    <div v-if="phase === 'success'" class="flex items-center gap-2 py-2 kt-text-body text-sage-ink font-medium">
+      <span class="i-carbon-checkmark-filled kt-text-title" aria-hidden="true" />
       <span>{{ t("codexLogin.success") }}</span>
     </div>
 
-    <div v-if="phase === 'error'" class="flex items-start gap-2 py-2 text-[13px] text-coral">
-      <span class="i-carbon-warning-alt-filled text-lg shrink-0 mt-0.5" aria-hidden="true" />
+    <div v-if="phase === 'error'" class="flex items-start gap-2 py-2 kt-text-body text-coral">
+      <span class="i-carbon-warning-alt-filled kt-text-title shrink-0 mt-0.5" aria-hidden="true" />
       <span class="break-words">{{ t("codexLogin.failed", { error: errorMessage }) }}</span>
     </div>
 

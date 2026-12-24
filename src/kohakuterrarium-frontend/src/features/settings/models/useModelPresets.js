@@ -1,7 +1,7 @@
-import { computed, onScopeDispose, ref } from "vue"
+import { onScopeDispose, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { cloneOf, freeName, groupPresets, presetKey } from "@/features/settings/models/presetModel"
+import { cloneOf, freeName, markOf, presetKey } from "@/features/settings/models/presetModel"
 import { configAPI, settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -10,17 +10,11 @@ export function useModelPresets() {
   const { t } = useI18n()
 
   const presets = ref([])
-  const query = ref("")
-  const filter = ref("all")
+  const loaded = ref(false)
   const selectedKey = ref("")
-  const mode = ref("new") // "new" | "edit" | "view"
+  const mode = ref("new") // "new" | "edit"
   const editing = ref(null)
   const open = ref(false)
-
-  const groups = computed(() => groupPresets(presets.value, query.value, filter.value))
-  const shownCount = computed(() =>
-    groups.value.reduce((sum, group) => sum + group.presets.length, 0),
-  )
 
   let loadVersion = 0
   let latest = null
@@ -41,6 +35,7 @@ export function useModelPresets() {
       if (version !== loadVersion) return disposed ? undefined : latest
       if (!Array.isArray(data)) throw new Error(t("discovery.failed"))
       presets.value = data
+      loaded.value = true
       const match =
         selectedKey.value && presets.value.find((p) => presetKey(p) === selectedKey.value)
       if (match) show(match)
@@ -53,7 +48,7 @@ export function useModelPresets() {
   /** Put a saved preset into the editor. */
   function show(preset) {
     editing.value = preset
-    mode.value = preset.source === "user" ? "edit" : "view"
+    mode.value = "edit"
   }
 
   function select(preset) {
@@ -62,9 +57,10 @@ export function useModelPresets() {
     open.value = true
   }
 
-  function startBlank() {
+  /** Describe a model by hand, of `provider` when that is known. */
+  function startBlank(provider = "") {
     selectedKey.value = ""
-    editing.value = null
+    editing.value = provider ? { provider } : null
     mode.value = "new"
     open.value = true
   }
@@ -75,7 +71,6 @@ export function useModelPresets() {
     editing.value = cloneOf(base, presets.value, provider)
     mode.value = "new"
     open.value = true
-    ElMessage.info(t("settings.models.cloned", { name: base.name }))
   }
 
   async function openExisting(key) {
@@ -86,7 +81,8 @@ export function useModelPresets() {
     else ElMessage.error(t("settings.models.noMatch"))
   }
 
-  function startDiscovered(draft) {
+  /** Keep a model that its provider offers, and open it; one that is there already is only opened. */
+  async function addOffered(draft) {
     const sameProvider = presets.value.filter((p) => p.provider === draft.provider)
     const matches = sameProvider.filter((p) => p.model === draft.model && p.source === "user")
     const existing =
@@ -95,11 +91,30 @@ export function useModelPresets() {
       ) ||
       (matches.length === 1 && matches[0])
     if (existing) return select(existing)
-    startBlank()
     const name = sameProvider.some((p) => p.name === draft.name)
       ? freeName(draft.name, draft.provider, presets.value)
       : draft.name
-    editing.value = { ...draft, name }
+    try {
+      await settingsAPI.saveProfile({
+        ...draft,
+        name,
+        create_only: true,
+        catalog_model_id: draft.model,
+      })
+    } catch (err) {
+      // Somebody else added it in the meantime.
+      if (err.response?.status !== 409) {
+        ElMessage.error(
+          err.response?.data?.detail || err.message || t("settings.models.saveFailed"),
+        )
+        return
+      }
+    }
+    await load()
+    const added = presets.value.find((p) => p.provider === draft.provider && p.name === name)
+    if (!added) return
+    select(added)
+    ElMessage.success(t("settings.models.added", { name }))
   }
 
   function close() {
@@ -127,29 +142,16 @@ export function useModelPresets() {
     }
   }
 
-  async function setDefault(preset) {
-    if (!preset?.name) return
-    // A bare name can exist under several providers.
-    const identifier = preset.provider ? presetKey(preset) : preset.name
-    try {
-      const result = await settingsAPI.setDefaultModel(identifier)
-      ElMessage.success(
-        t("settings.models.defaultSet", { name: result?.default_model || identifier }),
-      )
-      await load()
-    } catch (err) {
-      ElMessage.error(err.response?.data?.detail || t("settings.models.defaultSetFailed"))
-    }
-  }
-
+  /** Delete the user's model; one that changed a built-in model is that one again. */
   async function remove(preset) {
+    const back = markOf(preset) === "changed"
     if (!preset?.provider) {
       ElMessage.error(t("settings.models.deleteFailed"))
       return
     }
     try {
-      await ElMessageBox.confirm(t("settings.models.deleteConfirm"), {
-        confirmButtonText: t("common.delete"),
+      await ElMessageBox.confirm(t(`settings.models.${back ? "restore" : "delete"}Confirm`), {
+        confirmButtonText: t(back ? "settings.models.restore" : "common.delete"),
         cancelButtonText: t("common.cancel"),
         type: "warning",
       })
@@ -159,8 +161,10 @@ export function useModelPresets() {
     if (disposed) return
     try {
       await settingsAPI.deleteProfile(preset.name, preset.provider)
-      ElMessage.success(t("settings.models.deleted", { name: preset.name }))
-      if (presetKey(preset) === selectedKey.value) close()
+      ElMessage.success(
+        t(`settings.models.${back ? "restored" : "deleted"}`, { name: preset.name }),
+      )
+      if (!back && presetKey(preset) === selectedKey.value) close()
       await load()
     } catch (err) {
       ElMessage.error(err.response?.data?.detail || t("settings.models.deleteFailed"))
@@ -169,10 +173,7 @@ export function useModelPresets() {
 
   return {
     presets,
-    query,
-    filter,
-    groups,
-    shownCount,
+    loaded,
     selectedKey,
     mode,
     editing,
@@ -181,12 +182,11 @@ export function useModelPresets() {
     select,
     startBlank,
     openExisting,
-    startDiscovered,
+    addOffered,
     startFrom,
     close,
     back,
     save,
-    setDefault,
     remove,
   }
 }

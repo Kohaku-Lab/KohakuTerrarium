@@ -1,9 +1,9 @@
 <template>
   <div class="flex flex-col items-center gap-2 text-center select-none max-w-full">
     <LookFace :id="creature?.look" :size="40"><BrandMark class="w-10 h-10 rounded-full opacity-90" /></LookFace>
-    <h2 class="text-xl font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
+    <h2 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
     <WorkFolder :tab-key="tabKey" />
-    <p v-if="!isCompact" class="text-xs text-warm-500">{{ t("hero.hint") }}</p>
+    <p v-if="!isCompact" class="kt-text-caption text-warm-500">{{ t("hero.hint") }}</p>
   </div>
 </template>
 

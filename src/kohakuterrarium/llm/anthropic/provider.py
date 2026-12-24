@@ -59,6 +59,7 @@ from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import inject_anthropic_segments
+from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -108,9 +109,10 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
                 "anthropic not installed. Install with: pip install anthropic"
             )
         if not api_key:
+            login = to_run("kt login <provider>", "'")
             raise ValueError(
                 "API key is required. Set ANTHROPIC_API_KEY or configure a "
-                "provider key with 'kt login <provider>'."
+                f"provider key with {login}."
             )
 
         self.extra_body = dict(extra_body or {})

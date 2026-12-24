@@ -80,6 +80,8 @@ FOR_USERS = {
     "/api/node/restart": "own creatures",
     "/api/gems": "own Gems",
     "/api/gems/": "own Gems",
+    "/api/looks": "own pictures",
+    "/api/looks/": "own pictures",
     "/api/symbionts/": "own Symbionts",
     "/api/auth/login": "own account",
     "/api/auth/first-admin": "own account",

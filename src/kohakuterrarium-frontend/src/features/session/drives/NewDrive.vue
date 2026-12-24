@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="h-6 px-2 shrink-0 rounded-md inline-flex items-center gap-1 text-xs text-iolite dark:text-iolite-light hover:bg-iolite/10 disabled:opacity-50" :title="t('list.create')" :disabled="opening" data-test="drive-new" @click="open"><span :class="opening ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-add'" />{{ t("list.create") }}</button>
+  <button type="button" class="h-6 px-2 shrink-0 rounded-md inline-flex items-center gap-1 kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10 disabled:opacity-50" :title="t('list.create')" :disabled="opening" data-test="drive-new" @click="open"><span :class="opening ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-add'" />{{ t("list.create") }}</button>
   <DriveEditor v-model="editing" append-to-body mode="create" :kinds="kinds" :creatures="creatures" :default-creature-id="focusedId" :saving="actions.saving.value" @create="create" />
 </template>
 

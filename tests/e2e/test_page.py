@@ -7,6 +7,11 @@ loads the page again, types while the connection ends, and goes on after the
 server was killed and started once more. Every message arrives, and once; one
 typed into a page that closes while it still connects waits there to be sent.
 A window opened over the conversation moves none of its lines, until it is pinned.
+The creature at the edge answers the pointer and leaves the page under it as it is.
+A message that was sent, and one that waits, is changed and given pictures and files.
+What the creature wrote is kept as a pearl and found on the page of the pearls, by a click
+in the sidebar, the bar of a phone, or an older link.
+The size of the text of single places stays as they set it.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
 the creature itself reads that name as its own. They find the session again by
@@ -16,6 +21,8 @@ Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
 """
 
+import base64
+import io
 import json
 import re
 
@@ -40,6 +47,7 @@ SCRIPT = [
     {"match": "Which room", "response": "The meeting is in room 4."},
     {"match": "Save the agenda", "response": _writes("agenda.txt")},
     {"match": "Save the budget", "response": _writes("budget.txt")},
+    {"match": "Save the minutes", "response": _writes("minutes.txt")},
     {"match": "Did you get this", "response": "Yes, I got it."},
     {
         "match": "Take your time",
@@ -50,6 +58,18 @@ SCRIPT = [
     {"match": "And this one", "response": "That one too."},
     {"match": "Are you there", "response": "Yes, still here."},
     {"match": "Is this one lost", "response": "No, here it is."},
+    {"match": "What do you see", "response": "A green square."},
+    {
+        "match": "Look around",
+        "response": "I look around the whole room. " * 20,
+        "chunk_size": 2,
+        "delay_per_chunk": 0.2,
+    },
+    {
+        "match": "Write the plan",
+        "response": "```markdown\n# Plan of the day\n\nMinutes first.\n```",
+    },
+    {"match": "And in both", "response": "One is red, one is blue."},
     {
         "match": "Tell the others",
         "response": "[/send_channel]\n@@channel=plan\nI take the minutes.\n[send_channel/]",
@@ -103,8 +123,14 @@ SCREENS = [
 ]
 
 
+# The icons on the screen that have no picture, by their class.
+BLANK_ICONS = """() => [...document.querySelectorAll('[class*="i-carbon-"]')]
+  .filter((one) => one.checkVisibility() && getComputedStyle(one).maskImage === "none")
+  .map((one) => one.className)"""
+
+
 def opened_early(browser, url: str) -> list[str]:
-    """What the first screen of a desktop and a phone loads for later or for the other one."""
+    """What the first screens load for later or for the other one, and the icons they lack."""
     early = []
     for shown, other, screen in SCREENS:
         asked = []
@@ -112,12 +138,39 @@ def opened_early(browser, url: str) -> list[str]:
         # Without this the page loads the other views by itself once it is idle.
         page.add_init_script(SAVE_DATA)
         page.on("request", lambda request, asked=asked: asked.append(request.url))
+        page.route("**/assets/icons-*.css", lambda route: route.abort())
         page.goto(url)
         page.locator(shown).wait_for(timeout=SHOWN)
         page.wait_for_load_state("networkidle")
+        early += page.evaluate(BLANK_ICONS)
         page.close()
         early += [url for url in asked if other in url or OPENED_LATER.search(url)]
     return early
+
+
+# Hands the element a file as a paste or a drop of a person does.
+GIVE = """(element, [type, name, mime, base64]) => {
+  const bytes = Uint8Array.from(atob(base64), (one) => one.charCodeAt(0))
+  const given = new DataTransfer()
+  given.items.add(new File([bytes], name, { type: mime }))
+  const init = { bubbles: true, cancelable: true }
+  element.dispatchEvent(
+    type === "paste"
+      ? new ClipboardEvent(type, { ...init, clipboardData: given })
+      : new DragEvent(type, { ...init, dataTransfer: given }),
+  )
+}"""
+
+
+def square(colour: str) -> bytes:
+    """A picture as the clipboard has it."""
+    out = io.BytesIO()
+    Image.new("RGB", (20, 20), colour).save(out, "PNG")
+    return out.getvalue()
+
+
+def give(element, how: str, name: str, mime: str, data: bytes) -> None:
+    element.evaluate(GIVE, [how, name, mime, base64.b64encode(data).decode()])
 
 
 class Line:
@@ -210,6 +263,25 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             "list => [list.offsetWidth, list.offsetHeight, list.getBoundingClientRect().top]"
         )
 
+    def the_creature_answers_the_pointer(figure):
+        """Once for each time the pointer comes to it; what is under it gets the pointer."""
+        moves = figure.locator("[data-playing]:not([data-playing=''])")
+        box = figure.locator("[data-playing]").bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.6
+        page.mouse.move(box["x"] - 200, y)
+        moves.wait_for(state="detached", timeout=SHOWN)
+        page.mouse.move(x, y)
+        moves.wait_for(state="attached", timeout=SOON)
+        assert page.evaluate(
+            "([x, y]) => !!document.elementFromPoint(x, y).closest('.kt-transcript-viewport')",
+            [x, y],
+        )
+        moves.wait_for(state="detached", timeout=SOON)
+        page.mouse.move(x + 4, y)
+        page.wait_for_timeout(600)
+        assert moves.count() == 0
+        page.mouse.move(box["x"] - 200, y)
+
     def a_window_lies_over_the_text():
         """Opened while a person reads further up, and at the end; closed by Esc; pinned."""
         window = page.locator("section[data-test=v2-widget-agents]")
@@ -236,25 +308,61 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             window.wait_for(state="hidden", timeout=SOON)
             assert text_stands() == before
             assert more.evaluate("button => button === document.activeElement")
-        # At the end the last line can be scrolled out from under the window.
-        jump.click()
-        page.wait_for_timeout(500)
-        before = text_stands()
+
+        def last_line_comes_out():
+            jump.click()
+            page.wait_for_timeout(500)
+            before = text_stands()
+            more.click()
+            page.locator("[data-test=v2-more-search]").click()
+            over = page.locator("section[data-test=v2-widget-search]")
+            over.wait_for(timeout=SHOWN)
+            page.wait_for_timeout(300)
+            assert text_stands() == before
+            field = page.locator("textarea:visible").last.bounding_box()
+            page.mouse.move(text.bounding_box()["x"] + 20, field["y"] - 120)
+            page.mouse.wheel(0, 3000)
+            page.wait_for_timeout(300)
+            edges = [one.bounding_box() for one in (text, over)]
+            assert edges[0]["y"] + edges[0]["height"] <= edges[1]["y"]
+            page.locator("[data-test=v2-window-close]").click()
+            over.wait_for(state="hidden", timeout=SOON)
+            page.wait_for_timeout(300)
+            assert text_stands() == before
+
+        def letters(button, times=1):
+            page.locator("[data-test=text-size-chat]").click()
+            for _ in range(times):
+                page.locator(f"[data-test=text-size-{button}]").click()
+            page.keyboard.press("Escape")
+
+        # At the end the last line can be scrolled out from under the window, with
+        # large letters too.
+        last_line_comes_out()
+        figure = page.locator("[data-test=edge-figure]:visible").last
+        the_creature_answers_the_pointer(figure)
+        tall = figure.bounding_box()["height"]
+        letters("larger", 3)
+        assert figure.bounding_box()["height"] == pytest.approx(tall, abs=2)
+        page.mouse.move(text.bounding_box()["x"] + 20, 200)
+        page.mouse.wheel(0, -300)
+        jump.wait_for(timeout=SHOWN)
+        last_line_comes_out()
+        letters("usual")
+        # With smaller letters the lines are short enough to stand beside it.
+        page.set_viewport_size({"width": 1450, "height": 560})
+        letters("smaller", 3)
         more.click()
-        page.locator("[data-test=v2-more-search]").click()
-        over = page.locator("section[data-test=v2-widget-search]")
-        over.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-more-agents]").click()
+        window.wait_for(timeout=SHOWN)
         page.wait_for_timeout(300)
-        assert text_stands() == before
-        text.hover(position={"x": 20, "y": before[1] - 200})
-        page.mouse.wheel(0, 3000)
-        page.wait_for_timeout(300)
-        edges = [one.bounding_box() for one in (text, over)]
-        assert edges[0]["y"] + edges[0]["height"] <= edges[1]["y"]
+        lines = page.locator(".kt-conversation-list").last.bounding_box()
+        assert lines["x"] + lines["width"] <= window.bounding_box()["x"] + 16
         page.locator("[data-test=v2-window-close]").click()
-        over.wait_for(state="hidden", timeout=SOON)
+        letters("usual")
+        page.set_viewport_size({"width": 1440, "height": 560})
         page.wait_for_timeout(300)
-        assert text_stands() == before
+        before = text_stands()
         more.click()
         page.locator("[data-test=v2-more-agents]").click()
         page.locator("[data-test=v2-window-pin]").click()
@@ -276,12 +384,132 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             what="the picture",
         )
 
+    def was_read(server, text):
+        """What the creature got as ``text``: the pictures with it and the other parts."""
+        [live] = server.get("/api/sessions/active")
+        [one] = server.get(f"/api/sessions/active/{live['session_id']}")["creatures"]
+        at = f"/api/sessions/{live['session_id']}/creatures/{one['creature_id']}"
+        said = [
+            event["content"]
+            for event in server.get(f"{at}/history")["events"]
+            if event["type"] == "user_message" and text in json.dumps(event["content"])
+        ]
+        parts = said[-1]
+        urls = [p["image_url"]["url"] for p in parts if p["type"] == "image_url"]
+        others = [p for p in parts[1:] if p["type"] != "image_url"]
+        return [server.http.get(url).content for url in urls], others
+
+    def they_change_what_they_sent(server):
+        """A sent message takes what the composer takes, and one that waits keeps what it has."""
+        bubble = page.locator(".kt-conversation-user-bubble")
+        bubble.last.hover()
+        page.get_by_role("button", name="Edit and rerun message").last.click()
+        form = page.locator(".message-edit-form")
+        box = form.locator("textarea")
+        box.fill("What do you see?")
+        give(box, "paste", "image.png", "image/png", square("green"))
+        give(box, "drop", "notes.txt", "text/plain", b"a square")
+        form.get_by_text("notes.txt").wait_for(timeout=SHOWN)
+        # A file dragged from the files of the session is pointed at.
+        box.evaluate(
+            """(element, file) => {
+              const dataTransfer = new DataTransfer()
+              dataTransfer.setData("application/x-kt-file", JSON.stringify(file))
+              const init = { bubbles: true, cancelable: true, dataTransfer }
+              element.dispatchEvent(new DragEvent("drop", init))
+            }""",
+            {"path": (kt.work / "agenda.txt").as_posix()},
+        )
+        form.get_by_text("agenda.txt").wait_for(timeout=SHOWN)
+        # The desktop app says where files were dropped, and their paths.
+        at = box.bounding_box()
+        page.evaluate(
+            "detail => window.dispatchEvent(new CustomEvent('kt:desktop-file-drop', {detail}))",
+            {
+                "phase": "drop",
+                "paths": ["/a/b.txt"],
+                "x": at["x"] + 9,
+                "y": at["y"] + 9,
+            },
+        )
+        assert box.input_value() == "What do you see?\n`/a/b.txt`"
+        composer = page.locator(".kt-chat-composer")
+        assert not composer.locator(".kt-chat-composer__chip").count()
+        assert composer.locator("textarea").input_value() == ""
+        form.get_by_role("button", name="Save and rerun").click()
+        shows("A green square.")
+        page.reload()
+        shows("A green square.")
+        seen = bubble.last.locator("img")
+        wait_until_sync(
+            lambda: seen.evaluate("image => image.naturalWidth") == 20,
+            what="the pasted picture",
+        )
+        pictures, [notes, agenda] = was_read(server, "What do you see?")
+        assert pictures == [square("green")]
+        assert "notes.txt" in str(notes) and "a square" in str(notes)
+        assert "agenda.txt" in str(agenda)
+
+        say("Look around")
+        page.get_by_text("I look around").wait_for(timeout=SHOWN)
+        typed = composer.locator("textarea")
+        give(typed, "paste", "red.png", "image/png", square("red"))
+        composer.get_by_text("red.png").wait_for(timeout=SHOWN)
+        say("And in this one?")
+        page.get_by_title("Edit queued message").click()
+        waits = page.locator("[data-test=queue-edit]")
+        waits.get_by_text("red.png").wait_for(timeout=SHOWN)
+        waits.locator("input").fill("And in both?")
+        give(waits.locator("input"), "paste", "blue.png", "image/png", square("blue"))
+        waits.get_by_text("blue.png").wait_for(timeout=SHOWN)
+        waits.get_by_role("button", name="Save").click()
+        page.get_by_role("button", name="Send now (stops the current reply)").click()
+        shows("One is red, one is blue.")
+        both = [square("red"), square("blue")]
+        assert was_read(server, "And in both?") == (both, [])
+
+    def a_pearl_is_one_click_away(server):
+        """Kept from an answer, found among all that the creatures made, opened where it is from."""
+        say("Write the plan")
+        page.locator(".code-pin-btn").last.click(timeout=SHOWN)
+        drawn = page.locator("[data-test=pearl-doc]:visible")
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+        drawn.wait_for(state="hidden", timeout=SOON)
+        page.locator("[data-test=rail-nav-pearls]").click()
+        plan = page.locator(".pearl-tile", has_text="Plan of the day")
+        plan.wait_for(timeout=SHOWN)
+        search = page.locator("[data-test=pearls-search]")
+        search.fill("no such thing")
+        page.locator("[data-test=pearls-empty]").wait_for(timeout=SHOWN)
+        search.fill("plan of")
+        plan.click(timeout=SHOWN)
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+
+        phone = browser.new_page(locale="en-US", **SCREENS[1][2])
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        plan = phone.locator(".pearl-tile", has_text="Plan of the day")
+        phone.goto(f"{server.url}/?open=library/pearls")
+        plan.wait_for(timeout=SHOWN)
+        phone.locator("[data-test=touch-nav-saved-sessions]").tap()
+        plan.wait_for(state="detached", timeout=SHOWN)
+        phone.locator("[data-test=touch-nav-pearls]").tap()
+        plan.tap(timeout=SHOWN)
+        drawn = phone.locator("[data-test=pearl-doc]:visible")
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        phone.go_back()
+        drawn.wait_for(state="hidden", timeout=SOON)
+        phone.go_back()
+        plan.wait_for(timeout=SHOWN)
+        phone.close()
+
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
         line = Line(page)
 
-        # The first screen brings nothing of what is only opened later.
+        # The first screen brings nothing of what is only opened later, and all it draws.
         assert opened_early(browser, server.url) == []
 
         # A new session, started the way a person does it.
@@ -388,6 +616,61 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert not unsent.count()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
+        they_change_what_they_sent(server)
+        a_pearl_is_one_click_away(server)
+
+        # In the workspace the letters of the files are too small: the tree gets
+        # larger by its button, the open file by the wheel, the chat stays. Loaded
+        # again the page still has them, and Settings lists the same sizes.
+        def heights():
+            """How high a row of the tree, a line of the file and one of the chat are."""
+            return [
+                page.locator(f"{place}:visible").first.bounding_box()["height"]
+                for place in (
+                    "[data-test=v2-file-tree] button",
+                    ".monaco-editor .view-line",
+                    "[data-test=v2-ws-chat] .md-content p",
+                )
+            ]
+
+        page.locator("[data-test=v2-tab-workspace]").click()
+        page.locator("[data-test=v2-file-tree]").get_by_text("agenda.txt").click()
+        page.locator(".monaco-editor .view-line").first.wait_for(timeout=SHOWN)
+        row_was, line_was, chat_was = heights()
+        page.locator("[data-test=text-size-files]").click()
+        for _ in range(3):
+            page.locator("[data-test=text-size-larger]").click()
+        page.keyboard.press("Escape")
+        page.locator(".monaco-editor").first.hover()
+        page.keyboard.down("Control")
+        for _ in range(4):
+            page.mouse.wheel(0, -100)
+        page.keyboard.up("Control")
+
+        def changed():
+            row_is, line_is, chat_is = heights()
+            grown = row_is > row_was * 1.2 and line_is > line_was * 1.25
+            return grown and abs(chat_is - chat_was) < 1
+
+        wait_until_sync(changed, what="larger files beside the same chat")
+        larger = heights()
+        page.reload()
+        page.locator("[data-test=v2-file-tree]").get_by_text("agenda.txt").click()
+        page.locator(".monaco-editor .view-line").first.wait_for(timeout=SHOWN)
+        assert heights() == pytest.approx(larger, abs=1)
+        page.locator("[data-test=rail-settings]").click()
+        page.get_by_role("button", name="Appearance", exact=True).click()
+        sizes = page.locator("[data-place=text-size]")
+        sizes.wait_for(timeout=SHOWN)
+        assert page.evaluate(BLANK_ICONS) == []
+        steps = sizes.locator("[data-test=text-size-steps-files]")
+        steps.locator("[data-test=text-size-usual]").click()
+        page.locator("[data-tab-id^='attach:']").click()
+        page.locator("[data-test=v2-file-tree]").wait_for(timeout=SHOWN)
+        row_is, line_is, _ = heights()
+        assert row_is == pytest.approx(row_was, abs=1)
+        assert line_is == pytest.approx(larger[1], abs=1)
+        page.locator("[data-test=v2-tab-chat]").click()
 
         # What another session does shows at once in the lists of every page, though
         # none of them has it open.
@@ -443,10 +726,30 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.keyboard.press("Enter")
         shows(LATER[1])
 
-        # Both sessions become one while their tabs are in the background: one is left.
+        # A session was left on another of its pages: "Chat" in the Lab shows the
+        # conversation, and so does its name in a list that stands over Studio.
+        clerks = page.get_by_text("Take your time.", exact=True).locator("visible=true")
         row.get_by_role("button", name="Open chat").click()
         surfaces = page.locator("[data-tab-id^='attach:']")
         surfaces.nth(1).wait_for(timeout=SHOWN)
+        clerks.first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-tab-status]:visible").click()
+        wait_until_sync(lambda: not clerks.count(), what="the status page")
+        page.locator("[data-test=rail-nav-lab]").click()
+        tile = page.locator("[role=button]", has_text="clerk").locator("visible=true")
+        tile.locator("[data-test=lab-tile-open]").first.click()
+        clerks.first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=rail-app-studio]").click()
+        wait_until_sync(lambda: not clerks.count(), what="Studio")
+        page.keyboard.press("Control+k")
+        page.locator("[data-test=palette-input]").fill("running creatures")
+        page.keyboard.press("Enter")
+        over = page.locator("[data-hud-session]", has_text="clerk")
+        over.click(timeout=SHOWN)
+        clerks.first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=overlay-close]").first.click()
+
+        # Both sessions become one while their tabs are in the background: one is left.
         page.locator("[data-test=rail-nav-lab]").click()
         (other,) = [
             one
@@ -502,6 +805,29 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         heard.locator(quote).click()
         lit = page.locator(".room-row--flash", has_text="I take the minutes.")
         lit.first.wait_for(timeout=SHOWN)
+
+        # What waits leads to the creature that asks, not to the one looked at last.
+        page.locator(f"[data-test='switch-{first}']").click()
+        page.locator("[data-test=v2-tab-status]:visible").click()
+        page.locator("[data-test=rail-nav-lab]").click()
+        tell_clerk("Save the minutes")
+        page.locator("[data-test=rail-view-running]").click()
+        page.locator("[data-test=waiting-line]").first.click(timeout=SHOWN)
+        clerks.first.wait_for(timeout=SHOWN)
+        answer("Deny")
+
+        # A team has a name none of its creatures has: looked at from outside first,
+        # its chat still opens with what its creatures said.
+        server.http.put(f"/api/sessions/{sid}/title", json={"title": "Front desk"})
+        page.evaluate("() => localStorage.clear()")
+        page.reload()
+        page.locator("[data-test=rail-view-running]").click()
+        team = page.locator("[draggable]", has_text="Front desk")
+        team.get_by_role("button", name="Open inspector").click(timeout=SHOWN)
+        page.get_by_text("Overview", exact=True).first.wait_for(timeout=SHOWN)
+        team.get_by_role("button", name="Open chat").click()
+        said = page.get_by_text(re.compile("^(Is this one lost|Take your time)"))
+        said.locator("visible=true").first.wait_for(timeout=SHOWN)
         page.close()
 
         # Both read the name the clerk has for itself, and it knows its own words.

@@ -14,6 +14,7 @@
 
 import { onBeforeUnmount, onMounted } from "vue"
 
+import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const STORAGE_KEY = "kt.tabs.state"
@@ -61,7 +62,10 @@ export function useTabPersistence() {
     // here rather than the host component guarantees ordering — the
     // load-from-storage has finished before we add the default.
     if (tabs.tabs.length === 0) {
+      const { appMode } = useAppMode()
+      const mode = appMode.value
       tabs.openTab({ kind: "dashboard", id: "dashboard" })
+      setAppMode(mode)
     }
   }
 

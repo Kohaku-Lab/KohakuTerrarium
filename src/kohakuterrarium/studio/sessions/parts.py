@@ -16,14 +16,20 @@ from kohakuterrarium.laboratory.file_transfer import stream_write_path
 from kohakuterrarium.session.artifact_sync.names import folder_files
 from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.session.migrations.v4.copying import discard, place
-from kohakuterrarium.session.parts import COMPLETE_KEY, PART_KEY, complete_parts
+from kohakuterrarium.session.parts import (
+    COMPLETE_KEY,
+    PART_KEY,
+    complete_parts,
+    is_runs_part,
+    kept_apart_as,
+)
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.run_state import read_lifecycle
+from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.session.run_sync.leave_out import whole_copy
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import SessionMirrorWriter
@@ -107,11 +113,23 @@ class PartKeeper:
             return True
         part = (await asyncio.to_thread(read_session_meta, path))[PART_KEY]
         session_id = part["session_id"]
+        only_runs = is_runs_part(part_id)
+        if only_runs:
+            if self._mirror.path_of(part["id"]).exists():
+                # Its branch comes first.
+                return False
+            session_id = await asyncio.to_thread(self._goes_on_as, part)
         if not self._mirror.is_deleted(session_id):
             if is_being_resumed(self._service, session_id):
                 return False
             node = self._runs_on(session_id)
-            if node is not None:
+            if only_runs and node not in (None, HOST_NODE):
+                # That machine is not sent them; a page reads them from the copy here.
+                store = self._mirror.store_for(session_id)
+                await store.run(bring_runs, store, path)
+                # The part is deleted next, so they have to be in the file.
+                await store.run(store.flush)
+            elif node is not None:
                 await self._bring_to(node, session_id, path)
             elif not await self._bring_into_file(session_id, part, path):
                 return False
@@ -122,6 +140,15 @@ class PartKeeper:
             )
         await asyncio.to_thread(_delete, path)
         return True
+
+    def _goes_on_as(self, part: dict) -> str:
+        """The session a part belongs to, or the one that was made of the part."""
+        session_id = part["session_id"]
+        file = self._mirror.path_of(session_id)
+        meta = read_session_meta(file) if file.exists() else {}
+        if self._runs_on(session_id) or (meta and not meta.get(SUCCESSOR_KEY)):
+            return session_id
+        return kept_apart_as(part)
 
     def _runs_on(self, session_id: str) -> str | None:
         if self._service.is_here(graph_id=session_id):
@@ -166,7 +193,7 @@ class PartKeeper:
         try:
             if meta and not meta.get(SUCCESSOR_KEY):
                 await asyncio.to_thread(_add_to, file, path)
-            else:
+            elif not is_runs_part(path.stem):
                 # A session that was joined or divided has no log of its own to go on.
                 folder = self._mirror.folder
                 await asyncio.to_thread(_keep_apart, path, folder, part, meta)
@@ -188,9 +215,12 @@ def _add_to(file: Path, path: Path) -> None:
 
 
 def _keep_apart(path: Path, folder: Path, part: dict, meta: dict) -> None:
-    """Make a saved session of a part whose session is no more."""
+    """Make a saved session of a part whose session is no more, unless there is one."""
     session_id = part["session_id"]
-    copy_id = new_child_id(session_id)
+    copy_id = kept_apart_as(part)
+    target = folder / f"{copy_id}.kohakutr"
+    if target.exists():
+        return
     store = SessionStore(path, writer_lock=True)
     try:
         own = store.load_meta()
@@ -217,7 +247,6 @@ def _keep_apart(path: Path, folder: Path, part: dict, meta: dict) -> None:
         store.flush()
     finally:
         store.close(update_status=False)
-    target = folder / f"{copy_id}.kohakutr"
     if (pictures := artifacts_folder(path)).is_dir():
         shutil.move(pictures, artifacts_folder(target))
     place(path, target)

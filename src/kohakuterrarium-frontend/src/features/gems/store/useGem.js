@@ -110,6 +110,11 @@ export function useGem(id) {
     () => gems.byId(id)?.state,
     (now, before) => before && now !== before && load(),
   )
+  // Its picture was deleted, and it got another one.
+  watch(
+    () => gems.byId(id)?.look,
+    (look) => look && gem.value && (gem.value = { ...gem.value, look }),
+  )
 
   return {
     gem,

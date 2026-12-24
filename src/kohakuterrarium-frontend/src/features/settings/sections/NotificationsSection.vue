@@ -27,7 +27,7 @@
 
       <SettingsGroup data-place="window-attention" data-attention-group="desktop" :title="t('settings.prefs.desktopAttention')">
         <SettingsRow data-attention-setting="desktopAttention" :title="t('settings.prefs.desktopAttention')" :hint="t('settings.prefs.desktopAttentionHint')" inline>
-          <span class="text-[10px] px-1.5 rounded bg-warm-200/60 dark:bg-warm-800 text-warm-500">{{ t("settings.prefs.desktopOnly") }}</span>
+          <span class="kt-text-micro px-1.5 rounded bg-warm-200/60 dark:bg-warm-800 text-warm-500">{{ t("settings.prefs.desktopOnly") }}</span>
           <el-switch :model-value="attentionPrefs.state.desktopAttention" @change="setAttentionPreference('desktopAttention', $event)" />
         </SettingsRow>
       </SettingsGroup>

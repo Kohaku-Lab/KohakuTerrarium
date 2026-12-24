@@ -39,12 +39,10 @@ class OutputWiringEntry:
 
     def __post_init__(self) -> None:
         if not self.to or not isinstance(self.to, str):
-            raise ValueError(
-                f"OutputWiringEntry.to must be a non-empty string, got {self.to!r}"
-            )
+            raise ValueError(f"`to` must be a non-empty string, got {self.to!r}")
         if self.prompt_format not in (PROMPT_FORMAT_SIMPLE, PROMPT_FORMAT_JINJA):
             raise ValueError(
-                f"OutputWiringEntry.prompt_format must be "
+                f"`prompt_format` must be "
                 f"'{PROMPT_FORMAT_SIMPLE}' or '{PROMPT_FORMAT_JINJA}', "
                 f"got {self.prompt_format!r}"
             )
@@ -56,7 +54,7 @@ def parse_wiring_entry(raw: Any) -> OutputWiringEntry:
         return OutputWiringEntry(to=raw)
     if not isinstance(raw, dict):
         raise ValueError(
-            f"output_wiring entry must be a string or mapping, got {type(raw).__name__}"
+            f"an output_wiring entry must be a string or mapping, got {type(raw).__name__}"
         )
     if "to" not in raw:
         raise ValueError("output_wiring entry missing required 'to' field")

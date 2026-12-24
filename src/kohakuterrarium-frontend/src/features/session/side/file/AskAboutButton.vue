@@ -51,7 +51,7 @@ const inRoom = computed(() => {
   background: none;
   color: var(--kg-ink-iolite);
   font-family: var(--font-sans, system-ui, sans-serif);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;

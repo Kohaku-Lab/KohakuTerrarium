@@ -26,16 +26,20 @@
 
       <SettingsGroup data-place="display" :title="t('settings.appearance.display')">
         <SettingsRow :title="isCompact ? t('settings.prefs.mobileZoom') : t('settings.prefs.desktopZoom')" :hint="t('settings.appearance.zoomHint')">
-          <KButton size="sm" variant="ghost" icon="i-carbon-subtract" :aria-label="t('settings.appearance.zoomOut')" @click="setZoom(zoom - ZOOM_STEP)" />
+          <KButton size="sm" variant="ghost" icon="i-carbon-subtract" :aria-label="t('settings.appearance.zoomOut')" :disabled="zoom <= MIN_UI_ZOOM" @click="setZoom(zoom - ZOOM_STEP)" />
           <input type="range" :value="zoom" :min="MIN_UI_ZOOM" :max="MAX_UI_ZOOM" :step="ZOOM_STEP" class="w-28 accent-iolite" :aria-label="t('settings.prefs.desktopZoom')" @input="setZoom(parseFloat($event.target.value))" />
-          <KButton size="sm" variant="ghost" icon="i-carbon-add" :aria-label="t('settings.appearance.zoomIn')" @click="setZoom(zoom + ZOOM_STEP)" />
+          <KButton size="sm" variant="ghost" icon="i-carbon-add" :aria-label="t('settings.appearance.zoomIn')" :disabled="zoom >= MAX_UI_ZOOM" @click="setZoom(zoom + ZOOM_STEP)" />
           <span class="w-10 text-right font-mono kt-text-caption text-warm-500">{{ Math.round(zoom * 100) }}%</span>
-          <KButton v-if="isCompact" size="sm" variant="ghost" icon="i-carbon-reset" :aria-label="t('common.reset')" @click="setZoom(defaultZoom)" />
-          <KButton v-else size="sm" variant="ghost" @click="setZoom(defaultZoom)">{{ t("common.reset") }}</KButton>
+          <KButton v-if="isCompact" size="sm" variant="ghost" icon="i-carbon-reset" :aria-label="t('common.reset')" :disabled="zoom === defaultZoom" @click="setZoom(defaultZoom)" />
+          <KButton v-else size="sm" variant="ghost" :disabled="zoom === defaultZoom" @click="setZoom(defaultZoom)">{{ t("common.reset") }}</KButton>
         </SettingsRow>
         <SettingsRow :title="t('settings.prefs.readingSize')" :hint="t('settings.prefs.readingSizeHint')">
           <el-segmented :model-value="theme.readingSize" :options="readingSizeOptions" size="small" @change="theme.setReadingSize" />
         </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup data-place="text-size" :title="t('textSize.places')" :description="isCompact ? t('textSize.placesHint') : `${t('textSize.placesHint')} ${t('textSize.keys')}`">
+        <SettingsRow v-for="(_, place) in TEXT_PLACES" :key="place" :title="t(`textSize.place.${place}`)" inline><TextSizeSteps :place="place" /></SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup data-place="open-file" :title="t('settings.workspace.title')">
@@ -50,6 +54,7 @@
 <script setup>
 import { computed } from "vue"
 
+import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
 import { CHAT_SIZES, chatSize, looksShown } from "@/features/looks/store/shown"
 import { tellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
@@ -60,6 +65,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { LOCALE_DISPLAY_NAMES, SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
 import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, MAX_UI_ZOOM, MIN_UI_ZOOM, READING_SIZES, useThemeStore } from "@/platform/theme/theme"
 import { useI18n } from "@/platform/i18n/i18n"
+import { TEXT_PLACES } from "@/platform/textSize/places"
 
 const ZOOM_STEP = 0.05
 

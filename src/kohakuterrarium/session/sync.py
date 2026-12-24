@@ -46,22 +46,25 @@ from kohakuterrarium.session.machines import (
     MACHINE_KEYS,
     TEAM_KEY,
     ends_left_by,
+    workers_of,
 )
 from kohakuterrarium.session.parts import (
     COMPLETE_KEY,
     PART_KEY,
+    branch_of,
     PARTS_FOLDER,
     is_part,
     part_from,
 )
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
-from kohakuterrarium.session.plugin_sync.receive import PluginStateReceiver
-from kohakuterrarium.session.plugin_sync.send import PluginStateTee
+from kohakuterrarium.session.state_sync.receive import StateReceiver
+from kohakuterrarium.session.state_sync.send import StateTee
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
-from kohakuterrarium.session.run_sync.receive import RunReceiver
+from kohakuterrarium.session.run_sync.marks import HELD, MISSING
+from kohakuterrarium.session.run_sync.receive import RunReceiver, runs_missing
 from kohakuterrarium.session.run_sync.send import RunTee
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
@@ -108,8 +111,8 @@ class SessionEventTee:
     events the queue has no room for are read from the store later. After a lost
     connection the mirror is asked what it has, and gets the rest of the store
     before anything newer. The artifacts follow on their own, so that events never
-    wait for a large file. What plugins keep goes when no record has to, and the
-    sub-agent runs when nothing else has to.
+    wait for a large file. What the creatures keep goes when no record has
+    to, and the sub-agent runs when nothing else has to.
 
     ``held`` is how many events of each namespace the mirror already has; the
     rest is sent first. None means it has everything recorded so far.
@@ -160,7 +163,7 @@ class SessionEventTee:
         self._last_meta: dict[str, Any] | None = None
         self._artifacts: ArtifactTee | None = None
         self._runs: RunTee | None = None
-        self._plugins: PluginStateTee | None = None
+        self._state: StateTee | None = None
         # Set while the queue holds nothing and nothing out of it is on its way.
         self._quiet = asyncio.Event()
         self._channels = ChannelTee(self._ask_channels, self._read, self._send_channel)
@@ -208,8 +211,8 @@ class SessionEventTee:
             if not is_part(self._session_id):
                 self._runs = self._send_runs()
                 self._store.subscribe_runs(self._runs.note)
-                self._plugins = self._send_plugin_state()
-                self._store.subscribe_plugin_state(self._plugins.note)
+                self._state = self._send_state()
+                self._store.subscribe_state(self._state.note)
         self._attached = True
 
     def _send_artifacts(self) -> ArtifactTee:
@@ -228,8 +231,8 @@ class SessionEventTee:
             free=self._nothing_to_send,
         )
 
-    def _send_plugin_state(self) -> PluginStateTee:
-        return PluginStateTee(
+    def _send_state(self) -> StateTee:
+        return StateTee(
             self._session_id,
             self._read,
             self._node,
@@ -256,8 +259,8 @@ class SessionEventTee:
             self._store.unsubscribe_artifacts(self._artifacts.note)
         if self._runs is not None:
             self._store.unsubscribe_runs(self._runs.note)
-        if self._plugins is not None:
-            self._store.unsubscribe_plugin_state(self._plugins.note)
+        if self._state is not None:
+            self._store.unsubscribe_state(self._state.note)
 
     def send_meta(self) -> None:
         """Queue the metadata that changed since it was last queued."""
@@ -294,7 +297,7 @@ class SessionEventTee:
         """Follow the store no longer, and return the pump.
 
         The pump ends once the mirror was sent all events, the last metadata, what the
-        plugins keep, the artifacts and the sub-agent runs, and raises when the events
+        creatures keep, the artifacts and the sub-agent runs, and raises when the events
         cannot be read. A store finished before it closes is only read again for events
         the queue had no room for, and for runs the mirror lacks.
         """
@@ -308,8 +311,8 @@ class SessionEventTee:
                 )
                 if self._runs is not None:
                     self._runs.closing(self._store)
-                if self._plugins is not None:
-                    self._plugins.closing(self._store)
+                if self._state is not None:
+                    self._state.closing(self._store)
             # Behind the events that other threads handed to the loop.
             self._loop.call_soon_threadsafe(self._enqueue, ("end", {}), "end")
         return self._pump_task
@@ -323,7 +326,7 @@ class SessionEventTee:
             self._pump_task.cancel()
 
     def _stop_followers(self) -> None:
-        for follower in (self._artifacts, self._runs, self._plugins):
+        for follower in (self._artifacts, self._runs, self._state):
             if follower is not None:
                 follower.stop()
 
@@ -436,8 +439,8 @@ class SessionEventTee:
             if wire_type == "end":
                 self._quiet.set()
                 # A resume reads it from the copy, like the records.
-                if self._plugins is not None:
-                    self.rest_sent = await self._plugins.finish()
+                if self._state is not None:
+                    self.rest_sent = await self._state.finish()
                 self.records_sent.set()
                 if self._artifacts is not None:
                     self.rest_sent &= await self._artifacts.finish()
@@ -582,8 +585,8 @@ class SessionEventTee:
             try:
                 # A file that lacks events may have older state than the copy.
                 if events and not is_part(self._session_id):
-                    self._plugins = self._send_plugin_state()
-                    self.rest_sent = await self._plugins.finish()
+                    self._state = self._send_state()
+                    self.rest_sent = await self._state.finish()
                 self.records_sent.set()
                 self._artifacts = self._send_artifacts()
                 self.rest_sent &= await self._artifacts.finish()
@@ -957,7 +960,7 @@ class SessionMirrorWriter:
             self.store_for,
         )
         self._runs = RunReceiver(self.store_for)
-        self._plugins = PluginStateReceiver(self.store_for)
+        self._state = StateReceiver(self.store_for)
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 
     @property
@@ -1079,7 +1082,7 @@ class SessionMirrorWriter:
 
     def release(self, session_id: str) -> None:
         """Close the mirror of a session, with everything written that came for it."""
-        self._plugins.forget(session_id)
+        self._state.forget(session_id)
         store = self._stores.pop(session_id, None)
         if store is None:
             return
@@ -1275,6 +1278,12 @@ class SessionMirrorWriter:
         part = part_from(session_id, self._meta_of(session_id, MACHINE_KEYS), sender)
         return {} if part is None else {"part": part}
 
+    def _had(self, session_id: str, sender: str) -> bool:
+        """Whether ``sender`` has, or once had, a session that is still here."""
+        if session_id in self._deleted or not self.path_of(session_id).exists():
+            return False
+        return sender in workers_of(self._meta_of(session_id, MACHINE_KEYS))
+
     def _admits(self, part_id: str, body: Mapping[str, Any], sender: str) -> bool:
         """Whether there is a part, or ``body`` begins one that ``sender`` was asked for.
 
@@ -1292,6 +1301,39 @@ class SessionMirrorWriter:
             return False
         self.store_for(part_id).meta.update({"on_node": sender, PART_KEY: part})
         return True
+
+    async def _part_runs(
+        self, msg: AppMessage, part_id: str, body: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """Take the runs that a machine recorded of a session after another one had it.
+
+        They are gathered in a part of their own, which begins with the first of them.
+        The machine may have the session again by then.
+        """
+        session_id, sender = body.get("of"), msg.sender_node
+        if not _is_file_name(session_id) or is_part(session_id):
+            return {"runs": None, "kept": False}
+        if session_id in self._handed_to:
+            told = f"the session {session_id!r} is being resumed elsewhere"
+            return {"error": {"kind": "unsettled", "message": told}}
+        begun = self.path_of(part_id).exists()
+        if not self._had(session_id, sender) or (
+            begun and not self._is_from(part_id, sender)
+        ):
+            return {"runs": None, "kept": False}
+        if msg.type == "runs":
+            path = self.path_of(session_id)
+            missing = await asyncio.to_thread(runs_missing, path, body)
+            if not begun:
+                return {"runs": missing}
+            gathered = await self._runs.handle(msg.type, part_id, body)
+            both = zip(missing, gathered["runs"])
+            return {"runs": [HELD if HELD in one else MISSING for one in both]}
+        if not begun:
+            part = {"id": branch_of(part_id), "session_id": session_id}
+            part["machine"] = sender
+            self.store_for(part_id).meta.update({"on_node": sender, PART_KEY: part})
+        return await self._runs.handle(msg.type, part_id, body)
 
     def _part_done(self, part_id: str, sender: str) -> dict[str, Any]:
         """Save that a part is complete, and tell of it. One that is gone was taken."""
@@ -1344,8 +1386,8 @@ class SessionMirrorWriter:
         body = msg.body or {}
         artifacts = msg.type in ArtifactReceiver.TYPES
         runs = msg.type in RunReceiver.TYPES
-        plugins = msg.type in PluginStateReceiver.TYPES
-        if not (artifacts or runs or plugins) and msg.type not in _TYPES:
+        state = msg.type in StateReceiver.TYPES
+        if not (artifacts or runs or state) and msg.type not in _TYPES:
             return {
                 "error": {
                     "kind": "unknown_type",
@@ -1365,7 +1407,11 @@ class SessionMirrorWriter:
             session_id, msg.sender_node
         ):
             return None
-        if is_part(session_id) and not self._admits(session_id, body, msg.sender_node):
+        if (
+            is_part(session_id)
+            and not runs
+            and not self._admits(session_id, body, msg.sender_node)
+        ):
             return {"ends": None, "ok": msg.type == "part_done"}
         if msg.type == "meta":
             return self._apply_meta(session_id, body, msg.sender_node)
@@ -1377,12 +1423,14 @@ class SessionMirrorWriter:
             return await self._artifacts.handle(
                 msg.type, session_id, body, msg.sender_node
             )
-        if plugins:
+        if state:
             if is_part(session_id) or not self._is_from(session_id, msg.sender_node):
                 return {"lacks": None, "kept": False}
-            return await self._plugins.handle(msg.type, session_id, body)
+            return await self._state.handle(msg.type, session_id, body)
         if runs:
-            if is_part(session_id) or not self._is_from(session_id, msg.sender_node):
+            if is_part(session_id):
+                return await self._part_runs(msg, session_id, body)
+            if not self._is_from(session_id, msg.sender_node):
                 return {"runs": None, "kept": False}
             return await self._runs.handle(msg.type, session_id, body)
         if msg.type == "ends":

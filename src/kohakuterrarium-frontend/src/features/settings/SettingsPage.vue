@@ -46,7 +46,7 @@
               <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
               <p v-if="!customBackends.length && !showBackendForm" class="kt-text-caption text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
               <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
-                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
+                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @no-key="saveKey(backend.name, NO_KEY)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
                     <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
@@ -68,7 +68,7 @@
         </SectionShell>
 
         <!-- ════════════════════════ Models ════════════════════════ -->
-        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" :stored-in="presetsPlace" @configure="configureDiscovery" />
+        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -95,32 +95,32 @@
               </div>
             </div>
 
-            <div v-if="mcpServers.length === 0" class="text-warm-400 text-sm py-4 text-center">{{ t("settings.mcp.none") }}</div>
+            <div v-if="mcpServers.length === 0" class="text-warm-400 kt-text-body py-4 text-center">{{ t("settings.mcp.none") }}</div>
 
             <div class="kt-v2-card p-4">
               <div class="font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
                   <el-input v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
                 </div>
                 <div>
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
                   <el-select v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
                     <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
                   </el-select>
                   <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
                   <el-input v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
                   <el-input v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
                 </div>
                 <div v-if="mcpForm.transport !== 'stdio'" class="sm:col-span-2" data-test="mcp-add-url">
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
                   <el-input v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
                 </div>
               </div>
@@ -353,9 +353,7 @@ const providerNode = ref("_host")
 
 // Where the server keeps them; empty: keys are in the keychain of the system.
 const KEYS_FILE = "api_keys.yaml"
-const PRESETS_FILE = "llm_profiles.yaml"
 const keysPlace = ref(KEYS_FILE)
-const presetsPlace = ref(PRESETS_FILE)
 
 function configureDiscovery(name) {
   providerNode.value = "_host"
@@ -378,11 +376,14 @@ function startEditKey(provider) {
   keyInput.value = ""
 }
 
-async function saveKey(provider) {
-  if (!keyInput.value) return
+// What the server keeps for a provider that asks for no key.
+const NO_KEY = "not-needed"
+
+async function saveKey(provider, key = keyInput.value) {
+  if (!key) return
   try {
-    await settingsAPI.saveKey(provider, keyInput.value, providerNode.value)
-    ElMessage.success(t("settings.keys.saved", { provider }))
+    await settingsAPI.saveKey(provider, key, providerNode.value)
+    ElMessage.success(key === NO_KEY ? `${provider} · ${t("settings.providers.noKeyNeeded")}` : t("settings.keys.saved", { provider }))
     keyInput.value = ""
     // Close the editor only after both reloads so a newly keyed row never folds away in between.
     await loadKeys()
@@ -513,7 +514,6 @@ async function loadBackends() {
   try {
     const data = await settingsAPI.getBackends()
     backends.value = data.backends || []
-    presetsPlace.value = data.stored_in || PRESETS_FILE
   } catch (err) {
     sayNotLoaded(err)
   }
@@ -793,7 +793,7 @@ function onOpenDrives() {
   border-radius: 0.25rem;
   background: var(--el-fill-color-light);
   color: var(--el-text-color-placeholder);
-  font-size: 0.625rem;
+  font-size: var(--kt-fs-micro);
   line-height: 1rem;
   padding: 0 0.375rem;
 }

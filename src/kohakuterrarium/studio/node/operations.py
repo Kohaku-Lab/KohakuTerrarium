@@ -88,6 +88,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.options",
             "gems.remove",
             "gems.remove_link",
+            "gems.remove_look",
             "gems.remove_place",
             "gems.remove_work",
             "gems.rest",

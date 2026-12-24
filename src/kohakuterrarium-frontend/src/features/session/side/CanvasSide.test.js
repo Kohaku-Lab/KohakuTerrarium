@@ -646,4 +646,22 @@ describe("CanvasSide", () => {
     await open([page(version(1))])
     expect(at("pearl-error").text()).toContain("worker is away")
   })
+
+  it("loads a version once its machine is back, whatever else arrives meanwhile", async () => {
+    pearlsAPI.version.mockRejectedValue(new Error("no answer"))
+    await open([page(version(1))], {}, "desk")
+    expect(at("pearl-error").text()).toContain("desk")
+
+    let arrive
+    const slow = new Promise((resolve) => (arrive = resolve))
+    pearlsAPI.version.mockReturnValueOnce(slow).mockReturnValue(new Promise(() => {}))
+    chat.away = ""
+    await flushPromises()
+    expect(at("pearl-error").exists()).toBe(false)
+    await canvas.pearls.load("alice", { session: "g1", creature: "c1" })
+    await flushPromises()
+    arrive({ title: "Plan", html: "<p>here</p>", data: null, allowed_hosts: [], state: {} })
+    await flushPromises()
+    expect(at("frame").text()).toBe("<p>here</p>")
+  })
 })

@@ -10,7 +10,8 @@ that the worker still had to send is "away" until then and there afterwards. If 
 was said on the host, the conversation goes on with the whole answer. Until something is
 said, a line tells who was answering. All the time the user can read what is kept beside
 the talk, and delete it, and read what a sub-agent said and did. A creature that waits
-for something still does after its session was stopped and opened again.
+for something still does after its session was stopped and opened again, and it has its
+timer, what was pinned for it and the files it was told of.
 """
 
 import socket
@@ -41,6 +42,25 @@ KEPT = {
     "notes": {"taste": "taste of bay", "budget": "budget of bay"},
     "pad": {"taste": "taste of bay"},
 }
+
+
+PIN_TOOL = """
+from kohakuterrarium.core.conversation.pinned import pin_message
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+
+
+class PinIt(BaseTool):
+    needs_context = True
+    tool_name = "pin_it"
+    description = "Pin a text for good, or say what is pinned."
+    execution_mode = ExecutionMode.DIRECT
+
+    async def _execute(self, args, context=None):
+        if text := args.get("text"):
+            pin_message(context.agent, "rule", "user", text)
+        pins = context.agent.controller.pinned.pinned()
+        return ToolResult(output=str([pin.content for _, pin in pins]))
+"""
 
 
 class Cable:
@@ -109,6 +129,28 @@ class Chat:
             f"/api/sessions/{self.session_id}/creatures/bay/input",
             {"content": text, "event_id": text},
         )
+
+    def ask(self, text: str) -> None:
+        """Say something, and wait until the turn about it has ended."""
+        ends = self._ends()
+        self.say(text)
+        wait_until_sync(lambda: self._ends() > ends, what=f"the end of {text!r}")
+
+    def _ends(self) -> int:
+        return [e["type"] for e in self.page()["events"]].count("processing_end")
+
+    def results(self) -> list[str]:
+        """What the tools answered."""
+        events = self.page()["events"]
+        return [
+            str(e.get("output") or e.get("error"))
+            for e in events
+            if e["type"] == "tool_result"
+        ]
+
+    def triggers(self) -> list[tuple[str, str]]:
+        path = f"/api/sessions/{self.session_id}/creatures/bay/triggers"
+        return [(t["trigger_id"], t["trigger_type"]) for t in self.server.get(path)]
 
     def command(self, name: str, args: str = "") -> str:
         """What a command of the user answers."""
@@ -440,44 +482,71 @@ def test_what_is_kept_beside_the_talk_is_there_without_its_machine(tmp_path):
         assert both.kept() == {**KEPT, "texts": {"Shopping": "flour, eggs"}}
 
 
-def _has_work(both: Machines, work: str) -> list[bool]:
-    """Whether the only sub-agent run ends with ``work``, as a page of the running and
-    one of the saved session reads it."""
+def _works(both: Machines) -> list[set[str]]:
+    """How each sub-agent run ends, as a page of the running and one of the saved
+    session reads it."""
     session_id, server = both.chat.session_id, both.server
     events = both.chat.page()["events"]
-    [job] = {e["job_id"] for e in events if e["type"] == "subagent_call"}
+    jobs = {e["job_id"] for e in events if e["type"] == "subagent_call"}
     ways = (
         (f"/api/sessions/{session_id}/creatures/bay/subagents/conversation", {}),
         (f"/api/sessions/{session_id}/subagents/conversation", {"parent": "bay"}),
     )
     found = []
     for path, params in ways:
-        answer = server.http.get(path, params={"job_id": job, **params})
-        messages = answer.json()["messages"] if answer.is_success else []
-        found.append(bool(messages) and messages[-1]["content"] == work)
+        answers = [server.http.get(path, params={"job_id": j, **params}) for j in jobs]
+        talks = [one.json()["messages"] if one.is_success else [] for one in answers]
+        found.append({talk[-1]["content"] if talk else "nothing" for talk in talks})
     return found
 
 
 def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
+    """Also that of a machine which went on alone while the host did the same."""
     work = "looked at a shelf; " * 60_000
+    slow = {"chunk_size": 1, "delay_per_chunk": 0.1}
+    more = "One moment, please. " * 4 + "[/explore]survey more[explore/]"
     script = [
         {"response": "[/explore]survey it all[explore/]", "match": "Look around"},
         {"response": work, "match": "survey it all", "chunk_size": 4000},
+        {"response": "Going on.", "match": "Go on"},
+        {"response": more, "match": "Look again", **slow},
+        {"response": "seen at the desk", "match": "survey more"},
         {
             "response": "[/wake_later]\n@@seconds=3600\n@@note=look at the kiln\n"
             "[wake_later/]",
             "match": "Wait for it",
         },
+        {
+            "response": "[/add_timer]\n@@interval=36000\n@@prompt=turn the vase\n"
+            "[add_timer/]\n[/pin_it]\n@@text=never open the door\n[pin_it/]",
+            "match": "Remember",
+        },
+        {"response": "[/pin_it]\n[pin_it/]", "match": "What is pinned"},
+        {
+            "response": "[/read]\n@@path=glazes.txt\n[read/]",
+            "match": "Read the glazes",
+        },
         "All is well.",
     ]
-    host, desk = Kt(tmp_path / "host", ["Never asked."]), Kt(tmp_path / "desk", script)
+    here = [
+        {"response": "[/explore]survey here[explore/]", "match": "Look here"},
+        {"response": "seen at the host", "match": "survey here"},
+        "The host is done.",
+    ]
+    host, desk = Kt(tmp_path / "host", here), Kt(tmp_path / "desk", script)
     folder = desk.home / "bay"
     folder.mkdir()
     (folder / "config.yaml").write_text(
         "name: bay\nsystem_prompt: You help.\ntool_format: bracket\n"
-        "subagents:\n  - name: explore\n    type: builtin\n",
+        "subagents:\n  - name: explore\n    type: builtin\n"
+        "tools:\n  - {name: read, type: builtin}\n  - {name: add_timer, type: trigger}\n"
+        "  - {name: pin_it, type: custom, module: ./pins.py, class: PinIt}\n",
         encoding="utf-8",
     )
+    (folder / "pins.py").write_text(PIN_TOOL, encoding="utf-8")
+    glazes = desk.home / "cellar" / "glazes.txt"
+    glazes.parent.mkdir()
+    glazes.write_text("celadon", encoding="utf-8")
     with _two_machines(host, desk) as both:
         server = both.server
         wait_until_sync(both.connected, what="the desk", timeout=90)
@@ -486,9 +555,12 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
             "/api/sessions/active/creature", {"config_path": str(folder), **where}
         )
         chat = both.chat = Chat(server, made["session_id"])
+        chat.ask(f"The recipes are in {glazes}")
+        chat.ask("Remember two things")
+        [timer] = chat.triggers()
         chat.say("Look around")
         wait_until_sync(lambda: chat.shown()[-1:] == ["All is well."], what="the end")
-        assert _has_work(both, work) == [True, True]
+        assert _works(both) == [{work}, {work}]
         assert "is on" in chat.command("persistent", "on")
         chat.say("Wait for it")
         wait_until_sync(
@@ -496,29 +568,56 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
         )
         wait_until_sync(lambda: chat.shown()[-1:] == ["All is well."], what="its end")
 
+        chat.command("compact")
+        wait_until_sync(
+            lambda: "compact_complete" in [e["type"] for e in chat.page()["events"]],
+            what="the summary",
+        )
         [copy] = host.sessions(".kohakutr")
-        wait_until_sync(lambda: _has_run(copy), what="the copy", timeout=60)
+        wait_until_sync(lambda: _runs_in(copy) == 1, what="the copy", timeout=60)
         with _before_it_had_runs(copy):
-            assert _has_work(both, work) == [True, True]
+            assert _works(both) == [{work}, {work}]
             both.cable.pull()
             wait_until_sync(lambda: not both.connected(), what="the desk to be away")
             path = f"/api/sessions/{chat.session_id}/subagents/conversation"
             which = {"parent": "bay", "name": "explore", "run": 0}
             missing = server.http.get(path, params=which)
             assert (missing.status_code, "desk" in missing.text) == (404, True)
-        assert _has_work(both, work) == [True, True]
+        assert _works(both) == [{work}, {work}]
 
         both.cable.plugged = True
         wait_until_sync(both.connected, what="the desk", timeout=90)
         server.http.delete(f"/api/sessions/active/{chat.session_id}").raise_for_status()
         server.post(f"/api/sessions/{chat.session_id}/resume", {"on_node": "desk"})
         assert "look at the kiln" in chat.command("persistent")
+        assert chat.triggers() == [timer]
+        chat.ask("What is pinned")
+        assert "never open the door" in chat.results()[-1]
+        chat.ask("Read the glazes")
+        assert "cellar" in chat.results()[-1]
         chat.say("Go on")
-        wait_until_sync(lambda: "Go on" in chat.shown(), what="the session at the desk")
-        assert _has_work(both, work) == [True, True]
+        wait_until_sync(lambda: chat.shown()[-1] == "Going on.", what="the desk")
+        assert _works(both) == [{work}, {work}]
         sent = [path for path in desk.sessions(".kohakutr") if "resume" in path.parts]
         saved = copy.stat().st_size - len(work) / 2
         assert sent and all(path.stat().st_size < saved for path in sent)
+
+        chat.say("Look again")
+        wait_until_sync(lambda: chat.shown()[-1] == "Look again", what="the question")
+        both.cable.pull()
+        wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        server.post(f"/api/sessions/{chat.session_id}/resume", {"on_node": "_host"})
+        chat.say("Look here")
+        wait_until_sync(
+            lambda: chat.shown()[-1] == "The host is done.", what="the host"
+        )
+        assert _works(both) == [{work, "seen at the host"}] * 2
+        wait_until_sync(lambda: max(map(_runs_in, sent)) == 2, what="the desk's work")
+        both.cable.plugged = True
+        wait_until_sync(chat.lines, what="the line", timeout=90)
+        every = {work, "seen at the host", "seen at the desk"}
+        wait_until_sync(lambda: _works(both) == [every, every], what="the work there")
+        assert chat.shown()[-1] == "The host is done."
 
 
 @contextmanager
@@ -536,9 +635,9 @@ def _before_it_had_runs(path):
         runs.close()
 
 
-def _has_run(path) -> bool:
+def _runs_in(path) -> int:
     store = SessionStore.open_readonly(path)
     try:
-        return bool(store.list_subagent_runs())
+        return len(store.list_subagent_runs())
     finally:
         store.close(update_status=False)

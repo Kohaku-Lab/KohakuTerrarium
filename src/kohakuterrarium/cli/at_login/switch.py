@@ -7,7 +7,7 @@ import sys
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.running_server import start_options
-from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.config_dir import config_path, with_home
 
 _ON = "kt serve at-login on"
 _OFF = "kt serve at-login off"
@@ -52,24 +52,24 @@ def at_login_line(start: ServerStart | None = None) -> str:
         return ""
     if start.entries.read(start.name) is None:
         off = "KT does not start at login. Switch it on: {command}"
-        return say(off, command=_ON)
+        return say(off, command=with_home(_ON))
     if gone := start.missing():
         return say(
             "The start at login points to nothing, {path} is not there any more. "
             "Switch it on again: {command}",
             path=gone,
-            command=_ON,
+            command=with_home(_ON),
         )
     if not start.is_on():
         return say(f"The start at login is {start.entries.SWITCHED_OFF}.")
     options = " ".join(start.options())
     if not options:
         always = "KT starts whenever you log in. Switch it off: {command}"
-        return say(always, command=_OFF)
+        return say(always, command=with_home(_OFF))
     return say(
         "KT starts whenever you log in, with {options}. Switch it off: {command}",
         options=options,
-        command=_OFF,
+        command=with_home(_OFF),
     )
 
 

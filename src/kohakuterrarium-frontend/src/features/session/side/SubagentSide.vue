@@ -1,27 +1,27 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-subagent">
-    <div v-if="!bare" class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line text-[11px] text-warm-500">
+    <div v-if="!bare" class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line kt-text-caption text-warm-500">
       <span class="font-mono truncate">{{ tabLabel(payload.parent || "root", ctx.chat._rootSourceName) }} / {{ payload.name || "?" }}</span>
-      <span v-if="payload.live && running" class="px-1.5 rounded-full bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light text-[10px]">{{ t("side.subagent.live") }}</span>
+      <span v-if="payload.live && running" class="px-1.5 rounded-full bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light kt-text-micro">{{ t("side.subagent.live") }}</span>
       <span class="flex-1" />
       <span v-if="loading" class="i-carbon-circle-dash animate-spin" />
       <button class="i-carbon-renew hover:text-iolite" @click="load(false)" />
     </div>
-    <div v-if="call?.prompt_tokens" class="shrink-0 px-4 py-1.5 border-b kt-v2-line font-mono text-warm-500" :class="bare ? 'text-[13px]' : 'text-[11px]'"><SubagentUsage :call="call" /></div>
-    <div v-if="error" class="px-4 py-3 text-xs text-coral">{{ error }}</div>
-    <div v-else-if="loading && !blocks.length" class="px-4 py-3 text-xs text-warm-400">{{ t("side.subagent.loading") }}</div>
+    <div v-if="call?.prompt_tokens" class="shrink-0 px-4 py-1.5 border-b kt-v2-line font-mono text-warm-500" :class="bare ? 'kt-text-body' : 'kt-text-caption'"><SubagentUsage :call="call" /></div>
+    <div v-if="error" class="px-4 py-3 kt-text-caption text-coral">{{ error }}</div>
+    <div v-else-if="loading && !blocks.length" class="px-4 py-3 kt-text-caption text-warm-400">{{ t("side.subagent.loading") }}</div>
     <div v-else class="flex-1 min-h-0 overflow-y-auto px-4 py-3 flex flex-col gap-3">
-      <div v-if="!blocks.length" class="text-xs text-warm-400 italic">{{ t("side.subagent.empty") }}</div>
+      <div v-if="!blocks.length" class="kt-text-caption text-warm-400 italic">{{ t("side.subagent.empty") }}</div>
       <div v-for="(b, i) in blocks" :key="i" class="min-w-0">
         <template v-if="b.kind === 'system'">
-          <button class="flex items-center gap-1.5 text-[11px] text-warm-400 hover:text-warm-600" @click="toggle(i)">
-            <span class="i-carbon-chevron-right text-[10px] transition-transform" :class="{ 'rotate-90': expanded.has(i) }" />
+          <button class="flex items-center gap-1.5 kt-text-body text-warm-400 hover:text-warm-600" @click="toggle(i)">
+            <span class="i-carbon-chevron-right kt-text-micro transition-transform" :class="{ 'rotate-90': expanded.has(i) }" />
             {{ t("side.subagent.system", { n: b.text.length }) }}
           </button>
-          <pre v-if="expanded.has(i)" class="mt-1 max-h-60 overflow-y-auto rounded bg-warm-100 dark:bg-warm-800/70 px-2 py-1 font-mono text-[11px] text-warm-500 whitespace-pre-wrap break-words">{{ b.text }}</pre>
+          <pre v-if="expanded.has(i)" class="mt-1 max-h-60 overflow-y-auto rounded bg-warm-100 dark:bg-warm-800/70 px-2 py-1 font-mono kt-text-caption text-warm-500 whitespace-pre-wrap break-words">{{ b.text }}</pre>
         </template>
         <div v-else-if="b.kind === 'user'" class="rounded-lg bg-warm-100 dark:bg-warm-800/80 px-3 py-2">
-          <div class="text-[10px] uppercase tracking-wide text-warm-400 mb-0.5">{{ t("side.subagent.user") }}</div>
+          <div class="kt-text-micro uppercase tracking-wide text-warm-400 mb-0.5">{{ t("side.subagent.user") }}</div>
           <ConversationMessage :message="b.message" :render-text="renderText" bare />
         </div>
         <ConversationMessage v-else :message="b.message" :render-text="renderText" bare />
@@ -109,7 +109,10 @@ async function fetchOnce(silent) {
   const mine = generation
   const sid = ctx.sessionId.value
   const parent = props.payload.parent || "root"
-  if (!silent) loading.value = true
+  if (!silent) {
+    loading.value = true
+    error.value = ""
+  }
   try {
     const data = props.payload.live ? await terrariumAPI.getSubagentConversation(sid, parent, identifier()) : await sessionAPI.getSubagentConversation(sid, { parent, ...identifier() })
     if (mine !== generation) return

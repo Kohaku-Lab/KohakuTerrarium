@@ -15,6 +15,7 @@ from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.deferred import deferred
 
 can_update = deferred("kohakuterrarium.packages.install:can_update")
+head_commit = deferred("kohakuterrarium.packages.git_backend:head_commit")
 installs_again = deferred("kohakuterrarium.packages.install:installs_again")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
 untried_note = deferred("kohakuterrarium.packages.install:untried_note")
@@ -75,6 +76,10 @@ def normalize_package_name(target: str) -> str:
     return target
 
 
+# How the answer about a package begins that had nothing new to get.
+NEWEST = "Already the newest: "
+
+
 def update_package_op(name: str) -> tuple[int, str]:
     """Update one git-backed package and return a CLI-style result tuple.
 
@@ -90,10 +95,13 @@ def update_package_op(name: str) -> tuple[int, str]:
     if not can_update(Path(pkg["path"])):
         return 0, f"Skipped non-git package: {name}"
 
+    was = head_commit(Path(pkg["path"]))
     try:
         update_package(name)
     except Exception as e:
         return 1, f"Failed to update {name}: {e}"
+    if was and was == head_commit(Path(pkg["path"])):
+        return 0, f"{NEWEST}{name}"
 
     # A new revision may change manifest visibility, so cached discovery is no
     # longer authoritative after a successful update.
@@ -123,10 +131,12 @@ def update_all_packages_op() -> tuple[int, list[str], int, int]:
             continue
         code, msg = update_package_op(pkg["name"])
         messages.append(msg)
-        if code == 0:
-            updated += 1
-        else:
+        if code:
             exit_code = code
+        elif msg.startswith(NEWEST):
+            skipped += 1
+        else:
+            updated += 1
     return exit_code, messages, updated, skipped
 
 

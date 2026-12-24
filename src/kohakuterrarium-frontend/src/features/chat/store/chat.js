@@ -4582,7 +4582,8 @@ const _chatStoreOptions = {
      * updates the banner's shown content — the backend edits its buffer,
      * and the drain's ``user_input_injected`` (carrying the edited content)
      * pops this exact entry. An ``input_edit_ack{already_sent}`` means the
-     * edit lost the race and clears the (now-stale) banner entry.
+     * edit lost the race and clears the (now-stale) banner entry. A string
+     * changes the text and leaves the attachments.
      */
     editQueuedMessage(tab, eventId, newContent) {
       const queue = this.queuedMessagesByTab[tab] || []
@@ -4590,8 +4591,11 @@ const _chatStoreOptions = {
       if (!msg) return
       const empty = typeof newContent === "string" ? !newContent.trim() : !newContent?.length
       if (empty) return
+      const kept = Array.isArray(msg.rawContent)
+        ? msg.rawContent.filter((part) => part.type !== "text")
+        : []
       const contentParts =
-        typeof newContent === "string" ? [{ type: "text", text: newContent }] : newContent
+        typeof newContent === "string" ? [{ type: "text", text: newContent }, ...kept] : newContent
       const normalized = normalizeMessageContent(contentParts)
       Object.assign(msg, normalized)
       if (this._changeKept(eventId, contentParts)) return
@@ -6692,7 +6696,8 @@ const _chatStoreOptions = {
         }
       }
       if (_historyPageMap(this).get(tab)?.kind === "saved") liveJobIds = []
-      if (Array.isArray(liveJobIds)) {
+      // How work went on that a machine had when it left is not known here.
+      if (Array.isArray(liveJobIds) && !this.machineAwayAt(tab)) {
         const live = new Set(liveJobIds)
         for (const message of messages) {
           for (const part of message.parts || []) {

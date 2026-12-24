@@ -14,7 +14,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`       | Lazy facade: `SessionStore`                                                                                                  |
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, snapshots, identity, token views; see `store/README.md` |
-| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files), `lenient` (damaged rows read as absent), `held` (rows wait in memory while the file cannot be written), `apart/` (Python's own SQLite on these files, see below) |
+| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files), `lenient` (damaged rows read as absent), `watched` (tells of every row written or deleted), `held` (rows wait in memory while the file cannot be written), `apart/` (Python's own SQLite on these files, see below) |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
@@ -26,8 +26,8 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
 | `sync.py`           | Session event mirroring across the Laboratory layer                                                                          |
 | `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
-| `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `plugin_sync/` (what plugins keep, behind the records) and `run_sync/` (conversations of sub-agents, last in line) |
-| `parts.py`          | What a machine recorded of a session after another one went on with it: its id, its folder, its marks                         |
+| `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (the `state` table: what creatures and plugins keep, behind the records) and `run_sync/` (conversations of sub-agents, last in line) |
+| `parts.py`          | What a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `errors.py`         | Session-level exceptions                                                                                                     |
@@ -61,6 +61,22 @@ byte by byte is compared, and rows that a file does not take raise. A copy whose
 are partly in its `-wal` still (`vault/whole.py`) replaces nothing and is not sent as
 bytes. When one part of a team copy fails the team goes on, the chat says so, and the
 older file stays. Rows that are already damaged in the source are left out and told.
+
+## What the host's copy of a worker's session holds
+
+A session that is opened again, on any machine, is opened from the host's copy: what is
+not in the copy does not come back.
+
+| Table | In the copy |
+|-------|-------------|
+| `meta`, `events`, `channels`, `subagents` | sent |
+| `state` | sent, except the rows named in `store/records/state_rows.py` |
+| `event_paths` | made by the copy when it stores an event |
+| `conversation`, `messages`, `turn_rollup` | read out of the events when needed |
+| `jobs` | nothing writes it |
+
+Pictures and other files of the session are sent (`artifact_sync/`). The goals beside the
+session file (`<file>.drives`) are not.
 
 ## Known limits
 

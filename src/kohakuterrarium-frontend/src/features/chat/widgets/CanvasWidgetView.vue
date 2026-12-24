@@ -1,6 +1,6 @@
 <template>
   <div class="h-full min-h-0 overflow-auto" data-test="canvas-widget">
-    <div v-if="!found" class="h-full flex items-center justify-center text-xs text-warm-400">{{ t("chat.widget.gone") }}</div>
+    <div v-if="!found" class="h-full flex items-center justify-center kt-text-caption text-warm-400">{{ t("chat.widget.gone") }}</div>
     <WidgetBlock v-else :widget="widget" :host="host" mode="inline" class="h-full" />
   </div>
 </template>

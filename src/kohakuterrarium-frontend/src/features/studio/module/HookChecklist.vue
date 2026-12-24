@@ -1,24 +1,24 @@
 <template>
   <div class="flex flex-col gap-2">
-    <div v-if="catalog.loading" class="text-xs text-warm-500 italic px-1">
+    <div v-if="catalog.loading" class="kt-text-caption text-warm-500 italic px-1">
       {{ t("studio.common.loading") }}
     </div>
-    <div v-else-if="!groups.length" class="text-xs text-warm-500 italic px-1">
+    <div v-else-if="!groups.length" class="kt-text-caption text-warm-500 italic px-1">
       {{ t("studio.module.hooks.empty") }}
     </div>
     <template v-else>
       <div v-for="group in groups" :key="group.name" class="flex flex-col gap-1">
-        <div class="text-[11px] font-medium uppercase tracking-wider text-warm-500 px-1">
+        <div class="kt-text-micro font-medium uppercase tracking-wider text-warm-500 px-1">
           {{ t(`studio.module.hooks.group.${group.name}`) || group.name }}
         </div>
         <label v-for="hook in group.hooks" :key="hook.name" class="flex items-start gap-2 px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-900 cursor-pointer">
           <input type="checkbox" :checked="isEnabled(hook.name)" class="mt-0.5 shrink-0" @change="toggle(hook.name)" />
           <div class="min-w-0 flex-1">
-            <div class="text-xs font-mono text-warm-800 dark:text-warm-200 truncate">
+            <div class="kt-text-body font-mono text-warm-800 dark:text-warm-200 truncate">
               {{ hook.name }}
-              <span class="text-[10px] text-warm-500">{{ hook.args_signature.replace(/^,\s*/, "") }}</span>
+              <span class="kt-text-micro text-warm-500">{{ hook.args_signature.replace(/^,\s*/, "") }}</span>
             </div>
-            <div v-if="hook.description" class="text-[11px] text-warm-500 truncate">
+            <div v-if="hook.description" class="kt-text-caption text-warm-500 truncate">
               {{ hook.description }}
             </div>
           </div>

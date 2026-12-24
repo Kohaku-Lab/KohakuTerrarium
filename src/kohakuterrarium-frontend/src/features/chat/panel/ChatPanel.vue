@@ -3,7 +3,7 @@
     <SideConversationHost :side="sideConversation" />
     <div role="tablist" class="flex items-end gap-0 px-4 pt-2 shrink-0 min-w-0">
       <div class="flex items-end overflow-x-auto scrollbar-none min-w-0">
-        <div v-for="tab in viewTabs" :key="tab" role="tab" tabindex="0" :draggable="!!props.groupId" :aria-selected="viewActiveTab === tab" class="relative flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium cursor-pointer select-none rounded-t-lg -mb-px transition-colors shrink-0" :class="[isCompact ? 'min-h-11' : '', viewActiveTab === tab ? 'bg-white dark:bg-warm-900 text-warm-800 dark:text-warm-200 border border-warm-200 dark:border-warm-700 border-b-white dark:border-b-warm-900 z-10' : `${isCompact ? 'text-warm-600 dark:text-warm-400' : 'text-warm-400 dark:text-warm-500'} hover:text-warm-600 dark:hover:text-warm-400 border border-transparent`]" @click="onTabClick(tab)" @keydown.enter="onTabClick(tab)" @keydown.space.prevent="onTabClick(tab)" @dragstart="onTabDragStart($event, tab)" @dragend="onTabDragEnd" @dragover.prevent="onTabStripDragOver($event)" @drop.prevent.stop="onTabStripDrop($event, viewTabs.indexOf(tab))">
+        <div v-for="tab in viewTabs" :key="tab" role="tab" tabindex="0" :draggable="!!props.groupId" :aria-selected="viewActiveTab === tab" class="relative flex items-center gap-1.5 px-3.5 py-2 kt-text-body font-medium cursor-pointer select-none rounded-t-lg -mb-px transition-colors shrink-0" :class="[isCompact ? 'min-h-11' : '', viewActiveTab === tab ? 'bg-white dark:bg-warm-900 text-warm-800 dark:text-warm-200 border border-warm-200 dark:border-warm-700 border-b-white dark:border-b-warm-900 z-10' : `${isCompact ? 'text-warm-600 dark:text-warm-400' : 'text-warm-400 dark:text-warm-500'} hover:text-warm-600 dark:hover:text-warm-400 border border-transparent`]" @click="onTabClick(tab)" @keydown.enter="onTabClick(tab)" @keydown.space.prevent="onTabClick(tab)" @dragstart="onTabDragStart($event, tab)" @dragend="onTabDragEnd" @dragover.prevent="onTabStripDragOver($event)" @drop.prevent.stop="onTabStripDrop($event, viewTabs.indexOf(tab))">
           <template v-if="tab === 'root'">
             <span class="w-2 h-2 rounded-full bg-amber shrink-0" />
             <span>{{ t("common.rootAgent") }}</span>
@@ -11,7 +11,7 @@
           <template v-else-if="tab.startsWith('ch:')">
             <span class="text-aquamarine-shadow dark:text-aquamarine-light font-bold shrink-0">&rarr;</span>
             <span>{{ tab.slice(3) }}</span>
-            <span v-if="chat.unreadCounts[tab]" class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-shadow text-white text-[9px] font-bold leading-none">{{ chat.unreadCounts[tab] }}</span>
+            <span v-if="chat.unreadCounts[tab]" class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-shadow text-white kt-text-micro font-bold leading-none">{{ chat.unreadCounts[tab] }}</span>
           </template>
           <template v-else>
             <StatusDot :status="getCreatureStatus(tab)" />
@@ -20,7 +20,7 @@
           </template>
 
           <button v-if="!readOnly && tab !== 'root' && (viewTabs.length > 1 || multipleGroupsExist)" class="ml-1 w-7 h-7 sm:w-4 sm:h-4 flex items-center justify-center rounded-sm text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 transition-colors" :aria-label="t('chat.closeTab', { tab })" @click.stop="closeTab(tab)">
-            <div class="i-carbon-close text-sm sm:text-[10px]" />
+            <div class="i-carbon-close kt-text-body sm:kt-text-micro" />
           </button>
         </div>
       </div>
@@ -29,7 +29,7 @@
         <ModelSwitcher :instance-id="props.instance.id" />
       </div>
 
-      <div v-if="activeTokens > 0 || (!isCompact && viewModelDisplay) || (!props.instance?.id && viewModelDisplay) || readOnly" class="flex items-center gap-2 px-2 py-2 -mb-px text-[10px] text-warm-400 font-mono">
+      <div v-if="activeTokens > 0 || (!isCompact && viewModelDisplay) || (!props.instance?.id && viewModelDisplay) || readOnly" class="flex items-center gap-2 px-2 py-2 -mb-px kt-text-micro text-warm-400 font-mono">
         <template v-if="(!isCompact || !props.instance?.id || readOnly) && viewModelDisplay">
           <span class="text-warm-500" :title="viewModelDisplay">{{ nameOfModel(viewModelDisplay) }}</span>
           <span v-if="activeTokens > 0" class="text-warm-300 dark:text-warm-600">|</span>
@@ -49,7 +49,7 @@
       <div class="flex-1 border-b border-b-warm-200 dark:border-b-warm-700" />
     </div>
 
-    <div ref="bubbleEl" class="flex-1 mx-4 mb-4 bg-white dark:bg-warm-900 rounded-b-xl rounded-tr-xl border border-warm-200 dark:border-warm-700 border-t-0 overflow-hidden flex flex-col shadow-sm relative" :class="{ 'ring-2 ring-iolite/40 ring-inset': dragOver }" @dragenter="onBubbleDragEnter" @dragleave="onBubbleDragLeave" @dragover="onBubbleDragOver" @drop="onBubbleDrop">
+    <div ref="bubbleEl" class="flex-1 mx-4 mb-4 bg-white dark:bg-warm-900 rounded-b-xl rounded-tr-xl border border-warm-200 dark:border-warm-700 border-t-0 overflow-hidden flex flex-col shadow-sm relative" :class="{ 'ring-2 ring-iolite/40 ring-inset': dragOver }" @dragenter="onBubbleDragEnter" @dragleave="onBubbleDragLeave" @dragover="onBubbleDragOver" @drop.capture="endFileDrag" @drop="onBubbleDrop">
       <template v-if="props.groupId && tabDragHoverEdge">
         <div v-if="tabDragHoverEdge === 'left'" class="absolute inset-y-0 left-0 w-1/4 bg-iolite/15 dark:bg-iolite-light/12 border-r-2 border-iolite/50 pointer-events-none z-20" />
         <div v-if="tabDragHoverEdge === 'right'" class="absolute inset-y-0 right-0 w-1/4 bg-iolite/15 dark:bg-iolite-light/12 border-l-2 border-iolite/50 pointer-events-none z-20" />
@@ -60,7 +60,7 @@
       <div class="h-0.5 w-full bg-gradient-to-r from-iolite/30 via-taaffeite/20 to-aquamarine/30" />
 
       <div v-if="dragOver && !readOnly" class="absolute inset-0 z-10 flex items-center justify-center bg-iolite/5 dark:bg-iolite/10 backdrop-blur-sm pointer-events-none">
-        <div class="px-4 py-2 rounded-lg bg-white dark:bg-warm-900 border border-solid border-iolite/40 shadow-lg text-sm text-iolite dark:text-iolite-light font-medium"><span class="i-carbon-upload mr-1" /> {{ t("chat.dropToAttach") }}</div>
+        <div class="px-4 py-2 rounded-lg bg-white dark:bg-warm-900 border border-solid border-iolite/40 shadow-lg kt-text-body text-iolite dark:text-iolite-light font-medium"><span class="i-carbon-upload mr-1" /> {{ t("chat.dropToAttach") }}</div>
       </div>
 
       <ChatTranscriptSection class="kt-conversation-host" :messages="windowMessages" :message-offset="windowStart" :total-count="viewMessages.length" :previous-message="windowStart > 0 ? viewMessages[windowStart - 1] : null" :empty-title="resolvedEmptyTitle" :empty-subtitle="resolvedEmptySubtitle" :processing="showKohakUwUingIndicator" :processing-label="kohakuwuingLabel" :reconnecting="chat.wsStatus === 'reconnecting'" :reconnect-label="t('chat.disconnected')" :partial="!!chat.tokenUsage[viewActiveTab]?.partial" :partial-label="historyPartialLabel" :has-newer="!!chat.historyPageByTab[viewActiveTab]?.hasNewer" :newer-label="historyNewerLabel" :reset-required="!!chat.historyPageByTab[viewActiveTab]?.resetRequired" :reset-label="t('common.refresh')" :can-load-earlier="windowStart > 0 || hasOlderHistory" :earlier-count="windowStart" :earlier-label="windowStart ? t('chat.showEarlier', { count: windowStart }) : t('sessionViewer.trace.turn.loadMore')" :render-message="renderTranscriptMessage" @load-earlier="loadEarlierMessages" @reload="reloadHistoryPage" @scroll="onMessagesScroll" @viewport-ready="onTranscriptViewportReady" @wheel="onMessagesWheel" @keydown="onMessagesKeydown" @touchstart="onMessagesTouchStart" @touchmove="onMessagesTouchMove" />
@@ -68,38 +68,38 @@
       <div v-if="!readOnly && activeQueue.length" class="px-4 pt-2 flex flex-col gap-1.5">
         <template v-for="qm in visibleQueued" :key="qm.id">
           <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
-          <div v-else class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber/5 dark:bg-amber/5 border border-amber/20 text-sm" :class="{ 'opacity-50': qm.cancelling }">
-            <span class="i-carbon-time text-amber/60 text-xs flex-shrink-0" />
+          <div v-else class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber/5 dark:bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': qm.cancelling }">
+            <span class="i-carbon-time text-amber/60 kt-text-body flex-shrink-0" />
             <template v-if="editingQueueId === qm.eventId">
-              <input v-model="editQueueText" class="flex-1 min-w-0 bg-transparent border border-amber/30 rounded px-2 py-0.5 text-sm focus:outline-none focus:border-amber" @keydown.enter.prevent="saveEditQueue(qm)" @keydown.esc="cancelEditQueue" />
-              <button class="text-xs text-iolite hover:underline flex-shrink-0" @click="saveEditQueue(qm)">{{ t("common.save") }}</button>
-              <button class="text-xs text-warm-400 hover:underline flex-shrink-0" @click="cancelEditQueue">{{ t("common.cancel") }}</button>
+              <input v-model="editQueueText" class="flex-1 min-w-0 bg-transparent border border-amber/30 rounded px-2 py-0.5 kt-text-body focus:outline-none focus:border-amber" @keydown.enter.prevent="saveEditQueue(qm)" @keydown.esc="cancelEditQueue" />
+              <button class="kt-text-body text-iolite hover:underline flex-shrink-0" @click="saveEditQueue(qm)">{{ t("common.save") }}</button>
+              <button class="kt-text-body text-warm-400 hover:underline flex-shrink-0" @click="cancelEditQueue">{{ t("common.cancel") }}</button>
             </template>
             <template v-else>
               <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
               <template v-if="qm.unsent">
-                <span class="text-coral-shadow dark:text-coral-light text-xs flex-shrink-0" :title="t('chat.unsentHint')">{{ t("chat.unsent") }}</span>
-                <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm flex-shrink-0" :title="t('chat.unsentSend')" :aria-label="t('chat.unsentSend')" :disabled="qm.cancelling" @click="chat.sendUnsentMessage(viewActiveTab, qm.eventId)" />
+                <span class="text-coral-shadow dark:text-coral-light kt-text-caption flex-shrink-0" :title="t('chat.unsentHint')">{{ t("chat.unsent") }}</span>
+                <button class="i-carbon-send text-warm-400 hover:text-iolite kt-text-body flex-shrink-0" :title="t('chat.unsentSend')" :aria-label="t('chat.unsentSend')" :disabled="qm.cancelling" @click="chat.sendUnsentMessage(viewActiveTab, qm.eventId)" />
               </template>
-              <span v-else class="text-warm-500 text-xs flex-shrink-0">{{ t("chat.queued") }}</span>
-              <button v-if="!qm.locked" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm flex-shrink-0" :title="t('chat.queueEdit')" :disabled="qm.cancelling" @click="startEditQueue(qm)" />
-              <button class="i-carbon-close text-warm-400 hover:text-coral text-sm flex-shrink-0" :title="t('chat.queueCancel')" :disabled="qm.cancelling" @click="chat.cancelQueuedMessage(viewActiveTab, qm.eventId)" />
+              <span v-else class="text-warm-500 kt-text-caption flex-shrink-0">{{ t("chat.queued") }}</span>
+              <button v-if="!qm.locked" class="i-carbon-edit text-warm-400 hover:text-iolite kt-text-body flex-shrink-0" :title="t('chat.queueEdit')" :disabled="qm.cancelling" @click="startEditQueue(qm)" />
+              <button class="i-carbon-close text-warm-400 hover:text-coral kt-text-body flex-shrink-0" :title="t('chat.queueCancel')" :disabled="qm.cancelling" @click="chat.cancelQueuedMessage(viewActiveTab, qm.eventId)" />
             </template>
           </div>
         </template>
-        <button v-if="hiddenQueuedCount > 0" class="self-start text-xs text-amber-shadow dark:text-amber-light hover:underline" @click="queueExpanded = !queueExpanded">
+        <button v-if="hiddenQueuedCount > 0" class="self-start kt-text-body text-amber-shadow dark:text-amber-light hover:underline" @click="queueExpanded = !queueExpanded">
           {{ queueExpanded ? t("chat.queueCollapse") : t("chat.queueShowMore", { count: hiddenQueuedCount }) }}
         </button>
       </div>
 
       <div v-if="!readOnly" class="px-4 pb-4 pt-2 border-t border-t-warm-100 dark:border-t-warm-800">
-        <div v-if="showPendingBanner" class="mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber/10 dark:bg-amber/15 border border-amber/30 text-xs">
+        <div v-if="showPendingBanner" class="mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber/10 dark:bg-amber/15 border border-amber/30 kt-text-caption">
           <span class="i-carbon-warning-alt text-amber" />
           <span class="text-amber-shadow dark:text-amber-light">{{ t("chat.pendingBanner", { count: pendingCount }) }}</span>
           <button class="ml-auto text-amber hover:underline" @click="scrollToPending">{{ t("chat.pendingShow") }}</button>
         </div>
-        <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ t(PROJECT_MOVE_HINT) }}</p>
-        <ChatComposer ref="composerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="viewProcessing && !btwDraft" :compact-mode="isCompact" :managed-submit="true" :placeholder="inputPlaceholder" :labels="composerLabels" aria-autocomplete="list" :aria-expanded="slashMenuOpen" aria-controls="slash-command-menu" :aria-activedescendant="slashActiveDescendant" input-role="combobox" :attachment-transform="transformAttachment" @update:attachments="onComposerAttachmentsChanged" @submit="send" @interrupt="chat.interrupt(viewActiveTab)" @compact="triggerCompact" @clear="triggerClear" @error="onAttachmentError" @input="onInputChanged" @keydown="onInputKeydown" @focus="onInputFocus" @blur="onInputBlur" @drag-state="dragOver = $event">
+        <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ t(PROJECT_MOVE_HINT) }}</p>
+        <ChatComposer ref="composerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="viewProcessing && !btwDraft" :compact-mode="isCompact" :managed-submit="true" :placeholder="inputPlaceholder" :labels="composerLabels" aria-autocomplete="list" :aria-expanded="slashMenuOpen" aria-controls="slash-command-menu" :aria-activedescendant="slashActiveDescendant" input-role="combobox" :attachment-transform="namePastedFile" @update:attachments="onComposerAttachmentsChanged" @submit="send" @interrupt="chat.interrupt(viewActiveTab)" @compact="triggerCompact" @clear="triggerClear" @error="onAttachmentError" @input="onInputChanged" @keydown="onInputKeydown" @focus="onInputFocus" @blur="onInputBlur" @drag-state="dragOver = $event">
           <template #suggestions><SlashCommandMenu :open="slashMenuOpen" :loading="slashInventoryLoading" :error="slashInventoryError" :entries="slashMatches" :selected-index="slashSelectedIndex" @choose="chooseSlashEntry" @select-index="slashSelectedIndex = $event" /></template>
           <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
           <template #remove-icon><span class="i-carbon-close" /></template>
@@ -148,7 +148,7 @@ import { useChatTabDrag } from "@/features/chat/panel/useChatTabDrag"
 import { appendDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { useI18n } from "@/platform/i18n/i18n"
 import { terrariumAPI, agentAPI } from "@/platform/api/api"
-import { buildMessageParts, formatBytes } from "@/features/chat/composer/chatAttachments"
+import { attachmentErrorText, buildMessageParts, namePastedFile } from "@/features/chat/composer/chatAttachments"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
@@ -435,7 +435,7 @@ function renderTranscriptMessage(message, context) {
           key: `history-detail:${key}`,
           "data-history-detail": key,
           disabled: historyDetailPending.value !== null,
-          class: "self-start text-xs text-iolite hover:underline",
+          class: "self-start kt-text-caption text-iolite hover:underline",
           onClick: () => loadHistoryDetail(key),
         },
         t("sessionViewer.detail.title"),
@@ -870,9 +870,13 @@ function onComposerAttachmentsChanged() {
   composerRevision.value += 1
 }
 
-function onBubbleDrop(e) {
+// Also when the composer or the box of an edited message takes the files.
+function endFileDrag() {
   fileDragDepth = 0
   dragOver.value = false
+}
+
+function onBubbleDrop(e) {
   e.preventDefault()
   if (!props.readOnly && hasDraggedFiles(e)) {
     e.stopPropagation()
@@ -884,34 +888,7 @@ function onBubbleDrop(e) {
   tabDrag.onBubbleDrop(e, props.groupId)
 }
 
-function onAttachmentError(error) {
-  if (error.code === "too-large") {
-    ElMessage.error(t("chat.attachmentTooLarge", { name: error.name, size: formatBytes(error.size), limit: formatBytes(error.limit) }))
-  } else if (error.code === "not-image") {
-    ElMessage.error(t("chat.attachmentNotImage", { name: error.name }))
-  } else {
-    ElMessage.error(error.error?.message || String(error.error || error.code))
-  }
-}
-
-function transformAttachment(file, kind, source) {
-  if (source !== "paste" || (file.name && file.name !== "image.png" && file.name !== "blob")) return file
-  return renameClipboardBlob(file, kind || ((file.type || "").startsWith("image/") ? "image" : "file"))
-}
-
-function renameClipboardBlob(file, kind) {
-  const ts = new Date().toISOString().replace(/[:.]/g, "-").replace(/T/, "_").replace(/Z$/, "")
-  const ext = (file.type.split("/")[1] || (kind === "image" ? "png" : "bin")).split("+")[0] // image/svg+xml 閳?svg
-  const stem = kind === "image" ? `pasted-image-${ts}` : `pasted-file-${ts}`
-  try {
-    return new File([file], `${stem}.${ext}`, {
-      type: file.type,
-      lastModified: file.lastModified,
-    })
-  } catch {
-    return file
-  }
-}
+const onAttachmentError = (error) => ElMessage.error(attachmentErrorText(error, t))
 
 async function send() {
   if (submitInFlight.value || props.readOnly || movePending.value || (!inputText.value.trim() && attachments.value.length === 0)) return

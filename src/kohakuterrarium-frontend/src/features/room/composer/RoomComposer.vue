@@ -1,13 +1,13 @@
 <template>
   <div class="room-composer kt-tap relative" data-bottom-bar :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
     <MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
-    <p v-if="movePending" class="mb-1.5 text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
+    <p v-if="movePending" class="mb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <div class="room-composer__box">
       <div v-if="room.replying.value" class="room-composer__reply" data-test="room-replying">
         <RoomQuote :id="messageId(room.replying.value)" class="flex-1" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
         <button type="button" class="room-composer__drop" :title="t('room.dropReply')" :aria-label="t('room.dropReply')" data-test="room-drop-reply" @mousedown.prevent @click="room.dropReply"><span class="i-carbon-close" /></button>
       </div>
-      <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" :compact-mode="isCompact" :touch="touch" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="tabKey || ''" @update:attachments="composer.onAttachmentsChanged" @attach="attach" @submit="composer.send()" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
+      <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" :compact-mode="isCompact" :touch="touch" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @update:attachments="composer.onAttachmentsChanged" @attach="attach" @submit="composer.send()" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
         <template #after-input>
           <button type="button" class="room-composer__at" :title="t('room.pickName')" :aria-label="t('room.pickName')" :disabled="movePending" data-test="room-at" @mousedown.prevent @click.stop="pick.begin">@</button>
         </template>
@@ -38,8 +38,7 @@ import { messageId, quoteOf } from "@/features/room/model/rows"
 import { useV2T } from "@/features/session/model/v2Strings"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
-import { clipboardFilePaths, hasDesktopHost } from "@/platform/desktop/hostBridge"
-import { formatDroppedPaths } from "@/platform/desktop/useDesktopFileDrop"
+import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { ChatComposer, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
@@ -67,7 +66,6 @@ const { inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
 const box = () => composerEl.value?.textarea
 const placeholder = computed(() => t(touch.value ? "room.writeShort" : "room.write", { channel: room.channel.value }))
-const pastedFilesText = hasDesktopHost() ? async () => formatDroppedPaths(await clipboardFilePaths()) : null
 
 function write(text) {
   inputText.value = text
@@ -159,7 +157,7 @@ function pickInProject() {
 .room-composer :deep(.kt-chat-composer__chip) {
   padding: 0.25rem 0.625rem;
   border-color: var(--kg-line-strong);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .room-composer :deep(.kt-chat-composer__shell) {
   align-items: flex-end;
@@ -194,7 +192,7 @@ function pickInProject() {
   border-radius: 0.5rem;
   color: var(--kg-muted);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--kt-fs-emphasis);
 }
 .room-composer :deep(.kt-chat-composer__shell > button:hover:not(:disabled)) {
   background: var(--kg-wash-iolite);

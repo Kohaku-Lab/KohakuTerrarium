@@ -1,12 +1,12 @@
 """What ``kt link`` says: invitations for agents outside KT."""
 
 WORDS: dict[str, tuple[str, ...]] = {
-    "No KT server is running. Start one with `kt serve`, or name one with --url.": (
-        "沒有 KT 伺服器在執行。用 `kt serve` 啟動一個，或用 --url 指定。",
-        "没有 KT 服务器在运行。用 `kt serve` 启动一个，或用 --url 指定。",
-        "動いている KT サーバーがありません。`kt serve` で起動するか、--url で指定してください。",
-        "실행 중인 KT 서버가 없습니다. `kt serve`로 시작하거나 --url로 지정하세요.",
-        "Es läuft kein KT-Server. Starte einen mit `kt serve` oder nenne einen mit --url.",
+    "No KT server is running. Start one with `{command}`, or name one with --url.": (
+        "沒有 KT 伺服器在執行。用 `{command}` 啟動一個，或用 --url 指定。",
+        "没有 KT 服务器在运行。用 `{command}` 启动一个，或用 --url 指定。",
+        "動いている KT サーバーがありません。`{command}` で起動するか、--url で指定してください。",
+        "실행 중인 KT 서버가 없습니다. `{command}`로 시작하거나 --url로 지정하세요.",
+        "Es läuft kein KT-Server. Starte einen mit `{command}` oder nenne einen mit --url.",
     ),
     "KT does not answer at {url} ({reason}).": (
         "KT 在 {url} 沒有回應（{reason}）。",

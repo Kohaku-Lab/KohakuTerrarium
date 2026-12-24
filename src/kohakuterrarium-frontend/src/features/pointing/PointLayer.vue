@@ -78,7 +78,9 @@ function follow() {
   if (control !== found) meet(control)
   // What is above it may load later and push it away.
   else if (!moved && !isWhole(rect) && performance.now() - broughtAt > AGAIN_MS) bring(control)
-  const places = around(rect, note.value?.getBoundingClientRect(), { width: window.innerWidth, height: heightInView(), field: step.value.done === "filled" })
+  // A field, and one with a list that opens below it.
+  const field = step.value.done === "filled" || Boolean(control.querySelector('[role="combobox"]'))
+  const places = around(rect, note.value?.getBoundingClientRect(), { width: window.innerWidth, height: heightInView(), field })
   if (JSON.stringify(places) !== JSON.stringify(box.value)) box.value = places
 }
 
@@ -198,7 +200,7 @@ onBeforeUnmount(() => {
 }
 /* As large as the text of a chat. */
 .kt-point__text {
-  font-size: 1rem;
+  font-size: var(--kt-fs-emphasis);
   line-height: 1.5;
 }
 .kt-point__wait {
@@ -211,7 +213,7 @@ onBeforeUnmount(() => {
   max-width: calc(100vw - 24px);
   padding: 10px 14px;
   border-radius: 12px;
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
   transform: translateX(-50%);
   pointer-events: auto;
 }

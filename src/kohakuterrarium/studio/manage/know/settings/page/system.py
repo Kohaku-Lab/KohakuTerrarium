@@ -267,11 +267,12 @@ ENTRIES = (
     setting(
         "setup",
         "learn",
-        "The tutorial and the demo that needs no key.",
+        "The tutorial for somebody new to KT, five short lessons in a practice folder, and "
+        "the demo that needs no key.",
         _tutorial,
         "settings",
         host=False,
-        words=("lesson", "demo"),
+        words=("lesson", "demo", "learn", "started", "beginner", "first"),
         by_user=NOTHING,
     ),
     setting(

@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
 import { defineComponent, h, reactive, ref } from "vue"
 
 vi.mock("@/features/models/inventory/useModelInventory", async () => {
@@ -75,6 +76,7 @@ const INSTANCE = {
 const pill = (wrapper) => wrapper.find(".model-pill")
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   vi.resetAllMocks()
   __inventory.models.value = [
     { provider: "codex", name: "current", model: "current", available: true },

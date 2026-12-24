@@ -1,22 +1,22 @@
 <template>
   <el-dialog v-model="visible" :title="t('cluster.wizard.title')" width="560px">
-    <div class="space-y-3 text-[13px]">
+    <div class="space-y-3 kt-text-body">
       <p class="text-warm-500">{{ t("cluster.wizard.description") }}</p>
 
       <div>
-        <label class="block kt-text-caption text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>
+        <label class="block kt-text-body text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>
         <el-input v-model="hostUrl" size="small" placeholder="ws://10.0.0.1:8100" />
         <p v-if="encryption" class="kt-text-caption text-warm-400 mt-1">{{ t(`cluster.wizard.${encryption}`) }}</p>
       </div>
 
       <div>
-        <label class="block kt-text-caption text-warm-400 mb-1">{{ t("cluster.wizard.token") }}</label>
+        <label class="block kt-text-body text-warm-400 mb-1">{{ t("cluster.wizard.token") }}</label>
         <el-input v-model="token" size="small" type="password" show-password :placeholder="t('cluster.wizard.tokenPlaceholder')" />
         <p class="kt-text-caption text-warm-400 mt-1">{{ t("cluster.wizard.tokenHint") }}</p>
       </div>
 
       <div>
-        <label class="block kt-text-caption text-warm-400 mb-1">{{ t("cluster.wizard.workerName") }}</label>
+        <label class="block kt-text-body text-warm-400 mb-1">{{ t("cluster.wizard.workerName") }}</label>
         <el-input v-model="workerName" size="small" placeholder="worker-1" />
       </div>
 
@@ -27,7 +27,7 @@
 
       <div class="rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-3" data-control="machine.command">
         <div class="flex items-center justify-between mb-2">
-          <span class="kt-text-caption text-warm-400 uppercase tracking-wider">{{ t("cluster.wizard.command") }}</span>
+          <span class="kt-text-micro text-warm-400 uppercase tracking-wider">{{ t("cluster.wizard.command") }}</span>
           <el-button size="small" plain @click="copyCommand">
             <span class="i-carbon-copy mr-1" />
             {{ t("cluster.wizard.copy") }}

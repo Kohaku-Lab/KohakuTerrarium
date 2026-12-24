@@ -12,12 +12,13 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { providerName } from "@/features/models/inventory/providerName"
 import ProviderRow from "./ProviderRow.vue"
 const props = defineProps({ backend: { type: Object, required: true }, node: { type: String, default: "_host" } })
 defineEmits(["login"])
 const { t } = useI18n()
 const kind = computed(() => props.backend.backend_type)
-const displayName = computed(() => (props.backend.built_in === false ? props.backend.name : { codex: "Codex", "grok-subscription": "Grok" }[kind.value] || props.backend.name))
+const displayName = computed(() => providerName(props.backend.built_in === false ? props.backend.name : kind.value, props.backend.built_in !== false))
 const busy = ref(false)
 const status = ref(null)
 const error = ref("")

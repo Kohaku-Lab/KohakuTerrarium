@@ -8,7 +8,8 @@ from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup import approvals, readiness, start
 from kohakuterrarium.studio.setup.detect import Sources
 from kohakuterrarium.studio.setup.state import SetupState
-from kohakuterrarium.studio.setup.texts import language, message
+from kohakuterrarium.studio.setup.texts import language, message, text
+from kohakuterrarium.utils.config_dir import own_home
 
 
 def build(
@@ -82,6 +83,9 @@ def build_guest(reason: str, *, lang: str, needed: bool) -> dict[str, Any]:
 
     ``reason`` is ``not_ready``, ``admin_first``, ``admin_token`` or ``sign_in``.
     """
+    detail = message(f"view.{reason}.detail", lang, example="NAME")
+    if reason == "admin_first" and own_home():
+        detail["text"] += " --home-dir FOLDER\n" + text("view.own_home", lang)
     return {
         "audience": "guest",
         "reason": reason,
@@ -89,7 +93,7 @@ def build_guest(reason: str, *, lang: str, needed: bool) -> dict[str, Any]:
         "needed": needed,
         "texts": {
             "title": message(f"view.{reason}.title", lang),
-            "detail": message(f"view.{reason}.detail", lang, example="NAME"),
+            "detail": detail,
         },
     }
 

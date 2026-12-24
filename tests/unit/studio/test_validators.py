@@ -156,6 +156,8 @@ class TestWhatLoadingAccepts:
             {"pwd_guard": False},
             {"plugins": None, "mcp_servers": None, "memory": None, "history": None},
             {"input": None, "output": None, "output_wiring": None},
+            {"tools": None, "subagents": None, "triggers": None},
+            {"triggers": ["timer", {"type": "context"}]},
         ],
         ids=lambda extra: "+".join(extra),
     )
@@ -171,10 +173,9 @@ class TestWhatLoadingAccepts:
     @pytest.mark.parametrize(
         "extra",
         [
-            {"tools": None},
-            {"subagents": None},
             {"subagents": [7]},
-            {"triggers": None},
+            {"triggers": [7]},
+            {"triggers": ["channel"]},
             {"pwd_guard": None},
             {"output_wiring": [7]},
         ],

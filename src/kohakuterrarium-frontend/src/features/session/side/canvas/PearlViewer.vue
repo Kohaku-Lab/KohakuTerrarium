@@ -1,10 +1,10 @@
 <template>
   <div ref="root" class="h-full min-h-0 flex flex-col" data-test="pearl-viewer">
-    <div v-if="error" class="flex-1 flex items-center justify-center px-6 text-center text-xs text-coral" role="alert" data-test="pearl-error">{{ t("pearl.loadFailed", { error }) }}</div>
-    <div v-else-if="!shown" class="flex-1 flex items-center justify-center text-xs text-warm-400">{{ t("pearl.loading") }}</div>
+    <div v-if="error" class="flex-1 flex items-center justify-center px-6 text-center kt-text-caption text-coral" role="alert" data-test="pearl-error">{{ t("pearl.loadFailed", { error }) }}</div>
+    <div v-else-if="!shown" class="flex-1 flex items-center justify-center kt-text-caption text-warm-400">{{ t("pearl.loading") }}</div>
     <div v-else-if="pearl.kind === 'image'" class="flex-1 min-h-0 overflow-auto p-4 bg-warm-100 dark:bg-warm-950" :class="shown.other ? 'grid gap-4 content-start grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]' : 'flex'">
       <figure v-for="side in sides" :key="side.number" class="min-w-0" :class="shown.other ? '' : 'm-auto max-w-full max-h-full flex'">
-        <figcaption v-if="shown.other" class="pb-1 text-xs text-warm-500">{{ t("pearl.version", { n: side.number }) }}</figcaption>
+        <figcaption v-if="shown.other" class="pb-1 kt-text-caption text-warm-500">{{ t("pearl.version", { n: side.number }) }}</figcaption>
         <img :src="side.detail.url" :alt="pearl.title" class="max-w-full rounded shadow-sm object-contain" :class="shown.other ? '' : 'max-h-full'" data-test="pearl-image" />
       </figure>
     </div>
@@ -14,10 +14,10 @@
         <AppFrame class="flex-1 min-h-0" :widget="widgetOf(side.detail)" :html="side.detail.html" :allowed-hosts="side.detail.allowed_hosts" bridge :bar="false" fill />
       </figure>
     </div>
-    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap fold :overview="false" />
-    <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="pearl.kind === 'doc'" :picking="pointing" @pick="$emit('pointed', linesPlace(textOf(shown.detail), $event))" /></div>
-    <div v-else-if="pearl.kind === 'doc'" class="flex-1 min-h-0 overflow-auto" data-test="pearl-doc">
-      <div class="pearl-doc md-document max-w-3xl mx-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="shown.detail.text" :can-pin="false" /></div>
+    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :text-size="textSize('canvas')" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap fold :overview="false" />
+    <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :style="textZoom('canvas')" :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="pearl.kind === 'doc'" :picking="pointing" @pick="$emit('pointed', linesPlace(textOf(shown.detail), $event))" /></div>
+    <div v-else-if="pearl.kind === 'doc'" class="flex-1 min-h-0 overflow-auto" :style="textZoom('canvas')" data-test="pearl-doc">
+      <div class="pearl-doc md-document max-w-3xl mx-auto px-5 py-4 kt-text-emphasis text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="shown.detail.text" :can-pin="false" /></div>
     </div>
     <AppFrame v-else :key="live ? 'live' : shown.version.version_id" ref="frame" class="flex-1 min-h-0" :widget="widget" :host="live ? host : null" :html="shown.detail.html" :allowed-hosts="shown.detail.allowed_hosts" bridge :bar="false" fill pointable :pointing="pointing" @pointed="onPlace" />
   </div>
@@ -39,6 +39,7 @@ import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { textSize, textZoom } from "@/platform/textSize/sizes"
 
 /**
  * One version of a pearl at full size. The latest page is connected to its
@@ -63,7 +64,9 @@ const ctx = useSessionV2()
 const canvas = useSessionCanvas()
 const { t } = useI18n()
 const frame = ref(null)
-const error = ref("")
+const failed = ref("")
+const away = computed(() => canvas.awayFrom(props.pearl))
+const error = computed(() => failed.value && (away.value ? t("machine.away", { machine: away.value }) : failed.value))
 // The links and pictures of a document lead to the files its creature sees.
 provideConversationFiles(ctx, () => props.tab, { inSide: true })
 const textOf = (detail) => detail.text ?? detail.html
@@ -89,25 +92,24 @@ function release(value) {
   for (const detail of [value?.detail, value?.other]) if (detail?.url?.startsWith("blob:")) URL.revokeObjectURL(detail.url)
 }
 
-watch(
-  () => [props.version.version_id, props.compare ? props.pearl.latest.version_id : "", !!error.value && canvas.awayFrom(props.pearl)],
-  async ([, against]) => {
-    const mine = ++request
-    const { version } = props
-    try {
-      const [detail, other] = await Promise.all([load(version), against ? load(props.pearl.latest) : null])
-      const next = { version, detail, other }
-      if (mine !== request) return release(next)
-      release(shown.value)
-      shown.value = next
-      error.value = ""
-    } catch (err) {
-      const machine = canvas.awayFrom(props.pearl)
-      if (mine === request) error.value = machine ? t("machine.away", { machine }) : err?.response?.data?.detail || err?.message || String(err)
-    }
-  },
-  { immediate: true },
-)
+const against = () => (props.compare ? props.pearl.latest.version_id : "")
+async function show() {
+  const mine = ++request
+  const { version } = props
+  failed.value = ""
+  try {
+    const [detail, other] = await Promise.all([load(version), against() ? load(props.pearl.latest) : null])
+    const next = { version, detail, other }
+    if (mine !== request) return release(next)
+    release(shown.value)
+    shown.value = next
+  } catch (err) {
+    if (mine === request) failed.value = err?.response?.data?.detail || err?.message || String(err)
+  }
+}
+// A list read again brings the same versions: only one that failed is loaded anew.
+watch([() => props.version.version_id, against], show, { immediate: true })
+watch([away, () => props.version], () => !away.value && failed.value && show())
 onBeforeUnmount(() => {
   request++
   release(shown.value)
@@ -172,7 +174,7 @@ defineExpose({
   flex: none;
   padding: 0.25rem 0.75rem;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .pearl-doc :deep(.md-content > :first-child) {
   margin-top: 0;

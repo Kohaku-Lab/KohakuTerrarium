@@ -1,8 +1,8 @@
 <template>
   <div v-if="host" class="flex flex-col gap-6" data-test="host-edit-page">
     <header class="flex flex-col gap-1">
-      <p class="m-0 flex items-center gap-2 text-sm text-warm-700 dark:text-warm-200"><span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" />{{ status.text }}</p>
-      <p class="m-0 text-[13px] text-warm-500 break-all">
+      <p class="m-0 flex items-center gap-2 kt-text-body text-warm-700 dark:text-warm-200"><span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" />{{ status.text }}</p>
+      <p class="m-0 kt-text-caption text-warm-500 break-all">
         {{ shownAddress(host.url) }}<template v-if="answer?.version"> · KohakuTerrarium {{ answer.version }}</template>
       </p>
     </header>
@@ -17,13 +17,13 @@
 
     <PageCode v-if="answer?.status === 'page' && id !== null" :url="host.url" @allowed="allowed" />
 
-    <SavedToken v-if="host.token || answer?.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :saved="!!host.token" :wrong="answer?.status === 'token'" :test="saveToken" test-id="host-token" @forget="forget('token')" />
+    <SavedToken v-if="host.token || answer?.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :own-home="!!caps?.own_home" :saved="!!host.token" :wrong="answer?.status === 'token'" :test="saveToken" test-id="host-token" @forget="forget('token')" />
 
     <section v-if="caps?.multi_user?.enabled" class="flex flex-col gap-2" data-test="host-account">
       <h3 :class="[LABEL, 'm-0! mb-1.5!']">{{ t("hosts.account") }}</h3>
       <LoginPane v-if="loggingIn" cancellable :host="host" :registration="caps.multi_user.registration" @success="loggedIn" @cancel="loggingIn = false" />
       <div v-else class="flex items-center gap-2">
-        <span class="flex-1 min-w-0 truncate text-sm" :class="answer?.user ? 'text-warm-800 dark:text-warm-100' : 'text-warm-500'">{{ answer?.user?.username || t("hosts.nobody") }}</span>
+        <span class="flex-1 min-w-0 truncate kt-text-body" :class="answer?.user ? 'text-warm-800 dark:text-warm-100' : 'text-warm-500'">{{ answer?.user?.username || t("hosts.nobody") }}</span>
         <button v-if="answer?.user" type="button" :class="SECONDARY" data-test="host-logout" @click="logOut">{{ t("auth.user.logout") }}</button>
         <button v-else type="button" :class="SECONDARY" data-test="host-login" @click="loggingIn = true">{{ t("hosts.login.submit") }}</button>
       </div>
@@ -33,7 +33,7 @@
 
     <div v-if="id !== null" class="kt-v2-line border-t pt-4 flex flex-wrap items-center gap-2">
       <template v-if="removing">
-        <p class="m-0 flex-1 min-w-40 text-[13px] text-warm-600 dark:text-warm-300">{{ t("hosts.remove.ask") }}</p>
+        <p class="m-0 flex-1 min-w-40 kt-text-caption text-warm-600 dark:text-warm-300">{{ t("hosts.remove.ask") }}</p>
         <button type="button" :class="SECONDARY" @click="removing = false">{{ t("common.cancel") }}</button>
         <button type="button" :class="[SECONDARY, DANGER]" data-test="host-remove-yes" @click="remove">{{ t("hosts.remove.yes") }}</button>
       </template>

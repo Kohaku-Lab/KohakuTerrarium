@@ -1019,7 +1019,9 @@ def _build_creature_from_config(
     member = config if isinstance(config, CreatureConfig) else None
     source_ref = None
     if member is not None:
-        agent_config = build_agent_config(member.config_data, member.base_dir)
+        agent_config = build_agent_config(
+            member.config_data, member.base_dir, place=member.place
+        )
         # A recipe member keeps its session under its own name.
         session_key = member.name
         source_ref = str(member.config_data.get("base_config") or "") or None

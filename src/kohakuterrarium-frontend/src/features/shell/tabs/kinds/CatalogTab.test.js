@@ -22,7 +22,7 @@ async function open(more = {}) {
   tabs.openTab({ ...SPEC, ...more })
   wrapper = mount(CatalogTab, {
     props: { tab: tabs.byId.catalog },
-    global: { stubs: { LibraryModules: true, PearlLibrary: true } },
+    global: { stubs: { LibraryModules: true } },
   })
   await flushPromises()
 }
@@ -43,17 +43,22 @@ afterEach(() => wrapper.unmount())
 it("opens on the list that was shown last, unless another one is asked for", async () => {
   await open()
   expect(shown()).toBe("library-browse")
-  await choose("pearls")
+  await choose("modules")
   wrapper.unmount()
   reload()
   await open()
-  expect(shown()).toBe("library-pearls")
+  expect(shown()).toBe("library-modules")
   wrapper.unmount()
 
   await open({ view: "installed" })
   expect(shown()).toBe("library-installed")
-  await choose("modules")
+  await choose("browse")
   wrapper.unmount()
   await open()
-  expect(shown()).toBe("library-modules")
+  expect(shown()).toBe("library-browse")
+  wrapper.unmount()
+
+  // A list it does not have.
+  await open({ view: "pearls" })
+  expect(shown()).toBe("library-browse")
 })

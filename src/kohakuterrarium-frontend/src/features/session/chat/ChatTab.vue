@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="h-full min-h-0 flex overflow-hidden">
-    <div ref="areaEl" class="relative flex-1 min-w-0 min-h-0 flex" :style="dockFloor" :class="{ 'kt-v2-dock-row': dockFloor }" data-test="v2-chat-area">
+    <div ref="areaEl" class="relative flex-1 min-w-0 min-h-0 flex" :style="[dockFloor, { '--chat-text': textSize('chat') }]" :class="{ 'kt-v2-dock-row': dockFloor }" data-test="v2-chat-area">
       <ConversationRail v-if="showRail" ref="railRef" :beside="second.shown.value" :can-open-beside="second.offered.value" @open-beside="second.open" @close-beside="second.close" />
       <div ref="columnsEl" class="flex-1 min-w-0 min-h-0 flex" data-test="v2-columns">
         <section class="flex-1 min-w-0 min-h-0 flex flex-col" @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
@@ -9,13 +9,13 @@
             <ChatColumn ref="columnRef" :strip="false" :room-below="place.under.value">
               <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
             </ChatColumn>
-            <button v-if="membersHidden" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 text-xs text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
+            <button v-if="membersHidden" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="showMembers"><span class="i-carbon-user-multiple" />{{ t("room.members", { n: memberCount }) }}</button>
             <MembersPanel v-if="activeChannel && !isCompact && !pinnedWindow && !second.roomForMembers.value && membersOver" class="absolute top-0 bottom-[var(--kt-v2-dock-floor,0px)] right-0 z-20 !h-auto border-b shadow-lg" :channel="activeChannel" @hide="membersOver = false" />
           </div>
         </section>
         <SecondColumn v-if="second.shown.value" @close="second.close" />
       </div>
-      <MembersPanel v-if="membersBeside" :channel="activeChannel" @hide="setMembersOpen(false)" />
+      <MembersPanel v-if="membersBeside" class="relative" :channel="activeChannel" @hide="setMembersOpen(false)" />
       <div v-if="!isCompact" class="kt-v2-dock-stack absolute z-30 flex flex-col items-end justify-end pointer-events-none" :style="place.dock.value" data-test="v2-dock-stack">
         <Transition name="kt-v2-window"
           ><div v-if="ctx.widget.value" ref="windowEl" class="kt-v2-window min-h-0 flex flex-col pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div
@@ -42,6 +42,7 @@ import ConversationRail from "@/features/session/chat/ConversationRail.vue"
 import { useBottomFootprint } from "@/features/session/chat/useBottomFootprint"
 import { useSecondColumn } from "@/features/session/chat/useSecondColumn"
 import { useWindowPlace } from "@/features/session/chat/useWindowPlace"
+import { textSize } from "@/platform/textSize/sizes"
 import Dock from "@/features/session/dock/Dock.vue"
 import WidgetFrame from "@/features/session/dock/WidgetFrame.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
@@ -127,6 +128,7 @@ const place = useWindowPlace(
     second: computed(() => !!second.shown.value),
     empty: columnEmpty,
     floor: computed(() => parseInt(dockFloor.value?.["--kt-v2-dock-floor"]) || 0),
+    size: computed(() => textSize("chat")),
   },
 )
 </script>
@@ -160,6 +162,6 @@ const place = useWindowPlace(
 }
 /* The dock's height with a little air above and below it. */
 .kt-v2-dock-row {
-  --kt-v2-dock-row: 2.75rem;
+  --kt-v2-dock-row: calc(2.75rem / var(--chat-text, 1));
 }
 </style>

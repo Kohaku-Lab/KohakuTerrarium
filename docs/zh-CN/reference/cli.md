@@ -217,6 +217,7 @@ kt setup --check [--json]
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
 - `--json`：以 JSON 打印结果。
 - `--forget NAME`：不再使用另一个程序的登录。
+- `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 - `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。默认为系统语言。
 
 保存之前，KT 会发一个简短的请求给模型；没有得到回答，就什么都不改。退出码：`0` 已连接，`1` 失败或离开，`2` 缺少信息。
@@ -226,12 +227,13 @@ kt setup --check [--json]
 检查环境：配置目录、已安装套件、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。检查之后会列出现在开放的内容，和 **设置 → 检查** 是同一份清单：读取这台电脑上正在运行的服务器；没有服务器时，只看这台电脑本身。这份清单不影响退出码。
 
 ```
-kt doctor [target] [--llm NAME] [--ping]
+kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`：要以严格检查构建的生物目录或套件参照。没有意义的子代理字段，以及 KT 没有的内置子代理，以 `!` 列出，不算失败。
+- `target`：要以严格检查构建的生物目录或套件参照。看起来像写错的未知字段、没有意义的子代理字段，以及 KT 没有的内置子代理，以 `!` 列出，不算失败。
 - `--llm`：改检查这个模型，而不是默认模型。
 - `--ping`：另外进行一次真实（会计费）的模型调用。
+- `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ### `kt open`
 
@@ -246,9 +248,9 @@ kt open <path>...
 邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话，或管理整个 KT。见[共生者](../guides/symbionts.md)。
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
-kt link list [--session NAME | --kt] [--url URL]
-kt link remove NAME [--session NAME | --kt] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL] [--home-dir PATH]
+kt link list [--session NAME | --kt] [--url URL] [--home-dir PATH]
+kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
@@ -259,6 +261,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 - `--session`：会话的 id 或名称；开着好几个时，`invite` 需要它。
 - `--kt`：不是一个会话，而是整个 KT：Agent 和 Gems 一样管理它。
 - `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
+- `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；
 `kt-link --help` 列出它的命令。
@@ -350,6 +353,8 @@ kt marketplace {list | add | remove | reset | refresh | search | info}
 ---
 
 ## 配置：`kt config`
+
+每个命令都接受 `--home-dir PATH`：服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ### `kt config show`
 
@@ -548,11 +553,12 @@ kt config drive {show | registrations | set <field> <value> | apply}
 对某个 provider 做验证。
 
 ```
-kt login <provider> [--device-auth]
+kt login <provider> [--device-auth] [--home-dir PATH]
 ```
 
 - 没有 `base_url` 的 `codex` backend：在这台电脑的浏览器中用 ChatGPT 登录，完成后回到 `127.0.0.1` 的 1455 或 1457 端口。通过 SSH、没有桌面，或两个端口都被占用时，会打印一个网址和一个代码，可在任何设备上输入；`--device-auth` 直接使用代码。Token 存在 `~/.kohakuterrarium/codex-auth.json`。设置了 `base_url`（自定义的 OpenAI Responses 端点）时改为询问 API key。
 - API-key backend：遮罩提示输入，存到 `~/.kohakuterrarium/api_keys.yaml`。
+- `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ---
 
@@ -738,12 +744,13 @@ kt serve start [flags]
 服务器保存会话后结束；有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。
 
 ```
-kt serve stop [--timeout 30]
+kt serve stop [--timeout 30] [--home-dir PATH]
 ```
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--timeout` | float | `30` | 有序结束可以用的秒数。 |
+| `--home-dir` | path | `~/.kohakuterrarium` | 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。 |
 
 #### `kt serve restart`
 
@@ -756,6 +763,12 @@ kt serve restart [--timeout 30] [flags of start]
 #### `kt serve status`
 
 打印服务器是否在运行，以及地址、进程编号、版本、git commit 和日志文件。上一个服务器没有收尾就结束时会说明，并以 1 结束。
+
+```
+kt serve status [--home-dir PATH]
+```
+
+- `--home-dir`: 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 #### `kt serve at-login`
 
@@ -774,13 +787,14 @@ kt serve at-login [on | off | status] [start 的旗标]
 读 `~/.kohakuterrarium/run/web.log`。
 
 ```
-kt serve logs [--follow] [--lines 80]
+kt serve logs [--follow] [--lines 80] [--home-dir PATH]
 ```
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--follow` | flag | （无） | Tail log。 |
 | `--lines` | int | `80` | 一开始印的行数。 |
+| `--home-dir` | path | `~/.kohakuterrarium` | 服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。 |
 
 #### `kt serve tunnel`
 
@@ -871,6 +885,8 @@ kt service {install | uninstall | status | edit} {--host | --client | --all} [fl
 ### `kt admin`
 
 Web server 的访问 token、用户账号与邀请。见[认证](../guides/authentication.md)。
+
+每个命令都接受 `--home-dir PATH`：服务器的文件夹，如果它启动时另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 | 指令 | 说明 |
 |---|---|

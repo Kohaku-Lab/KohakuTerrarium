@@ -13,6 +13,7 @@ from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.session.vault.watched import WatchedTable
 
 # Open order; each table is assigned as soon as it opens so a failed open
 # can release the ones before it.
@@ -66,7 +67,7 @@ def open_store_tables(
             table = getattr(store, name)
             setattr(store, name, writes.table(table, buffers=name == "events"))
     store.meta = LenientTable(store.meta)
-    store.state = LenientTable(store.state)
+    store.state = WatchedTable(store.state, store.tell_state)
     store.messages = LenientTable(store.messages)
     store.events = coded_events(
         store.events,
