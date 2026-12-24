@@ -35,6 +35,7 @@ contributes the tools; nothing about it is built into the framework core.
 | Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → `browser` | `/plugin` → `browser` | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `browser` | | |
 | Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Watch it, work in it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 
 ## Install
 
@@ -294,7 +295,8 @@ the same role and name. Take a new snapshot and use the new refs.
 ### What the browser keeps, and when it starts over
 
 The browser starts on the first browser call (`browser_tabs` with `list` does
-not start it). It closes after `idle_close_s` without use, when it crashes,
+not start it). It closes after `idle_close_s` without use, unless you are
+watching it, when it crashes,
 or on `close_browser`; a browser that stops answering is killed together with
 every process it started. The next call starts a fresh one and says that state
 was lost. A fresh browser has a throwaway profile unless `profile_dir` is set,
@@ -318,6 +320,34 @@ new one behind your back.
 
 The creature's sub-agents share its browser. Calls from the creature and its
 sub-agents queue on the browser one at a time.
+
+## Watch it and work in it
+
+As soon as a creature of the session has a browser, the chat has **Screen** at its bottom
+right, and a phone has it at the end of the strip above the composer. It shows the browser
+live beside the chat, with its tabs and address, and starts it if it does not run. While a
+`browser_*` call runs, its card shows a small live picture that leads there too.
+
+- **Work in it.** Click, type, scroll, open an address or a tab: it goes to the page at
+  once. Until five seconds after your last input the creature leaves the browser to you,
+  and it is told that you worked there.
+- **Take over.** While the creature is in the middle of a list of actions, the picture
+  says what it does now and shows **Take over**. That ends the list before its next action;
+  the next call waits until you press **Give back**. After three minutes without input the
+  panel offers the return, after five it happens by itself, and ten seconds after you
+  close the panel.
+- **What a picture does not show** stands beside it: a dialog of the page, and the choices
+  of a list you clicked.
+- **What it did** is one line below the picture. It names the field that was typed into,
+  never the text, and never a secret.
+
+It works the same from a phone, and for a creature on another machine. When you click a
+password field and the connection to KohakuTerrarium is not encrypted, the view says so.
+
+You cannot choose a file for an upload there, a download of yours goes where those of the
+creature go, and the address line takes addresses, not words to search for. The
+[network policy](#network-policy) holds for you as for the creature. A limited account has
+no such view.
 
 ## Options
 

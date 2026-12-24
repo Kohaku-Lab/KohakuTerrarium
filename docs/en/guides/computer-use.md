@@ -137,7 +137,8 @@ plugins:
 As soon as a creature of the session has a computer, the chat has **Screen** at its
 bottom right, and a phone has it at the end of the strip above the composer. It opens
 the screen beside the chat and starts the desktop if it does not run. The button with a
-screen on a `computer_do` or `computer_look` card leads there too. Several screens are
+screen on a `computer_do` or `computer_look` card leads there too, and so does the small live
+picture on it while the call runs. Several screens are
 tabs.
 
 The picture follows what changes on the screen. On a slow line you see fewer pictures, but
@@ -147,7 +148,10 @@ Click or type in the picture and it goes to the desktop at once. Until five seco
 after your last input the creature leaves the screen to you, and it is told that you
 worked there.
 
-While the creature is in the middle of a list of steps, the picture shows **Take over**
+What the creature did last is one line below the picture, without the text it typed.
+
+While the creature is in the middle of a list of steps, the picture says what it does now and
+shows **Take over**
 instead. It ends that list and gives you mouse and keyboard; the creature is told so and
 its next list waits until you press **Give back**. After three minutes without input the
 panel offers the return, after five it happens by itself. When you close the panel it
@@ -186,5 +190,6 @@ terminal. Only an administrator changes the places and sees the list of desktops
 
 ## See also
 
-- [Browser](browser.md): pages as text with element references, without a desktop.
+- [Browser](browser.md): pages as text with element references, without a desktop. You
+  watch it and work in it the same way.
 - [Built-in plugins](../reference/builtin-plugins.md)

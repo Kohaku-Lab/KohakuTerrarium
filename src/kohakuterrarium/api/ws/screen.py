@@ -1,10 +1,12 @@
 """WebSocket of the screen a creature works at.
 
-The desktop runs on the node that hosts the creature. Wire format:
+The desktop or browser runs on the node that hosts the creature. Wire format:
 
     Server → Client: { "type": "state", "running": true, "size": [1280, 800],
                        "doing": false, "holder": "creature" | "user",
-                       "in_passing": false, "waiting": false, "returns_in": 90 }
+                       "in_passing": false, "waiting": false, "returns_in": 90,
+                       "step": { "kind": "click", "target": "Send" }, "past": [...] }
+                       and of a browser "tabs", "tab", "dialog" and "field"
     Server → Client: a picture, as the bytes of a JPEG
     Server → Client: { "type": "error", "data": "..." }
     Client → Server: { "type": "start" | "take" | "give_back" | "keep" }
@@ -46,7 +48,7 @@ async def session_screen_ws(
     place: str = "",
     service: TerrariumService = Depends(get_service),
 ):
-    """The live screen of a creature, with take-over."""
+    """The live screen of a creature, its desktop or its browser, with take-over."""
     await accept_with_auth_echo(websocket)
     try:
         info = await find_session_creature(service, sid, cid)

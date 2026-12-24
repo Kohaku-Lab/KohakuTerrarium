@@ -396,6 +396,13 @@ server shows the types.
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
 | `PUT /api/settings/backends/{name}/outage` | Change how a provider that does not answer is asked again. | `{enabled, tries, first_wait}` |
+| `GET /api/settings/browser` | The switch, the state of the program, and what is kept of logins. | `?node` |
+| `PUT /api/settings/browser` | Open the browser for every creature, or close it. | `?node` `{open*}` |
+| `DELETE /api/settings/browser/logins` | Forget every login that is kept. | `?node` |
+| `DELETE /api/settings/browser/program` | Delete the Chromium that was fetched. | `?node` |
+| `POST /api/settings/browser/set-up` | Begin to fetch what is missing; `GET` tells the stage and how it ended. | `?node` `{chromium}` |
+| `DELETE /api/settings/browser/sign-in` | Close that window. | `?node` |
+| `POST /api/settings/browser/sign-in` | Open a window with the kept logins on the screen of that machine. | `?node` |
 | `POST /api/settings/codex-login` | Run the Codex OAuth flow on the targeted node. | `?node` |
 | `POST /api/settings/codex-login-stream` | Run a Codex sign-in as a line-delimited JSON event stream. | `?node, way` |
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
@@ -616,7 +623,7 @@ server shows the types.
 | `WS /ws/sessions/{session_name}/memory/build` | Build the index of a session; a session takes one build at a time. |  |
 | `WS /ws/sessions/{session_name}/search/build` | Build the index of a session; a session takes one build at a time. |  |
 | `WS /ws/sessions/{sid}/creatures/{cid}/pty` | Interactive terminal in the working directory of a creature. |  |
-| `WS /ws/sessions/{sid}/creatures/{cid}/screen` | The live screen of a creature, with take-over. |  |
+| `WS /ws/sessions/{sid}/creatures/{cid}/screen` | The live screen of a creature, its desktop or its browser, with take-over. |  |
 
 ## Second addresses
 
