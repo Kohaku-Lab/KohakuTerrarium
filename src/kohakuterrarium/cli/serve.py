@@ -35,6 +35,7 @@ from kohakuterrarium.utils.process_identity import (
 )
 from kohakuterrarium.utils.switches import AUTO_RESUME
 
+install_lines = deferred("kohakuterrarium.utils.install.trouble:install_lines")
 at_login_line = deferred("kohakuterrarium.cli.at_login.switch:at_login_line")
 serve_at_login_cli = deferred("kohakuterrarium.cli.at_login.switch:serve_at_login_cli")
 serve_tunnel_cli = deferred("kohakuterrarium.cli.serve_tunnel:serve_tunnel_cli")
@@ -560,6 +561,8 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
     if status == "dead":
         print(say("The KT server did not start; its log says why."))
         _print_facts(("log", log_path()))
+        for line in install_lines():
+            print(line)
         _remove_runtime_files()
         return 1
 

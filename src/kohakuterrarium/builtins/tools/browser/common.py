@@ -6,6 +6,7 @@ raised ``BrowserError`` into a ``ToolResult``.
 """
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -96,6 +97,8 @@ class BrowserTool(BaseTool):
     needs_context = True
     is_concurrency_safe = False
     network_access = True
+    runs_in_folder = False
+    allowed_as = "browser_*"
     arguments: tuple[str, ...] = ()
     neutral: dict[str, Any] = {}
     failure: str = FAILED
@@ -111,6 +114,14 @@ class BrowserTool(BaseTool):
     async def run(self, session: Any, call: dict, context: ToolContext | None) -> Any:
         """Call the session and return its ``BrowserResult`` or a finished ``ToolResult``."""
         raise NotImplementedError
+
+    def explained(self, args: dict[str, Any], context: Any) -> dict[str, Any]:
+        """The refs of controls with the names the page gives them."""
+        session = getattr(browser_access(context), "session", None)
+        if session is None:
+            return args
+        tab = args.get(TAB_ARG) or None
+        return _with_names(args, lambda ref: session.name_of(ref, tab))
 
     def call_for(self, args: dict[str, Any], context: ToolContext | None) -> dict:
         """Check names, drop neutral values and parse ``args`` into the keywords for ``run``."""
@@ -189,6 +200,18 @@ class BrowserTool(BaseTool):
         return ToolResult(
             output=result.text, exit_code=0, metadata=session_metadata(meta)
         )
+
+
+def _with_names(value: Any, name_of: Callable[[str], str]) -> Any:
+    """``value`` with the name of its control behind each ``ref`` within it."""
+    if isinstance(value, list):
+        return [_with_names(one, name_of) for one in value]
+    if not isinstance(value, dict):
+        return value
+    named = {key: _with_names(one, name_of) for key, one in value.items()}
+    ref = value.get("ref")
+    name = name_of(ref) if isinstance(ref, str) and ref else ""
+    return {**named, "ref": f"{ref} “{name}”"} if name else named
 
 
 def session_metadata(meta: dict[str, Any]) -> dict[str, Any]:

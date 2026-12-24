@@ -342,6 +342,14 @@ class BaseTool(UIOwnerMixin):
     # cannot; check each host with runtime_services["network_policy"].check().
     network_access: bool = False
 
+    # False for work that has nothing to do with the working directory, as on a screen;
+    # an approval then does not name the directory.
+    runs_in_folder: ClassVar[bool] = True
+
+    # A user who always allows this tool in a session allows every tool of this
+    # pattern, such as ``browser_*``; empty for this tool alone.
+    allowed_as: ClassVar[str] = ""
+
     # Widget renderer ids that must be attached for the model to see this tool.
     requires_renderers: ClassVar[frozenset[str]] = frozenset()
 
@@ -380,6 +388,14 @@ class BaseTool(UIOwnerMixin):
         A call that does several things only reads when each of them does.
         """
         return False
+
+    def explained(self, args: dict[str, Any], context: Any) -> dict[str, Any]:
+        """``args`` as the user reads them in the question before the call.
+
+        For arguments that mean something to the model only: adds what they stand for
+        and leaves nothing out.
+        """
+        return args
 
     def stands_for(self, args: dict[str, Any]) -> tuple[str, ...]:
         """Other tools whose work this call does too.
