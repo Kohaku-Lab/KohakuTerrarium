@@ -1,5 +1,5 @@
 <template>
-  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="reserveRight ? { paddingRight: '23.5rem' } : null" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
+  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver, 'kt-v2-chatcol--empty': empty }" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
@@ -15,7 +15,7 @@
     <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome' : ''">
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
       <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
-        <div ref="composerColumnEl" class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
+        <div ref="composerColumnEl" class="w-full" :class="narrow ? '' : 'kt-v2-read'">
           <div v-if="historyError" class="mb-1.5 flex items-center gap-2 text-xs text-coral" role="alert">
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
@@ -102,8 +102,6 @@ const props = defineProps({
   tab: { type: String, default: "" },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
-  // Keeps the right lane free for an open floating widget.
-  reserveRight: { type: Boolean, default: false },
 })
 
 const ctx = useSessionV2()
@@ -347,6 +345,20 @@ onUnmounted(unlisten)
 }
 .kt-v2-read {
   max-width: var(--kt-v2-read-width);
+  margin-right: auto;
+  /* Beside the messages, which an open window can move left. */
+  margin-left: clamp(0px, 100% - 0.25rem - min(100%, var(--kt-v2-read-width)) - var(--kt-v2-covered, -1rem), 50% - min(100%, var(--kt-v2-read-width)) / 2);
+  transition: margin-left 0.18s ease;
+}
+/* The composer in the middle of an empty chat stays where it is. */
+.kt-v2-chatcol--empty {
+  --kt-v2-covered: -1rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-v2-read,
+  .kt-v2-transcript :deep(.kt-conversation-list) {
+    transition: none;
+  }
 }
 /* A row for the dock where the chat tab puts it on the composer (`--kt-v2-dock-row`). */
 .kt-v2-composer-pad {
@@ -354,6 +366,7 @@ onUnmounted(unlisten)
 }
 .kt-v2-transcript--narrow :deep(.kt-conversation-list) {
   max-width: none;
+  margin-left: 0;
   padding-inline: 0;
 }
 /* The rows of a channel set their own distances. */
@@ -371,6 +384,7 @@ onUnmounted(unlisten)
     padding-inline: 0;
   }
   .kt-v2-transcript--room :deep(.kt-conversation-list) {
+    --slide-most: 0rem;
     padding-inline: 0.875rem;
   }
 }
