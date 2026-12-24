@@ -3,7 +3,7 @@
     <CreatureSummary v-if="!target" :name="name" :config="config" :effective="effective" />
     <PoolItemDetail v-else-if="target.source === 'pool'" :kind="target.kind" :name="target.name" />
     <SlotDetail v-else-if="target.source === 'slot'" :kind="target.kind" :name="target.name" :inherited="target.inherited" />
-    <div v-else class="text-xs text-warm-500">
+    <div v-else class="kt-text-caption text-warm-500">
       {{ t("studio.common.empty") }}
     </div>
   </DetailPanel>

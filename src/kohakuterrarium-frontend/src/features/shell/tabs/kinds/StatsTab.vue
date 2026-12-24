@@ -5,9 +5,9 @@
       <header class="flex items-end justify-between">
         <div>
           <h1 v-if="!isCompact" class="text-2xl font-bold text-warm-800 dark:text-warm-200">{{ t("shell.stats.title") }}</h1>
-          <p class="text-sm text-warm-500 mt-1">{{ t("shell.stats.subtitle") }}</p>
+          <p class="kt-text-body text-warm-500 mt-1">{{ t("shell.stats.subtitle") }}</p>
         </div>
-        <button class="text-xs px-3 py-1.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite text-warm-600 dark:text-warm-400 flex items-center gap-1.5" :disabled="loading" @click="refreshAll">
+        <button class="kt-text-body px-3 py-1.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite text-warm-600 dark:text-warm-400 flex items-center gap-1.5" :disabled="loading" @click="refreshAll">
           <span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" />
           {{ t("shell.stats.refresh") }}
         </button>
@@ -15,8 +15,8 @@
 
       <!-- ── Storage ─────────────────────────────────────── -->
       <section class="card p-5">
-        <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.storage") }}</h2>
-        <div v-if="diskLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
+        <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.storage") }}</h2>
+        <div v-if="diskLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
         <div v-else class="grid grid-cols-2 lg:grid-cols-3 gap-4">
           <Metric :label="t('shell.stats.savedSessions')" :value="String(disk.count ?? 0)" />
           <Metric :label="t('shell.stats.sessionData')" :value="formatBytes(disk.session_bytes ?? 0)" />
@@ -25,15 +25,15 @@
           <Metric :label="t('shell.stats.oldest')" :value="formatRelative(disk.oldest_at)" />
           <Metric :label="t('shell.stats.newest')" :value="formatRelative(disk.newest_at)" />
         </div>
-        <div v-if="disk.session_dir" class="text-[10px] font-mono text-warm-400 mt-3 truncate" :title="disk.session_dir">
+        <div v-if="disk.session_dir" class="kt-text-micro font-mono text-warm-400 mt-3 truncate" :title="disk.session_dir">
           {{ disk.session_dir }}
         </div>
       </section>
 
       <!-- ── Sessions overview ────────────────────────── -->
       <section class="card p-5">
-        <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.sessionsOverview") }}</h2>
-        <div v-if="sessionStatsLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
+        <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.sessionsOverview") }}</h2>
+        <div v-if="sessionStatsLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
         <template v-else>
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-test="stats-recency">
             <Metric :label="t('shell.stats.last24h')" :value="String(sessionStats.by_recency?.['1d'] ?? 0)" />
@@ -41,9 +41,9 @@
             <Metric :label="t('shell.stats.last30d')" :value="String(activeWithin('1d', '7d', '30d'))" />
             <Metric :label="t('shell.stats.older')" :value="String(sessionStats.by_recency?.['older'] ?? 0)" />
           </div>
-          <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
+          <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-6 kt-text-caption">
             <div>
-              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byType") }}</div>
+              <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byType") }}</div>
               <ul class="space-y-1">
                 <li v-for="(n, k) in sessionStats.by_config_type" :key="k" class="flex items-center justify-between">
                   <span class="text-warm-700 dark:text-warm-300">{{ typeLabel(k) || t("shell.stats.unknown") }}</span>
@@ -52,7 +52,7 @@
               </ul>
             </div>
             <div>
-              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byStatus") }}</div>
+              <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byStatus") }}</div>
               <ul class="space-y-1">
                 <li v-for="(n, k) in sessionStats.by_status" :key="k" class="flex items-center justify-between">
                   <span class="text-warm-700 dark:text-warm-300">{{ savedStatus(k) }}</span>
@@ -61,7 +61,7 @@
               </ul>
             </div>
             <div>
-              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.topAgents") }}</div>
+              <div class="kt-text-micro uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.topAgents") }}</div>
               <ul v-if="sessionStats.agents_top?.length" class="space-y-1">
                 <li v-for="[name, n] in sessionStats.agents_top" :key="name" class="flex items-center justify-between">
                   <span class="text-warm-700 dark:text-warm-300 truncate">{{ name }}</span>
@@ -71,13 +71,13 @@
               <div v-else class="text-warm-400 italic">{{ t("shell.stats.noData") }}</div>
             </div>
           </div>
-          <div v-if="sessionStats.average_age_seconds != null" class="text-[10px] text-warm-400 mt-4">{{ t("shell.stats.averageAge", { age: formatDuration(sessionStats.average_age_seconds) }) }}</div>
+          <div v-if="sessionStats.average_age_seconds != null" class="kt-text-micro text-warm-400 mt-4">{{ t("shell.stats.averageAge", { age: formatDuration(sessionStats.average_age_seconds) }) }}</div>
         </template>
       </section>
 
       <!-- ── Live activity ─────────────────────────────── -->
       <section class="card p-5">
-        <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.liveActivity") }}</h2>
+        <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.liveActivity") }}</h2>
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Metric :label="t('shell.stats.running')" :value="String(running)" />
           <Metric :label="t('shell.stats.creatures')" :value="String(creatureCount)" />
@@ -88,8 +88,8 @@
 
       <!-- ── Workspace ─────────────────────────────── -->
       <section class="card p-5">
-        <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.workspace") }}</h2>
-        <div v-if="workspaceLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
+        <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.workspace") }}</h2>
+        <div v-if="workspaceLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
         <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Metric :label="t('shell.stats.localCreatures')" :value="String(workspace.creatures)" />
           <Metric :label="t('shell.stats.localTerrariums')" :value="String(workspace.terrariums)" />
@@ -100,15 +100,15 @@
 
       <!-- ── Providers ─────────────────────────────── -->
       <section class="card p-5">
-        <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.providers") }}</h2>
-        <div v-if="providersLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
-        <div v-else-if="providers.length === 0" class="text-warm-400 italic text-sm py-2">{{ t("shell.stats.noProviders") }}</div>
-        <ul v-else class="space-y-1.5 text-sm">
+        <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.providers") }}</h2>
+        <div v-if="providersLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
+        <div v-else-if="providers.length === 0" class="text-warm-400 italic kt-text-body py-2">{{ t("shell.stats.noProviders") }}</div>
+        <ul v-else class="space-y-1.5 kt-text-body">
           <li v-for="p in providers" :key="p.name" :data-test="`stats-provider-${p.name}`" class="flex items-center gap-3 py-1 border-b border-warm-100 dark:border-warm-800/50 last:border-b-0">
             <span class="w-2 h-2 rounded-full" :class="dotForState(p.state)" />
             <span class="font-medium text-warm-700 dark:text-warm-300 w-40 truncate">{{ p.name }}</span>
-            <span class="text-xs text-warm-500">{{ stateLabel(p.state) }}</span>
-            <span v-if="p.detail" class="text-xs text-warm-400 ml-auto truncate max-w-md">
+            <span class="kt-text-caption text-warm-500">{{ stateLabel(p.state) }}</span>
+            <span v-if="p.detail" class="kt-text-caption text-warm-400 ml-auto truncate max-w-md">
               {{ p.detail }}
             </span>
           </li>
@@ -117,30 +117,30 @@
 
       <!-- ── MCP servers ─────────────────────────────── -->
       <section class="card p-5">
-        <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.mcpServers") }}</h2>
-        <div v-if="mcpLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
-        <div v-else-if="mcp.length === 0" class="text-warm-400 italic text-sm py-2">{{ t("shell.stats.noMcp") }}</div>
-        <ul v-else class="space-y-1 text-sm">
+        <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.mcpServers") }}</h2>
+        <div v-if="mcpLoading" class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
+        <div v-else-if="mcp.length === 0" class="text-warm-400 italic kt-text-body py-2">{{ t("shell.stats.noMcp") }}</div>
+        <ul v-else class="space-y-1 kt-text-body">
           <li v-for="m in mcp" :key="m.name" class="flex items-center gap-3 py-0.5">
             <span class="w-1.5 h-1.5 rounded-full bg-warm-400" />
             <span class="font-medium text-warm-700 dark:text-warm-300 w-40 truncate">{{ m.name }}</span>
-            <span class="text-xs text-warm-500">{{ m.transport ?? "—" }}</span>
-            <span v-if="m.url || m.command" class="text-xs text-warm-400 ml-auto font-mono truncate max-w-md">
+            <span class="kt-text-caption text-warm-500">{{ m.transport ?? "—" }}</span>
+            <span v-if="m.url || m.command" class="kt-text-caption text-warm-400 ml-auto font-mono truncate max-w-md">
               {{ m.url ?? m.command }}
             </span>
           </li>
         </ul>
-        <div class="text-[10px] text-warm-400 mt-3 italic">{{ t("shell.stats.mcpNote") }}</div>
+        <div class="kt-text-micro text-warm-400 mt-3 italic">{{ t("shell.stats.mcpNote") }}</div>
       </section>
 
       <!-- ── System ─────────────────────────────── -->
       <section class="card p-5">
-        <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.system") }}</h2>
-        <dl v-if="serverInfo" class="grid grid-cols-[140px_1fr] gap-y-1 text-sm">
+        <h2 class="kt-text-micro uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.system") }}</h2>
+        <dl v-if="serverInfo" class="grid grid-cols-[140px_1fr] gap-y-1 kt-text-body">
           <dt class="text-warm-500">{{ t("shell.stats.platform") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.platform ?? "—" }}</dd>
           <dt class="text-warm-500">{{ t("shell.stats.workingDir") }}</dt>
-          <dd class="font-mono text-xs truncate" :title="serverInfo.cwd">{{ serverInfo.cwd ?? "—" }}</dd>
+          <dd class="font-mono kt-text-caption truncate" :title="serverInfo.cwd">{{ serverInfo.cwd ?? "—" }}</dd>
           <template v-if="serverInfo.python">
             <dt class="text-warm-500">Python</dt>
             <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.python }}</dd>
@@ -150,14 +150,14 @@
             <dd class="text-warm-700 dark:text-warm-300 font-mono">{{ serverInfo.version }}</dd>
           </template>
         </dl>
-        <div v-else class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
+        <div v-else class="text-warm-400 italic kt-text-body">{{ t("shell.stats.loading") }}</div>
       </section>
 
       <!-- ── Process metrics: live throughput ────── -->
       <section class="card p-5">
         <div class="flex items-baseline justify-between mb-3">
-          <h2 class="text-xs uppercase tracking-wider text-warm-500">{{ t("shell.stats.liveThroughput") }}</h2>
-          <span class="text-[10px] text-warm-400">{{ t("shell.stats.liveThroughputCaveat") }}</span>
+          <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.liveThroughput") }}</h2>
+          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.liveThroughputCaveat") }}</span>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
           <ThroughputRow :label="t('shell.stats.llmCalls')" :rate="rateFor('llm')" :series="metrics.rates?.llm" />
@@ -170,12 +170,12 @@
       <!-- ── Process metrics: latency (p50 / p95 over 5 min) ────── -->
       <section class="card p-5">
         <div class="flex items-baseline justify-between mb-3">
-          <h2 class="text-xs uppercase tracking-wider text-warm-500">{{ t("shell.stats.latency") }}</h2>
-          <span class="text-[10px] text-warm-400">{{ t("shell.stats.latencyWindow") }}</span>
+          <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.latency") }}</h2>
+          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.latencyWindow") }}</span>
         </div>
-        <div v-if="latencyRows.length === 0" class="text-warm-400 italic text-xs py-3">{{ t("shell.stats.latencyEmpty") }}</div>
+        <div v-if="latencyRows.length === 0" class="text-warm-400 italic kt-text-caption py-3">{{ t("shell.stats.latencyEmpty") }}</div>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-xs min-w-[480px]">
+          <table class="w-full kt-text-caption min-w-[480px]">
             <thead>
               <tr class="text-warm-500">
                 <th class="text-left font-medium pb-1.5 pl-1 w-20">{{ t("shell.stats.kind") }}</th>
@@ -187,7 +187,7 @@
             </thead>
             <tbody>
               <tr v-for="row in latencyRows" :key="`${row.kind}|${row.label}`" class="border-t border-warm-100 dark:border-warm-800/50">
-                <td class="pl-1 py-1 text-warm-500 uppercase text-[10px] tracking-wider">{{ t(`shell.stats.kindOf.${row.kind}`) }}</td>
+                <td class="pl-1 py-1 text-warm-500 uppercase kt-text-micro tracking-wider">{{ t(`shell.stats.kindOf.${row.kind}`) }}</td>
                 <td class="font-mono truncate text-warm-700 dark:text-warm-300" :title="row.label">{{ row.label }}</td>
                 <td class="text-right text-warm-500 font-mono">{{ row.n }}</td>
                 <td class="text-right font-mono text-warm-700 dark:text-warm-300">{{ fmtMs(row.p50) }}</td>
@@ -201,12 +201,12 @@
       <!-- ── Process metrics: tokens ────── -->
       <section class="card p-5">
         <div class="flex items-baseline justify-between mb-3">
-          <h2 class="text-xs uppercase tracking-wider text-warm-500">{{ t("shell.stats.tokens") }}</h2>
-          <span class="text-[10px] text-warm-400">{{ t("shell.stats.tokensSinceUptime", { uptime: fmtUptime(metrics.uptime_s) }) }}</span>
+          <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.tokens") }}</h2>
+          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.tokensSinceUptime", { uptime: fmtUptime(metrics.uptime_s) }) }}</span>
         </div>
-        <div v-if="tokenRows.length === 0" class="text-warm-400 italic text-xs py-3">{{ t("shell.stats.tokensEmpty") }}</div>
+        <div v-if="tokenRows.length === 0" class="text-warm-400 italic kt-text-caption py-3">{{ t("shell.stats.tokensEmpty") }}</div>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-xs min-w-[480px]">
+          <table class="w-full kt-text-caption min-w-[480px]">
             <thead>
               <tr class="text-warm-500">
                 <th class="text-left font-medium pb-1.5 pl-1">{{ t("shell.stats.providerModel") }}</th>
@@ -226,7 +226,7 @@
               </tr>
             </tbody>
           </table>
-          <div class="mt-3 flex justify-end gap-3 text-sm" data-test="stats-cost">
+          <div class="mt-3 flex justify-end gap-3 kt-text-body" data-test="stats-cost">
             <span class="text-warm-500">{{ t("shell.stats.cost") }}</span>
             <CostAmount class="text-right pr-1" :cost="totalCost" />
           </div>
@@ -236,12 +236,12 @@
       <!-- ── Process metrics: errors ────── -->
       <section v-if="errorRows.length > 0" class="card p-5">
         <div class="flex items-baseline justify-between mb-3">
-          <h2 class="text-xs uppercase tracking-wider text-warm-500">{{ t("shell.stats.errorsTitle") }}</h2>
-          <span class="text-[10px] text-warm-400">{{ t("shell.stats.errorsAccumulated") }}</span>
+          <h2 class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("shell.stats.errorsTitle") }}</h2>
+          <span class="kt-text-micro text-warm-400">{{ t("shell.stats.errorsAccumulated") }}</span>
         </div>
         <div class="flex flex-wrap gap-2">
-          <div v-for="row in errorRows" :key="row.source" class="flex items-baseline gap-1.5 px-2 py-1 rounded bg-coral/10 dark:bg-coral/15 text-coral-shadow dark:text-coral-light text-xs">
-            <span class="text-[10px] uppercase tracking-wider opacity-80">{{ row.source }}</span>
+          <div v-for="row in errorRows" :key="row.source" class="flex items-baseline gap-1.5 px-2 py-1 rounded bg-coral/10 dark:bg-coral/15 text-coral-shadow dark:text-coral-light kt-text-caption">
+            <span class="kt-text-micro uppercase tracking-wider opacity-80">{{ row.source }}</span>
             <span class="font-mono font-semibold">{{ row.count }}</span>
           </div>
         </div>
@@ -272,7 +272,7 @@ const { isCompact } = useDensity()
 // separate file because it has no other consumer.
 const ThroughputRow = (props) =>
   h("div", { class: "flex flex-col gap-0.5" }, [
-    h("div", { class: "flex items-baseline justify-between" }, [h("span", { class: "text-[10px] uppercase tracking-wider text-warm-500" }, props.label), h("span", { class: "font-mono text-sm text-warm-800 dark:text-warm-200" }, props.rate.toFixed(0) + "/m")]),
+    h("div", { class: "flex items-baseline justify-between" }, [h("span", { class: "kt-text-micro uppercase tracking-wider text-warm-500" }, props.label), h("span", { class: "font-mono kt-text-body text-warm-800 dark:text-warm-200" }, props.rate.toFixed(0) + "/m")]),
     h(Sparkline, {
       values: props.series ?? [],
       width: 160,

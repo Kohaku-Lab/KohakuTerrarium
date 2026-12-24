@@ -2,24 +2,24 @@
   <div class="h-full flex flex-col overflow-hidden">
     <!-- Tab-local head strip -->
     <div class="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-warm-200 dark:border-warm-800 bg-warm-50/60 dark:bg-warm-950/60">
-      <div class="i-carbon-document-blank text-sm text-iolite dark:text-iolite-light" />
+      <div class="i-carbon-document-blank kt-text-body text-iolite dark:text-iolite-light" />
       <div class="flex flex-col min-w-0 flex-1">
-        <span class="text-xs font-semibold text-warm-800 dark:text-warm-200 truncate">
+        <span class="kt-text-body font-semibold text-warm-800 dark:text-warm-200 truncate">
           {{ t("studio.module.doc.headTitle", { name }) }}
         </span>
-        <span v-if="path" class="text-[11px] font-mono text-warm-500 truncate" :title="path">
+        <span v-if="path" class="kt-text-caption font-mono text-warm-500 truncate" :title="path">
           {{ path }}
         </span>
       </div>
-      <span v-if="loading" class="text-[11px] text-warm-500">
+      <span v-if="loading" class="kt-text-caption text-warm-500">
         {{ t("studio.common.loading") }}
       </span>
-      <span v-else-if="saveError" class="text-[11px] text-coral" :title="saveError">
-        <div class="i-carbon-warning text-sm inline-block align-[-2px]" />
+      <span v-else-if="saveError" class="kt-text-caption text-coral" :title="saveError">
+        <div class="i-carbon-warning kt-text-body inline-block align-[-2px]" />
         {{ t("studio.common.error") }}
       </span>
-      <span v-else-if="dirty" class="text-[11px] text-iolite dark:text-iolite-light"> ● {{ t("studio.frame.unsaved") }} </span>
-      <span v-else-if="exists" class="text-[11px] text-sage">✓ {{ t("studio.frame.saved") }}</span>
+      <span v-else-if="dirty" class="kt-text-caption text-iolite dark:text-iolite-light"> ● {{ t("studio.frame.unsaved") }} </span>
+      <span v-else-if="exists" class="kt-text-caption text-sage">✓ {{ t("studio.frame.saved") }}</span>
       <KButton size="sm" variant="ghost" :disabled="!dirty || saving" @click="onDiscard">
         {{ t("studio.frame.discard") }}
       </KButton>
@@ -37,7 +37,7 @@
       <MonacoEditor language="markdown" :model-value="draft" @update:model-value="onChange" @save="onSave" />
     </div>
 
-    <div v-if="saveError" class="shrink-0 px-3 py-1.5 text-[11px] text-coral bg-coral/10 border-t border-coral/20">
+    <div v-if="saveError" class="shrink-0 px-3 py-1.5 kt-text-caption text-coral bg-coral/10 border-t border-coral/20">
       {{ saveError }}
     </div>
   </div>

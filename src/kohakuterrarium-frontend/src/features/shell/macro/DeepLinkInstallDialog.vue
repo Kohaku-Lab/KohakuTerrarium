@@ -1,11 +1,11 @@
 <template>
   <LaterDialog v-model="open" :title="t('deepLink.install.title')" width="440px" align-center :close-on-click-modal="!busy" data-test="deep-link-install">
-    <div class="flex flex-col gap-2 text-sm text-warm-700 dark:text-warm-300">
+    <div class="flex flex-col gap-2 kt-text-body text-warm-700 dark:text-warm-300">
       <div>{{ t("deepLink.install.body") }}</div>
-      <code class="px-2 py-1 rounded bg-warm-100 dark:bg-warm-800 font-mono text-xs" data-test="deep-link-spec">{{ spec }}</code>
-      <div class="text-[11px] text-warm-500">{{ t("deepLink.install.warning") }}</div>
-      <div v-if="state === 'done'" class="text-sage-ink text-xs" data-test="deep-link-done">{{ t("deepLink.install.done") }}</div>
-      <div v-if="state === 'failed'" class="text-coral text-xs" data-test="deep-link-failed">{{ message || t("deepLink.install.failed") }}</div>
+      <code class="px-2 py-1 rounded bg-warm-100 dark:bg-warm-800 font-mono kt-text-code" data-test="deep-link-spec">{{ spec }}</code>
+      <div class="kt-text-caption text-warm-500">{{ t("deepLink.install.warning") }}</div>
+      <div v-if="state === 'done'" class="text-sage-ink kt-text-caption" data-test="deep-link-done">{{ t("deepLink.install.done") }}</div>
+      <div v-if="state === 'failed'" class="text-coral kt-text-caption" data-test="deep-link-failed">{{ message || t("deepLink.install.failed") }}</div>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

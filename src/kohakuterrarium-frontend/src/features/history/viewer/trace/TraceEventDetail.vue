@@ -1,13 +1,13 @@
 <template>
-  <div v-if="event" class="flex flex-col gap-3 text-[12px] h-full min-h-0 overflow-hidden">
+  <div v-if="event" class="flex flex-col gap-3 kt-text-caption h-full min-h-0 overflow-hidden">
     <!-- Header: type + time + duration -->
     <div class="shrink-0 flex flex-col gap-1.5 pb-2 border-b border-warm-200 dark:border-warm-700">
       <div class="flex items-center gap-2">
         <span class="i-carbon-circle-dash" :class="iconClass" />
         <span class="font-mono font-medium" :class="typeClass">{{ event.type }}</span>
-        <span v-if="event.event_id != null" class="font-mono text-[10px] text-warm-400 ml-auto">#{{ event.event_id }}</span>
+        <span v-if="event.event_id != null" class="font-mono kt-text-micro text-warm-400 ml-auto">#{{ event.event_id }}</span>
       </div>
-      <div class="flex items-center gap-3 text-[11px] text-warm-500">
+      <div class="flex items-center gap-3 kt-text-caption text-warm-500">
         <span v-if="event.ts" class="font-mono">{{ formatTime(event.ts) }}</span>
         <span v-if="event.turn_index != null">{{ t("sessionViewer.turn", { n: event.turn_index }) }}</span>
         <span v-if="durationMs != null" class="font-mono">⏱ {{ formatDuration(durationMs) }}</span>
@@ -18,27 +18,27 @@
     <div v-if="subagentRef" class="shrink-0 card p-2 flex items-center gap-2 bg-iolite/5 border-iolite/20">
       <div class="i-carbon-bot text-iolite" />
       <div class="flex flex-col flex-1 min-w-0">
-        <div class="text-[11px] text-warm-400 uppercase tracking-wider">{{ t("sessionViewer.tree.attached") }}</div>
+        <div class="kt-text-micro text-warm-400 uppercase tracking-wider">{{ t("sessionViewer.tree.attached") }}</div>
         <div class="font-mono text-warm-700 dark:text-warm-300 truncate">{{ subagentRef.label }}</div>
       </div>
-      <button :disabled="!subagentRef.ready" data-test="subagent-open-conversation" :title="subagentRef.ready ? '' : t('sessionViewer.detail.conversationPending')" class="text-[11px] px-2 py-1 rounded border border-iolite/40 text-iolite hover:bg-iolite/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent shrink-0" @click="subagentRef.ready && $emit('open-conversation', subagentRef)">{{ t("sessionViewer.detail.openSubagentConversation") }}</button>
+      <button :disabled="!subagentRef.ready" data-test="subagent-open-conversation" :title="subagentRef.ready ? '' : t('sessionViewer.detail.conversationPending')" class="kt-text-caption px-2 py-1 rounded border border-iolite/40 text-iolite hover:bg-iolite/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent shrink-0" @click="subagentRef.ready && $emit('open-conversation', subagentRef)">{{ t("sessionViewer.detail.openSubagentConversation") }}</button>
     </div>
 
     <!-- Primary content (text-y fields) -->
     <div v-if="primaryText" class="shrink-0 flex flex-col gap-1">
-      <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.content") }}</div>
+      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.content") }}</div>
       <div class="font-mono text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words bg-warm-50 dark:bg-warm-800 rounded p-2 max-h-48 overflow-y-auto">{{ primaryText }}</div>
     </div>
 
     <!-- Image artifact preview (single-image legacy fields) -->
     <div v-if="imageUrl" class="shrink-0 flex flex-col gap-1">
-      <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.image") }}</div>
+      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.image") }}</div>
       <img :src="imageUrl" class="max-h-64 object-contain rounded border border-warm-200 dark:border-warm-700" :alt="t('sessionViewer.detail.image')" />
     </div>
 
     <!-- Multi-modal images parsed out of structured content -->
     <div v-if="contentImages.length" class="shrink-0 flex flex-col gap-1">
-      <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.image") }} ({{ contentImages.length }})</div>
+      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.image") }} ({{ contentImages.length }})</div>
       <div class="flex flex-wrap gap-2">
         <img v-for="(url, i) in contentImages" :key="i" :src="url" class="max-h-32 object-contain rounded border border-warm-200 dark:border-warm-700" :alt="`${t('sessionViewer.detail.image')} ${i + 1}`" />
       </div>
@@ -46,7 +46,7 @@
 
     <!-- Token usage breakdown -->
     <div v-if="tokens" class="shrink-0 flex flex-col gap-1">
-      <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.tokens") }}</div>
+      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.tokens") }}</div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono">
         <div v-if="tokens.in != null">
           <span class="text-warm-400">{{ t("common.in") }}:</span> {{ tokens.in }}
@@ -65,24 +65,24 @@
 
     <!-- Ordered reasoning segments -->
     <div v-if="reasoningSegments.length" class="shrink-0 flex flex-col gap-1">
-      <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.reasoning") }}</div>
+      <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.detail.reasoning") }}</div>
       <div class="flex flex-col gap-2">
         <details v-for="(segment, i) in reasoningSegments" :key="i" class="rounded border border-iolite/20 bg-iolite/5 p-2">
-          <summary class="text-[11px] text-iolite cursor-pointer select-none">
+          <summary class="kt-text-caption text-iolite cursor-pointer select-none">
             {{ segment.source || t("sessionViewer.type.reasoning") }}<span v-if="segment.signature" class="text-warm-400"> · {{ t("sessionViewer.detail.signed") }}</span>
           </summary>
-          <pre class="mt-2 text-[11px] font-mono text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words max-h-48 overflow-y-auto">{{ reasoningSegmentText(segment) }}</pre>
+          <pre class="mt-2 kt-text-caption font-mono text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words max-h-48 overflow-y-auto">{{ reasoningSegmentText(segment) }}</pre>
         </details>
       </div>
     </div>
 
     <!-- Raw JSON (full) -->
     <div class="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
-      <div class="text-[10px] uppercase tracking-wider text-warm-400 shrink-0">{{ t("sessionViewer.detail.rawJson") }}</div>
-      <pre class="flex-1 min-h-0 font-mono text-[11px] text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words bg-warm-50 dark:bg-warm-800 rounded p-2 overflow-auto">{{ rawJson }}</pre>
+      <div class="kt-text-micro uppercase tracking-wider text-warm-400 shrink-0">{{ t("sessionViewer.detail.rawJson") }}</div>
+      <pre class="flex-1 min-h-0 font-mono kt-text-caption text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words bg-warm-50 dark:bg-warm-800 rounded p-2 overflow-auto">{{ rawJson }}</pre>
     </div>
   </div>
-  <div v-else class="text-secondary text-sm p-4 text-center">{{ t("sessionViewer.detail.empty") }}</div>
+  <div v-else class="text-secondary kt-text-body p-4 text-center">{{ t("sessionViewer.detail.empty") }}</div>
 </template>
 
 <script setup>

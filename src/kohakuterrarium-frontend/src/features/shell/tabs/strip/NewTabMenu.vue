@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute top-9 right-2 z-30 w-56 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs">
+  <div class="absolute top-9 right-2 z-30 w-56 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body">
     <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!canReopen" @click="reopen">
       <span class="i-carbon-undo" />
       {{ t("newTab.reopen") }}

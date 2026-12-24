@@ -9,15 +9,15 @@
       <p class="kt-text-caption text-warm-400 mb-0 flex-1">
         {{ t("cluster.popover.title") }}
       </p>
-      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" data-control="machine.add" @click="spawnWizardOpen = true">
+      <button class="kt-text-body flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" data-control="machine.add" @click="spawnWizardOpen = true">
         <span class="i-carbon-add kt-text-caption" />
         {{ t("cluster.settings.spawnClient") }}
       </button>
-      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="rotating" @click="onRotateToken">
+      <button class="kt-text-body flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="rotating" @click="onRotateToken">
         <span class="i-carbon-renew kt-text-caption" :class="rotating ? 'animate-spin' : ''" />
         {{ t("cluster.settings.rotateToken") }}
       </button>
-      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="refreshing" @click="refresh">
+      <button class="kt-text-body flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="refreshing" @click="refresh">
         <span class="i-carbon-renew kt-text-caption" :class="refreshing ? 'animate-spin' : ''" />
         {{ t("cluster.settings.refresh") }}
       </button>
@@ -30,9 +30,9 @@
     <MachineCards v-else-if="isCompact" :sites="cluster.sites" :absent="absent" :blocked="blocked" :logins="logins" @command="onRowCommand" @unblock="onUnblock" @changed="(nodeId, state) => (logins[nodeId] = state)" />
 
     <div v-else class="overflow-x-auto [container-type:inline-size]">
-      <table class="w-full text-sm border-collapse min-w-[600px]">
+      <table class="w-full kt-text-body border-collapse min-w-[600px]">
         <thead>
-          <tr class="kt-text-caption uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
+          <tr class="kt-text-micro uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
             <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.site") }}</th>
             <th class="text-left py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.status") }}</th>
             <th class="text-right py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.creatures") }}</th>
@@ -66,13 +66,13 @@
           <template v-for="machine in absent" :key="`away:${machine.nodeId}`">
             <tr :class="line(machine.nodeId)" :data-test="`site-away-${machine.nodeId}`">
               <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono kt-text-caption">
-                <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 text-sm text-warm-500" />{{ machine.nodeId }}</span>
+                <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 kt-text-body text-warm-500" />{{ machine.nodeId }}</span>
               </td>
               <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
               <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
               <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
               <td class="py-2 px-3 text-right">
-                <button v-if="blocked.includes(machine.nodeId)" class="kt-text-caption px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
+                <button v-if="blocked.includes(machine.nodeId)" class="kt-text-body px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
                   {{ t("cluster.settings.unblock") }}
                 </button>
               </td>

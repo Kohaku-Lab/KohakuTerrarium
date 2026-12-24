@@ -9,7 +9,7 @@
         <div class="flex flex-col gap-1.5">
           <KInput :model-value="model" :placeholder="t('studio.historySearch.modelPlaceholder')" @update:model-value="onModel($event)" />
           <div v-if="availablePresets.length" class="flex flex-wrap gap-1">
-            <button v-for="p in availablePresets" :key="p.key" type="button" :class="['text-[10px] px-1.5 py-0.5 rounded font-mono transition-colors', model === `@${p.key}` ? 'bg-iolite/20 text-iolite dark:text-iolite-light' : 'bg-warm-100 dark:bg-warm-800 text-warm-600 dark:text-warm-400 hover:bg-warm-200 dark:hover:bg-warm-700']" :title="p.model" @click="onModel(`@${p.key}`)">@{{ p.key }}</button>
+            <button v-for="p in availablePresets" :key="p.key" type="button" :class="['kt-text-micro px-1.5 py-0.5 rounded font-mono transition-colors', model === `@${p.key}` ? 'bg-iolite/20 text-iolite dark:text-iolite-light' : 'bg-warm-100 dark:bg-warm-800 text-warm-600 dark:text-warm-400 hover:bg-warm-200 dark:hover:bg-warm-700']" :title="p.model" @click="onModel(`@${p.key}`)">@{{ p.key }}</button>
           </div>
         </div>
       </KField>

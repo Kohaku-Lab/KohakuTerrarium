@@ -2,7 +2,7 @@
   <SymbiontPage v-if="id" :id="id" :key="id" @gone="tabs.closeTab(tab.id)" />
   <div v-else class="kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto overscroll-contain" data-test="symbiont-invite">
     <div class="max-w-xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-4">
-      <h1 class="m-0 text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("symbionts.invite") }}</h1>
+      <h1 class="m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("symbionts.invite") }}</h1>
       <InvitePanel />
     </div>
   </div>

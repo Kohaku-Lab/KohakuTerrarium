@@ -36,7 +36,7 @@ const { busy, possible, undone, turn } = useUndoing(
   background: none;
   color: var(--kg-ink-iolite);
   font-family: var(--font-sans, system-ui, sans-serif);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -54,7 +54,7 @@ const { busy, possible, undone, turn } = useUndoing(
   .kt-undo {
     min-height: 2.75rem;
     padding: 0 0.75rem;
-    font-size: 0.875rem;
+    font-size: var(--kt-fs-body);
   }
 }
 </style>

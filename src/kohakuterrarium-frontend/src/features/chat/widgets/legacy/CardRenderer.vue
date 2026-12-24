@@ -1,23 +1,23 @@
 <template>
   <div class="ui-event-card" :class="['accent-' + (spec.accent || 'neutral'), { 'ui-event-done': isResolved && hasActions }]">
     <div class="ui-event-header">
-      <span v-if="spec.icon" class="text-sm">{{ spec.icon }}</span>
-      <span class="text-sm font-semibold flex-1">{{ spec.title || "" }}</span>
-      <span v-if="spec.subtitle" class="text-xs text-warm-500">{{ spec.subtitle }}</span>
+      <span v-if="spec.icon" class="kt-text-body">{{ spec.icon }}</span>
+      <span class="kt-text-body font-semibold flex-1">{{ spec.title || "" }}</span>
+      <span v-if="spec.subtitle" class="kt-text-caption text-warm-500">{{ spec.subtitle }}</span>
     </div>
-    <div v-if="spec.body" class="text-sm py-2 px-1">
+    <div v-if="spec.body" class="kt-text-body py-2 px-1">
       <MarkdownRenderer :content="spec.body" :breaks="true" :origin="markdownOrigin" />
     </div>
     <div v-if="(spec.fields || []).length" class="grid gap-x-3 gap-y-1 my-2 px-1" :style="{ gridTemplateColumns: anyInlineField ? '1fr 1fr' : '1fr' }">
-      <div v-for="(f, i) in spec.fields" :key="i" class="text-xs" :style="!f.inline ? { gridColumn: '1 / -1' } : {}">
+      <div v-for="(f, i) in spec.fields" :key="i" class="kt-text-caption" :style="!f.inline ? { gridColumn: '1 / -1' } : {}">
         <span class="font-semibold text-warm-500">{{ f.label }}:</span> {{ f.value }}
       </div>
     </div>
-    <div v-if="spec.footer" class="text-[10px] text-warm-400 mt-2 px-1 italic">{{ spec.footer }}</div>
+    <div v-if="spec.footer" class="kt-text-micro text-warm-400 mt-2 px-1 italic">{{ spec.footer }}</div>
     <div v-if="hasActions && !isResolved" class="flex gap-2 flex-wrap mt-2 items-center">
       <template v-for="entry in resolvedActions" :key="entry.action.id">
         <el-link v-if="entry.kind === 'link'" :href="entry.href" target="_blank" rel="noopener" type="primary" underline="hover" class="card-link">
-          <span class="i-carbon-launch text-xs mr-1" />
+          <span class="i-carbon-launch kt-text-body mr-1" />
           {{ entry.action.label || entry.action.id }}
         </el-link>
         <el-button v-else-if="entry.kind === 'button'" :type="confirmButtonType(entry.action.style)" @click="host.send(entry.action.id, {})">
@@ -25,7 +25,7 @@
         </el-button>
       </template>
     </div>
-    <div v-else-if="hasActions && repliedActionId" class="text-sm text-warm-500 italic px-1 mt-2" data-test="ui-event-answer">→ {{ optionLabel(spec.actions, repliedActionId) }}</div>
+    <div v-else-if="hasActions && repliedActionId" class="kt-text-body text-warm-500 italic px-1 mt-2" data-test="ui-event-answer">→ {{ optionLabel(spec.actions, repliedActionId) }}</div>
   </div>
 </template>
 
