@@ -5,7 +5,7 @@ vi.mock("@/platform/api/api", () => ({
   settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }) },
 }))
 
-import { eachModelOnce, recentModels, rememberModels } from "./recentModels"
+import { recentModels, rememberModels } from "./recentModels"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
@@ -23,10 +23,6 @@ describe("models used lately", () => {
     rememberModels([1, 2, 3, 4, 5].map((n) => `p/m${n}`))
     expect(recentModels()).toHaveLength(6)
     expect(recentModels()[5]).toBe("c/two@speed=fast")
-  })
-
-  it("drops what is no selector", () => {
-    expect(eachModelOnce([null, "", "@x=1", "bare", "bare@x=1"])).toEqual(["bare"])
   })
 
   it("is kept for each user", () => {

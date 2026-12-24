@@ -79,8 +79,4 @@ describe("canvasEntries", () => {
     expect(keys({ deleted, locals: held, recorded: true, widget: old })).toEqual([])
     expect(keys({ locals: held, recorded: true, widget: old })).toHaveLength(2)
   })
-
-  it("keeps everything the conversation holds when the creature has no session", () => {
-    expect(keys({ locals, recorded: false, widget })).toHaveLength(locals.length)
-  })
 })

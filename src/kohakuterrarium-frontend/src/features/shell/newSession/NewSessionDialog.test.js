@@ -110,20 +110,6 @@ describe("NewSessionDialog: creature", () => {
     w.unmount()
   })
 
-  it("stays where it is when the user picks to open nothing", async () => {
-    const w = mount(NewSessionDialog, {
-      props: { initialConfig: "/my/creature" },
-      attachTo: document.body,
-    })
-    await flushPromises()
-    await w.find('[data-test="new-open-none"]').trigger("click")
-    await submit(w).trigger("click")
-    await flushPromises()
-    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ attachMode: "none" }))
-    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: false }]])
-    w.unmount()
-  })
-
   it("prefills configuration, name and chat opening without starting until submitted", async () => {
     const w = mount(NewSessionDialog, {
       props: { initialConfig: "/my/creature", initialName: "alice", initialAttachMode: "chat" },

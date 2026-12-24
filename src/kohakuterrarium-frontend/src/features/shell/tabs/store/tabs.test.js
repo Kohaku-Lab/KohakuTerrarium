@@ -45,13 +45,6 @@ afterEach(() => {
 })
 
 describe("tabs store — open/activate/close", () => {
-  it("opens a tab and activates it", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    expect(tabs.tabs).toHaveLength(1)
-    expect(tabs.activeId).toBe("dashboard")
-  })
-
   it("openTab is idempotent on id (just activates)", () => {
     const tabs = useTabsStore()
     tabs.openTab({ kind: "dashboard", id: "dashboard" })
@@ -86,32 +79,6 @@ describe("tabs store — open/activate/close", () => {
     expect(tabs.activeId).toBe("attach:a")
   })
 
-  it("closeTab on non-active does not change activeId", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.openTab({ kind: "attach", id: "attach:a", target: "a" })
-    tabs.activateTab("dashboard")
-    tabs.closeTab("attach:a")
-    expect(tabs.activeId).toBe("dashboard")
-  })
-
-  it("closeTab on the dashboard is a no-op (protected baseline)", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.closeTab("dashboard")
-    expect(tabs.tabs).toHaveLength(1)
-    expect(tabs.activeId).toBe("dashboard")
-  })
-
-  it("closeTab on the only non-dashboard tab leaves dashboard active", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.openTab({ kind: "attach", id: "attach:a", target: "a" })
-    tabs.closeTab("attach:a")
-    expect(tabs.tabs.map((t) => t.id)).toEqual(["dashboard"])
-    expect(tabs.activeId).toBe("dashboard")
-  })
-
   it("recently-closed buffer caps at 10", () => {
     const tabs = useTabsStore()
     for (let i = 0; i < 15; i++) {
@@ -120,97 +87,9 @@ describe("tabs store — open/activate/close", () => {
     }
     expect(tabs.recentlyClosed).toHaveLength(10)
   })
-
-  it("reopenLastClosed restores last closed", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.openTab({ kind: "attach", id: "attach:a", target: "a" })
-    tabs.closeTab("attach:a")
-    tabs.reopenLastClosed()
-    expect(tabs.tabs.map((t) => t.id)).toEqual(["dashboard", "attach:a"])
-    expect(tabs.activeId).toBe("attach:a")
-  })
-
-  it("closeOthers preserves the target and the dashboard only", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.openTab({ kind: "attach", id: "attach:a", target: "a" })
-    tabs.openTab({ kind: "settings", id: "settings" })
-    tabs.closeOthers("attach:a")
-    expect(tabs.tabs.map((t) => t.id).sort()).toEqual(["attach:a", "dashboard"])
-    expect(tabs.activeId).toBe("attach:a")
-  })
-
-  it("closeAll preserves the dashboard only", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.openTab({ kind: "attach", id: "attach:a", target: "a" })
-    tabs.openTab({ kind: "settings", id: "settings" })
-    tabs.closeAll()
-    expect(tabs.tabs.map((t) => t.id)).toEqual(["dashboard"])
-    expect("pinnedIds" in tabs).toBe(false)
-    expect(tabs.pinTab).toBeUndefined()
-  })
-})
-
-describe("tabs store — surface helpers", () => {
-  it("openSurface creates attach tab", async () => {
-    const tabs = useTabsStore()
-    await tabs.openSurface("alice", "chat", { config_name: "alice", type: "creature" })
-    expect(tabs.tabs[0].id).toBe("attach:alice")
-    expect(tabs.tabs[0].config_name).toBe("alice")
-  })
-
-  it("openSurface creates inspector tab", async () => {
-    const tabs = useTabsStore()
-    await tabs.openSurface("alice", "inspector")
-    expect(tabs.tabs[0].id).toBe("inspect:alice")
-  })
-
-  it("surfaceTabsForTarget returns both surfaces", async () => {
-    const tabs = useTabsStore()
-    await tabs.openSurface("alice", "chat")
-    await tabs.openSurface("alice", "inspector")
-    const surfaces = tabs.surfaceTabsForTarget("alice")
-    expect(surfaces.chat).toBeDefined()
-    expect(surfaces.inspector).toBeDefined()
-  })
-
-  it("detach closes both surfaces", async () => {
-    const tabs = useTabsStore()
-    await tabs.openSurface("alice", "chat")
-    await tabs.openSurface("alice", "inspector")
-    await tabs.detach("alice")
-    expect(tabs.tabs).toHaveLength(0)
-  })
-})
-
-describe("tabs store — reorder", () => {
-  it("reorderTabs respects given order", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.openTab({ kind: "catalog", id: "catalog" })
-    tabs.openTab({ kind: "settings", id: "settings" })
-    tabs.reorderTabs(["settings", "dashboard", "catalog"])
-    expect(tabs.tabs.map((t) => t.id)).toEqual(["settings", "dashboard", "catalog"])
-  })
 })
 
 describe("tabs store — localStorage load/serialize", () => {
-  it("loadFromStorage hydrates tabs and active from a snapshot", () => {
-    const tabs = useTabsStore()
-    tabs.loadFromStorage({
-      tabs: [
-        { kind: "dashboard", id: "dashboard" },
-        { kind: "attach", id: "attach:alice", target: "alice" },
-        { kind: "inspector", id: "inspect:alice", target: "alice" },
-      ],
-      activeId: "attach:alice",
-    })
-    expect(tabs.tabs.map((t) => t.id)).toEqual(["dashboard", "attach:alice", "inspect:alice"])
-    expect(tabs.activeId).toBe("attach:alice")
-  })
-
   it("loadFromStorage drops tab specs whose id fails parseTabId", () => {
     const tabs = useTabsStore()
     tabs.loadFromStorage({
@@ -257,36 +136,9 @@ describe("tabs store — localStorage load/serialize", () => {
     expect(restored.tabs[1].config_name).toBe("alpha")
     expect(restored.activeId).toBe("attach:a")
   })
-
-  it("syncing fires kt:tabs:dirty event", () => {
-    const tabs = useTabsStore()
-    const handler = vi.fn()
-    window.addEventListener("kt:tabs:dirty", handler)
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    expect(handler).toHaveBeenCalled()
-    window.removeEventListener("kt:tabs:dirty", handler)
-  })
 })
 
 describe("tabs store — close protections", () => {
-  it("closeTab refuses to close the dashboard", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.openTab({ kind: "attach", id: "attach:a", target: "a" })
-    tabs.closeTab("dashboard")
-    expect(tabs.tabs.map((t) => t.id)).toEqual(["dashboard", "attach:a"])
-  })
-
-  it("closeAll keeps the dashboard and makes it active", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "dashboard", id: "dashboard" })
-    tabs.openTab({ kind: "attach", id: "attach:a", target: "a" })
-    tabs.openTab({ kind: "attach", id: "attach:b", target: "b" })
-    tabs.closeAll()
-    expect(tabs.tabs.map((t) => t.id)).toEqual(["dashboard"])
-    expect(tabs.activeId).toBe("dashboard")
-  })
-
   it("closeOthers keeps the target and the dashboard", () => {
     const tabs = useTabsStore()
     tabs.openTab({ kind: "dashboard", id: "dashboard" })

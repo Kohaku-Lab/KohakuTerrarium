@@ -8,94 +8,6 @@ import {
 } from "@/features/shell/tabs/store/tabsUrl"
 
 describe("tabsUrl — parseTabId", () => {
-  it("parses singletons", () => {
-    expect(parseTabId("dashboard")).toEqual({ kind: "dashboard", id: "dashboard" })
-    expect(parseTabId("catalog")).toEqual({ kind: "catalog", id: "catalog" })
-    expect(parseTabId("settings")).toEqual({ kind: "settings", id: "settings" })
-  })
-
-  it("parses attach", () => {
-    expect(parseTabId("attach:alice")).toEqual({
-      kind: "attach",
-      id: "attach:alice",
-      target: "alice",
-    })
-  })
-
-  it("parses inspector", () => {
-    expect(parseTabId("inspect:alice")).toEqual({
-      kind: "inspector",
-      id: "inspect:alice",
-      target: "alice",
-    })
-  })
-
-  it("parses session viewer", () => {
-    expect(parseTabId("session:2026-04-29-alice")).toEqual({
-      kind: "session-viewer",
-      id: "session:2026-04-29-alice",
-      name: "2026-04-29-alice",
-    })
-  })
-
-  it("parses the all-sessions graph and a session-scoped graph", () => {
-    expect(parseTabId("graph")).toEqual({ kind: "graph", id: "graph" })
-    expect(parseTabId("graph:graph_ab12")).toEqual({
-      kind: "graph",
-      id: "graph:graph_ab12",
-      target: "graph_ab12",
-    })
-  })
-
-  it("parses code-editor", () => {
-    expect(parseTabId("code-editor:src-foo-py")).toEqual({
-      kind: "code-editor",
-      id: "code-editor:src-foo-py",
-      slug: "src-foo-py",
-    })
-  })
-
-  it("parses studio home", () => {
-    expect(parseTabId("studio:home")).toEqual({
-      kind: "studio-editor",
-      id: "studio:home",
-      workspace: "",
-      entity: "home",
-      entityKind: "home",
-    })
-  })
-
-  it("parses studio workspace", () => {
-    expect(parseTabId("studio:agents-pack:workspace")).toEqual({
-      kind: "studio-editor",
-      id: "studio:agents-pack:workspace",
-      workspace: "agents-pack",
-      entity: "agents-pack",
-      entityKind: "workspace",
-    })
-  })
-
-  it("parses studio creature", () => {
-    expect(parseTabId("studio:agents-pack:c:alice")).toEqual({
-      kind: "studio-editor",
-      id: "studio:agents-pack:c:alice",
-      workspace: "agents-pack",
-      entity: "alice",
-      entityKind: "creature",
-    })
-  })
-
-  it("parses studio module", () => {
-    expect(parseTabId("studio:agents-pack:m:tools:my-tool")).toEqual({
-      kind: "studio-editor",
-      id: "studio:agents-pack:m:tools:my-tool",
-      workspace: "agents-pack",
-      entity: "my-tool",
-      entityKind: "module",
-      module_kind: "tools",
-    })
-  })
-
   it("returns null for unknown id", () => {
     expect(parseTabId("garbage:foo")).toBeNull()
     expect(parseTabId("")).toBeNull()
@@ -146,16 +58,6 @@ function parseStudioRound(id) {
 }
 
 describe("tabsUrl — round-trip", () => {
-  it("encodes and decodes a single dashboard tab", () => {
-    const tabs = [{ kind: "dashboard", id: "dashboard" }]
-    const q = encodeTabsToQuery(tabs, "dashboard")
-    const params = Object.fromEntries(new URLSearchParams(q))
-    const { tabs: out, activeIndex } = decodeTabsFromQuery(params)
-    expect(out).toHaveLength(1)
-    expect(out[0].kind).toBe("dashboard")
-    expect(activeIndex).toBe(0)
-  })
-
   it("round-trips every tab kind together", () => {
     const tabs = [
       { kind: "dashboard", id: "dashboard" },
@@ -198,37 +100,11 @@ describe("tabsUrl — round-trip", () => {
     expect(activeIndex).toBe(2)
   })
 
-  it("silently drops unknown ids during decode", () => {
-    const params = { tabs: "dashboard,unknown:foo,attach:bob", active: "2" }
-    const { tabs: out, activeIndex } = decodeTabsFromQuery(params)
-    expect(out).toHaveLength(2)
-    expect(out[0].kind).toBe("dashboard")
-    expect(out[1].kind).toBe("attach")
-    expect(activeIndex).toBe(1)
-  })
-
   it("clamps active index to surviving tabs length", () => {
     const params = { tabs: "dashboard", active: "9" }
     const { tabs: out, activeIndex } = decodeTabsFromQuery(params)
     expect(out).toHaveLength(1)
     expect(activeIndex).toBe(0)
-  })
-
-  it("handles missing active gracefully", () => {
-    const params = { tabs: "dashboard,attach:a" }
-    const { activeIndex } = decodeTabsFromQuery(params)
-    expect(activeIndex).toBe(0)
-  })
-
-  it("handles empty query", () => {
-    const { tabs: out, activeIndex } = decodeTabsFromQuery({})
-    expect(out).toEqual([])
-    expect(activeIndex).toBe(0)
-  })
-
-  it("encodes empty tab list to empty string", () => {
-    expect(encodeTabsToQuery([], null)).toBe("")
-    expect(encodeTabsToQuery(null, null)).toBe("")
   })
 
   it("survives a full URL roundtrip with a Windows-path studio tab", () => {

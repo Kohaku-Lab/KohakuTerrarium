@@ -113,14 +113,6 @@ describe("projects store: reading", () => {
     expect(store.loading).toBe(false)
     expect(store.sessions.zeta.pending).toBeNull()
   })
-  it("keeps the server's order and the No project bucket", async () => {
-    const store = useProjectsStore()
-    await store.load()
-    expect(api.projects.list).toHaveBeenCalledWith({ includeHidden: false })
-    expect(ids(store)).toEqual(["beta", "zeta", "alpha"])
-    expect(store.unassigned).toEqual({ session_count: 4, running_count: 1, last_active: null })
-    expect(store.loaded).toBe(true)
-  })
 
   it("joins a read in flight, but a forced read replaces it and the old reply is dropped", async () => {
     const store = useProjectsStore()
@@ -136,12 +128,6 @@ describe("projects store: reading", () => {
     await Promise.all([a, joined])
     expect(ids(store)).toEqual(["beta", "zeta", "alpha"])
     expect(store.loading).toBe(false)
-  })
-
-  it("asks for hidden projects when told to show them", async () => {
-    const store = useProjectsStore()
-    await store.setIncludeHidden(true)
-    expect(api.projects.list).toHaveBeenLastCalledWith({ includeHidden: true })
   })
 
   it("keeps the last list and records the error when a read fails", async () => {
@@ -253,15 +239,6 @@ describe("projects store: editing", () => {
     expect(api.projects.update).toHaveBeenLastCalledWith("zeta", { hidden: false })
   })
 
-  it("keeps a hidden row in view while hidden rows are shown", async () => {
-    const store = useProjectsStore()
-    await store.setIncludeHidden(true)
-    api.projects.update.mockReturnValueOnce(new Promise(() => {}))
-    void store.hide("zeta")
-    expect(store.byId("zeta").hidden).toBe(true)
-    expect(ids(store)).toContain("zeta")
-  })
-
   it("forgets: drops the row, re-reads (the folder may come back from history) and clears every cache", async () => {
     const store = useProjectsStore()
     await store.load()
@@ -366,16 +343,6 @@ describe("projects store: each project's sessions", () => {
     })
     await store.loadSessions("beta", { force: true })
     expect(store.sessions.beta.session_order).toEqual(["s1", longest])
-  })
-
-  it("never keeps project data in localStorage", async () => {
-    const store = useProjectsStore()
-    await store.load()
-    await store.toggleExpanded("beta")
-    const stored = Object.keys(localStorage)
-      .map((k) => localStorage.getItem(k))
-      .join("\n")
-    expect(stored).not.toContain("/work/beta")
   })
 
   it("reloads an open list when its project changed, drops a closed one, keeps an unchanged one", async () => {

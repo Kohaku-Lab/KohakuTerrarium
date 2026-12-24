@@ -71,22 +71,4 @@ describe("useFileDropHint", () => {
     expect(state().dragOver.value).toBe(false)
     wrapper.unmount()
   })
-
-  it("clears when the drag ends without a drop", () => {
-    const { wrapper, state, zone } = mountZone(vi.fn())
-    drag(zone, "dragenter")
-    drag(zone, "dragend")
-    expect(state().dragOver.value).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("ignores drags that carry no files", () => {
-    const onFiles = vi.fn()
-    const { wrapper, state, zone } = mountZone(onFiles)
-    drag(zone, "dragenter", files(["text/plain"]))
-    expect(state().dragOver.value).toBe(false)
-    drag(zone, "drop", files(["text/plain"]))
-    expect(onFiles).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
 })

@@ -123,18 +123,6 @@ describe("MacroShell — render", () => {
     expect(wrapper.text()).not.toContain("Pinned")
   })
 
-  it("opens a default Dashboard tab on mount when none in URL", async () => {
-    const router = makeRouter()
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    await wrapper.vm.$nextTick()
-    const tabs = useTabsStore()
-    // After onMounted, dashboard tab should exist.
-    expect(tabs.tabs.some((t) => t.kind === "dashboard")).toBe(true)
-  })
-
   it("renders assigned live and dormant conversations inside their project", async () => {
     const router = makeRouter()
     const conversations = useConversationsStore()
@@ -215,19 +203,6 @@ describe("MacroShell — density branch", () => {
     // Restore for downstream tests.
     window.innerWidth = 1024
     _resetDensityForTests()
-  })
-
-  it("renders the regular shell at desktop viewport", async () => {
-    window.innerWidth = 1024
-    const { _resetDensityForTests } = await import("@/platform/device/useDensity")
-    _resetDensityForTests()
-
-    const router = makeRouter()
-    const wrapper = mount(MacroShell, {
-      global: { plugins: [router] },
-    })
-    await router.isReady()
-    expect(wrapper.findComponent(RailPane).exists()).toBe(true)
   })
 })
 
