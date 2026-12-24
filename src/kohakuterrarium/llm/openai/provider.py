@@ -26,7 +26,10 @@ from kohakuterrarium.llm.base import (
 )
 from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
 from kohakuterrarium.llm.endpoint import is_near
-from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
+from kohakuterrarium.llm.media.artifacts import (
+    resolve_message_image_urls,
+    resolve_message_sounds,
+)
 from kohakuterrarium.llm.openai.helpers import (
     TOOL_CALL_EXTRA_KEY,
     collect_tool_call_extra,
@@ -340,7 +343,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
 
     def _prepare_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Resolve local images, strip internal fields, and add eligible cache markers."""
-        messages = resolve_message_image_urls(messages)
+        messages = resolve_message_sounds(resolve_message_image_urls(messages))
         if self.api_dialect == "gemini":
             messages = restore_tool_call_extra(messages)
             messages = move_tool_result_images(messages)
@@ -353,6 +356,9 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
         if self.extra_body.get("disable_prompt_caching"):
             return messages
         return apply_anthropic_cache_markers(messages)
+
+    def takes_sounds(self) -> bool:
+        return not self._websocket_mode and self.api_dialect != "anthropic"
 
     def _takes_cache_marks(self) -> bool:
         """Whether the caller's own cache marks may be sent: the model is set to cache

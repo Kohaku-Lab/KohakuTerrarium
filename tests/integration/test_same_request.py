@@ -133,7 +133,9 @@ async def _live(engine: Terrarium, creature: Any) -> None:
     await agent.compact_manager.wait_for_current()
     await turn('CALL explore {"task": "Look around."}')
     shown = {"type": "image_url", "image_url": {"url": _picture(), "detail": "low"}}
-    await turn([{"type": "text", "text": "What is this?"}, shown])
+    note = {"name": "note.txt", "content": "A NOTE\n", "is_inline": True}
+    given = {"type": "file", "file": note}
+    await turn([{"type": "text", "text": "What is this?"}, shown, given])
     await turn('CALL read {"path": "p.png"}')
     await turn("And now?")
 

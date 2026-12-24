@@ -23,6 +23,7 @@ function file(name, type, content = "text", size = null) {
 
 describe("what the model will not get of a file", () => {
   const BLIND = { ...RULES, pictures: false }
+  const HEARING = { ...RULES, sounds: ["audio/mpeg", "audio/wav"] }
   const zipped = new Uint8Array([0x50, 0x4b, 0, 0])
   const utf16 = new Uint8Array([0xff, 0xfe, 0x61, 0])
   it.each([
@@ -31,6 +32,8 @@ describe("what the model will not get of a file", () => {
     ["a picture nobody can show", file("a.tiff", "image/tiff", zipped), RULES, "content"],
     ["a video", file("a.mp4", "video/mp4"), RULES, "sound"],
     ["a sound", file("a.mp3", "audio/mpeg"), RULES, "sound"],
+    ["a sound for a model that hears", file("a.mp3", "audio/mpeg"), HEARING, ""],
+    ["a kind of sound it does not take", file("a.mid", "audio/midi"), HEARING, "sound"],
     ["a PDF", file("a.pdf", "application/pdf", "%PDF", 3 * MB), RULES, "pages"],
     ["a short text", file("a.txt", "text/plain"), RULES, ""],
     ["a text of another machine", file("a.txt", "text/plain", utf16), RULES, ""],

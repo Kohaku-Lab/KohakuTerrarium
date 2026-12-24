@@ -140,6 +140,8 @@ async def test_a_silent_worker_does_not_make_the_lists_change(
     ):
         meta_for(service)[sid] = {"name": sid, "on_node": node, "creature_id": one}
     monkeypatch.setattr(changes, "SETTLE_SECONDS", 10)
+    # The beats of the test follow each other at once; none takes what the last one read.
+    monkeypatch.setattr(changes, "SHARED_SECONDS", 0)
     monkeypatch.setattr(changes, "get_service", lambda *_: service)
     # The first read takes in what the workers run; from then on nothing changes.
     await active.active_session_rows(service)
