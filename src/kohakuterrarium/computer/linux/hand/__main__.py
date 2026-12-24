@@ -113,7 +113,11 @@ class Hand:
             case "run":
                 language = step.get("language", "bash")
                 seconds = step.get("timeout", SCRIPT_S)
-                return run_script(language, step["code"], seconds, self._stop)
+                windows = self.eyes.programs
+                said = run_script(language, step["code"], seconds, self._stop, windows)
+                if said["exit"] is None:
+                    hands.let_all_go()
+                return said
             case other:
                 raise HandError(f"this screen has no step {other!r}")
         return None
