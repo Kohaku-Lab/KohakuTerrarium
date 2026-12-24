@@ -32,6 +32,10 @@ read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
 
+by_marks = deferred("kohakuterrarium.studio.persistence.listed.marked:by_marks")
+session_marks = deferred(
+    "kohakuterrarium.studio.persistence.projects.marks:session_marks"
+)
 CurrentEntries = deferred(
     "kohakuterrarium.studio.persistence.session_index.current:CurrentEntries"
 )
@@ -76,9 +80,11 @@ def resolve_session(
         return sessions[0]
 
     if not query:
-        shown = listed(sessions, sessions, 10)
+        found = by_marks(sessions, CurrentEntries(session_root))
+        shown = listed(found.seen or found.away, sessions, 10)
         print(say("Recent sessions:"))
-        query = _asked(shown, "Number or title (Enter: 1): ")
+        aside = len(listed(found.away, sessions)) if found.seen and found.away else 0
+        query = _asked(shown, "Number or title (Enter: 1): ", aside)
         if not query or query.isdigit():
             return _numbered(shown, query or "1") if query is not None else None
 
@@ -158,10 +164,18 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
     return [f for f in said if words and all(word in said[f] for word in words)]
 
 
-def _asked(rows: "list[Row]", question: str) -> str | None:
-    """What the user answers below the numbered ``rows``; None for who leaves."""
+def _asked(rows: "list[Row]", question: str, aside: int = 0) -> str | None:
+    """What the user answers below the numbered ``rows``; None for who leaves.
+
+    ``aside`` is how many hidden ones are not among them.
+    """
+    marks = session_marks(strict=False)
     for number, row in enumerate(rows, 1):
-        print(f"  {number}. {_described(row)}")
+        flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
+        on = [say(flag) for flag, names in flags if not names.isdisjoint(row.names)]
+        print(f"  {number}. {_described(row, on)}")
+    if aside:
+        print(say("  Hidden: {count}. A word of its title finds one.", count=aside))
     print()
     try:
         return input(say(question, count=len(rows))).strip()
@@ -175,9 +189,9 @@ def _numbered(rows: "list[Row]", answer: str) -> Path | None:
     return None
 
 
-def _described(row: "Row") -> str:
-    """Title, file, time, what the session was started with, whether it is damaged, and
-    the other machines that have it."""
+def _described(row: "Row", marks: list[str]) -> str:
+    """Title, file, time, what the session was started with, its marks, whether it is
+    damaged, and the other machines that have it."""
     file, meta = row.path, _meta(row.path)
     source = Path(meta.get("config_path") or "").name
     used = time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime))
@@ -186,7 +200,7 @@ def _described(row: "Row") -> str:
     said = say(ROWS[damage]) if damage else ""
     machine = ", ".join(row.machines)
     where = say("on {machine}", machine=machine) if machine else ""
-    about = (title, normalize_session_stem(file), used, source, said, where)
+    about = (title, normalize_session_stem(file), used, source, *marks, said, where)
     return "  ".join(str(part) for part in about if part)
 
 

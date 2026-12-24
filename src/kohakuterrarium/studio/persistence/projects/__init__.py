@@ -10,6 +10,7 @@ from kohakuterrarium.studio.persistence.projects.marks import (
     SessionMarks,
     forget_marks,
     mark_sessions,
+    marks_now,
     out_of_sight,
     session_marks,
 )
@@ -52,6 +53,7 @@ __all__ = [
     "list_projects",
     "live_locations",
     "mark_sessions",
+    "marks_now",
     "normalize_node",
     "normalize_path",
     "out_of_sight",

@@ -217,5 +217,17 @@ export function saidAt(rows, { turn, text, tool = "" }, more = false) {
   return calling.sort((a, b) => share(b) - share(a))[0] || among[0] || null
 }
 
+/** Tells of a record of the saved history whether it is before what `saidAt` looks for, or is it. */
+export function reaches({ turn, text, tool = "" }) {
+  const probe = probeOf(text, tool)
+  return (record) => {
+    if (turn != null && record.turn_index > 0) return record.turn_index < turn
+    if (!probe) return false
+    if (!tool) return squeezed(shownOf(record.content)).includes(probe)
+    const { name, args, output: result } = record
+    return callOf({ parts: [{ type: "tool", name, args, result }] }, { tool, text }).share === 1
+  }
+}
+
 /** The row of `rows` with message id `id`, or null. */
 export const findRow = (rows, id) => (id && rows.find((row) => messageId(row) === id)) || null

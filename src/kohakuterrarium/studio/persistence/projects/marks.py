@@ -5,16 +5,21 @@ flags that are set. A session that the list shows as several parts, one on each
 machine, has its marks under the name of every part.
 """
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError, ProjectsFileError
+from kohakuterrarium.errors import (
+    ConflictError,
+    InvalidRequestError,
+    ProjectsFileError,
+)
 from kohakuterrarium.studio.persistence.projects.store import (
     projects_path,
     read_document,
     update_document,
 )
+from kohakuterrarium.studio.persistence.session_index.folding import merged_homes
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -93,6 +98,36 @@ def mark_sessions(
     return update_document(mutate, user_id=user_id)
 
 
+def marks_now(
+    rows: Callable[[], Iterable[Mapping[str, Any]]], user_id: int | None = None
+) -> SessionMarks:
+    """The user's marks for a list of ``rows()``, those of merged sessions moved.
+
+    A pin goes to the session that it is listed as since, which keeps its own marks.
+    """
+    marks = session_marks(user_id, strict=False)
+    marked = marks.pinned | marks.hidden
+    homes = merged_homes(marked, rows()) if marked else {}
+    if not homes:
+        return marks
+
+    def move(document: dict[str, Any]) -> SessionMarks:
+        records = dict(_records(document, user_id))
+        for name, home in homes.items():
+            record = records.pop(name, None)
+            if isinstance(record, dict) and record.get("pinned"):
+                for one in home:
+                    records[one] = {**(records.get(one) or {}), "pinned": True}
+        document[MARKS_KEY] = records
+        return marks_in(document, user_id)
+
+    try:
+        return update_document(move, user_id=user_id)
+    except (ConflictError, OSError, ProjectsFileError) as exc:
+        logger.warning("Marks of merged sessions not moved", error=str(exc))
+        return marks
+
+
 def forget_marks(names: Collection[str], *, user_id: int | None = None) -> None:
     """Take every mark off sessions that are gone."""
     marks = session_marks(user_id, strict=False)
@@ -123,6 +158,7 @@ __all__ = [
     "forget_marks",
     "mark_sessions",
     "marks_in",
+    "marks_now",
     "out_of_sight",
     "session_marks",
 ]

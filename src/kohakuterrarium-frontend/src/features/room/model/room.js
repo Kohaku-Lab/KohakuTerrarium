@@ -19,6 +19,7 @@ import {
   findRow,
   isMine,
   messageId,
+  reaches,
   saidAt,
 } from "@/features/room/model/rows"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
@@ -154,7 +155,7 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
         return message ? findRow(all, message) : answerTo(all, asked)
       }
       const row = await viewport
-        .openAt(() => rowOf(chat.messagesByTab[tab] || []))
+        .openAt(() => rowOf(chat.messagesByTab[tab] || []), said && reaches(said))
         .catch(() => null)
       if (trip !== now) return
       if (!row) notes.push({ title: t(message ? "room.gone" : "room.answerGone") })

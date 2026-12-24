@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { ref } from "vue"
 
+import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionHistoryViewer from "@/features/history/viewer/SessionHistoryViewer.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
@@ -155,4 +156,45 @@ it("offers no second answer on the desktop either", async () => {
   expect(wrapper.find("[data-test='reading-chat']").exists()).toBe(false)
   expect(wrapper.text()).toContain("answer of lead")
   expect(wrapper.findAll(".msg-action-btn")).toHaveLength(2)
+})
+
+it.each([
+  ["phone", true],
+  ["desktop", false],
+])("keeps what was read back while another tab is shown (%s)", async (_, isCompact) => {
+  compact.value = isCompact
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const detail = useSessionDetailStore()
+  Object.assign(detail, { name: "team", activeTab: "conv" })
+  const index = { meta: {}, targets: ["lead", "coder"] }
+  const indexed = vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue(index)
+  vi.spyOn(sessionAPI, "getHistoryPage").mockImplementation(async (_name, tab, asked) => {
+    const old = [{ role: "user", content: "read back", _history_key: "s0" }]
+    const answer = page(asked.after ? [] : asked.before ? old : said(tab))
+    answer.history_page.has_older = !asked.after && !asked.before
+    return answer
+  })
+  wrapper = mount(SessionDetail, {
+    attachTo: document.body,
+    global: { plugins: [pinia], stubs: { OverviewTab: true } },
+  })
+  await flushPromises()
+  const chat = useChatStore("session:team")
+  await chat.prefetchOlderHistory("lead")
+  chat.materializeOlderHistory("lead")
+  detail.activeTab = "overview"
+  await flushPromises()
+  expect(wrapper.text()).not.toContain("asked lead")
+  detail.activeTab = "conv"
+  await flushPromises()
+  expect(wrapper.text()).toContain("read back")
+  expect(indexed).toHaveBeenCalledTimes(1)
+  // Find may name another creature than the one that was read.
+  detail.activeTab = "overview"
+  await flushPromises()
+  chat.landing = { tab: "coder", said: { turn: null, text: "answer of coder" } }
+  detail.activeTab = "conv"
+  await flushPromises()
+  expect(wrapper.text()).toContain("answer of coder")
 })

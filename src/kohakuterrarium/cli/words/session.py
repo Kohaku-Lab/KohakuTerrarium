@@ -16,6 +16,15 @@ WORDS: dict[str, tuple[str, ...]] = {
         "번호 또는 제목 (Enter: 1): ",
         "Nummer oder Titel (Enter: 1): ",
     ),
+    "pinned": ("已釘選", "已置顶", "ピン留め", "고정됨", "angeheftet"),
+    "hidden": ("已隱藏", "已隐藏", "非表示", "숨김", "ausgeblendet"),
+    "  Hidden: {count}. A word of its title finds one.": (
+        "  已隱藏：{count} 個。輸入標題裡的字就能找到。",
+        "  已隐藏：{count} 个。输入标题里的字就能找到。",
+        "  非表示: {count}。タイトルの言葉で見つかります。",
+        "  숨김: {count}. 제목에 있는 말로 찾을 수 있습니다.",
+        "  Ausgeblendet: {count}. Ein Wort aus dem Titel findet sie.",
+    ),
     "Several sessions fit '{query}':": (
         "符合「{query}」的工作階段有好幾個：",
         "符合“{query}”的会话有好几个：",

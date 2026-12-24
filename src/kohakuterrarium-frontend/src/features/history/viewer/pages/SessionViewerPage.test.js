@@ -764,13 +764,13 @@ describe("SessionViewerPage — real viewer workflow", () => {
     expect(detailB.name).toBe("B")
     expect(detailA.summaryAgents).toEqual(["alice"])
     expect(detailB.summaryAgents).toEqual(["bob"])
-    // Leaving conv unmounts the transcript; returning reloads only A's
-    // scoped chat store with A's history.
-    expect(useChatStore("session:A").messagesByTab.alice).toBeUndefined()
 
     const epochA = detailA.loadEpoch
     await clickTab(a, "Conversation")
     expect(useChatStore("session:A").messagesByTab.alice[0].content).toBe("alice message")
+    // The conversation was kept, so it is not read anew.
+    const whole = sessionAPI.getHistoryPage.mock.calls.filter((call) => !call[2].after)
+    expect(whole.map((call) => call[0])).toEqual(["A", "B"])
     await clickTab(a, "Trace")
     expect(sessionAPI.getSummary.mock.calls.map((call) => call[0])).toEqual(["A", "B"])
     expect(detailA.loadEpoch).toBe(epochA)

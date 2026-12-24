@@ -29,7 +29,8 @@ from kohakuterrarium.studio.persistence.listed.rows import (
     row_in,
     saved_files,
 )
-from kohakuterrarium.studio.persistence.projects import SessionMarks, session_marks
+from kohakuterrarium.studio.persistence.projects import SessionMarks
+from kohakuterrarium.studio.persistence.listed.marked import by_marks
 from kohakuterrarium.studio.persistence.session_index.current import CurrentEntries
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -69,20 +70,10 @@ def saved_sessions(limit: int | None = None) -> list[Entry]:
     files = saved_files(root) if root.exists() else []
     if not files:
         return []
-    now, known, marks = time.time(), CurrentEntries(root), session_marks(strict=False)
-
-    def is_away(path: Path) -> bool:
-        if normalize_session_stem(path) not in marks.hidden:
-            return False
-        saved = known.of(path)
-        return saved is None or not saved.questions
-
-    seen, away = [], []
-    for path in files:
-        (away if is_away(path) else seen).append(path)
-    seen.sort(key=lambda path: normalize_session_stem(path) not in marks.pinned)
+    now, known = time.time(), CurrentEntries(root)
+    found = by_marks(files, known)
     entries: dict[str, Entry] = {}
-    for paths, apart in ((seen, False), (away, True)):
+    for paths, apart in ((found.seen, False), (found.away, True)):
         for row in listed(paths, files, limit, known.alone):
             if str(row.path) in entries:
                 continue
@@ -90,7 +81,7 @@ def saved_sessions(limit: int | None = None) -> list[Entry]:
             entry = _entry(row, seconds, known)
             inside = (*row.parts[1:], *row.joined)
             more = [_words(saved) for p in inside if (saved := known.of(p))]
-            marked = _marked(row, marks, apart)
+            marked = _marked(row, found.marks, apart)
             entries[str(row.path)] = replace(
                 entry,
                 about=" · ".join(filter(None, (*marked, entry.about))),

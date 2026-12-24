@@ -34,8 +34,13 @@ from kohakuterrarium.studio.manage.views import (
     read_again,
     sessions,
 )
-from kohakuterrarium.studio.persistence.projects import session_scope
+from kohakuterrarium.studio.persistence.projects import (
+    marks_now,
+    out_of_sight,
+    session_scope,
+)
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
+from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.direct import Question
@@ -368,7 +373,15 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
     """The saved sessions that fit, without ``own``, the one the caller lives in."""
     index = saved_sessions(reach)
     view, locations = session_scope(index, project, user_id=reach.user_id)
-    page = index.list(search=search, limit=LISTED, locations=locations)
+    marks, query = marks_now(index.rows, reach.user_id), {"locations": locations}
+    put_away = 0
+    if not search and marks.hidden:
+        rows = index.matching(**query)
+        away = out_of_sight(marks.hidden, rows, ())
+        put_away = sum(row["name"] in away for row in rows)
+        query["only"] = Only(without=away)
+    first = () if search else marks.pinned
+    page = index.list(search=search, limit=LISTED, first=first, **query)
     lines, passed = [], 0
     for row in page.rows:
         if row["name"] == own:
@@ -382,9 +395,15 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
         on = _on(normalize_node(row.get("node_id")))
         where = f" [{place['name']}{on}]" if place.get("name") else ""
         when = _local_minute(str(row.get("last_active") or ""))
-        lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
+        flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
+        marked = "".join(f" ({flag})" for flag, names in flags if row["name"] in names)
+        lines.append(f'{row["name"]} "{title}"{marked}{where} {when}: {about}')
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
+    if put_away:
+        lines.append(
+            f"({put_away} more that the user put away; a search finds them, too)"
+        )
     return "\n".join(lines) or "No saved session fits."
 
 

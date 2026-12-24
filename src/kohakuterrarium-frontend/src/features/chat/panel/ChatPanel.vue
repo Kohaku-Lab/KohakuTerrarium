@@ -41,13 +41,14 @@
     <div class="flex-1 mx-4 mb-4 bg-white dark:bg-warm-900 rounded-b-xl rounded-tr-xl border border-warm-200 dark:border-warm-700 border-t-0 overflow-hidden flex flex-col shadow-sm relative">
       <div class="h-0.5 w-full bg-gradient-to-r from-iolite/30 via-taaffeite/20 to-aquamarine/30" />
 
-      <ChatTranscriptSection class="kt-conversation-host" :messages="windowMessages" :message-offset="windowStart" :total-count="viewMessages.length" :previous-message="windowStart > 0 ? viewMessages[windowStart - 1] : null" :empty-title="resolvedEmptyTitle" :empty-subtitle="resolvedEmptySubtitle" :partial="!!chat.tokenUsage[viewActiveTab]?.partial" :partial-label="historyPartialLabel" :has-newer="!!chat.historyPageByTab[viewActiveTab]?.hasNewer" :newer-label="historyNewerLabel" :reset-required="!!chat.historyPageByTab[viewActiveTab]?.resetRequired" :reset-label="t('common.refresh')" :can-load-earlier="windowStart > 0 || hasOlderHistory" :earlier-count="windowStart" :earlier-label="windowStart ? t('chat.showEarlier', { count: windowStart }) : t('sessionViewer.trace.turn.loadMore')" :render-message="renderTranscriptMessage" @load-earlier="loadEarlierMessages" @reload="reloadHistoryPage" @scroll="onMessagesScroll" @viewport-ready="onTranscriptViewportReady" @wheel="onMessagesWheel" @keydown="onMessagesKeydown" @touchstart="onMessagesTouchStart" @touchmove="onMessagesTouchMove" />
+      <p v-if="seeking" class="absolute inset-0 m-0 flex items-center justify-center kt-text-body text-secondary" role="status" data-test="chat-seeking">{{ t("sessionViewer.conv.loading") }}</p>
+      <ChatTranscriptSection class="kt-conversation-host" :class="{ invisible: seeking }" :messages="windowMessages" :message-offset="windowStart" :total-count="viewMessages.length" :previous-message="windowStart > 0 ? viewMessages[windowStart - 1] : null" :empty-title="resolvedEmptyTitle" :empty-subtitle="resolvedEmptySubtitle" :partial="!!chat.tokenUsage[viewActiveTab]?.partial" :partial-label="historyPartialLabel" :has-newer="!!chat.historyPageByTab[viewActiveTab]?.hasNewer" :newer-label="historyNewerLabel" :reset-required="!!chat.historyPageByTab[viewActiveTab]?.resetRequired" :reset-label="t('common.refresh')" :can-load-earlier="windowStart > 0 || hasOlderHistory" :earlier-count="windowStart" :earlier-label="windowStart ? t('chat.showEarlier', { count: windowStart }) : t('sessionViewer.trace.turn.loadMore')" :render-message="renderTranscriptMessage" @load-earlier="loadEarlierMessages" @reload="reloadHistoryPage" @scroll="onMessagesScroll" @viewport-ready="onTranscriptViewportReady" @wheel="onMessagesWheel" @keydown="onMessagesKeydown" @touchstart="onMessagesTouchStart" @touchmove="onMessagesTouchMove" />
     </div>
   </div>
 </template>
 
 <script setup>
-import { h, inject, provide } from "vue"
+import { h, inject, onActivated, onDeactivated, provide } from "vue"
 
 import StatusDot from "@/design/StatusDot.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
@@ -59,7 +60,8 @@ import { useModelNames } from "@/features/models/inventory/useModelNames"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useLanding } from "@/features/history/viewer/useLanding"
-import { createRowsAround } from "@/features/session/chat/rowsAround"
+import { createRowsAround, placeOf } from "@/features/session/chat/rowsAround"
+import { captureReadingAnchor } from "@/features/chat/transcript/readingAnchor"
 import { isUpKey, isWriting } from "@/features/session/chat/readerGesture"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
@@ -180,7 +182,7 @@ function getCreatureHomeNode(name) {
 
 const isNearBottom = ref(true)
 const forceScrollOnNextMessageUpdate = ref(true)
-const { scrollPositions, windowStarts } = chatViewState(chat)
+const { places, scrollPositions, windowStarts } = chatViewState(chat)
 
 function getScrollKey(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value) {
   if (!instanceId || !tab) return ""
@@ -318,9 +320,11 @@ const around = createRowsAround({
   moved: (el) => (lastObservedScrollTop = el.scrollTop),
   idle: { run: (work) => setTimeout(work, 50), stop: clearTimeout },
 })
+// A panel that is kept while another tab is shown has no size and no offset.
+let shown = true
 function updateNearBottom() {
   const el = messagesEl.value
-  if (!el) return
+  if (!el || !shown) return
   isNearBottom.value = !around.hidesEnd() && el.scrollHeight - el.scrollTop - el.clientHeight < 80
   lastObservedScrollTop = el.scrollTop
 }
@@ -328,10 +332,28 @@ function updateNearBottom() {
 function saveScrollPosition(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value) {
   const el = messagesEl.value
   const key = getScrollKey(instanceId, tab)
-  if (!el || !key) return
+  if (!el || !key || !shown) return
+  const place = isHistoryMode.value ? placeOf(el, captureReadingAnchor(el)) : null
+  if (place) places.set(key, place)
+  else places.delete(key)
   // A reader following the tail comes back to the tail, not to an offset the conversation has outgrown.
   if (isNearBottom.value && !isHistoryMode.value) scrollPositions.delete(key)
   else scrollPositions.set(key, el.scrollTop)
+}
+
+/** Mount the rows a reader left this conversation at, or those of its end. */
+function restoreRows(key) {
+  restoreHistory(key)
+  const at = isHistoryMode.value ? around.indexOf(places.get(key)?.id) : -1
+  if (at >= 0) around.showAround(at)
+}
+
+async function settleAt(place) {
+  const context = getScrollKey()
+  await around.makeRoom(place.id)
+  if (isPanelDisposed || !shown || getScrollKey() !== context) return
+  around.putBack(place)
+  around.follow()
 }
 
 function restoreScrollPosition(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value) {
@@ -343,6 +365,12 @@ function restoreScrollPosition(instanceId = props.instance?.id || chat._instance
     el.scrollTop = el.scrollHeight
     updateNearBottom()
     return false
+  }
+  const place = isHistoryMode.value ? places.get(key) : null
+  if (place && around.putBack(place)) {
+    updateNearBottom()
+    settleAt(place)
+    return true
   }
   el.scrollTop = Math.max(0, Math.min(saved, el.scrollHeight - el.clientHeight))
   updateNearBottom()
@@ -396,6 +424,7 @@ function onMessagesScroll() {
   if (scrollStateFrame !== null) return
   scrollStateFrame = requestAnimationFrame(() => {
     scrollStateFrame = null
+    if (!shown) return
     updateNearBottom()
     if (isNearBottom.value) {
       leaveHistory()
@@ -418,15 +447,18 @@ function scrollToBottom() {
   saveScrollPosition()
 }
 
-/** Bring the row `find()` returns into view, reading older pages until there is one; null without. */
-async function openAt(find) {
+/**
+ * Bring the row `find()` returns into view, reading older pages until there is one; null without.
+ * `until(record)` tells which records are far enough.
+ */
+async function openAt(find, until = null) {
   const context = getScrollKey()
   historyExpander.cancelInitialFill(true)
   forceScrollOnNextMessageUpdate.value = false
   let refused = 0
   let row = find()
   while (!row && hasOlderHistory.value && refused < 3) {
-    const page = await chat.prefetchOlderHistory(viewActiveTab.value)
+    const page = await chat.prefetchOlderHistory(viewActiveTab.value, until)
     if (isPanelDisposed || getScrollKey() !== context) return null
     const applied = !page?.discarded && chat.materializeOlderHistory(viewActiveTab.value)?.applied
     refused = applied ? 0 : refused + 1
@@ -447,7 +479,7 @@ async function openAt(find) {
   around.follow()
   return row
 }
-useLanding({ chat, tabKey: viewActiveTab, openAt, viewportEl: messagesEl, hasOlder: hasOlderHistory })
+const seeking = useLanding({ chat, tabKey: viewActiveTab, openAt, viewportEl: messagesEl, hasOlder: hasOlderHistory })
 
 const scrollScheduler = createChatScrollScheduler({
   afterDomCommit: nextTick,
@@ -502,7 +534,7 @@ watch(
     if (previousScope?.instanceId && previousScope.tab) {
       saveScrollPosition(previousScope.instanceId, previousScope.tab)
     }
-    restoreHistory(getScrollKey(scope.instanceId, scope.tab))
+    restoreRows(getScrollKey(scope.instanceId, scope.tab))
     nextTick(() => {
       if (scope !== scrollScope.value) return
       const hadSavedScroll = restoreScrollPosition(scope.instanceId, scope.tab)
@@ -523,6 +555,24 @@ watch(
 
 onMounted(() => {
   nextTick(() => historyExpander.startInitialFill())
+})
+let followingWhenHidden = true
+onDeactivated(() => {
+  followingWhenHidden = isNearBottom.value && !isHistoryMode.value
+  shown = false
+  around.stop()
+})
+onActivated(() => {
+  if (shown) return
+  shown = true
+  nextTick(() => {
+    if (!messagesEl.value || !shown) return
+    if (followingWhenHidden) scrollToBottom()
+    else {
+      restoreRows(getScrollKey())
+      nextTick(() => shown && restoreScrollPosition())
+    }
+  })
 })
 onUnmounted(() => {
   isPanelDisposed = true

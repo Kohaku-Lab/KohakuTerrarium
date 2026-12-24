@@ -1,25 +1,35 @@
 import { ElMessage } from "element-plus"
-import { nextTick, onMounted, ref, watch } from "vue"
+import { nextTick, onActivated, onDeactivated, onMounted, ref, watch } from "vue"
 
 import { placeInRow, showPlace } from "@/features/history/viewer/placeInRow"
-import { callOf, saidAt } from "@/features/room/model/rows"
+import { callOf, reaches, saidAt } from "@/features/room/model/rows"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Go to the place in a saved conversation that `chat.landing` names, `{ tab, said }` with
- * `said` as Find sets it, once the history of the shown `tabKey` is there. `openAt(find)` brings
- * the row that `find()` returns into the view `viewportEl`, reading back for it; `hasOlder` tells
- * whether there is more to read.
+ * `said` as Find sets it, once the history of the shown `tabKey` is there. `openAt(find, until)`
+ * brings the row that `find()` returns into the view `viewportEl`, reading back for it; `hasOlder` tells
+ * whether there is more to read. Returns whether it is on its way there.
  */
 export function useLanding({ chat, tabKey, openAt, viewportEl, hasOlder }) {
   const { t } = useI18n()
-  const mounted = ref(false)
+  const settled = ref(false)
+  const seeking = ref(false)
+  let shown = false
   // The view goes to where the reader was before, then to the landing.
-  onMounted(() => nextTick(() => nextTick(() => (mounted.value = true))))
+  async function settle() {
+    shown = true
+    await nextTick()
+    await nextTick()
+    settled.value = shown
+  }
+  onMounted(settle)
+  onActivated(settle)
+  onDeactivated(() => (shown = settled.value = false))
 
   watch(
     () => {
-      const landing = mounted.value && chat.landing
+      const landing = settled.value && chat.landing
       const here = landing?.tab === tabKey.value && chat.historyPageByTab?.[landing.tab]
       return here?.initialized && landing.said ? landing : null
     },
@@ -28,7 +38,9 @@ export function useLanding({ chat, tabKey, openAt, viewportEl, hasOlder }) {
       chat.landing = null
       const { tab, said } = landing
       const find = () => saidAt(chat.messagesByTab[tab] || [], said, hasOlder.value)
-      const row = await openAt(find).catch(() => null)
+      seeking.value = true
+      const row = await openAt(find, reaches(said)).catch(() => null)
+      seeking.value = false
       if (tabKey.value !== tab) return
       if (!row) return void ElMessage.info(t("sessionViewer.find.notShown"))
       const view = viewportEl.value
@@ -40,4 +52,5 @@ export function useLanding({ chat, tabKey, openAt, viewportEl, hasOlder }) {
     },
     { flush: "post", immediate: true },
   )
+  return seeking
 }

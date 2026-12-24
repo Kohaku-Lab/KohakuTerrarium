@@ -500,6 +500,8 @@ on top. Hidden ones are gone from the sidebar and from the first page on a phone
 **History** the eye beside the search shows them, and a search finds them and says so. While a
 hidden session runs or asks you something it is in its place again. Both are kept on the
 server for each user, so every browser, the phone and the terminal UI show the same.
+The list of `kt resume` follows them too, and so does what a Gems sees. When a pinned session
+is merged into another one, that one is pinned.
 
 ## Going on from the middle
 

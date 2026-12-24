@@ -1,6 +1,6 @@
 """Read the session indexes of several folders as one list."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +38,11 @@ class JoinedIndex:
             if index is not self._parts[-1][0]:
                 taken |= index.names()
         return rows
+
+    def rows(self) -> Iterator[dict[str, Any]]:
+        """The stored rows of every folder."""
+        for index, _ in self._parts:
+            yield from index.rows()
 
     def matching(self, **query: Any) -> list[dict[str, Any]]:
         """Stored rows of every folder that ``query`` selects and this list shows."""

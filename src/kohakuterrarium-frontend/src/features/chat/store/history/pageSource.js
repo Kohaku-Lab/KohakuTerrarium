@@ -132,7 +132,8 @@ export function createHistoryPageSource({
     },
     // ``live`` reads an older page while the head keeps changing under a
     // running turn: live changes do not invalidate records that precede them.
-    async prefetchOlder({ live = false } = {}) {
+    // ``until`` reads on, as one page, to the one with a record of which it is true.
+    async prefetchOlder({ live = false, until = null } = {}) {
       const strict = !live
       if (strict && window && isCurrent(suffixFence, false) && !isCurrent(suffixFence)) {
         const refreshed = await source.refreshHead()
@@ -145,14 +146,18 @@ export function createHistoryPageSource({
       const pendingKey = `${live}:${before}`
       if (pendingOlder.has(pendingKey)) return pendingOlder.get(pendingKey)
       const promise = (async () => {
-        const result = await request(
-          { before, history_id: window.historyId, stream: window.stream },
-          undefined,
-          strict,
-        )
-        if (result.discarded) return result
-        if (result.legacy) return invalidate()
-        cache.set(before, result)
+        let result = null
+        const pages = []
+        do {
+          const asked = result?.page.before ?? before
+          const { historyId, stream } = window
+          const options = { before: asked, history_id: historyId, stream }
+          result = await request(options, undefined, strict)
+          if (result.discarded) return result
+          if (result.legacy) return invalidate()
+          pages.unshift(result.records)
+        } while (until && result.page.has_older && !result.records.some(until))
+        cache.set(before, { ...result, records: mergeRawRecords(pages.flat(), []) })
         return { discarded: false, cached: true, boundary: before }
       })()
       pendingOlder.set(pendingKey, promise)

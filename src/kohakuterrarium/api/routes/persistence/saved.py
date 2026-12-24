@@ -70,7 +70,7 @@ from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     forget_marks,
     out_of_sight,
-    session_marks,
+    marks_now,
     session_scope,
 )
 from kohakuterrarium.studio.persistence.session_index import (
@@ -281,7 +281,7 @@ def _list_via_index(
         "node_id": node_id,
         "locations": locations,
     }
-    marks = session_marks(user_id, strict=False)
+    marks = marks_now(index.rows, user_id)
     away: frozenset[str] = frozenset()
     hidden = 0
     if running is not None and marks.hidden:

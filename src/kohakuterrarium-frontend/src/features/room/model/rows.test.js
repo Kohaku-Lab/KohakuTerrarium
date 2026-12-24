@@ -12,6 +12,7 @@ import {
   opensTime,
   quoteOf,
   readableOf,
+  reaches,
   saidAt,
   textOf,
 } from "./rows"
@@ -52,6 +53,36 @@ describe("where a turn said something", () => {
   ])("turn %i, %s", (turn, text, id) => {
     expect(saidAt(rows, { turn, text })?.id).toBe(id)
   })
+})
+
+describe("how far back the history is read for a place", () => {
+  const text = (content, turn_index) => ({ type: "text", content, turn_index })
+  const call = { type: "tool_call", name: "grep", args: { q: "tea" } }
+  it.each([
+    ["the turn itself is not all of it", { turn: 4, text: "tea" }, text("tea", 4), false],
+    ["the turn before it", { turn: 4, text: "tea" }, text("cup", 3), true],
+    [
+      "the words, where turns have no numbers",
+      { turn: 4, text: "Green tea" },
+      text("**Green** tea"),
+      true,
+    ],
+    ["other words", { turn: 4, text: "Green tea" }, text("Black tea"), false],
+    ["the call", { turn: 4, text: "grep: q=tea", tool: "grep" }, call, true],
+    [
+      "the result",
+      { turn: 4, text: "grep: tea.py", tool: "grep" },
+      { name: "grep", output: "tea.py: 1" },
+      true,
+    ],
+    [
+      "another tool",
+      { turn: 4, text: "grep: q=tea", tool: "grep" },
+      { ...call, name: "glob" },
+      false,
+    ],
+    ["no words", { turn: null, text: "" }, text("tea"), false],
+  ])("%s", (_, said, record, enough) => expect(reaches(said)(record)).toBe(enough))
 })
 
 describe("where a turn called a tool", () => {

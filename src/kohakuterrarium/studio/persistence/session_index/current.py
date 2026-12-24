@@ -1,6 +1,8 @@
 """The entries of a folder's saved sessions as they are now, for who asks once."""
 
+from functools import cached_property
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndex,
@@ -35,12 +37,20 @@ class CurrentEntries:
     """The entry of any saved session in ``folder``, from the index where it has it."""
 
     def __init__(self, folder: Path) -> None:
+        self._folder = folder
+
+    @cached_property
+    def _rows(self) -> dict[str, dict[str, Any]]:
         try:
-            rows = list(current_index(folder).rows())
+            rows = list(current_index(self._folder).rows())
         except Exception as error:  # noqa: BLE001 - the files say the same, slower
             logger.warning("Session index not used", error=str(error), exc_info=True)
             rows = []
-        self._rows = {row["filename"]: row for row in rows}
+        return {row["filename"]: row for row in rows}
+
+    def rows(self) -> list[dict[str, Any]]:
+        """The rows that the index has."""
+        return list(self._rows.values())
 
     def of(self, file: Path) -> SessionIndexEntry | None:
         """The entry of ``file``; None when the file cannot be read."""

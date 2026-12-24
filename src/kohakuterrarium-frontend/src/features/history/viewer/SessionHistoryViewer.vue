@@ -234,13 +234,32 @@ watch(
   { immediate: true },
 )
 
+// Find names the creature whose conversation is read while this one is kept.
+watch(
+  () => chat.landing?.tab,
+  (tab) => tab && !loading.value && chat.tabs.includes(tab) && (chat.activeTab = tab),
+)
+let left = false
+onDeactivated(() => {
+  left = true
+  // Who left before it was there has it read once they come back.
+  loadSequence += 1
+})
+onActivated(() => {
+  if (!left) return
+  left = false
+  if (loading.value || error.value) return void loadSession()
+  // What was said since is added at the end.
+  if (chat.historyPageByTab?.[chat.activeTab]?.historyId) chat.refreshHistoryHead(chat.activeTab).catch(() => {})
+})
+
 // Live-session refresh signal (UXI-01): repull the active target's
 // history so new conversation appears without a full reset. Only bumps
 // for a live inspector; a saved session never fires this.
 watch(
   () => detail.reloadKey,
   () => {
-    if (chat.activeTab) loadTarget(chat.activeTab).catch(() => {})
+    if (chat.activeTab && !left) loadTarget(chat.activeTab).catch(() => {})
   },
 )
 
