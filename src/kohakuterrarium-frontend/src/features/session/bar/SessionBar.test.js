@@ -14,16 +14,12 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks())
 
-/** Lays the bar out `width` wide: a tab is 40 and its label 50 when it shows, the name 100. */
+/** Lays the bar out `width` wide: the words of a label need 50, the name 100. */
 function layOut(width) {
   const sizes = {
     clientWidth: (el) => (el.tagName === "HEADER" ? width : 0),
     scrollWidth: (el) => ("tabLabel" in el.dataset ? 50 : 100),
-    offsetWidth(el) {
-      if ("tabLabel" in el.dataset) return el.classList.contains("w-0") ? 0 : 50
-      const labels = [...el.querySelectorAll("[data-tab-label]")]
-      return labels.reduce((sum, label) => sum + 40 + (this.offsetWidth(label) ? 58 : 0), 0)
-    },
+    offsetWidth: () => 0,
   }
   for (const [name, size] of Object.entries(sizes))
     vi.spyOn(
@@ -36,7 +32,7 @@ function layOut(width) {
 }
 
 it("folds the tabs to icons where their labels do not fit, but the chosen one", async () => {
-  // Six tabs of 98, the name and the rest of the bar need 798.
+  // Six tabs of 91 with their gaps, the name, two buttons and the rest of the bar need 806.
   let measure
   vi.stubGlobal(
     "ResizeObserver",
@@ -48,7 +44,7 @@ it("folds the tabs to icons where their labels do not fit, but the chosen one", 
       disconnect() {}
     },
   )
-  layOut(797)
+  layOut(805)
   const { wrapper } = mountInSession(SessionBar)
   await nextTick()
   const folded = () =>
@@ -61,7 +57,7 @@ it("folds the tabs to icons where their labels do not fit, but the chosen one", 
   expect(folded()).toHaveLength(5)
 
   vi.restoreAllMocks()
-  layOut(798)
+  layOut(806)
   measure()
   await nextTick()
   expect(folded()).toHaveLength(0)

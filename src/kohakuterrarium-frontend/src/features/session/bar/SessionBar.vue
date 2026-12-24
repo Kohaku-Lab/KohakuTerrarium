@@ -1,5 +1,5 @@
 <template>
-  <header ref="barEl" class="kt-v2-chrome shrink-0 h-11 flex items-end gap-3 px-3">
+  <header ref="barEl" class="kt-v2-chrome kt-v2-tabbar shrink-0 h-11 flex items-end gap-3 px-3">
     <div class="h-9 flex items-center gap-2 min-w-0 max-w-56">
       <span class="w-3.5 shrink-0 flex justify-center kt-text-body"><CreatureMark :state="state" /></span>
       <!-- The configuration goes out of sight as a whole when the name needs the room. -->
@@ -10,8 +10,8 @@
     </div>
     <TabSwitcher ref="tabsEl" :labels="roomy" />
     <div class="h-9 flex-1 min-w-0 flex items-center gap-3 overflow-hidden kt-text-caption text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
-    <TextSizeButton v-if="ctx.tab.value === 'chat'" place="chat" class="self-center w-7 h-7 rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-500/10" />
-    <button v-if="!away" class="mb-1 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
+    <TextSizeButton v-if="ctx.tab.value === 'chat'" place="chat" class="shrink-0 self-center w-7 h-7 rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-500/10" />
+    <button v-if="!away" class="shrink-0 mb-1 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
   </header>
 </template>
 
