@@ -15,6 +15,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     open_session_index,
     read_entry_from_disk,
 )
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
@@ -41,7 +42,7 @@ def _show_in_lists(copy: Path) -> None:
     """Have the lists of saved sessions say what the host's copy of one says now."""
     entry = read_entry_from_disk(copy) if copy.is_file() else None
     if entry is not None:
-        index = open_session_index(copy.parent)
+        index = open_session_index(listing_folder(copy))
         index.upsert(entry.with_known(index.get(entry.filename)))
 
 
