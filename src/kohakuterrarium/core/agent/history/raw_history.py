@@ -143,6 +143,90 @@ def _accepted_native_prefix(
     return detached
 
 
+def _native_source(
+    native: Conversation,
+    target: UserMessageSelector,
+    prefix: RawHistoryPrefix,
+    source: PreparedHistorySource,
+) -> PreparedHistorySource:
+    return PreparedHistorySource(
+        native,
+        target.turn_index,
+        target.branch_id,
+        _parent_of(prefix, target),
+        source.cutoff,
+        deepcopy(source.compact_state),
+    )
+
+
+def _parent_of(
+    prefix: RawHistoryPrefix, target: UserMessageSelector
+) -> tuple[tuple[int, int], ...]:
+    return tuple(
+        (turn, branch)
+        for turn, branch in prefix.branch_view.items()
+        if 0 < turn < target.turn_index and branch > 0
+    )
+
+
+def prepare_held_prefix(
+    agent: RawHistoryAgent,
+    target: UserMessageSelector,
+    *,
+    branch_view: dict[int, int] | None = None,
+    source: PreparedHistorySource,
+) -> PreparedHistorySource | None:
+    """The canonical prefix while the conversation of ``source`` still holds the target.
+
+    Reads the target and the summaries through the index of the log. ``None``
+    says that only the whole log can answer.
+    """
+    store, name = agent.session_store, agent.config.name
+    digest_of = getattr(store, "event_digest", None)
+    if not callable(digest_of):
+        return None
+    digest = digest_of(name)
+    with store.digest_lock:
+        if not (digest.regular and digest.complete):
+            return None
+        summary_seqs = digest.summaries_below()
+    targets = store.user_message_events(name, target.turn_index, target.branch_id)
+    if [event.get("event_id") for event in targets] != [target.event_id]:
+        return None
+    summaries = store.get_events_at_seqs(name, summary_seqs).values()
+    events = sorted([*summaries, *targets], key=lambda event: event["event_id"])
+    prefix = select_raw_history_prefix(
+        events, selector=target, branch_view=branch_view, copy=False
+    )
+    native = _accepted_native_prefix(agent, prefix, events, source)
+    return None if native is None else _native_source(native, target, prefix, source)
+
+
+def prepare_held_turn(
+    agent: RawHistoryAgent,
+    turn_index: int,
+    branch_view: dict[int, int],
+    source: PreparedHistorySource,
+) -> PreparedHistorySource | None:
+    """``prepare_held_prefix`` for the message of ``turn_index`` that ``branch_view`` shows."""
+    store, name = agent.session_store, agent.config.name
+    digest_of = getattr(store, "event_digest", None)
+    if not callable(digest_of):
+        return None
+    digest = digest_of(name)
+    with store.digest_lock:
+        if not (digest.regular and digest.complete):
+            return None
+        shown = digest.select(branch_view)
+    if turn_index not in shown:
+        return None
+    said = store.user_message_events(name, turn_index, shown[turn_index])
+    if len(said) != 1:
+        return None
+    target = UserMessageSelector(said[0]["event_id"], turn_index, shown[turn_index])
+    return prepare_held_prefix(agent, target, branch_view=shown, source=source)
+
+
 def prepare_raw_prefix_for_target(
     agent: RawHistoryAgent,
     target: UserMessageSelector,
@@ -172,21 +256,9 @@ def prepare_raw_prefix_for_target(
         branch_view=branch_view,
         copy=False,
     )
-    parent = tuple(
-        (turn, branch)
-        for turn, branch in prefix.branch_view.items()
-        if 0 < turn < target.turn_index and branch > 0
-    )
     native = _accepted_native_prefix(agent, prefix, all_events, source)
     if native is not None:
-        return PreparedHistorySource(
-            native,
-            target.turn_index,
-            target.branch_id,
-            parent,
-            source.cutoff,
-            deepcopy(source.compact_state),
-        )
+        return _native_source(native, target, prefix, source)
     target_path: set[tuple[int, int]] = {
         (turn, branch)
         for turn, branch in prefix.branch_view.items()
@@ -262,7 +334,7 @@ def prepare_raw_prefix_for_target(
         copy_conversation(conversation),
         target.turn_index,
         target.branch_id,
-        parent,
+        _parent_of(prefix, target),
         prepared.get("context_cutoff_event_id", 0) if prepared is not None else 0,
         deepcopy(
             prepared["compact_state"] if prepared else replayed_compact_state(messages)

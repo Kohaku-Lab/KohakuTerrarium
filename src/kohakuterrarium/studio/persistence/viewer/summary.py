@@ -147,6 +147,15 @@ def _namespace_summary_stats(
     return rows, usage, diagnostics
 
 
+def build_subagent_usage(store: SessionStore, session_name: str) -> dict[str, Any]:
+    """The part of the summary that says what the sub-agents used, without the log."""
+    used = no_usage()
+    for name, _kind in list_agent_namespaces(store):
+        events = priced_events(store.subagent_events(name))
+        _add_usage(used, subagent_total_usage(events))
+    return {"session_name": session_name, "totals": {"subagents": usage_totals(used)}}
+
+
 def build_summary_payload(
     store: SessionStore, session_name: str, agent: str | None
 ) -> dict[str, Any]:

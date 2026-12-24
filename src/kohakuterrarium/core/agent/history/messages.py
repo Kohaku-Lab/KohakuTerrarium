@@ -32,6 +32,8 @@ from kohakuterrarium.core.agent.history.message_history import (
     user_message_content_for_turn as _user_message_content_for_turn,
 )
 from kohakuterrarium.core.agent.history.raw_history import (
+    prepare_held_prefix,
+    prepare_held_turn,
     prepare_raw_prefix_for_target,
     raw_target_content,
 )
@@ -217,16 +219,43 @@ class AgentMessagesMixin:
         source: PreparedHistorySource,
     ) -> Any:
         """The user content recorded for the last turn of ``source``."""
-        look_up = partial(
-            self._user_message_content_for_turn,
-            source.turn_index,
-            branch_view=source.view,
+        return await self._look_up(
+            captured,
+            in_place,
+            partial(
+                self._user_message_content_for_turn,
+                source.turn_index,
+                branch_view=source.view,
+            ),
         )
+
+    async def _look_up(
+        self, captured: PreparedHistorySource, in_place: bool, look_up: Callable[[], _T]
+    ) -> _T:
+        """Run ``look_up`` on the log's index; this agent is still admissible afterwards."""
         if in_place:
             return look_up()
-        content = await look_up_beside(self, captured, look_up)
+        found = await look_up_beside(self, captured, look_up)
         self._ensure_still_admissible()
-        return content
+        return found
+
+    async def _prefix_up_to(
+        self,
+        captured: PreparedHistorySource,
+        in_place: bool,
+        target: UserMessageSelector,
+        branch_view: dict[int, int] | None,
+    ) -> PreparedHistorySource:
+        """The history up to and with ``target``."""
+        named = {"branch_view": branch_view, "source": captured}
+        held = await self._look_up(
+            captured, in_place, partial(prepare_held_prefix, self, target, **named)
+        )
+        if held is not None:
+            return held
+        return await self._prepare(
+            captured, in_place, prepare_raw_prefix_for_target, target, **named
+        )
 
     async def _with_saved_results(
         self,
@@ -594,18 +623,16 @@ class AgentMessagesMixin:
     ) -> bool:
         captured = source = PreparedHistorySource.capture(self)
         if target is not None:
-            source = await self._prepare(
-                captured,
-                in_place,
-                prepare_raw_prefix_for_target,
-                target,
-                branch_view=branch_view,
-                source=source,
-            )
+            source = await self._prefix_up_to(captured, in_place, target, branch_view)
             turn_index = target.turn_index
             user_position = None
         elif branch_view and self.session_store is not None:
-            source = await self._prepare(
+            held = turn_index and await self._look_up(
+                captured,
+                in_place,
+                partial(prepare_held_turn, self, turn_index, branch_view, captured),
+            )
+            source = held or await self._prepare(
                 captured, in_place, _prepare_selected_branch, source, branch_view
             )
 
