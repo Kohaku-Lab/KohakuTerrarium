@@ -978,12 +978,17 @@ class Controller:
         await begin_assistant(self)
 
         if self._is_native_mode:
-            async for event in self._run_native_completion(messages, tool_schemas):
-                yield event
+            native = self._run_native_completion(messages, tool_schemas)
+            async with aclosing(native) as events:
+                async for event in events:
+                    yield event
         else:
-            async for event in self._run_text_completion(messages):
-                yield event
-            self._log_token_usage()
+            try:
+                async with aclosing(self._run_text_completion(messages)) as events:
+                    async for event in events:
+                        yield event
+            finally:
+                self._log_token_usage()
             structured = self._collect_structured_assistant_parts()
             self._open_answer = self._last_assistant_content
             for part in structured:

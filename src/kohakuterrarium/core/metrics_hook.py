@@ -7,6 +7,7 @@ failures are isolated because telemetry must never interrupt an agent turn.
 from collections.abc import Mapping
 from typing import Any, Protocol
 
+from kohakuterrarium.llm.cost import call_cost
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -172,3 +173,39 @@ def _set_singleton_for_tests(new: MetricsHook) -> MetricsHook:
     previous = metrics
     metrics = new
     return previous
+
+
+def llm_identity(llm: Any) -> tuple[str, str]:
+    """Return stable provider and model labels, falling back to ``unknown``."""
+    provider = getattr(llm, "provider_name", "") or ""
+    model = (
+        getattr(llm, "model", "")
+        or getattr(getattr(llm, "config", None), "model", "")
+        or ""
+    )
+    return provider or "unknown", model or "unknown"
+
+
+def observe_usage(llm: Any, usage: Mapping[str, Any]) -> None:
+    """Emit the tokens and the cost of one request to ``llm``."""
+    provider, model = llm_identity(llm)
+    try:
+        metrics.observe_tokens(
+            provider,
+            model,
+            prompt=int(usage.get("prompt_tokens", 0) or 0),
+            completion=int(usage.get("completion_tokens", 0) or 0),
+            cache_read=int(
+                usage.get("cached_tokens", 0)
+                or usage.get("cache_read_input_tokens", 0)
+                or 0
+            ),
+            cache_write=int(
+                usage.get("cache_write_tokens", 0)
+                or usage.get("cache_creation_input_tokens", 0)
+                or 0
+            ),
+            cost=call_cost(llm, usage),
+        )
+    except Exception:  # pragma: no cover - metrics must not fail the turn
+        pass

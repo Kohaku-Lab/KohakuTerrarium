@@ -4,8 +4,8 @@ import time
 from contextlib import contextmanager
 from typing import Any
 
-from kohakuterrarium.core.metrics_hook import metrics
-from kohakuterrarium.llm.cost import call_cost
+from kohakuterrarium.core.metrics_hook import llm_identity, metrics, observe_usage
+from kohakuterrarium.llm.usage import lost_usage
 
 
 class _LLMCallTimer:
@@ -37,42 +37,11 @@ def time_llm_call(llm: Any):
         metrics.observe_llm(
             provider, model, timer.status, (time.monotonic() - t0) * 1000.0
         )
-        emit_token_metrics(llm, provider, model)
+        emit_token_metrics(llm)
 
 
-def llm_identity(llm: Any) -> tuple[str, str]:
-    """Return stable provider and model labels, falling back to ``unknown``."""
-    provider = getattr(llm, "provider_name", "") or ""
-    model = (
-        getattr(llm, "model", "")
-        or getattr(getattr(llm, "config", None), "model", "")
-        or ""
-    )
-    return provider or "unknown", model or "unknown"
-
-
-def emit_token_metrics(llm: Any, provider: str, model: str) -> None:
-    """Emit structured token counts from the provider's latest usage data.
-
-    Usage is read directly because activity events expose token data only through
-    untyped metadata, which would make metric extraction consumer-dependent.
-    """
-    usage = getattr(llm, "last_usage", None) or getattr(llm, "_last_usage", None)
-    if not usage:
-        return
-    try:
-        metrics.observe_tokens(
-            provider,
-            model,
-            prompt=int(usage.get("prompt_tokens", 0) or 0),
-            completion=int(usage.get("completion_tokens", 0) or 0),
-            cache_read=int(
-                usage.get("cached_tokens", 0)
-                or usage.get("cache_read_input_tokens", 0)
-                or 0
-            ),
-            cache_write=int(usage.get("cache_creation_input_tokens", 0) or 0),
-            cost=call_cost(llm, usage),
-        )
-    except Exception:  # pragma: no cover - metrics must not fail the turn
-        pass
+def emit_token_metrics(llm: Any) -> None:
+    """Emit the tokens of the last answer, and of requests that gave none."""
+    last = getattr(llm, "last_usage", None) or getattr(llm, "_last_usage", None)
+    for usage in (*lost_usage(llm), *([last] if last else [])):
+        observe_usage(llm, usage)

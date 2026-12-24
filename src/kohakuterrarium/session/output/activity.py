@@ -24,6 +24,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# How a record names the model that was asked.
+_MODEL = ("llm_name", "model")
+
 
 class SessionActivityMixin:
     """Translate routed activity events into persisted session events."""
@@ -219,6 +222,7 @@ class SessionActivityMixin:
             {
                 "name": _subagent_name(name, metadata),
                 "job_id": metadata.get("job_id", ""),
+                **{key: metadata[key] for key in _MODEL if metadata.get(key)},
                 **_token_metadata(metadata),
             },
         )
@@ -680,7 +684,7 @@ def _change_of(metadata: dict) -> dict[str, Any]:
 
 def _written_by(metadata: dict) -> dict[str, Any]:
     """Which model wrote the summary of a compaction, and what it used."""
-    names = ("llm_name", "model", "failed_model")
+    names = (*_MODEL, "failed_model")
     said = {name: metadata[name] for name in names if metadata.get(name)}
     return said | (_token_metadata(metadata) if "prompt_tokens" in metadata else {})
 

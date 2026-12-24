@@ -18,6 +18,7 @@ from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
 from kohakuterrarium.llm.openai.helpers import (
     delta_field,
     delta_field_present,
+    extract_usage,
     merge_reasoning_detail_stream,
     pack_reasoning_fields,
 )
@@ -81,6 +82,7 @@ class LiteLLMProvider(BaseLLMProvider):
             self._build_params, messages, tools=tools, stream=True, **kwargs
         )
         self._last_tool_calls = []
+        self._begin_usage()
         self._last_assistant_extra_fields = {}
         outcome = ChatOutcome()
         segments = TurnSegmentsBuilder()
@@ -97,6 +99,8 @@ class LiteLLMProvider(BaseLLMProvider):
 
             async with closed_after(response):
                 async for chunk in response:
+                    if used := delta_field(chunk, "usage"):
+                        self._last_usage = extract_usage(used)
                     delta = chunk.choices[0].delta if chunk.choices else None
                     if delta is None:
                         continue
@@ -201,13 +205,7 @@ class LiteLLMProvider(BaseLLMProvider):
             content = message.content or ""
             finish_reason = response.choices[0].finish_reason or "stop"
 
-            usage = {}
-            if hasattr(response, "usage") and response.usage:
-                usage = {
-                    "prompt_tokens": response.usage.prompt_tokens or 0,
-                    "completion_tokens": response.usage.completion_tokens or 0,
-                    "total_tokens": response.usage.total_tokens or 0,
-                }
+            usage = extract_usage(delta_field(response, "usage"))
             self._last_usage = usage
             outcome = ChatOutcome()
             outcome.consume(response.choices[0], message)
@@ -290,6 +288,8 @@ class LiteLLMProvider(BaseLLMProvider):
             "stream": stream,
             "drop_params": True,
         }
+        if stream:
+            params["stream_options"] = {"include_usage": True}
 
         if self._api_key:
             params["api_key"] = self._api_key

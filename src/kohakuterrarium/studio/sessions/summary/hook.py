@@ -36,7 +36,8 @@ class SummaryHook:
     """Keeps one store's ``meta["summary"]`` fresh while the session runs.
 
     ``llm_for(agent, settings)`` returns the provider for the ``llm`` source,
-    or None. ``idle()`` waits for the current refresh chain to finish.
+    or None, and ``count(agent, llm)`` counts what the last answer of ``llm`` used.
+    ``idle()`` waits for the current refresh chain to finish.
     """
 
     def __init__(
@@ -46,11 +47,13 @@ class SummaryHook:
         loop: asyncio.AbstractEventLoop,
         llm_for: Callable[[str, SummarySettings], Any],
         settings: Callable[[], SummarySettings] = load_settings,
+        count: Callable[[str, Any], None] | None = None,
     ) -> None:
         self._store = store
         self._loop = loop
         self._llm_for = llm_for
         self._settings = settings
+        self.count = count or (lambda _agent, _llm: None)
         self._wanted: dict[str, dict[str, Any]] = {}
         self._task: asyncio.Task | None = None
         self._refresh_lock = asyncio.Lock()
@@ -127,6 +130,7 @@ class SummaryHook:
                         agent=agent,
                         compaction=request["compaction"],
                         new_turns=request["turns"],
+                        count=lambda llm: self.count(agent, llm),
                     )
             except Exception as exc:  # noqa: BLE001 - summaries are best-effort
                 self._tell_failed("session summary refresh failed", exc)
@@ -167,6 +171,7 @@ class SummaryHook:
                             parent=parent,
                             event=event,
                             llm_factory=lambda: self._llm_for(parent, settings),
+                            count=lambda llm: self.count(parent, llm),
                         )
                 except Exception as exc:  # noqa: BLE001
                     self._tell_failed("side summary refresh failed", exc)

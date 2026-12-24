@@ -24,6 +24,7 @@ from kohakuterrarium.studio.sessions.summary.record import (
     USER,
     read_summary,
     should_replace,
+    tried_at,
     write_summary,
 )
 from kohakuterrarium.studio.sessions.summary.sources import (
@@ -73,11 +74,12 @@ async def compose(
     llm_factory: Callable[[], Any],
     first: str = "",
     failed: Callable[[str], None] | None = None,
+    count: Callable[[Any], None] | None = None,
 ) -> tuple[str, str]:
     """``(text, source)`` from the configured source, falling back toward heuristic.
 
     ``first`` is what was said first in the session; ``failed`` hears why the model
-    did not write it.
+    did not write it, and ``count`` gets each model that was asked.
     """
     if configured == LLM:
         llm = None
@@ -90,6 +92,9 @@ async def compose(
             if failed is not None:
                 refusal = refusal_of(exc, llm) if llm else None
                 failed(refusal.plain() if refusal else str(exc) or type(exc).__name__)
+        finally:
+            if llm is not None and count is not None:
+                count(llm)
         if text:
             return text, LLM
     if configured in (LLM, COMPACTION) and compaction:
@@ -109,13 +114,14 @@ async def summarize(
     compaction: str = "",
     new_turns: int = 0,
     failed: Callable[[str], None] | None = None,
+    count: Callable[[Any], None] | None = None,
 ) -> dict | None:
     """Refresh ``store``'s summary if due; returns the written record or None.
 
     ``agent`` is the agent whose event fired; only the primary agent's turns
     count, ``new_turns`` of them finished since the last call. ``MANUAL``
     regenerates even over a user summary or with the source ``off``. ``failed`` hears
-    why the model did not write it.
+    why the model did not write it, and ``count`` gets each model that was asked.
     """
     meta = await store.run(store.load_meta)
     primary = primary_agent(meta)
@@ -140,10 +146,12 @@ async def summarize(
             current = await store.run(write_summary, store, quick, HEURISTIC, turns)
     first = await store.run(first_said_in, store, meta, lambda _agent: messages)
     text, source = await compose(
-        configured, messages, compaction, llm_factory, first, failed
+        configured, messages, compaction, llm_factory, first, failed, count
     )
     if not text:
         return None
     if reason != MANUAL and not should_replace(current, source, configured):
+        # The better one stays, and the next try comes when it is due again.
+        await store.run(tried_at, store, turns)
         return None
     return await store.run(write_summary, store, text, source, turns)

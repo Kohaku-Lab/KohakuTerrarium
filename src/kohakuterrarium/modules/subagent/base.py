@@ -27,6 +27,7 @@ from kohakuterrarium.llm.media.reference import session_media_scope, store_media
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
+from kohakuterrarium.core.metrics_hook import observe_usage
 from kohakuterrarium.core.outage import GO_ON_TEXT, OutageDesk, Tries
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.spoken import SpokenText
@@ -45,6 +46,7 @@ from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
+from kohakuterrarium.llm.usage import take_lost_usage
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -486,7 +488,11 @@ class SubAgent:
         said: list[str] = []
         while not self._cancelled:
             try:
-                tool_calls, output = await self._run_single_turn(native_tool_schemas)
+                try:
+                    turn = await self._run_single_turn(native_tool_schemas)
+                finally:
+                    self._count_lost()
+                tool_calls, output = turn
             except Exception as exc:
                 broken, self._broken_answer = self._broken_answer, None
                 if broken is None or self._tries is None:
@@ -698,7 +704,22 @@ class SubAgent:
         """Accumulate token usage from the last LLM call."""
         usage = getattr(self.llm, "last_usage", None)
         if usage and isinstance(usage, dict):
-            self._count_tokens({**usage, **call_cost(self.llm, usage)})
+            self._count_request(usage)
+        self._report_tokens()
+
+    def _count_lost(self) -> None:
+        """Count what a request that was stopped, broke off or gave nothing used."""
+        if not (lost := take_lost_usage(self.llm)):
+            return
+        for usage in lost:
+            self._count_request(usage)
+        self._report_tokens()
+
+    def _count_request(self, usage: dict[str, Any]) -> None:
+        observe_usage(self.llm, usage)
+        self._count_tokens({**usage, **call_cost(self.llm, usage)})
+
+    def _report_tokens(self) -> None:
         # Compaction remains opt-in; token totals are still reported to the parent.
         if self.on_tool_activity and self._total_tokens > 0:
             self.on_tool_activity(

@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from types import SimpleNamespace
 from typing import Any
 
 from kohakuterrarium.builtins.tools.network import policy_of
@@ -51,6 +52,8 @@ from kohakuterrarium.llm.codex.web_search import (
     CodexSubscriptionSearchBackend,
 )
 from kohakuterrarium.llm.recovery.service import service_refusal, told_of
+from kohakuterrarium.llm.responses.usage import responses_usage
+from kohakuterrarium.modules.plugin.usage import record_usage
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -124,6 +127,8 @@ class DeepSeekSearchBackend:
 
     def __init__(self, model: str) -> None:
         self.model = model
+        # What the search used, also one that gave no result.
+        self.used: dict[str, int] = {}
 
     async def search(self, query: str, max_results: int, region: str) -> SearchResponse:
         if self.model != "deepseek-v4-pro":
@@ -169,6 +174,7 @@ class DeepSeekSearchBackend:
             raise SearchBackendOperationalError(
                 "DeepSeek search returned an invalid response"
             )
+        self.used = responses_usage(data.get("usage"))
         _raise_for_deepseek_response_status(data)
         normalized = _normalize_deepseek_response(data, query, max_results, self.model)
         if data.get("status") == "incomplete":
@@ -297,9 +303,9 @@ class WebSearchTool(BaseTool):
 
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         with policy_of(kwargs.get("context")):
-            return await self._search(args)
+            return await self._search(args, kwargs.get("context"))
 
-    async def _search(self, args: dict[str, Any]) -> ToolResult:
+    async def _search(self, args: dict[str, Any], context: Any) -> ToolResult:
         query = args.get("query", "")
         if not isinstance(query, str) or not query.strip():
             return ToolResult(error="No query provided. Usage: web_search(query='...')")
@@ -343,7 +349,10 @@ class WebSearchTool(BaseTool):
                         error="need_content and ori_question require backend=deepseek_api"
                     )
                 search_backend = self._backend(selected_backend)
-                response = await search_backend.search(query, max_results, region)
+                try:
+                    response = await search_backend.search(query, max_results, region)
+                finally:
+                    self._count(search_backend, selected_backend, context)
         except DeepSeekWebTransientError as exc:
             response = await self._fallback_or_error(
                 query, max_results, region, selected_backend, exc, selected_fallback
@@ -387,6 +396,12 @@ class WebSearchTool(BaseTool):
             exit_code=0,
             metadata=response.metadata,
         )
+
+    def _count(self, backend: Any, provider: str, context: Any) -> None:
+        """Count what a backend that asks a model used, in the session of the caller."""
+        if used := getattr(backend, "used", None):
+            asked = SimpleNamespace(provider_name=provider, model=backend.model)
+            record_usage(getattr(context, "agent", None), "web_search", used, asked)
 
     def _backend(self, selected: str | None = None):
         selected = selected or self.backend

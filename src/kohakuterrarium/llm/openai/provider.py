@@ -518,7 +518,7 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             create_kwargs["messages"],
         )
 
-        self._last_usage = {}
+        self._begin_usage()
         tool_call_stream = ToolCallAccumulator()
         pending_calls = tool_call_stream.calls
         progress = ToolCallProgress()

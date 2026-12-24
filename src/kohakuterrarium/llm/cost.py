@@ -94,6 +94,13 @@ def identity(llm: Any) -> tuple[str, str]:
     return str(provider or ""), str(model or "")
 
 
+def selector_of(llm: Any) -> str:
+    """How a model handle is chosen, ``provider/preset``, as far as it is known."""
+    provider, model = identity(llm)
+    name = model_identity_for(llm).preset or model
+    return f"{provider}/{name}" if provider and name else name
+
+
 def call_cost(llm: Any, usage: Mapping[str, Any]) -> dict[str, float]:
     """What one request to ``llm`` cost, given the usage it reported.
 
@@ -148,4 +155,5 @@ __all__ = [
     "identity",
     "no_cost",
     "provider_of",
+    "selector_of",
 ]

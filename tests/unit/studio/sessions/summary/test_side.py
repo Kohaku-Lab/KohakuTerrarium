@@ -135,10 +135,13 @@ async def test_cadence_duplicate_results_and_fallback_do_not_downgrade(store):
     update(store, side_turn=5)
     assert await refresh(store, event={**EVENT, "side_turn": 5}) is None
     assert store.load_subagent_meta("main", "fork", 0)["title"] == "Bread fermentation"
+    # The try is over with this turn: the next one comes when it is due again.
+    assert store.load_subagent_meta("main", "fork", 0)["title_at_turn"] == 5
+    update(store, side_turn=6)
     result = await refresh(
         store,
         settings=SummarySettings("heuristic", 1),
-        event={**EVENT, "side_turn": 5},
+        event={**EVENT, "side_turn": 6},
     )
     assert result["title_source"] == "heuristic"
 

@@ -60,6 +60,7 @@ def _write(
     source: str,
     configured: str,
 ) -> dict | None:
+    """Keep the title, or without ``text`` only that one was tried at this turn."""
     latest = _load(store, parent, event)
     if latest is None:
         return None
@@ -69,15 +70,12 @@ def _write(
         raw != previous_raw
         or meta.get("inherited_message_count")
         != previous.get("inherited_message_count")
-        or not should_replace(_current(meta), source, configured)
+        or (text and not should_replace(_current(meta), source, configured))
     ):
         return None
-    meta = {
-        **meta,
-        "title": text,
-        "title_source": source,
-        "title_at_turn": event.get("side_turn", 1),
-    }
+    meta = {**meta, "title_at_turn": event.get("side_turn", 1)}
+    if text:
+        meta |= {"title": text, "title_source": source}
     store.save_subagent(parent, event["name"], event["run"], meta)
     return meta
 
@@ -89,6 +87,7 @@ async def summarize_side(
     parent: str,
     event: dict,
     llm_factory: Callable[[], Any],
+    count: Callable[[Any], None] | None = None,
 ) -> dict | None:
     """Refresh one side title with the session summary source, model and cadence."""
     if settings.source == OFF:
@@ -105,9 +104,12 @@ async def summarize_side(
     messages = side_messages(raw, meta.get("inherited_message_count"))
     if not messages:
         return None
-    text, source = await compose(settings.source, messages, "", llm_factory)
+    text, source = await compose(
+        settings.source, messages, "", llm_factory, count=count
+    )
     if not text or not should_replace(current, source, settings.source):
-        return None
-    return await store.run(
+        text = ""
+    written = await store.run(
         _write, store, parent, event, snapshot, text, source, settings.source
     )
+    return written if text else None

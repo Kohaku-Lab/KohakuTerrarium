@@ -60,7 +60,9 @@ class TestDeclined:
         assert text == (content.get("content", "") if streaming else "")
         assert provider.last_tool_calls == []
         assert provider.last_assistant_extra_fields == {}
-        assert provider.last_usage["completion_tokens"] == USAGE["completion_tokens"]
+        assert (
+            provider.lost_usage[-1]["completion_tokens"] == USAGE["completion_tokens"]
+        )
         assert len(wire) == 1
 
     async def test_openrouter_refusal_shows_the_native_reason_and_the_explanation(

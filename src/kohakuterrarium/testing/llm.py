@@ -55,6 +55,8 @@ class ScriptedLLM:
         self.adds_tools: bool = False
         # Provider-style usage of the most recent call; empty when unscripted.
         self.last_usage: dict[str, int] = {}
+        # That of calls that broke or were stopped, as ``BaseLLMProvider`` keeps it.
+        self.lost_usage: tuple[dict[str, int], ...] = ()
         # Match-gated retries must advance through duplicate match entries.
         self._used_indices: set[int] = set()
 
@@ -139,13 +141,24 @@ class ScriptedLLM:
             response = response.replace("{found}", found[1] if found else "")
         chunk_size = entry.chunk_size
 
-        for i in range(0, len(response), chunk_size):
-            chunk = response[i : i + chunk_size]
-            yield chunk
-            if entry.delay_per_chunk > 0:
-                await asyncio.sleep(entry.delay_per_chunk)
-        if entry.breaks:
-            raise ConnectionError("The connection to the scripted model broke.")
+        answered = False
+        try:
+            for i in range(0, len(response), chunk_size):
+                chunk = response[i : i + chunk_size]
+                yield chunk
+                if entry.delay_per_chunk > 0:
+                    await asyncio.sleep(entry.delay_per_chunk)
+            if entry.breaks:
+                raise ConnectionError("The connection to the scripted model broke.")
+            answered = True
+        finally:
+            if not answered and self.last_usage:
+                self.lost_usage = (*self.lost_usage, self.last_usage)
+                self.last_usage = {}
+
+    def reload_credentials(self) -> bool:
+        """It has no key: nothing changes."""
+        return False
 
     async def close(self) -> None:
         """Satisfy the production provider lifecycle contract."""

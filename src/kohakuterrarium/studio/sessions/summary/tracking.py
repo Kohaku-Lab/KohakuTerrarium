@@ -11,6 +11,7 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
+from kohakuterrarium.modules.plugin.usage import last_rows, record_row
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
 from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -22,6 +23,8 @@ demo = deferred_module("kohakuterrarium.llm.demo.provider")
 
 logger = get_logger(__name__)
 
+# Under which name the tokens of summaries stand among the helpers of a session.
+ROLE = "session_summary"
 _LISTENER_ATTR = "_kt_summary_listener"
 _HOOK_ATTR = "_kt_summary_hook"
 
@@ -91,7 +94,12 @@ def attach(engine: Any, store: Any) -> SummaryHook | None:
             held.reload_credentials()
         return providers[key]
 
-    hook = SummaryHook(store, loop=loop, llm_for=llm_for)
+    def count(name: str, llm: Any) -> None:
+        agent = creature_agent(engine, store, name)
+        for row in last_rows(ROLE, llm):
+            record_row(agent, row)
+
+    hook = SummaryHook(store, loop=loop, llm_for=llm_for, count=count)
     setattr(store, _HOOK_ATTR, hook)
     return hook
 

@@ -28,6 +28,7 @@ from kohakuterrarium.llm.recovery.service import (
     told_of,
 )
 from kohakuterrarium.llm.responses.messages import ResponsesMessages
+from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 
@@ -84,6 +85,8 @@ class CodexSubscriptionSearchBackend:
 
     def __init__(self, model: str = DEFAULT_CODEX_SEARCH_MODEL) -> None:
         self.model = model
+        # What the search used, also one that gave no result.
+        self.used: dict[str, int] = {}
 
     async def search(
         self, query: str, max_results: int, region: str
@@ -156,6 +159,7 @@ class CodexSubscriptionSearchBackend:
             async for event in stream:
                 collector.observe(event)
         finally:
+            self.used = collector.usage
             await client.close()
         return collector
 
@@ -292,10 +296,11 @@ class _SearchCollector:
             response = _value(event, "response")
             self._observe_final_search_calls(response)
             self.response_status = str(_value(response, "status", "completed"))
-            self.usage = _usage(_value(response, "usage"))
+            self.usage = responses_usage(_value(response, "usage"))
             return
         if event_type in {"response.failed", "response.incomplete"}:
             response = _value(event, "response")
+            self.usage = responses_usage(_value(response, "usage"))
             self._observe_final_search_calls(response)
             self.response_status = str(
                 _value(response, "status", event_type.removeprefix("response."))
@@ -426,15 +431,3 @@ class _SearchCollector:
                 "usage": self.usage,
             },
         )
-
-
-def _usage(value: Any) -> dict[str, int]:
-    if value is None:
-        return {}
-    details = _value(value, "input_tokens_details")
-    return {
-        "prompt_tokens": int(_value(value, "input_tokens", 0) or 0),
-        "completion_tokens": int(_value(value, "output_tokens", 0) or 0),
-        "total_tokens": int(_value(value, "total_tokens", 0) or 0),
-        "cached_tokens": int(_value(details, "cached_tokens", 0) or 0),
-    }

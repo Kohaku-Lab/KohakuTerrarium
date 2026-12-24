@@ -470,7 +470,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     ) -> AsyncIterator[str]:
         """Perform one streaming request without retry orchestration."""
         self._last_tool_calls = []
-        self._last_usage = {}
+        self._begin_usage()
         self._last_assistant_parts = []
         self._last_assistant_extra_fields = {}
         self._reasoning = ResponsesReasoningCollector()

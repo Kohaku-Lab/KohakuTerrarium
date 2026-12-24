@@ -14,18 +14,20 @@ def extract_usage(usage: Any) -> dict[str, int | float]:
     """Extract KT's standard token-usage dict from SDK usage objects."""
     if not usage:
         return {}
-    cached = 0
-    cache_write = 0
-    details = getattr(usage, "prompt_tokens_details", None)
-    if details:
-        cached = getattr(details, "cached_tokens", 0) or 0
-        cache_write = getattr(details, "cache_write_tokens", 0) or 0
+    details = delta_field(usage, "prompt_tokens_details")
+    prompt = _tokens(usage, "prompt_tokens")
+    total = _tokens(usage, "total_tokens")
+    # xAI and Gemini count reasoning in the total alone.
+    completion = max(_tokens(usage, "completion_tokens"), total - prompt)
     result = {
-        "prompt_tokens": usage.prompt_tokens or 0,
-        "completion_tokens": usage.completion_tokens or 0,
-        "total_tokens": usage.total_tokens or 0,
-        "cached_tokens": cached,
-        "cache_write_tokens": cache_write,
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "total_tokens": total,
+        # Moonshot and DeepSeek name what came from the cache in fields of their own.
+        "cached_tokens": _tokens(details, "cached_tokens")
+        or _tokens(usage, "cached_tokens")
+        or _tokens(usage, "prompt_cache_hit_tokens"),
+        "cache_write_tokens": _tokens(details, "cache_write_tokens"),
     }
     completion_details = getattr(usage, "completion_tokens_details", None)
     reasoning = getattr(completion_details, "reasoning_tokens", None)
@@ -35,6 +37,11 @@ def extract_usage(usage: Any) -> dict[str, int | float]:
     if dollars is not None:
         result["cost_usd"] = dollars
     return result
+
+
+def _tokens(holder: Any, name: str) -> int:
+    count = delta_field(holder, name)
+    return count if type(count) is int and count > 0 else 0
 
 
 def _reported_dollars(usage: Any) -> float | None:

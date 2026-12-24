@@ -20,7 +20,7 @@ from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_erro
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
-from kohakuterrarium.llm.responses.usage import responses_usage
+from kohakuterrarium.llm.responses.usage import note_usage
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
 from kohakuterrarium.llm.responses.wire import event_field
 from kohakuterrarium.llm.responses.ws_recovery import (
@@ -53,7 +53,7 @@ async def stream_codex_ws_turn(
         image_parts.clear()
         provider._reasoning = ResponsesReasoningCollector()
         provider._outcome = ResponsesOutcome()
-        provider._last_usage = {}
+        provider._begin_usage()
         provider._last_tool_calls = []
         provider._last_assistant_parts = []
         provider._last_assistant_extra_fields = {}
@@ -86,6 +86,7 @@ async def stream_codex_ws_turn(
         record_ws_assistant_echo(session, provider, "".join(text), echo_options)
         completed = True
     except ResponsesWSError as exc:
+        note_usage(provider, exc.raw_event)
         if exc.raw_event is not None:
             provider._outcome.ensure_usable(exc.raw_event, provider.model)
         raise
@@ -122,6 +123,8 @@ def process_codex_event(
     )
     provider._reasoning.consume(event)
     provider._outcome.consume(event)
+    if getattr(event, "type", "") in FINAL_EVENTS:
+        note_usage(provider, event)
     if validate_outcome and getattr(event, "type", "") in FINAL_EVENTS:
         provider._outcome.ensure_usable(event, provider.model)
 
@@ -172,8 +175,4 @@ def process_codex_event(
                 if status == "incomplete":
                     raise ResponseStreamError("response_incomplete")
                 raise ResponseStreamError()
-            if resp:
-                u = getattr(resp, "usage", None)
-                if u:
-                    provider._last_usage = responses_usage(u)
     return None

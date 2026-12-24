@@ -39,7 +39,7 @@ export default {
     "set.cost.empty": "No tokens spent yet.",
     "set.cost.note":
       "Sub-agents are counted in the totals. Cached input costs less than new input.",
-    "set.cost.subagents": "Sub-agents",
+    "set.cost.subagents": "Sub-agents and helpers",
     "set.workspace.title": "Workspace",
     "set.workspace.hint":
       "The directory a creature's tools (read, glob, grep, edit, bash) work in. Sub-agents follow the change.",
@@ -92,7 +92,7 @@ export default {
     "set.cost.estimate": "估計費用",
     "set.cost.empty": "尚未花費任何 Token。",
     "set.cost.note": "總計包含子代理。快取的輸入比新的輸入便宜。",
-    "set.cost.subagents": "子代理",
+    "set.cost.subagents": "子代理和輔助工作",
     "set.workspace.title": "工作區",
     "set.workspace.hint":
       "生物的工具（read、glob、grep、edit、bash）所操作的目錄。子代理會跟著切換。",
@@ -143,7 +143,7 @@ export default {
     "set.cost.estimate": "估计费用",
     "set.cost.empty": "尚未花费任何 Token。",
     "set.cost.note": "总计包含子智能体。缓存的输入比新的输入便宜。",
-    "set.cost.subagents": "子智能体",
+    "set.cost.subagents": "子智能体和辅助工作",
     "set.workspace.title": "工作区",
     "set.workspace.hint":
       "生物的工具（read、glob、grep、edit、bash）所操作的目录。子智能体会跟着切换。",
@@ -197,7 +197,7 @@ export default {
     "set.cost.empty": "まだトークンを使っていません。",
     "set.cost.note":
       "合計にはサブエージェントの分も含まれます。キャッシュされた入力は新しい入力より安くなります。",
-    "set.cost.subagents": "サブエージェント",
+    "set.cost.subagents": "サブエージェントと補助処理",
     "set.workspace.title": "ワークスペース",
     "set.workspace.hint":
       "クリーチャーのツール（read、glob、grep、edit、bash）が働くディレクトリです。サブエージェントも変更に従います。",
@@ -252,7 +252,7 @@ export default {
     "set.cost.estimate": "예상 비용",
     "set.cost.empty": "아직 쓴 토큰이 없습니다.",
     "set.cost.note": "합계에는 하위 에이전트도 포함됩니다. 캐시된 입력은 새 입력보다 저렴합니다.",
-    "set.cost.subagents": "하위 에이전트",
+    "set.cost.subagents": "하위 에이전트와 보조 작업",
     "set.workspace.title": "워크스페이스",
     "set.workspace.hint":
       "크리처의 도구(read, glob, grep, edit, bash)가 일하는 디렉터리입니다. 하위 에이전트도 변경을 따릅니다.",
@@ -308,7 +308,7 @@ export default {
     "set.cost.empty": "Noch keine Tokens verbraucht.",
     "set.cost.note":
       "Die Summen enthalten die Sub-Agenten. Eingaben aus dem Cache kosten weniger als neue.",
-    "set.cost.subagents": "Sub-Agenten",
+    "set.cost.subagents": "Sub-Agenten und Helfer",
     "set.workspace.title": "Arbeitsbereich",
     "set.workspace.hint":
       "Das Verzeichnis, in dem die Werkzeuge einer Kreatur (read, glob, grep, edit, bash) arbeiten. Sub-Agenten folgen dem Wechsel.",

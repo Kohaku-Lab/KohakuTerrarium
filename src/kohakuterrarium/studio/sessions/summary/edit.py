@@ -8,6 +8,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.modules.plugin.usage import last_rows
 from kohakuterrarium.studio.identity.session_summary import load_settings
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
@@ -21,7 +22,11 @@ from kohakuterrarium.studio.sessions.summary.record import (
     write_summary,
 )
 from kohakuterrarium.studio.sessions.summary.sources import one_line
-from kohakuterrarium.studio.sessions.summary.tracking import hook_of, summary_llm
+from kohakuterrarium.studio.sessions.summary.tracking import (
+    ROLE,
+    hook_of,
+    summary_llm,
+)
 from kohakuterrarium.studio.sessions.summary.writer import (
     MANUAL,
     count_turns,
@@ -65,22 +70,36 @@ async def regenerate(store: Any) -> dict:
     """
     settings = load_settings()
     hook = hook_of(store)
+    agent = primary_agent(await store.run(store.load_meta))
+    used: list[dict] = []
     if hook is not None:
-        meta = await store.run(store.load_meta)
-        agent = primary_agent(meta)
 
         def factory() -> Any:
             return hook.llm_for(agent, settings)
+
+        def count(llm: Any) -> None:
+            hook.count(agent, llm)
 
     else:
 
         def factory() -> Any:
             return summary_llm(None, settings)
 
+        def count(llm: Any) -> None:
+            used.extend(last_rows(ROLE, llm))
+
     why: list[str] = []
     record = await summarize(
-        store, settings, llm_factory=factory, reason=MANUAL, failed=why.append
+        store,
+        settings,
+        llm_factory=factory,
+        reason=MANUAL,
+        failed=why.append,
+        count=count,
     )
+    for row in used:
+        row["name"] = row.pop("subagent")
+        await store.run(store.append_event, agent, "subagent_token_usage", row)
     if record is None:
         record = read_summary(await store.run(store.load_meta))
     return {**record, "failed": why[0]} if why else record
