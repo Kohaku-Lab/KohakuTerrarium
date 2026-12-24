@@ -1,5 +1,5 @@
 <template>
-  <header class="kt-v2-panel kt-v2-line h-9 shrink-0 flex items-center gap-2 pl-4 pr-2 border-b text-xs font-medium text-warm-700 dark:text-warm-200" data-test="v2-column-head">
+  <header class="kt-v2-panel kt-v2-line h-9 shrink-0 flex items-center gap-2 pl-4 pr-2 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200" data-test="v2-column-head">
     <span v-if="option?.kind === 'channel'" class="text-aquamarine-shadow dark:text-aquamarine-light">#</span>
     <CreatureMark v-else-if="option" :state="creatureState(option.status, isCreatureBusy(ctx.chat, tabKey))" />
     <LookFace v-if="option?.creature" :id="option.creature.look" :size="22" />

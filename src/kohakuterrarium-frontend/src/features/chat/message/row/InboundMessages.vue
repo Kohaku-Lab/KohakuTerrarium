@@ -1,8 +1,8 @@
 <template>
   <div class="rounded-lg border overflow-hidden" :class="waiting ? 'kt-v2-b bg-amber/5 border-amber/20' : 'max-w-[90%] bg-iolite/6 dark:bg-iolite/8 border-iolite/15 dark:border-iolite/20'" data-testid="inbound-messages">
     <RoomQuote v-if="answered" one-line class="mx-3 mt-1.5 !w-auto !pl-4.5" :quote="answered.quote" :id="target(answered)" @jump="goTo(answered)" />
-    <div :role="opens ? 'button' : undefined" :tabindex="opens ? 0 : undefined" :aria-expanded="opens ? open : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="[waiting ? 'text-sm text-warm-500' : 'text-xs text-iolite-shadow dark:text-iolite-light', opens ? 'cursor-pointer select-none' : '']" @click="toggle" @keydown.enter="toggle" @keydown.space.prevent="toggle">
-      <span class="text-xs shrink-0" :class="waiting ? 'i-carbon-time text-amber/60' : 'i-carbon-connect text-iolite dark:text-iolite-light'" />
+    <div :role="opens ? 'button' : undefined" :tabindex="opens ? 0 : undefined" :aria-expanded="opens ? open : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="[waiting ? 'kt-text-body text-warm-500' : 'kt-text-caption text-iolite-shadow dark:text-iolite-light', opens ? 'cursor-pointer select-none' : '']" @click="toggle" @keydown.enter="toggle" @keydown.space.prevent="toggle">
+      <span class="kt-text-body shrink-0" :class="waiting ? 'i-carbon-time text-amber/60' : 'i-carbon-connect text-iolite dark:text-iolite-light'" />
       <span class="shrink-0 max-w-[70%] truncate" data-testid="inbound-heading">
         <template v-if="senders.length === 1">
           <span class="font-semibold">{{ senders[0].name }}</span>
@@ -20,14 +20,14 @@
       >
       <span v-if="last.ping" class="opacity-60 shrink-0">{{ t("chat.row.ping") }}</span>
       <span class="flex-1 min-w-0 truncate text-warm-600 dark:text-warm-400" data-testid="inbound-preview">{{ open ? "" : preview }}</span>
-      <span v-if="messages.some((message) => message.crossNode)" class="shrink-0 inline-flex items-center gap-0.5 px-1 py-px rounded text-[9px] uppercase tracking-wider bg-aquamarine/20 text-aquamarine-shadow dark:text-aquamarine-light" :title="t('cluster.graphEditor.crossSiteEdge')">
+      <span v-if="messages.some((message) => message.crossNode)" class="shrink-0 inline-flex items-center gap-0.5 px-1 py-px rounded kt-text-micro uppercase tracking-wider bg-aquamarine/20 text-aquamarine-shadow dark:text-aquamarine-light" :title="t('cluster.graphEditor.crossSiteEdge')">
         <span class="i-carbon-network-3 w-2.5 h-2.5" />
         {{ t("cluster.chat.crossSiteBadge") }}
       </span>
-      <span v-if="waiting" class="text-warm-500 text-xs shrink-0">{{ t("chat.queued") }}</span>
-      <span v-if="opens" class="i-carbon-chevron-down text-[10px] shrink-0 opacity-60 transition-transform" :class="{ 'rotate-180': open }" />
+      <span v-if="waiting" class="text-warm-500 kt-text-caption shrink-0">{{ t("chat.queued") }}</span>
+      <span v-if="opens" class="i-carbon-chevron-down kt-text-micro shrink-0 opacity-60 transition-transform" :class="{ 'rotate-180': open }" />
     </div>
-    <div v-if="open" class="px-3 py-2 border-t text-xs text-warm-700 dark:text-warm-300 max-h-96 overflow-y-auto flex flex-col gap-1" :class="waiting ? 'border-amber/20' : 'border-iolite/10 dark:border-iolite/15'" data-testid="inbound-list">
+    <div v-if="open" class="px-3 py-2 border-t kt-text-body text-warm-700 dark:text-warm-300 max-h-96 overflow-y-auto flex flex-col gap-1" :class="waiting ? 'border-amber/20' : 'border-iolite/10 dark:border-iolite/15'" data-testid="inbound-list">
       <div v-for="message in messages" :key="message.id" class="flex items-baseline gap-2 min-w-0">
         <span v-if="senders.length > 1" class="shrink-0 max-w-[30%] truncate font-semibold text-iolite-shadow dark:text-iolite-light">{{ senderOf(message, t("chat.row.you")) }}</span>
         <span v-if="messages.length > 1" class="shrink-0 min-w-10 max-w-[30%] truncate" :class="message.channel ? PLACE : 'text-warm-500'">{{ message.channel ? `#${message.channel}` : t("chat.row.inboundDirect") }}</span>

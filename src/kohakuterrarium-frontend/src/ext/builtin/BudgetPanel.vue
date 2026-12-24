@@ -1,5 +1,5 @@
 <template>
-  <div class="p-3 flex flex-col gap-2 text-xs" data-test="budget-panel">
+  <div class="p-3 flex flex-col gap-2 kt-text-caption" data-test="budget-panel">
     <div v-if="!owner.state.value?.configured" class="text-warm-400">{{ t("budget.noLimits") }}</div>
     <template v-else>
       <div v-for="axis in axes" :key="axis.name" class="flex flex-col gap-1" :data-axis="axis.name">

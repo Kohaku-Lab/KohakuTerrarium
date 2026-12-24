@@ -4,10 +4,10 @@
       <BrandMark class="w-14 h-14 max-md:w-11 max-md:h-11 rounded-full shrink-0" />
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
-          <h3 class="text-xl font-semibold text-warm-800 dark:text-warm-100">KohakuTerrarium</h3>
+          <h3 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">KohakuTerrarium</h3>
           <span v-if="update.managed.value" class="chip-iolite" data-channel>{{ t(`software.channel.${update.form.channel}`) }}</span>
         </div>
-        <div class="mt-0.5 font-mono text-sm text-iolite dark:text-iolite-light break-all" data-version>{{ version }}</div>
+        <div class="mt-0.5 font-mono kt-text-body text-iolite dark:text-iolite-light break-all" data-version>{{ version }}</div>
         <div v-if="meta" class="mt-0.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-warm-500">
           <span v-for="part in meta" :key="part">{{ part }}</span>
         </div>
@@ -15,9 +15,9 @@
     </div>
 
     <div class="kt-v2-line border-t pt-3 flex items-center gap-3 flex-wrap" :data-status="update.status.value">
-      <span :class="[statusIcon, statusTone]" class="text-lg shrink-0" />
+      <span :class="[statusIcon, statusTone]" class="kt-text-title shrink-0" />
       <div class="flex-1 min-w-48">
-        <div class="text-[13px] font-medium text-warm-800 dark:text-warm-100">{{ statusText }}</div>
+        <div class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ statusText }}</div>
         <div v-if="checkedText" class="kt-text-caption text-warm-500">{{ checkedText }}</div>
       </div>
       <div v-if="update.managed.value && auth.mayChangeHost" class="flex items-center gap-2 flex-wrap">

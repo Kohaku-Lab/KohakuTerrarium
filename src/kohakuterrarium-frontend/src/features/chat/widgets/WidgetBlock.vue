@@ -10,9 +10,9 @@
     ``bare`` only its body.
   -->
   <div v-if="placement === 'stub'" class="widget-stub" data-test="widget-stub">
-    <span :class="icon" class="text-sm" />
-    <span class="text-xs font-medium truncate">{{ summary || widget.renderer }}</span>
-    <span class="text-[10px] text-warm-400">{{ stubLabel }}</span>
+    <span :class="icon" class="kt-text-body" />
+    <span class="kt-text-body font-medium truncate">{{ summary || widget.renderer }}</span>
+    <span class="kt-text-micro text-warm-400">{{ stubLabel }}</span>
     <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">{{ t("chat.widget.open") }}</el-button>
   </div>
   <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy && !bare, 'widget-fill': fill }" :data-widget="widget.renderer">
@@ -24,33 +24,33 @@
       <span class="shrink-0 font-mono font-semibold">{{ folded.name }}</span>
       <span class="flex-1 min-w-0 truncate font-mono">{{ folded.text }}</span>
       <span class="shrink-0 max-w-[50%] truncate">{{ folded.ending }}</span>
-      <span class="i-carbon-chevron-down shrink-0 text-[10px]" />
+      <span class="i-carbon-chevron-down shrink-0 kt-text-micro" />
     </button>
     <button v-else-if="!bare" class="ui-event-minimize" :title="t(collapsed ? 'chat.widget.expand' : 'chat.widget.minimize')" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
       <span :class="collapsed ? 'i-carbon-add' : 'i-carbon-subtract'" />
     </button>
     <div v-if="collapsed && !folded" class="ui-event-collapsed-summary">
-      <span :class="icon" class="text-xs" />
-      <span class="text-xs">{{ summary }}</span>
-      <span v-if="pending" class="text-[10px] text-amber ml-2">{{ t("chat.widget.pending") }}</span>
+      <span :class="icon" class="kt-text-caption" />
+      <span class="kt-text-caption">{{ summary }}</span>
+      <span v-if="pending" class="kt-text-micro text-amber ml-2">{{ t("chat.widget.pending") }}</span>
     </div>
     <div v-show="!collapsed" class="ui-event-body">
       <div v-if="renderError" class="widget-notice widget-error" data-test="widget-error">
-        <div v-if="widget.fallback" class="text-sm whitespace-pre-wrap">{{ widget.fallback }}</div>
-        <div class="text-[11px] text-coral">{{ t("chat.widget.renderFailed", { error: renderError }) }}</div>
+        <div v-if="widget.fallback" class="kt-text-body whitespace-pre-wrap">{{ widget.fallback }}</div>
+        <div class="kt-text-caption text-coral">{{ t("chat.widget.renderFailed", { error: renderError }) }}</div>
       </div>
       <div v-else-if="!entry" class="widget-notice" data-test="widget-unsupported">
-        <div class="text-sm whitespace-pre-wrap">{{ widget.fallback || t("chat.widget.unsupported", { name: widget.renderer }) }}</div>
+        <div class="kt-text-body whitespace-pre-wrap">{{ widget.fallback || t("chat.widget.unsupported", { name: widget.renderer }) }}</div>
       </div>
       <el-dialog v-else-if="placement === 'modal'" v-model="dialogOpen" :title="widget.title || summary" width="min(640px, 92vw)" append-to-body data-test="widget-modal">
         <component :is="entry.component" :widget="widget" :host="host" />
       </el-dialog>
       <component :is="entry.component" v-else :widget="widget" :host="host" />
       <div v-if="placement === 'modal' && !dialogOpen && entry && !renderError" class="widget-stub">
-        <span class="text-xs">{{ widget.title || summary }}</span>
+        <span class="kt-text-caption">{{ widget.title || summary }}</span>
         <el-button size="small" link type="primary" data-test="widget-modal-open" @click="dialogOpen = true">{{ t("chat.widget.open") }}</el-button>
       </div>
-      <div v-if="widget.closed && !isLegacy && !bare" class="text-[10px] text-warm-400 px-1" data-test="widget-closed">{{ t("chat.widget.closed") }}</div>
+      <div v-if="widget.closed && !isLegacy && !bare" class="kt-text-micro text-warm-400 px-1" data-test="widget-closed">{{ t("chat.widget.closed") }}</div>
     </div>
   </div>
 </template>
@@ -167,7 +167,7 @@ function reveal() {
   background: transparent;
   border: 0;
   cursor: pointer;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   z-index: 1;
   transition:
     background 0.15s,
@@ -187,7 +187,7 @@ function reveal() {
   background: transparent;
   border: 0;
   cursor: pointer;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   z-index: 1;
 }
 .widget-to-canvas:hover,
@@ -216,7 +216,7 @@ function reveal() {
   border-radius: 0.5rem;
   color: var(--kg-muted);
   background: transparent;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   text-align: left;
   cursor: pointer;
 }

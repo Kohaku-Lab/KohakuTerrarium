@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-change-bar kt-v2-line shrink-0 flex flex-wrap items-center gap-x-1.5 pl-3 pr-1.5 border-b text-xs" data-test="change-bar">
+  <div class="kt-change-bar kt-v2-line shrink-0 flex flex-wrap items-center gap-x-1.5 pl-3 pr-1.5 border-b kt-text-caption" data-test="change-bar">
     <template v-if="marks.length">
       <span class="kt-change-bar__edge" aria-hidden="true" />
       <span class="truncate" data-test="change-bar-count">{{ t("change.count", { name: names, n: marks.length }) }}</span>

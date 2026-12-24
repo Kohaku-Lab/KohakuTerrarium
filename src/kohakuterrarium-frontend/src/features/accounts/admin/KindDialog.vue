@@ -1,9 +1,9 @@
 <template>
   <el-dialog :model-value="!!account" :title="t('kinds.edit', { username: account?.username || '' })" width="460px" align-center @update:model-value="emit('close')">
-    <div class="flex flex-col gap-2 text-[13px]">
+    <div class="flex flex-col gap-2 kt-text-body">
       <KindChoice v-model="form" />
-      <p v-if="changed" class="text-[12px] text-amber" data-test="kind-effect">{{ t(form.kind === LIMITED ? "kinds.stops" : "kinds.opens") }}</p>
-      <p v-if="error" class="text-[12px] text-coral" role="alert">{{ error }}</p>
+      <p v-if="changed" class="kt-text-caption text-amber" data-test="kind-effect">{{ t(form.kind === LIMITED ? "kinds.stops" : "kinds.opens") }}</p>
+      <p v-if="error" class="kt-text-caption text-coral" role="alert">{{ error }}</p>
     </div>
     <template #footer>
       <el-button size="small" @click="emit('close')">{{ t("common.cancel") }}</el-button>

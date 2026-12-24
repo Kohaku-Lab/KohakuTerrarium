@@ -362,7 +362,7 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   gap: 0.125rem;
   min-height: 1.75rem;
   padding: 0 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   color: var(--color-text-muted, rgba(120, 120, 120, 0.9));
 }
 .app-frame-bar-hosted {
@@ -423,7 +423,7 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   border: 0;
 }
 .app-frame-notice {
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   padding: 0.5rem;
 }
 .app-frame-error {
@@ -433,7 +433,7 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   flex-wrap: wrap;
   align-items: center;
   padding-right: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   color: var(--color-text, inherit);
   background: color-mix(in srgb, var(--kg-solid-coral) 14%, var(--color-bg, #fff));
 }
@@ -498,7 +498,7 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
   max-height: 70vh;
   overflow: auto;
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   font-family: var(--font-mono, ui-monospace, monospace);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

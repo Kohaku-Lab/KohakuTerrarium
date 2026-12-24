@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p class="flex-[1_1_12rem] text-[12px] text-warm-400">{{ t("admin.users.subtitle") }}</p>
+      <p class="flex-[1_1_12rem] kt-text-caption text-warm-400">{{ t("admin.users.subtitle") }}</p>
       <div class="flex items-center gap-2">
         <el-button size="small" plain @click="reload">
           <span class="i-carbon-renew mr-1" />
@@ -14,8 +14,8 @@
       </div>
     </div>
 
-    <div v-if="admin.loadingUsers" class="text-[12px] text-warm-400 py-3">{{ t("common.loading") }}</div>
-    <div v-else-if="!admin.users.length" class="text-[12px] text-warm-400 italic py-3">
+    <div v-if="admin.loadingUsers" class="kt-text-caption text-warm-400 py-3">{{ t("common.loading") }}</div>
+    <div v-else-if="!admin.users.length" class="kt-text-caption text-warm-400 italic py-3">
       {{ t("admin.users.none") }}
     </div>
     <div v-else-if="compact" class="border-0 border-t border-solid border-warm-200 dark:border-warm-700" data-test="user-rows">
@@ -47,7 +47,7 @@
           <KindLabel v-if="row.role === 'admin'" :account="row" />
           <button v-else type="button" class="flex items-start gap-1 rounded hover:text-iolite" :title="t('kinds.edit', { username: row.username })" :data-test="`kind-edit-${row.username}`" @click="edited = row">
             <KindLabel :account="row" />
-            <span class="i-carbon-edit text-[12px] mt-0.5 shrink-0" aria-hidden="true" />
+            <span class="i-carbon-edit kt-text-body mt-0.5 shrink-0" aria-hidden="true" />
           </button>
         </template>
       </el-table-column>
@@ -58,12 +58,12 @@
       </el-table-column>
       <el-table-column :label="t('admin.users.created')" width="150">
         <template #default="{ row }">
-          <span class="text-[12px] text-warm-400">{{ formatTs(row.created_at) }}</span>
+          <span class="kt-text-caption text-warm-400">{{ formatTs(row.created_at) }}</span>
         </template>
       </el-table-column>
       <el-table-column :label="t('admin.users.lastLogin')" width="150">
         <template #default="{ row }">
-          <span class="text-[12px] text-warm-400">{{ formatTs(row.last_login_at) }}</span>
+          <span class="kt-text-caption text-warm-400">{{ formatTs(row.last_login_at) }}</span>
         </template>
       </el-table-column>
       <el-table-column :label="t('admin.users.actions')" width="90" align="right" fixed="right">
@@ -77,24 +77,24 @@
 
     <!-- Create dialog -->
     <el-dialog v-model="createOpen" :title="t('admin.users.create')" width="460px" align-center>
-      <div class="flex flex-col gap-2 text-[13px]">
+      <div class="flex flex-col gap-2 kt-text-body">
         <div>
-          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.users.username") }}</label>
+          <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.username") }}</label>
           <input v-model="form.username" type="text" autocomplete="off" class="input-field font-mono" data-control="account.name" />
         </div>
         <div>
-          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.users.password") }}</label>
+          <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.password") }}</label>
           <input v-model="form.password" type="password" autocomplete="new-password" class="input-field font-mono" data-control="account.password" />
         </div>
         <div>
-          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.users.role") }}</label>
+          <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.role") }}</label>
           <el-select v-model="form.role" size="small" class="w-full">
             <el-option value="user" :label="t('kinds.user')" />
             <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
         </div>
         <KindChoice v-if="form.role !== 'admin'" v-model="kind" />
-        <p v-if="createError" class="text-[12px] text-coral">{{ createError }}</p>
+        <p v-if="createError" class="kt-text-caption text-coral">{{ createError }}</p>
       </div>
       <template #footer>
         <el-button size="small" @click="createOpen = false">{{ t("common.cancel") }}</el-button>

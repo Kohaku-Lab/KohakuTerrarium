@@ -5,7 +5,7 @@
         <span class="i-carbon-document-multiple-01 shrink-0" aria-hidden="true" />
         <span class="truncate">{{ t("change.files", { n: turn.files.length }) }}</span>
         <ChangeCounts :counts="counts" />
-        <span class="i-carbon-chevron-down shrink-0 text-[10px] transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
+        <span class="i-carbon-chevron-down shrink-0 kt-text-micro transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
       </button>
       <UndoButton :host="host" :items="items" :label="t('change.undoTurn')" @problem="problem = $event" />
     </div>
@@ -59,7 +59,7 @@ const { turn, items, counts, pwd } = useTurnChanges(props)
   border-width: 1px;
   border-style: solid;
   border-radius: 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .kt-turn-changes__row {
   display: flex;

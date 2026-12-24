@@ -7,7 +7,7 @@
         <a :href="url">{{ name }}</a>
       </video>
       <p v-if="playbackError" class="kt-media-status is-error" role="status">{{ playbackError }}</p>
-      <div class="flex items-center gap-2 px-3 py-2 text-xs bg-warm-950/80">
+      <div class="flex items-center gap-2 px-3 py-2 kt-text-caption bg-warm-950/80">
         <button v-if="canOpen" type="button" class="text-aquamarine hover:underline" @click="open()">{{ labels.open }}</button>
         <button v-if="canSave" type="button" class="text-aquamarine hover:underline" @click="save()">{{ labels.save }}</button>
         <a :href="url" download class="flex items-center gap-1 text-aquamarine hover:underline">

@@ -1,7 +1,7 @@
 <template>
   <div class="room-composer kt-tap relative" data-bottom-bar :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
     <MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
-    <p v-if="movePending" class="mb-1.5 text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
+    <p v-if="movePending" class="mb-1.5 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <div class="room-composer__box">
       <div v-if="room.replying.value" class="room-composer__reply" data-test="room-replying">
         <RoomQuote :id="messageId(room.replying.value)" class="flex-1" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
@@ -157,7 +157,7 @@ function pickInProject() {
 .room-composer :deep(.kt-chat-composer__chip) {
   padding: 0.25rem 0.625rem;
   border-color: var(--kg-line-strong);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .room-composer :deep(.kt-chat-composer__shell) {
   align-items: flex-end;
@@ -192,7 +192,7 @@ function pickInProject() {
   border-radius: 0.5rem;
   color: var(--kg-muted);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--kt-fs-emphasis);
 }
 .room-composer :deep(.kt-chat-composer__shell > button:hover:not(:disabled)) {
   background: var(--kg-wash-iolite);

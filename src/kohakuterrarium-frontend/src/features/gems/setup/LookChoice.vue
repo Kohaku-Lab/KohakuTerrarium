@@ -61,7 +61,7 @@ watch(
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   cursor: pointer;
 }
 .look-choice__one:hover {

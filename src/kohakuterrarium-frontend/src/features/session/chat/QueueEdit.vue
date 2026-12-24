@@ -1,16 +1,16 @@
 <template>
   <div data-test="queue-edit" class="flex-1 min-w-0 flex flex-col gap-1.5" :class="{ 'outline outline-2 outline-amber/60 rounded': dragOver }" @paste="onPaste" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop="onDrop">
     <div v-if="attachments.length" class="flex flex-wrap gap-1.5">
-      <span v-for="(attachment, index) in attachments" :key="`${attachment.name}:${index}`" class="flex items-center gap-1.5 min-w-0 px-2 py-0.5 rounded-md bg-iolite/8 border border-iolite/20 text-xs">
+      <span v-for="(attachment, index) in attachments" :key="`${attachment.name}:${index}`" class="flex items-center gap-1.5 min-w-0 px-2 py-0.5 rounded-md bg-iolite/8 border border-iolite/20 kt-text-caption">
         <span class="shrink-0" :class="attachmentIcon(attachment)" />
         <span class="max-w-52 truncate">{{ attachment.name }}</span>
         <button class="i-carbon-close shrink-0 text-warm-400 hover:text-coral" :title="t('chat.removeAttachment', { name: attachment.name })" :aria-label="t('chat.removeAttachment', { name: attachment.name })" @click="attachments = attachments.filter((_, i) => i !== index)" />
       </span>
     </div>
     <div class="flex items-center gap-2">
-      <input ref="box" v-model="text" :readonly="draft.textRestricted" class="flex-1 min-w-0 kt-v2-b bg-transparent border border-amber/30 rounded px-2 py-0.5 text-sm text-warm-800 dark:text-warm-100 focus:outline-none focus:border-amber" @keydown.enter.prevent="save" @keydown.esc.stop.prevent="emit('cancel')" />
-      <button class="text-xs text-iolite dark:text-iolite-light hover:underline shrink-0" :disabled="!!preparing" @click="save">{{ t("common.save") }}</button>
-      <button class="text-xs text-warm-500 hover:underline shrink-0" @click="emit('cancel')">{{ v2t("composer.cancelEdit") }}</button>
+      <input ref="box" v-model="text" :readonly="draft.textRestricted" class="flex-1 min-w-0 kt-v2-b bg-transparent border border-amber/30 rounded px-2 py-0.5 kt-text-body text-warm-800 dark:text-warm-100 focus:outline-none focus:border-amber" @keydown.enter.prevent="save" @keydown.esc.stop.prevent="emit('cancel')" />
+      <button class="kt-text-body text-iolite dark:text-iolite-light hover:underline shrink-0" :disabled="!!preparing" @click="save">{{ t("common.save") }}</button>
+      <button class="kt-text-body text-warm-500 hover:underline shrink-0" @click="emit('cancel')">{{ v2t("composer.cancelEdit") }}</button>
     </div>
   </div>
 </template>

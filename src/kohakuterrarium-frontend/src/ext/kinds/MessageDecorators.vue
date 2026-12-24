@@ -33,7 +33,7 @@ provide(
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
 }
 .kt-decorator {
   min-width: 0;

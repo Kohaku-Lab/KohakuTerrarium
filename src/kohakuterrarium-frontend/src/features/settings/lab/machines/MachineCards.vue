@@ -4,7 +4,7 @@
       <div class="flex items-center gap-3">
         <span class="shrink-0 w-4 h-4" :class="machine.icon" aria-hidden="true" />
         <div class="flex-1 min-w-0">
-          <div class="font-mono text-sm text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ machine.nodeId }}</div>
+          <div class="font-mono kt-text-body text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ machine.nodeId }}</div>
           <div class="kt-text-caption text-warm-500">
             <span :class="machine.tone" :data-test="machine.away ? 'site-absent-status' : undefined">{{ machine.status }}</span
             ><template v-if="machine.count"> · {{ machine.count }}</template>
@@ -15,7 +15,7 @@
       </div>
       <div v-if="logins[machine.nodeId]" class="flex items-center gap-3 pl-7">
         <div class="flex-1 min-w-0">
-          <div class="text-sm text-warm-700 dark:text-warm-200">{{ t("cluster.login.header") }}</div>
+          <div class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("cluster.login.header") }}</div>
           <div v-if="machine.why" :class="['kt-text-caption', logins[machine.nodeId].gone ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500']">{{ machine.why }}</div>
         </div>
         <LoginSwitch v-if="logins[machine.nodeId].supported" bare class="shrink-0" :node-id="machine.nodeId" :state="logins[machine.nodeId]" :away="machine.away" @changed="(state) => $emit('changed', machine.nodeId, state)" />

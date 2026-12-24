@@ -1,6 +1,6 @@
 <template>
   <el-dialog v-model="visible" :title="modalTitle" width="480px" :close-on-click-modal="!running" :close-on-press-escape="!running" :show-close="!running" @close="onClose">
-    <div class="space-y-3 text-[13px]">
+    <div class="space-y-3 kt-text-body">
       <div>
         <div class="font-medium mb-1">{{ t("indexBuild.embedderLabel") }}</div>
         <el-radio-group v-model="form.embedder" :disabled="running" class="flex flex-col gap-1">
@@ -15,24 +15,24 @@
         <el-input-number v-model="form.dimensions" :placeholder="t('indexBuild.dimensionsPlaceholder')" size="small" :disabled="running" :min="1" :controls="false" />
       </div>
 
-      <div v-if="rebuild" class="rounded border border-amber/40 bg-amber/10 dark:bg-amber/15 p-2 text-[12px]">
+      <div v-if="rebuild" class="rounded border border-amber/40 bg-amber/10 dark:bg-amber/15 p-2 kt-text-caption">
         {{ t("indexBuild.rebuildWarning") }}
       </div>
 
       <div v-if="running || terminal" class="space-y-2 pt-2 border-t border-warm-200 dark:border-warm-700">
-        <div class="flex items-center justify-between text-[12px] text-secondary">
+        <div class="flex items-center justify-between kt-text-caption text-secondary">
           <span class="font-mono">{{ progress.phase || "—" }}</span>
           <span class="font-mono">{{ progress.blocks_indexed || 0 }} / {{ progress.blocks_total || 0 }} {{ t("indexBuild.events") }}</span>
         </div>
         <el-progress :percentage="Math.min(100, Math.max(0, progress.percent || 0))" :status="progressStatus" />
-        <p v-if="progress.agent" class="text-[11px] text-warm-400 font-mono">{{ t("indexBuild.workingOn") }} {{ progress.agent }}</p>
+        <p v-if="progress.agent" class="kt-text-caption text-warm-400 font-mono">{{ t("indexBuild.workingOn") }} {{ progress.agent }}</p>
       </div>
 
-      <p v-if="error" class="text-[12px] text-coral-shadow dark:text-coral-light">{{ error }}</p>
-      <p v-if="terminal === 'ok'" class="text-[12px] text-iolite">
+      <p v-if="error" class="kt-text-caption text-coral-shadow dark:text-coral-light">{{ error }}</p>
+      <p v-if="terminal === 'ok'" class="kt-text-caption text-iolite">
         {{ t("indexBuild.successMsg", { blocks: indexedBlocks }) }}
       </p>
-      <p v-if="terminal === 'cancelled'" class="text-[12px] text-warm-500">{{ t("indexBuild.cancelled") }}</p>
+      <p v-if="terminal === 'cancelled'" class="kt-text-caption text-warm-500">{{ t("indexBuild.cancelled") }}</p>
     </div>
 
     <template #footer>

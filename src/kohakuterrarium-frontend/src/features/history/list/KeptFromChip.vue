@@ -1,5 +1,5 @@
 <template>
-  <span class="shrink-0 max-w-full truncate text-[10px] px-1.5 rounded bg-warm-500/10 text-warm-600 dark:text-warm-300" :title="t('machine.copy.hint', { machine })" data-test="kept-from">{{ t("machine.copy.chip", { machine }) }}</span>
+  <span class="shrink-0 max-w-full truncate kt-text-micro px-1.5 rounded bg-warm-500/10 text-warm-600 dark:text-warm-300" :title="t('machine.copy.hint', { machine })" data-test="kept-from">{{ t("machine.copy.chip", { machine }) }}</span>
 </template>
 
 <script setup>
