@@ -16,10 +16,13 @@ IMAGE_TYPES = {
     "jpeg": "image/jpeg",
     "gif": "image/gif",
     "webp": "image/webp",
+    "svg": "image/svg+xml",
 }
 
-Kind = Literal["page", "doc", "code", "image"]
+Kind = Literal["page", "doc", "code", "image", "video"]
 Maker = Literal["creature", "user"]
+# Kinds whose content is looked at, not read as text.
+PICTURES = frozenset(("image", "video"))
 
 DELETED = "deleted"
 

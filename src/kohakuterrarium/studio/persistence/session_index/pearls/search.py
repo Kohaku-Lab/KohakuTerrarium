@@ -188,6 +188,7 @@ def _said_of(pearl: dict[str, Any], row: dict[str, Any]) -> str:
         row.get("preview"),
         row.get("terrarium_name"),
         (row.get("project") or {}).get("name"),
+        (row.get("project") or {}).get("above"),
     )
     return "\n".join(str(part or "") for part in parts).casefold()
 
@@ -198,16 +199,18 @@ def _project_id(row: dict[str, Any]) -> str:
 
 def _projects(shelf: Shelf) -> list[dict[str, str]]:
     """The projects with pearls by name; those of no project count as the last one."""
-    names = {
-        _project_id(row): (row.get("project") or {}).get("name") or ""
+    none = {"id": UNASSIGNED, "name": "", "above": ""}
+    known = {
+        project["id"]: project
         for row in shelf.sessions.values()
+        for project in [row.get("project") or none]
     }
-    return [
-        {"id": key, "name": name}
-        for key, name in sorted(
-            names.items(), key=lambda one: (one[0] == UNASSIGNED, one[1].casefold())
-        )
-    ]
+
+    def order(project: dict[str, str]) -> tuple[bool, str, str]:
+        name = project["name"].casefold()
+        return project["id"] == UNASSIGNED, name, project.get("above") or ""
+
+    return sorted(known.values(), key=order)
 
 
 __all__ = ["MAX_LIST_LIMIT", "session_row", "search_pearls"]

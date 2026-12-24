@@ -29,6 +29,8 @@ def test_a_draft_offers_sending_and_clearing():
     working = _line(draft=True, working="coder")
     assert "enter queue   ctrl+s send now" in working
     assert "stop" not in working, "esc clears the draft first"
+    assert "ctrl+s send now" in _line(working="coder", queued=1)
+    assert "send now" not in _line(working="coder") + _line(queued=1)
 
 
 def test_stopping_is_offered_only_where_it_works():

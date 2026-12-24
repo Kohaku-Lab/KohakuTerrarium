@@ -182,7 +182,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 | `on_interrupt` | `async on_interrupt() -> None` | 用户中断 Agent。 |
 | `on_session_attach` | `async on_session_attach() -> None` | 事件循环运行时间接上会话存储（引擎可能在 `start()` 之后才接上）。 |
 | `on_task_promoted` | `async on_task_promoted(job_id: str, tool_name: str) -> None` | 直接运行的任务转为后台。 |
-| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | 压缩之前。返回 `False` 会否决这一次压缩。 |
+| `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | 压缩之前；子代理自己的插件也会收到子代理的压缩。返回 `False` 会否决这一次压缩。 |
 | `on_compact_end` | `async on_compact_end(summary: str, messages_removed: int) -> None` | 压缩完成之后。 |
 
 ---

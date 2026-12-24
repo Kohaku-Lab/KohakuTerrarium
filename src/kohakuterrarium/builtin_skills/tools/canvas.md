@@ -1,6 +1,6 @@
 ---
 name: canvas
-description: 'Put a page (HTML app), document, code or image on the canvas. Use it for what the user will keep, use or change. Not for project files - use write.'
+description: 'Put a page (HTML app), document, code, image or SVG logo on the canvas. Use it for what the user will keep, use or change. Not for project files - use write.'
 category: builtin
 tags: [interaction, ui, media]
 ---
@@ -17,8 +17,8 @@ Every change is a version.
 | action | string | yes | `make`, `edit` or `read` |
 | kind | string | no | To make: `page`, `doc`, `code`, `image` |
 | title | string | no | To make: its name |
-| content | string | no | The whole text |
-| path | string | no | Local file instead; an image needs it |
+| content | string | no | The whole text; of an image SVG |
+| path | string | no | Local file instead |
 | pearl | string | no | Id `make` returned |
 | version | integer | no | What your edit starts from; what to read |
 | edits | array | no | `{find, replace}`; each `find` matches once |
@@ -46,13 +46,13 @@ Every change is a version.
 
 ### Images
 
-`path` is a PNG, JPEG, GIF or WEBP file up to 20 MB, copied into the session.
-The same file again is the next version of its pearl.
+`path` is a PNG, JPEG, GIF, WEBP or SVG file up to 20 MB, copied into the session;
+the same file again is its next version. `content` is an SVG with `xmlns` and
+`viewBox`; you see it drawn. A local picture in `<image href>` is put inside.
 
 ### A page
 
-One self-contained HTML document, shown in a side pane of about 400px, in the chat
-or full screen: build it responsive. The result names what will not load.
+The result names what will not load.
 `fetch` and `WebSocket` reach the hosts the user has allowed; until then a request
 fails, so say in the page what is missing. `alert`, `confirm` and `prompt` show nothing.
 `localStorage` holds up to 48 KB and is kept with the page like `kt.state`.

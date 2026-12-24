@@ -44,6 +44,13 @@ describe("computeRenderGroups", () => {
     expect(out[2].tools).toHaveLength(3)
   })
 
+  it("keeps calls together that only blank text parts, and the blank text after them", () => {
+    const parts = [tool("a"), text("x", "\n"), tool("b"), text("y", " "), tool("c"), text("z", "")]
+    const out = computeRenderGroups(parts)
+    expect(out.map((g) => g.type)).toEqual(["tool-batch", "part"])
+    expect(out[0].tools.map((t) => t.id)).toEqual(["a", "b", "c"])
+  })
+
   it("uses the first tool's id as the batch id (stable across streaming)", () => {
     const parts3 = [tool("a"), tool("b"), tool("c")]
     const parts5 = [...parts3, tool("d"), tool("e")]

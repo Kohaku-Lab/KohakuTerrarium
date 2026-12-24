@@ -457,9 +457,12 @@ KEYS = (
     ),
     Key(
         "ctrl+s",
-        "send now, ahead of the running turn (ctrl+enter)",
+        "send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message",
         WRITING,
-        hint=_when("send now", lambda s: _drafting(s) and bool(s.working)),
+        hint=_when(
+            "send now",
+            lambda s: bool(s.working) and (_drafting(s) or (s.empty and s.queued > 0)),
+        ),
     ),
     Key(
         "shift+enter",

@@ -9,7 +9,11 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
-from kohakuterrarium.session.pearls.record import is_deletion, own_file
+from kohakuterrarium.session.pearls.record import (
+    PICTURES,
+    is_deletion,
+    own_file,
+)
 from kohakuterrarium.session.store.records.artifacts import (
     resolve_artifact_file,
     was_deleted,
@@ -326,6 +330,6 @@ def version_detail(
         detail["data"] = version.get("data")
         detail["allowed_hosts"] = version.get("allowed_hosts") or []
         detail["state"] = pearl["state"]
-    elif pearl["kind"] != "image":
+    elif pearl["kind"] not in PICTURES:
         detail["text"] = content.decode("utf-8")
     return detail

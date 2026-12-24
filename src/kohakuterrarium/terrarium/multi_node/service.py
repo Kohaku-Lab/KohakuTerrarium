@@ -762,7 +762,7 @@ class MultiNodeTerrariumService(
     # ------------------------------------------------------------------
 
     async def interrupt(
-        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
     ) -> None:
         await self._route_per_creature(
             creature_id,

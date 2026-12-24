@@ -17,9 +17,8 @@ from kohakuterrarium.core.budget import (
     IterationBudget,
 )
 from kohakuterrarium.core.compact.window import (
-    context_head,
+    note_request,
     record_prompt_usage,
-    rescue_overflow,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
@@ -123,6 +122,7 @@ class SubAgent:
             self.compact_manager.on_used = self._count_tokens
             self.compact_manager._llm = self.compact_manager._llm or self.llm
             self.compact_manager._agent_name = config.name
+            self.compact_manager._plugins = plugin_manager
 
         self.on_tool_activity: Any = None
         self.on_checkpoint: Any = None
@@ -209,9 +209,8 @@ class SubAgent:
         self.llm.on_emergency_drop(
             lambda messages: apply_emergency_drop(self.conversation, messages)
         )
-        manager = self.compact_manager
-        if manager is not None:
-            self.llm._overflow_rescue = lambda: rescue_overflow(manager, self)
+        if self.compact_manager is not None:
+            self.llm._overflow_rescue = self.compact_manager.rescue_overflow
 
     def _repair_content(self, repair: ContextRepair) -> None:
         changed = apply_context_repair(self.conversation, repair)
@@ -497,11 +496,11 @@ class SubAgent:
         if new is None:
             return
         old, self.llm = self.llm, new
-        manager = self.compact_manager
-        if manager is not None and manager._llm is not None:
+        if (manager := self.compact_manager) is not None:
+            await manager.cancel()
             if manager._llm is not old:
                 await release_forked_llm(manager._llm)
-            manager._llm = fork_llm(new)
+            manager.use_model(fork_llm(new), getattr(new, "_profile_max_context", 0))
         if self._snapshot is not None:
             await old.close()
         else:
@@ -514,7 +513,7 @@ class SubAgent:
         """Run one model turn and return tool calls with emitted text parts."""
         if self.compact_manager is not None:
             await self.compact_manager.ensure_fits()
-        prompt_head = context_head(self.conversation)
+        note_request(self)
         messages = self.conversation.to_messages(
             slips=True, known_names=self.registry.known_names()
         )
@@ -534,7 +533,6 @@ class SubAgent:
             tool_calls, output = await self._run_text_turn(messages)
         record_prompt_usage(
             self,
-            prompt_head,
             self.conversation.get_last_message(),
             getattr(self.llm, "last_usage", None),
         )

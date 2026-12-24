@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/features/canvas/store/pearlsApi", () => ({
   pearlsAPI: { everywhere: vi.fn(), removeSaved: vi.fn(), version: vi.fn(async () => ({})) },
-  savedPicture: (pearl) => `picture of ${pearl.artifact}`,
+  savedPicture: (pearl) => `file of ${pearl.artifact}`,
+  smallPicture: (pearl) => `picture of ${pearl.artifact}`,
 }))
 vi.mock("element-plus", () => ({
   ElMessage: { error: vi.fn(), warning: vi.fn() },
@@ -38,11 +39,16 @@ const made = (id, session, extra = {}) => ({
 const answer = (pearls, unread = 0, total = pearls.length) => ({
   pearls,
   sessions: {
-    s1: { name: "s1", title: "Reports", project: { id: "p", name: "limiter" }, node_id: "" },
+    s1: {
+      name: "s1",
+      title: "Reports",
+      project: { id: "p", name: "limiter", above: "shop" },
+      node_id: "",
+    },
     "s 2": { name: "s 2", title: "", summary: "Pictures", project: null, node_id: "box" },
   },
   projects: [
-    { id: "p", name: "limiter" },
+    { id: "p", name: "limiter", above: "shop" },
     { id: "none", name: "" },
   ],
   total,
@@ -77,7 +83,7 @@ describe("PearlsPage", () => {
     const w = mount(PearlsPage)
     await flushPromises()
     expect(w.find('[data-test="pearls-unread"]').text()).toContain("3")
-    for (const word of ["Title d1", "limiter", "Version 2", "lead", "Reports", "2 hr"])
+    for (const word of ["Title d1", "limiter (shop)", "Version 2", "lead", "Reports", "2 hr"])
       expect(tile(w, "d1").text()).toContain(word)
 
     last(answer([made("d1", "s1"), image]))
@@ -203,6 +209,16 @@ describe("PearlsPage", () => {
     expect(text("c1")).toBe("def prune(hedge):\n    return hedge")
     expect(marked("c1")).toEqual(["hedge", "hedge"])
     expect(marked("d3")).toEqual(["hedge"])
+  })
+
+  it("says who made it only where the session is not called so already", async () => {
+    pearlsAPI.everywhere.mockResolvedValue(
+      answer([made("d1", "s1"), made("d2", "s1", { creature: "Reports" })]),
+    )
+    const w = mount(PearlsPage)
+    await flushPromises()
+    expect(tile(w, "d1").text()).toContain("lead")
+    expect(tile(w, "d2").text().split("Reports")).toHaveLength(2)
   })
 
   it("keeps to the project whose name on a card was clicked", async () => {

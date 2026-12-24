@@ -1,8 +1,10 @@
 """Bring a session file from elsewhere on disk into the session folder."""
 
+import re
 import sqlite3
 from contextlib import ExitStack
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile, is_zipfile
 
 from kohakuterrarium.session.building import (
     building_name,
@@ -18,6 +20,7 @@ from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
@@ -70,6 +73,50 @@ def import_session_file(source: Path, session_dir: Path) -> str:
         copy_artifacts(source, target, Path(f"{building}.artifacts"))
         place(building, target)
     return name
+
+
+def import_upload(upload: Path, name: str, session_dir: Path) -> str:
+    """Take a session that arrived as the file ``upload`` into ``session_dir``.
+
+    It is a session file, or the zip archive that :func:`whole_file` makes of one with
+    its pictures. ``name`` is what the file was called. The files of an archive are
+    unpacked beside ``upload``, whose folder must be its own.
+    """
+    if not is_zipfile(upload):
+        source = upload.with_name(f"{_plain(name)}{SESSION_SUFFIX}")
+        upload.rename(source)
+        return import_session_file(source, session_dir)
+    try:
+        with ZipFile(upload) as archive:
+            source = _unpack(archive, upload.parent / "unpacked")
+    except (BadZipFile, NotImplementedError, OSError, RuntimeError) as exc:
+        raise SessionImportError(f"{name} could not be read: {exc}") from exc
+    if source is None:
+        raise SessionImportError(f"{name} has no session in it")
+    return import_session_file(source, session_dir)
+
+
+def _plain(name: str) -> str:
+    """``name`` without its endings, in letters that every address takes as they are."""
+    stem = re.split(r"\.kohakutr|\.kt\b", name, maxsplit=1)[0]
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", stem).strip("-")[:60] or "session"
+
+
+def _unpack(archive: ZipFile, folder: Path) -> Path | None:
+    """The session file of ``archive`` in ``folder``, with what belongs to it beside it."""
+    names = [name for name in archive.namelist() if "/" not in name.replace("\\", "/")]
+    session = next((name for name in names if is_session_file_name(name)), None)
+    if session is None:
+        return None
+    source = folder / session
+    beside = f"{artifacts_folder(source).name}/"
+    for entry in archive.infolist():
+        name = entry.filename
+        belongs = name in (session, f"{session}-wal") or name.startswith(beside)
+        if belongs and not entry.is_dir():
+            # ``extract`` keeps every name inside the folder.
+            archive.extract(entry, folder)
+    return source
 
 
 def _copy_whole(source: Path, building: Path) -> None:

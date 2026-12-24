@@ -142,9 +142,9 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個 agent 的 conversat
 
 ### 2.2 上下文壓縮
 
-`core/compact/manager.py:CompactManager` 在每一輪結束後執行。`should_compact(prompt_tokens)` 判斷 prompt Token 有沒有超過 `max_context` 的 80% (可由 `compact.threshold` 與 `compact.max_tokens` 設定)。觸發時它會發一個 `compact_start` activity 事件、開一個背景 task 跑 summariser LLM (`core/compact/writing.py`：先用為壓縮選定的模型，沒有選或它失敗時用生物自己的模型)，然後在輪次**之間**原子地把摘要塞進對話。活動區（最後 `keep_recent_turns` 個輪次）永遠不會被摘要掉。
+`core/compact/manager.py:CompactManager` 在每次回答之後和每一輪結束時都會被詢問。`should_compact()` 判斷下一次請求有沒有超過 `max_context` 的 80% (可由 `compact.threshold` 與 `compact.max_tokens` 設定)。觸發時 `CompactRound` (`core/compact/round.py`) 會發一個 `compact_start` activity 事件、開一個背景 task 跑 summariser LLM (`core/compact/writing.py`：先用為壓縮選定的模型，沒有選或它失敗時用生物自己的模型)，然後原子地把摘要塞進對話。活動區（最後 `keep_recent_turns` 個輪次）永遠不會被摘要掉。
 
-原子替換的設計讓控制器永遠不會在一輪中間看到訊息突然消失。完整推理請看 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
+期間若有人編輯了被摘要的訊息，就放棄這份摘要；期間新增的訊息會留在它後面。完整推理請看 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
 
 ---
 

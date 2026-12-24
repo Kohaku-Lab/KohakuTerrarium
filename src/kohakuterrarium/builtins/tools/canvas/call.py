@@ -13,7 +13,7 @@ _FORMER = {"html": "content", "patch": "edits"}
 _KIND_OF_SUFFIX = {
     **dict.fromkeys((".html", ".htm"), "page"),
     **dict.fromkeys((".md", ".markdown"), "doc"),
-    **dict.fromkeys((".png", ".jpg", ".jpeg", ".gif", ".webp"), "image"),
+    **dict.fromkeys((".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"), "image"),
 }
 _CHANGES = ("content", "path", "edits", "title", "data", "wait_for")
 OMITTED = "[canvas content"

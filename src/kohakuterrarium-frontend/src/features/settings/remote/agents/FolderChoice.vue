@@ -19,6 +19,7 @@ import { computed, onMounted, ref } from "vue"
 import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { projectsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -42,7 +43,7 @@ const shown = computed(() => {
 
 onMounted(async () => {
   const known = await projectsAPI.list().catch(() => ({ projects: [] }))
-  projects.value = known.projects.filter((one) => one.path && (!one.node || one.node === "_host") && one.exists !== false).map(({ path, name }) => ({ path, name: name || lastPart(path) }))
+  projects.value = known.projects.filter((one) => one.path && (!one.node || one.node === "_host") && one.exists !== false).map((one) => ({ path: one.path, name: projectLabel(one) || lastPart(one.path) }))
 })
 
 const toggle = (folder) => (folder.id ? remote.removeFolder(folder.id) : remote.addFolder(folder.path))
