@@ -8,8 +8,11 @@ from urllib.parse import urlsplit
 from kohakuterrarium import __version__
 from kohakuterrarium.launcher import settings as launcher
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.old_copies import find_old_copies
 from kohakuterrarium.launcher.package_install import package_install
+from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.identity.llm.default import get_default
+from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOTHING,
@@ -92,15 +95,17 @@ def _has_machines(here: Here) -> bool:
     return bool(lab.get("takes") or lab.get("away"))
 
 
-def machines(here: Here) -> list[str]:
+async def machines(here: Here) -> list[str]:
     """This computer and every other one, a line each."""
     lab = here.server.get("machines")
     if lab is None:
         return [f"This computer. Others: {NOT_KNOWN}."]
     lines = [f"This computer: KT {__version__}"]
+    take = await link.machines(as_engine(here.service)) if lab["connected"] else []
     for row in lab["connected"]:
         private = "" if row["private"] else ", connection not encrypted"
-        lines.append(f"{row['name']}: connected, KT {row['version']}{private}")
+        takes = ", takes sessions of kt_start" if row["name"] in take else ""
+        lines.append(f"{row['name']}: connected, KT {row['version']}{private}{takes}")
     lines += [f"{name}: away" for name in lab["away"]]
     if here.runs_host:
         lines.append(f"Let other machines join: {_joining(here)}.")
@@ -159,6 +164,8 @@ def _left_files(here: Here) -> str:
             f"; old files of {old} sessions that go on in a new one, "
             "which only KT 2.x needs, and KT to repair a damaged session"
         )
+    if copies := len(find_old_copies()):
+        said += f"; {copies} releases or library folders that KT no longer uses"
     return said
 
 
@@ -341,7 +348,7 @@ ENTRIES = (
         "storage",
         "left-files",
         "Files that stayed on the computer KT runs on when their session was deleted, "
-        "and old files of upgraded sessions.",
+        "old files of upgraded sessions, and releases and libraries KT itself no longer uses.",
         _left_files,
         "sessions",
         host=False,

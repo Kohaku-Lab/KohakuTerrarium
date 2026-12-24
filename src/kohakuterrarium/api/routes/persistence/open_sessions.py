@@ -36,6 +36,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.teams import parts_of
@@ -44,7 +45,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     resolve_session_path,
 )
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
+from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups, home_member
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -54,6 +55,29 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter()
+
+
+def _called(row: dict[str, Any]) -> dict[str, str]:
+    """What the lists call a session by: its title, what it is about, what was said first."""
+    keys = ("title", "summary", "summary_source", "preview")
+    return {key: str(row.get(key) or "") for key in keys}
+
+
+def _call_as_saved(rows: list[dict[str, Any]], indexed: dict[str, dict]) -> None:
+    """Name the running sessions that did not tell a name by their saved rows.
+
+    One on another machine tells the name of its team or creature like one it was given.
+    """
+    for row in rows:
+        saved = indexed.get(str(row.get("saved_name") or ""))
+        if not saved:
+            continue
+        if normalize_node(row["node_id"]) and not saved.get("title"):
+            members = {str(one.get("name") or "") for one in row["creatures"]}
+            if row["title"] in members | {saved.get("terrarium_name")}:
+                row["title"] = ""
+        if not (row["title"] or row["summary"]):
+            row.update(_called(saved))
 
 
 def _live_rows(
@@ -71,27 +95,27 @@ def _live_rows(
             session = lifecycle.get_session(service, listing.session_id)
         except KeyError:
             continue
-        fact = facts.get(listing.session_id)
+        # A team is where its home is, and is saved and opened as its first session.
+        home = home_member(service, listing.session_id)
+        fact = facts.get(home)
         own = not normalize_node(listing.node_id)
         # One still being resumed, or here only since the facts were asked for: its
         # saved row stands for it.
         if own and (fact is None or fact.get("comes_back")):
             continue
         fact = fact or {}
-        meta: dict[str, Any] = {}
-        saved_name: str | None = None
+        meta = fact["meta"] if fact.get("path") else dict(meta_registry.get(home) or {})
         if fact.get("path"):
-            meta = fact["meta"]
-            path = Path(fact["path"])
-            key = fact.get("key") or session_key(path)
+            key = fact.get("key") or session_key(Path(fact["path"]))
             live_paths.add(key)
-            saved_name = normalize_session_stem(path)
-        else:
-            registry_meta = meta_registry.get(listing.session_id) or {}
-            meta = dict(registry_meta)
-            remote_path = str(meta.get("remote_session_path") or "")
-            if remote_path:
-                saved_name = normalize_session_stem(Path(sent_name(remote_path)))
+        saved_name: str | None = None
+        lead = facts.get(listing.session_id) or {}
+        lead_meta = meta_registry.get(listing.session_id) or {}
+        if lead.get("path"):
+            lead_meta = lead["meta"]
+            saved_name = normalize_session_stem(Path(lead["path"]))
+        elif remote_path := str(lead_meta.get("remote_session_path") or ""):
+            saved_name = normalize_session_stem(Path(sent_name(remote_path)))
 
         # A folded live cluster has one listing but several persisted member
         # files. Suppress each of them from the dormant half of the rail.
@@ -107,7 +131,7 @@ def _live_rows(
             if member_conversation_id:
                 live_conversation_ids.add(member_conversation_id)
 
-        conversation_id = str(meta.get("conversation_id") or "") or None
+        conversation_id = str(lead_meta.get("conversation_id") or "") or None
         if conversation_id is not None:
             live_conversation_ids.add(conversation_id)
         row_id = conversation_id or saved_name or listing.session_id
@@ -119,6 +143,7 @@ def _live_rows(
             or session.has_root
             or len(session.creatures) > 1
         )
+        about = saved_summary(meta)
         movement = fact.get("move")
         pwd = (
             movement["pwd"]
@@ -135,6 +160,13 @@ def _live_rows(
                 "conversation_id": conversation_id,
                 "runtime_id": listing.session_id,
                 "saved_name": saved_name,
+                **_called(
+                    {
+                        "title": meta.get("name"),
+                        "summary": about["text"],
+                        "summary_source": about["source"],
+                    }
+                ),
                 "config_name": session.name,
                 "type": "terrarium" if is_terrarium else "creature",
                 "status": "running",
@@ -163,14 +195,15 @@ def _dormant_row(
 ) -> dict[str, Any]:
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
-    display_name = name_in_meta({**row, "name": ""}, saved_name)
+    present = [{"name": name} for name in row.get("creatures") or ()]
+    display_name = name_in_meta({**row, "name": ""}, saved_name, creatures=present)
     conversation_id = str(row.get("conversation_id") or "")
     return {
         "id": conversation_id,
         "conversation_id": conversation_id,
         "runtime_id": None,
         "saved_name": saved_name,
-        "title": str(row.get("title") or ""),
+        **_called(row),
         "config_name": display_name,
         "type": ("terrarium" if row.get("config_type") == "terrarium" else "creature"),
         "status": str(row.get("status", "") or "paused"),
@@ -255,7 +288,9 @@ def _open_rows(
     folder = file_key(session_dir)
     waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
-    for indexed in index.iter_entries():
+    entries = list(index.iter_entries())
+    _call_as_saved(live_rows, {str(one.get("name") or ""): one for one in entries})
+    for indexed in entries:
         if indexed.get("conversation_open") is not True:
             continue
         if indexed.get("status") == "completed":
@@ -462,7 +497,7 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             for node, graph in link
         }
         for row in live:
-            locations[row["runtime_id"]] = row["node_id"]
+            locations.setdefault(row["runtime_id"], row["node_id"])
         members = [groups.get(row["runtime_id"], {row["runtime_id"]}) for row in live]
         nodes = tuple({locations[graph] for group in members for graph in group})
         snapshots = dict(

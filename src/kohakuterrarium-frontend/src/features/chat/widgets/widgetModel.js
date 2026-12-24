@@ -41,8 +41,8 @@ export function isOpenQuestion(message) {
   )
 }
 
-/** The widget of a legacy UI event; `awayAt` names the machine it waits for. */
-export function widgetFromLegacyMessage(message, awayAt = "") {
+/** The widget of a legacy UI event; `awayAt` names the machine it waits for, `machine` another one it comes from. */
+export function widgetFromLegacyMessage(message, awayAt = "", machine = "") {
   const resolution = {
     replied: message.replied === true,
     superseded: message.superseded === true,
@@ -66,6 +66,7 @@ export function widgetFromLegacyMessage(message, awayAt = "") {
     spec: message.payload || {},
     state: {},
     surface: "chat",
+    machine,
     interactive: message.interactive === true,
     awaiting: message.interactive === true && !ENDINGS.some((flag) => resolution[flag]),
     closed: ENDINGS.some((flag) => resolution[flag]),

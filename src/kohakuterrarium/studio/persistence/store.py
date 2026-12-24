@@ -48,8 +48,11 @@ from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.terrarium.guest.record import DIRECT_PREFIX
 from kohakuterrarium.utils import drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+
+screen_pictures = deferred_module("kohakuterrarium.screen.kept")
 
 logger = get_logger(__name__)
 
@@ -394,7 +397,8 @@ def delete_session_files(
     """Delete a session file family; return the removed files.
 
     With ``artifacts`` its pictures, videos and other files go too, unless
-    another saved session may show them, which ``shared`` says when it is known.
+    another saved session may show them, which ``shared`` says when it is known. The
+    pictures kept of screens go in any case but that one.
     An empty result means that no session has exactly this name. Index entries are
     purged immediately so list and stats views do not retain deleted sessions until
     reconciliation. Occupancy uses canonical source identities; writer/Drive locks
@@ -406,11 +410,18 @@ def delete_session_files(
         return []
 
     with held_for_deletion(targets):
-        kept = not artifacts or (shown_elsewhere(targets) if shared is None else shared)
+        screens = [artifacts_folder(path) / screen_pictures.FOLDER for path in targets]
+        elsewhere = shared
+        if shared is None:
+            asks = artifacts or any(folder.is_dir() for folder in screens)
+            elsewhere = asks and shown_elsewhere(targets)
+        kept = not artifacts or elsewhere
         aside = [file for path in targets for file in damaged_files(path)]
         deleted = remove_files(targets, aside)
-        for path in targets:
+        for path, pictures in zip(targets, screens):
             if kept:
+                if not elsewhere:
+                    shutil.rmtree(pictures, ignore_errors=True)
                 remove_incoming(artifacts_folder(path))
             else:
                 _remove_artifacts(path)

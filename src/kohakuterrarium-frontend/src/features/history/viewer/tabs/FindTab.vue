@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 max-sm:px-0">
+  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 tight:px-0">
     <!-- Search bar + filters -->
     <div class="flex flex-wrap items-center gap-2">
       <el-input v-model="query" :placeholder="t('sessionViewer.find.placeholder')" size="small" clearable style="flex: 1; min-width: 180px" @keydown.enter="runSearch" @clear="onClear">
@@ -34,7 +34,7 @@
 
     <!-- Results -->
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <SearchReading :reading="reading" :meaning="meaning" :found="!!results.length" class="pb-2" />
+      <SearchReading :reading="reading" :meaning="meaning" :words-only="wordsOnly" :found="!!results.length" class="pb-2" />
       <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light kt-text-body">{{ t("sessionViewer.find.failed") }}: {{ error }}</div>
       <template v-else-if="(reading !== null || meaning !== null) && !results.length" />
       <div v-else-if="loading && !results.length" class="card p-4 text-secondary kt-text-body">{{ t("common.loading") }}</div>
@@ -99,7 +99,7 @@ const activeChip = ref("")
 const hasIndex = ref(false)
 const buildModalOpen = ref(false)
 const search = useHistorySearch(() => detail.name)
-const { results, loading, error, searched, reading, meaning } = search
+const { results, loading, error, searched, reading, meaning, wordsOnly } = search
 
 const agents = computed(() => detail.agents || [])
 

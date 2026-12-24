@@ -1,6 +1,7 @@
 /**
  * Places of the app that a link names: `/?open=settings/models`,
  * `/?open=settings/setup/approvals`, `/?open=library/installed`, `/?open=guide/cost`,
+ * `/?open=session/<id>`, `/?open=history/<saved name>`,
  * `/?open=pearl/<session>/<creature>/<pearl>`, which is also the address while that is shown.
  *
  * A click on such a link in the app goes there without loading the page again; opened in
@@ -12,9 +13,12 @@
 import { readPearlTab } from "@/features/canvas/alone/pearlTab"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { takeGuide } from "@/features/pointing/wanted"
+import { openSaved } from "@/features/history/list/openSaved"
 import { openSettingsPage, openSettingsSection } from "@/features/settings/store/settingsNav"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
+import { oldPlace } from "@/features/shell/places/oldAddresses"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { parseTabId } from "@/features/shell/tabs/store/tabsUrl"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { guideUrl } from "@/platform/links/guide"
 import { openExternal } from "@/platform/links/openLinks"
@@ -22,6 +26,9 @@ import { openExternal } from "@/platform/links/openLinks"
 const PARAM = "open"
 const POINT = "point"
 const PLAIN = /^[a-z0-9][a-z0-9.-]{0,63}$/
+// The id of a session or the name it is saved under.
+const NAME = /^(?!\.+$)[^/\\?#%\p{Cc}]{1,200}$/u
+const NAMED = ["session", "history"]
 const LIBRARY = ["browse", "installed", "modules"]
 
 const pearlAt = ([, ...names]) => readPearlTab(`pearl:${names.join("/")}`)
@@ -37,6 +44,7 @@ export function placeOf(href, base = window.location.href) {
   if (url.origin !== new URL(base).origin || url.pathname !== "/") return null
   const parts = (url.searchParams.get(PARAM) || "").split("/")
   if (parts[0] === "pearl") return pearlAt(parts) && parts
+  if (NAMED.includes(parts[0]) && parts.length === 2) return NAME.test(parts[1]) ? parts : null
   return parts.every((part) => PLAIN.test(part)) ? parts : null
 }
 
@@ -63,13 +71,24 @@ const PLACES = {
       ? PLACES.pearls(tabs)
       : tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
   lab: (tabs) => tabs.openTab({ kind: "dashboard", id: "dashboard" }),
-  // The one that was open last; without one there is nothing to go to.
-  session: (tabs) => {
+  // Without an `id` the one that was open last; there may be none to go to.
+  session: (tabs, id) => {
+    if (id) return tabs.openTab({ kind: "attach", id: `attach:${id}`, target: id })
     if (tabs.activeTab?.kind === "attach") return
     const open = tabs.tabs.filter((tab) => tab.kind === "attach")
     if (open.length) tabs.activateTab(open.at(-1).id)
   },
-  history: (tabs) => tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" }),
+  history: (tabs, name) =>
+    name
+      ? openSaved({ key: name, label: name })
+      : tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" }),
+  /** The tabs of an older address, and the one of them it showed. */
+  tabs: (tabs, shown, ...ids) => {
+    for (const id of [...ids.filter((id) => id !== shown), shown]) {
+      const tab = parseTabId(id)
+      if (tab) tabs.openTab(tab)
+    }
+  },
   pearls: (tabs) => tabs.openTab({ kind: "pearls", id: "pearls" }),
   waiting: (tabs) => tabs.openTab({ kind: "waiting", id: "waiting" }),
   /** One pearl by itself, by the parts of its tab. */
@@ -87,12 +106,12 @@ const PLACES = {
 
 /** The place in the page's own address, which then no longer shows it; null without one. */
 export function takePlace() {
-  const place = placeOf(window.location.href)
-  if (!place) return null
-  takeGuide(guideIn(window.location.href))
   const url = new URL(window.location.href)
-  url.searchParams.delete(PARAM)
-  url.searchParams.delete(POINT)
+  const place = placeOf(url.href) || oldPlace(url)
+  if (!place) return null
+  takeGuide(guideIn(url.href))
+  url.pathname = "/"
+  for (const param of [PARAM, POINT, "tabs", "active"]) url.searchParams.delete(param)
   window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
   return place
 }

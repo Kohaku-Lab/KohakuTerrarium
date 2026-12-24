@@ -20,7 +20,7 @@ stay at the top level.
 | `files/`                     | `read`, `write`, `edit` (guard rails; exports `check_edit_guards` / `build_result_diff`), `multi_edit` (atomic or policy-driven batch of ordered edits), `glob`, `grep` (ripgrep-backed), `tree` (.gitignore-aware), `missing` (what they say about a path that is not there) |
 | `bash/`                      | `bash` (shell commands) and its Windows backend                                                                   |
 | `notebook/`                  | `notebook_read` / `notebook_edit` (cell-aware Jupyter `.ipynb`), shared parsing and mutation `utils`              |
-| `web/`                       | `web_fetch` (extractor chain or direct DeepSeek Fetch), `web_search` (DuckDuckGo, Codex subscription, DeepSeek Search / legacy Responses), the DeepSeek adapter |
+| `web/`                       | `web_fetch` (`page/`: the page itself, an empty browser, the reader service; or direct DeepSeek Fetch), `web_search` (DuckDuckGo, Codex subscription, DeepSeek Search / legacy Responses), the DeepSeek adapter |
 | `media/`                     | `image_gen`, `video_gen`, `grok_image_gen`, `canvas_preview`                                                      |
 | `canvas/`                    | `canvas` (`tool`): its arguments and former ones (`call`), `page`, `picture`, allowed `hosts`                     |
 | `python.py`                  | `python`: subprocess python execution                                                                             |
@@ -58,8 +58,8 @@ No tool imports another tool's implementation except `multi_edit` and
 
 ## Notes
 
-- Web tools degrade gracefully when optional deps (crawl4ai, trafilatura,
-  duckduckgo-search) aren't installed; they log a warning and return a
+- Web tools degrade gracefully when `ddgs` or a browser is
+  not there; they log a warning and return a
   useful `ToolResult.error`.
 - Setup-able triggers (`add_timer`, `watch_channel`, `add_schedule`) are
   not defined here; they come from

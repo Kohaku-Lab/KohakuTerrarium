@@ -8,7 +8,7 @@ highlight onto another row.
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from kohakutui.ui import Card, Picker, Prompt
 from rich.cells import cell_len
@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.ktui.asked import (
     is_asked,
     said,
 )
+from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -60,6 +61,12 @@ class Pending:
     router: Any
     view: "CreatureView"
     created: float = field(default_factory=time.monotonic)
+    # the prop of its dialog that is its title, by the kind of dialog
+    HEAD: ClassVar[dict[str, str]] = {
+        "prompt": "question",
+        "picker": "title",
+        "card": "title",
+    }
     # what stands in its dialog and was not given as the answer; None: nothing typed
     typed: str | None = None
     # whether its dialog takes words now and not one of the answers it offers
@@ -119,6 +126,25 @@ class Pending:
             return brief(self.spec)
         return str(payload.get("detail") or payload.get("body") or "").strip("\n")
 
+    def change(self, context: int | None = None) -> list[Line] | None:
+        """The change of a file it asks about, if it is that (see :func:`change_lines`)."""
+        payload = self.event.payload or {}
+        args = payload.get("args") or []
+        readable = all(
+            isinstance(a, dict) and {"name", "value"} <= set(a) for a in args
+        )
+        if not (self._is_approval and readable):
+            return None
+        return change_lines(payload["tool"], args, context)
+
+    def lines(self, context: int | None = None) -> list[Line]:
+        """:attr:`body` line by line; of a change with ``context`` lines around it."""
+        change = self.change(context)
+        if change is not None:
+            rest = self._untitled
+            return [(text, None) for text in rest.split("\n") if rest] + change
+        return [(text, None) for text in self.body.split("\n") if self.body]
+
     @property
     def body(self) -> str:
         """What its notice says: :attr:`about` or the choices, after the rest of the question
@@ -170,16 +196,11 @@ class Pending:
             said = say("Always allow {tool} in this run")
         return {**option, "label": say(said, tool=payload["tool"])} if said else option
 
-    @property
-    def titled(self) -> str:
-        """The question in one line and who asks."""
-        return self.title + (f"  ({self.view.name})" if self.view.name else "")
-
     def hold_call(self, asks: bool) -> None:
         """Whether the call it is about waits for the answer."""
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
-            job.asks = asks
+            job.now(asks=asks)
             self.view.render("tool_asks", job.job_id, asks)
 
     def deadline(self) -> str:
@@ -189,12 +210,18 @@ class Pending:
         left = self.event.timeout_s - (time.monotonic() - self.created)
         return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
-    def dialog(self, clipped: bool) -> Card | Picker | Prompt:
-        """The dialog that answers it; ``clipped``: its notice does not show all of it."""
+    def head(self, place: str = "") -> str:
+        """The title of its dialog: what is asked, who asks and which one of how many it is."""
+        titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
+        return f"{titled} · {place}" if place else titled
+
+    def dialog(self, clipped: bool, place: str = "") -> Card | Picker | Prompt:
+        """The dialog that answers it; ``clipped``: its notice does not show all of it,
+        ``place`` as for :meth:`head`."""
         payload = self.event.payload or {}
+        titled = self.head(place)
         if self.spec is not None and not self.in_words:
-            return asked.dialog(self.spec, self.titled, clipped)
-        titled = self.titled
+            return asked.dialog(self.spec, titled, clipped)
         if self.spec is not None:
             return asked.words_dialog(titled, self.spec, self.typed)
         match self.event.type:

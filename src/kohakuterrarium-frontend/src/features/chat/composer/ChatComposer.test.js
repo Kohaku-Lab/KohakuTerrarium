@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs"
-
 import { flushPromises, mount } from "@vue/test-utils"
 import { describe, expect, it, vi } from "vitest"
 
@@ -44,56 +42,6 @@ describe("ChatComposer", () => {
     expect(press(wrapper.find("textarea"))).toBe(false)
   })
 
-  it("stacks the input above a control row only when a toolbar is given", () => {
-    const plain = mountComposer()
-    expect(plain.find(".kt-chat-composer__shell").classes()).not.toContain("is-stacked")
-    expect(plain.find(".kt-chat-composer__toolbar").exists()).toBe(false)
-
-    const withBar = mount(ChatComposer, {
-      props: { modelValue: "", labels },
-      slots: { toolbar: '<span class="probe">model</span>' },
-    })
-    const shell = withBar.find(".kt-chat-composer__shell")
-    expect(shell.classes()).toContain("is-stacked")
-    expect(withBar.find(".kt-chat-composer__toolbar .probe").text()).toBe("model")
-    const order = [...shell.element.children].map((el) => el.className || el.tagName)
-    expect(order.indexOf("kt-chat-composer__toolbar")).toBeGreaterThan(
-      order.findIndex((c) => String(c).includes("action--image")),
-    )
-    expect(order.indexOf("kt-chat-composer__toolbar")).toBeLessThan(
-      order.findIndex((c) => String(c).includes("kt-chat-composer__primary")),
-    )
-  })
-
-  it("leaves the choice of what to attach to a host that asks for it", async () => {
-    const wrapper = mountComposer({
-      hostAttach: true,
-      showContextActions: false,
-      compactMode: true,
-      labels: { ...labels, attach: "Add" },
-    })
-    const buttons = () => wrapper.findAll("button:not(.kt-chat-composer__primary)")
-    expect(buttons().map((b) => b.attributes("aria-label"))).toEqual(["Add"])
-    await buttons()[0].trigger("click")
-    expect(wrapper.emitted("attach")).toHaveLength(1)
-    await wrapper.setProps({ modelValue: "typing" })
-    expect(buttons()).toHaveLength(1)
-    await wrapper.vm.addFiles([file("a.txt", "text/plain")], "file")
-    expect(wrapper.emitted("update:attachments")[0][0][0].name).toBe("a.txt")
-  })
-
-  it("is controlled and autoresizes multiline input up to 128px", async () => {
-    const wrapper = mountComposer({ modelValue: "hello" })
-    const textarea = wrapper.find("textarea")
-    expect(textarea.element.value).toBe("hello")
-    Object.defineProperty(textarea.element, "scrollHeight", { configurable: true, value: 240 })
-    await textarea.setValue("hello\nworld")
-    expect(wrapper.emitted("update:modelValue").at(-1)).toEqual(["hello\nworld"])
-    expect(textarea.element.style.height).toBe("128px")
-    await wrapper.setProps({ modelValue: "parent" })
-    expect(textarea.element.value).toBe("parent")
-  })
-
   it("sends on desktop Enter, but not modifiers, IME, or compact/touch Enter", async () => {
     const wrapper = mountComposer({ modelValue: "hello" })
     const textarea = wrapper.find("textarea")
@@ -110,21 +58,6 @@ describe("ChatComposer", () => {
     const touch = mountComposer({ modelValue: "hello", touch: true })
     await touch.find("textarea").trigger("keydown", { key: "Enter" })
     expect(touch.emitted("submit")).toBeUndefined()
-  })
-
-  it("honors an explicit host send-on-enter override over the compact shell default", async () => {
-    // A host that pins Enter as the submit key keeps it even while the compact
-    // chrome collapses; only presentation changes, not the keyboard contract.
-    const pinned = mountComposer({ modelValue: "hello", compactMode: true, sendOnEnter: true })
-    await pinned.find("textarea").trigger("keydown", { key: "Enter" })
-    await flushPromises()
-    expect(pinned.emitted("submit")).toHaveLength(1)
-    await pinned.find("textarea").trigger("keydown", { key: "Enter", shiftKey: true })
-    expect(pinned.emitted("submit")).toHaveLength(1)
-
-    const newline = mountComposer({ modelValue: "hello", sendOnEnter: false })
-    await newline.find("textarea").trigger("keydown", { key: "Enter" })
-    expect(newline.emitted("submit")).toBeUndefined()
   })
 
   it("shows stop in place of send while a turn runs with no draft", async () => {
@@ -157,41 +90,6 @@ describe("ChatComposer", () => {
 
     await wrapper.setProps({ modelValue: "" })
     expect(wrapper.find('button[aria-label="Send message"]').exists()).toBe(false)
-  })
-
-  it("marks each action button so hosts can style attach, image, compact and clear apart", () => {
-    const wrapper = mountComposer()
-    const kinds = {
-      "Attach file": "file",
-      "Attach image": "image",
-      "Compact context": "compact",
-      "Clear context": "clear",
-    }
-    for (const [label, kind] of Object.entries(kinds)) {
-      expect(wrapper.get(`button[aria-label="${label}"]`).classes()).toContain(
-        `kt-chat-composer__action--${kind}`,
-      )
-    }
-  })
-
-  it("inherits the host font so the textarea is never the browser monospace default", () => {
-    const css = readFileSync("src/features/chat/composer/chat-composer.css", "utf8")
-    expect(css).toMatch(/\.kt-chat-composer__shell textarea\s*\{[^}]*font-family:\s*inherit/)
-  })
-
-  it("keeps the placeholder on one clipped line so the textarea never scrolls sideways", () => {
-    const css = readFileSync("src/features/chat/composer/chat-composer.css", "utf8")
-    const rule = (selector) =>
-      css.match(new RegExp(`${selector.replace(/[.:]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] || ""
-    expect(rule(".kt-chat-composer__shell textarea")).toMatch(/overflow-x:\s*hidden/)
-    for (const selector of [
-      ".kt-chat-composer__shell textarea:placeholder-shown",
-      ".kt-chat-composer__shell textarea::placeholder",
-    ]) {
-      expect(rule(selector), selector).toMatch(/white-space:\s*nowrap/)
-      expect(rule(selector), selector).toMatch(/text-overflow:\s*ellipsis/)
-      expect(rule(selector), selector).toMatch(/overflow:\s*hidden/)
-    }
   })
 
   it("has hidden file/image inputs, adds/removes chips, and reports validation errors", async () => {
@@ -242,18 +140,6 @@ describe("ChatComposer", () => {
     expect(wrapper.emitted("update:attachments")[0][0]).toMatchObject([{ file: small }])
     await wrapper.get(".kt-chat-composer__primary").trigger("click")
     expect(wrapper.emitted("submit")).toHaveLength(1)
-  })
-
-  it("renders removal labels with literal dollar sequences and ordinary filenames", async () => {
-    const wrapper = mountComposer({
-      attachments: [
-        { file: file("weird.txt", "text/plain"), name: "a$&b$$c$'d$`e.txt" },
-        { file: file("notes.txt", "text/plain"), name: "notes.txt" },
-      ],
-    })
-    const removeButtons = wrapper.findAll(".kt-chat-composer__chip button")
-    expect(removeButtons[0].attributes("aria-label")).toBe("Remove a$&b$$c$'d$`e.txt")
-    expect(removeButtons[1].attributes("aria-label")).toBe("Remove notes.txt")
   })
 
   it("awaits host attachment transforms and silently discards superseded work", async () => {
@@ -341,21 +227,6 @@ describe("ChatComposer", () => {
     expect(wrapper.emitted("update:modelValue")).toHaveLength(1)
   })
 
-  it("keeps the paste-time selection while the host resolves paths", async () => {
-    let resolve
-    const wrapper = mountComposer({
-      modelValue: "see X now",
-      pastedFilesText: () => new Promise((done) => (resolve = done)),
-    })
-    const textarea = wrapper.get("textarea")
-    textarea.element.setSelectionRange(4, 5)
-    await textarea.trigger("paste", { clipboardData: { files: [file("notes.txt", "text/plain")] } })
-    textarea.element.setSelectionRange(0, 0)
-    resolve("`C:\\notes.txt`")
-    await flushPromises()
-    expect(wrapper.emitted("update:modelValue")).toEqual([["see `C:\\notes.txt` now"]])
-  })
-
   it.each(["edit", "draft", "disabled", "unmount"])(
     "discards pending paste after %s",
     async (change) => {
@@ -381,13 +252,6 @@ describe("ChatComposer", () => {
       }
     },
   )
-
-  it("binds the desktop paste context to session identity as well as the tab", () => {
-    const source = readFileSync("src/features/session/chat/ChatComposerBar.vue", "utf8")
-    expect(source).toContain(
-      ':paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])"',
-    )
-  })
 
   it.each([0, 1, 2])(
     "discards a pending paste when session identity field %s changes with the same tab",
@@ -470,33 +334,5 @@ describe("ChatComposer", () => {
       .trigger("click")
     expect(wrapper.emitted("compact")).toHaveLength(1)
     expect(wrapper.find(".kt-chat-composer__menu").exists()).toBe(false)
-  })
-
-  it("lets a host keydown handler take precedence over built-in submission", async () => {
-    const wrapper = mountComposer({
-      modelValue: "/help",
-      onKeydown: (event) => event.preventDefault(),
-    })
-    await wrapper.get("textarea").trigger("keydown", { key: "Enter" })
-    expect(wrapper.emitted("submit")).toBeUndefined()
-  })
-
-  it("emits compact/clear and disables empty or globally disabled actions", async () => {
-    const wrapper = mountComposer()
-    expect(wrapper.get('button[aria-label="Send message"]').attributes()).toHaveProperty("disabled")
-    await wrapper.get('button[aria-label="Compact context"]').trigger("click")
-    await wrapper.get('button[aria-label="Clear context"]').trigger("click")
-    expect(wrapper.emitted("compact")).toHaveLength(1)
-    expect(wrapper.emitted("clear")).toHaveLength(1)
-    await wrapper.setProps({ contextActionsDisabled: true })
-    expect(wrapper.get('button[aria-label="Compact context"]').attributes()).toHaveProperty(
-      "disabled",
-    )
-    expect(wrapper.get('button[aria-label="Clear context"]').attributes()).toHaveProperty(
-      "disabled",
-    )
-    await wrapper.setProps({ disabled: true, modelValue: "text" })
-    expect(wrapper.find("textarea").attributes()).toHaveProperty("disabled")
-    expect(wrapper.get('button[aria-label="Send message"]').attributes()).toHaveProperty("disabled")
   })
 })

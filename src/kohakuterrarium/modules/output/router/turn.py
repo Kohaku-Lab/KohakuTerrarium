@@ -4,9 +4,9 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
-from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.utils.refusal import Refusal
 
 # Its ``outage`` tells which service a creature waits for, None when it does not.
 OUTAGE_ACTIVITY = "service_outage"
@@ -28,13 +28,6 @@ def fails_turn(activity_type: str, metadata: dict) -> bool:
 def _seconds_between(start: str, end: str) -> float:
     passed = datetime.fromisoformat(end) - datetime.fromisoformat(start)
     return max(0.0, passed.total_seconds())
-
-
-def _why_stopped(metadata: dict, detail: str) -> str:
-    """The reason of the stop, and what the calls that led to it were told."""
-    reason = str(metadata.get("error") or detail)
-    told = (metadata.get("stop_parts") or {}).get("why")
-    return f"{reason}; each was told: {told}" if told else reason
 
 
 class TurnObserver(BaseOutputModule):
@@ -122,7 +115,7 @@ class TurnObserver(BaseOutputModule):
         elif activity_type in ("processing_error", "turn_error"):
             if metadata.get("stopped") and self.outcome != "failed":
                 self.outcome = "stopped"
-                self.why = _why_stopped(metadata, detail)
+                self.why = str(metadata.get("error") or detail)
         elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 

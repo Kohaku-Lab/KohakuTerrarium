@@ -13,6 +13,8 @@ if sys.platform == "win32":
 
 _FD = 2
 _STD_ERROR_HANDLE = -12
+# Seconds the end waits for the last lines; a program that lives on keeps its end open.
+_LAST_LINES = 0.5
 
 
 class _Descriptor:
@@ -59,6 +61,7 @@ class NativeStderr:
     def __init__(self, on_line: Callable[[str], None]) -> None:
         self._on_line = on_line
         self._output: _Descriptor | _WindowsHandle | None = None
+        self._reader: threading.Thread | None = None
 
     def take(self) -> None:
         """Takes the error output until :meth:`give_back`; without one it does nothing."""
@@ -69,14 +72,17 @@ class NativeStderr:
         source, target = os.pipe()
         output.point_to(target)
         self._output = output
-        threading.Thread(
+        self._reader = threading.Thread(
             target=self._read, args=(source,), name="native-stderr", daemon=True
-        ).start()
+        )
+        self._reader.start()
 
     def give_back(self) -> None:
+        """Ends the taking, once the lines written so far have been handed on."""
         if self._output is not None:
             self._output.restore()
             self._output = None
+            self._reader.join(_LAST_LINES)
 
     def _read(self, source: int) -> None:
         with open(source, "rb") as lines:

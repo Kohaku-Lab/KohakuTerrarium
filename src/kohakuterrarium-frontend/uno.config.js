@@ -43,6 +43,31 @@ const TEXT = {
   h1: 1.3,
 }
 
+// `narrow:` and `tight:` are a phone, or a page in a pane of little width: the nearest
+// element with `kt-pane` tells the width.
+const ROOM = { narrow: "48rem", tight: "40rem" }
+const roomVariant = {
+  name: "kt-room",
+  match(matcher) {
+    const [, name, rest] = matcher.match(/^(narrow|tight):(.+)$/) || []
+    if (!name) return matcher
+    const within = (parent, parentOrder) => ({
+      matcher: rest,
+      handle: (input, next) =>
+        next({
+          ...input,
+          parent: `${input.parent ? `${input.parent} $$ ` : ""}${parent}`,
+          parentOrder,
+        }),
+    })
+    const order = name === "tight" ? 2 : 1
+    return [
+      within("@media (max-width: 767.9px)", 3000 + order),
+      within(`@container pane (max-width: ${ROOM[name]})`, 3010 + order),
+    ]
+  },
+}
+
 export default defineConfig({
   layers: { text: -2 },
   // Extensions use them too.
@@ -90,7 +115,9 @@ export default defineConfig({
       },
     },
   ],
+  variants: [roomVariant],
   rules: [
+    ["kt-pane", { container: "pane / inline-size" }],
     [
       new RegExp(`^kt-text-(${Object.keys(TEXT).join("|")})$`),
       ([, role]) => ({ "font-size": `var(--kt-fs-${role})`, "line-height": TEXT[role] }),

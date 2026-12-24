@@ -4,8 +4,8 @@
       <button type="button" class="btn-icon !w-7 !h-7 shrink-0" :aria-expanded="group.open" :aria-label="group.name" data-knob-toggle @click="group.open = !group.open"><span :class="group.open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" /></button>
       <span v-if="readonly" class="kt-text-body font-medium font-mono text-warm-800 dark:text-warm-100">{{ group.name }}</span>
       <el-input v-else v-model="group.name" size="small" class="!w-44 font-mono" :placeholder="t('settings.models.variations.groupName')" data-group-name />
-      <span class="kt-text-caption text-warm-500 truncate flex-1 min-w-0 max-md:hidden">{{ summary }}</span>
-      <span v-if="readonly" class="flex-1 md:hidden" />
+      <span class="kt-text-caption text-warm-500 truncate flex-1 min-w-0 tight:hidden">{{ summary }}</span>
+      <span v-if="readonly" class="flex-1 hidden tight:block" />
       <KButton v-if="!readonly" size="sm" variant="ghost" :aria-label="t('settings.models.variations.removeGroup')" data-knob-remove @click="emit('remove')"><span class="i-carbon-trash-can" /></KButton>
     </div>
 
@@ -31,16 +31,16 @@
         <p v-else class="kt-text-caption font-mono text-warm-600 dark:text-warm-300 break-all">{{ group.target || "—" }}</p>
 
         <div class="kt-v2-line border rounded-lg divide-y divide-[var(--v2-line)] overflow-hidden">
-          <div v-for="(option, o) in group.options" :key="o" class="px-3 py-2 grid items-center gap-2 grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] max-md:grid-cols-[minmax(0,1fr)_auto]" data-variation-option>
+          <div v-for="(option, o) in group.options" :key="o" class="px-3 py-2 grid items-center gap-2 grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] tight:grid-cols-[minmax(0,1fr)_auto]" data-variation-option>
             <span v-if="readonly" class="kt-text-body font-mono">{{ option.name }}</span>
             <el-input v-else v-model="option.name" size="small" class="font-mono" :placeholder="t('settings.models.variations.optionName')" data-option-name />
-            <span v-if="readonly" class="kt-text-caption font-mono text-warm-500 max-md:hidden">{{ optionValue(option) || t("settings.models.variations.noChange") }}</span>
+            <span v-if="readonly" class="kt-text-caption font-mono text-warm-500 tight:hidden">{{ optionValue(option) || t("settings.models.variations.noChange") }}</span>
             <template v-else>
-              <el-select v-if="group.type === 'bool'" :model-value="optionValue(option)" size="small" clearable class="max-md:order-last max-md:col-span-2" :placeholder="t('settings.models.variations.noChange')" @update:model-value="(value) => setOptionValue(group, option, value || '')">
+              <el-select v-if="group.type === 'bool'" :model-value="optionValue(option)" size="small" clearable class="tight:order-last tight:col-span-2" :placeholder="t('settings.models.variations.noChange')" @update:model-value="(value) => setOptionValue(group, option, value || '')">
                 <el-option value="true" :label="t('settings.models.variations.on')" />
                 <el-option value="false" :label="t('settings.models.variations.off')" />
               </el-select>
-              <el-input v-else :model-value="optionValue(option)" size="small" class="font-mono max-md:order-last max-md:col-span-2" :placeholder="t('settings.models.variations.noChange')" @update:model-value="(value) => setOptionValue(group, option, value)" />
+              <el-input v-else :model-value="optionValue(option)" size="small" class="font-mono tight:order-last tight:col-span-2" :placeholder="t('settings.models.variations.noChange')" @update:model-value="(value) => setOptionValue(group, option, value)" />
               <KButton size="sm" variant="ghost" :aria-label="t('settings.models.variations.removeOption')" @click="group.options.splice(o, 1)"><span class="i-carbon-close" /></KButton>
             </template>
             <p v-for="(issue, i) in issuesOf(o)" :key="i" class="kt-text-caption text-coral col-span-full" data-variation-issue>{{ issueText(issue) }}</p>
@@ -70,7 +70,7 @@
           <template v-for="(patch, p) in option.patches" :key="p">
             <p v-if="readonly" class="kt-text-caption font-mono text-warm-600 dark:text-warm-300 break-all">{{ describePatch(patch) }}</p>
             <div v-else class="flex items-center gap-2 flex-wrap" data-variation-patch>
-              <el-autocomplete v-model="patch.path" size="small" class="!w-64 max-md:!w-full" :fetch-suggestions="suggest" placeholder="extra_body.reasoning.effort" />
+              <el-autocomplete v-model="patch.path" size="small" class="!w-64 tight:!w-full" :fetch-suggestions="suggest" placeholder="extra_body.reasoning.effort" />
               <span class="text-warm-400">=</span>
               <el-select v-model="patch.type" size="small" class="!w-24" @change="patch.value = patch.type === 'bool' ? 'true' : ''">
                 <el-option v-for="type in VALUE_TYPES" :key="type" :value="type" :label="t(`settings.models.variations.type.${type}`)" />

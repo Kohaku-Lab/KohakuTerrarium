@@ -267,6 +267,10 @@ class FakeContext:
         self.timeouts: list[float] = []
         self.blocked_after: dict[int, str] = {}
         self.done = 0
+        self.taken_after: int | None = None
+
+    def begin(self, action):
+        return "the user took over" if self.done == self.taken_after else ""
 
     def require_no_dialog(self):
         if self.pending:

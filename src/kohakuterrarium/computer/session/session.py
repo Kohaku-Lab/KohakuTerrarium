@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from contextlib import asynccontextmanager, contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from kohakuterrarium.computer.desks import (
@@ -26,6 +26,7 @@ from kohakuterrarium.computer.places.protocol import (
     SETTING_UP,
     AtWork,
     Desk,
+    Guarded,
     Place,
     Region,
     Screen,
@@ -33,12 +34,14 @@ from kohakuterrarium.computer.places.protocol import (
     Window,
     Words,
 )
-from kohakuterrarium.computer.session.control import USER, Control
 from kohakuterrarium.computer.steps.beside import NOBODY, Tell
 from kohakuterrarium.computer.steps.check import checked_region, checked_steps
 from kohakuterrarium.computer.steps.kinds import STOP
 from kohakuterrarium.computer.steps.reading import in_reading_order
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
+from kohakuterrarium.screen.control import USER, USER_HOLDS, Control
+from kohakuterrarium.screen.source import Glance
+from kohakuterrarium.screen.steps import Steps
 
 # The part of the screen around a point that must still look the same.
 AROUND_POINT = 48
@@ -52,7 +55,10 @@ STARTS_AGAIN = (
 )
 STARTS_NEW = "the user has deleted this desktop; the next call starts a new, empty one"
 
-USER_HOLDS = "you have the control of the screen"
+# What the user can do on the live picture.
+INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "type"})
+
+CLOSED = "its creature is stopped; its computer starts with it again"
 USED = "The user has worked on this screen since your last call."
 
 
@@ -86,15 +92,23 @@ class ComputerSession:
     model wrote them without knowing.
     """
 
+    # a desk that was deleted is made anew under the same session
+    over = False
+
     def __init__(self, place: Place, desk: Desk, holds: Holds = HOLDS) -> None:
         self.place = place
         self.desk = desk
         self.control = Control()
+        self.steps = Steps()
         self.round = 0
         # whether there may be a desk to remove
         self.used = False
         # whether a list of steps runs now
         self.doing = False
+        # set while its creature is stopped: nobody would shut the desk down then
+        self.closed = False
+        # whether the desk may run, also without a connection to it
+        self._started = False
         self._news = ""
         self._holds = holds
         self._lock = asyncio.Lock()
@@ -102,6 +116,25 @@ class ComputerSession:
         self._screen: Screen | None = None
         self._shown: bytes | None = None
         self._stopped_round = -1
+        # what the screen said of itself when the creature was told last
+        self._noted = ""
+
+    @property
+    def where(self) -> str:
+        return self.place.id
+
+    def about(self) -> dict[str, Any]:
+        """The window worked in, on a desktop the user works at too, and slow programs."""
+        window = asdict(self.at_work) if self.at_work else None
+        return {"window": window, "cards": self.cards}
+
+    async def glance(self) -> Glance:
+        """The window worked in, where there is one; a desktop tells nothing of its fields."""
+        return Glance(title=self.at_work.title if self.at_work else "")
+
+    def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
+        """An input of the user as steps for the screen."""
+        return checked_steps(step, size, INPUTS)
 
     @property
     def size(self) -> tuple[int, int] | None:
@@ -118,12 +151,14 @@ class ComputerSession:
     ) -> Look:
         """The screen, a region of it, or the window whose title holds ``window``."""
         async with self._turn(tell) as screen:
+            self.steps.begin("look", window)
             if window:
                 await self._show(screen, window)
                 part: Region | None = await _window_region(screen, window)
             else:
                 part = checked_region(region, screen.size)
             look = await self._look(screen, part, words)
+            self._noted = screen.note
             look.note = " ".join(filter(None, (screen.note, self._news, look.note)))
             return look
 
@@ -145,7 +180,11 @@ class ComputerSession:
                 )
             checked = checked_steps(steps, screen.size, self.place.features.steps)
             run = StepRun(
-                screen, on_new_window=on_new_window, gate=self._gate, tell=tell
+                screen,
+                on_new_window=on_new_window,
+                gate=self._gate,
+                tell=tell,
+                shown=self.steps,
             )
             try:
                 report = await run.go(checked, self._still_the_same(screen))
@@ -156,13 +195,20 @@ class ComputerSession:
             if report.stopped:
                 self._stopped_round = asked_in
             look = await self._look(screen, None, words)
-            look.note = " ".join(filter(None, (self._news, look.note)))
+            new = screen.note if screen.note != self._noted else ""
+            self._noted = screen.note
+            look.note = " ".join(filter(None, (new, self._news, look.note)))
             return Done(report, look)
 
     @property
     def at_work(self) -> AtWork | None:
         """The window worked in last, on a desktop the user works at too."""
         return getattr(self._screen, "at_work", None)
+
+    @property
+    def cards(self) -> list[dict[str, Any]]:
+        """Programs that draw on a slower graphics card than the computer has."""
+        return getattr(self._screen, "cards", [])
 
     async def viewer(self) -> Screen:
         """A second connection to the desk, for the user's panel; starts it if needed."""
@@ -171,7 +217,13 @@ class ComputerSession:
                 await self._forget(self._screen)
             with self._held():
                 await self._opened()
-        return await self.place.open(self.desk)
+        async with self._opening:
+            if self._screen is None:
+                raise ScreenLostError("the computer was shut down")
+            screen = await self.place.open(self.desk)
+            if isinstance(screen, Guarded):
+                screen.guarded = False
+            return screen
 
     @property
     def running(self) -> bool:
@@ -185,12 +237,15 @@ class ComputerSession:
             self._shown = None
             if screen is not None:
                 await screen.close()
+            if self._started:
                 await self.place.stop(self.desk)
+                self._started = False
 
     async def start_over(self) -> None:
         """Throw the desk away; the next use starts a new one."""
         await self.stop()
         await remove_desk(self.place, self.place.desk_id(self.desk))
+        self.used = False
 
     def _gate(self) -> None:
         if self.control.holder == USER:
@@ -215,10 +270,13 @@ class ComputerSession:
                         yield screen
                     except ScreenLostError as exc:
                         await self._forget(screen)
+                        if not self.place.features.resets:
+                            raise
                         then = STARTS_AGAIN if has_owner(self.desk) else STARTS_NEW
                         raise ScreenLostError(f"{exc}; {then}") from exc
             finally:
                 self.doing = False
+                self.steps.end()
 
     @contextmanager
     def _held(self):
@@ -238,11 +296,13 @@ class ComputerSession:
 
     async def _opened(self) -> Screen:
         async with self._opening:
+            if self.closed:
+                raise PlaceUnavailableError(CLOSED)
             if self._screen is None:
                 await self._ready()
                 note_used(self.place.id)
                 note_owner(self.desk)
-                self.used = True
+                self.used = self._started = True
                 self._screen = await self.place.open(self.desk)
             return self._screen
 
@@ -266,6 +326,8 @@ class ComputerSession:
                 + (f" ({state.detail})" if state.detail else "")
                 + "; it takes a few minutes"
             )
+        if state.status == CAN_SET_UP and state.told_creature:
+            raise PlaceUnavailableError(state.told_creature)
         if state.status == CAN_SET_UP:
             raise PlaceUnavailableError(
                 f"{self.place.id} is not set up yet; the user can do it in the settings"

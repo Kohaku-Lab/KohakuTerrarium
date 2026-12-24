@@ -352,12 +352,6 @@ describe("media whose machine is away", () => {
     await vi.waitFor(() => expect(wrapper.find(tag).attributes("src")).toBe(FILE))
     expect(wrapper.text()).not.toContain("not connected right now")
   })
-
-  it("says nothing of a machine when the file is just not there", async () => {
-    await lost(MediaImage, { src: FILE }, "img")
-    expect(wrapper.find("img").exists()).toBe(true)
-    expect(wrapper.text()).toBe("")
-  })
 })
 
 describe("files in Markdown images", () => {

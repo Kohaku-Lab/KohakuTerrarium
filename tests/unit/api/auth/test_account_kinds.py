@@ -771,6 +771,34 @@ class TestSockets:
             # Nor does a session that was left running come back with the server.
             assert service_resolver(app)(str(_user_session_dir(TESS))) is None
 
+    def test_the_creatures_of_an_account_rest_while_it_is_not_active(
+        self, host, monkeypatch
+    ):
+        monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0.02)
+        app = _app()
+        folder = str(_user_session_dir(TESS))
+
+        def creatures():
+            node = app.state.scopes.peek(TESS)
+            return node.engine.list_creatures() if node is not None else []
+
+        with TestClient(app):
+            sid = _started(_as(app, TESS), host.closed, pwd=str(host.closed))
+            [creature] = creatures()
+            boss, tess = _as(app, BOSS), f"/api/auth/users/{TESS}"
+            assert boss.patch(tess, json={"is_active": False}).is_success
+            wait_until_sync(lambda: not creature.is_running, timeout=10)
+            assert app.state.scopes.peek(TESS) is None
+            assert service_resolver(app)(folder) is None
+            saved = _saved_file(folder)
+            assert boss.patch(tess, json={"is_active": True}).is_success
+            wait_until_sync(
+                lambda: any(one.is_running for one in creatures()), timeout=20
+            )
+            [again] = creatures()
+            assert again is not creature and again.graph_id == sid
+            assert _saved_file(folder) == saved
+
     async def test_a_stopped_server_waits_for_the_look_under_way(
         self, host, monkeypatch
     ):

@@ -30,6 +30,11 @@ def emit_progress(phase: str, percent: float, message: str) -> None:
     )
 
 
+# Where the bar stands when the release is ready and the server starts.
+PREPARED = 80.0
+FIRST_START = "Starting. The first time takes a little longer."
+
+
 def publish_error(state_path: Path, message: str) -> None:
     state_path.write_text(
         json.dumps({"status": "error", "error": message}), encoding="utf-8"
@@ -65,7 +70,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    result = prepare([], progress=emit_progress)
+    unpacked = False
+
+    def preparing(phase: str, percent: float, message: str) -> None:
+        nonlocal unpacked
+        unpacked = unpacked or phase == "extract"
+        emit_progress(phase, percent * PREPARED / 100, message)
+
+    result = prepare([], progress=preparing)
     if result.done or result.site_packages is None:
         message = result.error or "The runtime could not be prepared."
         publish_error(args.state_path, message)
@@ -74,7 +86,8 @@ def main(argv: list[str] | None = None) -> int:
     site = site_packages_dir(result.version_root)
     interpreter_mode.activate_release(str(site))
     export_release_path(site)
-    emit_progress("Starting", 100.0, result.version or "")
+    said = FIRST_START if unpacked else result.version or ""
+    emit_progress("Starting", PREPARED, said)
 
     server = importlib.import_module("kohakuterrarium.serving.desktop.server")
     return server.run_server_child(

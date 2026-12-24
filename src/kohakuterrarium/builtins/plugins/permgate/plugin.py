@@ -307,7 +307,11 @@ class PermGatePlugin(BasePlugin):
 
         try:
             router = getattr(ctx.host_agent, "output_router", None)
-            with asking.on_screen(event_id, choice_file, router):
+
+            def still_asks() -> bool:
+                return self._asked_name(args, **kwargs) is not None
+
+            with asking.on_screen(event_id, still_asks, router):
                 reply = await ctx.emit_and_wait(event, timeout_s=self._timeout_s)
         except Exception as e:
             # Approval failures are fail-closed so tools never execute implicitly.
@@ -319,6 +323,7 @@ class PermGatePlugin(BasePlugin):
 
         if action == "allow_session":
             self._always_allow(tool_name)
+            asking.let_through()
             return None
         if action == "never_ask" and choice_file is not None:
             asking.turn_off(choice_file)

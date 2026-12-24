@@ -20,6 +20,8 @@ from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.tree import TreeTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
+from kohakuterrarium.builtins.tools.web.page import ways
+from kohakuterrarium.builtins.tools.web.page.markdown import PageText
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.agent.workspace import WorkspaceController
@@ -633,14 +635,19 @@ class TestUnparseableNetworkDeclarations:
 
 
 def _recording_fetch(monkeypatch) -> list[str]:
-    """Replace ``web_fetch``'s backend chain with one recording each fetched URL."""
+    """Record the URL each way of ``web_fetch`` to the page itself is given."""
     fetched: list[str] = []
 
-    async def record(self, url):
+    async def ask(url):
         fetched.append(url)
-        return ToolResult(output="page", exit_code=0)
+        return ways.Answer("<script></script>", "text/html")
 
-    monkeypatch.setattr(WebFetchTool, "_fetch_auto", record)
+    async def by_browser(url, context):
+        fetched.append(url)
+        return PageText("page")
+
+    monkeypatch.setattr(ways, "ask", ask)
+    monkeypatch.setattr(ways, "by_browser", by_browser)
     return fetched
 
 
@@ -666,13 +673,13 @@ class TestUrlArgumentsAreReadAsTheToolReadsThem:
         fetched = _recording_fetch(monkeypatch)
         allowed = _managed(SandboxPlugin(network_allowlist=[host]), WebFetchTool())
         assert (await allowed({"url": url}, context=context)).output == "page"
-        assert [httpx.URL(u).host for u in fetched] == [host]
+        assert [httpx.URL(u).host for u in fetched] == [host, host]
         refused = _managed(
             SandboxPlugin(network_allowlist=["other.test"]), WebFetchTool()
         )
         with pytest.raises(PluginBlockError, match=f"host '{re.escape(host)}' not"):
             await refused({"url": url}, context=context)
-        assert len(fetched) == 1
+        assert len(fetched) == 2
 
     @pytest.mark.parametrize(
         "url",

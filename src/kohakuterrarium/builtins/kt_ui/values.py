@@ -6,7 +6,10 @@ frontend show the same text.
 
 import json
 import math
+import re
 from typing import Any
+
+NUMBER_TEXT = re.compile(r"\s*-?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?\s*")
 
 
 class ExprError(ValueError):
@@ -32,6 +35,16 @@ def normalize(value: Any) -> Any:
 
 def is_num(value: Any) -> bool:
     return isinstance(value, float)
+
+
+def numeric(value: Any) -> float | None:
+    """``value`` as arithmetic takes it: true is 1, false and null are 0, and a text that is
+    a number is that number; ``None`` for anything else."""
+    if value is None or isinstance(value, bool):
+        return 1.0 if value else 0.0
+    if isinstance(value, str):
+        return float(value) if NUMBER_TEXT.fullmatch(value) else None
+    return value if is_num(value) else None
 
 
 def type_name(value: Any) -> str:

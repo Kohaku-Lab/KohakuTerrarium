@@ -1,5 +1,5 @@
 <template>
-  <FolderSheet v-if="isCompact && open" :initial="initial" :remote="node !== '_host'" @close="open = false" @back="open = false" @pick="choose" />
+  <FolderSheet v-if="isCompact && open" :initial="initial" :node="node" @close="open = false" @back="open = false" @pick="choose" />
   <DirectoryPicker v-else-if="!isCompact && used" v-model="open" :initial-path="initial" :on-node="node" @pick="choose" />
 </template>
 

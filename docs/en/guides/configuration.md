@@ -39,13 +39,14 @@ controller:
     reasoning: xhigh
 ```
 
-Each provider exposes the effort knob on a different path. Set
-`reasoning_effort` for Codex, `extra_body.reasoning.effort` for OpenAI
-direct and OpenRouter, `extra_body.output_config.effort` for Anthropic
-direct, and `extra_body.google.thinking_config.thinking_level` for Gemini
-direct. Variations wire these for you; see [Provider-specific `extra_body`
-notes in reference/configuration](../reference/configuration.md#provider-specific-extra_body-notes)
-if you are setting them by hand.
+`reasoning_effort: xhigh` says the same for whatever model the creature gets,
+the default one or one picked later. A model without that level takes the
+nearest lower one. An option picked for the session, as in
+`/model anthropic/claude-opus-4.7@reasoning=low`, wins over both.
+
+In the request each provider has the effort in another place; see
+[Provider-specific `extra_body` notes in reference/configuration](../reference/configuration.md#provider-specific-extra_body-notes)
+if you are setting it by hand.
 
 Or override at the command line for one run:
 
@@ -221,7 +222,7 @@ responses may report that resolved model name.
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: xhigh     # Codex; elsewhere: llm: <model>@reasoning=xhigh
+  reasoning_effort: xhigh     # the nearest lower level where a model has none
 tools:
   - name: my_tool
     type: custom

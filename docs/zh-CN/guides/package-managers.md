@@ -84,7 +84,9 @@ brew install --cask kohaku-lab/tap/kohakuterrarium
 
 卸载包不会动到 `~/.kohakuterrarium`。如果连会话与设置也要删除，请自行删除那个文件夹。
 
-从发布页面下载的 `.deb` 或 `.rpm` 也能用，但要先添加上面的软件源，才会得到更新。
+从发布页面下载的 `.deb` 或 `.rpm` 也能用，但要先添加上面的软件源，才会得到更新。只需一条命令，之后 KT 就会随系统一起更新。包不会自己添加软件源：`kt self-update` 与设置 → **软件** 会显示这条命令。
+
+KT 2 的桌面应用把更新放在你的主目录里。改由 apt 或 dnf 安装之后，这些副本就不再使用了：设置 → **存储** → **KT 的旧副本** 会显示它们的大小，并可以删除。
 
 可以用版本号安装较旧的版本，例如 `sudo apt install --allow-downgrades kt=3.0.0` 或 `sudo dnf downgrade kt-3.0.0`。软件源会保留最新的五个版本。
 

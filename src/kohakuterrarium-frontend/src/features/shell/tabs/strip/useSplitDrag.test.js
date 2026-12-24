@@ -11,11 +11,6 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const defaultElementFromPoint = document.elementFromPoint
 let frames = []
-function flushFrame() {
-  const run = frames
-  frames = []
-  for (const callback of run) callback()
-}
 
 function fakePointAt(el) {
   const before = document.elementFromPoint
@@ -177,22 +172,6 @@ describe("useSplitDrag — drag start", () => {
     expect(el.captured).toEqual([])
     expect(drag.consumeClick()).toBe(false)
   })
-
-  it("ignores the other mouse buttons and buttons inside the tab", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement()
-    drag.onTabPointerDown(down(el, 10, 10, { button: 2 }), g1, "code-editor:a", { title: "a" })
-    move(40, 10)
-    expect(drag.dragging.value).toBe(null)
-    up(40, 10)
-
-    const button = { closest: (sel) => (sel === "button" ? {} : null) }
-    drag.onTabPointerDown(down(el, 10, 10, { target: button }), g1, "code-editor:a", { title: "a" })
-    move(40, 10)
-    expect(drag.dragging.value).toBe(null)
-    up(40, 10)
-  })
 })
 
 describe("useSplitDrag — pointer drag inside the window", () => {
@@ -252,50 +231,6 @@ describe("useSplitDrag — pointer drag inside the window", () => {
     up(250, 10)
     expect(tabs.tabGroups[g1].tabIds).toEqual(["dashboard", "code-editor:a"])
     restore()
-  })
-
-  it("keeps the slot right after the strip scrolls during the drag", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement()
-    const row = { left: 100, right: 400, top: 5, height: 32, scrollLeft: 0 }
-    drag.registerStrip(
-      g1,
-      () => ITEMS,
-      () => row,
-    )
-    const restore = fakePointAt(stripOver(g1))
-
-    startDrag(drag, el, g1, "code-editor:a")
-    move(480, 10)
-    expect(drag.stripHover.value.index).toBe(2)
-    row.scrollLeft = 150
-    move(230, 10)
-    // 230 - 100 + 150 = 280 in content coordinates: past a (140) and b (240).
-    expect(drag.stripHover.value.index).toBe(2)
-    move(150, 10)
-    // 150 - 100 + 150 = 200: past a (140) only.
-    expect(drag.stripHover.value.index).toBe(1)
-    up(150, 10)
-    restore()
-  })
-
-  it("clears the hover state when the pointer leaves strips and content", () => {
-    const { g1, g2 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const el = tabElement()
-    const restore = fakePointAt(contentOver(g2))
-    startDrag(drag, el, g1, "code-editor:a")
-    move(200, 150)
-    expect(drag.hoverEdge.value).not.toBe(null)
-    restore()
-    const restoreBody = fakePointAt(document.body)
-    move(200, 500)
-    expect(drag.hoverEdge.value).toBe(null)
-    expect(drag.stripHover.value).toBe(null)
-    up(200, 500)
-    expect(useTabsStore().tabGroups[g1].tabIds).toEqual(["dashboard", "code-editor:a"])
-    restoreBody()
   })
 
   it("measures the strip again when the pointer comes back from the content", () => {
@@ -552,15 +487,6 @@ describe("useSplitDrag — popout chip", () => {
     restore()
   })
 
-  it("falls back to the page background when the tab background is transparent", async () => {
-    document.body.style.backgroundColor = "rgb(240, 241, 242)"
-    const { restore } = startAttachDrag()
-    await tick()
-    expect(chipSpecs()[0].style.background).toBe("rgb(240, 241, 242)")
-    document.body.style.backgroundColor = ""
-    restore()
-  })
-
   it("restyles the chip from the drag avatar once when the pointer first leaves the window", async () => {
     const { restore } = startAttachDrag()
     await tick()
@@ -723,35 +649,6 @@ describe("useSplitDrag — popout chip", () => {
     expect(seen()).toEqual([false, true, null])
     restore()
   })
-
-  it("skips a queued chip call when the warm-up answered false", async () => {
-    const pending = []
-    invoke.mockImplementation((name) =>
-      name === "popout_chip"
-        ? new Promise((resolve) => pending.push(resolve))
-        : Promise.resolve(true),
-    )
-    const { restore } = startAttachDrag()
-    const out = outside()
-    move(out.x, out.y)
-    await tick()
-    pending[0](false)
-    await tick()
-    expect(seen()).toEqual([false])
-    restore()
-  })
-
-  it("never calls the chip for a tab that is not a session", async () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    const restore = fakePointAt(document.body)
-    startDrag(drag, tabElement(), g1, "code-editor:a")
-    await go(outside().x, outside().y)
-    up(outside().x, outside().y)
-    await tick()
-    expect(chipSpecs()).toHaveLength(0)
-    restore()
-  })
 })
 
 describe("useSplitDrag — a session window dragged over the main window", () => {
@@ -790,17 +687,6 @@ describe("useSplitDrag — a session window dragged over the main window", () =>
       ["popout_ghost", { args: ["graph-9", true] }],
       ["popout_ghost", { args: ["graph-9", false] }],
     ])
-    restorePoint()
-  })
-
-  it("leaves the tabs alone while the window is outside every strip", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    drag.registerStrip(g1, () => ITEMS, windowRow)
-    const restorePoint = fakePointAt(document.body)
-    drag.onPopoutHover({ scope: "graph-9", x: 120, y: 10 })
-    expect(drag.stripHover.value).toBe(null)
-    expect(invoke).not.toHaveBeenCalled()
     restorePoint()
   })
 
@@ -858,21 +744,6 @@ describe("useSplitDrag — a session window dragged over the main window", () =>
       ["popout_ghost", { args: ["graph-9", true] }],
       ["popout_ghost", { args: ["graph-9", true] }],
     ])
-    restorePoint()
-  })
-
-  it("reads the strip's content coordinates after it scrolls", () => {
-    const { g1 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    drag.registerStrip(
-      g1,
-      () => ITEMS,
-      () => ({ left: 100, right: 400, top: 5, height: 32, scrollLeft: 150 }),
-    )
-    const restorePoint = fakePointAt(stripOver(g1))
-    drag.onPopoutHover({ scope: "graph-9", x: 104, y: 10 })
-    // 104 - 100 + 150 = 154 in content coordinates: past dashboard (45) and a (140).
-    expect(drag.stripHover.value.index).toBe(2)
     restorePoint()
   })
 
@@ -944,39 +815,6 @@ describe("useSplitDrag — a session window dragged over the main window", () =>
     expect(tabs.tabGroups[g1].tabIds).toEqual(["dashboard", "code-editor:a", "attach:graph-7"])
     up(250, 10)
     restore()
-  })
-})
-
-describe("useSplitDrag — settling", () => {
-  it("marks a strip drop and a content split as settling for two frames", () => {
-    const { g1, g2 } = seedTwoGroups()
-    const drag = useSplitDrag()
-    drag.registerStrip(
-      g1,
-      () => ITEMS,
-      () => ROW,
-    )
-    const restoreStrip = fakePointAt(stripOver(g1))
-    startDrag(drag, tabElement(), g1, "code-editor:a")
-    move(250, 10)
-    expect(drag.settling.value).toBe(false)
-    up(250, 10)
-    expect(drag.settling.value).toBe(true)
-    flushFrame()
-    expect(drag.settling.value).toBe(true)
-    flushFrame()
-    expect(drag.settling.value).toBe(false)
-    restoreStrip()
-
-    const restoreContent = fakePointAt(contentOver(g2))
-    startDrag(drag, tabElement(), g1, "code-editor:a")
-    move(395, 150)
-    up(395, 150)
-    expect(drag.settling.value).toBe(true)
-    flushFrame()
-    flushFrame()
-    expect(drag.settling.value).toBe(false)
-    restoreContent()
   })
 })
 

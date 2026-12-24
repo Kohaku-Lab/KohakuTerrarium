@@ -4,21 +4,20 @@ Every call passes a real ``SandboxPlugin`` the way the executor calls a tool;
 the transport records each request and answers it, so nothing leaves the process.
 """
 
-import asyncio
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
+from kohakuterrarium.browser.errors import NavigationBlockedError
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.builtins.tools.media.grok_image_gen import GrokImageGenTool
 from kohakuterrarium.builtins.tools.media.image_gen import ImageGenTool
 from kohakuterrarium.builtins.tools.media.video_gen import VideoGenTool
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
 from kohakuterrarium.builtins.tools.web import ddgs_package
-from kohakuterrarium.builtins.tools.web import fetch as web_fetch
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
+from kohakuterrarium.builtins.tools.web.page import ways
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
 from kohakuterrarium.llm.codex.web_search import CodexSearchOperationalError
 from kohakuterrarium.llm.message import ImagePart
@@ -65,7 +64,7 @@ def web(monkeypatch):
     )
     monkeypatch.setattr(deepseek_web, "get_api_key", lambda provider: "key")
     monkeypatch.setattr(deepseek_web, "_NEXT_REQUEST", {})
-    monkeypatch.setitem(sys.modules, "crawl4ai", None)
+    monkeypatch.setattr(ways.browser_program.PROGRAM, "uses", lambda: "")
     return site
 
 
@@ -73,15 +72,13 @@ def _status_page(request):
     """A page without an article; the reader service would return its text."""
     if request.url.host == "r.jina.ai":
         return httpx.Response(200, text="read by a third party " * 10)
-    return httpx.Response(200, text="<p>status ok</p>")
+    return httpx.Response(200, html="<p>status ok</p>")
 
 
 @pytest.fixture
 def no_article(monkeypatch):
-    """trafilatura finds no article, as on a JSON or status page."""
-    trafilatura = ModuleType("trafilatura")
-    trafilatura.extract = lambda *a, **kw: None
-    monkeypatch.setitem(sys.modules, "trafilatura", trafilatura)
+    """trafilatura finds no article, as on a status page."""
+    monkeypatch.setattr("trafilatura.extract", lambda *a, **kw: None)
 
 
 URL = "https://example.com/status?token=secret"
@@ -136,7 +133,7 @@ async def test_the_policy_of_one_fetch_does_not_outlive_it(web, no_article, tmp_
     web.answer = _status_page
     sandbox = SandboxPlugin(network_allowlist=["example.com"])
     await _call(WebFetchTool(), {"url": URL}, tmp_path, sandbox)
-    assert "read by a third party" in await web_fetch._fetch_jina(URL)
+    assert "read by a third party" in await ways.by_reader(URL)
 
 
 async def test_deepseek_fetch_names_the_host_to_allow(web, tmp_path):
@@ -293,87 +290,19 @@ async def test_the_xai_tools_need_the_xai_host(tmp_path, tool_class):
     assert client.asked == 0
 
 
-@pytest.fixture
-async def two_servers():
-    """A site on one local port that sends its visitors to another port."""
-    asked = []
-
-    async def serve(name, answer):
-        async def handle(reader, writer):
-            await reader.readuntil(b"\r\n\r\n")
-            asked.append(name)
-            writer.write(answer().encode())
-            await writer.drain()
-            writer.close()
-
-        server = await asyncio.start_server(handle, "127.0.0.1", 0)
-        return server, server.sockets[0].getsockname()[1]
-
-    head = "Connection: close\r\nContent-Length: "
-    other, other_port = await serve(
-        "other", lambda: f"HTTP/1.1 200 OK\r\n{head}14\r\n\r\nthe other page"
-    )
-    site, site_port = await serve(
-        "site",
-        lambda: (
-            f"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:{other_port}/\r\n"
-            f"{head}0\r\n\r\n"
-        ),
-    )
-    async with site, other:
-        yield SimpleNamespace(asked=asked, site=site_port, other=other_port)
-
-
-@pytest.fixture
-def browser_backend(monkeypatch):
-    """A ``crawl4ai`` whose browser is an HTTP client behind the proxy it is given."""
-
-    class Crawler:
-        def __init__(self, config, logger):
-            self._proxy = (config.proxy_config or {}).get("server")
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return None
-
-        async def arun(self, url, config):
-            async with httpx.AsyncClient(
-                proxy=self._proxy, follow_redirects=True, trust_env=False
-            ) as client:
-                page = await client.get(url)
-            return SimpleNamespace(
-                success=True,
-                html="",
-                markdown=page.text,
-                redirected_url=str(page.url),
-            )
-
-    crawl4ai = ModuleType("crawl4ai")
-    crawl4ai.AsyncWebCrawler = Crawler
-    crawl4ai.BrowserConfig = crawl4ai.CrawlerRunConfig = SimpleNamespace
-    log = ModuleType("crawl4ai.async_logger")
-    log.AsyncFileLogger = lambda path: None
-    monkeypatch.setitem(sys.modules, "crawl4ai", crawl4ai)
-    monkeypatch.setitem(sys.modules, "crawl4ai.async_logger", log)
-
-
-async def test_the_browser_backend_connects_only_where_the_policy_allows(
-    two_servers, browser_backend, tmp_path, monkeypatch
+async def test_a_page_whose_script_leads_to_a_refused_address_is_refused(
+    web, tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(
-        "kohakuterrarium.builtins.plugins.sandbox.plugin.host_api_ports",
-        lambda: (two_servers.other,),
-    )
-    url = {"url": f"http://127.0.0.1:{two_servers.site}/"}
-    result = await _call(WebFetchTool(), url, tmp_path, SandboxPlugin())
-    assert two_servers.asked == ["site"]
-    assert f"SandboxViolation[network]: web_fetch: 127.0.0.1:{two_servers.other}" in (
-        result.error
-    )
+    """Neither the page nor a third party gives what the sandbox refused the browser."""
 
-    for sandbox in (SandboxPlugin(host_api="allow"), None):
-        result = await _call(WebFetchTool(), url, tmp_path, sandbox)
-        assert result.output == "the other page"
-        assert result.metadata["backend"] == "crawl4ai"
+    async def blocked(context, url):
+        check = context.runtime_services["network_policy"].check
+        raise NavigationBlockedError(check("other.test", 80))
+
+    web.answer = lambda request: httpx.Response(200, html="<script>go()</script>")
+    monkeypatch.setattr(ways.browser_program.PROGRAM, "uses", lambda: "chromium")
+    monkeypatch.setattr(ways, "read_page_for", blocked)
+    sandbox = SandboxPlugin(network_allowlist=["example.com", "r.jina.ai"])
+    result = await _call(WebFetchTool(), {"url": URL}, tmp_path, sandbox)
+    assert "SandboxViolation[network]: web_fetch:" in result.error
+    assert set(web.asked) == {"example.com"}

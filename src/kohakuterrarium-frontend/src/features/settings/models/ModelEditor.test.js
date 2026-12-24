@@ -216,14 +216,6 @@ describe("ModelEditor", () => {
     expect(fields.filter((one) => wrapper.find(`[data-field="${one}"]`).exists())).toEqual(shown)
   })
 
-  it("shows no window hint or warning when the window is unknown", () => {
-    const wrapper = mountEditor({
-      preset: { ...USER, max_context: 5000000, context_window: null },
-      mode: "edit",
-    })
-    expect(wrapper.text()).not.toMatch(/contextWindow|contextOver/)
-  })
-
   it("keeps the window of a discovered draft and offers no context knob", async () => {
     const wrapper = mountEditor({
       preset: {

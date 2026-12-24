@@ -5,6 +5,7 @@ Plugin membership changes must update command and prompt inventories together.
 
 from typing import Any
 
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.user_command.aggregate import (
     CommandContribution,
     CommandProvenance,
@@ -45,7 +46,14 @@ class PluginCommandRefreshMixin:
 
     def mark_default_on(self, name: str) -> None:
         """Record that ``name`` is enabled only by default, not by the user's config."""
-        self._default_on.add(name)
+        self._set_default_on(name, True)
+
+    def _set_default_on(self, name: str, by_default: bool) -> None:
+        change = self._default_on.add if by_default else self._default_on.discard
+        change(name)
+        plugin = self.get_plugin(name)
+        if isinstance(plugin, BasePlugin):
+            plugin.chosen = not by_default
 
     def default_on_names(self) -> set[str]:
         """Enabled plugins that are on only by default."""

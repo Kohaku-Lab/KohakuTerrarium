@@ -83,10 +83,10 @@ Here is the split:
 </ui>
 ```
 
-- 區塊從一行開頭的 `<ui` 開始（不在程式碼區塊裡），到對應的 `</ui>` 結束。
+- 區塊從一行開頭的 `<ui` 開始（不在程式碼區塊裡）。一行開頭的 `</ui>` 會結束它，不論裡面還有什麼沒關閉。
 - `<state>` 宣告輸入元件會改變的值（`bind`）；`<let>` 宣告計算出來的值，狀態改變時會重新計算。
 - `name="text"` 可以包含 `{expr}`；`name={expr}` 是常數（數字、清單、`{key: value}` 物件）或用狀態計算的運算式；只寫
-  `name` 表示 true。`{{` 是大括號本身。
+  `name` 表示 true。大括號裡如果不是運算式，就照原樣顯示。
 - 標籤之間的文字是內容：`text` 是 Markdown，`stat`、`badge`、`heading` 是它們的值，按鈕是它的文字，`code` 與
   `diagram` 是原始文字。
 - 按鈕或表單的 `send="…"` 會把那段文字當作使用者的下一則訊息送出。其他操作（滑桿、分頁、開關）都在瀏覽器裡完成，不會
@@ -108,7 +108,10 @@ Here is the split:
 | 動作 | `button`（`set` 改變狀態，`send` 送出訊息）、`form`（`send` 會帶上表單裡輸入元件的值） |
 | 重複 | `each`（`items` 運算式、`as` 名稱，另外提供 `index`） |
 
-每個 `accordion` 是一個可以收合的面板，必須有 `title` 與子元件。`date="2026-12-01"` 會在標題後面加上日期，用讀者自己的
+`card` 可以有 `icon`（`icon` 元件的名稱）與 `tone`（邊緣的顏色）。`kv` 可以把欄位排成最多四欄（`columns`）。要讓使用者
+回答的表單，就是一張放了輸入元件與 `button send` 的卡片；`<link style="button">` 是長得像按鈕的連結。
+
+每個 `accordion` 是一個可以收合的面板，有 `title` 與子元件。`date="2026-12-01"` 會在標題後面加上日期，用讀者自己的
 語言與格式顯示。多個面板就並排寫：
 
 ```
@@ -117,8 +120,6 @@ Here is the split:
   <accordion title="Two"><text>Second</text></accordion>
 </ui>
 ```
-
-`accordion` 不支援 `items` 屬性；`{title, content}` 這種項目不能取代它的標題與子元件。
 
 ### 工作目錄裡的檔案
 
@@ -148,15 +149,30 @@ Here is the split:
 ### 運算式
 
 數字、字串、`true` / `false` / `null`、清單、`{key: value}` 物件；來自狀態、`let` 與 `each` 的名稱；`.key` 與 `[i]`；
-`+ - * / % **`、比較、`and` / `or` / `not`、`a ? b : c`。函式：`round floor ceil abs min max sum avg len pow sqrt clamp
-fmt pct range join keys values str num`。限制：每個運算式 2 KB、10 000 個計算步驟、`range` 最多 1000 項。兩邊都通過
+`+ - * / % **`、比較、`and` / `or` / `not`、`a ? b : c`；`list.map(x => …)` 或
+`list.map((x, i) => …)` 計算出一個清單，例如圖表的資料。函式：`round floor ceil abs min max sum avg len pow sqrt clamp
+fmt pct range join keys values str num`。限制：每個運算式 64 KB、100 000 個計算步驟、`range` 最多 1000 項。兩邊都通過
 `tests/fixtures/kt_ui_expressions.json`。
 
-### 區塊寫錯時
+### 區塊可以怎麼寫
 
-無法轉換或驗證的區塊會顯示成錯誤框，附上原始碼；回答的其他部分不受影響。模型的下一次請求會收到一段簡短說明，列出每個
-失敗的區塊與錯誤，例如 `root.children[0].value: is required`，並附上最多三個相關元件的屬性，有的話再加上簡短範例。錯誤
-路徑會指出是哪個元件，即使它在很裡面，或錯誤只說缺了某個屬性。不正確的屬性不會被自動改寫；模型得到的是下一次回答的指引。
+即使寫法和上面不完全一樣，回答仍會照原意畫出來：
+
+- **結尾。** 沒有 `</ui>` 的區塊在最後一個元件之後結束，後面的內容又是 Markdown。如果裡面還有元件沒關閉，就在空行加上
+  Markdown（例如標題）的地方結束。沒關閉的元件會自動關閉。
+- **值。** 屬性需要數字時，`value="200"` 就是數字；需要開關時，`open="true"` 就是開關。清單與物件可以放在引號裡，寫成
+  JSON、JavaScript 物件或 `a, b`，也可以有註解與結尾的逗號。
+- **名稱。** 常見的同義詞可以用（`stat` 的 `title` 當作 `label`，`variant` 當作 `tone`），HTML 標籤也可以：`<li>`、
+  `<tr>`、`<option>`、`<p>`、`<h2>` 會變成它們代表的元件。`class`、`style`、`id` 會被忽略。
+- **Markdown** 可以直接寫在能包含子元件的元件裡。
+
+一個錯誤只影響它所在的部分。不認識的元件會顯示它的子元件或文字；有屬性讀不懂的元件會略過那個屬性照樣畫出來；畫不出來的
+元件會留下一行小字，寫出它的名稱。只有完全沒有東西可畫的區塊，才會顯示成收合的原始碼。
+
+生物只會得知沒有送達使用者的部分。它的下一次請求會帶一段簡短說明，寫出第幾個區塊、原因，以及最多三個相關元件的屬性，例如
+`- block 2: <pie3>: there is no such component`。自動修正的地方不會提到。
+
+回答還在產生時，區塊會顯示已經收到的部分；後面的內容到達時，已經畫好的部分保持不變。
 
 ### 在終端機裡
 

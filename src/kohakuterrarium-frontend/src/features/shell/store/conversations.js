@@ -104,6 +104,8 @@ export const useConversationsStore = defineStore("conversations", {
             return false
           this.rows = conversations.map((row) => mapConversation(row, hostScope))
           this.runningKnown = true
+          for (const { runtime_id, saved_name } of this.liveRows)
+            useTabsStore().updateSurfaceMeta(runtime_id, { saved_name })
           this._warnMoveErrors(hostScope)
           return true
         } catch (err) {
@@ -407,6 +409,8 @@ function mapConversation(data, hostScope) {
     runtime_id: data.runtime_id || null,
     saved_name: data.saved_name || null,
     title: data.title,
+    summary: data.summary || "",
+    summary_source: data.summary_source || "",
     config_name: data.config_name || data.saved_name || data.id,
     type: data.type,
     status: data.status,

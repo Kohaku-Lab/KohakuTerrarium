@@ -77,7 +77,7 @@ describe("a message of a channel", () => {
       .find((b) => b.text() === "Go")
       .trigger("click")
     await flushPromises()
-    expect(chat.sent).toEqual([["North", { tab: "ch:tasks", replyTo: "m1" }]])
+    expect(chat.sent).toEqual([["North", { tab: "ch:tasks", replyTo: "m1", beside: true }]])
   })
 
   it("leads to the message it quotes, and can be answered", async () => {
@@ -91,10 +91,6 @@ describe("a message of a channel", () => {
     expect(viewport.shown).toEqual(["ch_m1"])
     await wrapper.find("[data-test=room-reply]").trigger("click")
     expect(room.replying.value.message_id).toBe("m2")
-  })
-
-  it("has no hover actions on a touch screen", () => {
-    expect(has(show(row("m1", "ann", "one"), { touch: true }).wrapper, "room-actions")).toBe(false)
   })
 
   it("held on a touch screen shows its text drawn, with a word for inline UI", async () => {

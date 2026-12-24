@@ -97,10 +97,7 @@ class GemHost:
         folder = GemFolder(path)
         gem = folder.load()
         if gem is None:
-            if path not in self._broken:
-                self._broken.add(path)
-                logger.error("The file of a Gems cannot be read", path=str(path))
-            return None
+            return self._not_read(path)
         try:
             folder.lock.acquire()
         except FileLockBusy:
@@ -112,12 +109,22 @@ class GemHost:
             folder.save(gem)
         if gem.id in self._living:
             gem.id = self._free_id(gem.id)
-        living = LivingGem(self.service, folder, gem, self._reach, self._clock)
+        try:
+            living = LivingGem(self.service, folder, gem, self._reach, self._clock)
+        except OSError:
+            folder.lock.release()
+            return self._not_read(path)
         self._living[gem.id] = living
         living.session.claim()
         living.start()
         logger.info("A Gems lives", gem=gem.name)
         return living
+
+    def _not_read(self, path: Path) -> None:
+        """Say it once; :meth:`tend` tries again."""
+        if path not in self._broken:
+            self._broken.add(path)
+            logger.error("The file of a Gems cannot be read", path=str(path))
 
     # Asking
 

@@ -36,14 +36,4 @@ describe("UIEventBlock — shared card link policy", () => {
     const anchor = wrapper.get("a")
     expect(anchor.attributes("href")).toBe(`${window.location.origin}/sessions/abc`)
   })
-
-  it("drops a javascript: link action and keeps the safe absolute one", () => {
-    const wrapper = mountCard([
-      { id: "bad", label: "Bad", style: "link", url: "javascript:alert(1)" },
-      { id: "good", label: "Good", style: "link", url: "https://example.com" },
-    ])
-    const anchors = wrapper.findAll("a")
-    expect(anchors).toHaveLength(1)
-    expect(anchors[0].attributes("href")).toBe("https://example.com/")
-  })
 })

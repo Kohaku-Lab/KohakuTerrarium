@@ -21,6 +21,9 @@ from kohakuterrarium.llm.codex.image.client import (
     CodexImageClient,
     CodexImageError,
 )
+from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
+from kohakuterrarium.llm.profiles.types import model_identity_for
+from kohakuterrarium.llm.recovery.service import service_refusal, told_of
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ToolContext,
@@ -29,6 +32,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.pearls.generated import MADE_OF, content_digest
 from kohakuterrarium.utils.limits import is_open
+from kohakuterrarium.utils.refusal import Refusal
 
 _GUIDANCE = (
     "For a new image call image_gen with only prompt. To edit, list the target "
@@ -159,12 +163,9 @@ class ImageGenTool(BaseTool):
                 parts = await client.edit(prompt, images, **options)
             else:
                 parts = await client.generate(prompt, **options)
-        except (
-            ImageInputError,
-            ValueError,
-            CodexImageError,
-            LLMNotConfiguredError,
-        ) as exc:
+        except (CodexImageError, LLMNotConfiguredError) as exc:
+            return ToolResult(error=told_of(_refusal_of(exc, context), exc))
+        except (ImageInputError, ValueError) as exc:
             return ToolResult(error=str(exc))
         return ToolResult(
             output=parts,
@@ -218,6 +219,18 @@ class ImageGenTool(BaseTool):
             )
             return [inline_url(u) for u in urls], [content_digest(u) for u in urls]
         return [], []
+
+
+def _refusal_of(exc: Exception, context: ToolContext | None) -> Refusal | None:
+    """Who refused the image: the agent's own Codex backend, else ChatGPT."""
+    llm = getattr(getattr(context, "agent", None), "llm", None)
+    _, api_key = getattr(llm, "image_endpoint", None) or (None, None)
+    if not api_key:
+        return service_refusal(exc, info("codex").name, "codex", signed_in=True)
+    provider = model_identity_for(llm).provider or "codex"
+    return service_refusal(
+        exc, info(provider).name, provider, own=provider not in PROVIDERS
+    )
 
 
 def _client_for(context: ToolContext | None) -> CodexImageClient:

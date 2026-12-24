@@ -39,7 +39,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt config show / path` | 設定 → **儲存** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 儲存 → 列 **編輯** | ✅ |
 | `kt setup` | 設定 → **設定與導覽** | ✅ |
-| `kt config drive` | 設定 → 生物執行 → **驅動種類** | ✅ |
+| `kt config drive` | 設定 → 生物執行 → **驅力種類** | ✅ |
 
 ## 工作階段（Sessions）
 
@@ -51,7 +51,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立嵌入向量**（或搜尋分頁裡的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 沒有：工作階段必須在各處都關閉 | 🔧 |
-| `kt drive ...` | 開著的工作階段的 **驅動**；已儲存的在 歷史 → **檢視** → **驅動** | ✅ |
+| `kt drive ...` | 開著的工作階段的 **驅力**；已儲存的在 歷史 → **檢視** → **驅力** | ✅ |
 | `kt link invite/list/remove` | agent 清單旁的 **+** → **外面的 agent**，見[共生者](symbionts.md) | ✅ |
 | `kt gems ...` | 側邊欄的 **Gems**，見 [Gems](gems.md) | ✅ |
 

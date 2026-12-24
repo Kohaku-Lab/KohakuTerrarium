@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, TypeVar
 
-from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 
 MINE, GROUP = "mine", "group"
 KINDS = (MINE, GROUP)
@@ -217,7 +217,8 @@ class ChatRecord:
 
     @classmethod
     def load(cls, path: Path) -> "ChatRecord":
-        saved = read_json(path)
+        """The saved record; raises ``OSError`` when its file cannot be opened."""
+        saved = read_json_to_change(path)
         if not isinstance(saved, dict):
             return cls(path)
         return cls(

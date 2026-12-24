@@ -29,6 +29,7 @@ import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 import { useAuthStore } from "@/platform/hosts/auth"
+import FolderSheet from "./FolderSheet.vue"
 import NewSessionSheet from "./NewSessionSheet.vue"
 
 const $ = (id) => document.querySelector(`[data-test='${id}']`)
@@ -226,5 +227,22 @@ describe("the phone's New session sheet", () => {
     expect($("new-project-Docs")).not.toBeNull()
     await click($("new-dir-srv"))
     expect($("new-folder-error").textContent).toContain("not allowed")
+  })
+
+  it("looks into the folders of another machine", async () => {
+    filesAPI.browseDirectories.mockImplementation(async (path, { node }) => {
+      if (node !== "gpu-box") throw new Error("wrong machine")
+      return path
+        ? { current: { path }, parent: null, directories: [{ name: "data", path: `${path}/data` }] }
+        : { roots: [{ name: "srv", path: "/srv" }] }
+    })
+    const sheet = mount(FolderSheet, { props: { node: "gpu-box" }, attachTo: document.body })
+    await flushPromises()
+    expect($("new-folder-sheet").textContent).toContain("gpu-box")
+    await click($("new-dir-srv"))
+    await click($("new-dir-data"))
+    await click($("new-folder-use"))
+    expect(sheet.emitted("pick")).toEqual([["/srv/data"]])
+    sheet.unmount()
   })
 })

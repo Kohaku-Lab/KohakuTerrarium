@@ -54,8 +54,10 @@ WORDS = {
     "Show available commands": "使えるコマンドを表示",
     "List running jobs for the focused creature": "フォーカス中のクリーチャーの実行中ジョブを一覧",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "メモリを表示・変更：[name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | clear"
     ),
+    "<name>": "<名前>",
+    "<text>": "<内容>",
     "List models or switch: /model [name]": "モデルを一覧・切り替え：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "モジュールの設定を実行中に一覧・確認・有効化／無効化・編集（プラグイン、ツール、プロバイダー標準ツール）。/module enable|disable|set|edit|reset <name> …"
@@ -576,6 +578,12 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list] は残っているデスクトップを表示、/computer reset はこのクリーチャーのデスクトップを最初から、/computer delete <id> は 1 つ削除"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
+    ): (
+        "このデスクトップはあなたのもので、最初からにはなりません。設定の「コンピューターとブラウザー」でサインアウトしてください。"
+    ),
     "The next use starts a new desktop.": "次に使うと新しいデスクトップで始まります。",
     "No desktop is kept.": "残っているデスクトップはありません。",
     "There is no desktop {name!r}.": "{name!r} というデスクトップはありません。",
@@ -583,14 +591,10 @@ WORDS = {
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
     "No model is connected": "モデルがつながっていません",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "「{name}」というモデルはありません。{names} のことですか？"
+    ),
     "Model profile not found: {name}": "「{name}」というモデルはありません。",
-    "Unknown built-in tool: '{name}'": ("「{name}」という組み込みツールはありません"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}：`system_prompt_file` に書かれた {path} がありません"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}: `{key}` は KT にない設定です。`{meant}` のことですか？"
-    ),
     "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
@@ -600,5 +604,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",
     "Trying again at {time} ({nth} of {of}).": "{time} に再試行します（{of} 回中 {nth} 回目）。",
     "Trying again at {time} (try {nth}).": "{time} に再試行します（{nth} 回目）。",
+    "The conversation could not be compacted; it is unchanged": "会話を圧縮できませんでした。内容は変わっていません",
     "The service answers again at {time}.": "サービスは {time} に再開します。",
 }

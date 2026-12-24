@@ -3,7 +3,7 @@
     <GemIcon v-if="gemTab" :tab-id="gemTab" class="-mx-0.5 shrink-0" />
     <LookPair v-else-if="faces.length" :creatures="faces" class="-mx-0.5" />
     <span v-else :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="kt-text-body shrink-0" />
-    <InlineName v-if="isSession" class="truncate max-w-32" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
+    <InlineName v-if="isSession" class="truncate max-w-32" :title="sessionLabel" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
     <span v-else class="truncate max-w-32">{{ label }}</span>
     <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
     <span v-else-if="talksToGem">· {{ t("shell.tab.suffix.talk") }}</span>

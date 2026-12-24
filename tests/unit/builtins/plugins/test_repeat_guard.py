@@ -329,7 +329,7 @@ class TestRefusals:
             None,
             None,
             StopTurn(
-                "the same call was refused 3 times (bash)",
+                "the same call was refused 3 times (bash): no",
                 parts={
                     "code": "repeat_refused",
                     "count": 3,

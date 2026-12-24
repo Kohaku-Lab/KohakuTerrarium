@@ -1,8 +1,7 @@
 /**
- * Tab-kind registry. Three reactive maps the macro shell consults:
+ * Tab-kind registry. Two reactive maps the macro shell consults:
  *
  *   tabKinds            → kind → { component, capabilities }
- *   inspectorInnerTabs  → id → { component, label, order }
  *   railGroups          → id → { component, order }
  *
  * The registries are populated at app boot by built-in registrations.
@@ -17,28 +16,7 @@
 import { reactive } from "vue"
 
 export const tabKinds = reactive(new Map())
-export const inspectorInnerTabs = reactive(new Map())
 export const railGroups = reactive(new Map())
-
-/** The URL-restorable built-in kinds, listed for URL parser sync. */
-export const BUILTIN_KINDS = [
-  "graph",
-  "dashboard",
-  "attach",
-  "inspector",
-  "session-viewer",
-  "saved-sessions",
-  "pearls",
-  "waiting",
-  "pearl",
-  "stats",
-  "studio-editor",
-  "catalog",
-  "settings",
-  "code-editor",
-  "gem",
-  "symbiont",
-]
 
 /**
  * Register a tab kind.
@@ -55,10 +33,6 @@ export function registerTabKind({ kind, component, capabilities = {}, minDensity
     console.warn(`tab kind ${kind} already registered; overwriting`)
   }
   tabKinds.set(kind, { component, capabilities, minDensity })
-}
-
-export function registerInspectorInnerTab({ id, component, label, order = 100 }) {
-  inspectorInnerTabs.set(id, { component, label, order })
 }
 
 export function registerRailGroup({ id, component, order = 100 }) {

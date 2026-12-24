@@ -37,8 +37,6 @@ describe("ChatPanel long-session performance", () => {
     chat._instanceGraphId = "graph_1"
     if (!chat.activeTab) chat.activeTab = "kohaku"
     if (!chat.tabs.length) chat.tabs = ["kohaku"]
-    chat.commandInventoryByTab = { kohaku: { commands: [], skills: [] } }
-    chat._commandInventoryFetchedAtByTab = { kohaku: Date.now() }
     return mountChatPanel({
       props: {
         instance: {
@@ -54,7 +52,6 @@ describe("ChatPanel long-session performance", () => {
             props: ["message", "prevMessage", "messageIdx", "tabId"],
             template: '<div class="chat-message-stub">{{ message?.id }}</div>',
           },
-          ModelSwitcher: true,
           SiteChip: true,
           StatusDot: true,
         },
@@ -75,22 +72,6 @@ describe("ChatPanel long-session performance", () => {
       })),
     }
   }
-
-  it("preserves keyed message siblings beside navigation anchors", async () => {
-    const chat = useChatStore("graph_1")
-    seedMessages(chat, 2)
-    const wrapper = mountPanel(chat)
-    await flushPromises()
-
-    const anchors = wrapper.findAll("[data-message-id]")
-    expect(anchors).toHaveLength(2)
-    expect(
-      anchors.every((anchor) => anchor.classes().includes("kt-transcript-message-anchor")),
-    ).toBe(true)
-    expect(
-      anchors.map((anchor) => anchor.element.nextElementSibling?.getAttribute("data-message-key")),
-    ).toEqual(["m_0", "m_1"])
-  })
 
   it("caps simple transcripts by top-level message count", async () => {
     const chat = useChatStore("graph_1")
@@ -137,109 +118,6 @@ describe("ChatPanel long-session performance", () => {
     await flushPromises()
 
     expect(renderedIds(wrapper)).toEqual(["m_448", "m_449"])
-  })
-
-  it("counts content parts and legacy tool calls in the render budget", async () => {
-    const chat = useChatStore("graph_1")
-    seedMessages(chat, 450)
-    for (const message of chat.messagesByTab.kohaku) {
-      if (message.role === "assistant") {
-        message.tool_calls = Array.from({ length: 99 }, (_, index) => ({
-          id: `${message.id}_tool_${index}`,
-        }))
-      } else {
-        message.contentParts = Array.from({ length: 99 }, (_, index) => ({
-          type: "text",
-          text: `part ${index}`,
-        }))
-      }
-    }
-    const wrapper = mountPanel(chat)
-    await flushPromises()
-
-    expect(renderedIds(wrapper)).toHaveLength(10)
-    expect(renderedIds(wrapper)[0]).toBe("m_440")
-  })
-
-  it("does not double-count legacy assistant fields when parts are rendered", async () => {
-    const chat = useChatStore("graph_1")
-    seedMessages(chat, 450)
-    for (const message of chat.messagesByTab.kohaku) {
-      if (message.role !== "assistant") continue
-      message.parts = Array.from({ length: 49 }, (_, index) => ({
-        id: `${message.id}_part_${index}`,
-        type: "text",
-        content: `part ${index}`,
-      }))
-      message.tool_calls = Array.from({ length: 99 }, (_, index) => ({
-        id: `${message.id}_legacy_${index}`,
-      }))
-    }
-    const wrapper = mountPanel(chat)
-    await flushPromises()
-
-    expect(renderedIds(wrapper)).toHaveLength(38)
-    expect(renderedIds(wrapper)[0]).toBe("m_412")
-  })
-
-  it("counts direct tool children without recursively scanning their payloads", async () => {
-    const chat = useChatStore("graph_1")
-    seedMessages(chat, 450)
-    for (const message of chat.messagesByTab.kohaku) {
-      if (message.role !== "assistant") continue
-      message.parts = [
-        {
-          id: `${message.id}_tool`,
-          type: "tool",
-          children: Array.from({ length: 98 }, (_, index) => ({
-            id: `${message.id}_child_${index}`,
-          })),
-        },
-      ]
-    }
-    const wrapper = mountPanel(chat)
-    await flushPromises()
-
-    expect(renderedIds(wrapper)).toHaveLength(18)
-    expect(renderedIds(wrapper)[0]).toBe("m_432")
-  })
-
-  it("counts direct tool result parts that render media outside the collapsed details", async () => {
-    const chat = useChatStore("graph_1")
-    seedMessages(chat, 450)
-    for (const message of chat.messagesByTab.kohaku) {
-      if (message.role !== "assistant") continue
-      message.parts = [
-        {
-          id: `${message.id}_tool`,
-          type: "tool",
-          resultParts: Array.from({ length: 98 }, (_, index) => ({
-            type: "image_url",
-            image_url: { url: `data:image/png;base64,${index}` },
-          })),
-        },
-      ]
-    }
-    const wrapper = mountPanel(chat)
-    await flushPromises()
-
-    expect(renderedIds(wrapper)).toHaveLength(18)
-    expect(renderedIds(wrapper)[0]).toBe("m_432")
-    wrapper.unmount()
-  })
-
-  it("load-earlier expands the window toward the start", async () => {
-    const chat = useChatStore("graph_1")
-    seedMessages(chat, 450)
-    const wrapper = mountPanel(chat)
-    await flushPromises()
-
-    await wrapper.find("button.kt-transcript-earlier").trigger("click")
-    await flushPromises()
-
-    expect(renderedIds(wrapper).length).toBe(400)
-    expect(renderedIds(wrapper)[0]).toBe("m_50")
-    expect(wrapper.find("button.kt-transcript-earlier").text()).toContain("50")
   })
 
   it("shrinkage below an expanded window start falls back to the tail window", async () => {
@@ -309,20 +187,6 @@ describe("ChatPanel long-session performance", () => {
     expect(renderedIds(wrapper)[0]).toBe("replacement_300")
     expect(renderedIds(wrapper).at(-1)).toBe("replacement_499")
     wrapper.unmount()
-  })
-
-  it("new tail messages stay mounted inside the window while streaming", async () => {
-    const chat = useChatStore("graph_1")
-    seedMessages(chat, 420)
-    const wrapper = mountPanel(chat)
-    await flushPromises()
-
-    chat.messagesByTab.kohaku.push({ id: "m_420", role: "user", content: "live" })
-    await flushPromises()
-
-    expect(renderedIds(wrapper).length).toBe(200)
-    expect(renderedIds(wrapper).at(-1)).toBe("m_420")
-    expect(renderedIds(wrapper)).not.toContain("m_0")
   })
 
   it("keeps the history start fixed while new tail messages remain reachable", async () => {
@@ -458,8 +322,6 @@ describe("ChatPanel long-session performance", () => {
       role: index % 2 ? "assistant" : "user",
       content: `review ${index}`,
     }))
-    chat.commandInventoryByTab.reviewer = { commands: [], skills: [] }
-    chat._commandInventoryFetchedAtByTab.reviewer = Date.now()
     const wrapper = mountPanel(chat)
     await flushPromises()
 

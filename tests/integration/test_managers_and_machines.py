@@ -7,6 +7,7 @@ worker, the files and the resume are the real ones; the models are scripted.
 import asyncio
 import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 
@@ -15,11 +16,14 @@ from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.symbionts.host import SymbiontHost
 from kohakuterrarium.terrarium import LocalTerrariumService
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 
-from tests.helpers.gem_life import MONDAY, call, new_life
+from tests.helpers.gem_life import CREATURE, MONDAY, call, new_life
 from tests.helpers.waiting import wait_until
 from tests.integration.test_laboratory_adapters import (  # noqa: F401
     _reset_inproc,
@@ -36,7 +40,7 @@ class _Shop:
         self.cluster, self.life, self.minds = cluster, life, minds
         self.here = life.engine = cluster.service.engine
         life.service = LocalTerrariumService(self.here)
-        reach = Reach(session_dir=cluster.sessions)
+        reach = Reach(session_dir=cluster.sessions, server=self._facts)
         life.host = GemHost(life.service, reach, life.clock)
         self.guests = SymbiontHost(life.service, reach, life.clock)
 
@@ -51,6 +55,12 @@ class _Shop:
         )
         await wait_until(lambda: self.life.wakes())
 
+    def _facts(self) -> dict:
+        """What the server tells of the machines."""
+        names = sorted(self.cluster.service.connected_nodes())
+        rows = [{"name": name, "version": "3.0", "private": True} for name in names]
+        return {"machines": {"takes": True, "connected": rows, "away": []}}
+
     async def close(self) -> None:
         await self.guests.stop()
         await self.life.host.stop()
@@ -62,6 +72,10 @@ class _Shop:
     def far(self, name: str = ""):
         """The first creature of the worker, or the one called ``name``."""
         return [c for c in self.there.list_creatures() if name in ("", c.name)][0]
+
+    def folder_there(self) -> Path:
+        """Where the session of the worker works."""
+        return Path(session_pwd(self.there, self.far().graph_id))
 
     async def asks_before_tools(self, on: bool) -> None:
         creature = self.far()
@@ -141,7 +155,7 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
 async def _written_to(shop, word):
     """It is listed, gets words, wakes the Gems with its answer, asks and writes back."""
     assert f'{word} "helper"' in (listed := await shop.gem("kt_look"))
-    assert "helper on w1 idle" in listed
+    assert "helper on w1: idle" in listed
     shop.from_now()
     said = await shop.gem("kt_send", to=word, text="count them")
     assert "has it" in said
@@ -152,7 +166,7 @@ async def _written_to(shop, word):
     page = new_version("map", "page", "A map", "pearls/map.html", **kept)
     shop.far().agent.session_store.append_event("helper", "pearl_version", page)
     looked = await shop.gem("kt_look", at=word)
-    assert "helper (on w1): completed" in looked and "Work finished: 42." in looked
+    assert "helper (on w1): ready" in looked and "Work finished: 42." in looked
     assert 'Made 1 in all, listed on [Pearls](/?open=pearls): "A map" (page)' in looked
 
     await shop.asks_before_tools(False)
@@ -224,7 +238,9 @@ async def _outside_agent(shop, word):
     claude, creature = shop.claude, shop.far()
     seen = await claude.handle("who", {})
     [far] = [one for one in seen["sessions"] if one["name"] == word]
-    assert far["creatures"] == [{"name": "Counting", "state": "completed on w1"}]
+    [counting] = far["creatures"]
+    assert counting["name"] == "helper"
+    assert counting["state"].startswith("on w1: ready")
 
     cursor = claude.cursor()
     asked = await claude.handle("send", {"to": word, "text": "count", "ask": True})
@@ -262,7 +278,7 @@ async def _outside_agent(shop, word):
 async def _machine_away(shop, word):
     """While the machine is away words wait, and nothing begins a second copy here."""
     async with shop.away():
-        assert "Counting on w1, which is away" in await shop.gem("kt_look")
+        assert "helper on w1, which is away" in await shop.gem("kt_look")
         looked = await shop.gem("kt_look", at=word)
         assert "What was known last" in looked and "Work finished: 42." in looked
         said = await shop.gem("kt_change", action="interrupt", at=word)
@@ -291,7 +307,7 @@ async def _done_once_it_is_back(shop, word, helper):
         assert "w1" in said, said
         assert "third" not in await shop.gem("kt_look", at=word)
     await wait_until(
-        lambda: [c.name for c in shop.there.list_creatures()] == ["Counting"]
+        lambda: [c.name for c in shop.there.list_creatures()] == ["helper"]
     )
 
     async with shop.away():
@@ -352,3 +368,124 @@ async def _resumed_there(shop, word):
     said = await shop.gem("kt_send", to=word, text="are you there")
     assert f"{word} is on w1, which is away now" in said, said
     assert [g.graph_id for g in shop.here.list_graphs()] == [shop.life.ruby.session.id]
+
+
+_RECIPE = """\
+terrarium:
+  name: pair
+  creatures:
+    - {name: first, base_config: ./crew}
+    - {name: second, base_config: ./crew}
+"""
+
+
+async def test_managers_start_sessions_on_another_machine(
+    tmp_path, _reset_inproc, monkeypatch  # noqa: F811
+):
+    """What they start there runs only there, in its folder, asks nobody, and is heard."""
+    life, minds = new_life(tmp_path, monkeypatch, MONDAY)
+    helper, there = str(tmp_path / "helper"), tmp_path / "there"
+    there.mkdir()
+    async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
+        shop = _Shop(cluster, life, minds)
+        await shop.open(helper)
+        try:
+            await _started_by_a_gems(shop, helper, there)
+            await _started_from_outside(shop)
+            await _team_started(shop, tmp_path / "pair", there)
+            await _not_started(shop, there)
+            await _of_a_limited_account(shop, helper, there)
+        finally:
+            await shop.close()
+            close_session_index()
+
+
+def _word(said: str) -> str:
+    """The session that the answer of ``kt_start`` names."""
+    assert " started with " in said and " on w1. " in said, said
+    return re.search(r'(\S+) "[^"]+" started', said)[1]
+
+
+async def _started_by_a_gems(shop, helper, there):
+    looked = await shop.gem("kt_look", at="machines")
+    assert looked.count("takes sessions of kt_start") == 2, looked
+    shop.from_now()
+    started = {"task": "count them", "title": "Counting", "machine": "w1"}
+    said = await shop.gem("kt_start", **started, **{"with": helper, "project": there})
+    word = _word(said)
+    shop.only_there(word)
+    creature = shop.far()
+    await wait_until(lambda: "count them" in shop.said_to(creature))
+    assert shop.folder_there() == there
+    assert not creature.agent.plugins.is_enabled("permgate")
+    await shop.woken("Counting", "Work finished: 42.")
+    said = await shop.gem("kt_send", to=word, text="go on")
+    assert "has it" in said, said
+    await shop.gem("kt_change", action="stop", at=word)
+    assert shop.there.list_graphs() == []
+
+
+async def _started_from_outside(shop):
+    """An agent names no creature, and gets one that is made of KT's own files."""
+    args = {"task": "look around", "title": "Looking", "machine": "w1"}
+    done = await shop.claude.handle("call", {"tool": "kt_start", "args": args})
+    word = _word(done["text"])
+    shop.only_there(word)
+    await wait_until(lambda: "look around" in shop.said_to(shop.far()))
+    await shop.gem("kt_change", action="stop", at=word)
+
+
+async def _team_started(shop, folder, there):
+    (folder / "crew").mkdir(parents=True)
+    (folder / "terrarium.yaml").write_text(_RECIPE, encoding="utf-8")
+    config = CREATURE.format(name="crew")
+    (folder / "crew" / "config.yaml").write_text(config, encoding="utf-8")
+    started = {"task": "work together", "title": "Pair", "machine": "w1"}
+    said = await shop.gem("kt_start", **started, **{"with": folder, "project": there})
+    word = _word(said)
+    shop.only_there(word)
+    creatures = shop.there.list_creatures()
+    assert {c.name for c in creatures} == {"first", "second"}
+    assert not any(c.agent.plugins.is_enabled("permgate") for c in creatures)
+    await shop.gem("kt_change", action="stop", at=word)
+
+
+async def _not_started(shop, there):
+    """A wrong place is told in words, and nothing runs anywhere."""
+    task = {"task": "x", "title": "X"}
+    said = await shop.gem("kt_start", **task, machine="attic")
+    assert "attic is no machine" in said and "w1, w2" in said, said
+    gone = there / "gone"
+    said = await shop.gem("kt_start", **task, machine="w1", project=gone)
+    assert "gone" in said, said
+    said = await shop.gem("kt_start", **task, machine="w1", project="nothing")
+    assert "no project 'nothing' on w1" in said, said
+    async with shop.away():
+        said = await shop.gem("kt_start", **task, machine="w1")
+        assert "w1 is away now. Others that can take it: w2" in said, said
+    assert shop.there.list_graphs() == []
+    home = {shop.life.ruby.session.id}
+    assert {g.graph_id for g in shop.here.list_graphs()} == home
+
+
+async def _of_a_limited_account(shop, helper, there):
+    """Only machines with a folder of the account take one, and it works in that folder."""
+    folders = {"w1": OpenFolders((str(there),))}
+    limited = CommandAuthority("user:2", folders=folders)
+    messages = shop.cluster.service.messages
+    before, messages.renew = messages.renew, lambda _authority: limited
+    try:
+        looked = await shop.gem("kt_look", at="machines")
+        assert looked.count("takes sessions of kt_start") == 1, looked
+        task = {"task": "x", "title": "X", "with": helper}
+        said = await shop.gem("kt_start", **task, machine="w2")
+        assert "w2 is no machine" in said, said
+        outside = there.parent / "jewel"
+        said = await shop.gem("kt_start", **task, machine="w1", project=outside)
+        assert "not open to your account" in said, said
+        assert shop.there.list_graphs() == []
+        word = _word(await shop.gem("kt_start", **task, machine="w1"))
+        assert shop.folder_there() == there
+        await shop.gem("kt_change", action="stop", at=word)
+    finally:
+        messages.renew = before

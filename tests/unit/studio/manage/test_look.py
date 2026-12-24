@@ -27,7 +27,7 @@ async def test_running_sessions_and_their_exchanges(desk):
     await creature.agent.run("hello")
     listed = (await desk("kt_look")).text
     assert listed.startswith(f'{desk.life.file_of(creature)} "My work" in ')
-    assert "My work completed" in listed and "Ruby" not in listed
+    assert "My work ready" in listed and "Ruby" not in listed
     one = (await desk("kt_look", at="My work")).text
     assert "> hello\nAll done." in one
     assert (await desk("kt_look", at=f"{creature.graph_id}/ghost")).failed
@@ -92,7 +92,7 @@ async def test_a_creature_whose_model_does_not_answer_says_so(desk):
     assert "does not answer, asks it again at" in (await desk("kt_look")).text
     creature.agent.outage.try_now()
     await asyncio.wait_for(turn, 10)
-    assert "Long work completed" in (await desk("kt_look")).text
+    assert "Long work ready" in (await desk("kt_look")).text
 
 
 async def test_a_creature_that_stopped_says_why(desk):

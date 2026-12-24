@@ -11,6 +11,7 @@ vi.mock("element-plus", () => ({
 }))
 
 import { useI18n } from "@/platform/i18n/i18n"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
 import { deleteSession } from "./deleteSession"
 
@@ -65,6 +66,27 @@ describe("deleting a session", () => {
     expect(messages.success).toHaveBeenCalledWith("Session deleted")
     await ask({ files: 1, bytes: 10 })
     expect(api.delete).toHaveBeenLastCalledWith("s1", { artifacts: false })
+  })
+
+  it("closes every tab of it, and none of another session", async () => {
+    const tabs = useTabsStore()
+    for (const tab of [
+      { id: "chat", kind: "attach", target: "graph_1", saved_name: "s1" },
+      { id: "never ran", kind: "attach", target: "s1" },
+      { id: "inspector", kind: "inspector", target: "graph_1", saved_name: "s1" },
+      { id: "viewer", kind: "session-viewer", name: "s1" },
+      { id: "other", kind: "attach", target: "graph_2", saved_name: "s2" },
+      { id: "history", kind: "history", target: "s1" },
+    ])
+      tabs.openTab(tab)
+    api.delete.mockRejectedValueOnce(new Error("busy"))
+    await ask({})
+    expect(Object.keys(tabs.byId)).toContain("chat")
+    await ask({})
+    const left = Object.keys(tabs.byId)
+    expect(left).toEqual(expect.arrayContaining(["other", "history"]))
+    for (const gone of ["chat", "never ran", "inspector", "viewer"])
+      expect(left).not.toContain(gone)
   })
 
   it("asks with the name of the row and deletes by the saved name", async () => {

@@ -14,8 +14,9 @@ export default {
     "gems.setup.step3About": "It always wakes again, at least once a day.",
     "gems.setup.name": "Name",
     "gems.setup.creature": "Made from",
-    "gems.setup.ownCreature": "The built-in Gems",
-    "gems.setup.creatureHint": "Any creature can be a Gems. It keeps its own tools and prompt.",
+    "gems.setup.ownCreature": "KT's own creature",
+    "gems.setup.creatureHint":
+      "KT's own does a bit of everything: files, code, commands, the web. With another creature it has that one's tools and character. How it wakes and what it looks after stays the same.",
     "gems.setup.model": "Model",
     "gems.setup.noModel": "No model yet",
     "gems.setup.noModelHint":
@@ -26,7 +27,7 @@ export default {
     "gems.setup.lengthTokens": "Up to {n}K tokens",
     "gems.setup.lengthWhole": "As long as the model can hold",
     "gems.setup.lengthHint":
-      "Every wake reads the whole conversation again, so a shorter one costs less. Older parts are summed up; its memory and its list stay.",
+      "Every wake reads the whole conversation again, so a shorter one costs less. Older parts are summed up, earlier with a model that holds less; its memory and its list stay.",
     "gems.setup.purpose": "What it is for",
     "gems.setup.purposeStart": "Look after this KT. Find what could be better, and do it.",
     "gems.setup.attention": "Pay special attention to",
@@ -82,8 +83,9 @@ export default {
     "gems.setup.step3About": "它永遠會再醒來，每天至少一次。",
     "gems.setup.name": "名字",
     "gems.setup.creature": "以哪個生物為底",
-    "gems.setup.ownCreature": "內建的 Gems",
-    "gems.setup.creatureHint": "任何生物都能當 Gems，工具和提示詞照舊。",
+    "gems.setup.ownCreature": "KT 內建的生物",
+    "gems.setup.creatureHint":
+      "內建的什麼都能做一點：檔案、程式、指令、查網頁。選別的生物，就用那隻的工具和個性。什麼時候醒來、照看什麼都一樣。",
     "gems.setup.model": "模型",
     "gems.setup.noModel": "還沒有模型",
     "gems.setup.noModelHint": "KT 還沒有連接模型。沒有模型，它醒來也做不了事。",
@@ -93,7 +95,7 @@ export default {
     "gems.setup.lengthTokens": "最多 {n}K Token",
     "gems.setup.lengthWhole": "模型裝得下多少就留多少",
     "gems.setup.lengthHint":
-      "它每次醒來都會重讀整段對話，短一點比較省。較舊的部分會整理成摘要，記憶和清單都留著。",
+      "它每次醒來都會重讀整段對話，短一點比較省。較舊的部分會整理成摘要，模型裝不下這麼多時會更早整理；記憶和清單都留著。",
     "gems.setup.purpose": "要它做什麼",
     "gems.setup.purposeStart": "顧好這個 KT，找出能變好的地方，然後去做。",
     "gems.setup.attention": "特別留意",
@@ -148,8 +150,9 @@ export default {
     "gems.setup.step3About": "它永远会再醒来，每天至少一次。",
     "gems.setup.name": "名字",
     "gems.setup.creature": "以哪个生物为底",
-    "gems.setup.ownCreature": "内置的 Gems",
-    "gems.setup.creatureHint": "任何生物都能当 Gems，工具和提示词照旧。",
+    "gems.setup.ownCreature": "KT 内置的生物",
+    "gems.setup.creatureHint":
+      "内置的什么都能做一点：文件、代码、命令、查网页。选别的生物，就用那只的工具和个性。什么时候醒来、照看什么都一样。",
     "gems.setup.model": "模型",
     "gems.setup.noModel": "还没有模型",
     "gems.setup.noModelHint": "KT 还没有连接模型。没有模型，它醒来也做不了事。",
@@ -159,7 +162,7 @@ export default {
     "gems.setup.lengthTokens": "最多 {n}K Token",
     "gems.setup.lengthWhole": "模型装得下多少就留多少",
     "gems.setup.lengthHint":
-      "它每次醒来都会重读整段对话，短一点比较省。较旧的部分会整理成摘要，记忆和清单都留着。",
+      "它每次醒来都会重读整段对话，短一点比较省。较旧的部分会整理成摘要，模型装不下这么多时会更早整理；记忆和清单都留着。",
     "gems.setup.purpose": "要它做什么",
     "gems.setup.purposeStart": "照看好这个 KT，找出能变好的地方，然后去做。",
     "gems.setup.attention": "特别留意",
@@ -214,9 +217,9 @@ export default {
     "gems.setup.step3About": "少なくとも一日に一度は、必ずまた起きます。",
     "gems.setup.name": "名前",
     "gems.setup.creature": "もとになるクリーチャー",
-    "gems.setup.ownCreature": "内蔵の Gems",
+    "gems.setup.ownCreature": "KT 内蔵のクリーチャー",
     "gems.setup.creatureHint":
-      "どのクリーチャーも Gems になれます。ツールとプロンプトはそのままです。",
+      "内蔵のものはファイル、コード、コマンド、ウェブとひととおりこなします。別のクリーチャーを選ぶと、そのツールと性格になります。いつ起きるか、何を見守るかは変わりません。",
     "gems.setup.model": "モデル",
     "gems.setup.noModel": "モデルがありません",
     "gems.setup.noModelHint":
@@ -227,7 +230,7 @@ export default {
     "gems.setup.lengthTokens": "最大 {n}K トークン",
     "gems.setup.lengthWhole": "モデルに入るだけ",
     "gems.setup.lengthHint":
-      "起きるたびに会話をすべて読み直すので、短いほど安く済みます。古い部分は要約され、メモリとリストは残ります。",
+      "起きるたびに会話をすべて読み直すので、短いほど安く済みます。古い部分は要約され、容量の小さいモデルではもっと早く要約されます。メモリとリストは残ります。",
     "gems.setup.purpose": "してほしいこと",
     "gems.setup.purposeStart": "この KT を見守り、よくできるところを見つけて、実行してください。",
     "gems.setup.attention": "特に気にかけるもの",
@@ -283,9 +286,9 @@ export default {
     "gems.setup.step3About": "적어도 하루에 한 번은 반드시 다시 일어납니다.",
     "gems.setup.name": "이름",
     "gems.setup.creature": "바탕이 되는 크리처",
-    "gems.setup.ownCreature": "기본 제공 Gems",
+    "gems.setup.ownCreature": "KT 기본 크리처",
     "gems.setup.creatureHint":
-      "어떤 크리처든 Gems가 될 수 있습니다. 도구와 프롬프트는 그대로입니다.",
+      "기본 크리처는 파일, 코드, 명령, 웹까지 두루 다룹니다. 다른 크리처를 고르면 그 도구와 성격을 씁니다. 언제 깨어나고 무엇을 돌보는지는 그대로입니다.",
     "gems.setup.model": "모델",
     "gems.setup.noModel": "아직 모델 없음",
     "gems.setup.noModelHint":
@@ -296,7 +299,7 @@ export default {
     "gems.setup.lengthTokens": "최대 {n}K 토큰",
     "gems.setup.lengthWhole": "모델이 담을 수 있는 만큼",
     "gems.setup.lengthHint":
-      "깨어날 때마다 대화 전체를 다시 읽으므로 짧을수록 비용이 적게 듭니다. 오래된 부분은 요약되고, 메모리와 목록은 그대로 남습니다.",
+      "깨어날 때마다 대화 전체를 다시 읽으므로 짧을수록 비용이 적게 듭니다. 오래된 부분은 요약되며, 담을 수 있는 양이 적은 모델에서는 더 일찍 요약됩니다. 메모리와 목록은 그대로 남습니다.",
     "gems.setup.purpose": "맡길 일",
     "gems.setup.purposeStart": "이 KT를 돌보고, 더 나아질 수 있는 점을 찾아 실행해 주세요.",
     "gems.setup.attention": "특별히 신경 쓸 것",
@@ -353,8 +356,9 @@ export default {
     "gems.setup.step3About": "Es wacht immer wieder auf, mindestens einmal am Tag.",
     "gems.setup.name": "Name",
     "gems.setup.creature": "Gemacht aus",
-    "gems.setup.ownCreature": "Das eingebaute Gems",
-    "gems.setup.creatureHint": "Jede Kreatur kann ein Gems sein. Werkzeuge und Prompt behält sie.",
+    "gems.setup.ownCreature": "Die Kreatur von KT",
+    "gems.setup.creatureHint":
+      "Die von KT kann von allem etwas: Dateien, Code, Befehle, das Web. Mit einer anderen Kreatur hat es deren Werkzeuge und Charakter. Wann es aufwacht und worum es sich kümmert, bleibt gleich.",
     "gems.setup.model": "Modell",
     "gems.setup.noModel": "Noch kein Modell",
     "gems.setup.noModelHint":
@@ -365,7 +369,7 @@ export default {
     "gems.setup.lengthTokens": "Bis zu {n}K Token",
     "gems.setup.lengthWhole": "So lang, wie das Modell sie fasst",
     "gems.setup.lengthHint":
-      "Bei jedem Aufwachen liest es das ganze Gespräch neu, ein kürzeres kostet also weniger. Ältere Teile werden zusammengefasst; Gedächtnis und Liste bleiben.",
+      "Bei jedem Aufwachen liest es das ganze Gespräch neu, ein kürzeres kostet also weniger. Ältere Teile werden zusammengefasst, bei einem kleineren Modell früher; Gedächtnis und Liste bleiben.",
     "gems.setup.purpose": "Wofür es da ist",
     "gems.setup.purposeStart":
       "Kümmere dich um dieses KT. Finde, was besser sein könnte, und tu es.",

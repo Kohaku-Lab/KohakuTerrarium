@@ -3,7 +3,7 @@
 export default {
   en: {},
   "zh-TW": {
-    "settings.drive.registration.generic.description": "不透明規格的驅動，需手動提交終態提議。",
+    "settings.drive.registration.generic.description": "不透明規格的驅力，需手動提交終態提議。",
     "settings.drive.registration.goal.description": "持久目標推進策略。",
     "studio.starters.creatures.blank.label": "只聊天",
     "studio.starters.creatures.blank.summary":
@@ -51,7 +51,7 @@ export default {
       "輪詢一個檔案，檔案被修改時喚醒生物；在選項裡設定 path。",
   },
   "zh-CN": {
-    "settings.drive.registration.generic.description": "不透明规格的驱动，需手动提交终态提议。",
+    "settings.drive.registration.generic.description": "不透明规格的驱力，需手动提交终态提议。",
     "settings.drive.registration.goal.description": "持久目标推进策略。",
     "studio.starters.creatures.blank.label": "只聊天",
     "studio.starters.creatures.blank.summary": "不带工具的生物。给它设定性格和用途，之后再加模块。",

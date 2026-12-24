@@ -8,7 +8,10 @@ events and Textual widgets.
 from textual.widgets import Markdown
 
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_service_error,
+)
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
 from kohakuterrarium.builtins.tui.tool_args import (
     format_args_detail,
@@ -214,7 +217,7 @@ def _build_turn_widgets(
                 matched = _find_matching_block(widgets, name, call_id)
                 if matched is not None:
                     if error:
-                        matched.mark_error(str(error))
+                        matched.mark_error(said_service_error(str(error), name))
                     else:
                         matched.mark_done(output)
 

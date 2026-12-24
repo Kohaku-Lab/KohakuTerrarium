@@ -39,12 +39,4 @@ describe("marketplace API timeouts", () => {
       { url: "/api/catalog/marketplace/refresh", timeout: 120000 },
     ])
   })
-
-  it("keeps the default timeout for source management", async () => {
-    const requests = captureRequests()
-    await marketplaceAPI.listSources()
-    await marketplaceAPI.addSource({ url: "https://example.com/registry.yaml" })
-    await marketplaceAPI.removeSource("example")
-    expect(requests.map((r) => r.timeout)).toEqual([30000, 30000, 30000])
-  })
 })

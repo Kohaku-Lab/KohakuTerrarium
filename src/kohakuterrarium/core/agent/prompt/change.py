@@ -10,10 +10,10 @@ from kohakuterrarium.prompt.aggregator import TURNED_OFF
 from kohakuterrarium.prompt.sections import BASE, WHOLE, Section, compose
 
 _HEAD = (
-    "[Your system prompt changed. Each part below is new or replaces the part with "
-    "the same heading, there and in earlier changes like this one. Of a list, only "
-    "the entries named here changed.]"
+    "[Your system prompt changed. Each part below is new or replaces the one with the "
+    "same heading, also in earlier changes like this.]"
 )
+_LIST_HEAD = "[Of a list, only the entries named here changed.]"
 _BASE_HEAD = "[The opening of your system prompt now reads:]"
 _END = "[End of the change to your system prompt]"
 # Parts about one tool, which the lines on tools already speak for.
@@ -75,7 +75,10 @@ class PromptChange:
             lines += [_BASE_HEAD, one.text.strip()]
         if others:
             told = [replace(one, text=one.plain) for one in others]
-            lines += [_HEAD, compose(told).strip()]
+            lines.append(_HEAD)
+            if any(one.group for one in others):
+                lines.append(_LIST_HEAD)
+            lines.append(compose(told).strip())
         if self.new:
             lines.append(_END)
         again = self.was_off - self.off

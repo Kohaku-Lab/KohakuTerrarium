@@ -6,19 +6,20 @@
     >{{ " " }}<span class="shrink-0">{{ t(ask?.tool ? "touch.ask.wantsToRun" : ask ? "touch.ask.asksYou" : "touch.ask.waits") }}</span
     ><template v-if="ask?.tool"
       >{{ " " }}<b class="shrink-0 truncate font-semibold" :class="wrap ? 'max-w-full' : 'max-w-1/2'" data-test="prompt-tool">{{ ask.tool }}</b></template
-    ></span
-  >
+    ><SiteChip v-if="wrap && item.machine" :node-id="item.machine" always-show class="self-center" data-test="prompt-machine"
+  /></span>
 </template>
 
 <script setup>
 import { computed } from "vue"
 
+import SiteChip from "@/features/cluster/SiteChip.vue"
 import { askOf } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Who waits and for what. Where one line is too short, `wrap` lets it take a second one;
- * otherwise the name of the creature is cut, not the tool.
+ * otherwise the name of the creature is cut, not the tool. With room it names another machine too.
  */
 const props = defineProps({ item: { type: Object, required: true }, wrap: Boolean })
 const { t } = useI18n()

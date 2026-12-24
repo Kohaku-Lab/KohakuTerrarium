@@ -329,7 +329,9 @@ open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
 (`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`), and
-`kept_by` as there. A live
+`kept_by` as there. A list calls the session by the first of `title`, `summary` and
+`preview` (what was said first) that has text, as in `GET /api/sessions`, else by
+`config_name`; without a title a running one may have only one of the other two. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
 the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
@@ -390,6 +392,18 @@ file is read through first. The answer is the new list, with `kept`:
 `{"id", "name", "reason"}`, where `reason` is `in_use`, `changed` (an older KT wrote to
 the old file) or `damaged` (the newer file is).
 
+### `GET /api/app/old-copies`
+
+What KT itself no longer uses on this computer: `{"items", "bytes"}`. An item has `id`,
+`kind`, `version`, `path` and `bytes`. `kind` is `release` (a KT from before apt or dnf
+installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
+For the administrator.
+
+### `POST /api/app/old-copies/delete`
+
+Delete the items in `{"ids": [...]}`. The answer is the new list, with the ids of those a
+program still uses in `kept`.
+
 ### `POST /api/sessions/{session_name}/resume`
 
 Resume a saved session, with those of its team whose machine is connected.
@@ -405,8 +419,10 @@ Resume a saved session, with those of its team whose machine is connected.
 
 Session metadata and available targets.
 
-- Response: `{"session_name", "meta", "targets"}` where targets contain
+- Response: `{"session_name", "meta", "summary", "preview", "targets"}` where targets contain
   agent names, `"root"`, and `"ch:<channel>"` entries.
+  `summary` is the summary of the session and
+  `preview` what was said first in one without a name and a summary.
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
@@ -432,7 +448,8 @@ Query params:
 | `type` | str, repeatable | (none) | Only these types of event: `user`, `text`, `tool_call`, `tool_result`, `trigger`, `channel`, `subagent`. Another value is a `400`. |
 | `tool` | str | (none) | Only calls and results of this tool. |
 
-Response: `{"session_name", "query", "mode", "k", "count", "results"}`.
+Response: `{"session_name", "query", "mode", "k", "count", "results", "warning"?}`.
+`warning` says why the search went by keywords only.
 Each result: `{content, round, block, agent, block_type, score, ts, tool_name, channel}`.
 
 Side effects: unindexed events get indexed (idempotent); uses the live
@@ -508,7 +525,8 @@ without runtime options. Entry shape:
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-Flip a module. For a plugin the response is `{"name", "enabled"}`. For
+Turn a module on or off: `{"enabled": true}` or `{"enabled": false}` is the
+state it shall have; without a body it is flipped. For a plugin the response is `{"name", "enabled"}`. For
 `tool` / `native_tool` it turns the tool off or on for this creature (hidden
 from the model, refused when called, saved with the session) and returns
 `{"name": "lab_query", "enabled": false, "warning": ""}`; `warning` is
@@ -553,7 +571,7 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. `waiting` in the answer lists each one (`name`, `machine`) that goes only when its machine is back. |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. With `message_id`, the id it shall have, a message that is sent again counts once. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
 ### Live creature jobs
@@ -635,8 +653,30 @@ the last folder segment. `exists` is whether the folder exists on this host
 
 - Query: `include_hidden` (bool, default `false`).
 - Response: `{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`. Order: pinned first, then most recent
-  `last_active`, then name.
+  "running_count", "last_active"}}`. Order: pinned first; in each group the projects
+  without a place of their own (most recent `last_active`, then name), then the others in
+  the order that was saved.
+
+### `PUT /api/projects/order`
+
+- Body: `{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`: all displayed projects of one node and one pin group. `path` and
+  `node` of an entry are needed for a found project, which this saves.
+- Response: as `GET /api/projects`. `400` when the list is not complete, `404` for an
+  unknown id.
+
+### `GET`, `PUT /api/projects/{id}/session-order`
+
+The order of a project's saved sessions, as names: `{"order": [str, ...]}`. The first
+`GET` makes it from the sessions, the last used first.
+
+### `PUT /api/sessions/{name}/project`
+
+Move a session to a project; its creatures work in that folder from then on.
+
+- Body: `{"project_id": str}`.
+- Response: `{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`; `202` while the
+  move waits for the end of a turn.
 
 ### `POST /api/projects`
 
@@ -859,9 +899,10 @@ Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work
-folder is the first of the `roots`.
+folder is the first of the `roots`. `node` names a connected machine whose folders are
+listed instead of this server's.
 
-Query params: `path` (optional).
+Query params: `path` (optional), `node` (optional).
 
 Response:
 `{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`.
@@ -1231,11 +1272,11 @@ every browser of the user: the key, and when it was set in milliseconds.
 
 #### `PATCH /api/settings/mcp/{name}`
 
-Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`). Response: `{"status": "saved", "name", "server"}`.
+Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`). `based_on` is the row of the list the change was made from: when the server is another one by now, the answer is 409 and nothing is saved. Response: `{"status": "saved", "name", "server"}`.
 
 #### `POST /api/settings/mcp/{name}/test`
 
-Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false` with the readable cause in `error` (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
+Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1290,7 +1331,7 @@ updates, health. The guides explain what they are for:
 |---|---|
 | `/api/configs/creatures`, `/api/configs/terrariums` | `/api/catalog/creatures-scan`, `/api/catalog/terrariums-scan` |
 | `/api/configs/…` | `/api/catalog/…` for `models`, `commands` and `server-info` |
-| `/api/registry/…` | `/api/catalog/packages/…`; `/api/registry/remote` is `/api/catalog/registry` |
+| `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
 | `/api/studio/…` | `/api/catalog/…` for `creatures`, `modules`, `skills`, `templates`, `validate` and `workspace` |
 | `/api/studio/module_schema`, `/api/studio/workspace/manifest/sync` | `/api/catalog/schema`, `/api/catalog/manifest/sync` |
@@ -1503,6 +1544,8 @@ Pydantic models used in request and response bodies.
 |---|---|---|---|
 | `content` | `str \| list[ContentPartPayload]` | yes | |
 | `sender` | str | no | `"human"` |
+| `reply_to` | `str \| None` | no | `null` |
+| `message_id` | str | no | `""` |
 
 ### `WireChannel`
 

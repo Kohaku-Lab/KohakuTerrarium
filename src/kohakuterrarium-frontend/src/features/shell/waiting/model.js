@@ -8,6 +8,7 @@ import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { withQuestionsBeside } from "@/features/chat/store/questions"
 import { goesOn } from "@/features/questions/model"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
+import { otherMachine } from "@/features/session/model/sessionModel"
 
 const PROMPTS = new Set(["confirm", "ask_text", "selection", "card"])
 
@@ -26,13 +27,14 @@ export const isPatient = (item) =>
 
 export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`
 
-/** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, message }]`. */
+/** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, machine, message }]`, `machine` "" for the server's. */
 export function promptsOf(chat, scope, tab) {
   const sessionId = chat?._instanceGraphId || scope
   const who = creatureNameFor(tab, chat?._rootSourceName)
+  const machine = chat?.machineOfTab?.(tab) || ""
   return withQuestionsBeside(chat, tab)
     .filter(isOpenPrompt)
-    .map((message) => ({ key: message.eventId, sessionId, scope, tab, who, message }))
+    .map((message) => ({ key: message.eventId, sessionId, scope, tab, who, machine, message }))
 }
 
 /** How many questions wait in all: an item known only from the server can stand for several. */
@@ -68,7 +70,8 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       const who = creatureNameFor(tab, chat?._rootSourceName)
       const key = waiterKey(sessionId, who)
       const asked = askedBy(sessionId, who)
-      items.push({ key, sessionId, scope, tab, who, message: null, asked })
+      const machine = chat?.machineOfTab?.(tab) || ""
+      items.push({ key, sessionId, scope, tab, who, machine, message: null, asked })
     }
   }
   const known = new Set([...later, ...items.map((item) => waiterKey(item.sessionId, item.who))])
@@ -78,7 +81,8 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
       const sessionId = row.runtime_id
       const asked = askedBy(sessionId, who)
-      items.push({ key, sessionId, scope: null, tab: null, who, message: null, asked })
+      const machine = otherMachine(row.creatures?.find((one) => one.name === who))
+      items.push({ key, sessionId, scope: null, tab: null, who, machine, message: null, asked })
     }
     // Those someone waits with are counted above.
     for (const { creature: who, ...asked } of row.questions || []) {
@@ -87,12 +91,14 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       const key = waiterKey(sessionId, who)
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
       const question = { ...asked, wait: false }
+      const machine = otherMachine(row.creatures?.find((one) => one.name === who))
       items.push({
         key: asked.id,
         sessionId,
         scope: null,
         tab: null,
         who,
+        machine,
         message: null,
         asked: question,
         row,

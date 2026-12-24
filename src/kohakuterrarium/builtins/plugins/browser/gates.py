@@ -70,6 +70,11 @@ class SandboxLink:
         return None if policy is None else policy.check(path)
 
     @property
+    def limits(self) -> bool:
+        """Whether the sandbox has network rules of its own for this creature."""
+        return self.policy is not None and getattr(self.policy, "judges_hosts", True)
+
+    @property
     def requires_confinement(self) -> bool:
         """Whether the sandbox demands kernel confinement for every process."""
         return bool(getattr(self.policy, "requires_os_confinement", False))

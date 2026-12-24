@@ -1,5 +1,3 @@
-import { computed } from "vue"
-
 const snapshots = new Map()
 const workPeriods = new Map()
 const listeners = new Set()
@@ -423,8 +421,4 @@ export function markAttentionRead(state) {
     pending: new Set(state.pending),
     asked: new Set(state.asked),
   }
-}
-
-export function useAttentionRegistry() {
-  return computed(totalAttention)
 }

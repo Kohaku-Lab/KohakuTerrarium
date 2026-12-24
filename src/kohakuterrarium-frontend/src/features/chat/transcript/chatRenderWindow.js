@@ -110,11 +110,19 @@ export function chatViewState(chat) {
   return state
 }
 
-export function useChatRenderWindow(messages, getScopeKey, windowStarts = new Map()) {
+/** `tail` is how much of the end is mounted at first (`unitBudget`, `messageLimit`). */
+export function useChatRenderWindow(
+  messages,
+  getScopeKey,
+  windowStarts = new Map(),
+  tail = { unitBudget: CHAT_RENDER_UNIT_BUDGET, messageLimit: CHAT_RENDER_MESSAGE_LIMIT },
+) {
   const activeAnchorId = ref(null)
   const tailMinimum = ref(CHAT_RENDER_MIN_MESSAGES)
   const tailWindowStart = computed(() =>
     findRenderWindowStart(messages.value, messages.value.length, {
+      unitBudget: tail.unitBudget,
+      messageLimit: Math.max(tail.messageLimit, tailMinimum.value),
       minMessages: tailMinimum.value,
     }),
   )

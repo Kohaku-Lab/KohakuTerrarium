@@ -54,4 +54,10 @@ const title = computed(() => {
     display: none;
   }
 }
+/* Beside an open side there is room for the model only; the dock shows the fill too. */
+@container (max-width: 18rem) {
+  .kt-v2-ctx {
+    display: none;
+  }
+}
 </style>

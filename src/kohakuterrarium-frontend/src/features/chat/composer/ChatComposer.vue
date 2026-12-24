@@ -12,7 +12,7 @@
       </span>
     </div>
 
-    <div class="kt-chat-composer__shell" :class="{ 'is-active': active, 'is-stacked': !!$slots.toolbar }" @mousedown.self.prevent>
+    <div class="kt-chat-composer__shell" :class="{ 'is-active': active, 'is-stacked': !!$slots.toolbar, 'is-desktop': !compactMode }" @mousedown.self.prevent>
       <template v-if="showAttachmentActions">
         <input ref="imageInput" class="kt-chat-composer__file-input" type="file" accept="image/*" :disabled="disabled" @change="onFileChange($event, 'image')" />
         <input ref="fileInput" class="kt-chat-composer__file-input" type="file" :disabled="disabled" @change="onFileChange($event, 'file')" />

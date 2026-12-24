@@ -15,14 +15,17 @@ from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.session.files import (
-    newest_sessions,
-    normalize_session_stem,
-    same_session,
-)
+from kohakuterrarium.session.files import normalize_session_stem, same_session
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
-from kohakuterrarium.session.resume.joined import listed_files
+from kohakuterrarium.studio.persistence.listed.reach import away_words, out_of_reach
+from kohakuterrarium.studio.persistence.listed.rows import (
+    Row,
+    listed,
+    row_in,
+    saved_files,
+)
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
@@ -52,16 +55,18 @@ def session_dir() -> Path:
 
 
 def saved_sessions(limit: int = RECENT) -> list[Entry]:
-    """The newest sessions, read from their files: what each is about, who and how far, when.
-    One that was merged into another is found under that one. Blocking."""
+    """The newest sessions, read from their files: what each is about, who and how far, on
+    which other machine, when. One that was merged into another is found under that one.
+    Blocking."""
     root = session_dir()
     if not root.exists():
         return []
-    files = newest_sessions(root)
+    files = saved_files(root)
     now = time.time()
     entries = []
-    for path, inside in listed_files(files, files, limit).items():
-        entry = _entry(path, read_entry_from_disk(path), now - path.stat().st_mtime)
+    for row in listed(files, files, limit):
+        entry = _entry(row, now - max(path.stat().st_mtime for path in row.parts))
+        inside = (*row.parts[1:], *row.joined)
         more = [_words(saved) for p in inside if (saved := read_entry_from_disk(p))]
         entries.append(replace(entry, words=" ".join((entry.words, *more))))
     return entries
@@ -73,16 +78,21 @@ def _words(saved: SessionIndexEntry) -> str:
     return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
-def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry:
-    if saved is None:
+def _entry(row: Row, seconds: float) -> Entry:
+    path, where = row.path, ", ".join(row.machines)
+    where = say("on {machine}", machine=where) if where else ""
+    parts = [saved for part in row.parts if (saved := read_entry_from_disk(part))]
+    if not parts:
         name = normalize_session_stem(path)
-        return Entry(name=name, kind=_age(seconds), action=str(path))
+        return Entry(name=name, about=where, kind=_age(seconds), action=str(path))
+    saved = next((one for one in parts if one.shown), parts[0])
     about = saved.shown
-    who = saved.terrarium_name or ", ".join(saved.agents[:3])
+    agents = [name for one in parts for name in one.creatures or one.agents]
+    who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
-    said = (who, turns if about else say("nothing said yet"))
+    said = (who, turns if about else say("nothing said yet"), where)
     if saved.damage:
-        said = (say(ROWS[saved.damage]), who)
+        said = (say(ROWS[saved.damage]), who, where)
     return Entry(
         name=one_line(about, 60) or normalize_session_stem(path),
         about=" · ".join(p for p in said if p),
@@ -102,6 +112,35 @@ def recent_sessions() -> list[dict]:
         }
         for e in saved_sessions()
     ]
+
+
+def _called(row: Row) -> str:
+    parts = (saved for part in row.parts if (saved := read_entry_from_disk(part)))
+    shown = next(filter(None, (saved.shown for saved in parts)), "")
+    return one_line(shown, 60) or normalize_session_stem(row.path)
+
+
+def saved_name(session: str) -> str:
+    """The name of the one saved session that is called ``session``: by its name, its title,
+    or what the lists show in place of a title; "" when there is none. Blocking."""
+    root = session_dir()
+    files = saved_files(root) if root.exists() else []
+    if session in map(normalize_session_stem, files):
+        return session
+    wanted, titled, shown = _plain(session), [], []
+    for row in listed(files, files):
+        parts = [saved for part in row.parts if (saved := read_entry_from_disk(part))]
+        about = next((one for one in parts if one.shown), None)
+        said = (about.shown, one_line(about.shown, 60)) if about else ()
+        if wanted in map(_plain, said):
+            same = titled if about.title.strip() else shown
+            same.append(normalize_session_stem(row.path))
+    found = titled or shown
+    return found[0] if len(found) == 1 else ""
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.split()).casefold()
 
 
 def damage_in(path: str) -> str:
@@ -154,11 +193,30 @@ class Sessions:
             shell.app.notify(damaged_line(picked), "error")
             return
         if getattr(shell.engine, "keeps_running", False):
-            name = quote(normalize_session_stem(Path(picked)), safe="")
-            await shell.starting.in_server(f"/api/sessions/{name}/resume")
+            await self._resume_there(Path(picked))
             return
         shell.next_session = str(picked)
         shell.exit()
+
+    async def _resume_there(self, path: Path) -> None:
+        """Has the server resume a session where it lives, and shows it."""
+        shell, body = self.shell, None
+        row = await asyncio.to_thread(row_in, session_dir(), path)
+        if row is not None and row.machines:
+            try:
+                status = await shell.engine.session.get("/api/lab/status")
+            except RemoteError as exc:
+                said = say("not started: {why}", why=one_line(str(exc), 90))
+                shell.app.notify(said, "error")
+                return
+            if away := out_of_reach(row, status or {}):
+                name = await asyncio.to_thread(_called, row)
+                shell.app.notify(away_words(say, name, away), "warning", 8)
+                return
+            if len(row.parts) == 1:
+                body = {"on_node": row.machines[0]}
+        name = quote(normalize_session_stem(path), safe="")
+        await shell.starting.in_server(f"/api/sessions/{name}/resume", body)
 
     async def rename(self, title: str) -> None:
         shell = self.shell

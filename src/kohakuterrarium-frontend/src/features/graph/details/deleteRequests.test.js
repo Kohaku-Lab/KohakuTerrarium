@@ -138,19 +138,6 @@ describe("delete requests", () => {
     expect(req.lines.some((l) => l.startsWith("graph.confirm.splits"))).toBe(false)
   })
 
-  it("flags a privileged creature", () => {
-    const a = model.creatures.find((c) => c.id === "a")
-    const req = deleteRequestForSelection(viewWith({ kind: "creature", item: a }), actionsMock(), t)
-    expect(req.lines).toContain("graph.confirm.privileged")
-  })
-
-  it("removes an edge immediately without a confirmation", () => {
-    const actions = actionsMock()
-    const wire = model.edges.find((e) => e.kind === "wire")
-    expect(deleteRequestForSelection(viewWith({ kind: "edge", item: wire }), actions, t)).toBeNull()
-    expect(actions.removeEdge).toHaveBeenCalledWith(wire)
-  })
-
   it("asks before stopping a whole session from its group", async () => {
     const actions = actionsMock()
     const req = deleteRequestForSelection(

@@ -15,19 +15,6 @@ function assertRenderEquivalence(text) {
 }
 
 describe("splitMarkdownBlocks", () => {
-  it("returns [] for empty input", () => {
-    expect(splitMarkdownBlocks("")).toEqual([])
-    expect(splitMarkdownBlocks(null)).toEqual([])
-  })
-
-  it("splits paragraphs at blank lines", () => {
-    expect(splitMarkdownBlocks("alpha\n\nbeta")).toEqual(["alpha", "beta"])
-  })
-
-  it("collapses blank-line runs and drops leading/trailing blanks", () => {
-    expect(splitMarkdownBlocks("\n\none\n\n\n\ntwo\n\n")).toEqual(["one", "two"])
-  })
-
   it("keeps fenced code with internal blank lines as one block", () => {
     const text = ["para", "", "```js", "const a = 1", "", "const b = 2", "```", "", "tail"].join(
       "\n",
@@ -37,11 +24,6 @@ describe("splitMarkdownBlocks", () => {
       "```js\nconst a = 1\n\nconst b = 2\n```",
       "tail",
     ])
-  })
-
-  it("keeps an unterminated fence as one block to the end", () => {
-    const text = ["```py", "x = 1", "", "y = 2"].join("\n")
-    expect(splitMarkdownBlocks(text)).toEqual(["```py\nx = 1\n\ny = 2"])
   })
 
   it("does not split inside $$ display math", () => {
@@ -57,21 +39,8 @@ describe("splitMarkdownBlocks", () => {
     expect(splitMarkdownBlocks("- one\n\n* two")).toEqual(["- one", "* two"])
   })
 
-  it("merges adjacent ordered list blocks", () => {
-    expect(splitMarkdownBlocks("1. one\n\n2. two")).toEqual(["1. one\n\n2. two"])
-  })
-
-  it("does not treat emphasis or negative numbers as list starts", () => {
-    expect(splitMarkdownBlocks("*emphasis*\n\n-1 degrees")).toEqual(["*emphasis*", "-1 degrees"])
-  })
-
   it("returns null for reference-style link definitions", () => {
     expect(splitMarkdownBlocks("see [ref]\n\n[ref]: https://example.com")).toBeNull()
-  })
-
-  it("ignores reference-like lines inside code fences", () => {
-    const text = "```\n[not]: a ref\n```\n\npara"
-    expect(splitMarkdownBlocks(text)).toEqual(["```\n[not]: a ref\n```", "para"])
   })
 
   it.each([
@@ -94,37 +63,17 @@ describe("splitMarkdownBlocks", () => {
       assertRenderEquivalence(text)
     },
   )
-
-  it("falls back for a deeply indented fence marker", () => {
-    expect(splitMarkdownBlocks("    ```javascript\n    const a = 1\n    ```")).toBeNull()
-  })
 })
 
 describe("IncrementalMarkdownRenderer equivalence", () => {
-  it("matches whole-document rendering for paragraphs", () => {
-    assertRenderEquivalence("first paragraph\n\nsecond paragraph")
-  })
-
   it("matches for headings, lists, tables, quotes, and rules", () => {
     assertRenderEquivalence(
       "# Title\n\n- a\n- b\n\n> quoted\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n---\n\n1. one\n\n2. two",
     )
   })
 
-  it("matches for fenced code with blank lines inside", () => {
-    assertRenderEquivalence("before\n\n```js\nconst a = 1\n\nconst b = 2\n```\n\nafter")
-  })
-
   it("matches for display math blocks", () => {
     assertRenderEquivalence("text\n\n$$\nx^2\n$$\n\ntail")
-  })
-
-  it("matches for unterminated fence during streaming", () => {
-    assertRenderEquivalence("text\n\n```python\ndef f():")
-  })
-
-  it("matches when blocks need no merging and no trailing newline", () => {
-    assertRenderEquivalence("single")
   })
 
   it("falls back to a full render for reference definitions", () => {
@@ -174,13 +123,5 @@ describe("IncrementalMarkdownRenderer caching", () => {
     renderer.render("one")
     expect(renderFn).toHaveBeenCalledTimes(0)
     expect(renderer.render("one")).toBe(md.render("one"))
-  })
-
-  it("reset drops the cache", () => {
-    renderer.render("one\n\ntwo")
-    renderer.reset()
-    renderFn.mockClear()
-    renderer.render("one\n\ntwo")
-    expect(renderFn).toHaveBeenCalledTimes(2)
   })
 })

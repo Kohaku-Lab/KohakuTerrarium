@@ -24,6 +24,7 @@ export const BUILTIN_UI_PACKAGES = [
         kind: "panel",
         id: "budget",
         label: "Budget",
+        labelKey: "budget.title",
         owner: "plugin:budget",
         icon: "i-carbon-meter",
         description: "Turn, tool-call and walltime usage of the budget plugin.",

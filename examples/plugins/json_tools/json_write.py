@@ -67,6 +67,21 @@ class JsonWriteTool(BaseTool):
     """Modify JSON files with path expressions."""
 
     needs_context = True
+    parameters = {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "description": "The JSON file"},
+            "query": {
+                "type": "string",
+                "description": "The place to set, such as users[0].name",
+            },
+            "value": {
+                "type": "string",
+                "description": "The new value as JSON; other text is stored as text",
+            },
+        },
+        "required": ["path", "query", "value"],
+    }
 
     @property
     def tool_name(self) -> str:
@@ -74,7 +89,7 @@ class JsonWriteTool(BaseTool):
 
     @property
     def description(self) -> str:
-        return "Modify JSON files at specific paths"
+        return "Set one value in a JSON file. Use it to change a single place."
 
     @property
     def execution_mode(self) -> ExecutionMode:

@@ -40,7 +40,7 @@ kt link invite --kt             # manages the whole KT
 ```
 
 You get a short text. Paste it into your chat with the agent and add what you want from it. It
-holds the command that joins:
+holds the command that joins; `--name` in it gives the agent another name:
 
 ```
 kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
@@ -124,12 +124,13 @@ command run through a session. On a
 | `kt-link who` | who is here and which channels exist |
 | `kt-link send NAME "text"` | a message to one creature; `'#channel'` and `user` work too |
 | `kt-link send '#channel' "text" --reply '#1a2b3c'` | answer one message of a channel, which is quoted; the id stands behind its sender |
-| `kt-link ask NAME "text"` | the same, and wait for the answer |
+| `kt-link ask NAME "text"` | the same, and wait for the answer: 100 seconds, or as long as `--for` says |
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |
 | `kt-link tools`, `call TOOL "NAME=VALUE"` | the group tools it may use |
 | `kt-link spawn CONFIG "task"` | add a creature of its own |
+| `kt-link status` | the sessions joined from this computer; `--as NAME` before a command picks one of several |
 | `kt-link leave` | go |
 
 With the whole KT, a name is `SESSION` or `SESSION/CREATURE`, the tools are those of a Gems, and
@@ -142,8 +143,8 @@ these differ:
 | `kt-link read 'SESSION/#channel'` | what was said in a channel, with the id that `send 'SESSION/#channel' "text" --reply '#1a2b3c'` answers |
 | `kt-link listen SESSION`, `mute SESSION` | hear a session or not |
 | `kt-link wait --only SESSION` | end only for news from there |
-| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | start a session |
-| `kt-link allow ID`, `deny ID` | answer an approval |
+| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | start a session; `--machine NAME` starts it on another machine that joined |
+| `kt-link allow SESSION/CREATURE`, `deny SESSION/CREATURE` | answer the approval that creature waits for |
 
 Without text, `send` and `ask` read it from standard input. `--json` gives output for programs.
 

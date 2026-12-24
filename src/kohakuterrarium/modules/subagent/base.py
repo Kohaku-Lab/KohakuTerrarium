@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.budget_recovery import (
     apply_context_repair,
     apply_emergency_drop,
+    picture_note,
 )
 from kohakuterrarium.core.budget import (
     BudgetExhausted,
@@ -37,6 +38,7 @@ from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_too
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
+from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.llm.stream.closing import closed_after
@@ -117,6 +119,8 @@ class SubAgent:
 
         self.on_tool_activity: Any = None
         self.on_checkpoint: Any = None
+        # Hears a line for the user about this run, a dict like that of a ``file_note``.
+        self.on_note: Callable[[dict[str, Any]], None] | None = None
         self._fork_policy: Any = None
         self._usage_offset: dict[str, int] = {}
 
@@ -145,14 +149,9 @@ class SubAgent:
                 self.executor.register_tool(tool)
 
         self.conversation = Conversation()
-        # The sub-agent's own provider fork reports refused content to this conversation.
-        if hasattr(llm, "on_context_repair"):
-            llm.on_context_repair(
-                lambda repair: apply_context_repair(self.conversation, repair)
-            )
 
         self._measured_prompt: Any = None
-        self._wire_overflow_recovery()
+        self._wire_recovery()
 
         # Messages are admitted between turns without changing task completion semantics.
         self._inbox: asyncio.Queue = asyncio.Queue()
@@ -192,8 +191,10 @@ class SubAgent:
             tool_format=tool_format or "bracket",
         )
 
-    def _wire_overflow_recovery(self) -> None:
-        """Keep the conversation in step when the provider shortens a refused request."""
+    def _wire_recovery(self) -> None:
+        """Keep the conversation in step with what the provider changes in a refused request."""
+        if hasattr(self.llm, "on_context_repair"):
+            self.llm.on_context_repair(self._repair_content)
         # A provider shared with another host already reports to that host.
         if getattr(self.llm, "_emergency_drop_callbacks", None) != []:
             return
@@ -203,6 +204,12 @@ class SubAgent:
         manager = self.compact_manager
         if manager is not None:
             self.llm._overflow_rescue = lambda: rescue_overflow(manager, self)
+
+    def _repair_content(self, repair: ContextRepair) -> None:
+        changed = apply_context_repair(self.conversation, repair)
+        if changed and repair.kind == "strip_media" and self.on_note is not None:
+            note = picture_note(self.llm, changed, repair.reason)
+            self.on_note({**note, "subagent": self.config.name})
 
     @staticmethod
     def _resolve_parser_format(tool_format: str | None) -> ToolCallFormat:
@@ -504,7 +511,7 @@ class SubAgent:
             await old.close()
         else:
             await release_forked_llm(old)
-        self._wire_overflow_recovery()
+        self._wire_recovery()
 
     async def _run_single_turn(
         self, native_tool_schemas: Any

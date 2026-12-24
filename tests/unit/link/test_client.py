@@ -288,12 +288,15 @@ class TestCodex:
             news(message("two"), at=2),
             LinkError("You were removed.", 403, "link_void"),
         ]
-        # The session reads its messages while the waker sleeps.
-        monkeypatch.setattr(
-            client.time,
-            "sleep",
-            lambda s: client.places()[0].update(cursor={"at": time.time()}),
-        )
+        slept = []
+
+        def sleep(seconds):
+            """The session reads its messages while the waker sleeps."""
+            slept.append(seconds)
+            client.places()[0].update(cursor={"at": len(slept)})
+
+        monkeypatch.setattr(client.time, "sleep", sleep)
+        monkeypatch.setattr(client.time, "time", lambda: 1000.0 + sum(slept))
         assert main(["wait", "--wake", "codex"]) == 1
         prompt = "kt-link has new messages. Read them: kt-link --as claude wait --for 0"
         assert (
@@ -318,17 +321,20 @@ class TestCodex:
         slept = []
 
         def sleep(seconds):
-            """The first turn reads by itself; `ask` has shown it the second one."""
+            """It works on and reads by itself; `ask` has shown it the second one."""
             slept.append(seconds)
+            if len(slept) == 1:
+                client.my_place("")
             client.places()[0].update(cursor={"at": len(slept)}, seen=["m2"])
 
         monkeypatch.setattr(client.time, "sleep", sleep)
         monkeypatch.setattr(client.time, "time", lambda: 1000.0 + sum(slept))
         assert main(["wait", "--wake", "codex"]) == 1
-        assert slept == [client._FIRST_TURN, client._READ_PAUSE]
+        still = client._STILL_WORKS
+        assert slept == [still, still, client._READ_PAUSE]
         assert len(codex()) == 1
         looks = [body for verb, body in kt.asked if verb == "wait"]
-        assert looks[1] == {"cursor": {"at": 1}, "timeout": client._LOOK}
+        assert looks[1] == {"cursor": {"at": 2}, "timeout": client._LOOK}
 
     def test_a_codex_that_cannot_be_woken_is_told_at_the_start(
         self, kt, codex, monkeypatch, capsys
@@ -378,6 +384,17 @@ class TestCodex:
         said = capsys.readouterr().err
         assert f'prefix_rule(pattern = {words}, decision = "allow")' in said
         assert [verb for verb, _ in kt.asked] == ["join"]
+
+    def test_where_no_seat_can_be_kept_the_invitation_stays_good(
+        self, kt, codex, monkeypatch, tmp_path, capsys
+    ):
+        closed = tmp_path / "closed"
+        closed.write_text("no folder", encoding="utf-8")
+        monkeypatch.setenv("KT_LINK_HOME", str(closed))
+        assert main(["join", "a"]) == 1
+        said = capsys.readouterr().err
+        assert str(closed) in said and "outside the sandbox" in said
+        assert kt.asked == []
 
     def test_outside_codex_it_says_so(self, kt, capsys):
         main(["join", "a"])
@@ -431,12 +448,14 @@ class TestWhoCanBeWoken:
         kt.answers["call"] = [
             {"text": "You are woken when it ends.", "failed": False},
             {"text": "No such creature.", "failed": True},
+            {"text": "What runs.", "failed": False},
         ]
         capsys.readouterr()
         main(["call", "kt_start", "{}"])
         assert "run `kt-link wait --wake codex` before" in capsys.readouterr().err
         with pytest.raises(SystemExit):
             main(["call", "kt_start", "{}"])
+        main(["call", "kt_look", "{}"])
         assert capsys.readouterr().err == ""
 
     @pytest.mark.parametrize("command", [["join", "a"], ["skill"]])
@@ -680,7 +699,8 @@ class TestTheWholeKt:
         ]
         main(["who"])
         said = capsys.readouterr().out
-        assert 'fox "Fix it" in /w: ada idle' in said and "Ruby" in said
+        assert '"Fix it" in /w: ada idle\n    in commands: fox\n' in said
+        assert "Ruby" in said
         main(["who"])
         assert "No session is running." in capsys.readouterr().out
 
@@ -695,7 +715,7 @@ class TestTheWholeKt:
         main(["deny", "fox"])
         main(["listen", "fox"])
         assert "You listen to fox." in capsys.readouterr().out
-        main(["spawn", "swe", "fix  the\nbug", "--project", "/w"])
+        main(["spawn", "swe", "fix  the\nbug", "--project", "/w", "--machine", "w1"])
         main(["spawn", "swe", "fix", "--name", "Bug"])
         assert seat.asked[1:5] == [
             ("read", {"at": "fox", "last": 2}),
@@ -710,6 +730,7 @@ class TestTheWholeKt:
             "task": "fix  the\nbug",
             "title": "fix the bug",
             "project": "/w",
+            "machine": "w1",
         }
         assert second["args"]["title"] == "Bug"
 

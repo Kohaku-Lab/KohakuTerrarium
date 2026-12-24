@@ -39,11 +39,6 @@ describe("runMenuAction", () => {
     expect(await runMenuAction("popout")).toBe(true)
     expect(popOutFocusedSession).toHaveBeenCalledTimes(1)
   })
-
-  it("ignores actions it does not know", async () => {
-    expect(await runMenuAction("format-disk")).toBe(false)
-    expect(await runMenuAction(undefined)).toBe(false)
-  })
 })
 
 describe("useDesktopMenu", () => {

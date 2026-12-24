@@ -41,6 +41,12 @@ class SearchResult:
         return f"{elapsed / 3600:.1f}h ago"
 
 
+def keywords_only(exc: Exception) -> str:
+    """The notice of a search that goes on without the model for meaning."""
+    reason = str(exc) or type(exc).__name__
+    return f"Embedding unavailable; using keyword search: {reason}"
+
+
 class SearchHits(list[SearchResult]):
     """List-compatible search hits with a per-query, nonfatal notice."""
 

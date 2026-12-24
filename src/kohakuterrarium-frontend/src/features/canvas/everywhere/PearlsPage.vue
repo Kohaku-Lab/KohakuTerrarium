@@ -19,7 +19,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-1">
           <Segments v-model="kind" :options="['', ...KINDS].map((k) => ({ id: k, label: t(`pearl.kind.${k || 'all'}`) }))" test-id="pearl-kind" />
-          <el-select v-if="byProject && !isCompact" v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="!w-44 ml-auto" :aria-label="t('lab.history.project')" data-test="pearls-project">
+          <el-select v-if="byProject && !isCompact" v-model="project" :placeholder="t('lab.history.allProjects')" size="small" placement="bottom-end" class="!w-44 ml-auto" :aria-label="t('lab.history.project')" data-test="pearls-project">
             <el-option value="" :label="t('lab.history.allProjects')" />
             <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="nameOf(p.id)" />
           </el-select>
@@ -475,6 +475,8 @@ onBeforeUnmount(() => {
 /* The line beside the button that deletes. */
 .pearl-tile-words small:last-child {
   padding-right: 1.25rem;
+  white-space: normal;
+  text-wrap: balance;
 }
 .pearl-tile-words small {
   color: var(--color-text-muted);

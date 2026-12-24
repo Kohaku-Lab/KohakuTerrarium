@@ -29,6 +29,11 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.llm.tools.build import build_tool_schemas
+from kohakuterrarium.prompt.framework_hints import (
+    HINT_GROUP_MODEL,
+    get_framework_hint,
+    team_block,
+)
 from kohakuterrarium.prompt.presentation import CLOSING, HEADING, OPENING
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -52,6 +57,10 @@ MAX_WIDGET_GUIDANCE_CHARS = 900
 MAX_PRESENTATION_CHARS = 7_000
 # The same section when ``info`` is not callable and every component is inline.
 MAX_PRESENTATION_INLINE_CHARS = 9_000
+
+# The fixed text about the group; a creature that joins one mid-session reads it
+# beside a message, on top of the schemas of the group tools.
+MAX_GROUP_CHARS = 900
 
 BACKGROUND_CAPABLE = {"bash", "python", "web_fetch", "web_search"}
 
@@ -184,6 +193,17 @@ class TestPromptBudget:
             [HEADING, OPENING, inline_ui_section(False), FULL_PAGE_PART, CLOSING]
         )
         assert len(inline) <= MAX_PRESENTATION_INLINE_CHARS, len(inline)
+
+        team = team_block(
+            privileged=False,
+            may_spawn=True,
+            limit=16,
+            child_limit=8,
+            creator="lead",
+            has_team=True,
+        )
+        group = f"{get_framework_hint(HINT_GROUP_MODEL)}\n{team}"
+        assert len(group) <= MAX_GROUP_CHARS, len(group)
 
         # ── full: every usage tier inlined; the shipped default ────────
         config.tool_doc_mode = "full"

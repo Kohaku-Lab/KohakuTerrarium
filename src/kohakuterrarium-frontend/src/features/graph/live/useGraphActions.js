@@ -5,6 +5,7 @@
  */
 
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
+import { channelMessageId, idFor, placeOf, sendUnder } from "@/features/chat/store/sentAgain"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
@@ -270,7 +271,11 @@ export function useGraphActions(view) {
 
   function postToChannel(channel, content) {
     return run(t("graph.toast.sendFailed"), async () => {
-      const sent = await terrariumAPI.sendToChannel(channel.sessionId, channel.name, content)
+      const place = placeOf(channel.sessionId, `ch:${channel.name}`)
+      const id = idFor(place, content, channelMessageId)
+      const post = () =>
+        terrariumAPI.sendToChannel(channel.sessionId, channel.name, content, "human", null, id)
+      const sent = await sendUnder(id, place, content, post)
       noteDelivery(sent)
       return sent
     })

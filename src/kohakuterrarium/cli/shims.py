@@ -173,7 +173,8 @@ def build_plan(
     runtime = bundled_runtime() if runtime is _FROM_ENVIRONMENT else runtime
     executable = executable or sys.executable
     bundle = in_bundle() if bundle is None else bundle
-    scripts_dir = scripts_dir or Path(executable).resolve().parent
+    # The interpreter of a virtual environment links to one that has no scripts.
+    scripts_dir = scripts_dir or Path(os.path.abspath(executable)).parent
     target_dir = target_dir or _default_target_dir(system)
     path_env = os.environ.get("PATH", "") if path_env is None else path_env
 

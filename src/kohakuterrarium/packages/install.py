@@ -23,6 +23,7 @@ from urllib.parse import urlsplit, urlunsplit
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import git_backend
 from kohakuterrarium.packages.marketplace import marketplace
+from kohakuterrarium.packages.fingerprint import fingerprint
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.locations import is_entry
@@ -38,6 +39,7 @@ from kohakuterrarium.packages.manifest import _validate_package
 from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.path import is_link
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 
 logger = get_logger(__name__)
 
@@ -229,7 +231,7 @@ def install_package(
         return _install_from_local(source_path, editable, name_override, deps=deps)
     else:
         raise ValueError(
-            f"Cannot install from: {source}. "
+            f"Cannot install from: {hide_logins(source)}. "
             "Provide a git URL or local directory path."
         )
 
@@ -296,22 +298,28 @@ def installs_again(name: str) -> str:
 
 def without_login(address: str) -> str:
     """``address`` without a user name, password or token in it."""
-    parts = urlsplit(address)
-    if not parts.scheme or not parts.hostname:
+    address = hide_logins(address)
+    if not address.startswith(("http://", "https://")):
         return address
-    port = f":{parts.port}" if parts.port else ""
-    return urlunsplit((parts.scheme, parts.hostname + port, parts.path, "", ""))
+    return urlunsplit((*urlsplit(address)[:3], "", ""))
 
 
 def untried_note(name: str) -> str:
     """The note for an installed package whose author has not tried it with this KohakuTerrarium."""
     root = get_package_root(name)
     info = _read_install_info(root) if root is not None else None
-    if not info or not info.get("framework"):
+    if not info:
         return ""
-    return marketplace.untried_note(
-        name, info.get("version") or "it", info["framework"]
-    )
+    manifest = {} if info.get("framework") else _load_manifest(root)
+    tried = info.get("framework") or manifest.get("framework")
+    if not tried:
+        return ""
+    version = info.get("version") or manifest.get("version") or "it"
+    note = marketplace.untried_note(name, version, str(tried))
+    # What a build brings unchanged was tried with that build.
+    if note and info.get("brought") and info["brought"] == fingerprint(root):
+        return ""
+    return note
 
 
 def update_package(name: str, *, deps: str = "auto") -> str:
@@ -383,7 +391,7 @@ def update_package(name: str, *, deps: str = "auto") -> str:
     try:
         git_backend.pull_repo(target)
     except RuntimeError as e:
-        raise PackageError(f"Git pull failed for {name}: {e}") from e
+        raise PackageError(str(e)) from e
 
     _validate_package(target, name)
     _install_python_deps(target, deps=deps)
@@ -577,7 +585,7 @@ def _write_install_info(
     framework: str | None = None,
     brought: str | None = None,
 ) -> None:
-    """Persist what the user asked for, not only what was resolved.
+    """Persist what the user asked for, not only what was resolved, without a login.
 
     ``pinned`` is true only when the spec named an explicit version. Every
     marketplace install resolves to a concrete ref, so ``ref`` alone cannot
@@ -587,7 +595,7 @@ def _write_install_info(
     """
     info_path = target / ".kt_install_info.json"
     payload = {
-        "source": source,
+        "source": without_login(source),
         "ref": ref,
         "spec": spec,
         "source_alias": source_alias,
@@ -610,14 +618,17 @@ def _write_install_info(
 
 
 def _read_install_info(target: Path) -> dict | None:
-    """Read ``.kt_install_info.json`` if it exists.  None on missing/corrupt."""
+    """Read ``.kt_install_info.json`` if it exists.  None on missing/corrupt.
+
+    A record of an older KT may hold the login of its address; it is left out.
+    """
     info_path = target / ".kt_install_info.json"
     if not info_path.exists():
         return None
     try:
         data = json.loads(info_path.read_text(encoding="utf-8"))
         if isinstance(data, dict):
-            return data
+            return data | {"source": without_login(str(data.get("source") or ""))}
     except (OSError, json.JSONDecodeError):
         pass
     return None

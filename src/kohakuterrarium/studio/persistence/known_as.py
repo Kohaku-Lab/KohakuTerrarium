@@ -10,9 +10,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     primary_agent,
     saved_summary,
 )
-from kohakuterrarium.studio.persistence.session_index.reconcile import (
-    _first_user_input_preview,
-)
+from kohakuterrarium.studio.persistence.session_index.first_said import first_said_in
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -32,7 +30,7 @@ def known_as(path: Path, meta: dict[str, Any] | None = None) -> dict[str, str]:
             meta = read_session_meta(path, keys=NAMING_KEYS)
         title = str(meta.get("name") or "") or saved_summary(meta)["text"]
         return {
-            "title": title or _first_words(path),
+            "title": title or _first_words(path, meta),
             "creature": str(meta.get("terrarium_name") or primary_agent(meta)),
         }
     except Exception as exc:  # noqa: BLE001 - one session does not hide the others
@@ -46,10 +44,10 @@ def creature_in(session_id: str) -> str:
     return "" if found in _NO_CREATURE else found
 
 
-def _first_words(path: Path) -> str:
+def _first_words(path: Path, meta: dict[str, Any]) -> str:
     store = SessionStore.open_readonly(path)
     try:
-        return " ".join(_first_user_input_preview(store).split())
+        return " ".join(first_said_in(store, meta).split())
     finally:
         store.close(update_status=False)
 

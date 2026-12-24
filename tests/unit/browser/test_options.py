@@ -199,3 +199,20 @@ def test_pages_never_reach_our_own_servers_unless_allowed():
         assert public.check_address("93.184.216.34", 80).allowed
     finally:
         host_api.withdraw(8001)
+
+
+@pytest.mark.parametrize(
+    "values, shares",
+    [
+        ({"viewport": "500x400", "idle_close_s": 5, "action_timeout_s": 1}, True),
+        ({"fresh": True}, False),
+        ({"headless": False}, False),
+        ({"channel": "chrome"}, False),
+        ({"profile_dir": "mine"}, False),
+        ({"block_hosts": ["ads.test"]}, False),
+        ({"allow_private": False}, False),
+    ],
+)
+def test_what_a_shared_browser_cannot_give_needs_one_of_its_own(values, shares):
+    """A window nobody sees, or a host rule that does not hold, is an option ignored."""
+    assert BrowserOptions.from_mapping(values).shareable() is shares

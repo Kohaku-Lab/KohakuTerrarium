@@ -88,6 +88,10 @@ Environment-variable overrides (highest precedence):
 | ``KT_AUTH_REGISTRATION`` | ``open`` / ``invite_only`` / ``admin_only`` |
 | ``KT_AUTH_LOOPBACK_BYPASS`` | ``0`` / ``1`` |
 | ``KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN`` | ``0`` / ``1`` |
+| ``KT_AUTH_SESSION_EXPIRE_HOURS`` | Hours a login may stay unused |
+| ``KT_AUTH_SESSION_IDLE_MINUTES`` | Minutes without use after which a login ends; ``0`` = never |
+| ``KT_AUTH_BCRYPT_ROUNDS`` | Cost factor of password hashes |
+| ``KT_AUTH_DB`` | Path of the account database instead of ``<config_dir>/auth.db`` |
 
 The ``*_FILE`` variants exist so secrets land via Docker
 ``secrets:`` mounts or systemd ``LoadCredential=`` directives, so they
@@ -293,6 +297,8 @@ updates) are shown only to those who may change them.
 └── users/
     └── <user_id>/
         ├── ui_prefs.json
+        ├── projects.json
+        ├── gems/
         ├── work/          # the user's own folder
         └── sessions/
             └── <session-name>.kohakutr
@@ -351,6 +357,7 @@ when creating it, or in the invitation, and can change it later in the account l
 | Folders | all of them | its own work folder, its own Studio project and the folders you name |
 | Commands, terminal, code of its own | yes | no |
 | Server logs, environment variables | yes | no |
+| [Computer use](computer-use.md#accounts), the [shared browser](browser.md#multi-user-hosts) and its logins | administrators only | no |
 
 A trusted account can in effect read everything on the host, because its creatures
 run commands as the server's system account. Accounts that existed before this
@@ -388,6 +395,10 @@ change of an account also ends its open connections, terminals included, and the
 connects again with the new rights. Changes made with ``kt admin`` reach a running
 server within a few seconds.
 
+While an account is not active, nobody can sign in to it and its creatures do not
+run. Everything saved stays, and the sessions that ran come back when it is active
+again.
+
 ## Bootstrap recipe
 
 For a fresh family server:
@@ -421,7 +432,9 @@ first administrator. Behind a proxy of your own that does not say it is one (no 
 or similar header), every visitor looks like somebody at that computer: create the first
 administrator before you open the proxy to others, or set a host token and `loopback_bypass = false`.
 
-`kt admin` works in `~/.kohakuterrarium`. For a server started with a folder of its own
+`kt admin` also lists, disables and deletes accounts, makes administrators and revokes
+invitations: see [`kt admin`](../reference/cli.md#kt-admin). It works in `~/.kohakuterrarium`.
+For a server started with a folder of its own
 (`--home-dir` or `KT_CONFIG_DIR`), name the same folder:
 
 ```bash

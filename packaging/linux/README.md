@@ -32,6 +32,11 @@ The site holds nothing but the three redirect lines, so building it again change
 only paths below the address of its source, so the redirect of `pool/` is needed. dnf takes the
 address of the release from its list.
 
+GitHub keeps each file of the branch for up to five minutes. apt reads its list and the signature in one
+file and the rest by hash, so it never sees a mix. dnf reads two files, `repomd.xml` and its signature: in
+those minutes it may refuse our list, and `skip_if_unavailable` in the source file lets the rest of the
+system update all the same.
+
 Suites are the channels: `stable`, `beta`, `nightly`. A list keeps the newest five versions.
 
 ## The workflow
