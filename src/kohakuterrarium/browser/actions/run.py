@@ -30,6 +30,7 @@ from kohakuterrarium.browser.actions.report import (
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     DialogOpenedError,
+    DialogPendingError,
     DriverDisconnectedError,
     DriverTimeoutError,
     NotFileInputError,
@@ -57,7 +58,9 @@ class ActionContext(Finder, Protocol):
     timeout: float
     files: Sequence[str]
 
-    def require_no_dialog(self) -> None: ...
+    def require_no_dialog(self) -> None:
+        """Raise ``DialogPendingError`` while a dialog waits for an answer."""
+        ...
 
     async def type_secret(self, name: str, ref: str) -> None:
         """Type secret ``name`` into ``ref``, judged by that element's own document.
@@ -163,6 +166,8 @@ class _Batch:
         if action.kind == "repeat":
             return await self._repeat(action, top, where)
         ctx = self._ctx
+        if action.kind != "dialog":
+            self._require_no_dialog()
         reason = await self._in_time(lambda: execute(action, ctx), action)
         ctx.action_done(top)
         if action.kind != "wait":
@@ -171,6 +176,13 @@ class _Batch:
         if blocked:
             raise _Stopped(FAILED, blocked)
         return reason
+
+    def _require_no_dialog(self) -> None:
+        """End the batch as pending when a dialog opened since the action before."""
+        try:
+            self._ctx.require_no_dialog()
+        except DialogPendingError as exc:
+            raise _Stopped(PENDING, f"not started: {exc}") from exc
 
     async def _repeat(self, action: Action, top: int, where: str) -> str:
         for number in range(1, action.times + 1):
@@ -262,7 +274,6 @@ async def execute(action: Action, ctx: ActionContext) -> str:
     """Carry out one action; returns a short detail for the report."""
     if action.kind == "dialog":
         return await ctx.answer_dialog(action.accept, action.text)
-    ctx.require_no_dialog()
     if action.control is not None:
         action = replace(action, ref=await _found(action.control, ctx))
     else:
