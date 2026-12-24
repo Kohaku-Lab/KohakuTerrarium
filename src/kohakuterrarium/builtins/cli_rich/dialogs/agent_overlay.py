@@ -86,7 +86,6 @@ class AgentOverlayState:
         visible = self.visible()
         if not visible:
             self.selected_id = ""
-            self.peek_id = None
             return
         if not any(s.creature_id == self.selected_id for s in visible):
             self.selected_id = visible[0].creature_id
@@ -154,6 +153,9 @@ def handle_key(state: AgentOverlayState, key: str) -> KeyResult:
         return KeyResult(action="consumed")
     if key in ("right",) and state.peek_id:
         return KeyResult(action="focus", creature_id=state.peek_id)
+    if key == "backspace":
+        state.set_filter(state.filter_text[:-1])
+        return KeyResult(action="consumed")
     return KeyResult(action="passthrough")
 
 
@@ -222,7 +224,9 @@ class AgentOverlay:
 
     def close(self) -> None:
         self.visible = False
-        self.state.peek_id = None
+        peeked, self.state.peek_id = self.state.peek_id, None
+        if peeked and self.on_peek is not None:
+            self.on_peek(None)
         if self.on_close is not None:
             self.on_close()
 
@@ -235,9 +239,9 @@ class AgentOverlay:
             self.close()
             return True
         if result.action == "focus" and result.creature_id:
+            self.close()
             if self.on_focus is not None:
                 self.on_focus(result.creature_id)
-            self.close()
             return True
         if result.action == "peek":
             if self.on_peek is not None:
@@ -248,16 +252,12 @@ class AgentOverlay:
         return False
 
     def handle_text(self, text: str) -> bool:
-        """Append printable text to the filter."""
+        """Append printable text to the filter; a space opens or closes the peek."""
         if not self.visible:
             return False
+        if text == " ":
+            return self.handle_key("space")
         self.state.set_filter(self.state.filter_text + text)
-        return True
-
-    def backspace(self) -> bool:
-        if not self.visible:
-            return False
-        self.state.set_filter(self.state.filter_text[:-1])
         return True
 
     def render(self) -> RenderableType | None:

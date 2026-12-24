@@ -29,7 +29,11 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, TYPE_CHECKING
 
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
-from kohakuterrarium.terrarium.creature.host import Creature, build_creature
+from kohakuterrarium.terrarium.creature.host import (
+    Creature,
+    build_creature,
+    check_io,
+)
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
 from kohakuterrarium.terrarium.recipe.apply import apply_resolved_recipe
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
@@ -77,8 +81,7 @@ async def apply_recipe(
     task added meanwhile. ``before_start`` runs once the members are wired,
     also when ``start`` is false.
     """
-    if io not in {"config", "none", "headless"}:
-        raise ValueError("Recipe io must be 'config', 'none', or 'headless'")
+    check_io(io)
     if creature_builder is not None and io != "config":
         raise ValueError("Custom creature builders must select their own I/O")
     config = _resolve_recipe(recipe)

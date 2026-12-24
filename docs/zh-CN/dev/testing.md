@@ -156,8 +156,8 @@ from kohakuterrarium.testing import (
 llm = ScriptedLLM(["Hello.", "I'll use a tool.", "Done."])
 
 # 复杂一点：使用 ScriptEntry，支持按 match 选择，也能控制流式输出。
-# tool call 语法必须与 parser 的 tool_format 一致，默认是
-# bracket: [/name]@@arg=value\nbody[name/]
+# 回复是文本，所以工具调用需要 tool_format: bracket 的 agent：
+# [/name]@@arg=value\nbody[name/]
 llm = ScriptedLLM([
     ScriptEntry("I'll search.", match="find"),   # 只有最后一条用户消息里包含 "find" 才会触发
     ScriptEntry("Sorry, can't.", match="help"),
@@ -194,7 +194,7 @@ from kohakuterrarium.testing import TestAgentBuilder
 
 env = (
     TestAgentBuilder()
-    .with_llm_script(["[/bash]@@command=echo hi\n[bash/]", "Done."])
+    .with_llm_script(["[/bash]@@command=echo hi\n[bash/]"])
     .with_builtin_tools(["bash", "read"])
     .with_system_prompt("You are a test agent.")
     .with_session("test_session")
@@ -203,15 +203,17 @@ env = (
 
 await env.inject("please echo")
 
-assert env.llm.call_count >= 1
-env.output.assert_text_contains("Done")
+env.output.assert_activity_count("tool_start", 1)
+results = await env.executor.wait_all()
+assert "hi" in next(iter(results.values())).get_text_output()
 ```
 
 `env` 是一个 `TestAgentEnv`，其中包含 `llm`、`output`、
 `controller`、`executor`、`registry`、`router`、`session`。
-`env.inject(text)` 会完整跑一轮：塞入一个 user-input event，
-读取 scripted LLM 的流式输出，解析 tool/command event，把
-tool 交给 executor，其他内容交给 `OutputRouter`。如果你想直
+`env.inject(text)` 会调用模型一次：塞入一个 user-input event，
+读取 scripted LLM 的流式输出，解析 tool/command event，由
+executor 启动 tool，其他内容交给 `OutputRouter`。tool 的结果不会送回模型；
+要跑完整一轮，用 `Agent.build(config, llm=ScriptedLLM([...]))`。如果你想直
 接喂原始事件，可以用 `env.inject_event(TriggerEvent(...))`。
 
 Builder 方法见 `testing/agent.py:19`：
@@ -366,7 +368,7 @@ Win32 进程边界与信号处理。
   多个失败、而不是在第一个红色断言就退出的 journey。
 - 多节点测试与单节点测试放在一起，没有单独的
   `tests/multinode/` 目录。用描述性的测试函数名打标签（例如
-  `test_full_creature_session_on_subprocess_worker`）。
+  `test_full_creature_session_on_inprocess_workers`）。
 
 ## 快速测试和集成测试
 

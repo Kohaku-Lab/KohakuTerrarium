@@ -25,6 +25,7 @@ kt run examples/agent-apps/<name>
 | Agent | 模式 | 示範內容 |
 |---|---|---|
 | `swe_agent` | 程式開發代理 | 偏重工具使用的生物，接近 `kt-biome/creatures/swe` |
+| `bounded_agent` | 輪數預算 | `max_iterations`，由生物與它的子代理共用 |
 | `discord_bot` | 群組聊天機器人 | 自訂 Discord I/O、短暫型、原生工具呼叫 |
 | `planner_agent` | 規劃－執行－反思 | 記憶狀態機 + 評審子代理 |
 | `monitor_agent` | 觸發器驅動 | `input: none` + 計時器觸發器，沒有使用者介入 |
@@ -32,6 +33,8 @@ kt run examples/agent-apps/<name>
 | `rp_agent` | 角色扮演 | 以記憶為優先的設計、啟動觸發器、角色提示詞 |
 | `compact_test` | 壓縮壓力測試 | 小型上下文 + 自動壓縮，用來驗證壓縮流程 |
 | `web_tester` | 瀏覽器 QA | `browser` 外掛限定只連 `localhost`，用來檢查本機網頁應用程式；見[瀏覽器](browser.md) |
+
+它們使用你的預設模型；`--llm NAME` 可以改用別的。`swe_agent`、`bounded_agent` 和 `compact_test` 以 `kt-biome` 為基礎（`kt install @kt-biome`）。
 
 相關指南：[生物](creatures.md)、[Configuration](configuration.md)。
 
@@ -46,6 +49,8 @@ kt run examples/terrariums/<name> --mode tui
 | `novel_terrarium` | 帶回饋的管線 | brainstorm → planner → writer |
 | `code_review_team` | 帶關卡的迴圈 | developer、reviewer、tester |
 | `research_assistant` | 星狀加協調者 | coordinator + searcher + analyst |
+| `pair_programming` | 兩隻輪流 | driver、navigator |
+| `auto_research` | 不停的迴圈 | ideator → coder → runner → analyzer |
 
 相關指南：[生態瓶](terrariums.md)。
 
@@ -63,6 +68,7 @@ kt run examples/terrariums/<name> --mode tui
 | `budget_enforcer` | `pre/post_llm_call` 搭配阻擋與 state | 進階 |
 | `subagent_tracker` | `pre/post_subagent_run`、`on_task_promoted` | 進階 |
 | `webhook_notifier` | Fire-and-forget 回呼、`inject_event`、`switch_model` | 進階 |
+| `turn_journal` | `on_turn_end`、`background_model`、`data_dir` | 進階 |
 
 相關指南：[Plugins](plugins.md)。完整逐欄位說明請見 `examples/plugins/README.md`。
 
@@ -73,6 +79,7 @@ kt run examples/terrariums/<name> --mode tui
 | 套件 | 模式 | 展示什麼 |
 |---|---|---|
 | [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 套件自己的設定頁 + 應用程式浮層 | 以使用者為範圍的圖集庫、匯入 Codex V1/V2、知道目前的工作階段、可拖曳 / 懸停 / 點擊的動畫 |
+| [Live2D pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/live2d_pet/README.md) | 有自己設定的浮層 | 跟著工作階段動作的 Live2D 夥伴 |
 
 相關指南：[套件](packages.md)、[UI 擴充](ui-extensions.md)。
 
@@ -103,7 +110,7 @@ kt run examples/terrariums/<name> --mode tui
 
 1. **先跑一個。** `kt run examples/agent-apps/swe_agent`：先感受生物如何運作。
 2. **再從它繼承。** 複製資料夾、調整 `config.yaml`，然後重新執行。
-3. **加入外掛。** 把 `examples/plugins/tool_timer.py` 加到你的生物 `plugins:` 清單中。
+3. **加入外掛。** 把 `examples/plugins/tool_timer.py` 複製到生物設定檔旁的 `plugins/` 資料夾，再加上該檔案開頭印出的 `plugins:` 項目。
 4. **進入 Python。** 打開 `examples/code/programmatic_chat.py` 並執行它。
 5. **試試組合。** 用 `examples/code/review_loop.py` 看 compose algebra 如何運作。
 6. **改跑多代理。** 執行 `examples/terrariums/code_review_team`，觀察頻道流量。

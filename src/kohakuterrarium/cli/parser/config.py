@@ -55,7 +55,7 @@ def add_config_subparser(subparsers):
         "--all",
         dest="include_builtins",
         action="store_true",
-        help="Include built-in presets in the listing",
+        help="Include the models of providers without a key",
     )
     l_show = llm_sub.add_parser("show", help="Show preset details")
     l_show.add_argument("name")

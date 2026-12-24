@@ -88,10 +88,12 @@ server {
         # 流式响应不能缓冲
         proxy_buffering off;
         proxy_read_timeout 1h;
+        # 上传的文件可能超过 nginx 默认允许的 1 MB。
+        client_max_body_size 0;
     }
 
     # Lab：worker 控制平面，每个 worker 一条长生命周期 WS
-    location /lab {
+    location = /lab {
         proxy_pass http://kt_lab;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -157,7 +159,7 @@ credentials-file: /etc/cloudflared/<tunnel-uuid>.json
 
 ingress:
   - hostname: kt.example.com
-    path: /lab*
+    path: ^/lab$
     service: ws://127.0.0.1:8100
   - hostname: kt.example.com
     service: http://127.0.0.1:8001
@@ -185,10 +187,10 @@ sudo systemctl enable --now cloudflared
 curl -fsS https://kt.example.com/readyz
 
 # 测试 worker WS：应返回升级响应
-curl -fsS -I -H "Connection: Upgrade" -H "Upgrade: websocket" \
+curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" \
      -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" \
      https://kt.example.com/lab
-# 期望：HTTP/2 101 Switching Protocols（或带明确原因的 4xx）
+# 预期：HTTP/1.1 101 Switching Protocols。之后 curl 会等着，3 秒后结束。
 ```
 
 ## 加固清单

@@ -63,8 +63,8 @@ Agent 系统时，用 [生态瓶](terrariums.md)。
 前两个会为流水线生成一只生物，接受同样的关键字参数：
 
 ```python
-await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
-factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
+await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
+factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
 ```
 
 - `config`：`AgentConfig`、文件系统路径，或
@@ -86,7 +86,7 @@ Agent，无状态延续，也没有需要管理的生命周期。
 ```python
 from kohakuterrarium.compose import agent, factory
 
-async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
+async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
     r2 = await swe("Now fix the auth bug.")   # same conversation
 
@@ -204,12 +204,12 @@ best = await ensemble("What is recursion?")
 取消（并 await 完毕），异常才向外传播，不会留下脱缰的 Agent 继续
 烧 LLM 轮次。
 
-只要有一个好答案就行时，用最先答好的：
+只要有一个好答案就行时，问两个模型（名称见 `kt model list`），用最先答好的：
 
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="fast"), factory(config, llm="other"))
+quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 

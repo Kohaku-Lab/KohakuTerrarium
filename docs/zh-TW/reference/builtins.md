@@ -398,7 +398,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架溝通（不經過工具往返）。定義於
 `src/kohakuterrarium/commands/`。
 
-框架命令使用與工具呼叫**同一語法家族**：它們遵循生物設定的 `tool_format`（bracket / XML / native）。預設是帶有裸識別子 placeholder 的 bracket 形式：
+框架命令使用與工具呼叫**同一語法家族**：它們存在於文字形式的 `tool_format`（bracket / XML）；`native` 的生物用的是 `info` 與 `skill` 工具。bracket 形式如下，佔位處是裸識別字：
 
 - `[/info]tool_or_subagent[info/]`：按需載入某個工具、子代理或程序性技能的文件。
 - `[/read_job]job_id[read_job/]`：讀取背景 job 的輸出。內文支援 `--lines N` 與 `--offset M`。

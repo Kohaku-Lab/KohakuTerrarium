@@ -61,7 +61,7 @@ Flags:
 | `--session` | path | auto | Session file to write; absolute or name under `~/.kohakuterrarium/sessions/`. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. `plain` is not available yet and behaves as without the flag, with a warning. |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
@@ -302,11 +302,11 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
-- `list`: who was invited, and when each was last seen.
+- `list`: who was invited, into which session or to manage the whole KT, and when each was last seen.
 - `remove`: take an agent out; its key stops working.
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
-- `--session`: id or name of the session; not needed when only one is open.
+- `--session`: id or name of the session; `invite` needs it when several are open.
 - `--kt`: the whole KT instead of a session: the agent manages it, as a Gems does.
 - `--url`: the KT server to ask; default: the one `kt serve` started here.
 
@@ -481,13 +481,13 @@ Manage LLM presets.
 
 #### `kt config llm list`
 
-Show Name, Provider, Model, a Groups column (comma-separated variation
-group names, if any), and a Default marker. By default lists only
-user-defined presets.
+One line for each model: `provider/name`, the provider's own name for it, the
+variations it takes (after `@`), and which one is the default. Lists your own
+presets and the built-in ones of every provider that has a key or a sign-in.
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--all` | flag | (none) | Also include every built-in preset. Rows are grouped (User presets / Built-in presets); the Legend marks which entries have API key / OAuth configured. |
+| `--all` | flag | (none) | Every built-in preset too. `✓` marks a model that can be used, `·` one whose provider has no key yet. |
 
 #### `kt config llm show`
 
@@ -652,11 +652,10 @@ kt login <provider> [--device-auth]
 
 ### `kt model`
 
-Thin back-compat wrappers over `kt config llm`. Prefer the `kt config
-llm` forms in new docs; `kt model` stays as a one-liner alias.
+Short forms of `kt config llm list`, `default` and `show`.
 
 ```
-kt model list
+kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
@@ -856,8 +855,9 @@ kt serve stop [--timeout 30]
 
 #### `kt serve restart`
 
-`stop` then `start`. Takes `--timeout` as `stop` does and every flag of
-`start`; give the flags of the running server again, they are not remembered.
+`stop`, then `start` with the flags the running server was started with. Takes
+`--timeout` as `stop` does and every flag of `start`; one that you give replaces the one
+from before. `--no-resume` counts for this restart only.
 
 ```
 kt serve restart [--timeout 30] [flags of start]
@@ -1008,6 +1008,7 @@ Access tokens, user accounts and invitations of the web server. See
 | `kt admin users grant <username>` / `kt admin users demote <username>` | Make a user an admin, or an admin a user. |
 | `kt admin users trust <username>` | Everything works for the account. |
 | `kt admin users limit <username> [--folder PATH]` | Limit it to its own work folder and each `--folder`, without commands. Its running creatures stop. |
+| `kt admin users reset-password <username>` | Asks for a new password twice and signs the user out. Their sessions stay. |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | Disabling also revokes the user's sessions. |
 | `kt admin users delete <username> [--yes]` | Also deletes the user's login sessions and API tokens. `--yes` skips the question. |
 | `kt admin invitations list` | Unused invitations. |

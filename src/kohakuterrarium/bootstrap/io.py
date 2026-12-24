@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.outputs import (
     create_builtin_output,
     is_builtin_output,
 )
+from kohakuterrarium.bootstrap.packaged import io_from_package
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader, ModuleLoadError
 from kohakuterrarium.modules.input.base import InputModule
@@ -36,10 +37,11 @@ def create_input(
     if input_override:
         return input_override
 
-    input_type = config.input.type
+    entry = io_from_package(config.input, resolve_package_io)
+    input_type = entry.type
     options = {
-        "prompt": config.input.prompt,
-        **config.input.options,
+        "prompt": entry.prompt,
+        **entry.options,
     }
     # TUI input and output must attach to the same agent session.
     if input_type == "tui" and "session_key" not in options:
@@ -57,7 +59,7 @@ def create_input(
             return CLIInput(prompt=config.input.prompt)
 
     if input_type in ("custom", "package"):
-        if not config.input.module or not config.input.class_name:
+        if not entry.module or not entry.class_name:
             logger.warning("Custom input missing module or class, using CLI")
             return CLIInput(prompt=config.input.prompt)
         if loader is None:
@@ -65,10 +67,10 @@ def create_input(
             return CLIInput(prompt=config.input.prompt)
         try:
             return loader.load_instance(
-                module_path=config.input.module,
-                class_name=config.input.class_name,
+                module_path=entry.module,
+                class_name=entry.class_name,
                 module_type=input_type,
-                options=config.input.options,
+                options=entry.options,
             )
         except ModuleLoadError as e:
             logger.error("Failed to load custom input", error=str(e))
@@ -178,20 +180,22 @@ def create_output(
     if output_override:
         default_output = output_override
     else:
-        out_options = config.output.options.copy()
+        output = io_from_package(config.output, resolve_package_io)
+        out_options = output.options.copy()
         # TUI input and output must attach to the same agent session.
         if config.output.type == "tui" and "session_key" not in out_options:
             out_options["session_key"] = config.session_key or config.name
         default_output = _create_output_module(
             output_type=config.output.type,
-            module_path=config.output.module,
-            class_name=config.output.class_name,
+            module_path=output.module,
+            class_name=output.class_name,
             options=out_options,
             loader=loader,
         )
 
     named_outputs: dict[str, OutputModule] = {}
-    for name, output_config in config.output.named_outputs.items():
+    for name, declared in config.output.named_outputs.items():
+        output_config = io_from_package(declared, resolve_package_io)
         output_module = _create_output_module(
             output_type=output_config.type,
             module_path=output_config.module,

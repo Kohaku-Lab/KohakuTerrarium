@@ -184,8 +184,8 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 priority: int       # 越小越早
 name: str
 prompt_renderers: frozenset[str]   # 其附加/移除會改變文字的 renderer id
-def get_prompt_content(self, context: PluginContext) -> str | None
-def presentation_contribution(self, context: PluginContext) -> str | None
+def get_prompt_content(self, context: PluginContext) -> str | None: ...
+def presentation_contribution(self, context: PluginContext) -> str | None: ...
 ```
 
 - `get_prompt_content(context) -> str | None`：回傳要插入的文字區塊；回傳 `None` 代表不提供內容。

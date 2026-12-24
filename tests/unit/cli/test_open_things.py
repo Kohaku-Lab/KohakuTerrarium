@@ -76,4 +76,4 @@ def test_a_server_that_does_not_answer_is_named(servers, answer):
     approvals.choose(True)
     servers[0][8001] = answer
     first, note = open_things.open_things_lines()
-    assert first == "What is open: nothing" and "port 8001" in note
+    assert first == "What is open: not known" and "port 8001" in note

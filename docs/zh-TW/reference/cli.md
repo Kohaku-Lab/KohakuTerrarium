@@ -50,7 +50,7 @@ Positional：
 | `--session` | path | 自動 | 工作階段檔；絕對路徑或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。`plain` 尚未提供，行為同不給旗標，並印出警告。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非牠自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
 | `--task` | str |（無）| 讓一隻生物處理這段輸入，工作完成後結束。見下文。 |
@@ -252,11 +252,11 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`：印出要交給代理的那一行。代碼只能用一次，10 分鐘內有效。
-- `list`：邀請了誰，以及最後一次看到的時間。
+- `list`：邀請了誰、在哪個工作階段或管理整個 KT，以及最後一次看到的時間。
 - `remove`：請代理離開；它的金鑰隨即失效。
 - `--privileged`：代理可以改動整張圖，和你自己加入的生物相同。
 - `--at`：代理在另一台機器時，它連到這個伺服器的位址。
-- `--session`：工作階段的 id 或名稱；只開著一個時不必寫。
+- `--session`：工作階段的 id 或名稱；開著好幾個時，`invite` 需要它。
 - `--kt`：不是一個工作階段，而是整個 KT：代理和 Gems 一樣管理它。
 - `--url`：要詢問的 KT 伺服器；預設是這台機器上 `kt serve` 啟動的那個。
 
@@ -415,11 +415,11 @@ kt config provider delete <name> [--presets | --no-presets]
 
 #### `kt config llm list`
 
-顯示 Name、Provider、Model、Groups 欄位 (variation group 名稱，用逗號分隔；沒有就空)、Default 標記。預設只列使用者定義的 preset。
+每個模型一行：`provider/name`、供應商自己的名稱、可用的變體（在 `@` 後面），以及哪一個是預設。列出你自己的 preset，加上已有金鑰或已登入的供應商的內建 preset。
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--all` | flag |（無）| 一併列出所有內建 preset。列會分組 (使用者 preset / 內建 preset)；Legend 會標出哪些條目已有 API key / OAuth 設定。 |
+| `--all` | flag |（無）| 列出所有內建 preset。`✓` 表示可以使用，`·` 表示它的供應商還沒有金鑰。 |
 
 #### `kt config llm show`
 
@@ -560,10 +560,10 @@ kt login <provider> [--device-auth]
 
 ### `kt model`
 
-`kt config llm` 的薄包裝、為了向後相容保留。新文件建議用 `kt config llm`；`kt model` 以 one-liner 別名繼續存在。
+`kt config llm list`、`default`、`show` 的簡短寫法。
 
 ```
-kt model list
+kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
@@ -745,7 +745,7 @@ kt serve stop [--timeout 30]
 
 #### `kt serve restart`
 
-先 `stop` 再 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有旗標；執行中 server 的旗標不會被記住，請再給一次。
+先 `stop`，再用執行中的 server 啟動時的旗標 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有旗標；這次給的旗標會取代之前的。`--no-resume` 只對這次重新啟動有效。
 
 ```
 kt serve restart [--timeout 30] [flags of start]
@@ -882,6 +882,7 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
 | `kt admin users trust <username>` | 這個帳戶什麼都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的生物會停止。 |
+| `kt admin users reset-password <username>` | 詢問兩次新密碼，並讓該使用者登出。工作階段都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
 | `kt admin users delete <username> [--yes]` | 一併刪除該使用者的登入階段與 API token。`--yes` 略過確認。 |
 | `kt admin invitations list` | 未使用的邀請。 |

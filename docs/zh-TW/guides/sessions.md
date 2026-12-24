@@ -20,9 +20,9 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 繼續舊的工作階段 | **歷史** → 那個工作階段 → **恢復** | `/resume`，或啟動畫面（`kt-ui`） | `kt resume`、`kt resume --last` |
-| 搜尋說過的話 | **歷史** → **檢視** → **Find** | | `kt search <session> <文字>` |
+| 搜尋說過的話 | **歷史** → **檢視** → **搜尋** | | `kt search <session> <文字>` |
 | 複製成新的工作階段 | | `/fork` | |
-| 把對話寫成檔案 | **歷史** → **檢視** → **Export** | `/export` | |
+| 把對話寫成檔案 | **歷史** → **檢視** → **匯出** | `/export` | |
 | 刪除 | **歷史** → 工作階段的選單（`···`）→ **刪除** | 啟動畫面 | |
 | 把工作階段放在別的資料夾 | | | `KT_SESSION_DIR`，或這一次加 `--session <檔案>` |
 | 這一次不儲存 | | | `--no-session` |
@@ -30,7 +30,7 @@ tags:
 
 ## `.kohakutr` 檔案
 
-`.kohakutr` 是一個 SQLite 資料庫 (透過 KohakuVault)，有九張表：
+`.kohakutr` 是一個 SQLite 資料庫 (透過 KohakuVault)，主要的表：
 
 | 表 | 用途 |
 |---|---|
@@ -41,8 +41,7 @@ tags:
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
 | `jobs` | 工具與子代理的 job 紀錄 |
 | `messages` | 各 agent 與分支儲存的對話，切成共用的段 (為了快速恢復) |
-| `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用) |
-| `vectors` | 選用的 embedding 欄位 (由 `kt embedding` 填入) |
+| `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用；向量由 `kt embedding` 建立) |
 
 事件資料是 append-only 的，版本管理透過 KohakuVault 的 auto-pack。二進位產物可以放在旁邊的 `<session>.artifacts/` 目錄，所以如果一次執行產生了圖片或其他二進位輸出，封存時要把 `.kohakutr` 檔和它的 artifacts 目錄一起帶走。
 
@@ -51,6 +50,10 @@ tags:
 開啟舊格式的工作階段並繼續時，會在旁邊寫出新檔 `<name>.kohakutr-v4`，並在新檔上繼續。舊檔保持原樣，所以兩份檔案會多佔硬碟空間。KohakuTerrarium 2.x 會在舊檔上繼續，舊檔裡是轉換前的工作階段；在那裡寫下的內容，等新版開啟或列出這個工作階段時，會成為另一個工作階段。2.2 會拒絕旁邊還有 `.kohakutr.v3` 檔的工作階段，請先把那個檔案移走。用新版建立的工作階段只能用新版開啟。
 
 「設定 > 儲存」會列出這些舊檔和它們佔用的空間，並可以在那裡刪除。刪除後 2.x 就無法再開啟這些工作階段，工作階段損壞時 KohakuTerrarium 也無法再用舊檔修復。舊檔後來又被寫入過的工作階段不在清單裡。
+
+有些較舊的寫入端記錄了帶事件、輪次與分支 ID 的標準訊息，卻沒有更新工作階段的格式標記。遷移會原樣保留這些事件日誌、快照與壓縮參照，不會再轉換一次。
+
+如果一個工作階段混有標準歷史與舊式歷史、只有快照的代理，或只有觀測事件的代理，遷移會在建立目標之前拒絕。重複或無效的事件 ID 也需要先明確修復。原本的工作階段保持完整；遷移不會猜測新的身分，也不會自動修復先前遷移過的檔案。
 
 ### 壓縮後的編輯與重新產生
 
@@ -95,19 +98,13 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 
 這條路徑在第一次一般接續之前都不讀取歷史事件的**內容**。開啟 store 仍可能掃描事件的 key，目前的行內 checkpoint 目錄也可能解碼其他 checkpoint 記錄。它不保證恢復時間固定，也不會加快歷史顯示。較舊的寫入端不維護這份接續記錄；跨版本輪流寫入不在保證範圍內。大量或直接修改歷史時，必須恢復 store 的計數並使衍生的事件索引失效，才能再重用。
 
-### 較舊的工作階段格式
-
-有些較舊的寫入端記錄了帶事件、輪次與分支 ID 的標準訊息，卻沒有更新工作階段的格式標記。遷移會原樣保留這些事件日誌、快照與壓縮參照，不會再轉換一次。
-
-如果一個工作階段混有標準歷史與舊式歷史、只有快照的代理，或只有觀測事件的代理，遷移會在建立目標之前拒絕。重複或無效的事件 ID 也需要先明確修復。原本的工作階段保持完整；遷移不會猜測新的身分，也不會自動修復先前遷移過的檔案。
-
 ## 工作階段存在哪
 
 ```
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物 / 生態瓶名稱加時間戳自動產生。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
+`<name>` 由 KT 產生，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表內容：要找工作階段就用標題。`kt run` 與 `kt resume` 結束時會印出這個名稱。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
 
 什麼都沒發生的 `kt run` 不會留下工作階段檔。只要有過一個回合、頻道裡有訊息、有目標或其他 drive、取了名稱、改動過圖，或還有訊息在等待，檔案就會保留。用 `--session <path>` 指定的檔案一律保留，無法讀取的檔案也是。
 
@@ -211,11 +208,11 @@ metadata 使用端或實際恢復操作，也不提供跨程序安全保證。�
 kt resume --last            # 最近的工作階段
 kt resume                   # 互動選擇 (顯示最近 10 個)
 kt resume 購物清單         # 用標題，或標題的一部分
-kt resume my-agent_20240101 # 用檔名，或檔名的一部分
+kt resume graph_1a2b        # 用檔名，或檔名的一部分
 kt resume ~/backup/run.kohakutr
 ```
 
-恢復會自動判斷類型：代理的工作階段掛載單一生物；生態瓶的工作階段掛載完整接線。沒有用 `--mode` 指定時，兩者都在 ktui 裡打開。
+工作階段會連同所有生物、頻道與接線一起恢復。沒有指定 `--mode` 時在 ktui 裡開啟。
 
 旗標與 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆寫工作目錄。
 
@@ -243,13 +240,12 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 恢復做的事：
 
-1. 從 `meta` 讀設定快照。
-2. 重新載入磁碟上目前的設定 (你後來改的提示詞 / 工具會生效)。
-3. 合併：設定快照提供工作階段身份；目前設定提供執行邏輯。
-4. 重建代理、掛上同一個 `SessionStore`、放回對話快照、重播記憶 / 頻道 / 觸發器狀態。
-5. 控制器全新啟動；先前的事件在上下文裡。
+1. 讀取工作階段的圖：有哪些生物、各自執行用的設定、頻道與接線。
+2. 照著它重建生物，掛上同一個 `SessionStore`。
+3. 放回對話、記憶、頻道與觸發器的狀態。
+4. 啟動控制器；先前說過的都在上下文裡。
 
-也就是說小幅的設定差異沒問題 (換 LLM、改提示詞)。結構性的差異 (改生物名稱、移除一個它正在用的工具) 可能造成重播錯誤；需要完全一致就把工作階段釘在原始設定上。
+工作階段沿用自己的設定。改了生物的 `config.yaml`、提示詞或 `terrarium.yaml`，之後新開的工作階段會用到，已儲存的不會。在工作階段裡切換的東西（模型、外掛、工具）會跟著它保存。
 
 ### 恢復後的 id
 
@@ -270,13 +266,13 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 ## Web UI 中的開放對話
 
-Conversations Rail 只顯示目前仍附加 runtime 的對話。持久化對話的生命週期仍是獨立維度：
+頁面左側的 **執行中** 只列出目前仍附加 runtime 的對話。持久化對話的生命週期仍是獨立維度：
 
 - **在線且開放：** runtime 已附加，因此對話顯示在 Rail 中。
-- **休眠且開放：** 目前沒有附加 runtime。儲存的對話仍可從 Sessions 存取，但不會渲染在 Rail 中。
-- **已結束：** 使用者明確結束對話。儲存的歷史仍可在 Sessions 中檢視。
+- **休眠且開放：** 目前沒有附加 runtime。儲存的對話仍可從 **歷史** 開啟，但不在這個清單裡。
+- **已結束：** 使用者明確結束對話。儲存的歷史仍可在 **歷史** 中檢視。
 
-關閉 Chat 或 Inspector 分頁只會 detach 該檢視，不會停止或結束對話，因此仍在線的 runtime 會保留在 Rail 中。後端將已停止或斷線的生物回報為非活躍後，對應列會在下一次重新整理時消失。Sessions 歷史頁維持唯讀，並沿用既有的 **View** 與 **Resume** 操作。
+關閉 Chat 或 Inspector 分頁只會 detach 該檢視，不會停止或結束對話，因此仍在線的 runtime 會保留在 Rail 中。後端將已停止或斷線的生物回報為非活躍後，對應列會在下一次重新整理時消失。**歷史** 頁的 **檢視** 只讀取；**恢復** 會重新啟動工作階段。
 
 每個新持久化的對話都有穩定的 `conversation_id`。runtime graph ID 在重新啟動或恢復後可以改變，檔案也可以移動或重新命名，但這些變化不會產生重複記錄。`GET /api/sessions/open` 使用此 identity 聚合在線 runtime 與帶開放 marker 的已儲存 session，並讓在線列優先；Rail 只渲染 `is_live: true` 的列。Session index 與查詢依已驗證使用者的 session directory 隔離，因此一位使用者的索引不會回傳另一位使用者的資料。
 
@@ -286,11 +282,11 @@ Resume 依儲存對話執行 singleflight：兩個瀏覽器同時要求時只執
 
 ## 在 Studio 中找到已儲存的工作階段
 
-最近工作階段清單、Sessions 頁面與 Resume 對話框都顯示存下的生態瓶名稱或主要生物名稱，並以儲存 key 作為次要標籤。恢復、歷史與刪除使用檔案 key。打開的聊天與檢視分頁在執行期 metadata 到達時更新名稱，不會關閉分頁。
+**歷史** 頁面顯示生態瓶或主要生物的名稱，下面是標題。恢復、歷史與刪除使用檔案名稱。打開的聊天與檢視分頁在執行期 metadata 到達時更新名稱，不會關閉分頁。
 
 清單的預覽取主要生物存下的目前對話中，最後一則不是空白的使用者訊息，不含工具回饋。沒有可讀快照的舊工作階段使用第一個使用者輸入事件；空的對話預覽為空。這是一小段文字預覽，不是 AI 摘要；壓縮後的快照可能不含較早的使用者訊息。
 
-在 Sessions 頁面可以搜尋、篩選工作階段類型，並依最後活動或建立時間排序。Resume 對話框搜尋伺服器的索引並分頁，所以第一頁之外的舊工作階段也找得到。
+在那個頁面可以搜尋、選擇專案，並依最近使用或最新建立排序。搜尋涵蓋所有已儲存的工作階段，不只是畫面上的。
 
 ## 專案
 
@@ -340,11 +336,11 @@ Rich CLI 模式下，Ctrl+C 會中斷進行中的輪次；閒置時連按兩次 
 
 ```bash
 # 備份
-cp ~/.kohakuterrarium/sessions/swe_20240101.kohakutr ~/backups/
-cp -r ~/.kohakuterrarium/sessions/swe_20240101.artifacts ~/backups/   # 若存在
+cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)
+cp -r ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.artifacts ~/backups/   # 若存在
 
 # 從移動後的位置恢復
-kt resume ~/backups/swe_20240101.kohakutr
+kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 ```
 
 不恢復、只檢視，用下面的 `SessionReader`，它以唯讀模式開檔，
@@ -387,7 +383,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`：
   恢復進執行中的引擎；回傳新的 `graph_id`。
 
-恢復從工作階段 metadata 記錄的設定路徑（含 `@pkg` 參照）重建拓樸，每個代理使用自己的工作目錄；不會對你的程序做 `os.chdir`。目錄失效時怎麼替換，見 [CLI 恢復](#cli-恢復)。
+恢復會重建工作階段保存的圖，每隻生物使用自己的工作目錄；不會對你的程序做 `os.chdir`。目錄失效時怎麼替換，見 [CLI 恢復](#cli-恢復)。
 
 檔案存不下 Python 物件。如果 creature 的模型、工具或外掛是以物件傳入的（`llm=provider`、`tools=[...]`），重新開啟後會用它設定裡的模型，也沒有那些工具和外掛；`NotRestoredWarning` 會說明少了什麼。在 `resume` 傳入 `llm=` 可以重新給所有 creature 一個模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回來。
 
@@ -404,7 +400,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/swe_20240101.kohakutr") as r:
+with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # 重組出來的 live-branch 輪次
@@ -439,7 +435,7 @@ compact:
   threshold: 0.8              # 上下文到視窗的 80% 時壓縮
   target: 0.5                 # 壓縮後目標 50%
   keep_recent_turns: 5        # 永遠原樣保留最後 N 個輪次
-  compact_model: gpt-4o-mini  # 摘要這一步用便宜的模型
+  compact_model: openai/gpt-5.4-mini  # 摘要這一步用便宜的模型
 ```
 
 壓縮在背景執行 (見 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md))：控制器照常跑；新摘要好了，再把對話換過去。每次壓縮都會記錄成事件。
@@ -501,8 +497,8 @@ for row in page.rows:
 工作階段也是一個可搜尋的知識庫。建好索引之後：
 
 ```bash
-kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
-kt search swe "auth bug"
+kt embedding "fix the login"            # 標題的一部分
+kt search "fix the login" "auth bug"
 ```
 
 agent 自己可以用 `search_history` 工具搜尋。完整走讀：[歷史搜尋](history-search.md)。
@@ -522,7 +518,7 @@ kt run @kt-biome/creatures/swe --no-session
 - **恢復時說有歷史圖片無法使用。** 應用程式與終端在打開對話前檢查本機 `file://` 參照與工作階段產物參照。放回檔案後重試就能保留圖片；所有回報的參照都能安全替換時，也可以確認換成文字註記。Lab worker 檢查自己的檔案系統。終端腳本可以選 `--missing-images=ignore|warn|error`；Python 呼叫端可以把同樣的 `missing_images=` 傳給 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 預設是 `warn`：歷史不變，下一次模型請求若需要那張圖仍可能失敗。`ignore` 略過檢查；`error` 在接入工作階段前丟出 `MissingResumeImagesError`，例外帶有 `report`，含數量與每一個參照。`inspect_resume_images(path)` 不啟動代理也能回傳這份報告。兩者都在 `kohakuterrarium.session.resume.images`。
 - **恢復之後有圖片不見了。** 在一隻閒置、有持久化工作階段的生物上執行 `/repair-images`，再用 `/repair-images --apply <confirmation>`（或網頁上的確認）確認預覽。它只替換可識別、已完成的較早輪次裡缺少的原圖或工作階段產物。上下文或檔案有變動時需要重新預覽。修復會儲存目前分支的上下文；記錄的事件與其他分支保持完整。被中斷、未完成或無法識別的輪次裡的圖片，請放回或重新附上，不要自動替換。
 - **壓縮跑不完 / OOM。** 摘要由生物自己的重模型撰寫。在設定 → **模型**選一個便宜的**壓縮用的模型**。
-- **恢復時報 `tool not registered`。** 生物設定變了 (某個工具被移除)，但對話還引用著它。手動編輯 `config.yaml` 把工具加回去，或開新的工作階段。
+- **改了生物的設定，恢復的工作階段卻看不到。** 工作階段沿用開始時的設定。要用改過的設定，請開新的工作階段。
 - **`kt resume` 找不到我剛剛還看到的工作階段。** KT 在 `~/.kohakuterrarium/sessions/` 裡用標題或檔名找工作階段。檔案搬走的話，傳完整路徑。
 - **複製工作階段後產生的圖片不見了。** 旁邊的 `<session>.artifacts/` 目錄也要一起複製，不只 `.kohakutr` 檔。
 - **`.kohakutr` 檔很大。** 事件日誌只會附加；長工作階段會長大。封存舊的，或把工作拆成多個工作階段。壓縮會縮小活躍的對話，但完整事件歷史會留著供搜尋。

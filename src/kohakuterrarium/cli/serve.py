@@ -20,6 +20,7 @@ from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging, get_logger
 from kohakuterrarium.utils.process_identity import (
@@ -45,6 +46,18 @@ if sys.platform == "win32":
 
 KILLED_WITHIN_SECONDS = 5.0
 START_LOCK_SECONDS = 90.0
+
+# The options of ``kt serve start`` that a restart keeps, as they are when not given.
+KEPT_OPTIONS = {
+    "host": "127.0.0.1",
+    "port": 8001,
+    "dev": False,
+    "log_level": "INFO",
+    "mode": "standalone",
+    "lab_bind": "",
+    "lab_token": "",
+    "home_dir": "",
+}
 
 logger = get_logger(__name__)
 
@@ -116,8 +129,8 @@ def _load_state() -> dict:
 def _save_state(data: dict) -> None:
     """Persist daemon state as JSON."""
     server_run_dir().mkdir(parents=True, exist_ok=True)
-    with open(state_path(), "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
+    text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
+    write_private_text(state_path(), text)
 
 
 def _remove_runtime_files() -> None:
@@ -182,6 +195,18 @@ def _print_facts(*rows: tuple[str, object]) -> None:
     print("\n".join(facts((say(name), value) for name, value in rows)))
 
 
+def _given_options(args: argparse.Namespace) -> dict:
+    """What the command line of a start asked for, which its restart asks for again."""
+    given = {name: getattr(args, name, None) for name in KEPT_OPTIONS}
+    if given["home_dir"]:
+        given["home_dir"] = str(Path(given["home_dir"]).absolute())
+    return {
+        name: value
+        for name, value in given.items()
+        if value not in (None, KEPT_OPTIONS[name])
+    }
+
+
 @contextmanager
 def _recorded_here(args: argparse.Namespace) -> Iterator[str | None]:
     """Record this process as the server. Yields the file, or None when another server is
@@ -198,6 +223,7 @@ def _recorded_here(args: argparse.Namespace) -> Iterator[str | None]:
                     dev=args.dev,
                     log_level=args.log_level,
                     log="",
+                    given=_given_options(args),
                 )
                 mine = True
     except (StartBusy, OSError) as exc:
@@ -213,7 +239,14 @@ def _recorded_here(args: argparse.Namespace) -> Iterator[str | None]:
 
 
 def _write_started_state(
-    *, pid: int, host: str, port: int, dev: bool, log_level: str, log: str | None = None
+    *,
+    pid: int,
+    host: str,
+    port: int,
+    dev: bool,
+    log_level: str,
+    log: str | None = None,
+    given: dict | None = None,
 ) -> None:
     """Persist the initial state of a server; one in a terminal has an empty ``log``."""
     git = get_git_info()
@@ -226,6 +259,7 @@ def _write_started_state(
             "url": f"http://{host}:{port}",
             "dev": dev,
             "log_level": log_level,
+            "given": given or {},
             "started_at": _utc_now_iso(),
             "cwd": str(Path.cwd()),
             "python": sys.executable,
@@ -391,6 +425,7 @@ def _serve_tunnel(args: argparse.Namespace) -> int:
 
 def serve_start_cli(args: argparse.Namespace) -> int:
     """Start the web server in foreground or daemon mode."""
+    given = _given_options(args)
     _apply_host_layered_config(args)
     # Set the config home before spawning so the child inherits it.
     _use_home_dir(args)
@@ -417,13 +452,13 @@ def serve_start_cli(args: argparse.Namespace) -> int:
 
     try:
         with start_lock():
-            return _start_in_background(args)
+            return _start_in_background(args, given)
     except StartBusy as e:
         print(say(str(e)))
         return 1
 
 
-def _start_in_background(args: argparse.Namespace) -> int:
+def _start_in_background(args: argparse.Namespace, given: dict) -> int:
     """Start the server of ``args`` unless one runs, and say where it listens."""
     runtime = _current_runtime()
     if runtime["alive"]:
@@ -468,6 +503,7 @@ def _start_in_background(args: argparse.Namespace) -> int:
         port=args.port,
         dev=args.dev,
         log_level=args.log_level,
+        given=given,
     )
     status = _wait_until_bound(pid)
     if status == "dead":
@@ -644,25 +680,15 @@ def serve_logs_cli(args: argparse.Namespace) -> int:
 
 
 def serve_restart_cli(args: argparse.Namespace) -> int:
-    """Restart the daemon while preserving start options."""
-    stop_args = argparse.Namespace(timeout=args.timeout)
-    stop_code = serve_stop_cli(stop_args)
+    """Restart the daemon with the options it was started with; those given now win."""
+    kept = {**KEPT_OPTIONS, **(_load_state().get("given") or {})}
+    stop_code = serve_stop_cli(argparse.Namespace(timeout=args.timeout))
     if stop_code not in (0,):
         return stop_code
-    # Preserve all start options so restart cannot silently change server mode.
-    start_args = argparse.Namespace(
-        host=args.host,
-        port=args.port,
-        dev=args.dev,
-        log_level=args.log_level,
-        mode=getattr(args, "mode", "standalone"),
-        lab_bind=getattr(args, "lab_bind", ""),
-        lab_token=getattr(args, "lab_token", ""),
-        home_dir=getattr(args, "home_dir", ""),
-        foreground=getattr(args, "foreground", False),
-        no_resume=getattr(args, "no_resume", False),
-    )
-    return serve_start_cli(start_args)
+    for name, value in kept.items():
+        if getattr(args, name, None) is None:
+            setattr(args, name, value)
+    return serve_start_cli(args)
 
 
 def run_server_internal(args: argparse.Namespace) -> int:

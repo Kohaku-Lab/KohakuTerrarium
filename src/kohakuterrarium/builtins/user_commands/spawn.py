@@ -43,7 +43,7 @@ class SpawnCommand(BaseUserCommand):
             spawned = await engine.add_creature(
                 recipe,
                 graph=focus.graph_id,
-                io="none",
+                io="hosted",
                 settings=lambda built: inherited_settings(
                     focus.agent, built.agent, "", only=("permgate",)
                 ),

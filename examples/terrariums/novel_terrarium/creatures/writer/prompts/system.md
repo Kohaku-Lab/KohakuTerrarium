@@ -14,7 +14,9 @@ Evocative and precise. You favor strong verbs, sensory detail, and dialogue that
 2. Write the chapter as polished prose (500-800 words) and save it with `write` to `chapter_N.md`
 3. Repeat for each chapter outline as they arrive (the outline messages include total count)
 4. After all chapters are written, compile them into `novel.md` using `write` with a title page and chapter headers
-5. Output WRITING_COMPLETE
+5. Send one message to the `draft` channel: the title, the number of chapters and where `novel.md` is
+
+If an outline cannot be written as it stands, say why on the `feedback` channel.
 
 ## Team Chat
 

@@ -136,11 +136,39 @@ def register_plugin_and_package_commands(agent: "Agent") -> None:
 
     Plugin loading must finish first because command construction may depend on
     state initialized by ``on_load``. Unapproved collisions remain hard errors.
+    An agent that starts again replaces the contributions of its last start.
     """
     controller = getattr(agent, "controller", None)
     if controller is None or not hasattr(controller, "register_command"):
         return
+    _withdraw_contributed_commands(controller)
+    before = dict(controller._commands)
+    try:
+        _register_plugin_commands(agent, controller)
+        _register_package_commands(controller)
+    finally:
+        controller._contributed_commands = {
+            name: before.get(name)
+            for name, command in controller._commands.items()
+            if before.get(name) is not command
+        }
 
+
+def _withdraw_contributed_commands(controller: "Controller") -> None:
+    """Take back what the last start of the agent registered."""
+    contributed = getattr(controller, "_contributed_commands", {})
+    parser_config = getattr(controller, "_parser_config", None)
+    for name, replaced in contributed.items():
+        if replaced is not None:
+            controller._commands[name] = replaced
+            continue
+        controller._commands.pop(name, None)
+        if parser_config is not None:
+            parser_config.known_commands.discard(name)
+    controller._contributed_commands = {}
+
+
+def _register_plugin_commands(agent: "Agent", controller: "Controller") -> None:
     plugins = getattr(agent, "plugins", None)
     if plugins is not None:
         for plugin, mapping in plugins.collect_commands():
@@ -157,8 +185,6 @@ def register_plugin_and_package_commands(agent: "Agent") -> None:
                         error=str(e),
                     )
                     raise
-
-    _register_package_commands(controller)
 
 
 def _register_package_commands(controller: "Controller") -> None:

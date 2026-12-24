@@ -37,8 +37,8 @@ carry user content).
 
 Built-in input modules:
 
-- **`cli`**: `prompt_toolkit`-powered line editor. Supports history,
-  slash commands, multi-line, paste.
+- **`cli`**: reads lines from standard input; a line that starts with `/`
+  is a slash command.
 - **`cli_nonblocking`**: the same basic surface, but yields back to
   the event loop between keystrokes so triggers can still fire during
   input.

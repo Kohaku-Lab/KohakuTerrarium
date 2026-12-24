@@ -151,7 +151,7 @@ kt admin set-admin-token
 
 ```bash
 HOST=$(kt admin show-host-token --yes)
-ADMIN=$(... 从 set-admin-token 的输出保存)
+ADMIN="..."   # ~/.kohakuterrarium/config.toml 里的 admin_token
 
 # 朋友尝试改 key → 401
 curl -X POST http://localhost:8001/api/settings/keys \
@@ -171,8 +171,7 @@ curl -X POST http://localhost:8001/api/settings/keys \
 ### 步骤 4：分享主机令牌，保留管理员令牌
 
 把 `$HOST` 发给朋友。**不要** 给 `$ADMIN`。前端要求他们登录时，
-他们粘贴主机令牌；他们想编辑配置时，UI 会灰掉（等 Vue 管理界面
-上线后会弹"管理员密码"提示框），只有你有那个。
+他们粘贴主机令牌；他们保存设置时，前端会要求管理员令牌，只有你有那个。
 
 ---
 
@@ -201,7 +200,7 @@ loopback_bypass = false         # 在代理后面就关掉
 kt admin users add operator --role admin
 # Password: ************
 # Confirm password: ************
-# user created: id=1 username=operator role=admin
+# user created: id=1 username=operator role=admin kind=-
 ```
 
 写入 `~/.kohakuterrarium/auth.db`（sqlite、bcrypt 哈希）。
@@ -212,7 +211,7 @@ kt admin users add operator --role admin
 
 ```bash
 kt admin invitations create --role user --expires-in-hours 168
-# invitation created (id=1, role=user):
+# invitation created (id=1, role=user, kind=trusted):
 #   token: 9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
 #   expires_at: 2026-05-29T12:00:00+00:00
 ```
@@ -221,28 +220,32 @@ kt admin invitations create --role user --expires-in-hours 168
 
 ### 步骤 4：家庭成员注册
 
-每人用自己的邀请令牌 POST 一次：
+把带着令牌的链接发给每个人：
+
+```
+http://你的主机:8001/#invite=9f3a8b...
+```
+
+它会打开选择用户名与密码的页面；页面会先要求主机令牌。之后他们就在那里用这组名称
+与密码登录。你也可以在页面的**管理** → **邀请**创建邀请，它会直接显示完整的链接。
+
+脚本可以用 `curl` 注册与登录：
 
 ```bash
 curl -X POST http://你的主机:8001/api/auth/register \
   -H "Authorization: Bearer $HOST" \
   -H "Content-Type: application/json" \
-  -d '{
-    "username": "alice",
-    "password": "他们选的密码",
-    "invitation_token": "9f3a8b..."
-  }'
-```
+  -d '{"username":"alice","password":"他们选的密码","invitation_token":"9f3a8b..."}'
 
-响应设置 session cookie + 返回用户信息。之后他们用用户名 + 密码登录：
-
-```bash
 curl -X POST http://你的主机:8001/api/auth/login \
   -H "Authorization: Bearer $HOST" \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"他们选的密码"}' \
   -c alice-cookies.txt
 ```
+
+这样创建的账号可以执行命令，因此能读到主机上的所有东西。创建邀请时加上 `--limited`，
+账号就不能执行命令；参见[账号能做什么](../guides/authentication.md#第-4-层用户账户)。
 
 ### 步骤 5：验证隔离
 
@@ -289,8 +292,8 @@ kt admin migrate --from-shared-state --to-user operator
 
 ```bash
 kt admin users disable alice
-# user 'alice' disabled
 #   (dropped 2 active session(s))
+# user 'alice' disabled
 ```
 
 他们的会话立即吊销；之后登录失败，直到你 `kt admin users enable alice`。
@@ -318,29 +321,24 @@ CLI 拒绝降级 / 禁用最后一个活跃管理员，避免你把自己锁在�
 
 ```bash
 kt admin users list
-# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN
-# ----------------------------------------------------------------------
-# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00
-# 2     alice                     user      yes       2026-05-22T13:50:11+00:00
-# 3     bob                       user      no        -
+# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN                        KIND
+# ----------------------------------------------------------------------------------------------------
+# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00         -
+# 2     alice                     user      yes       2026-05-22T13:50:11+00:00         trusted
+# 3     bob                       user      no        -                                 limited
 ```
 
 ### 重置密码（管理员）
 
-目前没有"重置"动词，管理员通过 API 重新发：
-
 ```bash
-# 管理员用自己的会话直接调用 auth API：
-curl -X PATCH http://localhost:8001/api/auth/users/2 \
-  -H "Authorization: Bearer $HOST" \
-  -H "X-Admin-Token: $ADMIN" \
-  -c admin-cookies.txt \
-  -b admin-cookies.txt \
-  -d '{"is_active": false}'
-# 然后删除并重建该用户（kt admin users delete / add）。
+kt admin users reset-password alice
+# New password: ************
+# Confirm password: ************
+#   (dropped 1 active session(s))
+# user 'alice' has a new password
 ```
 
-`kt admin users reset-password` 在路线图上。 <!-- kt-docs: skip: not implemented yet -->
+账号与会话都保留；这个人需要重新登录。
 
 ---
 
@@ -464,7 +462,6 @@ curl http://你的主机:8001/api/auth/capabilities
 - Web UI 支持以上每一层：服务器要求时，它会请你登录或输入管理员令牌；
   各主机的令牌则存在主机列表里。脚本可以用 `curl` + cookies，
   或者 `Authorization: Bearer` 配 API 令牌。
-- 跨主机会话导入 / 导出、密码重置、2FA，都推到 1.6+。
 
 架构 / 威胁模型 / 为什么这么设计的阅读，参见
 [身份验证指南](../guides/authentication.md)。

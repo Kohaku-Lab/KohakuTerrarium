@@ -184,7 +184,7 @@ kt serve stop
 - **`kt run` 顯示 "no model set"。** 還沒有連接模型。請執行 `kt setup` 或 `kt model default <name>`，或傳入 `--llm <name>`。
 - **生物說沒有可用的模型，或說你沒有登入 Codex。** 設定好 key 或執行 `kt login codex`，再送出一次訊息：已經開啟的工作階段會直接用上，對話會保留。
 - **不確定模型能不能用。** `kt doctor` 檢查憑證是否存在；`kt doctor --ping` 會用它們發出一次真實請求。
-- **`ModuleNotFoundError: pywebview`。** `pywebview` 是核心 PyPI 依賴的一部分；如果缺少它，請重新安裝/升級 `kohakuterrarium`，或改用 `kt web`。
+- **`kt app` 說需要 pywebview。** 它是核心 PyPI 依賴的一部分；如果缺少它，請重新安裝/升級 `kohakuterrarium`，或改用 `kt web`。
 
 ## 另請參見
 

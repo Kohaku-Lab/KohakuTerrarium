@@ -166,8 +166,8 @@ API. Feed it a list of responses and it hands them out in order.
 llm = ScriptedLLM(["Hello.", "I'll use a tool.", "Done."])
 
 # Advanced: ScriptEntry with match-based selection and streaming control.
-# Tool-call syntax must match the parser's tool_format; the default is
-# bracket: [/name]@@arg=value\nbody[name/]
+# A reply is text, so a tool call needs an agent with tool_format: bracket:
+# [/name]@@arg=value\nbody[name/]
 llm = ScriptedLLM([
     ScriptEntry("I'll search.", match="find"),   # only fires if last user msg contains "find"
     ScriptEntry("Sorry, can't.", match="help"),
@@ -204,7 +204,7 @@ from kohakuterrarium.testing import TestAgentBuilder
 
 env = (
     TestAgentBuilder()
-    .with_llm_script(["[/bash]@@command=echo hi\n[bash/]", "Done."])
+    .with_llm_script(["[/bash]@@command=echo hi\n[bash/]"])
     .with_builtin_tools(["bash", "read"])
     .with_system_prompt("You are a test agent.")
     .with_session("test_session")
@@ -213,15 +213,18 @@ env = (
 
 await env.inject("please echo")
 
-assert env.llm.call_count >= 1
-env.output.assert_text_contains("Done")
+env.output.assert_activity_count("tool_start", 1)
+results = await env.executor.wait_all()
+assert "hi" in next(iter(results.values())).get_text_output()
 ```
 
 `env` is a `TestAgentEnv` exposing `llm`, `output`, `controller`,
 `executor`, `registry`, `router`, `session`. `env.inject(text)` runs
-one turn: push a user-input event, stream from the scripted LLM,
-parse tool/command events, dispatch tools through the executor, route
-everything else to the `OutputRouter`. For raw events use
+one call of the model: push a user-input event, stream from the scripted
+LLM, parse tool/command events, start tools through the executor, route
+everything else to the `OutputRouter`. The results of the tools do not go
+back to the model; for a whole turn use `Agent.build(config, llm=ScriptedLLM([...]))`.
+For raw events use
 `env.inject_event(TriggerEvent(...))`.
 
 Builder methods (see `testing/agent.py:19`):
@@ -381,8 +384,8 @@ Conventions:
   multiple failures in one run instead of bailing on the first
   red assertion.
 - Multi-node tests live alongside single-node ones; there's no
-  separate `tests/multinode/` directory. Tag with descriptive
-  test function names (`test_full_creature_session_on_subprocess_worker`).
+  separate directory. Tag with descriptive
+  test function names (`test_full_creature_session_on_inprocess_workers`).
 
 ## Fast vs integration
 

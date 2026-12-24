@@ -277,7 +277,7 @@ kt.isOverlayVisible("pet")  // reactive visibility, including a native window st
 - `windowReady: true` 保留应用内的渲染器，直到它调用 `ready()`；接着创建隐藏的原生渲染器，等它也调用 `ready()` 才显示。应用内容无法使用时调用 `ready(false)`。失败与超时会保留应用内的显示，并提供明确的重试。
 - `contentPlacement: true` 让依内容决定大小的窗口，只要还有一部分碰得到，就保持原生位置与大小；它不会定期缩小，也不会把透明边缘拉回屏幕内。用 `getViewport()` 让菜单保持可见。没有这个选项时，外壳会把整个窗口放进某个屏幕的工作区。缺少所需能力的外壳使用应用层。
 - `alwaysOnTop` 让它在其他应用之上；`anchor`、`width` 与 `height` 决定它在主屏幕上的初始位置，用户移到哪里由外壳记住。
-- `clickThrough: true` 时，窗口只在带 `kt-overlay-hit` 类的元素上拦截鼠标，其余部分让点击穿到底下的东西。在这种元素的 `pointerdown` 处理函数里调用 `startDrag(event)` 来移动窗口。没有可靠全域指标座标的外壳（包括 Wayland）会把这种悬浮窗留在应用层。
+- `clickThrough: true` 时，窗口只在带 `kt-overlay-hit` 类的元素上拦截鼠标，其余部分让点击穿到底下的东西。在这种元素的 `pointerdown` 处理函数里调用 `startDrag(event)` 来移动窗口。没有可靠全局指标座标的外壳（包括 Wayland）会把这种悬浮窗留在应用层。
 - 没有 `clickThrough` 时，主机画一个可以拖动窗口并隐藏悬浮窗的标题栏。
 - 在桌面窗口里，`move(left, top)` 与 `resize(width, height)` 使用逻辑像素，`hide()` 关闭窗口。缩放时保持原生的底部中央锚点；位置使用外壳的几何，不用 WebView 的 `screenX/Y`。重设位置会把依内容决定大小的悬浮窗移到中央，其他的回到声明的大小与锚点；待处理的重设在下次以原生方式打开时应用。
 - 窗口加载与主窗口相同的 dashboard 来源与会话 cookie。外壳只让悬浮窗移动、缩放与关闭自己；它不能打开其他窗口，也不能用应用的其他原生命令。

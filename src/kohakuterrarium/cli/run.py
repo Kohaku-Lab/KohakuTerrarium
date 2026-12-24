@@ -26,7 +26,11 @@ from kohakuterrarium.cli.piped_input import (
     read_lines,
     stdin_is_piped,
 )
-from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
+from kohakuterrarium.cli.recipe_terminal import (
+    let_person_talk,
+    person_at_terminal,
+    talk_plainly,
+)
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
 from kohakuterrarium.cli.words import say, session as sentences, told
@@ -98,7 +102,7 @@ def run_agent_cli(
       and one ``#channel`` tab per shared channel.
     - ``"cli"``: prompt-toolkit inline rich CLI. Single creature
       focus, output streams to scrollback.
-    - ``"plain"``: not yet ported back from the pre-engine path.
+    - ``"plain"``: typed or piped lines in, text out, and no interface.
     - ``"none"``: explicit "don't override anything" — same as
       omitting ``--mode``.
 
@@ -141,12 +145,6 @@ def run_agent_cli(
     if show_log:
         enable_stderr_logging("ERROR" if only_errors else log_level or "INFO")
 
-    if io_mode == "plain":
-        print(
-            "Warning: --mode plain is not yet ported to the engine path; "
-            "falling back to the creature's configured IO."
-        )
-        io_mode = None
     if io_mode == "ktui" and (reason := ktui_unavailable()):
         print(reason, file=sys.stderr)
         return 1
@@ -336,7 +334,8 @@ async def _run(
     drive_kwargs = drive_settings.resolve_drive_kwargs()
     surface = io_mode or "configured"
     mark_startup("engine_create_begin", surface=surface)
-    piped = task is None and io_mode in (None, "none") and stdin_is_piped()
+    plain = task is None and io_mode == "plain"
+    piped = task is None and (plain or io_mode in (None, "none")) and stdin_is_piped()
     waiting_members: list[str] = []
     piped_run: PipedRun | None = None
     notes = sys.stderr if task is not None or piped else sys.stdout
@@ -352,7 +351,7 @@ async def _run(
             cfg = load_terrarium_config(agent_path)
             # Interactive runs defer missing model credentials so the user can
             # rebind the model from the active surface.
-            talk = io_mode is None and (piped or person_at_terminal())
+            talk = plain or (io_mode is None and (piped or person_at_terminal()))
             member_ids: list[str] = []
             graph = await engine.apply_recipe(
                 cfg,
@@ -367,7 +366,10 @@ async def _run(
             if talk:
                 members = [engine.get_creature(member) for member in member_ids]
                 focus = engine.get_creature(focus_creature_id)
-                let_person_talk(members, focus, piped=piped)
+                if plain:
+                    talk_plainly(focus.agent)
+                else:
+                    let_person_talk(members, focus, piped=piped)
                 open_engine_commands(engine, focus)
             if session is not None:
                 store = await _attach_session_store(
@@ -394,13 +396,15 @@ async def _run(
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
                 # Piped lines are all there at once: read them when the team is complete.
-                start=not (on_screen or piped),
+                start=not (on_screen or piped or plain),
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
             )
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
+            if plain:
+                talk_plainly(creature.agent)
             if piped:
                 waiting_members = [focus_creature_id]
             elif task is None and not on_screen:
@@ -427,6 +431,8 @@ async def _run(
             else:
                 for member in member_ids:
                     await engine.start(member)
+        elif plain and not piped:
+            await engine.start(focus_creature_id)
 
         await _apply_cli_topology(
             engine,
