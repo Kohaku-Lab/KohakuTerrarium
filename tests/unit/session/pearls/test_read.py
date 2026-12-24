@@ -2,7 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.core.conversation.continuation import persist_branch_view
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.pearls.read import (
     find_pearl,
     find_version,
@@ -11,14 +12,6 @@ from kohakuterrarium.session.pearls.read import (
     version_content,
 )
 from kohakuterrarium.session.pearls.record import new_version
-from kohakuterrarium.session.store import SessionStore
-
-
-@pytest.fixture
-def store(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    yield store
-    store.close()
 
 
 def _add(store, html, turn, branch, path=(), **extra):
@@ -65,13 +58,15 @@ def test_each_branch_lists_its_own_versions_and_any_can_be_read(store):
         with pytest.raises(NotFoundError):
             find_version(store, "a", *missing)
 
+    # The branch the user chose to look at counts where none is named.
+    persist_branch_view(store, "a", {1: 1, 2: 1})
+    assert ids(None) == [first, left]
+
 
 def test_content_outside_the_session_is_refused(store, tmp_path):
     (tmp_path / "secret.txt").write_text("no")
-    with pytest.raises(Exception) as refused:
+    with pytest.raises(InvalidRequestError):
         version_content(store, {"artifact": "../secret.txt"})
-    assert not isinstance(refused.value, AssertionError)
-    assert "no" != str(refused.value)
 
 
 def test_app_state_counts_on_every_branch(store):
@@ -100,3 +95,5 @@ def test_app_state_counts_on_every_branch(store):
     )
     pearl, _ = find_version(store, "a", "w1", version)
     assert pearl["state"] == {"done": True}
+    _, shown, newest, _ = find_pearl(store, "a", "w1", None, {1: 1, 2: 1})
+    assert (newest["version_id"], shown["state"]) == (version, {"done": True})

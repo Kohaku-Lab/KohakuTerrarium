@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.session.pearls.shelf`."""
 
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.pearls.shelf import EXCERPT, pearls_of_file
 from kohakuterrarium.session.readonly.reader import SessionReader
@@ -53,7 +54,17 @@ def test_the_newest_version_of_every_creature_is_read_and_nothing_written(
     assert (gone["title"], gone["excerpt"]) == ("gone.py", "")
 
 
-def test_a_session_without_artifacts_is_not_opened(tmp_path):
+def test_only_the_copy_of_another_machine_is_read_without_artifacts(tmp_path):
     path = tmp_path / "s.kohakutr"
     path.write_bytes(b"not a session")
     assert pearls_of_file(path) == []
+
+    copy = tmp_path / MIRROR_FOLDER / "s.kohakutr"
+    copy.parent.mkdir()
+    store = SessionStore(copy)
+    store.init_meta("s", "agent", "", str(tmp_path), ["alice"])
+    version = new_version("p1", "doc", "Plan", "pearls/docs/1.md", media_type="text/x")
+    store.append_event("alice", "pearl_version", version, turn_index=1)
+    store.close()
+    [row] = pearls_of_file(copy)
+    assert (row["title"], row["excerpt"]) == ("Plan", "")
