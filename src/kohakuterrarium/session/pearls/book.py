@@ -40,7 +40,7 @@ class KeptVersion:
     @property
     def who(self) -> str:
         """Who made this version, as a creature reads it."""
-        return self.by or f"the {self.made_by}"
+        return "the user" if self.made_by == "user" else self.by or self.creature
 
 
 class PearlBook:
