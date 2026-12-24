@@ -565,7 +565,7 @@ WORDS = {
     (
         "This desktop is yours and is not started over; sign it out in the settings, under "
         "computer use."
-    ): ("這個桌面是你的，不會重新開始；要結束它，請到設定的「電腦操作」裡登出。"),
+    ): ("這個桌面是你的，不會重新開始；要結束它，請到設定的「電腦和瀏覽器」裡登出。"),
     "The next use starts a new desktop.": "下次使用會開始新的桌面。",
     "No desktop is kept.": "沒有保留的桌面。",
     "There is no desktop {name!r}.": "沒有 {name!r} 這個桌面。",

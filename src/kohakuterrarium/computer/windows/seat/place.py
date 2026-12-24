@@ -63,7 +63,7 @@ ABOUT = (
 NO_WORDS = ". Words cannot be read out"
 TOLD_CLOSED = (
     "the second Windows seat is not open; only the user can open it, with their Windows "
-    "password, in the settings under computer use"
+    "password, in Settings > Computer and browser"
 )
 ASKS_ADMINISTRATOR, ASKS_PASSWORD = "asking an administrator", "asking for the password"
 CODE = Path(__file__).parents[4]

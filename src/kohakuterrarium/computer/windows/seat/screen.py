@@ -15,12 +15,12 @@ logger = get_logger(__name__)
 
 CLOSED = (
     "the second Windows seat is not connected any more, as after a restart or sleep of "
-    "the computer; only the user can open it again, in the settings under computer use"
+    "the computer; only the user can open it again, in Settings > Computer and browser"
 )
 STOPPED = (
     "stopped: the user's own pointer moved with what was done in the second seat. Nothing "
-    "more can be done there until the user lets it go on, in the settings under computer "
-    "use; tell them"
+    "more can be done there until the user lets it go on, in Settings > Computer and "
+    "browser; tell them"
 )
 CARD = (
     "{program} draws on {card}, while {better} is in this computer too. If it has to be "

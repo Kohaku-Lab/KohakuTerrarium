@@ -140,7 +140,7 @@ programs that draw their whole window themselves, such as 3D, drawing and games.
 see it on your monitors; you watch it, and work in it yourself, under **Screen** beside the
 chat.
 
-**Open the seat** in **Settings > Computer use** opens it: Windows asks for an administrator
+**Open the seat** in **Settings > Computer and browser** opens it: Windows asks for an administrator
 the first time, then for your Windows password, not the PIN. KohakuTerrarium never sees the
 password. A creature cannot open the seat; when it is closed, it is told that only you can.
 
