@@ -173,7 +173,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.6",
+    "kohakutui>=0.3.7",
 ]
 
 full = [
