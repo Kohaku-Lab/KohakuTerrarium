@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -43,6 +44,23 @@ def test_write_waits_for_a_reader(tmp_path, monkeypatch):
     monkeypatch.setattr(atomic.os, "replace", busy_twice)
     write_atomic(tmp_path / "x", b"new")
     assert (tmp_path / "x").read_bytes() == b"new"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses a reader")
+def test_a_reader_waits_while_the_file_is_replaced(tmp_path, monkeypatch):
+    """Taken for missing, its content would be lost with the next write."""
+    path = tmp_path / "x"
+    write_json(path, ["kept"])
+    real, tries = Path.open, []
+
+    def refused_twice(self, *args, **kwargs):
+        tries.append(self)
+        if len(tries) < 3:
+            raise PermissionError("being replaced")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", refused_twice)
+    assert read_json(path) == ["kept"]
 
 
 def test_read_json_of_missing_and_broken_files(tmp_path):
