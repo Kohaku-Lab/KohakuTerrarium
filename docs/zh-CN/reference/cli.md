@@ -271,7 +271,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
-- `list`：邀请了谁、在哪个会话或管理整个 KT，以及最后一次看到的时间。
+- `list`：邀请了谁、在哪个会话或管理整个 KT，以及现在有没有在听、从什么时候起没在听。
 - `remove`：请 Agent 离开；它的密钥随即失效。
 - `--privileged`：Agent 可以改动整张图，和你自己加入的生物相同。
 - `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
