@@ -69,6 +69,15 @@ def _desktop_values(here: Here) -> list[str]:
     ]
 
 
+def _at_login(here: Here) -> str:
+    start = here.server.get("at_login")
+    if start is None:
+        return NOT_KNOWN
+    if not start["supported"]:
+        return "this account of this system starts nothing at login"
+    return on_off(start["on"]) + (", but it points to nothing" if start["gone"] else "")
+
+
 def _outside(here: Here) -> str:
     remote = here.server.get("remote")
     if remote is None:
@@ -155,6 +164,18 @@ ENTRIES = (
         cards=("startup", "shortcuts", "app-updates", "backend", "integration"),
         write=page.DESKTOP,
         own=True,
+    ),
+    setting(
+        "startup",
+        "at-login",
+        "Whether the KT server starts by itself when the user logs in to this computer, "
+        "so that Gems and Drives go on after a restart. Off at first.",
+        _at_login,
+        "serving",
+        words=("autostart", "boot", "restart"),
+        there=lambda here: (here.server.get("at_login") or {}).get("supported", False),
+        by_user="The user switches it at the computer: on the page, or in a terminal "
+        "with `kt serve at-login on` and `kt serve at-login off`.",
     ),
     setting(
         "remote",

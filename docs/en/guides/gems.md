@@ -30,7 +30,9 @@ stops. When it starts again they go on, and what was due in between becomes one
 wake that says how late it is.
 
 After a restart of the computer a Gem sleeps until KT runs again. To start KT whenever
-you log in: `kt serve at-login on`, or **Start at login** of the desktop app.
+you log in: Settings → **Startup** → **Start at login**, or `kt serve at-login on`. The
+setup of a Gem offers it as well. The desktop app has **Start at login** under Settings →
+**Desktop**.
 
 ## Where to set it
 

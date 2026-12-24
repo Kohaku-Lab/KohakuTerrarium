@@ -24,6 +24,8 @@ from kohakuterrarium.laboratory.host_token import host_token_path
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.serving.running_server import RunningServer, start_options
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.lan_address import lan_address as _lan_address
@@ -330,6 +332,14 @@ def worker_join_lines(app) -> list[str]:
     ]
 
 
+def _running_server(options: list[str], lab_token: str | None) -> RunningServer:
+    """This server, for a switch of its start at login."""
+    environment = dict(os.environ)
+    if lab_token:
+        environment["KT_LAB_TOKEN"] = lab_token
+    return RunningServer(config_path(), options, environment)
+
+
 def run_web_server(
     host: str = "127.0.0.1",
     port: int = 8001,
@@ -398,6 +408,10 @@ def run_web_server(
         lab_token=lab_token,
     )
     app.state.bound_host = host
+    if not dev:
+        app.state.at_login = _running_server(
+            start_options(host, port, log_level, mode, lab_bind or ""), lab_token
+        )
     mark_startup("web_app_created", surface="web")
 
     # The requested port names this server even if the bound port drifts.

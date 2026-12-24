@@ -62,6 +62,7 @@ ROUTES = {
     "/api/settings/session-summary": "session-summary",
     "/api/settings/spawn": "spawn",
     "/api/settings/ui-prefs": "look",
+    "/api/app/at-login": "at-login",
     "/api/app/check": "version",
     "/api/app/feeds": "updates",
     "/api/app/open-session": None,
@@ -192,6 +193,7 @@ async def test_the_list_tells_every_value_and_the_way_to_it(tmp_path):
         "public-requests",
         "logins",
         "server",
+        "at-login",
     }
 
 
@@ -200,6 +202,7 @@ async def test_what_only_the_server_knows(tmp_path):
         tmp_path,
         runs_host=True,
         address="http://127.0.0.1:9",
+        at_login={"supported": True, "on": True, "gone": ""},
         accounts={
             "on": True,
             "name": "ann",
@@ -226,6 +229,7 @@ async def test_what_only_the_server_knows(tmp_path):
     text = await show(here)
     assert "ann, administrator" in text and "not known" not in text
     assert "this computer and attic; away: cellar" in text
+    assert "Now: on (/?open=settings/startup/at-login)" in text
     assert "open over home network, address http://10.0.0.2:8443" in text
     assert (
         "accounts required (2; new ones: invite), host token set, admin token not"
