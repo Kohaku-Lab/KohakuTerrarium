@@ -842,14 +842,14 @@ kt host [flags]
 把這台機器以 worker 身分連到 lab host，在前景執行。
 
 ```
-kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
+kt lab-client --host <ws-url> --token <token> [flags]
 ```
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--host` | URL |（無）| host 的 `--lab-bind` 位址，例如 `ws://192.168.1.10:8100`。 |
 | `--token` | str |（無）| host 的 `--lab-token`。 |
-| `--name` | str |（無）| 這個 worker 的名稱，在 host 上必須唯一。 |
+| `--name` | str | 這台電腦的名稱 | 這個 worker 的名稱，在 host 上必須唯一。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 這個 worker 的設定目錄：金鑰、OAuth token、profile、工作階段。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 工作階段檔的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔。 |

@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.browser import results as fmt
 from kohakuterrarium.browser import snapshot as snap
+from kohakuterrarium.browser.actions.stand import View
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.downloads import Downloads
 from kohakuterrarium.browser.errors import (
@@ -19,6 +20,7 @@ from kohakuterrarium.browser.errors import (
     ContextDestroyedError,
     NoTabError,
     PageNavigatingError,
+    RefGoneError,
 )
 from kohakuterrarium.browser.observe import (
     Observation,
@@ -55,6 +57,11 @@ TEXT_LEFT_OUT = (
     "interactive elements are shown; read the text with browser_snapshot (query "
     "or ref narrows it)."
 )
+
+
+def view_of(obs: Observation) -> View:
+    """The page as :func:`same_control` compares it."""
+    return View(obs.url, obs.nodes, obs.frame_docs, bool(obs.cut_from))
 
 
 class SessionObserveMixin:
@@ -130,7 +137,7 @@ class SessionObserveMixin:
     def _sync_doc(self, tab: Tab, doc_id: Any) -> None:
         """Forget the tab's refs when it now shows a different main document."""
         if doc_id != tab.doc_id:
-            self._refs.reset(tab.id)
+            self._refs.leave(tab.id)
             tab.doc_id = doc_id
 
     async def _fresh_refs(self, tab: Tab) -> dict[str, tuple[str, str]]:
@@ -149,20 +156,25 @@ class SessionObserveMixin:
     async def _check_ref(
         self, tab: Tab, ref: str, fresh: dict[str, tuple[str, str]]
     ) -> None:
-        """Raise ``ActionFailedError`` unless ``ref`` is known, unchanged and on the page."""
+        """Raise ``ActionFailedError`` unless ``ref`` is known, unchanged and on the page.
+
+        ``RefGoneError`` when it names nothing there now.
+        """
         verdict = self._refs.judge(
             tab.id, ref, fresh, lambda text: self._redact(text, tab)
         )
         if not verdict.ok:
+            if verdict.gone:
+                raise RefGoneError(verdict.message, detail=verdict.detail)
+            if self._refs.shown_before(tab.id, ref):
+                raise RefGoneError(f"ref {ref} is from a page the tab has since left")
             raise ActionFailedError(verdict.message, detail=verdict.detail)
         timeout = self.options.action_timeout_s
         count = await self._call(
             tab, lambda: tab.page.ref_count(ref, timeout), timeout, f"finding {ref}"
         )
         if not count:
-            raise ActionFailedError(
-                f"ref {ref} is no longer on the page; take a snapshot to get current refs"
-            )
+            raise RefGoneError(f"ref {ref} is no longer on the page")
         if self._refs.document(tab.id, ref) is None:
             return
         document = await self._call(
@@ -173,7 +185,13 @@ class SessionObserveMixin:
         )
         verdict = self._refs.judge_document(tab.id, ref, document)
         if not verdict.ok:
-            raise ActionFailedError(verdict.message)
+            raise RefGoneError(verdict.message)
+
+    def _remember(
+        self, tab: Tab, shown: dict[str, tuple[str, str]], obs: Observation
+    ) -> None:
+        """Let the refs a result shows be used, and keep the page they stand on."""
+        self._refs.record(tab.id, shown, obs.frame_docs, view_of(obs))
 
     async def _render(self, nodes: list[snap.Node], **options: Any) -> snap.Rendered:
         return await asyncio.to_thread(lambda: snap.render(nodes, **options))
@@ -313,7 +331,7 @@ class SessionObserveMixin:
 
         ``full`` is false when ``rendered`` lists only the interactive elements.
         """
-        self._refs.record(tab.id, rendered.fingerprints, obs.frame_docs)
+        self._remember(tab, rendered.fingerprints, obs)
         self._note_empty_page(obs, op)
         body = fmt.join_sections(
             self._title_line(tab, obs.title),

@@ -304,6 +304,14 @@ class BaseTool(UIOwnerMixin):
             or self.config.background_after <= 0
         )
 
+    def stands_for(self, args: dict[str, Any]) -> tuple[str, ...]:
+        """Other tools whose work this call does too.
+
+        What the user decided about one of them holds for the call: a question before
+        it runs, or that it is turned off.
+        """
+        return ()
+
     def validate_runtime_options(
         self, values: dict[str, Any] | None = None
     ) -> dict[str, Any]:

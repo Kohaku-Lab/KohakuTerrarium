@@ -54,13 +54,17 @@ runpy.run_module("kohakuterrarium.api.main", run_name="__main__")
 """
 
 
+def _free_port() -> int:
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        return free.getsockname()[1]
+
+
 class _ApiMain:
     """``python -m kohakuterrarium.api.main``, ended with Ctrl+C."""
 
     def __init__(self, log) -> None:
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            self.port = free.getsockname()[1]
+        self.port = _free_port()
         command = [sys.executable, "-c", API_MAIN, str(self.port)]
         self.process = subprocess.Popen(command, stdout=log, stderr=log)
 
@@ -85,6 +89,30 @@ class _AppServer:
 
     def end(self) -> None:
         self._record.write_text(json.dumps({"status": "shutdown"}), encoding="utf-8")
+
+
+class _PhoneHost:
+    """The server inside the Android app, ended by the marker of its Java service."""
+
+    def __init__(self, log) -> None:
+        self._folder = Path(os.environ["KT_CONFIG_DIR"])
+        self._port_file = self._folder / "port.txt"
+        told = {
+            "KT_PORT_FILE": str(self._port_file),
+            "KT_SERVE_PORT": str(_free_port()),
+        }
+        command = [sys.executable, "-m", "kohakuterrarium.launcher.android"]
+        self.process = subprocess.Popen(
+            command, stdout=log, stderr=log, env={**os.environ, **told}
+        )
+
+    @property
+    def port(self) -> int:
+        """The port it told the app; 0 until it has."""
+        return int(self._port_file.read_text()) if self._port_file.exists() else 0
+
+    def end(self) -> None:
+        (self._folder / "shutdown").touch()
 
 
 def _answers(server) -> bool:
@@ -118,7 +146,7 @@ def _cut_off(browser) -> None:
     browser.socket.close()
 
 
-@pytest.mark.parametrize("start", [_ApiMain, _AppServer])
+@pytest.mark.parametrize("start", [_ApiMain, _AppServer, _PhoneHost])
 def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(
     tmp_path, monkeypatch, start
 ):

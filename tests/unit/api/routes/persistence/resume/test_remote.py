@@ -90,7 +90,7 @@ class _Service:
             for node, _body in resumed
         )
 
-    async def connect(self, sender, receiver, *, channel=None):
+    async def connect(self, sender, receiver, *, channel=None, into=None):
         self.links.add(frozenset((sender, receiver)))
         if self.link_error:
             raise self.link_error

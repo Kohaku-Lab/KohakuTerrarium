@@ -58,7 +58,7 @@ function activate(context) {
       pages.attach(panel)
     }),
     command('ask', () => editor.ask()),
-    command('fix', (range, said) => editor.ask(said ? { what: 'fix', about: said } : { what: 'fix' }, range)),
+    command('fix', (...args) => editor.fix(...args)),
     command('explain', () => editor.ask({ what: 'explain' })),
     command('reload', () => pages.reload({ mayStart: true })),
     command('configure', async () => {

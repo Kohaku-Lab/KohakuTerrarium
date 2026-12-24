@@ -674,7 +674,7 @@ class TestServingIntegration:
         with pytest.raises(RuntimeError, match="No free port found"):
             find_free_port(start=chosen, host=host, max_tries=0)
 
-        # The source desktop entry point runs the real API without staged assets,
+        # The source desktop entry point runs the real API beside the page of Vite,
         # exchanges the normal one-time launch token, then obeys shell shutdown.
         source_state = tmp_path / "source-state.json"
         env = {
@@ -727,7 +727,8 @@ class TestServingIntegration:
                         ).status_code
                         == 403
                     )
-                    assert client.get("/").status_code == 404
+                    # the page last built, or how to build it; another device sees it
+                    assert client.get("/").status_code in (200, 503)
                 # A second source server must fail, rather than silently changing
                 # ports and detaching from Vite's fixed proxy target.
                 conflict_state = tmp_path / "conflict-state.json"

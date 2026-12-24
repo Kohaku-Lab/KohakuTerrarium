@@ -51,6 +51,14 @@ class TestAndroidReleaseConfig:
             == expected
         )
 
+    def test_the_app_is_built_with_the_api_its_service_uses(self):
+        """``Service.onTimeout(int, int)`` exists since API 35."""
+        config = tomllib.loads(
+            (_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        )
+        android = config["tool"]["briefcase"]["app"]["kohakuterrarium"]["android"]
+        assert int(android["target_os_version"]) >= 35
+
     def test_dependency_policy_tables_stay_aligned(self):
         postcreate = _load_module(
             "android_postcreate",

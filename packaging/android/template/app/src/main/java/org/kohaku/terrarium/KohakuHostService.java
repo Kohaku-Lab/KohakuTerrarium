@@ -17,28 +17,35 @@
  * just a WebView UI that polls the port file the Service's
  * Python writes.  Activity death is harmless; Service is killed
  * only when the user actively swipes the app away
- * (``onTaskRemoved``) or the system reclaims memory.
+ * (``onTaskRemoved``), when its time in the background is used up
+ * (``onTimeout``) or the system reclaims memory.
  *
  * Lifecycle:
  *
- *   Service.onCreate
- *     - createNotificationChannel
+ *   Service.onStartCommand (the Activity becomes visible)
  *     - startForeground(notification)
- *     - extractSandbox()
- *     - bootPython() on a worker thread (Chaquopy)
- *     - Python writes port.txt → Activity polls + loads WebView
+ *     - the first one boots Python on a worker thread (Chaquopy);
+ *       Python writes port.txt → Activity polls + loads WebView
  *
- *   Service.onTaskRemoved (user swipe)
- *     - requestPythonShutdown() — touches <configDir>/shutdown
- *     - stopSelf()
+ *   The end: Service.onTaskRemoved (user swipe) or
+ *   Service.onTimeout (Android 15: six hours of ``dataSync`` in the
+ *   background)
+ *     - endHost() — touches <configDir>/shutdown; Python cuts the
+ *       open requests, saves the sessions and returns
+ *     - hostOver() — only then stopSelfResult().  Until then the
+ *       service stays in the foreground, so the system keeps the
+ *       process.  When the app was opened again meanwhile, Python
+ *       boots again instead.
  *
  *   Service.onDestroy
- *     - requestPythonShutdown() (idempotent)
- *     - shutdown notification (foreground stop)
+ *     - after such an end there is nothing left to wait for
+ *     - when the system stops the service by itself: endHost() and
+ *       a short wait, because the process may go right after it
  *
  *   System-killed + restarted via START_STICKY
- *     - fresh onCreate → fresh Python boot (Python.isStarted() is
- *       process-scoped; the new process has a fresh interpreter)
+ *     - fresh Python boot (Python.isStarted() is process-scoped; the
+ *       new process has a fresh interpreter), unless the shutdown
+ *       marker is still there: then the user had ended it
  */
 package org.kohaku.terrarium;
 
@@ -51,7 +58,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.system.Os;
 import android.util.Log;
 
@@ -74,16 +83,27 @@ public class KohakuHostService extends Service {
     private File configDir;
     private File portFile;
     private File shutdownFile;
-    private Thread pythonThread;
 
-    // Class-level: tracks whether the Python launcher is currently
-    // running on ANY service instance in this process.  Survives
-    // service object recreation (a START_STICKY restart in the
-    // *same* process — rare but legal), unlike an instance field.
-    // Set ``true`` before ``callAttr("main")``, cleared in the
-    // worker's ``finally`` so a fresh service restart after a
-    // graceful Python exit can boot a new interpreter cycle.
-    private static volatile boolean LAUNCHER_RUNNING = false;
+    // How long the main thread may wait for Python in onDestroy; input
+    // that is not handled for 5 s counts as "not responding".  Python
+    // needs PHONE_REQUESTS_SECONDS (serving/ending.py) and the saving.
+    private static final long DESTROY_WAIT_MS = 4000;
+    // After onTimeout the system allows "a few seconds" until stopSelf.
+    private static final long TIMEOUT_WAIT_MS = 5000;
+
+    // The thread Python runs on.  It belongs to the process: a new
+    // service instance may come while the last one's Python still saves.
+    // Main thread only.
+    private static Thread hostThread;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable stopNow = this::stopUnlessWanted;
+    private boolean booted = false;
+    private volatile boolean ending = false;
+    // The system has been told to stop this instance, or has done so.
+    private boolean gone = false;
+    private int lastStart;
+    private int startBeforeEnd;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -95,63 +115,100 @@ public class KohakuHostService extends Service {
         super.onCreate();
         createNotificationChannel();
         // startForeground must run within 5s of startForegroundService
-        // or the system ANRs us.  Do the cheap, deterministic work
-        // first (notification + path setup); push extraction +
-        // Python boot off-thread so a slow eMMC or large APK
-        // doesn't blow the deadline.
-        startForeground(NOTIFICATION_ID, buildNotification());
-        setupPaths();
-        // Extraction and Python boot share the worker thread so
-        // they sequence correctly (Python's env must point at the
-        // already-extracted bin dir).
-        bootPython();
+        // or the system ANRs us.  Extraction and Python boot go
+        // off-thread so a slow eMMC or large APK doesn't blow the
+        // deadline.
+        showNotification();
+        configDir = new File(getFilesDir(), ".kohakuterrarium");
+        configDir.mkdirs();
+        portFile = new File(configDir, PORT_FILENAME);
+        shutdownFile = new File(configDir, SHUTDOWN_FILENAME);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
+        // Every startForegroundService asks for it again.
+        showNotification();
+        if (!booted) {
+            // Restarted by the system (no intent) after the process went
+            // while an end was asked for: the user wanted it gone.
+            if (intent == null && shutdownFile.exists()) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            booted = true;
+            bootPython();
+        }
         return START_STICKY;
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // User swiped the app away from Recents — treat this as
-        // "fully shut down, don't auto-restart."  ``stopSelf``
-        // drives the service into ``onDestroy``; without this
-        // the foreground notification would linger after the user
-        // clearly meant to quit.
-        Log.i(TAG, "task removed; shutting host down");
-        requestPythonShutdown();
-        stopSelf();
+        // "fully shut down, don't auto-restart."
+        Log.i(TAG, "task removed; ending the host");
+        endHost();
+        if (!gone) updateNotification();
         super.onTaskRemoved(rootIntent);
+    }
+
+    /**
+     * Android 15 and later; an app that goes on after it is crashed.
+     * The service is no longer in the foreground here and must not ask
+     * for it, so the notification stays as it is.
+     */
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        Log.i(TAG, "time in the background used up; ending the host");
+        endHost();
+        main.postDelayed(stopNow, TIMEOUT_WAIT_MS);
     }
 
     @Override
     public void onDestroy() {
-        requestPythonShutdown();
-        if (pythonThread != null) {
-            // Best-effort join — Python's uvicorn loop sees the
-            // shutdown marker and drains; this gives it a moment
-            // to do so before the process exits.
-            try {
-                pythonThread.join(2000);
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
-            }
+        gone = true;
+        main.removeCallbacksAndMessages(null);
+        endHost();
+        try {
+            if (hostThread != null) hostThread.join(DESTROY_WAIT_MS);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
         }
         super.onDestroy();
     }
 
-    private void setupPaths() {
-        configDir = new File(getFilesDir(), ".kohakuterrarium");
-        configDir.mkdirs();
-        portFile = new File(configDir, PORT_FILENAME);
-        shutdownFile = new File(configDir, SHUTDOWN_FILENAME);
-        // Audit fix #3: clear BOTH markers on fresh boot.  Stale
-        // ``shutdown`` from a previous run would otherwise make
-        // the newly-booted Python launcher self-terminate
-        // immediately after writing the port file.
-        if (portFile.exists()) portFile.delete();
-        if (shutdownFile.exists()) shutdownFile.delete();
+    /** Ask Python to save and return; hostOver() follows when it has. */
+    private void endHost() {
+        startBeforeEnd = lastStart;
+        if (ending) return;
+        ending = true;
+        // An Activity that opens now must not find the host that goes.
+        portFile.delete();
+        try {
+            shutdownFile.createNewFile();
+        } catch (IOException e) {
+            Log.w(TAG, "could not write shutdown marker", e);
+        }
+        if (hostThread == null || !hostThread.isAlive()) hostOver();
+    }
+
+    /** Python has returned.  Stop, unless the app was opened again since. */
+    private void hostOver() {
+        if (gone || !ending) return;
+        Log.i(TAG, "the host has saved and returned");
+        main.removeCallbacks(stopNow);
+        if (stopUnlessWanted()) return;
+        Log.i(TAG, "opened again while saving; booting a new host");
+        ending = false;
+        updateNotification();
+        bootPython();
+    }
+
+    /** Stop; false when the app was opened again since the end was asked for. */
+    private boolean stopUnlessWanted() {
+        if (!gone) gone = stopSelfResult(startBeforeEnd);
+        return gone;
     }
 
     private void extractSandbox() throws IOException {
@@ -218,30 +275,16 @@ public class KohakuHostService extends Service {
      * uvicorn + writes the port file.
      */
     private void bootPython() {
-        // Race-free guard: set the flag INSIDE the worker thread,
-        // just before the work, so a Chaquopy startup throw still
-        // pairs correctly with the ``finally`` clear.  An earlier
-        // version set the flag in the caller thread before spawning
-        // — that left ``LAUNCHER_RUNNING = true`` permanently
-        // stuck if ``Python.start()`` threw before the try/finally
-        // entered.
-        if (LAUNCHER_RUNNING) {
-            Log.i(TAG, "Python launcher already running; skipping");
-            return;
-        }
-
-        pythonThread = new Thread(() -> {
-            // Atomic check-and-set inside the worker — if two
-            // service instances race to boot in the same process
-            // (extremely rare), the second loses cleanly.
-            synchronized (KohakuHostService.class) {
-                if (LAUNCHER_RUNNING) {
-                    Log.i(TAG, "launcher won race; second worker exiting");
-                    return;
-                }
-                LAUNCHER_RUNNING = true;
-            }
+        final Thread before = hostThread;
+        hostThread = new Thread(() -> {
             try {
+                // One host per process: the last one saves to its end.
+                if (before != null) before.join();
+                // The files of the last run.  endHost() sets ``ending``
+                // before it writes its marker, so no end gets lost here.
+                portFile.delete();
+                shutdownFile.delete();
+                if (ending) return;
                 // Native libraries packaged under ``jniLibs/<abi>/`` get
                 // extracted by Android's PackageManager into
                 // ``ApplicationInfo.nativeLibraryDir`` at install time
@@ -294,22 +337,21 @@ public class KohakuHostService extends Service {
             } catch (Throwable t) {
                 Log.e(TAG, "Python host crashed", t);
             } finally {
-                LAUNCHER_RUNNING = false;
+                main.post(this::hostOver);
             }
         }, "kt-python-host");
-        pythonThread.setDaemon(false);
-        pythonThread.start();
+        hostThread.setDaemon(false);
+        hostThread.start();
     }
 
-    private void requestPythonShutdown() {
-        if (shutdownFile == null) return;
-        try {
-            if (!shutdownFile.createNewFile()) {
-                shutdownFile.setLastModified(System.currentTimeMillis());
-            }
-        } catch (IOException e) {
-            Log.w(TAG, "could not write shutdown marker", e);
-        }
+    private void showNotification() {
+        startForeground(NOTIFICATION_ID, buildNotification());
+    }
+
+    private void updateNotification() {
+        NotificationManager nm =
+            (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(NOTIFICATION_ID, buildNotification());
     }
 
     private void createNotificationChannel() {
@@ -338,7 +380,9 @@ public class KohakuHostService extends Service {
         );
         return new Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("KohakuTerrarium")
-            .setContentText("Host running.  Tap to open.")
+            .setContentText(ending
+                ? "Saving the sessions.  Stops by itself."
+                : "Host running.  Tap to open.")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentIntent(pending)
             .setOngoing(true)

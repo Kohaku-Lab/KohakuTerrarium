@@ -13,13 +13,16 @@ from kohakuterrarium.computer.windows.hand.hand import (
     HandError,
     UserWorksError,
 )
-from kohakuterrarium.computer.windows.hand.user import UserWatch
+from kohakuterrarium.computer.windows.hand.menus import Entry, Menus
+from kohakuterrarium.computer.windows.hand.user import FrontGuard, UserWatch
 from tests.helpers.fake_windows import (
     LOST,
     REFUSED,
     USERS,
     FakeApi,
     FakeDriver,
+    FakeMenuCalls,
+    FakeScrolling,
     desk_of,
 )
 
@@ -27,6 +30,7 @@ from tests.helpers.fake_windows import (
 @pytest.fixture
 def api(monkeypatch):
     monkeypatch.setattr(module, "CLEAR_WITHIN_S", 0.05)
+    monkeypatch.setattr(module, "SCROLLED_WITHIN_S", 0.03)
     monkeypatch.setattr(module, "ASK_EVERY_S", 0.01)
     api = FakeApi()
     api.open(1, "Bank", (100, 50, 900, 700), USERS, "red")
@@ -50,8 +54,11 @@ def hand(api, driver):
     user = UserWatch(api)
     arrivals = Arrivals(api)
     desk = desk_of(api, arrivals)
-    hand = Hand(desk, user, driver, script, threading.Event(), arrivals)
-    hand.user = user
+    calls, scrolling = FakeMenuCalls(), FakeScrolling(api)
+    quiet = {"menus": Menus(calls), "scrolling": scrolling}
+    hand = Hand(desk, user, driver, script, threading.Event(), arrivals, **quiet)
+    hand.user, hand.calls, hand.scrolling = user, calls, scrolling
+    hand.desk = desk
     hand.ran = ran
     return hand
 
@@ -88,7 +95,8 @@ async def test_words_are_read_in_the_creatures_windows_where_they_stand(api, dri
 
     arrivals = Arrivals(api)
     desk, user = desk_of(api, arrivals), UserWatch(api)
-    hand = Hand(desk, user, driver, None, threading.Event(), arrivals, read)
+    quiet = {"menus": Menus(FakeMenuCalls()), "scrolling": FakeScrolling(api)}
+    hand = Hand(desk, user, driver, None, threading.Event(), arrivals, read, **quiet)
     whole = await hand.answer({"op": "words", "region": None})
     assert whole["words"] == [{"x": 50, "y": 30, "size": (400, 300)}]
     part = await hand.answer({"op": "words", "region": [40, 20, 30, 40]})
@@ -192,6 +200,66 @@ async def test_what_does_not_work_says_so_and_what_else_to_do(
     driver.on[tool] = lambda: api.open(9, "Hint", (200, 100, 50, 50))
     with pytest.raises(HandError, match=words):
         await step(hand, **wanted)
+
+
+async def test_text_goes_where_it_went_before_the_window_gave_the_front_back(
+    hand, api, driver
+):
+    where = []
+    driver.on["type_text"] = lambda: where.append(api.listens(2))
+    guard = FrontGuard(api, hand.desk)
+    guard.look()
+    await step(hand, do="click", x=60, y=40)
+    # the click chose another part, and the program came to the front with it
+    api.parts[2], api.may_set_front = 21, 0
+    api.raise_front(2)
+    guard.look()
+    assert api.front_window == 1 and not api.listens(2)
+    await step(hand, do="type", text="a")
+    assert where == [21]
+    api.parts.clear()
+    api.gone_parts.add(21)
+    with pytest.raises(HandError, match="click"):
+        await step(hand, do="type", text="b")
+    assert where == [21]
+
+
+async def test_a_shortcut_the_driver_refuses_goes_through_the_menu(hand, api, driver):
+    driver.says["press_key"] = REFUSED
+    hand.calls.bars[2] = (Entry("File", opens=(Entry("Save", "Ctrl+S", 7),)),)
+    await step(hand, do="key", keys="ctrl+s")
+    assert hand.calls.sent == [(2, 7)]
+    with pytest.raises(HandError, match="shortcut"):
+        await step(hand, do="key", keys="ctrl+shift+s")
+    driver.says.clear()
+    await step(hand, do="key", keys="ctrl+s")
+    assert hand.calls.sent == [(2, 7)]
+
+
+async def test_a_menu_step_chooses_in_the_window_on_top_unless_the_user_is_in_it(
+    hand, api
+):
+    hand.calls.bars[2] = (Entry("File", opens=(Entry("Save", "", 7),)),)
+    await step(hand, do="menu", text="File > Save")
+    assert hand.calls.sent == [(2, 7)]
+    with pytest.raises(HandError, match="Save"):
+        await step(hand, do="menu", text="File > Print")
+    api.front_window, api.idle = 2, 5
+    hand.user.look()
+    with pytest.raises(UserWorksError):
+        await step(hand, do="menu", text="File > Save")
+    assert hand.calls.sent == [(2, 7)]
+
+
+@pytest.mark.parametrize("way", [0, 2])
+async def test_what_the_wheel_does_not_reach_scrolls_another_way(
+    hand, api, driver, way
+):
+    driver.says["scroll"] = REFUSED
+    hand.scrolling.known[2] = way
+    await step(hand, do="scroll", dy=3, x=60, y=40)
+    # the window lies at (150, 80) on the monitor and at (50, 30) on the desk
+    assert hand.scrolling.at == [(160, 90, 0, 3)]
 
 
 async def test_keys_text_and_wheel_reach_the_window_on_top(hand, driver):
