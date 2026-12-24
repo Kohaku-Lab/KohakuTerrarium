@@ -9,13 +9,18 @@ import argparse
 from pathlib import Path
 
 from kohakuterrarium.cli.commands import build_parser
-from kohakuterrarium.cli.extension.scaffold import scaffold_package, sdk_testing_dir
+from kohakuterrarium.cli.extension.scaffold import (
+    CREATURE,
+    FIRST_TASK,
+    scaffold_package,
+    sdk_testing_dir,
+)
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.studio.catalog.builtins import (
     extension_module_types,
     get_extension_modules,
     list_extension_packages,
 )
-from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -95,18 +100,25 @@ def extension_info_cli(name: str) -> int:
 
 
 def extension_new_cli(name: str, *, ui: bool = False, directory: str = ".") -> int:
-    """Scaffold a new package directory (``--ui`` adds dashboard UI)."""
+    """Write a new package and say the next two commands (``--ui`` adds dashboard UI)."""
     try:
         written = scaffold_package(name, Path(directory), ui=ui)
     except (ValueError, FileExistsError) as e:
-        print(f"Error: {e}")
+        print(say("Error: {error}", error=reason(e)))
         return 1
     root = Path(directory) / name
-    print(f"Created {root} ({counted(len(written), 'file')})")
+    print(
+        say("{folder} is there, with {count} files.", folder=root, count=len(written))
+    )
     if ui and not sdk_testing_dir().is_dir():
         print("Note: the SDK test double was not found (frontend not built);")
         print("      ui/test/kt-sdk/ is empty.")
-    print(f"Next: kt install {root} -e  &&  kt serve")
+    folder = str(root) if root.is_absolute() else f"./{root.as_posix()}"
+    folder = f'"{folder}"' if " " in folder else folder
+    talk = f'kt run @{name}/creatures/{CREATURE} --task "{FIRST_TASK}"'
+    commands = [f"kt install -e {folder}", "kt serve" if ui else talk]
+    print(say("Install it, then start:"))
+    print("\n".join(f"  {command}" for command in commands))
     return 0
 
 

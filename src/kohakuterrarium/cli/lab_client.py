@@ -15,7 +15,7 @@ import platform
 import signal
 import sys
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -269,14 +269,15 @@ def _tell(host: str, change: LinkChange, reason: str, *, first: bool) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
-async def _work(args: argparse.Namespace, config: ClientConfig) -> None:
+async def _work(
+    args: argparse.Namespace, config: ClientConfig, joined: asyncio.Event
+) -> None:
     """Connect to the host and serve it until this is cancelled."""
-    joined = False
 
     def on_change(change: LinkChange, reason: str) -> None:
-        nonlocal joined
-        _tell(args.host, change, reason, first=not joined)
-        joined = joined or change is LinkChange.CONNECTED
+        _tell(args.host, change, reason, first=not joined.is_set())
+        if change is LinkChange.CONNECTED:
+            joined.set()
 
     session_dir = args.session_dir or None
     async with running_worker(config, session_dir=session_dir, on_change=on_change):
@@ -333,16 +334,22 @@ async def _run_worker(args: argparse.Namespace) -> None:
         )
     watchdog = LoopWatchdog()
     watchdog.start()
-    work = asyncio.create_task(_work(args, config))
+    joined = asyncio.Event()
+    work = asyncio.create_task(_work(args, config, joined))
     stop = asyncio.create_task(stop_event.wait())
     try:
         await asyncio.wait({work, stop}, return_when=asyncio.FIRST_COMPLETED)
-        work.cancel()
-        with suppress(asyncio.CancelledError):
-            await work
+    except asyncio.CancelledError:
+        # Ctrl+C on some platforms; a worker that has joined leaves in order below.
+        if not joined.is_set():
+            raise
     finally:
         stop.cancel()
+        work.cancel()
+        await asyncio.wait({work})
         watchdog.stop()
+    if not work.cancelled():
+        work.result()
 
 
 __all__ = ["RunningWorker", "lab_client_cli", "running_worker"]
