@@ -23,7 +23,7 @@ def _worker_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--name",
         default="",
-        help="this worker's client name (must be unique on the host)",
+        help="this worker's name on the host, unique there (default: this computer's)",
     )
     parser.add_argument(
         "--log-level",

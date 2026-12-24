@@ -492,7 +492,7 @@ describe("SettingsPage model presets", () => {
       const ids = wrapper.vm.sections.map((s) => s.id)
       expect(ids.at(-1)).toBe("ext:demo/s")
       expect(wrapper.vm.groups.at(-1).id).toBe("extensions")
-      expect(ids).not.toContain("sites")
+      expect(ids).toContain("sites")
       expect(wrapper.findComponent(DemoSection).exists()).toBe(true)
       await wrapper.setProps({ section: "ext:demo/s", sectionRequest: 1 })
       expect(wrapper.vm.activeTab).toBe("ext:demo/s")

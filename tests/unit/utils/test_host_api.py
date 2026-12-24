@@ -5,7 +5,7 @@ from ipaddress import ip_address
 
 import pytest
 
-from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils import host_api, lan_address
 
 
 @pytest.fixture(autouse=True)
@@ -100,7 +100,7 @@ class TestIsOwnServer:
                 if target[0] != "192.168.7.7":
                     raise OSError("not mine")
 
-        monkeypatch.setattr(host_api.socket, "socket", Probe)
+        monkeypatch.setattr(lan_address.socket, "socket", Probe)
         assert host_api.is_own_server(ip_address("192.168.7.7"), 8001)
         assert not host_api.is_own_server(ip_address("192.168.7.8"), 8001)
         assert bound == [("192.168.7.7", 0), ("192.168.7.8", 0)]

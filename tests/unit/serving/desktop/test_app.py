@@ -233,7 +233,8 @@ def test_windows_gets_the_icon_of_the_app(window, waiting, monkeypatch):
     calls = []
     shell32 = SimpleNamespace(SetCurrentProcessExplicitAppUserModelID=calls.append)
     user32 = SimpleNamespace(
-        LoadImageW=lambda *_args: 73,
+        GetSystemMetrics={11: 48, 49: 24}.get,
+        LoadImageW=lambda _module, _path, _kind, width, _height, _how: width,
         FindWindowW=lambda *_args: 91,
         SendMessageW=lambda *args: calls.append(args),
     )
@@ -241,11 +242,12 @@ def test_windows_gets_the_icon_of_the_app(window, waiting, monkeypatch):
     monkeypatch.setattr(ctypes, "windll", dlls, raising=False)
     monkeypatch.setattr(desktop.sys, "platform", "win32")
     desktop.run_desktop_app()
-    # Without an id of its own the taskbar shows the icon of Python.
+    # Without an id of its own the taskbar shows the icon of Python. A picture made for one
+    # place and scaled for the other is blurred, so each gets the size it asks for.
     assert calls == [
         "KohakuLab.KohakuTerrarium",
-        (91, 0x0080, 0, 73),
-        (91, 0x0080, 1, 73),
+        (91, 0x0080, 0, 24),
+        (91, 0x0080, 1, 48),
     ]
     icon = Path(window.options["icon"])
     assert icon.suffix == ".ico" and icon.is_file()

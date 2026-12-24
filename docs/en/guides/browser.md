@@ -141,6 +141,7 @@ below.
 
 | kind | Fields |
 |---|---|
+| `open` | `url`, an address to load in this tab as `browser_navigate` does |
 | `click` | target, or `x` / `y` in viewport pixels; `button`, `double`, `modifiers` |
 | `type` | target; `text`, or `secret` (a configured secret name); `submit`; `slowly` (with `text` only) |
 | `select` | target, `values` (option labels) |
@@ -150,7 +151,7 @@ below.
 | `scroll` | target to scroll into view, or `dx` / `dy` pixels |
 | `drag` | start `ref` or `x` / `y`; end `to` (a ref) or `to_x` / `to_y` |
 | `upload` | target, `files` (indexes into the call's `files` list) |
-| `wait` | `until` a condition, with `timeout` seconds; or `seconds` |
+| `wait` | `until` a condition, for at most `seconds` or `timeout`; or `seconds` alone |
 | `repeat` | `steps`; `times` (default 100), `until` a condition |
 | `dialog` | `accept` (default true), `text` for a prompt |
 
@@ -159,18 +160,30 @@ there. A name works on pages the creature has not seen yet, so one list can go
 on over several pages:
 
 ```json
-[{"kind": "repeat", "times": 50,
+[{"kind": "open", "url": "http://shop.test/orders"},
+ {"kind": "repeat", "times": 50,
   "steps": [{"kind": "click", "role": "button", "name": "More"}],
   "until": {"control_gone": {"role": "button", "name": "More"}}},
- {"kind": "click", "role": "link", "name": "Export"},
+ {"kind": "click", "name": "Edit", "row": "Anna"},
  {"kind": "wait", "until": {"text": "Ready"}, "timeout": 60}]
 ```
 
 - The whole name must be the same; upper and lower case do not count. The
   control is waited for as long as `action_timeout_s`.
 - When several controls are called this, nothing is pressed: the answer lists
-  them with their refs and the part of the page they are in, and `nth` chooses
-  one (1 is the first on the page). When none is, it lists what is called alike.
+  them with their refs and the part of the page they are in. `row` chooses the
+  one with this text beside it, `nth` counts them (1 is the first on the page).
+  When none is, it lists what is called alike.
+- A page that is drawn anew gives every control a new ref. An action with a
+  former ref then takes the control that has the same role, the same name and the
+  same text in its whole row, at the same address and in the same frame, and its
+  status says `found again as e31`. When the row reads differently, is gone, or two
+  rows read alike, nothing is pressed and the answer lists the new refs.
+- When something lies over a control, the answer names it with its buttons.
+- `open` is `browser_navigate` inside a list: the network policy, the sandbox and
+  downloads apply, `permgate` asks when `browser_navigate` is one of the tools it asks
+  about, and a list with `open` is refused while `browser_navigate` is turned off. A
+  refused address fails that action, and those after it do not run.
 - A condition is one of `text`, `text_gone`, `control` and `control_gone`. A
   disabled control counts as gone. Text inside frames is not looked at.
 - The condition of a `repeat` is looked at after each round. When all rounds
@@ -179,9 +192,12 @@ on over several pages:
 
 Fields an action does not use may be sent empty. Where two could apply, a
 non-empty `ref` wins over `role` / `name`, those win over `x` / `y` (`0, 0`
-means none), `secret` wins over `text` (an empty `text` clears the field), and
-`until` wins over `seconds`. A real value on a field that belongs to another
-kind is refused.
+means none), and `secret` wins over `text` (an empty `text` clears the field). A
+real value on a field that belongs to another kind is refused.
+
+The words of `computer_do` (`do`, `key` with `keys`, `ms`, a condition under
+`that`) are read here too, and those of `browser_act` there. A condition that
+could mean two things is refused with an example of the right form.
 
 In text tool formats every argument arrives as a string, so `actions` may also
 be a JSON string or the call body.
@@ -211,10 +227,11 @@ batches, read the result.**
    type the name, pick the plan, tick the box, click Save, then `wait` for the
    confirmation text. Actions run in order and the batch stops at the first
    failure; the rest are reported as not executed. An action whose
-   navigation the network policy blocked is a failure, and so is the action
-   running when the batch reaches its time limit: 60 seconds, or three times
-   (`action_timeout_s` + 10 s) when that is longer, plus the `timeout` of each
-   `wait`; 10 minutes with a `repeat`. One call per intent matters
+   navigation the network policy blocked is a failure, and so is one that
+   hangs: it has not ended after 60 seconds, or three times
+   (`action_timeout_s` + 10 s) when that is longer, plus the `timeout` of a
+   `wait`. A batch that goes on may take 10 minutes. A stop by the user takes
+   effect at once, and nothing after it runs. One call per intent matters
    because tool calls from one turn run concurrently, so separate calls cannot
    express "click, then type, and stop if the click failed", and every round
    trip to the model is the slow part of a browsing task.
@@ -321,7 +338,7 @@ creature is built.
 | `allow_host_api` | bool | `false` | Allow the KohakuTerrarium servers on this machine: the web UI and its API, the multi-node port, the MCP server. |
 | `secrets` | map | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}`: the environment variable that holds it and the web origins it may be typed into, for `type` actions. See [Secrets](#secrets). |
 | `nav_timeout_s` | number | `30` | Navigation timeout, in seconds (above 0, at most 3600). |
-| `action_timeout_s` | number | `5` | Timeout of each action and page read, in seconds (above 0, at most 3600). A whole `browser_act` batch gets 60 s, or three times (this + 10 s) when that is longer. |
+| `action_timeout_s` | number | `5` | Timeout of each action and page read, in seconds (above 0, at most 3600). An action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when that is longer. |
 | `snapshot_max_chars` | int | `20000` | Cap on a snapshot's length (1000–1000000). A cut snapshot ends with a line saying how much was left out and how to narrow. |
 | `idle_close_s` | number | `600` | Close the browser after this many seconds without a call (above 0, at most 86400). |
 
@@ -678,9 +695,8 @@ signature.
 
 ## Limits and known gaps
 
-- At most 20 actions per `browser_act`, those inside a `repeat` counted once;
-  a `wait` with `seconds` lasts at most 10. A batch runs for 60 seconds (more
-  with a long `action_timeout_s` or `timeout`), and 10 minutes with a `repeat`.
+- A `browser_act` runs for at most 10 minutes, with any number of actions. A
+  `wait` with nothing but `seconds` lasts at most 10.
 - At most 20 open tabs; `browser_tabs` refuses to open another, and tabs a
   page opens (or a restored profile brings) beyond that are closed and
   reported.
