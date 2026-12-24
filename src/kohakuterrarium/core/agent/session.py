@@ -7,11 +7,11 @@ from typing import Any, Callable
 from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
-from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.agent.history.selection import (
     persist_prompt_edits,
     persist_tool_selection,
 )
+from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.agent.observability import (
     build_session_info as _build_session_info,
     shown_name,
