@@ -1,6 +1,7 @@
 """One answer for the whole KT, and approvals that a session remembers."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -8,8 +9,9 @@ import pytest
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
 import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.environment import Environment
-from kohakuterrarium.modules.plugin.base import PluginContext
+from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 
@@ -156,3 +158,42 @@ def test_an_unreadable_choice_counts_as_none():
     asking.host_file().write_text("{", encoding="utf-8")
     assert asking.load(asking.host_file()) == ""
     assert not asking.is_off(asking.host_file())
+
+
+@pytest.mark.parametrize(
+    ("gated", "kind", "asks_about"),
+    [
+        (["browser_navigate"], "open", "browser_navigate"),
+        (["browser_navigate"], "goto", "browser_navigate"),
+        (["browser_navigate"], "click", None),
+        (["browser_act", "browser_navigate"], "open", "browser_act"),
+    ],
+)
+async def test_a_list_that_opens_an_address_is_asked_about_like_the_tool_for_it(
+    tmp_path, gated, kind, asks_about
+):
+    creature = await _creature(_engine(tmp_path / "s"), gated_tools=gated)
+    asked = []
+
+    async def refuse(event, timeout_s=None):
+        asked.append(event.payload["tool"])
+        return SimpleNamespace(event_id=event.id, action_id="deny", values={})
+
+    creature.router.emit_and_wait = refuse
+    step = {"kind": kind} | (
+        {"ref": "e1"} if kind == "click" else {"url": "http://a.test"}
+    )
+    inside = [{"kind": "repeat", "times": 2, "steps": [step]}]
+    args = {"content": f"Now:\n```json\n{json.dumps(inside)}\n```"}
+    tool = get_builtin_tool("browser_act")
+
+    async def call():
+        await creature.gate.pre_tool_execute(args, tool_name="browser_act", tool=tool)
+
+    if asks_about is None:
+        await call()
+        assert asked == []
+        return
+    with pytest.raises(PluginBlockError):
+        await call()
+    assert asked == [asks_about], "one question for one call"

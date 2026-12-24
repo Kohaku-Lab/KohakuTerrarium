@@ -207,7 +207,7 @@ class TestDiff:
         result = res.diff_snapshots(cleaned("controls"), cleaned("controls_after"))
         lines = result.text.splitlines()
         assert result.removed == 0 and result.added == 0
-        assert '~ - checkbox "Subscribe to news" [ref=e21]' in lines
+        assert '~ - checkbox "Subscribe to news" [not checked] [ref=e21]' in lines
         assert '~ - textbox "Name" [active] [ref=e17]:' in lines
         assert "      - text: Grace" in lines or "    - text: Grace" in lines
         assert '~ - option "Blue" [selected]' in lines
