@@ -207,35 +207,45 @@ async def restore_on_boot(app: Any) -> list[dict]:
         logger.info(
             "Boot session restore done", restored=len(restored), failed=len(failed)
         )
-    if await asyncio.to_thread(_away):
-        app.state.away_task = asyncio.create_task(bring_when_there(app))
+    _wait_for_drives(app)
     return outcomes
 
 
-def _away() -> set[str]:
-    """The files of this server's sessions whose folder is not there (blocking)."""
-    return {
-        row["path"]
-        for row in live_sessions().rows()
-        if not run_state.is_this_boot(row.get("boot_id"))
-        and not hosted_by_another_server(row)
-        and folder_is_away(row["path"])
-    }
+def _away(app: Any) -> set[str]:
+    """The files of the sessions that did not come back as their folder is not there."""
+    return {one["path"] for one in app.state.restore_outcomes if one.get("away")}
+
+
+def _wait_for_drives(app: Any) -> None:
+    task = getattr(app.state, "away_task", None)
+    if _away(app) and (task is None or task.done()):
+        app.state.away_task = asyncio.create_task(bring_when_there(app))
 
 
 async def bring_when_there(app: Any) -> None:
     """Bring back the sessions whose drive was not connected, once it is."""
-    waiting = await asyncio.to_thread(_away)
-    while waiting:
+    while waiting := _away(app):
         await asyncio.sleep(AWAY_LOOK_S)
-        away = await asyncio.to_thread(_away)
-        there, waiting = sorted(waiting - away), away
+        there = await asyncio.to_thread(_there_again, waiting)
+        app.state.restore_outcomes = [
+            one for one in app.state.restore_outcomes if one["path"] not in there
+        ]
         # One that the user removed from the list or opened meanwhile is left alone.
-        there = [path for path in there if _still_waits(live_sessions().get(path))]
-        for path in there:
+        back = [path for path, waits in sorted(there.items()) if waits]
+        for path in back:
             live_sessions().update(path, claimed_by=None)
-        if there:
-            await _bring_over(app, there, None)
+        if back:
+            await _bring_over(app, back, None)
+
+
+def _there_again(waiting: Collection[str]) -> dict[str, bool]:
+    """Which files need no more waiting, and whether their sessions are still to come."""
+    waits = {path: _still_waits(live_sessions().get(path)) for path in waiting}
+    return {
+        path: still
+        for path, still in waits.items()
+        if not still or not folder_is_away(path)
+    }
 
 
 def _still_waits(row: dict | None) -> bool:
@@ -300,6 +310,7 @@ async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -
         restored = [o for o in outcomes if o.get("status") == "restored"]
         await _rejoin_teams(resolve, restored)
     logger.info("Sessions came back to their account", restored=len(restored))
+    _wait_for_drives(app)
 
 
 async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> list[dict]:

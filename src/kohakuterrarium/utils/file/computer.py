@@ -81,7 +81,7 @@ def computer_refusal(
     if isinstance(error, OSError):
         path = path or error.filename2 or error.filename or ""
         code = code or _code_of(error, path)
-    elif code in (DENIED, BROKEN) and path and not os.path.exists(path):
+    elif code not in ("", FULL) and path and not os.path.exists(path):
         return file_gone(path)
     if not code or not path:
         return None

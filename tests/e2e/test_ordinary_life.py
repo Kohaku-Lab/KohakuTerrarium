@@ -52,7 +52,7 @@ def test_a_session_waits_for_its_drive(tmp_path):
         )
         assert STORY[-1] not in _history(server, place), "it was done too early"
     # Leaving the block ended it at once.
-    (file,) = kt.sessions(".kohakutr.v4")
+    (file,) = kt.sessions(".kohakutr")
     wait_until_free(file)
     away = sessions.with_name("not connected")
     sessions.rename(away)
@@ -70,7 +70,8 @@ def test_a_session_waits_for_its_drive(tmp_path):
         assert file.name in row["failed"] and "drive" in row["failed"]
 
         sessions.mkdir(exist_ok=True)
-        for name in os.listdir(away):
+        for name in sorted(os.listdir(away), reverse=True):
+            # The session last, so that it never is there without what is beside it.
             if not name.startswith(".kt-"):
                 (away / name).rename(sessions / name)
         wait_until_sync(
