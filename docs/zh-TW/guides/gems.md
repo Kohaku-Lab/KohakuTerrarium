@@ -249,7 +249,7 @@ kt gems connect Ruby --app telegram
 | `stickers` | `on` | KT 有貼圖時，它可以在回答最後加一張[貼圖](stickers.md)。`off`：不加。 |
 | `quiet_from`、`quiet_to` | `22:00`、`08:00` | 這段時間結果不響鈴。兩個時間相同就沒有安靜時間。 |
 | `unanswered_minutes` | 30 | 未回答的問題多久後關閉；0 表示一直開著。 |
-| `compact_at` | 200000 | 對話到這個 Token 數就壓縮，因為每次醒來都會重讀整段對話。裝不下這麼多的模型會更早壓縮。0 表示只在模型需要時壓縮。 |
+| `compact_at` | 200000 | 對話到這個 Token 數就壓縮，因為每次醒來都會重讀整段對話。一小時沒有人跟它說話之後，先前工具傳回的內容只留下開頭幾行。裝不下這麼多的模型會更早壓縮。0 表示只在模型需要時壓縮。 |
 | `collect_seconds` | 10 | 收集一個工作階段的消息多久才醒來。 |
 | `calm_wakes_per_hour` | 6 | 同一個工作階段一小時內叫醒它達到這個次數後，間隔每次加倍， |
 | `longest_collect_seconds` | 300 | 最多到這裡。 |

@@ -17,10 +17,12 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.core.compact.manager import CompactManager
+from kohakuterrarium.core.conversation.elide import elide_after_compact
 from kohakuterrarium.core.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
 )
+from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.session.store.records.snapshot import (
     load_branch_snapshot,
@@ -176,6 +178,17 @@ class AgentCompactMixin:
         if manager is not None and manager.config.at_most != tokens:
             manager.config.at_most = tokens
             self._publish_session_info()
+
+    def shorten_old_results(self) -> None:
+        """Keep only the first lines of the tool results its model has answered.
+
+        For a conversation that goes on after such a pause that no provider has it in
+        its cache any more. An agent that does not compact its conversation itself is
+        left alone.
+        """
+        if self.compact_manager is not None:
+            keep_known_files(self)
+            elide_after_compact(self.controller)
 
     def _wire_overflow_rescue(self) -> None:
         """Point the active provider's overflow hook at the compact manager.

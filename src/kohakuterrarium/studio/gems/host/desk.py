@@ -65,6 +65,8 @@ class Desk:
         self.agent: Any = None
         # Its chat apps; set by the Gem.
         self.places: Any = None
+        # When the user wrote to it last, since KT runs.
+        self.talked_at = 0.0
         # What it did that is not in the diary yet.
         self.did: list[dict[str, Any]] = []
         # The turns it did that in.
@@ -97,7 +99,8 @@ class Desk:
 
     def user_writes(self) -> None:
         """Whoever writes to it has seen the results that have rung."""
-        self._folder.results.seen(self._now())
+        self.talked_at = self._now()
+        self._folder.results.seen(self.talked_at)
 
     def ways(self) -> str:
         return self.places.page()

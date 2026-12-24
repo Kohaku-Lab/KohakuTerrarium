@@ -50,6 +50,8 @@ logger = get_logger(__name__)
 HOUR_S = 3600
 DAY_S = 86400
 AGAIN_AFTER_ERROR_S = 60
+# For so long a provider may still have its conversation in the cache.
+CACHE_KEPT_S = HOUR_S
 BUSY_LOOK_S = 5
 STOP_PATIENCE_S = 60
 STOP_LOOK_S = 0.05
@@ -424,6 +426,8 @@ class LivingGem:
         replaced = ""
         try:
             creature = await self.session.ready()
+            if now - max(state.last_end or 0, self.desk.talked_at) >= CACHE_KEPT_S:
+                creature.agent.shorten_old_results()
             replaced = self.session.take_replaced()
             text = wake_text(
                 self.gem,

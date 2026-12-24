@@ -40,5 +40,7 @@ gems/
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).
 - `host/traces.py` tells whether the commands of a wake left a commit, a branch or a changed
   file; without that, and without a deed, the diary calls the wake `nothing`.
+- A wake after an hour's pause begins with `Agent.shorten_old_results`: no provider has the
+  conversation in its cache any more, and the tool results of earlier wakes are most of it.
 - `view.py` lists under `ringing` the unread results whose time has come. Each page shows
   them as notifications (`features/gems/notices`) and remembers which it has shown.

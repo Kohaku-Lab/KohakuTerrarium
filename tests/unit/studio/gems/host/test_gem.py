@@ -694,6 +694,25 @@ async def test_a_deed_in_a_turn_no_user_began_has_its_cost(life, ruby):
     assert (talk["calls"], talk["tokens"]["in"]) == (1, 2000)
 
 
+@pytest.mark.parametrize("pause", ["long", "short"])
+async def test_what_it_read_at_earlier_wakes_is_not_paid_for_again(life, ruby, pause):
+    for number in range(30):
+        ruby.folder.work.add(f"entry {number} " + "x" * 80, now=0, by="gem")
+    life.minds.gem = [call("kt_work"), "I read my list."]
+    ruby.wake_now()
+    await life.settled()
+    await life.pass_time(2 * HOUR if pause == "long" else 60)
+    if pause == "short":
+        await ruby.session.creature.agent.run("how are you?")
+    ruby.wake_now()
+    await life.settled()
+    listed = life.minds.given.split("I read my list.")[0].split("You wake up")[-1]
+    listed = listed.split("[/kt_work]")[-1]
+    assert ("entry 29" in listed) is (pause == "short")
+    assert ("search_history" in listed) is (pause == "long")
+    assert "entry 0" in listed
+
+
 async def test_a_letter_is_its_reason_and_never_nothing(life, ruby):
     creature = await life.creature("helper", "Friend")
     letters.deliver(life.engine, creature, "Ruby", "help me")
