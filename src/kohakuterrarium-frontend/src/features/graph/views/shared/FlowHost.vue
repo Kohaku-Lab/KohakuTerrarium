@@ -33,6 +33,7 @@ import { useThemeStore } from "@/platform/theme/theme"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 import { GEM } from "@/design/format/colors"
+import { lineNear } from "@/features/graph/model/layout/route/near"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/features/graph/model/views/fit"
 
 const props = defineProps({
@@ -51,7 +52,7 @@ const props = defineProps({
   lineWords: { type: Function, required: true },
   fitMinZoom: { type: Number, default: 0.55 },
 })
-const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu", "hover", "hover-edge", "pane-click", "show-card"])
+const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu", "hover", "hover-edge", "pane-click", "show-card", "fit"])
 
 const { t } = useI18n()
 const theme = useThemeStore()
@@ -134,21 +135,34 @@ watch(
     // Fit only after Vue Flow has measured the new nodes, or the bounds are stale.
     await nextTick()
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    fit()
+    const moved = fit()
+    rearranged?.(moved)
   },
 )
 
-// Fitting never zooms below legible text; the minimap covers what falls outside.
+const placesNow = () => JSON.stringify(props.nodes.map((n) => [n.id, n.position]))
+let rearranged = null
+
+/** Arrange the nodes anew; resolves to whether anything moved. */
+function rearrange() {
+  const before = placesNow()
+  props.view.relayout()
+  return new Promise((resolve) => (rearranged = (moved) => resolve(moved || placesNow() !== before)))
+}
+
+/** Bring all into view; false when it is already. Never zooms below legible text: the minimap covers what falls outside. */
 function fit() {
   const bounds = contentBounds()
   const canvas = rootEl.value?.getBoundingClientRect()
   if (!bounds || !canvas?.width) {
     fitView({ padding: FIT_PAD, duration: 200, minZoom: props.fitMinZoom, maxZoom: FIT_MAX })
-    return
+    return true
   }
   const map = rootEl.value.querySelector(".vue-flow__minimap")?.getBoundingClientRect()
   lastFit = fitViewport(bounds, { width: canvas.width, height: canvas.height }, map ? { width: map.width, height: map.height, right: canvas.right - map.right, bottom: canvas.bottom - map.bottom } : null, props.fitMinZoom)
+  if (sameViewport(getViewport(), lastFit)) return false
   setViewport(lastFit, { duration: 200 })
+  return true
 }
 
 function contentBounds() {
@@ -261,11 +275,21 @@ function onNodeContextMenu({ event, node }) {
 
 const pointOf = (event) => screenToFlowCoordinate({ x: event.clientX, y: event.clientY })
 
+/** The line meant at the place of `event`, where Vue Flow gives the one on top; a click takes the next of those on each other. */
+function lineAt({ edge, event }, step = 1) {
+  const under = new Set(document.elementsFromPoint(event.clientX, event.clientY).map((el) => el.closest(".vue-flow__edge")))
+  const paths = new Map([...under].filter((el) => el && rootEl.value.contains(el)).map((el) => [el.dataset.id, el.querySelector(".vue-flow__edge-path").getAttribute("d")]))
+  if (paths.size < 2) return edge
+  const lines = props.edges.filter((e) => paths.has(e.id)).map((e) => ({ id: e.id, path: paths.get(e.id) }))
+  const id = lineNear(lines.reverse(), pointOf(event), props.view.selection?.id, step)
+  return props.edges.find((e) => e.id === id)
+}
+
 // The line under the pointer, and where on the canvas the pointer is.
 const pointed = shallowRef(null)
 function onEdgePoint(at) {
-  pointed.value = at && { id: at.edge.id, point: pointOf(at.event) }
-  emit("hover-edge", at ? at.edge.id : null)
+  pointed.value = at && { id: lineAt(at).id, point: pointOf(at.event) }
+  emit("hover-edge", pointed.value && pointed.value.id)
 }
 const words = computed(() => {
   const line = pointed.value
@@ -273,14 +297,16 @@ const words = computed(() => {
   return props.lineWords(line.id)
 })
 
-function onEdgeClick({ edge, event }) {
+function onEdgeClick({ event, edge: top }) {
+  const edge = lineAt({ event, edge: top })
   if (edge.data?.target) props.view.select("edge", edge.id, edge.data.target.item)
   rootEl.value?.focus({ preventScroll: true })
   if (edge.data?.target) emit("show-card", pointOf(event))
 }
 
-function onEdgeContextMenu({ event, edge }) {
+function onEdgeContextMenu({ event, edge: top }) {
   event.preventDefault()
+  const edge = lineAt({ event, edge: top }, 0)
   if (!edge.data?.target) return
   props.view.select("edge", edge.id, edge.data.target.item)
   const item = props.view.selected?.item || edge.data.target.item
@@ -308,7 +334,7 @@ function onKeydown(e) {
       props.view.select(null)
       break
     case "f":
-      fit()
+      emit("fit")
       break
     case "Enter":
       if (props.view.selection) emit("open-chat")
@@ -398,5 +424,5 @@ function middle() {
   return { x: x + width / 2, y: y + height / 2 }
 }
 
-defineExpose({ fit, reveal, readableRoom, middle, beside, placeOf, toFlow: screenToFlowCoordinate, zoom: () => getViewport().zoom })
+defineExpose({ fit, rearrange, reveal, readableRoom, middle, beside, placeOf, toFlow: screenToFlowCoordinate, zoom: () => getViewport().zoom })
 </script>

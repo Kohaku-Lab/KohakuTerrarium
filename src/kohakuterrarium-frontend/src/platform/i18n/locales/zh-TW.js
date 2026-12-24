@@ -1393,6 +1393,8 @@ export default {
   "graph.toolbar.sample": ({ name }) => `範例：${name}`,
   "graph.toolbar.relayout": "重新排版（捨棄拖曳過的位置）",
   "graph.toolbar.fit": "符合畫面",
+  "graph.note.fits": "已經符合畫面",
+  "graph.note.arranged": "已經在排好的位置",
   "graph.toolbar.hideMinimap": "隱藏小地圖（工具列的「顯示」可以叫回來）",
   "graph.toolbar.add": "新增",
   "graph.groupBy.auto": "分組：自動",

@@ -1394,6 +1394,8 @@ export default {
   "graph.toolbar.sample": ({ name }) => `示例：${name}`,
   "graph.toolbar.relayout": "重新布局（丢弃拖动过的位置）",
   "graph.toolbar.fit": "适配视图",
+  "graph.note.fits": "已经适配视图",
+  "graph.note.arranged": "已经在排好的位置",
   "graph.toolbar.hideMinimap": "隐藏小地图（工具栏的「显示」可以叫回来）",
   "graph.toolbar.add": "添加",
   "graph.groupBy.auto": "分组：自动",

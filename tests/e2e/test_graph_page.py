@@ -65,6 +65,20 @@ ON_LINE = """(part) => {
   return [p.x, p.y]
 }"""
 
+# A point of the page where two lines lie on each other, away from the nodes.
+ON_TWO = """() => {
+  const ways = [...document.querySelectorAll(".vue-flow__edge-path")].map((path) => {
+    const at = (i) => path.getPointAtLength(i).matrixTransform(path.getScreenCTM())
+    return Array.from({ length: path.getTotalLength() }, (_, i) => at(i))
+  })
+  for (const way of ways)
+    for (const p of way) {
+      const near = (o) => o !== way && o.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 0.3)
+      const top = document.elementFromPoint(p.x, p.y)
+      if (top?.closest(".vue-flow__edge") && ways.some(near)) return [p.x, p.y]
+    }
+}"""
+
 PATHS = """() => [...document.querySelectorAll(".vue-flow__edge-path")].map((e) => e.getAttribute("d"))"""
 
 # Height of a letter of a chat in a node, on the screen.
@@ -292,8 +306,17 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         kept = {name: node(name).bounding_box() for name in places}
         assert kept == places, "connecting moved a card"
 
-        # A line opens its card, which stays while the line is changed, and cuts it.
+        # Lines that lie on each other are taken one after the other.
         card = page.locator("[data-test=graph-place-card]")
+        both, taken = page.evaluate(ON_TWO), []
+        for _ in range(2):
+            page.mouse.click(*both)
+            taken.append(card.inner_text())
+        assert taken[0] != taken[1], "only the line on top can be clicked"
+        page.keyboard.press("Escape")
+        card.wait_for(state="hidden", timeout=SHOWN)
+
+        # A line opens its card, which stays while the line is changed, and cuts it.
         page.mouse.click(*page.evaluate(ON_LINE, ":Otto:wire"))
         card.get_by_role("button", name="ping").click()
         wait_until_sync(
@@ -467,6 +490,12 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page = desk
         shows(now, "back on the desktop")
 
+        # A button that has nothing to do says so.
+        page.get_by_title("Fit to view").click()
+        page.wait_for_timeout(400)
+        page.get_by_title("Fit to view").click()
+        page.get_by_text("The view is fitted already").wait_for(timeout=SHOWN)
+
         # In every other view a click opens the same conversation below the head
         # of the creature, which stays as it is, and a line opens its card.
         for view, place, line in (
@@ -510,10 +539,36 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             if line:
                 page.locator(line).first.click()
                 card.get_by_role("button", name="Disconnect").wait_for(timeout=SHOWN)
-            page.locator("[data-test=graph-opened-close]").click()
+            close = page.locator("[data-test=graph-opened-close]")
+            close.click()
+            if view == "Flow":
+                # The keys belong to the canvas again.
+                page.keyboard.press("Enter")
+                close.click(timeout=SHOWN)
+
         page.get_by_role("radio", name="Network").click()
         node("Otto").wait_for(timeout=SHOWN)
         shows(now, "back in the network view")
+
+        # A click in the Bus puts a creature of another session on the channel, as a
+        # line pulled to it does.
+        page.get_by_role("radio", name="Bus").click()
+        alone = server.http.post(
+            "/api/sessions/active/agents",
+            json={"config_path": str(tmp_path / "creature"), "pwd": str(kt.work)},
+        )
+        assert alone.status_code < 300, alone.text
+        cell = page.locator('.kt-bus-cell[title^="writer · plan: not a member"]')
+        assert "become one session" in cell.get_attribute("title", timeout=SHOWN)
+        cell.click()
+        wait_until_sync(
+            lambda: len(server.get("/api/runtime/graph")["graphs"]) == 1
+            and "plan" in creature("writer")["listen_channels"],
+            what="the two sessions are one and the creature hears the channel",
+            timeout=20,
+        )
+        page.get_by_role("radio", name="Network").click()
+        node("Otto").wait_for(timeout=SHOWN)
 
         # The session is stopped from the empty canvas, after a question.
         canvas = page.locator(".kt-graph-canvas").bounding_box()
