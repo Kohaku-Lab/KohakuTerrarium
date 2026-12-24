@@ -1,5 +1,6 @@
 """The files a session made, given out or named."""
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -10,6 +11,7 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod
 from kohakuterrarium.errors import KTError
+from tests.helpers.local_server import serving
 
 
 def _app() -> FastAPI:
@@ -118,3 +120,44 @@ def test_only_what_lies_in_the_folder_of_the_session_is_found(
     escaped = client.get(f"/sessions/sess/{route}/..%2fsecret.png")
     assert escaped.status_code == 400
     assert "SECRET" not in escaped.text and "path" not in escaped.json()
+
+
+@pytest.fixture(scope="module")
+def odd_names(tmp_path_factory):
+    """A real server, which decodes an address once; a test client does it twice."""
+    folder = tmp_path_factory.mktemp("odd")
+    made = folder / "s.artifacts"
+    (made / "a").mkdir(parents=True)
+    for name in ("a b", "a%b", "100%", "a#b", "\u00e9", "a%20b", "a/b", "%2e%2e%2fs"):
+        (made / f"{name}.png").write_bytes(name.encode())
+    (folder / "secret.png").write_bytes(b"SECRET")
+    app = _app()
+    app.add_exception_handler(KTError, kt_error_handler)
+    app.dependency_overrides[deps.resolve_request_session_dir] = lambda: folder
+    with serving(app) as address:
+        yield f"{address}/sessions/s/artifacts"
+
+
+@pytest.mark.parametrize(
+    "asked, found",
+    [
+        ("a%20b.png", "a b"),
+        ("a%25b.png", "a%b"),
+        ("100%25.png", "100%"),
+        ("a%23b.png", "a#b"),
+        ("%C3%A9.png", "\u00e9"),
+        ("a%252520b.png", "a%20b"),
+        ("a%252fb.png", "a/b"),
+        ("%25252e%25252e%25252fs.png", "%2e%2e%2fs"),
+        ("..%2fsecret.png", None),
+        ("%2e%2e%2fsecret.png", None),
+        ("%252e%252e%252fsecret.png", None),
+    ],
+)
+def test_a_name_with_signs_of_an_address_is_one_file_and_no_way_out(
+    odd_names, asked, found
+):
+    answer = httpx.get(f"{odd_names}/{asked}", timeout=20)
+    expected = (400, None) if found is None else (200, found.encode())
+    assert (answer.status_code, answer.content if found else None) == expected
+    assert b"SECRET" not in answer.content
