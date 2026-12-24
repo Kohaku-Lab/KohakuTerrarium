@@ -84,9 +84,10 @@ function deferred() {
   return { promise, resolve }
 }
 
-function mountSwitcher() {
+function mountSwitcher(stubs = {}, attachTo) {
   return mount(ModelSwitcher, {
     props: { instanceId: "session-1" },
+    attachTo,
     global: {
       stubs: {
         ElDrawer: { template: '<div><slot v-if="$attrs.modelValue" /></div>' },
@@ -99,6 +100,7 @@ function mountSwitcher() {
         ElSelect: true,
         ElIcon: { template: "<span><slot /></span>" },
         ArrowDown: true,
+        ...stubs,
       },
     },
   })
@@ -152,6 +154,48 @@ describe("ModelSwitcher inventory refresh", () => {
     await flushPromises()
 
     expect(__apiTest.switchCreatureModel).toHaveBeenCalledWith("session-1", "agent", "codex/other")
+  })
+
+  it("finds a model of another provider and takes it, by keyboard alone", async () => {
+    __modelInventoryTest.models.value.push(
+      { provider: "local", name: "alpha", model: "alpha", available: true },
+      { provider: "local", name: "beta", model: "beta", available: true },
+      { provider: "local", name: "gamma", model: "gamma", available: true },
+    )
+    const wrapper = mountSwitcher({ ElInput: false }, document.body)
+    await flushPromises()
+    await wrapper.find(".model-pill").trigger("click")
+    await flushPromises()
+    const press = (key) =>
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }))
+    const rows = () => wrapper.findAll(".model-row")
+    const search = wrapper.find("input")
+
+    await search.setValue("local")
+    await flushPromises()
+    expect(rows()).toHaveLength(3)
+    expect(rows().filter((row) => row.attributes("tabindex") === "0")).toHaveLength(1)
+
+    search.element.focus()
+    press("ArrowDown")
+    press("End")
+    expect(document.activeElement).toBe(rows()[2].element)
+    press("Home")
+    press("ArrowUp")
+    expect(document.activeElement).toBe(search.element)
+    press("ArrowDown")
+    press("ArrowDown")
+    await rows()[1].trigger("click")
+    const taken = rows()[1].text()
+    press("Enter")
+    await flushPromises()
+    expect(__apiTest.switchCreatureModel).toHaveBeenCalledWith(
+      "session-1",
+      "agent",
+      expect.stringMatching(/^local\/\w+$/),
+    )
+    expect(taken).toContain(__apiTest.switchCreatureModel.mock.calls[0][2].split("/")[1])
+    wrapper.unmount()
   })
 
   it("closes the open drawer when the active host changes", async () => {

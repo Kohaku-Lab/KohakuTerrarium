@@ -53,7 +53,7 @@ const props = defineProps({
 })
 const emit = defineEmits(["pick", "search"])
 
-const ROW = "w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800/60 disabled:cursor-default"
+const ROW = "w-full min-h-14 px-4 py-3 flex items-start gap-3 border-none bg-transparent text-left enabled:hover:bg-warm-200/60 dark:enabled:hover:bg-warm-800/60 disabled:cursor-default"
 const ICONS = {
   server: "i-carbon-bare-metal-server",
   address: "i-carbon-bare-metal-server",

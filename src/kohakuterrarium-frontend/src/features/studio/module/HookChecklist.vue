@@ -11,7 +11,7 @@
         <div class="kt-text-micro font-medium uppercase tracking-wider text-warm-500 px-1">
           {{ t(`studio.module.hooks.group.${group.name}`) || group.name }}
         </div>
-        <label v-for="hook in group.hooks" :key="hook.name" class="flex items-start gap-2 px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-900 cursor-pointer">
+        <label v-for="hook in group.hooks" :key="hook.name" class="flex items-start gap-2 px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-900 cursor-pointer">
           <input type="checkbox" :checked="isEnabled(hook.name)" class="mt-0.5 shrink-0" @change="toggle(hook.name)" />
           <div class="min-w-0 flex-1">
             <div class="kt-text-body font-mono text-warm-800 dark:text-warm-200 truncate">

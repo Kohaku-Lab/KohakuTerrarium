@@ -953,6 +953,17 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 .el-checkbox {
   --el-checkbox-input-border: 1px solid var(--kg-mark-off);
 }
+/* A button that is itself an icon shows the keyboard's focus as the icon cut out
+ * of a filled square: a ring around it would be masked away. */
+:is(button, a, [role="button"])[class*="i-carbon-"]:focus-visible {
+  color: var(--kg-ink-iolite);
+  mask-image: var(--un-icon), linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  outline: none;
+}
+input[type="search"]::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
 .el-dialog__title,
 .el-drawer__title {
   min-width: 0;

@@ -2,7 +2,7 @@
   <div class="h-full min-h-0 overflow-y-auto py-1" data-test="v2-widget-agents">
     <div v-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
     <div v-if="!creatures.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ rosterPending(ctx.instance.value) ? it("common.loading") : t("widget.agents.empty") }}</div>
-    <div v-for="c in creatures" :key="c.creature_id || c.name" class="group flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="ctx.chat.activeTab === keyOf(c) ? 'bg-iolite/5' : ''">
+    <div v-for="c in creatures" :key="c.creature_id || c.name" class="group flex items-center gap-2.5 px-3 py-2 hover:bg-warm-200/60 dark:hover:bg-warm-800/60" :class="ctx.chat.activeTab === keyOf(c) ? 'bg-iolite/5' : ''">
       <span class="w-3.5 shrink-0 flex justify-center kt-text-body"><CreatureMark :state="creatureState(creatureStatus(c), creatureWork(ctx.chat, keyOf(c)))" /></span>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-1.5 kt-text-body min-w-0" :class="creatureStatus(c) === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">

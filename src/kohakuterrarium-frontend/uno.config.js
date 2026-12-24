@@ -217,7 +217,7 @@ export default defineConfig({
     "btn-primary":
       "px-4 py-2 rounded-lg bg-iolite text-white hover:bg-iolite-shadow transition-colors font-medium kt-text-body border-none",
     "btn-secondary":
-      "px-4 py-2 rounded-lg bg-warm-100 dark:bg-warm-800 text-warm-700 dark:text-warm-300 hover:bg-warm-200 dark:hover:bg-warm-700 transition-colors font-medium kt-text-body border border-warm-200/50 dark:border-warm-700/50",
+      "px-4 py-2 rounded-lg bg-warm-100 dark:bg-warm-800 text-warm-700 dark:text-warm-300 hover:bg-warm-200 dark:hover:bg-warm-700 transition-colors font-medium kt-text-body border border-warm-300/60 dark:border-warm-700/50",
     "btn-ghost":
       "px-2.5 py-1 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-700/40 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
     "btn-icon":

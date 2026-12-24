@@ -11,7 +11,7 @@
             <div class="kt-text-caption text-warm-400 mb-2">{{ t("registry.editFilesCount", { n: editableFiles.length }) }}</div>
             <ul class="list-none space-y-0.5">
               <li v-for="f in editableFiles" :key="f.path">
-                <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)" :title="f.path">
+                <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)" :title="f.path">
                   <PathText class="font-mono" :path="f.path" />
                 </button>
               </li>

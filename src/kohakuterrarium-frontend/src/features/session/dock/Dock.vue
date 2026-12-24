@@ -1,17 +1,17 @@
 <template>
   <div ref="rootEl" class="relative flex flex-col items-end gap-2" data-test="v2-dock">
     <div v-if="moreOpen" class="kt-v2-float kt-v2-edge absolute bottom-full right-0 z-10 mb-2 rounded-lg border shadow-lg py-1 w-52 overflow-y-auto" :style="{ maxHeight: `${room}px` }" data-test="v2-dock-more-menu">
-      <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 kt-text-body text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || titleOf(item) }}</button>
+      <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 kt-text-body text-left text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || titleOf(item) }}</button>
     </div>
 
     <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-sm p-0.5">
       <template v-if="expanded">
-        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || titleOf(item)" :data-test="`v2-dock-${item.id}`" :data-control="{ screen: 'session.screen' }[item.id]" @click="pick(item)">
+        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 kt-text-body hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="isActive(item) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || titleOf(item)" :data-test="`v2-dock-${item.id}`" :data-control="{ screen: 'session.screen' }[item.id]" @click="pick(item)">
           <span :class="item.icon" /><span v-if="item.target === 'side'">{{ titleOf(item) }}</span
           ><span v-else class="font-mono">{{ item.label ?? item.count }}</span>
         </button>
-        <button class="h-7 px-2 rounded-full flex items-center kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" ref="moreEl" data-test="v2-dock-more" @click="toggleMore"><span class="i-carbon-overflow-menu-horizontal" /></button>
-        <button class="h-7 w-7 rounded-full flex items-center justify-center text-warm-400 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('dock.collapse')" @click="setExpanded(false)"><span class="i-carbon-chevron-right" /></button>
+        <button class="h-7 px-2 rounded-full flex items-center kt-text-body hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" ref="moreEl" data-test="v2-dock-more" @click="toggleMore"><span class="i-carbon-overflow-menu-horizontal" /></button>
+        <button class="h-7 w-7 rounded-full flex items-center justify-center text-warm-400 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('dock.collapse')" @click="setExpanded(false)"><span class="i-carbon-chevron-right" /></button>
       </template>
       <button v-else class="h-7 px-2 rounded-full flex items-center gap-1.5 kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('dock.expand')" data-test="v2-dock-pill" @click="onPill">
         <span class="i-carbon-apps" />

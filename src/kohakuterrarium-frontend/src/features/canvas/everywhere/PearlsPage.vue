@@ -9,7 +9,7 @@
           <button type="button" :class="AGAIN" :disabled="busy" :title="t('common.refresh')" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </header>
         <div class="flex items-center gap-2" role="search">
-          <label class="kt-v2-edge kt-v2-card flex-1 min-w-0 flex items-center gap-2 px-3" :class="isCompact ? '!rounded-xl h-11' : '!rounded-lg h-9'">
+          <label class="kt-v2-edge kt-v2-card flex-1 min-w-0 flex items-center gap-2 px-3 focus-within:!border-iolite" :class="isCompact ? '!rounded-xl h-11' : '!rounded-lg h-9'">
             <span class="i-carbon-search shrink-0 text-warm-400" />
             <input v-model="query" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" data-control="pearls.search" @keydown.escape="query = ''" />
             <button v-if="query" type="button" class="kt-tap-around shrink-0 flex text-warm-500" :aria-label="t('common.clear')" @click="query = ''"><span class="i-carbon-close" /></button>

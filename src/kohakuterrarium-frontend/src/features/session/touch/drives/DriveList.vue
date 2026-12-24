@@ -66,5 +66,6 @@ const troubles = (record) =>
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 </style>

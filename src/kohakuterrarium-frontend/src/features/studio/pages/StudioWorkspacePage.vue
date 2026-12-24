@@ -96,7 +96,7 @@
             </div>
             <ul v-if="(ws.modulesByKind[kind] || []).length" class="list-none flex flex-col gap-1">
               <li v-for="m in ws.modulesByKind[kind]" :key="`${m.source}:${m.name}`">
-                <button class="w-full text-left px-2 py-1.5 rounded flex items-center gap-2" :class="isEditable(m) ? 'hover:bg-warm-100 dark:hover:bg-warm-800 cursor-pointer' : 'cursor-default opacity-80'" :title="isEditable(m) ? m.name : t('studio.dashboard.readOnlyModule', { source: sourceLabel(m) })" @click="isEditable(m) && openModule(kind, m.name)">
+                <button class="w-full text-left px-2 py-1.5 rounded flex items-center gap-2" :class="isEditable(m) ? 'hover:bg-warm-200/60 dark:hover:bg-warm-800 cursor-pointer' : 'cursor-default opacity-80'" :title="isEditable(m) ? m.name : t('studio.dashboard.readOnlyModule', { source: sourceLabel(m) })" @click="isEditable(m) && openModule(kind, m.name)">
                   <div :class="[isEditable(m) ? 'i-carbon-document' : m.source && m.source.startsWith('package:') ? 'i-carbon-package' : 'i-carbon-document-attachment', 'text-warm-500 kt-text-body shrink-0']" />
                   <span class="kt-text-body text-warm-800 dark:text-warm-200 font-mono truncate flex-1">
                     {{ m.name }}
