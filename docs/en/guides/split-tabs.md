@@ -67,9 +67,9 @@ ratio is clamped so neither side drops below 10 %.
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Cycle focus to the next / previous group in tree order. |
 | `Ctrl+1` … `Ctrl+9` | Focus the Nth group in tree order. Active only while there are two or more groups; with one group, or while a session has the focus, these keys go to the session tabs. |
 
-These macro-level shortcuts yield to a focused **chat** tab, which binds
-the same keys for its own internal [multi-chat groups](multi-chat.md).
-To split a chat tab out into its own group, drag its tab to an edge.
+The keys do nothing while you write in a text box; click beside it first.
+Two conversations of the same session also fit into its Chat page: see
+[Two conversations at once](multi-chat.md).
 
 ## Persistence
 

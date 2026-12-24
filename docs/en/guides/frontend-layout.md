@@ -44,7 +44,7 @@ The terminal is a PTY shell (bash / PowerShell) in the creature's working direct
 
 ### Two conversations
 
-See [Multi-chat](multi-chat.md).
+See [Two conversations at once](multi-chat.md).
 
 ### Workspace
 
