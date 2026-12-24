@@ -29,7 +29,7 @@ KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作�
 - 實作 `tool_name`、`description` 與 `_execute(args, **kwargs) -> ToolResult`
 - 在 `parameters` 用 JSON schema 向模型說明引數 (或由 `get_parameters_schema()` 回傳)
 - 需要 `context=ToolContext` 時設 `needs_context = True`
-- 選用：覆寫 `execution_mode`
+- 要跑好幾分鐘的工作設 `execution_mode = ExecutionMode.BACKGROUND`；沒有設定時，回合會等結果
 - 選用：以 `prompt_contribution()` 提供簡短的 prompt 提示
 - 選用：工具必須與其他不安全的工具依序執行時，標記 `is_concurrency_safe = False`
 - 選用：以 `media_policy = MediaPolicy(...)` 說明結果裡的圖片、影片、音訊如何存放與顯示
@@ -75,8 +75,8 @@ tools:
 
 工具執行模式（以 `BaseTool.execution_mode` 設定）：
 
-- **direct**：在同一回合 await，結果變成 `tool_complete` 事件。
-- **background** (預設)：送出後回傳 job id，結果晚點再到。
+- **direct** (預設)：在同一回合 await，結果變成 `tool_complete` 事件。
+- **background**：送出後回傳 job id，結果晚點再到。
 - **stateful**：類似 generator，跨回合 yield 中間結果。
 
 並行是另一個設定：工具會不安全地改動共用狀態時（破壞性的 shell 指令、寫入同一個資源等），設 `is_concurrency_safe = False`。executor 會用一把共用的鎖讓它們依序執行。

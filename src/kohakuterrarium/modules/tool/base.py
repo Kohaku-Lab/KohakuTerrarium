@@ -413,8 +413,8 @@ class BaseTool(UIOwnerMixin):
 
     @property
     def execution_mode(self) -> ExecutionMode:
-        """Default to background execution."""
-        return ExecutionMode.BACKGROUND
+        """Whether the turn waits for the result, which is the default."""
+        return ExecutionMode.DIRECT
 
     async def execute(
         self, args: dict[str, Any], context: ToolContext | None = None
@@ -472,7 +472,7 @@ class ToolInfo:
 
     tool_name: str
     description: str
-    execution_mode: ExecutionMode = ExecutionMode.BACKGROUND
+    execution_mode: ExecutionMode = ExecutionMode.DIRECT
     documentation: str = ""
     _tool: "Tool | None" = None
 
