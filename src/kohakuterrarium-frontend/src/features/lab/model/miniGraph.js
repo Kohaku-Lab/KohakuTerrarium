@@ -31,14 +31,24 @@ const DOT_STEP = 8
 /** Approximate glyph advance (px) of the 12px node label and the 12px mono channel label. */
 const NODE_CHAR = 6.9
 const CHANNEL_CHAR = 7.2
-const NODE_LABEL_PAD = 8
+const NODE_LABEL_PAD = 12
 const CHANNEL_LABEL_PAD = 6
+
+/** A glyph as wide as it is high: Chinese, Japanese and Korean, and full-width signs. */
+const WIDE = /[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7ff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60]/
+const WIDE_CHARS = 1.8
 
 /** `text` cut to fit `width` at `charW` per glyph ("" when not even 3 glyphs fit). */
 export function fitLabel(text, width, charW) {
   const max = Math.floor(width / charW)
   if (max < 3) return ""
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+  const glyphs = [...text]
+  const room = (glyph) => (WIDE.test(glyph) ? WIDE_CHARS : 1)
+  if (glyphs.reduce((sum, glyph) => sum + room(glyph), 0) <= max) return text
+  let used = 1
+  let kept = 0
+  while (used + room(glyphs[kept]) <= max) used += room(glyphs[kept++])
+  return `${glyphs.slice(0, kept).join("")}…`
 }
 
 function row(items, y, h, maxW, gap, width) {
