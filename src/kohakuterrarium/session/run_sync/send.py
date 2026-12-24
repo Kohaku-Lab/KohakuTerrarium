@@ -119,7 +119,8 @@ class RunTee(Follower):
         about = {"run": list(key)}
         if text is None:
             return (await self._ask("run_piece", **about, meta=meta))["kept"]
-        about |= {"size": len(text), "sha256": hashlib.sha256(text).hexdigest()}
+        digest = await asyncio.to_thread(hashlib.sha256, text)
+        about |= {"size": len(text), "sha256": digest.hexdigest()}
 
         async def send(room: int) -> tuple[int, dict[str, Any]]:
             data = text[at : at + room]
