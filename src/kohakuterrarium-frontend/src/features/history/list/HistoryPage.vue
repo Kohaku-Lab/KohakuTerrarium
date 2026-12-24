@@ -91,7 +91,7 @@
               <button type="button" :class="GHOST" data-test="history-view" @click="act('view', r)">
                 <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
-              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center justify-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <el-dropdown trigger="click" @command="(command) => act(command, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>

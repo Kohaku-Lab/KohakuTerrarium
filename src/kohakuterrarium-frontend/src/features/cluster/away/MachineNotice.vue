@@ -21,7 +21,7 @@
             <select v-if="targets.length > 1" v-model="target" class="h-8 max-w-40 px-2 rounded-lg border kt-v2-edge kt-v2-panel text-[13px] text-warm-700 dark:text-warm-200 focus:outline-none focus:border-iolite" :disabled="busy" :aria-label="t('machine.takeover.choose')" data-test="machine-target">
               <option v-for="nodeId in targets" :key="nodeId" :value="nodeId">{{ nodeId }}</option>
             </select>
-            <button type="button" class="h-8 px-3 rounded-lg text-[13px] whitespace-nowrap bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-60 flex items-center gap-1.5" :disabled="busy" data-test="machine-resume" @click="resume"><span :class="busy ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, sessionName) : t("machine.takeover.resumeOn", { machine: target }) }}</button>
+            <button type="button" class="h-8 px-3 rounded-lg text-[13px] whitespace-nowrap bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center gap-1.5" :disabled="busy" data-test="machine-resume" @click="resume"><span :class="busy ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, sessionName) : t("machine.takeover.resumeOn", { machine: target }) }}</button>
           </div>
           <p class="m-0 text-xs leading-[18px] text-warm-500" :class="strip ? 'min-w-0 flex-1 basis-44' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
         </div>
