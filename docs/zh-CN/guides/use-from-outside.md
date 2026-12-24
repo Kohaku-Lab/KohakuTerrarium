@@ -119,6 +119,8 @@ ChatGPT、Claude、Claude Code，和其他支持 MCP 的 agent，都能在这台
 | Claude Code | `claude mcp add --transport http kt <网址>`，再用 `/mcp` 登录 |
 | 不会登录的 agent | **其他 → 生成网址**：专用、含钥匙的网址。拿到这个网址的人就进得来 |
 
+你的账号要能加入自己的服务器：ChatGPT 的说明只写[商务、企业和教育方案](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta)；Claude [每个方案都可以，免费方案一个](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)。
+
 **临时网址**每次都不同。KT 结束或连接中断后，要在 ChatGPT 或 Claude 里移除 KT、用新网址重新加入，再允许一次。用你自己的域名或 ngrok 时，重新启动后会自动再打开，不会再问。
 
 **OpenAI 的隧道**只给 ChatGPT 用，没有公开网址。这是实验功能：用 OpenAI 的程序和替身服务试过，还没有用真的账号试过。
@@ -137,7 +139,7 @@ ChatGPT、Claude、Claude Code，和其他支持 MCP 的 agent，都能在这台
 | **使用屏幕** | 在[电脑操作](computer-use.md)选的地方有自己的桌面 |
 | **管理 KT** | 整个 KT，和管理 KT 的[共生者](symbionts.md)一样：会话、生物，和它们的问题 |
 
-改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它们不会自己看。**移除** 会立刻把一个 agent 挡在外面，要再允许才能回来。**关闭** 会挡住所有 agent，并结束它们启动的命令。
+改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它们不会自己看。**移除** 会立刻把一个 agent 挡在外面，并结束它启动的命令，要再允许才能回来。**关闭** 会对所有 agent 这样做。
 
 手机和 agent 是分开的：两边各自打开和关闭。它们可以用同一种连接方式、共用网址，也可以各用一种。agent 碰不到 KT 自己的页面；只开给 agent 的网址，配对过的手机也进不来。
 

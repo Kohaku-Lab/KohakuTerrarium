@@ -39,7 +39,7 @@
               >
               <span class="block mt-0.5 kt-text-caption text-warm-500">{{ t(`remote.agents.way.${one.id}`) }}</span>
               <span v-if="one.address" class="block mt-1 kt-text-caption font-mono break-all text-warm-700 dark:text-warm-200">{{ one.address }}</span>
-              <span v-if="one.missing === 'setup_needed'" class="block mt-1 kt-text-caption text-warm-500">{{ t("remote.reason.setup_needed") }}</span>
+              <span v-if="one.setup" class="block mt-1 kt-text-caption text-warm-500">{{ t("remote.reason.setup_needed") }}</span>
             </span>
           </button>
           <KButton v-if="chosen === one.id && one.fixed && !one.setup" size="sm" variant="ghost" class="mb-2 ml-8" :disabled="remote.busy" :data-control="`agents.set-up-again:${one.id}`" data-action="set-up-again" @click="remote.forgetSetup(one.id)">{{ t("remote.agents.setupAgain") }}</KButton>

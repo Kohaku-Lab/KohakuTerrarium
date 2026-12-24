@@ -160,6 +160,11 @@ row on the same page. An agent that asks waits for ten minutes.
 | Claude Code | `claude mcp add --transport http kt <address>`, then sign in with `/mcp` |
 | One that cannot sign in | **Others → Make an address**: an address of its own with a key in it. Whoever has that address gets in |
 
+Your account must be allowed to add a server of its own. OpenAI names
+[Business, Enterprise and Education](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta)
+for ChatGPT; Claude allows it
+[on every plan, one on the free plan](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
 **The temporary address** is a new one every time. When KT or the connection ends, remove KT in
 ChatGPT or Claude, add it with the new address, and allow it again. With your own domain or
 ngrok the address opens again by itself after a restart, and nobody is asked again.
@@ -189,8 +194,8 @@ started, and has two switches:
 | **Manage KT** | The whole KT, like a [Symbiont](symbionts.md) that manages it: sessions, creatures, their questions |
 
 After a change, refresh the tools of KT in ChatGPT or Claude; they do not look by themselves.
-**Remove** shuts one agent out at once, and it has to be allowed again to come back. **Close**
-shuts all of them out and ends the commands they started.
+**Remove** shuts one agent out at once and ends the commands it started; it has to be allowed
+again to come back. **Close** does this to all of them.
 
 Phones and agents are separate: each side is opened and closed by itself. They may use the same
 way, and then share its address, or two different ones. An agent never reaches KT's own pages,
