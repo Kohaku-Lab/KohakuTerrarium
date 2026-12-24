@@ -59,7 +59,7 @@ describe("SitePill", () => {
     expect(btn.text()).toMatch(/host-only/i)
   })
 
-  it("renders site count when lab-host has multiple sites", async () => {
+  it("counts the machines, the host among them", async () => {
     nodesAPI.list.mockResolvedValueOnce({
       nodes: [
         { node_id: "_host", is_host: true, status: "online", creatures: 1 },
@@ -70,7 +70,7 @@ describe("SitePill", () => {
     const cluster = useClusterStore()
     await cluster.hydrate()
     const w = mount(SitePill)
-    expect(w.find("button").text()).toMatch(/3 sites/i)
+    expect(w.find("button").text()).toMatch(/\b3\b/)
   })
 
   it("emits click when pressed", async () => {
