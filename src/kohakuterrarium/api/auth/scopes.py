@@ -71,6 +71,16 @@ def _stored_user(user_id: int) -> User | None:
         return None
 
 
+def is_deleted(user_id: int) -> bool:
+    """Whether there is no such account any more; not when nobody can tell."""
+    try:
+        with connection() as conn:
+            return get_user_by_id(conn, int(user_id)) is None
+    except Exception as e:
+        logger.warning("an account could not be read", user_id=user_id, error=str(e))
+        return False
+
+
 def user_is_admin(user_id: int | None) -> bool:
     """Return whether ``user_id`` is an active admin in the auth database."""
     user = _stored_user(user_id) if user_id is not None else None
@@ -332,6 +342,7 @@ class Scopes:
 __all__ = [
     "Scopes",
     "_user_session_dir",
+    "is_deleted",
     "user_data_dir",
     "user_id_for_session_dir",
     "user_is_admin",

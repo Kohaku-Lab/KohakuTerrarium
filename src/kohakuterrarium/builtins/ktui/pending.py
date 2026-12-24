@@ -141,6 +141,13 @@ class Pending:
             said = say("Always allow {tool} in this run")
         return {**option, "label": say(said, tool=payload["tool"])} if said else option
 
+    def hold_call(self, asks: bool) -> None:
+        """Whether the call it is about waits for the answer."""
+        job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
+        if job is not None and job.ended is None:
+            job.asks = asks
+            self.view.render("tool_asks", job.job_id, asks)
+
     def deadline(self) -> str:
         """The time it waits until, such as ``14:02:31``; nothing without a limit."""
         if not self.event.timeout_s:

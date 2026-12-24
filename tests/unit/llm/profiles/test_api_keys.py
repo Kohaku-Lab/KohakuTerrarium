@@ -10,6 +10,7 @@ touched; the ``_resolver`` global is restored by the suite-wide
 
 import pytest
 
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.profiles import api_keys as ak
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
@@ -76,6 +77,17 @@ class TestSaveAndLoad:
     def test_corrupt_file_loads_as_empty(self, keys_file):
         keys_file.write_text("this: is: not: valid: yaml: [", encoding="utf-8")
         assert ak._load_api_keys() == {}
+
+    @pytest.mark.parametrize("text", ["openai: sk: bad", "- openai"])
+    def test_a_file_that_cannot_be_read_is_not_written_over(self, keys_file, text):
+        keys_file.write_text(text, encoding="utf-8")
+        for change in (
+            lambda: save_api_key("anthropic", "sk-new"),
+            lambda: save_api_key("openai", ""),
+        ):
+            with pytest.raises(ConfigError, match="api_keys.yaml"):
+                change()
+        assert keys_file.read_text(encoding="utf-8") == text
 
     def test_non_dict_yaml_loads_as_empty(self, keys_file):
         keys_file.write_text("- just\n- a\n- list\n", encoding="utf-8")

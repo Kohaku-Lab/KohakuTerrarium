@@ -8,6 +8,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
 
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.utils.progress import progress_sink
 
 # An opening shorter than this shows nothing.
@@ -50,7 +52,7 @@ class ProgressLine:
             elif phase not in _CONVERTING and self._converting is not None:
                 self._converted = self._converted or now - self._converting
             self._phase = phase
-            self._step = _STEPS.get(phase, "")
+            self._step = say(_STEPS[phase]) if phase in _STEPS else ""
             self._share = f" {100 * done // total}%" if done and total else ""
 
     def run(self) -> None:
@@ -76,7 +78,8 @@ class ProgressLine:
             self._drawn = self._step
 
     def _put(self, text: str) -> None:
-        self._stream.write(f"\r{text.ljust(len(self._drawn))}")
+        over = " " * max(0, cells(self._drawn) - cells(text))
+        self._stream.write(f"\r{text}{over}")
         self._stream.flush()
         self._drawn = text
 
@@ -89,10 +92,9 @@ class ProgressLine:
                 self._stream.write("\r")
             if self._told and self._converted is not None:
                 seconds = max(1, round(self._converted))
-                self._stream.write(
-                    f"Session converted to the present format in {seconds} s;"
-                    f" {self._path.name} stays as it was.\n"
-                )
+                done = "Session converted to the present format in {seconds} s; {name} stays as it was."
+                said = say(done, seconds=seconds, name=self._path.name)
+                self._stream.write(f"{said}\n")
             self._stream.flush()
 
 

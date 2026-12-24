@@ -4,10 +4,14 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 def saved_id(path: Path) -> str:
@@ -51,6 +55,15 @@ def saved_creatures(path: Path, graph_id: str) -> list[CreatureInfo]:
     ]
 
 
+def creatures_in(path: Path, graph_id: str) -> list[CreatureInfo]:
+    """As :func:`saved_creatures`; of a file that cannot be read one with its name."""
+    try:
+        return saved_creatures(path, graph_id)
+    except Exception as exc:  # noqa: BLE001 - who runs it says what is wrong with it
+        logger.warning("creatures not read", path=str(path), error=error_text(exc))
+        return [_info(graph_id, graph_id, graph_id)]
+
+
 def _channels_of(creature_id: str, edges: Iterable[tuple[str, str]]) -> tuple[str, ...]:
     return tuple(channel for one, channel in edges if one == creature_id)
 
@@ -66,4 +79,4 @@ def _info(creature_id: str, name: str, graph_id: str, **more: Any) -> CreatureIn
     return CreatureInfo(creature_id, name, graph_id, **{**plain, **more})
 
 
-__all__ = ["saved_creatures", "saved_id", "saved_member"]
+__all__ = ["creatures_in", "saved_creatures", "saved_id", "saved_member"]

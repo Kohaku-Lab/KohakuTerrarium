@@ -18,6 +18,9 @@ export default {
     "history.failed": "ended with an error",
     "history.readingAfterUpdate": "Reading your sessions once after the update: {done} of {total}",
     "history.readingFiles": "Reading your sessions: {done} of {total}",
+    "history.damage.unreadable": "The file is damaged and cannot be opened.",
+    "history.damage.repairable": "The file is damaged. Resuming recovers what can still be read.",
+    "history.damage.download": "Download the file",
   },
   "zh-TW": {
     "history.today": "今天",
@@ -37,6 +40,9 @@ export default {
     "history.failed": "以錯誤結束",
     "history.readingAfterUpdate": "更新後讀取一次你的工作階段：{done} / {total}",
     "history.readingFiles": "正在讀取你的工作階段：{done} / {total}",
+    "history.damage.unreadable": "檔案已損壞，無法開啟。",
+    "history.damage.repairable": "檔案已損壞。恢復時會救回還能讀到的內容。",
+    "history.damage.download": "下載檔案",
   },
   "zh-CN": {
     "history.today": "今天",
@@ -56,6 +62,9 @@ export default {
     "history.failed": "以错误结束",
     "history.readingAfterUpdate": "更新后读取一次你的会话：{done} / {total}",
     "history.readingFiles": "正在读取你的会话：{done} / {total}",
+    "history.damage.unreadable": "文件已损坏，无法打开。",
+    "history.damage.repairable": "文件已损坏。恢复时会救回还能读到的内容。",
+    "history.damage.download": "下载文件",
   },
   ja: {
     "history.today": "今日",
@@ -76,6 +85,10 @@ export default {
     "history.readingAfterUpdate":
       "更新後に一度だけセッションを読み込んでいます：{total} 件中 {done} 件",
     "history.readingFiles": "セッションを読み込んでいます：{total} 件中 {done} 件",
+    "history.damage.unreadable": "ファイルが壊れていて開けません。",
+    "history.damage.repairable":
+      "ファイルが壊れています。再開すると、まだ読める内容が復元されます。",
+    "history.damage.download": "ファイルをダウンロード",
   },
   ko: {
     "history.today": "오늘",
@@ -95,6 +108,10 @@ export default {
     "history.failed": "오류로 끝남",
     "history.readingAfterUpdate": "업데이트 후 한 번 세션을 읽는 중: {total}개 중 {done}개",
     "history.readingFiles": "세션을 읽는 중: {total}개 중 {done}개",
+    "history.damage.unreadable": "파일이 손상되어 열 수 없습니다.",
+    "history.damage.repairable":
+      "파일이 손상되었습니다. 재개하면 아직 읽을 수 있는 내용을 복구합니다.",
+    "history.damage.download": "파일 다운로드",
   },
   de: {
     "history.today": "Heute",
@@ -115,5 +132,9 @@ export default {
     "history.readingAfterUpdate":
       "Deine Sitzungen werden nach dem Update einmal gelesen: {done} von {total}",
     "history.readingFiles": "Deine Sitzungen werden gelesen: {done} von {total}",
+    "history.damage.unreadable": "Die Datei ist beschädigt und lässt sich nicht öffnen.",
+    "history.damage.repairable":
+      "Die Datei ist beschädigt. Beim Fortsetzen wird gerettet, was noch lesbar ist.",
+    "history.damage.download": "Datei herunterladen",
   },
 }

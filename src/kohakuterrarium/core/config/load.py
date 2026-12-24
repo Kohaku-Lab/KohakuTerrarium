@@ -797,6 +797,18 @@ def _notes(layers: list[tuple[str, dict[str, Any]]], servers: Any) -> list[str]:
     ]
 
 
+def _missing_prompt(
+    place: str, own: dict[str, Any], folder: Path, merged: dict[str, Any]
+) -> list[str]:
+    """The note that the prompt file which a config names itself is not there."""
+    named = own.get("system_prompt_file")
+    folders = filter(None, (folder, merged.get("_base_path")))
+    if not named or any((Path(one) / named).exists() for one in folders):
+        return []
+    note = f"`system_prompt_file` names {named}, which is not there"
+    return [f"{place}: {note}" if place else note]
+
+
 def build_agent_config(
     config_data: dict[str, Any],
     agent_path: Path | None = None,
@@ -838,6 +850,7 @@ def _build_agent_config(
         config.package_config_refs = package_config_refs
         config.config_place = place
         config.notes = _notes(layers, config_data.get("mcp_servers"))
+        config.notes += _missing_prompt(*own_layer, agent_path, config_data)
         _load_prompt_chain(config, config_data)
         _check_prompt(config.system_prompt)
         _check_numbers(config)

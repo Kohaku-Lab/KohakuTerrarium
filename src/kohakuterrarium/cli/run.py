@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 from uuid import uuid4
 
+from kohakuterrarium.cli.leaving import Leaving
+from kohakuterrarium.cli.nearby import tell_meant
 from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
@@ -34,7 +36,7 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
-from kohakuterrarium.cli.words import say, session as sentences, told
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
@@ -147,25 +149,27 @@ def run_agent_cli(
     if show_log:
         enable_stderr_logging("ERROR" if only_errors else log_level or "INFO")
 
-    if io_mode == "ktui" and (reason := ktui_unavailable()):
-        print(reason, file=sys.stderr)
+    if io_mode == "ktui" and (missing := ktui_unavailable()):
+        print(missing, file=sys.stderr)
         return 1
 
     try:
         path = resolve_any_path(agent_path)
     except (FileNotFoundError, ValueError) as exc:
         _print_error(exc)
+        tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if not path.exists():
         print(say("There is nothing at {path}.", path=agent_path))
+        tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if task is not None:
         refusal = _task_refusal(task, str(path), io_mode)
         if refusal:
-            print(f"Error: {refusal}", file=sys.stderr)
+            _print_error(refusal, sys.stderr)
             return 2
     elif task_foreground:
-        print("Error: --task-foreground needs --task or --task-file", file=sys.stderr)
+        _print_error("--task-foreground needs --task or --task-file", sys.stderr)
         return 2
 
     try:
@@ -186,7 +190,7 @@ def run_agent_cli(
         )
     except KeyboardInterrupt:
         if task is not None:
-            print("Interrupted", file=sys.stderr)
+            print(say("Interrupted"), file=sys.stderr)
             return TASK_INTERRUPTED
         print(say("\nInterrupted"))
         return 0
@@ -199,9 +203,12 @@ def run_agent_cli(
         return 1
 
 
-def _print_error(reason: object, to: TextIO | None = None) -> None:
-    said = told(str(reason), sentences.WORDS, say)
-    print(say("Error: {error}", error=said), file=to)
+def _print_error(error: object, to: TextIO | None = None) -> None:
+    print(say("Error: {error}", error=reason(error)), file=to)
+
+
+def _warn(text: str) -> None:
+    print(say("Warning: {text}", text=text), file=sys.stderr)
 
 
 def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
@@ -227,13 +234,15 @@ async def _run_task(
     started = time.monotonic()
 
     def tell_wait(jobs: list[str]) -> None:
-        limit = "" if unlimited else f" for up to {background_wait:g} s"
         hours = int((time.monotonic() - started) // 3600)
-        print(
-            f"{f'After {hours} h: waiting' if hours else 'Waiting'}{limit} for background work (--task-background-wait): "
-            + ", ".join(jobs),
-            file=sys.stderr,
-        )
+        if hours:
+            text = "Still waiting after {hours} h for background work: {jobs}"
+        elif unlimited:
+            text = "Waiting for background work: {jobs}"
+        else:
+            text = "Waiting up to {seconds} s for background work (--task-background-wait): {jobs}"
+        values = {"hours": hours, "seconds": f"{background_wait:g}"}
+        print(say(text, jobs=", ".join(jobs), **values), file=sys.stderr)
 
     if background_wait == 0:
         result = await agent.run(
@@ -253,9 +262,13 @@ async def _run_task(
         print(result.text)
     if result.ok:
         return 0
+    if result.status == "timeout":
+        limit = "No answer within {seconds} s (--task-timeout)."
+        _print_error(say(limit, seconds=f"{timeout or 0:g}"), sys.stderr)
+        return TASK_TIMED_OUT
     kind, text = said_error("", str(result.error or result.status))
-    _print_error(f"{kind}. {text}" if kind else text, sys.stderr)
-    return TASK_TIMED_OUT if result.status == "timeout" else TASK_FAILED
+    _print_error(f"{kind}\n{text}" if kind else text, sys.stderr)
+    return TASK_FAILED
 
 
 def resolve_then_run(
@@ -345,6 +358,7 @@ async def _run(
     notes = sys.stderr if task is not None or piped else sys.stdout
     async with (
         RunEnd(notes) as run_end,
+        Leaving() as leaving,
         Terrarium(pwd=pwd, **drive_kwargs) as engine,
     ):
         mark_startup("engine_entered", surface=surface)
@@ -449,6 +463,10 @@ async def _run(
         )
         if store is not None:
             run_end.ready(engine, graph_id)
+        if io_mode != "ktui":
+            for member in engine.list_creatures():
+                for note in getattr(member.agent, "config_notes", ()):
+                    _warn(reason(note))
         if only_errors and (
             task is not None
             or reads_terminal(engine.get_creature(focus_creature_id).agent.input)
@@ -521,6 +539,8 @@ async def _run(
             if store is not None:
                 removable = session == "__auto__"
                 await run_end.leave(engine, graph_id, store, removable)
+            if on_screen:
+                leaving.begin()
         return 0
 
 
@@ -568,8 +588,7 @@ async def _apply_cli_topology(
             logger.warning(
                 "kt run --add failed", config=cfg_path, error=str(exc), exc_info=True
             )
-            why = told(str(exc), sentences.WORDS, say)
-            print(f"Warning: --add {cfg_path} failed: {why}", file=sys.stderr)
+            _warn(say("--add {name}: {error}", name=cfg_path, error=reason(exc)))
     for ch_name in extra_channels:
         try:
             await engine.add_channel(graph_id, ch_name)
@@ -580,7 +599,7 @@ async def _apply_cli_topology(
                 error=str(exc),
                 exc_info=True,
             )
-            print(f"Warning: --channel {ch_name} failed: {exc}", file=sys.stderr)
+            _warn(say("--channel {name}: {error}", name=ch_name, error=reason(exc)))
             continue
         graph = engine.get_graph(graph_id)
         for cid in graph.creature_ids:

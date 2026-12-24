@@ -1480,6 +1480,11 @@ export const sessionAPI = {
     return `/api/sessions/${encodeURIComponent(sessionName)}/export?${params.toString()}`
   },
 
+  /** The address of a saved session's file as it is, also when it is damaged. */
+  fileUrl(sessionName) {
+    return `/api/sessions/${encodeURIComponent(sessionName)}/file`
+  },
+
   /**
    * Compact per-event timing spans for the trace-tab lane overview.
    * @param {string} sessionName
