@@ -7,7 +7,8 @@ tags: [computer, screen]
 
 # computer_do
 
-Does steps and returns what happened, the open windows and a picture.
+Does steps and returns what happened, the open windows and a picture,
+once it is still (1.5 s at most).
 
 ## Arguments
 
@@ -15,13 +16,12 @@ Does steps and returns what happened, the open windows and a picture.
 | --- | --- | --- | --- |
 | steps | array | yes | E.g. `[{"do": "click", "x": 400, "y": 300}]` |
 | on_new_window | string | no | `stop` (default) or `go` when one opens unexpectedly |
-| place | string | no | Which of your computers; `""` for the first |
+| place | string | no | Which computer; `""` for the first |
 
 ## Behavior
 
-- One list can hold a whole stretch: act, `wait` until it shows, has
-  changed or is still, take a `picture`, go on. A `region` leaves out what always
-  moves.
+- One list can hold a whole stretch: act, `wait` until it shows, changes or is
+  still, `picture`, go on. A `region` leaves out what always moves.
 - With a fault in the list nothing is done. It ends early at a step that fails, a
   `wait` or `check` that does not hold, or a window that opens without one of them
   as the next step; `computer_do` calls after it in the same answer are not done.

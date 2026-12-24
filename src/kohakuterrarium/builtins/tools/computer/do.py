@@ -94,7 +94,8 @@ class ComputerDoTool(ComputerTool):
         return {
             "steps": {
                 "type": "array",
-                "description": "Any number, done in order; ends early where one fails",
+                "description": "Any number, done in order; ends early where one fails. "
+                "The picture after them waits until the screen is still, 1.5 s at most",
                 "items": {
                     "type": "object",
                     "properties": {
