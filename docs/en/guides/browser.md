@@ -72,6 +72,9 @@ creature signs in, the others are signed in too, and it stays so after a restart
   KohakuTerrarium runs on. Sign in there and close it; creatures wait with the
   browser meanwhile. Tick "stay signed in" where a website offers it: a login that
   a website keeps only until the browser closes ends with the window.
+- **Sign in here** shows a tab of that browser on the settings page instead, also from a
+  phone and for another machine. Work in it as in the live view below, then press **Done**;
+  creatures go on with the browser meanwhile.
 - **Empty it** forgets every login and everything websites stored there.
 
 It is not your own browser: KohakuTerrarium never copies logins out of it and never

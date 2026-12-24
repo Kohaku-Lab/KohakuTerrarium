@@ -1,5 +1,6 @@
-"""The ``attach.screen`` stream: a screen a creature works at, for the user."""
+"""The screens of a node for the user: those of its creatures, and the browser to sign in with."""
 
+from kohakuterrarium.browser.kept.session import sign_in_session
 from kohakuterrarium.screen.panel import Panel
 from kohakuterrarium.terrarium.creature.screens import screen_of, screens_of
 from kohakuterrarium.terrarium.service.node.registry import node_stream
@@ -28,4 +29,20 @@ async def attach_screen(
     await Panel(source, port.send, port.receive).run()
 
 
-__all__ = ["attach_screen"]
+@node_stream("attach.sign_in")
+async def attach_sign_in(service: LocalTerrariumService, port: NodePort) -> None:
+    """Show a tab of the browser that keeps the logins, for the user to sign in.
+
+    It is no creature's, and closes when the client leaves; the logins stay.
+    """
+    if current_limits() is not None:
+        raise PermissionError("Your account is limited and has no computer.")
+    session = sign_in_session(service.engine.data_dir)
+    port.ready({"place": session.where, "places": [session.where]})
+    try:
+        await Panel(session, port.send, port.receive).run()
+    finally:
+        await session.close()
+
+
+__all__ = ["attach_screen", "attach_sign_in"]

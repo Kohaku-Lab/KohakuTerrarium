@@ -14,6 +14,10 @@ export function screenPath(session, creature, place = "") {
   return `/ws/sessions/${encodeURIComponent(session)}/creatures/${encodeURIComponent(creature)}/screen${query}`
 }
 
+/** The address of the browser that keeps the logins on `node`. */
+export const signInPath = (node) =>
+  `/ws/settings/browser/sign-in${node && node !== "_host" ? `?node=${encodeURIComponent(node)}` : ""}`
+
 /**
  * Follow the socket at `path` (a ref; empty closes it).
  *

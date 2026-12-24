@@ -5,6 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const api = vi.hoisted(() => ({ request: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ default: api }))
 
+const sockets = vi.hoisted(() => [])
+vi.mock("@/platform/ws/wsUrl", () => ({
+  openSocket: (path) => {
+    const socket = { path, close: () => (socket.closed = true) }
+    sockets.push(socket)
+    return socket
+  },
+}))
+
 import "@/platform/i18n/settingsTexts"
 import BrowserGroup from "./BrowserGroup.vue"
 
@@ -92,6 +101,18 @@ afterEach(() => {
 })
 
 describe("the browser in the settings", () => {
+  it("shows the browser on the page to sign in, and lets go of it afterwards", async () => {
+    serve(READY)
+    await open()
+    const shown = () => sockets.filter((one) => one.path !== "/ws/changes")
+    expect(shown()).toHaveLength(0)
+    await press("sign-in-here")
+    expect(shown().map((one) => one.path)).toEqual(["/ws/settings/browser/sign-in"])
+    expect(wrapper.find("[data-test='sign-in-here']").exists()).toBe(true)
+    await press("sign-in-here")
+    expect(shown()[0].closed).toBe(true)
+  })
+
   it("is fetched with one press, goes on after a break, signs in and forgets", async () => {
     serve()
     await open()
@@ -113,21 +134,21 @@ describe("the browser in the settings", () => {
 
     Object.assign(state.program, READY, { fetched: true })
     await moved()
-    expect(actions()).toEqual(["remove", "sign-in"])
+    expect(actions()).toEqual(["remove", "sign-in", "sign-in-here"])
 
     // the window is closed by the user, on that computer: the page notices it
     await press("sign-in")
     expect(actions()).toEqual(["remove", "empty", "signed-in"])
     state.logins.signing_in = false
     await moved()
-    expect(actions()).toEqual(["remove", "empty", "sign-in"])
+    expect(actions()).toEqual(["remove", "empty", "sign-in", "sign-in-here"])
 
     // only forgetting the logins asks first
     await press("empty")
     expect(state.logins.used).toBe(true)
     await wrapper.find("[data-yes]").trigger("click")
     await flushPromises()
-    expect(actions()).toEqual(["remove", "sign-in"])
+    expect(actions()).toEqual(["remove", "sign-in", "sign-in-here"])
   })
 
   it("says that logins stay behind in the browser that is not taken any more", async () => {
@@ -146,8 +167,8 @@ describe("the browser in the settings", () => {
 
   it.each([
     [{ uses: "msedge" }, ["set-up", "chromium"]],
-    [{ uses: "chrome", status: "ready", small_mb: 0 }, ["chromium", "sign-in"]],
-    [{ ...READY, newer: true }, ["newer", "sign-in"]],
+    [{ uses: "chrome", status: "ready", small_mb: 0 }, ["chromium", "sign-in", "sign-in-here"]],
+    [{ ...READY, newer: true }, ["newer", "sign-in", "sign-in-here"]],
     [{ status: "not_here" }, []],
   ])("offers what the computer lacks: %j", async (program, offered) => {
     serve(program)

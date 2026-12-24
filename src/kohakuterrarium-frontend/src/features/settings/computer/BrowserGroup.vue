@@ -19,17 +19,20 @@
       </el-popconfirm>
       <KButton v-if="logins.signing_in" size="sm" variant="primary" :disabled="busy" data-action="signed-in" @click="run(() => browserAPI.signedIn(node))">{{ t("browser.logins.done") }}</KButton>
       <KButton v-else-if="ready && logins.window" size="sm" :disabled="busy" data-action="sign-in" @click="run(() => browserAPI.signIn(node))">{{ t("browser.logins.signIn") }}</KButton>
+      <KButton v-if="ready && !logins.signing_in" size="sm" :aria-pressed="here" data-action="sign-in-here" @click="here = !here">{{ t(here ? "browser.logins.hereDone" : "browser.logins.here") }}</KButton>
     </SettingsRow>
   </SettingsGroup>
+  <SignInHere v-if="here && ready && !logins.signing_in" :key="node" :node="node" />
 </template>
 
 <script setup>
-import { computed, onMounted, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { browserAPI } from "@/features/settings/computer/browserApi"
+import SignInHere from "@/features/settings/computer/SignInHere.vue"
 import { stageText } from "@/features/settings/computer/stageText"
 import { usePolled } from "@/features/settings/computer/usePolled"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -45,6 +48,9 @@ const { value, error, busy, take, run } = usePolled(
   () => browserAPI.read(props.node),
   (now) => now.program.status === "setting_up" || now.logins.signing_in,
 )
+/** The user signs in on this page. */
+const here = ref(false)
+watch(here, (open) => open || take())
 const program = computed(() => value.value.program)
 const logins = computed(() => value.value.logins)
 const ready = computed(() => program.value.status === "ready")
@@ -98,6 +104,7 @@ async function fetchIt(chromium) {
 watch(
   () => props.node,
   () => {
+    here.value = false
     value.value = null
     take()
   },

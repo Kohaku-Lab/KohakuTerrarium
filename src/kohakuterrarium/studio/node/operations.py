@@ -159,7 +159,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("login.renew_token", "login.state", "login.switch"),
         (),
     ),
-    "kohakuterrarium.studio.node.attach.screen": ((), ("attach.screen",)),
+    "kohakuterrarium.studio.node.attach.screen": (
+        (),
+        ("attach.screen", "attach.sign_in"),
+    ),
     "kohakuterrarium.studio.node.attach.terminal": ((), ("attach.terminal",)),
     "kohakuterrarium.studio.node.sessions.searching": (
         (

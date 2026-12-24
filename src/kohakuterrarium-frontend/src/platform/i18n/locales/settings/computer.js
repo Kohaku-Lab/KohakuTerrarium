@@ -27,8 +27,10 @@ export default {
     "browser.program.remove": "Delete Chromium",
     "browser.logins": "Logins",
     "browser.logins.hint":
-      "What you sign in to here, all creatures with the browser are signed in to, and it stays so after a restart. It is kept on this computer, apart from your own browser. The window opens on the computer KohakuTerrarium runs on; tick “Stay signed in” where a website offers it.",
+      "What you sign in to here, all creatures with the browser are signed in to, and it stays so after a restart. It is kept on this computer, apart from your own browser. The window opens on the computer KohakuTerrarium runs on, and “Sign in here” shows the browser on this page; tick “Stay signed in” where a website offers it.",
     "browser.logins.signIn": "Sign in to websites",
+    "browser.logins.here": "Sign in here",
+    "browser.logins.hereDone": "Done",
     "browser.logins.open":
       "The window is open. Creatures wait with the browser until it is closed.",
     "browser.logins.done": "Done, close the window",
@@ -144,8 +146,10 @@ export default {
     "browser.program.remove": "刪除 Chromium",
     "browser.logins": "登入",
     "browser.logins.hint":
-      "在這裡登入的網站，所有用瀏覽器的生物都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。視窗會開在執行 KohakuTerrarium 的電腦上；網站有「保持登入」時請勾選。",
+      "在這裡登入的網站，所有用瀏覽器的生物都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。視窗會開在執行 KohakuTerrarium 的電腦上，按「在這裡登入」則直接在這一頁操作；網站有「保持登入」時請勾選。",
     "browser.logins.signIn": "登入網站",
+    "browser.logins.here": "在這裡登入",
+    "browser.logins.hereDone": "好了",
     "browser.logins.open": "視窗已經開啟。關閉之前，生物暫時不能用瀏覽器。",
     "browser.logins.done": "好了，關閉視窗",
     "browser.logins.elsewhere":
@@ -256,8 +260,10 @@ export default {
     "browser.program.remove": "删除 Chromium",
     "browser.logins": "登录",
     "browser.logins.hint":
-      "在这里登录的网站，所有用浏览器的生物都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。窗口会开在运行 KohakuTerrarium 的电脑上；网站有“保持登录”时请勾选。",
+      "在这里登录的网站，所有用浏览器的生物都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。窗口会开在运行 KohakuTerrarium 的电脑上，按“在这里登录”则直接在这一页操作；网站有“保持登录”时请勾选。",
     "browser.logins.signIn": "登录网站",
+    "browser.logins.here": "在这里登录",
+    "browser.logins.hereDone": "好了",
     "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
     "browser.logins.done": "好了，关闭窗口",
     "browser.logins.elsewhere":
@@ -370,8 +376,10 @@ export default {
     "browser.program.remove": "Chromium を削除",
     "browser.logins": "ログイン",
     "browser.logins.hint":
-      "ここでログインしたサイトには、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。ウィンドウは KohakuTerrarium が動いているコンピューターで開きます。サイトに「ログインしたままにする」があれば選んでください。",
+      "ここでログインしたサイトには、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。ウィンドウは KohakuTerrarium が動いているコンピューターで開き、「ここでログイン」ならこのページで操作できます。サイトに「ログインしたままにする」があれば選んでください。",
     "browser.logins.signIn": "サイトにログイン",
+    "browser.logins.here": "ここでログイン",
+    "browser.logins.hereDone": "完了",
     "browser.logins.open":
       "ウィンドウが開いています。閉じるまで、クリーチャーはブラウザーを使えません。",
     "browser.logins.done": "完了、ウィンドウを閉じる",
@@ -495,8 +503,10 @@ export default {
     "browser.program.remove": "Chromium 삭제",
     "browser.logins": "로그인",
     "browser.logins.hint":
-      "여기서 로그인한 사이트에는 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. 창은 KohakuTerrarium이 실행되는 컴퓨터에서 열립니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
+      "여기서 로그인한 사이트에는 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. 창은 KohakuTerrarium이 실행되는 컴퓨터에서 열리고, “여기에서 로그인”을 누르면 이 페이지에서 바로 할 수 있습니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
     "browser.logins.signIn": "웹사이트에 로그인",
+    "browser.logins.here": "여기에서 로그인",
+    "browser.logins.hereDone": "완료",
     "browser.logins.open": "창이 열려 있습니다. 닫을 때까지 크리처는 브라우저를 쓸 수 없습니다.",
     "browser.logins.done": "완료, 창 닫기",
     "browser.logins.elsewhere":
@@ -616,8 +626,10 @@ export default {
     "browser.program.remove": "Chromium löschen",
     "browser.logins": "Anmeldungen",
     "browser.logins.hint":
-      "Wo du dich hier anmeldest, sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. Das Fenster öffnet sich auf dem Computer, auf dem KohakuTerrarium läuft; wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
+      "Wo du dich hier anmeldest, sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. Das Fenster öffnet sich auf dem Computer, auf dem KohakuTerrarium läuft, „Hier anmelden“ zeigt den Browser auf dieser Seite; wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
     "browser.logins.signIn": "Bei Websites anmelden",
+    "browser.logins.here": "Hier anmelden",
+    "browser.logins.hereDone": "Fertig",
     "browser.logins.open":
       "Das Fenster ist offen. Bis es zu ist, warten Kreaturen mit dem Browser.",
     "browser.logins.done": "Fertig, Fenster schließen",

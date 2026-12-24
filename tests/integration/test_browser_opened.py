@@ -15,7 +15,6 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity.browser import router
 from kohakuterrarium.browser.kept.folder import KeptFolder, folder_of
-from kohakuterrarium.browser.kept.session import sign_in_session
 from kohakuterrarium.browser.processes import kill_tree
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -28,6 +27,7 @@ from kohakuterrarium.utils.file.lock import FileLock
 from tests.helpers.browser_site import FixtureSite, browsers_env
 from tests.helpers.waiting import wait_until
 from tests.integration.test_browser import LIMIT_S, Creature, StepLLM, within
+from tests.integration.test_browser_live import Watcher
 
 pytestmark = [pytest.mark.xdist_group("browser"), pytest.mark.timeout(120)]
 
@@ -230,9 +230,14 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     assert "Who is it" in await plain.call("browser_navigate", url=site.url("/home"))
 
     # The user signs in through KohakuTerrarium itself, and what is open stays open.
-    by_user = sign_in_session(house.engine.data_dir)
-    await within(by_user.navigate(site.url("/login")), "signing in")
-    await within(by_user.close(), "closing")
+    service = LocalTerrariumService(house.engine)
+    stream = await service.node_stream("attach.sign_in", {}, node=service.node_id)
+    user = Watcher(stream)
+    await stream.send({"type": "start"})
+    await user.until(lambda now: now["running"], "the browser to sign in with")
+    await user.do("go", url=site.url("/login"))
+    await user.until(lambda now: now["tabs"][0]["title"] == "Site", "signing in")
+    await stream.aclose()
     assert "/home" in await plain.call("browser_tabs", action="list")
     assert "Welcome back" in await plain.call("browser_navigate", url=site.url("/home"))
 
