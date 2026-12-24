@@ -40,6 +40,28 @@ def test_a_block_with_pieces_missing_never_raises_and_is_drawn_as_text():
                 render_fallback(shown)
 
 
+@pytest.mark.timeout(30)
+@pytest.mark.parametrize(
+    "inside",
+    [
+        "<card>" * 3000,
+        "<ul><li>" * 3000,
+        "<each items={[1]}>" * 3000,
+        "<text>{" + "(" * 9000 + "1" + ")" * 9000 + "}</text>",
+        "<text>" + "<a href=" * 5000 + "</text>",
+        "<text>" + "{ " * 20000 + "</text>",
+        "<text " + "<b " * 20000 + "</text>",
+    ],
+    ids=["cards", "lists", "each", "brackets", "links", "braces", "tags"],
+)
+def test_a_block_that_repeats_itself_is_shown_soon(inside):
+    """Fault: a model that repeats itself stops the reply, or KT for minutes."""
+    source = f"<ui>{inside}</ui>"
+    split_message(source)
+    shown = drawable(read_block(source).spec)
+    assert shown is None or render_fallback(shown)
+
+
 @pytest.mark.parametrize("source", ["<ui><html><b>x</b></ui>", "<ui><card></ui>"])
 def test_the_words_after_an_unclosed_component_stay_outside(source):
     text = f"{source}\n\nWords.\n\n## More"
