@@ -99,6 +99,45 @@ def test_a_line_cut_in_an_answer_makes_two_versions_of_that_turn(two_sides):
     assert (_line(store)["turn"], _line(store)["messages"]) == (1, 3)
 
 
+def _row(kind, turn=1, **data):
+    return (kind, data, turn, 1 if turn else None)
+
+
+@pytest.mark.parametrize(
+    ("here", "goes_on"),
+    [
+        ([], True),
+        ([_row("activity:session_info"), _row("processing_end")], True),
+        ([_row("activity:model_switch", model="m")], True),
+        ([_row("text_chunk", content="", finalize="recovered")], True),
+        ([_row("widget_close", None, widget_id="q", reason="cancelled")], True),
+        ([_row("workspace_moved", None, notice="[system] here", pwd="/here")], True),
+        ([_answers("of the sun.", 1)], False),
+        ([_answers("Going on.", 2)], False),
+        ([_row("tool_call", name="read", call_id="c", args={})], False),
+    ],
+    ids=[
+        "nothing",
+        "the start",
+        "a notice",
+        "text the cut left",
+        "a question the cut closed",
+        "another folder",
+        "it went on in the turn",
+        "it went on in the next one",
+        "it only began a tool",
+    ],
+)
+def test_a_cut_answer_goes_on_unless_something_was_said_here(two_sides, here, goes_on):
+    store, part = two_sides(
+        [_asks("why", 1), _answers("Because ", 1)], here, [_answers("of rain.", 1)]
+    )
+    assert bring_into_file(store, part)
+    texts = _texts(store, load_persisted_branch_view(store, "a"))
+    assert ("Because of rain." in texts) == goes_on
+    assert (_line(store)["here"], _line(store)["turn"]) == (None if goes_on else 1, 1)
+
+
 @pytest.mark.parametrize("paths", [True, False], ids=["with paths", "without"])
 @pytest.mark.parametrize("turn", [2, 3], ids=["as the line was cut", "later"])
 def test_a_summary_of_the_away_side_covers_its_own_branch_only(two_sides, turn, paths):

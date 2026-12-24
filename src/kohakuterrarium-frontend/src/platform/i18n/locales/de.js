@@ -429,9 +429,9 @@ export default {
   "settings.account.grok.loadFailed": "Die Grok-Nutzung konnte nicht aktualisiert werden.",
   "settings.account.grok.stale": "Letzter Grok-Stand von {value}. Aktualisieren fehlgeschlagen.",
   "settings.account.grok.notLoggedIn":
-    "Nicht bei Grok angemeldet. Melde dich auf diesem Knoten mit der Grok CLI an.",
+    "Nicht bei Grok angemeldet. Melde dich auf dieser Maschine mit der Grok CLI an.",
   "settings.account.grok.authExpired":
-    "Die Grok-Anmeldung ist abgelaufen. Melde dich auf diesem Knoten erneut mit der Grok CLI an.",
+    "Die Grok-Anmeldung ist abgelaufen. Melde dich auf dieser Maschine erneut mit der Grok CLI an.",
   "settings.account.grok.unsupported":
     "Für diese Zugangsdaten ist die Grok-Nutzung nicht abrufbar.",
   "settings.account.grok.unavailable": "Die Grok-Nutzung ist vorübergehend nicht verfügbar.",
@@ -882,34 +882,34 @@ export default {
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.hostOnly": "LAB · nur Host",
-  "cluster.pill.sites": ({ n }) => `LAB · ${n} ${n === 1 ? "Standort" : "Standorte"}`,
+  "cluster.pill.sites": ({ n }) => `LAB · ${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
   "cluster.pill.tooltip": ({ n }) =>
-    `Lab-Cluster: ${n} ${n === 1 ? "verbundener Standort" : "verbundene Standorte"} — klicken für Details`,
-  "cluster.popover.title": "Verbundene Standorte",
+    `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden — klicken für Details`,
+  "cluster.popover.title": "Verbundene Maschinen",
   "cluster.popover.close": "Schließen",
   "cluster.site.host": "Host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "Kreatur" : "Kreaturen"}`,
   "chat.skillInstructions": "Anweisungen des Skills",
-  "cluster.chat.crossSiteBadge": "standortübergreifend",
+  "cluster.chat.crossSiteBadge": "maschinenübergreifend",
   "cluster.spawn.label": "Ausführen auf",
   "cluster.disconnect.title": "Maschine nicht verbunden",
   "cluster.disconnect.body": ({ site }) =>
     `${site} ist nicht verbunden. Der Chat geht weiter, sobald sie zurück ist.`,
-  "cluster.graphEditor.crossSiteEdge": "Standortübergreifender Kanal via terrarium.broadcast",
-  "cluster.settings.title": "Standorte",
-  "cluster.settings.empty": "Standalone-Modus — keine Cluster-Standorte.",
-  "cluster.settings.headers.site": "Standort",
+  "cluster.graphEditor.crossSiteEdge": "Maschinenübergreifender Kanal via terrarium.broadcast",
+  "cluster.settings.title": "Maschinen",
+  "cluster.settings.empty": "Ohne den Modus lab-host kann keine andere Maschine beitreten.",
+  "cluster.settings.headers.site": "Maschine",
   "cluster.settings.headers.status": "Status",
   "cluster.settings.headers.creatures": "Kreaturen",
   "cluster.settings.refresh": "Aktualisieren",
   "cluster.settings.headers.actions": "Aktionen",
   "cluster.settings.disconnect": "Trennen",
   "cluster.settings.disconnectConfirm":
-    "{node} trennen? Der Worker kann sich mit einem gültigen Token wieder verbinden.",
+    "{node} trennen? Sie kann sich mit einem gültigen Token wieder verbinden.",
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
   "cluster.settings.blockConfirm":
-    "{node} sperren? Bis du die Sperre aufhebst, kann der Rechner unter keinem Namen wieder beitreten.",
+    "{node} sperren? Bis du die Sperre aufhebst, kann die Maschine unter keinem Namen wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
   "cluster.settings.isBlocked": "Gesperrt",
   "cluster.settings.unblock": "Entsperren",
@@ -917,12 +917,12 @@ export default {
   "cluster.settings.spawnClient": "Client starten…",
   "cluster.settings.rotateToken": "Kopplungs-Token erneuern",
   "cluster.settings.rotateConfirm":
-    "Das Kopplungs-Token erneuern? Neue Worker brauchen das neue Token; bestehende Verbindungen bleiben.",
+    "Das Kopplungs-Token erneuern? Neue Maschinen brauchen das neue Token; bestehende Verbindungen bleiben.",
   "cluster.settings.tokenRotated":
     "Kopplungs-Token erneuert – gib den neuen Wert nur auf sicherem Weg weiter.",
   "cluster.wizard.title": "Labor-Client starten",
   "cluster.wizard.description":
-    "Führe den Befehl unten auf dem Rechner des Workers aus. Der Assistent führt selbst nichts aus der Ferne aus – du fügst den Befehl dort ins Terminal ein.",
+    "Führe den Befehl unten in einem Terminal der Maschine aus, die beitreten soll. Von hier aus wird dort nichts ausgeführt.",
   "cluster.wizard.hostUrl": "Host-URL (ws://…)",
   "cluster.wizard.token": "Kopplungs-Token",
   "cluster.wizard.tokenPlaceholder": "Das frisch erneuerte Token einfügen",
@@ -930,13 +930,13 @@ export default {
   "cluster.wizard.encrypted": "Diese Verbindung ist verschlüsselt.",
   "cluster.wizard.unencrypted":
     "Diese Verbindung ist nicht verschlüsselt: Andere im Netz dazwischen können Token, Unterhaltungen und Modell-Anmeldungen mitlesen. Im eigenen Netz oder in einem VPN ist das in Ordnung, sonst nimm eine wss://-Adresse.",
-  "cluster.wizard.workerName": "Name des Workers",
+  "cluster.wizard.workerName": "Name der Maschine",
   "cluster.wizard.command": "Befehl",
   "cluster.wizard.copy": "Kopieren",
   "cluster.wizard.copied": "Befehl kopiert",
   "cluster.wizard.copyFailed": "Zwischenablage nicht verfügbar – kopiere den Befehl von Hand.",
   "cluster.wizard.runHint":
-    "Auf dem Worker ausführen. Er behält sein eigenes ~/.kohakuterrarium und verbindet sich, sobald er bereit ist.",
+    "Auf dieser Maschine ausführen. Sie behält ihr eigenes ~/.kohakuterrarium und verbindet sich, sobald sie bereit ist.",
 
   "chat.file.outside":
     "Diese Datei liegt außerhalb des Arbeitsverzeichnisses der Kreatur und wird nicht angezeigt.",
@@ -1080,7 +1080,7 @@ export default {
   "resumeImages.title": "Frühere Bilder nicht verfügbar",
   "resumeImages.summary": ({ total, files, artifacts, repairable }) =>
     `${total === 1 ? "1 Verweis ist" : `${total} Verweise sind`} nicht verfügbar: ${files} ${files === 1 ? "Originaldatei" : "Originaldateien"} und ${artifacts} ${artifacts === 1 ? "Kopie" : "Kopien"} in der Sitzung. Durch Notizen ersetzbar: ${repairable}.`,
-  "resumeImages.worker": "Geprüft auf Worker: {node}",
+  "resumeImages.worker": "Geprüft auf {node}",
   "resumeImages.turn": "Runde {turn_index}",
   "resumeImages.more": "{count} weitere nicht gezeigt.",
   "resumeImages.replaceHelp":
@@ -1096,8 +1096,8 @@ export default {
   "workspaceResume.cancel": "Abbrechen",
   "workspaceResume.chooseFolder": "Ordner wählen",
   "workspaceResume.remotePathHint":
-    "Gib einen vorhandenen Ordner auf Worker {node} ein. Er wird vor dem Fortsetzen geprüft.",
-  "workspaceResume.remotePathPlaceholder": "Absoluter Ordnerpfad auf dem Worker",
+    "Gib einen vorhandenen Ordner auf {node} ein. Er wird vor dem Fortsetzen geprüft.",
+  "workspaceResume.remotePathPlaceholder": "Absoluter Ordnerpfad auf dieser Maschine",
 
   "common.clear": "Leeren",
   "common.confirm": "Bestätigen",
@@ -1128,7 +1128,7 @@ export default {
   "settings.desc.runtime":
     "Wie Sitzungen zusammengefasst werden und welche Drives Kreaturen haben dürfen.",
   "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",
-  "settings.desc.sites": "Rechner, die mit diesem Labor verbunden sind.",
+  "settings.desc.sites": "Maschinen, die mit diesem Labor verbunden sind.",
   "settings.desc.software": "Version, Updates, Installation und Diagnose.",
   "settings.desc.storage": "Was KohakuTerrarium auf der Festplatte ablegt.",
   "settings.nav.search": "Einstellungen durchsuchen",
@@ -1198,7 +1198,7 @@ export default {
   "settings.providers.fromPackage": "Aus Paket {name}",
   "settings.providers.targetNode": "Verwalten auf:",
   "settings.providers.targetNodeHint":
-    "Schlüssel und OAuth werden in der Konfiguration des gewählten Workers gespeichert, nicht auf dem Host.",
+    "Schlüssel und OAuth werden auf der gewählten Maschine gespeichert, nicht auf dem Host.",
 
   "shell.rail.openChat": "Chat öffnen",
   "shell.rail.closeChat": "Chat schließen",
@@ -1611,10 +1611,10 @@ export default {
   "graph.toast.createFailed": "Anlegen fehlgeschlagen",
   "graph.toast.sendFailed": "Senden in den Kanal fehlgeschlagen",
   "settings.drive.intro":
-    "Mit Drives verfolgen Kreaturen Vorhaben, die länger als eine Runde dauern. Hier steuerst du die Drive-Laufzeit und welche installierten Drive-Arten auf einem Knoten eingeschaltet sind – die laufenden Drives selbst verwaltest du im Drives-Bereich der Sitzung.",
-  "settings.drive.targetNode": "Zielknoten",
+    "Mit Drives verfolgen Kreaturen Vorhaben, die länger als eine Runde dauern. Hier steuerst du die Drive-Laufzeit und welche installierten Drive-Arten auf einer Maschine eingeschaltet sind – die laufenden Drives selbst verwaltest du im Drives-Bereich der Sitzung.",
+  "settings.drive.targetNode": "Maschine",
   "settings.drive.nodeNote":
-    "Auswahl und Feineinstellung gelten für die Konfiguration dieses Knotens.",
+    "Auswahl und Feineinstellung gelten für die Konfiguration dieser Maschine.",
   "settings.drive.loading": "Drive-Einstellungen werden geladen…",
   "settings.drive.retry": "Erneut versuchen",
   "settings.drive.parseErrorTitle": "Die Einstellungsdatei konnte nicht gelesen werden",
@@ -1635,7 +1635,7 @@ export default {
     "Die Einstellungen sind gespeichert, aber der Ordnereintrag ließ sich auf diesem System nicht fest absichern. Der Dateiinhalt ist sicher; bei einem Absturz direkt danach kann die Änderung verloren gehen.",
   "settings.drive.runtimeTitle": "Drive-Laufzeit",
   "settings.drive.runtimeEnabled":
-    "Eingeschaltet – Kreaturen auf diesem Knoten können Drives haben.",
+    "Eingeschaltet – Kreaturen auf dieser Maschine können Drives haben.",
   "settings.drive.runtimeDisabled":
     "Ausgeschaltet – Drive-Verwaltung, -Werkzeuge und -Zustellung laufen nicht.",
   "settings.drive.running": "Läuft:",
@@ -1668,7 +1668,7 @@ export default {
   "settings.drive.registrationsTitle": "Drive-Arten",
   "settings.drive.registrationsCount": "({enabled} eingeschaltet / {available} verfügbar)",
   "settings.drive.noRegistrations":
-    "Auf diesem Knoten sind keine Drive-Arten installiert. Installiere ein Paket, das eine mitbringt, oder schalte die eingebaute Art generic ein.",
+    "Auf dieser Maschine sind keine Drive-Arten installiert. Installiere ein Paket, das eine mitbringt, oder schalte die eingebaute Art generic ein.",
   "settings.drive.noEnabledRegistration":
     "Die Laufzeit ist eingeschaltet, aber keine Art – so lässt sich nicht speichern. Schalte mindestens eine ein.",
   "settings.drive.pendingDisableBefore": "Das Ausschalten von",
@@ -1697,7 +1697,7 @@ export default {
   "settings.drive.applyResult.rejected": "Anwenden abgelehnt",
   "settings.drive.card.conflictFallback":
     "Mehrere Pakete melden diese Art an; löse das, bevor du sie einschaltest.",
-  "settings.drive.card.loadFailed": "Auf diesem Knoten nicht ladbar: {error}",
+  "settings.drive.card.loadFailed": "Auf dieser Maschine nicht ladbar: {error}",
   "settings.drive.card.unknownImportError": "unbekannter Importfehler",
   "settings.drive.card.promptContribution": "Beitrag zum Prompt",
   "settings.drive.card.autoWake": "Ohne Bedingungen von selbst wecken",
@@ -1847,10 +1847,10 @@ export default {
   "lab.count.runningWord": "aktiv",
   "lab.count.creaturesWord": ({ n }) => (n === 1 ? "Kreatur" : "Kreaturen"),
   "lab.count.workingWord": "bei der Arbeit",
-  "lab.count.machinesWord": "Rechner",
+  "lab.count.machinesWord": ({ n }) => (n === 1 ? "Maschine" : "Maschinen"),
   "lab.count.creatures": ({ n }) => (n === 1 ? "1 Kreatur" : `${n} Kreaturen`),
   "lab.count.working": "{n} bei der Arbeit",
-  "lab.count.machines": "{n} Rechner",
+  "lab.count.machines": ({ n }) => (n === 1 ? "1 Maschine" : `${n} Maschinen`),
   "lab.graphAll": "Graph",
   "lab.graphAll.hint": "Der Graph aller laufenden Sitzungen",
   "lab.previews": "Vorschau",

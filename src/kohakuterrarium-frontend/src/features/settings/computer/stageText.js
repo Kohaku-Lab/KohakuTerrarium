@@ -2,6 +2,7 @@
 
 const STAGES = [
   [/^step (\d+) of (\d+)$/, "step", ["now", "of"]],
+  [/^downloading what reads the words, (\d+) of (\d+) MB$/, "words", ["now", "of"]],
   [/^downloading (.+), (\d+) of (\d+) MB$/, "download", ["name", "now", "of"]],
   [/^unpacking (.+)$/, "unpack", ["name"]],
   [/^starting Android for the first time$/, "android", []],

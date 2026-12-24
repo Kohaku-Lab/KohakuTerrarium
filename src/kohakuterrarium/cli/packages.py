@@ -116,8 +116,9 @@ def install_cli(
     editable: bool = False,
     name: str | None = None,
     no_deps: bool = False,
+    ways: bool = True,
 ) -> int:
-    """Install a creature/terrarium package."""
+    """Install a creature/terrarium package; ``ways`` says how to start from it."""
     try:
         pkg_name = install_package_op(
             source,
@@ -129,9 +130,12 @@ def install_cli(
         print(f"Error: {e}")
         return 1
     tag = " (editable)" if editable else ""
-    print(f"Installed: {pkg_name}{tag}")
+    if ways:
+        print(f"Installed: {pkg_name}{tag}")
     if note := untried_note(pkg_name):
         print(note)
+    if not ways:
+        return 0
     print()
     print("Usage:")
     for command in _ways_to_start(pkg_name):

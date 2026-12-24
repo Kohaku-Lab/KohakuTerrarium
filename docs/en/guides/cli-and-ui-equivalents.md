@@ -86,18 +86,18 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt host` / `kt serve start --mode lab-host` | Settings → **Sites** (visible only in lab-host mode) | ⚠️ (you still launch the host process from the CLI / `kt service`) |
-| `kt client` / `kt lab-client` | Settings → Sites → **Spawn client…** writes the exact command | ⚠️ (you paste it on the worker host's terminal) |
-| Disconnect a worker | Settings → Sites → row menu → **Disconnect** | ✅ |
-| Block a worker | Settings → Sites → row menu → **Block** | ✅ |
-| Unblock a worker | Settings → Sites → the row of the blocked worker → **Unblock** | ✅ |
-| Rotate pairing token | Settings → Sites → **Rotate pairing token** | ✅ |
+| `kt host` / `kt serve start --mode lab-host` | Settings → **Machines** (visible only in lab-host mode) | ⚠️ (you still launch the host process from the CLI / `kt service`) |
+| `kt client` / `kt lab-client` | Settings → Machines → **Spawn client…** writes the exact command | ⚠️ (you paste it on the worker host's terminal) |
+| Disconnect a worker | Settings → Machines → row menu → **Disconnect** | ✅ |
+| Block a worker | Settings → Machines → row menu → **Block** | ✅ |
+| Unblock a worker | Settings → Machines → the row of the blocked worker → **Unblock** | ✅ |
+| Rotate pairing token | Settings → Machines → **Rotate pairing token** | ✅ |
 
 ## Deployment / OS service
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt service install/uninstall/status/edit` | Settings → **Sites**, the switch of a worker | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |
+| `kt service install/uninstall/status/edit` | Settings → **Machines**, the switch of a worker | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |
 
 ## See also
 

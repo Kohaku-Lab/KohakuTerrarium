@@ -14,7 +14,7 @@ tags:
 代理的「system prompt」不是一个字符串，甚至不只是一份内容。每个回合有两样东西会送到模型：
 
 1. 组装好的 system prompt，以及
-2. 原生工具 schema，由提供者另外传送。
+2. 原生工具 schema，由供应商另外传送。
 
 对有 20 个可调用项目的生物来说，schema 是比较大的那一半。只看 prompt 的计算，量到的是比较小的那一半。
 
@@ -55,7 +55,7 @@ tools:
 
 ### 区段的顺序与条件
 
-`prompt/aggregator.py:aggregate_system_prompt` 按固定顺序输出这些区段，让提供者端的 prompt 缓存看到稳定的前缀：
+`prompt/aggregator.py:aggregate_system_prompt` 按固定顺序输出这些区段，让供应商端的 prompt 缓存看到稳定的前缀：
 
 | # | 区段 | 输出条件 |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ tools:
 ## 维持不变的条件
 
 - **具确定性。** 相同的设置、registry 与插件集合，生成逐字节稳定的 prompt。
-- **两份内容不重复。** 提供者已经以 schema 传送的东西，不在文字里再说一次。
+- **两份内容不重复。** 供应商已经以 schema 传送的东西，不在文字里再说一次。
 - **条件是双向的。** 每个区段的出现*与*不出现，都在 `tests/unit/prompt/test_aggregator.py` 中断言。
 - **有预算。** 参考生物的框架内容超过目标时，`tests/integration/test_prompt_budget.py` 会让构建失败。
 - **文档不会脱节。** `tests/unit/test_tool_doc_shape.py` 断言每个工具类的描述等于它文件里的描述，并且每个有 schema 的工具都有文档文件，反之亦然。

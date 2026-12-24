@@ -82,7 +82,7 @@
       <div v-if="(summary.error_turns || []).length || (summary.compact_turns || []).length" class="card p-4 flex flex-col gap-2 text-[12px]">
         <div class="text-[11px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.errors") }} / {{ t("sessionViewer.overview.compacts") }}</div>
         <div v-if="(summary.error_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
-          <span class="text-coral text-[11px] mr-1">{{ t("sessionViewer.overview.errors") }}:</span>
+          <span class="text-coral-shadow dark:text-coral-light text-[11px] mr-1">{{ t("sessionViewer.overview.errors") }}:</span>
           <button v-for="ti in summary.error_turns" :key="`err-${ti}`" class="px-1.5 py-0.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
         </div>
         <div v-if="(summary.compact_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
@@ -140,7 +140,7 @@ const statusClass = computed(() => {
   if (s === "running") return "text-aquamarine-shadow dark:text-aquamarine-light"
   if (s === "paused") return "text-warm-500"
   if (s === "shutdown") return "text-amber-shadow dark:text-amber-light"
-  if (s === "crashed" || s === "error") return "text-coral"
+  if (s === "crashed" || s === "error") return "text-coral-shadow dark:text-coral-light"
   return "text-warm-500"
 })
 
@@ -180,7 +180,7 @@ const Field = (props, { slots }) => {
 Field.props = ["label", "value"]
 
 const Stat = (props) => {
-  const toneClass = props.tone === "error" ? (Number(props.value) > 0 ? "text-coral" : "text-warm-500") : "text-warm-700 dark:text-warm-300"
+  const toneClass = props.tone === "error" ? (Number(props.value) > 0 ? "text-coral-shadow dark:text-coral-light" : "text-warm-500") : "text-warm-700 dark:text-warm-300"
   return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "text-[10px] uppercase tracking-wider text-warm-400" }, props.label), h("span", { class: `font-medium ${toneClass}` }, String(props.value ?? "—"))])
 }
 Stat.props = ["label", "value", "tone"]

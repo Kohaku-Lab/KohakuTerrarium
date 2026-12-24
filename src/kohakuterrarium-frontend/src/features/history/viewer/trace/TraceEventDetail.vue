@@ -107,10 +107,10 @@ defineEmits(["open-conversation"])
 const TYPE_TONE = {
   tool_call: "text-warm-700 dark:text-warm-300",
   tool_result: "text-warm-500",
-  tool_error: "text-coral",
+  tool_error: "text-coral-shadow dark:text-coral-light",
   subagent_call: "text-iolite",
   subagent_result: "text-iolite/70",
-  subagent_error: "text-coral",
+  subagent_error: "text-coral-shadow dark:text-coral-light",
   plugin_hook_timing: "text-aquamarine",
   compact_start: "text-amber",
   compact_complete: "text-amber",
@@ -121,7 +121,7 @@ const TYPE_TONE = {
   text_chunk: "text-warm-500",
   turn_token_usage: "text-taaffeite",
   token_usage: "text-taaffeite",
-  processing_error: "text-coral",
+  processing_error: "text-coral-shadow dark:text-coral-light",
 }
 
 const ICON_MAP = {

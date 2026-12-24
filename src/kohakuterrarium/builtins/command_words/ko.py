@@ -1,6 +1,9 @@
 """The answers of the slash commands in Korean."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "세션을 저장했습니다. 이어서 하려면:",
+    'Session "{title}" saved. To resume:': "세션 “{title}”을(를) 저장했습니다. 이어서 하려면:",
     # Shared
     "{n} message": "메시지 {n}개",
     "{n} messages": "메시지 {n}개",

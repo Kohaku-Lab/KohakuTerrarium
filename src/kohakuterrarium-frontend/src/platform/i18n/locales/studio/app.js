@@ -188,7 +188,7 @@ export default {
     "studioApp.run.hint": "以這個生物啟動工作階段",
     "studioApp.run.saveFirst": "先儲存變更，再以這個生物啟動工作階段",
     "studioApp.prompt.chars": "{n} 字元",
-    "studioApp.params.hint": "模型呼叫它時帶的參數；原生提供者會以工具結構描述接收。",
+    "studioApp.params.hint": "模型呼叫它時帶的參數；原生供應商會以工具結構描述接收。",
     "studioApp.params.computed":
       "這個工具在程式中組出參數結構；請在原始碼模式編輯 get_parameters_schema。",
     "studioApp.check.label": "檢查",
@@ -292,7 +292,7 @@ export default {
     "studioApp.run.hint": "以这个生物启动会话",
     "studioApp.run.saveFirst": "先保存更改，再以这个生物启动会话",
     "studioApp.prompt.chars": "{n} 字符",
-    "studioApp.params.hint": "模型调用它时带的参数；原生提供方会以工具模式接收。",
+    "studioApp.params.hint": "模型调用它时带的参数；原生供应商会以工具模式接收。",
     "studioApp.params.computed":
       "这个工具在代码中构造参数模式；请在源码模式编辑 get_parameters_schema。",
     "studioApp.check.label": "检查",

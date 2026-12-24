@@ -8,6 +8,7 @@ import { ElMessage } from "element-plus"
 
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { oldFilesAPI } from "@/features/settings/storage/leftFilesApi"
+import { calledOf } from "@/features/settings/storage/calledOf"
 import StoredFilesRow from "@/features/settings/storage/StoredFilesRow.vue"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -25,7 +26,7 @@ const summary = computed(() => {
   const n = old.value.items.length
   return n ? t("settings.old.sessions", { n, size: formatBytes(old.value.bytes) }) : t("settings.left.none")
 })
-const items = computed(() => old.value.items.map((item) => ({ id: item.id, name: item.name, title: item.title, lines: [partsOf(item)] })))
+const items = computed(() => old.value.items.map((item) => ({ id: item.id, name: item.name, title: calledOf(item, item.last_active, locale.value), lines: [partsOf(item)] })))
 
 function partsOf(item) {
   const age = relativeTime(item.last_active, locale.value)

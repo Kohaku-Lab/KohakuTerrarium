@@ -378,7 +378,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 字符会写成跳脱序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
 `size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
 `truncated` 也为 true。选项为 `allow_once`、
-`allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Never ask again」）。
+`allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Allow everything, never ask again」）。
 `allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样。
 `never_ask` 让[整个 KT](../guides/asking-before-changes.md) 不再询问。其他任何结果（拒绝、取消、
 `timeout_s` 内没有响应、bus 错误）都会抛 `PluginBlockError`，让 agent

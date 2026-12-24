@@ -68,6 +68,17 @@ def other_branch(note: Mapping[str, Any]) -> tuple[str, bool] | None:
     turn, branch = note["last"]
     return f"/branch {turn} {branch}", True
 
+# What a running session sends once its file takes writes again. It is not recorded.
+SAVED_AGAIN = "session_saved"
+
+
+def is_over(event: dict, unsaved_since: float | None) -> bool:
+    """Whether an event tells of a write that failed and was made up for. Rows wait for
+    the file since ``unsaved_since``; None when all are in it."""
+    if event.get("type") != FILE_NOTE or event.get("kind") != NOT_SAVED:
+        return False
+    return unsaved_since is None or event.get("ts", 0) < unsaved_since
+
 
 def file_note_text(note: dict) -> str:
     """The line of a note, in English."""

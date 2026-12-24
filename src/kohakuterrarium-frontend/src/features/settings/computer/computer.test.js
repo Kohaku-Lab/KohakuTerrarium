@@ -21,6 +21,7 @@ const place = (id, status, more = {}) => ({
   chosen: false,
   walled: true,
   installs: true,
+  keeps: true,
   shared: false,
   reason: "",
   detail: "",
@@ -194,6 +195,18 @@ describe("ComputerSection", () => {
     expect(row("linux.direct").find("[data-action='clear']").exists()).toBe(false)
   })
 
+  it("calls it setting up again only where something was set up", async () => {
+    const more = { reason: "reader_missing", size_mb: 90 }
+    serve([
+      place("linux.direct", "ready", { ...more, installs: false }),
+      place("linux.docker", "ready", { ...more, reason: "image_older" }),
+    ])
+    const { row } = await open()
+    const button = (id) => row(id).find("[data-action='set-up-again']").text()
+    expect([button("linux.direct"), button("linux.docker")]).toEqual(["Set up", "Set up again"])
+    expect(row("linux.direct").text()).toContain("about 0.1 GB")
+  })
+
   it("says that a place which exists once is used by one creature at a time", async () => {
     serve([
       place("linux.docker", "ready"),
@@ -220,6 +233,9 @@ describe("ComputerSection", () => {
     const { row } = await open()
     expect(row("linux.docker").text()).toContain("Step 3 of 9.")
     expect(row("android").text()).toContain("Downloading emulator: 12 of 456 MB.")
+    android.detail = "downloading what reads the words, 27 of 55 MB"
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(row("android").text()).toContain("Downloading what reads words: 27 of 55 MB.")
     android.detail = "polishing the glass"
     await vi.advanceTimersByTimeAsync(2100)
     expect(row("android").text()).toContain("polishing the glass")

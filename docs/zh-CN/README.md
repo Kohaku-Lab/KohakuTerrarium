@@ -103,7 +103,7 @@ src/kohakuterrarium/
   serving/          与传输无关的服务管理与事件流
   api/              FastAPI HTTP 与 WebSocket 服务器
   modules/          tools、inputs、outputs、triggers、sub-agents 的协议
-  llm/              LLM 提供者、profiles、API 密钥管理
+  llm/              LLM 供应商、profiles、API 密钥管理
   parsing/          工具调用解析与流式处理
   prompt/           提示词组装、聚合、plugins、skill 加载
   testing/          测试基础设施

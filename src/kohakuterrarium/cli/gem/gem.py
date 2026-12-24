@@ -8,6 +8,7 @@ import argparse
 import os
 import sys
 import time
+from itertools import count
 from typing import Any
 from urllib.parse import quote
 
@@ -15,7 +16,7 @@ import httpx
 
 from kohakuterrarium.cli.at_login.switch import can_be_switched_on, starts_at_login
 from kohakuterrarium.cli.gem.chat import chat, connect, say_chat
-from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers
+from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers, typed
 from kohakuterrarium.cli.gem.words import refused, say, trouble, why
 from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.studio.setup.readiness import usable_model
@@ -24,6 +25,7 @@ from kohakuterrarium.utils.deferred import deferred
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 
 WAIT_S = 60
+NAMES = ("Opal", "Jade", "Topaz", "Garnet", "Onyx", "Beryl", "Citrine", "Ruby")
 _SWITCH = {"on": True, "true": True, "off": False, "false": False}
 
 
@@ -53,7 +55,7 @@ def gem_cli(args: argparse.Namespace) -> int:
 
 
 def _new(server: httpx.Client, args: argparse.Namespace) -> dict:
-    body: dict[str, Any] = {"name": args.name}
+    body: dict[str, Any] = {"name": args.name or _free_name(server)}
     body |= {
         key: value
         for key, value in (
@@ -68,6 +70,13 @@ def _new(server: httpx.Client, args: argparse.Namespace) -> dict:
     if args.rhythm:
         body["settings"] = {"rhythm": args.rhythm}
     return ask(server, "POST", "", json=body)
+
+
+def _free_name(server: httpx.Client) -> str:
+    """The name of a gem that no Gem has yet."""
+    taken = {gem["name"].casefold() for gem in ask(server, "GET", "")}
+    rounds = (f"{name} {n}" if n > 1 else name for n in count(1) for name in NAMES)
+    return next(name for name in rounds if name.casefold() not in taken)
 
 
 def _set(server: httpx.Client, args: argparse.Namespace) -> dict:
@@ -156,11 +165,6 @@ def _time(at: float) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(at))
 
 
-def _called(name: str) -> str:
-    """The name as it is typed in a command."""
-    return f'"{name}"' if " " in name else name
-
-
 def _say_gem(gem: dict) -> str:
     coming = gem.get("next_wake")
     if coming is None:
@@ -187,16 +191,28 @@ def _without_model(name: str) -> list[str]:
     return [
         say("It cannot work yet: no model is connected. Connect one, then wake it:"),
         "  kt setup",
-        f"  kt gem wake {_called(name)}",
+        f"  kt gem wake {typed(name)}",
     ]
+
+
+def _say_wake(gem: dict) -> str:
+    if not (gem["model"] or gem["creature"] or usable_model()):
+        return "\n".join(_without_model(gem["name"]))
+    command = f"kt gem diary {typed(gem['name'])}"
+    return "\n".join(
+        [
+            say("{name} is waking up now.", name=gem["name"]),
+            say("What it did, once it is done: {command}", command=command),
+        ]
+    )
 
 
 def _say_new(gem: dict) -> str:
     """The new Gem, and what can be done with it next."""
-    name = _called(gem["name"])
+    name = typed(gem["name"])
     lines = [_say_gem(gem), ""]
     if not (gem["model"] or gem["creature"] or usable_model()):
-        lines += _without_model(gem["name"])
+        lines += [*_without_model(gem["name"]), ""]
     lines += [
         say("Talk with it: {command}", command=f"kt gem open {name}"),
         say("In Discord or Telegram too: {command}", command=f"kt gem connect {name}"),
@@ -215,9 +231,7 @@ def _say_new(gem: dict) -> str:
 
 def _say_list(gems: list[dict]) -> str:
     empty = "No Gem yet. Set one up: {command}"
-    return "\n".join(map(_say_gem, gems)) or say(
-        empty, command="kt gem new <name> --for '...'"
-    )
+    return "\n".join(map(_say_gem, gems)) or say(empty, command="kt gem new")
 
 
 def _say_whole(gem: dict) -> str:
@@ -234,15 +248,16 @@ def _say_whole(gem: dict) -> str:
 def _say_diary(page: dict) -> str:
     lines = []
     for entry in page["entries"]:
-        lines.append(f"{_time(entry['started'])}  {'; '.join(entry['reasons'])}")
-        if entry["error"]:
-            lines.append(f"  {entry['outcome']}: {entry['error']}")
+        reasons = " · ".join(map(why, entry["why"]))
+        lines.append(f"{_time(entry['started'])}  {reasons}")
+        if failed := entry["trouble"]:
+            lines.append("  " + say("not finished: {error}", error=trouble(failed)))
         for did in entry["did"]:
             words = " ".join(str(did.get(k) or "") for k in ("do", "title", "text"))
             lines.append(f"  - {' '.join(words.split())}")
         if entry["said"]:
             lines.append(f"  {entry['said']}")
-    return "\n".join(lines) or "Nothing yet."
+    return "\n".join(lines) or say("Nothing yet.")
 
 
 def _say_work(items: list) -> str:
@@ -250,17 +265,17 @@ def _say_work(items: list) -> str:
     for item in items:
         wake = f"  [{item['wake_text']}]" if item["wake_text"] else ""
         note = f"  {item['note']}" if item["note"] else ""
-        lines.append(f"{item['id']} {item['state']}: {item['what']}{wake}{note}")
-    return "\n".join(lines) or "The list is empty."
+        lines.append(f"{item['id']} {say(item['state'])}: {item['what']}{wake}{note}")
+    return "\n".join(lines) or say("The list is empty.")
 
 
 _SAY = {
     "list": _say_list,
     "new": _say_new,
     "show": _say_whole,
-    "wake": _say_gem,
+    "wake": _say_wake,
     "rest": _say_gem,
-    "remove": lambda _answer: "Removed. Its sessions are still in the history.",
+    "remove": lambda _answer: say("Removed. Its sessions are still in the history."),
     "diary": _say_diary,
     "work": _say_work,
     "connect": say_chat,

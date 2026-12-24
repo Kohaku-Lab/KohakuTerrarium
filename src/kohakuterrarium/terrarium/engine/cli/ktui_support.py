@@ -12,7 +12,9 @@ from pathlib import Path
 from types import ModuleType
 
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.language import system_language
 
+Say = deferred("kohakuterrarium.builtins.command_words:Say")
 normalize_session_stem = deferred(
     "kohakuterrarium.session.files:normalize_session_stem"
 )
@@ -65,8 +67,10 @@ def resume_note(io_mode: str | None, path: Path, root: Path, title: str = "") ->
     )
     if any(c.isspace() for c in session):
         session = f'"{session}"'
-    named = f' "{title}"' if title else ""
-    return f"Session{named} saved. To resume:\n  {resume_command(io_mode)} {session}"
+    say = Say(system_language())
+    kept = 'Session "{title}" saved. To resume:'
+    saved = say(kept, title=title) if title else say("Session saved. To resume:")
+    return f"{saved}\n  {resume_command(io_mode)} {session}"
 
 
 # ``kt-ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one

@@ -146,6 +146,7 @@ TEXTS: dict[str, str] = {
     # View
     "view.title": "Modell verbinden",
     "view.intro": "KT braucht ein Modell, das antwortet. Alles andere ist bereit.",
+    "view.intro.connected": "KT hat schon ein Modell. Hier kannst du ein weiteres verbinden.",
     "view.host": "Du richtest KT auf {host} ein.",
     "view.found": "Auf diesem Computer gefunden",
     "view.other": "Andere Wege",

@@ -9,7 +9,7 @@
             <span>{{ t("common.rootAgent") }}</span>
           </template>
           <template v-else-if="tab.startsWith('ch:')">
-            <span class="text-aquamarine font-bold shrink-0">&rarr;</span>
+            <span class="text-aquamarine-shadow dark:text-aquamarine-light font-bold shrink-0">&rarr;</span>
             <span>{{ tab.slice(3) }}</span>
             <span v-if="chat.unreadCounts[tab]" class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-shadow text-white text-[9px] font-bold leading-none">{{ chat.unreadCounts[tab] }}</span>
           </template>

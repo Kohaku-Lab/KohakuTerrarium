@@ -77,7 +77,7 @@ kt setup
 
 還沒有帳號的話，選清單最後的示範：在練習資料夾裡上五堂短課，回答是事先寫好的。用自己的模型上同樣的課：`kt setup --tutorial`。
 
-網頁介面與桌面應用程式在第一次對話得到回答之前，會在開始頁問同樣的事；那裡和「設定 → 提供者」頂端的「一步一步帶我做」會逐步帶你走完一種方式：ChatGPT 訂閱、從安裝開始的 Claude Code 或 Google Antigravity、OpenRouter 金鑰，或其他供應商。之後在「設定 → 設定與導覽」裡可以改。啟用帳號的伺服器只有管理員能設定，其他人會看到主機還沒準備好。
+網頁介面與桌面應用程式在第一次對話得到回答之前，會在開始頁問同樣的事；那裡和「設定 → 供應商」頂端的「一步一步帶我做」會逐步帶你走完一種方式：ChatGPT 訂閱、從安裝開始的 Claude Code 或 Google Antigravity、OpenRouter 金鑰，或其他供應商。之後在「設定 → 設定與導覽」裡可以改。啟用帳號的伺服器只有管理員能設定，其他人會看到主機還沒準備好。
 
 空的對話會在標題下面寫出生物工作的資料夾。送出第一則訊息之前，可以在那裡換另一個；旁邊還沒開始工作的生物會跟著換。之後在工作階段設定的「工作區」裡，可以更改單隻生物的資料夾。
 
@@ -94,7 +94,7 @@ kt list
 
 已安裝套件會放在 `~/.kohakuterrarium/packages/<name>/`，並以 `@<package>/path` 語法引用。
 
-## 4. 驗證模型提供者
+## 4. 驗證模型供應商
 
 選一種：
 
@@ -106,14 +106,14 @@ kt model default codex/gpt-6-sol
 
 ChatGPT 的登入頁會在瀏覽器中開啟，完成後自動回到 KT；登入資訊存到 `~/.kohakuterrarium/codex-auth.json`。透過 SSH 或在沒有桌面的機器上，會改為給出一個網址和一個代碼，可在任何裝置上輸入；`kt login codex --device-auth` 可直接使用這種方式。
 
-**相容 OpenAI 的提供者（API key）**
+**相容 OpenAI 的供應商（API key）**
 ```bash
 kt config key set openai          # 會提示你輸入 key
 kt config llm add                 # 互動式預設建立器
 kt model default <preset-name>
 ```
 
-**其他提供者**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是內建後端。詳情請見 `kt config provider list` 與[設定](configuration.md)。
+**其他供應商**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是內建後端。詳情請見 `kt config provider list` 與[設定](configuration.md)。
 
 ## 5. 執行一隻生物
 

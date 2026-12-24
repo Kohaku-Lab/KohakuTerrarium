@@ -57,6 +57,13 @@ WORDS = {
         "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 최근 대화가 사라집니다.",
         "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, gehen die letzten Nachrichten verloren.",
     ),
+    "This session is saved again.": (
+        "這個工作階段又能儲存了。",
+        "这个会话又能保存了。",
+        "このセッションはまた保存されています。",
+        "이 세션이 다시 저장되고 있습니다.",
+        "Diese Sitzung wird wieder gespeichert.",
+    ),
     "Part of this session could not be read:": (
         "這個工作階段有一部分無法讀取：",
         "这个会话有一部分无法读取：",

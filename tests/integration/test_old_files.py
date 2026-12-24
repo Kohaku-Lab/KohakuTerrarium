@@ -35,12 +35,12 @@ def client(monkeypatch, tmp_path):
     deps.set_service(None)
 
 
-def save(path: Path, *pictures: str) -> Path:
+def save(path: Path, *pictures: str, name: str | None = None) -> Path:
     """A closed session of format 3 with one message and these pictures."""
     path.parent.mkdir(exist_ok=True)
     store = SessionStore(str(path))
     store.init_meta(path.name.split(".")[0], "agent", "/p", "/w", ["alice"])
-    store.meta["name"] = f"About {path.name.split('.')[0]}"
+    store.meta["name"] = f"About {path.name.split('.')[0]}" if name is None else name
     store.append_event("alice", "user_input", {"content": "hello"})
     for number in range(200):
         store.append_event("alice", "text", {"content": f"{number} " * 200})
@@ -82,7 +82,7 @@ def test_old_files_are_listed_with_their_size_and_only_safe_ones_are_deleted(
     shutil.copytree(tmp_path / "twice.artifacts", f"{twice}.artifacts")
     store_whole(twice, version=2)
     upgrade(second)
-    ancient = save(tmp_path / "ancient.kt", "k.png")
+    ancient = save(tmp_path / "ancient.kt", "k.png", name="")
     ancient_now = upgrade(ancient)
     with closing(SessionStore(ancient_now)) as store:
         store.append_event("alice", "user_input", {"content": "since then"})
@@ -106,6 +106,7 @@ def test_old_files_are_listed_with_their_size_and_only_safe_ones_are_deleted(
     rows = {row["name"]: row for row in listed["items"]}
     assert set(rows) == {"done", "twice", "ancient", "away", "held", "hurt"}
     assert rows["done"]["title"] == "About done"
+    assert (rows["ancient"]["title"], rows["ancient"]["creature"]) == ("hello", "alice")
     drives = Path(f"{done}.drives")
     assert rows["done"]["bytes"] == on_disk(done, drives) + 6
     assert rows["twice"]["bytes"] == on_disk(twice, second) + 3

@@ -1,6 +1,6 @@
 """Find where two logs of one creature part, and make a branch of the other one."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,6 +44,8 @@ class AwayRows:
     paths: Mapping[int, tuple[Pair, ...]]
     # Ids of the rows both have.
     shared: list[int]
+    # Whether something was said here too since then.
+    went_on_here: bool
 
 
 @dataclass
@@ -51,7 +53,7 @@ class AwayBranch:
     """Rows to append for one creature, and the branch they are on.
 
     ``path`` is the branch of each turn up to its end; ``parted`` is the first turn
-    with another branch than the one shown here, None when nothing went on here.
+    with another branch than the one shown here, None when nothing was said here.
     """
 
     rows: list[dict] = field(default_factory=list)
@@ -73,14 +75,26 @@ def _is_quiet(row: Mapping[str, Any]) -> bool:
     return kind in _QUIET or kind.startswith(_COMPACT)
 
 
+def _is_notice(row: Mapping[str, Any]) -> bool:
+    """Whether a row only tells of the creature, or saves what a cut left of an answer."""
+    kind = str(row.get("type"))
+    return kind.startswith("activity:") or row.get("finalize") == "recovered"
+
+
+def _said_in(rows: Iterable[Mapping[str, Any]]) -> set[Pair]:
+    """The turns, with their branches, in which ``rows`` say something."""
+    pairs = {_pair(row) for row in rows if not _is_quiet(row)} - {None}
+    return {pair for pair in pairs if pair[0] > 0}
+
+
 def find_away_rows(name: str, ours: list[dict], theirs: list[dict]) -> AwayRows | None:
     """What ``theirs`` has after the last row both have; None when that says nothing."""
     here = {_identity(row) for row in ours}
+    there = {_identity(row) for row in theirs}
     common = [at for at, row in enumerate(theirs) if _identity(row) in here]
     end = common[-1] + 1 if common else 0
     rows = [row for row in theirs[end:] if row.get("type") not in START_EVENTS]
-    said = {_pair(row) for row in rows if not _is_quiet(row)} - {None}
-    said = {pair for pair in said if pair[0] > 0}
+    said = _said_in(rows)
     if not said:
         return None
     begun: dict[Pair, list[dict]] = {pair: [] for pair in said}
@@ -95,7 +109,10 @@ def find_away_rows(name: str, ours: list[dict], theirs: list[dict]) -> AwayRows 
         if _pair(row) not in both or str(row.get("type")).startswith(_COMPACT)
     ]
     shared = [row["event_id"] for at in common if (row := theirs[at])]
-    return AwayRows(name, rows, begun, index_parent_paths(theirs), shared)
+    own = _said_in(
+        row for row in ours if _identity(row) not in there and not _is_notice(row)
+    )
+    return AwayRows(name, rows, begun, index_parent_paths(theirs), shared, bool(own))
 
 
 def make_branch(
@@ -109,7 +126,8 @@ def make_branch(
 ) -> AwayBranch:
     """Number the away rows as branches of their own and end them with a note.
 
-    ``shown`` is the branch of each turn shown here and stays the shown one.
+    ``shown`` is the branch of each turn shown here, which stays the shown one if
+    something was said here.
     ``highest`` tells the highest branch a turn has here. ``folders`` are where the
     creature worked there and works here.
     """
@@ -159,8 +177,8 @@ def make_branch(
         | moved
     )
     differing = [t for t in sorted(shown) if t > 0 and shown[t] != made.path.get(t)]
-    made.parted = differing[0] if differing else None
-    turn = made.parted or min(t for t in made.path if t not in shown)
+    made.parted = differing[0] if differing and away.went_on_here else None
+    turn = made.parted or min(t for t in made.path if shown.get(t) != made.path[t])
     spoken = [row for row in said if not _is_quiet(row)]
     made.rows.append(
         {
@@ -173,7 +191,7 @@ def make_branch(
             "until": spoken[-1].get("ts"),
             "messages": _messages(said, made.path),
             "turn": turn,
-            "here": shown.get(turn),
+            "here": shown.get(turn) if made.parted else None,
             "there": made.path.get(turn),
             "last": [end["turn_index"], end["branch_id"]],
         }

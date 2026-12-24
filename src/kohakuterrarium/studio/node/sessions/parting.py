@@ -2,6 +2,7 @@
 
 import asyncio
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from kohakuterrarium.core.conversation.continuation import (
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
+from kohakuterrarium.studio.persistence.workspace_move import is_idle
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.parting.bring import (
@@ -63,6 +65,9 @@ async def _bring_in(engine: Any, session_id: str, file: Path) -> None:
 async def _add_live(agent: Any, store: Any, away: Away, rows: AwayRows) -> None:
     """Add a branch to a running creature, between two of its steps."""
     name = rows.name
+    if not is_idle(agent):
+        # A turn that begins has no rows yet.
+        rows = replace(rows, went_on_here=True)
 
     def highest(turn: int) -> int:
         own = agent._branch_id if agent._turn_index == turn else 0

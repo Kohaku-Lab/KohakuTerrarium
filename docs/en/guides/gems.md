@@ -38,7 +38,7 @@ setup of a Gem offers it as well. The desktop app has **Start at login** under S
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Set up a Gem | The **Gem** row of the sidebar → **Set up** | `/gem` says how | `kt gem new <name> --for "<what>"` |
+| Set up a Gem | The **Gem** row of the sidebar → **Set up** | `/gem` says how | `kt gem new [name] --for "<what>"` |
 | See its diary and its list | Its row → **Diary**, **List** | | `kt gem diary <name>`, `kt gem work <name>` |
 | Talk to it | Its row → **Talk** | | `kt gem open <name>` |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gem wake <name>`, `kt gem rest <name>` |

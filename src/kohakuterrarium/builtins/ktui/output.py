@@ -414,6 +414,10 @@ class KtuiOutput(BaseOutputModule):
             case "file_note":
                 note = file_note_line(md["note"]) if md.get("note") else detail
                 view.render("notice", note, "attention", None)
+            case "session_saved":
+                view.render(
+                    "notice", say("This session is saved again."), "muted", None
+                )
             case "processing_error":
                 error = md.get("error", rest)
                 view.render("error", f"{md.get('error_type') or say('Error')}: {error}")

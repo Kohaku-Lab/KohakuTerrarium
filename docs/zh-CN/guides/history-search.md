@@ -1,6 +1,6 @@
 ---
 title: 历史搜索
-summary: 对会话历史做关键字与向量搜索、选择 embedding 提供者，以及常见检索模式。
+summary: 对会话历史做关键字与向量搜索、选择 embedding 供应商，以及常见检索模式。
 tags:
  - guides
  - history
@@ -42,9 +42,9 @@ Source Anchor 用于定位确切物理事件。
 - `score`：命中品质
 - `ts`：时间戳记
 
-## Embedding 提供者
+## Embedding 供应商
 
-共有三种提供者，选一个符合你环境的：
+共有三种供应商，选一个符合你环境的：
 
 | Provider | 需要什么 | 说明 |
 |---|---|---|

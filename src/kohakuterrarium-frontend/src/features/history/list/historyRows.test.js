@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   awayOn,
+  machineOf,
   baseName,
   groupByProject,
   historyRow,
@@ -142,6 +143,28 @@ describe("history rows and projects", () => {
     expect(historyRow({ name: "a", kept_by: null }).gemId).toBe("")
   })
 
+  it("shows what a Gem said last, and never the notes that wake it", () => {
+    const woken = {
+      name: "gem_ab12",
+      agents: ["Ruby"],
+      kept_by: { kind: "gem", id: "ruby" },
+      preview: "[timer] You wake up.",
+      last_user: "[timer] You wake up again.",
+      last_reply: "Tidied two folders.",
+      summary: "[timer] You wake up.",
+      summary_source: "heuristic",
+    }
+    expect(historyRow(woken)).toMatchObject({
+      label: "Ruby",
+      line: "Tidied two folders.",
+      asked: "",
+      summary: "",
+      summaryFrom: "",
+    })
+    const named = historyRow({ ...woken, summary: "Tidying", summary_source: "model" })
+    expect(named).toMatchObject({ label: "Tidying", summaryFrom: "model" })
+  })
+
   it("names who started a session for the user", () => {
     expect(historyRow({ name: "a", started_by: "claude" }).startedBy).toBe("claude")
     expect(historyRow({ name: "a" }).startedBy).toBe("")
@@ -202,7 +225,22 @@ it.each([
     },
     "bay, box",
   ],
+  [
+    "the machine its running team goes on without",
+    {
+      lifecycle: { live: true },
+      parts: [{ node_id: "bay" }, { node_id: "box", stop_reason: "away" }],
+    },
+    "box",
+  ],
   ["nobody, stopped by the user", { node_id: "bay", stop_reason: "user" }, ""],
 ])("waits for %s", (_what, session, machines) => {
   expect(awayOn(historyRow({ name: "s", ...session }))).toBe(machines)
+})
+
+it("names the machine a session runs on now, else the last one, never the server's own", () => {
+  expect(machineOf({ node: "desk" })).toBe("desk")
+  expect(machineOf({ node: "desk", live: { node_id: "laptop" } })).toBe("laptop")
+  expect(machineOf({ node: "desk", live: { node_id: "_host" } })).toBe("")
+  expect(machineOf({ node: "" })).toBe("")
 })

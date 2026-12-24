@@ -43,8 +43,9 @@ class Features:
     ``shared`` marks a place that exists once for the whole computer, such as a
     phone: one creature uses it at a time. ``about`` tells the creature what kind of
     computer it is. ``walled`` is false where programs reach the user's own files.
-    ``installs`` is false where nothing is set up that could be deleted. ``with_user``
-    marks a desktop the user works at too; its screens are a :class:`SharedScreen`.
+    ``installs`` is false where nothing is set up that could be deleted, ``keeps`` where
+    nothing of a desk stays when it ends. ``with_user`` marks a desktop the user works
+    at too; its screens are a :class:`SharedScreen`.
     """
 
     steps: frozenset[str]
@@ -55,6 +56,7 @@ class Features:
     about: str = ""
     walled: bool = True
     installs: bool = True
+    keeps: bool = True
     with_user: bool = False
 
 

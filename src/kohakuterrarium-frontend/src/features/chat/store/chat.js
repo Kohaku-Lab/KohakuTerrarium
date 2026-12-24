@@ -60,7 +60,7 @@ import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
-import { fileNoteText } from "@/features/chat/message/fileNote.js"
+import { fileNoteText, isSavingNote } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
@@ -2703,6 +2703,8 @@ const _chatStoreOptions = {
     // Events the backend holds for the next round of a tab's creature; see
     // ``features/chat/store/inbound/waitingEvents.js``. Never part of the transcript.
     waitingByTab: {},
+    /** Tabs whose session file cannot be written now. */
+    unsavedByTab: {},
     // Tabs whose creature is on a machine that is away, with that machine; see ``away.js``.
     awayByTab: {},
     // The machine of each creature that is there, and the machines the open socket reaches.
@@ -3084,6 +3086,7 @@ const _chatStoreOptions = {
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
       this.waitingByTab = {}
+      this.unsavedByTab = {}
       this.awayByTab = {}
       this._machineByTab = {}
       this._machinesOnSocket = null
@@ -5063,7 +5066,14 @@ const _chatStoreOptions = {
         this._resyncHistory(source)
         return
       }
+      if (at === "session_saved") {
+        this.unsavedByTab[source] = false
+        this._setMessages(source, [...msgs])
+        return
+      }
+
       if (at === "file_note") {
+        if (data.note?.kind === "not_saved") this.unsavedByTab[source] = true
         msgs.push({ id: "note_" + Date.now(), role: "file_note", note: data.note, timestamp: "" })
         return
       }
@@ -6744,6 +6754,8 @@ const _chatStoreOptions = {
      * per-tab lookup indexes.
      */
     _setMessages(tab, next) {
+      const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
+      next = next?.filter((row) => row === holds || !isSavingNote(row))
       const prev = this.messagesByTab[tab]
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
@@ -7486,6 +7498,7 @@ const _chatStoreOptions = {
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
       this.waitingByTab = {}
+      this.unsavedByTab = {}
       this.processingByTab = {}
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
@@ -8085,6 +8098,7 @@ const _chatStoreOptions = {
       records,
       { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
+      if (typeof payload.saving === "boolean") this.unsavedByTab[tab] = !payload.saving
       if (older && !legacy && this._readsOlderHistoryLive(tab)) {
         return this._prependOlderHistory(tab, controller, records, older)
       }

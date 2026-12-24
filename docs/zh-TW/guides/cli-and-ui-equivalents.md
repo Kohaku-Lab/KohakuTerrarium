@@ -23,14 +23,14 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt config provider list/add/edit/delete` | 設定 → **提供者** | ✅ |
+| `kt config provider list/add/edit/delete` | 設定 → **供應商** | ✅ |
 | `kt config llm list/show/add/edit/delete` | 設定 → **自訂模型** | ✅ |
 | `kt config llm default <name>` | 設定 → 自訂模型 → 預設編輯器 → **設為預設** | ✅ |
 | `kt model list/show/default` | 設定 → **自訂模型**（`config llm *` 的別名） | ✅ |
-| `kt config key list/set` | 設定 → 提供者 → 行內金鑰欄位 | ✅ |
-| `kt config key delete` | 設定 → 提供者 → 已儲存金鑰旁的垃圾桶 | ✅ |
-| `kt login codex` | 設定 → 提供者 → Codex 列 → **登入** | ✅ |
-| `kt login <openai/anthropic/...>` | 設定 → 提供者 → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
+| `kt config key list/set` | 設定 → 供應商 → 行內金鑰欄位 | ✅ |
+| `kt config key delete` | 設定 → 供應商 → 已儲存金鑰旁的垃圾桶 | ✅ |
+| `kt login codex` | 設定 → 供應商 → Codex 列 → **登入** | ✅ |
+| `kt login <openai/anthropic/...>` | 設定 → 供應商 → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 列 **編輯** 按鈕 → 彈窗 | ✅ |
 | `kt config spawn show/set` | 設定 → **生物執行** → 生成生物的空間 | ✅ |
@@ -83,18 +83,18 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt host` / `kt serve start --mode lab-host` | 設定 → **站點**（僅 lab-host 模式可見） | ⚠️（host process 仍需透過 CLI / `kt service` 啟動） |
-| `kt client` / `kt lab-client` | 設定 → 站點 → **啟動用戶端…** 寫出精確指令 | ⚠️（你需貼到 worker 主機的終端機） |
-| 中斷 worker | 設定 → 站點 → 列的選單 → **中斷連線** | ✅ |
-| 封鎖 worker | 設定 → 站點 → 列的選單 → **封鎖** | ✅ |
-| 解除封鎖 worker | 設定 → 站點 → 被封鎖 worker 的列 → **解除封鎖** | ✅ |
-| 輪換配對權杖 | 設定 → 站點 → **輪換配對權杖** | ✅ |
+| `kt host` / `kt serve start --mode lab-host` | 設定 → **機器**（僅 lab-host 模式可見） | ⚠️（host process 仍需透過 CLI / `kt service` 啟動） |
+| `kt client` / `kt lab-client` | 設定 → 機器 → **啟動用戶端…** 寫出精確指令 | ⚠️（你需貼到 worker 主機的終端機） |
+| 中斷 worker | 設定 → 機器 → 列的選單 → **中斷連線** | ✅ |
+| 封鎖 worker | 設定 → 機器 → 列的選單 → **封鎖** | ✅ |
+| 解除封鎖 worker | 設定 → 機器 → 被封鎖 worker 的列 → **解除封鎖** | ✅ |
+| 輪換配對權杖 | 設定 → 機器 → **輪換配對權杖** | ✅ |
 
 ## 部署 / OS 服務
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt service install/uninstall/status/edit` | 設定 → **站點**，worker 的開關 | 🔧 其餘刻意如此：systemd unit 安裝需在伺服器上以 root 執行。維運使用 CLI 或 Ansible / Docker。 |
+| `kt service install/uninstall/status/edit` | 設定 → **機器**，worker 的開關 | 🔧 其餘刻意如此：systemd unit 安裝需在伺服器上以 root 執行。維運使用 CLI 或 Ansible / Docker。 |
 
 ## 另請參閱
 

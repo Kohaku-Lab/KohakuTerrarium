@@ -9,6 +9,7 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     resume_note,
 )
+from kohakuterrarium.utils.language import prefer
 
 
 class TestKtuiUnavailable:
@@ -38,6 +39,15 @@ class TestResumeNote:
     def test_untitled_in_another_surface(self, tmp_path):
         note = resume_note("cli", tmp_path / "solo_1.kohakutr", tmp_path)
         assert note == "Session saved. To resume:\n  kt resume solo_1"
+
+    def test_in_the_language_of_the_user(self, tmp_path):
+        prefer("zh-TW")
+        try:
+            note = resume_note("cli", tmp_path / "solo_1.kohakutr", tmp_path, "修好")
+        finally:
+            prefer(None)
+        assert "「修好」" in note and "Session" not in note
+        assert note.endswith("\n  kt resume solo_1")
 
     def test_a_file_elsewhere_is_named_by_its_path(self, tmp_path):
         path = tmp_path / "my work" / "a.kohakutr"

@@ -11,7 +11,7 @@
         </div>
       </template>
       <template #actions>
-        <span class="relative shrink-0 flex"><SitePill @click.stop="sitesOpen = !sitesOpen" /><SitePopover class="right-0 w-64" :open="sitesOpen" @close="sitesOpen = false" /></span>
+        <span class="relative shrink-0 flex"><SitePill class="!h-7 !px-2 !rounded-lg !text-[12px]" @click.stop="sitesOpen = !sitesOpen" /><SitePopover class="right-0 w-64" :open="sitesOpen" @close="sitesOpen = false" /></span>
         <button type="button" class="w-11 h-12 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.lab.search')" data-test="lab-search" @click="palette.openPalette()"><span class="i-carbon-search text-lg" /></button>
       </template>
     </TouchHeader>
@@ -22,8 +22,7 @@
       <div v-if="sessions.length" class="px-3 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
-      <GemRows touch />
-      <SymbiontRows touch />
+      <EarlyRows touch />
       <template v-if="items.length">
         <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
         <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
@@ -103,9 +102,8 @@ import { approvalOf } from "@/features/shell/waiting/approval"
 import { openCount } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
-import { GemRows } from "@/features/gems/lazy"
+import EarlyRows from "@/features/shell/rail/EarlyRows.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
-import { SymbiontRows } from "@/features/symbionts/lazy"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { usePaletteStore } from "@/features/shell/palette/palette"
 import { railGroups } from "@/features/shell/tabs/store/tabKindRegistry"

@@ -182,7 +182,7 @@ export default {
     "connect.have.claude": "Claude 구독",
     "connect.have.agy": "Google Antigravity",
     "connect.have.openrouter": "OpenRouter, 또는 키 하나로 여러 모델을 쓰고 싶음",
-    "connect.have.own": "다른 제공업체 또는 내 서버",
+    "connect.have.own": "다른 제공자 또는 내 서버",
     "connect.key.optional": "서버에 키가 필요 없으면 비워 두세요.",
     "connect.key.where": "아직 키가 없나요? 여기에서 만들 수 있습니다:",
     "connect.install": "KT가 실행되는 컴퓨터에 {program} 프로그램을 설치합니다.",
@@ -212,13 +212,13 @@ export default {
     "connect.openrouter.page":
       "로그인해 키를 만들고 바로 복사하세요. 키는 이번 한 번만 표시됩니다. 대부분의 모델은 계정에 잔액이 있어야 합니다.",
     "connect.openrouter.key": "여기에 키를 붙여넣으세요. sk-or-로 시작합니다.",
-    "connect.own.way": "주소와 키를 주는 모든 제공업체와 Ollama 같은 내 서버에 사용합니다.",
+    "connect.own.way": "주소와 키를 주는 모든 제공자와 Ollama 같은 내 서버에 사용합니다.",
     "connect.own.address":
-      "제공업체 문서에서는 base URL 또는 endpoint라고 합니다. 대부분 /v1로 끝납니다.",
+      "제공자 문서에서는 base URL 또는 endpoint라고 합니다. 대부분 /v1로 끝납니다.",
     "connect.own.api":
-      "제공업체가 종류를 밝히지 않았다면 그대로 두세요. OpenAI용과 Anthropic용 주소가 다른 곳도 있습니다.",
+      "제공자가 종류를 밝히지 않았다면 그대로 두세요. OpenAI용과 Anthropic용 주소가 다른 곳도 있습니다.",
     "connect.own.key":
-      "제공업체 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’ 버튼을 누르세요.",
+      "제공자 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’ 버튼을 누르세요.",
   },
   de: {
     "connect.show": "Schritt für Schritt zeigen",

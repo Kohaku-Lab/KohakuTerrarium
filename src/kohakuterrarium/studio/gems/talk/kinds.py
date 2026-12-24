@@ -1,5 +1,7 @@
 """Why a Gem wakes and what kept it from working, in the words of its page."""
 
+from collections.abc import Callable
+
 WHY = {
     "first": "Its first wake",
     "morning": "Morning",
@@ -193,4 +195,12 @@ WORDS = {
     ),
 }
 
-__all__ = ["LINKED", "TROUBLE", "WHY", "WORDS"]
+
+def reason(told: dict[str, str], say: Callable[..., str]) -> str:
+    """Why it wakes, from its ``kind`` and ``text``, in the language of ``say``."""
+    kind, text = told["kind"], told["text"]
+    known = WHY.get(f"{kind}Text" if text else kind)
+    return say(known, text=text) if known else text
+
+
+__all__ = ["LINKED", "TROUBLE", "WHY", "WORDS", "reason"]

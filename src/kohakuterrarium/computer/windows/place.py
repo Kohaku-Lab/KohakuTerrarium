@@ -23,8 +23,11 @@ from kohakuterrarium.computer.places.protocol import (
 )
 from kohakuterrarium.computer.places.setup import SetUp
 from kohakuterrarium.computer.shared.connection import HandConnection
+from kohakuterrarium.computer.shared.reader_package import (
+    ReaderPackage,
+    runtime_for_here,
+)
 from kohakuterrarium.computer.windows.package import DriverPackage, wheel_for_here
-from kohakuterrarium.computer.windows.reader import ReaderPackage, runtime_for_here
 from kohakuterrarium.computer.windows.screen import WindowsScreen
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
@@ -122,6 +125,7 @@ class WindowsPlace:
             words=words,
             about=ABOUT if words else ABOUT + NO_WORDS,
             walled=False,
+            keeps=False,
             with_user=True,
         )
 
