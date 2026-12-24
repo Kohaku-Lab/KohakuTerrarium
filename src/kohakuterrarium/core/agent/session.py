@@ -7,6 +7,7 @@ from typing import Any, Callable
 from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
+from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.agent.history.selection import (
     persist_prompt_edits,
     persist_tool_selection,
@@ -96,9 +97,8 @@ class AgentSessionMixin:
         # Save selected preset/profile name to session state for resume
         selected_llm_name = self._llm_selector or self.config.llm_profile or ""
         if self.session_store and selected_llm_name:
-            self.session_store.state[f"{self.config.name}:llm_profile"] = (
-                selected_llm_name
-            )
+            key = f"{self.config.name}:llm_profile"
+            keep_setting(self.session_store, key, selected_llm_name)
 
         # Save embedding config to session state for search_history tool and resume
         if self.session_store:

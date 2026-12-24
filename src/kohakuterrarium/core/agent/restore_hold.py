@@ -2,8 +2,6 @@
 
 from typing import Any
 
-from kohakuterrarium.session.store.records.plugin_state import keep_plugin_state
-
 
 class RestoreHold:
     """Plugin state of an agent that starts before its saved store attaches.
@@ -32,5 +30,5 @@ class RestoreHold:
     def commit(self) -> None:
         """Write the held values to the saved store."""
         for key, value in self._writes.items():
-            keep_plugin_state(self._store, key, value)
+            self._store.state[key] = value
         self._writes.clear()
