@@ -41,6 +41,7 @@ from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
 )
+from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.termination import TerminationDecision
 from kohakuterrarium.core.turn import TurnCapture
@@ -695,7 +696,6 @@ class TestStopFinalizesInflightJobs:
             await asyncio.wait_for(turn, 5)
             await wait_until(lambda: not agent._interrupt_finalizers, timeout=5)
             assert job.job_id not in agent._active_handles
-            assert not agent._interrupt_finalizer_error
             assert agent.executor.get_result(job.job_id).cancelled
             assert (
                 len(
@@ -1076,7 +1076,7 @@ class TestOutputWiringEmit:
             # This turn dispatched bash_bg as deliverable background work.
             agent._turn_dispatched_bg = {"bash_bg"}
             # Busy → the wire is deferred, not fired.
-            await agent._emit_output_wiring(create_user_input_event("hi"))
+            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
             assert calls == []
             # The background job completes; the follow-up turn (which
             # dispatched nothing new → empty _turn_dispatched_bg) re-emits.
@@ -1086,7 +1086,8 @@ class TestOutputWiringEmit:
             from kohakuterrarium.core.events import create_tool_complete_event
 
             await agent._emit_output_wiring(
-                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0)
+                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0),
+                TurnEnding(),
             )
             assert len(calls) == 1
             assert calls[0]["content"] == "all done, here is the result"
@@ -1123,7 +1124,7 @@ class TestOutputWiringEmit:
             # This turn dispatched NOTHING to the background (the running
             # monitor is unrelated / persistent).
             agent._turn_dispatched_bg = set()
-            await agent._emit_output_wiring(create_user_input_event("hi"))
+            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
             # Wire fires despite the running job — not stranded.
             assert len(calls) == 1
             assert calls[0]["content"] == "my real output"
@@ -1159,13 +1160,14 @@ class TestOutputWiringEmit:
             # defer: the queued completion still owns the emit.
             agent._turn_dispatched_bg = {"bash_bg"}
             agent._last_turn_text = ["working on it in the background"]
-            await agent._emit_output_wiring(create_user_input_event("hi"))
+            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
             # The queued completion drives a follow-up turn (fresh cycle
             # reset the owed set) that emits the real post-completion result.
             agent._turn_dispatched_bg = set()
             agent._last_turn_text = ["all done, here is the result"]
             await agent._emit_output_wiring(
-                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0)
+                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0),
+                TurnEnding(),
             )
             # Exactly ONE delivery, carrying the real result — not the
             # mid-flight "working on it" text from the deferred turn.
@@ -1209,7 +1211,7 @@ class TestOutputWiringEmit:
             assert "bash_bg" not in agent._turn_dispatched_bg
             # So the turn-end emit fires (not stranded on a phantom follow-up).
             agent._last_turn_text = ["all done, here is the result"]
-            await agent._emit_output_wiring(create_user_input_event("hi"))
+            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
             assert len(calls) == 1
             assert calls[0]["content"] == "all done, here is the result"
         finally:

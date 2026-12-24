@@ -353,6 +353,16 @@ def creature_limits(app: Any, user_id: int | None) -> Limits:
     return Limits(folders)
 
 
+def caller_limits(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> Limits | None:
+    """Dependency: the limits for code that runs for the caller, ``None`` without any."""
+    if user is None or not get_host_paths(conn_info, user).limited:
+        return None
+    return creature_limits(conn_info.app, user.id)
+
+
 def checked_paths(scope: Scope) -> HostPaths | None:
     """The :class:`HostPaths` the middleware found for a request, if it looked."""
     return scope.get(_SCOPE_KEY)
@@ -511,6 +521,7 @@ def _checked_frames(paths: HostPaths, receive: Receive, send: Send) -> Receive:
 
 __all__ = [
     "PROSE_KEYS",
+    "caller_limits",
     "HostPathMiddleware",
     "HostPaths",
     "get_host_paths",

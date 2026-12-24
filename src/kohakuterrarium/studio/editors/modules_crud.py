@@ -27,17 +27,24 @@ def _singular(kind: str) -> str:
     return kind[:-1] if kind.endswith("s") else kind
 
 
-def render_module(kind: str, name: str, template: str | None) -> str:
+def render_module(
+    kind: str, name: str, template: str | None, description: str = ""
+) -> str:
     """The source a new ``kind`` module named ``name`` gets from a starter.
 
     ``template`` is a starter id (see :mod:`..starters`); None is the default.
+    ``description`` takes the place of the one the starter has.
     """
     form = starter_form(kind, template)
     form.update({"name": sanitize_name(name), "kind": _singular(kind)})
+    if description:
+        form["description"] = description
     return get_codegen(kind).render_new(form)
 
 
-def scaffold_module(kind_dir: Path, kind: str, name: str, template: str | None) -> Path:
+def scaffold_module(
+    kind_dir: Path, kind: str, name: str, template: str | None, description: str = ""
+) -> Path:
     """Scaffold a new Python module from a starter and return its path.
 
     Existing destinations raise ``FileExistsError``; an unknown starter raises
@@ -47,7 +54,7 @@ def scaffold_module(kind_dir: Path, kind: str, name: str, template: str | None) 
     path = kind_dir / f"{name}.py"
     if path.exists():
         raise FileExistsError(f"{kind}/{name}")
-    source = render_module(kind, name, template)
+    source = render_module(kind, name, template, description)
     kind_dir.mkdir(parents=True, exist_ok=True)
     path.write_text(source, encoding="utf-8")
     write_codegen_sidecars(get_codegen(kind), starter_form(kind, template), path)

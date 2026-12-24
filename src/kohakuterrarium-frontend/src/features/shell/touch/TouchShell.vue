@@ -1,7 +1,7 @@
 <template>
   <div class="h-full w-full flex overflow-hidden bg-warm-50 dark:bg-warm-950" data-test="touch-shell">
     <TouchList v-if="two" :page="list" class="shrink-0 w-[var(--kt-list-column)]"><TouchNav v-show="!keyboard.isOpen.value" :current="current" @go="go" /></TouchList>
-    <div class="flex-1 min-w-0 flex flex-col overflow-hidden" data-test="touch-main">
+    <div class="flex-1 min-w-0 flex flex-col overflow-hidden" role="main" data-test="touch-main">
       <TouchHeader v-if="main && !hasOwnHeader" v-show="!cramped" :title="title" :root="!!root || alone" @back="back" />
       <!-- A flex column: the page takes its height with `flex-1`. -->
       <div v-if="main || !two" class="flex-1 min-h-0 flex flex-col overflow-hidden"><TabContent /></div>

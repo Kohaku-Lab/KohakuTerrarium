@@ -1,6 +1,6 @@
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div ref="rootEl" class="md-content" @click="onClick" @keydown.enter="onEnter" v-html="rendered" />
+  <div ref="rootEl" class="md-content" @click="onClick" @keydown.enter="onEnter" @keydown.space="onSpace" v-html="rendered" />
 </template>
 
 <script setup>
@@ -42,11 +42,18 @@ const symbols = useSymbols()
 const stickers = useStickers()
 const label = useChatLabels()
 
+/** The pictures that open large. */
+const PICTURE = "img:not(.kt-symbol, a img)"
+
 // Pictures inside the text take their address from the media resolver, like every other picture.
 const mediaImages = createMarkdownMediaResolver(useMediaResolver())
 function syncMedia() {
   nextTick(() => {
     mediaImages.resolve(rootEl.value)
+    for (const image of rootEl.value?.querySelectorAll(PICTURE) || []) {
+      image.tabIndex = 0
+      image.setAttribute("role", "button")
+    }
     hydrateMermaid(rootEl.value)
   })
 }
@@ -58,6 +65,20 @@ function onEnter(e) {
   const name = mentions && mentionTarget(e.target)
   if (file) openFile(file)
   else if (name) mentions.open(name)
+  else openPicture(e.target)
+}
+
+function onSpace(e) {
+  if (openPicture(e.target)) e.preventDefault()
+}
+
+/** Shows the picture or drawing at `target` over the page; false where there is none. */
+function openPicture(target) {
+  const drawing = target.closest?.('.kt-mermaid[data-state="done"]')?.querySelector("svg")
+  if (drawing) openDrawing(drawing)
+  else if (target.matches?.(PICTURE)) openImageLightbox(target.src)
+  else return false
+  return true
 }
 
 function onClick(e) {
@@ -103,9 +124,7 @@ function onClick(e) {
   if (e.defaultPrevented) return
   const anchor = e.target.closest?.("a[href]")
   if (!anchor) {
-    const drawing = e.target.closest?.('.kt-mermaid[data-state="done"]')?.querySelector("svg")
-    if (drawing) openDrawing(drawing)
-    else if (e.target.matches?.("img:not(.kt-symbol)")) openImageLightbox(e.target.src)
+    openPicture(e.target)
     return
   }
   const href = anchor.getAttribute("href")

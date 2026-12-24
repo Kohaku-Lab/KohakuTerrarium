@@ -22,6 +22,11 @@ def _pystr(value) -> str:
     return json.dumps(str(value), ensure_ascii=False)
 
 
+def _doctext(value) -> str:
+    """Text for between the triple quotes of a docstring."""
+    return str(value).replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+
+
 def _flat(value) -> str:
     if isinstance(value, str):
         return _pystr(value)
@@ -73,6 +78,7 @@ _env = Environment(
     autoescape=select_autoescape(disabled_extensions=("j2", "py", "yaml")),
 )
 _env.filters["pyrepr"] = py_literal
+_env.filters["doctext"] = _doctext
 _env.filters["pystr"] = _pystr
 _env.filters["yaml_list"] = _yaml_list
 

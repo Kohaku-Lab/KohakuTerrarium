@@ -102,7 +102,7 @@ to do now; for a game the board, the score and the start.
 | `kt.data` | the `data` passed by the tool |
 | `kt.state.get()` / `kt.state.set(patch)` | state kept with the page across reloads |
 | `kt.send(name, data)` | a message to you; needs a recent user click in the page |
-| `kt.openLink(url)` | open a link after the user confirms |
+| `kt.openLink(url)` | open a link in a new tab |
 | `kt.viewport` | `{width, height, mode}`; mode is `chat`, `canvas`, `fullscreen` or `tab` |
 | `kt.on(name, fn)` | `theme`, `data`, `state` and `viewport` changes from the host |
 

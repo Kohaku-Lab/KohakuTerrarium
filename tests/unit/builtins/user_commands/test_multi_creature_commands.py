@@ -15,7 +15,6 @@ from kohakuterrarium.builtins.user_commands import (
     ChannelsCommand,
     JobsCommand,
     MemoryCommand,
-    SpawnCommand,
     StartCommand,
     StopCommand,
     get_builtin_user_command,
@@ -24,6 +23,7 @@ from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.builtins.user_commands.spawn import SpawnCommand
 from tests.helpers.team import join_team
 
 

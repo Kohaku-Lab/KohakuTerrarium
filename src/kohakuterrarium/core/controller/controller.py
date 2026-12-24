@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import tempfile
+from collections import deque
 from contextlib import aclosing
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -149,7 +150,6 @@ class ControllerConfig:
     # threshold; with ample context the controller keeps full results so it
     # can reference what it read without re-running tools.
     elide_tool_results: bool = True
-    batch_stackable_events: bool = True
     max_messages: int = 50
     ephemeral: bool = False
     known_outputs: set[str] = field(default_factory=set)
@@ -188,10 +188,6 @@ class ControllerContext:
     def get_tool_info(self, tool_name: str) -> ToolInfo | None:
         """Get tool info."""
         return self.registry.get_tool_info(tool_name)
-
-    def get_subagent_info(self, subagent_name: str) -> str | None:
-        """Get sub-agent info (placeholder)."""
-        return None
 
 
 class Controller:
@@ -234,9 +230,8 @@ class Controller:
         self._inline_file_cache: dict[str, str] = {}
         self._inline_file_paths: set[str] = set()
 
-        # Event queue
-        self._event_queue: asyncio.Queue[TriggerEvent] = asyncio.Queue()
-        self._pending_events: list[TriggerEvent] = []
+        # What the next model call reads.
+        self._events: deque[TriggerEvent] = deque()
 
         # Parser state is rebuilt lazily because tools and sub-agents may be
         # registered after controller construction.
@@ -248,6 +243,9 @@ class Controller:
 
         # The agent injects optional collaborators after all modules are built.
         self.plugins: Any = None
+
+        # Makes what reads an attached file for a creature that has no read tool.
+        self.make_file_reader: Callable[[], Any] | None = None
 
         # Post-LLM rewrites use the same router as streamed output so attached
         # consumers observe a coherent assistant turn.
@@ -398,52 +396,21 @@ class Controller:
         self.conversation.append("system", full_prompt)
 
     async def push_event(self, event: TriggerEvent) -> None:
-        """
-        Push an event to the controller queue.
-
-        Args:
-            event: Trigger event to process
-        """
-        await self._event_queue.put(event)
-        logger.debug("Event pushed", event_type=event.type)
+        """Give the next model call ``event`` to read."""
+        self.push_event_sync(event)
 
     def push_event_sync(self, event: TriggerEvent) -> None:
         """Push event synchronously (for callbacks)."""
-        self._event_queue.put_nowait(event)
+        self._events.append(event)
+        logger.debug("Event pushed", event_type=event.type)
 
-    async def _collect_events(self) -> list[TriggerEvent]:
-        """Collect and batch pending events."""
-        events: list[TriggerEvent] = []
-
-        # First, use any pending events from previous run
-        if self._pending_events:
-            events.extend(self._pending_events)
-            self._pending_events.clear()
-
-        # Get first event from queue if we don't have any yet
-        if not events:
-            if self._event_queue.empty():
-                # No events at all, will block until one arrives
-                first = await self._event_queue.get()
-                events.append(first)
-            else:
-                # Get first event non-blocking
-                events.append(self._event_queue.get_nowait())
-
-        # Collect additional stackable events (non-blocking)
-        if self.config.batch_stackable_events:
-            while not self._event_queue.empty():
-                try:
-                    event = self._event_queue.get_nowait()
-                    if event.stackable and events and events[-1].stackable:
-                        events.append(event)
-                    else:
-                        # Non-stackable, save for next run
-                        self._pending_events.append(event)
-                        break
-                except asyncio.QueueEmpty:
-                    break
-
+    def _collect_events(self) -> list[TriggerEvent]:
+        """Take the oldest event, with the ones behind it that share its message."""
+        if not self._events:
+            return []
+        events = [self._events.popleft()]
+        while self._events and events[-1].stackable and self._events[0].stackable:
+            events.append(self._events.popleft())
         return events
 
     def _format_events_for_context(
@@ -812,10 +779,10 @@ class Controller:
             ]
 
         tool = self.registry.get_tool("read") if self.registry else None
+        if tool is None and self.make_file_reader is not None:
+            tool = self.make_file_reader()
         if tool is None:
-            from kohakuterrarium.builtins.tools.files.read import ReadTool
-
-            tool = ReadTool()
+            return [TextPart(text=f"Attached file: {label}\nPath: {path}")]
         if self.executor:
             context = self.executor._build_tool_context()
         else:
@@ -1049,19 +1016,13 @@ class Controller:
 
         Events whose ``id()`` is in ``but_for`` are dropped.
         """
-        left = [*self._pending_events]
-        self._pending_events.clear()
-        while not self._event_queue.empty():
-            left.append(self._event_queue.get_nowait())
-        for event in left:
-            if id(event) not in but_for:
-                self._event_queue.put_nowait(event)
+        self._events = deque(one for one in self._events if id(one) not in but_for)
         while self.has_pending_events():
             await self._take_events()
 
     async def _take_events(self) -> bool:
         """Collect the pending events into the conversation; false for none."""
-        events = await self._collect_events()
+        events = self._collect_events()
         if not events:
             return False
 
@@ -1132,17 +1093,13 @@ class Controller:
         )
         return result
 
-    def register_job(self, status: JobStatus) -> None:
-        """Register a job status (for external tracking)."""
-        self.job_store.register(status)
-
     def get_job_status(self, job_id: str) -> JobStatus | None:
         """Get job status."""
         return self.job_store.get_status(job_id)
 
     def has_pending_events(self) -> bool:
         """Check if there are pending events."""
-        return not self._event_queue.empty() or len(self._pending_events) > 0
+        return bool(self._events)
 
     def flush(self) -> None:
         """
@@ -1157,26 +1114,3 @@ class Controller:
     def is_ephemeral(self) -> bool:
         """Check if controller is in ephemeral mode."""
         return self.config.ephemeral
-
-    async def run_loop(
-        self,
-        on_text: Any | None = None,
-        on_tool: Any | None = None,
-        on_subagent: Any | None = None,
-    ) -> None:
-        """
-        Run continuous controller loop.
-
-        Args:
-            on_text: Callback for text events
-            on_tool: Callback for tool call events
-            on_subagent: Callback for sub-agent call events
-        """
-        while True:
-            async for event in self.run_once():
-                if isinstance(event, TextEvent) and on_text:
-                    on_text(event.text)
-                elif isinstance(event, ToolCallEvent) and on_tool:
-                    await on_tool(event)
-                elif isinstance(event, SubAgentCallEvent) and on_subagent:
-                    await on_subagent(event)

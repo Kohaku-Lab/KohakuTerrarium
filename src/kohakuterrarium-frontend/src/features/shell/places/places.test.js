@@ -89,10 +89,10 @@ describe("openPlace", () => {
     const card = document.querySelector("[data-place]")
     card.scrollIntoView = vi.fn()
 
-    expect(openPlace(["settings", "setup", "approvals"])).toBe(true)
+    expect(openPlace(["settings", "runtime", "approvals"])).toBe(true)
 
     expect(useTabsStore().activeId).toBe("settings")
-    expect(activeSection.value).toBe("setup")
+    expect(activeSection.value).toBe("runtime")
     await vi.waitFor(() => expect(card.scrollIntoView).toHaveBeenCalled())
     expect(card.classList.contains("kt-place-shown")).toBe(true)
 

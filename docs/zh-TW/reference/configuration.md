@@ -188,9 +188,13 @@ Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_m
 
 一次回答可以有幾則訊息，先是進度，再是結果。它們顯示為同一段文字裡的不同段落。送回 ChatGPT 訂閱、OpenAI 與 Azure OpenAI 時，每則各自成為一則訊息，並帶著自己的 `phase`（`commentary` 或 `final_answer`）；其他端點收到的文字不帶它。
 
+這三者也會交出加密的推理（`reasoning.encrypted_content`）。KT 把它和回答一起儲存，並放回原來的位置送回，所以重新啟動之後、換了連線或在 fork 裡重新送出整段對話時，內容和服務端原本持有的對話相同。如果服務端讀不了它（例如它是用另一個帳號產生的），就會收到不帶推理的對話。provider 自己執行的工具（例如網頁搜尋）的輸出不會再送回。
+
 這項設定不會打開模型的思考、不會補回缺少的推理，也不會把推理摘要或加密狀態變成純文字。它在送出請求前移除，不影響 Chat Completions 的推理處理，包括退回 HTTP 時。把它設在目標 preset 上；換到不接受純文字推理的目標時用 `false`。程式中的 `with_model()` 會保留 `extra_body`，所以新模型的能力不同時要更新這項設定。
 
 從 GPT-6.2 起，OpenAI 不快取 Responses 請求頂層的 `instructions`。對這些模型，KT 把 system prompt 當作 input 的第一則 `developer` 訊息送出，它在那裡和其餘內容一樣會被快取。使用 ChatGPT 訂閱（沒有 API key 的 `codex`）時，它仍在 `instructions` 裡。
+
+重新啟動、換到另一個行程、匯入檔案或 fork 之後繼續的工作階段，從開頭起送出和之前相同的位元組，並使用同一個 `prompt_cache_key`；creature 加入或離開 graph 時也保留自己的 key。快取還在不在由 provider 決定：過一段時間就會失效，它的另一台機器上也可能沒有。
 
 ### Responses WebSocket 傳輸
 
@@ -315,7 +319,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `class` | str |（無）| `custom`/`package` 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用於這個工具。 |
 | `doc` | str | — | 沒有作用。舊 config 寫了它會載入並給出警告。要替工具寫自己的文件，放在生物資料夾的 `prompts/tools/<name>.md`。 |
-| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作目錄為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 預設 262144 位元組，`bash` 與 `python` 為 32768（開頭與結尾）；其餘的 key 留在 `config.extra`。 |
+| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作目錄為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 是生物拿到的回答最多多少位元組，0 為全部：預設 98304（約 25,000 token；每位元組 token 較多的文字，如中文或數字，會更早截斷），`bash` 與 `python` 預設 32768，給出開頭與結尾，截斷時回答裡會寫明存有全部內容的檔案；其餘的 key 留在 `config.extra`。 |
 
 工具類型：
 
@@ -646,7 +650,7 @@ spawn:
   生物生成的那隻。沒寫的就用整個 KT 的值。
 - `limit`：只給這隻生物的數字，取代規則。特權生物沒有上限，會忽略它。
 
-整個 KT 的值在設定裡 (網頁的「生物執行」、`kt ui` 的 Spawned creatures)，也可以用
+整個 KT 的值在設定裡 (網頁的「行為」、`kt ui` 的 Spawned creatures)，也可以用
 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
@@ -661,7 +665,7 @@ spawn:
 ## 節點程序 (`node.json`)
 
 伺服器（`kt web`、`kt serve`、`kt app`）讓生物在單獨的程序裡執行，也可以在伺服器自己的程序裡執行。
-在設定（生物執行 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
+在設定（行為 → 進階 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
 或在 `~/.kohakuterrarium/node.json` 裡選擇：
 
 ```json
@@ -698,7 +702,7 @@ spawn:
 
 KT 的每個程序有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡建立一個檔案。會執行一段時間的
 程式（伺服器、worker、終端機裡的工作階段）在啟動半分鐘後、之後每天一次，在背景刪掉舊的檔案。
-在設定（網頁：軟體；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
+在設定（網頁：檔案；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
 或在 `~/.kohakuterrarium/logs.json` 裡改天數：
 
 ```json
@@ -875,7 +879,7 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 
 `unconditional_wake` 是框架的規則，和擴充自己的 `options` 分開。預設 `false`：沒有 `not_before` 或 `dependency_ids` 時，Drive 停在 `waiting`，直到明確恢復。設為 `true` 時，那個註冊項的 kind 會自動從 `waiting` 進入 `active`。明確的時間與相依條件仍然決定何時進入；`paused` 與送達的就緒狀態不受影響。就緒 callback 仍會收到 active 的記錄，即使它們自己的送達條件還沒滿足。
 
-設定 → 生物執行會在每張註冊卡片顯示 **無條件自動喚醒**。儲存會保存選擇；只改這一項時，套用 不需重新啟動就發布新的執行中 registry 快照。停用註冊項或修改執行期調校仍依一般規則需要重新啟動。
+設定 → 行為 → 進階 → 驅力，每個已啟用的種類都有 **自己開始**。選擇會立刻儲存；只改這一項時，不需重新啟動就發布新的執行中 registry 快照。停用註冊項或修改執行期調校仍依一般規則需要重新啟動。
 
 自己建立引擎時，先設定註冊項，再傳給 `Terrarium(drive_registrations=[registration])`：
 
@@ -892,7 +896,8 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 ### 儲存不是套用
 
 持久化設定和把它們套用到一個執行中的引擎是 **兩個分離的操作**，所以 UI
-絕不能把「已為下次啟動儲存」冒充成「現在正在執行」：
+絕不能把「已為下次啟動儲存」冒充成「現在正在執行」。網頁在每次更改後
+兩件都做，並在更改要等下次啟動時說明：
 
 - **儲存** 校驗並原子寫入檔案（`save_settings`）。它由一個內容雜湊
   `revision` 做樂觀並行保護；一次陳舊的寫會丟衝突錯誤，呼叫者必須重新
@@ -1124,7 +1129,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 壓縮可能減少圖片細節。透明會保留；轉成 PNG 反而更大時，透明圖片保留原本的編碼。圖片預算需要時，不透明的灰階圖片可能使用 JPEG。在每張目標之內的動畫圖片原樣送出；超過的只送第一格，並像靜態圖片一樣準備。損壞、不支援（包括高位元深度）或超過 4000 萬像素的圖片，由 provider 的限制決定。位元組目標是盡力而為：很長的文字、文件或壓不小的圖片仍可能造成供應商的大小錯誤。
 
-若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `bootstrap/llm.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
+若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `llm/create.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
 
 自訂 backend 還可以宣告：
 

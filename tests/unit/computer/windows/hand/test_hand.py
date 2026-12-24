@@ -392,7 +392,7 @@ async def test_with_nothing_open_the_creature_learns_how_to_open(hand, api):
 
 
 async def test_a_script_runs_in_the_folder_and_lists_have_no_name(hand, api):
-    assert (await step(hand, do="run", code="krita"))["exit"] == 0
+    assert (await step(hand, do="run", code="krita", timeout=60))["exit"] == 0
     language, code, seconds, *_ = hand.ran[0]
     assert (language, code, seconds) == ("bash", "krita", 60.0)
     api.open(4, "", (200, 100, 60, 90))

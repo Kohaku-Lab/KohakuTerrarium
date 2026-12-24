@@ -353,12 +353,12 @@ WORDS = {
     "note": ("筆記", "笔记", "ノート", "노트", "Notiz"),
     "you": ("你", "你", "あなた", "나", "du"),
     "the creature": ("生物自己", "生物自己", "クリーチャー", "크리처", "die Kreatur"),
-    "someone outside KT": (
-        "KT 以外的誰",
-        "KT 以外的谁",
-        "KT の外の誰か",
-        "KT 밖의 누군가",
-        "jemand außerhalb von KT",
+    "someone who opened its file": (
+        "直接開檔案的人",
+        "直接打开文件的人",
+        "ファイルを直接開いた人",
+        "파일을 직접 연 사람",
+        "jemand, der ihre Datei geöffnet hat",
     ),
     "sub-agent {name}": (
         "子代理 {name}",

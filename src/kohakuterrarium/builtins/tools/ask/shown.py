@@ -5,18 +5,24 @@ import hashlib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.tools.output import artifact_served_url
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.modules.tool.base import ToolContext, resolve_tool_path
 from kohakuterrarium.session.pearls.book import pearl_book
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+whole_diff = deferred("kohakuterrarium.utils.gitview:whole_diff")
+
 # A larger file is only named.
 MAX_COPIED = 50 * 1024 * 1024
 _LINK = re.compile(r"https?://\S+", re.IGNORECASE)
+_GIT_DIFF = re.compile(r"git diff(?: ([^\s.-][^\s]*?)(?:\.\.\.?([^\s.-]\S*)?)?)?")
 _NUMBERED = re.compile(r"(.+?)(?: version |@)(\d+)")
 
 
@@ -57,7 +63,8 @@ async def shown_items(
 ) -> list[dict[str, Any]]:
     """Every entry of ``show`` pinned to what it is now.
 
-    Raises ``ValueError`` for one that is no link, file or pearl.
+    ``git diff main`` is what this folder's branch holds that ``main`` does not.
+    Raises ``ValueError`` for one that is no link, diff, file or pearl.
     """
     found = []
     for one in entries:
@@ -68,9 +75,16 @@ async def shown_items(
     return found
 
 
+def is_diff(entry: Any) -> bool:
+    """Whether an entry of ``show`` is a change KT reads from Git."""
+    return isinstance(entry, str) and entry.strip().startswith("git diff")
+
+
 async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
     if _LINK.fullmatch(text):
         return {"kind": "link", "url": text}
+    if is_diff(text) and shelf.context is not None:
+        return await _diff(text, shelf, question_id)
     if shelf.agent is not None and (pearl := await _pearl(shelf.agent, text)):
         return pearl
     context, found = shelf.context, False
@@ -81,7 +95,10 @@ async def _item(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
         except (OSError, ValueError):
             pass
     if not found:
-        raise ValueError(f"`show` has no file, pearl or link {text!r}")
+        raise ValueError(
+            f"`show` has no file, pearl or link {text!r}; a branch is shown by "
+            "`git diff main`"
+        )
     guard = getattr(context, "path_guard", None)
     if guard is not None and (refused := guard.check(str(path))):
         raise ValueError(refused)
@@ -113,6 +130,24 @@ async def _pearl(agent: Any, text: str) -> dict[str, Any] | None:
     }
 
 
+async def _diff(text: str, shelf: Shelf, question_id: str) -> dict[str, Any]:
+    if (asked := _GIT_DIFF.fullmatch(text)) is None:
+        raise ValueError("`show` takes `git diff`, `git diff main` or `git diff A...B`")
+    folder = str(getattr(shelf.context, "working_dir", None) or Path.cwd())
+    try:
+        branch, data = await asyncio.to_thread(
+            whole_diff, folder, asked[1] or "", asked[2] or ""
+        )
+    except KTError as error:
+        raise ValueError(f"`{text}` cannot be shown: {error}") from error
+    if not data:
+        raise ValueError(f"`{text}` is empty: nothing differs in {folder}")
+    # The name of a branch is no path: its slashes are part of it.
+    name = f"{branch}.diff"
+    safe = name.replace("/", "_")
+    return {"kind": "file", "name": name} | await _copy(safe, data, shelf, question_id)
+
+
 async def _sent(one: SentFile, shelf: Shelf, question_id: str) -> dict[str, Any]:
     item = {"kind": "file", "path": one.name, "name": one.name}
     if one.data is None:
@@ -138,4 +173,4 @@ async def _copy(
     return about
 
 
-__all__ = ["SentFile", "Shelf", "shelf_of", "shown_items"]
+__all__ = ["SentFile", "Shelf", "is_diff", "shelf_of", "shown_items"]

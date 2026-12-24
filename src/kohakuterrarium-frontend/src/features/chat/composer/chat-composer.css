@@ -73,6 +73,14 @@
   cursor: pointer;
 }
 
+/* A button that is only a picture has it in its middle, not on a line of text. */
+.kt-chat-composer__shell button:has(> [class*="i-carbon-"]:only-child) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
 .kt-chat-composer__shell button:disabled,
 .kt-chat-composer__chip button:disabled {
   cursor: not-allowed;

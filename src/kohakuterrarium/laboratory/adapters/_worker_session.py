@@ -17,6 +17,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_channels import fill_channels
+from kohakuterrarium.laboratory.adapters._worker_copies import settle_copy
 from kohakuterrarium.laboratory.adapters._worker_runs import fill_runs, send_left_runs
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -230,8 +231,17 @@ class WorkerSessionAttacher:
     async def _confirm(self, graph_id: str) -> None:
         """Take a session off the list once the controller has all of it."""
         if graph_id in self._listed and graph_id not in self._graph_tees:
-            await mirror_ends(self._node, graph_id)
-            self._listed.remove(graph_id)
+            await self._settled(graph_id)
+
+    async def _settled(self, session_id: str) -> None:
+        """Forget a session that ended and is with the controller, whole."""
+        path = self._listed.get(session_id)
+        taken = await mirror_ends(self._node, session_id) is not None
+        if session_id in self._graph_tees:
+            return
+        self._listed.remove(session_id)
+        if taken and path is not None:
+            await asyncio.to_thread(settle_copy, path, session_id)
 
     def _keep_until_done(
         self,
@@ -309,8 +319,9 @@ class WorkerSessionAttacher:
             if whole:
                 if is_part(session_id):
                     await part_sent(self._node, session_id)
-                if session_id not in self._graph_tees:
                     self._listed.remove(session_id)
+                elif session_id not in self._graph_tees:
+                    await self._settled(session_id)
 
         return self._keep_until_done(session_id, complete, records)
 

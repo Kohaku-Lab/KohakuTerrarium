@@ -38,7 +38,7 @@ tags:
 | `timed_out` / `expired_stage` | 期限已过，以及在哪个阶段。 |
 | `forced` | 使用了升级的取消。 |
 | `abandoned` | 关闭不再等待的项目标签（`processing`、`job:<id>`、`subagent:<id>`、`finalizer:<name>`、`stage:<name>`）。 |
-| `errors` | 结清与关闭 provider 时的失败。 |
+| `errors` | 关闭 provider 时的失败。结清被停止的 job 时的失败会写入日志。 |
 
 `settled=False, terminated=True` 表示强制关闭已完成。`terminated=False` 表示调用已返回，但工作可能还在运行。在期限内返回不代表工作已经结束。
 
@@ -50,9 +50,8 @@ tags:
 
 ### 错误的优先顺序
 
-1. 只要有工作被强制或放弃，就是 `ShutdownIncompleteError`；第一个结清或 provider 错误是它的 `__cause__`。
-2. 否则是被中断 job 的结清失败（`RuntimeError`）。
-3. 否则是第一个 provider 关闭失败。只因此失败的已结清关闭可以重试，会再次关闭失败的 provider。
+1. 只要有工作被强制或放弃，就是 `ShutdownIncompleteError`；第一个 provider 错误是它的 `__cause__`。
+2. 否则是第一个 provider 关闭失败。只因此失败的已结清关闭可以重试，会再次关闭失败的 provider。
 
 ## 维持不变的条件
 

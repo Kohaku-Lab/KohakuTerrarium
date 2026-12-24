@@ -168,10 +168,6 @@ What is opened there stays open when the session or KohakuTerrarium ends, and `/
 reset` leaves the seat as it is. On its row in the settings:
 
 - **Hear the seat** switches its sound at your speakers. Programs there go on playing.
-- **Go on** shows after the work was stopped. Your own mouse stays yours: should your pointer
-  ever move with what a creature does in the seat, the work there ends and stays
-  stopped until you press this. Should that happen by mistake, press it and
-  the work goes on.
 - **Sign the seat out** ends it with all of its programs. What is not saved is lost.
 - **Switch off** also turns the feature of Windows off, which needs the administrator again.
 
@@ -229,8 +225,8 @@ drag. On an Android phone your finger is a finger there too.
 What the creature did last is one line below the picture, without the text it typed.
 
 From the moment the creature works there until its turn ends, the picture says what it does
-now and has a button **Take over**. It ends the list of steps that runs and gives you mouse
-and keyboard; the creature is told so and its next list waits until you press **Give back**.
+now. The button **Take over** is always above the picture, also while the creature rests. It
+ends the list of steps that runs and gives you mouse and keyboard; the creature is told so and its next list waits until you press **Give back**.
 After three minutes without input the panel offers the return, after five it happens by
 itself. When you close the panel it happens after ten seconds. When the creature ended its
 turn while you had the screen, **Give back** wakes it with one line on what you did.

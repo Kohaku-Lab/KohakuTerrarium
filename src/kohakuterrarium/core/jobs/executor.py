@@ -29,6 +29,7 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.output import output_so_far
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
+from kohakuterrarium.core.tools.whole_output import shown_file
 from kohakuterrarium.core.tools.output import (
     cut_error,
     normalize_tool_result,
@@ -66,21 +67,14 @@ class Executor(ExecutorContextMixin):
         on_complete: Callable[[TriggerEvent], Any] | None = None,
         *,
         binding: ExecutionBinding | None = None,
-        queue_completion_events: bool = True,
     ):
-        """Initialize execution state with an optional shared job store.
-
-        Completion queues are enabled by default, including with a callback.
-        Agent-owned executors disable the queue and use callback delivery only.
-        """
+        """``on_complete`` hears of each job that ends and that nobody awaits."""
         self.binding = binding
         self.limits = current_limits()
         self.job_store = job_store or JobStore()
         self._tools: dict[str, Tool] = {}
         self._tasks: dict[str, asyncio.Task[JobResult]] = {}
         self._on_complete = on_complete
-        self._queue_completion_events = queue_completion_events
-        self._event_queue: asyncio.Queue[TriggerEvent] = asyncio.Queue()
 
         # Tools that change shared state run in the order of the answer; the others
         # remain parallel.
@@ -137,7 +131,7 @@ class Executor(ExecutorContextMixin):
     ) -> str:
         """Submit a tool for execution and return its job id.
 
-        ``is_direct`` skips the completion callback and event queue, for tools
+        ``is_direct`` skips the completion callback, for tools
         the processing loop awaits itself. ``asker`` tells several clients apart:
         their calls have no order among each other. ``beside`` moves a direct call to
         the background once it has started. Raises ValueError for an unknown tool.
@@ -211,7 +205,10 @@ class Executor(ExecutorContextMixin):
         """Let the calls behind this one start in ``seconds``, also if it never ends."""
         asyncio.get_running_loop().call_later(seconds, self.let_go, job_id)
 
-    def _set_output_file(self, job_id: str, path: Path) -> None:
+    def _set_output_file(self, job_id: str, path: Path, guard: Any = None) -> None:
+        """Note the file a job writes to, which its creature may read."""
+        if guard is not None:
+            guard.allow_session_path(str(path))
         status = self.job_store.get_status(job_id)
         if status is not None:
             status.output_file = path
@@ -240,7 +237,7 @@ class Executor(ExecutorContextMixin):
             return ""
         so_far = output_so_far(status)
         printed = f":\n{so_far}\n" if so_far else " is empty."
-        return f" Its output so far ({status.output_file}){printed}"
+        return f" Its output so far ({shown_file(str(status.output_file))}){printed}"
 
     def waits_for_user(self, job_id: str) -> bool:
         """Whether this job has asked the user something and has no answer yet."""
@@ -344,7 +341,9 @@ class Executor(ExecutorContextMixin):
             await commit_records(getattr(self._agent, "session_store", None))
             context = self._build_tool_context(asker)
             context.job_id = job_id
-            context.report_output_file = partial(self._set_output_file, job_id)
+            context.report_output_file = partial(
+                self._set_output_file, job_id, guard=context.path_guard
+            )
             context.report_process = partial(self._processes.__setitem__, job_id)
 
             # Call-site wrapping keeps shared tool instances free of agent-specific
@@ -396,17 +395,19 @@ class Executor(ExecutorContextMixin):
                 made = result.metadata.pop(MADE_OF, None)
             if made is not None:
                 place = await place_of(self._agent, made)
-            max_output = tool.output_limit if isinstance(tool, BaseTool) else 0
             if result.error is not None:
-                result.error = cut_error(result.error, max_output)
+                result.error = cut_error(result.error, tool)
             normalized, metadata = normalize_tool_result(
                 tool,
                 result,
-                max_output=max_output,
                 job_id=job_id,
                 artifact_store=self._artifact_store,
                 image_name=place.title if place else "",
             )
+            whole = metadata.get("raw_output_path")
+            guard = getattr(context, "path_guard", None)
+            if whole and guard:
+                guard.allow_session_path(whole)
             if place is not None:
                 stored = [
                     one["relative_path"] for one in metadata.get("artifacts") or ()
@@ -415,6 +416,10 @@ class Executor(ExecutorContextMixin):
                 note = await keep_generated(self._agent, files, place, made.kind)
                 if note:
                     normalized = noted(normalized, note)
+                    for name in files if guard else ():
+                        guard.allow_session_path(
+                            self._artifact_store.artifacts_dir / name
+                        )
             job_result = JobResult(
                 job_id=job_id,
                 output=normalized.output,
@@ -482,8 +487,7 @@ class Executor(ExecutorContextMixin):
             return self._refuse(job_id, str(block), "", is_direct)
 
         except (Exception, SystemExit) as e:
-            limit = tool.output_limit if isinstance(tool, BaseTool) else 0
-            error = cut_error(fault_text(e), limit)
+            error = cut_error(fault_text(e), tool)
             logger.error("Tool execution failed", job_id=job_id, error=error[:500])
 
             self.job_store.update_status(
@@ -565,11 +569,8 @@ class Executor(ExecutorContextMixin):
         self._publish_completion(event)
 
     def _publish_completion(self, event: TriggerEvent) -> None:
-        """Deliver a completion to the callback and enabled queue."""
         if self._on_complete:
             self._on_complete(event)
-        if self._queue_completion_events:
-            self._event_queue.put_nowait(event)
 
     def _retained_results(self) -> dict[str, JobResult]:
         """Return the bounded completed-result history owned by the JobStore."""
@@ -651,25 +652,3 @@ class Executor(ExecutorContextMixin):
     def get_running_jobs(self) -> list[JobStatus]:
         """Get all running jobs."""
         return self.job_store.get_running_jobs()
-
-    async def events(self) -> TriggerEvent:
-        """Yield background tool completion events as they arrive."""
-        while True:
-            event = await self._event_queue.get()
-            yield event
-
-    def get_next_event_nowait(self) -> TriggerEvent | None:
-        """Get next completion event without waiting."""
-        try:
-            return self._event_queue.get_nowait()
-        except asyncio.QueueEmpty:
-            return None
-
-    async def get_next_event(self, timeout: float | None = None) -> TriggerEvent | None:
-        """Get next completion event with optional timeout."""
-        try:
-            if timeout:
-                return await asyncio.wait_for(self._event_queue.get(), timeout)
-            return await self._event_queue.get()
-        except asyncio.TimeoutError:
-            return None

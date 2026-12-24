@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.words import in_all_languages
-from kohakuterrarium.packages.install import changes_on_update
+from kohakuterrarium.packages.installed.record import changes_on_update
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
@@ -349,6 +349,7 @@ class LocalWorkspace:
         name: str,
         template: str | None,
         plug_into: list[str] | None = None,
+        description: str = "",
     ) -> dict:
         missing = [
             c
@@ -357,7 +358,9 @@ class LocalWorkspace:
         ]
         if missing:
             raise FileNotFoundError(", ".join(missing))
-        modules_crud.scaffold_module(self.module_kind_dir(kind), kind, name, template)
+        modules_crud.scaffold_module(
+            self.module_kind_dir(kind), kind, name, template, description
+        )
         if plug_into:
             self.plug_module(kind, name, plug_into)
         return self.load_module(kind, name)

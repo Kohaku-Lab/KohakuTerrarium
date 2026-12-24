@@ -4,6 +4,7 @@ from contextlib import closing
 
 import pytest
 
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.builtins import subagents as subagent_exports
 from kohakuterrarium.builtins.subagent_catalog import (
     get_builtin_subagent_config,
@@ -94,7 +95,13 @@ async def test_a_long_investigation_is_reminded_and_never_stopped(name, tmp_path
     )
     registry = Registry()
     registry.register_tool(ReadTool())
-    manager = SubAgentManager(registry, llm, agent_path=tmp_path, tool_format="bracket")
+    manager = SubAgentManager(
+        registry,
+        llm,
+        agent_path=tmp_path,
+        tool_format="bracket",
+        init_plugins=init_plugins,
+    )
     config = get_builtin_subagent_config(name)
     manager.register(config)
     try:
@@ -134,7 +141,11 @@ async def test_absolute_limit_preserves_output_and_persisted_status(tmp_path, fi
     registry = Registry()
     registry.register_tool(ReadTool())
     manager = SubAgentManager(
-        registry, ScriptedLLM(script), agent_path=tmp_path, tool_format="bracket"
+        registry,
+        ScriptedLLM(script),
+        agent_path=tmp_path,
+        tool_format="bracket",
+        init_plugins=init_plugins,
     )
     config = get_builtin_subagent_config("explore")
     config.max_turns = 14
