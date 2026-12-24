@@ -32,6 +32,9 @@ Click a line, or click or drag on a picture, and write what you think of that pl
 creature together. The next version takes the place of the card; **Only what is new** shows what changed
 since the last one.
 
+A creature can name the commands it ran as proof. KT looks up the newest run of each in the session and
+marks it as worked or failed; one without a mark has no run there.
+
 ## What a yes allows
 
 A card can name calls that run right after your yes. Each of them runs once without being asked about

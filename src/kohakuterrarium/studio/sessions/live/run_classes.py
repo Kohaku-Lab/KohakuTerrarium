@@ -152,8 +152,8 @@ async def apply_run_classes(
     A creature cut off mid-turn, or whose jobs (``jobs``) the restart killed,
     is told so once its saved state is restored; reported jobs are recorded
     so a later restart does not report them again. One that only stood still for the
-    user's answer has nothing to go on with: the answer starts its next turn. Without ``nudge`` it waits until
-    the user has the creature go on. ``inputs`` are given to their creatures either way;
+    user's answer is not told: the answer starts its next turn. Without ``nudge`` it
+    waits until the user has the creature go on. ``inputs`` are given to their creatures either way;
     without ``send_inputs``, or in a stopped creature, they wait for the user to send them.
     """
     stopped: list[str] = []
