@@ -476,7 +476,14 @@ class MyChat(ChatApp):
 - `confirms = True` 用于机器人确认之前会一直保留消息的应用：KT 存好上一个事件之后，才向
   `receive()` 要下一个，所以请在 `yield` 之后继续执行时确认。
 - 应用不告诉机器人属于谁时，`owner_id` 留空。第一个把 KT 显示的代码发给机器人的人就是
-  所有者。`pair_url` 是能做到这件事的链接，里面写 `{code}`。
+  所有者。`pair_url` 是能做到这件事的链接，里面写 `{code}`；链接要由应用生成时，就写
+  `pair_link(code)`。
+- 由几个部分组成的 token：`token_parts = ("App ID", "Secret")`。KT 会一个一个问，再用 `:` 连起来
+  交给你。
+- `ids_differ = True` 用在同一个人在每个群里编号都不同的应用。所有者在群里把 KT 的短代码写给
+  机器人，就连上那个群。
+- `message.last` 和 `message.last_at` 是那里会被听到的人的最后一条消息和它的时间，给只在一段时间内
+  接受回复的应用使用。
 - `message.speaker` 有值时，内容是用户在 KT 里写的话。应用无法显示时设
   `shows_user = False`。
 - `private_place(owner_id)` 打开只有所有者的聊天，用于机器人可以先开口的应用。机器人连上时
