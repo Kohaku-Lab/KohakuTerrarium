@@ -15,13 +15,16 @@ from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
-from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.packages.walk import package_snapshot
+from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
     from kohakuterrarium.core.environment import Environment
+
+
+bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 
 class AgentConstructMixin:

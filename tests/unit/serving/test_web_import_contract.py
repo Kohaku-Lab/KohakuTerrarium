@@ -59,6 +59,7 @@ HEAVY_AT_START = (
     "kohakuterrarium.builtins.user_commands",
     "kohakuterrarium.cli.shims",
     "kohakuterrarium.computer",
+    "kohakuterrarium.launcher.feeds",
     "kohakuterrarium.launcher.update_runner",
     "kohakuterrarium.link.client",
     "kohakuterrarium.serving.at_login",
