@@ -236,7 +236,7 @@ class TestLauncherJourney:
         assert frames[-1]["status"] == "ok", frames[-1]
         assert frames[-1]["version"] == "2.0.0"
         phases = [f["phase"] for f in frames[:-1]]
-        assert phases == ["resolve", "download", "smoke", "done"]
+        assert list(dict.fromkeys(phases)) == ["resolve", "download", "smoke", "done"]
         assert _tree.read_active_pointer().version == "2.0.0"
         assert _paths.version_dir("1.0.0").is_dir()  # prior preserved
         assert _paths.version_dir("2.0.0").is_dir()

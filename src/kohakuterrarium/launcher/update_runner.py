@@ -40,6 +40,7 @@ from kohakuterrarium.launcher.paths import (
 from kohakuterrarium.launcher.tree_ops import (
     TreeOpError,
     clear_active_pointer,
+    compile_release,
     gc_old_versions,
     highest_runnable,
     partial_dir_for,
@@ -185,6 +186,7 @@ def _install_from_feed(
     progress: ProgressCallback,
     *,
     is_update: bool,
+    ahead: bool = False,
 ) -> UpdateResult:
     """Resolve and install a feed release unless an update is current.
 
@@ -192,6 +194,7 @@ def _install_from_feed(
     is for another Python, for which a pin that cannot be met is passed over. Otherwise
     an update returns a successful ``up-to-date`` result when the resolved version is
     already active, or is not newer than it unless the user pinned a version.
+    ``ahead`` as :func:`run_update` takes it.
     """
     _safe_progress(progress, "resolve", 5.0, "Checking for updates")
     current = read_active_pointer()
@@ -220,11 +223,11 @@ def _install_from_feed(
                 skipped_reason="up-to-date",
             )
 
-    return _download_smoke_swap(target, progress)
+    return _download_smoke_swap(target, progress, ahead=ahead)
 
 
 def _download_smoke_swap(
-    target: ReleaseTarget, progress: ProgressCallback
+    target: ReleaseTarget, progress: ProgressCallback, *, ahead: bool = False
 ) -> UpdateResult:
     """Download, validate, promote, and activate a release target."""
     log = get_logger()
@@ -263,6 +266,9 @@ def _download_smoke_swap(
         remove_partial(target.version)
         return UpdateResult(ok=False, error=str(e))
 
+    if ahead:
+        _safe_progress(progress, "smoke", 85.0, "Preparing its first start")
+        compile_release(final)
     write_active_pointer(target.version, target.build_id)
     log.info("runner: promoted %s (build %s)", final, target.build_id)
     try:
@@ -423,14 +429,20 @@ def first_install(progress: ProgressCallback | None = None) -> UpdateResult:
         return UpdateResult(ok=False, error=f"another update is in progress: {e}")
 
 
-def run_update(progress: ProgressCallback | None = None) -> UpdateResult:
-    """Install a newer release from the active feed and persist the result."""
+def run_update(
+    progress: ProgressCallback | None = None, *, ahead: bool = False
+) -> UpdateResult:
+    """Install a newer release from the active feed and persist the result.
+
+    ``ahead`` is for a release that starts later, while the present one runs: it is
+    compiled too.
+    """
     progress = progress or _noop_progress
     cfg = _settings.load()
     try:
         with UpdateLock(lock_path()):
             sweep_stale_partials()
-            result = _install_from_feed(cfg, progress, is_update=True)
+            result = _install_from_feed(cfg, progress, is_update=True, ahead=ahead)
             cfg.runtime.last_check_at = _iso_now()
             if result.ok and result.skipped_reason is None:
                 cfg.runtime.active_version = result.version
