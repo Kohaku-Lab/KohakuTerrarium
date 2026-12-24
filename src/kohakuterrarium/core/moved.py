@@ -2,7 +2,6 @@
 
 # A former module -> the one of today, which may take other arguments.
 _NOW = {
-    "kohakuterrarium.builtins.tools.app": "kohakuterrarium.builtins.tools.canvas",
     "kohakuterrarium.builtins.tools.ask_user": "kohakuterrarium.builtins.tools.ask",
     "kohakuterrarium.builtins.tools.app": "kohakuterrarium.builtins.tools.canvas",
     "kohakuterrarium.builtins.tools.app.show": "kohakuterrarium.builtins.tools.canvas",
