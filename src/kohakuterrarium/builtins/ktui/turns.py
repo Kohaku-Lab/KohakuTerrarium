@@ -78,6 +78,8 @@ class Part:
     later: set[str] = field(default_factory=set)
     # the history goes on before the events that were at hand
     unread: bool = False
+    # when the last event before them was recorded
+    since: float | None = None
 
     @property
     def is_cut(self) -> bool:
@@ -129,7 +131,8 @@ def part_of(
         cut = starts[older]
         begins = events[cut].get("event_id")
         counted = [e for e in events[:cut] if e.get("type") in _COUNTED]
-        part = Part(events[cut:], older, begins, versions, counted)
+        since = events[cut - 1].get("ts") if cut else None
+        part = Part(events[cut:], older, begins, versions, counted, since=since)
     part.unread = unread
     if before is not None:
         part.later = _later(part.events, finished)
@@ -212,7 +215,8 @@ def read_part(
         events += [e for e in ended if e.get("_synthetic_resume")]
     later = set() if before is None else _later(events, outline.finished)
     versions = _numbered(outline.branches, branches)
-    return Part(events, older, begins, versions, counted, later)
+    since = outline.last_at(cut) if older else None
+    return Part(events, older, begins, versions, counted, later, since=since)
 
 
 def versions_at(agent: Any, turn: int) -> tuple[list[int], int]:
@@ -404,6 +408,17 @@ class _Outline:
         """What sub-agents reported before the event ``begins``."""
         reports = self.store.subagent_events(self.name)
         return self.shown([e for e in reports if e["event_id"] < begins])
+
+    def last_at(self, cut: int) -> float | None:
+        """When the last event shown before ``cut`` was recorded."""
+        before = sorted(span for span in self.spans.values() if span[0] < cut)
+        for low, high in reversed(before[-_CONTEXT_TURNS:]):
+            high = min(high, cut)
+            low = max(low, high - _GAP)
+            rows = self.store.get_events_with_seqs(self.name, low, high)
+            if shown := self.shown([rows[seq] for seq in sorted(rows)]):
+                return shown[-1].get("ts")
+        return None
 
     def last_request(self, cut: int) -> list[dict]:
         """The last request before ``cut``, if one is near."""

@@ -76,10 +76,12 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
     ]
 
 
-def running(shell: "KtuiShell") -> list[Entry]:
-    """Tool calls and sub-agents at work, the oldest first."""
+def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
+    """Tool calls and sub-agents at work, the oldest first (``of``: only one creature's)."""
     found = []
     for cid, entry in shell.entries.items():
+        if of and cid != of:
+            continue
         for job in entry.view.jobs.values():
             if job.asks:
                 continue

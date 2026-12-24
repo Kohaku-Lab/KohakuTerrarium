@@ -66,6 +66,24 @@ class TestToolRuns:
         assert "tool calls" not in seen
         assert all(f"echo  {job}" in seen for job in "abc")
 
+    def test_a_folded_run_names_what_its_calls_changed(self, app):
+        view = CreatureView(app, "solo", "solo")
+        edits = [{"old": "a", "new": "b"}, {"old": "c", "new": "c\nd\ne"}]
+        calls = [
+            ("read", {"path": "src/other.py"}, ""),
+            ("write", {"path": "docs/new.md", "content": "one\ntwo\n"}, ""),
+            ("multi_edit", {"path": "src/app.py", "edits": edits}, ""),
+            ("edit", {"path": "src/app.py", "old": "x\ny", "new": "y"}, ""),
+            ("edit", {"path": "src/late.py", "old": "x", "new": "y"}, "file changed"),
+            ("edit", {"path": "lib.rs", "diff": "@@ -1 +1 @@\n-old\n+new"}, ""),
+        ]
+        for job, (tool, args, error) in enumerate(calls):
+            view.render("tool_start", str(job), tool, args["path"], False)
+            view.render("tool_end", str(job), tool, "ok", error, 0.1, args)
+        view.render("text", "changed")
+        seen = _until(app, "changed")
+        assert "6 tool calls  app.py +3 -2, 2 more files" in seen, seen
+
     def test_a_folded_run_says_how_many_calls_never_started(self, app):
         view = CreatureView(app, "solo", "solo")
         _call(view, "a")

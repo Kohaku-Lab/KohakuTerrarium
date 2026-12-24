@@ -108,6 +108,7 @@ class KtuiOutput(BaseOutputModule):
         self._take_held(self._held.keys() - self.view.waiting_ids)
         self.view.processing = True
         self.view.turn_began = time.monotonic()
+        self.view.turn_starts()
         self.view.render("status_on")
         self.shell.refresh()
 
@@ -116,6 +117,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("status_off")
         # direct calls finish inside the turn, so a cell still open now never will
         self.view.render("close_open", say("no result"))
+        self.view.turn_ends()
         self.shell.refresh()
         self.shell.turn_finished(self.view)
 
