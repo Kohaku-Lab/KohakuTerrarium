@@ -114,6 +114,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET /api/sessions/active/{session_id}/creatures` | 工作階段在所有機器上的生物。機器離線的生物帶有 `away_since`（從 epoch 起的秒數，不知道時為 0）和 `held`：機器回來後會對它做什麼（`stop`、`kill`、`pause` 或空）。工作階段沒能在自己的機器上恢復的生物帶有 `return_failed`：`{error, again_at, path}`，`again_at` 是從 epoch 起的秒數，不會自動再試時為 `null`。圖以及 `GET /api/sessions` 的各列和 `parts` 也有它。 |
 | `POST /api/sessions/active/{session_id}/creatures` | 加入一隻生物。內容：[`CreatureAdd`](#creatureadd)。沒有回應時與啟動相同，code 為 `add_cut_off` 或 `add_slow`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重新命名生物：`{name}`。 |
+| `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | 替生物換形象：`{look}`，KT 內建形象的 id，或 `GET /api/looks` 裡的一個。沒有這個形象時回 400，並列出有哪些。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到執行中的工作階段：`{config_path}`。 |
 | `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些工作階段，哪些沒有成功。`rows` 中帶有 `failed`（原因）的沒能恢復；屬於其他機器的還有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再試一次其中一個，或不再列出它：`{path}`。 |
@@ -650,7 +651,7 @@ job 不存在時回傳 404。
 | `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的權杖。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 為 2，`group` 為 10）、`shows_typing`；或忘掉這個地點。 |
-| `GET /api/looks` | 帳號替 Gems 做的圖，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及檔案的大小限制。 |
+| `GET /api/looks` | 帳號替生物和 Gems 做的圖，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及檔案的大小限制。 |
 | `POST /api/looks/drafts` | 開始做一個。內容是放好圖的 zip 檔，或空的。每次回答都是整份草稿：`id`、`parts`（每張圖的 `file`、`fault`、`notes`）、`missing`、`unused`、`look`。`fault`（`code`、`text`）說明 zip 檔為什麼不能用。 |
 | `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | 把內容當成其中一張圖（`still`、`work`、`wait`、`idle`、`sleep`、`face`；`?name=` 是檔名），或把它拿掉。 |
 | `POST /api/looks` | 留下草稿：`{draft, name}`。 |

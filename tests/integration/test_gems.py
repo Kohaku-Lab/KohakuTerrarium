@@ -114,6 +114,10 @@ class TestGemsIntegration:
         assert look in own_looks()
         assert ruby.folder.load().look == look
         assert ruby.session.creature.get_status()["look"] == look
+        # Another one that the user chooses in the session is the look of the Gems too.
+        in_session = ruby.session.creature.creature_id
+        await lifecycle.set_look(life.service, in_session, "kohaku")
+        assert ruby.folder.load().look == "kohaku"
 
         # A week in which nobody speaks: three wakes a day, each with its reason.
         asked = len(minds.read)

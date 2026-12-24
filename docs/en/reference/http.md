@@ -143,6 +143,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). One whose session did not come back to its machine has `return_failed`: `{error, again_at, path}`, with `again_at` in seconds since the epoch, `null` when it is not tried again by itself. The graph and the rows and `parts` of `GET /api/sessions` have it too. |
 | `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). Without an answer, `add_cut_off` or `add_slow` as for a start. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
+| `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: `{look}`, the id of a look of KT or one of `GET /api/looks`. 400 names those there are. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
 | `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
@@ -804,7 +805,7 @@ logged in gets 401.
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |
-| `GET /api/looks` | The pictures the account made for its Gems, `{looks, limits}`: `id` (for `look`), `name`, `color`, `pictures`, `loops`, `version`, and how large files may be. |
+| `GET /api/looks` | The pictures the account made for its creatures and Gems, `{looks, limits}`: `id` (for `look`), `name`, `color`, `pictures`, `loops`, `version`, and how large files may be. |
 | `POST /api/looks/drafts` | Begin one. The body is a zip file with the pictures, or empty. Every answer about a draft says all of it: `id`, `parts` (by picture `file`, `fault`, `notes`), `missing`, `unused`, `look`. `fault` (`code`, `text`) says why a zip file is of no use. |
 | `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | Take the body as one picture (`still`, `work`, `wait`, `idle`, `sleep`, `face`; `?name=` its file name), or take it out. |
 | `POST /api/looks` | Keep a draft: `{draft, name}`. |
