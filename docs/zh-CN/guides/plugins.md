@@ -165,7 +165,7 @@ class GlossaryPlugin(BasePlugin):
 - 它们存在 session state 中，恢复时与在复制出的会话里各恢复一次；
 - fork 出来的子代理与旁支对话会继承它们，作为父代理上下文的一部分。
 
-每次请求都会发送固定消息，所以内容要短；提供者有 prompt 缓存时，固定的位置让缓存的前缀保持稳定。
+每次请求都会发送固定消息，所以内容要短；供应商有 prompt 缓存时，固定的位置让缓存的前缀保持稳定。
 
 ```python
 class Persona(BasePlugin):

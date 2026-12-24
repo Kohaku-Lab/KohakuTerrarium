@@ -16,7 +16,7 @@ tags:
 ## 入门
 
 - [快速开始指南](getting-started.md)：安装框架、安装 kt-biome、启动一个 agent。
-- [模型与密钥](models-and-keys.md)：连接提供者、存放密钥或登录、选择模型。
+- [模型与密钥](models-and-keys.md)：连接供应商、存放密钥或登录、选择模型。
 - [改东西前先询问](asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
 - [应用的设置](settings.md)：主题、语言、通知、日志文件、文件夹，以及哪些东西对外开放。
 - [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
@@ -39,7 +39,7 @@ tags:
 ## 存续
 
 - [会话与恢复指南](sessions.md)：`.kohakutr` 文件如何工作、如何恢复生物、如何回放对话历史。
-- [历史搜索指南](history-search.md)：会话上的 FTS5 + vector 搜索、embedding 提供者、检索模式。
+- [历史搜索指南](history-search.md)：会话上的 FTS5 + vector 搜索、embedding 供应商、检索模式。
 
 ## 扩展
 

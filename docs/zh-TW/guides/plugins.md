@@ -165,7 +165,7 @@ class GlossaryPlugin(BasePlugin):
 - 它們存在 session state 中，恢復時與在複製出的工作階段裡各恢復一次；
 - fork 出來的子代理與旁支對話會繼承它們，作為父代理上下文的一部分。
 
-每次請求都會送出固定訊息，所以內容要短；提供者有 prompt 快取時，固定的位置讓快取的前綴保持穩定。
+每次請求都會送出固定訊息，所以內容要短；供應商有 prompt 快取時，固定的位置讓快取的前綴保持穩定。
 
 ```python
 class Persona(BasePlugin):

@@ -410,9 +410,9 @@ export default {
   "settings.account.grok.loadFailed": "Grok 사용량을 새로 고치지 못했습니다.",
   "settings.account.grok.stale": "{value} 기준 Grok 사용량을 표시합니다. 새로 고치지 못했습니다.",
   "settings.account.grok.notLoggedIn":
-    "Grok에 로그인하지 않았습니다. 이 노드에서 Grok CLI로 로그인하세요.",
+    "Grok에 로그인하지 않았습니다. 이 컴퓨터에서 Grok CLI로 로그인하세요.",
   "settings.account.grok.authExpired":
-    "Grok 로그인이 만료되었습니다. 이 노드에서 Grok CLI로 다시 로그인하세요.",
+    "Grok 로그인이 만료되었습니다. 이 컴퓨터에서 Grok CLI로 다시 로그인하세요.",
   "settings.account.grok.unsupported": "이 인증 정보로는 Grok 사용량을 볼 수 없습니다.",
   "settings.account.grok.unavailable": "Grok 사용량을 일시적으로 볼 수 없습니다.",
   "settings.account.grok.noData": "아직 가져온 Grok 사용량이 없습니다.",
@@ -804,9 +804,9 @@ export default {
   "graph.toast.createFailed": "만들지 못했습니다",
   "graph.toast.sendFailed": "채널에 보내지 못했습니다",
   "settings.drive.intro":
-    "드라이브는 한 턴을 넘어 이어지는 약속을 크리처가 갖게 합니다. 여기서는 드라이브 런타임과 노드에서 사용할 드라이브 등록을 관리합니다. 실행 중인 드라이브는 워크스페이스의 드라이브 패널에서 관리합니다.",
-  "settings.drive.targetNode": "대상 노드",
-  "settings.drive.nodeNote": "사용 여부와 조정 값은 이 노드의 설정에만 적용됩니다.",
+    "드라이브는 한 턴을 넘어 이어지는 약속을 크리처가 갖게 합니다. 여기서는 드라이브 런타임과 컴퓨터에서 사용할 드라이브 등록을 관리합니다. 실행 중인 드라이브는 워크스페이스의 드라이브 패널에서 관리합니다.",
+  "settings.drive.targetNode": "컴퓨터",
+  "settings.drive.nodeNote": "사용 여부와 조정 값은 이 컴퓨터의 설정에만 적용됩니다.",
   "settings.drive.loading": "드라이브 설정을 불러오는 중…",
   "settings.drive.retry": "다시 시도",
   "settings.drive.parseErrorTitle": "설정 파일을 해석하지 못했습니다",
@@ -826,7 +826,7 @@ export default {
   "settings.drive.fileOnlyDurability":
     "설정은 저장되었지만 이 시스템에서는 폴더 기록을 확정할 수 없었습니다. 파일 내용은 안전하지만, 직후 시스템이 중단되면 변경이 되돌아갈 수 있습니다.",
   "settings.drive.runtimeTitle": "드라이브 런타임",
-  "settings.drive.runtimeEnabled": "사용 중 — 이 노드의 크리처가 드라이브를 가질 수 있습니다.",
+  "settings.drive.runtimeEnabled": "사용 중 — 이 컴퓨터의 크리처가 드라이브를 가질 수 있습니다.",
   "settings.drive.runtimeDisabled":
     "사용 안 함 — 드라이브 관리자, 도구, 디스패처가 실행되지 않습니다.",
   "settings.drive.running": "실행:",
@@ -859,7 +859,7 @@ export default {
   "settings.drive.registrationsTitle": "등록",
   "settings.drive.registrationsCount": "(사용 {enabled} / 사용 가능 {available})",
   "settings.drive.noRegistrations":
-    "이 노드에 설치된 드라이브 등록이 없습니다. 등록을 제공하는 패키지를 설치하거나 내장된 generic 종류를 사용하세요.",
+    "이 컴퓨터에 설치된 드라이브 등록이 없습니다. 등록을 제공하는 패키지를 설치하거나 내장된 generic 종류를 사용하세요.",
   "settings.drive.noEnabledRegistration":
     "런타임은 사용 중이지만 사용하는 등록이 없어 저장이 거부됩니다. 하나 이상 사용하도록 설정하세요.",
   "settings.drive.pendingDisableBefore": "사용을 중지할 등록:",
@@ -887,7 +887,7 @@ export default {
   "settings.drive.applyResult.rejected": "적용 거부됨",
   "settings.drive.card.conflictFallback":
     "이 종류를 둘 이상의 등록이 사용합니다. 사용하기 전에 해결하세요.",
-  "settings.drive.card.loadFailed": "이 노드에서 불러오지 못했습니다: {error}",
+  "settings.drive.card.loadFailed": "이 컴퓨터에서 불러오지 못했습니다: {error}",
   "settings.drive.card.unknownImportError": "알 수 없는 가져오기 오류",
   "settings.drive.card.promptContribution": "프롬프트 추가 내용",
   "settings.drive.card.autoWake": "조건 없이 자동 재개",
@@ -1317,32 +1317,32 @@ export default {
 
   // ─── Cluster (lab-host 다중 노드 UI) ─────────────────────────────
   "cluster.pill.hostOnly": "LAB · 호스트만",
-  "cluster.pill.sites": ({ n }) => `LAB · ${n}개 사이트`,
-  "cluster.pill.tooltip": ({ n }) => `랩 클러스터: ${n}개 연결된 사이트 — 자세히 보려면 클릭`,
-  "cluster.popover.title": "연결된 사이트",
+  "cluster.pill.sites": ({ n }) => `LAB · 컴퓨터 ${n}대`,
+  "cluster.pill.tooltip": ({ n }) => `컴퓨터 ${n}대 연결됨 — 자세히 보려면 클릭`,
+  "cluster.popover.title": "연결된 컴퓨터",
   "cluster.popover.close": "닫기",
   "cluster.site.host": "호스트",
   "cluster.site.creatureCount": ({ n }) => `크리처 ${n}개`,
-  "cluster.chat.crossSiteBadge": "사이트 간",
+  "cluster.chat.crossSiteBadge": "컴퓨터 간",
   "cluster.spawn.label": "실행 위치",
-  "cluster.disconnect.title": "기기 연결 끊김",
+  "cluster.disconnect.title": "컴퓨터 연결 끊김",
   "cluster.disconnect.body": ({ site }) =>
     `${site}의 연결이 끊겼습니다. 돌아오면 채팅이 이어집니다.`,
-  "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 로 전달되는 사이트 간 채널",
-  "cluster.settings.title": "사이트",
-  "cluster.settings.empty": "독립 모드 — 클러스터 사이트 없음.",
-  "cluster.settings.headers.site": "사이트",
+  "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 로 전달되는 컴퓨터 간 채널",
+  "cluster.settings.title": "컴퓨터",
+  "cluster.settings.empty": "KT가 lab-host 모드로 실행되지 않아 다른 컴퓨터가 참여할 수 없습니다.",
+  "cluster.settings.headers.site": "컴퓨터",
   "cluster.settings.headers.status": "상태",
   "cluster.settings.headers.creatures": "크리처",
   "cluster.settings.refresh": "새로고침",
   "cluster.settings.headers.actions": "작업",
   "cluster.settings.disconnect": "연결 끊기",
   "cluster.settings.disconnectConfirm":
-    "{node}의 연결을 끊을까요? 워커는 유효한 토큰으로 다시 연결할 수 있습니다.",
+    "{node}의 연결을 끊을까요? 그 컴퓨터는 유효한 토큰으로 다시 연결할 수 있습니다.",
   "cluster.settings.disconnected": "{node} 연결을 끊었습니다",
   "cluster.settings.block": "차단",
   "cluster.settings.blockConfirm":
-    "{node}을(를) 차단할까요? 차단을 풀기 전에는 이 머신이 다른 이름으로도 참여할 수 없습니다.",
+    "{node}을(를) 차단할까요? 차단을 풀기 전에는 이 컴퓨터가 다른 이름으로도 참여할 수 없습니다.",
   "cluster.settings.blocked": "{node}을(를) 차단했습니다",
   "cluster.settings.isBlocked": "차단됨",
   "cluster.settings.unblock": "차단 해제",
@@ -1354,7 +1354,7 @@ export default {
   "cluster.settings.tokenRotated": "페어링 토큰을 교체했습니다. 새 값은 안전하게 공유하세요.",
   "cluster.wizard.title": "랩 클라이언트 시작",
   "cluster.wizard.description":
-    "아래 명령을 워커 컴퓨터에서 실행하세요. 이 마법사는 원격으로 아무것도 실행하지 않습니다. 명령을 워커의 터미널에 직접 붙여 넣으세요.",
+    "참여할 컴퓨터의 터미널에서 아래 명령을 실행하세요. 여기서 원격으로 실행되는 것은 없습니다.",
   "cluster.wizard.hostUrl": "호스트 URL (ws://…)",
   "cluster.wizard.token": "페어링 토큰",
   "cluster.wizard.tokenPlaceholder": "방금 교체한 토큰 붙여넣기",
@@ -1362,19 +1362,19 @@ export default {
   "cluster.wizard.encrypted": "이 연결은 암호화됩니다.",
   "cluster.wizard.unencrypted":
     "이 연결은 암호화되지 않습니다. 중간 네트워크에 있는 다른 사람이 토큰, 대화, 모델 로그인 정보를 읽을 수 있습니다. 자신의 네트워크나 VPN 안에서는 괜찮지만, 그 밖에는 wss:// 주소를 사용하세요.",
-  "cluster.wizard.workerName": "워커 이름",
+  "cluster.wizard.workerName": "컴퓨터 이름",
   "cluster.wizard.command": "명령",
   "cluster.wizard.copy": "복사",
   "cluster.wizard.copied": "명령을 복사했습니다",
   "cluster.wizard.copyFailed": "클립보드를 사용할 수 없습니다. 명령을 직접 복사하세요.",
   "cluster.wizard.runHint":
-    "워커에서 실행하세요. 워커는 자신의 ~/.kohakuterrarium을 유지하며 준비되면 연결합니다.",
+    "그 컴퓨터에서 실행하세요. 자신의 ~/.kohakuterrarium을 유지하며 준비되면 연결합니다.",
 
   "common.back": "뒤로",
   "resumeImages.title": "이전 이미지를 사용할 수 없음",
   "resumeImages.summary":
     "사용할 수 없는 참조가 {total}개 있습니다(원본 파일 {files}개, 세션 사본 {artifacts}개). 그중 {repairable}개는 메모로 바꿀 수 있습니다.",
-  "resumeImages.worker": "확인한 워커: {node}",
+  "resumeImages.worker": "{node}에서 확인함",
   "resumeImages.turn": "턴 {turn_index}",
   "resumeImages.more": "표시하지 않은 항목 {count}개 더 있음.",
   "resumeImages.replaceHelp":
@@ -1389,9 +1389,8 @@ export default {
   "workspaceResume.viewHistory": "기록 보기",
   "workspaceResume.cancel": "취소",
   "workspaceResume.chooseFolder": "폴더 선택",
-  "workspaceResume.remotePathHint":
-    "워커 {node}에 있는 폴더를 입력하세요. 재개하기 전에 확인합니다.",
-  "workspaceResume.remotePathPlaceholder": "워커의 절대 폴더 경로",
+  "workspaceResume.remotePathHint": "{node}에 있는 폴더를 입력하세요. 재개하기 전에 확인합니다.",
+  "workspaceResume.remotePathPlaceholder": "그 컴퓨터의 절대 폴더 경로",
 
   "common.clear": "지우기",
   "common.confirm": "확인",
@@ -1489,7 +1488,7 @@ export default {
   "settings.providers.fromPackage": "{name} 패키지 제공",
   "settings.providers.targetNode": "관리 대상:",
   "settings.providers.targetNodeHint":
-    "키와 OAuth는 호스트가 아니라 선택한 워커의 로컬 설정에 저장됩니다.",
+    "키와 OAuth는 호스트가 아니라 선택한 컴퓨터의 로컬 설정에 저장됩니다.",
 
   "shell.rail.openChat": "채팅 열기",
   "shell.rail.closeChat": "채팅 닫기",

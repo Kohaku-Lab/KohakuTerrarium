@@ -21,12 +21,12 @@ export default {
       "The provider {name} is gone. Add a provider of this name again, or pick another one here to save a copy under it.",
   },
   "zh-TW": {
-    "deleteProvider.question": "要刪除提供者「{name}」嗎？",
+    "deleteProvider.question": "要刪除供應商「{name}」嗎？",
     "deleteProvider.presets": "一併刪除它的預設（{n} 個）",
     "deleteProvider.presetsStay":
-      "不勾選的話，它們會留在清單裡，重新加入同名的提供者後就能繼續使用。",
+      "不勾選的話，它們會留在清單裡，重新加入同名的供應商後就能繼續使用。",
     "deleteProvider.deletedToo": "已刪除的預設：{names}",
-    "deleteProvider.waiting": "現在沒有提供者的預設：{names}",
+    "deleteProvider.waiting": "現在沒有供應商的預設：{names}",
     "deleteProvider.choose": "以下項目現在沒有可用的模型，請另選一個：",
     "deleteProvider.follows": "以下項目會改回使用生物自己的模型：",
     "deleteProvider.use.default": "預設模型（{model}）",
@@ -38,15 +38,15 @@ export default {
     "deleteProvider.use.plugin": "外掛 {name}（{model}）",
     "deleteProvider.use.tool": "工具 {name}（{model}）",
     "deleteProvider.gone":
-      "提供者 {name} 已不存在。請重新加入同名的提供者，或在這裡另選一個，另存一份。",
+      "供應商 {name} 已不存在。請重新加入同名的供應商，或在這裡另選一個，另存一份。",
   },
   "zh-CN": {
-    "deleteProvider.question": "要删除提供者“{name}”吗？",
+    "deleteProvider.question": "要删除供应商“{name}”吗？",
     "deleteProvider.presets": "同时删除它的预设（{n} 个）",
     "deleteProvider.presetsStay":
-      "不勾选的话，它们会留在列表里，重新添加同名的提供者后就能继续使用。",
+      "不勾选的话，它们会留在列表里，重新添加同名的供应商后就能继续使用。",
     "deleteProvider.deletedToo": "已删除的预设：{names}",
-    "deleteProvider.waiting": "现在没有提供者的预设：{names}",
+    "deleteProvider.waiting": "现在没有供应商的预设：{names}",
     "deleteProvider.choose": "以下项目现在没有可用的模型，请另选一个：",
     "deleteProvider.follows": "以下项目会改回使用生物自己的模型：",
     "deleteProvider.use.default": "默认模型（{model}）",
@@ -58,7 +58,7 @@ export default {
     "deleteProvider.use.plugin": "插件 {name}（{model}）",
     "deleteProvider.use.tool": "工具 {name}（{model}）",
     "deleteProvider.gone":
-      "提供者 {name} 已不存在。请重新添加同名的提供者，或在这里另选一个，另存一份。",
+      "供应商 {name} 已不存在。请重新添加同名的供应商，或在这里另选一个，另存一份。",
   },
   ja: {
     "deleteProvider.question": "プロバイダー「{name}」を削除しますか？",

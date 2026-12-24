@@ -35,7 +35,7 @@ export default {
   "resumeImages.title": "Historical images unavailable",
   "resumeImages.summary": ({ total, files, artifacts, repairable }) =>
     `${total} unavailable reference${total === 1 ? "" : "s"}: ${files} original file${files === 1 ? "" : "s"} and ${artifacts} session cop${artifacts === 1 ? "y" : "ies"}. ${repairable} can be replaced with notes.`,
-  "resumeImages.worker": "Checked on worker: {node}",
+  "resumeImages.worker": "Checked on {node}",
   "resumeImages.turn": "Turn {turn_index}",
   "resumeImages.more": "{count} more not shown.",
   "resumeImages.replaceHelp":
@@ -51,8 +51,8 @@ export default {
   "workspaceResume.cancel": "Cancel",
   "workspaceResume.chooseFolder": "Choose folder",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `Enter an existing directory on worker ${node}. It will be validated before resume.`,
-  "workspaceResume.remotePathPlaceholder": "Absolute directory path on the worker",
+    `Enter an existing directory on ${node}. It will be validated before resume.`,
+  "workspaceResume.remotePathPlaceholder": "Absolute directory path on that machine",
   "common.clear": "Clear",
   "common.confirm": "Confirm",
   "common.status.running": "Running",
@@ -286,7 +286,7 @@ export default {
   "settings.providers.fromPackage": "From package {name}",
   "settings.providers.targetNode": "Manage on:",
   "settings.providers.targetNodeHint":
-    "Keys + OAuth will be saved to the selected worker's local config (not the host's).",
+    "Keys and OAuth are saved on the selected machine, not on the host.",
   "settings.prefs.attentionHint":
     "Choose how the app alerts you when input is required or a response completes.",
   "settings.prefs.inAppIndicators": "In-app indicators",
@@ -508,9 +508,9 @@ export default {
   "settings.account.grok.loadFailed": "Couldn't refresh Grok usage.",
   "settings.account.grok.stale": "Showing the last Grok snapshot from {value}. Refresh failed.",
   "settings.account.grok.notLoggedIn":
-    "Not logged into Grok. Sign in with the Grok CLI on this node.",
+    "Not logged into Grok. Sign in with the Grok CLI on this machine.",
   "settings.account.grok.authExpired":
-    "Grok sign-in expired. Sign in again with the Grok CLI on this node.",
+    "Grok sign-in expired. Sign in again with the Grok CLI on this machine.",
   "settings.account.grok.unsupported": "Grok usage isn't available for this credential.",
   "settings.account.grok.unavailable": "Grok usage is temporarily unavailable.",
   "settings.account.grok.noData": "No Grok usage has been captured yet.",
@@ -1246,28 +1246,28 @@ export default {
 
   // ─── Cluster (lab-host multi-node UI surface) ───────────────────
   "cluster.pill.hostOnly": "LAB · host-only",
-  "cluster.pill.sites": ({ n }) => `LAB · ${n} site${n === 1 ? "" : "s"}`,
+  "cluster.pill.sites": ({ n }) => `LAB · ${n} machine${n === 1 ? "" : "s"}`,
   "cluster.pill.tooltip": ({ n }) =>
-    `Lab cluster: ${n} connected site${n === 1 ? "" : "s"} — click for details`,
-  "cluster.popover.title": "Connected sites",
+    `${n} machine${n === 1 ? "" : "s"} connected to this lab — click for details`,
+  "cluster.popover.title": "Connected machines",
   "cluster.popover.close": "Close",
   "cluster.site.host": "host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "creature" : "creatures"}`,
-  "cluster.chat.crossSiteBadge": "cross-site",
+  "cluster.chat.crossSiteBadge": "cross-machine",
   "cluster.spawn.label": "Run on",
   "cluster.disconnect.title": "Machine away",
   "cluster.disconnect.body": ({ site }) => `${site} is away. The chat goes on when it is back.`,
-  "cluster.graphEditor.crossSiteEdge": "Cross-site channel forwarded via terrarium.broadcast",
-  "cluster.settings.title": "Sites",
-  "cluster.settings.empty": "Standalone mode — no cluster sites.",
-  "cluster.settings.headers.site": "Site",
+  "cluster.graphEditor.crossSiteEdge": "Cross-machine channel forwarded via terrarium.broadcast",
+  "cluster.settings.title": "Machines",
+  "cluster.settings.empty": "No other machine can join while KT runs without lab-host mode.",
+  "cluster.settings.headers.site": "Machine",
   "cluster.settings.headers.status": "Status",
   "cluster.settings.headers.creatures": "Creatures",
   "cluster.settings.refresh": "Refresh",
   "cluster.settings.headers.actions": "Actions",
   "cluster.settings.disconnect": "Disconnect",
   "cluster.settings.disconnectConfirm": ({ node }) =>
-    `Disconnect ${node}? The worker can reconnect with a valid token.`,
+    `Disconnect ${node}? It can reconnect with a valid token.`,
   "cluster.settings.disconnected": ({ node }) => `Disconnected ${node}`,
   "cluster.settings.block": "Block",
   "cluster.settings.blockConfirm": ({ node }) =>
@@ -1284,7 +1284,7 @@ export default {
 
   "cluster.wizard.title": "Spawn a lab client",
   "cluster.wizard.description":
-    "Run the command below on the worker host. The wizard never executes anything remotely — you paste the command into the worker's own terminal.",
+    "Run the command below in a terminal of the machine that is to join. Nothing is executed there from here.",
   "cluster.wizard.hostUrl": "Host URL (ws://…)",
   "cluster.wizard.token": "Pairing token",
   "cluster.wizard.tokenPlaceholder": "Paste the freshly-rotated token",
@@ -1292,13 +1292,13 @@ export default {
   "cluster.wizard.encrypted": "This connection is encrypted.",
   "cluster.wizard.unencrypted":
     "This connection is not encrypted: others on the network between can read the token, conversations and model logins. That is fine in a network of your own or a VPN; otherwise use a wss:// address.",
-  "cluster.wizard.workerName": "Worker name",
+  "cluster.wizard.workerName": "Name of the machine",
   "cluster.wizard.command": "Command",
   "cluster.wizard.copy": "Copy",
   "cluster.wizard.copied": "Command copied to clipboard",
   "cluster.wizard.copyFailed": "Clipboard not available — copy the command manually.",
   "cluster.wizard.runHint":
-    "Run this on the worker. The worker keeps its own ~/.kohakuterrarium and connects when ready.",
+    "Run this on that machine. It keeps its own ~/.kohakuterrarium and connects when ready.",
 
   // ── Auth — L4 user accounts ─────────────────────────────────────
   "auth.user.menuTitle": ({ username }) => `Logged in as ${username}`,
@@ -1584,9 +1584,9 @@ export default {
   "graph.toast.createFailed": "Could not create",
   "graph.toast.sendFailed": "Could not post to the channel",
   "settings.drive.intro":
-    "The Drive runtime lets creatures hold long-lived commitments that outlive a single turn. This controls the runtime and which installed Drive registrations are enabled on a node — the live Drive records are managed in the workspace Drives panel.",
-  "settings.drive.targetNode": "Target node",
-  "settings.drive.nodeNote": "Availability + tuning apply to this node's own config.",
+    "The Drive runtime lets creatures hold long-lived commitments that outlive a single turn. This controls the runtime and which installed Drive registrations are enabled on a machine — the live Drive records are managed in the workspace Drives panel.",
+  "settings.drive.targetNode": "Machine",
+  "settings.drive.nodeNote": "Availability + tuning apply to this machine's own config.",
   "settings.drive.loading": "Loading Drive settings…",
   "settings.drive.retry": "Retry",
   "settings.drive.parseErrorTitle": "Settings file could not be parsed",
@@ -1605,7 +1605,7 @@ export default {
   "settings.drive.fileOnlyDurability":
     "Settings were saved, but the directory rename barrier was unavailable. File contents are durable; the directory entry has best-effort crash durability.",
   "settings.drive.runtimeTitle": "Drive runtime",
-  "settings.drive.runtimeEnabled": "Enabled — creatures on this node can hold Drives.",
+  "settings.drive.runtimeEnabled": "Enabled — creatures on this machine can hold Drives.",
   "settings.drive.runtimeDisabled": "Disabled — no Drive manager, tools, or dispatcher run.",
   "settings.drive.running": "Running:",
   "settings.drive.on": "on",
@@ -1637,7 +1637,7 @@ export default {
   "settings.drive.registrationsTitle": "Registrations",
   "settings.drive.registrationsCount": "({enabled} enabled / {available} available)",
   "settings.drive.noRegistrations":
-    "No Drive registrations installed on this node. Install a package that provides one, or enable the builtin generic kind.",
+    "No Drive registrations installed on this machine. Install a package that provides one, or enable the builtin generic kind.",
   "settings.drive.noEnabledRegistration":
     "The runtime is enabled but no registration is — saving will be rejected. Enable at least one kind.",
   "settings.drive.pendingDisableBefore": "Disabling",
@@ -1664,7 +1664,7 @@ export default {
   "settings.drive.applyResult.rejected": "Apply rejected",
   "settings.drive.card.conflictFallback":
     "Kind is claimed by more than one registration; resolve before enabling.",
-  "settings.drive.card.loadFailed": "Failed to load on this node: {error}",
+  "settings.drive.card.loadFailed": "Failed to load on this machine: {error}",
   "settings.drive.card.unknownImportError": "unknown import error",
   "settings.drive.card.promptContribution": "Prompt contribution",
   "settings.drive.card.autoWake": "Auto-wake without conditions",

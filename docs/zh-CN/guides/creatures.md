@@ -199,10 +199,10 @@ description_i18n:
   ```
   <bash command="ls"></bash>
   ```
-- `native`：提供者原生 function calling（OpenAI / Anthropic tool use）。LLM 不输出文字块，而由 API 以结构化方式携带调用。
+- `native`：供应商原生 function calling（OpenAI / Anthropic tool use）。LLM 不输出文字块，而由 API 以结构化方式携带调用。
 - dict：自定义分隔符（见 [configuration reference：`tool_format`](../reference/configuration.md)）。
 
-三种格式可以互换，选择最适合你模型的即可。`native` 在主流提供者上通常最稳定；`bracket` 则几乎到处都能用，包括本机模型。
+三种格式可以互换，选择最适合你模型的即可。`native` 在主流供应商上通常最稳定；`bracket` 则几乎到处都能用，包括本机模型。
 
 ## 工具与子代理
 
@@ -241,7 +241,7 @@ subagents:
 
 完整的工具与子代理目录见 [reference/builtins](../reference/builtins.md)；自己写见[自定义模块](custom-modules.md)。
 
-提供者有原生工具时，有些工具不列在这里也会出现。例如使用 Codex 的生物会自动得到 `image_gen`，除非用 `disable_provider_tools` 关掉。
+供应商有原生工具时，有些工具不列在这里也会出现。例如使用 Codex 的生物会自动得到 `image_gen`，除非用 `disable_provider_tools` 关掉。
 
 ## 触发器
 
@@ -330,7 +330,7 @@ session_key: shared_workspace
 
 自定义用户命令可放在 `builtins/user_commands/`，也可封装在包中发布。撰写方式请见[自定义模块](custom-modules.md)。
 
-`/model` 接受带提供者的名称，例如 `codex/gpt-6-sol` 或 `openai/gpt-5.4`；设置了多个提供者时，这样写最明确。
+`/model` 接受带供应商的名称，例如 `codex/gpt-6-sol` 或 `openai/gpt-5.4`；设置了多个供应商时，这样写最明确。
 
 ## 输入与输出
 
@@ -431,7 +431,7 @@ kt run @my-creatures/creatures/my-agent
 
 ## 疑难排解
 
-- **代理不理会工具调用语法。** 检查 `tool_format`。设成 `native` 时，底层提供者必须支持。
+- **代理不理会工具调用语法。** 检查 `tool_format`。设成 `native` 时，底层供应商必须支持。
 - **system prompt 里有两份工具栏表。** 你在 `system.md` 里写了一份。删掉它；聚合器会自动加入。
 - **继承后子层盖掉了全部。** 纯量就是这样。要保留父层的列表，就不要在子层重新声明。
 - **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 确认包已安装；包参照位于 `~/.kohakuterrarium/packages/`。
