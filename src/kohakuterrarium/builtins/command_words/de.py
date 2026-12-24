@@ -653,6 +653,9 @@ WORDS = {
     "size unknown": "Größe unbekannt",
     "session {id}": "Sitzung {id}",
     "No model is connected": "Kein Modell ist verbunden",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "Kein Modell heißt „{name}“. Ist {names} gemeint?"
+    ),
     "Model profile not found: {name}": "Kein Modell heißt „{name}“.",
     "The service of the model cannot be reached": "Der Dienst des Modells ist nicht erreichbar",
     "Connect one with {command}, then send the message again. The conversation is kept.": (

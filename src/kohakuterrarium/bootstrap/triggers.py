@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.bootstrap.packaged import from_package
-from kohakuterrarium.bootstrap.problems import config_problem
+from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.core.config.check.creature import TRIGGERS_WITH_NEEDS
 from kohakuterrarium.core.config.check.notes import close_to, shared_names
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
@@ -193,7 +193,7 @@ def init_triggers(
     for note in shared_names(entry.name for entry in config.triggers):
         # The notes of a config file are told already.
         if not any(known.endswith(note) for known in config.notes):
-            config_problem(False, note, agent_name=config.name)
+            config_note(note, agent_name=config.name)
     ids = _trigger_ids(config.triggers)
     for trigger_config, trigger_id in zip(config.triggers, ids):
         trigger = create_trigger(trigger_config, session, loader, strict=strict)

@@ -109,7 +109,9 @@ provider keys out of `api_keys.yaml` into it. Each key is written and read back 
 file is emptied, so a failure leaves everything as it was; turning the switch off moves
 the keys back. The installed app ships with the needed library; with pip, install
 `kohakuterrarium[keychain]`. If the keychain later becomes unavailable the app falls back
-to the key file and your environment variables instead of failing.
+to the key file and your environment variables instead of failing. `KT_SECRET_STORE`
+(`file` or `keychain`) in the environment of KT decides the place itself; the switch is
+then locked and names the variable.
 
 ## Session windows
 

@@ -264,6 +264,8 @@ export default {
   "settings.desktop.keychainTitle": "API-Schlüssel im System-Schlüsselbund speichern",
   "settings.desktop.keychainHint":
     "Die Schlüssel der Anbieter wandern aus der Schlüsseldatei nach {backend}. Beim Ausschalten kommen sie zurück.",
+  "settings.desktop.keychainLocked":
+    "{variable} ist in der Umgebung von KT gesetzt und bestimmt das. Um hier zu wählen, die Variable entfernen und KT neu starten.",
   "settings.desktop.keychainFailed":
     "Die Schlüssel konnten nicht verschoben werden. Es wurde nichts geändert.",
   "desktop.openFailed": "{path} konnte nicht geöffnet werden: {reason}",
@@ -1638,7 +1640,6 @@ export default {
   "settings.drive.records": "Einträge:",
   "settings.drive.section.limits": "Zeitplanung und Grenzen",
   "settings.drive.section.retry": "Wiederholen und Warten",
-  "settings.drive.section.retention": "Aufbewahrung",
   "settings.drive.section.budgets": "Größengrenzen (Bytes)",
   "settings.drive.field.dispatcherConcurrency": "Gleichzeitige Zustellungen",
   "settings.drive.field.maxActivePerCreature": "Aktive je Kreatur, höchstens",
@@ -1648,12 +1649,6 @@ export default {
   "settings.drive.field.initialBackoff": "Erste Wartezeit (s)",
   "settings.drive.field.maxBackoff": "Längste Wartezeit (s)",
   "settings.drive.field.jitter": "Streuung (0–1)",
-  "settings.drive.field.terminalDays": "Beendete (Tage)",
-  "settings.drive.field.deadLetterDays": "Unzustellbare (Tage)",
-  "settings.drive.field.ackedDeliveryDays": "Bestätigte Zustellungen (Tage)",
-  "settings.drive.field.supersededDeliveryDays": "Ersetzte Zustellungen (Tage)",
-  "settings.drive.field.progressMaxCount": "Fortschrittseinträge, höchstens",
-  "settings.drive.field.progressMaxAgeDays": "Fortschritt aufbewahren (Tage)",
   "settings.drive.field.specMaxBytes": "Beschreibung, max. Bytes",
   "settings.drive.field.presentationMaxBytes": "Darstellung, max. Bytes",
   "settings.drive.field.metadataMaxBytes": "Metadaten, max. Bytes",

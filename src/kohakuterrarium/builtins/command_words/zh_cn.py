@@ -569,6 +569,9 @@ WORDS = {
     "size unknown": "大小未知",
     "session {id}": "会话 {id}",
     "No model is connected": "还没有连接模型",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "没有叫“{name}”的模型。是不是 {names}？"
+    ),
     "Model profile not found: {name}": "没有叫“{name}”的模型。",
     "The service of the model cannot be reached": "连不上模型的服务",
     "Connect one with {command}, then send the message again. The conversation is kept.": (

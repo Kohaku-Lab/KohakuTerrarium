@@ -13,13 +13,18 @@ from kohakuterrarium.utils.template import values_of
 
 # What a provider's library says without a connection.
 _UNREACHED = "Connection error."
-_NO_SUCH_MODEL = "Model profile not found: {name}"
+# The one that names another model comes first: the short one fits it too.
+_NO_SUCH_MODEL = (
+    "Model profile not found: {name}. Did you mean {names}?",
+    "Model profile not found: {name}",
+)
 
 
 def said_reason(error: str) -> str:
     """``error`` in the language of the user, when it is a known one."""
-    if (values := values_of(_NO_SUCH_MODEL, error)) is not None:
-        return Say(system_language())(_NO_SUCH_MODEL, **values)
+    for sentence in _NO_SUCH_MODEL:
+        if (values := values_of(sentence, error)) is not None:
+            return Say(system_language())(sentence, **values)
     return translated(error)
 
 

@@ -579,6 +579,9 @@ WORDS = {
     "size unknown": "크기 알 수 없음",
     "session {id}": "세션 {id}",
     "No model is connected": "연결된 모델이 없습니다",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "'{name}' 라는 모델이 없습니다. {names} 인가요?"
+    ),
     "Model profile not found: {name}": "'{name}' 라는 모델이 없습니다.",
     "The service of the model cannot be reached": "모델 서비스에 연결할 수 없습니다",
     "Connect one with {command}, then send the message again. The conversation is kept.": (

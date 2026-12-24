@@ -193,6 +193,11 @@ def test_a_trigger_class_says_which_option_it_needs(tmp_path):
         ("system_prompt_file: gone.md", "system_prompt_file", "gone.md"),
         ("plugins: {budget: {}}", "plugins", "[budget]"),
         ("tools: [{name: read, doc: a.md}]", "tools[0].doc", "prompts/tools/read.md"),
+        (
+            "plugins: [{name: sandbox, options: {env: filtered, tmp: private}}]",
+            "plugins[0]",
+            "env, tmp",
+        ),
     ],
 )
 def test_what_has_no_effect_is_noted_and_loads(tmp_path, text, key, meant):

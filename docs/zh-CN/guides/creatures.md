@@ -64,7 +64,7 @@ tools:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high      # Codex；其他供应商：llm: <model>@reasoning=high
+  reasoning_effort: high
 tools:
   - name: my_tool          # 新工具，会附加进去
     type: custom

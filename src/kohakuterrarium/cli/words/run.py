@@ -168,6 +168,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Diese Sitzung ist schon in {name} (Prozess {pid}) geöffnet: {path}. Zuerst dort schließen.",
     ),
     # a creature that cannot be started
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "沒有叫「{name}」的模型。是不是 {names}？",
+        "没有叫“{name}”的模型。是不是 {names}？",
+        "「{name}」というモデルはありません。{names} のことですか？",
+        "'{name}' 라는 모델이 없습니다. {names} 인가요?",
+        "Kein Modell heißt „{name}“. Ist {names} gemeint?",
+    ),
     "Model profile not found: {name}": (
         "沒有叫「{name}」的模型。看看有哪些：kt model list",
         "没有叫“{name}”的模型。看看有哪些：kt model list",

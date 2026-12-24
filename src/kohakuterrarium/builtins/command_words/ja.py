@@ -585,6 +585,9 @@ WORDS = {
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
     "No model is connected": "モデルがつながっていません",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "「{name}」というモデルはありません。{names} のことですか？"
+    ),
     "Model profile not found: {name}": "「{name}」というモデルはありません。",
     "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (

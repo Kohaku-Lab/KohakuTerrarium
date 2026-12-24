@@ -98,7 +98,7 @@ All fields may also be set at the top level for backward compatibility.
 | `temperature` | float | the model's | Sampling temperature. A value written here always counts, `0` included. |
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
-| `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. Consumed directly by Codex; for other providers use a `@reasoning=` option or `extra_body` (see [Provider-specific `extra_body` notes](#provider-specific-extra_body-notes)). |
+| `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The same as the model's option of that level (`@reasoning=`), so it counts for every model that offers one. A level the model does not have becomes the nearest lower one, or its lowest. |
 | `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
 | `tool_doc_mode`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format` | | | Mirror top-level fields. |
@@ -181,8 +181,9 @@ per-preset catalogue of groups and options.
 ### Provider-specific `extra_body` notes
 
 `extra_body` is deep-merged into the JSON request body, except for framework
-settings described below. Each provider reads reasoning/effort knobs from a
-different path; set the knob the provider actually honours:
+settings described below. `reasoning_effort` in the controller block sets the
+level of any preset below; in `extra_body` each provider reads it from a
+different path:
 
 | Provider | Canonical path | Notes |
 |---|---|---|
@@ -739,6 +740,8 @@ unified rule set for every field:
 - **Other lists**: child replaces base.
 - **Prompt files**: `system_prompt_file` concatenates along the chain;
   inline `system_prompt` is appended last.
+- **`reasoning_effort`** of the base is left out when the child names a level
+  in its model instead (`llm: <model>@reasoning=max`).
 
 Two directives opt out of defaults:
 
@@ -1003,13 +1006,6 @@ runtime:
     initial_backoff_s: 2.0
     max_backoff_s: 300.0          # must be >= initial_backoff_s
     jitter: 0.1                   # within [0, 1]
-  retention:
-    terminal_days: 90
-    acknowledged_delivery_days: 30
-    superseded_delivery_days: 7
-    dead_letter_days: 90
-    progress_max_count: 500
-    progress_max_age_days: 90
 registrations:                    # left out: these two; written: only what it names
   generic:                        # a registration is keyed by its stable name
     enabled: true
@@ -1038,12 +1034,6 @@ is already active.
 | `retry.max_attempts` | int ≥ 1 | `5` | Delivery attempts before dead-letter. |
 | `retry.initial_backoff_s` / `retry.max_backoff_s` | number ≥ 0 | `2.0` / `300.0` | Exponential backoff bounds (`max` ≥ `initial`). |
 | `retry.jitter` | number 0–1 | `0.1` | Backoff jitter fraction. |
-| `retention.terminal_days` | int ≥ 0 | `90` | Days a terminal Drive is kept before it is eligible for retirement. |
-| `retention.acknowledged_delivery_days` | int ≥ 0 | `30` | Retention for acknowledged deliveries. |
-| `retention.superseded_delivery_days` | int ≥ 0 | `7` | Retention for superseded deliveries. |
-| `retention.dead_letter_days` | int ≥ 0 | `90` | Retention for dead letters. |
-| `retention.progress_max_count` | int ≥ 1 | `500` | Max retained progress records per Drive. |
-| `retention.progress_max_age_days` | int ≥ 0 | `90` | Max age of retained progress records. |
 
 ### `registrations`: installed is not enabled
 

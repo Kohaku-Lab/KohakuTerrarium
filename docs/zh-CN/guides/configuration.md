@@ -39,7 +39,9 @@ controller:
     reasoning: xhigh
 ```
 
-每个 provider 的 effort 旋钮路径不同。Codex 设 `reasoning_effort`；OpenAI 直连与 OpenRouter 设 `extra_body.reasoning.effort`；Anthropic 直连设 `extra_body.output_config.effort`；Gemini 直连设 `extra_body.google.thinking_config.thinking_level`。用 variation 会自动帮你接好；如果要手动设，见 [reference/configuration：Provider 专属 `extra_body` 说明](../reference/configuration.md#provider-专属-extra_body-说明)。
+`reasoning_effort: xhigh` 则对生物得到的任何模型都这样设置，无论是默认模型还是之后选的模型。模型没有这个档位时，用最接近的较低档位。在会话里选的选项（例如 `/model anthropic/claude-opus-4.7@reasoning=low`）优先于两者。
+
+请求里每个 provider 放 effort 的位置不同；要手动设，见 [reference/configuration：Provider 专属 `extra_body` 说明](../reference/configuration.md#provider-专属-extra_body-说明)。
 
 或是在命令行只为这次运行覆盖：
 
@@ -125,7 +127,7 @@ controller:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: xhigh     # Codex；其他供应商：llm: <model>@reasoning=xhigh
+  reasoning_effort: xhigh     # 模型没有这个档位时，用较低的档位
 tools:
   - name: my_tool
     type: custom
