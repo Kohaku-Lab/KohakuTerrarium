@@ -23,7 +23,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
-| `kt config provider list/add/edit/delete` | 设置 → **供应商** | ✅ |
+| `kt config provider list/add/edit/delete/outage` | 设置 → **供应商** | ✅ |
 | `kt config llm list/show/add/edit/delete` | 设置 → **模型** | ✅ |
 | `kt config llm default <name>` | 设置 → 模型 → **默认模型** | ✅ |
 | `kt model list/show/default` | 设置 → **模型**（`config llm *` 的别名） | ✅ |

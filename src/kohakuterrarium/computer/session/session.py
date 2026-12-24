@@ -53,6 +53,7 @@ STARTS_AGAIN = (
 STARTS_NEW = "the user has deleted this desktop; the next call starts a new, empty one"
 
 USER_HOLDS = "you have the control of the screen"
+USED = "The user has worked on this screen since your last call."
 
 
 @dataclass
@@ -92,6 +93,9 @@ class ComputerSession:
         self.round = 0
         # whether there may be a desk to remove
         self.used = False
+        # whether a list of steps runs now
+        self.doing = False
+        self._news = ""
         self._holds = holds
         self._lock = asyncio.Lock()
         self._opening = asyncio.Lock()
@@ -120,7 +124,7 @@ class ComputerSession:
             else:
                 part = checked_region(region, screen.size)
             look = await self._look(screen, part, words)
-            look.note = " ".join(filter(None, (screen.note, look.note)))
+            look.note = " ".join(filter(None, (screen.note, self._news, look.note)))
             return look
 
     async def do(
@@ -133,7 +137,7 @@ class ComputerSession:
     ) -> Done:
         """Do a list of steps and look at the screen afterwards."""
         asked_in = self.round
-        async with self._turn(tell) as screen:
+        async with self._turn(tell, steps=True) as screen:
             if self._stopped_round == asked_in:
                 raise ComputerError(
                     "nothing was done: an earlier list of the same answer stopped "
@@ -148,9 +152,12 @@ class ComputerSession:
             except BaseException:
                 self._stopped_round = asked_in
                 raise
+            self.doing = False
             if report.stopped:
                 self._stopped_round = asked_in
-            return Done(report, await self._look(screen, None, words))
+            look = await self._look(screen, None, words)
+            look.note = " ".join(filter(None, (self._news, look.note)))
+            return Done(report, look)
 
     @property
     def at_work(self) -> AtWork | None:
@@ -190,20 +197,28 @@ class ComputerSession:
             raise StepStopped(TAKEN_OVER)
 
     @asynccontextmanager
-    async def _turn(self, tell: Tell):
-        """The screen for one call, once the calls before it and the user are done."""
+    async def _turn(self, tell: Tell, steps: bool = False):
+        """The screen for one call, once the calls before it and the user are done.
+
+        A call that does ``steps`` has the screen from the moment the user is done.
+        """
         async with self._lock:
             await self.control.free(
                 lambda waits: tell.waits(USER_HOLDS if waits else "", "")
             )
-            with self._held():
-                screen = await self._opened()
-                try:
-                    yield screen
-                except ScreenLostError as exc:
-                    await self._forget(screen)
-                    then = STARTS_AGAIN if has_owner(self.desk) else STARTS_NEW
-                    raise ScreenLostError(f"{exc}; {then}") from exc
+            self.doing = steps
+            self._news = USED if self.control.was_used() else ""
+            try:
+                with self._held():
+                    screen = await self._opened()
+                    try:
+                        yield screen
+                    except ScreenLostError as exc:
+                        await self._forget(screen)
+                        then = STARTS_AGAIN if has_owner(self.desk) else STARTS_NEW
+                        raise ScreenLostError(f"{exc}; {then}") from exc
+            finally:
+                self.doing = False
 
     @contextmanager
     def _held(self):

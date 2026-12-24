@@ -57,7 +57,7 @@ import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { configNameOf, conversationOptions, creatureState, isCreatureBusy } from "@/features/session/model/sessionModel"
+import { configNameOf, conversationOptions, creatureState, creatureWork } from "@/features/session/model/sessionModel"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
@@ -145,7 +145,7 @@ function badgeTone(o) {
 // jobs; untagged jobs belong to no single agent in the rail.
 const { asksBy } = useSessionWaits(ctx)
 const waitsOf = (o) => (o.kind === "creature" ? asksBy(o.name) : [])
-const stateOf = (o) => (waitsOf(o).length ? "waiting" : creatureState(o.status, isCreatureBusy(chat, o.key)))
+const stateOf = (o) => (waitsOf(o).length ? "waiting" : creatureState(o.status, creatureWork(chat, o.key)))
 const unread = (o) => !!chat.unreadCounts[o.key] && o.key !== chat.activeTab
 </script>
 

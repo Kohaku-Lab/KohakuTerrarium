@@ -1559,6 +1559,8 @@ export default {
   "graph.toolbar.sample": "Beispiel: {name}",
   "graph.toolbar.relayout": "Neu anordnen (verwirft verschobene Positionen)",
   "graph.toolbar.fit": "Einpassen",
+  "graph.note.fits": "Die Ansicht ist schon eingepasst",
+  "graph.note.arranged": "Alles liegt schon an seinem Platz",
   "graph.toolbar.hideMinimap":
     "Übersichtskarte ausblenden (»Anzeige« in der Leiste holt sie zurück)",
   "graph.toolbar.add": "Hinzufügen",

@@ -105,6 +105,11 @@ class ResponsesWSError(Exception):
         # The event exceeds the socket's frame ceiling; the server never ran it.
         self.oversize = oversize
 
+    @property
+    def reported(self) -> bool:
+        """Whether the service itself said that this response failed."""
+        return self.last_event_type in ("response.failed", "error")
+
 
 def server_rejected(error: BaseException) -> bool:
     """Whether the server answered with a rejection, so a reduced resend is safe.

@@ -54,6 +54,8 @@ class Inbox:
         self._say = say
         # Until when somebody is writing in a place.
         self._writing: dict[str, float] = {}
+        # Whether the answers wait for a model that does not answer.
+        self._silent = False
         self._changed = asyncio.Event()
         self._loop_task: asyncio.Task | None = None
         self._tasks: set[asyncio.Task] = set()
@@ -147,6 +149,14 @@ class Inbox:
                     heard.again_at = self._clock.now()
         self._changed.set()
 
+    def silent(self, silent: bool) -> None:
+        """The running turn waits for its model, or goes on; it answers by itself."""
+        self._silent = silent
+        if silent:
+            for heard in self._record.heard:
+                if heard.begun and heard.handed:
+                    self._say_sorry(heard)
+
     def _say_sorry(self, heard: Heard) -> None:
         """Tell those who wait for an answer, once until one worked again."""
         place = self._record.place(heard.place)
@@ -237,7 +247,8 @@ class Inbox:
     async def _show_typing(self, place: Place, working: Callable[[], bool]) -> None:
         while working():
             try:
-                await self._typing(place)
+                if not self._silent:
+                    await self._typing(place)
             except Exception as exc:  # noqa: BLE001 - only a nicety
                 logger.debug("Typing was not shown", error=str(exc))
             await asyncio.sleep(TYPING_EVERY_S)

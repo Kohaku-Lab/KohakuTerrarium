@@ -1,5 +1,5 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" :elevate="false" :line-words="wordsOf" @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" :elevate="false" :line-words="wordsOf" @fit="$emit('fit')" @hover="hoverId = $event" @hover-edge="hoverEdgeId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @pane-click="pull.cancel()" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
     <template #zoom>
       <svg v-if="pulled" class="kt-graph-pull" aria-hidden="true"><path class="vue-flow__connection-path" :d="pulled" fill="none" /></svg>
     </template>
@@ -41,7 +41,7 @@ const props = defineProps({
   actions: { type: Object, required: true },
   flowId: { type: String, required: true },
 })
-const emit = defineEmits(["request-delete", "quick-add", "focus-search", "menu"])
+const emit = defineEmits(["fit", "request-delete", "quick-add", "focus-search", "menu"])
 
 const { t } = useI18n()
 const live = useGraphLiveStore()

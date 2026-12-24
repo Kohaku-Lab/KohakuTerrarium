@@ -406,6 +406,14 @@ kt config provider add [name]
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+供应商的[服务没有响应时](configuration.md#服务没有响应时)，生物怎么做。不给名称时列出你能用的供应商，只给名称时显示那一个。`--tries 0` 表示没有上限，`default` 回到默认值。修改从下一次出问题时开始生效，运行中的生物也一样。
+
 #### `kt config provider delete`
 
 ```

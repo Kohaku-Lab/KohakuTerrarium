@@ -646,4 +646,9 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "Der Dienst von {service} antwortet nicht.",
+    "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",
+    "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
+    "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
 }

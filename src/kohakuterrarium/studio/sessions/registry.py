@@ -12,6 +12,7 @@ from weakref import WeakKeyDictionary
 
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.studio._runtime import host_engine_or_none
+from kohakuterrarium.terrarium.channels.channels import register_merge_listener
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -121,6 +122,20 @@ def release_stale_store(runtime, path: str | Path) -> None:
 def get_session_meta(runtime, session_id: str) -> dict[str, Any]:
     """Read-only copy of a session's studio metadata (``{}`` if unknown)."""
     return dict(meta_for(runtime).get(session_id, {}))
+
+
+def _take_joined(engine: Any, session_id: str) -> None:
+    """Go on with the file of a session that another one joined, and with its name there."""
+    store = getattr(engine, "_session_stores", {}).get(session_id)
+    if store is None:
+        return
+    if session_id in (stores := stores_for(engine)):
+        stores[session_id] = store
+    if (known := meta_for(engine).get(session_id)) and (name := store.meta.get("name")):
+        known["name"] = name
+
+
+register_merge_listener(_take_joined)
 
 
 def register_session_meta(

@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known,
 from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.stopped_sessions import keep_running
+from kohakuterrarium.terrarium.multi_node.team_name import one_name
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.tools.changes import (
@@ -246,7 +247,10 @@ class ClusterChanges:
         beside = [p for p in self._having(channel) if p["machine"] == part["machine"]]
         edge = {"creature_id": creature_id, "channel": channel, "direction": direction}
         if missing and beside:
-            done = await self._join_beside(beside[0], edge)
+            async with one_name(
+                self._service, creature_id, graph=self._gctx.caller.graph_id
+            ):
+                done = await self._join_beside(beside[0], edge)
         else:
             if missing:
                 info = self._gctx.graph.channels[channel]

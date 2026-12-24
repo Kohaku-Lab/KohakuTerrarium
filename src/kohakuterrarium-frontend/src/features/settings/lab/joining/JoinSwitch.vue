@@ -9,7 +9,7 @@
     <template v-if="!status.given">
       <div role="radiogroup" :aria-label="t('joining.title')" class="divide-y divide-[var(--v2-line)]">
         <button v-for="place in PLACES" :key="place" type="button" role="radio" :aria-checked="status.place === place" :disabled="joining.busy" class="w-full px-4 py-3 flex items-start gap-3 text-left bg-transparent border-none cursor-pointer hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :data-control="`machine.place:${place}`" @click="choose(place)">
-          <span class="mt-0.5 shrink-0 text-base" :class="status.place === place ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" aria-hidden="true" />
+          <span class="mt-0.5 shrink-0 kt-text-emphasis" :class="status.place === place ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" aria-hidden="true" />
           <span class="flex-1 min-w-0">
             <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t(`joining.place.${place}`) }}</span>
             <span class="block mt-0.5 kt-text-caption text-warm-500">{{ hints[place] }}</span>

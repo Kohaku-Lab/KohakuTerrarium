@@ -1515,6 +1515,8 @@ export default {
   "graph.toolbar.sample": ({ name }) => `Sample: ${name}`,
   "graph.toolbar.relayout": "Re-run layout (drops dragged positions)",
   "graph.toolbar.fit": "Fit to view",
+  "graph.note.fits": "The view is fitted already",
+  "graph.note.arranged": "Everything is in its place already",
   "graph.toolbar.hideMinimap": "Hide minimap (Display in the toolbar brings it back)",
   "graph.toolbar.add": "Add",
   "graph.groupBy.auto": "Group: auto",

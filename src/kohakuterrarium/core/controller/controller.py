@@ -59,11 +59,7 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
 from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
-from kohakuterrarium.errors import (
-    InvalidRequestError,
-    ResponseStreamError,
-    UnusableResponseError,
-)
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -265,6 +261,10 @@ class Controller:
         # Injections remain pending until the next round so every pre-LLM hook
         # receives the same augmented message list.
         self._pending_injections: list[dict] = []
+        # The error that ended the last model request, if one did, and whether
+        # the conversation holds the text that came before it.
+        self.model_fault: Exception | None = None
+        self.answer_broke_off = False
         self._message_origin: dict[str, Any] | None = None
         # Path guidance belongs to the whole user turn, including tool rounds.
         self._skill_path_hint: str | None = None
@@ -443,6 +443,11 @@ class Controller:
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
+    async def _note_fault(self, content: str, exc: Exception) -> None:
+        """Keep what an answer said before the request failed with ``exc``."""
+        self.model_fault = exc
+        self.answer_broke_off = await record_incomplete_assistant(self, content, exc)
+
     async def _run_native_completion(
         self, messages: list[dict], tool_schemas: "list[ToolSchema]"
     ) -> AsyncIterator[ParseEvent]:
@@ -475,8 +480,8 @@ class Controller:
                         assistant_content += chunk
                         if chunk:
                             yield TextEvent(text=chunk)
-            except (ResponseStreamError, UnusableResponseError) as exc:
-                await record_incomplete_assistant(self, assistant_content, exc)
+            except Exception as exc:
+                await self._note_fault(assistant_content, exc)
                 raise
         self._log_token_usage()
 
@@ -623,11 +628,11 @@ class Controller:
                             else:
                                 yield event
                         await self._report_open_call(reports, progress, calls)
-            except (ResponseStreamError, UnusableResponseError) as exc:
+            except Exception as exc:
                 for event in self._parser.flush():
                     if isinstance(event, TextEvent):
                         yield event
-                await record_incomplete_assistant(self, assistant_content, exc)
+                await self._note_fault(assistant_content, exc)
                 raise
             # Flush remaining parser state
             for event in self._parser.flush():
@@ -903,6 +908,7 @@ class Controller:
         Yields:
             ParseEvents as they are detected in the LLM output
         """
+        self.model_fault, self.answer_broke_off = None, False
         if not await self._take_events():
             return
 

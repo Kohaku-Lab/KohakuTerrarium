@@ -429,6 +429,11 @@ class RichCLIOutput(BaseOutputModule):
             self.app.on_processing_error(error_type=error_type, error=str(error_msg))
             return
 
+        if activity_type == "service_outage":
+            if metadata["outage"]:
+                self.app.on_service_outage(metadata["outage"])
+            return
+
         if activity_type == "interrupt":
             self.app.on_interrupt_notice(detail)
             return

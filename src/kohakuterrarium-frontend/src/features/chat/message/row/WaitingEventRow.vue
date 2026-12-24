@@ -13,7 +13,7 @@ import { computed } from "vue"
 
 import InboundMessages from "./InboundMessages.vue"
 import { waitingInboundOf } from "@/features/chat/store/inbound/inboundGroups"
-import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
+import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** An event from elsewhere, or several messages, that the creature takes at its next round (see waitingEvents.js). */
@@ -25,7 +25,7 @@ const title = computed(() => {
   const { kind, from, channel, preview } = props.row
   if (kind === "channel") return from ? `#${channel} · ${from}` : `#${channel}`
   if (kind === "job") return t("chat.waitingResult", { name: preview })
-  if (from === RESTARTED) return t("chat.row.serverRestarted")
+  if (goesOnKey(from)) return t(goesOnKey(from))
   if (kind === "drive") return t("chat.waitingDrive")
   return from || t("chat.waitingTrigger")
 })
