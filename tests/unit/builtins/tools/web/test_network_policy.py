@@ -11,11 +11,11 @@ from types import ModuleType, SimpleNamespace
 import httpx
 import pytest
 
+from kohakuterrarium.builtins.plugins.sandbox import plugin as sandbox_plugin
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.builtins.tools.media.grok_image_gen import GrokImageGenTool
 from kohakuterrarium.builtins.tools.media.image_gen import ImageGenTool
 from kohakuterrarium.builtins.tools.media.video_gen import VideoGenTool
-from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
 from kohakuterrarium.builtins.tools.web import ddgs_package
 from kohakuterrarium.builtins.tools.web import fetch as web_fetch
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
@@ -46,27 +46,6 @@ async def _call(tool, args, tmp_path, sandbox=None, agent=None):
         extra_kwargs={"tool_name": tool.tool_name, "tool": tool},
     )
     return await call(args, context=context)
-
-
-@pytest.fixture
-def web(monkeypatch):
-    """The web: ``web.answer`` replies to a request, ``web.asked`` are the hosts."""
-    site = SimpleNamespace(asked=[], answer=lambda request: httpx.Response(404))
-    original = httpx.AsyncClient
-
-    def handle(request):
-        site.asked.append(request.url.host)
-        return site.answer(request)
-
-    monkeypatch.setattr(
-        httpx,
-        "AsyncClient",
-        lambda **kw: original(**{**kw, "transport": httpx.MockTransport(handle)}),
-    )
-    monkeypatch.setattr(deepseek_web, "get_api_key", lambda provider: "key")
-    monkeypatch.setattr(deepseek_web, "_NEXT_REQUEST", {})
-    monkeypatch.setitem(sys.modules, "crawl4ai", None)
-    return site
 
 
 def _status_page(request):
@@ -132,6 +111,29 @@ async def test_a_redirect_of_the_reader_service_is_judged_too(
     assert result.metadata["backend"] == "httpx"
 
 
+async def test_a_page_that_leads_to_a_closed_port_is_not_followed(
+    web, tmp_path, monkeypatch
+):
+    def answer(request):
+        match request.url.host:
+            case "site.test":
+                there = {"Location": "http://127.0.0.1:8001/x"}
+                return httpx.Response(302, headers=there)
+            case "r.jina.ai":
+                return httpx.Response(503)
+        return httpx.Response(200, text="<p>local api</p>")
+
+    web.answer = answer
+    monkeypatch.setattr(sandbox_plugin, "host_api_ports", lambda: (8001,))
+    url = {"url": "http://site.test/"}
+    refused = await _call(WebFetchTool(), url, tmp_path, SandboxPlugin())
+    assert "SandboxViolation[network]: web_fetch: 127.0.0.1:8001" in refused.error
+    assert "127.0.0.1" not in web.asked
+    for sandbox in (SandboxPlugin(host_api="allow"), None):
+        result = await _call(WebFetchTool(), url, tmp_path, sandbox)
+        assert "local api" in result.output
+
+
 async def test_the_policy_of_one_fetch_does_not_outlive_it(web, no_article, tmp_path):
     web.answer = _status_page
     sandbox = SandboxPlugin(network_allowlist=["example.com"])
@@ -184,7 +186,6 @@ async def test_the_search_fallback_is_refused_with_the_host_to_allow(
     monkeypatch.setattr(
         "kohakuterrarium.builtins.tools.web.search.CodexSubscriptionSearchBackend", Down
     )
-    monkeypatch.setattr(ddgs_package, "DDGS", None)
     web.answer = lambda request: httpx.Response(200, text=DDG_PAGE)
     tool = WebSearchTool(
         ToolConfig(extra={"backend": "codex", "fallback": "duckduckgo"})
@@ -242,8 +243,7 @@ async def test_the_search_package_asks_only_allowed_engines(
     assert (chosen and set(chosen.split(","))) == engines
 
 
-async def test_a_redirect_of_the_search_page_is_judged(web, tmp_path, monkeypatch):
-    monkeypatch.setattr(ddgs_package, "DDGS", None)
+async def test_a_redirect_of_the_search_page_is_judged(web, tmp_path):
     web.answer = lambda request: httpx.Response(
         302, headers={"Location": "https://other.test/"}
     )
@@ -362,10 +362,7 @@ def browser_backend(monkeypatch):
 async def test_the_browser_backend_connects_only_where_the_policy_allows(
     two_servers, browser_backend, tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(
-        "kohakuterrarium.builtins.plugins.sandbox.plugin.host_api_ports",
-        lambda: (two_servers.other,),
-    )
+    monkeypatch.setattr(sandbox_plugin, "host_api_ports", lambda: (two_servers.other,))
     url = {"url": f"http://127.0.0.1:{two_servers.site}/"}
     result = await _call(WebFetchTool(), url, tmp_path, SandboxPlugin())
     assert two_servers.asked == ["site"]
