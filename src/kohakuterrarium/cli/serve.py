@@ -203,9 +203,12 @@ def _recorded_here(args: argparse.Namespace) -> Iterator[str | None]:
                 mine = True
     except (StartBusy, OSError) as exc:
         logger.warning("this server is not recorded", error=str(exc))
+    # The web server hands a SIGTERM on once it has shut down; that is an ordinary end.
+    before = signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         yield str(state_path()) if mine else None
     finally:
+        signal.signal(signal.SIGTERM, before)
         if mine and _load_state().get("pid") == os.getpid():
             _remove_runtime_files()
 
