@@ -467,7 +467,11 @@ def login(
             },
         )
     with connection() as conn:
-        user = users_db.verify_user_password(conn, req.username, req.password)
+        try:
+            user = users_db.verify_user_password(conn, req.username, req.password)
+        except users_db.UserInactiveError as exc:
+            detail = {"error": "account_off", "message": str(exc)}
+            raise HTTPException(403, detail) from exc
         if user is None:
             # Return one generic credential failure so username validity is not revealed.
             raise HTTPException(

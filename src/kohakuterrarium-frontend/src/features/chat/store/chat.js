@@ -51,6 +51,7 @@ import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useShellKind } from "@/platform/device/useShellKind"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -3540,8 +3541,9 @@ const _chatStoreOptions = {
         if (this.awayMachine) this._restWhileAway()
         this._machineWatchStop = markRaw(
           watch(
-            () => [this.machineMissing, this.awayMachine, this.ownNodeReady],
-            ([missing, away, ready]) => {
+            () => [this.machineMissing, this.awayMachine, this.ownNodeReady, useAuthStore().gate],
+            ([missing, away, ready, gate]) => {
+              if (gate) return
               if (!missing && ready) again()
               else if (away) this._restWhileAway()
             },
