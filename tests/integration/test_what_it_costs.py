@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from fastapi import FastAPI, Request
 
 from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
@@ -23,6 +24,7 @@ from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
 from kohakuterrarium.studio.sessions.drives.drives import create_record
+from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.studio.sessions.summary import tracking
 from kohakuterrarium.studio.usage.spent import spent, used_since
 from kohakuterrarium.terrarium import Terrarium
@@ -34,7 +36,9 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.fake_chatgpt import PIXEL
 from tests.helpers.gem_life import call
+from tests.helpers.local_server import serving
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(120)
@@ -167,6 +171,89 @@ async def test_every_call_of_a_session_counts_once(bill, tmp_path, monkeypatch, 
     assert re.search(r"^- session summaries: \S+ in", page, re.M)
     assert re.search(r"^- sub-agent explore: \S+ in", page, re.M)
     assert await asked("zebra") == 2
+
+
+def _service() -> FastAPI:
+    """Draws pictures and makes vectors, and counts tokens for both."""
+    app = FastAPI()
+
+    @app.post("/images/generations")
+    async def draw(request: Request):
+        picture = {"b64_json": PIXEL, "generation_id": "g"}
+        parts = {"text_tokens": 100, "image_tokens": 0}
+        usage = {"input_tokens": 100, "input_tokens_details": parts}
+        return {"data": [picture], "usage": {**usage, "output_tokens": 1000}}
+
+    @app.post("/embeddings")
+    async def embed(request: Request):
+        texts = (await request.json())["input"]
+        rows = [{"index": i, "embedding": [1.0, i + 1.0]} for i in range(len(texts))]
+        return {"data": rows, "usage": {"prompt_tokens": 1000 * len(texts)}}
+
+    return app
+
+
+async def test_pictures_and_embeddings_are_told_beside_the_tokens(
+    bill, tmp_path, monkeypatch, capsys
+):
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    with serving(_service()) as url:
+        monkeypatch.setenv("EMBED_KEY", "k")
+        search = {
+            "provider": "api",
+            "api_key_env": "EMBED_KEY",
+            "base_url": url,
+            "dimensions": 2,
+        }
+        config = _creature(
+            tmp_path,
+            "ann",
+            tools=[{"name": "image_gen"}],
+            history={"embedding": search},
+        )
+        async with Terrarium(session_dir=str(sessions)) as engine:
+            ann = await engine.add_creature(config, pwd=str(tmp_path))
+            # The user's own key pays for the pictures.
+            ann.agent.llm.image_endpoint = (url, "k")
+            tool = ann.agent.registry.get_tool("image_gen")
+            for model in ("gpt-image-2.5-flare", "a-new-painter"):
+                tool.refresh_runtime_options({"model": model})
+                bill.answers = {"draw": call("image_gen", prompt="a red fish")}
+                assert (await ann.agent.run("draw a fish")).ok
+
+            path = Path(ann.agent.session_store.path)
+
+            async def by_meaning(engine: Terrarium | None) -> int:
+                """Searches once; the tokens of all searches so far."""
+                found = await search_session_history(
+                    path, q="aquarium", mode="semantic", engine=engine
+                )
+                assert found["results"] and not found.get("warning"), found
+                rows = _by_purpose(sessions)
+                return rows["embedding"].tokens_in
+
+            first = await by_meaning(engine)
+            assert first >= 2000 and first % 1000 == 0
+            assert await by_meaning(engine) == first + 1000
+        assert await by_meaning(None) == first + 2000
+
+    drawn = _by_purpose(sessions)["image_gen"]
+    assert drawn.tokens == 0
+    assert (drawn.cost["pictures"], drawn.cost["unpriced_media"]) == (2, 1)
+    price = (100 * 5 + 1000 * 30) / 1_000_000
+    assert drawn.cost["cost_usd"] == pytest.approx(price)
+    assert drawn.cost["covered_media"] == 0
+
+    assert await asyncio.to_thread(usage_cli, argparse.Namespace(days="")) == 0
+    page = capsys.readouterr().out
+    assert re.search(r"^- \S+/gpt-image-2.5-flare, 1x1: 1 picture: \$0.03$", page, re.M)
+    assert re.search(r"^- \S+/a-new-painter, 1x1: 1 picture: no price", page, re.M)
+
+
+def _by_purpose(sessions: Path) -> dict:
+    found = spent([sessions], datetime.now().astimezone())
+    return dict(found.by(lambda _, used: used.what))
 
 
 async def test_creatures_wired_in_a_circle_come_to_rest(bill, tmp_path):

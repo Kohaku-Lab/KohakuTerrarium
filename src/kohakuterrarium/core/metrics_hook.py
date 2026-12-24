@@ -7,7 +7,8 @@ failures are isolated because telemetry must never interrupt an agent turn.
 from collections.abc import Mapping
 from typing import Any, Protocol
 
-from kohakuterrarium.llm.cost import call_cost
+from kohakuterrarium.llm.cost import call_cost, media_cost
+from kohakuterrarium.llm.media.made import Made
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -209,3 +210,8 @@ def observe_usage(llm: Any, usage: Mapping[str, Any]) -> None:
         )
     except Exception:  # pragma: no cover - metrics must not fail the turn
         pass
+
+
+def observe_made(provider: str, made: Made) -> None:
+    """Emit the cost of the pictures or videos of one request."""
+    metrics.observe_tokens(provider, made.model, cost=media_cost(made, provider))

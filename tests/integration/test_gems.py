@@ -99,6 +99,9 @@ class TestGemsIntegration:
         assert first["reasons"] == ["your first wake-up"]
         assert (first["outcome"], first["said"]) == ("done", "I have made a plan.")
         assert [d["do"] for d in first["did"]] == ["noted"]
+        # No price is known for this model: its tokens are told as such.
+        spent = first["tokens"]["in"] + first["tokens"]["out"]
+        assert first["cost"]["unpriced_tokens"] == spent > 0
         assert "keep the project tidy" in minds.prompts[0]
         assert "gem/ruby" in minds.prompts[0]
         assert str(life.ruby.folder.path / "changes") in minds.prompts[0]
@@ -318,10 +321,16 @@ class TestGemsIntegration:
         # The user stops one of them: no wake, and its entry says so.
         minds.gem = [
             call("kt_work", what="wait for Sum", session=own[0], state="waiting"),
+            call("explore", "look around"),
             "Noted.",
         ]
         life.ruby.wake_now()
+        start = life.clock.now()
         await life.settled()
+        # The answer after its sub-agent belongs to the wake, and so does what both used.
+        (noted,) = life.wakes(start)
+        assert noted["said"] == "Noted."
+        assert noted["tokens"] == {"in": 4000, "cached": 0, "out": 40}
         (item,) = life.ruby.folder.work.open()
         start = life.clock.now() + 1
         await life.pass_time(2)
@@ -364,24 +373,30 @@ class TestGemsIntegration:
             return call("kt_look", at=re.search(r"helper_\w+", started)[0])
 
         agent = life.ruby.session.creature.agent
-        minds.gem = [call("kt_start", task="count it", title="Asked"), "It runs."]
+        minds.gem = [
+            call("kt_start", task="count it", title="Asked"),
+            call("explore", "look around"),
+            "It runs.",
+        ]
         start, read = life.clock.now() + 1, len(minds.read)
         await agent.run("count it for me")
         await life.settled()
-        started = minds.read[-1]
+        started = "\n".join(minds.read[read:])
         minds.gem = [look(started), "It is 42."]
         await agent.run("and?")
         assert "Work finished: 42." in minds.read[-1]
         await life.pass_time(120)
         assert life.wakes(start) == [], "it has seen the answer already"
-        # The diary says what the turn that started the work cost, not the other one.
+        # The diary says what the turn that started the work cost, with its sub-agent,
+        # not the other one.
         talk = life.talks()[-1]
         assert [did["do"] for did in talk["did"]] == ["started"]
         assert (talk["calls"], talk["tokens"]) == (
             1,
-            {"in": 2000, "cached": 0, "out": 20},
+            {"in": 4000, "cached": 0, "out": 40},
         )
-        assert len(minds.read) == read + 4
+        assert talk["cost"]["unpriced_tokens"] == 4040
+        assert len(minds.read) == read + 5
 
     async def _others(self, life: Life, minds: Minds) -> None:
         """A creature of the user writes to the Gem, which answers it."""

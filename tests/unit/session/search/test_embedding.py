@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.session.search import embedding as emb_mod
+from kohakuterrarium.core.config.history import kept_embedding
 from kohakuterrarium.session.search.embedding import (
     APIEmbedder,
     BaseEmbedder,
@@ -450,6 +451,17 @@ class TestSessionEmbedding:
         store = self._store({"embedding_config": {"provider": "x"}})
         assert session_embedding(store, config) == {"provider": "x"}
         assert session_embedding(self._store({}), config) == {"provider": "y"}
+
+    def test_the_key_of_the_config_goes_only_to_its_own_service(self):
+        own = {"provider": "api", "base_url": "http://a", "api_key": "k"}
+        config = SimpleNamespace(history={"embedding": own})
+        kept = kept_embedding(config)
+        assert "api_key" not in kept
+        store = self._store({"embedding_config": kept})
+        assert session_embedding(store, config) == own
+        other = {"provider": "api", "base_url": "http://b"}
+        store = self._store({"embedding_config": other})
+        assert session_embedding(store, config) == other
 
     def test_without_any_settings_the_provider_is_chosen(self):
         assert session_embedding(self._store({})) == {"provider": "auto"}

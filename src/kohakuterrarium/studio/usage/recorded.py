@@ -7,7 +7,7 @@ from typing import Any
 
 from kohakuterrarium import __version__
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
-from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields
+from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields, made_media
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.studio.persistence.session_index import SessionIndex
@@ -19,12 +19,12 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 
 _CHILD = frozenset({"subagent_token_usage", "subagent_result"})
 # The shape in which the index keeps what a file used.
-_LAYOUT = 2
+_LAYOUT = 3
 
 
 @dataclass(frozen=True, slots=True)
 class Used:
-    """Tokens one creature used at one moment, with their cost as in ``llm.cost``.
+    """What one creature used at one moment, with its cost as in ``llm.cost``.
 
     ``mark`` is the same for the copies of an event in other session files.
     """
@@ -39,6 +39,8 @@ class Used:
     mark: tuple[Any, ...]
     # The sub-agent or helper that used them, "compaction", or empty for the answers.
     what: str = ""
+    # Of its pictures or its video, as in ``llm.media.made``.
+    size: str = ""
 
     @property
     def costs(self) -> dict[str, float]:
@@ -73,6 +75,7 @@ def _used(event: dict[str, Any], creature: str) -> Used:
         cost=tuple(cost.get(name, 0) for name in COST_FIELDS),
         mark=(at, kind, job, tokens_in, tokens_out),
         what=_what(kind, event),
+        size=str(event.get("size") or ""),
     )
 
 
@@ -83,7 +86,7 @@ def _total(event: dict[str, Any]) -> int:
 
 
 def counting(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The events whose tokens count, as the Cost page counts them.
+    """The events that count, as the Cost page counts them.
 
     The total of a turn stands for its calls, and the largest report of a
     sub-agent for the others of the same job.
@@ -109,7 +112,8 @@ def counting(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 jobs[job] = event
     for rows in ({**calls, **turns}).values():
         out += rows
-    return [event for event in [*out, *jobs.values()] if _total(event)]
+    found = [*out, *jobs.values()]
+    return [event for event in found if _total(event) or made_media(event)]
 
 
 def recorded(store: SessionStore) -> list[Used]:

@@ -19,6 +19,7 @@ from kohakuterrarium.session.search.rebuild import (
     rebuild_history_index,
 )
 from kohakuterrarium.session.search.results import HistoryFilter
+from kohakuterrarium.session.search.spent import record_tokens_in
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.utils.console import is_terminal
@@ -196,7 +197,8 @@ def search_cli(
 
     # Read-only: searching does not change when the session was last active.
     store = SessionStore.open_readonly(path)
-    history = None
+    history = embedder = None
+    names: list[str] = []
     try:
         wanted = HistoryFilter.of(agent=agent, types=types, tool=tool)
         history = HistoryIndex(str(path), store=store)
@@ -211,7 +213,8 @@ def search_cli(
             mode = "fts"
         if mode != "fts" and (embedder := _search_embedder(store)) is not None:
             history.attach_embedder(embedder)
-        for name in store.load_meta().get("agents", []):
+        names = store.load_meta().get("agents", [])
+        for name in names:
             history.update(name)
 
         results = history.search(query, mode=mode, k=k, wanted=wanted)
@@ -251,6 +254,7 @@ def search_cli(
         if history is not None:
             history.close()
         store.close()
+        record_tokens_in(path, names[0] if names else "", embedder)
 
 
 def dispatch_history(args: argparse.Namespace) -> int:

@@ -15,6 +15,10 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
+record_tokens = deferred("kohakuterrarium.session.search.spent:record_tokens")
+session_embedding = deferred(
+    "kohakuterrarium.session.search.embedding:session_embedding"
+)
 HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
 
 logger = get_logger(__name__)
@@ -162,7 +166,11 @@ def build_index(
             }
 
         resolved_provider = "model2vec" if provider == "auto" else provider
-        embed_config: dict[str, Any] = {"provider": resolved_provider}
+        # The address of a service is in what the session was searched with so far.
+        kept = session_embedding(store)
+        if kept.get("provider") != resolved_provider:
+            kept = {}
+        embed_config: dict[str, Any] = {**kept, "provider": resolved_provider}
         if model:
             embed_config["model"] = model
         if dimensions:
@@ -203,9 +211,9 @@ def build_index(
             if total_blocks_indexed > 0:
                 try:
                     store.state["embedding_config"] = {
-                        "provider": resolved_provider,
-                        "model": model,
-                        "dimensions": dimensions,
+                        "model": None,
+                        "dimensions": None,
+                        **embed_config,
                     }
                 except Exception as e:  # pragma: no cover - state vault corruption
                     logger.warning("embedding_config persist failed", error=str(e))
@@ -227,6 +235,7 @@ def build_index(
             }
         finally:
             history.close()
+            record_tokens(store, agents[0], embedder)
     finally:
         store.close(update_status=False)
 

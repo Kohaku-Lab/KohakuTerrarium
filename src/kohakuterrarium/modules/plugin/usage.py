@@ -1,11 +1,12 @@
-"""Count the tokens of model requests made beside a conversation."""
+"""Count what model requests beside a conversation used, and the pictures they made."""
 
 import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from kohakuterrarium.core.metrics_hook import observe_usage
-from kohakuterrarium.llm.cost import call_cost, identity, selector_of
+from kohakuterrarium.core.metrics_hook import observe_made, observe_usage
+from kohakuterrarium.llm.cost import call_cost, identity, media_cost, selector_of
+from kohakuterrarium.llm.media.made import Made
 from kohakuterrarium.llm.usage import take_lost_usage
 
 _COUNTS = (
@@ -51,6 +52,24 @@ def record_usage(
         record_row(agent, row)
 
 
+def record_made(agent: Any, role: str, made: Made, provider: str) -> None:
+    """Add pictures or videos to the session totals of ``agent`` under ``role``.
+
+    ``provider`` is who made them; it says whether a subscription pays.
+    """
+    row = {
+        "subagent": role,
+        "job_id": f"usage_{uuid.uuid4().hex}",
+        **dict.fromkeys(_COUNTS, 0),
+        "llm_name": f"{provider}/{made.model}",
+        "model": made.model,
+        "size": made.size,
+        **media_cost(made, provider),
+    }
+    observe_made(provider, made)
+    record_row(agent, row)
+
+
 def record_row(agent: Any, row: dict[str, Any]) -> None:
     """Add one report of :func:`usage_row` to the session totals of ``agent``."""
     router = getattr(agent, "output_router", None)
@@ -64,4 +83,4 @@ def record_row(agent: Any, row: dict[str, Any]) -> None:
     )
 
 
-__all__ = ["last_rows", "record_row", "record_usage", "usage_row"]
+__all__ = ["last_rows", "record_made", "record_row", "record_usage", "usage_row"]

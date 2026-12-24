@@ -18,6 +18,7 @@ from kohakuterrarium.session.search.embedding import (
 )
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
+from kohakuterrarium.session.search.spent import record_tokens
 from kohakuterrarium.session.search.tables import keywords as keyword_table
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.vectors import VectorTable
@@ -267,6 +268,7 @@ def rebuild_history_index(
                 if isinstance(embedder, NullEmbedder) or embedder.dimensions <= 0:
                     raise RebuildRefused("Vector rebuild needs a real embedding model.")
             fts, vec = _rebuild_indexes(store, history, names, policy, embedder, config)
+            record_tokens(store, names[0] if names else "", embedder)
         _compact(actual)
         return RebuildResult(names, events, fts, vec, policy, backup)
     except Exception as exc:

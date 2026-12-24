@@ -17,7 +17,7 @@ logger = get_logger(__name__)
 
 @dataclass
 class Sum:
-    """Tokens and their cost added up."""
+    """Tokens, pictures and videos added up, with their cost."""
 
     tokens_in: int = 0
     tokens_out: int = 0
@@ -39,6 +39,12 @@ class Sum:
     @property
     def tokens(self) -> int:
         return self.tokens_in + self.tokens_out
+
+    @property
+    def size(self) -> tuple[float, ...]:
+        """What sums are ordered by: money, then tokens, then pictures and videos."""
+        made = self.cost["pictures"] + self.cost["videos"]
+        return self.cost["cost_usd"], self.tokens, made
 
 
 @dataclass(frozen=True)
@@ -67,7 +73,7 @@ class Spent:
         sums: dict[Any, Sum] = {}
         for session, used in self.rows:
             sums.setdefault(key(session, used), Sum()).add(used)
-        return sorted(sums.items(), key=lambda one: -one[1].tokens)
+        return sorted(sums.items(), key=lambda one: one[1].size, reverse=True)
 
     def total(self, since: datetime | None = None) -> Sum:
         """The sum of all, or of what was used from ``since`` on."""
