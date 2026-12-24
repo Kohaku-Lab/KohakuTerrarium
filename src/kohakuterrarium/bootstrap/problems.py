@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+from kohakuterrarium.core.loader import OtherVersionError
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -45,8 +46,11 @@ def config_problem(
     cause: BaseException | None = None,
     **log_fields: Any,
 ) -> None:
-    """Raise :class:`ConfigError` in strict mode; otherwise log and note it."""
-    if strict:
+    """Raise :class:`ConfigError` in strict mode; otherwise log and note it.
+
+    Code that is written for another KohakuTerrarium is left out in strict mode too.
+    """
+    if strict and not isinstance(cause, OtherVersionError):
         raise ConfigError(message) from cause
     if (faults := _faults.get()) is not None:
         faults.append(message)
