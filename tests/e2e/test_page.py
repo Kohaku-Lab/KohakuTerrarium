@@ -8,6 +8,8 @@ server was killed and started once more. Every message arrives, and once; one
 typed into a page that closes while it still connects waits there to be sent.
 A window opened over the conversation moves none of its lines, until it is pinned.
 A message that was sent, and one that waits, is changed and given pictures and files.
+What the creature wrote is kept as a pearl and found on the page of the pearls, by a click
+in the sidebar, the bar of a phone, or an older link.
 The size of the text of single places stays as they set it.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
@@ -61,6 +63,10 @@ SCRIPT = [
         "response": "I look around the whole room. " * 20,
         "chunk_size": 2,
         "delay_per_chunk": 0.2,
+    },
+    {
+        "match": "Write the plan",
+        "response": "```markdown\n# Plan of the day\n\nMinutes first.\n```",
     },
     {"match": "And in both", "response": "One is red, one is blue."},
     {
@@ -441,6 +447,42 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         both = [square("red"), square("blue")]
         assert was_read(server, "And in both?") == (both, [])
 
+    def a_pearl_is_one_click_away(server):
+        """Kept from an answer, found among all that the creatures made, opened where it is from."""
+        say("Write the plan")
+        page.locator(".code-pin-btn").last.click(timeout=SHOWN)
+        drawn = page.locator("[data-test=pearl-doc]:visible")
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+        drawn.wait_for(state="hidden", timeout=SOON)
+        page.locator("[data-test=rail-nav-pearls]").click()
+        plan = page.locator(".pearl-tile", has_text="Plan of the day")
+        plan.wait_for(timeout=SHOWN)
+        search = page.locator("[data-test=pearls-search]")
+        search.fill("no such thing")
+        page.locator("[data-test=pearls-empty]").wait_for(timeout=SHOWN)
+        search.fill("plan of")
+        plan.click(timeout=SHOWN)
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+
+        phone = browser.new_page(locale="en-US", **SCREENS[1][2])
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        plan = phone.locator(".pearl-tile", has_text="Plan of the day")
+        phone.goto(f"{server.url}/?open=library/pearls")
+        plan.wait_for(timeout=SHOWN)
+        phone.locator("[data-test=touch-nav-saved-sessions]").tap()
+        plan.wait_for(state="detached", timeout=SHOWN)
+        phone.locator("[data-test=touch-nav-pearls]").tap()
+        plan.tap(timeout=SHOWN)
+        drawn = phone.locator("[data-test=pearl-doc]:visible")
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        phone.go_back()
+        drawn.wait_for(state="hidden", timeout=SOON)
+        phone.go_back()
+        plan.wait_for(timeout=SHOWN)
+        phone.close()
+
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -554,6 +596,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
         they_change_what_they_sent(server)
+        a_pearl_is_one_click_away(server)
 
         # In the workspace the letters of the files are too small: the tree gets
         # larger by its button, the open file by the wheel, the chat stays. Loaded

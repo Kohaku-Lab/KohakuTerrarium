@@ -1,6 +1,6 @@
 <template>
   <div class="relative h-full shrink-0" :style="{ width: (isCollapsed ? COLLAPSED_RAIL_WIDTH : width) + 'px' }">
-    <nav v-if="isCollapsed" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden" data-test="rail-collapsed">
+    <nav v-if="isCollapsed" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
       <button class="shrink-0 rounded-full" :title="t('shell.rail.expand')" @click="toggleCollapsed">
         <BrandMark class="w-7 h-7 rounded-full" />
       </button>
@@ -130,6 +130,7 @@ const extraRailGroups = computed(() => [...railGroups.entries()].map(([id, g]) =
 const STRIP = [
   { id: "lab", label: "lab.rail.lab", icon: "i-carbon-home", app: "terrarium", tab: { id: "dashboard" } },
   { id: "history", label: "lab.history.title", icon: "i-carbon-recently-viewed", tab: { kind: "saved-sessions", id: "saved-sessions" } },
+  { id: "pearls", label: "pearl.list.title", icon: "i-carbon-paint-brush", tab: { kind: "pearls", id: "pearls" } },
   { id: "library", label: "lab.library.title", icon: "i-carbon-catalog", tab: { kind: "catalog", id: "catalog" } },
   { id: "studio", label: "lab.rail.studio", icon: "i-carbon-tool-box", app: "studio", tab: { id: "dashboard" } },
 ]

@@ -32,7 +32,7 @@ beforeEach(() => {
 })
 
 describe("RailNav", () => {
-  it("starts a session from one button and opens the lab, history and library", async () => {
+  it("starts a session from one button and opens the lab, history, pearls and library", async () => {
     const tabs = useTabsStore()
     const openTab = vi.spyOn(tabs, "openTab")
     const w = mount(RailNav)
@@ -45,6 +45,7 @@ describe("RailNav", () => {
     for (const [id, kind] of [
       ["lab", "dashboard"],
       ["history", "saved-sessions"],
+      ["pearls", "pearls"],
       ["library", "catalog"],
     ]) {
       await w.find(`[data-test="rail-nav-${id}"]`).trigger("click")
