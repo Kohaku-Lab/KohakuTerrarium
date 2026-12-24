@@ -7,7 +7,9 @@ adds the pages, the redirects, the menu and the sidebar in groups.
 
 Cloudflare Pages publishes the public address from every push of `main`, and a preview of
 other pushed branches. `../docs/docs.config.js` alone builds the docs without these pages;
-a page added to its sidebar also goes into the one here, which `npm test` checks.
+a page added to its sidebar also goes into the one here, which `npm test` checks. The build
+command is `npm run build` and nothing else; without the history of the repository it builds
+the same pages without their dates and says so.
 
 | Path | What |
 |---|---|
@@ -29,6 +31,7 @@ a page added to its sidebar also goes into the one here, which `npm test` checks
 | `../art/creatures/` | the drawing in the README of the repository; no page uses it |
 | `tools/snippets/` | runs that code |
 | `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them |
+| `tools/history.mjs` | first step of `npm run build`: completes the history of a shallow clone, for the dates of the pages |
 | `tools/release.mjs` | reads the newest release from GitHub into `release.json` |
 
 ```sh

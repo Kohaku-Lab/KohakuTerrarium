@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "kohaku-docs dev ../docs --config ./docs.config.js",
-    "build": "kohaku-docs build ../docs --config ./docs.config.js --out-dir ./dist",
+    "build": "node tools/history.mjs && kohaku-docs build ../docs --config ./docs.config.js --out-dir ./dist",
     "preview": "kohaku-docs preview ../docs --out-dir ./dist",
     "release": "node tools/release.mjs",
     "snippets": "python tools/snippets/run.py --write",
