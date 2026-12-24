@@ -1,15 +1,21 @@
 <template>
   <span class="room-face relative shrink-0 rounded-full flex items-center justify-center font-semibold uppercase bg-warm-200 dark:bg-warm-700 text-warm-700 dark:text-warm-200" aria-hidden="true">
-    {{ Array.from(name)[0] || "" }}
+    <LookFace :id="look" :size="28" class="room-face__look">{{ Array.from(name)[0] || "" }}</LookFace>
     <span v-if="state" class="room-face__mark absolute flex items-center justify-center rounded-full"><CreatureMark :state="state" class="kt-text-micro" /></span>
   </span>
 </template>
 
 <script setup>
-import CreatureMark from "@/design/CreatureMark.vue"
+import { computed } from "vue"
 
-/** The round first letter of a creature, with what it does now when `state` is given. */
-defineProps({ name: { type: String, default: "" }, state: { type: String, default: "" } })
+import CreatureMark from "@/design/CreatureMark.vue"
+import LookFace from "@/features/looks/figure/LookFace.vue"
+import { findSessionV2 } from "@/features/session/model/sessionContext"
+
+/** The face of a creature, or its first letter in a circle, with what it does now when `state` is given. */
+const props = defineProps({ name: { type: String, default: "" }, state: { type: String, default: "" } })
+const ctx = findSessionV2()
+const look = computed(() => (ctx?.instance.value?.creatures || []).find((one) => one.name === props.name)?.look || "")
 </script>
 
 <style scoped>
@@ -17,6 +23,10 @@ defineProps({ name: { type: String, default: "" }, state: { type: String, defaul
   width: 1.75rem;
   height: 1.75rem;
   font-size: var(--kt-fs-caption);
+}
+.room-face__look {
+  width: 100% !important;
+  height: 100% !important;
 }
 .room-face__mark {
   right: -2px;

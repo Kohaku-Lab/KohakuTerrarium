@@ -46,7 +46,7 @@
             <button type="button" class="kt-text-body whitespace-nowrap text-iolite dark:text-iolite-light hover:underline" data-test="new-history" @click="openHistory">{{ t("lab.new.resumeInstead") }}</button>
             <span class="flex items-center gap-2 ml-auto">
               <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="starting" @click="close">{{ t("lab.new.cancel") }}</button>
-              <button type="button" class="h-8 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!canSubmit" data-test="new-submit" @click="submit">{{ starting ? t("lab.new.starting") : t("lab.new.start") }}</button>
+              <button type="button" class="h-8 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!canSubmit" :title="canSubmit || starting ? '' : t('lab.new.missing')" data-test="new-submit" @click="submit">{{ starting ? t("lab.new.starting") : t("lab.new.start") }}</button>
             </span>
           </div>
         </footer>

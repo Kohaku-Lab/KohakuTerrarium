@@ -42,7 +42,7 @@
 
       <div v-else class="flex flex-col gap-2">
         <div class="kt-text-caption text-warm-400">{{ t("sessionViewer.find.foundN", { n: filteredResults.length }) }}</div>
-        <button v-for="r in filteredResults" :key="`${r.agent || ''}-${r.round}-${r.block}`" class="text-left card p-2 flex flex-col gap-1 hover:bg-warm-50 dark:hover:bg-warm-800/40 transition-colors" @click="openTurn(r)">
+        <button v-for="r in filteredResults" :key="`${r.agent || ''}-${r.round}-${r.block}`" class="text-left card p-2 flex flex-col gap-1 enabled:hover:bg-warm-50 dark:enabled:hover:bg-warm-800/40 transition-colors" :disabled="r.round == null" @click="openTurn(r)">
           <div class="flex items-center gap-2 kt-text-caption text-warm-400 font-mono">
             <span v-if="r.agent">{{ r.agent }}</span>
             <span v-if="r.block_type" :class="badgeClass(r.block_type)">{{ r.block_type }}</span>

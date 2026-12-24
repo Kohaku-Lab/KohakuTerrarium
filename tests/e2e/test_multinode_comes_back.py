@@ -9,7 +9,8 @@ one line about the other one, and that one whole on the branch the line names. A
 that the worker still had to send is "away" until then and there afterwards. If nothing
 was said on the host, the conversation goes on with the whole answer. Until something is
 said, a line tells who was answering. All the time the user can read what is kept beside
-the talk, and delete it, and read what a sub-agent said and did.
+the talk, and delete it, and read what a sub-agent said and did. A creature that waits
+for something still does after its session was stopped and opened again.
 """
 
 import socket
@@ -17,6 +18,7 @@ import threading
 from contextlib import ExitStack, contextmanager, suppress
 
 import pytest
+from kohakuvault import KVault
 
 from kohakuterrarium.session.file_note import notes_at_their_turn
 from kohakuterrarium.session.history.replay import (
@@ -107,6 +109,11 @@ class Chat:
             f"/api/sessions/{self.session_id}/creatures/bay/input",
             {"content": text, "event_id": text},
         )
+
+    def command(self, name: str, args: str = "") -> str:
+        """What a command of the user answers."""
+        path = f"/api/sessions/{self.session_id}/creatures/bay/command"
+        return self.server.post(path, {"command": name, "args": args})["output"]
 
     def page(self) -> dict:
         path = f"/api/sessions/{self.session_id}/creatures/bay/history"
@@ -456,6 +463,11 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
     script = [
         {"response": "[/explore]survey it all[explore/]", "match": "Look around"},
         {"response": work, "match": "survey it all", "chunk_size": 4000},
+        {
+            "response": "[/wake_later]\n@@seconds=3600\n@@note=look at the kiln\n"
+            "[wake_later/]",
+            "match": "Wait for it",
+        },
         "All is well.",
     ]
     host, desk = Kt(tmp_path / "host", ["Never asked."]), Kt(tmp_path / "desk", script)
@@ -477,23 +489,51 @@ def test_the_work_of_a_sub_agent_is_there_without_its_machine(tmp_path):
         chat.say("Look around")
         wait_until_sync(lambda: chat.shown()[-1:] == ["All is well."], what="the end")
         assert _has_work(both, work) == [True, True]
+        assert "is on" in chat.command("persistent", "on")
+        chat.say("Wait for it")
+        wait_until_sync(
+            lambda: "look at the kiln" in chat.command("persistent"), what="the wake"
+        )
+        wait_until_sync(lambda: chat.shown()[-1:] == ["All is well."], what="its end")
 
         [copy] = host.sessions(".kohakutr")
         wait_until_sync(lambda: _has_run(copy), what="the copy", timeout=60)
-        both.cable.pull()
-        wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+        with _before_it_had_runs(copy):
+            assert _has_work(both, work) == [True, True]
+            both.cable.pull()
+            wait_until_sync(lambda: not both.connected(), what="the desk to be away")
+            path = f"/api/sessions/{chat.session_id}/subagents/conversation"
+            which = {"parent": "bay", "name": "explore", "run": 0}
+            missing = server.http.get(path, params=which)
+            assert (missing.status_code, "desk" in missing.text) == (404, True)
         assert _has_work(both, work) == [True, True]
 
         both.cable.plugged = True
         wait_until_sync(both.connected, what="the desk", timeout=90)
         server.http.delete(f"/api/sessions/active/{chat.session_id}").raise_for_status()
         server.post(f"/api/sessions/{chat.session_id}/resume", {"on_node": "desk"})
+        assert "look at the kiln" in chat.command("persistent")
         chat.say("Go on")
         wait_until_sync(lambda: "Go on" in chat.shown(), what="the session at the desk")
         assert _has_work(both, work) == [True, True]
         sent = [path for path in desk.sessions(".kohakutr") if "resume" in path.parts]
         saved = copy.stat().st_size - len(work) / 2
         assert sent and all(path.stat().st_size < saved for path in sent)
+
+
+@contextmanager
+def _before_it_had_runs(path):
+    """A session file without its sub-agent runs, which it has again afterwards."""
+    runs = KVault(str(path), table="subagents")
+    try:
+        kept = {key: runs[key] for key in list(runs.keys())}
+        for key in kept:
+            del runs[key]
+        yield
+        for key, value in kept.items():
+            runs[key] = value
+    finally:
+        runs.close()
 
 
 def _has_run(path) -> bool:

@@ -2,7 +2,7 @@
   <div ref="columnEl" v-text-place="textPlace" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :style="[textZoom(textPlace), roomBelow ? { '--kt-v2-room-below': `${roomBelow}px` } : null]" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver, 'kt-v2-chatcol--empty': empty }" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
-    <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
+    <div v-if="empty" ref="greetingEl" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
@@ -12,15 +12,17 @@
       <JumpToLatest v-else :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     </Teleport>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
-    <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome' : ''">
+    <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">
+      <EdgeFigure v-if="look && figurePx && $slots.above" :key="tabKey" v-bind="figure" />
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
       <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
-        <div ref="composerColumnEl" class="w-full" :class="narrow ? '' : 'kt-v2-read'">
+        <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
           <div v-if="historyError" class="mb-1.5 flex items-center gap-2 kt-text-caption text-coral" role="alert">
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
           <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
+          <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
@@ -45,6 +47,12 @@ import { isMine, messageId } from "@/features/room/model/rows"
 import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { situationOf } from "@/features/looks/play/situation"
+import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
+import { useSleep } from "@/features/looks/play/useSleep"
+import { lookOf } from "@/features/looks/store/catalog"
+import { PHONE_PX, chatPx, looksShown } from "@/features/looks/store/shown"
+import { helpersOf } from "@/features/looks/helpers/animals"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
@@ -66,7 +74,7 @@ import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
-import { creatureOfTab } from "@/features/session/model/sessionModel"
+import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/sessionModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
@@ -80,7 +88,7 @@ import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDe
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
-import { textZoom } from "@/platform/textSize/sizes"
+import { textSize, textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
 import { addressClosed } from "@/platform/ws/addressClosed"
 import { serverSilent } from "@/platform/ws/serverSilent"
@@ -106,6 +114,8 @@ const props = defineProps({
   tab: { type: String, default: "" },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
+  // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
+  figureSize: { type: Number, default: undefined },
   // The place whose text size it has (`platform/textSize/places.js`).
   textPlace: { type: String, default: "chat" },
 })
@@ -222,6 +232,29 @@ const watchDraft = computed(() => {
   const key = pearlHost?.draftKey?.(pearlHost.creatureOf(tabKey.value))
   return key && !pearlHost.isShown(key) ? { label: it("pearl.watch"), run: () => pearlHost.show(key) } : null
 })
+
+// With a look the creature itself stands at the end of the conversation, also when it rests.
+const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
+const look = computed(() => (looksShown.value && !room.channel.value && lookOf(creature.value?.look)) || null)
+const helpers = computed(() => helpersOf(chat.runningJobs, tabKey.value))
+const workState = computed(() => {
+  if (asked.value) return "waiting"
+  return showProcessing.value ? "processing" : creatureState(creatureStatus(creature.value), false)
+})
+const asleep = useSleep(() => workState.value === "idle")
+const situation = computed(() => situationOf(workState.value, asleep.value))
+const figurePx = computed(() => props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value))
+const greetingEl = ref(null)
+const figure = computed(() => ({
+  look: look.value,
+  situation: situation.value,
+  helpers: helpers.value,
+  // The figure has a size of its own, whatever that of the text around it.
+  size: figurePx.value / textSize(props.textPlace),
+  transcript: viewport.viewportEl.value,
+  greeting: greetingEl.value,
+  reading: !empty.value && !viewport.isNearBottom.value,
+}))
 
 // Whether a creature wrote to the channel while the reader was further up.
 const newBelow = ref(false)

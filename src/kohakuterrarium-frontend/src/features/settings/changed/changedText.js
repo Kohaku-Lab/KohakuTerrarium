@@ -35,6 +35,8 @@ export const LABELS = {
   "approvals.ask": "settings.changed.approvals",
   "logs.keep_days": "settings.logs.keep",
   "open-file.tell": "settings.workspace.openFile",
+  "pictures.shown": "looks.title",
+  "pictures.size": "looks.size",
   "node.process": "settings.node.title",
   "updates.at_start": "software.mode.title",
   "updates.channel": "software.channel.title",
@@ -81,6 +83,11 @@ const VALUES_OF = {
     default: "settings.prefs.readingSize.default",
     smaller: "settings.prefs.readingSize.smaller",
     larger: "settings.prefs.readingSize.larger",
+  },
+  "pictures.size": {
+    small: "looks.size.small",
+    medium: "looks.size.medium",
+    large: "looks.size.large",
   },
   "session-summary.source": {
     llm: "settings.sessionSummary.source.llm",

@@ -252,6 +252,7 @@
 
 <script setup>
 import { computed, h, inject, provide, reactive, ref } from "vue"
+import { ElMessage } from "element-plus"
 
 import { errorTitle, noModelReason, stopReason } from "./messageError.js"
 import NoModelRow from "./NoModelRow.vue"
@@ -425,7 +426,7 @@ function onUIEventReply({ actionId, values }) {
     hostActions.submitReply(props.message, actionId, values || {})
     return
   }
-  chat.submitUIReply(messageTab.value, props.message.eventId, actionId, values || {})
+  if (!chat.submitUIReply(messageTab.value, props.message.eventId, actionId, values || {})) ElMessage.error(t("touch.ask.notSent"))
 }
 
 // Widget transport: a renderer's messages and state go to the creature that

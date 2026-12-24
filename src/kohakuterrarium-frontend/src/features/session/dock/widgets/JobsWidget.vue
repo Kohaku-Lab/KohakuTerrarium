@@ -3,7 +3,9 @@
     <div v-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
     <div v-if="!rows.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("widget.jobs.empty") }}</div>
     <div v-for="j in rows" :key="j.id" class="flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60">
-      <span class="shrink-0 kt-text-body" :class="j.type === 'subagent' ? 'i-carbon-bot text-taaffeite' : 'i-carbon-tool-kit text-sapphire dark:text-sapphire-light'" />
+      <span class="shrink-0 w-6 flex justify-center">
+        <HelperMark :kind="helperKind(j)"><span class="kt-text-body" :class="j.type === 'subagent' ? 'i-carbon-bot text-taaffeite' : 'i-carbon-tool-kit text-sapphire dark:text-sapphire-light'" /></HelperMark>
+      </span>
       <div class="min-w-0 flex-1">
         <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate font-medium">{{ j.name }}</div>
         <div class="kt-text-caption text-warm-400 truncate">
@@ -21,6 +23,8 @@
 <script setup>
 import { computed } from "vue"
 
+import HelperMark from "@/features/looks/helpers/HelperMark.vue"
+import { helperKind } from "@/features/looks/helpers/animals"
 import WaitingLine from "@/features/chat/tools/WaitingLine.vue"
 import { tabLabel } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"

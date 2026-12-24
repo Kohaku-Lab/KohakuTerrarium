@@ -16,6 +16,15 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import resolve_request_session_dir
 from kohakuterrarium.studio.persistence import store as persistence_store
+from kohakuterrarium.studio.persistence.session_index import (
+    SessionIndex,
+    get_session_index_default,
+    open_session_index,
+)
+from kohakuterrarium.studio.persistence.session_index.joined import (
+    JoinedIndex,
+    as_one_index,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
 
 
@@ -50,6 +59,14 @@ class SessionFolders:
     def widest(self) -> Path:
         """The shared folder for those who may see it, otherwise the caller's own."""
         return self._folders[-1]
+
+    def index(self, *, ready: bool = True) -> SessionIndex | JoinedIndex:
+        """Every session of the caller's list, as one index (requires blocking).
+
+        Without ``ready`` it does not wait for the first look at the files.
+        """
+        read = get_session_index_default if ready else open_session_index
+        return as_one_index(*((read(path), owner) for path, owner in self.listed()))
 
     def attempts(self) -> list[tuple[Path, bool]]:
         """``(folder, partial)`` lookups in order: exact names go before partial ones."""

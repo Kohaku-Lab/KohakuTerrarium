@@ -128,6 +128,32 @@ def test_projects_are_per_user(l4_app, tmp_path):
         assert client_b.delete(f"/api/projects/{found[0]['id']}").status_code == 404
 
 
+def test_a_project_counts_what_its_list_shows(l4_app, tmp_path):
+    with connection() as conn:
+        boss = create_user(conn, "boss", "x", role="admin", bcrypt_rounds=_TEST_ROUNDS)
+        alice = create_user(conn, "alice", "x", bcrypt_rounds=_TEST_ROUNDS)
+    folder, below = tmp_path / "repo", tmp_path / "repo" / "docs"
+    below.mkdir(parents=True)
+    _make_session(_user_session_dir(boss.id), "own", str(below))
+    _make_session(_user_session_dir(alice.id), "of-alice", str(folder))
+    # From before there were accounts; one has a copy among the own sessions.
+    for name in ("own", "before-one", "before-two"):
+        _make_session(tmp_path / "sessions", name, str(folder))
+
+    for username, counts in {"boss": [3], "alice": [1]}.items():
+        with TestClient(l4_app) as client:
+            _login(client, username)
+            found = client.get("/api/projects").json()["projects"]
+            assert [project["session_count"] for project in found] == counts
+            [project] = found
+            query = f"/api/sessions?project={project['id']}"
+            assert client.get(query).json()["total"] == project["session_count"]
+            order = client.get(f"/api/projects/{project['id']}/session-order").json()
+            assert len(order["order"]) == project["session_count"]
+            for session in client.get("/api/sessions").json()["sessions"]:
+                assert session["project"]["id"] == project["id"]
+
+
 def test_required_mode_rejects_anonymous_project_calls(l4_app):
     with TestClient(l4_app) as client:
         assert client.get("/api/projects").status_code == 401

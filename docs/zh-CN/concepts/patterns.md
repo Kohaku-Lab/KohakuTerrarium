@@ -117,4 +117,4 @@ triggers:
 - [Tool](modules/tool.md)、[Trigger](modules/trigger.md)、
   [Channel](modules/channel.md)、[Plugin](modules/plugin.md)：
   这些模式所组合的基本元件。
-- [边界](boundaries.md)：抽象是预设值，不是法律；有些模式就是刻意跨越预设边界。
+- [边界](boundaries.md)：抽象是默认值，不是法律；有些模式就是刻意跨越默认边界。

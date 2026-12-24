@@ -21,6 +21,7 @@ a guide of its own, listed at the end.
 | Desktop or phone layout on this device | Settings → **Appearance** → **Look** → **Layout on this device** | | |
 | Zoom and reading size | Settings → **Appearance** → **Display** | | |
 | Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Text size of each place**, or the button at the top of the pane | | |
+| The figures that show what a creature is doing, their size in the chat | Settings → **Appearance** → **Pictures of creatures and Gems** | | |
 | Whether creatures hear which file is open | Settings → **Appearance** → **Files beside the chat** | | |
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Look** | |
 | How many images of the chat a Codex model gets again | Settings → **Creature runtime** → **Codex image context** | | |

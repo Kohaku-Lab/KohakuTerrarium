@@ -268,7 +268,10 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # At the end the last line can be scrolled out from under the window, with
         # large letters too.
         last_line_comes_out()
+        figure = page.locator("[data-test=edge-figure]:visible").last
+        tall = figure.bounding_box()["height"]
         letters("larger", 3)
+        assert figure.bounding_box()["height"] == pytest.approx(tall, abs=2)
         page.mouse.move(text.bounding_box()["x"] + 20, 200)
         page.mouse.wheel(0, -300)
         jump.wait_for(timeout=SHOWN)
@@ -340,6 +343,42 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         answer("Deny")
         shows("That step is over.", times=2)
         assert not (kt.work / "budget.txt").exists(), "written although denied"
+
+        # The figure of the creature leans on the input and covers no words.
+        figure = page.locator("[data-test=edge-figure][data-up=true] img")
+        figure.wait_for(timeout=SHOWN)
+        said = page.get_by_text("That step is over.", exact=True).last
+
+        def stands_free() -> bool:
+            last, drawn = said.bounding_box(), figure.bounding_box()
+            return last["y"] + last["height"] <= drawn["y"]
+
+        wait_until_sync(stands_free, what="the last line to stand above the figure")
+
+        # She stands beside the dock and beside a window that is open over the page.
+        def stands_beside(*others) -> bool:
+            her = figure.bounding_box()
+            boxes = [page.locator(f"{name}:visible").bounding_box() for name in others]
+            return her["width"] > 0 and all(
+                box["x"] >= her["x"] + her["width"]
+                or box["y"] + box["height"] <= her["y"]
+                for box in boxes
+            )
+
+        whole = page.viewport_size
+        for width in (1240, 1440, 1800):
+            page.set_viewport_size({"width": width, "height": 760})
+            alone = f"the figure to stand beside the dock at {width}"
+            wait_until_sync(
+                lambda: stands_beside("[data-test=v2-dock-slot]"), what=alone
+            )
+            page.locator("[data-test=v2-dock-more]").click()
+            page.locator("[data-test=v2-more-agents]").click()
+            names = ("[data-test=v2-dock-slot]", "section[data-test=v2-widget-agents]")
+            both = f"the figure to stand beside the window at {width}"
+            wait_until_sync(lambda: stands_beside(*names), what=both)
+            page.locator("[data-test=v2-window-close]").click()
+        page.set_viewport_size(whole)
 
         # Loading the page again shows the same conversation, nothing asked twice.
         assert talk() == WORDS
