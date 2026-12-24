@@ -37,8 +37,14 @@
             </span>
             <span class="pearl-tile-words">
               <b>{{ pearl.title || t("pearl.name") }}</b>
-              <small>{{ [projectOf(pearl), t(`pearl.kind.${pearl.kind}`), t("pearl.version", { n: pearl.latest })].filter(Boolean).join(" · ") }}</small>
-              <small>{{ opening === pearl ? t("pearl.list.opening") : [whenOf(pearl), t("pearl.list.by", { name: pearl.creature })].filter(Boolean).join(" · ") }}</small>
+              <small class="pearl-tile-facts"
+                ><span v-for="(fact, i) in factsOf(pearl)" :key="i">{{ fact }}</span></small
+              >
+              <small v-if="opening === pearl">{{ t("pearl.list.opening") }}</small>
+              <small v-else
+                >{{ whenOf(pearl) }}{{ whenOf(pearl) && " · " }}<span class="pearl-tile-by">{{ t("pearl.list.by", { name: pearl.creature }) }}</span
+                ><span class="pearl-tile-maker">{{ pearl.creature }}</span></small
+              >
               <small :title="sessionOf(pearl)">{{ sessionOf(pearl) }}</small>
             </span>
           </button>
@@ -103,6 +109,8 @@ const filtered = computed(() => !!query.value.trim() || !!kind.value)
 const sessionOf = (pearl) => knownBy(historyRow(sessions.value[pearl.session]))
 const idOf = ({ session, creature, pearl_id: id }) => `${session}/${creature}/${id}`
 const projectOf = (pearl) => sessions.value[pearl.session].project?.name || ""
+/** What it is, the most telling first: a narrow tile leaves out the last. */
+const factsOf = (pearl) => [projectOf(pearl), t(`pearl.kind.${pearl.kind}`), t("pearl.version", { n: pearl.latest })].filter(Boolean)
 const whenOf = (pearl) => relativeTime((pearl.made_at || NaN) * 1000, locale.value)
 
 /** The first `shown` pearls, or those after `before`: one answer may hold fewer than asked. */
@@ -302,10 +310,13 @@ onBeforeUnmount(() => {
   display: grid;
   flex: none;
   place-items: center;
-  height: 6.5rem;
+  /* Four lines of an excerpt and the space around them. */
+  height: calc(4lh + 1.625rem);
   overflow: hidden;
   border-bottom: 1px solid var(--color-border);
   background: var(--kg-wash-iolite);
+  font-size: var(--kt-fs-caption);
+  line-height: 1.5;
 }
 .pearl-tile-look img {
   width: 100%;
@@ -320,21 +331,26 @@ onBeforeUnmount(() => {
   margin: 0.75rem 0.875rem 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 4;
   overflow-wrap: anywhere;
   color: var(--color-text-muted);
-  font-size: var(--kt-fs-caption);
-  line-height: 1.5;
 }
 .pearl-tile-code {
+  display: block;
+  /* No letter is cut either. */
+  justify-self: start;
+  max-width: round(down, 100% - 1.75rem, 1ch);
+  max-height: 4lh;
   font-family: var(--font-mono, monospace);
-  white-space: pre-wrap;
+  tab-size: 4;
+  white-space: pre;
 }
 .pearl-tile-icon {
   color: var(--kg-ink-iolite);
   font-size: 1.75rem;
 }
 .pearl-tile-words {
+  container-type: inline-size;
   min-width: 0;
   padding: 0.5625rem 0.75rem 0.6875rem;
   line-height: 1.5;
@@ -361,5 +377,31 @@ onBeforeUnmount(() => {
 .pearl-tile-words small {
   color: var(--color-text-muted);
   font-size: var(--kt-fs-caption);
+}
+/* One line: what does not fit goes to a second one, which is not seen. */
+.pearl-tile-words .pearl-tile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1lh;
+}
+.pearl-tile-facts > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pearl-tile-facts > span:not(:first-child)::before {
+  content: "\a0· ";
+  white-space: pre;
+}
+.pearl-tile-maker {
+  display: none;
+}
+@container (max-width: 11rem) {
+  .pearl-tile-by {
+    display: none;
+  }
+  .pearl-tile-maker {
+    display: inline;
+  }
 }
 </style>
