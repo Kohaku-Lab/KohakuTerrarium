@@ -141,7 +141,7 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
 async def _written_to(shop, word):
     """It is listed, gets words, wakes the Gems with its answer, asks and writes back."""
     assert f'{word} "helper"' in (listed := await shop.gem("kt_look"))
-    assert "helper on w1 idle" in listed
+    assert "helper on w1: idle" in listed
     shop.from_now()
     said = await shop.gem("kt_send", to=word, text="count them")
     assert "has it" in said
@@ -152,7 +152,7 @@ async def _written_to(shop, word):
     page = new_version("map", "page", "A map", "pearls/map.html", **kept)
     shop.far().agent.session_store.append_event("helper", "pearl_version", page)
     looked = await shop.gem("kt_look", at=word)
-    assert "helper (on w1): completed" in looked and "Work finished: 42." in looked
+    assert "helper (on w1): ready" in looked and "Work finished: 42." in looked
     assert 'Made 1 in all, listed on [Pearls](/?open=pearls): "A map" (page)' in looked
 
     await shop.asks_before_tools(False)
@@ -213,7 +213,9 @@ async def _outside_agent(shop, word):
     claude, creature = shop.claude, shop.far()
     seen = await claude.handle("who", {})
     [far] = [one for one in seen["sessions"] if one["name"] == word]
-    assert far["creatures"] == [{"name": "Counting", "state": "completed on w1"}]
+    [counting] = far["creatures"]
+    assert counting["name"] == "Counting"
+    assert counting["state"].startswith("on w1: ready")
 
     cursor = claude.cursor()
     asked = await claude.handle("send", {"to": word, "text": "count", "ask": True})

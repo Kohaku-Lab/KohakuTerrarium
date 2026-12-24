@@ -258,7 +258,7 @@ plugins:
   达到上限；用户拒绝多个不同的请求则不会结束回合。任何成功的调用、每个新回合都会把
   全部计数归零；运行了但失败的调用不会。
 - **结束回合**：达到 `repeat_refusals` 时不再请求模型。用户会看到
-  `Stopped: the same call was refused 10 times (bash)`，`agent.run()` 返回
+  `Stopped: the same call was refused 10 times (bash): ` 和拒绝的原因，`agent.run()` 返回
   `status == "stopped"` 的结果，agent 等待下一个输入。模型会连同该输入一起读到被拒绝的
   结果。子代理会结束该次运行，父 agent 会读到原因。`/persistent` 会暂停到用户的
   下一条消息。
