@@ -49,6 +49,8 @@ export default {
     "chat.row.compacted": "Context Compacted (round {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} message${count === 1 ? "" : "s"} summarized`,
+    "chat.fileNote.goesOnHere":
+      "This session was on {machine} and goes on here now. What is still done on {machine} comes in as a branch once it is connected again. To work with it on {machine}, open it in the app or on the page of KT.",
     "chat.fileNote.answering": "{machine} was answering this when it went out of reach.",
     "chat.fileNote.answerWaits": "If it finishes, the answer comes when it is back.",
     "chat.fileNote.answerAgain": "Answer again here",
@@ -132,6 +134,8 @@ export default {
     "chat.compactSkip.error": "發生錯誤",
     "chat.row.compacted": "上下文已壓縮（第 {round} 次）",
     "chat.row.messagesCompacted": "已摘要 {count} 則訊息",
+    "chat.fileNote.goesOnHere":
+      "這個工作階段原本在 {machine} 上，現在在這裡繼續。{machine} 上若還有新的進展，重新連上後會以分支加入。想在 {machine} 上繼續，請從 KT 的應用程式或網頁開啟。",
     "chat.fileNote.answering": "{machine} 正在回答這則訊息時離線了。",
     "chat.fileNote.answerWaits": "如果它答完了，重新連上後答案會出現在這裡。",
     "chat.fileNote.answerAgain": "在這裡重新回答",
@@ -211,6 +215,8 @@ export default {
     "chat.compactSkip.error": "发生错误",
     "chat.row.compacted": "上下文已压缩（第 {round} 次）",
     "chat.row.messagesCompacted": "已总结 {count} 条消息",
+    "chat.fileNote.goesOnHere":
+      "这个会话原本在 {machine} 上，现在在这里继续。{machine} 上如果还有新的进展，重新连上后会以分支加入。想在 {machine} 上继续，请从 KT 的应用或网页打开。",
     "chat.fileNote.answering": "{machine} 正在回答这条消息时离线了。",
     "chat.fileNote.answerWaits": "如果它答完了，重新连上后答案会出现在这里。",
     "chat.fileNote.answerAgain": "在这里重新回答",
@@ -291,6 +297,8 @@ export default {
     "chat.compactSkip.error": "エラーが発生しました",
     "chat.row.compacted": "コンテキストを圧縮しました（{round} 回目）",
     "chat.row.messagesCompacted": "{count} 件のメッセージを要約",
+    "chat.fileNote.goesOnHere":
+      "このセッションは {machine} にありましたが、これからはここで続きます。{machine} でまだ進んだ分は、つながり直したときにブランチとして加わります。{machine} で続けるには、KT のアプリかページで開いてください。",
     "chat.fileNote.answering": "{machine} はこのメッセージに回答している途中で接続が切れました。",
     "chat.fileNote.answerWaits": "最後まで回答できていれば、つながり直したときに回答が届きます。",
     "chat.fileNote.answerAgain": "ここで回答し直す",
@@ -373,6 +381,8 @@ export default {
     "chat.compactSkip.error": "오류 발생",
     "chat.row.compacted": "컨텍스트 압축됨({round}회차)",
     "chat.row.messagesCompacted": "메시지 {count}개 요약됨",
+    "chat.fileNote.goesOnHere":
+      "이 세션은 {machine}에 있었고 이제 여기서 이어집니다. {machine}에서 더 진행된 내용은 다시 연결되면 브랜치로 들어옵니다. {machine}에서 이어 가려면 KT 앱이나 페이지에서 여세요.",
     "chat.fileNote.answering": "{machine}이(가) 이 메시지에 답하는 중에 연결이 끊어졌습니다.",
     "chat.fileNote.answerWaits": "답을 끝까지 마치면, 다시 연결될 때 그 답이 옵니다.",
     "chat.fileNote.answerAgain": "여기서 다시 답하기",
@@ -459,6 +469,8 @@ export default {
     "chat.row.compacted": "Kontext verdichtet (Durchgang {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"} zusammengefasst`,
+    "chat.fileNote.goesOnHere":
+      "Diese Sitzung lag auf {machine} und geht jetzt hier weiter. Was auf {machine} noch geschieht, kommt als Zweig dazu, sobald sie wieder verbunden ist. Um auf {machine} weiterzuarbeiten, öffne sie in der App oder auf der Seite von KT.",
     "chat.fileNote.answering": "{machine} war dabei zu antworten, als die Verbindung abbrach.",
     "chat.fileNote.answerWaits": "Wird sie fertig, kommt die Antwort, sobald sie wieder da ist.",
     "chat.fileNote.answerAgain": "Hier neu antworten",

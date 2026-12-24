@@ -7,7 +7,8 @@ from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.ways import ALONG
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
 from kohakuterrarium.studio.gems.talk.reasons import why
-from kohakuterrarium.studio.manage.look import cut, live_exchanges
+from kohakuterrarium.studio.manage.afar.rows import live_exchanges
+from kohakuterrarium.studio.manage.look import cut
 
 SAID_CHARS = 2000
 # Tools that change files; the tools of a Gem note themselves what they did.

@@ -67,7 +67,7 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
 )
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.errors import ConflictError, SessionLockedError, error_text
+from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.machines import take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
@@ -76,6 +76,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
+from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.targets import Targets
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
@@ -871,8 +873,10 @@ class TestWorkerSessionResume:
             )
             assert "runs on this machine already" in again["error"]["message"]
             shutil.rmtree(copy.parent)
-            with pytest.raises(ConflictError, match="runs on w1 now"):
-                await resume_session(LocalTerrariumService(here), saved)
+            # An agent beside the engine of this computer finds it where it runs.
+            reach = Reach(session_dir=cluster.sessions)
+            found = await Targets(LocalTerrariumService(here), reach).resolve(graph_id)
+            assert (found.view.word, found.member.machine) == (graph_id, "w1")
             await say("three")
             await is_one()
 
@@ -1285,6 +1289,11 @@ class TestWorkerSessionResume:
             saved = cluster.node.mirror.path_of(ids["terminal"])
             async with await Terrarium.resume(saved, pwd=str(tmp_path)) as terminal:
                 [creature] = terminal.list_creatures()
+                shown = creature.agent.session_store.get_events(record_key(creature))
+                notes = [e for e in shown if e["type"] == "file_note"]
+                assert [(e["kind"], e["machine"]) for e in notes] == [
+                    ("goes_on_here", "w1")
+                ]
                 assert (await creature.run("on the host", timeout=5)).ok
                 before = await ends()
                 assert before["left"] == "away"

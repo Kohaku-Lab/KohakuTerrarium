@@ -11,6 +11,7 @@ from kohakuterrarium.laboratory._internal.transport.loopback import (
     LOOPBACK,
     LoopbackTransport,
 )
+from kohakuterrarium.laboratory.adapters import StudioManageLink
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
 from kohakuterrarium.laboratory.node.apart.order import (
     AFTER_CRASH,
@@ -91,6 +92,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
     )
     link = ReportingNode(client, engine, describe, about)
     parts = NodeParts(engine, link)
+    managers = StudioManageLink(engine, link)
     know_peers(engine, order.has_peers)
     shelf = MessageShelf(Path(order.session_dir) / HOST_SHELF)
     coming: asyncio.Task | None = None
@@ -130,6 +132,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
         await parts.end_streams()
         await client.stop()
         parts.close()
+        managers.detach()
         shelf.close()
         await engine.shutdown()
         close_session_index()
