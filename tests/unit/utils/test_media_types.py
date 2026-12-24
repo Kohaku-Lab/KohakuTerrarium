@@ -76,6 +76,10 @@ def _takes_mimetypes(tree: ast.AST) -> bool:
     )
 
 
+# The desktop of the machine itself says which program opens a file there.
+MAY_TAKE = {"utils/media_types.py", "computer/linux/hand/opening.py"}
+
+
 def test_no_other_module_lets_the_machine_choose_a_type():
     found = []
     for path in SOURCE.rglob("*.py"):
@@ -84,7 +88,7 @@ def test_no_other_module_lets_the_machine_choose_a_type():
             continue
         name = path.relative_to(SOURCE).as_posix()
         tree = ast.parse(text)
-        if _takes_mimetypes(tree) and name != "utils/media_types.py":
+        if _takes_mimetypes(tree) and name not in MAY_TAKE:
             found.append(f"{name} imports mimetypes")
         found += [f"{name}:{line} FileResponse" for line in _calls_without_a_type(tree)]
     assert found == []

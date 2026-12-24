@@ -87,6 +87,10 @@ class SaidTable:
         if self._known is not None:
             self._known.pop(filename, None)
 
+    def read_again(self) -> None:
+        """Have the states read anew: another process wrote."""
+        self._known = None
+
     def clear(self) -> None:
         self._known = None
         self._texts.clear()
