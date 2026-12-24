@@ -6,7 +6,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import TextIO
 
-from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
@@ -15,9 +14,12 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+trigger_name = deferred("kohakuterrarium.builtins.command_words.trigger:trigger_name")
 
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
