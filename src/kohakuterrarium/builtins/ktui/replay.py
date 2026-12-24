@@ -27,7 +27,12 @@ from kohakuterrarium.builtins.ktui.format import (
 )
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
-from kohakuterrarium.builtins.ktui.turns import SAID_KINDS, Part, part_of
+from kohakuterrarium.builtins.ktui.turns import (
+    SAID_KINDS,
+    SPOKEN_KINDS,
+    Part,
+    part_of,
+)
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.words import say
@@ -66,7 +71,7 @@ def draw(
     dividers = dividers and bool(said)
     view.versions, view.begins = part.versions, part.begins
     view.goes_back = part.unread
-    state = _Replay(view)
+    state = _Replay(view, part.since)
     unread = view.unread
     if dividers and not part.is_cut:
         view.render("divider", say("resumed session"))
@@ -93,7 +98,7 @@ async def draw_above(view: "CreatureView", part: Part) -> None:
     if above is None:
         return
     above.view.versions = part.versions
-    state = _Replay(above.view)
+    state = _Replay(above.view, part.since)
     events = iter(part.events)
     while True:
         until = time.monotonic() + _DRAW_SECONDS
@@ -112,6 +117,15 @@ async def draw_above(view: "CreatureView", part: Part) -> None:
     view.begins = part.begins
 
 
+# What shows that the conversation goes on; its time is that of the event.
+_GOES_ON = {
+    *SAID_KINDS,
+    "processing_end",
+    "tool_call",
+    "tool_result",
+    "subagent_call",
+    "subagent_result",
+}
 # How long drawing keeps the event loop at a time.
 _DRAW_SECONDS = 0.02
 
@@ -123,8 +137,11 @@ def _is_line(widget: dict) -> bool:
 
 
 class _Replay:
-    def __init__(self, view: "CreatureView"):
+    def __init__(self, view: "CreatureView", since: float | None = None):
         self.view = view
+        # when something was last said or done, and when the turn began
+        self.last = since
+        self.began: float | None = None
         self.text: list[str] = []
         # Compactions that ended while that text was written.
         self.compacted: list[tuple[int, str, str, str]] = []
@@ -163,6 +180,7 @@ class _Replay:
     def handle(self, event: dict) -> None:
         event = as_shown(event)
         kind = event.get("type") or event.get("etype") or ""
+        self._time(kind, event)
         data: Any = event.get("data") if isinstance(event.get("data"), dict) else event
         view, usage = self.view, self.view.usage
         if kind in CHILD_KINDS:
@@ -185,6 +203,9 @@ class _Replay:
                     self.turn = (turn, branch)
             case "processing_end":
                 self.flush_text()
+                if self.began is not None and self.last is not None:
+                    view.render("turn_took", self.last - self.began)
+                self.began = None
             case "widget" if _is_line(data):
                 self.flush_text()
                 view.render("line", data["spec"])
@@ -300,6 +321,18 @@ class _Replay:
             case "compact_skipped":
                 self.count_compaction(data)
 
+    def _time(self, kind: str, event: dict) -> None:
+        """Take over when it happened."""
+        at = event.get("ts")
+        if not isinstance(at, (int, float)) or event.get("_synthetic_resume"):
+            return
+        if kind in SPOKEN_KINDS:
+            self.view.render("at", self.last, at)
+        if kind in _GOES_ON:
+            self.last = max(at, self.last or at)
+        elif kind == "processing_start":
+            self.began = at
+
     def finish(self, running: bool = False, later: Collection[str] = ()) -> None:
         """Close what is open; the calls in ``later`` stand where they ended."""
         self.flush_text(running)
@@ -315,3 +348,5 @@ class _Replay:
                     "tool_end", call_id, name, "", say("no result recorded"), 0.0
                 )
         self.calls.clear()
+        self.view.render("at", self.last, None)
+        self.view.render("turn_since", self.began if running else None)
