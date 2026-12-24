@@ -103,6 +103,8 @@ def _ask_text(shell, event_id: str, router=None, **payload) -> _Router:
 
 
 async def _type_answer(shell, text: str, shown: str) -> None:
+    # The dialog of the last question may still be drawn.
+    assert shell.app.sync(10)
     shell.interactions.open_current()
     await _until(lambda: "enter submit" in _screen(shell), "the dialog")
     shell.app.inject({"text": text})
