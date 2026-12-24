@@ -15,7 +15,7 @@ MCP 伺服器讓外部 MCP 用戶端使用本機上已註冊工作區中的 KT �
 
 > **開放前請確認權限範圍。** 預設工具包含檔案寫入與命令執行；工作區是預設執行目錄，**不是沙箱**。完整連線 URL 含存取密鑰，持有它即可存取該端點上**所有已註冊的工作區**，應當視為憑證保管。詳細說明見 [存取與隔離邊界](#存取與隔離邊界)。
 
-首次使用請從 [首次連線設定](#首次連線設定) 開始。已經連通時，可直接查看 [註冊與管理工作區](#註冊與管理工作區)、[呼叫工具與管理任務](#呼叫工具與管理任務)、[自訂直接工具與外掛](#自訂直接工具與外掛) 或 [委派給本機生物或子代理](#委派給本機生物或子代理)。從舊版「每個工作區一個端點」升級時，見 [從舊版依工作區端點遷移](#從舊版依工作區端點遷移)；連線或執行異常請見 [疑難排解](#疑難排解)。
+要從網頁版 ChatGPT 使用這台電腦，照著 [連接 ChatGPT](#連接-chatgpt) 做即可。其他首次使用的情況請從 [首次連線設定](#首次連線設定) 開始。已經連通時，可直接查看 [註冊與管理工作區](#註冊與管理工作區)、[呼叫工具與管理任務](#呼叫工具與管理任務)、[自訂直接工具與外掛](#自訂直接工具與外掛) 或 [委派給本機生物或子代理](#委派給本機生物或子代理)。從舊版「每個工作區一個端點」升級時，見 [從舊版依工作區端點遷移](#從舊版依工作區端點遷移)；連線或執行異常請見 [疑難排解](#疑難排解)。
 
 ## 在哪裡設定
 
@@ -27,6 +27,49 @@ MCP 伺服器讓外部 MCP 用戶端使用本機上已註冊工作區中的 KT �
 | 啟動、停止、查看狀態 | | | `kt mcp-serve start`、`stop`、`restart`、`status` |
 | 取得連線 URL、更換其中的密鑰 | | | `kt mcp-serve url`、`rotate` |
 | 加入或移除工作區 | | | `kt mcp-serve workspace` |
+
+## 連接 ChatGPT
+
+網頁版 ChatGPT 透過一個公開的 HTTPS 網址連到這台電腦。以下以 ngrok 為例，它的免費方案就給每個帳號一個固定網址；要用其他入口，見 [準備條件與連線模式](#準備條件與連線模式)。
+
+**在這台電腦上**
+
+1. [安裝 ngrok](https://ngrok.com/download)、註冊帳號，並把[你的 authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) 存到這台電腦：
+
+   ```powershell
+   ngrok config add-authtoken YOUR_AUTHTOKEN
+   ```
+
+2. 在 [Domains](https://dashboard.ngrok.com/domains) 查看你的固定網址，形式像 `your-name.ngrok-free.dev`。
+3. 告訴 KT 使用哪個入口。模式是 `ngrok`，origin 是在這個網址前面加上 `https://`，後面不加任何東西。KT 會自己啟動 ngrok，不需要執行 `ngrok http`：
+
+   ```powershell
+   kt mcp-serve setup --non-interactive --mode ngrok --origin https://your-name.ngrok-free.dev
+   ```
+
+   如果回答是 `ngrok executable not found`，加上 `--ngrok-bin` 並寫出這個程式的完整路徑。
+
+4. 到要讓 ChatGPT 工作的目錄，註冊它、啟動，並顯示連線 URL：
+
+   ```powershell
+   cd ./my-project
+   kt mcp-serve workspace add myproject .
+   kt mcp-serve start
+   kt mcp-serve url
+   ```
+
+   `start` 顯示 `public=True` 就表示已就緒，否則請見 [疑難排解](#疑難排解)。URL 的形式為 `https://your-name.ngrok-free.dev/mcp/<密鑰>`。
+
+**在 ChatGPT 中**
+
+5. 開啟 [Plugins](https://chatgpt.com/plugins)，按加號按鈕，再選 **Add custom MCP server**。
+6. 輸入名稱。在 **Connection** 下方的 **Server URL** 貼上第 4 步的完整 URL。驗證方式選 **No authentication**：密鑰已經在 URL 裡。
+7. 閱讀警告，按 **I understand and want to continue**，再按 **Create as a plugin**，然後安裝這個外掛。
+8. 在對話的輸入框輸入 `@`，選擇這個外掛，然後提出要求，例如：「呼叫 `workspaces`，再顯示 `myproject` 的 `tree`。」
+
+OpenAI 不時會更動這些選單，目前的步驟以[他們的說明](https://developers.openai.com/api/docs/guides/custom-mcp-server)為準。在公司的 ChatGPT 工作區中，能不能加入伺服器由管理員決定。
+
+持有這個 URL 的任何人都能在這台電腦上讀寫檔案和執行命令，註冊的目錄以外也可以，所以要像密碼一樣保管。ChatGPT 預設會在使用可能造成變更的工具之前先詢問。電腦開著而且伺服器在執行時才能連線：電腦重新開機後，再執行一次 `kt mcp-serve start`，URL 不變。如果你已經用同一個 ngrok 網址[在外面使用](use-from-outside.md) KT，兩者只能開一個。
 
 ## 首次連線設定
 
