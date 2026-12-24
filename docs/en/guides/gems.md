@@ -303,8 +303,10 @@ settings, state), its list, its results and its diary. Its conversation is an
 ordinary session, which History shows with the mark of the Gems. `kt gems remove` deletes the folder and leaves every session and what is in `changes`.
 
 With accounts on, every account has its own Gems. On a
-[laboratory](laboratory.md) host they live on the host and look after the sessions
-there, not after those of the workers.
+[laboratory](laboratory.md) host they live on the host and look after all its
+sessions, those that run on a worker too: they read them, write to them, answer their
+questions and hear when a turn ends. While a worker is away, a message to its session waits
+until it is back; a session that does not run is resumed on its own worker.
 
 ## See also
 

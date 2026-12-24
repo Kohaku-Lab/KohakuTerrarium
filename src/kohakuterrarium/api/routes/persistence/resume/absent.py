@@ -152,6 +152,11 @@ def know_folders(service: Any, folders: Callable[[], WorkFolders]) -> None:
     _folders[service] = folders
 
 
+def folders_of(service: Any) -> WorkFolders:
+    """The folders that the account of ``service`` may work in now (requires blocking)."""
+    return _folders[service]()
+
+
 async def bring_back(service: Any, path: Path) -> None:
     """Resume the session of a file with its team, or alone if it is to come back so.
 
@@ -160,7 +165,7 @@ async def bring_back(service: Any, path: Path) -> None:
     if not _rejoin or service not in _folders:
         return
     try:
-        await _rejoin[0](service, path, await asyncio.to_thread(_folders[service]))
+        await _rejoin[0](service, path, await asyncio.to_thread(folders_of, service))
     except Exception as exc:  # noqa: BLE001 - a background step ends here
         logger.warning(
             "a session did not come back to its team",

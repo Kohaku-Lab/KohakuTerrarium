@@ -243,7 +243,8 @@ kt gems connect Ruby --app telegram
 日記。它的對話是普通的工作階段，在歷史裡帶有 Gems 的標記。`kt gems remove` 刪除資料夾，所有工作階段和 `changes` 裡的內容都留著。
 
 開啟帳號時，每個帳號有自己的 Gems。在 [laboratory](laboratory.md) 的 host 上，它們住在 host，
-照看那裡的工作階段，不照看 worker 的工作階段。
+照看它的所有工作階段，包括在 worker 上執行的：讀取內容、寫訊息過去、回答問題，並在回合結束時得知。
+worker 離線時，給它的工作階段的訊息會等到它回來；沒有在執行的工作階段會在它原本的 worker 上恢復。
 
 ## 另見
 

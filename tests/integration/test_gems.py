@@ -285,7 +285,7 @@ class TestGemsIntegration:
         life.ruby.wake_now()
         start = life.clock.now()
         await life.settled()
-        own = life.ruby.watcher.own_sessions()
+        own = [view.id for view in await life.ruby.watcher.own_sessions()]
         assert len(own) == 3, "the two and the one it lives in"
         for session_id in own:
             mark = started_by(life.engine._session_stores[session_id])

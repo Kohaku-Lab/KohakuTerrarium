@@ -40,6 +40,10 @@ from tests.unit._fakes.package_backend import (
 )
 
 
+async def _own(ruby) -> list[str]:
+    return [view.id for view in await ruby.watcher.own_sessions()]
+
+
 async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
     await life.host.create({"name": "Ruby", "settings": {"timezone": "UTC"}})
     await life.settled()
@@ -343,7 +347,7 @@ async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):
     assert creature.agent.plugins.is_enabled(
         "permgate"
     ), "the user's is asked as before"
-    assert ruby.watcher.own_sessions() == []
+    assert await _own(ruby) == []
     start = life.clock.now()
     ruby.wake_now()
     await life.settled()
@@ -367,8 +371,8 @@ async def test_a_fork_of_its_session_and_of_its_work_is_the_users(life, ruby):
     life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
     ruby.wake_now()
     await life.settled()
-    assert len(ruby.watcher.own_sessions()) == 2
-    for session_id in ruby.watcher.own_sessions():
+    assert len(await _own(ruby)) == 2
+    for session_id in await _own(ruby):
         store = life.engine._session_stores[session_id]
         fork = store.fork(str(life.folder / f"{session_id}.kohakutr"), at_event_id=1)
         try:
@@ -382,7 +386,7 @@ async def test_a_part_that_splits_off_is_still_its_own(life, ruby):
     life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
     ruby.wake_now()
     await life.settled()
-    (work,) = set(ruby.watcher.own_sessions()) - {ruby.session.id}
+    (work,) = set(await _own(ruby)) - {ruby.session.id}
     (worker,) = life.members(work)
     parts = []
     for creature in (worker, ruby.session.creature):
@@ -393,7 +397,7 @@ async def test_a_part_that_splits_off_is_still_its_own(life, ruby):
         await life.engine.disconnect(creature, part, channel="talk")
         assert part.graph_id != creature.graph_id
         parts.append(part)
-    assert len(ruby.watcher.own_sessions()) == 4
+    assert len(await _own(ruby)) == 4
     asked = "[direct from me] ask first"
     turns = [asyncio.create_task(part.agent.run(asked)) for part in parts]
     await wait_until(lambda: all(question_of(part) for part in parts))
@@ -428,7 +432,7 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
     ruby.wake_now()
     await life.settled()
-    (work,) = set(ruby.watcher.own_sessions()) - {ruby.session.id}
+    (work,) = set(await _own(ruby)) - {ruby.session.id}
     (worker,) = life.members(work)
     assert worker.agent.limits is not None
     assert worker.agent.registry.get_tool("bash") is None

@@ -31,10 +31,11 @@ from kohakuterrarium.studio.gems.talk.reasons import (
 )
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.caller import Reach
-from kohakuterrarium.studio.manage.look import creature_state
+from kohakuterrarium.studio.manage.change.change import interrupt
+from kohakuterrarium.studio.manage.look import member_line
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.work import WorkItem
-from kohakuterrarium.studio.manage.targets import members, session_path
+from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.terrarium.service.direct import send_direct
 from kohakuterrarium.utils.clock import Clock
@@ -264,14 +265,14 @@ class LivingGem:
                 state.open_wake["reasons"].append(WROTE)
             self.save()
 
-    def _saw(self, path: str, creatures: list[str]) -> None:
+    def _saw(self, session: SessionView, creatures: list[str]) -> None:
         """What became of a session it has just looked at is in the turn it is in."""
-        for entry in self.watcher.read_now(path):
+        for entry in self.watcher.read_now(session):
             self.hear(entry)
         for entry in self._news(self.gem.state.news_seen):
             if (
                 entry["kind"] in ("ended", "failed", "interrupted")
-                and entry["path"] == path
+                and entry["path"] == session.path
                 and entry["creature"] in creatures
             ):
                 self.gem.state.news_handed.append(entry["seq"])
@@ -334,7 +335,7 @@ class LivingGem:
                 since=since,
                 news=news,
                 items=self.folder.work,
-                states=self._session_states(),
+                states=await self._session_states(),
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."
@@ -435,16 +436,14 @@ class LivingGem:
             }
         )
 
-    def _session_states(self) -> dict[str, str]:
+    async def _session_states(self) -> dict[str, str]:
         """What the sessions of the list do now, by their files."""
-        states = {}
-        for session_id in list(self._engine._session_stores):
-            words = (
-                f"{creature.name} {creature_state(creature)}"
-                for creature in members(self._service, session_id)
-            )
-            states[session_path(self._service, session_id)] = "; ".join(words)
-        return states
+        views = await sessions(self._service)
+        return {
+            view.path: "; ".join(map(member_line, view.members))
+            for view in views
+            if view.path
+        }
 
     # From outside
 
@@ -518,16 +517,14 @@ class LivingGem:
             await asyncio.wait_for(self._stop_wake(), STOP_PATIENCE_S)
         except Exception as exc:  # noqa: BLE001 - a turn that hangs has its own limit
             logger.warning("A wake does not stop", gem=self.name, error=str(exc))
-        found = [self.session.creature] if self.session.creature else []
-        for session_id in self.watcher.own_sessions():
-            found += members(self._service, session_id)
-        creatures = {creature.creature_id: creature for creature in found}.values()
-        busy = [
-            creature
-            for creature in creatures
-            if (creature.turn_status() or {}).get("state") in ("running", "waiting")
-        ]
-        calls = (self._service.interrupt(creature.creature_id) for creature in busy)
+        own = self.session.creature
+        calls = [interrupt(self._service, Member.of(own))] if own else []
+        for view in await self.watcher.own_sessions():
+            calls += (
+                interrupt(self._service, member, view)
+                for member in view.members
+                if own is None or member.id != own.creature_id
+            )
         await asyncio.gather(*calls, return_exceptions=True)
 
     def next(self) -> Cause:

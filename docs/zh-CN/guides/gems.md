@@ -243,7 +243,8 @@ kt gems connect Ruby --app telegram
 日记。它的对话是普通的会话，在历史里带有 Gems 的标记。`kt gems remove` 删除文件夹，所有会话和 `changes` 里的内容都留着。
 
 开启账号时，每个账号有自己的 Gems。在 [laboratory](laboratory.md) 的 host 上，它们住在 host，
-照看那里的会话，不照看 worker 的会话。
+照看它的所有会话，包括在 worker 上运行的：读取内容、写消息过去、回答问题，并在回合结束时得知。
+worker 离线时，给它的会话的消息会等到它回来；没有在运行的会话会在它原本的 worker 上恢复。
 
 ## 另见
 

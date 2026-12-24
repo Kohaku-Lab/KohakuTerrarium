@@ -18,6 +18,7 @@ _SESSIONS = {
     "failed": "a session has failed: ",
     "asks": "a session asks something: ",
 }
+_ALSO = {"gone": "failed"}
 NAMED = 3
 NAME_CHARS = 60
 # Not a reason to wake: what the diary says of a turn that was no wake.
@@ -62,8 +63,10 @@ def heard(news: Iterable[dict[str, Any]]) -> list[str]:
     reasons = [
         text for text, letter in ((LETTER, True), (CHAT, False)) if letter in written
     ]
+    kinds = [_ALSO.get(entry["kind"], entry["kind"]) for entry in news]
     for kind, words in _SESSIONS.items():
-        about = [e["title"] or e["session"] for e in news if e["kind"] == kind]
+        entries = [one for one, its in zip(news, kinds, strict=True) if its == kind]
+        about = [entry["title"] or entry["session"] for entry in entries]
         names = list(dict.fromkeys(cut(name, NAME_CHARS) for name in about))
         if names:
             more = f" +{len(names) - NAMED}" if len(names) > NAMED else ""

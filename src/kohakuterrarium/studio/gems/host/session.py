@@ -8,10 +8,13 @@ from kohakuterrarium.builtins.plugins.gems.plugin import DESK_KEY, GemsPlugin
 from kohakuterrarium.errors import InvalidRequestError, SessionLockedError
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.machines import is_of_worker
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import OWN_KIND, find_startable
 from kohakuterrarium.studio.manage.targets import (
@@ -21,6 +24,7 @@ from kohakuterrarium.studio.manage.targets import (
     session_path,
 )
 from kohakuterrarium.studio.manage.unattended import GATE, clear_started, mark_started
+from kohakuterrarium.studio.manage.views import sessions, with_file
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
@@ -153,6 +157,7 @@ class GemSession:
         saved = await asyncio.to_thread(current_file, path) if path else None
         if saved is not None and saved.exists():
             await asyncio.to_thread(keep, path, self.keeper)
+            await self._fetch(saved)
             try:
                 session = await resume_session(self._service, saved, restore_runs=False)
             except (SessionLockedError, SessionNotReadyError):
@@ -188,6 +193,16 @@ class GemSession:
         store = self._engine._session_stores[session.session_id]
         await mark_started(store, "gem", self._gem.id, "")
         await record_owner(self._service, session, self._reach.owner)
+
+    async def _fetch(self, saved: Path) -> None:
+        """Have its session come back from another machine that the user put it on."""
+        meta = await asyncio.to_thread(read_session_meta, saved, keys=("on_node",))
+        if not is_of_worker(meta):
+            return
+        view = with_file(await sessions(self._service, sure=True), saved)
+        if view is not None and view.far and not view.is_away:
+            seconds, path = link.RESUME_SECONDS, str(saved)
+            await link.ask(self._engine, "resume", seconds, path=path, here=True)
 
     async def _enter(self, session_id: str) -> None:
         """Find its creature in a session that was just loaded."""

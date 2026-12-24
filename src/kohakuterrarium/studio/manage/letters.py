@@ -71,25 +71,31 @@ def deliver(engine: Any, sender: Any, name: str, message: Any) -> bool:
     found = [e for e in _readers(engine) if e[1].name.casefold() == wanted]
     if not found:
         return False
-    house, reader = found[0]
+    house, _reader = found[0]
     if any(
         name in creature_name_aliases(creature)
         for creature in members(house.service, sender.graph_id)
     ):
         return False
     store = engine._session_stores.get(sender.graph_id)
-    reader.hear(
-        {
-            "kind": "message",
-            "wake": True,
-            "session": session_name(house.service, sender.graph_id),
-            "title": running(house.service).get(sender.graph_id, ""),
-            "path": str(store.path) if store is not None else "",
-            "creature": sender.name,
-            "text": str(message)[:LETTER_CHARS],
-        }
-    )
-    return True
+    entry = {
+        "session": session_name(house.service, sender.graph_id),
+        "title": running(house.service).get(sender.graph_id, ""),
+        "path": str(store.path) if store is not None else "",
+        "creature": sender.name,
+        "text": str(message),
+    }
+    return hand_over(engine, name, entry)
+
+
+def hand_over(engine: Any, name: str, entry: dict[str, Any]) -> bool:
+    """Hand a letter with its sender to the manager ``name``; whether there is one."""
+    for _house, reader in _readers(engine):
+        if reader.name.casefold() == name.casefold():
+            text = entry["text"][:LETTER_CHARS]
+            reader.hear({"kind": "message", "wake": True, **entry, "text": text})
+            return True
+    return False
 
 
 def write(engine: Any, name: str, sender: str, text: str) -> bool:
@@ -115,6 +121,7 @@ __all__ = [
     "House",
     "Reader",
     "deliver",
+    "hand_over",
     "names",
     "register",
     "unregister",
