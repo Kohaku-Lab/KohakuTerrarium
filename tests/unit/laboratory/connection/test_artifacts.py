@@ -13,6 +13,7 @@ from kohakuterrarium.session.artifact_sync.names import INCOMING_FOLDER
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.utils.file.atomic import open_to_read
 from tests.helpers.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
 
@@ -21,8 +22,13 @@ pytestmark = pytest.mark.timeout(60)
 
 def files_of(folder: Path) -> dict[str, bytes]:
     """Every finished file below ``folder`` by its relative name."""
+
+    def read(path: Path) -> bytes:
+        with open_to_read(path) as file:
+            return file.read()
+
     return {
-        path.relative_to(folder).as_posix(): path.read_bytes()
+        path.relative_to(folder).as_posix(): read(path)
         for path in folder.rglob("*")
         if INCOMING_FOLDER not in path.parts and path.is_file()
     }
