@@ -3,37 +3,28 @@
 import asyncio
 import base64
 import time
-from collections.abc import Callable, Iterable, Iterator
-from contextlib import suppress
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, TypeVar
 from uuid import uuid4
 
-from kohakuterrarium.laboratory._internal.client import (
-    RequestFailedError,
-    RequestRefusedError,
-    ServiceNotAvailableError,
-)
+from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.delivery.pace import pace_to
-from kohakuterrarium.laboratory.protocols import LabLink
 from kohakuterrarium.session.artifact_sync.names import FileState, folder_files, state
+from kohakuterrarium.session.following import (
+    FIRST_RETRY_SECONDS,
+    Follower,
+    NotTakenError,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 _T = TypeVar("_T")
 
-# How long the controller has to answer one message.
-_ANSWER_SECONDS = 60.0
-_FIRST_RETRY_SECONDS = 0.5
-_LAST_RETRY_SECONDS = 30.0
 _NAMES_PER_QUESTION = 500
 # After this many tries in a row a file is left for the next look at the folder.
 _TRIES = 3
-
-
-class _NotTaken(Exception):
-    """The controller takes no artifacts of this session, now or at all."""
 
 
 class _NotReadable(Exception):
@@ -47,95 +38,30 @@ async def _on_disk(read: Callable[..., _T], *args: Any) -> _T:
         raise _NotReadable(str(exc)) from exc
 
 
-class ArtifactTee:
+class ArtifactTee(Follower):
     """Sends the files of ``folder`` to the controller's copy of ``session_id``.
 
-    A file goes when :meth:`note` names it; the whole folder is compared at the
-    start, after a lost connection and at the end.
+    A file goes when :meth:`note` names it.
     """
 
     def __init__(
         self, session_id: str, folder: Path, node: Any, namespace: str, target: str
     ) -> None:
-        self._session_id = session_id
         self._folder = folder
-        self._node = node
-        self._namespace = namespace
-        self._target = target
         self._pace = pace_to(node, target)
-        self._loop = asyncio.get_running_loop()
-        self._named: set[str] = set()
-        self._compare = True
-        self._ending = False
-        self._whole = False
-        self._wake = asyncio.Event()
-        self._wake.set()
-        self._task = self._loop.create_task(self._run())
+        super().__init__(session_id, node, namespace, target, what="artifacts")
 
-    def note(self, name: str) -> None:
-        """Have ``name`` sent; callable from any thread."""
-        with suppress(RuntimeError):  # The loop closed during shutdown.
-            self._loop.call_soon_threadsafe(self._add, name)
-
-    def _add(self, name: str) -> None:
-        self._named.add(name)
-        self._wake.set()
-
-    async def finish(self) -> bool:
-        """Send what is left; whether the controller has every file it can get."""
-        self._ending = self._compare = True
-        self._wake.set()
-        await self._task
-        return self._whole
-
-    def stop(self) -> None:
-        """Send nothing more."""
-        self._task.cancel()
-
-    async def _run(self) -> None:
-        pause = _FIRST_RETRY_SECONDS
-        while True:
-            await self._wake.wait()
-            self._wake.clear()
-            compare, self._compare = self._compare, False
-            named, self._named = self._named, set()
-            try:
-                await self._bring(None if compare else named)
-            except (RequestRefusedError, ServiceNotAvailableError):
-                self._whole = True  # An older controller keeps no artifacts.
-                return
-            except Exception as exc:
-                if self._ending and isinstance(exc, _NotTaken):
-                    self._whole = False
-                    return
-                logger.debug(
-                    "artifacts wait to be sent",
-                    session_id=self._session_id,
-                    error=str(exc),
-                )
-                self._compare = True
-                self._wake.set()
-                await asyncio.sleep(pause)
-                pause = min(pause * 2, _LAST_RETRY_SECONDS)
-                if isinstance(self._node, LabLink):
-                    await self._node.linked()
-                continue
-            pause = _FIRST_RETRY_SECONDS
-            if self._ending and not self._wake.is_set():
-                return
-
-    async def _bring(self, named: Iterable[str] | None) -> None:
+    async def _bring(self, named: set[str] | None) -> bool:
         """Send the ``named`` files, or all, that the controller does not have."""
         files = await asyncio.to_thread(folder_files, self._folder, named)
         left = False
         for some in _in_groups(files):
             answer = await self._ask("artifacts", files=some)
             if answer["missing"] is None:
-                raise _NotTaken(self._session_id)
+                raise NotTakenError(self._session_id)
             for name in answer["missing"]:
                 left |= not await self._send_or_leave(name)
-        if named is None or left:
-            self._whole = not left
+        return not left
 
     async def _send_or_leave(self, name: str) -> bool:
         """Whether the controller has the file, or can never get it."""
@@ -154,7 +80,7 @@ class ArtifactTee:
                 )
                 return True
             if left:
-                await asyncio.sleep(_FIRST_RETRY_SECONDS)
+                await asyncio.sleep(FIRST_RETRY_SECONDS)
         logger.warning(
             "artifact not in the controller's copy",
             session_id=self._session_id,
@@ -203,21 +129,6 @@ class ArtifactTee:
         )
         piece.add_done_callback(lambda _: self._pace.done(room, taken_at))
         return piece
-
-    async def _ask(self, type_: str, **body: Any) -> dict[str, Any]:
-        answer = await self._node.request(
-            to_node=self._target,
-            namespace=self._namespace,
-            type=type_,
-            body={"session_id": self._session_id, **body},
-            timeout=_ANSWER_SECONDS,
-        )
-        error = answer.get("error")
-        if error is None:
-            return answer
-        if error.get("kind") == "unknown_type":
-            raise ServiceNotAvailableError("the controller keeps no artifacts")
-        raise RuntimeError(error.get("message") or "refused")
 
 
 def _in_groups(files: dict[str, FileState]) -> Iterator[dict[str, list[int]]]:
