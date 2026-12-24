@@ -10,7 +10,7 @@
     <div v-else-if="!items.length" class="rounded-lg border !border-dashed kt-v2-edge px-4 py-8 text-center kt-text-body text-warm-400">{{ t("set.extensions.empty") }}</div>
     <div v-else class="flex flex-col gap-6">
       <SettingsGroup v-for="group in groups" :key="group.type" :title="`${group.type} · ${group.items.length}`" data-test="v2-settings-extensions">
-        <SettingsRow v-for="p in group.items" :key="`${p.name}:${p.path || ''}`" :title="p.name" :hint="p.description || ''">
+        <SettingsRow v-for="p in group.items" :key="`${p.name}:${p.path || ''}`" :title="p.name" :hint="describe(p)">
           <template v-if="p.path" #detail><PathText class="kt-text-caption mt-1 font-mono text-warm-400" :path="p.path" /></template>
           <span v-if="p.source" class="font-mono kt-text-caption text-warm-500">{{ p.source }}</span>
         </SettingsRow>
@@ -31,9 +31,11 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"
 import { registryAPI } from "@/platform/api/api"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** Installed packages (creatures, terrariums, tools, plugins), grouped by type. */
 const t = useV2T()
+const { describe } = useI18n()
 const items = ref([])
 const query = ref("")
 const loading = ref(false)
@@ -43,7 +45,7 @@ const groups = computed(() => {
   const q = query.value.trim().toLowerCase()
   const byType = new Map()
   for (const p of items.value) {
-    if (q && !`${p.name} ${p.description || ""}`.toLowerCase().includes(q)) continue
+    if (q && !`${p.name} ${describe(p)}`.toLowerCase().includes(q)) continue
     const type = p.type || "package"
     if (!byType.has(type)) byType.set(type, [])
     byType.get(type).push(p)

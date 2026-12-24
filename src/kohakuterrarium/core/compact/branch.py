@@ -138,7 +138,7 @@ def job_origin_pairs(events: list[dict]) -> dict[str, tuple[int, int]]:
     """Map internal tool identities to their issuing turns and branches."""
     origins: dict[str, tuple[int, int]] = {}
     for evt in events:
-        if evt.get("type") != "tool_call":
+        if evt.get("type") not in ("tool_call", "subagent_call"):
             continue
         identity = evt.get("call_id") or evt.get("job_id")
         turn = evt.get("turn_index")
@@ -238,7 +238,9 @@ def _consumed_result_ids(
     """Result identities ``messages`` consumed, from ``(event, event before it)`` pairs."""
     results: dict[str, set[int]] = {}
     for event, before in events:
-        if event.get("type") != "tool_result" or type(event.get("event_id")) is not int:
+        if event.get("type") not in ("tool_result", "subagent_result"):
+            continue
+        if type(event.get("event_id")) is not int:
             continue
         if before is not None and {
             k: v for k, v in event.items() if k not in {"event_id", "ts"}

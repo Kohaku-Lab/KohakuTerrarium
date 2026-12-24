@@ -106,6 +106,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Windows 프로그램을 조작하는 구성 요소",
         "was in Windows-Programmen arbeitet",
     ),
+    "what works in Mac programs": (
+        "操作 Mac 程式的元件",
+        "操作 Mac 程序的组件",
+        "Mac のプログラムを操作する部品",
+        "Mac 프로그램을 조작하는 구성 요소",
+        "was in Mac-Programmen arbeitet",
+    ),
     "the image of the Linux desktop in Docker": (
         "Docker 裡的 Linux 桌面映像",
         "Docker 里的 Linux 桌面镜像",

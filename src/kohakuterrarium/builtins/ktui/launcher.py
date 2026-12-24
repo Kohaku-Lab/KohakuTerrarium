@@ -15,17 +15,19 @@ or None when cancelled. :func:`pick_running` is the running-sessions part alone,
 """
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
-from kohakutui import App
-from kohakutui.ui import Card, Confirm, Picker, Prompt
+from kohakutui import App, Event
+from kohakutui.ui import Card, Confirm, Node, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.format import literal, one_line, size_text
 from kohakuterrarium.builtins.ktui.frame import ground
 from kohakuterrarium.builtins.ktui.frame.look import paint
+from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry
 from kohakuterrarium.builtins.ktui.server_login import WHY_SECONDS, sign_in
 from kohakuterrarium.builtins.ktui.servers import (
     delete_session,
@@ -35,9 +37,9 @@ from kohakuterrarium.builtins.ktui.servers import (
     stop_session,
 )
 from kohakuterrarium.builtins.ktui.sessions import (
+    count_to_decide,
     damage_in,
     damaged_line,
-    count_to_decide,
     recent_sessions,
     session_dir,
     why_not_here,
@@ -106,7 +108,26 @@ def _runnable_items() -> list[dict]:
     ]
 
 
-async def _picker(app: App, items: list[dict], title: str) -> tuple[str, bool] | None:
+def _recent_items(entries: list[Entry]) -> list[dict]:
+    return [
+        {
+            "label": e.name,
+            "detail": " · ".join(p for p in (e.about, e.kind) if p),
+            "value": f"saved:{e.action}",
+            "words": e.words,
+            "group": say("recent"),
+            "more": say("rename, delete"),
+        }
+        for e in entries
+    ]
+
+
+async def _picker(
+    app: App,
+    items: list[dict],
+    title: str,
+    on_open: Callable[[Node], Any] | None = None,
+) -> tuple[str, bool] | None:
     """The value chosen, and whether by → for what else can be done with it."""
     answer = await app.run_dialog_async(
         Picker(
@@ -115,7 +136,9 @@ async def _picker(app: App, items: list[dict], title: str) -> tuple[str, bool] |
             placeholder=say("type to search"),
             sidebar=True,
             max_visible=14,
-        )
+            report_filter=on_open is not None,
+        ),
+        on_open=on_open,
     )
     if isinstance(answer, dict):
         return str(answer["value"]), bool(answer.get("more"))
@@ -378,27 +401,47 @@ async def launch(
         app.stop()
 
 
+async def _searched(
+    app: App, running: list[dict], recent: list[SavedEntry], runnables: list[dict]
+) -> tuple[str, bool] | None:
+    """The answer of :func:`_picker` over the three; what is typed is also looked for in what
+    was said in the ``recent`` sessions."""
+    title, loop = say("Go on, or start something new"), asyncio.get_running_loop()
+    nodes: list[Node] = []
+
+    def listed() -> list[dict]:
+        return [*running, *_recent_items(search.entries), *runnables]
+
+    def changed() -> None:
+        told = " · ".join(filter(None, (title, search.still)))
+        nodes[0].update(items=listed(), title=told)
+
+    def opened(node: Node) -> None:
+        nodes.append(node)
+
+        @app.on("change", node)
+        def typed(event: Event) -> None:
+            loop.call_soon_threadsafe(search.typed, str(event.value["filter"] or ""))
+
+    search = SaidSearch(session_dir(), changed)
+    search.rows = recent
+    try:
+        return await _picker(app, listed(), title, opened)
+    finally:
+        search.close()
+
+
 async def _chosen(
     app: App, url: str | None, running: list[dict], runnables: list[dict]
 ) -> tuple[str, str] | None:
     """The list, until something of it is chosen; see :func:`launch`."""
     while True:
-        items = [
-            *({**i, "more": say("stop")} for i in _running_items(running)),
-            *(
-                {
-                    **i,
-                    "group": say("recent"),
-                    "value": f"saved:{i['value']}",
-                    "more": say("rename, delete"),
-                }
-                for i in await asyncio.to_thread(recent_sessions)
-            ),
-            *runnables,
-        ]
+        attachable = [{**i, "more": say("stop")} for i in _running_items(running)]
+        recent = await asyncio.to_thread(recent_sessions)
+        items = [*attachable, *_recent_items(recent), *runnables]
         if not items:
             return ("install", STARTER)
-        picked = await _picker(app, items, say("Go on, or start something new"))
+        picked = await _searched(app, attachable, recent, runnables)
         if picked is None:
             return None
         chosen, more = picked

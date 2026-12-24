@@ -258,7 +258,7 @@ TEXTS: dict[str, str] = {
     "ktui.after.own_folder.title": "在自己的文件夹工作",
     "ktui.after.own_folder.detail": "在那里开一个会话，说你要什么。",
     "ktui.after.gem.title": "让一只 Gems 照看全部",
-    "ktui.after.gem.detail": "会自己醒来、也能在 Discord 或 Telegram 写消息给你的生物：`kt gems new Ruby`。",
+    "ktui.after.gem.detail": "会自己醒来、也能在 Discord、Telegram 或 QQ 写消息给你的生物：`kt gems new Ruby`。",
     "ktui.after.phone.title": "用手机使用 KT",
     "ktui.after.phone.detail": "手机连到以服务器运行的 KT：先运行 `kt serve start`，再运行 `kt serve tunnel`。在那里，你离开后会话也会继续。",
     "ktui.after.more.title": "找更多生物",

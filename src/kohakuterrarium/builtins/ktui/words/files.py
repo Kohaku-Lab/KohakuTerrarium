@@ -211,6 +211,13 @@ WORDS = {
         "{service}이(가) 소리 파일을 거부해, 그것 없이 계속합니다.",
         "{service} hat die Tonaufnahme abgelehnt, daher geht es ohne sie weiter.",
     ),
+    "The plugin “{plugin}” failed, so this call of {tool} went on without its check.": (
+        "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
+        "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
+        "プラグイン「{plugin}」が失敗したため、この {tool} の呼び出しはそのチェックを受けずに進みました。",
+        "플러그인 ‘{plugin}’이(가) 실패해 이번 {tool} 호출은 그 검사 없이 진행되었습니다.",
+        "Das Plugin „{plugin}“ ist gescheitert, daher lief dieser Aufruf von {tool} ohne seine Prüfung weiter.",
+    ),
     "This turn was cut off before it was done.": (
         "這一輪還沒做完就中斷了。",
         "这一轮还没做完就中断了。",

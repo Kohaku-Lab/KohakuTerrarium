@@ -7,6 +7,7 @@
       <button type="button" class="kt-tap-around w-7 h-7 shrink-0 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :aria-label="t('gems.chat.forget', { place: place.address })" :title="t('gems.chat.forget', { place: place.address })" data-test="gem-chat-forget" @click="$emit('forget')"><span class="i-carbon-close" /></button>
     </div>
     <p v-if="place.problem" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words"><MarkedText :text="problemText(place.problem, app, locale)" /></p>
+    <p v-if="place.waits" class="m-0 kt-text-body text-warm-700 dark:text-warm-200 break-words" data-test="gem-chat-waits">{{ t("gems.chat.waits", { count: place.waits.count }) }} <MarkedText v-if="!place.problem" :text="problemText(place.waits.why, app, locale)" /></p>
     <div class="flex flex-col gap-1.5" role="radiogroup" :aria-label="place.address">
       <ChoiceRow v-for="kind in ['mine', 'group']" :key="kind" :picked="place.kind === kind" :title="t(`gems.chat.${kind}`)" :data-test="`gem-chat-${kind}`" @pick="place.kind === kind || $emit('change', { kind })" />
     </div>

@@ -214,7 +214,7 @@ TEXTS: dict[str, str] = {
     "ktui.after.own_folder.title": "自分のフォルダーで作業する",
     "ktui.after.own_folder.detail": "そこでセッションを始め、してほしいことを伝えます。",
     "ktui.after.gem.title": "Gems に全体を見てもらう",
-    "ktui.after.gem.detail": "自分で目を覚まし、Discord や Telegram でも知らせてくれるクリーチャーです: `kt gems new Ruby`。",
+    "ktui.after.gem.detail": "自分で目を覚まし、Discord、Telegram、QQ でも知らせてくれるクリーチャーです: `kt gems new Ruby`。",
     "ktui.after.phone.title": "スマートフォンから KT を使う",
     "ktui.after.phone.detail": "スマートフォンからは、サーバーとして動く KT につながります。`kt serve start`、続いて `kt serve tunnel` を実行します。席を離れても、そこでセッションは続きます。",
     "ktui.after.more.title": "ほかのクリーチャーを探す",

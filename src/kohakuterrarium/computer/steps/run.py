@@ -91,6 +91,8 @@ class StepRun:
         self._shown = shown or Steps()
         self._known: dict[str, str] = {}
         self._remembers = False
+        # steps of which a note was kept
+        self._noted: set[int] = set()
         self._before_first: Callable[[dict[str, Any]], Awaitable[None]] | None = None
         self.report = StepReport()
 
@@ -195,6 +197,9 @@ class StepRun:
                 said = await self._doer.perform(step) or {}
                 self.report.notes.append(f"{where} open: {said.get('text', '')}")
                 await self._judge.wait_for({"still": OPENED_STILL_MS}, OPENED_S)
+            case "type" | "key" as kind:
+                if said := await self._doer.perform(step):
+                    self._note_once(step, f"{where} {kind}: {said['text']}")
             case _:
                 await self._doer.perform(step)
 
@@ -236,6 +241,12 @@ class StepRun:
         if until is not None:
             raise StepStopped(f"still not so after {rounds} rounds; {seen}")
         self.report.notes.append(f"{where} repeat: {rounds} rounds")
+
+    def _note_once(self, step: dict[str, Any], note: str) -> None:
+        """Keep the first note of ``step``, which a repeat does again and again."""
+        if id(step) not in self._noted:
+            self._noted.add(id(step))
+            self.report.notes.append(note)
 
     def _note_script(self, result: dict[str, Any], where: str, seconds: float) -> None:
         text = result.get("text", "")

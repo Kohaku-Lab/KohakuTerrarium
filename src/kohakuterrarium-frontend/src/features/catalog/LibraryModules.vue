@@ -19,8 +19,8 @@
               >{{ m.package }}<template v-if="m.package_version">@{{ m.package_version }}</template></span
             >
           </div>
-          <div v-if="m.description || m.module" class="flex items-center gap-2 tight:flex-col tight:items-start tight:gap-0 min-w-0 kt-text-caption text-warm-500">
-            <span v-if="m.description" class="truncate tight:line-clamp-2 tight:whitespace-normal tight:[overflow-wrap:anywhere]">{{ m.description }}</span>
+          <div v-if="describe(m) || m.module" class="flex items-center gap-2 tight:flex-col tight:items-start tight:gap-0 min-w-0 kt-text-caption text-warm-500">
+            <span v-if="describe(m)" class="truncate tight:line-clamp-2 tight:whitespace-normal tight:[overflow-wrap:anywhere]">{{ describe(m) }}</span>
             <span v-if="m.module" class="font-mono text-warm-400 truncate shrink-0 max-w-[45%] tight:max-w-full" :title="m.module">{{ m.module }}</span>
           </div>
         </div>
@@ -57,7 +57,7 @@ const KIND_ICON = {
   "chat-app": "i-carbon-chat",
 }
 
-const { t } = useI18n()
+const { t, describe } = useI18n()
 const modules = ref([])
 const loading = ref(false)
 const error = ref("")
@@ -69,7 +69,7 @@ const filtered = computed(() => {
   const q = props.query.trim().toLowerCase()
   return modules.value.filter((m) => {
     if (kind.value && m.kind !== kind.value) return false
-    return !q || `${m.name} ${m.package} ${m.description || ""} ${m.module || ""}`.toLowerCase().includes(q)
+    return !q || `${m.name} ${m.package} ${describe(m)} ${m.module || ""}`.toLowerCase().includes(q)
   })
 })
 

@@ -23,31 +23,29 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     """Link a bot step by step, then wait for the first word."""
     apps = ask(server, "GET", f"/{args.gem}/chat")["apps"]
     if not apps:
-        none = "No installed package brings a chat app. For Discord and Telegram: {command}"
+        none = (
+            "No installed package brings a chat app. For Discord, Telegram and QQ: "
+            "{command}"
+        )
         raise Refused(say(none, command="kt install @kt-biome"))
     app = _choose(apps, args.app)
     steps = app.get("steps_i18n", {}).get(system_language()) or app["steps"]
     for number, step in enumerate(steps, 1):
         _tell(f"{number}. {_plain(step)}")
-    if is_terminal(sys.stdin):
-        token = getpass.getpass(say("Token (it is not shown): "))
-    else:
-        token = sys.stdin.readline()
-    body = {"app": app["name"], "token": token.strip(), "language": system_language()}
+    token = _token(app.get("token_parts") or [])
+    body = {"app": app["name"], "token": token, "language": system_language()}
     try:
         link = ask(server, "POST", f"/{args.gem}/chat/links", json=body)
     except Refused as exc:
-        raise Refused(problem(exc.problem, app) if exc.problem else str(exc)) from exc
+        why = _plain(problem(exc.problem, app)) if exc.problem else str(exc)
+        raise Refused(why) from exc
     name = link["name"]
     _tell("\n" + say("{name} is connected.", name=name))
     for refused in link["problems"]:
         _tell(f"! {_plain(problem(refused, app))}")
     if pair := link["pair"]:
-        if pair["url"]:
-            _tell(say("Open this link and press Start: {url}", url=pair["url"]))
-        else:
-            known = "Send this to {name}, so that it knows you: {code}"
-            _tell(say(known, name=name, code=pair["code"]))
+        for line in _pairing(name, pair):
+            _tell(line)
     if link["invite_url"]:
         invite = "To have it in a server or group, open: {url}"
         _tell(say(invite, url=link["invite_url"]))
@@ -64,6 +62,32 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     except KeyboardInterrupt:
         _tell("")
     return {"apps": apps, "links": [link]}
+
+
+def _pairing(name: str, pair: dict[str, str]) -> list[str]:
+    """How a bot whose owner is not known yet learns who that is."""
+    known = "Send this to {name}, so that it knows you: {code}"
+    lines = [say(known, name=name, code=pair["code"])]
+    if pair["url"]:
+        start = "Or open this link, and press Start if it is there: {url}"
+        lines.append(say(start, url=pair["url"]))
+    return lines
+
+
+def _token(parts: list[str]) -> str:
+    """The token, asked for by its parts; only the last one is a secret then."""
+    if is_terminal(sys.stdin):
+        said = []
+        for name in parts[:-1]:
+            print(f"{name}: ", end="", file=sys.stderr, flush=True)
+            said.append(sys.stdin.readline())
+        last = f"{parts[-1]}: " if parts else say("Token (it is not shown): ")
+        said.append(getpass.getpass(last))
+    else:
+        said = [sys.stdin.readline()]
+        if ":" not in said[0]:
+            said += [sys.stdin.readline() for _ in parts[1:]]
+    return ":".join(filter(None, (one.strip() for one in said)))
 
 
 def chat(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
@@ -99,6 +123,11 @@ def say_chat(answer: dict[str, Any]) -> str:
         app = apps.get(link["app"])
         lines.append(f"{link['name']} ({link['app']}): {linked(link['state'])}")
         lines += [f"  ! {_plain(problem(p, app))}" for p in link["problems"]]
+        if pair := link.get("pair"):
+            lines += [f"  {line}" for line in _pairing(link["name"], pair)]
+        if code := link.get("place_code"):
+            more = "For a group: add {name} to it and write there once: @{name} {code}"
+            lines.append(f"  {say(more, name=link['name'], code=code)}")
         for place in link["places"]:
             where = place["address"]
             if place["where"]:
@@ -115,6 +144,10 @@ def say_chat(answer: dict[str, Any]) -> str:
                 )
             if place["problem"]:
                 lines.append(f"    ! {_plain(problem(place['problem'], app))}")
+            if waits := place.get("waits"):
+                line = "waiting in KT to be sent: {count}. {why}"
+                why = "" if place["problem"] else _plain(problem(waits["why"], app))
+                lines.append("    " + say(line, count=waits["count"], why=why).rstrip())
     return "\n".join(lines) or say(
         "Not in a chat app yet: {command}",
         command=f"kt gems connect {typed(answer['gem'])}",

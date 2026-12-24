@@ -14,6 +14,7 @@ The directory is created on first read so callers can safely build
 paths under it.
 """
 
+import errno
 import os
 import re
 import shlex
@@ -21,6 +22,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
+from kohakuterrarium.errors import NoHomeError
 from kohakuterrarium.utils.file.look import is_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
@@ -37,10 +39,14 @@ def config_path() -> Path:
     """Return where the user config directory is, without creating it.
 
     Honors the ``KT_CONFIG_DIR`` environment variable; falls back to
-    ``~/.kohakuterrarium``.  Always returns an absolute :class:`Path`.
+    ``~/.kohakuterrarium``.  Always returns an absolute :class:`Path`. The home of a
+    user without one, as in a container, is the root folder, where Docker puts it too.
     """
     raw = os.environ.get("KT_CONFIG_DIR") or _DEFAULT
-    path = coerce_fs_path(raw)
+    try:
+        path = coerce_fs_path(raw)
+    except RuntimeError:
+        path = Path(os.sep, Path(_DEFAULT).name)
     if not path.is_absolute():
         # A relative override would otherwise be created under whatever the
         # working directory happens to be, and move with it.
@@ -51,7 +57,10 @@ def config_path() -> Path:
 def own_home() -> str:
     """Return the config directory when it is not the usual one, else an empty text."""
     path = str(config_path())
-    usual = str(coerce_fs_path(_DEFAULT))
+    try:
+        usual = str(coerce_fs_path(_DEFAULT))
+    except RuntimeError:
+        return path
     return "" if os.path.normcase(path) == os.path.normcase(usual) else path
 
 
@@ -135,10 +144,21 @@ def saved_sessions_dirs() -> list[Path]:
 
 
 def config_dir() -> Path:
-    """Return the user config directory, created if it doesn't exist."""
+    """Return the user config directory, created if it doesn't exist.
+
+    Raises :class:`NoHomeError` where this user may not make it.
+    """
     path = config_path()
     if not is_dir(path):
-        path.mkdir(parents=True, exist_ok=True)
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            if exc.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+                raise
+            raise NoHomeError(
+                f"KT keeps its settings and sessions in {path}, and may not make that "
+                "folder. Name another one in the environment variable KT_CONFIG_DIR."
+            ) from exc
     return path
 
 
