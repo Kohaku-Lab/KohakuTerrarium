@@ -389,12 +389,17 @@ async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
         "git add lamp.txt shade.txt && git commit -q -m lamp",
         "git switch -q main && git merge -q lamp",
     ]
+    in_json = json.dumps({"command": into[1]})
     look = {"title": "Take the lamp?", "show": ["git diff main"]}
     await talk.begin(
         # A yes that brings nothing in, and a choice of one, come back to the creature.
         _ask(**look, yes="It is in main."),
         _ask(title="Take the lamp?", options=["Yes"]),
-        _ask(**look, then=[into[0], f"bash {json.dumps({'command': into[1]})}"]),
+        # A call that would be shown as something else than what it says.
+        _ask(**look, then=[{"tool": "bash", "args": into[1]}]),
+        _ask(**look, then=[{"tool": "bsh", "args": {"command": into[1]}}]),
+        _ask(**look, then=[{"tool": "bash", "args": {"command": "ls"}, "cwd": "/"}]),
+        _ask(**look, then=[into[0], {"name": "bash", "arguments": in_json}]),
         "Handed in.",
         _bash(into[0]),
         _bash(into[1]),
@@ -405,6 +410,7 @@ async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
     question = await talk.asked("Take the lamp?")
     await talk.rests()
     assert "`then` is missing" in talk.heard() and "no choice" in talk.heard()
+    assert talk.heard().count("cannot be read") == 3
     [card] = talk.open_events()
     assert [one["shown"] for one in card.payload["then"]] == into
     [shown] = card.payload["show"]
