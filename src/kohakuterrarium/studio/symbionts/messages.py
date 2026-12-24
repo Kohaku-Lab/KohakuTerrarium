@@ -23,7 +23,7 @@ _DEEDS = {
     "set": "{setting}: {text}",
 }
 # What a deed without a session was done to.
-_THINGS = {"set": "the settings"}
+_THINGS = {"set": "the settings", "point": "the page of the user"}
 
 
 def is_own(entry: dict[str, Any]) -> bool:
