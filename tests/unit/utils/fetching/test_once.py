@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.utils.fetching.once import SetUp
 
 
 async def test_two_callers_wait_for_the_same_work_and_may_leave():

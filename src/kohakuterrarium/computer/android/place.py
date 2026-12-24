@@ -35,7 +35,7 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.utils.fetching.once import SetUp
 from kohakuterrarium.computer.steps.kinds import KINDS
 from kohakuterrarium.utils.config_dir import config_path
 
