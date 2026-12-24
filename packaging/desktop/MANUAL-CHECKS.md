@@ -54,7 +54,8 @@ macOS (Apple silicon):
 - Tray menu shows "Backend: running - N MB"; "Restart backend" and "Export diagnostics..." work from there.
 - Settings -> Runtime shows the active and the shipped release; "Repair runtime" asks for a second click, then the window restarts on the shipped release. With a stale runtime (active older than shipped) the warning line is shown.
 - Settings -> Diagnostics -> Export: a save dialog opens; the zip holds info.json, app.log, runtime/, shell-settings.json and doctor.txt, and a search for your API key in them finds nothing.
-- Break the runtime (rename `~/.kohakuterrarium/runtime/versions/<active>` while the app is closed) and start: the loading page shows the error with Restart backend, Repair runtime, Export diagnostics and Open logs; Repair runtime brings the app up.
+- Rename `~/.kohakuterrarium/runtime/versions/<active>` while the app is closed and start: the app unpacks its shipped release and comes up.
+- Empty `~/.kohakuterrarium/runtime` while the app is closed, take the right to write there from your account and start: the loading page says so in the language of the system, with Restart, Repair, Export diagnostics and Open logs. Give the right back: Repair brings the app up.
 - Search (Ctrl+K): "Desktop: settings / restart backend / export diagnostics / open backend log".
 
 ## Operating-system integration (M7)

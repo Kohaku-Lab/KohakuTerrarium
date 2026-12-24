@@ -11,7 +11,7 @@ import os
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from kohakuterrarium.launcher import migration as _migration
@@ -36,6 +36,9 @@ from kohakuterrarium.launcher.tree_ops import (
     read_manifest,
     runs_here,
 )
+from kohakuterrarium.launcher.trouble import words
+from kohakuterrarium.launcher.trouble.kinds import said, trouble_of
+from kohakuterrarium.launcher.trouble.tell import tell
 from kohakuterrarium.launcher.trust import trust_as_windows_does
 from kohakuterrarium.launcher.update_runner import (
     ProgressCallback,
@@ -57,12 +60,14 @@ class PrepareResult:
     """Describe whether setup finished or produced an active release.
 
     ``done`` directs the caller to exit with ``exit_code``. Otherwise,
-    ``site_packages`` and the version paths identify the release to launch.
+    ``site_packages`` and the version paths identify the release to launch. ``error`` is
+    the technical reason; ``said`` tells the person, in the language of the system.
     """
 
     exit_code: int = 0
     done: bool = False
     error: str | None = None
+    said: str = ""
     version: str | None = None
     version_root: Path | None = None
     site_packages: Path | None = None
@@ -128,9 +133,25 @@ def prepare(
     installation shows the splash window unless the caller supplies ``progress``
     and renders progress itself.
     """
-    args = _parse_args(argv)
     log = get_logger()
+    try:
+        return _prepare(_parse_args(argv), progress, log)
+    except OSError as e:
+        log.error("launcher: could not prepare the runtime: %s", e)
+        log.info("launcher: raised at", exc_info=True)
+        return PrepareResult(exit_code=5, error=str(e), said=said(trouble_of(e)))
 
+
+def _not_started(result: UpdateResult, *, exit_code: int = 5) -> PrepareResult:
+    """Nothing to start, for the reason ``result`` gives."""
+    return PrepareResult(
+        exit_code=exit_code, error=result.error, said=said(result.trouble)
+    )
+
+
+def _prepare(
+    args: argparse.Namespace, progress: ProgressCallback | None, log
+) -> PrepareResult:
     runtime_dir().mkdir(parents=True, exist_ok=True)
     trust_as_windows_does()
 
@@ -147,7 +168,7 @@ def prepare(
         result = runner_reset()
         if not result.ok:
             log.error("launcher: reset failed: %s", result.error)
-            return PrepareResult(exit_code=6, error=result.error, done=True)
+            return replace(_not_started(result, exit_code=6), done=True)
         log.info("launcher: reset succeeded at version %s", result.version)
         return PrepareResult(exit_code=0, done=True)
 
@@ -160,7 +181,7 @@ def prepare(
     cfg = _settings.load()
 
     if args.install:
-        return PrepareResult(exit_code=_install(args, cfg, log), done=True)
+        return replace(_install(args, cfg, log), done=True)
 
     if progress is None and in_terminal():
         # started from a terminal wrapper: text lines instead of a splash window
@@ -192,12 +213,12 @@ def prepare(
             install_result = run_with_splash(_first_install_with_progress)
         if not install_result.ok:
             log.error("launcher: first_install failed: %s", install_result.error)
-            return PrepareResult(exit_code=5, error=install_result.error)
+            return _not_started(install_result)
         log.info("launcher: first_install succeeded at %s", install_result.version)
         pointer = read_active_pointer()
         if pointer is None:
             log.error("launcher: first_install reported ok but pointer absent")
-            return PrepareResult(exit_code=7, error="post-install pointer absent")
+            return _broken(7, "post-install pointer absent")
     else:
         adopted = adopt_newer_bundle(progress)
         if not adopted.ok:
@@ -220,7 +241,7 @@ def prepare(
             pointer = read_active_pointer()
             if pointer is None:
                 log.error("launcher: post-update pointer absent")
-                return PrepareResult(exit_code=7, error="post-update pointer absent")
+                return _broken(7, "post-update pointer absent")
 
     version = pointer.version
     if not runs_here(version_dir(version)):
@@ -232,18 +253,17 @@ def prepare(
         else:
             result = run_update(progress)
             if not result.ok:
-                error = f"No installed release runs with this Python: {result.error}"
-                log.error("launcher: %s", error)
-                return PrepareResult(exit_code=5, error=error)
+                log.error("launcher: no installed release runs: %s", result.error)
+                return _not_started(result)
             version = result.version
         log.warning(
-            "launcher: %s is for another Python; running %s", pointer.version, version
+            "launcher: %s does not run here; running %s", pointer.version, version
         )
     target = version_dir(version)
     site = site_packages_dir(target)
     if not site.is_dir():
         log.error("launcher: site-packages missing at %s", site)
-        return PrepareResult(exit_code=3, error=f"site-packages missing at {site}")
+        return _broken(3, f"site-packages missing at {site}")
 
     return PrepareResult(
         exit_code=0,
@@ -251,6 +271,10 @@ def prepare(
         site_packages=site,
         version=version,
     )
+
+
+def _broken(exit_code: int, error: str) -> PrepareResult:
+    return PrepareResult(exit_code=exit_code, error=error, said=said(words.NO_RELEASE))
 
 
 def _prepare_package(
@@ -262,16 +286,19 @@ def _prepare_package(
     """The release a system package brings: no feed, no active pointer, no update."""
     if args.install or (args.reset_runtime and package.in_place):
         command = package.update_command() if args.install else package.repair_command()
-        error = f"KohakuTerrarium was installed by {package.manager}: {command}"
-        print(error, file=sys.stderr)
-        return PrepareResult(exit_code=2, error=error, done=True)
+        sentence = words.say(
+            words.ONLY_MANAGER, manager=package.manager, command=command
+        )
+        return PrepareResult(exit_code=2, said=sentence, done=True)
     if progress is None and in_terminal():
         progress = TerminalProgress()
     try:
         tree = package_release(package, progress, fresh=args.reset_runtime)
     except TreeOpError as e:
         log.error("launcher: the package's release is not usable: %s", e)
-        return PrepareResult(exit_code=5, error=str(e))
+        return PrepareResult(
+            exit_code=5, error=str(e), said=said(trouble_of(e), package)
+        )
     return PrepareResult(
         done=args.reset_runtime or args.no_exec,
         version_root=tree,
@@ -287,6 +314,8 @@ def main(argv: list[str] | None = None) -> int:
     in-process entry point instead of this execution path.
     """
     result = prepare(argv)
+    if result.said:
+        tell(result.said, result.error or "")
     if result.done or result.site_packages is None:
         return result.exit_code
 
@@ -308,9 +337,9 @@ def main(argv: list[str] | None = None) -> int:
     return _hand_off([py, "-c", bootstrap, str(result.site_packages), *forward])
 
 
-def _install(args: argparse.Namespace, cfg, log) -> int:
+def _install(args: argparse.Namespace, cfg, log) -> PrepareResult:
     """``--install``: the newest release of the (given) channel, installed and activated
-    with progress on stderr; 0 when it is in place."""
+    with progress on stderr; exit code 0 when it is in place."""
     if args.channel is not None or args.feed_url is not None:
         if args.channel is not None:
             cfg.channel = args.channel
@@ -320,10 +349,8 @@ def _install(args: argparse.Namespace, cfg, log) -> int:
         _settings.save(cfg)
         # a feed the settings refuse would quietly fall back to the default one
         if args.feed_url is not None and _settings.load().feed.url != args.feed_url:
-            print(
-                f"install failed: not a usable feed: {args.feed_url}", file=sys.stderr
-            )
-            return 2
+            sentence = f"install failed: not a usable feed: {args.feed_url}"
+            return PrepareResult(exit_code=2, said=sentence)
     progress = TerminalProgress()
     if read_active_pointer() is None:
         result = first_install(progress)
@@ -331,10 +358,9 @@ def _install(args: argparse.Namespace, cfg, log) -> int:
         result = run_update(progress)
     if not result.ok:
         log.error("launcher: install failed: %s", result.error)
-        print(f"install failed: {result.error}", file=sys.stderr)
-        return 5
+        return _not_started(result)
     print(f"KohakuTerrarium {result.version} is installed", file=sys.stderr)
-    return 0
+    return PrepareResult()
 
 
 def _hand_off(command: list[str]) -> int:
@@ -370,9 +396,6 @@ def _first_install_with_progress(srv: SplashServer) -> UpdateResult:
     if result.ok:
         srv.publish("Ready", percent=100, message=str(result.version), status="ok")
         time.sleep(0.4)
-    else:
-        srv.publish("Failed", percent=100, message=result.error or "", status="failed")
-        time.sleep(2.0)
     return result
 
 
