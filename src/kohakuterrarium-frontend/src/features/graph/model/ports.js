@@ -19,10 +19,25 @@ export const PORTS = Object.freeze({
     in: { form: "ring", at: { right: 17, down: 76 } },
     out: { out: true, form: "ring", at: { right: 17, down: 76 } },
   },
-  // A folded group shows no ports; its lines meet the middle of its edges.
+  // A creature of the Flow view.
+  stage: {
+    hear: { form: "ring", at: { right: 20, down: 98 } },
+    take: { form: "diamond", at: { right: 43, down: 147 } },
+    say: { out: true, form: "ring", at: { right: 20, down: 98 } },
+    give: { out: true, form: "diamond", at: { right: 43, down: 147 } },
+  },
+  // These show no ports; their lines meet the middle of their edges.
   aggregate: {
     in: { at: { right: 38, down: 104 } },
     out: { out: true, at: { right: 38, down: 104 } },
+  },
+  privileged: {
+    in: { at: { right: 24, down: 94 } },
+    out: { out: true, at: { right: 24, down: 94 } },
+  },
+  hub: {
+    in: { at: { right: 12, down: 75 } },
+    out: { out: true, at: { right: 12, down: 75 } },
   },
 })
 
@@ -45,7 +60,8 @@ const middle = (box, direction) =>
   direction === "down" ? box.y + box.height / 2 : box.x + box.width / 2
 
 function endsOf(edge, kinds, boxes, direction) {
-  if (!kinds.has(edge.source) || !kinds.has(edge.target) || edge.kind === "lineage") return null
+  if (!PORTS[kinds.get(edge.source)] || !PORTS[kinds.get(edge.target)]) return null
+  if (edge.kind === "lineage" || edge.layoutOnly) return null
   const end = (id, port, folded) => {
     const kind = kinds.get(id)
     return { id, kind, port: PORTS[kind][port] ? port : folded }

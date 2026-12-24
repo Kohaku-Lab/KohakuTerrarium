@@ -24,7 +24,6 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   const { t } = useI18n()
   const positions = shallowRef(new Map())
   const routes = shallowRef(new Map())
-  const labels = shallowRef(new Map())
   const chosen = ref("")
   const layoutError = ref("")
   const fitSignal = ref(0)
@@ -52,7 +51,6 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
       placedFor = target
       kept = false
       routes.value = result.routes || new Map()
-      labels.value = result.labels || new Map()
       view.setLayoutInfo(
         result.metrics
           ? { chosen: result.chosen, metrics: result.metrics, tried: result.tried }
@@ -99,5 +97,5 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     return out
   })
 
-  return { boxes, routes, labels, chosen, layoutError, fitSignal, relayout }
+  return { boxes, routes, chosen, layoutError, fitSignal, relayout }
 }
