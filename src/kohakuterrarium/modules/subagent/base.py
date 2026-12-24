@@ -38,7 +38,7 @@ from kohakuterrarium.core.tools.output import (
     normalize_tool_output,
     render_content_text,
 )
-from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
+from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
@@ -577,14 +577,9 @@ class SubAgent:
             getattr(self.llm, "last_assistant_extra_fields", {}) or {},
         )
         for call in calls:
-            name, args = self.registry.current_call(
-                call.name, {**call.args, "_tool_call_id": call.id}
-            )
-            tool_calls.append(
-                ToolCallEvent(
-                    name=name, args=args, raw=call.arguments, fault=call.fault
-                )
-            )
+            args = {**call.args, "_tool_call_id": call.id}
+            event = ToolCallEvent(call.name, args, call.arguments, call.fault)
+            tool_calls.append(settled_call(event, self.registry))
             logger.info(
                 "Sub-agent native tool call",
                 subagent_name=self.config.name,
@@ -619,7 +614,7 @@ class SubAgent:
                     assistant_content += chunk
                     for event in self._parser.feed(chunk):
                         if isinstance(event, ToolCallEvent):
-                            tool_calls.append(decode_tool_call(event, self.registry))
+                            tool_calls.append(settled_call(event, self.registry))
                         elif isinstance(event, TextEvent):
                             output_parts.append(event.text)
         except (Exception, asyncio.CancelledError) as exc:
@@ -630,7 +625,7 @@ class SubAgent:
 
         for event in self._parser.flush():
             if isinstance(event, ToolCallEvent):
-                tool_calls.append(decode_tool_call(event, self.registry))
+                tool_calls.append(settled_call(event, self.registry))
             elif isinstance(event, TextEvent):
                 output_parts.append(event.text)
 

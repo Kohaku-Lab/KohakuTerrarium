@@ -34,6 +34,7 @@ VAULT = {
     "session/search/tables/previous.py",
     "session/store/lifecycle/tables.py",
     "session/vault/read.py",
+    "studio/persistence/session_index/said/table.py",
     "studio/persistence/session_index/store.py",
     "studio/sessions/live/registry.py",
 }

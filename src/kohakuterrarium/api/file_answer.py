@@ -63,11 +63,16 @@ def _part_of(wanted: str, size: int) -> tuple[int, int] | None:
     return None
 
 
+def attachment(name: str) -> str:
+    """The ``Content-Disposition`` of a file to be saved as ``name``."""
+    return f"attachment; filename*=UTF-8''{quote(name)}"
+
+
 def raw_file_answer(raw: "RawFile") -> Response:
     """The file of a session, to be saved by the browser."""
     kind = "application/octet-stream"
     headers = untrusted_content_headers(kind)
-    headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(raw.name)}"
+    headers["Content-Disposition"] = attachment(raw.name)
     if raw.size is not None:
         headers["Content-Length"] = str(raw.size)
     return _Raw(raw, media_type=kind, headers=headers)
@@ -97,4 +102,4 @@ class _Raw(_Pieces):
             self._raw.close()
 
 
-__all__ = ["file_answer", "raw_file_answer"]
+__all__ = ["attachment", "file_answer", "raw_file_answer"]

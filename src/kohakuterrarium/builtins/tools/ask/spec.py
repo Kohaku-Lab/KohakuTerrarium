@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
 )
 from kohakuterrarium.builtins.tools.arguments import bool_arg
 from kohakuterrarium.builtins.tools.ask.shown import Shelf, is_diff, shown_items
+from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
 from kohakuterrarium.modules.output.questions.desk import OpenQuestion
@@ -23,6 +24,7 @@ from kohakuterrarium.modules.output.questions.model import (
     takes_yes,
     version_id,
 )
+from kohakuterrarium.parsing import ToolCallEvent
 
 _TEXTS = ("text", "yes", "undo", "until")
 
@@ -128,8 +130,13 @@ def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
     registry = getattr(shelf.agent, "registry", None)
 
     def current_call(name: str, args: dict[str, Any]) -> tuple[str, dict] | None:
-        known = registry is not None and registry.get_tool(name) is not None
-        return registry.current_call(name, args) if known else None
+        if registry is None or registry.get_tool(name) is None:
+            return None
+        # As the call itself will arrive, which is compared with this one.
+        call = settled_call(ToolCallEvent(name, args), registry)
+        if call.fault:
+            raise ValueError(f"`then`: {call.fault}")
+        return call.name, call.args
 
     cwd = str(getattr(shelf.context, "working_dir", "") or "")
     return [

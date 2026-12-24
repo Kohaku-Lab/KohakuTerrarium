@@ -8,8 +8,12 @@ import {
   regenerateSummary,
   renameSession,
 } from "@/features/history/list/sessionLabelActions"
+import { exportSession } from "@/features/history/list/exports"
+import { importSession } from "@/features/history/list/importSession"
 import { openSaved } from "@/features/history/list/openSaved"
+import { useChosenSessions } from "@/features/history/list/useChosenSessions"
 import { useComingBack } from "@/features/history/list/useComingBack"
+import { useNarrowing } from "@/features/history/list/useNarrowing"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { projectLabel } from "@/features/shell/store/projectName"
@@ -31,15 +35,18 @@ export const SORTS = [
   { value: "last_active", label: "lab.history.recent" },
   { value: "created_at", label: "lab.history.created" },
 ]
+/** The order offered as well while there is a search. */
+const BEST = { value: "relevance", label: "history.bestMatch" }
 
 /**
  * Every saved session, as the History of either shell lists it: search, sort,
- * project filter, grouping, and what can be done with a row. `tab` gives the
+ * filters by project, month and creature, grouping, and what can be done with a row. `tab` gives the
  * History tab, which keeps the filter and the grouping.
  *
  * The list comes in pages (`page`) or, when `endless`, grows at its end
  * (`more`) and is read again as far as it is shown. `place` is an earlier
- * `leave()` to go on from.
+ * `leave()` to go on from. A search shows what is found at once and goes on while the
+ * server still reads what was said (`unread`).
  */
 export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const { t } = useI18n()
@@ -62,7 +69,10 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const wanted = tabs.takeSearch(tab()?.id)
   const search = ref(wanted || place?.search || "")
   const sort = ref(place?.sort || SORTS[0].value)
+  const unread = ref(0)
+  const reading = ref(false)
   const resumeOn = ref(place?.resumeOn || "")
+  const narrowing = useNarrowing(place)
   const project = ref(tab()?.project || "")
   const grouped = ref(Boolean(tab()?.groupByProject))
   const embeddings = ref({ row: null, open: false, rebuild: false })
@@ -81,6 +91,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     }),
   )
   const filtered = computed(() => !!search.value.trim())
+  const sorts = computed(() => (filtered.value ? [...SORTS, BEST] : SORTS))
   const size = computed(() => (endless && grouped.value ? WHOLE : PAGE))
   const hasMore = computed(() => endless && read.value < total.value)
   const projectOptions = computed(() => {
@@ -100,7 +111,46 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
 
   function ask(params) {
     const filter = project.value ? { project: project.value } : {}
-    return sessionAPI.list({ search: search.value.trim(), sort: sort.value, ...params, ...filter })
+    return sessionAPI.list({
+      search: search.value.trim(),
+      sort: sort.value,
+      ...params,
+      ...filter,
+      ...narrowing.params.value,
+    })
+  }
+
+  function take(data) {
+    sessions.value = data?.sessions || []
+    total.value = data?.total || 0
+    read.value = sessions.value.length
+    return data?.unread || 0
+  }
+
+  const span = () => ({
+    limit: endless ? Math.min(WHOLE, Math.max(size.value, read.value)) : PAGE,
+    offset: offset.value,
+  })
+
+  /** Search on in the `left` sessions the server had not read, as long as that gets less. */
+  async function searchOn(mine, left) {
+    reading.value = true
+    try {
+      while (mine === generation && left) {
+        const rowsBefore = read.value
+        const data = await ask({ ...span(), read: true })
+        if (mine !== generation) return
+        // Rows that were added meanwhile are not in this answer.
+        if (adding.value || read.value !== rowsBefore) continue
+        unread.value = take(data)
+        if (unread.value >= left) return
+        left = unread.value
+      }
+    } catch {
+      // What is found so far stays, and the page says how much is not looked through.
+    } finally {
+      if (mine === generation) reading.value = false
+    }
   }
 
   async function fetchSessions(refresh = false, quiet = false) {
@@ -109,16 +159,16 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     owed ||= refresh
     loading.value = !quiet
     adding.value = false
+    reading.value = false
+    unread.value = 0
     error.value = ""
     moreError.value = ""
     try {
-      const limit = endless ? Math.min(WHOLE, Math.max(size.value, read.value)) : PAGE
-      const data = await ask({ limit, offset: offset.value, refresh: owed })
+      const data = await ask({ ...span(), refresh: owed })
       if (mine !== generation) return
       owed = false
-      sessions.value = data?.sessions || []
-      total.value = data?.total || 0
-      read.value = sessions.value.length
+      const left = take(data)
+      if (left) void searchOn(mine, left)
       // A session that came back with its machine can be running before the open list knows.
       if (rows.value.some((row) => row.status === "running" && !row.live)) conversations.fetchAll()
     } catch (err) {
@@ -182,7 +232,12 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     clearTimeout(searchTimer)
     startOver()
     loading.value = true
-    searchTimer = setTimeout(() => fetchSessions(), 300)
+    if (!filtered.value && sort.value === BEST.value) sort.value = SORTS[0].value
+    else searchTimer = setTimeout(() => fetchSessions(), 300)
+  })
+  watch([narrowing.month, narrowing.creature], () => {
+    startOver()
+    fetchSessions()
   })
   watch(sort, () => {
     startOver()
@@ -229,7 +284,24 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     const { deleteSession } = await loadPart(
       () => import("@/features/history/list/deletion/deleteSession"),
     )
-    if (await deleteSession(t, row.key, knownBy(row))) await fetchSessions(true)
+    if (await deleteSession(t, row.key, knownBy(row))) await fetchWithout([row])
+  }
+
+  const chosen = useChosenSessions(
+    t,
+    () => rows.value,
+    (gone) => fetchWithout(gone),
+  )
+
+  /** Read the list again; the deleted rows go at once. */
+  function fetchWithout(gone) {
+    const names = new Set(gone.map((row) => row.key))
+    sessions.value = sessions.value.filter((session) => !names.has(session.name))
+    return fetchSessions(true)
+  }
+
+  async function importFile() {
+    if (await importSession(t)) await fetchSessions(true)
   }
 
   async function relabel(saving) {
@@ -242,7 +314,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
 
   /** Do what a row's menu offers, by the name of the entry. */
   function act(command, row) {
-    if (command === "view") return openSaved(row)
+    if (command === "view") return openSaved(row, search.value.trim())
+    if (command.startsWith("export-")) return exportSession(row.key, command)
     if (command === "resume") return resume(row)
     if (command === "resumeInspector") return resume(row, "both")
     if (command === "delete") return remove(row)
@@ -263,6 +336,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     search: search.value,
     sort: sort.value,
     resumeOn: resumeOn.value,
+    month: narrowing.month.value,
+    creature: narrowing.creature.value,
   })
 
   /** The list as it is known, then with what the running sessions have written since. */
@@ -275,6 +350,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
 
   onMounted(() => {
     void openList()
+    void narrowing.load()
     if (!projects.loaded) void projects.load()
   })
   onBeforeUnmount(() => {
@@ -293,6 +369,12 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     hasMore,
     search,
     sort,
+    sorts,
+    unread,
+    reading,
+    narrowing,
+    chosen,
+    importFile,
     project,
     projectOptions,
     grouped,
@@ -304,7 +386,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     more,
     page,
     takeoverOf,
-    view: openSaved,
+    view: (row) => openSaved(row, search.value.trim()),
     resume,
     act,
     leave,

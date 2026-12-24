@@ -637,7 +637,7 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 ### `kt history rebuild`、`kt memory rebuild`
 
-離線重建整個工作階段的搜尋索引，並壓縮檔案。舊名 `kt memory rebuild` 仍可使用。
+離線重建整個工作階段的搜尋索引（在旁邊的 `.kt-search` 裡），並壓縮工作階段檔案，去掉舊版寫在裡面的索引。舊名 `kt memory rebuild` 仍可使用。
 
 ```bash
 kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]

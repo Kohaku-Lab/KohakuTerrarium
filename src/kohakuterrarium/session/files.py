@@ -18,6 +18,7 @@ from kohakuterrarium.utils.file.versioned import lasting_path, version_in_name
 _FIRST_WITH_DASH = 4
 _FILE = r"\.(?:kohakutr|kt)(?:[.-]v[0-9]+)?"
 _FILE_RE = re.compile(_FILE + r"\Z")
+_FAMILY_RE = re.compile(rf"(.+?{_FILE})(?=\Z|[.-])", re.IGNORECASE)
 _DATABASE_RE = re.compile(
     _FILE + r"(?:\.drives)?(?:-(?:wal|shm|journal))?\Z", re.IGNORECASE
 )
@@ -30,6 +31,12 @@ def is_session_file_name(name: str) -> bool:
     session files, whether or not the session file is versioned.
     """
     return _FILE_RE.search(name) is not None
+
+
+def session_file_of(name: str) -> str | None:
+    """The session file that the file ``name`` is, or lies beside; None for another one."""
+    match = _FAMILY_RE.match(name)
+    return match[1] if match else None
 
 
 def is_session_database(name: str) -> bool:

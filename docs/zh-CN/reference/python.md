@@ -166,7 +166,7 @@ except kt.errors.KTError as e:
 - `await agent.stop(*, grace=None, force=False) -> ShutdownReport`：没有 `grace` 时等到
   一切结束。有 `grace` (秒) 时，时间到就取消还在运行的；`force=True` 立刻取消。
   被迫取消了什么，或有东西没有结束时，抛出 `ShutdownIncompleteError`。
-- `agent.interrupt()`：取消进行中的轮次 (非阻塞)。加上 `send_now=True` 时，模型会随用户的下一条消息得知哪些请求被打断，以便回到那里。
+- `agent.interrupt()`：取消进行中的轮次 (非阻塞)。加上 `send_now=True` 时，模型会随用户的下一条消息得知哪些请求被打断，以便回到那里。`send_now="<pending_id>"` 只发送那一条排队的消息，其他继续排队。
 - `await agent.interrupt_and_wait(*, timeout=10.0, send_now=False)`：同上，并等到轮次结束。
 - `agent.pause()` / `agent.resume()`，以 `agent.paused` 读取：暂停的 Agent 不开始任何轮次；
   收到的东西在队列里等。

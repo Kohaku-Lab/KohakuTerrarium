@@ -763,7 +763,8 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 ### `kt history rebuild`, `kt memory rebuild`
 
-Build the search index of an offline Session again and compact its file.
+Build the search index of an offline Session again, in `.kt-search` beside it, and
+compact its file, without an index that an older version wrote into it.
 The former name `kt memory rebuild` still works.
 
 ```bash
