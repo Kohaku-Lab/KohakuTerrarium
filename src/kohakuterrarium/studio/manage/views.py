@@ -133,6 +133,8 @@ class SessionView:
     words: Collection[str] = ()
     # Whether a part of it runs, or ran last, on another machine.
     far: bool = False
+    # The other machine its folder is on; empty for this computer.
+    folder_on: str = ""
     started_by: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -213,12 +215,14 @@ def _joined(team: Mapping[str, Any], parts: list[SessionView]) -> SessionView:
         marks.append(part["started_by"])
         members += (Member.from_row(row, part) for row in part["members"])
     first = parts[0] if parts else None
+    away = first is None or not first.folder
     return SessionView(
         id=team["id"],
         word=first.word if first else team["word"],
         title=team["title"],
         path=first.path if first else team["path"],
-        folder=(first.folder if first else "") or team["folder"],
+        folder=team["folder"] if away else first.folder,
+        folder_on=team["folder_on"] if away else "",
         members=members,
         channels=sorted(channels),
         graphs=team["graphs"],
@@ -253,6 +257,11 @@ async def sessions(
         if parts or team["parts"]:
             joined.append(_joined(team, parts))
     return [*here.values(), *joined]
+
+
+def places_elsewhere(views: Collection[SessionView]) -> list[tuple[str, str]]:
+    """Machine and folder of the running sessions that work on other machines."""
+    return [(view.folder_on, view.folder) for view in views if view.folder_on]
 
 
 async def read_again(
@@ -313,6 +322,7 @@ __all__ = [
     "SessionView",
     "find_running",
     "meant",
+    "places_elsewhere",
     "read_again",
     "running_here",
     "sessions",

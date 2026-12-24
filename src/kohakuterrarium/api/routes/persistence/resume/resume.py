@@ -643,7 +643,9 @@ async def _open_for_manager(
 ) -> None:
     """Resume a saved session on ``node``, or with its team where that was."""
     session_dir = _folder_of(service, path)
-    path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    path = await when_open(
+        lambda: asyncio.to_thread(canonical_resume_path, path, session_dir)
+    )
     await when_open(
         lambda: _resume_session(
             normalize_session_stem(path),
@@ -668,7 +670,9 @@ async def _rejoin_team(
     A member that fails holds up none of the others; gives those, each with its error.
     """
     session_dir = _folder_of(service, path)
-    path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    path = await when_open(
+        lambda: asyncio.to_thread(canonical_resume_path, path, session_dir)
+    )
     request, graph_id = ResumeRequest(), normalize_session_stem(path)
     cut_place = (HOST_NODE, graph_id)
     members = await asyncio.to_thread(_read_saved_cluster_members, path) or []
