@@ -51,10 +51,11 @@ export function changeHunks(change) {
   })
 }
 
-/** `{added, removed}` lines of one change. */
-export function changeCounts(change) {
-  if (change?.made) return { added: change.made.lines || 0, removed: 0 }
-  return (change?.hunks || []).reduce(
+/** `{added, removed}` lines of what is left of one change; `isUndone(change, n)` says which places are taken back. */
+export function changeCounts(change, isUndone = () => false) {
+  if (change?.made) return { added: isUndone(change, 0) ? 0 : change.made.lines || 0, removed: 0 }
+  const left = (change?.hunks || []).filter((_, n) => !isUndone(change, n))
+  return left.reduce(
     (sum, place) => ({
       added: sum.added + linesOf(place.new).length,
       removed: sum.removed + linesOf(place.old).length,
