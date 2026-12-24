@@ -7,6 +7,7 @@ drives (``remote_drives.py``).
 """
 
 import asyncio
+import time
 from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -17,7 +18,9 @@ from uuid import uuid4
 from kohakuterrarium.builtins.ktui.absence import Absence, absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.remote_files import RemoteFiles
 from kohakuterrarium.builtins.ktui.remote_history import RemoteHistory
+from kohakuterrarium.builtins.ktui.remote_outbox import INPUT, Letter
 from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteChannel,
     RemoteInlineStates,
@@ -29,6 +32,7 @@ from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import system_language
@@ -37,9 +41,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
 
 logger = get_logger(__name__)
-
-# What a server calls itself among the machines of its sessions.
-HOST_NODE = "_host"
 
 NOT_HERE = "not available while attached to a server (use the web UI)"
 
@@ -111,7 +112,8 @@ class RemoteRouter:
         return away.machine if away is not None else ""
 
     def submit_reply_with_status(self, reply: Any) -> tuple[bool, str]:
-        if text := (reply.values or {}).get("text"):
+        text = (reply.values or {}).get("text")
+        if text:
             self.agent.session.typed_answers[reply.event_id] = str(text)
         self.agent.session.send_frame(
             {
@@ -120,7 +122,10 @@ class RemoteRouter:
                 "action_id": reply.action_id,
                 "values": dict(reply.values or {}),
                 "target": self.agent.config.name,
-            }
+                # by this the server knows an answer that comes a second time
+                "ts": time.time(),
+            },
+            str(text or ""),
         )
         return True, "sent"
 
@@ -186,6 +191,7 @@ class RemoteAgent:
         self.output_router = RemoteRouter(self)
         self.workspace = RemoteWorkspace(self)
         self.outage = RemoteOutage(self)
+        self.files = RemoteFiles(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)
         # the history last read from the server, for message actions and versions
         self.session_store = RemoteHistory()
@@ -225,9 +231,11 @@ class RemoteAgent:
     async def inject_input(
         self, content: Any, source: str = "cli", pending_id: str | None = None
     ) -> None:
+        """Sends a message; returns once the server has it."""
         if isinstance(content, list):
             # attachments travel as content-part dicts
             content = [p.to_dict() if hasattr(p, "to_dict") else p for p in content]
+        typed = content if isinstance(content, str) else _text_in(content)
         frame = {
             "type": "input",
             "content": content,
@@ -238,26 +246,64 @@ class RemoteAgent:
             frame["event_id"] = pending_id
         away = absence_of(self.session.creatures.get(self.creature_id))
         if away is None:
-            self.session.send_frame(frame)
+            bring = RemoteFiles.needed(content)
+            letter = self.session.send_frame(frame, typed, ready=not bring)
+            if bring:
+                self.session.spawn(self._bring(letter))
+            await letter.answered.wait()
             return
         # the socket reaches only who is there; the server keeps this one
         body = {"content": content, "event_id": pending_id or uuid4().hex, "by": "ktui"}
-        self.session.spawn(self._send_later(body, away.machine))
+        self.session.spawn(self._send_later(body, typed, away.machine))
 
-    async def _send_later(self, body: dict[str, Any], machine: str) -> None:
-        if (await self.session.post(self._path("input"), body)).get("waiting"):
+    async def _bring(self, letter: Letter) -> None:
+        """Has the files of a message where the creature is, then lets it go."""
+        try:
+            content = await self.files.brought(letter.frame["content"])
+        except (OSError, RemoteError):
+            self._not_sent(letter.frame.get("event_id"))
+            raise
+        letter.frame["content"] = content
+        self.session.outbox.release(letter)
+
+    def _not_sent(self, pending_id: Any) -> None:
+        self.session.outbox.answer(INPUT, pending_id)
+        self.session.on_refused(str(pending_id or ""))
+
+    async def _send_later(self, body: dict[str, Any], typed: str, machine: str) -> None:
+        try:
+            body["content"] = await self.files.brought(body["content"])
+            sent = await self.session.post_surely(self._path("input"), body, typed)
+        except (OSError, RemoteError):
+            self._not_sent(body["event_id"])
+            raise
+        if sent.get("waiting"):
             self.session.input_waits(machine)
 
     def interrupt(self, *, send_now: bool = False) -> None:
-        body = {"send_now": True} if send_now else None
-        self.session.spawn(self.session.post(self._path("interrupt"), body))
+        self.session.spawn(self._stop({"send_now": True} if send_now else None))
+
+    async def _stop(self, body: dict | None) -> None:
+        with self.session.line.doing(say("the stop is on its way")):
+            await self.session.post(self._path("interrupt"), body)
 
     def cancel_pending(self, pending_id: str) -> bool:
+        outbox = self.session.outbox
+        if outbox.take_back(pending_id):
+            return True
+        # the server may have it or not; it does not get it again
+        outbox.answer(INPUT, pending_id)
         if absence_of(self.session.creatures.get(self.creature_id)) is not None:
             path = self._path(f"input/{pending_id}")
             self.session.spawn(self.session.delete(path))
             return True
-        self.session.send_frame({"type": "input_cancel", "event_id": pending_id})
+        self.session.send_frame(
+            {
+                "type": "input_cancel",
+                "event_id": pending_id,
+                "target": self.config.name,
+            }
+        )
         return True
 
     def _cancel_job(self, job_id: str, name: str = "") -> None:
@@ -315,6 +361,10 @@ class RemoteAgent:
                 self._path(f"messages/{msg_idx}/edit"), body, timeout=None
             )
         )
+
+    async def reached(self) -> bool:
+        """Whether the server answers now."""
+        return await self.session.reached()
 
     async def refresh_events(self) -> None:
         """What came to the history (after a re-run or a version switch)."""
@@ -446,7 +496,8 @@ class RemoteCreature:
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
         self.name = str(info.get("name", ""))
         self._session = session
-        self._home = str(info.get("home_node") or HOST_NODE)
+        # the machine it runs on
+        self.home = str(info.get("home_node") or HOST_NODE)
         self.agent = RemoteAgent(session, info)
         self._wiring(info)
 
@@ -471,7 +522,7 @@ class RemoteCreature:
             server=server,
             conversation=self.home_graph,
             speaker=self.creature_id,
-            elsewhere=not here or self._home != HOST_NODE,
+            elsewhere=not here or self.home != HOST_NODE,
         )
 
     def _wiring(self, info: dict) -> None:
@@ -711,6 +762,11 @@ class RemoteEngine:
         call = self.session.post if enabled else self.session.delete
         await call(path, body)
         await self.session.refresh_creatures()
+
+
+def _text_in(content: list[dict]) -> str:
+    """The words of a message with attachments."""
+    return "\n".join(str(p["text"]) for p in content if p.get("type") == "text")
 
 
 def _access(info: dict) -> dict[str, Any]:

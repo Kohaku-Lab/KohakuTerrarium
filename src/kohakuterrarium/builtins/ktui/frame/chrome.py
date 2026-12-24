@@ -391,7 +391,7 @@ class Chrome:
         self.to_chat()
         if self.channel is None:
             return False
-        await self.channel.send(text)
+        self.shell.spawn(self.channel.send(text))
         return True
 
     # -- keys -----------------------------------------------------------

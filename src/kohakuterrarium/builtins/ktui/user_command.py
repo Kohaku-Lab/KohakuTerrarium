@@ -77,12 +77,22 @@ class UserCommand:
 
     async def _run(self) -> tuple[str, str]:
         """How it ended, and what there is to say about that."""
+        agent = self.entry.agent
+        cwd = working_dir(agent)
+        if not cwd.is_dir():
+            raise OSError(
+                say(
+                    "the folder {folder} is not on this computer, where ! runs",
+                    # as its own machine writes it
+                    folder=getattr(agent, "pwd", "") or cwd,
+                )
+            )
         output = self._output = NewestOutput()
         try:
             try:
                 command = await TerminalCommand.start(
                     self.line,
-                    cwd=str(working_dir(self.entry.agent)),
+                    cwd=str(cwd),
                     stdout=output.writer,
                     stderr=asyncio.subprocess.STDOUT,
                 )
