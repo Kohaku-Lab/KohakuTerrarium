@@ -1,10 +1,15 @@
 """Which questions to the user are open, kept where lists of sessions read it."""
 
+import re
 from collections.abc import Mapping
 from datetime import datetime
+from itertools import islice
 from typing import Any
 
 OPEN_QUESTIONS = "open_questions"
+# How far back a command that proves something is looked for.
+RUNS_LOOKED_AT = 4000
+_REMARK = re.compile(r"\s+#\s.*$")
 
 
 class QuestionRecordsMixin:
@@ -33,6 +38,29 @@ class QuestionRecordsMixin:
             None,
         )
 
+    def runs_worked(self, agent: str, commands: list[str]) -> list[bool | None]:
+        """Whether the newest run of each command in ``agent``'s shell worked.
+
+        ``None`` for one that is not among its last ``RUNS_LOOKED_AT`` events.
+        """
+        wanted = {_bare(one) for one in commands}
+        ended: dict[str, bool] = {}
+        worked: dict[str, bool] = {}
+        newest = islice(self.iter_events_reversed(agent), RUNS_LOOKED_AT)
+        for event in newest:
+            call = str(event.get("call_id") or "")
+            if event.get("type") == "tool_result":
+                failed = bool(event.get("error") or event.get("exit_code"))
+                worked.setdefault(call, not failed)
+            elif event.get("type") == "tool_call" and call in worked:
+                args = event.get("args")
+                said = args.get("command") if isinstance(args, dict) else None
+                if said and (command := _bare(str(said))) in wanted:
+                    ended.setdefault(command, worked[call])
+                    if len(ended) == len(wanted):
+                        break
+        return [ended.get(_bare(one)) for one in commands]
+
     def forked_at(self) -> float:
         """When this session became one of its own, by a fork; 0 for any other."""
         lineage = self.meta.get("lineage") or {}
@@ -43,6 +71,11 @@ class QuestionRecordsMixin:
         """Per creature, its open questions as last noted."""
         kept = self.meta.get(OPEN_QUESTIONS)
         return dict(kept) if isinstance(kept, dict) else {}
+
+
+def _bare(command: str) -> str:
+    """A command without a remark behind it and without spare spaces."""
+    return " ".join(_REMARK.sub("", command.strip()).split())
 
 
 def open_questions_in(meta: Mapping[str, Any]) -> list[dict[str, Any]]:

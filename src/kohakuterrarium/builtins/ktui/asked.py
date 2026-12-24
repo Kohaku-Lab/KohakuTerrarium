@@ -9,7 +9,7 @@ from kohakutui.ui import Card, Code, Component, Diff, Markdown, Picker, Prompt, 
 
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, link_of, media_path
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.modules.output.questions.model import NO, YES
+from kohakuterrarium.modules.output.questions.model import NO, YES, ran_lines
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -174,9 +174,9 @@ async def whole(
             Code(value=("✓ " if index in done else "") + entry["shown"])
             for index, entry in enumerate(then)
         ]
-    if ran := spec.get("ran"):
+    if spec.get("ran"):
         parts.append(Text(say("It ran:"), tone="muted"))
-        parts.append(Code(value="\n".join(ran)))
+        parts.append(Code(value="\n".join(ran_lines(spec, say("failed")))))
     if spec.get("undo"):
         parts.append(Text(say("To undo: {how}", how=spec["undo"]), tone="muted"))
     if spec.get("until"):

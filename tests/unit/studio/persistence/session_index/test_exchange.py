@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
 from kohakuterrarium.studio.persistence.session_index.exchange import (
@@ -135,3 +137,19 @@ def test_a_summary_saved_with_the_heading_is_read_without_it():
     saved = {"summary": {"text": "[direct from Opal] Fix the tests", "source": "llm"}}
     assert saved_summary(saved)["text"] == "Fix the tests"
     assert saved_summary({"summary": "?"}) == {"text": "", "source": ""}
+
+
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        ('[answer to q_0f92d7 "Merge?" from Ann] yes', "yes"),
+        (
+            '[answer to q_0f92d7 "A "b"?"] yes. The calls you listed run without '
+            "asking again.\nthanks",
+            "yes\nthanks",
+        ),
+        ("I saw [answer to q_0f92d7", "I saw [answer to q_0f92d7"),
+    ],
+)
+def test_an_answer_is_listed_by_its_words(said, shown):
+    assert prompt_text(said) == shown

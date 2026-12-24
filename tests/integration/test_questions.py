@@ -37,6 +37,10 @@ def _ask(**args: object) -> str:
     return "\n".join(["[/ask]", *lines, "[ask/]"])
 
 
+def _bash(command: str) -> str:
+    return f"[/bash]\n@@command={command}\n[bash/]"
+
+
 def _write(path: Path, text: str) -> str:
     return f"[/write]\n@@path={path.as_posix()}\n{text}\n[write/]"
 
@@ -108,6 +112,9 @@ class _Talk:
     def questions(self) -> list:
         return open_questions_of(self.ada)
 
+    def open_events(self) -> list:
+        return self.ada.agent.output_router.widgets.questions.open_events()
+
     def press(self, question_id: str, action: str, **values: object) -> str:
         question = next(q for q in self.questions() if q.is_called(question_id))
         reply = UIReply(question.id, action, values)
@@ -167,6 +174,20 @@ async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_
     assert talk.press(question.id, "submit", selected="2") == "accepted"
     await talk.hears("Moss it is.")
     assert 'Fern or moss?"] picked "Moss"' in talk.heard()
+
+    # What it says it ran stands beside how that ended, the newest run of each.
+    await talk.rests()
+    ran = ["git --version   # fine", "exit 3", "pytest -q"]
+    talk.llm.script += ScriptedLLM(
+        [
+            _bash("git --version") + "\n" + _bash("exit 3"),
+            _ask(title="Good enough?", ran=ran),
+            "Handed in.",
+        ]
+    ).script
+    await talk.say("prove it")
+    spec = next(e for e in talk.open_events() if e.payload["title"] == "Good enough?")
+    assert spec.payload["ran_worked"] == [True, False, None]
     await talk.engine.shutdown()
 
 

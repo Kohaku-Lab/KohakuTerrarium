@@ -11,7 +11,7 @@
     </div>
     <details v-if="spec.ran?.length" :open="full" data-test="question-ran">
       <summary class="kt-text-caption kt-question-quiet cursor-pointer">{{ t("question.itRan", { n: spec.ran.length }) }}</summary>
-      <pre class="kt-question-calls mt-1"><span v-for="(call, i) in spec.ran" :key="i" class="kt-question-call">{{ call }}</span></pre>
+      <pre class="kt-question-calls mt-1"><span v-for="(call, i) in spec.ran" :key="i" class="kt-question-call"><i v-if="spec.ran_worked?.[i]" class="i-carbon-checkmark text-sage" role="img" :aria-label="t('question.endedWell')" /><i v-else-if="spec.ran_worked?.[i] === false" class="i-carbon-warning-alt text-amber" aria-hidden="true" />{{ call }}<span v-if="spec.ran_worked?.[i] === false" class="text-amber-shadow dark:text-amber-light">{{ "  " + t("question.failed") }}</span></span></pre>
     </details>
     <p v-if="spec.undo" class="m-0 kt-text-caption kt-question-quiet" data-test="question-undo">{{ t("question.undo", { how: spec.undo }) }}</p>
     <p v-if="spec.until" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" data-test="question-until">{{ t("question.until", { when: spec.until }) }}</p>

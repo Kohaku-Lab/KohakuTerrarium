@@ -194,8 +194,20 @@ async def _spec(
         spec["then"] = then
     if ran := [str(one) for one in _entries(args.get("ran"))]:
         spec["ran"] = ran
+        spec["ran_worked"] = await _which_worked(ran, context)
     spec["takes_yes"] = takes_yes(spec)
     return spec
+
+
+async def _which_worked(
+    ran: list[str], context: ToolContext | None
+) -> list[bool | None]:
+    """Whether the recorded run of each command worked, None where there is none."""
+    agent = getattr(context, "agent", None)
+    store = getattr(agent, "session_store", None)
+    if not hasattr(store, "runs_worked"):
+        return [None] * len(ran)
+    return await store.run(store.runs_worked, agent.config.name, ran)
 
 
 async def _options(

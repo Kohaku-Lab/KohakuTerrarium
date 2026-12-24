@@ -20,7 +20,7 @@ Puts a card before the user. They press a button or answer in their own words.
 | wait | boolean | no | `true` returns the answer as the result; else it comes as a message |
 | yes | string | no | What a yes does |
 | then | array | no | Calls you make after a yes, word for word |
-| ran | array | no | Commands you ran that prove it works |
+| ran | array | no | Commands you ran as proof |
 | undo | string | no | How to undo it |
 | until | string | no | When it is too late to answer |
 | id | string | no | An open question: this is its next version, or with `close` its end |

@@ -13,6 +13,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.jobs.job import without_job_list
+from kohakuterrarium.modules.output.questions.model import without_address
 from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 from kohakuterrarium.session.run_state import RUN_PREFIX
 
@@ -59,7 +60,8 @@ def prompt_text(content: Any, limit: int = 200) -> str:
 
 
 def _said(text: str) -> str:
-    return _SENDER.sub("", said_in_channel(without_job_list(text)).strip())
+    said = said_in_channel(without_job_list(text)).strip()
+    return without_address(_SENDER.sub("", said))
 
 
 def saved_summary(meta: dict) -> dict[str, str]:
