@@ -93,8 +93,9 @@ class Source:
     def __init__(self, shell: "KtuiShell", modules: Modules):
         self.shell = shell
         self.modules = modules
-        # installed packages; None until they are read
+        # the creatures and terrariums there are; None until they are read
         self.packages: list[Any] | None = None
+        self.installed: list[Row] = []
         # the providers of which every model is shown
         self.unfolded: set[str] = set()
 
@@ -395,8 +396,8 @@ def _cost(source: Source, entry: "Entry") -> Reading:
 def _packages(source: Source, entry: "Entry") -> Reading:
     if source.packages is None:
         return Reading(READING, [Row("loading…", faint=True)])
-    rows = package_rows(source.packages)
-    return Reading(str(len(source.packages) or say(NONE)), rows)
+    rows = [*source.installed, *package_rows(source.packages)]
+    return Reading(str(len(source.installed) or say(NONE)), rows)
 
 
 SECTIONS = (

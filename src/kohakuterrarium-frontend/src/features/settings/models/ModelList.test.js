@@ -55,6 +55,31 @@ const names = (part) => part.findAll("[data-model-row]").map((row) => row.get("s
 
 beforeEach(() => setActivePinia(createPinia()))
 
+it("says at a provider that its package is behind, and that a list of models is what it lacks", () => {
+  const newer = { installed: "0.3.2", version: "0.4.8", linked: false }
+  const of = (name, more) => ({
+    ...{ name, built_in: false, available: true, package: `kt-${name}`, newer },
+    ...more,
+  })
+  const backends = [
+    of("bare"),
+    of("listing", { model_discovery: true }),
+    of("mine", { available: false, newer: { ...newer, linked: true } }),
+    of("current", { newer: null }),
+  ]
+  const list = mount(ModelList, {
+    props: { groups: modelGroups([], backends), usesOf: () => [], query: "" },
+    global: { plugins: [ElementPlus] },
+  })
+  const line = (at) => list.find(`${at} [data-test=older-package]`)
+  expect(line("[data-provider=bare]").text()).toContain("0.4.8 can show the list of models")
+  expect(line("[data-provider=listing]").text()).toContain("0.4.8 of kt-listing is there")
+  expect(line("[data-provider=listing]").find("button").exists()).toBe(true)
+  expect(line("[data-locked-provider=mine]").text()).toContain("your own folder")
+  expect(line("[data-locked-provider=mine]").find("button").exists()).toBe(false)
+  expect(line("[data-provider=current]").exists()).toBe(false)
+})
+
 it("shows what can be used first, a long provider by its first models with the ones in use on top", async () => {
   const list = show()
   expect(list.findAll("[data-provider]").map((one) => one.attributes("data-provider"))).toEqual([

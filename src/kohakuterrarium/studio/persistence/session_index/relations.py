@@ -15,6 +15,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     FoundFile,
     scan_session_files,
 )
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -26,6 +27,10 @@ def relations_in(folder: Path) -> dict[Path, Relations]:
     A file is opened when the index does not know it as it is now. Raises when one
     cannot be read.
     """
+    return once(("relations", str(folder)), lambda: _relations_in(folder))
+
+
+def _relations_in(folder: Path) -> dict[Path, Relations]:
     rows = _rows(folder)
     return {
         found.path: _of(found, rows.get(found.path.name))

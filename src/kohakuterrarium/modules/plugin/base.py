@@ -563,8 +563,11 @@ class BasePlugin(UIOwnerMixin):
                 return False
         return True
 
-    def get_prompt_content(self, context: PluginContext) -> str | None:
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
         """Return the plugin's part of the system prompt, or ``None``.
+
+        A dict holds several parts by name, each with a heading of its own: of those
+        only the ones that changed are told again.
 
         KT asks before each model request. When the text differs from the one the
         model has, the new one is told beside the newest message, and the prompt

@@ -63,6 +63,7 @@ from kohakuterrarium.utils.file.computer import (
     is_cut_off,
 )
 from kohakuterrarium.utils.file.hold import FileHold
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import has_moved, now_at
 
@@ -405,6 +406,7 @@ class SessionIndex:
         marks.pop(self._mark, None)
         if marks != self._others:
             self._others, self._known = marks, None
+            self._said.read_again()
             self._revision += 1
 
     def _scan_revision(self) -> int:
@@ -504,6 +506,10 @@ class SessionIndex:
         entry = self._kept().get(filename)
         return None if entry is None else _strip_internal(entry)
 
+    def stored_row(self, filename: str) -> dict[str, Any] | None:
+        """The row as it is stored, internal fields included; not to be changed."""
+        return self._kept().get(filename)
+
     def fingerprint(self, filename: str) -> tuple[float, int] | None:
         d = self._kept().get(filename)
         if d is None:
@@ -591,8 +597,11 @@ class SessionIndex:
         with self._write_lock:
             self._see_others()
             revision = self._revision
-            # Where a moved folder is can change without a change of the rows.
-            if self._counted is None or self._counted[0] != revision or has_moved():
+            if has_moved():
+                # Where a moved folder is can change without a change of the rows.
+                key = ("locations", self._path, revision)
+                return dict(once(key, lambda: count_locations(self.matching())))
+            if self._counted is None or self._counted[0] != revision:
                 self._counted = revision, count_locations(self.matching())
             return dict(self._counted[1])
 
@@ -781,6 +790,7 @@ class SessionIndex:
     def known_said(self, filename: str) -> dict[str, Any] | None:
         """How far the words said in a session file are read, see :class:`SaidTable`."""
         with self._write_lock:
+            self._see_others()
             return self._said.state(filename)
 
     def keep_said(
@@ -796,8 +806,10 @@ class SessionIndex:
         nothing is stored.
         """
         with self._write_lock:
-            if filename in self._kept() and self._said.state(filename) is before:
+            self._see_others()
+            if filename in self._kept() and self._said.state(filename) == before:
                 self._said.add(filename, stamp, said)
+                self._leave_mark()
 
     def close(self) -> None:
         """Release native SQLite handles immediately.
@@ -888,4 +900,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
+    e.pop("heard", None)
     return with_stop_reasons(e)

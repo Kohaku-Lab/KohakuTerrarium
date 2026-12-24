@@ -37,6 +37,7 @@ HELPERS = {
         "name: helper\nsystem_prompt: You help.\n"
         "controller: {outage: {first_wait: 0}}\n"
     ),
+    "creatures/helper/prompts/skills/ask.md": "Which $0, please? Which $ARGUMENTS?\n",
 }
 
 
@@ -65,6 +66,13 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert "helper" in said("list")
     answer = said("run", "@helpers/creatures/helper", "--task", "What is new?")
     assert answer.strip() == "The meeting moved to Friday."
+
+    # A task is a line of a chat: a skill gets its words, a command says its result.
+    once = ("run", "@helpers/creatures/helper", "--no-session", "--task")
+    for first_turn_only in ((), ("--task-background-wait", "0")):
+        done = said(*once, "/ask day", *first_turn_only)
+        assert done.strip() == "Friday, as I said."
+    assert "ask" in said(*once, "/skill list")
 
     # The terminal holds what a person needs; the log is there when it is asked for.
     task = (

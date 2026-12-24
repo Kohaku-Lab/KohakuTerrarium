@@ -117,6 +117,9 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   the server with it.
   With `--task-background-wait inf` it is waited for too, until you stop it. Another
   command that never ends, such as one that watches files, is always waited for.
+- An input that begins with `/` is a command or skill, as in a chat:
+  `--task "/release 1.2"`. What a command says goes to stdout. In Git Bash, set
+  `MSYS_NO_PATHCONV=1`, or it turns `/release` into a path.
 - The last reply that says anything is the only thing written to stdout.
   Errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
@@ -173,7 +176,8 @@ Behaviour:
 
 ### `kt list`
 
-List installed packages and local creatures.
+List installed packages and local creatures. A package that is behind has a line with the newer
+version and the command that brings it ([when something newer is there](../guides/packages.md#when-something-newer-is-there)).
 
 ```
 kt list [--path agents]
@@ -300,7 +304,8 @@ itself when none runs. The list never changes the exit code.
 
 A library of KT that is missing, does not fit or lacks files is named, with the one command
 that repairs this install. When more than one KT is on `PATH`, all are listed with the
-command that removes each; `kt --version` lists them too.
+command that removes each; `kt --version` lists them too. Installed packages that are behind are listed
+with `!`.
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]

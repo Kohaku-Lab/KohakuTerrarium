@@ -67,7 +67,7 @@ export function useSlashCommandCompletion({ chat, inputText, activeTabKey, arran
       .filter(
         (entry) =>
           entry.enabled &&
-          !entry.invocation_blocked &&
+          entry.user_invocable !== false &&
           !commandNamespace.has(entry.name.toLowerCase()),
       )
       .map((entry) => ({ ...entry, type: "skill" }))

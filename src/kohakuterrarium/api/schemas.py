@@ -171,6 +171,12 @@ class RenameRequest(BaseModel):
     name: str
 
 
+class LookRequest(BaseModel):
+    """Request body for the picture of a creature."""
+
+    look: str
+
+
 class ModelSwitch(BaseModel):
     """Request body for switching an agent/creature's LLM model."""
 
