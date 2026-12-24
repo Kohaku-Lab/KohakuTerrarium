@@ -46,7 +46,7 @@ tags:
 
 生物共用一个浏览器与一份保留的 profile，各有自己的标签页。一只生物登录了某个网站，其他生物也是登录状态，重新启动后也一样。
 
-- **登录网站**会在运行 KohakuTerrarium 的电脑上打开这个浏览器的窗口。登录后把窗口关掉；这段时间生物暂时不能用浏览器。网站有“保持登录”时请勾选：只保留到浏览器关闭为止的登录，会随着窗口结束。
+- **开窗口登录**会在运行 KohakuTerrarium 的电脑上打开这个浏览器的窗口。登录后把窗口关掉；这段时间生物暂时不能用浏览器。网站有“保持登录”时请勾选：只保留到浏览器关闭为止的登录，会随着窗口结束。
 - **在这里登录**改为在设置页上显示这个浏览器的一个标签页，用手机或对另一台机器也可以。操作方式与下文的实时画面相同，完成后按**好了**；这段时间生物照常使用浏览器。
 - **清空**会忘记所有登录，以及网站存在那里的所有数据。
 
@@ -408,7 +408,7 @@ kt run examples/agent-apps/web_tester --llm <model>
 ## 疑难排解
 
 - **"the browser tools need Playwright" 或 "no usable Chromium was found"。** 按下**设置 > 电脑和浏览器**里的按钮，或者用 `executable_path` 或 `channel` 指向一个已安装的 Chromium 系浏览器。
-- **"the user is signing in to websites in the browser right now"。** **登录网站**打开的窗口还开着。关掉它，或在页面上按**好了**。
+- **"the user is signing in to websites in the browser right now"。** **开窗口登录**打开的窗口还开着。关掉它，或在页面上按**好了**。
 - **"a browser window with the kept logins is still open on this computer"。** 先关掉那个窗口；两个浏览器用同一份 profile 会损坏它。
 - **"the browser needs the Proactor event loop on Windows"。** Playwright 以子进程方式启动它的驱动，而只有 Proactor 事件循环支持子进程。进程里有东西换成了 selector 循环：最常见的是带 `--reload` 启动的服务器（在 Windows 上，uvicorn 会让重载后的应用跑在 selector 循环上），或者设置了 `WindowsSelectorEventLoopPolicy` 的代码。去掉 `--reload` 启动服务器，或移除那个 policy。
 - **导航被拦截。** 报错会写明 URL 和原因。要访问自己的 KohakuTerrarium 服务器请设 `allow_host_api: true`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
