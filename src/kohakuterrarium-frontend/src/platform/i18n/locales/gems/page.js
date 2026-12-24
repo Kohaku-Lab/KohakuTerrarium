@@ -171,12 +171,8 @@ export default {
     "gems.diary.and": "、",
     "gems.diary.stopped": "你停掉了。",
     "gems.diary.failed": "這次沒有做完。",
-<<<<<<< HEAD
-    "gems.diary.took": "{minutes} 分鐘，{tokens} Token",
-=======
     "gems.diary.took": "{n} 分鐘",
     "gems.diary.tokens": "輸入 {in}（其中快取 {cached}）、輸出 {out}",
->>>>>>> 4a304b600a
     "gems.did.noted": "記下：{what}",
     "gems.did.finished": "做完：{what}",
     "gems.did.wrote": "寫給 {where}：{what}",
@@ -270,12 +266,8 @@ export default {
     "gems.diary.and": "、",
     "gems.diary.stopped": "你停掉了。",
     "gems.diary.failed": "这次没有做完。",
-<<<<<<< HEAD
-    "gems.diary.took": "{minutes} 分钟，{tokens} Token",
-=======
     "gems.diary.took": "{n} 分钟",
     "gems.diary.tokens": "输入 {in}（其中缓存 {cached}）、输出 {out}",
->>>>>>> 4a304b600a
     "gems.did.noted": "记下：{what}",
     "gems.did.finished": "做完：{what}",
     "gems.did.wrote": "写给 {where}：{what}",
