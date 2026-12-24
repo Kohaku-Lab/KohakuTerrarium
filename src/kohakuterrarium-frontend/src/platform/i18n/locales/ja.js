@@ -768,6 +768,8 @@ export default {
   "graph.toolbar.sample": "サンプル: {name}",
   "graph.toolbar.relayout": "配置し直す（動かした位置は破棄）",
   "graph.toolbar.fit": "全体を表示",
+  "graph.note.fits": "すでに画面に合わせてあります",
+  "graph.note.arranged": "すでに配置どおりです",
   "graph.toolbar.hideMinimap": "ミニマップを隠す（ツールバーの「表示」で戻せます）",
   "graph.toolbar.add": "追加",
   "graph.groupBy.auto": "グループ: 自動",

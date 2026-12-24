@@ -749,6 +749,8 @@ export default {
   "graph.toolbar.sample": "예시: {name}",
   "graph.toolbar.relayout": "다시 배치(옮긴 위치는 버림)",
   "graph.toolbar.fit": "화면에 맞추기",
+  "graph.note.fits": "이미 화면에 맞춰져 있습니다",
+  "graph.note.arranged": "이미 제자리에 있습니다",
   "graph.toolbar.hideMinimap": "미니맵 숨기기(도구 모음의 ‘표시’에서 다시 켤 수 있음)",
   "graph.toolbar.add": "추가",
   "graph.groupBy.auto": "그룹: 자동",

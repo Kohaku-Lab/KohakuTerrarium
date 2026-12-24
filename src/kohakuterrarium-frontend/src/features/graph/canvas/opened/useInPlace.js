@@ -96,6 +96,7 @@ export function useInPlace({ view, host, closed, kindOf, lines, drawn }) {
     onOpen,
     exposed: {
       fit: () => host.value?.fit(),
+      rearrange: () => host.value?.rearrange(),
       openNode,
       showCard: cardAtWindow,
       goTo: (id, at) => goTo(id, at && host.value.toFlow(at)),

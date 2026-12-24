@@ -65,6 +65,20 @@ ON_LINE = """(part) => {
   return [p.x, p.y]
 }"""
 
+# A point of the page where two lines lie on each other, away from the nodes.
+ON_TWO = """() => {
+  const ways = [...document.querySelectorAll(".vue-flow__edge-path")].map((path) => {
+    const at = (i) => path.getPointAtLength(i).matrixTransform(path.getScreenCTM())
+    return Array.from({ length: path.getTotalLength() }, (_, i) => at(i))
+  })
+  for (const way of ways)
+    for (const p of way) {
+      const near = (o) => o !== way && o.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 0.3)
+      const top = document.elementFromPoint(p.x, p.y)
+      if (top?.closest(".vue-flow__edge") && ways.some(near)) return [p.x, p.y]
+    }
+}"""
+
 PATHS = """() => [...document.querySelectorAll(".vue-flow__edge-path")].map((e) => e.getAttribute("d"))"""
 
 # Height of a letter of a chat in a node, on the screen.
@@ -292,8 +306,17 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         kept = {name: node(name).bounding_box() for name in places}
         assert kept == places, "connecting moved a card"
 
-        # A line opens its card, which stays while the line is changed, and cuts it.
+        # Lines that lie on each other are taken one after the other.
         card = page.locator("[data-test=graph-place-card]")
+        both, taken = page.evaluate(ON_TWO), []
+        for _ in range(2):
+            page.mouse.click(*both)
+            taken.append(card.inner_text())
+        assert taken[0] != taken[1], "only the line on top can be clicked"
+        page.keyboard.press("Escape")
+        card.wait_for(state="hidden", timeout=SHOWN)
+
+        # A line opens its card, which stays while the line is changed, and cuts it.
         page.mouse.click(*page.evaluate(ON_LINE, ":Otto:wire"))
         card.get_by_role("button", name="ping").click()
         wait_until_sync(
@@ -313,7 +336,12 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         card.wait_for(state="hidden", timeout=SHOWN)
 
         # A creature opens where it is, is talked to there, and shows its details.
-        node("Otto").locator(".kt-graph-head").click()
+        # A hand slips a little while it clicks.
+        x, y = _middle(node("Otto").locator(".kt-graph-head").bounding_box())
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 3, y)
+        page.mouse.up()
         say("Otto", "How long should it be?")
         assert not chats, "said after the chat was connected"
         node("Otto").get_by_text("One page is enough.").wait_for(timeout=SHOWN)
@@ -422,24 +450,28 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.locator("[data-test=lab-graph-all]").tap(timeout=SHOWN)
         node("Mika").wait_for(timeout=SHOWN)
         shows(now, "opened on a small screen")
-        finger = small.new_cdp_session(page)
+        screen = small.new_cdp_session(page)
+
+        def finger(*way):
+            """Comes down at the first place, slides over the others and lifts."""
+            kinds = ["touchStart"] + ["touchMove"] * (len(way) - 1)
+            for kind, (x, y) in zip(kinds, way):
+                touch = {"type": kind, "touchPoints": [{"x": x, "y": y}]}
+                screen.send("Input.dispatchTouchEvent", touch)
+            screen.send(
+                "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
+            )
+
         # It comes down beside the port, which is much smaller than a finger.
         (x, y), end = port("Ren", "give"), port("Mika", "take")
         side = node("Ren").locator("[data-port=give]").get_attribute("data-side")
         x, y = (x, y + 22) if side == "bottom" else (x + 22, y)
-        for kind, points in (
-            ("touchStart", [(x, y)]),
-            ("touchMove", [((x + end[0]) / 2, (y + end[1]) / 2)]),
-            ("touchMove", [end]),
-            ("touchEnd", []),
-        ):
-            touches = [{"x": at[0], "y": at[1]} for at in points]
-            finger.send(
-                "Input.dispatchTouchEvent", {"type": kind, "touchPoints": touches}
-            )
+        finger((x, y), ((x + end[0]) / 2, (y + end[1]) / 2), end)
         now.add(answer("Ren", "Mika"))
         shows(now, "pulled with a finger")
-        node("Otto").locator(".kt-graph-head").tap(position={"x": 40, "y": 12})
+        # A finger never lifts exactly where it came down.
+        head = node("Otto").locator(".kt-graph-head").bounding_box()
+        finger((head["x"] + 40, head["y"] + 12), (head["x"] + 40.3, head["y"] + 12))
         node("Otto").locator("textarea").wait_for(timeout=SHOWN)
         shows(now, "opened with a finger")
         opened = node("Otto").bounding_box()
@@ -457,6 +489,12 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         small.close()
         page = desk
         shows(now, "back on the desktop")
+
+        # A button that has nothing to do says so.
+        page.get_by_title("Fit to view").click()
+        page.wait_for_timeout(400)
+        page.get_by_title("Fit to view").click()
+        page.get_by_text("The view is fitted already").wait_for(timeout=SHOWN)
 
         # In every other view a click opens the same conversation below the head
         # of the creature, which stays as it is, and a line opens its card.
@@ -501,10 +539,36 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             if line:
                 page.locator(line).first.click()
                 card.get_by_role("button", name="Disconnect").wait_for(timeout=SHOWN)
-            page.locator("[data-test=graph-opened-close]").click()
+            close = page.locator("[data-test=graph-opened-close]")
+            close.click()
+            if view == "Flow":
+                # The keys belong to the canvas again.
+                page.keyboard.press("Enter")
+                close.click(timeout=SHOWN)
+
         page.get_by_role("radio", name="Network").click()
         node("Otto").wait_for(timeout=SHOWN)
         shows(now, "back in the network view")
+
+        # A click in the Bus puts a creature of another session on the channel, as a
+        # line pulled to it does.
+        page.get_by_role("radio", name="Bus").click()
+        alone = server.http.post(
+            "/api/sessions/active/agents",
+            json={"config_path": str(tmp_path / "creature"), "pwd": str(kt.work)},
+        )
+        assert alone.status_code < 300, alone.text
+        cell = page.locator('.kt-bus-cell[title^="writer · plan: not a member"]')
+        assert "become one session" in cell.get_attribute("title", timeout=SHOWN)
+        cell.click()
+        wait_until_sync(
+            lambda: len(server.get("/api/runtime/graph")["graphs"]) == 1
+            and "plan" in creature("writer")["listen_channels"],
+            what="the two sessions are one and the creature hears the channel",
+            timeout=20,
+        )
+        page.get_by_role("radio", name="Network").click()
+        node("Otto").wait_for(timeout=SHOWN)
 
         # The session is stopped from the empty canvas, after a question.
         canvas = page.locator(".kt-graph-canvas").bounding_box()
