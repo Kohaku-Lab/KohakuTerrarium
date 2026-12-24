@@ -132,6 +132,7 @@ import { errorText, runAddPlan } from "@/features/session/model/add/runAddPlan"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { visibleChannels } from "@/features/session/model/sessionChannels"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { cutOffFrom } from "@/platform/api/refusals"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 
 /**
@@ -276,7 +277,9 @@ async function submit() {
     const done = before + index
     // Nothing applied yet: the form stays editable so the input can be fixed.
     resume.value = done > 0 ? { steps: steps.slice(index), createdId: err?.createdId ?? null, total } : null
-    failure.value = done > 0 ? `${t("add.failed", { n: done + 1, error: errorText(err?.error ?? err) })} ${t("add.applied", { done, total })}` : errorText(err?.error ?? err)
+    const cause = err?.error ?? err
+    const said = cutOffFrom(cause) || !done ? errorText(cause) : t("add.failed", { n: done + 1, error: errorText(cause) })
+    failure.value = done > 0 ? `${said} ${t("add.applied", { done, total })}` : said
     busy.value = false
     if (done > 0) await ctx.refresh()
     return

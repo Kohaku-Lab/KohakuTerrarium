@@ -7,6 +7,7 @@ from kohakuterrarium.errors import (
     ConflictError,
     KTError,
     NotFoundError,
+    StartCutOffError,
     WorkspaceFileError,
     WorkspaceMoveError,
 )
@@ -27,6 +28,9 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
+
+# Errors whose answer says more than a text.
+_WITH_CODE = (ChatRefused, StartCutOffError, WorkspaceFileError, WorkspaceMoveError)
 
 _FILE_ERROR_STATUS = {
     "outside": 403,
@@ -51,7 +55,7 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
-    if isinstance(exc, NodeLostError):
+    if isinstance(exc, (NodeLostError, StartCutOffError)):
         return 502
     if isinstance(exc, NodeStoppedError):
         return 503
@@ -67,11 +71,7 @@ def kt_error_status(exc: KTError) -> int:
 async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
     _ = request
-    content = (
-        exc.payload()
-        if isinstance(exc, (ChatRefused, WorkspaceFileError, WorkspaceMoveError))
-        else {"detail": str(exc)}
-    )
+    content = exc.payload() if isinstance(exc, _WITH_CODE) else {"detail": str(exc)}
     return JSONResponse(status_code=kt_error_status(exc), content=content)
 
 
