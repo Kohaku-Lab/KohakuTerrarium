@@ -524,8 +524,28 @@ job 不存在時回傳 404。
 
 - Query：`include_hidden`（bool，預設 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`。順序：釘選在前，然後依 `last_active`
-  由新到舊，再依名稱。
+  "running_count", "last_active"}}`。順序：釘選在前；每一組裡先是沒有指定位置的專案
+  （依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。
+
+### `PUT /api/projects/order`
+
+- Body：`{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`：同一個節點、同一個釘選組裡顯示的所有專案。發現的專案需要
+  `path` 和 `node`，並會因此儲存下來。
+- Response：同 `GET /api/projects`。清單不完整時 `400`，id 不存在時 `404`。
+
+### `GET`、`PUT /api/projects/{id}/session-order`
+
+專案裡已儲存工作階段的順序，以名稱表示：`{"order": [str, ...]}`。第一次 `GET` 會依工作階段
+產生，最近用過的在前。
+
+### `PUT /api/sessions/{name}/project`
+
+把工作階段移到一個專案；它的生物從此在那個資料夾工作。
+
+- Body：`{"project_id": str}`。
+- Response：`{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`；要等一輪結束才
+  移動時是 `202`。
 
 ### `POST /api/projects`
 

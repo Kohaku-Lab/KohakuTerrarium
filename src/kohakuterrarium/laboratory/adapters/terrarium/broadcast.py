@@ -7,7 +7,7 @@ but are marked so the persistence hook does not broadcast them again.
 
 import asyncio
 import time
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -457,16 +457,26 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         graph_id: str,
         channel: str,
         target_graph_id: str | None = None,
+        others: Collection[str] = (),
     ) -> None:
         """Subscribe one local graph to a peer graph's channel sends.
 
         The target is recorded first, because the peer may send as soon as it
-        accepts. A request confirms that the remote subscription state exists
-        before it is recorded locally for teardown.
+        accepts, and with it the ``others`` that subscribe next. A request confirms
+        that the remote subscription state exists before it is recorded locally for
+        teardown.
         """
         key = (peer_node, graph_id, channel)
         self._heard.add(key)
         known = target_graph_id in self._targets.get(key, {})
+        graphs, before = self._engine._topology.graphs, self._targets.get(key, {})
+        beside = [
+            one
+            for one in others
+            if one not in before and one in graphs and channel in graphs[one].channels
+        ]
+        for one in beside:
+            self._targets.setdefault(key, {})[one] = self._members(one)
         self._targets.setdefault(key, {})[target_graph_id] = self._members(
             target_graph_id
         )
@@ -485,6 +495,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if isinstance(resp, dict) and "error" in resp:
                 raise RuntimeError(f"subscribe failed on {peer_node}: {resp['error']}")
         except BaseException:
+            for one in beside:
+                self._drop_target(key, one)
             if not known:
                 self._drop_target(key, target_graph_id)
             raise
@@ -498,14 +510,22 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         target_graph_id: str | None = None,
     ) -> None:
         """Stop feeding one local graph, and the subscription with the last one."""
-        if self._drop_target((peer_node, graph_id, channel), target_graph_id):
-            return
+        key, body = (peer_node, graph_id, channel), {
+            "graph_id": graph_id,
+            "channel": channel,
+        }
+        before = self._targets.get(key, {}).keys()
+        others_hear = self._drop_target(key, target_graph_id)
+        if others_hear:
+            left = before - self._targets[key].keys() - {None}
+            body["left"] = sorted(left)
         try:
             await self._node.request(
                 to_node=peer_node,
                 namespace=self.NAMESPACE,
-                type="unsubscribe",
-                body={"graph_id": graph_id, "channel": channel},
+                # An older peer does not know the first and keeps the subscription.
+                type="hears_less" if others_hear else "unsubscribe",
+                body=body,
                 timeout=self.REQUEST_TIMEOUT,
             )
         except Exception:
@@ -516,6 +536,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 graph_id=graph_id,
                 channel=channel,
             )
+        if others_hear:
+            return
         subs = self._my_subs.get((graph_id, channel))
         if subs is not None:
             subs.discard(peer_node)
@@ -559,6 +581,14 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                     msg.sender_node, msg.body["graph_id"], msg.body["channel"]
                 )
                 return {"unsubscribed": True}
+            case "hears_less":
+                graph_id, channel = msg.body["graph_id"], msg.body["channel"]
+                left = msg.body["left"]
+                self._hearers.leave(graph_id, channel, msg.sender_node, left)
+                heard_in = self._heard_in.get((graph_id, channel, msg.sender_node))
+                if heard_in is not None:
+                    heard_in.difference_update(left)
+                return {"known": True}
             case "proxy_subscribe":
                 # The proxy must subscribe itself so the peer records the
                 # receiving node, not the controller, as the subscriber.
@@ -567,6 +597,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                     msg.body["graph_id"],
                     msg.body["channel"],
                     msg.body.get("target_graph_id"),
+                    msg.body.get("others", ()),
                 )
                 return {"subscribed": True}
             case "proxy_unsubscribe":

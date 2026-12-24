@@ -229,9 +229,9 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
         _renews_to(chatgpt, "second")
         chatgpt.turns = [
             calls("image_gen", prompt="a red fish"),
-            says("Here is the fish."),
+            [*says("It is drawn.", "commentary"), *says("Here is the fish.")],
         ]
-        assert _turn(ws, "draw a fish") == "Here is the fish."
+        assert _turn(ws, "draw a fish") == "It is drawn.\n\nHere is the fish."
         assert (_saved_login()["access_token"], _saved_login()["refresh_token"]) == (
             "second",
             "r-second",
@@ -248,6 +248,19 @@ def test_chatgpt_from_the_sign_in_to_a_login_that_ends(
             says("Now it is blue."),
         ]
         assert _turn(ws, "make it blue") == "Now it is blue."
+        # The socket only took what is new; HTTP gets each message as it came.
+        (_, added), (way, whole) = chatgpt.asked[-2:]
+        assert added["previous_response_id"] and "It is drawn." not in str(added)
+        assert way == "http"
+        assert [
+            (item["phase"], item["content"][0]["text"])
+            for item in whole["input"]
+            if item.get("role") == "assistant"
+        ] == [
+            ("final_answer", "Good morning."),
+            ("commentary", "It is drawn."),
+            ("final_answer", "Here is the fish."),
+        ]
         (made, first), (edited, second) = chatgpt.requests
         assert (made, first["prompt"]) == ("generations", "a red fish")
         assert (edited, second["prompt"]) == ("edits", "now blue")

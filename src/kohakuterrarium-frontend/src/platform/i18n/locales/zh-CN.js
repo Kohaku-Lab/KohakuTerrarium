@@ -340,7 +340,8 @@ export default {
   "settings.prefs.desktopAttention": "桌面窗口提醒",
   "settings.prefs.desktopAttentionHint": "kt app 窗口不活跃时闪烁或标记窗口。",
   "settings.desktop.terminalTitle": "终端命令",
-  "settings.desktop.terminalHint": "在任意终端中使用此应用的运行时运行 kt、kt-cli 和 kt-tui。",
+  "settings.desktop.terminalHint":
+    "在任意终端中使用此应用的运行时运行 kt、kt-ui、kt-cli 和 kt-tui。",
   "settings.desktop.terminalLocation": "已安装到 {dir}",
   "settings.desktop.terminalReopen": "请打开新的终端使更改生效。",
   "settings.desktop.terminalFailed": "无法更改终端命令。",

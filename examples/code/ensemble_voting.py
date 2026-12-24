@@ -20,20 +20,18 @@ import asyncio
 import sys
 
 from kohakuterrarium.compose import factory
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 
 
 def make_expert(name: str, style: str):
     """Build a tool-free expert configuration with one answer style."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = f"expert-{name}"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        f"You are an expert. Answer questions {style}.\n"
-        "Give ONE clear answer in 2-3 sentences. No hedging."
+    return AgentConfig(
+        name=f"expert-{name}",
+        system_prompt=(
+            f"You are an expert. Answer questions {style}.\n"
+            "Give ONE clear answer in 2-3 sentences. No hedging."
+        ),
     )
-    return config
 
 
 def pick_best(answers: tuple[str, ...]) -> str:

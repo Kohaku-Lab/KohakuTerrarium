@@ -51,6 +51,7 @@ from kohakuterrarium.llm.codex.rate_limits import (
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
 from kohakuterrarium.llm.profiles.login_consent import unread_hint
+from kohakuterrarium.llm.responses.messages import host_takes_phases
 from kohakuterrarium.llm.responses.models import model_caches_only_input
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
@@ -487,12 +488,16 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
 
         requested = await asyncio.to_thread(global_image_count)
         image_limit = min(requested, self._request_image_limit or requested)
-        echo_options = dict(model=self.model, extra_body=deepcopy(self.extra_body))
+        phases = not self._api_key or host_takes_phases(self._base_url)
+        echo_options = dict(
+            model=self.model, extra_body=deepcopy(self.extra_body), phases=phases
+        )
         api_input = await asyncio.to_thread(
             to_responses_input,
             limit_codex_images(input_messages, image_limit),
             model=self.model,
             replay_reasoning=self.extra_body.get("responses_reasoning_replay"),
+            phases=phases,
         )
         api_input = (await self._fit_request({"input": api_input}, "codex"))["input"]
 

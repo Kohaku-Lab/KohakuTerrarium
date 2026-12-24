@@ -521,8 +521,28 @@ job 不存在时返回 404。
 
 - Query：`include_hidden`（bool，默认 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`。顺序：置顶在前，然后按 `last_active`
-  由新到旧，再按名字。
+  "running_count", "last_active"}}`。顺序：置顶在前；每一组里先是没有指定位置的项目
+  （按 `last_active` 由新到旧，再按名字），然后是其他项目，按保存的顺序。
+
+### `PUT /api/projects/order`
+
+- Body：`{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`：同一个节点、同一个置顶组里显示的所有项目。发现的项目需要
+  `path` 和 `node`，并会因此保存下来。
+- Response：同 `GET /api/projects`。列表不完整时 `400`，id 不存在时 `404`。
+
+### `GET`、`PUT /api/projects/{id}/session-order`
+
+项目里已保存会话的顺序，以名称表示：`{"order": [str, ...]}`。第一次 `GET` 会按会话
+生成，最近用过的在前。
+
+### `PUT /api/sessions/{name}/project`
+
+把会话移到一个项目；它的生物从此在那个文件夹工作。
+
+- Body：`{"project_id": str}`。
+- Response：`{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`；要等一轮结束才
+  移动时是 `202`。
 
 ### `POST /api/projects`
 

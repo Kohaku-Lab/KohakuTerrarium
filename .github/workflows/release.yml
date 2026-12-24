@@ -697,6 +697,19 @@ jobs:
           resources=$(dirname "$(dpkg -L "$(dpkg-deb -f "${deb}" Package)" | grep -m1 '/python$')")
           xvfb-run -a python packaging/desktop/installed_smoke.py --exe "${exe}" --resources "${resources}"
 
+      # Its start script changes the environment, which the .deb does not show.
+      - name: Self-check (Linux AppImage)
+        if: matrix.platform == 'linux'
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          image=$(realpath "$(find packaging/desktop/src-tauri/target/release/bundle/appimage -name '*.AppImage' | head -n 1)")
+          cd "${RUNNER_TEMP}"
+          "${image}" --appimage-extract > /dev/null
+          xvfb-run -a python "${GITHUB_WORKSPACE}/packaging/desktop/installed_smoke.py" \
+            --exe "${image}" --resources "${RUNNER_TEMP}/squashfs-root/usr/lib/KohakuTerrarium"
+
       - name: Collect installers
         shell: bash
         run: |
@@ -771,6 +784,8 @@ jobs:
           kt --version
           xvfb-run -a python packaging/desktop/installed_smoke.py \
             --exe /usr/bin/kohakuterrarium --resources /usr/lib/KohakuTerrarium
+          # the system knows the session files
+          test -f /usr/share/mime/application/vnd.kohakuterrarium.session.xml
 
       - uses: actions/upload-artifact@v4
         with:
