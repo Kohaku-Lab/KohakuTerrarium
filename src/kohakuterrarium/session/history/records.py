@@ -3,8 +3,9 @@
 import re
 from typing import Any
 
-from kohakuterrarium.errors import ConflictError, NotFoundError
+from kohakuterrarium.core.conversation.continuation import view_after_read
 from kohakuterrarium.core.conversation.slips import without_slips
+from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.session.history.page_paths import share_page_paths
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
@@ -50,7 +51,8 @@ def history_page(
 ) -> dict:
     """Select a stored stream and return its complete response envelope.
 
-    ``shared_paths`` sends each branch path of an event page once.
+    ``shared_paths`` sends each branch path of an event page once. A ``branch_view``
+    in ``envelope`` is brought up to the events of the page.
     """
     envelope = envelope or {}
     if target.startswith("ch:"):
@@ -91,6 +93,9 @@ def history_page(
             )
     items = page.pop("items")
     is_events = page["history_page"]["stream"] == "events"
+    if is_events and "branch_view" in envelope:
+        view = view_after_read(store, target, envelope["branch_view"])
+        envelope = {**envelope, "branch_view": view}
     response = {
         **envelope,
         **page,
