@@ -7,7 +7,15 @@ table. One without a translation is said in English.
 from collections.abc import Callable
 from typing import Any
 
-from kohakuterrarium.cli.words import errors, packages, serve, session, tunnel
+from kohakuterrarium.cli.words import (
+    audit,
+    check,
+    errors,
+    packages,
+    serve,
+    session,
+    tunnel,
+)
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.template import values_of
@@ -39,7 +47,14 @@ def told(reason: str, known: Table, say: Callable[..., str]) -> str:
 
 HELP: Table = commands.WORDS | daily.WORDS | gem.WORDS | running.WORDS | server.WORDS
 WORDS: Table = (
-    HELP | errors.WORDS | packages.WORDS | serve.WORDS | session.WORDS | tunnel.WORDS
+    HELP
+    | audit.WORDS
+    | check.WORDS
+    | errors.WORDS
+    | packages.WORDS
+    | serve.WORDS
+    | session.WORDS
+    | tunnel.WORDS
 )
 say = speaker(WORDS)
 

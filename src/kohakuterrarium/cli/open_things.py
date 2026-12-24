@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 
 from kohakuterrarium.api.auth.config import load_auth_config
+from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.studio.audit.finding import OTHERS
 from kohakuterrarium.studio.audit.machine import machine_findings
 from kohakuterrarium.utils.host_api import ports
@@ -19,16 +20,21 @@ def open_things_lines() -> list[str]:
     for port in ports():
         answer = _ask_server(port)
         if answer is None:
-            notes.append(
-                f"The KohakuTerrarium at port {port} did not say what it leaves open: "
+            unread = (
+                "The KohakuTerrarium at port {port} did not say what it leaves open: "
                 "look in its Settings, under Check."
             )
+            notes.append(say(unread, port=port))
             continue
         findings += [found for found in answer["findings"] if found not in findings]
-        notes += [f"No answer from the machine {name}." for name in answer["silent"]]
+        notes += [
+            say("No answer from the machine {name}.", name=name)
+            for name in answer["silent"]
+        ]
     if not findings:
         findings = [{**f.as_dict(), "node": ""} for f in machine_findings()]
-    lines = [f"What is open: {len(findings) or 'nothing'}"]
+    count = say("What is open: {count}", count=len(findings))
+    lines = [count if findings else say("What is open: nothing")]
     for finding in sorted(findings, key=lambda found: found["level"] != OTHERS):
         lines += _finding_lines(finding)
     return [*lines, *(f" ? {note}" for note in notes)]
@@ -37,7 +43,8 @@ def open_things_lines() -> list[str]:
 def _finding_lines(finding: dict[str, Any]) -> list[str]:
     mark = "!" if finding["level"] == OTHERS else "·"
     where = f" ({finding['node']})" if finding["node"] else ""
-    lines = [f" {mark} {finding['title']}{where}", f"     {finding['meaning']}"]
+    title, meaning = (told(finding[part], WORDS, say) for part in ("title", "meaning"))
+    lines = [f" {mark} {title}{where}", f"     {meaning}"]
     for item in finding["items"]:
         detail = f": {item['detail']}" if item.get("detail") else ""
         lines.append(f"     - {item['label']}{detail}")

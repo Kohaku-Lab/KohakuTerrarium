@@ -242,7 +242,7 @@ export default {
   "software.build": "建置 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
-  "software.status.unmanaged": "此安裝不由啟動器管理，請用套件管理員或 kt self-update 更新。",
+  "software.status.unmanaged": "KT 不會自己更新這個安裝。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.status.unknown": "尚未檢查",
   "software.status.checked": "檢查於 {time}",
   "software.action.check": "檢查更新",
