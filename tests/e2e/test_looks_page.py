@@ -69,6 +69,17 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
 
         wait_until_sync(there, interval=0.3, what=then, timeout=SHOWN / 1000)
 
+    def picks(page, look: str) -> None:
+        """Tap a look on the phone until the choice closes."""
+        one = page.locator(f"[data-test=look-choice-{look}]")
+
+        def closed() -> bool:
+            if one.is_visible():
+                one.tap()
+            return not one.is_visible()
+
+        wait_until_sync(closed, interval=0.5, what=look, timeout=SHOWN / 1000)
+
     with kt.serve() as server:
         body = {"config_path": str(kt.home / "writer"), "pwd": str(kt.work)}
         made = server.post("/api/sessions/active/creature", body)
@@ -114,14 +125,12 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         phone = open_page(server, session, **PHONE, is_mobile=True, locale="en-US")
         phone.locator("[data-test=strip-jar]").tap()
         phone.locator("[data-test=inside-sheet]").wait_for()
-        lands(phone, "[data-test=inside-about-critic]", "[data-test=phone-agent-look]")
-        phone.locator("[data-test=phone-agent-look]").tap()
-        phone.locator("[data-test=look-choice-onyx]").tap()
-        shows(page, "onyx")
-        phone.locator("[data-test=look-dialog]").wait_for(state="detached")
-        phone.locator("[data-test=phone-agent-look]").tap()
-        phone.locator("[data-test=look-choice-own-pip]").tap()
-        shows(page, "own-pip")
+        about = "[data-test=phone-agent-look]"
+        lands(phone, "[data-test=inside-about-critic]", about)
+        for look in ("onyx", "own-pip"):
+            lands(phone, about, f"[data-test=look-choice-{look}]")
+            picks(phone, look)
+            shows(page, look)
 
         # A finger that stays on the figure offers it too.
         phone.reload()
@@ -133,7 +142,7 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
         entry.wait_for()
         finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         lands(phone, "[role=menuitem]", "[data-test=look-choice-kt]")
-        phone.locator("[data-test=look-choice-kt]").tap()
+        picks(phone, "kt")
         shows(page, "kt")
 
     chosen = {"writer": "kt", "critic": "own-pip"}
@@ -151,7 +160,7 @@ def test_creatures_get_the_looks_their_user_chooses(tmp_path, browser):
             f"/api/sessions/{file.stem}/fork", {"at_event_id": 2, "name": "copy"}
         )
         again = server.post(f"/api/sessions/{Path(copy['path']).stem}/resume", {})
-        assert looks(server, again["session_id"]) == chosen
+        assert looks(server, again["instance_id"]) == chosen
 
         page = open_page(server, session)
         shows(page, "own-pip")

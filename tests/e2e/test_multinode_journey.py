@@ -70,6 +70,7 @@ _REFUSED = [
     "400 PUT /api/sessions/graph/creatures/alpha/native-tool-options",
     "409 POST /api/sessions/graph/creatures/alpha/messages/0/edit",
     "404 POST /api/sessions/graph/creatures/alpha/tasks/nonexistent/stop",
+    "400 POST /api/sessions/active/graph/creatures/alpha/look",
     "404 DELETE /api/sessions/active/agents/bravo",
     "404 DELETE /api/sessions/active/graph",
 ]
