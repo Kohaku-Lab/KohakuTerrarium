@@ -73,13 +73,13 @@ def args_preview(tool: str, args: Any, limit: int = 72) -> str:
     return one_line(" ".join(shown), limit)
 
 
-def result_summary(output: Any) -> str:
+def result_summary(output: Any, limit: int = 80) -> str:
     """What a folded tool cell says about its result: a line count or the one line."""
     text = str(output or "").rstrip()
     if not text:
         return say("no output")
     lines = text.count("\n") + 1
-    return say("{lines} lines", lines=lines) if lines > 1 else one_line(text, 60)
+    return say("{lines} lines", lines=lines) if lines > 1 else one_line(text, limit)
 
 
 def duration(seconds: float) -> str:
