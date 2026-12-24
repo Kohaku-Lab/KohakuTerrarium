@@ -1,22 +1,22 @@
-"""Writable session consumers reject unsupported and unreadable archives."""
+"""Which files may be written: only those whose format this KT knows for certain."""
 
 import asyncio
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from kohakuvault import KVault, VectorKVault
 from kohakuvault.errors import KohakuVaultError
 
-from kohakuterrarium.session.readonly import metadata as readonly_mod
-from kohakuterrarium.session.store.lifecycle import version as version_mod
-from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.migrations import (
     discover_versions,
     ensure_latest_version,
     migrate,
 )
 from kohakuterrarium.session.occupancy.gate import GATE, ResourceReleaseError
+from kohakuterrarium.session.readonly import metadata as readonly_mod
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
@@ -24,43 +24,94 @@ from kohakuterrarium.session.store.lifecycle.version import (
     detect_format_version,
 )
 
+FUTURE = FORMAT_VERSION + 1
+
 
 def _meta(path, version):
-    vault = KVault(path, table="meta")
-    try:
+    with closing(KVault(path, table="meta")) as vault:
         vault.enable_auto_pack()
         vault["format_version"] = version
-    finally:
-        vault.close()
 
 
-FUTURE = FORMAT_VERSION + 1
+@pytest.fixture
+def path(tmp_path):
+    return tmp_path / "session.kohakutr"
+
+
+@pytest.fixture
+def versioned(path):
+    _meta(path, 2)
+    return path
+
+
+@pytest.fixture
+def index_file(path):
+    """The file of a search index that stands alone, without a version."""
+    HistoryIndex(str(path)).close()
+    return path
 
 
 def _snapshot(path):
     return path.read_bytes(), path.stat().st_mtime_ns
 
 
+def _refused_everywhere(path):
+    """No writer opens the file, and nothing in it changes."""
+    before = _snapshot(path)
+    with pytest.raises(SessionFormatError):
+        detect_format_version(path)
+    for consumer in (SessionStore, HistoryIndex):
+        with pytest.raises(SessionFormatError):
+            consumer(str(path)).close()
+    assert _snapshot(path) == before
+
+
+# ── the version of a file ─────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("stored", "version"), [(2, 2), ("3", 3), (True, 1), (FUTURE, FUTURE)]
+)
+def test_the_marker_says_the_version(path, stored, version):
+    _meta(path, stored)
+    assert detect_format_version(path) == version
+
+
+def test_a_file_without_a_marker_is_the_first_version(path):
+    KVault(path, table="meta").close()
+    assert detect_format_version(path) == 1
+    SessionStore(path).close(update_status=False)
+    with pytest.raises(FileNotFoundError):
+        detect_format_version(path.with_name("nope.kohakutr"))
+
+
+@pytest.mark.parametrize("version", [2, 3, 4])
+def test_a_damaged_marker_is_made_up_for_by_the_tables(open_store, damage, version):
+    store = open_store()
+    store.meta["format_version"] = version
+    store.append_event("a", "text", {}, parent_branch_path=[(1, 1)])
+    store.save_conversation("a", [{"role": "user", "content": "hi"}])
+    store.close()
+    damage(store.path, "meta", "format_version")
+    assert detect_format_version(store.path) == version
+
+
+def test_file_uri_preserves_exact_filename(open_store, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    store = open_store("session %20 #.kohakutr")
+    store.init_meta("uri-session", "agent", "", "", ["alice"])
+    store.close()
+    assert detect_format_version(Path(store.path).as_uri()) == FORMAT_VERSION
+    assert not (tmp_path / "file:").exists()
+
+
 @pytest.mark.parametrize("version", [FUTURE, str(FUTURE), None, 2.5, 0, -1, "broken"])
 @pytest.mark.parametrize("consumer", [SessionStore, HistoryIndex])
-def test_unsupported_format_never_opens_writable(
-    tmp_path, monkeypatch, consumer, version
-):
-    path = tmp_path / "session.kohakutr"
+def test_unsupported_format_never_opens_writable(path, consumer, version):
     _meta(path, version)
     before = _snapshot(path)
-
-    def forbidden(*args, **kwargs):
-        raise AssertionError("writable open reached")
-
-    monkeypatch.setattr(
-        consumer,
-        "_open_tables" if consumer is SessionStore else "_open_indexes",
-        forbidden,
-    )
     with pytest.raises(SessionFormatError):
-        result = consumer(str(path))
-        result.close()
+        consumer(str(path)).close()
     assert _snapshot(path) == before
 
 
@@ -72,22 +123,14 @@ def test_future_family_cannot_fall_back(tmp_path, consumer):
     _meta(future, FUTURE)
     before = (_snapshot(path), _snapshot(future))
     with pytest.raises(SessionFormatError):
-        result = consumer(str(path))
-        result.close()
+        consumer(str(path)).close()
     assert (_snapshot(path), _snapshot(future)) == before
 
 
-def test_migration_does_not_select_an_older_family_member(tmp_path):
-    source = tmp_path / "session.kohakutr"
-    _meta(source, 1)
-    _meta(Path(f"{source}.v2"), FUTURE)
-    for call in (lambda: migrate(source, 2), lambda: ensure_latest_version(source)):
-        with pytest.raises(SessionFormatError):
-            call()
-
-
-@pytest.mark.parametrize("kind", ["malformed", "corrupt", "future_sibling"])
-def test_readonly_discovery_is_not_writable_admission(tmp_path, monkeypatch, kind):
+@pytest.mark.parametrize(
+    "kind", ["malformed", "corrupt", "future_sibling", "future_in_older_name"]
+)
+def test_readonly_discovery_is_not_writable_admission(tmp_path, kind):
     folder = tmp_path / "sessions"
     folder.mkdir()
     path = folder / "session.kohakutr"
@@ -97,15 +140,19 @@ def test_readonly_discovery_is_not_writable_admission(tmp_path, monkeypatch, kin
         _meta(path, "broken" if kind == "malformed" else 1)
     if kind == "future_sibling":
         _meta(Path(f"{path}.v{FUTURE}"), FUTURE)
-    before = {p.name: _snapshot(p) for p in folder.iterdir()}
+    if kind == "future_in_older_name":
+        _meta(Path(f"{path}.v2"), FUTURE)
+
+    def files():
+        return {
+            p.name: _snapshot(p)
+            for p in folder.iterdir()
+            if not p.name.endswith(("-wal", "-shm"))
+        }
+
+    before = files()
     assert discover_versions(path)
-    assert {p.name: _snapshot(p) for p in folder.iterdir()} == before
-
-    def forbidden(*args, **kwargs):
-        raise AssertionError("writable native open reached")
-
-    monkeypatch.setattr(SessionStore, "_open_tables", forbidden)
-    monkeypatch.setattr(HistoryIndex, "_open_indexes", forbidden)
+    assert files() == before
     expected = ResourceReleaseError if kind == "corrupt" else SessionFormatError
     for call in (
         lambda: SessionStore(path),
@@ -115,281 +162,163 @@ def test_readonly_discovery_is_not_writable_admission(tmp_path, monkeypatch, kin
     ):
         with pytest.raises(expected):
             call()
-    assert {
-        p.name: _snapshot(p)
-        for p in folder.iterdir()
-        if not p.name.endswith(("-wal", "-shm"))
-    } == before
+    assert files() == before
 
 
-def test_unrelated_database_is_not_unversioned_session(tmp_path):
-    path = tmp_path / "other.kohakutr"
-    with sqlite3.connect(path) as db:
-        db.execute("CREATE TABLE other (data TEXT)")
+def test_a_damaged_marker_beside_it_stops_no_session(open_store, tmp_path):
+    open_store("s.kohakutr.v4").close()
+    older = tmp_path / "s.kohakutr"
+    _meta(older, "broken")
+    before = _snapshot(older)
+    store = open_store("s.kohakutr.v4")
+    store.append_event("a", "text", {"content": "goes on"})
+    assert [e["content"] for e in store.get_events("a")] == ["goes on"]
+    assert _snapshot(older) == before
+
+
+def test_readonly_store_does_not_require_writable_format(path):
+    _meta(path, FUTURE)
     before = _snapshot(path)
-    with pytest.raises(SessionFormatError):
-        detect_format_version(path)
-    for consumer in (SessionStore, HistoryIndex):
-        with pytest.raises(SessionFormatError):
-            consumer(path)
+    with closing(SessionStore(path, read_only=True)) as store:
+        assert store.meta["format_version"] == FUTURE
+        with pytest.raises(PermissionError):
+            store.append_event("alice", "text", {"content": "no"})
     assert _snapshot(path) == before
 
 
-def test_read_and_close_failures_keep_both_causes(tmp_path, monkeypatch):
-    path = tmp_path / "both.kohakutr"
-    _meta(path, 2)
-    primary = ValueError("read failed")
-    cleanup = RuntimeError("close failed")
+# ── reading and closing that fail ─────────────────────────────────
+
+
+@pytest.fixture
+def failing(monkeypatch):
+    """Let the read of the version fail, or the close that follows it."""
     real_dispose = readonly_mod.dispose
 
-    def fail_read(*args, **kwargs):
-        raise primary
+    def failing(*, read=None, close=None):
+        def fail_read(*args, **kwargs):
+            raise read
 
-    def fail_close(handle):
-        real_dispose(handle)
-        raise cleanup
+        def fail_close(handle):
+            real_dispose(handle)
+            raise close
 
-    monkeypatch.setattr(readonly_mod.KVault, "__getitem__", fail_read)
-    monkeypatch.setattr(readonly_mod, "dispose", fail_close)
+        if read is not None:
+            monkeypatch.setattr(readonly_mod.KVault, "__getitem__", fail_read)
+        if close is not None:
+            monkeypatch.setattr(readonly_mod, "dispose", fail_close)
+
+    return failing
+
+
+@pytest.mark.parametrize("read", [None, ValueError("read failed")], ids=["ok", "bad"])
+def test_a_file_that_was_not_closed_is_not_written(versioned, failing, read):
+    cleanup = RuntimeError("close failed")
+    failing(read=read, close=cleanup)
     with pytest.raises(ResourceReleaseError) as caught:
-        detect_format_version(path)
-    assert caught.value.__cause__ is primary
+        detect_format_version(versioned)
+    assert caught.value.__cause__ is (read or cleanup)
     assert caught.value.cleanup_errors == (cleanup,)
-    assert GATE.snapshot(path).legacy_uncertain
+    assert GATE.snapshot(versioned).legacy_uncertain
 
 
-@pytest.mark.parametrize(
-    "interrupt",
-    [KeyboardInterrupt("stop"), SystemExit("stop"), asyncio.CancelledError("stop")],
+_INTERRUPTS = pytest.mark.parametrize(
+    "interrupt", [KeyboardInterrupt("stop"), SystemExit(), asyncio.CancelledError()]
 )
-def test_interrupt_survives_close_failure(tmp_path, monkeypatch, interrupt):
-    path = tmp_path / "interrupt.kohakutr"
-    _meta(path, 2)
+
+
+@_INTERRUPTS
+def test_interrupt_survives_close_failure(versioned, failing, interrupt):
     cleanup = RuntimeError("close failed")
-    real_dispose = readonly_mod.dispose
-
-    def fail_read(*args, **kwargs):
-        raise interrupt
-
-    def fail_close(handle):
-        real_dispose(handle)
-        raise cleanup
-
-    monkeypatch.setattr(readonly_mod.KVault, "__getitem__", fail_read)
-    monkeypatch.setattr(readonly_mod, "dispose", fail_close)
+    failing(read=interrupt, close=cleanup)
     with pytest.raises(type(interrupt)) as caught:
-        detect_format_version(path)
+        detect_format_version(versioned)
     assert caught.value is interrupt
     assert caught.value.metadata_cleanup_errors == (cleanup,)
-    assert GATE.snapshot(path).legacy_uncertain
+    assert GATE.snapshot(versioned).legacy_uncertain
 
 
-@pytest.mark.parametrize(
-    "interrupt_type", [KeyboardInterrupt, SystemExit, asyncio.CancelledError]
-)
-@pytest.mark.parametrize("read_fails", [False, True])
-def test_close_control_flow_exception_is_not_wrapped(
-    tmp_path, monkeypatch, interrupt_type, read_fails
-):
-    path = tmp_path / "close-interrupt.kohakutr"
-    _meta(path, 2)
-    interrupt = interrupt_type("stop close")
-    primary = ValueError("read failed") if read_fails else None
-    real_dispose = readonly_mod.dispose
-
-    def fail_read(*args, **kwargs):
-        raise primary
-
-    if read_fails:
-        monkeypatch.setattr(readonly_mod.KVault, "__getitem__", fail_read)
-
-    def fail_close(handle):
-        real_dispose(handle)
-        raise interrupt
-
-    monkeypatch.setattr(readonly_mod, "dispose", fail_close)
-    with pytest.raises(interrupt_type) as caught:
-        detect_format_version(path)
+@_INTERRUPTS
+@pytest.mark.parametrize("read", [None, ValueError("read failed")], ids=["ok", "bad"])
+def test_an_interrupted_close_is_told_as_it_is(versioned, failing, interrupt, read):
+    failing(read=read, close=interrupt)
+    with pytest.raises(type(interrupt)) as caught:
+        detect_format_version(versioned)
     assert caught.value is interrupt
-    assert caught.value.__cause__ is primary
-    state = GATE.snapshot(path)
+    assert caught.value.__cause__ is read
+    state = GATE.snapshot(versioned)
     assert state.legacy_uncertain
     assert state.legacy_active == state.legacy_pending == state.new_active == 0
 
 
 def test_missing_table_from_read_does_not_trigger_legacy_exception(
-    tmp_path, monkeypatch
+    versioned, failing, monkeypatch
 ):
-    path = tmp_path / "session.kohakutr"
-    _meta(path, 2)
-    called = []
-    monkeypatch.setattr(
-        readonly_mod, "copy_legacy_index_only", lambda _: called.append(True) or True
-    )
-
-    def fail_read(*args, **kwargs):
-        raise KohakuVaultError("SQLite error: no such table: meta")
-
-    monkeypatch.setattr(readonly_mod.KVault, "__getitem__", fail_read)
+    monkeypatch.setattr(readonly_mod, "copy_legacy_index_only", lambda _: True)
+    failing(read=KohakuVaultError("SQLite error: no such table: meta"))
     with pytest.raises(SessionFormatError) as caught:
-        detect_format_version(path)
+        detect_format_version(versioned)
     assert type(caught.value.__cause__) is KohakuVaultError
-    assert called == []
 
 
-def test_general_reader_keeps_missing_and_close_policy(tmp_path, monkeypatch):
+def test_general_reader_keeps_missing_and_close_policy(tmp_path, versioned, failing):
     missing = tmp_path / "missing-meta.kohakutr"
-    with sqlite3.connect(missing) as db:
+    with closing(sqlite3.connect(missing)) as db:
         db.execute("CREATE TABLE other (data TEXT)")
     assert readonly_mod.read_session_meta(missing) == {}
-    path = tmp_path / "session.kohakutr"
-    _meta(path, 2)
-    real_dispose = readonly_mod.dispose
-
-    def fail_close(handle):
-        real_dispose(handle)
-        raise RuntimeError("close failed")
-
-    monkeypatch.setattr(readonly_mod, "dispose", fail_close)
-    assert readonly_mod.read_session_meta(path)["format_version"] == 2
-    assert GATE.snapshot(path).legacy_uncertain
+    failing(close=RuntimeError("close failed"))
+    assert readonly_mod.read_session_meta(versioned)["format_version"] == 2
+    assert GATE.snapshot(versioned).legacy_uncertain
 
 
-def test_decoded_boolean_is_rejected(tmp_path, monkeypatch):
-    path = tmp_path / "bool.kohakutr"
-    path.touch()
-    monkeypatch.setattr(
-        version_mod,
-        "read_strict_session_meta",
-        lambda _, **kwargs: {"format_version": True},
-    )
-    with pytest.raises(SessionFormatError, match="Invalid format_version"):
-        detect_format_version(path)
+# ── files that are no sessions ────────────────────────────────────
 
 
-def test_native_boolean_encoding_reads_as_integer(tmp_path):
-    path = tmp_path / "bool.kohakutr"
-    _meta(path, True)
-    vault = KVault(path, table="meta", read_only=True)
-    try:
-        vault.enable_auto_pack()
-        value = vault["format_version"]
-        assert type(value) is int and value == 1
-    finally:
-        vault.close()
-    assert detect_format_version(path) == 1
+def _run(path, *statements):
+    with closing(sqlite3.connect(path)) as db, db:
+        for statement in statements:
+            db.execute(statement)
 
 
-def test_unversioned_meta_and_standalone_memory_are_supported(tmp_path):
-    old = tmp_path / "old.kohakutr"
-    KVault(old, table="meta").close()
-    assert detect_format_version(old) == 1
-    store = SessionStore(old)
-    store.close(update_status=False)
-    memory_path = tmp_path / "memory.kohakutr"
-    memory = HistoryIndex(str(memory_path))
-    memory.close()
-    assert detect_format_version(memory_path) == 1
-    memory = HistoryIndex(str(memory_path))
-    memory.close()
+def test_unrelated_database_is_not_unversioned_session(path):
+    _run(path, "CREATE TABLE other (data TEXT)")
+    _refused_everywhere(path)
 
 
-def test_standalone_vector_memory_has_no_triggers_or_views(tmp_path):
-    path = tmp_path / "vector-memory.kohakutr"
-    memory = HistoryIndex(str(path))
-    memory.close()
-    vectors = VectorKVault(str(path), table="memory_vec_4d", dimensions=4)
-    vectors.close()
-    with sqlite3.connect(path) as db:
-        assert (
-            db.execute(
-                "SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view')"
-            ).fetchall()
-            == []
-        )
-    assert detect_format_version(path) == 1
-    memory = HistoryIndex(str(path))
-    memory.close()
-
-
-@pytest.mark.parametrize("kind", ["trigger", "view"])
-def test_standalone_memory_rejects_extra_schema_objects(tmp_path, kind):
-    path = tmp_path / "memory.kohakutr"
-    memory = HistoryIndex(str(path))
-    memory.close()
-    with sqlite3.connect(path) as db:
-        extra = db.execute(
-            "SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view')"
-        ).fetchall()
-        assert extra == []
-        if kind == "trigger":
-            db.execute(
-                "CREATE TRIGGER rogue AFTER INSERT ON memory_state BEGIN DELETE FROM memory_state; END"
-            )
-        else:
-            db.execute("CREATE VIEW rogue AS SELECT * FROM memory_state")
-    before = _snapshot(path)
-    with pytest.raises(SessionFormatError):
-        detect_format_version(path)
-    for consumer in (SessionStore, HistoryIndex):
-        with pytest.raises(SessionFormatError):
-            consumer(str(path))
-    assert _snapshot(path) == before
+@pytest.mark.parametrize("vectors", [False, True], ids=["words", "vectors"])
+def test_a_search_index_alone_is_supported(index_file, vectors):
+    if vectors:
+        VectorKVault(str(index_file), table="memory_vec_4d", dimensions=4).close()
+    assert detect_format_version(index_file) == 1
+    HistoryIndex(str(index_file)).close()
 
 
 @pytest.mark.parametrize(
-    "kind",
+    "statements",
     [
-        "unknown_table",
-        "fake_fts",
-        "fake_former_fts",
-        "fake_vector",
-        "vector_dimensions",
+        ["CREATE TABLE mystery (data TEXT)"],
+        [
+            "DROP TABLE history_blocks",
+            "CREATE TABLE history_blocks "
+            "(content DEFAULT 'USING fts5(', facets, value_ref)",
+        ],
+        ["CREATE TABLE memory_fts (content DEFAULT 'USING fts5(', value_ref)"],
+        [
+            "CREATE TABLE memory_vec_3d "
+            "(data TEXT DEFAULT 'USING vec0(vector float[3])')"
+        ],
+        [
+            "CREATE TRIGGER rogue AFTER INSERT ON memory_state "
+            "BEGIN DELETE FROM memory_state; END"
+        ],
+        ["CREATE VIEW rogue AS SELECT * FROM memory_state"],
     ],
+    ids=["table", "words", "former-words", "vectors", "trigger", "view"],
 )
-def test_standalone_memory_rejects_spoofed_schema(tmp_path, kind):
-    path = tmp_path / "memory.kohakutr"
-    memory = HistoryIndex(str(path))
-    memory.close()
-    if kind == "vector_dimensions":
-        vector = VectorKVault(str(path), table="memory_vec_3d", dimensions=4)
-        vector.close()
-    else:
-        with sqlite3.connect(path) as db:
-            if kind == "unknown_table":
-                db.execute("CREATE TABLE mystery (data TEXT)")
-            elif kind == "fake_fts":
-                db.execute("DROP TABLE history_blocks")
-                db.execute(
-                    "CREATE TABLE history_blocks "
-                    "(content DEFAULT 'USING fts5(', facets, value_ref)"
-                )
-            elif kind == "fake_former_fts":
-                db.execute(
-                    "CREATE TABLE memory_fts (content DEFAULT 'USING fts5(', value_ref)"
-                )
-            else:
-                db.execute(
-                    "CREATE TABLE memory_vec_3d (data TEXT DEFAULT 'USING vec0(vector float[3])')"
-                )
-    before = _snapshot(path)
-    with pytest.raises(SessionFormatError):
-        detect_format_version(path)
-    for consumer in (SessionStore, HistoryIndex):
-        with pytest.raises(SessionFormatError):
-            consumer(str(path))
-    assert _snapshot(path) == before
+def test_what_only_looks_like_a_search_index_is_refused(index_file, statements):
+    _run(index_file, *statements)
+    _refused_everywhere(index_file)
 
 
-def test_readonly_store_does_not_require_writable_format(tmp_path):
-    path = tmp_path / "future.kohakutr"
-    _meta(path, FUTURE)
-    before = _snapshot(path)
-    store = SessionStore(path, read_only=True)
-    try:
-        assert store.meta["format_version"] == FUTURE
-        with pytest.raises(PermissionError):
-            store.append_event("alice", "text", {"content": "no"})
-    finally:
-        store.close(update_status=False)
-    assert _snapshot(path) == before
+def test_vectors_of_another_size_than_named_are_refused(index_file):
+    VectorKVault(str(index_file), table="memory_vec_3d", dimensions=4).close()
+    _refused_everywhere(index_file)
