@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.ways import ALONG
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
+from kohakuterrarium.llm.recovery.refusal import Refusal
 from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.look import cut, live_exchanges
 
@@ -56,6 +57,8 @@ async def run_turn(
                 words = (
                     event.get("error") or event.get("detail") or event.get("content")
                 )
+                if refusal := Refusal.of(event.get("refusal") or {}):
+                    words = refusal.plain()
                 report.error = cut(words or "the turn failed", 500)
 
     agent = creature.agent
