@@ -234,7 +234,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | |
 |---|---|
-| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
+| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；隨 KohakuTerrarium 附上且沒有改過的套件帶有 `brought`；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
 | `POST /api/audit/ask` | `{node?}` 上的新工作階段，在生物改東西之前先詢問。 |
 | `POST /api/audit/forget` | 工作階段對一個一律允許的工具再次詢問：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 誰能建立帳戶，存在 `config.toml`；需要管理員角色：`{mode}` 為 `open`、`invite_only` 或 `admin_only`。 |

@@ -275,7 +275,7 @@ token. Nothing is refused because of a finding.
 
 | Route | |
 |---|---|
-| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
+| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds, a package that came with KohakuTerrarium unchanged as `brought`; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
 | `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
 | `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
 | `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
