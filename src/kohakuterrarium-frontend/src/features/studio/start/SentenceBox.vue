@@ -4,14 +4,13 @@
     <div class="flex flex-wrap items-center gap-x-1 gap-y-2">
       <button type="button" :class="QUIET" :disabled="busy" data-test="studio-starter-blank" @click="$emit('empty')"><span class="i-carbon-document-blank" />{{ t("raise.start.empty") }}</button>
       <button type="button" :class="QUIET" :disabled="busy" data-test="studio-fork" @click="$emit('copy')"><span class="i-carbon-copy" />{{ t("raise.start.copy") }}</button>
-      <span class="flex-1" />
-      <button type="submit" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex items-center gap-1.5" :disabled="busy || !modelValue.trim()" data-test="studio-raise"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-return'" />{{ t("raise.start.begin") }}</button>
+      <button type="submit" class="ml-auto h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap flex items-center gap-1.5" :disabled="busy || !modelValue.trim()" data-test="studio-raise"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-return'" />{{ t("raise.start.begin") }}</button>
     </div>
   </form>
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref, watch } from "vue"
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
 import { asked } from "@/features/studio/start/sentence"
@@ -58,8 +57,19 @@ watch(
   () => nextTick(fit),
 )
 watch(asked, () => area.value?.focus())
+let width = 0
+const observer =
+  typeof ResizeObserver === "undefined"
+    ? null
+    : new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width === width) return
+        width = entry.contentRect.width
+        fit()
+      })
+onBeforeUnmount(() => observer?.disconnect())
 onMounted(() => {
   fit()
+  observer?.observe(area.value)
   if (!isCompact.value) area.value?.focus()
 })
 </script>
