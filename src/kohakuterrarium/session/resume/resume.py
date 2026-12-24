@@ -15,8 +15,8 @@ from kohakuterrarium.core.agent.history.message_history import replay_with_settl
 from kohakuterrarium.core.agent.history.selection import restore_selections
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
+from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.config.secrets.home import filled_config
-from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
     estimate_tokens,
@@ -711,7 +711,7 @@ def _rebuild_agent(
             "session has no config_snapshot to rebuild from"
         )
     filled, missing = filled_config(config_snapshot)
-    cfg = unpack_agent_config(filled)
+    cfg = saved_agent_config(filled)
     llm = llm or _pick_of(saved_model, cfg)
     agent = Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
     agent.missing_keys.marks = missing

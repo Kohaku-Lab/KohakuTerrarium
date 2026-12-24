@@ -12,7 +12,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
-from kohakuterrarium.core.config.serde import unpack_agent_config
+from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
@@ -172,7 +172,7 @@ async def _resume_reserved_manifest(
         for item in manifest.creatures:
             config, missing = await asyncio.to_thread(item.filled_config)
             creature = await engine.add_creature(
-                unpack_agent_config(config),
+                saved_agent_config(config),
                 llm=llm,
                 pwd=item.pwd,
                 io=io,
