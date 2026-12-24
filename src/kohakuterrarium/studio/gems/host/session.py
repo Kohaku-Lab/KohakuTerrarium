@@ -79,6 +79,7 @@ class GemSession:
                 await self._engine.start(creature.creature_id)
             if creature.agent.paused:
                 creature.agent.resume()
+            creature.look = self._gem.look or creature.look
             await self._equip(creature.agent)
             self._desk.places.look()
             return creature

@@ -115,6 +115,8 @@ class _Script:
             text = text.replace(json.dumps(spelling)[1:-1], "<root>")
         text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
+        # Each creature is given a figure at random.
+        text = re.sub(r'"look": "[\w-]+"', '"look": "<figure>"', text)
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
         text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
         text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)

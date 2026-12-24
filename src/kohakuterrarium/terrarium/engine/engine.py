@@ -11,7 +11,14 @@ union on graph merge, session-store copy on graph split).
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Collection,
+    Iterable,
+    Iterator,
+)
 from contextlib import AbstractAsyncContextManager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -164,6 +171,8 @@ class Terrarium:
         self._retired_stores: list[Callable[[], None]] = []
         # Unfinished copies of an earlier run are removed from the session dir once.
         self._session_dir_swept = False
+        # The looks a new creature leaves to others while it can.
+        self.looks_taken: Callable[[], Iterable[str]] = tuple
         # Where splits put new session files when there is no session dir.
         self._split_dir: Path | None = None
         # Finds the file of a session that ended here and is still being sent.
