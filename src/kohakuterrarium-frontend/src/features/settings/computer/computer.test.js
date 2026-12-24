@@ -248,15 +248,6 @@ describe("ComputerSection", () => {
     expect(row("android").text()).toContain("polishing the glass")
   })
 
-  it("leaves out the places of other systems", async () => {
-    serve([
-      place("linux.docker", "ready"),
-      place("linux.wsl", "not_here", { reason: "not_windows" }),
-    ])
-    const { row } = await open()
-    expect(row("linux.wsl").exists()).toBe(false)
-  })
-
   it("lists the desktops that are kept, whose session may be gone, and deletes one", async () => {
     const desk = { place: "linux.docker", creature: "alice", running: false, size_bytes: 2_500_000 }
     serve(

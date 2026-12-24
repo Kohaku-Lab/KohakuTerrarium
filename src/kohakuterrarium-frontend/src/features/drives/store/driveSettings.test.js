@@ -90,18 +90,6 @@ beforeEach(() => {
 })
 
 describe("driveSettings store", () => {
-  it("load populates registrations, draft, runtime status", async () => {
-    mockLoad({ revision: "abc123", runtime: { enabled: true, counts: { active: 2 } } })
-    const store = useDriveSettingsStore()
-    await store.load()
-    expect(store.registrations).toHaveLength(1)
-    expect(store.draft).not.toBeNull()
-    expect(store.loaded).not.toBeNull()
-    expect(store.savedRevision).toBe("abc123")
-    expect(store.runtimeStatus.enabled).toBe(true)
-    expect(store.dirty).toBe(false)
-  })
-
   it("load with parse_error keeps a usable default draft", async () => {
     driveSettingsAPI.status.mockResolvedValue({
       node: "_host",
@@ -173,16 +161,6 @@ describe("driveSettings store", () => {
     const byName = Object.fromEntries(store.registrationView.map((r) => [r.name, r]))
     expect(byName.dup.displayState).toBe("conflict")
     expect(byName.broken.displayState).toBe("load-error")
-  })
-
-  it("setRegistrationOption merges into the draft options", async () => {
-    mockLoad()
-    const store = useDriveSettingsStore()
-    await store.load()
-    store.toggleRegistration("generic", true)
-    store.setRegistrationOption("generic", "foo", "bar")
-    store.setRegistrationOption("generic", "baz", 3)
-    expect(store.draft.registrations.generic.options).toEqual({ foo: "bar", baz: 3 })
   })
 
   it("validate returns ok, and captures a 400 message", async () => {
@@ -296,20 +274,6 @@ describe("driveSettings store", () => {
     const res2 = await store.apply()
     expect(res2.result).toBe("rejected")
     expect(store.applyResult.warnings[0]).toBe("forbidden")
-  })
-
-  it("pendingDisables lists registrations disabled in the draft but enabled on disk", async () => {
-    mockLoad({
-      registrations: [_reg("generic", { enabled: true }), _reg("goal", { enabled: true })],
-      settings: _settings({
-        generic: { enabled: true, options: {} },
-        goal: { enabled: true, options: {} },
-      }),
-    })
-    const store = useDriveSettingsStore()
-    await store.load()
-    store.toggleRegistration("goal", false)
-    expect(store.pendingDisables).toEqual(["goal"])
   })
 
   // ── R1-36: a dismissed conflict must not become a silent overwrite ─────

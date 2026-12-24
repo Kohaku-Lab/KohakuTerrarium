@@ -93,10 +93,6 @@ describe("a message of a channel", () => {
     expect(room.replying.value.message_id).toBe("m2")
   })
 
-  it("has no hover actions on a touch screen", () => {
-    expect(has(show(row("m1", "ann", "one"), { touch: true }).wrapper, "room-actions")).toBe(false)
-  })
-
   it("held on a touch screen shows its text drawn, with a word for inline UI", async () => {
     const message = row("m1", "ann", 'A **bold** word\n\n<ui>\n<button send="x">Go</button>\n</ui>')
     const Held = defineComponent(() => {

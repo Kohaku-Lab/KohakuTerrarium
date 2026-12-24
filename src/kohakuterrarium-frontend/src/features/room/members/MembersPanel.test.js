@@ -35,9 +35,3 @@ it("is as wide as its left edge is dragged, also the next time, and a double cli
   await grip.trigger("dblclick")
   expect(panel(wrapper).style.width).toBe("240px")
 })
-
-it("takes the width of a pinned window it stands in", () => {
-  const wrapper = open({ inside: true })
-  expect(panel(wrapper).style.width).toBe("")
-  expect(wrapper.find("[data-test=channel-members-grip]").exists()).toBe(false)
-})

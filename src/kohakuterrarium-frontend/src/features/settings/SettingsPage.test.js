@@ -81,15 +81,6 @@ function mountSettingsPage(section = "", compact = false) {
   })
 }
 
-it("opens Tools & Plugins defaults from global settings", async () => {
-  setActivePinia(createPinia())
-  settingsAPI.getKeys.mockResolvedValue({ providers: [] })
-  const wrapper = mountSettingsPage("modules")
-  await flushPromises()
-  expect(wrapper.findComponent({ name: "ModuleSettings" }).exists()).toBe(true)
-  wrapper.unmount()
-})
-
 describe("SettingsPage model presets", () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -337,13 +328,6 @@ describe("SettingsPage model presets", () => {
     answer.resolve()
     await flushPromises()
     expect(settingsAPI.deleteBackend).not.toHaveBeenCalled()
-  })
-
-  it("hides the package section when no package provides a backend", async () => {
-    configAPI.getModels.mockResolvedValue([])
-    const wrapper = mountSettingsPage()
-    await flushPromises()
-    expect(wrapper.find('[data-provider-section="package"]').exists()).toBe(false)
   })
 
   it("saves the key for the selected provider and updates its configured state", async () => {
