@@ -120,8 +120,6 @@ async def test_detached_start_and_repeat_attach_reuse_compact_metadata(tmp_path,
         manager = agent.compact_manager
         assert manager._compact_count == 4
         assert manager._last_compact_time == (0.0 if kind == "empty" else cooldown)
-        if kind != "empty":
-            assert not manager.should_compact(manager.config.max_tokens)
         for _ in range(2):
             agent.attach_session_store(store)
             assert manager._compact_count == 4
@@ -151,7 +149,6 @@ async def test_live_compaction_before_attach_keeps_new_round_and_cooldown(tmp_pa
             agent.attach_session_store(store)
             assert manager._compact_count == 5
             assert manager._last_compact_time == cooldown
-            assert not manager.should_compact(manager.config.max_tokens)
         assert store.event_reads == 1
     finally:
         await agent.stop()

@@ -75,7 +75,7 @@
     <NewSessionDialog v-if="newOpen" @close="newOpen = false" />
 
     <!-- Drag handle — 4px column on the right edge for resize. -->
-    <div v-if="!isCollapsed" class="absolute top-0 right-0 h-full w-[4px] cursor-col-resize hover:bg-iolite/30" :class="dragging ? 'bg-iolite/50' : ''" :title="t('shell.rail.resize')" @pointerdown="startDrag" @dblclick="resetWidth" />
+    <div v-if="!isCollapsed" class="absolute top-0 right-0 h-full w-[4px] cursor-col-resize hover:bg-iolite/30 focus-visible:bg-iolite-mark focus-visible:outline-none" :class="dragging ? 'bg-iolite/50' : ''" :title="t('shell.rail.resize')" :aria-label="t('grip.width', { name: t('keys.rail') })" :aria-description="t('grip.hint')" data-test="rail-grip" v-bind="grip" />
   </div>
 </template>
 
@@ -120,7 +120,7 @@ const goTo = useGoToApp()
 const { appMode } = useAppMode()
 const { railView, setRailView } = useRailView()
 const { t } = useI18n()
-const { width, collapsed: isCollapsed, dragging, startDrag, resetWidth, toggleCollapsed } = useRailWidth()
+const { width, collapsed: isCollapsed, dragging, grip, toggleCollapsed } = useRailWidth()
 // Wider with larger text, never narrower than it was dragged to.
 const shownWidth = computed(() => {
   const px = isCollapsed.value ? COLLAPSED_RAIL_WIDTH : width.value

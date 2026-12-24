@@ -8,7 +8,7 @@ export const isPearlDeletion = (evt) => evt.change?.kind === "deleted"
 
 /** Where a pearl's card shows its picture: "chat" when the message itself does. */
 export function cardSurface(evt) {
-  const generated = String(evt.artifact || "").startsWith("generated_images/")
+  const generated = /^generated_(images|videos)\//.test(evt.artifact || "")
   if (generated && evt.change?.kind === "edited") return "chat"
   return evt.surface || "canvas"
 }

@@ -4,6 +4,7 @@ import pytest
 
 from kohakuterrarium.core.agent.history.last_answer import summary_tells_answer
 from kohakuterrarium.core.compact.splice import REATTACHED
+from kohakuterrarium.core.compact.words import without_words
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.llm.message import create_message
 from tests.helpers.queued_turns import CALL_GATE, queued_turns
@@ -43,13 +44,11 @@ async def test_a_summary_of_what_came_before_the_answer_stays(tmp_path, store):
         await say(turns, "hi")
         await a_message_that_wakes(turns)
         await compact(turns)
-        assert live(turns) == [
-            ("assistant", SUMMARY),
-            ("user", NOTE),
-            ("assistant", "first"),
-        ]
+        told, *behind = live(turns)
+        assert (told[0], without_words(told[1])) == ("assistant", SUMMARY)
+        assert behind == [("user", NOTE), ("assistant", "first")]
         await again(turns)
-        kept = [("assistant", SUMMARY), ("user", NOTE), ("assistant", "second")]
+        kept = [told, ("user", NOTE), ("assistant", "second")]
         assert live(turns) == saved(store) == kept
         await say(turns, "go on")
         assert live(turns) == [*kept, ("user", "go on"), ("assistant", "later")]
@@ -69,7 +68,7 @@ async def test_messages_a_summary_swallowed_with_the_answer_return(tmp_path, sto
         turns.gate.release.set()
         await turns.settle()
         await compact(turns, budget=4000)
-        assert live(turns)[0] == ("assistant", SUMMARY)
+        assert without_words(live(turns)[0][1]) == SUMMARY
         await again(turns)
         assert live(turns) == saved(store)
         assert live(turns) == [

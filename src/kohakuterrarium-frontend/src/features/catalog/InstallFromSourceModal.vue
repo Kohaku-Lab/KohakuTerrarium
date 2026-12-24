@@ -2,6 +2,10 @@
   <el-dialog v-model="visible" :title="t('library.fromSource')" width="540px" align-center :close-on-click-modal="phase !== 'installing'" :show-close="phase !== 'installing'" @close="onClose">
     <div class="flex flex-col gap-3 kt-text-body">
       <p class="text-warm-500 kt-text-caption">{{ t("library.source.hint", { names: SPEC_FORMS }) }}</p>
+      <dl v-if="onNode !== '_host'" class="flex gap-3 kt-text-caption">
+        <dt class="text-warm-500">{{ t("library.machine") }}</dt>
+        <dd class="font-medium text-warm-700 dark:text-warm-300 break-all" data-test="install-machine">{{ onNode }}</dd>
+      </dl>
 
       <div>
         <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.label") }}</label>

@@ -57,7 +57,7 @@ describe("ChatComposerBar", () => {
 
     await wrapper.find("button[title='Send now (stops the current reply)']").trigger("click")
 
-    expect(chat.interrupt).toHaveBeenCalledWith("alice", { sendNow: true })
+    expect(chat.interrupt).toHaveBeenCalledWith("alice", { sendNow: "c_1" })
     expect(chat.cancelQueuedMessage).not.toHaveBeenCalled()
     expect(
       wrapper.find("button[title='Send now (stops the current reply)']").attributes("aria-label"),

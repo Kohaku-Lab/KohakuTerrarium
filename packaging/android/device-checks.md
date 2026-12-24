@@ -44,7 +44,7 @@ Use a phone without KT, or a second user of the phone.  Do not uninstall a KT in
 | Restart the phone and open KT | The session of the demo is there |
 | Install a newer signed APK over it | Android says "update"; the session is there, and the setup does not come again |
 
-Wrong: "Host failed to start within 30s" at the first start, "App not installed", or a setup
+Wrong: "This takes longer than usual" or "The KohakuTerrarium host stopped" at the first start, "App not installed", or a setup
 that asks a second time.
 
 ## 1. Swipe the app away during a turn
@@ -67,7 +67,7 @@ second line is missing in the log.
 | Wait a minute | The page still works: send a message, an answer comes |
 | Swipe it away once more | It ends as in check 1 |
 
-Wrong: "Host failed to start within 30s", an empty page, or a page that does not answer.
+Wrong: "The KohakuTerrarium host stopped", an empty page, or a page that does not answer.
 
 Try it three times: how fast you are decides which way it goes.
 

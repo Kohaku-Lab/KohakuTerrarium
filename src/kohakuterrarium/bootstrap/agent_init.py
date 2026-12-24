@@ -17,6 +17,7 @@ from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.bootstrap.subagents import init_subagents
 from kohakuterrarium.bootstrap.tools import init_tools
 from kohakuterrarium.bootstrap.triggers import init_triggers
+from kohakuterrarium.bootstrap.unknown import no_package_skill
 from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
@@ -28,7 +29,7 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.known_files.record import KnownFiles
-from kohakuterrarium.core.loader import ModuleLoader
+from kohakuterrarium.core.loader import ModuleLoader, make_instance
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session, get_session
 from kohakuterrarium.core.termination import TerminationChecker, termination_config
@@ -622,10 +623,14 @@ class AgentInitMixin:
                 error=str(exc),
                 exc_info=True,
             )
-            discovered = []
+            discovered = declared = []
 
         for skill in discovered:
             self.skills.add(skill)
+        known = {skill.name for skill in discovered}
+        for name in declared:
+            if name != "*" and name not in known:
+                config_problem(False, no_package_skill(name, known), skill_name=name)
 
         # Session metadata exposes skills to plugins and Studio without an agent handle.
         session = getattr(self, "session", None)
@@ -723,7 +728,7 @@ class AgentInitMixin:
                 if limits_of(self) is not None and runs_code(command):
                     logger.info("Command left out: it runs code", command=name)
                     continue
-                cmd = command()
+                cmd = make_instance(command, {})
             except Exception as exc:
                 logger.warning(
                     "Failed to load package user command",

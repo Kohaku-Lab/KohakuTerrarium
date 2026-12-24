@@ -29,8 +29,9 @@ from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
 from kohakuterrarium.core.known_files.record import load_known_files
+from kohakuterrarium.core.memory.slips import start_notes
 from kohakuterrarium.core.token_ledger import context_figures
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
     detach_from_session as _detach_from_session,
@@ -259,6 +260,15 @@ class AgentSessionMixin:
             await self._session_output.drain()
         view = live_branch_path(self)
         return await read_beside(store, read_conversation, self.config.name, view)
+
+    async def memory_notes(self) -> list[MemoryNote]:
+        """The notes of the session, the team and the kept ones, as they are now."""
+        if (kept := getattr(self, "kept_notes", None)) is not None:
+            await kept.refresh()
+        notes, whole = start_notes(self)
+        return [
+            MemoryNote(n.name, n.text or "", n.where, n.at, n in whole) for n in notes
+        ]
 
     def creature_info(self) -> CreatureInfo:
         """Who this agent is in its engine, and where it works (blocking)."""

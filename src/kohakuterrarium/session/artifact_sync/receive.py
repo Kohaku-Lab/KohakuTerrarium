@@ -21,6 +21,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     deleted_state,
     put_artifact,
 )
+from kohakuterrarium.utils.file.computer import make_folder_in
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -109,7 +110,8 @@ def _missing(folder: Path, files: Mapping[str, list[int]]) -> list[str]:
 
 
 def _write(path: Path, offset: int, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    # In the folder for incoming files of the artifacts beside a session.
+    make_folder_in(path.parent, path.parents[2])
     with os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT | _BINARY), "r+b") as handle:
         handle.seek(offset)
         handle.write(data)

@@ -53,7 +53,10 @@ class JoinedIndex:
         """One page over all folders; ``query`` is that of ``SessionIndex.matching``."""
         limit, offset = max(1, int(limit)), max(0, int(offset))
         rows = self.matching(reach=limit + offset, **query)
-        return page_of(rows, sort=sort, order=order, limit=limit, offset=offset)
+        search = query.get("search") or ""
+        return page_of(
+            rows, sort=sort, order=order, limit=limit, offset=offset, search=search
+        )
 
     def count(self) -> int:
         """How many rows it lists at most."""

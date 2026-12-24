@@ -8,6 +8,7 @@ import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { historyRow, knownBy, whenLabel } from "@/features/history/list/historyRows"
 import { useAsked } from "@/features/shell/palette/find/useAsked"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -24,7 +25,7 @@ export function useFoundPearls(isOpen, text) {
     const about = [
       whenLabel(made, t),
       t(`pearl.kind.${pearl.kind}`),
-      session.project?.name,
+      projectLabel(session.project),
       knownBy(historyRow(session)),
     ]
     return {

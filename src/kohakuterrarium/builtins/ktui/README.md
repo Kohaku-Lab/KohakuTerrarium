@@ -121,7 +121,9 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   KT's asyncio loop, so outputs, input and dialogs share one loop and need no locks.
 - **Busy input**: Enter while the agent works queues the message with a `pending_id`
   (shown greyed until KT claims it, ctrl+x cancels the newest); ctrl+enter or ctrl+s (for
-  terminals that send ctrl+enter as a plain enter) interrupts first.
+  terminals that send ctrl+enter as a plain enter) interrupts first and sends that message
+  alone, what was queued before goes on waiting. ctrl+s in an empty input does the same with
+  the newest queued one.
 - **Several creatures**: every creature draws into its own document; the focused one is
   shown, the others count unread. `@name msg` sends one message, `/focus name`, the board, a
   tab or the rail switches; inline, the switched-to document's recent lines not yet in
@@ -273,7 +275,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `alt+x` | while the service of a model does not answer: stop trying |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |
-| `ctrl+s` | send now, ahead of the running turn (ctrl+enter) |
+| `ctrl+s` | send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message |
 | `shift+enter` | new line (alt+enter, or \ then enter) |
 | `ctrl+x` | cancel the last queued message; one that was not sent goes back into the input |
 | `/` | commands (in an empty input) |

@@ -41,6 +41,7 @@ import { useNodeKeys } from "@/features/graph/views/shared/useNodeKeys"
 import { usePinch } from "@/features/graph/views/shared/usePinch"
 import { useTyping } from "@/features/graph/views/shared/useTyping"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
+import { moveFor } from "@/platform/device/motion"
 
 const props = defineProps({
   flowId: { type: String, required: true },
@@ -236,13 +237,13 @@ function fit() {
   const bounds = contentBounds()
   const canvas = rootEl.value?.getBoundingClientRect()
   if (!bounds || !canvas?.width) {
-    fitView({ padding: FIT_PAD, duration: 200, minZoom: props.fitMinZoom, maxZoom: FIT_MAX })
+    fitView({ padding: FIT_PAD, duration: moveFor(200), minZoom: props.fitMinZoom, maxZoom: FIT_MAX })
     return true
   }
   const map = rootEl.value.querySelector(".vue-flow__minimap")?.getBoundingClientRect()
   lastFit = fitViewport(bounds, { width: canvas.width, height: canvas.height }, map ? { width: map.width, height: map.height, right: canvas.right - map.right, bottom: canvas.bottom - map.bottom } : null, props.fitMinZoom)
   if (sameViewport(getViewport(), lastFit)) return false
-  setViewport(lastFit, { duration: 200 })
+  setViewport(lastFit, { duration: moveFor(200) })
   return true
 }
 
@@ -473,7 +474,7 @@ async function reveal(boxOf, beside = 0, now = getViewport()) {
     return Math.max(REVEAL_PAD, Math.min(at, size - REVEAL_PAD - span * zoom)) - start * zoom
   }
   const more = Math.max(0, Math.min(beside, ((canvas.width - 2 * REVEAL_PAD) / zoom - box.width) / 2))
-  return setViewport({ x: along(box.x - more, box.width + 2 * more, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: 200 })
+  return setViewport({ x: along(box.x - more, box.width + 2 * more, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: moveFor(200) })
 }
 
 const size = () => ({ width: rootEl.value?.clientWidth || 0, height: rootEl.value?.clientHeight || 0 })

@@ -1,6 +1,5 @@
-"""Measure the next model request and recover one the provider refused for length."""
+"""Measure the next model request, and make one anew that was refused for its length."""
 
-import asyncio
 from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.splice import latest_user_index
@@ -8,6 +7,7 @@ from kohakuterrarium.core.conversation.elide import (
     CHARS_PER_TOKEN,
     estimate_messages_tokens,
 )
+from kohakuterrarium.core.conversation.locator import is_summary_message
 
 
 class PromptMeasure(NamedTuple):
@@ -18,40 +18,57 @@ class PromptMeasure(NamedTuple):
     prompt_tokens: int
 
 
-def context_head(conversation: Any) -> Any:
+def _head(conversation: Any) -> Any:
     """The first message after the system prompt; every rewrite of history replaces it."""
     messages = conversation.get_messages()
     return messages[1] if len(messages) > 1 else None
 
 
-def record_prompt_usage(host: Any, head: Any, reply: Any, usage: dict | None) -> None:
+def note_request(host: Any) -> None:
+    """Remember which history the request has that goes out now."""
+    host._sent_head = _head(host.conversation)
+
+
+def compacted_since_sent(host: Any) -> bool:
+    """Whether a summary took the place of messages that the last request had."""
+    head = _head(host.conversation)
+    is_new = getattr(host, "_sent_head", head) is not head
+    return is_new and is_summary_message(head)
+
+
+def record_prompt_usage(host: Any, reply: Any, usage: dict | None) -> None:
     """Keep the size a provider reported for the request that ``reply`` answered."""
     tokens = int((usage or {}).get("prompt_tokens") or 0)
     if tokens > 0 and reply is not None:
-        host._measured_prompt = PromptMeasure(head, reply, tokens)
+        host._measured_prompt = PromptMeasure(host._sent_head, reply, tokens)
 
 
-def request_tokens(host: Any) -> int:
-    """Size of ``host``'s next request: the last measured prompt plus what followed it.
+def counted_tokens(host: Any) -> int:
+    """The last measured prompt plus an estimate of what followed it.
 
-    Without a measurement of the current history the whole of it is estimated.
+    0 when no request with the present history was measured.
     """
     messages = host.conversation.get_messages()
     measured = getattr(host, "_measured_prompt", None)
-    if measured is not None and context_head(host.conversation) is measured.head:
-        for index in range(len(messages) - 1, 0, -1):
-            if messages[index] is measured.reply:
-                return measured.prompt_tokens + estimate_messages_tokens(
-                    messages[index:]
-                )
-    return estimate_messages_tokens(messages) + _pinned_tokens(host)
-
-
-def unreported_tokens(host: Any) -> int:
-    """Size of ``host``'s next request when its service never counts tokens, else 0."""
-    if host is None or getattr(host, "_measured_prompt", None) is not None:
+    if measured is None or _head(host.conversation) is not measured.head:
         return 0
-    return request_tokens(host)
+    for index in range(len(messages) - 1, 0, -1):
+        if messages[index] is measured.reply:
+            return measured.prompt_tokens + estimate_messages_tokens(messages[index:])
+    return 0
+
+
+def never_counted(host: Any) -> bool:
+    """Whether the service of ``host`` told the size of no request yet."""
+    return getattr(host, "_measured_prompt", None) is None
+
+
+def request_tokens(host: Any) -> int:
+    """Size of ``host``'s next request, estimated when it cannot be counted."""
+    if counted := counted_tokens(host):
+        return counted
+    messages = host.conversation.get_messages()
+    return estimate_messages_tokens(messages) + _pinned_tokens(host)
 
 
 def _pinned_tokens(host: Any) -> int:
@@ -69,28 +86,13 @@ def mandatory_tokens(host: Any) -> int:
     return estimate_messages_tokens(kept) + _pinned_tokens(host)
 
 
-async def rescue_overflow(manager: Any, host: Any) -> list[dict[str, Any]] | None:
-    """Compact, joining a running round, and return the request to retry with."""
-    told = getattr(getattr(host, "llm", None), "told_window", 0)
-    if 0 < told < manager.config.max_tokens:
-        manager.config.max_tokens = told
-    # An overflowing request carries no usage, so usage-driven auto-compact
-    # never starts; the rescue itself must.
-    if not manager.is_compacting:
-        # Like auto-compact, the rescue honours compact.enabled=false.
-        if not manager.config.enabled or not manager.trigger_compact():
-            return None
-    # An overflow inside the summarization call reaches this hook from the
-    # compact task itself, which must not wait for its own completion.
-    if getattr(manager, "_compact_task", None) is asyncio.current_task():
-        return None
-    await manager.wait_for_current()
-    if host is None:
-        return None
+def request_again(host: Any) -> list[dict[str, Any]]:
+    """The request of ``host`` made anew from its present history."""
     before_send = getattr(host, "before_send", None)
     if callable(before_send):
         before_send()
         host.renew_request_tools()
+    note_request(host)
     messages = host.conversation.to_messages(
         slips=True, known_names=host.registry.known_names()
     )

@@ -344,7 +344,7 @@ tools:
 |---|---|---|---|
 | `name` | str |（无）| 子代理识别字。 |
 | `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
-| `module` | str |（无）| 给 `custom`/`package` 用。 |
+| `module` | str |（无）| 给 `custom`/`package` 用。 用 `package` 而不写它时，由已安装包的清单说明 `name` 在哪里。 |
 | `config` | str |（无）| 模块里具名的 config 对象 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存到 dataclass 属性 `config_name`。 |
 | `description` | str |（无）| 父代理提示词里用到的描述。 |
 | `tools` | list[str] | preset 的值，否则 `[]` | 子代理被允许使用的工具。对内置子代理写 `[]` 表示没有工具。 |
@@ -458,12 +458,12 @@ subagents:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `enabled` | bool | `true` | 打开自动压缩；关闭后仍可手动运行 `/compact`。 |
-| `max_tokens` | int | 模型的 `max_context` | 窗口大小，下面的比例都以它计算。 |
+| `max_tokens` | int | 模型的 `max_context` | 窗口大小，下面的比例都以它计算。写在这里的数字在换模型之后仍然有效，除非新模型的窗口更小。 |
 | `threshold` | float | `0.8` | 达到 `max_tokens` 多少比例时启动压缩。 |
 | `at_most` | int | 无 | 这个 Token 数小于窗口比例时，到这个数就开始压缩；`target` 也改以它计算比例。 |
 | `target` | float | `0.5` | 压缩后的目标比例；预算允许时近期轮次仍原样保留。 |
 | `keep_recent_turns` | int | `8` | 原样保留的轮次数。 |
-| `cooldown_seconds` | float | `30` | 两次自动压缩之间最短隔几秒。 |
+| `cooldown_seconds` | float | `30` | 两次自动压缩之间最短隔几秒。没有结果的压缩之后，每多失败一次就加倍，最长十分钟。 |
 | `compact_model` | str | 设置里的 | 撰写摘要的模型。没有写时用设置里**压缩用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再没有就用生物自己的；`inherit` 一律是生物自己的。 |
 
 ### 输出接线
@@ -731,6 +731,7 @@ terrarium:
     - name: str
       base_config: str   # 旧别名：`config:`
       privileged: bool   # 默认 false
+      parent: str        # 创建它的成员
       channels:
         listen: [str]
         can_send: [str]
@@ -740,6 +741,8 @@ terrarium:
   channels:
     <name>:
       description: str
+      creator: str       # 它属于哪个成员
+      closed: bool       # 默认 false
     # 或简写，字符串就是 description：
     # <name>: "description"
 ```
@@ -772,19 +775,23 @@ terrarium:
 | `name` | str |（无）| 生物名称。 |
 | `base_config` (或 `config`) | str |（无）| Config 路径 (Agent config)。 |
 | `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己派生的生物。 |
+| `parent` | str |（无）| 这个成员属于谁，就像是由对方派生的一样：对方能管理它和它下面的生物。`root` 指的是 root。`spawn` 没写的部分沿用对方的上限。 |
+| `generation` | int | 从 `parent` 算出 | 在创建者这条线上的第几代，下面能有几只生物由它算出：没有 `parent`，或 `parent` 是特权生物时是 1。 |
 | `channels.listen` | list[str] | `[]` | 生物消费的频道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能发布的频道。特权生物能发布到每一条频道。 |
 | `output_log` | bool | `false` | 把生物最近说的和做的留在内存里，给把 KT 当成库使用的程序读：[`creature.get_log_entries()` 与 `creature.get_log_text()`](python.md)。记录留在生物运行的地方，恢复之后从空的开始。 |
 | `output_log_size` | int | `100` | 记录保留几条，超过时最旧的先丢掉。一条是一段文字或一个活动，例如一次工具调用。 |
 | `output_wiring` | list | `[]` | 框架层级把这只生物轮次结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
 
-配方写了团队里没有的东西时仍然会运行：`listen` 或 `can_send` 里的频道既没有声明、也不是成员的名称，或 `output_wiring` 的目标不是任何生物的名称。对话上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都会说出来；看起来写错的键，以及 `root:` 底下的 `name`（root 永远叫做 `root`）也一样。
+配方写了团队里没有的东西时仍然会运行：`listen` 或 `can_send` 里的频道既没有声明、也不是成员的名称，`output_wiring` 的目标不是任何生物的名称，或 `parent`、`creator` 写的不是成员。对话上方的一行字、`kt run`、`kt ui` 和 `kt doctor <recipe>` 都会说出来；看起来写错的键，以及 `root:` 底下的 `name`（root 永远叫做 `root`）也一样。
 
 频道条目字段：
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `description` | str | `""` | 会写在频道拓扑提示词里。 |
+| `creator` | str |（无）| 频道属于哪个成员。这个成员和它上面的生物可以修改、关闭、删除它。没写时属于特权生物。 |
+| `closed` | bool | `false` | 只有创建者、它上面的生物和特权生物能加入成员。 |
 
 所有图频道都是广播：每个监听者都收到每一次 send。
 旧的 `type:` 字段仍会被解析，但引擎层直接忽略；新设置请省略它。
@@ -1239,6 +1246,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`：生态瓶 config，没写 `path` 时在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具类。 |
 | `plugins` | list | `[{name, module, class}]`：提供的插件。 |
+| `subagents` | list | `[{name, module, config?}]`：提供的子代理。`config` 是模块里 `SubAgentConfig` 的名称；没有写时，用名称和 `name` 相同的，或模块里唯一的一个。 |
 | `io` | list | `[{name, module, class}]`：提供的输入／输出模块，以包名称解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的触发器类。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用来联系 Gems 的[聊天应用](../guides/custom-modules.md#聊天应用)。 |
@@ -1254,6 +1262,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，字段与 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |
 | `python_dependencies` | list[str] | Pip requirement 字符串。 |
 
+`class` 可以是类、上面有 `@kohakuterrarium.tool` 的函数，或模块里已经做好的对象。
 条目里的 `class` 也可以写成 `class_name`，`chat_apps` 除外。
 
 安装模式：

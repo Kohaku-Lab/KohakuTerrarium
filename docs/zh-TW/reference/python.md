@@ -166,7 +166,7 @@ except kt.errors.KTError as e:
 - `await agent.stop(*, grace=None, force=False) -> ShutdownReport`：沒有 `grace` 時等到
   一切結束。有 `grace` (秒) 時，時間到就取消還在執行的；`force=True` 立刻取消。
   被迫取消了什麼，或有東西沒有結束時，拋出 `ShutdownIncompleteError`。
-- `agent.interrupt()`：取消進行中的輪次 (非阻塞)。加上 `send_now=True` 時，模型會隨使用者的下一則訊息得知哪些請求被打斷，以便回到那裡。
+- `agent.interrupt()`：取消進行中的輪次 (非阻塞)。加上 `send_now=True` 時，模型會隨使用者的下一則訊息得知哪些請求被打斷，以便回到那裡。`send_now="<pending_id>"` 只送出那一則排隊的訊息，其他繼續排隊。
 - `await agent.interrupt_and_wait(*, timeout=10.0, send_now=False)`：同上，並等到輪次結束。
 - `agent.pause()` / `agent.resume()`，以 `agent.paused` 讀取：暫停的 agent 不開始任何輪次；
   收到的東西在佇列裡等。
@@ -813,6 +813,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：
   對配方的整個團隊做同樣的檢查，接線與實際執行時相同。`TeamReport`：`name`、
   `config_path`、`creatures`（每個成員一份 `ValidationReport`）、`channels`、`warnings`。
+- `validate.package(path=".") -> Checked`：套件資料夾，連同它列出的每個部分、生物和配方；
+  不必先安裝，程式碼會被匯入。有錯誤時拋出 `PackageError`，每個錯誤一行。`Checked`：`name`、
+  `parts`（每種各有幾個）、`faults`、`warnings`（各有 `file`、`line`、`text`）。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   跑一次最小的 LLM 來回；回傳回覆文字。
 - `await validate.answers(selector, *, timeout=20.0) -> str`：送出一個短請求，回傳最先收到的文字；

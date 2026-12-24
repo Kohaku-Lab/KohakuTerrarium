@@ -97,9 +97,9 @@ async def test_text_and_parts_of_a_message(alice):
 
 async def test_only_the_body_can_ask_to_send_now(alice):
     await alice.post("alice/interrupt?send_now=true")
-    for body in ({}, {"send_now": False}, {"send_now": True}):
+    for body in ({}, {"send_now": False}, {"send_now": True}, {"send_now": "m1"}):
         await alice.post("alice/interrupt", json=body)
-    assert alice.service.asked == [False, False, False, True]
+    assert alice.service.asked == [False, False, False, True, "m1"]
 
 
 @pytest.mark.parametrize("route", ["alice/regenerate", "alice/messages/0/edit"])

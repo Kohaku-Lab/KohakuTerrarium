@@ -54,12 +54,13 @@ with tables:
   before destruction.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
-- `history_blocks`: SQLite FTS5 index over events (keyword search).
-- `history_vectors`: vectors of the same blocks (optional).
-- `memory_state`: how far both have been built.
-  A running session and `kt embedding` keep these three tables here. A search of a
-  saved session writes to `.kt-search/<session>.kohakutr.search` beside it instead,
-  and uses the vectors of the session file again.
+- `.kt-search/<session>.kohakutr.search`, a file of its own beside the session: the
+  search index, for a running session and a saved one, and the same one after a
+  session goes on in a newer format. The session file is only read for it.
+  - `history_blocks`: SQLite FTS5 index over events (keyword search).
+  - `history_vectors`: vectors of the same blocks (optional), and the model that
+    made them.
+  - `memory_state`: how far both have been built.
 - `*.artifacts/` sibling directory: binary outputs such as generated
   images, stored next to the `.kohakutr` file rather than inside SQLite.
 
@@ -183,11 +184,10 @@ Indexing runs in short steps. Each step commits its rows and then its progress;
 rows past the committed progress are not searched and are written again after an
 interruption. Vectors have their own progress, so keywords never wait for a model.
 
-A file with the former tables (`memory_fts`, `memory_vec_<n>d`) opens as usual.
-The first search builds the new index from the events and then removes the former
-one in the background. Its vectors are used again when the same model made them.
-The pages of its texts are used for new data. The vector extension keeps the
-chunks of deleted vectors, so their space, and a smaller file, come only with
+A session file with an index in it (`memory_fts`, `memory_vec_<n>d`) opens as usual.
+The first search builds the index beside it from the events. The vectors in the file
+are used again when the same model made them, and nothing in the file is removed. A
+file converted to a newer format takes over the vectors, without the texts. A smaller session file comes only with
 `kt history rebuild`.
 
 ### Agent-side RAG

@@ -89,7 +89,7 @@ def passage(text: str, words: list[str]) -> str:
     It begins with their line, whose indentation goes from every line, or with ``…`` and
     the few words before them.
     """
-    at = _closest(text, words)
+    at = closest(text, words)
     start = text.rfind("\n", 0, at) + 1
     indented = re.compile(r"[ \t]*").match(text, start, at).end() - start
     if at - start - indented <= _LEAD:
@@ -104,7 +104,7 @@ def passage(text: str, words: list[str]) -> str:
     return "…" + text[start : start + PASSAGE]
 
 
-def _closest(text: str, words: list[str]) -> int:
+def closest(text: str, words: list[str]) -> int:
     """Where the first place begins that has the most different ``words``.
 
     A place with parts of words counts only when it has more of them.

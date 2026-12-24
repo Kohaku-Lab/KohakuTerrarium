@@ -1,6 +1,7 @@
 """Importing a session file from outside the session folder."""
 
 import sqlite3
+import zipfile
 from contextlib import closing
 
 import pytest
@@ -10,6 +11,7 @@ from kohakuterrarium.studio.persistence import import_file
 from kohakuterrarium.studio.persistence.import_file import (
     SessionImportError,
     import_session_file,
+    import_upload,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 
@@ -147,3 +149,25 @@ def test_a_file_that_is_not_a_database_leaves_nothing_behind(tmp_path):
         import_session_file(source, sessions)
 
     assert list(sessions.iterdir()) == []
+
+
+def test_an_archive_writes_nothing_outside_the_session(tmp_path):
+    """Whoever made the file does not choose where on the computer its parts go."""
+    made = tmp_path / "plan.kohakutr"
+    _database(made)
+    upload = tmp_path / "arrived" / "upload"
+    upload.parent.mkdir()
+    with zipfile.ZipFile(upload, "w") as archive:
+        archive.write(made, "plan.kohakutr")
+        archive.writestr("plan.artifacts/cat.png", b"cat")
+        for name in ("plan.artifacts/../../../evil.txt", "../evil.txt", "evil.txt"):
+            archive.writestr(name, b"evil")
+    made.unlink()
+
+    name = import_upload(upload, "plan.zip", tmp_path / "sessions")
+
+    pictures = tmp_path / "sessions" / f"{name}.artifacts"
+    assert (pictures / "cat.png").read_bytes() == b"cat"
+    written = {path.parent for path in tmp_path.rglob("evil.txt")}
+    unpacked = tmp_path / "arrived" / "unpacked"
+    assert written <= {pictures, unpacked / "plan.artifacts"}

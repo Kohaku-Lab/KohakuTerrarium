@@ -77,8 +77,7 @@ export default {
   "sessions.failedTitle": "Sitzungen konnten nicht geladen werden",
   "sessions.noSaved": "Keine gespeicherten Sitzungen",
   "sessions.noSavedHint": "KT speichert jede Sitzung von selbst. Beginne eine mit „Neue Sitzung“.",
-  "sessions.searchPlaceholder":
-    "Sitzungen nach Name, Konfiguration, Kreaturen oder Vorschau durchsuchen...",
+  "sessions.searchPlaceholder": "Titel, Zusammenfassung, Ordner, Kreaturen und Gesagtes",
   "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',
   "sessions.agentCount": ({ count }) => `${count} Kreatur${count === 1 ? "" : "en"}`,
   "sessions.resuming": "Wird fortgesetzt...",
@@ -1177,6 +1176,8 @@ export default {
   "shell.stats.storage": "Speicher",
   "shell.stats.savedSessions": "Gespeicherte Sitzungen",
   "shell.stats.sessionData": "Sitzungsdaten",
+  "shell.stats.oldFiles": "Alte Sitzungsdateien",
+  "shell.stats.searchIndexes": "Suchindizes",
   "shell.stats.generatedMedia": "Erzeugte Medien",
   "shell.stats.totalOnDisk": "Insgesamt belegt",
   "shell.stats.oldest": "Älteste",

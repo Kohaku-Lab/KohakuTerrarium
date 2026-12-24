@@ -125,7 +125,7 @@ LLM 之後的路徑是一條改寫鏈：外掛可以改寫最終的助理文字�
 
 ### 2.1 工作階段持久化
 
-一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`messages` (儲存的對話，切成共用的段)、`history_blocks` (全文索引，由第一次搜尋建立)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
+一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`messages` (儲存的對話，切成共用的段)。搜尋索引是 `.kt-search` 裡單獨的檔案 (`session/search/beside.py`)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
 
 寫入發生的時機：
 
@@ -142,9 +142,9 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個 agent 的 conversat
 
 ### 2.2 上下文壓縮
 
-`core/compact/manager.py:CompactManager` 在每一輪結束後執行。`should_compact(prompt_tokens)` 判斷 prompt Token 有沒有超過 `max_context` 的 80% (可由 `compact.threshold` 與 `compact.max_tokens` 設定)。觸發時它會發一個 `compact_start` activity 事件、開一個背景 task 跑 summariser LLM (`core/compact/writing.py`：先用為壓縮選定的模型，沒有選或它失敗時用生物自己的模型)，然後在輪次**之間**原子地把摘要塞進對話。活動區（最後 `keep_recent_turns` 個輪次）永遠不會被摘要掉。
+`core/compact/manager.py:CompactManager` 在每次回答之後和每一輪結束時都會被詢問。`should_compact()` 判斷下一次請求有沒有超過 `max_context` 的 80% (可由 `compact.threshold` 與 `compact.max_tokens` 設定)。觸發時 `CompactRound` (`core/compact/round.py`) 會發一個 `compact_start` activity 事件、開一個背景 task 跑 summariser LLM (`core/compact/writing.py`：先用為壓縮選定的模型，沒有選或它失敗時用生物自己的模型)，然後原子地把摘要塞進對話。活動區（最後 `keep_recent_turns` 個輪次）永遠不會被摘要掉。
 
-原子替換的設計讓控制器永遠不會在一輪中間看到訊息突然消失。完整推理請看 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
+期間若有人編輯了被摘要的訊息，就放棄這份摘要；期間新增的訊息會留在它後面。完整推理請看 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)。
 
 ---
 

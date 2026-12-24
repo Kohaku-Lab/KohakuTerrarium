@@ -10,7 +10,11 @@ from kohakuterrarium.session.pearls.read import (
     is_deleted,
     session_pearls,
 )
-from kohakuterrarium.session.pearls.record import publish_version
+from kohakuterrarium.session.pearls.record import (
+    IMAGE_TYPES,
+    PICTURES,
+    publish_version,
+)
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,11 @@ class KeptVersion:
     @property
     def text(self) -> str:
         return self.content.decode("utf-8", errors="replace")
+
+    @property
+    def has_text(self) -> bool:
+        """Whether its content is text that a creature reads and edits."""
+        return self.kind not in PICTURES or self.media_type == IMAGE_TYPES["svg"]
 
     @property
     def who(self) -> str:

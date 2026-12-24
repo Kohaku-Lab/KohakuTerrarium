@@ -154,6 +154,7 @@ const SLOTS = [
   { key: "terrariums", icon: "i-carbon-network-3", mode: "terrarium" },
   { key: "tools", icon: "i-carbon-tools" },
   { key: "plugins", icon: "i-carbon-plug" },
+  { key: "subagents", icon: "i-carbon-flow" },
   { key: "llm_presets", icon: "i-carbon-machine-learning-model" },
   { key: "io", icon: "i-carbon-arrows-horizontal" },
   { key: "triggers", icon: "i-carbon-event" },
