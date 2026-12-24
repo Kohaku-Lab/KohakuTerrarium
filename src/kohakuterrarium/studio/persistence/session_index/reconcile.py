@@ -47,7 +47,10 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     primary_agent,
     primary_run,
 )
-from kohakuterrarium.studio.persistence.session_index.first_said import first_said
+from kohakuterrarium.studio.persistence.session_index.first_said import (
+    first_said,
+    heard_before,
+)
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import (
     FoundFile,
@@ -139,16 +142,16 @@ def _replayed_conversations(path: Path, meta: dict) -> dict[str, list | None]:
         store.close(update_status=False)
 
 
-def _events_of(reader: SessionReadView, agent: str) -> Iterator[Any]:
-    return (event for _, event in reader.items("events", prefix=f"{agent}:e"))
-
-
 def _has_vector_index(reader: SessionReadView) -> bool:
     return has_vectors(partial(reader.get, VECTORS))
 
 
-def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
+def read_entry_from_disk(
+    path: Path, known: dict[str, Any] | None = None
+) -> SessionIndexEntry | None:
     """Build an index entry from a session file, or return ``None`` on failure.
+
+    ``known`` is its row so far: what that heard of the session is not read again.
 
     A damaged file has an entry that says so. Other failures are retried by later
     reconciliation. The fingerprint is captured
@@ -179,11 +182,13 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             if workers_of(meta) or is_fork_of_2_x(meta.get):
                 replayed = _replayed_conversations(path, meta)
                 conversation = replayed.get if replayed else conversation
-            preview = first_said(meta, conversation, partial(_events_of, reader))
+            heard = heard_before(known, meta)
+            preview = first_said(meta, conversation, reader.events_from, heard=heard)
             return SessionIndexEntry.from_meta(
                 path=path,
                 meta=meta,
                 preview=preview,
+                heard=heard,
                 has_vector_index=_has_vector_index(reader),
                 file_mtime=pre_mtime,
                 file_size=pre_size,
@@ -294,15 +299,16 @@ def _damage_met_since(index: SessionIndex, path: Path) -> bool:
 
 
 def _entries_of(
-    paths: list[Path], workers: int | None
+    paths: list[Path], workers: int | None, known: Callable[[str], dict | None]
 ) -> Iterator[SessionIndexEntry | None]:
     """The entry of each path; the paths not reached are left when this is closed."""
     count = workers if workers is not None else min(_worker_budget(), len(paths))
+    rows = (known(path.name) for path in paths)
     if count <= 1:
-        yield from map(read_entry_from_disk, paths)
+        yield from map(read_entry_from_disk, paths, rows)
         return
     with ThreadPoolExecutor(max_workers=count) as pool:
-        yield from pool.map(read_entry_from_disk, paths)
+        yield from pool.map(read_entry_from_disk, paths, rows)
 
 
 def _reconcile(
@@ -381,7 +387,8 @@ def _reconcile(
     ended = False
     if on_read is not None:
         on_read(0, len(to_read))
-    with closing(_entries_of(to_read, workers)) as entries:
+    known = (lambda name: None) if full else index.stored_row
+    with closing(_entries_of(to_read, workers, known)) as entries:
         for done, entry in enumerate(entries, 1):
             if entry is not None:
                 entry = entry.with_known(index.get(entry.filename))

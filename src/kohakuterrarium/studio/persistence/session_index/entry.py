@@ -165,6 +165,8 @@ class SessionIndexEntry:
 
     # The sessions it records, by ``Relations.to_dict``; of a damaged file only its name.
     kin: dict[str, list[str]] = field(default_factory=dict)
+    # How far its log was looked through for what was said first (``first_said``).
+    heard: dict[str, list] = field(default_factory=dict)
 
     _search_rowid: int = 0
 
@@ -180,6 +182,7 @@ class SessionIndexEntry:
         file_size: int | None = None,
         exchange: dict | None = None,
         run: dict | None = None,
+        heard: dict[str, list] | None = None,
     ) -> "SessionIndexEntry":
         """Build an entry from loaded metadata and an optional fingerprint.
 
@@ -261,6 +264,7 @@ class SessionIndexEntry:
             questions=open_questions_in(meta),
             workers=workers_of(meta),
             kin=Relations.of(path, meta).to_dict(),
+            heard=heard or {},
         )
 
     @classmethod
@@ -353,6 +357,7 @@ class SessionIndexEntry:
             "workers",
             "damage",
             "kin",
+            "heard",
             "_search_rowid",
         ):
             if f in d:
@@ -392,6 +397,7 @@ class SessionIndexEntry:
         d.pop("team", None)
         d.pop("workers", None)
         d.pop("kin", None)
+        d.pop("heard", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 
