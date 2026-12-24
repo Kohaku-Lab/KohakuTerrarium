@@ -137,6 +137,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/config` | The settings. |
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. |
+| `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns; copy the last reply. |

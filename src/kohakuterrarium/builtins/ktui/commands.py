@@ -37,6 +37,10 @@ LOCAL_COMMANDS = [
     },
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
     {"name": "keys", "desc": "every key (also ? or F1)"},
+    {
+        "name": "new",
+        "desc": "start another creature or a team in a session of its own (this one is saved)",
+    },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
     {"name": "older", "desc": "load the older turns not shown"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
@@ -177,6 +181,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "keys":
             shell.spawn(shell.show_help())
+            return
+        case "new":
+            await shell.starting.choose()
             return
         case "resume" if not args.strip():
             await shell.sessions.resume()

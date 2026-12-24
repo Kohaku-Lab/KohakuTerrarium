@@ -131,6 +131,7 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 | `/config` | 设置。 |
 | `/setup`、`/login <provider>` | 连接模型；登录供应商。连接模型前发送的消息会等着；若你先离开，恢复会话时它会标示为“未发送”。 |
 | `/theme`、`/renderer` | 颜色与布局，会记住。 |
+| `/new` | 用另一只生物或一个团队开始新的会话。 |
 | `/resume` | 继续另一个已保存的会话。 |
 | `/rename <title>`、`/export [md\|html\|jsonl] [path]` | 为会话命名；把对话写成文件。 |
 | `/older`、`/copy` | 载入更早的内容；复制最后一条回答。 |

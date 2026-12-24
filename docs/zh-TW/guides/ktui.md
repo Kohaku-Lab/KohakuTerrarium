@@ -131,6 +131,7 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 | `/config` | 設定。 |
 | `/setup`、`/login <provider>` | 連接模型；登入供應商。連接模型前送出的訊息會等著；若你先離開，恢復工作階段時它會標示為「未傳送」。 |
 | `/theme`、`/renderer` | 顏色與版面，會記住。 |
+| `/new` | 用另一隻生物或一個團隊開始新的工作階段。 |
 | `/resume` | 繼續另一個已儲存的工作階段。 |
 | `/rename <title>`、`/export [md\|html\|jsonl] [path]` | 為工作階段命名；把對話寫成檔案。 |
 | `/older`、`/copy` | 載入更早的內容；複製最後一則回答。 |

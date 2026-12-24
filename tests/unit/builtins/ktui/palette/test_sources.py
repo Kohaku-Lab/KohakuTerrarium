@@ -76,6 +76,7 @@ def test_the_order_with_no_words():
         "channel",
         "creature",
         "channel",
+        "new session",
         "command",
         "model for coder",
         "plugin",
