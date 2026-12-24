@@ -134,9 +134,9 @@ picture is put together from the windows of the desk alone.
   seconds, every two for the one on top. A window where the two differ is shown as the
   driver sees it, about nine times a second while it moves, and for five seconds up to a
   minute after that: each picture of the driver makes Windows draw a covered window once,
-  so agreeing with it proves little. `view` is answered beside a step.
-  On a computer where Windows cannot draw them at all, every picture is the driver's, and
-  the panel says that it moves less smoothly.
+  so agreeing with it proves little. `view` is answered beside a step. On a computer where
+  Windows cannot draw them at all, every picture is the driver's, and the panel says that
+  it moves less smoothly.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
   program of the desk took it without an input of the user. Windows lets a process do
   that once; from then on the window itself is minimised, which passes the front on to

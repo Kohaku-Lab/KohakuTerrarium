@@ -166,12 +166,13 @@ class DeskView:
         self._top = there[-1].id if there else 0
         frames = {window.id: self._api.frame(window.id) for window in there}
         places = [(w.id, w.x, w.y, w.width, w.height) for w in there]
-        placed, self._places = places != self._places, places
+        placed = places != self._places
         changed = await asyncio.to_thread(self._print_due, there, frames, placed)
         await self._ask_where_due(there)
         changed, self._arrived = changed or self._arrived, False
         if self._image is None or changed or placed:
             self._image = await asyncio.to_thread(self._drawn, there)
+            self._places = places
             self._number += 1
 
     def _due(self, window: int) -> float:
