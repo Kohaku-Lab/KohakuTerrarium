@@ -132,7 +132,9 @@ def test_unpreparable_runtime_is_reported_through_the_state_file(
     monkeypatch.setattr(
         sidecar,
         "prepare",
-        lambda *_a, **_k: PrepareResult(exit_code=5, error="offline"),
+        lambda *_a, **_k: PrepareResult(
+            exit_code=5, said="No network.", error="offline"
+        ),
     )
 
     code = sidecar.main(["--state-path", str(state)])
@@ -140,7 +142,7 @@ def test_unpreparable_runtime_is_reported_through_the_state_file(
     assert code == 5
     assert json.loads(state.read_text(encoding="utf-8")) == {
         "status": "error",
-        "error": "offline",
+        "error": "No network.\n\noffline",
     }
 
 

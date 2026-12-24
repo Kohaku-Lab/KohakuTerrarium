@@ -89,12 +89,16 @@ class _Notes(WaitNotes):
     def __init__(self, agent: "Agent") -> None:
         super().__init__()
         self.failed = False
+        self.worked = False
         self._router = agent.output_router
         shown = self._router.default_output
         # Plain output shows a question but takes no answer.
         if getattr(shown, "supports_interactive", None) is None:
             shown.supports_interactive = False
         self._router.add_secondary(self)
+
+    async def on_processing_start(self) -> None:
+        self.worked = True
 
     def on_activity(self, activity_type: str, detail: str) -> None:
         if activity_type == "processing_error":
@@ -160,12 +164,15 @@ class PipedRun:
                 if not self._woken_later():
                     break
             await asyncio.sleep(_POLL_S)
-        failed = self._notes[focus.creature_id].failed
+        notes = self._notes[focus.creature_id]
         unread = getattr(focus.agent.input, "read_error", "")
         if unread:
             why = say("The input cannot be read: {error}", error=unread)
             print(say("Error: {error}", error=why), file=sys.stderr)
-        return int(failed or bool(unread) or focus.status == "error")
+        elif not (notes.worked or getattr(focus.agent.input, "heard", True)):
+            empty = "Standard input was empty. The creature is asked what is piped in, or --task."
+            print(say(empty), file=sys.stderr)
+        return int(notes.failed or bool(unread) or focus.status == "error")
 
     async def _work_done(self) -> None:
         """Wait out the turns and background jobs of every creature."""

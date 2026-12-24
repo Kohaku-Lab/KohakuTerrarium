@@ -7,6 +7,7 @@ so internal display metadata remains in storage but is removed from the wire.
 
 from typing import Any
 
+from kohakuterrarium.llm.message import says_nothing
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -36,7 +37,10 @@ def _is_internal(key: str) -> bool:
 def strip_internal_message_fields(
     messages: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Remove message-level internal fields while preserving identity when unchanged."""
+    """Remove message-level internal fields while preserving identity when unchanged.
+
+    An answer that held nothing else is left out: strict servers refuse it.
+    """
     out: list[dict[str, Any]] = []
     any_changed = False
     for msg in messages:
@@ -44,7 +48,8 @@ def strip_internal_message_fields(
             out.append(msg)
             continue
         cleaned = {key: value for key, value in msg.items() if not _is_internal(key)}
-        out.append(cleaned)
+        if not says_nothing(cleaned):
+            out.append(cleaned)
         any_changed = True
     return out if any_changed else messages
 

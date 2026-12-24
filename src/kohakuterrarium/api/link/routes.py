@@ -3,15 +3,16 @@
 from pathlib import Path
 from typing import Any, TypeVar
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
 
 import kohakuterrarium.link as link
 from kohakuterrarium.api.link.door import GuestRefusedError, call, join
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 
-router = APIRouter()
+router = Router()
 _Payload = TypeVar("_Payload", bound=BaseModel)
 
 

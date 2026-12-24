@@ -56,6 +56,8 @@ class Minds:
     def __init__(self) -> None:
         self.gem: list = []
         self.read: list[str] = []
+        # All that the Gem's model was given with its newest call.
+        self.given = ""
         self.prompts: list[str] = []
         # Every call of the Gem's model is refused.
         self.down = False
@@ -78,6 +80,7 @@ class Minds:
             return self._worker(last)
         self.prompts.append(system)
         self.read.append(last)
+        self.given = "\n".join(str(message["content"]) for message in messages)
         failing = self.fails > 0
         self.fails -= self.fails > 0
         if self.down or failing:

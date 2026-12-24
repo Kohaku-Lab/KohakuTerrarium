@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import (
@@ -98,6 +98,7 @@ from kohakuterrarium.api.routes.persistence.resume.running import (
 from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import error_text
@@ -126,7 +127,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 class WorkspacePreflightRequest(BaseModel):

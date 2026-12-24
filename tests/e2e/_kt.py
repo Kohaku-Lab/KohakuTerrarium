@@ -81,6 +81,23 @@ class Kt:
         if script is None:
             del self.env["KT_TEST_LLM_SCRIPT"]
 
+    def move(self, home: Path) -> None:
+        """Take everything to another home folder; nothing of this may run."""
+        old, self.home, self.work = str(self.home), home, home / "work"
+
+        def is_moved() -> bool:
+            try:
+                Path(old).rename(home)
+            except PermissionError:
+                # Windows moves no folder in which a process that is ending still works.
+                return False
+            return True
+
+        wait_until_sync(is_moved, what=f"{old} to be free", timeout=30)
+        self.env = {
+            name: value.replace(old, str(home)) for name, value in self.env.items()
+        }
+
     def run(
         self, *args: str, limit: float = 120, lines: str = ""
     ) -> subprocess.CompletedProcess:

@@ -19,6 +19,7 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 
 import {
   approvalOf,
+  confirmWords,
   askOf,
   callText,
   excerptOf,
@@ -88,6 +89,22 @@ describe("an approval as the phone shows it", () => {
   })
 })
 
+describe("what an answer for the session covers", () => {
+  const t = (key, params) => [key, params?.tool].filter(Boolean).join(" ")
+  const words = (extra) =>
+    confirmWords(ask("e", [arg("x")], extra).payload, t).options.map(({ label }) => label)
+
+  it.each([
+    [{}, "bash"],
+    [{ tool: "browser_act", always: "browser_*" }, "touch.ask.allBrowser"],
+    [{ tool: "mine_a", always: "mine_*" }, "mine_*"],
+  ])("is said on that answer alone: %o", (extra, covers) => {
+    const [once, always, deny] = words(extra)
+    expect(always).toBe(`touch.ask.always ${covers}`)
+    expect(`${once} ${deny}`).not.toContain(covers === "bash" ? "browser" : covers)
+  })
+})
+
 describe("what is asked, in one line", () => {
   const t = (key, params) => (params ? `${params.who} waits for you` : "waits for you")
   const asked = { tool: "bash", subagent: "", text: "rm -rf build" }
@@ -102,6 +119,12 @@ describe("what is asked, in one line", () => {
   it("names of a call with several values the first, without its label", () => {
     const item = { who: "coder", message: ask("e", [arg("a.md", "path"), arg("hi", "content")]) }
     expect(waitLine(item, "coder", t)).toBe("bash: a.md")
+  })
+
+  it("has the whole first step of a list", () => {
+    const steps = "- kind: click\n  ref: e5 “Pay now”\n- kind: press\n  key: Enter"
+    const item = { who: "coder", message: ask("e", [arg(steps, "actions")]) }
+    expect(waitLine(item, "coder", t)).toBe("bash: kind: click, ref: e5 “Pay now”")
   })
 
   it("names who asks only where the name is not shown already", () => {

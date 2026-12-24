@@ -16,7 +16,7 @@
           <label class="min-h-10 max-md:min-h-12 px-3 py-1.5 flex items-center gap-2.5 cursor-pointer hover:bg-warm-100/60 dark:hover:bg-warm-800/40">
             <input type="checkbox" class="accent-iolite dark:[color-scheme:dark] w-4 h-4 shrink-0" :checked="draft.looks_after.includes(place.path)" :data-test="`gem-place-${place.name}`" @change="toggle(place.path)" />
             <span class="shrink-0 kt-text-body text-warm-800 dark:text-warm-100">{{ place.name }}</span>
-            <span class="flex-1 min-w-0 truncate text-right font-mono kt-text-caption text-warm-500" :title="place.path">{{ place.path }}</span>
+            <PathText class="flex-1 !text-right font-mono kt-text-caption text-warm-500" :path="place.path" />
           </label>
         </li>
         <li>
@@ -37,6 +37,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
 import { FolderSheet } from "@/features/shell/touch/lazyParts"
 import { useDensity } from "@/platform/device/useDensity"

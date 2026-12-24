@@ -20,10 +20,12 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.packages.locations import (
     get_package_root,
     is_local_project,
+    missing_link,
     project_dir,
 )
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moved import found_at
 
 logger = get_logger(__name__)
 
@@ -92,6 +94,8 @@ def resolve_package_path(ref: str) -> Path:
                 f"The local project does not exist yet ({project_dir()}); "
                 f"open Studio or create it to use {ref!r}"
             )
+        if (folder := missing_link(package_name)) is not None:
+            raise PackageNotInstalledError(link_missing(package_name, folder))
         raise PackageNotInstalledError(
             f"Package not installed: {package_name}. "
             f"Run: kt install @{package_name} (marketplace) "
@@ -118,13 +122,21 @@ def resolve_any_path(path: str | Path) -> Path:
     The single chokepoint helper for every config-loading entry point
     (``load_agent_config``, ``load_terrarium_config``, ``ModuleLoader``):
     ``@``-prefixed strings go through :func:`resolve_package_path`,
-    everything else becomes a ``Path`` with ``~`` expanded.  No existence
-    check is performed for plain paths — callers keep their own
-    not-found handling.
+    everything else becomes a ``Path`` with ``~`` expanded, or where that folder
+    went when KT was moved.  A plain path need not exist — callers keep their
+    own not-found handling.
     """
     if isinstance(path, str) and path.startswith("@"):
         return resolve_package_path(path)
-    return Path(path).expanduser()
+    return found_at(Path(path).expanduser())
+
+
+def link_missing(name: str, folder: str) -> str:
+    """What is said about a package that is a link to a folder that is not there."""
+    return (
+        f"{name} is a link to {folder}, which is not there. If that folder was "
+        f'moved, tell KT where it is: kt config moved "{folder}" NEW-FOLDER'
+    )
 
 
 def is_package_ref(path: str) -> bool:

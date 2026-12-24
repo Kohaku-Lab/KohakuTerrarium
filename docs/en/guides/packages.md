@@ -177,6 +177,7 @@ Beyond `tools`, `plugins`, and `llm_presets`, a package can contribute:
 
 - `io:`: package-resolved input/output module classes
 - `chat_apps:`: chat apps through which a Gems is reached ([Custom modules](custom-modules.md#chat-apps))
+- `stickers:`: [sticker packs](stickers.md#a-pack-of-your-own), as `name` and the `path` of the folder
 - `triggers:`: package-resolved trigger classes
 - `skills:`: procedural skill bundles (`SKILL.md`) discoverable by creatures
 - `commands:`: controller `##name##` commands
@@ -279,6 +280,10 @@ class MyProvider(BaseLLMProvider):
   words of the service, `note` those of the package. An error without it is judged by
   its `status_code` and its text. When a limit comes back is read from
   `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}`.
+- An attribute `error_class`, one of `kohakuterrarium.llm.recovery.errors.ErrorClass`,
+  says what KT does after the error, whatever its text is: with `SERVER` or
+  `RATE_LIMIT` the creature [waits for the service](models-and-keys.md#when-the-model-does-not-answer)
+  and asks again. Do not wait long in the provider itself; nobody sees that.
 - Listing installed backend types reads the manifest. Requesting a model catalog
   loads the provider class and calls the optional async hook with its configured
   `LLMBackend`. It needs no chat instance. Return stable inference IDs and any

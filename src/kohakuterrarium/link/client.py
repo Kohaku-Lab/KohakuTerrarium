@@ -123,11 +123,13 @@ If you were invited to the whole KT, you sit in no session and manage all of the
     kt-link call kt_look "at=settings"                     all settings with their value
     kt-link call kt_look "at=usage"                        tokens and cost, by day, session,
                                                            creature and model
+    kt-link call kt_look "at=log"                          warnings and errors of KT itself
   When the user asks you to change how KT is set, install a package or add an MCP
   server, do it: kt-link call kt_look "at=settings/NAME" says what it takes, then
     kt-link call kt_set "setting=look" "values.theme=dark"
   "From now on, ask me before you change anything" is such a setting too (approvals): it
-  has the creatures ask. A promise of yours alone does not reach them.
+  has the creatures ask. A promise of yours alone does not reach them. Read the answer of a
+  change before you tell of it: it names who goes on as before.
   Say what it was, what it is now and how to change it back.
   What, why and where: answer in a few sentences what it does, how it is set now, and
   where they change it, with its link as kt_look gives it, `[words](/?open=...)`. It

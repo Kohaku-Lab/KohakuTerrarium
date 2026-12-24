@@ -48,6 +48,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [模型与密钥](guides/models-and-keys.md)：连接供应商、存放密钥或登录、选择模型。
 - [改东西前先询问](guides/asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
 - [应用的设置](guides/settings.md)：主题、语言、通知、日志文件、文件夹，以及哪些东西对外开放。
+- [备份与搬家](guides/back-up-and-move.md)：复制 KT、换新电脑，以及换了位置的文件夹。
 - [费用](guides/cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端界面](guides/ktui.md)：ktui 的页面、按键与命令。
 - [终端命令](guides/terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
@@ -55,6 +56,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [VS Code](guides/vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
 - [画布](guides/canvas.md)：查看、比较与保存生物做出来的网页、文档、代码与图片。
 - [提案](guides/proposals.md)：回答生物的问题，看它交出来的东西，指出要改的地方。
+- [贴纸](guides/stickers.md)：发送贴纸、让 Gems 用贴纸回答，以及制作自己的贴纸包。
 - [会话与恢复指南](guides/sessions.md)：`.kohakutr` 文件如何工作、如何恢复生物、如何回放对话历史。
 - [历史搜索指南](guides/history-search.md)：会话上的 FTS5 + vector 搜索、embedding 供应商、检索模式。
 

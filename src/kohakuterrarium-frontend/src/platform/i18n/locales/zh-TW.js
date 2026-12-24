@@ -88,7 +88,7 @@ export default {
   "sessions.loading": "正在載入工作階段...",
   "sessions.failedTitle": "載入工作階段失敗",
   "sessions.noSaved": "沒有已儲存的工作階段",
-  "sessions.noSavedHint": "實例執行時會自動儲存工作階段。",
+  "sessions.noSavedHint": "KT 會自動儲存每個工作階段。用「新工作階段」開始一個。",
   "sessions.searchPlaceholder": "依名稱、設定、生物、預覽內容搜尋工作階段...",
   "sessions.noMatch": '找不到符合 "{query}" 的工作階段',
   "sessions.agentCount": ({ count }) => `${count} 個生物`,
@@ -615,7 +615,7 @@ export default {
   "chat.queued": "排隊中",
   "chat.waitingResult": "{name} 的結果",
   "chat.waitingTrigger": "觸發器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驅力",
   "chat.queueSendNow": "立即傳送（中斷目前回覆）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 個待處理請求等待回覆" : `有 ${count} 個待處理請求等待回覆`,

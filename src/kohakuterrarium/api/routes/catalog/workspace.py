@@ -2,7 +2,7 @@
 
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
@@ -18,6 +18,7 @@ from kohakuterrarium.api.routes.catalog._deps import (
     not_written,
     set_workspace,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
@@ -28,7 +29,7 @@ _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
-router = APIRouter()
+router = Router()
 
 
 class OpenBody(BaseModel):

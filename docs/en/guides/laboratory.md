@@ -188,7 +188,8 @@ The host and its workers may run different KohakuTerrarium versions. Only the
 laboratory version counts, a number of its own: a worker's may be the same as
 the host's or lower. A worker with a higher one is refused and says "the host
 is older than this machine: update KohakuTerrarium on the host". So when you
-update, update the host first. `GET /api/lab/status` gives `lab_version` and
+update, update the host first. On the host, Settings > **Machines** names a
+machine that could not join for this reason. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
 A worker that still runs KohakuTerrarium 2 connects and its sessions can be

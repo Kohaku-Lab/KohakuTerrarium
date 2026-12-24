@@ -255,7 +255,7 @@ Best effort 指的是**受准入控制的优化**，而不是静默恢复错误�
 
 ```bash
 kt resume --last            # 最近的会话
-kt resume                   # 互动选择 (显示最近 10 个)
+kt resume                   # 最近 10 个；按 Enter 选最新的
 kt resume 购物清单         # 用标题，或标题的一部分
 kt resume graph_1a2b        # 用文件名，或文件名的一部分
 kt resume ~/backup/run.kohakutr
@@ -390,6 +390,8 @@ kt resume --last
 在 [ktui](ktui.md) 里，按两次 Esc 会停止正在运行的这一轮，按一次 Ctrl+C 也会。离开时会保存会话，并打印恢复它的命令。被强制结束（SIGKILL）时会跳过最后一次保存，但事件是发生时就写入的，几乎都已经在磁盘上。
 
 ## 复制或归档会话
+
+整个 KT，包括项目、Gems 和设置：[备份与搬家](back-up-and-move.md)。
 
 ```bash
 # Backup

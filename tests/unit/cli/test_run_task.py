@@ -240,7 +240,7 @@ def test_a_task_is_for_one_creature(kt, tmp_path):
     ("stop", "task", "code", "stream", "words"),
     [
         (RuntimeError("no model"), True, 1, 2, "Error: no model"),
-        (RuntimeError("no model"), False, 1, 1, "Error: no model"),
+        (RuntimeError("no model"), False, 1, 2, "Error: no model"),
         (KeyboardInterrupt(), True, 130, 2, "Interrupted"),
         (KeyboardInterrupt(), False, 0, 1, "Interrupted"),
     ],

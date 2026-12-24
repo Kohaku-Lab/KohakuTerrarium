@@ -8,7 +8,7 @@ import hashlib
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
@@ -22,6 +22,7 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
     install_flight,
     install_identity,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.packages.locations import (
     is_package_name,
     packages_dir,
@@ -46,7 +47,7 @@ _open_workspace = deferred(
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 class InstallRequest(BaseModel):

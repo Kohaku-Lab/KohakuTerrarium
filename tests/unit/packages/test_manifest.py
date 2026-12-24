@@ -93,7 +93,7 @@ class TestValidatePackage:
 
     def test_empty_package_warns(self, tmp_path, monkeypatch):
         calls = self._warn_spy(monkeypatch)
-        # No creatures/, no terrariums/, no manifest extension modules.
+        # No creatures/, no terrariums/, no parts in a manifest.
         _validate_package(tmp_path, "hollow")
         assert len(calls) == 1
         assert str(tmp_path) in calls[0]

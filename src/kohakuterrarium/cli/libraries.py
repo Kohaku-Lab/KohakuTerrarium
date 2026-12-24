@@ -5,12 +5,14 @@ import sys
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.math_threads import import_numpy
 
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 
 def ready_libraries() -> None:
     """Install what is missing, saying so on stderr."""
+    import_numpy()
     if not is_wanting():
         return
 

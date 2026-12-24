@@ -8,6 +8,8 @@ sites are a loopback server, the browser a real Chromium; the LLM is the only se
 Skips when Playwright or its Chromium is missing.
 """
 
+import asyncio
+
 import httpx
 import pytest
 from fastapi import FastAPI
@@ -15,6 +17,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity.browser import router
 from kohakuterrarium.browser.driver import PlaywrightDriver
+from kohakuterrarium.browser.kept import signed_in as signed_in_to
 from kohakuterrarium.browser.kept.browser import KeptBrowser
 from kohakuterrarium.browser.kept.folder import KeptFolder, folder_of
 from kohakuterrarium.browser.launch import LaunchPlan
@@ -56,6 +59,10 @@ setTimeout(() => { p.textContent = "Drawn a moment later" }, 700)</script>"""
 LINKS = '<title>Site</title><a href="/other" target="_blank" rel="noopener">Other</a>'
 
 
+ENTER = """<title>Enter</title><form action="/login"><input type="password" name="pw"
+ style="position: absolute; left: 0; top: 0; width: 300px; height: 50px"></form>"""
+
+
 @pytest.fixture
 def site():
     """Greets who comes with the cookie of its login page, a stranger without."""
@@ -74,6 +81,7 @@ def site():
     site.routes["/home"] = site.routes["/drawn"] = welcome
     site.html("/login", LINKS, **{"Set-Cookie": "member=yes; Max-Age=90000"})
     site.html("/other", "<title>Other</title>")
+    site.html("/enter", ENTER)
     yield site
     site.close()
 
@@ -235,9 +243,20 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     user = Watcher(stream)
     await stream.send({"type": "start"})
     await user.until(lambda now: now["running"], "the browser to sign in with")
-    await user.do("go", url=site.url("/login"))
+    await user.do("go", url=site.url("/enter"))
+    await user.until(lambda now: now["tabs"][0]["title"] == "Enter", "the form")
+    await user.click(20)
+    await user.do("type", text="tulip-55")
+    await asyncio.sleep(2 * signed_in_to.LOOK_EVERY_S)
+    assert (await house.ask("GET"))["logins"]["signed_in_to"] == []
+    await user.do("key", keys="Enter")
     await user.until(lambda now: now["tabs"][0]["title"] == "Site", "signing in")
+    assert (await house.ask("GET"))["logins"]["signing_in_here"] is True
+    # Left at once, the settings still name the website, and nothing else of the login.
     await stream.aclose()
+    logins = (await house.ask("GET"))["logins"]
+    assert logins["signed_in_to"] == ["127.0.0.1"] and "tulip" not in str(logins)
+    assert logins["signing_in_here"] is False
     assert "/home" in await plain.call("browser_tabs", action="list")
     assert "Welcome back" in await plain.call("browser_navigate", url=site.url("/home"))
 

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Code, Component, Log, Node, Text
 
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.change import change_lines, drawn
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.pages.work.detail import FINAL, Detail
@@ -87,11 +88,16 @@ class JobDetail(Detail):
         gap = found["start"] > (self._cursor or 0)
         self._cursor = found["cursor"]
         line = f"{say(LEFT_OUT)}\n" if gap else ""
+        ended = "" if found["running"] or self._log else plain_end(found["text"])
+        if ended:
+            self._say(ended, "muted")
+            return
         self._write(("\n" if gap and self._log else "") + line + found["text"])
         if found["running"]:
             self._say("" if found["live"] or self._log else say(AT_THE_END), "muted")
         elif found["error"]:
-            self._say(str(found["error"]), "error")
+            ended = plain_end(str(found["error"]))
+            self._say(ended or str(found["error"]), "muted" if ended else "error")
         else:
             self._say("" if self._log else say("no output"), "muted")
 

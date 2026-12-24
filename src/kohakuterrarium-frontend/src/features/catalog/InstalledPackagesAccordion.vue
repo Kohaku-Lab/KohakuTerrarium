@@ -14,8 +14,12 @@
             <span class="kt-text-body font-semibold text-warm-800 dark:text-warm-200 truncate">
               {{ packageName(pkg, t) }}
             </span>
-            <span class="kt-text-caption font-mono text-warm-500">
+            <span v-if="!pkg.missing" class="kt-text-caption font-mono text-warm-500">
               {{ pkg.version || "?" }}
+            </span>
+            <span v-if="pkg.missing" class="kt-text-caption text-coral" data-test="link-missing">
+              <span class="i-carbon-warning-alt kt-text-body mr-0.5" />
+              {{ t("library.link.missing") }}
             </span>
             <span v-if="pkg.editable && !pkg.local" class="chip-iolite !kt-text-caption" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
             <span v-if="latestFor(pkg) && pkg.editable" class="kt-text-caption text-warm-500" data-test="newer-than-link">{{ t("library.update.linked", { version: latestFor(pkg) }) }}</span>
@@ -33,7 +37,7 @@
 
           <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'tight:w-full tight:pl-7'" @click.stop>
             <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
-            <button v-if="pkg.editable && !compact" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
+            <button v-if="pkg.editable && !pkg.missing && !compact" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
               <span class="i-carbon-tool-box kt-text-body mr-1" />
               {{ t("library.openStudio") }}
             </button>
@@ -58,10 +62,10 @@
           {{ pkg.description }}
         </p>
 
-        <div class="kt-text-caption font-mono text-warm-500 truncate" :title="pkg.path">
-          <span class="i-carbon-folder kt-text-body mr-0.5" />
-          {{ pkg.path }}
-        </div>
+        <div class="flex items-center gap-1 kt-text-caption font-mono text-warm-500"><span class="i-carbon-folder kt-text-body shrink-0" /><PathText :path="pkg.path" /></div>
+        <p v-if="pkg.missing" class="text-warm-600 dark:text-warm-400 leading-snug break-words">
+          {{ t("library.link.missing.hint", { command: `kt config moved "${pkg.path}" …` }) }}
+        </p>
 
         <div v-for="slot in nonEmptySlots(pkg)" :key="slot.key" class="flex flex-col gap-1">
           <div class="flex items-center gap-1.5 kt-text-micro uppercase tracking-wider text-warm-500">
@@ -70,7 +74,7 @@
             <span class="text-warm-400 dark:text-warm-500 normal-case tracking-normal">({{ slot.items.length }})</span>
           </div>
           <ul class="flex flex-col gap-0.5 pl-5">
-            <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="kt-text-body text-warm-700 dark:text-warm-300">
+            <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="kt-text-body text-warm-700 dark:text-warm-300 [overflow-wrap:anywhere]">
               <span class="font-medium">{{ itemName(item) || "?" }}</span>
               <span v-if="itemSubtitle(item)" class="text-warm-500 font-mono ml-2">
                 {{ itemSubtitle(item) }}
@@ -80,7 +84,7 @@
           </ul>
         </div>
 
-        <div v-if="!hasAnyContribution(pkg)" class="kt-text-caption text-warm-400 italic text-center py-2">{{ t("library.noParts") }}</div>
+        <div v-if="!pkg.missing && !hasAnyContribution(pkg)" class="kt-text-caption text-warm-400 italic text-center py-2">{{ t("library.noParts") }}</div>
       </div>
     </el-collapse-item>
   </el-collapse>
@@ -90,6 +94,7 @@
 import { reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
 import { setUiExtensionEnabled } from "@/ext/host/loader"
 import { findPackage } from "@/ext/host/state"
 import { packageName } from "@/features/catalog/packageName"
@@ -170,6 +175,7 @@ function itemDescription(item) {
 
 /** The tag the marketplace has for a package beyond the installed version, "" without one. It may be installed under another name than its manifest gives. */
 function latestFor(pkg) {
+  if (pkg.missing) return ""
   return updateFor(pkg, props.marketplaceByName(pkg.name) || props.marketplaceByName(pkg.manifest_name))
 }
 function canUpdate(pkg) {
@@ -222,6 +228,9 @@ function gradientFor(pkg) {
   padding: 0.4rem 0.6rem;
   line-height: 1.3;
   font-size: var(--kt-fs-caption);
+}
+.installed-pkg-collapse :deep(.el-collapse-item__title) {
+  min-width: 0;
 }
 .installed-pkg-collapse :deep(.el-collapse-item__content) {
   padding: 0.5rem 1rem 0.75rem 2.5rem;

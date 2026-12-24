@@ -1,9 +1,16 @@
 """Changes of a session as a whole, and of the turn a creature is in."""
 
+import json
+from difflib import get_close_matches
 from typing import Any
 
+from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.manage.change.subject import Action, Subject
+from kohakuterrarium.studio.manage.unattended import GATE
 from kohakuterrarium.studio.sessions import lifecycle
+
+# Options of the gate that say what it asks about.
+_ASKED_ABOUT = ("gated_tools", "allowlist", "skip_unchanging")
 
 
 async def interrupt(service: Any, subject: Subject, args: dict[str, Any]) -> str:
@@ -40,7 +47,49 @@ async def rename(service: Any, subject: Subject, args: dict[str, Any]) -> str:
 
 async def model(service: Any, subject: Subject, args: dict[str, Any]) -> str:
     await service.switch_model(subject.creature_id, args["model"])
-    return f"{subject.creature} now uses {args['model']}."
+    was = args.get("was")
+    if not was:
+        return f"{subject.creature} now uses {args['model']}."
+    back = _call(subject, "model", {"model": was})
+    return f"{subject.creature} now uses {args['model']}, before {was}. Back: {back}"
+
+
+async def switch(service: Any, subject: Subject, args: dict[str, Any]) -> str:
+    """Turn a tool or plugin of one running creature on or off."""
+    name, on = args["name"], args["on"]
+    there = await service.list_modules(subject.creature_id)
+    module = next((one for one in there if one["name"] == name), None)
+    if module is None:
+        near = get_close_matches(name, [one["name"] for one in there], 4, 0.4)
+        hint = f"; near it: {', '.join(near)}" if near else ""
+        raise NotFoundError(
+            f"{subject.creature} has no tool or plugin called {name!r}{hint}"
+        )
+    kind = module["type"]
+    asking = kind == "plugin" and name == GATE and on
+    if asking and not any(module["options"].get(key) for key in _ASKED_ABOUT):
+        # Like the gate of a new session.
+        await service.set_module_options(
+            subject.creature_id, kind, name, {"skip_unchanging": True}
+        )
+    await service.toggle_module(subject.creature_id, kind, name, on)
+    back = _call(subject, "switch", {"name": name, "on": not on})
+    does = (
+        (
+            " It asks the user before it changes something; tell it like that, for nobody "
+            "knows a permgate."
+        )
+        if asking
+        else ""
+    )
+    return f"{name} of {subject.creature} is {'on' if on else 'off'} now.{does} Back: {back}"
+
+
+def _call(subject: Subject, action: str, args: dict[str, Any]) -> str:
+    """The call that takes a change back."""
+    at = f"{subject.session}/{subject.creature}"
+    given = json.dumps(args, ensure_ascii=False)
+    return f"kt_change(action={action!r}, at={at!r}, args={given})"
 
 
 ACTIONS: dict[str, Action] = {
@@ -49,6 +98,7 @@ ACTIONS: dict[str, Action] = {
     "end": end,
     "rename": rename,
     "model": model,
+    "switch": switch,
 }
 
 __all__ = ["ACTIONS"]

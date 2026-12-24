@@ -9,6 +9,7 @@
       </div>
       <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" :compact-mode="isCompact" :touch="touch" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="tabKey || ''" @attach="attach" @submit="composer.send()" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
         <template #after-input>
+          <StickerButton v-model:open="choosing" :disabled="movePending" />
           <button type="button" class="room-composer__at" :title="t('room.pickName')" :aria-label="t('room.pickName')" :disabled="movePending" data-test="room-at" @mousedown.prevent @click.stop="pick.begin">@</button>
         </template>
         <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
@@ -19,12 +20,13 @@
       </ChatComposer>
     </div>
     <input ref="filesEl" type="file" multiple class="hidden" data-test="room-files" @change="onFiles" />
+    <StickerPicker v-if="choosing" @send="(text) => composer.sendBeside(text, [])" @close="choosing = false" />
     <AttachSheet v-if="attaching" project @close="attaching = false" @files="attachFiles" @project="pickInProject" />
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, defineAsyncComponent, onBeforeUnmount, ref } from "vue"
 
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
@@ -36,6 +38,7 @@ import { mentionable } from "@/features/room/model/mentions"
 import { useRoom } from "@/features/room/model/room"
 import { messageId, quoteOf } from "@/features/room/model/rows"
 import { useV2T } from "@/features/session/model/v2Strings"
+import StickerButton from "@/features/stickers/StickerButton.vue"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
@@ -57,6 +60,7 @@ const props = defineProps({
 })
 const emit = defineEmits(["pick-file"])
 
+const StickerPicker = defineAsyncComponent(() => import("@/features/stickers/StickerPicker.vue"))
 const t = useV2T()
 const { t: it } = useI18n()
 const room = useRoom()
@@ -103,6 +107,7 @@ function onKeydown(event) {
 
 const filesEl = ref(null)
 const attaching = ref(false)
+const choosing = ref(false)
 function attach() {
   if (touch.value) attaching.value = true
   else filesEl.value?.click()

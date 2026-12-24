@@ -11,7 +11,7 @@ import secrets
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 import kohakuterrarium.api.auth.invitations as invitations_db
@@ -36,6 +36,7 @@ from kohakuterrarium.api.auth.first_admin import COMMAND, needs_admin
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.invitations import Invitation
 from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
+from kohakuterrarium.api.auth.login_tries import login_tries
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.models import User
@@ -45,12 +46,13 @@ from kohakuterrarium.api.auth.named_folders import (
     open_folders,
 )
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.config_dir import for_strangers, own_home
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 _CAPABILITIES_SCHEMA = 1
@@ -454,10 +456,15 @@ def make_first_admin(
 @router.post("/login")
 def login(
     req: LoginRequest,
+    request: Request,
     response: Response,
     auth_config: AuthConfig = Depends(get_auth_config),
 ) -> dict[str, object]:
-    """Verify credentials and start a session."""
+    """Verify credentials and start a session.
+
+    After several wrong passwords for a name the next try has to wait; until then
+    the answer is 429 and says how long.
+    """
     if not auth_config.multi_user_enabled:
         raise HTTPException(
             status_code=400,
@@ -466,10 +473,23 @@ def login(
                 "message": "user accounts are not enabled on this host",
             },
         )
+    tries = login_tries(request.app)
+    if wait := tries.begin(req.username):
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error": "login_wait",
+                "message": "too many wrong passwords for this name; "
+                f"the next try is possible in {wait} s",
+                "wait_seconds": wait,
+            },
+            headers={"Retry-After": str(wait)},
+        )
     with connection() as conn:
         try:
             user = users_db.verify_user_password(conn, req.username, req.password)
         except users_db.UserInactiveError as exc:
+            tries.succeeded(req.username)
             detail = {"error": "account_off", "message": str(exc)}
             raise HTTPException(403, detail) from exc
         if user is None:
@@ -479,8 +499,10 @@ def login(
                 detail={
                     "error": "invalid_credentials",
                     "message": "invalid username or password",
+                    "wait_seconds": tries.seconds_left(req.username),
                 },
             )
+        tries.succeeded(req.username)
         return start_session(conn, response, user, req.client_kind, auth_config)
 
 

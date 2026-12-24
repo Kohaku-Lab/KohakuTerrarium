@@ -48,7 +48,7 @@ def test_the_exit_code_and_the_words_tell_what_happened(
     kt, monkeypatch, words, step, result, code
 ):
     monkeypatch.setattr(
-        self_update, step, lambda: UpdateResult(**{"ok": True} | result)
+        self_update, step, lambda **_: UpdateResult(**{"ok": True} | result)
     )
     ended, said = kt(*words.split())
     assert ended == code
@@ -67,13 +67,13 @@ def test_a_dry_run_changes_nothing(kt, monkeypatch):
         release_notes_url=None,
     )
     monkeypatch.setattr(self_update, "resolve_feed", lambda *_a, **_k: target)
-    monkeypatch.setattr(self_update, "run_update", lambda: pytest.fail("updated"))
+    monkeypatch.setattr(self_update, "run_update", lambda **_: pytest.fail("updated"))
     code, said = kt("--dry-run")
     assert code == 0 and "9.1" in said
 
 
 def test_a_channel_and_a_feed_are_remembered(kt, monkeypatch):
-    monkeypatch.setattr(self_update, "run_update", lambda: UpdateResult(ok=True))
+    monkeypatch.setattr(self_update, "run_update", lambda **_: UpdateResult(ok=True))
     assert kt("--channel", "nightly")[0] == 0
     assert kt("--feed-url", "https://my.mirror")[0] == 0
     kept = settings.load()

@@ -1,5 +1,6 @@
-"""Tell a creature with its next message what the user changed in its pearls."""
+"""Tell a creature with its next message what others changed in its pearls."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from difflib import SequenceMatcher
 from typing import Any
@@ -16,6 +17,7 @@ from kohakuterrarium.session.pearls.failed import forget_failure
 from kohakuterrarium.session.pearls.texts import changes_between
 
 SOURCE = "canvas"
+USER = "the user"
 # A longer change is only counted; the creature can read the new version.
 MAX_SHOWN_CHANGE = 1500
 # Whose waiting notes about a pearl its deletion replaces.
@@ -23,23 +25,29 @@ NOTED_BY = frozenset({SOURCE, FAILURES})
 
 
 async def tell_change(
-    agent: Any, book: PearlBook, before: KeptVersion, now: KeptVersion
+    agent: Any,
+    book: PearlBook,
+    before: KeptVersion,
+    now: KeptVersion,
+    by: str = USER,
 ) -> None:
-    """Note that the user made ``now`` from ``before``.
+    """Note that ``by``, the user or another creature, made ``now`` from ``before``.
 
     A pearl changed again while its note still waits has one note, from the version
     the creature knows; brought back to that one, it has none. Nobody is woken.
     """
     forget_failure(agent, now.pearl_id)
     waiting = agent.waiting_slip(SOURCE, now.pearl_id)
+    changed_by = [by]
     if waiting is not None:
+        changed_by = [*(waiting.meta.get("by") or [USER]), by]
         first = await book.version(now.pearl_id, waiting.meta.get("from"))
         before = first or before
     if _same(before, now):
         if waiting is not None:
             agent.withdraw_slip(waiting.id)
         return
-    slip = change_slip(before, now)
+    slip = change_slip(before, now, changed_by)
     agent.add_slip(
         slip.text,
         source=slip.source,
@@ -56,20 +64,22 @@ def leave_change(
     before: KeptVersion,
     now: KeptVersion,
     pair: tuple[int, int] | None,
+    by: str = USER,
 ) -> None:
     """:func:`tell_change` for a creature that does not run (requires blocking).
 
     ``pair`` is the turn and branch of the change.
     """
-    pearl_id = now.pearl_id
+    pearl_id, changed_by = now.pearl_id, [by]
     for row in saved_rows(store, agent):
         if (row.get("source"), row.get("key")) == (SOURCE, pearl_id):
-            number = (row.get("meta") or {}).get("from")
-            before = saved_version(store, agent, pearl_id, number) or before
+            meta = row.get("meta") or {}
+            changed_by = [*(meta.get("by") or [USER]), by]
+            before = saved_version(store, agent, pearl_id, meta.get("from")) or before
     if _same(before, now):
         drop_slips(store, agent, pearl_id, NOTED_BY)
         return
-    slip = replace(change_slip(before, now), pair=pair)
+    slip = replace(change_slip(before, now, changed_by), pair=pair)
     leave_slip(store, agent, slip, instead_of=NOTED_BY)
 
 
@@ -102,21 +112,25 @@ def deletion_slip(record: dict[str, Any]) -> Slip:
     )
 
 
-def change_slip(before: KeptVersion, now: KeptVersion) -> Slip:
-    """What the creature reads of a change by the user."""
+def change_slip(
+    before: KeptVersion, now: KeptVersion, changed_by: Sequence[str]
+) -> Slip:
+    """What the creature reads of what ``changed_by`` made of ``before``."""
+    by = list(dict.fromkeys(changed_by))
     return Slip(
-        text=change_note(before, now),
+        text=change_note(before, now, " and ".join(by)),
         source=SOURCE,
         key=now.pearl_id,
         in_summary=True,
-        meta={"from": before.number, "to": now.number},
+        meta={"from": before.number, "to": now.number, "by": by},
         lasting=True,
     )
 
 
-def change_note(before: KeptVersion, now: KeptVersion) -> str:
-    """What the creature reads about the user's change of one pearl."""
-    said = f'[canvas] The user changed {now.kind} {now.pearl_id} "{now.title}"'
+def change_note(before: KeptVersion, now: KeptVersion, by: str = USER) -> str:
+    """What the creature reads about a change of one pearl ``by`` somebody else."""
+    who = f"The {by[4:]}" if by.startswith(USER) else by
+    said = f'[canvas] {who} changed {now.kind} {now.pearl_id} "{now.title}"'
     said += f": version {before.number} -> version {now.number}"
     if before.title != now.title:
         said += f', renamed from "{before.title}"'

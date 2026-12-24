@@ -262,7 +262,13 @@ class TestSymbionts:
                 assert "looks at KT on a phone" in said and "at history." in said
                 assert "library.search \"Find 'it'\"\n" in said
                 assert "is at step 2 of 2: Put the key in here" in said
-                assert "- way.open: (click): " in said
+                assert "- history.more: (click)" in said, "the part they look at"
+                assert "ways: way.open:, " in said and "- way.open:" not in said
+                looking = asyncio.create_task(
+                    kt_link(*at_page, "search=tunnel address")
+                )
+                await says(type="answer", ask=(await hears())["ask"], controls=[])
+                assert "- way." in await looking
                 showing = asyncio.create_task(kt_link("call", "kt_point", *steps[2:]))
                 shown = await hears()
                 assert [step["text"] for step in shown["steps"]] == [
@@ -271,6 +277,10 @@ class TestSymbionts:
                 await says(type="answer", ask=shown["ask"], shown=True)
                 assert "It is shown now" in await showing
                 await says(type="guide", guide=shown["guide"], at=0, ended="done")
+                keys = "[keys](/?open=settings/providers/keys)"
+                said = await kt_link("send", "user", f"Set it at {keys}.")
+                assert "kt_point frames the very control" in said
+                assert "key.edit:, " in said and "mcp." not in said
                 await says(type="here", place="", layout="computer", visible=False)
                 looking = asyncio.create_task(kt_link(*at_page))
                 await says(type="answer", ask=(await hears())["ask"], controls=[])
@@ -300,6 +310,8 @@ class TestSymbionts:
             did = {e["do"] for e in entries if e["kind"] == "did"}
             wanted = {"started", "asked", "wrote", "allowed", "denied", "answered"}
             assert wanted | {"add_creature", "noted"} <= did
+            joined = next(e for e in entries if e.get("do") == "add_creature")
+            assert (joined["name"], joined["title"]) == ("second", "Mine")
             shown = await page("POST", f"/{row['id']}/read", seq=told["seq"])
             assert shown["unread"] == 0
 

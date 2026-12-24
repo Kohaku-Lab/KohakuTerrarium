@@ -4,6 +4,7 @@ import platform
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.session.moved import followed_meta
 from kohakuterrarium.session.store.identity import (
     legacy_conversation_id,
     new_conversation_id,
@@ -136,4 +137,4 @@ class StoreMetaMixin:
             if name not in known:
                 known.append(name)
         result["agents"] = known
-        return self.joined.meta(result)
+        return followed_meta(self.joined.meta(result))

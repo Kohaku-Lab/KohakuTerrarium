@@ -3,7 +3,7 @@
 WORDS = {
     "logs": ("日誌", "日志", "ログ", "로그", "Protokolle"),
     "events": ("事件", "事件", "イベント", "이벤트", "Ereignisse"),
-    "trace": ("追蹤", "追踪", "トレース", "추적", "Ablauf"),
+    "trace": ("軌跡", "轨迹", "トレース", "추적", "Ablauf"),
     "Find in logs": (
         "在日誌中搜尋",
         "在日志中搜索",
@@ -26,8 +26,8 @@ WORDS = {
         "Im Prompt suchen",
     ),
     "Find in trace": (
-        "在追蹤中搜尋",
-        "在追踪中搜索",
+        "在軌跡中搜尋",
+        "在轨迹中搜索",
         "トレースの中を検索",
         "추적에서 검색",
         "Im Ablauf suchen",

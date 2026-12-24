@@ -1,16 +1,17 @@
 """Expose redacted node-local Grok subscription status and billing usage."""
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
     is_host_target,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.identity.grok.subscription import get_status, get_usage
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 # How long the host waits on a worker for live billing.
 NODE_USAGE_TIMEOUT_SECONDS = 90.0

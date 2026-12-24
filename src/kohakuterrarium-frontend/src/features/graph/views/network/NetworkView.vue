@@ -11,7 +11,7 @@
 </template>
 
 <script setup>
-import { computed, markRaw, provide, ref } from "vue"
+import { computed, markRaw, provide, ref, watch } from "vue"
 
 import AggregateNode from "@/features/graph/canvas/nodes/AggregateNode.vue"
 import ChannelNode from "@/features/graph/canvas/nodes/ChannelNode.vue"
@@ -48,6 +48,15 @@ const live = useGraphLiveStore()
 const host = ref(null)
 const hoverId = ref(null)
 const hoverEdgeId = ref(null)
+// What was moved last. It lies over a node it was dropped on, whose ports would else take its taps.
+const movedLast = ref([])
+watch(
+  () => props.view.dragPositions,
+  (places) => {
+    const ids = Object.keys(places)
+    if (ids.length && ids.join() !== movedLast.value.join()) movedLast.value = ids
+  },
+)
 
 const nodeTypes = {
   creature: markRaw(CreatureNode),
@@ -161,7 +170,7 @@ const nodes = computed(() => {
       style: { width: `${box.width}px`, height: `${box.height}px` },
       selected: props.view.selection?.id === n.id,
       connectable: false,
-      zIndex: props.view.opened[n.id] ? 5 : 1,
+      zIndex: props.view.opened[n.id] ? 5 : movedLast.value.includes(n.id) ? 2 : 1,
     }
     const common = { dimmed: isDim(n.id), lit: isLit(n.id), litPort: litPorts.value.get(n.id), open: !!props.view.opened[n.id], direction: direction.value }
     if (n.kind === "creature") {

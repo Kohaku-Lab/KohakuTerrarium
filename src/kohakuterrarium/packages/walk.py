@@ -9,6 +9,7 @@ from kohakuterrarium.packages.locations import LINK_SUFFIX
 from kohakuterrarium.packages.locations import LOCAL_PROJECT_NAME
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
+from kohakuterrarium.packages.locations import missing_links
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.utils.file.look import once
@@ -44,6 +45,14 @@ def list_packages() -> list[dict]:
     if snapshot is not None:
         return deepcopy(snapshot)
     return _list_packages_uncached()
+
+
+def missing_packages() -> list[dict]:
+    """The records of linked packages whose folder is not there: a name and that folder."""
+    return [
+        {**_package_record(name, Path(folder), {}, editable=True), "missing": True}
+        for name, folder in missing_links().items()
+    ]
 
 
 def _conventional_entries(root: Path, kind: str, marker: tuple[str, ...]) -> list[dict]:
@@ -105,6 +114,7 @@ def _package_record(
         "drive_registrations": manifest.get("drive_registrations") or [],
         "llm_backends": manifest.get("llm_backends") or [],
         "chat_apps": manifest.get("chat_apps") or [],
+        "stickers": manifest.get("stickers") or [],
         "ui": manifest.get("ui") or {},
     }
 

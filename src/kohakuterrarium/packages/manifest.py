@@ -64,7 +64,14 @@ def _load_manifest(pkg_dir: Path) -> dict:
 _PARTS = (
     *("creatures", "terrariums", "tools", "plugins", "io", "triggers", "skills"),
     *("commands", "user_commands", "prompts", "templates", "llm_presets"),
-    *("llm_backends", "chat_apps", "drive_registrations", "framework_hints", "ui"),
+    *(
+        "llm_backends",
+        "chat_apps",
+        "stickers",
+        "drive_registrations",
+        "framework_hints",
+        "ui",
+    ),
 )
 _ABOUT = (
     *("name", "version", "description", "framework", "python_dependencies"),

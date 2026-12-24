@@ -5,11 +5,12 @@ import time
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import MCPError
 from kohakuterrarium.mcp.client import (
     DEFAULT_MCP_CONNECT_TIMEOUT,
@@ -30,7 +31,7 @@ said_no = deferred("kohakuterrarium.mcp.refused:said_no")
 Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
 leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 
-router = APIRouter()
+router = Router()
 
 _PROBE_GRACE_SECONDS = 5.0
 # The fields of a server that never hold a key.
