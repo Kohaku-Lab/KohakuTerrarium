@@ -39,7 +39,7 @@ from tests.helpers.login_starts import use_system
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
 SECTIONS = (
     FRONTEND / "features/settings/builtinSections.js",
-    FRONTEND / "features/setup/settings/section.js",
+    FRONTEND / "features/setup/section.js",
 )
 CHANGED = FRONTEND / "features/settings/changed/changedText.js"
 # Their values are named by what the user calls them: a plugin, a package, a server.
