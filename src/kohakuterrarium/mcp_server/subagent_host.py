@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.bootstrap.tools import create_tool
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.core.tools.execution_context import ExecutionBinding
@@ -63,6 +64,7 @@ class SubagentHost:
             agent_path=path.parent,
             strict=True,
             working_dir=workspace,
+            init_plugins=init_plugins,
         )
         self.context = Executor(
             binding=ExecutionBinding(

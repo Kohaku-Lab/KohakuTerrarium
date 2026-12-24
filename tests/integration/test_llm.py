@@ -1515,7 +1515,7 @@ class TestLlmIntegration:
         try:
             with monkeypatch.context() as mime_patch:
                 mime_patch.setattr(
-                    artifact_resolve, "_session_dir", lambda: mime_sessions
+                    artifact_resolve, "saved_sessions_dir", lambda: mime_sessions
                 )
                 assert (
                     await mime_provider.chat_complete(replayed_mime_wire)
@@ -2047,7 +2047,7 @@ class TestLlmIntegration:
             "load_candidates",
             lambda: [GrokToken(access_token="test", source="test")],
         )
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
         media = GrokMediaClient(transport=httpx.MockTransport(respond))
         tool = GrokImageGenTool(client=GrokImageClient(media=media))
         generated = await tool.execute({"prompt": "a red square"})

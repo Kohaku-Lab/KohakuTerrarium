@@ -246,6 +246,9 @@ class Controller:
         # The agent injects optional collaborators after all modules are built.
         self.plugins: Any = None
 
+        # Makes what reads an attached file for a creature that has no read tool.
+        self.make_file_reader: Callable[[], Any] | None = None
+
         # Post-LLM rewrites use the same router as streamed output so attached
         # consumers observe a coherent assistant turn.
         self.output_router: Any = None
@@ -791,10 +794,10 @@ class Controller:
             ]
 
         tool = self.registry.get_tool("read") if self.registry else None
+        if tool is None and self.make_file_reader is not None:
+            tool = self.make_file_reader()
         if tool is None:
-            from kohakuterrarium.builtins.tools.files.read import ReadTool
-
-            tool = ReadTool()
+            return [TextPart(text=f"Attached file: {label}\nPath: {path}")]
         if self.executor:
             context = self.executor._build_tool_context()
         else:

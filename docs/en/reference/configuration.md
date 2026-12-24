@@ -1529,7 +1529,7 @@ To add a new transport implementation in code, create a `BaseLLMProvider`
 subclass under `src/kohakuterrarium/llm/`, implement `_stream_chat()` and
 `_complete_chat()` using KohakuTerrarium's OpenAI-shaped internal message
 dicts, add the backend type to `validate_backend_type()`, and extend
-`bootstrap/llm.py` so resolved `LLMProfile.backend_type` instantiates it.
+`llm/create.py` so resolved `LLMProfile.backend_type` instantiates it.
 Keep provider-specific request/response conversion at that boundary; do not
 change controller or conversation storage for one provider.
 

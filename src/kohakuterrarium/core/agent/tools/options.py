@@ -3,9 +3,11 @@
 import json
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.agent.history.settings import keep_setting
-from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
+from kohakuterrarium.core.tools.switch import (
+    agent_tool_inventory as agent_tool_inventory,
+)
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
+from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.logging import get_logger
 
@@ -238,38 +240,6 @@ class ToolOptions:
                 extra[TOOL_OPTIONS_STATE_SUFFIX] = dict(persisted)
             else:
                 extra.pop(TOOL_OPTIONS_STATE_SUFFIX, None)
-
-
-def agent_tool_inventory(agent: Any) -> list[dict[str, Any]]:
-    """Return every ordinary (non provider-native) tool with origin and on/off state.
-
-    Tools without runtime options carry an empty ``option_schema``.
-    """
-    registry = getattr(agent, "registry", None)
-    if registry is None:
-        return []
-    helper = getattr(agent, "tool_options", None)
-    out: list[dict[str, Any]] = []
-    for name in registry.list_tools():
-        tool = registry.get_tool(name)
-        if tool is None or getattr(tool, "is_provider_native", False):
-            continue
-        schema_fn = getattr(tool, "runtime_option_schema", None)
-        try:
-            schema = schema_fn() if callable(schema_fn) else {}
-        except Exception:
-            schema = {}
-        out.append(
-            {
-                "name": name,
-                "description": getattr(tool, "description", "") or "",
-                "option_schema": schema or {},
-                "values": helper.get(name) if helper and schema else {},
-                **tool_switch_state(agent, name),
-            }
-        )
-    out.sort(key=lambda entry: entry["name"])
-    return out
 
 
 def agent_get_tool_options(agent: Any) -> dict[str, dict[str, Any]]:

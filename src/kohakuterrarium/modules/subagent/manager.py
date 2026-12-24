@@ -53,8 +53,10 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         working_dir: Path | None = None,
         *,
         subagent_models: dict[str, str] | None = None,
+        init_plugins: Callable[..., Any] | None = None,
     ):
         """Initialize parent resources, depth limits, and job tracking."""
+        self._init_plugins = init_plugins
         self._subagent_models = subagent_models
         self.parent_registry = parent_registry
         self.llm = llm
@@ -239,7 +241,11 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         effective_tool_format = config.tool_format or self._tool_format
 
         plugin_manager = build_plugin_manager(
-            config, self._loader, self._child_plugin_specs(), strict=self._strict
+            config,
+            self._loader,
+            self._child_plugin_specs(),
+            strict=self._strict,
+            init_plugins=self._init_plugins,
         )
         llm = self._resolve_subagent_llm(config)
         if snapshot is not None and llm is self.llm:
