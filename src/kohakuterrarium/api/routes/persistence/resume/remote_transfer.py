@@ -16,6 +16,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     stream_write_path,
 )
 from kohakuterrarium.session.migrations.v4.copying import building_name, copy_drives
+from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.run_sync.leave_out import (
     discard,
@@ -130,8 +131,47 @@ async def push_and_resume_member(
     ``bring`` puts pictures that the sent history names beside the saved store.
     ``cut`` names the machine that may have been answering in it. With ``goes_on`` a
     turn that ended with the worker's last process goes on without being asked to.
+    Meanwhile nobody opens the file: raises :class:`SessionLockedError` when somebody
+    has it open.
     """
     saved_id = normalize_session_stem(path)
+    with held_as_it_is(path):
+        return await _push(
+            host,
+            request,
+            path,
+            on_node,
+            saved_id,
+            mirror,
+            bring,
+            {
+                "pwd_override": pwd_override,
+                "workspace_overrides": workspace_overrides,
+                "missing_images": "error",
+                "image_repair_confirmation": image_repair_confirmation,
+                "graph_id": saved_id,
+                "taken_ids": sorted(taken_ids),
+                "closed_members": sorted(closed_members),
+                "models": list(models),
+                "cut": dict(cut or {}),
+                "goes_on": goes_on,
+            },
+            member_id,
+        )
+
+
+async def _push(
+    host: Any,
+    request: Any,
+    path: Path,
+    on_node: str,
+    saved_id: str,
+    mirror: SessionMirrorWriter | None,
+    bring: Callable[[], Awaitable[None]] | None,
+    options: dict[str, Any],
+    member_id: str | None,
+) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
+    """Send the held file and have the worker adopt it with ``options``."""
     if mirror is not None:
         mirror.continue_in(saved_id, path)
         mirror.hand_over(saved_id, on_node, by=request)
@@ -185,17 +225,8 @@ async def push_and_resume_member(
                 # Older workers consume the absolute path while updated workers
                 # resolve scope+rel against their own config root.
                 "path": worker_path,
-                "pwd_override": pwd_override,
-                "workspace_overrides": workspace_overrides,
-                "missing_images": "error",
-                "image_repair_confirmation": image_repair_confirmation,
                 "resume_token": resume_token,
-                "graph_id": saved_id,
-                "taken_ids": sorted(taken_ids),
-                "closed_members": sorted(closed_members),
-                "models": list(models),
-                "cut": dict(cut or {}),
-                "goes_on": goes_on,
+                **options,
             },
         )
         worker_response = await _resume_on_worker(host, on_node, verb, resume_body)

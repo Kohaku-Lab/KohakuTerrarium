@@ -30,6 +30,7 @@ import base64
 import hashlib
 import json
 import os
+import shutil
 from contextlib import asynccontextmanager, nullcontext
 from functools import partial
 from pathlib import Path
@@ -52,6 +53,9 @@ from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence.resume import remote_transfer
+from kohakuterrarium.api.routes.persistence.resume.absent import (
+    bring_back,
+)
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
@@ -61,7 +65,7 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
 )
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.errors import error_text
+from kohakuterrarium.errors import ConflictError, SessionLockedError, error_text
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.machines import take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
@@ -125,8 +129,10 @@ from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.one_conversation import assert_one_conversation
 from tests.helpers.session_formats import store_whole
 from tests.helpers.team_journey import exercise_team_on_two_machines
 from tests.helpers.two_workers import read_by
@@ -742,6 +748,209 @@ class TestWorkerSessionResume:
             await self._resume_again(cluster, tmp_path, monkeypatch)
             await self._part_and_join_beside_others(cluster)
 
+    @pytest.mark.parametrize("version", [3, None], ids=["2.x", "now"])
+    async def test_who_resumes_at_the_same_time_gets_one_session(
+        self, tmp_path, _reset_inproc, scripted_llm, monkeypatch, version
+    ):
+        async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
+            await self._resume_together(cluster, tmp_path, monkeypatch, version)
+
+    async def _resume_together(self, cluster, tmp_path, monkeypatch, version):
+        service = cluster.service
+        here, there = service.engine, cluster.workers["w1"][1]
+        started = await lifecycle.start_creature(
+            service, config=AgentConfig(name="alpha"), on_node="w1"
+        )
+        graph_id, said = started.session_id, []
+        saved = service.mirror.path_of(graph_id)
+
+        async def say(text):
+            [creature] = there.list_creatures()
+            assert creature.graph_id == graph_id
+            assert (await creature.run(text, timeout=5)).ok
+            said.append(text)
+            store = creature.agent.session_store
+            await wait_until(
+                lambda: service.mirror.store_for(graph_id).event_ends()
+                == store.event_ends(),
+                timeout=5,
+                what="the copy of the host",
+            )
+
+        # Every resume sends the file: the first one is held there.
+        send, sent = remote_transfer.stream_write_path, []
+        held, go_on = asyncio.Event(), asyncio.Event()
+
+        async def send_when_told(*args, **kwargs):
+            sent.append(args)
+            if len(sent) == 1:
+                held.set()
+                await go_on.wait()
+                if go_on.fails:
+                    raise ConnectionError("the machine is gone")
+            return await send(*args, **kwargs)
+
+        monkeypatch.setattr(remote_transfer, "stream_write_path", send_when_told)
+        transport = httpx.ASGITransport(app=cluster.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+
+            def ask(name=graph_id, **body):
+                url = f"/sessions/{name}/resume"
+                return asyncio.create_task(http.post(url, json=body))
+
+            def ask_as_agent():
+                return asyncio.create_task(resume_session(service, saved))
+
+            async def under_way(*, fails=False):
+                """The page resumes the stopped session, up to where it is sent."""
+                for node in ("w1", None):
+                    engine = there if node else here
+                    for graph in engine.list_graphs():
+                        await lifecycle.stop_session(service, graph.graph_id)
+                sent.clear()
+                held.clear()
+                go_on.clear()
+                go_on.fails = fails
+                page = ask(on_node="w1")
+                await asyncio.wait_for(held.wait(), 10)
+                return page
+
+            async def answers(*asked):
+                await asyncio.sleep(0.2)
+                go_on.set()
+                return await asyncio.gather(*asked, return_exceptions=True)
+
+            async def is_one():
+                rows = (await http.get("/sessions", params={"refresh": True})).json()
+                assert len(rows["sessions"]) == 1, rows
+                assert here.list_graphs() == []
+                assert [one.graph_id for one in there.list_graphs()] == [graph_id]
+                assert_one_conversation(said, tmp_path / "sessions")
+                sent_to = Path(there._session_stores[graph_id].path).parent
+                assert_one_conversation(said, tmp_path / "w1", sent_to.parent)
+
+            await say("one")
+            if version is not None:
+                await lifecycle.stop_session(service, graph_id)
+                service.mirror.release(graph_id)
+                store_whole(saved, version=version)
+
+            # A double click, one who names no machine, and an agent that manages KT.
+            page = await under_way()
+            twice, other, agent = ask(on_node="w1"), ask(), ask_as_agent()
+            first, second, third, fourth = await answers(page, twice, other, agent)
+            assert first.status_code == 200, first.text
+            assert second.json() == first.json()
+            assert third.status_code == 200, third.text
+            assert third.json()["already_running"] is True
+            assert {third.json()["instance_id"], fourth.session_id} == {graph_id}
+            assert len(sent) == 1
+            await say("two")
+            await is_one()
+
+            # Who passes by all others is refused, here and on the worker.
+            page = await under_way()
+            passing = asyncio.create_task(here.adopt_session(saved))
+            first, refused = await answers(page, passing)
+            assert first.status_code == 200, first.text
+            assert isinstance(refused, SessionLockedError), refused
+            copy = tmp_path / "again" / f"{graph_id}.kohakutr"
+            copy.parent.mkdir()
+            shutil.copy(there._session_stores[graph_id].path, copy)
+            again = await cluster.sessions_of["w1"]._answered(
+                "resume",
+                cluster.sessions_of["w1"]._op_resume(
+                    {"path": str(copy), "graph_id": graph_id}
+                ),
+            )
+            assert "runs on this machine already" in again["error"]["message"]
+            shutil.rmtree(copy.parent)
+            with pytest.raises(ConflictError, match="runs on w1 now"):
+                await resume_session(LocalTerrariumService(here), saved)
+            await say("three")
+            await is_one()
+
+            # One that fails leaves the session to who waits for it.
+            page = await under_way(fails=True)
+            first, fourth = await answers(page, ask_as_agent())
+            assert first.status_code == 502, first.text
+            assert fourth.session_id == graph_id
+            [mine] = here.list_creatures()
+            assert there.list_graphs() == []
+            assert (await mine.run("four", timeout=5)).ok
+            said.append("four")
+            assert_one_conversation(said, tmp_path / "sessions")
+
+    async def test_a_team_and_one_of_its_members_are_resumed_together(
+        self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
+    ):
+        async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
+            service = cluster.service
+            for name, node in (("alpha", "w1"), ("beta", "w2")):
+                await lifecycle.start_creature(
+                    service, config=AgentConfig(name=name), on_node=node
+                )
+            engines = [cluster.workers[node][1] for node in ("w1", "w2")]
+            [alpha], [beta] = (engine.list_creatures() for engine in engines)
+            await service.connect(alpha.creature_id, beta.creature_id, channel="both")
+            for creature in (alpha, beta):
+                assert (await creature.run("one", timeout=5)).ok
+            team, member = alpha.graph_id, service.mirror.path_of(beta.graph_id)
+            await wait_until(
+                lambda: all(
+                    _users(service.mirror.store_for(one.graph_id).get_events(one.name))
+                    == ["one"]
+                    for one in (alpha, beta)
+                ),
+                timeout=5,
+                what="the copies of the host",
+            )
+
+            def runs():
+                return sorted(
+                    creature.name
+                    for engine in (service.engine, *engines)
+                    for creature in engine.list_creatures()
+                )
+
+            async def page(name=team):
+                url = f"http://kt/sessions/{name}/resume"
+                transport = httpx.ASGITransport(app=cluster.app)
+                async with httpx.AsyncClient(transport=transport) as http:
+                    return await http.post(url)
+
+            async def agent():
+                return await resume_session(service, member)
+
+            # One that was ended stays so while its team comes back by itself and is
+            # opened at the same time, until it is asked for.
+            ended = beta.graph_id
+            await lifecycle.stop_session(service, team)
+            assert runs() == []
+            store = SessionStore(service.mirror.path_of(ended))
+            store.meta["conversation_open"] = False
+            store.close(update_status=False)
+            _, answer = await asyncio.gather(
+                bring_back(service, service.mirror.path_of(team)), page()
+            )
+            assert answer.status_code == 200, answer.text
+            assert "absent" not in answer.json() and runs() == ["alpha"]
+            answer = await page(ended)
+            assert answer.status_code == 200, answer.text
+            assert runs() == ["alpha", "beta"]
+
+            for order in ((page, agent), (agent, page)):
+                for creature in service.engine.list_creatures():
+                    await lifecycle.stop_session(service, creature.graph_id)
+                for engine in engines:
+                    for graph in engine.list_graphs():
+                        await lifecycle.stop_session(service, graph.graph_id)
+                assert runs() == []
+                answers = await asyncio.gather(*(one() for one in order))
+                [answer] = [one for one in answers if hasattr(one, "status_code")]
+                assert answer.status_code == 200, answer.text
+                assert runs() == ["alpha", "beta"]
+
     async def _part_and_join_beside_others(self, cluster):
         """Two creatures of w1, each with one on w2, are connected and disconnected."""
         service = cluster.service
@@ -1334,6 +1543,8 @@ class TestWorkerSessionResume:
                 timeout=5,
                 what="the copy of the host",
             )
+            assert_one_conversation(said, saved().parent)
+            assert_one_conversation(said, Path(store.path).parents[1])
 
         async def both_down():
             await cluster.stop_worker("w1")

@@ -16,6 +16,7 @@ from fastapi import HTTPException
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
@@ -119,6 +120,25 @@ async def who_returns(
         if path is None or _is_to_stop(service, path) or not await _has_ended(path):
             expected.append(one)
     return returning, expected
+
+
+async def without_ended(
+    there: Collection[ClusterMember],
+    running: Collection[str],
+    asked: Path,
+    find: Callable[[ClusterMember], Path | None],
+) -> list[ClusterMember]:
+    """Those of a running team to resume when the session of ``asked`` is opened.
+
+    A member that was ended comes back only when it is asked for itself.
+    """
+    left = []
+    for one in there:
+        path = await asyncio.to_thread(find, one)
+        own = path is None or same_session(path, asked)
+        if own or one.sid in running or not await _has_ended(path):
+            left.append(one)
+    return left
 
 
 def rejoins_teams(function: Rejoin) -> Rejoin:
@@ -239,4 +259,5 @@ __all__ = [
     "rejoins_teams",
     "stays_away",
     "who_returns",
+    "without_ended",
 ]

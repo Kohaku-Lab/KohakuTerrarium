@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
 
-from kohakuterrarium.errors import SessionNotFoundError
+from kohakuterrarium.errors import ConflictError, SessionNotFoundError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.last_run import leave_open_turns
 from kohakuterrarium.session.machines import is_of_worker, take_from_worker
@@ -132,7 +132,7 @@ async def resume_on_node(
     """The part of :func:`resume_session` for the engine, as a job.
 
     A file is resumed once at a time; who comes second hears how far the first is
-    and gets its session.
+    and gets its session. One that runs on another machine now is refused.
     """
     file = Path(request["path"])
     resumes = _resuming.setdefault(session_key(file), FileResumes())
@@ -146,7 +146,19 @@ async def resume_on_node(
             running = running_here(service, file)
             if running is not None and running[0] in meta_for(service):
                 return session_handle(as_engine(service), running[0]).to_dict()
+            if request.get("from_worker"):
+                await _refuse_running(as_engine(service), file)
             return await _resume(service, **request)
+
+
+async def _refuse_running(engine: Any, file: Path) -> None:
+    """Raise when a connected machine runs the session: two copies would part."""
+    link = getattr(engine, "_group_link", None)
+    name = normalize_session_stem(file)
+    if link is not None and (machine := await link.runs_on(name)):
+        raise ConflictError(
+            f"Session {name} runs on {machine} now. Stop it there first"
+        )
 
 
 async def _resume(
