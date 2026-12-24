@@ -256,7 +256,7 @@ class AppOutputMixin:
                 body_lines.append(line)
         body_lines.append("")
         body_lines.append("[dim](respond via TUI or web frontend)[/dim]")
-        self.committer.commit(
+        self.committer.renderable(
             Panel(
                 "\n".join(body_lines),
                 title=escape(str(title)),
@@ -360,7 +360,7 @@ class AppOutputMixin:
         footer = payload.get("footer", "")
         if footer:
             body_parts.append(f"[dim]{escape(str(footer))}[/dim]")
-        self.committer.commit(
+        self.committer.renderable(
             Panel("\n\n".join(body_parts), title=header, border_style=border)
         )
         self._invalidate()
