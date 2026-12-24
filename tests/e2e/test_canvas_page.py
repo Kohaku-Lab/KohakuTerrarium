@@ -134,9 +134,9 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
         trouble.get_by_text("tiles.example").wait_for(timeout=SHOWN)
         assert frame.locator("#tile").evaluate("one => one.naturalWidth") == 0
         trouble.get_by_role("button", name="Allow here").click()
-        is_drawn(frame, "#tile")
         # One press opened every host the page wanted, for requests too.
         frame.locator("#now", has_text="18 degrees").wait_for(timeout=SHOWN)
+        is_drawn(frame, "#tile")
         assert trouble.get_by_role("button", name="Allow here").count() == 0
         with page.expect_download() as download:
             frame.locator("#export").click()
