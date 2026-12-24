@@ -17,7 +17,7 @@ tags:
 
 相关概念：[生态瓶概念](../concepts/multi-agent/terrarium.md)、[特权节点](../concepts/multi-agent/privileged-node.md)、[动态图](../concepts/multi-agent/dynamic-graph.md)、[频道](../concepts/modules/channel.md)。
 
-我们把生态瓶当作横向多代理协作的 **提案架构**：这些零件凑得起来 (接线 + 频道 + 热插拔 + 观察 + 向 root 回报 lifecycle)，kt-biome 的四个生态瓶把它们完整跑过一轮。还在摸索的是惯用写法；看下面的 [如实定位](#如实定位) 与 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+我们把生态瓶当作横向多代理协作的 **提案架构**：这些零件凑得起来 (接线 + 频道 + 热插拔 + 观察 + 向 root 回报 lifecycle)，kt-biome 的三个生态瓶把它们完整跑过一轮。还在摸索的是惯用写法；看下面的 [如实定位](#如实定位) 与 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 在哪里设置
 
@@ -193,7 +193,7 @@ from kohakuterrarium import Terrarium
 async with Terrarium() as engine:
     await engine.apply_recipe("@kt-biome/terrariums/swe_team")
     tester = await engine.add_creature(
-        "@kt-biome/creatures/swe", creature_id="tester",
+        "@kt-biome/creatures/swe", name="tester",
     )
     # tester 落在自己的 singleton graph；connect() 会把它合进来。
     swe = engine["swe"]
@@ -211,7 +211,7 @@ async with Terrarium() as engine:
 
 ## 观察模式 (debug 用)
 
-频道观察是对频道流量的非破坏性旁听：observer 读消息，但不会跟 queue 消费者竞争。写程序时可以订阅引擎的事件流，只留频道消息：
+观察频道不会拿走任何消息：每个 listener 仍会收到全部。写程序时可以订阅引擎的事件流，只留频道消息：
 
 ```python
 from kohakuterrarium import EventFilter, EventKind
@@ -220,7 +220,7 @@ async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE}))
     print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
-Dashboard 以 attach policy 的形式提供同样的观察，不会消费底下的频道消息。
+在网页和 ktui 里，打开频道就能实时看到流量。
 
 ## 程序化生态瓶
 
@@ -283,7 +283,7 @@ asyncio.run(main())
 - 流量是广播 / status / team-chat：选择性、多人观察。
 - 你要的是 group-chat 形状：多人可送、多人可听。
 
-同一个生态瓶里两种机制可以自由搭配。kt-biome 的 `auto_research` 在线性边 (ideator → coder → runner → analyzer) 用接线，在 analyzer 的保留/丢弃决定与 team-chat status 用频道。
+同一个生态瓶里两种机制可以自由搭配。[`auto_research`](examples.md) 在线性边 (ideator → coder → runner → analyzer) 用接线，在 analyzer 的保留/丢弃决定与 team-chat status 用频道。
 
 ### 接收端看到接线事件时会怎样
 

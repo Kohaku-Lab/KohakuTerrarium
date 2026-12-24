@@ -76,7 +76,7 @@ analyzer decisions that branch on content, stay on pattern 1
 
 **Contrast.** Channels require the LLM to remember to send; wiring
 fires regardless of what the LLM does. Both mechanisms coexist freely
-in one terrarium; kt-biome's `auto_research` uses wiring for the
+in one terrarium; [`auto_research`](../guides/examples.md) uses wiring for the
 ratchet edges (ideator → coder → runner → analyzer) and channels for
 the analyzer's keep-vs-discard decision and for team-chat status.
 

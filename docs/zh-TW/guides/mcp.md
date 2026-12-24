@@ -89,7 +89,7 @@ kt config mcp delete sqlite
 ```
 
 每次把條目變成連線時（生物啟動、`mcp_connect` 指定已註冊的伺服器、設定 → **MCP 伺服器** →
-**Test connection**），都會用 KT 程序的環境變數展開這些標記。檔案和 `GET /api/settings/mcp`
+**測試連線**），都會用 KT 程序的環境變數展開這些標記。檔案和 `GET /api/settings/mcp`
 的回應保留原始的 `${VAR}` 文字，不會包含變數的值。沒有設定且沒有預設值的變數會讓該伺服器停下，
 並給出 `environment variable SANDBOX_TOKEN is not set (used in headers of server sandbox)`，
 而不是把字面的 `${SANDBOX_TOKEN}` 送出去；生物仍然會在沒有該伺服器的情況下啟動。

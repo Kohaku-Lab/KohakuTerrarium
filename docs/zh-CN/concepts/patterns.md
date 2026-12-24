@@ -54,7 +54,7 @@ triggers:
     - { to: root, with_content: false } # lifecycle ping
 ```
 
-**和 channels 的区别：** channels 需要 LLM 记得去送；wiring 不管 LLM 做什么都一定会触发。两种机制可以在同一个生态瓶里自由共存：kt-biome 的 `auto_research` 就是用 wiring 来处理棘轮式边（ideator → coder → runner → analyzer），再用 channels 处理 analyzer 的保留 / 丢弃决策，以及团队聊天状态。
+**和 channels 的区别：** channels 需要 LLM 记得去送；wiring 不管 LLM 做什么都一定会触发。两种机制可以在同一个生态瓶里自由共存：[`auto_research`](../guides/examples.md) 就是用 wiring 来处理棘轮式边（ideator → coder → runner → analyzer），再用 channels 处理 analyzer 的保留 / 丢弃决策，以及团队聊天状态。
 
 ## 2. 用 agent-in-plugin 做智能守门员
 

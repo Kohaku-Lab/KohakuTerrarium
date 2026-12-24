@@ -111,18 +111,18 @@ tags:
 ```yaml
 terrarium:
   name: my-team
-  root:                         # 可选；位于团队外、面向用户的 Agent
-    base_config: "@pkg/creatures/general"
+  root:                         # 可选；面向用户的成员，有特权
+    base_config: "@kt-biome/creatures/general"
     system_prompt_file: prompts/root.md   # 团队专用的委派提示词
   creatures:
     - name: swe
-      base_config: "@pkg/creatures/swe"
+      base_config: "@kt-biome/creatures/swe"
       output_wiring: [reviewer]           # 确定性边 → reviewer
       channels:
         listen:    [tasks, feedback]
         can_send:  [status]
     - name: reviewer
-      base_config: "@pkg/creatures/swe"   # reviewer 角色来自 prompt，而不是专用生物
+      base_config: "@kt-biome/creatures/swe"   # reviewer 角色来自 prompt，而不是专用生物
       system_prompt_file: prompts/reviewer.md
       channels:
         listen:    [status]
@@ -169,7 +169,7 @@ terrarium:
 
 输出接线则是另一条框架层级的路径：生物在配置里宣告 `output_wiring`，运行时就会在回合结束时，把 `creature_output` TriggerEvent 直接送进目标的事件队列。没有频道、没有工具调用，这个事件走的是和其他 trigger 相同的路径。
 
-把连线用在 **确定性的 pipeline 边**（「下一步一定要交给 runner」）。把频道留给连线无法表达的条件式 / 广播 / 观察情境。两者可以在同一个生态瓶里自然组合，kt-biome 的 `auto_research` 与 `deep_research` 生态瓶正是这样做的。
+把连线用在 **确定性的 pipeline 边**（「下一步一定要交给 runner」）。把频道留给连线无法表达的条件式 / 广播 / 观察情境。两者可以在同一个生态瓶里自然组合，kt-biome 的 `deep_research` 与 `swe_team` 生态瓶正是这样做的。
 
 连线的配置形状与混合模式，请见 [生态瓶指南](../../guides/terrariums.md#输出接线)。
 

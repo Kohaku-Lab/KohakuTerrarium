@@ -75,8 +75,8 @@ conditional traffic, **output wiring** for deterministic pipeline
 edges (a framework-level config that auto-delivers a creature's
 turn-end text into a target's event queue, no `send_channel` needed),
 plus hot-plug, observation, and lifecycle pings to root. kt-biome's
-`auto_research`, `deep_research`, `swe_team`, and `pair_programming`
-terrariums exercise these end-to-end.
+`swe_team`, `deep_research` and `adaptive_team` terrariums exercise these
+end-to-end.
 
 What we're still learning is the idiom: when to prefer wiring vs.
 channels, how to express conditional branches without hand-rolled

@@ -49,7 +49,7 @@ CrewAI、AutoGen、MetaGPT 瞄准的就是这个轴。
 
 ## 关于定位
 
-我们把生态瓶定位为横向多 Agent 的 **一种提议架构。** 各块拼图今天都可以组在一起用：频道处理选用/条件性的流量 **，输出接线 (output wiring)** 处理确定性的 pipeline 边 (框架层级的配置，会自动把生物回合结束的文字推进目标的事件队列，不用 `send_channel`)，再加上热插拔、观察、以及对 root 的生命周期通报。kt-biome 的 `auto_research`、`deep_research`、`swe_team`、`pair_programming` 生态瓶把这些东西完整走过一遍。
+我们把生态瓶定位为横向多 Agent 的 **一种提议架构。** 各块拼图今天都可以组在一起用：频道处理选用/条件性的流量 **，输出接线 (output wiring)** 处理确定性的 pipeline 边 (框架层级的配置，会自动把生物回合结束的文字推进目标的事件队列，不用 `send_channel`)，再加上热插拔、观察、以及对 root 的生命周期通报。kt-biome 的 `swe_team`、`deep_research`、`adaptive_team` 生态瓶把这些东西完整走过一遍。
 
 我们还在摸索的是 **习惯**：什么时候该用连线、什么时候该用频道；条件分支不手刻频道拼装怎么表达；怎么让 UI 对连线活动的显示和频道流量一样清楚。这些没结论的问题放在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
