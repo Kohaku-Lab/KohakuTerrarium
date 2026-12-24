@@ -36,6 +36,7 @@ KINDS: dict[str, Kind] = {
     "scroll": Kind(may=("x", "y", "dx", "dy", "with")),
     "key": Kind(("keys",), ("count", "ms")),
     "menu": Kind(("text",)),
+    "open": Kind(("text",), ("arguments", "timeout")),
     "type": Kind(("text",), ("ms",)),
     "wait": Kind(may=("ms", "until", "timeout"), acts=False),
     "check": Kind(("that",), ("timeout",), acts=False),
@@ -44,8 +45,9 @@ KINDS: dict[str, Kind] = {
     "picture": Kind(may=("region",), acts=False),
     "run": Kind(("code",), ("language", "timeout")),
 }
-# Those of a whole desktop, where every menu opens under the pointer.
-OF_A_DESKTOP = frozenset(KINDS) - {"menu"}
+# Those of a whole desktop, where every menu opens under the pointer and a script
+# opens programs.
+OF_A_DESKTOP = frozenset(KINDS) - {"menu", "open"}
 # Steps this package does itself; the rest go to the screen.
 OWN = frozenset({"wait", "check", "hold", "repeat", "picture"})
 
@@ -61,6 +63,7 @@ FIELDS: dict[str, str] = {
     "dy": WHOLE,
     "keys": TEXT,
     "text": TEXT,
+    "arguments": TEXT,
     "until": CONDITION,
     "that": CONDITION,
     "timeout": NUMBER,

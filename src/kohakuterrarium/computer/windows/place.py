@@ -40,14 +40,15 @@ FINISH_S = 16.0
 SIZE_MB, READER_MB = 170, 90
 STEPS = frozenset(
     {"click", "drag", "scroll", "key", "type", "wait", "check", "repeat", "picture"}
-    | {"menu", "run"}
+    | {"menu", "open", "run"}
 )
 ABOUT = (
-    "the user's own Windows. Your programs are the place to work: a `run` step opens "
-    "them, behind the user's windows. A window the user has open is there when they "
+    "the user's own Windows. Your programs are the place to work: an `open` "
+    "step opens them behind the user's windows, by name such as notepad, or a file or "
+    "address; programs like VS Code take typing only when opened so. A window the user has open is there when they "
     "ask for it: computer_look with `window` and its title lays it on your screen. "
-    "`run` is PowerShell in the project folder and reaches the user's files; open a "
-    "program with Start-Process. Clicks, straight drags, typing and single "
+    "`run` is PowerShell in the project folder and reaches the user's files. "
+    "Clicks, straight drags, typing and single "
     "keys work, and shortcuts that a menu of the program names. A `menu` step with text "
     "such as File > Save chooses from a menu bar that closes when you click it. Where "
     "a shortcut or the wheel does not work, use buttons in the window or a script. A program may open with documents the "
