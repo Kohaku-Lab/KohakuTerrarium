@@ -224,7 +224,7 @@ class TestDiff:
         assert (result.added, result.changed, result.removed) == (0, 5, 0)
         for line in (
             '@ form "Profile" [ref=e15]',
-            '~ - checkbox "Subscribe to news" [ref=e21]',
+            '~ - checkbox "Subscribe to news" [not checked] [ref=e21]',
             '~ - textbox "Name" [active] [ref=e17]:',
             '@ combobox "Color" [ref=e28]',
             '~ - option "Blue" [selected]',

@@ -76,7 +76,8 @@
             <div class="mt-0.5 kt-text-caption text-warm-500" data-runtime-summary>{{ runtimeSummary }}</div>
             <div v-if="runtime?.bundled_newer" class="mt-1 kt-text-caption text-amber-shadow dark:text-amber-light" data-runtime-newer>{{ t("settings.desktop.runtimeNewer", { version: runtime.bundled }) }}</div>
           </template>
-          <KButton size="sm" :variant="repairArmed ? 'danger' : 'secondary'" data-runtime-repair @click="repair">{{ repairArmed ? t("settings.desktop.runtimeRepairConfirm") : t("settings.desktop.runtimeRepair") }}</KButton>
+          <span v-if="runtime?.package?.repair" class="font-mono kt-text-caption text-warm-500 break-all" data-runtime-repair-command>{{ runtime.package.repair }}</span>
+          <KButton v-else size="sm" :variant="repairArmed ? 'danger' : 'secondary'" data-runtime-repair @click="repair">{{ repairArmed ? t("settings.desktop.runtimeRepairConfirm") : t("settings.desktop.runtimeRepair") }}</KButton>
         </SettingsRow>
         <SettingsRow data-setting="diagnostics" :title="t('settings.desktop.diagnosticsTitle')" :hint="t('settings.desktop.diagnosticsHint')">
           <template #detail>
@@ -148,7 +149,12 @@ const repairArmed = ref(false)
 const diagnosticsBusy = ref(false)
 const diagnosticsResult = ref(null)
 let repairTimer = null
-const runtimeSummary = computed(() => (runtime.value ? t("settings.desktop.runtimeSummary", { active: runtime.value.active?.version || "-", shipped: runtime.value.bundled || "-" }) : ""))
+const runtimeSummary = computed(() => {
+  const { active, bundled, package: installed } = runtime.value || {}
+  if (!runtime.value) return ""
+  if (installed) return t("settings.desktop.runtimePackage", { version: active?.version || "-", manager: installed.manager })
+  return t("settings.desktop.runtimeSummary", { active: active?.version || "-", shipped: bundled || "-" })
+})
 
 async function loadRuntime() {
   try {
@@ -209,7 +215,8 @@ const showSummon = computed(() => hostReady.value && hostSupports("get_summon_sh
 const summonShortcut = ref(null)
 const summonRecording = ref(false)
 const summonError = ref(false)
-const showUpdate = computed(() => sourceDevelopment.value === false && hostReady.value && hostSupports("check_shell_update"))
+// Settings > Updates names the command of the package manager
+const showUpdate = computed(() => sourceDevelopment.value === false && !runtime.value?.package && hostReady.value && hostSupports("check_shell_update"))
 const updateStatus = ref("idle")
 const updateVersion = ref("")
 const updateBusy = ref(false)

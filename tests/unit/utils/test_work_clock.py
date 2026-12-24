@@ -10,6 +10,7 @@ from kohakuterrarium.utils.work_clock import (
     WorkClock,
     counting,
     waiting_for_person,
+    waiting_for_service,
     within,
 )
 
@@ -236,3 +237,14 @@ class TestWithin:
         with pytest.raises(asyncio.CancelledError):
             await task
         assert cleaned.is_set()
+
+
+def test_a_silent_service_stops_the_limit_of_the_work_not_of_who_waits_for_it(now):
+    work, caller, turn = WorkClock(), WorkClock(), WaitGroup()
+    with turn.followed(caller), counting(turn), counting(work):
+        with waiting_for_service():
+            now.t += 50
+        assert (work.spent, caller.spent) == (0, 50)
+        with waiting_for_person():
+            now.t += 7
+    assert caller.spent == 50

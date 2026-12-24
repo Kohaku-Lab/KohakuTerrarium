@@ -1,5 +1,7 @@
 /** What the box of a failed or stopped turn says, in the language of `t`. */
 
+import { momentLabel } from "@/features/cluster/away/useMachineTexts"
+
 // How the server begins these errors (llm/deferred_provider.py).
 const NO_USABLE_MODEL = "This creature has no usable model yet"
 const NO_MODEL_CHOSEN = "No LLM model configured and no default model set"
@@ -25,6 +27,14 @@ export function errorTitle(t, message) {
   if (noModelReason(message.content) !== null) return t("chat.noModel.title")
   const type = message.errorType
   return !type || type === "Error" ? t("chat.row.error") : type
+}
+
+/** The text of the box, `content` unless there is a better one; when the service answers again stands first, as only that line shows. */
+export function errorText(t, message, content, locale) {
+  const text = stopReason(t, message) || content
+  if (!message.returnsAt) return text.trim()
+  const time = momentLabel(Date.parse(message.returnsAt), locale)
+  return `${t("outage.returns", { time })}\n${text}`.trim()
 }
 
 /** Why a turn was stopped, or "" when only the server's own sentence says it. */

@@ -65,7 +65,6 @@ vi.mock("@/features/setup/lessons/SetupBar.vue", () => ({
   default: { props: ["kind"], template: "<div data-test='setup-bar'>{{ kind }}</div>" },
 }))
 
-import { keepText } from "@/features/canvas/waiting/waitingTexts"
 import AttachTab from "./AttachTab.vue"
 import { follow, followedReturns } from "@/features/setup/state"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
@@ -260,10 +259,7 @@ describe("AttachTab while the session's machine is away", () => {
     const conversations = useConversationsStore()
     conversations.rows = [{ id: "c", saved_name: "sid", node_id: "lab-pc", is_live: false }]
     const resume = vi.spyOn(conversations, "resume").mockResolvedValue("sid")
-    const text = { basedOn: "v1", title: "Shopping", content: "flour", waits: true }
-    keepText("sid", "pearl:alice:p1", text)
     const w = await open()
-    expect(w.find("[data-test='attach-text-waits']").text()).toContain("Shopping")
     pending.load = INSTANCE
     await w.find("[data-test='attach-resume']").trigger("click")
     await flushPromises()

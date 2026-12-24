@@ -106,7 +106,7 @@ def test_parent_pipe_eof_reaps_owned_child(tmp_path):
     with os.fdopen(reader, "rb") as parent_input:
         worker = threading.Thread(
             target=lambda: completed.append(
-                run_owned([sys.executable, "-c", code], parent_input)
+                run_owned([sys.executable, "-c", code], parent_input, alone=True)
             )
         )
         worker.start()

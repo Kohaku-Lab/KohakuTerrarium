@@ -106,7 +106,7 @@ async def test_public_probe_is_bounded_and_matches_instance(monkeypatch):
     assert seen == ["initialize", "initialize"]
 
 
-async def test_exited_tunnel_discards_inflight_probe(monkeypatch):
+async def test_exited_tunnel_discards_inflight_probe(tmp_path, monkeypatch):
     record = Endpoint(
         home_dir="home",
         public_origin="https://example.com",
@@ -162,7 +162,7 @@ async def test_exited_tunnel_discards_inflight_probe(monkeypatch):
     )
     await asyncio.wait_for(
         serving_mcp._monitor(
-            None,
+            SimpleNamespace(home_dir=tmp_path),
             record,
             SimpleNamespace(started=True),
             serving,

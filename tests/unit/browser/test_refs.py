@@ -36,7 +36,7 @@ SHOP = {
             "f1e2",
             {"e9": ("button", "Other")},
             "stale",
-            "ref f1e2 is no longer on the page; take a snapshot to get current refs",
+            "ref f1e2 is no longer on the page",
             'ref f1e2 was button "Pay"',
         ),
     ],
@@ -52,6 +52,7 @@ def test_a_ref_is_compared_with_what_was_shown(ref, fresh, status, message, deta
         detail,
     )
     assert verdict.ok is (status == "ok")
+    assert verdict.gone is ("no longer" in message), "it may be looked for again"
 
 
 @pytest.mark.parametrize(
@@ -77,9 +78,9 @@ class TestFrameDocuments:
         verdict = book.judge_document("t1", "f1e2", 200.5)
         assert (verdict.status, verdict.message) == (
             "stale",
-            "ref f1e2 is from a page its frame has since left; take a snapshot to "
-            "get current refs",
+            "ref f1e2 is from a page its frame has since left",
         )
+        assert verdict.gone
 
     def test_a_document_follows_its_ref(self):
         book = RefBook(max_refs=2)

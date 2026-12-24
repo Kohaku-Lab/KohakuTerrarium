@@ -33,7 +33,7 @@ export function modelGroups(models, backends, { query = "", inUse = [] } = {}) {
       backend.name,
       {
         name: backend.name,
-        label: providerName(backend.name, backend.built_in !== false),
+        label: providerName(backend.name, backend.built_in !== false, backend.title),
         ready: backend.available !== false,
         listed: Boolean(backend.model_discovery),
         signIn: signsIn(backend),
@@ -49,7 +49,13 @@ export function modelGroups(models, backends, { query = "", inUse = [] } = {}) {
       continue
     }
     if (!groups.has(name))
-      groups.set(name, { name, label: name, ready: false, listed: false, models: [] })
+      groups.set(name, {
+        name,
+        label: model.provider_title || name,
+        ready: false,
+        listed: false,
+        models: [],
+      })
     const group = groups.get(name)
     group.ready ||= model.available !== false
     group.models.push(model)

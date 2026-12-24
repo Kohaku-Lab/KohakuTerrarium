@@ -169,13 +169,13 @@ first failure. Returns one status line per action and the page delta (lines
 added or changed, elements marked `(moved)`, navigation, tabs opened with
 their text, dialogs, downloads, blocked requests), or the whole page when it
 loaded a new one or the delta would hide more than it shows. An action that
-led to a blocked page is reported as failed and ends the batch, and so does
-the batch's time limit (60 s by default). At most 20
-actions per call. `click`, `hover` and `drag` also take viewport coordinates
+led to a blocked page is reported as failed and ends the batch, and so does one
+that hangs (60 s by default). A batch has any number of actions and runs for at
+most 10 minutes. `click`, `hover` and `drag` also take viewport coordinates
 (`x` / `y`, `to_x` / `to_y`); a non-empty `ref` wins over them.
 
-- Args: `actions` (list of action objects: `click`, `type`, `select`, `check`,
-  `press`, `hover`, `scroll`, `drag`, `upload`, `wait`, `dialog`), `files`
+- Args: `actions` (list of action objects: `open`, `click`, `type`, `select`, `check`,
+  `press`, `hover`, `scroll`, `drag`, `upload`, `wait`, `repeat`, `dialog`), `files`
   (paths the `upload` actions index into).
 
 **`browser_screenshot`**: The viewport, one element or the whole page as an
@@ -421,7 +421,8 @@ Shipped input modules under `src/kohakuterrarium/builtins/inputs/`.
 
 **`cli_nonblocking`**: Same surface as `cli` but returns control to
 the event loop between keystrokes (useful when triggers fire during
-input).
+input). Slash commands are not read. Options: `prompt`, `exit_commands`,
+`timeout` (seconds between two looks at the keyboard, default `0.1`).
 
 **`none`**: No input. For trigger-only agents.
 

@@ -2167,7 +2167,7 @@ class TestWorkerSessionResume:
         recipe.write_text(
             "terrarium:\n  name: team\n  creatures:\n"
             "    - {name: coder, system_prompt: x}\n"
-            "    - {name: tester, system_prompt: x}\n"
+            "    - {name: tester, system_prompt: x, output_log: true}\n"
         )
 
         async def start(node):
@@ -2235,6 +2235,10 @@ class TestWorkerSessionResume:
             await lifecycle.stop_session(service, session_id)
 
         first, second = await start("w1"), await start("w2")
+        # The log is kept at the worker that runs the creature.
+        await service.inject_input("tester", "say it")
+        tester = workers["w1"][1].get_creature("tester")
+        await wait_until(lambda: tester.get_log_text(), timeout=5, what="its answer")
         assert await told(first, "w1") == "coder"
         assert await told(second, "w2") == "coder_2"
 

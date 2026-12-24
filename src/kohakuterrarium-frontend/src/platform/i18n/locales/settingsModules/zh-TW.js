@@ -66,7 +66,7 @@ export default {
   "settings.moduleInfo.plugin.sandbox": "控制檔案、網路和子程序的存取權限。",
   "settings.moduleInfo.plugin.budget": "設定輪次、執行時間和工具呼叫次數的上限。",
   "settings.moduleInfo.plugin.compact.auto":
-    "權杖用量較高時啟動背景壓縮；關閉後，生物仍在輪次邊界檢查壓縮，子代理不再自動觸發。",
+    "Token 用量較高時啟動背景壓縮；關閉後，生物仍在輪次邊界檢查壓縮，子代理不再自動觸發。",
   "settings.moduleInfo.plugin.goal": "提供選用的 /goal 指令和基於驅動的目標提示。",
   "settings.moduleInfo.plugin.ui.apps": "讓生物把頁面、文件、程式碼和圖片放到聊天旁邊的畫布上。",
   "settings.moduleInfo.plugin.ui.declarative": "在回覆中顯示表格、圖表、示意圖和控制項。",

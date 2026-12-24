@@ -18,6 +18,7 @@ from kohakuterrarium.core.token_ledger import (
 from kohakuterrarium.external.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY
 
 # The session and creature pair isolates replay history for each attachment target.
 _event_logs: dict[str, list] = {}
@@ -29,7 +30,9 @@ _event_logs: dict[str, list] = {}
 # Overridable for lab harnesses.
 _EVENT_LOG_MAX = int(os.environ.get("KT_EVENT_LOG_MAX", "5000"))
 MAX_CLIENT_RENDERERS = 256
-TRANSIENT_FRAMES = frozenset({"model_recovery", "tool_args_progress"})
+TRANSIENT_FRAMES = frozenset(
+    {"model_recovery", "tool_args_progress", OUTAGE_ACTIVITY},
+)
 
 
 def get_event_log(key: str) -> deque:
@@ -54,13 +57,20 @@ def model_recovery_snapshot(agent: Any) -> dict | None:
     return {**state, "turn_index": turn_index, "branch_id": branch_id}
 
 
+def outage_told(agent: Any) -> dict | None:
+    """What the creature says of a wait for its model's service, None without one."""
+    desk = getattr(agent, "outage", None)
+    return desk.told() if desk is not None else None
+
+
 def session_info_frame(creature: Any) -> dict[str, Any]:
     """Build the per-creature ``session_info`` frame sent at attachment.
 
     The shape matches model-switch events so initial and updated tab state use the
     same canonical LLM name, raw model ID, and context limits, and carries the
     creature's running ``token_usage`` / ``context_tokens``, the queued events
-    ``waiting`` for a turn and whether one is ``processing`` now, so a viewer starts
+    ``waiting`` for a turn, whether one is ``processing`` now and the ``outage`` of
+    the model's service it waits for, so a viewer starts
     from the backend's state.
     ``source`` is the creature display name because the
     client keys per-creature state by tab name.
@@ -87,6 +97,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         "context_tokens": tokens["context_tokens"],
         "capabilities": creature_capabilities(agent),
         "model_recovery": model_recovery_snapshot(agent),
+        "outage": outage_told(agent),
         "branch_view": encode_branch_view(selected_branch_view(agent)),
         "waiting": list(getattr(agent, "waiting_events", None) or []),
         "processing": bool(getattr(agent, "is_processing", False)),
@@ -357,6 +368,9 @@ class StreamOutput(OutputModule):
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict
     ) -> None:
+        if activity_type == OUTAGE_ACTIVITY:
+            self._put({"type": OUTAGE_ACTIVITY, "outage": metadata["outage"]})
+            return
         name, info = _parse_detail(detail)
         if activity_type.startswith("subagent_"):
             name = metadata.get("subagent") or name
@@ -553,6 +567,8 @@ _STREAM_METADATA_KEYS = (
     "canvas_preview",
     # The lines a tool changed in a file.
     "change",
+    # When the model's service answers again, for a turn that it ended.
+    "returns_at",
     # Bounded, tool-selected metadata such as generated artifact references.
     "tool_metadata",
     # Ordered assistant reasoning segments from the final LLM turn.

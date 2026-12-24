@@ -8,9 +8,8 @@ import json
 
 import pytest
 
+from kohakuterrarium.browser.actions.find import Look
 from kohakuterrarium.browser.actions.kinds import (
-    LONG_LIST_S,
-    MAX_ACTIONS,
     WAIT_MAX_S,
     Action,
 )
@@ -24,12 +23,7 @@ from kohakuterrarium.browser.actions.report import (
     format_details,
     format_report,
 )
-from kohakuterrarium.browser.actions.run import (
-    BATCH_MIN_S,
-    BATCH_SLOW_ACTIONS,
-    batch_deadline_s,
-    run_batch,
-)
+from kohakuterrarium.browser.actions.run import run_batch
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     ActionSpecError,
@@ -80,7 +74,6 @@ class TestParseShapes:
             ("[{broken", "not valid JSON"),
             ([], "is empty"),
             (42, "must be a list"),
-            ([CLICK] * (MAX_ACTIONS + 1), f"at most {MAX_ACTIONS} actions"),
             (["click"], r"actions\[0\]: each action must be an object"),
         ],
     )
@@ -95,7 +88,7 @@ class TestValidation:
         "item,message",
         [
             ({"ref": "e1"}, r"actions\[0\]: missing 'kind'"),
-            ({"kind": "tap"}, r"unknown kind 'tap'; one of click, type"),
+            ({"kind": "tap"}, r"unknown kind 'tap'; one of open, click, type"),
             (
                 {"kind": "click", "ref": "e1", "value": 1},
                 r"actions\[0\] \(click\): unknown field 'value'; allowed:",
@@ -132,10 +125,14 @@ class TestValidation:
             ({"kind": "click", "name": "Go", "nth": -1}, "'nth' must be a whole"),
             ({"kind": "click", "name": "Go", "nth": "last"}, "'nth' must be a whole"),
             ({"kind": "drag", "name": "Go", "to": "e1"}, "does not apply to drag"),
-            ({"kind": "wait", "until": {"title": "x"}}, "one of text, text_gone, cont"),
+            ({"kind": "wait", "until": {"title": "x"}}, "it holds none; write one"),
+            ({"kind": "wait", "text": "a", "text_gone": "b"}, "waits for text and"),
+            ({"kind": "open"}, "field 'url' is required"),
+            ({"kind": "click", "ref": "e1", "url": "http://a.test"}, "does not apply"),
+            ({"kind": "click", "row": "Anna"}, "'row' goes with 'role' and 'name'"),
             (
                 {"kind": "wait", "until": {"text": "a", "control": {"name": "b"}}},
-                "one of text, text_gone, control",
+                "it holds two conditions; write one",
             ),
             ({"kind": "wait", "until": {"control": {"label": "b"}}}, "has no 'label'"),
             ({"kind": "repeat", "times": 2}, "'steps' must be a list of actions"),
@@ -144,10 +141,6 @@ class TestValidation:
             (
                 {"kind": "repeat", "times": 2, "steps": [CLICK, {"kind": "press"}]},
                 r"actions\[0\].steps\[1\] \(press\): field 'key' is required",
-            ),
-            (
-                {"kind": "repeat", "times": 2, "steps": [CLICK] * MAX_ACTIONS},
-                f"at most {MAX_ACTIONS} actions per call, got {MAX_ACTIONS + 1}",
             ),
         ],
     )
@@ -270,6 +263,7 @@ class FakeContext:
     def __init__(self, files=()):
         self.page = FakePage()
         self.timeout = 1.0
+        self.nav_timeout = 0.0
         self.files = list(files)
         self.events = []
         self.pending = False
@@ -293,6 +287,16 @@ class FakeContext:
         self.events.append(("check", ref))
         if ref in self.bad_refs:
             raise ActionFailedError(f"ref {ref} is stale")
+        return ref
+
+    async def on_page(self, ref):
+        return True
+
+    async def cover_of(self, ref):
+        return ""
+
+    async def look(self):
+        return Look("http://a.test/", [])
 
     async def call(self, operation, timeout):
         return await asyncio.wait_for(operation(), timeout)
@@ -323,9 +327,9 @@ def ctx():
     return FakeContext(files=["/a", "/b"])
 
 
-async def run(items, ctx, deadline_s=None) -> tuple[list[str], BatchReport]:
+async def run(items, ctx, **limits) -> tuple[list[str], BatchReport]:
     """The status of each action, and the report."""
-    report = await run_batch(parse_actions(items, files=ctx.files), ctx, deadline_s)
+    report = await run_batch(parse_actions(items, files=ctx.files), ctx, **limits)
     return [outcome.status for outcome in report.outcomes], report
 
 
@@ -538,8 +542,8 @@ class TestRunBatch:
         assert report.outcomes[1].reason == "it led to c.test, which the policy blocked"
 
 
-class TestDeadline:
-    async def test_it_fails_the_running_action(self, ctx):
+class TestTimeLimits:
+    async def test_an_action_that_hangs_ends_the_list(self, ctx):
         ctx.timeout = 60.0
 
         async def hang(*args, **kwargs):
@@ -547,34 +551,20 @@ class TestDeadline:
 
         ctx.page.hover = hang
         statuses, report = await finish_within(
-            run([CLICK, HOVER, CLICK], ctx, deadline_s=0.1), "the batch", 5
+            run([CLICK, HOVER, CLICK], ctx, hung_s=0.1), "the batch", 5
         )
         assert statuses == [DONE, FAILED, SKIPPED] and len(ctx.page.calls) == 1
-        assert report.outcomes[1].reason == (
-            "the batch reached its 0.1 s time limit while this action ran"
-        )
+        assert report.outcomes[1].reason == "it hung: it had not ended after 0.1 s"
 
-    async def test_an_action_due_after_it_is_not_started(self, ctx):
+    async def test_a_list_that_goes_on_is_not_cut_where_one_action_would_be(self, ctx):
+        ctx.settle_s = 0.05
+        statuses, _ = await run([CLICK] * 30, ctx, hung_s=0.5)
+        assert statuses == [DONE] * 30
+
+    async def test_an_action_due_after_the_end_of_the_list_is_not_started(self, ctx):
         ctx.settle_s = 0.15
-        statuses, report = await run([CLICK, CLICK, CLICK], ctx, deadline_s=0.1)
+        statuses, report = await run([CLICK, CLICK, CLICK], ctx, list_s=0.1)
         assert statuses == [DONE, FAILED, SKIPPED] and len(ctx.page.calls) == 1
         assert report.outcomes[1].reason == (
-            "not started: the batch reached its 0.1 s time limit"
+            "not started: the list has run for 0.1 s, which is its limit"
         )
-
-    @pytest.mark.parametrize(
-        "timeout,items,seconds",
-        [
-            (5.0, [CLICK], BATCH_MIN_S),
-            (100.0, [CLICK], BATCH_SLOW_ACTIONS * (100.0 + WAIT_MAX_S)),
-            (
-                5.0,
-                [{"kind": "wait", "until": {"text": "x"}, "timeout": 120}],
-                BATCH_MIN_S + 120,
-            ),
-            (5.0, [{"kind": "repeat", "steps": [CLICK], "times": 2}], LONG_LIST_S),
-        ],
-        ids=["usual", "slow_actions", "long_wait", "repeat"],
-    )
-    def test_it_leaves_room_for_slow_lists(self, timeout, items, seconds):
-        assert batch_deadline_s(timeout, parse_actions(items)) == seconds

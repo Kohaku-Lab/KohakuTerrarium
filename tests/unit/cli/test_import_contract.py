@@ -124,7 +124,12 @@ def test_a_terminal_surface_opens_without_the_http_client_and_pydantic():
 
 
 def test_the_packaged_app_opened_by_its_icon_shows_its_window():
-    code = (
+    ships_pywebview = (
+        "import types; from importlib.machinery import ModuleSpec; "
+        "sys.modules['webview'] = types.ModuleType('webview'); "
+        "sys.modules['webview'].__spec__ = ModuleSpec('webview', None); "
+    )
+    code = ships_pywebview + (
         "import kohakuterrarium.serving.desktop.desktop as desktop; "
         "opened = []; desktop.launch_desktop_app = lambda **kwargs: opened.append(1); "
         "from kohakuterrarium import cli; sys.argv = ['kt']; sys.stdin = None; "

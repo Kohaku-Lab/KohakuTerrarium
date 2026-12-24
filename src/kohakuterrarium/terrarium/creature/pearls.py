@@ -13,12 +13,8 @@ from kohakuterrarium.builtins.tools.canvas.page import (
 )
 from kohakuterrarium.builtins.tools.canvas.picture import load_picture
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
-from kohakuterrarium.errors import (
-    ConflictError,
-    InvalidRequestError,
-    NotFoundError,
-)
-from kohakuterrarium.session.pearls.book import PearlBook, pearl_book
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook, pearl_book
 from kohakuterrarium.session.pearls.deletion import (
     delete_files,
     deletion_in,
@@ -26,14 +22,17 @@ from kohakuterrarium.session.pearls.deletion import (
     record_hidden,
 )
 from kohakuterrarium.session.pearls.failed import tell_failure
+from kohakuterrarium.session.pearls.own import (
+    OwnVersion,
+    changed_version,
+    restored_version,
+)
 from kohakuterrarium.session.pearls.read import (
-    find_version,
     hidden_pearls,
     pearl_lists,
     pearl_with_content,
     read_content,
     read_version,
-    version_content,
 )
 from kohakuterrarium.session.pearls.record import (
     image_pearl_id,
@@ -84,29 +83,13 @@ async def restore_pearl(
 
     A page also becomes the document of the running widget.
     """
-    book = _own_book(creature)
-
-    def read() -> tuple[dict[str, Any], bytes]:
-        _, found = find_version(store, record_key(creature), pearl_id, version_id)
-        return found, version_content(store, found)
-
+    book, key = _own_book(creature), record_key(creature)
     async with book.lock:
-        version, content = await store.run(read)
         newest = await book.version(pearl_id)
-        if newest is not None and version_id in newest.ids:
-            raise ConflictError("This is already the latest version.")
-        page = {}
-        if version["kind"] == "page":
-            page = {
-                "data": version.get("data"),
-                "allowed_hosts": version.get("allowed_hosts") or [],
-            }
-            await _show_page(creature.agent, store, pearl_id, version, content)
-        change = {"kind": "restored", "from": version["version_id"]}
-        restored = _by_user(pearl_id, version, version["artifact"], change, page)
-        kept = await book.add(restored, content)
-        if newest is not None:
-            await tell_change(creature.agent, book, newest, kept)
+        made = await store.run(
+            restored_version, store, key, newest, pearl_id, version_id
+        )
+        await _add_own(creature.agent, store, book, newest, made)
     return await creature_pearls(creature, store)
 
 
@@ -128,44 +111,28 @@ async def save_pearl(
     book = _own_book(creature)
     async with book.lock:
         newest = await book.version(pearl_id)
-        if newest is None or newest.creature != book.creature:
-            raise NotFoundError("This pearl is not in the session.")
-        if based_on not in newest.ids:
-            raise ConflictError("There is a newer version of this pearl.")
-        if content is not None and newest.kind == "image":
-            raise InvalidRequestError("An image has no text to change.")
-        if content is not None and not content.strip():
-            raise InvalidRequestError("A pearl cannot be empty.")
-        text = newest.text if content is None else content
-        named = (title or "").strip() or newest.title
-        if named == newest.title and content in (None, newest.text):
-            return await creature_pearls(creature, store)
-        raw = newest.content if newest.kind == "image" else text.encode("utf-8")
-        artifact = newest.artifact
-        if newest.kind != "image":
-            artifact = keep_text(store, newest.kind, text)
-            if not artifact:
-                raise OSError("The new version could not be written to the session.")
-        version = {
-            "kind": newest.kind,
-            "title": named,
-            "artifact": artifact,
-            "media_type": newest.media_type,
-            "size": len(raw),
-        }
-        page = {}
-        if newest.kind == "page":
-            page = {
-                "data": newest.data,
-                "allowed_hosts": list(newest.allowed_hosts),
-                "surface": newest.surface,
-            }
-            await _show_page(creature.agent, store, pearl_id, {**version, **page}, raw)
-        change = {"kind": "renamed" if text == newest.text else "edited"}
-        saved = _by_user(pearl_id, version, artifact, change, page)
-        kept = await book.add(saved, raw)
-        await tell_change(creature.agent, book, newest, kept)
+        made = await store.run(
+            changed_version, store, book.creature, newest, based_on, content, title
+        )
+        if made is not None:
+            await _add_own(creature.agent, store, book, newest, made)
     return await creature_pearls(creature, store)
+
+
+async def _add_own(
+    agent: Any,
+    store: Any,
+    book: PearlBook,
+    newest: KeptVersion | None,
+    made: OwnVersion,
+) -> None:
+    """Record the user's version, show it where the pearl is open, tell the creature."""
+    record = made.record
+    if record["kind"] == "page":
+        await _show_page(agent, store, record["pearl_id"], record, made.content)
+    kept = await book.add(record, made.content)
+    if newest is not None:
+        await tell_change(agent, book, newest, kept)
 
 
 async def delete_pearl(

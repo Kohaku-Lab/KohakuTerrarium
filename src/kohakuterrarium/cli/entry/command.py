@@ -12,6 +12,10 @@ run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
+native_window_available = deferred(
+    "kohakuterrarium.serving.desktop.webview_probe:native_window_available"
+)
+window_missing = deferred("kohakuterrarium.cli.entry.window:window_missing")
 launch_desktop_app = deferred(
     "kohakuterrarium.serving.desktop.desktop:launch_desktop_app"
 )
@@ -110,6 +114,10 @@ def app_command(args: argparse.Namespace) -> int:
     """``kt app``."""
     if args.quit:
         return _quit_app()
+    # Without a system webview the page opens in the browser, which needs no pywebview.
+    if native_window_available() and (reason := window_missing()):
+        print(reason, file=sys.stderr)
+        return 1
     launch_desktop_app(port=args.port, log_level=args.log_level)
     return 0
 

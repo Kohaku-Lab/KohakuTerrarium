@@ -10,6 +10,8 @@ import re
 import pytest
 
 from kohakuterrarium.cli import open_in_app
+from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS
+from kohakuterrarium.launcher import package_install
 from kohakuterrarium.serving import ending
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart
@@ -271,3 +273,31 @@ def test_the_installer_knows_what_starts_at_login_from_the_app(kind):
     removes = re.search(r"\$name -notmatch '([^']+)'", script)[1]
     assert re.search(ends, f'"C:\\App\\x.exe" "C:\\kt\\{kind.FOLDER}\\keeper.py"')
     assert re.search(removes, f"{kind.PREFIX}0123456789ab")
+
+
+def test_every_package_names_a_manager_the_launcher_knows():
+    """A mark the launcher does not read makes it update a package behind its back."""
+    marks = [
+        (ROOT / "packaging" / "linux" / "build_packages.py", 2),
+        (ROOT / "packaging" / "terminal" / "build_portable.py", 2),
+    ]
+    for path, count in marks:
+        named = re.findall(r'"manager": "([a-z]+)"', path.read_text(encoding="utf-8"))
+        assert len(named) == count and set(named) <= set(package_install.UPDATE), path
+
+
+def test_every_package_brings_the_commands_kt_shims_writes():
+    portable = (ROOT / "packaging" / "terminal" / "build_portable.py").read_text(
+        encoding="utf-8"
+    )
+    formula = (ROOT / "packaging/homebrew/templates/Formula/kt.rb").read_text(
+        encoding="utf-8"
+    )
+    manifests = (ROOT / "packaging" / "winget" / "write_manifests.py").read_text(
+        encoding="utf-8"
+    )
+    wanted = {name: command or "" for name, command in SHIM_SUBCOMMANDS.items()}
+    assert dict(re.findall(r'"(kt[a-z-]*)": "([a-z]*)"', portable)) == wanted
+    assert dict(re.findall(r'"(kt[a-z-]*)" => "([a-z]*)"', formula)) == wanted
+    listed = re.search(r"for name in \((.*?)\)", manifests)[1]
+    assert re.findall(r'"([^"]+)"', listed) == list(wanted)

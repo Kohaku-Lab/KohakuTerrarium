@@ -193,14 +193,14 @@ def test_rotate_write_failure_preserves_record_and_releases_locks(
         pass
 
 
-@pytest.mark.parametrize("probed", [False, True], ids=["", "while status looks"])
+@pytest.mark.parametrize("lock_is_busy", [False, True])
 def test_start_timeout_reaps_child_before_instance_lock_handoff(
-    store, record, monkeypatch, probed
+    store, record, monkeypatch, lock_is_busy
 ):
-    """The child never takes the lock; a ``status`` may hold it at that moment."""
+    """The child never takes the lock; somebody else may hold it at that moment."""
     clock, children = [0.0], []
-    refused, probe_holds = threading.Event(), threading.Event()
-    acquire, release, popen = FileLock.acquire, FileLock.release, subprocess.Popen
+    refused, held = threading.Event(), threading.Event()
+    acquire, popen = FileLock.acquire, subprocess.Popen
 
     def sleep(seconds):
         clock[0] += seconds
@@ -213,38 +213,36 @@ def test_start_timeout_reaps_child_before_instance_lock_handoff(
             refused.set()
             raise
 
-    def held_release(lock):
-        if threading.current_thread().name == "status":
-            probe_holds.set()
+    def hold_lock():
+        with FileLock(store.instance_lock.path):
+            held.set()
             refused.wait(5)
-        release(lock)
 
     def spawn(command, **kwargs):
         idle = [*python_command(), "-c", "import time; time.sleep(60)"]
         children.append(popen(idle, **kwargs))
-        if probed:
-            probe.start()
-            assert probe_holds.wait(5)
+        if lock_is_busy:
+            holder.start()
+            assert held.wait(5)
         return children[0]
 
-    probe = threading.Thread(target=status, args=(store,), name="status")
+    holder = threading.Thread(target=hold_lock)
     monkeypatch.setattr(
         service,
         "time",
         SimpleNamespace(time=time.time, monotonic=lambda: clock[0], sleep=sleep),
     )
     monkeypatch.setattr(FileLock, "acquire", observed_acquire)
-    monkeypatch.setattr(FileLock, "release", held_release)
     monkeypatch.setattr(subprocess, "Popen", spawn)
     try:
         result = start(store, wait=1)
         assert children[0].poll() is not None, "the child can still take the lock"
         assert not result["running"] and result["error"]
-        assert refused.is_set() == probed
+        assert refused.is_set() == lock_is_busy
     finally:
         refused.set()
-        if probed:
-            probe.join(timeout=5)
+        if lock_is_busy:
+            holder.join(timeout=5)
         if children[0].poll() is None:
             children[0].kill()
         children[0].wait(timeout=5)

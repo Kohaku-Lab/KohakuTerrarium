@@ -236,8 +236,17 @@ class TestComputerIntegration:
                         return frame
             raise AssertionError("the stream ended")
 
+        assert creature.get_status()["screens"] == [place.id]
+        click = {"do": "click", "x": 300, "y": 20}
+        await stream.send({"type": "input", "step": click})
+        await until(lambda frame: frame.get("in_passing"))
+        assert place.desktop.steps == [click]
+        place.desktop.steps.clear()
+
         await stream.send({"type": "take"})
-        await until(lambda frame: frame.get("holder") == "user")
+        await until(
+            lambda frame: frame.get("holder") == "user" and not frame["in_passing"]
+        )
         working = asyncio.create_task(turn([("computer_look", {})]))
         await until(lambda frame: frame.get("waiting"))
         (waits,) = seen
@@ -249,6 +258,7 @@ class TestComputerIntegration:
         await stream.send({"type": "give_back"})
         ((text, pictures),) = await working
         assert pictures == 1 and len(place.desktop.steps) == 1
+        assert "The user has worked on this screen" in text
         assert seen[-1] == {
             **waits,
             "waiting_for": "",

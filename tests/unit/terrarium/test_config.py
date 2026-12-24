@@ -63,6 +63,10 @@ class TestParseChannels:
         assert chans[1].name == "b"
         assert chans[1].channel_type == "queue"
 
+    def test_a_text_alone_is_the_description(self):
+        [channel] = _parse_channels({"a": "who does what"})
+        assert channel.description == "who does what"
+
     def test_bare_name(self):
         chans = _parse_channels({"a": None})
         assert chans[0].name == "a"
@@ -90,6 +94,20 @@ class TestLoadTerrariumConfig:
         path.write_text(yaml.safe_dump({"name": "direct"}))
         cfg = load_terrarium_config(path)
         assert cfg.name == "direct"
+
+    def test_environment_fills_the_fields_of_the_recipe(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("TEAM_ROOM", "talk")
+        path = tmp_path / "terrarium.yaml"
+        path.write_text(
+            "name: ${TEAM:crew}\nchannels: {talk: {description: '${TEAM_ROOM}'}}\n"
+            "creatures:\n  - name: ${WHO:ada}\n    channels: {listen: ['${TEAM_ROOM}']}\n"
+            "    output_log: ${LOG:false}\n    privileged: ${LEADS:true}\n"
+        )
+        cfg = load_terrarium_config(path)
+        assert (cfg.name, cfg.channels[0].description) == ("crew", "talk")
+        [member] = cfg.creatures
+        assert (member.name, member.listen_channels) == ("ada", ["talk"])
+        assert (member.output_log, member.is_privileged) == (False, True)
 
     def test_empty_yaml_returns_defaults(self, tmp_path):
         path = tmp_path / "terrarium.yaml"

@@ -102,6 +102,11 @@ class _Consumer:
             return None
 
 
+def state_fits(state: dict[str, Any]) -> bool:
+    """Whether a widget can keep ``state``."""
+    return _json_size(state) <= MAX_STATE_BYTES
+
+
 def _json_size(value: Any) -> int:
     try:
         return len(json.dumps(value, ensure_ascii=False, default=str))
@@ -602,7 +607,7 @@ class WidgetService(LegacyWidgetsMixin):
         if not isinstance(state, dict):
             return "dropped"
         merged = {**record.state, **state}
-        if _json_size(merged) > MAX_STATE_BYTES:
+        if not state_fits(merged):
             return "dropped"
         record.state = merged
         self._schedule(
@@ -745,4 +750,5 @@ __all__ = [
     "WidgetRecord",
     "WidgetRegistry",
     "WidgetService",
+    "state_fits",
 ]

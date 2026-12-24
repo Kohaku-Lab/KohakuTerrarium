@@ -427,7 +427,11 @@ class TestCountKeepMessages:
         assert metadata["replaced_to_event_id"] == 14
         assert "goal-7" in mgr._llm.calls[0][0][-1]["content"]
 
-    async def test_growth_during_compact_cannot_expand_coverage(self):
+    @pytest.mark.parametrize("begins", ["before", "while copying", "after"])
+    async def test_a_turn_begun_during_compact_cannot_expand_coverage(
+        self, monkeypatch, begins
+    ):
+        """A turn is in the log before its message is in the conversation."""
         conv, store, router = _build_conversation(n_user=5), _Store(), _Router()
         for turn, msg in enumerate(
             (m for m in conv.get_messages() if m.role == "user"), 1
@@ -456,9 +460,7 @@ class TestCountKeepMessages:
             _parent_branch_path=[(t, 1) for t in range(1, 5)],
         )
 
-        async def grow(hook, **kwargs):
-            conv.append("user", "later", metadata={"turn_index": 6, "branch_id": 1})
-            conv.append("assistant", "later reply")
+        def begin_turn():
             store.events.append(
                 {
                     "event_id": 11,
@@ -469,9 +471,25 @@ class TestCountKeepMessages:
             )
             mgr._agent._parent_branch_path.append((5, 1))
             mgr._agent._turn_index = 6
+
+        copy = splice_module.deepcopy
+
+        def copy_as_it_begins(messages):
+            begin_turn()
+            return copy(messages)
+
+        async def grow(hook, **kwargs):
+            if begins == "after":
+                begin_turn()
+            conv.append("user", "later", metadata={"turn_index": 6, "branch_id": 1})
+            conv.append("assistant", "later reply")
             return True
 
         mgr._plugins.should_proceed = grow
+        if begins == "before":
+            begin_turn()
+        elif begins == "while copying":
+            monkeypatch.setattr(splice_module, "deepcopy", copy_as_it_begins)
         await mgr._run_compact()
         metadata = next(
             data for kind, _, data in router.calls if kind == "compact_complete"
@@ -1983,7 +2001,8 @@ class TestTagSnapshotBranch:
             agent._parent_branch_path.append((1, 1))
             agent._turn_index = 2
             conv.append("user", "later", metadata={"turn_index": 2, "branch_id": 1})
-            store.append_event(
+            store.submit(
+                store.append_event,
                 "alice",
                 "user_message",
                 {"content": "later"},

@@ -8,8 +8,8 @@ the asking task runs under (``asyncio`` tasks inherit them from their creator).
 import asyncio
 import contextvars
 import time
-from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from typing import Any, Protocol, TypeVar
 
 T = TypeVar("T")
@@ -118,10 +118,13 @@ class WaitGroup:
         finally:
             self._passing_on = False
 
-    @contextmanager
-    def followed(self, *clocks: Pausable) -> Iterator[None]:
+    def followed(self, *clocks: Pausable) -> AbstractContextManager[None]:
         """Pause ``clocks`` and the caller's own limits whenever this group pauses."""
-        members = (*_SCOPES.get(), *clocks)
+        return self.pausing(*_SCOPES.get(), *clocks)
+
+    @contextmanager
+    def pausing(self, *members: Pausable) -> Iterator[None]:
+        """Pause ``members`` whenever this group pauses."""
         for member in members:
             self.join(member)
         try:
@@ -136,6 +139,7 @@ class _Scope:
 
     def __init__(self, target: Pausable) -> None:
         self._target = target
+        self.passes_on = isinstance(target, WaitGroup)
         self._open = True
         self._pauses = 0
 
@@ -175,13 +179,25 @@ def counting(target: Pausable) -> Iterator[None]:
         scope.close()
 
 
-@contextmanager
-def waiting_for_person(attended: bool = True) -> Iterator[None]:
+def waiting_for_person(attended: bool = True) -> AbstractContextManager[None]:
     """Stop the time limits of the current work for the length of the block.
 
     With ``attended`` false nobody can answer, and the limits keep running.
     """
-    scopes = _SCOPES.get() if attended else ()
+    return _standing_still(_SCOPES.get() if attended else ())
+
+
+def waiting_for_service() -> AbstractContextManager[None]:
+    """Like :func:`waiting_for_person`, while a model's service does not answer.
+
+    The limits of the work itself stop; who waits for a whole turn from outside
+    (:class:`WaitGroup`) keeps the time that they gave.
+    """
+    return _standing_still([s for s in _SCOPES.get() if not s.passes_on])
+
+
+@contextmanager
+def _standing_still(scopes: Sequence["_Scope"]) -> Iterator[None]:
     for scope in scopes:
         scope.pause()
     try:

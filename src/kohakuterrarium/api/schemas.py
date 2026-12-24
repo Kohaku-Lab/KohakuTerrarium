@@ -14,6 +14,7 @@ class TerrariumCreate(BaseModel):
     llm: str | None = None  # Overrides every creature's configured LLM profile.
     pwd: str | None = None  # Defaults to the account's folder, else the server's.
     name: str | None = None  # Defaults to the recipe name.
+    name_suggested: bool = False  # The client made ``name``, nobody typed it.
     on_node: str | None = None  # Absence selects the Laboratory host.
     watched: bool = False  # A person sees the session and can be asked.
 
@@ -153,6 +154,7 @@ class AgentCreate(BaseModel):
     llm: str | None = None  # Overrides the configured LLM profile.
     pwd: str | None = None  # Defaults to the account's folder, else the server's.
     name: str | None = None  # Defaults to the creature configuration name.
+    name_suggested: bool = False  # The client made ``name``, nobody typed it.
     on_node: str | None = None  # Absence selects the Laboratory host.
     watched: bool = False  # A person sees the session and can be asked.
 

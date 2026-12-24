@@ -11,6 +11,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
+    not_written,
 )
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.resolve import resolve_any_path
@@ -166,6 +167,8 @@ async def save_creature(
                 "prompts": body.prompts,
             },
         )
+    except OSError as e:
+        raise not_written(e)
     except InvalidConfig as e:
         raise HTTPException(400, detail={"code": "invalid_config", "message": str(e)})
     except (UnsafePath, ValueError) as e:

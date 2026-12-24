@@ -61,6 +61,7 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        "lent_name",
         TEAM_KEY,
         HEARD_BY_KEY,
         LIFECYCLE_KEY,

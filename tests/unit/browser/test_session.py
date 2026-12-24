@@ -361,10 +361,10 @@ class TestTimeoutsAndCancellation:
         assert "2. hover e3: not executed" in result.text
         assert "hover" not in page.names()
 
-    async def test_a_batch_past_its_deadline_stops_the_running_action(
+    async def test_an_action_that_hangs_is_stopped_and_the_rest_left(
         self, new, monkeypatch
     ):
-        monkeypatch.setattr(run_module, "batch_deadline_s", lambda *_: 0.1)
+        monkeypatch.setattr(run_module, "hung_after_s", lambda *_: 0.1)
         session, page = await show(new, action_timeout_s=30)
         page.hang.add("click")
         result = await finish_within(
@@ -373,8 +373,7 @@ class TestTimeoutsAndCancellation:
         assert result.is_error and not result.meta["ok"]
         assert result.text.splitlines()[1:4] == [
             "Actions: 0 of 2 done; stopped at 1 (failed)",
-            "1. click e2: failed — the batch reached its 0.1 s time limit while this "
-            "action ran",
+            "1. click e2: failed — it hung: it had not ended after 0.1 s",
             "2. press Enter: not executed",
         ]
         assert "press" not in page.names()
@@ -556,8 +555,8 @@ class TestRefs:
                 'was button "Buy" but now points at button "Delete account"',
             ),
             (not_in_the_dom, "is no longer on the page", ""),
-            (new_document, "was not in any snapshot returned to you", ""),
-            (without_a_handle, "was not in any snapshot returned to you", ""),
+            (new_document, "is from a page the tab has since left", ""),
+            (without_a_handle, "is from a page the tab has since left", ""),
         ],
         ids=lambda value: getattr(value, "__name__", ""),
     )
@@ -568,9 +567,9 @@ class TestRefs:
         await change(session, page)
         page.calls.clear()
         for result in (
-            await session.act([CLICK]),
             await session.screenshot(ref="e2"),
             await session.evaluate("el => el.id", ref="e2"),
+            await session.act([CLICK]),
         ):
             assert result.is_error and result.image is None
             assert f"ref e2 {says}" in outside(result.text)
@@ -618,9 +617,9 @@ class TestRefs:
         assert page.names().count("frame_document") == 1
         page.frame_doc_map["e7"] = 2.5
         for result in (
-            await session.act(framed),
             await session.screenshot(ref="f1e1"),
             await session.evaluate("el => el.id", ref="f1e1"),
+            await session.act(framed),
         ):
             assert result.is_error
             assert "ref f1e1 is from a page its frame has since left" in result.text

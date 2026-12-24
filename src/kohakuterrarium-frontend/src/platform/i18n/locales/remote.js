@@ -7,6 +7,8 @@ export default {
     "remote.refused.unknownPage":
       "This KT does not know the website {page}. If your own proxy leads here, press “I protect it myself” in Settings > Use from outside at the computer, or set a login.",
     "remote.refused.foreignPage": "The request came from another page and was refused.",
+    "remote.refused.loginNeeded": "Log in to see this.",
+    "remote.refused.adminNeeded": "This needs the admin token.",
   },
   "zh-TW": {
     "remote.silent": "KT 沒有回應，這一頁會再試。",
@@ -15,6 +17,8 @@ export default {
     "remote.refused.unknownPage":
       "這個 KT 不認得網站 {page}。如果是你自己的代理通到這裡，請在那台電腦的「設定 > 在外面使用」按「我自己有擋」，或設定登入。",
     "remote.refused.foreignPage": "這個請求來自其他網頁，已被拒絕。",
+    "remote.refused.loginNeeded": "登入後才能看到這裡。",
+    "remote.refused.adminNeeded": "這需要管理員權杖。",
   },
   "zh-CN": {
     "remote.silent": "KT 没有回应，这一页会再试。",
@@ -23,6 +27,8 @@ export default {
     "remote.refused.unknownPage":
       "这个 KT 不认识网站 {page}。如果是你自己的代理通到这里，请在那台电脑的“设置 > 在外面使用”按“我自己有保护”，或设置登录。",
     "remote.refused.foreignPage": "这个请求来自其他网页，已被拒绝。",
+    "remote.refused.loginNeeded": "登录后才能看到这里。",
+    "remote.refused.adminNeeded": "这需要管理员令牌。",
   },
   ja: {
     "remote.silent": "KT が応答しません。このページはもう一度試します。",
@@ -31,6 +37,8 @@ export default {
     "remote.refused.unknownPage":
       "この KT はサイト {page} を知りません。自分のプロキシがここにつながっている場合は、コンピューターの「設定 > 外出先で使う」で「自分で保護している」を押すか、ログインを設定してください。",
     "remote.refused.foreignPage": "別のページからの要求だったため拒否されました。",
+    "remote.refused.loginNeeded": "ログインすると表示されます。",
+    "remote.refused.adminNeeded": "これには管理者トークンが必要です。",
   },
   ko: {
     "remote.silent": "KT가 응답하지 않습니다. 이 페이지가 다시 시도합니다.",
@@ -39,6 +47,8 @@ export default {
     "remote.refused.unknownPage":
       "이 KT는 {page} 사이트를 모릅니다. 내 프록시가 여기로 이어진다면 컴퓨터의 ‘설정 > 밖에서 사용’에서 ‘내가 직접 보호함’을 누르거나 로그인을 설정하세요.",
     "remote.refused.foreignPage": "다른 페이지에서 온 요청이라 거부되었습니다.",
+    "remote.refused.loginNeeded": "로그인하면 볼 수 있습니다.",
+    "remote.refused.adminNeeded": "관리자 토큰이 필요합니다.",
   },
   de: {
     "remote.silent": "KT antwortet nicht. Diese Seite versucht es wieder.",
@@ -47,5 +57,7 @@ export default {
     "remote.refused.unknownPage":
       "Dieses KT kennt die Website {page} nicht. Führt dein eigener Proxy hierher, drücke am Computer unter „Einstellungen > Von außen nutzen“ auf „Ich schütze es selbst“ oder richte eine Anmeldung ein.",
     "remote.refused.foreignPage": "Die Anfrage kam von einer anderen Seite und wurde abgelehnt.",
+    "remote.refused.loginNeeded": "Melde dich an, um das zu sehen.",
+    "remote.refused.adminNeeded": "Dafür braucht es das Admin-Token.",
   },
 }

@@ -22,6 +22,7 @@ from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
     PipedRun,
+    WaitNotes,
     open_engine_commands,
     read_lines,
     stdin_is_piped,
@@ -56,6 +57,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     replace_input,
 )
 
+wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 
 logger = get_logger(__name__)
@@ -323,6 +325,8 @@ async def _run(
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
     register_group_hooks()
+    if task is not None:
+        wait_only_if_set()
     pwd = str(Path.cwd())
     is_recipe = _looks_like_recipe(agent_path)
     on_screen = io_mode in ("cli", "tui", "ktui")
@@ -456,6 +460,7 @@ async def _run(
             if reads_terminal(focus.agent.input):
                 read_lines(focus.agent)
                 open_engine_commands(engine, focus)
+                wait_only_if_set(c.agent.outage for c in engine.list_creatures())
                 piped_run = PipedRun(engine, focus)
             for member in waiting_members:
                 await engine.start(member)
@@ -463,6 +468,7 @@ async def _run(
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
+                agent.output_router.add_secondary(WaitNotes())
                 return await _run_task(agent, task, task_timeout, task_background_wait)
             if piped_run is not None:
                 return await piped_run.wait()

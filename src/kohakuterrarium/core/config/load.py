@@ -23,6 +23,7 @@ from kohakuterrarium.core.config.check.wording import (
     told_with,
     wrong_kind,
 )
+from kohakuterrarium.core.config.files import with_found_files
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.merge import (
     merge_configs as _merge_configs,
@@ -47,6 +48,7 @@ from kohakuterrarium.core.config.resolve import (
 )
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import parse_wiring_list
+from kohakuterrarium.llm.recovery.outage import outage_fields
 from kohakuterrarium.modules.tool.doc_mode import validate_doc_mode
 from kohakuterrarium.packages.resolve import (
     package_ref,
@@ -97,7 +99,7 @@ def _find_config_file(agent_path: Path) -> Path | None:
     return None
 
 
-def _expand(data: dict[str, Any], folder: Path) -> dict[str, Any]:
+def expanded(data: dict[str, Any], folder: Path) -> dict[str, Any]:
     """Fill in ``${VAR}``; under limits only installed packages see the environment."""
     if current_limits() is not None and package_ref(folder) is None:
         return without_env_vars(data)
@@ -204,7 +206,7 @@ def config_folders(agent_path: str | Path) -> list[Path]:
         if folder in folders or package_ref(folder) is not None:
             break
         folders.append(folder)
-        base = _expand(_load_config_file(config_file), folder).get("base_config")
+        base = expanded(_load_config_file(config_file), folder).get("base_config")
         base_path = _resolve_base_config_path(base, folder) if base else None
         config_file = _find_config_file(base_path) if base_path is not None else None
     return folders
@@ -214,25 +216,32 @@ def config_folders(agent_path: str | Path) -> list[Path]:
 # It is re-exported above as `_merge_configs` so existing imports keep working.
 
 
-def _load_base_config_data(base_path: Path) -> dict[str, Any] | None:
-    """Load raw config data from a base config directory."""
+def _load_base_config_data(
+    base_path: Path, heirs: tuple[Path, ...] = ()
+) -> dict[str, Any] | None:
+    """Load raw config data from a base config directory.
+
+    ``heirs`` are the folders that inherit from it, the creature's own first.
+    """
     config_file = _find_config_file(base_path)
     if config_file is None:
         logger.warning("No config file in base directory", path=str(base_path))
         return None
 
     raw = _load_config_file(config_file)
-    data = with_written_names(_expand(raw, base_path))
+    data = with_written_names(expanded(raw, base_path))
     move_former_embedding(data)
     place = str(config_file)
     layers = [(place, dict(data))]
     with told_with(place):
         check_paths(data)
+    folders = (*heirs, base_path)
+    data = with_found_files(data, folders)
 
     if "base_config" in data and data["base_config"]:
         grandparent_path = _resolve_base_config_path(data["base_config"], base_path)
         if grandparent_path:
-            grandparent_data = _load_base_config_data(grandparent_path)
+            grandparent_data = _load_base_config_data(grandparent_path, folders)
             if grandparent_data:
                 layers += grandparent_data["_layers"]
                 with told_with(place):
@@ -413,7 +422,7 @@ def load_agent_config(agent_path: str | Path) -> AgentConfig:
     logger.debug("Loading config", path=str(config_file))
     raw_config = _load_config_file(config_file)
 
-    config_data = _expand(raw_config, agent_path)
+    config_data = expanded(raw_config, agent_path)
 
     return build_agent_config(config_data, agent_path, place=str(config_file))
 
@@ -451,7 +460,7 @@ def _resolve_inheritance(
             "the path."
         )
 
-    base_data = _load_base_config_data(base_path)
+    base_data = _load_base_config_data(base_path, (agent_path,))
     if not base_data:
         return config_data
 
@@ -486,6 +495,12 @@ def _model_overrides(data: dict[str, Any], field: str) -> dict[str, str]:
             )
         result[key] = value.strip()
     return result
+
+
+def _outage(value: Any) -> dict[str, Any] | bool | None:
+    """The ``outage`` setting as written, once it is known to mean something."""
+    outage_fields(value)
+    return value
 
 
 def _spawn_config(data: dict[str, Any]) -> SpawnConfig:
@@ -578,6 +593,7 @@ def _construct_agent_config(
         retry_policy=controller_data.get(
             "retry_policy", config_data.get("retry_policy")
         ),
+        outage=_outage(controller_data.get("outage", config_data.get("outage"))),
         system_prompt=(
             "You are a helpful assistant."
             if config_data.get("system_prompt") is None
@@ -806,7 +822,7 @@ def _build_agent_config(
         config_data = dict(config_data)
         config_data.setdefault("name", "agent")
         agent_path = Path.cwd()
-    config_data = with_written_names(_expand(config_data, agent_path))
+    config_data = with_written_names(expanded(config_data, agent_path))
     move_former_embedding(config_data)
     own_layer = (place, dict(config_data))
     config_data = _resolve_inheritance(config_data, agent_path)

@@ -1,6 +1,5 @@
-"""The screen's socket through the real app: the right creature, frames as JSON."""
+"""The screen's socket through the real app: the right creature, pictures as bytes."""
 
-import base64
 from types import SimpleNamespace
 
 import pytest
@@ -63,13 +62,12 @@ def app(service):
     return app
 
 
-def test_frames_of_the_sessions_creature_arrive_as_json(app, service):
+def test_the_state_and_the_pictures_of_the_sessions_creature_arrive(app, service):
     url = "/ws/sessions/g1/creatures/alice/screen?place=desk.one"
     with TestClient(app).websocket_connect(url) as socket:
         assert socket.receive_json() == {"type": "places", **Stream.setup}
         assert socket.receive_json() == {"type": "state", "running": True}
-        frame = socket.receive_json()
-        assert base64.b64decode(frame["jpeg"]) == b"\xff\xd8jpeg"
+        assert socket.receive_bytes() == b"\xff\xd8jpeg"
     assert service.opened == [
         ("attach.screen", {"creature_id": "alice_1", "place": "desk.one"}, "alice_1")
     ]

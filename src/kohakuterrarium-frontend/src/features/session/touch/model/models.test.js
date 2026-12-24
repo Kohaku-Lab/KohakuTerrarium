@@ -88,6 +88,13 @@ describe("inside", () => {
     expect(stateLine([row(false, "stopped")])[0][0]).toBe("touch.session.stopped")
   })
 
+  it("waits for a model's service only while nobody else works", () => {
+    const waits = row("outage")
+    expect(sessionState([waits, row(false)])).toBe("outage")
+    expect(sessionState([waits, row(true)])).toBe("processing")
+    expect(stateLine([waits])[0][0]).toBe("outage.state")
+  })
+
   it("is stopped only when every creature is", () => {
     expect(sessionState([row(false, "stopped"), row(false)])).toBe("idle")
     expect(sessionState([row(false, "stopped")])).toBe("stopped")

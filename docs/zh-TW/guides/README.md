@@ -68,7 +68,8 @@ tags:
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 終止的 nginx 與 Cloudflare Tunnel 設定。
 - [桌面應用程式](desktop-app.md)：已安裝的應用程式與 `kt app`、終端機指令、本機服務如何受保護、首次執行的放行。
 - [VS Code](vscode.md)：在程式碼旁邊和生物一起工作，從編輯器安裝與啟動。
-- [應用更新](app-update.md)：桌面 app 透過托管 venv 自我更新（不用重下載安裝器）。
+- [套件管理工具](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安裝與更新。
+- [應用更新](app-update.md)：桌面應用程式與一行安裝怎麼更新自己。
 - [前端版面](frontend-layout.md)：網頁介面裡一個工作階段的各個頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。
 - [拆分標籤頁](split-tabs.md)：並排多個分頁。

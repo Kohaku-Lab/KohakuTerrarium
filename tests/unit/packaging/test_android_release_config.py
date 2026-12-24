@@ -1,11 +1,14 @@
 """Facts of the Android build that are written down twice."""
 
+import re
 import tomllib
 
+from kohakuterrarium.serving.ending import PHONE_REQUESTS_SECONDS
 from tests.helpers.scripts import ROOT, load_script
 
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 APP = PROJECT["tool"]["briefcase"]["app"]["kohakuterrarium"]
+JAVA = ROOT / "packaging/android/template/app/src/main/java/org/kohaku/terrarium"
 
 
 def test_the_desktop_extra_and_the_launcher_take_the_same_pywebview():
@@ -35,10 +38,21 @@ def test_what_the_build_replaces_or_drops_the_audit_knows():
     assert dropped <= names(audit.DROPPED_PACKAGES)
 
 
+def test_the_app_is_built_with_the_api_its_service_uses():
+    """``Service.onTimeout(int, int)`` exists since API 35."""
+    assert int(APP["android"]["target_os_version"]) >= 35
+
+
+def test_the_service_waits_longer_than_open_requests_alone():
+    """Else the process may go before the server has begun to save the sessions."""
+    source = (JAVA / "KohakuHostService.java").read_text(encoding="utf-8")
+    waits = [int(wait) for wait in re.findall(r"_WAIT_MS = (\d+);", source)]
+    assert len(waits) == 2 and min(waits) >= (PHONE_REQUESTS_SECONDS + 2) * 1000
+
+
 def test_a_destroyed_activity_takes_no_late_callback():
     """Android reuses the process: a probe that answered late crashed the next start."""
-    java = "packaging/android/template/app/src/main/java/org/kohaku/terrarium"
-    source = (ROOT / java / "MainActivity.java").read_text(encoding="utf-8")
+    source = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
     destroy = source.split("void onDestroy()")[1].split("private void setupUi()")[0]
     load = source.split("void loadFrontend(int port)")[1].split("private void ")[0]
     assert destroy.index("destroyed = true") < destroy.index("webView.destroy()")
