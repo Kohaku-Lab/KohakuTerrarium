@@ -1,5 +1,6 @@
 """The session as a screen the user sees live and shares with the creature."""
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
@@ -12,6 +13,7 @@ from kohakuterrarium.browser.errors import (
     DriverError,
     PageClosedError,
 )
+from kohakuterrarium.browser.live.files import HandedFiles
 from kohakuterrarium.browser.live.focus import (
     FOCUS_JS,
     choose_js,
@@ -21,6 +23,7 @@ from kohakuterrarium.browser.live.focus import (
 from kohakuterrarium.browser.live.inputs import checked
 from kohakuterrarium.browser.live.view import LiveView
 from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.protocol import ChooserDriver
 from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.session.types import (
     CLOSED,
@@ -59,6 +62,7 @@ class SessionLiveMixin:
     _tabs: TabRegistry
     _dialogs: DialogManager
     _secrets: SecretStore
+    _nav_counts: dict[str, int]
     _spawn: Callable[..., Any]
 
     def _init_live(self) -> None:
@@ -68,6 +72,8 @@ class SessionLiveMixin:
         self._title_of: dict[str, str] = {}
         self._reading_titles = False
         self._focus: dict[str, Any] | None = None
+        self._handed = HandedFiles()
+        self._wants_files: tuple[Tab, int, ChooserDriver] | None = None
 
     @property
     def running(self) -> bool:
@@ -92,6 +98,7 @@ class SessionLiveMixin:
     def about(self) -> dict[str, Any]:
         """The tabs, and what the page asks of the user that no picture shows."""
         front, dialog = self._tabs.active, self._dialogs.pending
+        chooser = self._chooser()
         return {
             "tabs": [
                 {
@@ -109,7 +116,25 @@ class SessionLiveMixin:
                 "default": self._redact(dialog.default_value),
             },
             "field": self._focus,
+            "files": chooser and {"multiple": chooser.multiple},
         }
+
+    def asked_for_files(self, tab: Tab, chooser: ChooserDriver) -> None:
+        """The page in ``tab`` wants files; one that the creature clicked asks nobody."""
+        if self.control.holder == USER or not self.doing:
+            self._wants_files = tab, self._nav_counts.get(tab.id, 0), chooser
+
+    def _chooser(self) -> ChooserDriver | None:
+        """What the page in front waits for, unless another page was loaded there since."""
+        if self._wants_files is None:
+            return None
+        tab, loaded, chooser = self._wants_files
+        here = tab is self._tabs.active and loaded == self._nav_counts.get(tab.id, 0)
+        return chooser if here else None
+
+    def _forget_files(self) -> None:
+        self._wants_files = None
+        self._handed.forget()
 
     async def glance(self) -> Glance:
         """The tab in front, and whether a password or a secret can be read there."""
@@ -184,6 +209,11 @@ class SessionLiveMixin:
                 self._spawn(self._load_by_hand(tab, None, step["step"]))
             case "choose":
                 await self._choose(self._tabs.get(), step["index"])
+            case "file":
+                piece = step["file"], step["at"], step["name"], step["data"]
+                await asyncio.to_thread(self._handed.take, *piece)
+            case "files":
+                await self._hand_over(step["sizes"])
             case _:
                 tab = self._tabs.get()
                 await self._on_page(tab, lambda: tab.page.by_hand(step))
@@ -236,6 +266,18 @@ class SessionLiveMixin:
         await self._on_page(
             tab, lambda: tab.page.probe(choose_js(index), PROBE_TIMEOUT_S)
         )
+
+    async def _hand_over(self, sizes: list[int]) -> None:
+        """Give the page the files the user chose; with none it waits no longer."""
+        chooser, tab = self._chooser(), self._tabs.active
+        if not sizes:
+            self._wants_files = None
+            return
+        if chooser is None:
+            raise BrowserError("the page does not ask for a file any more")
+        files, timeout = self._handed.chosen(sizes), self.options.action_timeout_s
+        self._wants_files = None
+        await self._on_page(tab, lambda: chooser.give(files, timeout))
 
     async def _look_at_focus(self, clicked: bool) -> None:
         """Note a password field, and the choices of a list that was ``clicked``."""

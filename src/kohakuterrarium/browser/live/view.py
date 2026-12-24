@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.browser.errors import BrowserError, DriverError
@@ -31,6 +32,8 @@ class LiveView:
         self._cast: CastDriver | None = None
         self._fit: tuple[int, int] | None = None
         self._titles_at = 0.0
+        self._hears: Tab | None = None
+        self._stop_hearing: Callable[[], None] | None = None
 
     @property
     def size(self) -> tuple[int, int]:
@@ -78,7 +81,21 @@ class LiveView:
         return picture
 
     async def perform(self, step: dict[str, Any]) -> None:
+        self._hear_of_files(self._session.tab_in_front)
         await self._session.by_hand(step)
+
+    def _hear_of_files(self, tab: "Tab | None") -> None:
+        """Ask the user here for the files ``tab`` wants, once they work in it from here."""
+        if tab is self._hears:
+            return
+        if self._stop_hearing is not None:
+            self._stop_hearing()
+            self._stop_hearing = None
+        self._hears = tab
+        if tab is not None:
+            self._stop_hearing = tab.page.on_files(
+                lambda chooser: self._session.asked_for_files(tab, chooser)
+            )
 
     async def let_go(self) -> None:
         tab = self._session.tab_in_front
@@ -86,6 +103,7 @@ class LiveView:
             await tab.page.let_go()
 
     async def close(self) -> None:
+        self._hear_of_files(None)
         await self._leave()
 
     async def _leave(self) -> None:

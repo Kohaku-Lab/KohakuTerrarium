@@ -15,7 +15,7 @@
     <p v-if="missed || (seen && error)" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption break-words bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ missed ? t(`side.screen.${missed}`) : error }}</p>
     <p v-if="readable" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-open-line">{{ t("side.screen.page.openLine") }}</p>
     <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :label="t('side.screen.keyboard')" @step="input" @fit="fit">
-      <PageAsks :dialog="screen.dialog" :field="screen.field" :usable="usable" @step="input" />
+      <PageAsks :dialog="screen.dialog" :field="screen.field" :files="screen.files" :handing="handing" :usable="usable" @step="input" @hand="hand" />
       <template v-if="isCompact" #below>
         <p v-if="!usable" class="m-0 pt-2 kt-text-body text-warm-800 dark:text-warm-100" data-test="screen-doing">{{ doingText }}</p>
         <p v-if="before" class="m-0 pt-1 truncate kt-text-caption text-warm-500" data-test="screen-before">{{ before }}</p>
@@ -83,7 +83,7 @@ const props = defineProps({
 const t = useV2T()
 const { isCompact } = useDensity()
 const viewEl = ref(null)
-const { link, screen, picture, seen, error, missed, send, fit } = props.stream
+const { link, screen, picture, seen, error, missed, handing, send, hand, fit } = props.stream
 const live = { picture }
 
 const held = computed(() => screen.value?.holder === "user")

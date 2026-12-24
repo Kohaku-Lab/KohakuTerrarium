@@ -9,7 +9,7 @@
     </div>
     <form class="flex items-center gap-1 px-2 py-1" @submit.prevent="go">
       <button v-for="one in WAYS" :key="one.id" type="button" :class="ICON" :title="t(`side.screen.page.${one.id}`)" :aria-label="t(`side.screen.page.${one.id}`)" :disabled="!usable || !front" :data-action="one.id" @click="step({ do: 'history', step: one.id })"><span :class="one.icon" /></button>
-      <input ref="lineEl" v-model="typed" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="none" spellcheck="false" class="flex-1 min-w-0 px-2.5 rounded-md border kt-v2-edge kt-v2-panel outline-none text-ellipsis focus:border-iolite/60 text-warm-800 dark:text-warm-100" :class="isCompact ? 'h-9 kt-text-emphasis' : 'h-7'" :aria-label="t('side.screen.page.address')" :readonly="!usable" data-test="page-address" @focus="begin" @blur="editing = false" @keydown.esc.stop="lineEl.blur()" />
+      <input ref="lineEl" v-model="typed" type="text" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="none" spellcheck="false" class="flex-1 min-w-0 px-2.5 rounded-md border kt-v2-edge kt-v2-panel outline-none text-ellipsis focus:border-iolite/60 text-warm-800 dark:text-warm-100" :class="isCompact ? 'h-9 kt-text-emphasis' : 'h-7'" :aria-label="t('side.screen.page.address')" :placeholder="t('side.screen.page.address')" :readonly="!usable" data-test="page-address" @focus="begin" @blur="editing = false" @keydown.esc.stop="lineEl.blur()" />
     </form>
   </div>
 </template>

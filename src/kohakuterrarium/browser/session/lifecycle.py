@@ -411,6 +411,7 @@ class SessionLifecycleMixin:
         self._refs.reset()
         self._dialogs.clear()
         self._downloads.clear()
+        self._forget_files()
         self._nav.clear()
         self._nav_urls.clear()
         self._nav_counts.clear()

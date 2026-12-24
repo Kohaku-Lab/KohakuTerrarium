@@ -52,5 +52,7 @@ session when it is deleted, also when its other pictures stay.
 ## Beside the picture
 
 `Source.about()` is what a picture cannot show. A browser gives its tabs, a dialog of
-the page, that the field with the keyboard takes a password, and the choices of an
-opened list, which Chromium draws outside the page.
+the page, that the field with the keyboard takes a password, the choices of an opened
+list, which Chromium draws outside the page, and that the page wants files. Those come
+from the user's device in pieces (`file`), then `files` hands them over; the browser keeps
+them until it closes, since a page reads a file only when it sends it.

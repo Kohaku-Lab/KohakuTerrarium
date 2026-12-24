@@ -322,6 +322,43 @@ describe("ScreenSide", () => {
     expect(part("screen-missed").exists()).toBe(false)
   })
 
+  it("sends the page of a browser the files it asks for, in pieces that wait for the line", async () => {
+    open({ creature: "bob", place: "browser" })
+    await say(PLACES, state({ ...PAGE, files: { multiple: true } }), FRAME)
+    expect(part("page-file").element.multiple).toBe(true)
+    await part("[data-action='no-files']").trigger("click")
+    expect(steps()).toEqual([{ do: "files", sizes: [] }])
+
+    socket().sent.length = 0
+    const large = new File(["x".repeat(256 * 1024), "end"], "large.txt")
+    const input = part("page-file")
+    Object.defineProperty(input.element, "files", { value: [large, new File([], "none.txt")] })
+    socket().bufferedAmount = 1024 * 1024 * 2
+    await input.trigger("change")
+    await vi.waitFor(() => expect(part("page-files").text()).toContain("large.txt"))
+    expect(steps()).toEqual([])
+    // the creature began a list of steps while the user looked for the file
+    await say(state({ ...PAGE, files: { multiple: true }, doing: true }))
+    socket().bufferedAmount = 0
+    await vi.advanceTimersByTimeAsync(200)
+    expect(steps()).toEqual([])
+    await say(state({ ...PAGE, files: { multiple: true } }))
+    await vi.waitFor(() => expect(steps().at(-1)?.do).toBe("files"))
+    const [first, second, empty, last] = steps()
+    expect(atob(first.data)).toBe("x".repeat(256 * 1024))
+    expect([second, empty, last]).toEqual([
+      { do: "file", file: 0, at: 256 * 1024, name: "large.txt", data: btoa("end") },
+      { do: "file", file: 1, at: 0, name: "none.txt", data: "" },
+      { do: "files", sizes: [256 * 1024 + 3, 0] },
+    ])
+    // it is over once the page has them
+    expect(part("page-file").exists()).toBe(false)
+    await say(state({ ...PAGE, files: { multiple: true }, error: "not whole" }))
+    expect(part("page-file").exists()).toBe(true)
+    await say(state({ ...PAGE, files: null }))
+    expect(part("page-files").exists()).toBe(false)
+  })
+
   it("says what the creature does, and keeps the page's controls still meanwhile", async () => {
     open({ creature: "bob", place: "browser" })
     const doing = { ...PAGE, doing: true, past: [{ kind: "type", target: "Name", length: 3 }] }

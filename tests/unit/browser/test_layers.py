@@ -32,6 +32,7 @@ RUNTIME = {
     "kept.window",
     "launch",
     "live",
+    "live.files",
     "live.focus",
     "live.inputs",
     "live.playwright",

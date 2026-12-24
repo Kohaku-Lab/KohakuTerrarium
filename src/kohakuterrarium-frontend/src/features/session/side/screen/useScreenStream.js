@@ -6,6 +6,19 @@ import { openSocket } from "@/platform/ws/wsUrl"
 
 const AGAIN_MS = 2000
 const MISSED_MS = 6000
+/** A file goes in pieces of so many bytes, and no more than `AHEAD` characters wait to be sent. */
+const PIECE = 256 * 1024
+const AHEAD = 4 * PIECE
+
+const pauseFor = (ms) => new Promise((done) => setTimeout(done, ms))
+
+const base64 = (blob) =>
+  new Promise((done, fail) => {
+    const reader = new FileReader()
+    reader.onload = () => done(reader.result.split(",")[1] || "")
+    reader.onerror = () => fail(reader.error)
+    reader.readAsDataURL(blob)
+  })
 
 /** The address of the screen of a creature in `place`, or its first; empty without a creature. */
 export function screenPath(session, creature, place = "") {
@@ -27,6 +40,8 @@ export const signInPath = (node) =>
  * `link` is "connecting", "open", "none" (the creature has no computer) or
  * "closed"; a connection that was open is made again by itself. `missed` is
  * "notSent" or "unsure" for a while after an input of the user got lost.
+ * `hand(files)` sends files of the user's device that the page of a browser asked for; `handing`
+ * is `{ name, percent }` meanwhile.
  * With `every`, no more than one picture in so many ms comes. A `card` in the conversation gets
  * none of what is private, and hears whether that is so.
  */
@@ -38,6 +53,7 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
   const seen = computed(() => picture.value !== null)
   const error = ref("")
   const missed = ref("")
+  const handing = ref(null)
   let socket = null
   let timer = 0
   let missedTimer = 0
@@ -47,6 +63,7 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
   let decoding = false
   let answered = null
   let pause = 0
+  let choice = 0
 
   function send(message) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
@@ -59,16 +76,21 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
       tellView()
     } else if (message.type === "state") {
       if (!message.running) put(null)
+      if (!message.files || message.error) endHanding()
       if (message.error) say(message.error, message.running)
       else if (message.running && !saying) error.value = ""
       screen.value = message
     } else if (message.type === "missed") {
-      missed.value = message.sent ? "unsure" : "notSent"
-      clearTimeout(missedTimer)
-      missedTimer = setTimeout(() => (missed.value = ""), MISSED_MS)
+      miss(message.sent ? "unsure" : "notSent")
     } else if (message.type === "error") {
       error.value = message.data
     }
+  }
+
+  function miss(what) {
+    missed.value = what
+    clearTimeout(missedTimer)
+    missedTimer = setTimeout(() => (missed.value = ""), MISSED_MS)
   }
 
   /** An `error` of a screen that runs is about one input and goes after a while. */
@@ -85,6 +107,44 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
   }
 
   const tellView = () => send({ type: "view", fit: wanted, ...(card ? { card } : {}) })
+
+  /** The page has its files, or waits for none any more. */
+  function endHanding() {
+    choice += 1
+    handing.value = null
+  }
+
+  /** The creature is in the middle of a list of steps, and the screen takes no input. */
+  const taken = () => screen.value?.doing && screen.value.holder !== "user"
+
+  async function hand(files) {
+    const from = socket
+    if (from?.readyState !== WebSocket.OPEN) return miss("notSent")
+    const mine = ++choice
+    const all = files.reduce((sum, one) => sum + one.size, 0)
+    let done = 0
+    try {
+      for (const [file, one] of files.entries()) {
+        for (let at = 0; at === 0 || at < one.size; at += PIECE) {
+          handing.value = { name: one.name, percent: Math.floor((100 * done) / (all || 1)) }
+          const piece = one.slice(at, at + PIECE)
+          const data = await base64(piece)
+          while (socket === from && choice === mine && (from.bufferedAmount > AHEAD || taken()))
+            await pauseFor(20)
+          if (choice !== mine) return
+          if (socket !== from) throw new Error("the connection broke off")
+          send({ type: "input", step: { do: "file", file, at, name: one.name, data } })
+          done += piece.size
+        }
+      }
+      send({ type: "input", step: { do: "files", sizes: files.map((one) => one.size) } })
+    } catch {
+      // also a file that was moved or changed since it was chosen
+      if (choice !== mine) return
+      endHanding()
+      miss("notSent")
+    }
+  }
 
   function put(bitmap) {
     picture.value?.close?.()
@@ -146,6 +206,7 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
   function close() {
     for (const one of [timer, missedTimer, saying, pause]) clearTimeout(one)
     saying = 0
+    endHanding()
     const old = socket
     socket = null
     old?.close()
@@ -158,5 +219,19 @@ export function useScreenStream(path, { every = 0, card = false } = {}) {
 
   watch(path, connect, { immediate: true })
   onBeforeUnmount(close)
-  return { path, link, places, screen, picture, seen, error, missed, send, fit, connect }
+  return {
+    path,
+    link,
+    places,
+    screen,
+    picture,
+    seen,
+    error,
+    missed,
+    handing,
+    send,
+    hand,
+    fit,
+    connect,
+  }
 }

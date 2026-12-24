@@ -29,7 +29,7 @@ from kohakuterrarium.browser.launch import (
 )
 from kohakuterrarium.browser.processes import BrowserProcesses, in_thread
 from kohakuterrarium.browser.program.here import PROGRAM
-from kohakuterrarium.browser.live.playwright import Hand, PageCast
+from kohakuterrarium.browser.live.playwright import Chooser, Hand, PageCast
 from kohakuterrarium.browser.protocol import (
     DOCUMENT_ID_JS,
     EventSink,
@@ -229,6 +229,17 @@ class PlaywrightPage:
 
     async def let_go(self) -> None:
         await self._run(self._hand.let_go)
+
+    def on_files(self, tell: Callable[[Chooser], None]) -> Callable[[], None]:
+        def asked(chooser: Any) -> None:
+            tell(Chooser(chooser, self._run))
+
+        def stop() -> None:
+            if not self.is_closed():
+                self._page.remove_listener("filechooser", asked)
+
+        self._page.on("filechooser", asked)
+        return stop
 
     async def set_viewport(self, size: tuple[int, int]) -> None:
         width, height = size

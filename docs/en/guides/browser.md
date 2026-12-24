@@ -379,15 +379,18 @@ read on the page: then the card has words only.
   panel offers the return, after five it happens by itself, and ten seconds after you
   close the panel.
 - **What a picture does not show** stands beside it: a dialog of the page, and the choices
-  of a list you clicked.
+  of a list you clicked. When the page wants a file, you choose it from the device you sit
+  at, also when the browser runs on another machine. The copy the browser gets is deleted
+  when it closes.
+- **Search.** Words in the address line open DuckDuckGo, the engine `web_search` starts
+  with. An address is opened as it is.
 - **What it did** is one line below the picture. It names the field that was typed into,
   never the text, and never a secret.
 
 It works the same from a phone, and for a creature on another machine. When you click a
 password field and the connection to KohakuTerrarium is not encrypted, the view says so.
 
-You cannot choose a file for an upload there, a download of yours goes where those of the
-creature go, and the address line takes addresses, not words to search for. The
+A download of yours goes where those of the creature go. The
 [network policy](#network-policy) holds for you as for the creature. A limited account has
 no such view.
 
