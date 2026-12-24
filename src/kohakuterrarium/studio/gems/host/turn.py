@@ -9,7 +9,7 @@ from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.ways import ALONG
 from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
-from kohakuterrarium.session.store.events.tally import event_turn
+from kohakuterrarium.session.store.events.tally import CHILD_TOKEN_TYPES, event_turn
 from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
 from kohakuterrarium.studio.manage.look import cut
@@ -22,9 +22,8 @@ from kohakuterrarium.utils.refusal import Refusal
 SAID_CHARS = 2000
 # Tools that change files; the tools of a Gem note themselves what they did.
 CHANGING = frozenset({"write", "edit", "multi_edit", "notebook_edit"})
-# Events that say what a turn, its sub-agents and a compaction used.
-# A sub-agent counts once, with its result.
-_USED = frozenset({"turn_token_usage", "subagent_result"}) | COMPACTION_ENDS
+# Events that say what a turn, its sub-agents, its helpers and a compaction used.
+_USED = frozenset({"turn_token_usage"}) | CHILD_TOKEN_TYPES | COMPACTION_ENDS
 
 
 @dataclass
@@ -110,7 +109,9 @@ async def run_turn(
             await _until_settled(agent, called)
     finally:
         store.unsubscribe(count)
-    report.take_use(used)
+    # A job that still runs counts where its result arrives.
+    running = agent.awaited_background
+    report.take_use([one for one in used if one.get("job_id") not in running])
     state = (creature.turn_status() or {}).get("state")
     if state == "failed":
         report.outcome = "failed"
