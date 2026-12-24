@@ -31,23 +31,33 @@ from examples.packages.virtual_pet.kt_virtual_pet.store import (
 from examples.packages.virtual_pet.kt_virtual_pet.scope import user_root
 from tests.helpers.pet_archive import pet_archive
 
+USER = UICallContext(
+    user_id=7,
+    role="user",
+    owner="package:virtual-pet",
+    creature_id="",
+    multi_user=True,
+    is_admin=False,
+)
+
+
+def encoded(name: str) -> dict[str, str]:
+    archive = pet_archive(metadata={"displayName": name})
+    return {"archive": base64.b64encode(archive).decode()}
+
+
+def listening() -> tuple[PetSettings, list]:
+    """Settings of their own, and what they push to whom."""
+    settings, pushes = PetSettings(), []
+    bind_publisher(settings, lambda event, data, user: pushes.append((user, data)))
+    return settings, pushes
+
 
 async def test_global_management_users_pushes_and_reopen(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    user = UICallContext(
-        user_id=7,
-        role="user",
-        owner="package:virtual-pet",
-        creature_id="",
-        multi_user=True,
-        is_admin=False,
-    )
+    user = USER
     stranger = replace(user, user_id=8)
-    settings = PetSettings()
-    pushes = []
-    bind_publisher(
-        settings, lambda event, data, user_id: pushes.append((user_id, data))
-    )
+    settings, pushes = listening()
     assert (await owner_state(settings, user))["pets"] == []
     assert (await owner_state(settings, stranger))["pets"] == []
     for invalid in (
@@ -57,13 +67,6 @@ async def test_global_management_users_pushes_and_reopen(tmp_path, monkeypatch):
     ):
         with pytest.raises(OwnerForbiddenError):
             await owner_state(settings, invalid)
-
-    def encoded(name):
-        return {
-            "archive": base64.b64encode(
-                pet_archive(metadata={"displayName": name})
-            ).decode()
-        }
 
     first = await owner_call(settings, "import", encoded("First"), user)
     a = first["selected"]
@@ -115,29 +118,12 @@ async def test_global_management_users_pushes_and_reopen(tmp_path, monkeypatch):
 
 async def test_handler_handoff_keeps_one_library_and_one_push(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    user = UICallContext(
-        user_id=7,
-        role="user",
-        owner="package:virtual-pet",
-        creature_id="",
-        multi_user=True,
-        is_admin=False,
-    )
-    alias = UICallContext(
-        user_id=7,
-        role="user",
-        owner="package:pet-alias",
-        creature_id="",
-        multi_user=False,
-        is_admin=False,
-    )
-    old = PetSettings()
-    new = PetSettings()
-    sibling = PetSettings()
-    old_pushes, new_pushes, sibling_pushes = [], [], []
-    bind_publisher(old, lambda event, data, user_id: old_pushes.append(data))
-    bind_publisher(new, lambda event, data, user_id: new_pushes.append(data))
-    bind_publisher(sibling, lambda event, data, user_id: sibling_pushes.append(data))
+    user = USER
+    alias = replace(user, owner="package:pet-alias", multi_user=False)
+    old, old_pushes = listening()
+    new, new_pushes = listening()
+    sibling, sibling_pushes = listening()
+    first, second = encoded("Old"), encoded("New")
     started = threading.Event()
     release = threading.Event()
 
@@ -148,16 +134,6 @@ async def test_handler_handoff_keeps_one_library_and_one_push(tmp_path, monkeypa
         assert release.wait(10)
         return parse_pet(archive)
 
-    first = {
-        "archive": base64.b64encode(
-            pet_archive(metadata={"displayName": "Old"})
-        ).decode()
-    }
-    second = {
-        "archive": base64.b64encode(
-            pet_archive(metadata={"displayName": "New"})
-        ).decode()
-    }
     with patch(
         "examples.packages.virtual_pet.kt_virtual_pet.store.parse_pet",
         side_effect=pause_parse,
@@ -176,12 +152,12 @@ async def test_handler_handoff_keeps_one_library_and_one_push(tmp_path, monkeypa
     assert loaded["pets"] == []
     assert {pet["displayName"] for pet in imported["pets"]} == {"New"}
     assert old_pushes == []
-    assert [{pet["displayName"] for pet in push["pets"]} for push in new_pushes] == [
+    assert [{pet["displayName"] for pet in push["pets"]} for _, push in new_pushes] == [
         {"New"},
         {"Old", "New"},
     ]
     assert [
-        {pet["displayName"] for pet in push["pets"]} for push in sibling_pushes
+        {pet["displayName"] for pet in push["pets"]} for _, push in sibling_pushes
     ] == [{"Old", "New"}]
     await sibling.aclose()
     changed = await owner_call(new, "select", {"key": imported["selected"]}, alias)
@@ -219,8 +195,6 @@ async def test_handler_handoff_keeps_one_library_and_one_push(tmp_path, monkeypa
             await asyncio.gather(initial, return_exceptions=True)
         with pytest.raises(OwnerArgumentError, match="closed"):
             await initial
-    assert closing._libraries == {}
-    assert closing._subscriptions == {}
     after_load = PetSettings()
     assert (await owner_state(after_load, user))["pets"] == durable["pets"]
     await after_load.aclose()

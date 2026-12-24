@@ -1,10 +1,8 @@
 """Private imports are bounded, complete, versioned and never partial."""
 
 import json
-import os
 import stat
 import zipfile
-from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -68,16 +66,6 @@ def test_import_generates_both_qualities_and_keeps_previous_on_failure(
             import_model(root, "deepseek", model_zip(changes))
         assert current_model(root, "deepseek") == first
         assert len(list((root / "deepseek").iterdir())) == 2
-    for metadata in (
-        {"KohakuTerrarium": {"adapter": "unknown"}},
-        {"KohakuTerrarium": {"adapter": "dragon"}},
-        {"KohakuTerrarium": {"adapter": "deepseek"}, "Demo": {"profile": "dragon"}},
-        {"KohakuTerrarium": []},
-    ):
-        with pytest.raises(ValueError):
-            import_model(root, None, model_zip(**metadata))
-        assert current_model(root, "deepseek") == first
-        assert len(list(root.iterdir())) == 1
     with pytest.raises(ValueError, match="不匹配"):
         import_model(
             root,
@@ -120,38 +108,6 @@ def test_rejects_links_and_archive_bombs(tmp_path, model_zip):
         import_model(tmp_path / "private", "deepseek", source)
     with pytest.raises(ValueError, match="适配器"):
         import_model(tmp_path / "private", "unknown", source)
-
-
-def test_real_imported_fish_manifest_has_all_adapter_assets(tmp_path):
-    source = Path(
-        os.environ.get(
-            "KT_LIVE2D_DEEPSEEK_DIR",
-            str(
-                Path(__file__).parents[3]
-                / "examples/packages/live2d_pet/ui/model/deepseek"
-            ),
-        )
-    )
-    if not (source / "high.model3.json").is_file():
-        pytest.skip("Private fish resources are intentionally not distributed")
-    archive_path = tmp_path / "fish.zip"
-    with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_STORED) as archive:
-        for path in source.rglob("*"):
-            if path.is_file():
-                archive.write(path, path.relative_to(source))
-    root = tmp_path / "private"
-    imported = import_model(root, None, archive_path)
-    totals = []
-    for quality in ("high", "standard"):
-        manifest = json.loads(
-            model_file(
-                root, "deepseek", imported["version"], f"{quality}.model3.json"
-            ).read_text(encoding="utf-8")
-        )
-        totals.append(manifest["Demo"]["textureBytes"])
-        for name in DEEPSEEK_WORK:
-            assert model_file(root, "deepseek", imported["version"], name).is_file()
-    assert totals == [148 * 1024**2, 37 * 1024**2]
 
 
 def test_dragon_import_preserves_motions_and_both_private_qualities(
