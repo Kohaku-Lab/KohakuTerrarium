@@ -20,7 +20,7 @@ KohakuTerrarium 默认以无身份验证模式运行，适合桌面应用在 loo
 |---|---|---|
 | 设置或更换主机令牌 | **管理** → **安全** | `kt admin set-host-token`、`kt admin rotate-host-token` |
 | 设置或更换管理员令牌 | **管理** → **安全** | `kt admin set-admin-token` |
-| 启用或停用账户 | **设置** → **账户** | `config.toml` 的 `multi_user`、`KT_AUTH_MULTI_USER` |
+| 启用或停用账户 | **设置** → **账号** | `config.toml` 的 `multi_user`、`KT_AUTH_MULTI_USER` |
 | 添加账户、选择它能做什么 | **管理** → **用户** | `kt admin users add`、`trust`、`limit` |
 | 给忘记密码的人设新密码 | | `kt admin users reset-password` |
 | 让别人自己创建账户 | **管理** → **邀请** | `kt admin invitations create` |
@@ -363,7 +363,7 @@ kt admin invitations create --limited
 
 ## 在网页上启用账户
 
-**设置** → **账户** → **这个 KT 有好几个人用** 会询问名称和密码，并创建第一个管理员。之后打开 KT 的
+**设置** → **账号** → **这个 KT 有好几个人用** 会询问名称和密码，并创建第一个管理员。之后打开 KT 的
 每个人都要登录（`multi_user = "required"`）。正在运行的东西会停一下，然后自己继续；已连接的机器会重新加入；
 不用重新启动。接着由管理员在 **管理** → **用户** 创建其他账户，或邀请别人，并在那里选择每个账户可以做什么。
 要加入另一个账户的机器，管理员可以在设置 → **机器** 取得带有那个账户通行码的命令。

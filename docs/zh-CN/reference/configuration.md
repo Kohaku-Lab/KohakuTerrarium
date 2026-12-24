@@ -952,7 +952,7 @@ backends:
     subscription: true | false          # 由固定方案支付 token 时设置
     parallel: true | false              # 能不能同时收到生物自己以外的请求
 
-outage:                                 # 见“服务没有响应时”
+outage:                                 # 见“服务没有回应时”
   <provider-name>: {enabled: bool, tries: int, first_wait: float}
 
 presets:

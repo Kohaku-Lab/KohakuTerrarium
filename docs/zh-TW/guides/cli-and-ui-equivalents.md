@@ -33,14 +33,14 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt login <openai/anthropic/...>` | 設定 → 供應商 → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 列 **編輯** 按鈕 → 彈窗 | ✅ |
-| `kt config spawn show/set` | 設定 → **生物執行** → 生成生物的空間 | ✅ |
-| `kt config node show/set` | 設定 → **生物執行** → 生物在哪裡執行 | ✅ |
-| `kt config logs show/set` | 設定 → **軟體** → 記錄檔 | ✅ |
+| `kt config spawn show/set` | 設定 → **生物運作** → 衍生生物的空間 | ✅ |
+| `kt config node show/set` | 設定 → **生物運作** → 生物在哪裡執行 | ✅ |
+| `kt config logs show/set` | 設定 → **軟體** → 日誌檔案 | ✅ |
 | `kt config moved` | **資源庫** → **已安裝**會標出資料夾不在了的連結套件 | 只有命令列 |
 | `kt config show / path` | 設定 → **儲存** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 儲存 → 列 **編輯** | ✅ |
 | `kt setup` | 設定 → **設定與導覽** | ✅ |
-| `kt config drive` | 設定 → 生物執行 → **驅力種類** | ✅ |
+| `kt config drive` | 設定 → 生物運作 → **驅力種類** | ✅ |
 
 ## 工作階段（Sessions）
 
@@ -49,7 +49,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt resume`（清單） | **歷史** | ✅ |
 | `kt resume <session>` | 歷史 → 列 → **恢復** | ✅ |
 | `kt search <session> <query> --mode --agent -k` | 工作階段檢視 → **搜尋** 分頁 | ✅ |
-| `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立嵌入向量**（或搜尋分頁裡的提示） | ✅ |
+| `kt embedding <session> --provider --model --dimensions` | 歷史 → 列的選單 → **建立向量索引**（或搜尋分頁裡的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 沒有：工作階段必須在各處都關閉 | 🔧 |
 | `kt drive ...` | 開著的工作階段的 **驅力**；已儲存的在 歷史 → **檢視** → **驅力** | ✅ |
@@ -86,9 +86,9 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
-| `kt --version --verbose` | 設定 → **軟體** → 詳細資訊 | ✅ |
+| `kt --version --verbose` | 設定 → **軟體** → 詳情 | ✅ |
 | `kt serve logs --follow --lines` | 設定 → 軟體 → **檢視伺服器日誌** | ✅ |
-| `kt serve status` | 設定 → 軟體 → 詳細資訊 | ✅ |
+| `kt serve status` | 設定 → 軟體 → 詳情 | ✅ |
 | `kt serve start/stop/restart` | app **本身就是** daemon；隱式執行 | ✅ |
 | `kt doctor` | 設定 → **檢查** 列出對外開放和不問就執行的事；模型與資料夾的檢查只在 CLI | ⚠️ |
 | `kt serve at-login` | 設定 → **啟動** | ✅ |

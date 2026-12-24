@@ -146,7 +146,7 @@ plugins:
       limit: 5
 ```
 
-改了之後：設定檔從下一個使用那隻生物的工作階段生效。Python 程式碼和 `kohaku.yaml` 從 KT 的程序下次啟動時生效：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；生物有自己的程序時，也可以用設定 → **生物執行** → **重新啟動生物**。
+改了之後：設定檔從下一個使用那隻生物的工作階段生效。Python 程式碼和 `kohaku.yaml` 從 KT 的程序下次啟動時生效：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；生物有自己的程序時，也可以用設定 → **生物運作** → **重新啟動生物**。
 
 manifest 沒有寫 `creatures:` 或 `terrariums:` 時，`creatures/` 和 `terrariums/` 底下的每個資料夾都算。
 

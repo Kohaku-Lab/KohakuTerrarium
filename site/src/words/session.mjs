@@ -81,9 +81,9 @@ export default {
   ],
   'ses.later': ['later', '後來', '后来'],
   'ses.note': [
-    'Recorded on 24 December 2026 from the development version, on one computer. The phone pictures are the web page at phone size. What the creatures say was scripted; the screens, channels, files, tests and times are real.',
-    '2026 年 12 月 24 日用開發版在同一台電腦上錄製。手機畫面是手機尺寸的網頁。生物說的話是預先寫好的；畫面、頻道、檔案、測試和時間都是真的。',
-    '2026 年 12 月 24 日用开发版在同一台电脑上录制。手机画面是手机尺寸的网页。生物说的话是预先写好的；画面、频道、文件、测试和时间都是真的。',
+    'Recorded on 25 December 2026 from the development version, on one computer. The phone pictures are the web page at phone size. What the creatures say was scripted; the screens, channels, files, tests and times are real.',
+    '2026 年 12 月 25 日用開發版在同一台電腦上錄製。手機畫面是手機尺寸的網頁。生物說的話是預先寫好的；畫面、頻道、檔案、測試和時間都是真的。',
+    '2026 年 12 月 25 日用开发版在同一台电脑上录制。手机画面是手机尺寸的网页。生物说的话是预先写好的；画面、频道、文件、测试和时间都是真的。',
   ],
   'ses.back': ['[See the other examples](/examples)', '[看其他範例](/examples)', '[看其他示例](/examples)'],
   'ses.get': ['[Install it](/download)', '[把它裝起來](/download)', '[把它装起来](/download)'],
@@ -94,9 +94,9 @@ export default {
     '同一个 session 在网页里的对话，最后是 root 的汇报',
   ],
   'alt.gate': [
-    'Phone screen: swe wants to run the tests, with Deny, Allow once and Never ask again',
-    '手機畫面：swe 要執行測試，可以拒絕、允許一次，或選不再詢問',
-    '手机画面：swe 要运行测试，可以拒绝、允许一次，或选不再询问',
+    'Phone screen: swe wants to run the tests, with Deny, Allow once and Allow everything, never ask again',
+    '手機畫面：swe 要執行測試，可以拒絕、允許一次，或全部允許、之後不再問',
+    '手机画面：swe 要运行测试，可以拒绝、允许一次，或全部允许、以后不再问',
   ],
   'alt.workspace': [
     'The Workspace in the web page: the line swe changed in orders/export.py, and under it the line as it was',

@@ -223,7 +223,7 @@ python -m pytest shopkit
 | 改了 | 從什麼時候生效 |
 |---|---|
 | `config.yaml`、prompt | 下一個使用這隻生物的工作階段 |
-| Python 程式碼、`kohaku.yaml` | KT 的程序下次啟動：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；在 app，以及生物有自己程序的伺服器，也可以用「設定」→**生物執行**→**重新啟動生物** |
+| Python 程式碼、`kohaku.yaml` | KT 的程序下次啟動：`kt run` 就是下一次指令；伺服器用 `kt serve restart`；在 app，以及生物有自己程序的伺服器，也可以用「設定」→**生物運作**→**重新啟動生物** |
 | **工具與外掛**裡的設定 | 這個工作階段的下一次呼叫 |
 
 沒有 `-e` 時，`kt install` 會複製一份：每次修改後都要重新安裝。

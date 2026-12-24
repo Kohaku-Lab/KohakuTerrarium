@@ -21,7 +21,7 @@ loopback 上執行，作業系統使用者即為信任邊界。其他情境（�
 |---|---|---|
 | 設定或更換主機權杖 | **管理** → **安全性** | `kt admin set-host-token`、`kt admin rotate-host-token` |
 | 設定或更換管理員權杖 | **管理** → **安全性** | `kt admin set-admin-token` |
-| 啟用或停用帳戶 | **設定** → **帳戶** | `config.toml` 的 `multi_user`、`KT_AUTH_MULTI_USER` |
+| 啟用或停用帳戶 | **設定** → **帳號** | `config.toml` 的 `multi_user`、`KT_AUTH_MULTI_USER` |
 | 新增帳號、選擇它能做什麼 | **管理** → **使用者** | `kt admin users add`、`trust`、`limit` |
 | 替忘記密碼的人設新密碼 | | `kt admin users reset-password` |
 | 讓別人自己建立帳號 | **管理** → **邀請** | `kt admin invitations create` |
@@ -364,7 +364,7 @@ kt admin invitations create --limited
 
 ## 在網頁上啟用帳戶
 
-**設定** → **帳戶** → **這個 KT 有好幾個人用** 會詢問名稱和密碼，並建立第一個管理員。之後打開 KT 的
+**設定** → **帳號** → **這個 KT 有好幾個人用** 會詢問名稱和密碼，並建立第一個管理員。之後打開 KT 的
 每個人都要登入（`multi_user = "required"`）。正在執行的東西會停一下，然後自己繼續；已連線的機器會重新加入；
 不用重新啟動。接著由管理員在 **管理** → **使用者** 建立其他帳戶，或邀請別人，並在那裡選擇每個帳戶可以做什麼。
 要加入另一個帳戶的機器，管理員可以在設定 → **機器** 取得帶有那個帳戶通行碼的指令。

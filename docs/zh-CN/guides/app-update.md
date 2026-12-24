@@ -20,7 +20,7 @@ tags:
 | 看版本、检查、更新 | 设置 → **软件** → **检查更新**、**更新到 …** | `kt self-update --check-only`、`kt self-update` |
 | 回到前一个版本 | 设置 → **软件** → **回滚到 …** | `kt self-update --rollback` |
 | 选择启动时怎么做 | 设置 → **软件** → **自动更新** | |
-| 选择通道 | 设置 → **软件** → **更新通道** | `kt self-update --channel <name>` |
+| 选择通道 | 设置 → **软件** → **更新渠道** | `kt self-update --channel <name>` |
 | 停在某个版本、使用镜像 | 设置 → **软件** → **高级** | `--pin <version>`、`--feed-url <url>` |
 | 更新窗口本身 | 设置 → **桌面应用** → [应用更新](desktop-app.md#更新) | |
 
@@ -78,7 +78,7 @@ tags:
 | `beta` | 预发布候选 | 帮我们验证下个大版本 |
 | `nightly` | 每日自动构建 | 追前缘 / 贡献者 |
 
-在 **设置 → 软件 → 更新通道** 选择，或用 `kt self-update --channel <name>`；选择会保留。
+在 **设置 → 软件 → 更新渠道** 选择，或用 `kt self-update --channel <name>`；选择会保留。
 
 ## 版本固定
 
