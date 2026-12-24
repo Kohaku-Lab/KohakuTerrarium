@@ -16,20 +16,20 @@
     </div>
 
     <template v-else>
-      <p v-if="error" class="text-sm text-coral">{{ error }}</p>
+      <p v-if="error" class="kt-text-body text-coral">{{ error }}</p>
       <p v-if="stale" class="kt-text-caption text-amber-shadow dark:text-amber-light">
         {{ t("settings.account.codex.stale", { value: staleAt }) }}
       </p>
 
-      <div v-if="usage?.status === 'not_logged_in'" class="flex flex-wrap items-center gap-3 text-sm text-warm-600 dark:text-warm-400">
+      <div v-if="usage?.status === 'not_logged_in'" class="flex flex-wrap items-center gap-3 kt-text-body text-warm-600 dark:text-warm-400">
         {{ t("settings.account.notLoggedIn") }}
         <el-button v-if="auth.mayChangeHost" size="small" type="primary" data-login @click="emit('login')">{{ t("settings.oauth.login") }}</el-button>
       </div>
-      <p v-else-if="usage?.status === 'no_data_yet'" class="text-sm text-warm-600 dark:text-warm-400">{{ t("settings.account.noDataYet") }}</p>
+      <p v-else-if="usage?.status === 'no_data_yet'" class="kt-text-body text-warm-600 dark:text-warm-400">{{ t("settings.account.noDataYet") }}</p>
       <template v-else-if="usage?.status === 'ok'">
         <div v-for="(snap, index) in snapshots" :key="snap.limit_id" data-snapshot class="flex flex-col gap-3" :class="{ 'border-0 border-t border-solid border-warm-200 dark:border-warm-700 pt-4': index > 0 }">
           <div v-if="showSnapshotHeading(snap)" class="flex items-center justify-between gap-2">
-            <h4 class="text-sm font-medium text-warm-600 dark:text-warm-400">{{ snap.limit_name || snap.limit_id || t("settings.account.defaultLimit") }}</h4>
+            <h4 class="kt-text-body font-medium text-warm-600 dark:text-warm-400">{{ snap.limit_name || snap.limit_id || t("settings.account.defaultLimit") }}</h4>
             <span v-if="snap.plan_type && !headerPlan" class="kt-text-caption text-warm-400 capitalize">{{ snap.plan_type }}</span>
           </div>
           <UsageWindow :label="t('settings.account.shortTermWindow')" :window="snap.primary" />
@@ -46,7 +46,7 @@
 
         <section v-if="credits.length" data-reset-credits :aria-label="t('settings.account.codex.resetCredits')" class="border-0 border-t border-solid border-warm-200 dark:border-warm-700 pt-4 flex flex-col gap-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h4 class="text-sm font-medium text-warm-600 dark:text-warm-400">{{ t("settings.account.codex.resetCredits") }}</h4>
+            <h4 class="kt-text-body font-medium text-warm-600 dark:text-warm-400">{{ t("settings.account.codex.resetCredits") }}</h4>
             <span class="kt-text-caption text-warm-500">{{ t("settings.account.codex.resetCount", { count: credits.length }) }}</span>
           </div>
           <div v-for="credit in credits" :key="credit.id" class="flex items-start justify-between gap-3 kt-text-caption">

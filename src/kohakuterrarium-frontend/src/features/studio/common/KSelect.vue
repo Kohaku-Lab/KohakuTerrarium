@@ -1,12 +1,12 @@
 <template>
   <div class="relative">
-    <select :value="modelValue" :disabled="disabled" :class="['kt-v2-edge w-full px-2.5 py-1.5 pr-8 rounded-lg text-sm appearance-none', 'bg-[var(--v2-card)]', 'border', 'text-warm-800 dark:text-warm-200', 'focus:outline-none focus:border-iolite', 'transition-colors', disabled && 'opacity-60 cursor-not-allowed']" @change="$emit('update:modelValue', $event.target.value)">
+    <select :value="modelValue" :disabled="disabled" :class="['kt-v2-edge w-full px-2.5 py-1.5 pr-8 rounded-lg kt-text-body appearance-none', 'bg-[var(--v2-card)]', 'border', 'text-warm-800 dark:text-warm-200', 'focus:outline-none focus:border-iolite', 'transition-colors', disabled && 'opacity-60 cursor-not-allowed']" @change="$emit('update:modelValue', $event.target.value)">
       <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>
       <option v-for="opt in normalizedOptions" :key="opt.value" :value="opt.value">
         {{ opt.label }}
       </option>
     </select>
-    <div class="i-carbon-chevron-down absolute right-2 top-1/2 -translate-y-1/2 text-warm-500 pointer-events-none text-sm" />
+    <div class="i-carbon-chevron-down absolute right-2 top-1/2 -translate-y-1/2 text-warm-500 pointer-events-none kt-text-body" />
   </div>
 </template>
 

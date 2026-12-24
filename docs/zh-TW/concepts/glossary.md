@@ -182,7 +182,7 @@ session store 複製到每一邊。所有記帳都自動完成；observer 在
 
 ## Package / 套件
 
-一個可安裝的資料夾，裝著生物、生態瓶、自訂工具、外掛、LLM 預設、Python 相依，並以 `kohaku.yaml` manifest 描述。透過 `kt install` 安裝到 `~/.kohakuterrarium/packages/`。在設定和 CLI 裡用 `@<pkg>/<path>` 語法參照。完整說明：[套件使用指南](../guides/packages.md)。
+一個可安裝的資料夾，裝著生物、生態瓶、自訂工具、外掛、LLM 預設集、Python 相依，並以 `kohaku.yaml` manifest 描述。透過 `kt install` 安裝到 `~/.kohakuterrarium/packages/`。在設定和 CLI 裡用 `@<pkg>/<path>` 語法參照。完整說明：[套件使用指南](../guides/packages.md)。
 
 ## kt-biome
 

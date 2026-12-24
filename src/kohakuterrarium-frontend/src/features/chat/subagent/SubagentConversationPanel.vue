@@ -1,63 +1,63 @@
 <template>
   <div :class="['rounded overflow-hidden bg-taaffeite/6 dark:bg-taaffeite/10 border border-taaffeite/20 dark:border-taaffeite/25 flex flex-col gap-2 p-2 min-w-0', fill ? 'h-full min-h-0' : '']">
     <div v-if="showBack" class="shrink-0">
-      <button data-test="subagent-back" class="text-[11px] text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" @click="$emit('back')">← {{ t("common.back") }}</button>
+      <button data-test="subagent-back" class="kt-text-caption text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" @click="$emit('back')">← {{ t("common.back") }}</button>
     </div>
     <div v-if="stage === 'selector' && candidates.length" :class="['flex flex-col gap-2', fill ? 'flex-1 min-h-0 overflow-y-auto' : '']">
-      <div class="text-[11px] text-warm-500">{{ t("chat.subagent.chooseRun") }}</div>
+      <div class="kt-text-caption text-warm-500">{{ t("chat.subagent.chooseRun") }}</div>
       <button v-for="candidate in candidates" :key="`${candidate.member_sid || ''}:${candidate.parent}:${candidate.name}:${candidate.run}`" type="button" :disabled="loading" :data-test="`subagent-run-${candidate.run}`" class="rounded border border-iolite/20 bg-iolite/5 p-2 text-left hover:bg-iolite/10 disabled:opacity-50 disabled:cursor-not-allowed" @click.stop="selectCandidate(candidate)">
-        <div class="flex items-center gap-2 text-[10px] font-mono text-warm-500">
+        <div class="flex items-center gap-2 kt-text-micro font-mono text-warm-500">
           <span>{{ candidate.parent }} / {{ candidate.name }} / {{ t("chat.subagent.run", { run: candidate.run }) }}</span>
           <span v-if="candidate.success === true" class="text-sage">{{ t("chat.subagent.success") }}</span>
           <span v-else-if="candidate.success === false" class="text-coral">{{ t("chat.subagent.error") }}</span>
           <span v-if="candidate.source" class="ml-auto">{{ candidate.source }}</span>
         </div>
-        <div v-if="candidate.task" class="mt-1 text-[11px] text-warm-700 dark:text-warm-300">{{ candidate.task }}</div>
-        <div v-if="candidate.output_preview" class="mt-1 text-[10px] text-warm-500 line-clamp-2">{{ candidate.output_preview }}</div>
-        <div v-if="candidate.ts" class="mt-1 text-[9px] text-warm-400">{{ formatTimestamp(candidate.ts) }}</div>
+        <div v-if="candidate.task" class="mt-1 kt-text-caption text-warm-700 dark:text-warm-300">{{ candidate.task }}</div>
+        <div v-if="candidate.output_preview" class="mt-1 kt-text-micro text-warm-500 line-clamp-2">{{ candidate.output_preview }}</div>
+        <div v-if="candidate.ts" class="mt-1 kt-text-micro text-warm-400">{{ formatTimestamp(candidate.ts) }}</div>
       </button>
     </div>
-    <div v-else-if="loading && !blocks.length" class="text-[11px] text-warm-400">{{ t("common.loading") }}</div>
-    <div v-else-if="stage === 'selector'" class="text-[11px] text-warm-400 italic">{{ t("chat.subagent.empty") }}</div>
-    <div v-else-if="error" class="text-[11px] text-coral">{{ error }}</div>
+    <div v-else-if="loading && !blocks.length" class="kt-text-caption text-warm-400">{{ t("common.loading") }}</div>
+    <div v-else-if="stage === 'selector'" class="kt-text-caption text-warm-400 italic">{{ t("chat.subagent.empty") }}</div>
+    <div v-else-if="error" class="kt-text-caption text-coral">{{ error }}</div>
     <template v-else>
       <div v-if="selectorAvailable" class="shrink-0">
-        <button data-test="subagent-back-to-runs" class="text-[11px] text-iolite hover:underline" @click.stop="backToRuns">← {{ t("chat.subagent.backToRuns") }}</button>
+        <button data-test="subagent-back-to-runs" class="kt-text-caption text-iolite hover:underline" @click.stop="backToRuns">← {{ t("chat.subagent.backToRuns") }}</button>
       </div>
-      <div v-if="isSideThread && meta.source" data-test="side-provenance" class="text-xs text-warm-500">{{ t("chat.side.captured", { turn: meta.source.turn_index ?? "—", branch: meta.source.branch_id ?? "—" }) }}</div>
-      <div v-if="isSideThread" class="shrink-0 flex items-center gap-2 text-xs text-warm-500">
+      <div v-if="isSideThread && meta.source" data-test="side-provenance" class="kt-text-caption text-warm-500">{{ t("chat.side.captured", { turn: meta.source.turn_index ?? "—", branch: meta.source.branch_id ?? "—" }) }}</div>
+      <div v-if="isSideThread" class="shrink-0 flex items-center gap-2 kt-text-caption text-warm-500">
         <button v-if="inheritedCount > 0" data-test="side-context" class="text-iolite dark:text-iolite-light hover:underline" :aria-expanded="showInherited" @click="showInherited = !showInherited">{{ showInherited ? t("chat.side.hideInherited") : t("chat.side.showInherited") }} ({{ inheritedCount }})</button>
         <button v-if="live" data-test="side-stop" class="ml-auto rounded px-3 py-2 text-coral bg-coral/10 disabled:opacity-50" :disabled="sending" @click="stopSideThread">{{ t("chat.side.stop") }}</button>
       </div>
-      <div v-if="actionError" role="alert" class="text-xs text-coral">{{ actionError }}</div>
+      <div v-if="actionError" role="alert" class="kt-text-caption text-coral">{{ actionError }}</div>
       <div data-test="subagent-messages" :class="['flex flex-col gap-2 min-w-0', fill ? 'flex-1 min-h-0 overflow-y-auto' : 'max-h-72 overflow-y-auto']">
         <div v-for="(item, i) in blocks" :key="i" class="min-w-0">
           <template v-if="item.kind === 'system'">
-            <button class="w-full flex items-center gap-1.5 text-left text-[10px] text-warm-400 hover:text-warm-500" @click.stop="toggleSystem(i)">
-              <span class="i-carbon-chevron-right text-[9px] transition-transform shrink-0" :class="{ 'rotate-90': expandedSystem.has(i) }" />
+            <button class="w-full flex items-center gap-1.5 text-left kt-text-micro text-warm-400 hover:text-warm-500" @click.stop="toggleSystem(i)">
+              <span class="i-carbon-chevron-right kt-text-micro transition-transform shrink-0" :class="{ 'rotate-90': expandedSystem.has(i) }" />
               <span class="font-mono uppercase">{{ t("chat.subagent.system") }}</span>
               <span class="italic">{{ t("chat.subagent.promptSize", { count: item.text.length }) }}</span>
             </button>
-            <pre v-if="expandedSystem.has(i)" class="mt-1 font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto bg-warm-100/70 dark:bg-warm-900/50 rounded px-2 py-1 text-[10px] text-warm-500">{{ item.text }}</pre>
+            <pre v-if="expandedSystem.has(i)" class="mt-1 font-mono whitespace-pre-wrap break-all max-h-40 overflow-y-auto bg-warm-100/70 dark:bg-warm-900/50 rounded px-2 py-1 kt-text-micro text-warm-500">{{ item.text }}</pre>
           </template>
 
           <div v-else-if="item.kind === 'user'" class="ml-auto max-w-[85%] rounded-lg bg-warm-100 dark:bg-warm-800/80 border border-warm-200/60 dark:border-warm-700/60 px-2.5 py-1.5 min-w-0">
-            <div class="text-[9px] uppercase tracking-wide text-warm-400 mb-0.5">{{ t("chat.subagent.user") }}</div>
+            <div class="kt-text-micro uppercase tracking-wide text-warm-400 mb-0.5">{{ t("chat.subagent.user") }}</div>
             <ConversationMessage :message="item.message" :render-text="renderText" bare />
           </div>
 
           <div v-else class="max-w-[92%] min-w-0">
-            <div class="text-[9px] uppercase tracking-wide text-warm-400 mb-0.5">{{ t("chat.subagent.assistant") }}</div>
+            <div class="kt-text-micro uppercase tracking-wide text-warm-400 mb-0.5">{{ t("chat.subagent.assistant") }}</div>
             <ConversationMessage :message="item.message" :render-text="renderText" bare />
           </div>
         </div>
-        <div v-if="!blocks.length" class="text-[11px] text-warm-400 italic">{{ t("chat.subagent.empty") }}</div>
+        <div v-if="!blocks.length" class="kt-text-caption text-warm-400 italic">{{ t("chat.subagent.empty") }}</div>
       </div>
       <div v-if="canReceive" class="flex items-end gap-2 pt-1 border-t border-taaffeite/15 dark:border-taaffeite/20">
-        <textarea v-model="sendText" rows="1" :placeholder="isSideThread ? t('chat.side.placeholder') : t('chat.subagent.placeholder')" class="flex-1 min-w-0 resize-none rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950 px-2 py-1 text-[11px] text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-taaffeite" @keydown.enter.exact.prevent="submitSend" />
-        <button class="text-[11px] px-2 py-1 rounded bg-taaffeite/20 text-taaffeite-shadow dark:text-taaffeite-light hover:bg-taaffeite/30 disabled:opacity-50 shrink-0" :disabled="sending || !sendText.trim()" @click.stop="submitSend">{{ t("chat.subagent.send") }}</button>
+        <textarea v-model="sendText" rows="1" :placeholder="isSideThread ? t('chat.side.placeholder') : t('chat.subagent.placeholder')" class="flex-1 min-w-0 resize-none rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950 px-2 py-1 kt-text-body text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-taaffeite" @keydown.enter.exact.prevent="submitSend" />
+        <button class="kt-text-caption px-2 py-1 rounded bg-taaffeite/20 text-taaffeite-shadow dark:text-taaffeite-light hover:bg-taaffeite/30 disabled:opacity-50 shrink-0" :disabled="sending || !sendText.trim()" @click.stop="submitSend">{{ t("chat.subagent.send") }}</button>
       </div>
-      <div v-else class="text-[10px] text-warm-400 italic">{{ t("chat.subagent.readOnly") }}</div>
+      <div v-else class="kt-text-micro text-warm-400 italic">{{ t("chat.subagent.readOnly") }}</div>
     </template>
     <div v-if="sideProcessing" data-test="side-processing" class="kt-transcript-processing shrink-0" role="status" aria-live="polite">
       <span class="kt-transcript-processing__dot" aria-hidden="true" />

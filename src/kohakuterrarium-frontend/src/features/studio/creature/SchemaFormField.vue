@@ -5,13 +5,13 @@
     <!-- int / float → number input -->
     <KInput v-else-if="kind === 'int' || kind === 'float'" :model-value="stringValue" type="number" :placeholder="placeholder" @update:model-value="onNumber($event)" />
     <!-- list of primitives → one-per-line textarea -->
-    <textarea v-else-if="kind === 'list'" :value="listText" rows="3" class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite resize-y" :placeholder="placeholder || t('studio.field.onePerLine')" @change="onListText" />
+    <textarea v-else-if="kind === 'list'" :value="listText" rows="3" class="w-full px-2.5 py-1.5 rounded-md kt-text-code font-mono bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite resize-y" :placeholder="placeholder || t('studio.field.onePerLine')" @change="onListText" />
     <!-- dict / Any / complex → JSON textarea -->
-    <textarea v-else-if="kind === 'json'" :value="jsonText" rows="3" class="w-full px-2.5 py-1.5 rounded-md text-xs font-mono bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite resize-y" :placeholder="t('studio.field.json')" @change="onJsonText" />
+    <textarea v-else-if="kind === 'json'" :value="jsonText" rows="3" class="w-full px-2.5 py-1.5 rounded-md kt-text-code font-mono bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite resize-y" :placeholder="t('studio.field.json')" @change="onJsonText" />
     <!-- default: string -->
     <KInput v-else :model-value="stringValue" :placeholder="placeholder" @update:model-value="onString($event)" />
   </KField>
-  <div v-if="jsonError" class="text-[11px] text-coral mt-0.5 -mt-2">
+  <div v-if="jsonError" class="kt-text-caption text-coral mt-0.5 -mt-2">
     {{ jsonError }}
   </div>
 </template>

@@ -8,23 +8,23 @@
         </el-input>
       </div>
       <template v-for="group in shown" :key="group.id">
-        <div class="px-4 pt-4 pb-1 kt-text-caption uppercase tracking-wider text-warm-400">{{ groupLabel(group) }}</div>
+        <div class="px-4 pt-4 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ groupLabel(group) }}</div>
         <button v-for="section in group.sections" :key="section.id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-section="section.id" @click="pick(section.id)">
-          <span :class="section.icon" class="text-lg text-warm-500 shrink-0" />
-          <span class="flex-1 min-w-0 text-[15px] text-warm-800 dark:text-warm-100">{{ sectionLabel(section) }}</span>
+          <span :class="section.icon" class="kt-text-title text-warm-500 shrink-0" />
+          <span class="flex-1 min-w-0 kt-text-emphasis text-warm-800 dark:text-warm-100">{{ sectionLabel(section) }}</span>
           <span v-if="badgeOf(section)" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" :data-badge="section.id" />
           <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
         </button>
       </template>
       <template v-if="outside.length">
-        <div class="px-4 pt-4 pb-1 kt-text-caption uppercase tracking-wider text-warm-400">{{ t("find.elsewhere") }}</div>
+        <div class="px-4 pt-4 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ t("find.elsewhere") }}</div>
         <button v-for="entry in outside" :key="entry.id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-elsewhere="entry.id" @click="entry.run()">
-          <EntryIcon :entry="entry" class="text-lg text-warm-500 w-5" />
-          <span class="flex-1 min-w-0 text-[15px] text-warm-800 dark:text-warm-100">{{ entry.label }}</span>
+          <EntryIcon :entry="entry" class="kt-text-title text-warm-500 w-5" />
+          <span class="flex-1 min-w-0 kt-text-emphasis text-warm-800 dark:text-warm-100">{{ entry.label }}</span>
           <span class="i-carbon-arrow-up-right text-warm-400 shrink-0" />
         </button>
       </template>
-      <p v-if="nothing" class="px-4 py-6 text-center text-sm text-warm-400">{{ t("settings.nav.empty") }}</p>
+      <p v-if="nothing" class="px-4 py-6 text-center kt-text-body text-warm-400">{{ t("settings.nav.empty") }}</p>
       <SettingsDevice v-if="device && !query" />
     </nav>
   </div>
@@ -35,16 +35,16 @@
         <template #prefix><span class="i-carbon-search" /></template>
       </el-input>
       <template v-for="group in shown" :key="group.id">
-        <div class="px-3 pt-3 pb-1 kt-text-caption uppercase tracking-wider text-warm-400">{{ groupLabel(group) }}</div>
-        <button v-for="section in group.sections" :key="section.id" type="button" class="min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 text-sm text-left transition-colors" :class="section.id === modelValue ? 'bg-iolite/10 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-current="section.id === modelValue ? 'page' : undefined" :data-section="section.id" @click="pick(section.id)">
+        <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ groupLabel(group) }}</div>
+        <button v-for="section in group.sections" :key="section.id" type="button" class="min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 kt-text-body text-left transition-colors" :class="section.id === modelValue ? 'bg-iolite/10 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-current="section.id === modelValue ? 'page' : undefined" :data-section="section.id" @click="pick(section.id)">
           <span :class="section.icon" class="shrink-0" />
           <span class="flex-1 min-w-0">{{ sectionLabel(section) }}</span>
           <span v-if="badgeOf(section)" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" :data-badge="section.id" />
         </button>
       </template>
       <template v-if="outside.length">
-        <div class="px-3 pt-3 pb-1 kt-text-caption uppercase tracking-wider text-warm-400">{{ t("find.elsewhere") }}</div>
-        <button v-for="entry in outside" :key="entry.id" type="button" class="min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 text-sm text-left text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 transition-colors" :title="entry.description" :data-elsewhere="entry.id" @click="entry.run()">
+        <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ t("find.elsewhere") }}</div>
+        <button v-for="entry in outside" :key="entry.id" type="button" class="min-h-9 px-3 py-1.5 rounded-lg flex items-center gap-2.5 kt-text-body text-left text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 transition-colors" :title="entry.description" :data-elsewhere="entry.id" @click="entry.run()">
           <EntryIcon :entry="entry" class="w-4" />
           <span class="flex-1 min-w-0">{{ entry.label }}</span>
           <span class="i-carbon-arrow-up-right text-warm-400 shrink-0" />

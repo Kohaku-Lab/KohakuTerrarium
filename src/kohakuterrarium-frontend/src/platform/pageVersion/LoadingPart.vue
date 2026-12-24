@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-loading-part h-full min-h-24 w-full flex items-center justify-center text-warm-400" role="status" :aria-label="t('common.loading')" data-test="loading-part"><span class="i-carbon-circle-dash animate-spin text-xl" aria-hidden="true" /></div>
+  <div class="kt-loading-part h-full min-h-24 w-full flex items-center justify-center text-warm-400" role="status" :aria-label="t('common.loading')" data-test="loading-part"><span class="i-carbon-circle-dash animate-spin kt-text-h2" aria-hidden="true" /></div>
 </template>
 
 <script setup>

@@ -1,12 +1,12 @@
 <template>
-  <div class="h-full flex flex-col items-center justify-center p-8 text-center text-warm-500 text-sm gap-3">
+  <div class="h-full flex flex-col items-center justify-center p-8 text-center text-warm-500 kt-text-body gap-3">
     <span class="i-carbon-code text-4xl opacity-40" />
     <div class="text-warm-700 dark:text-warm-300 font-medium">{{ t("shell.studioFile.title") }}</div>
-    <div class="max-w-md text-xs">{{ t("shell.studioFile.about") }}</div>
+    <div class="max-w-md kt-text-caption">{{ t("shell.studioFile.about") }}</div>
     <div class="flex gap-2 mt-2">
-      <button class="btn-secondary text-xs px-3 py-1.5" @click="openStudio">{{ t("shell.studioFile.open") }}</button>
+      <button class="btn-secondary kt-text-body px-3 py-1.5" @click="openStudio">{{ t("shell.studioFile.open") }}</button>
     </div>
-    <div class="text-[10px] text-warm-400 mt-3 font-mono">{{ tab.id }}</div>
+    <div class="kt-text-micro text-warm-400 mt-3 font-mono">{{ tab.id }}</div>
   </div>
 </template>
 

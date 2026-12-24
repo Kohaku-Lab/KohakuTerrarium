@@ -2,7 +2,7 @@
   <div class="h-full overflow-auto px-4 py-4 flex flex-col gap-4">
     <!-- Identity -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.identity") }}
       </h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -16,7 +16,7 @@
          is reachable via a creature's setup_tool_name (an add_* tool
          the controller calls at runtime). -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.triggerSetup") }}
       </h3>
       <KField :label="t('studio.module.form.universal')" :hint="t('studio.module.form.universalHint')">
@@ -35,10 +35,10 @@
     <!-- wait_for_trigger body -->
     <section class="flex flex-col gap-2">
       <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("studio.module.form.triggerBody") }}
         </h3>
-        <p class="text-[11px] text-warm-500 mt-0.5">{{ t("studio.module.form.triggerBodyHint") }}</p>
+        <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studio.module.form.triggerBodyHint") }}</p>
       </div>
       <ExecuteBodyEditor :model-value="executeBody" method-name="wait_for_trigger" method-signature="self" height="300px" @update:model-value="$emit('execute-body-change', $event)" @save="$emit('save')" />
     </section>

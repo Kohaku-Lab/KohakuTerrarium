@@ -3,8 +3,8 @@
     <SettingsGroup v-if="isCompact" data-test="v2-settings-models">
       <button v-for="row in rows" :key="row.name" type="button" class="w-full min-h-14 flex items-center gap-3 px-4 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`v2-settings-model-${row.name}`" @click="session.openSheet('model', { agent: row.name })">
         <span class="flex-1 min-w-0">
-          <span class="block truncate text-[15px] font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
-          <span class="flex items-center gap-2 min-w-0 text-xs">
+          <span class="block truncate kt-text-emphasis font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
+          <span class="flex items-center gap-2 min-w-0 kt-text-caption">
             <span class="truncate font-mono text-iolite dark:text-iolite-light">{{ row.current || "—" }}</span>
             <span v-if="row.context" class="shrink-0 font-mono text-warm-500">{{ formatTokens(row.context) }}</span>
           </span>
@@ -12,7 +12,7 @@
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </SettingsGroup>
-    <div v-else-if="loading" class="text-sm text-warm-400">{{ t("loading") }}</div>
+    <div v-else-if="loading" class="kt-text-body text-warm-400">{{ t("loading") }}</div>
     <SettingsGroup v-else data-test="v2-settings-models">
       <SettingsRow v-for="row in rows" :key="row.name" :title="row.name" :hint="rowHint(row)" :status="rowErrors[row.name] || ''" tone="error">
         <el-select v-model="drafts[row.name]" size="small" filterable class="!w-80" :placeholder="t('set.model.pick')" :disabled="saving">
@@ -21,9 +21,9 @@
       </SettingsRow>
     </SettingsGroup>
     <template v-if="!isCompact" #actions>
-      <span class="flex-1 text-xs text-warm-400">{{ changed.length ? t("set.pending", { n: changed.length }) : "" }}</span>
-      <button class="h-8 px-3 rounded-md text-sm text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="!changed.length || saving" @click="resetDrafts">{{ t("set.reset") }}</button>
-      <button class="h-8 px-4 rounded-md text-sm bg-iolite text-white disabled:opacity-40" :disabled="!changed.length || saving" data-test="v2-settings-models-apply" @click="apply">{{ saving ? t("set.saving") : t("set.apply") }}</button>
+      <span class="flex-1 kt-text-caption text-warm-400">{{ changed.length ? t("set.pending", { n: changed.length }) : "" }}</span>
+      <button class="h-8 px-3 rounded-md kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="!changed.length || saving" @click="resetDrafts">{{ t("set.reset") }}</button>
+      <button class="h-8 px-4 rounded-md kt-text-body bg-iolite text-white disabled:opacity-40" :disabled="!changed.length || saving" data-test="v2-settings-models-apply" @click="apply">{{ saving ? t("set.saving") : t("set.apply") }}</button>
     </template>
   </SectionShell>
 </template>

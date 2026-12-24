@@ -118,6 +118,8 @@ def waiting_line(item: dict) -> tuple[str, str]:
             return say("  queued · {said}", said=said), "faint"
         case "channel":
             source = f"#{item.get('channel', '')} · {sender}"
+            if quote := item.get("quote"):
+                source += f" ↳ {quote['sender']}"
         case "job":
             return say("  queued · result of {said}", said=said), "faint"
         case kind:

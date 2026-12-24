@@ -17,7 +17,7 @@ class GemBody(BaseModel):
     name: str | None = None
     creature: str | None = None
     model: str | None = None
-    color: str | None = None
+    look: str | None = None
     purpose: str | None = None
     looks_after: list[str] | None = None
     settings: dict[str, Any] | None = None

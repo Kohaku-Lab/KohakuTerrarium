@@ -1,8 +1,8 @@
 <template>
   <div class="card h-full min-h-0 overflow-y-auto p-3 flex flex-col gap-2">
-    <div class="text-[11px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.title") }}</div>
+    <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.title") }}</div>
 
-    <div v-if="detail.loadingTree" class="text-secondary text-xs">{{ t("common.loading") }}</div>
+    <div v-if="detail.loadingTree" class="text-secondary kt-text-caption">{{ t("common.loading") }}</div>
 
     <!-- Always render the tree shell — the focus node belongs even
          when there's no parent / fork / attached siblings to surround
@@ -11,8 +11,8 @@
     <div v-else class="flex flex-col gap-1.5">
       <!-- Parent stub -->
       <div v-if="hasParent" class="flex flex-col gap-0.5">
-        <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.parent") }}</div>
-        <button class="text-left text-[12px] px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-1.5 text-warm-700 dark:text-warm-300" @click="goTo(parent.id)">
+        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.parent") }}</div>
+        <button class="text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-1.5 text-warm-700 dark:text-warm-300" @click="goTo(parent.id)">
           <div class="i-carbon-arrow-up text-warm-400" />
           <span class="truncate font-mono">{{ parent.label || parent.id }}</span>
         </button>
@@ -21,12 +21,12 @@
       <!-- Focus -->
       <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-iolite/10 border border-iolite/30">
         <div class="w-1.5 h-1.5 rounded-full bg-iolite-mark shrink-0" />
-        <span class="font-mono text-[12px] text-iolite truncate" :title="detail.name" data-test="tree-focus">{{ displayName || focus.title || focus.label || focus.id }}</span>
+        <span class="font-mono kt-text-caption text-iolite truncate" :title="detail.name" data-test="tree-focus">{{ displayName || focus.title || focus.label || focus.id }}</span>
       </div>
 
       <!-- The machines of a team, each with its creatures -->
       <div v-if="team.length" class="flex flex-col gap-0.5 ml-2" data-test="tree-team">
-        <div v-for="part in team" :key="part.name" class="text-[12px] px-2 py-0.5 flex items-center gap-1.5 text-warm-700 dark:text-warm-300">
+        <div v-for="part in team" :key="part.name" class="kt-text-body px-2 py-0.5 flex items-center gap-1.5 text-warm-700 dark:text-warm-300">
           <div class="shrink-0 text-warm-500" :class="part.state ? 'i-carbon-cloud-offline' : 'i-carbon-laptop'" />
           <span class="min-w-0">
             <span class="font-mono [overflow-wrap:anywhere]">{{ part.agents.join(", ") }}</span>
@@ -37,10 +37,10 @@
 
       <!-- Forked children -->
       <div v-if="children.length" class="flex flex-col gap-0.5 ml-2">
-        <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.child") }}</div>
-        <button v-for="c in children" :key="c.id" class="text-left text-[12px] px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex flex-col gap-0.5 text-warm-700 dark:text-warm-300" @click="goTo(c.id)">
+        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.child") }}</div>
+        <button v-for="c in children" :key="c.id" class="text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex flex-col gap-0.5 text-warm-700 dark:text-warm-300" @click="goTo(c.id)">
           <span class="font-mono truncate">{{ c.label || c.id }}</span>
-          <span v-if="c.fork_turn != null" class="text-[10px] text-warm-400">{{ t("sessionViewer.tree.atTurn", { n: c.fork_turn }) }}</span>
+          <span v-if="c.fork_turn != null" class="kt-text-micro text-warm-400">{{ t("sessionViewer.tree.atTurn", { n: c.fork_turn }) }}</span>
         </button>
       </div>
 
@@ -48,8 +48,8 @@
 
       <!-- Attached agents (recursive — share the same store) -->
       <div v-if="attached.length" class="flex flex-col gap-0.5 ml-2">
-        <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.attached") }}</div>
-        <div v-for="a in attached" :key="a.id" class="text-[12px] px-2 py-1 rounded flex items-center gap-1.5 text-warm-600 dark:text-warm-400 border-l border-dotted border-aquamarine/40">
+        <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.attached") }}</div>
+        <div v-for="a in attached" :key="a.id" class="kt-text-caption px-2 py-1 rounded flex items-center gap-1.5 text-warm-600 dark:text-warm-400 border-l border-dotted border-aquamarine/40">
           <div class="i-carbon-link text-aquamarine/70" />
           <span class="font-mono truncate">{{ a.role || a.label }}</span>
         </div>
@@ -57,7 +57,7 @@
 
       <!-- Hint when truly standalone (no parent/forks/attached) so
            the user knows the empty space below isn't a load failure. -->
-      <div v-if="!hasParent && !children.length && !attached.length && !merged && !team.length" class="text-[10px] text-warm-400 leading-relaxed mt-1">{{ t("sessionViewer.tree.standalone") }}</div>
+      <div v-if="!hasParent && !children.length && !attached.length && !merged && !team.length" class="kt-text-micro text-warm-400 leading-relaxed mt-1">{{ t("sessionViewer.tree.standalone") }}</div>
     </div>
   </div>
 </template>

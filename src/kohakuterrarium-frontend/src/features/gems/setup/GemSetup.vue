@@ -3,9 +3,9 @@
     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="max-w-xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">
         <header class="flex items-center gap-4">
-          <GemFace :size="isCompact ? 64 : 84" part="whole" state="waiting" />
+          <GemFace class="text-warm-500" :look="draft.look" :size="isCompact ? 64 : 84" :figure="isCompact ? 72 : 104" state="waiting" />
           <div class="min-w-0">
-            <h1 class="m-0 text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t(`gems.setup.step${step + 1}`) }}</h1>
+            <h1 class="m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t(`gems.setup.step${step + 1}`) }}</h1>
             <p class="m-0 mt-1 kt-text-body text-warm-600 dark:text-warm-400">{{ about }}</p>
           </div>
         </header>
@@ -20,7 +20,7 @@
           <DayPart v-else-if="step === 2" v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
           <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
         </template>
-        <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-caption text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="useTabsStore().openTab({ kind: 'symbiont', id: 'symbiont' })">{{ t("symbionts.invite") }}</button>
+        <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="gem-invite-agent" @click="useTabsStore().openTab({ kind: 'symbiont', id: 'symbiont' })">{{ t("symbionts.invite") }}</button>
         <p v-if="error" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
       </div>
     </div>

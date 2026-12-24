@@ -126,6 +126,27 @@ describe("messages", () => {
     expect(toasts()).toHaveLength(1)
   })
 
+  it("opens a message from another conversation, and says when it is gone", async () => {
+    const { room, viewport, chat } = mountInRoom(null, {
+      rows: rows(),
+      chat: { landing: null, historyPageByTab: { "ch:tasks": { initialized: true } } },
+    })
+    chat.activeTab = "ann"
+    await flushPromises()
+    room.openMessage("tasks", "m1")
+    await flushPromises()
+    expect([chat.activeTab, viewport.shown, room.flash.value]).toEqual([
+      "ch:tasks",
+      ["ch_m1"],
+      "m1",
+    ])
+    expect(toasts()).toEqual([])
+    room.openMessage("tasks", "never")
+    await flushPromises()
+    expect(viewport.shown).toEqual(["ch_m1"])
+    expect(toasts()).toHaveLength(1)
+  })
+
   it("forgets a search when the reader opens something else", async () => {
     const { room, viewport, chat } = mountInRoom(null, { rows: rows() })
     let found

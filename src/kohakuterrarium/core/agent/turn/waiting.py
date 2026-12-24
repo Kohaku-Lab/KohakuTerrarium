@@ -8,6 +8,7 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
+from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
@@ -73,6 +74,7 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
         "editable": kind == "user"
         and bool(pending_id)
         and isinstance(event.content, str),
+        **quoted(ctx),
     }
 
 

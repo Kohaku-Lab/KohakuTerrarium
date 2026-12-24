@@ -1068,7 +1068,7 @@ class TestLaboratoryRuntimePromptWorkflow:
             # Both creatures appear in the same graph block.
             assert "<!-- runtime-graph -->" in sys_alpha2
             assert "`ops`" in sys_alpha2
-            assert "(alpha) — privileged" in sys_alpha2
+            assert "`alpha` — privileged" in sys_alpha2
 
             # Repeated refresh replaces the block, never stacks.
             await engine._runtime_prompt.refresh_creature(ca)

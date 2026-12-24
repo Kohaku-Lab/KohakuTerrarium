@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.mcp import (
     inject_mcp_tools_into_prompt,
     register_tools_for_servers,
 )
+from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.compact.manager import (
     CompactConfig,
     CompactManager,
@@ -147,6 +148,7 @@ class AgentStartupMixin:
                     "sender": sender,
                     "message_id": ctx.get("message_id", ""),
                     "content": content[:2000],
+                    **quoted(ctx),
                 },
             )
 

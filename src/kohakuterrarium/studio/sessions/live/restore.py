@@ -22,6 +22,7 @@ from kohakuterrarium.session.resume.target import (
     SUCCESSOR_KEY,
     current_file,
     merged_into,
+    noted_file,
     resolve_resume_path,
 )
 from kohakuterrarium.studio._runtime import host_engine_or_none
@@ -173,7 +174,7 @@ def _went_on_in(path: str) -> list[str]:
     found: list[str] = []
     file = current_file(path)
     while into := merged_into(read_session_meta(file, keys=(SUCCESSOR_KEY,))):
-        file = current_file(file.parent / into)
+        file = current_file(noted_file(into, file.parent))
         if not file.is_file() or session_key(file) in found:
             break
         found.append(session_key(file))

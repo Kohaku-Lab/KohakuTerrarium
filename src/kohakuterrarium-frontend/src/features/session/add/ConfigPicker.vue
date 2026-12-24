@@ -2,22 +2,22 @@
   <div class="kt-v2-edge flex flex-col min-h-0 rounded-xl border overflow-hidden" :data-test="`add-picker-${kind}`">
     <div class="kt-v2-line shrink-0 flex items-center gap-2 px-3 h-9 border-b">
       <span class="i-carbon-search text-warm-400" />
-      <input v-model="query" class="flex-1 min-w-0 bg-transparent border-none text-sm outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('add.filter')" />
-      <span v-if="rows.length" class="text-[11px] font-mono text-warm-400">{{ filtered.length }}</span>
+      <input v-model="query" class="flex-1 min-w-0 bg-transparent border-none kt-text-body outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('add.filter')" />
+      <span v-if="rows.length" class="kt-text-caption font-mono text-warm-400">{{ filtered.length }}</span>
     </div>
     <div class="flex-1 min-h-0 overflow-y-auto py-1">
-      <div v-if="loading" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("add.loading") }}</div>
-      <div v-else-if="error" class="px-3 py-4 text-xs text-coral" role="alert">{{ error }}</div>
-      <div v-else-if="!filtered.length" class="px-3 py-6 text-center text-xs text-warm-400">
+      <div v-if="loading" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("add.loading") }}</div>
+      <div v-else-if="error" class="px-3 py-4 kt-text-caption text-coral" role="alert">{{ error }}</div>
+      <div v-else-if="!filtered.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">
         {{ t(rows.length ? "add.noConfigs" : auth.mayChangeHost ? "add.noneInstalled" : "add.askForInstall") }}
-        <button v-if="!rows.length && auth.mayChangeHost" type="button" class="block mx-auto mt-1 min-h-8 bg-transparent border-none text-xs text-iolite hover:underline" data-test="add-library" @click="openLibrary">{{ it("setup.library") }}</button>
+        <button v-if="!rows.length && auth.mayChangeHost" type="button" class="block mx-auto mt-1 min-h-8 bg-transparent border-none kt-text-body text-iolite hover:underline" data-test="add-library" @click="openLibrary">{{ it("setup.library") }}</button>
       </div>
       <button v-for="r in filtered" :key="r.path" type="button" class="w-full text-left px-3 py-2 flex items-start gap-2.5 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="modelValue === r.path ? 'bg-iolite/10' : ''" :data-test="`add-config-${r.name}`" @click="$emit('update:modelValue', r.path)">
         <span class="kt-v2-b mt-0.5 w-3.5 h-3.5 rounded-full border-2 shrink-0" :class="modelValue === r.path ? 'border-iolite bg-iolite-mark' : 'border-warm-300 dark:border-warm-600'" />
         <span class="min-w-0 flex-1">
-          <span class="block text-[13px] font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>
-          <span v-if="r.description" class="block text-[11px] text-warm-500 line-clamp-2">{{ r.description }}</span>
-          <span class="block text-[10px] font-mono text-warm-400 truncate">{{ r.path }}</span>
+          <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>
+          <span v-if="r.description" class="block kt-text-caption text-warm-500 line-clamp-2">{{ r.description }}</span>
+          <span class="block kt-text-micro font-mono text-warm-400 truncate">{{ r.path }}</span>
         </span>
       </button>
     </div>

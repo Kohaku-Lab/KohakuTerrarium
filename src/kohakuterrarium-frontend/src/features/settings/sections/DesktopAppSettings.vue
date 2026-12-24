@@ -15,7 +15,7 @@
           <el-switch :model-value="shell.settings.value?.restorePopouts !== false" @change="(value) => shell.patch({ restorePopouts: value })" />
         </SettingsRow>
         <SettingsRow v-if="showKeepAwake" data-setting="keep-awake" :title="t('settings.desktop.keepAwakeTitle')" :hint="t('settings.desktop.keepAwakeHint')">
-          <select class="kt-v2-edge kt-v2-panel h-8 px-2 rounded-lg border text-sm text-warm-700 dark:text-warm-200" data-keep-awake @change="(event) => shell.patch({ keepAwake: event.target.value })">
+          <select class="kt-v2-edge kt-v2-panel h-8 px-2 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200" data-keep-awake @change="(event) => shell.patch({ keepAwake: event.target.value })">
             <option value="never" :selected="shell.settings.value?.keepAwake === 'never'">{{ t("settings.desktop.keepAwakeNever") }}</option>
             <option value="running" :selected="shell.settings.value?.keepAwake === 'running'">{{ t("settings.desktop.keepAwakeRunning") }}</option>
             <option value="running-on-ac" :selected="shell.settings.value?.keepAwake === 'running-on-ac'">{{ t("settings.desktop.keepAwakeAc") }}</option>
@@ -25,7 +25,7 @@
           <el-switch :model-value="shell.settings.value?.notifyActions === true" @change="(value) => shell.patch({ notifyActions: value })" />
         </SettingsRow>
         <SettingsRow v-if="showRestore" data-setting="window-material" :title="t('settings.desktop.materialTitle')" :hint="t('settings.desktop.materialHint')">
-          <select class="kt-v2-edge kt-v2-panel h-8 px-2 rounded-lg border text-sm text-warm-700 dark:text-warm-200" data-window-material @change="(event) => shell.patch({ windowMaterial: event.target.value })">
+          <select class="kt-v2-edge kt-v2-panel h-8 px-2 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200" data-window-material @change="(event) => shell.patch({ windowMaterial: event.target.value })">
             <option v-for="choice in MATERIALS" :key="choice" :value="choice" :selected="(shell.settings.value?.windowMaterial || 'none') === choice">{{ t(`settings.desktop.material.${choice}`) }}</option>
           </select>
         </SettingsRow>

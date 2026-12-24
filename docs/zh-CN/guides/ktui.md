@@ -134,7 +134,7 @@ kt run my-creature --mode ktui         # 从 kt run 启动，结果相同
 | `/new` | 用另一只生物或一个团队开始新的会话。 |
 | `/resume` | 继续另一个已保存的会话。 |
 | `/rename <title>`、`/export [md\|html\|jsonl] [path]` | 为会话命名；把对话写成文件。 |
-| `/older`、`/copy` | 载入更早的内容；复制最后一条回答。 |
+| `/older`、`/copy` | 载入对话或所看频道中更早的内容；复制最后一条回答。 |
 | `/logs` | 最新的日志。 |
 | `/invite` | 邀请 KT 外面的代理。 |
 | `/gems` | 怎么设置一只 [Gems](gems.md)：照看你整个 KT 的生物。 |

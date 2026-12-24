@@ -1,26 +1,26 @@
 <template>
   <div ref="rootEl" class="card p-2 flex flex-col gap-1">
     <!-- Header row -->
-    <button class="w-full flex max-sm:flex-wrap items-center gap-2 max-sm:gap-y-0.5 text-[12px] text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="onToggle">
+    <button class="w-full flex max-sm:flex-wrap items-center gap-2 max-sm:gap-y-0.5 kt-text-body text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="onToggle">
       <span class="i-carbon-chevron-right transition-transform shrink-0" :class="expanded ? 'rotate-90 text-iolite' : 'text-warm-400'" />
       <span class="font-mono w-16 shrink-0 text-warm-700 dark:text-warm-300">#{{ turn.turn_index }}</span>
       <span v-if="agent" class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ agent }}</span>
       <span v-if="durationS != null" class="text-warm-500 shrink-0">{{ t("sessionViewer.trace.turn.duration", { s: durationS }) }}</span>
       <span v-if="tokenStr" class="font-mono text-warm-500 shrink-0">{{ tokenStr }}</span>
       <CostShort v-if="turn.cost_usd != null" class="text-warm-700 dark:text-warm-300 shrink-0" :record="turn" />
-      <span v-if="subagentCount" class="px-1 py-0 rounded bg-iolite/10 text-iolite text-[10px] font-mono shrink-0">{{ t("sessionViewer.trace.turn.subagents", { n: subagentCount }) }}</span>
+      <span v-if="subagentCount" class="px-1 py-0 rounded bg-iolite/10 text-iolite kt-text-micro font-mono shrink-0">{{ t("sessionViewer.trace.turn.subagents", { n: subagentCount }) }}</span>
       <span v-if="toolCount" class="text-warm-500 shrink-0">{{ t("sessionViewer.trace.turn.toolCalls", { n: toolCount }) }}</span>
-      <span v-if="hasError" class="ml-auto px-1.5 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
-      <span v-if="isCompact" class="px-1.5 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
+      <span v-if="hasError" class="ml-auto px-1.5 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light kt-text-micro font-mono">{{ t("sessionViewer.mark.error") }}</span>
+      <span v-if="isCompact" class="px-1.5 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light kt-text-micro font-mono">{{ t("sessionViewer.mark.compact") }}</span>
     </button>
 
     <!-- Body -->
     <div v-if="expanded" class="flex flex-col gap-0.5 pl-4 border-l border-warm-100 dark:border-warm-800 ml-1">
-      <div v-if="stream.loading && !displayedEvents.length" class="text-[12px] text-secondary px-1 py-1">{{ t("sessionViewer.trace.loading") }}</div>
-      <div v-else-if="!displayedEvents.length" class="text-[12px] text-secondary px-1 py-1">{{ t("sessionViewer.trace.turn.empty") }}</div>
+      <div v-if="stream.loading && !displayedEvents.length" class="kt-text-caption text-secondary px-1 py-1">{{ t("sessionViewer.trace.loading") }}</div>
+      <div v-else-if="!displayedEvents.length" class="kt-text-caption text-secondary px-1 py-1">{{ t("sessionViewer.trace.turn.empty") }}</div>
       <template v-else>
         <TraceEventRow v-for="(ev, i) in displayedEvents" :key="`${turn.turn_index}-${ev.event_id || i}`" :event="ev" :selected="selectedEventId != null && ev.event_id === selectedEventId" :dimmed="isOutsideFocus(ev)" @select="onSelect" />
-        <button v-if="stream.hasMore" class="text-[11px] text-iolite hover:underline self-start px-1 py-1" :disabled="stream.loading" @click="loadMore">{{ stream.loading ? "…" : t("sessionViewer.trace.turn.loadMore") }}</button>
+        <button v-if="stream.hasMore" class="kt-text-body text-iolite hover:underline self-start px-1 py-1" :disabled="stream.loading" @click="loadMore">{{ stream.loading ? "…" : t("sessionViewer.trace.turn.loadMore") }}</button>
       </template>
     </div>
   </div>

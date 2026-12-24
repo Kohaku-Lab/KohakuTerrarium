@@ -4,8 +4,8 @@
          metadata line up with the tabs and content below. -->
     <div class="px-4 flex items-center gap-3 shrink-0" :class="touch ? 'pt-2.5 pb-1' : 'py-3'">
       <div class="min-w-0 flex-1">
-        <h1 v-if="!touch" class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
-        <p class="text-secondary text-xs" :class="touch ? 'm-0' : 'truncate'">
+        <h1 v-if="!touch" class="kt-text-h2 font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
+        <p class="text-secondary kt-text-caption" :class="touch ? 'm-0' : 'truncate'">
           <template v-if="detail.meta">
             {{ kind }}<template v-if="!touch"> · v{{ detail.meta.format_version || 1 }} · {{ sessionName }}</template>
             <template v-if="detail.meta.last_active">
@@ -14,8 +14,8 @@
           </template>
           <template v-else>—</template>
         </p>
-        <p v-if="away" class="m-0 mt-1 flex items-start gap-1.5 text-[13px] leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="saved-away"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ awaySentence(away) }}</p>
-        <p v-for="part in missing" :key="part.name" class="m-0 mt-1 flex items-start gap-1.5 text-[13px] leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="missing-part"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ part.text }}</p>
+        <p v-if="away" class="m-0 mt-1 flex items-start gap-1.5 kt-text-body leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="saved-away"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ awaySentence(away) }}</p>
+        <p v-for="part in missing" :key="part.name" class="m-0 mt-1 flex items-start gap-1.5 kt-text-body leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="missing-part"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ part.text }}</p>
       </div>
     </div>
 
@@ -23,8 +23,8 @@
          page edge to edge. -->
     <div class="px-4 shrink-0 border-b border-warm-200 dark:border-warm-700">
       <div class="flex gap-0 overflow-x-auto" :class="touch ? 'scrollbar-none' : ''" @wheel="wheelAlong">
-        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="[touch ? 'min-h-11' : '', detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300']" @click="detail.setTab(tab.id)">
-          <div :class="tab.icon" class="text-base shrink-0" />
+        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 kt-text-body whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="[touch ? 'min-h-11' : '', detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300']" @click="detail.setTab(tab.id)">
+          <div :class="tab.icon" class="kt-text-emphasis shrink-0" />
           <span>{{ tab.label }}</span>
         </button>
       </div>

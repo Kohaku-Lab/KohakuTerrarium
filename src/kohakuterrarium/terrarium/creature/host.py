@@ -31,6 +31,7 @@ from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.core.jobs.job import JobType
 from kohakuterrarium.core.token_ledger import (
     context_figures,
     token_snapshot,
@@ -160,6 +161,8 @@ class Creature:
     created_name: str = ""
     # Ids the creature had in earlier runs; they mean it only in its own graph.
     former_ids: tuple[str, ...] = ()
+    # The id of its picture (see ``kohakuterrarium.looks``); empty until it is in a graph.
+    look: str = ""
     # The session file that was created when this creature was added, if any.
     created_session: str | None = None
     # Set while a turn or jobs of it ended with its process and nobody has had it go on.
@@ -787,6 +790,7 @@ class Creature:
             "name": self.name,
             "config_name": self.config_name,
             "config_ref": self.config_ref,
+            "look": self.look,
             "model": model,
             "llm_name": llm_identifier,
             "provider": provider,
@@ -798,6 +802,7 @@ class Creature:
             "paused": self.paused,
             "killed": self._killed,
             "is_processing": bool(getattr(agent, "_processing_task", None)),
+            "helpers": _helpers_of(agent),
             "tools": agent.tools,
             "disabled_tools": sorted(getattr(agent, "disabled_tools", ())),
             "subagents": agent.subagents,
@@ -834,6 +839,22 @@ class Creature:
 
 
 CreatureBuildInput = AgentConfig | CreatureConfig | str | Path
+
+
+def _helpers_of(agent: Agent) -> dict[str, int] | None:
+    """How many sub-agents and background commands work for an agent now; None if it cannot be told."""
+    meta = getattr(agent, "_direct_job_meta", {})
+    try:
+        commands = [
+            job
+            for job in agent.executor.get_running_jobs()
+            if job.job_type is not JobType.SUBAGENT
+            and meta.get(job.job_id, {"background": True}).get("background")
+        ]
+        subagents = agent.subagent_manager.get_running_jobs()
+    except AttributeError:
+        return None
+    return {"subagents": len(subagents), "commands": len(commands)}
 
 
 def _with_terrarium_plugin_defaults(config: AgentConfig) -> AgentConfig:

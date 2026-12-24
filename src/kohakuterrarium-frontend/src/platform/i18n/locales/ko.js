@@ -1716,6 +1716,7 @@ export default {
   "lab.new.cancel": "취소",
   "lab.new.start": "시작",
   "lab.new.starting": "시작하는 중…",
+  "lab.new.missing": "시작할 대상과 작업 폴더를 고르세요.",
   "lab.history.title": "기록",
   "lab.history.recent": "최근 활동순",
   "lab.history.created": "최신순",

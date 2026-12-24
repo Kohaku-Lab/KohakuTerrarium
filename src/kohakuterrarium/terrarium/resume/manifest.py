@@ -190,6 +190,7 @@ async def _resume_reserved_manifest(
             creature.source_ref = item.source_ref
             creature.former_ids = item.former_ids
             creature.unsettled = item.unsettled
+            creature.look = item.look or creature.look
             created.append(creature)
 
         graph = engine._topology.graphs[manifest.graph_id]

@@ -28,7 +28,7 @@
   border-radius: 0.375rem;
   background: rgba(160, 160, 160, 0.12);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -71,7 +71,7 @@
   display: inline-flex;
   align-items: center;
   color: var(--color-text-muted, rgba(160, 160, 160, 0.9));
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
   cursor: default;
   opacity: 0.85;
 }

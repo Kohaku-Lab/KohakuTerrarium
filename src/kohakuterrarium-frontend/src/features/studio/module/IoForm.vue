@@ -2,7 +2,7 @@
   <div class="h-full overflow-auto px-4 py-4 flex flex-col gap-4">
     <!-- Identity -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.identity") }}
       </h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -18,10 +18,10 @@
     <!-- Protocol method body -->
     <section class="flex flex-col gap-2">
       <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("studio.module.form.ioBody", { method: methodName }) }}
         </h3>
-        <p class="text-[11px] text-warm-500 mt-0.5">
+        <p class="kt-text-caption text-warm-500 mt-0.5">
           {{ t(kind === "inputs" ? "studio.module.form.ioInputHint" : "studio.module.form.ioOutputHint") }}
         </p>
       </div>

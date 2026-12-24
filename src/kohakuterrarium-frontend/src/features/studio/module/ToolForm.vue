@@ -2,7 +2,7 @@
   <div class="h-full overflow-auto px-4 py-4 flex flex-col gap-4">
     <!-- Identity -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.identity") }}
       </h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -23,7 +23,7 @@
 
     <!-- Behavior -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.behavior") }}
       </h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -42,22 +42,22 @@
     <!-- Parameters -->
     <section class="flex flex-col gap-3">
       <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("studio.module.form.params") }}
         </h3>
-        <p class="text-[11px] text-warm-500 mt-0.5">{{ t("studioApp.params.hint") }}</p>
+        <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studioApp.params.hint") }}</p>
       </div>
-      <p v-if="form.params_editable === false" class="text-[11px] text-amber-shadow dark:text-amber-light" data-test="params-computed">{{ t("studioApp.params.computed") }}</p>
+      <p v-if="form.params_editable === false" class="kt-text-caption text-amber-shadow dark:text-amber-light" data-test="params-computed">{{ t("studioApp.params.computed") }}</p>
       <ParamsTable v-else :params="form.params || []" :types="JSON_TYPES" @update:params="patch('params', $event)" />
     </section>
 
     <!-- Execute body -->
     <section class="flex flex-col gap-2">
       <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("studio.module.form.executeBody") }}
         </h3>
-        <p class="text-[11px] text-warm-500 mt-0.5">{{ t("studio.module.form.executeBodyHint") }}</p>
+        <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studio.module.form.executeBodyHint") }}</p>
       </div>
       <ExecuteBodyEditor :model-value="executeBody" method-name="_execute" method-signature="self, args" height="300px" @update:model-value="$emit('execute-body-change', $event)" @save="$emit('save')" />
     </section>

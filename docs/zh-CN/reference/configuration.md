@@ -899,7 +899,7 @@ presets:
 
 旧值 `codex-oauth` 为了向后兼容仍会被接受，读取时会正规化为 `codex`。
 
-`backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。模型默认中的同名字段优先于后端；两者皆省略时，沿用原有的 URL 侦测。`generic` 明确停用厂商专属处理；`gemini` 省略会话缓存键、还原工具调用的思考签章，并将工具返回的图片移到用户消息；`anthropic` 加上提示缓存标记；`opencode-go` 使用 Go 会话路由。这些选项不会更换客户端或凭证。同一网关服务多种模型时，可只在 Gemini 默认中设置 `api_dialect: gemini`，其他默认继续继承后端设置。
+`backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。模型预设中的同名字段优先于后端；两者皆省略时，沿用原有的 URL 侦测。`generic` 明确停用厂商专属处理；`gemini` 省略会话缓存键、还原工具调用的思考签章，并将工具返回的图片移到用户消息；`anthropic` 加上提示缓存标记；`opencode-go` 使用 Go 会话路由。这些选项不会更换客户端或凭证。同一网关服务多种模型时，可只在 Gemini 预设中设置 `api_dialect: gemini`，其他预设继续继承后端设置。
 
 ```yaml
 backends:

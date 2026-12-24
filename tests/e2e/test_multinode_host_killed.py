@@ -540,12 +540,20 @@ def test_a_start_that_was_cut_is_what_it_would_have_been(tmp_path):
             found[one["name"]] = (on["permgate"], on["goal"])
         return found
 
-    def kept_here(session_id: str) -> str:
-        """The plugins that are on for the first of the team, in the host's copy."""
+    def persistent(server: Server, session: dict, args: str) -> str:
+        """What the first of a session answers to a command for its persistent mode."""
+        first = session["creatures"][0]["creature_id"]
+        at = f"/api/sessions/{session['session_id']}/creatures/{first}/command"
+        return server.post(at, {"command": "persistent", "args": args})["output"]
+
+    def kept_here(session_id: str) -> tuple[bool, bool]:
+        """Whether the host's copy knows both things that were switched by hand."""
         (copy,) = host.sessions(f"{session_id}.kohakutr")
         store = SessionStore.open_readonly(copy)
         try:
-            return store.state.get("first:plugin_selection") or "goal"
+            plugins = store.state.get("first:plugin_selection") or "goal"
+            mode = store.state.get('plugin-state:["first","persistent","state"]') or {}
+            return "goal" not in plugins, mode.get("on", False)
         finally:
             store.close(update_status=False)
 
@@ -578,16 +586,19 @@ def test_a_start_that_was_cut_is_what_it_would_have_been(tmp_path):
                 at = f"/api/sessions/{sid}/creatures/{first}/modules/plugin/goal/toggle"
                 server.post(at, {})
                 assert switched(server, opened)["first"] == (True, False)
-                wait_until_sync(lambda: "goal" not in kept_here(sid), what="the copy")
+                assert "is on" in persistent(server, opened, "on")
+                both = (True, True)
+                wait_until_sync(lambda: kept_here(sid) == both, what="the copy")
                 worker.kill()
                 here(server, 0)
             with join():
                 here(server, 1)
-                opened = server.post(f"/api/sessions/{sid}/resume", {"on_node": "bay"})
-                assert switched(server, opened["session"]) == {
+                again = server.post(f"/api/sessions/{sid}/resume", {"on_node": "bay"})
+                assert switched(server, again["session"]) == {
                     "first": (True, False),
                     "second": (True, True),
                 }
+                assert "is on" in persistent(server, again["session"], "status")
 
         with join():
             with host.serve(*OPTIONS, door, port=port) as server:

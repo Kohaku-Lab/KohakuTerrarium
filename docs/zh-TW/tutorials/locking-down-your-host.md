@@ -277,12 +277,11 @@ kt admin migrate --from-shared-state --to-user operator --dry-run
 # （展示會被移動的內容；安全，不改檔案）
 
 kt admin migrate --from-shared-state --to-user operator
-# 把 <config_dir>/ui_prefs.json + <config_dir>/sessions/*.kohakutr
+# 把網頁的偏好設定、專案與工作階段
 # 移到 users/<operator-id>/
 ```
 
-在任何其他使用者開始用主機之前跑一次,避免他們的空命名空間被你的資料
-意外填入。
+請先停止伺服器：開著的工作階段不會被搬走。
 
 ---
 

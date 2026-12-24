@@ -24,7 +24,6 @@ import math
 import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
@@ -32,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisco
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
-from kohakuterrarium.api.deps import get_node, get_service, resolve_request_session_dir
+from kohakuterrarium.api.deps import get_node, get_service
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.own_node import node_state
 from kohakuterrarium.api.routes.persistence.open_sessions import open_session_rows
@@ -42,6 +41,7 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_rows,
 )
 from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive_rows
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
@@ -71,7 +71,7 @@ class Caller:
 
     websocket: WebSocket
     user: User | None
-    session_dir: Path
+    folders: SessionFolders
     principal: tuple
 
     @property
@@ -92,7 +92,7 @@ async def _active_sessions(caller: Caller, _: str) -> Any:
 
 
 async def _open_sessions(caller: Caller, _: str) -> Any:
-    rows = await open_session_rows(caller.service(), caller.session_dir, caller.user_id)
+    rows = await open_session_rows(caller.service(), caller.folders, caller.user_id)
     for row in rows:
         # The server clock of the answer, not part of the turn.
         (row.get("turn") or {}).pop("now", None)
@@ -119,7 +119,7 @@ async def _metrics(caller: Caller, _: str) -> Any:
 
 async def _projects(caller: Caller, _: str) -> Any:
     return await project_rows(
-        caller.service(), caller.session_dir, caller.user_id, include_hidden=True
+        caller.service(), caller.folders, caller.user_id, include_hidden=True
     )
 
 
@@ -326,12 +326,12 @@ class Watch:
 async def changes(
     websocket: WebSocket,
     user: User | None = Depends(get_optional_user),
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     principal: tuple = Depends(drive_principal),
 ):
     """Tell the client which of the kinds it watches changed."""
     await accept_with_auth_echo(websocket)
-    caller = Caller(websocket, user, session_dir, principal)
+    caller = Caller(websocket, user, folders, principal)
     messages: asyncio.Queue[Any] = asyncio.Queue()
     reader = asyncio.create_task(_read(websocket, messages))
     watch = Watch(caller, lambda: messages.put_nowait(_NEWS))

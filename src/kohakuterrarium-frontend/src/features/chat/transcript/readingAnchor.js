@@ -4,6 +4,8 @@
  * line back at the top instead of keeping the old pixel offset.
  */
 
+import { cssZoom } from "@/platform/textSize/cssZoom"
+
 function boxChildren(element) {
   const view = element.ownerDocument?.defaultView
   return Array.from(element.children).filter(
@@ -65,6 +67,6 @@ export function restoreReadingAnchor(viewport, anchor) {
   const rect = anchor.element.getBoundingClientRect()
   const top = viewport.getBoundingClientRect().top
   const delta = rect.top + anchor.fraction * rect.height - (top + anchor.below)
-  if (Math.abs(delta) >= 0.5) viewport.scrollTop += delta
+  if (Math.abs(delta) >= 0.5) viewport.scrollTop += delta / cssZoom(viewport)
   return true
 }

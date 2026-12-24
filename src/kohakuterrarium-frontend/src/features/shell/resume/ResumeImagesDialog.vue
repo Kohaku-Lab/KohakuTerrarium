@@ -1,10 +1,10 @@
 <template>
   <LaterDialog :model-value="Boolean(report)" :title="t('resumeImages.title')" width="560px" :close-on-click-modal="false" @update:model-value="finish('cancel')">
-    <div v-if="report" class="space-y-3 text-sm text-warm-600 dark:text-warm-300">
+    <div v-if="report" class="space-y-3 kt-text-body text-warm-600 dark:text-warm-300">
       <p>{{ t("resumeImages.summary", report) }}</p>
       <p v-if="report.node">{{ t("resumeImages.worker", report) }}</p>
       <ul class="max-h-48 space-y-1 overflow-y-auto rounded bg-warm-100 px-3 py-2 dark:bg-warm-800">
-        <li v-for="item in report.examples" :key="`${item.namespace}:${item.message_index}:${item.part_index}`" class="break-all font-mono text-xs">
+        <li v-for="item in report.examples" :key="`${item.namespace}:${item.message_index}:${item.part_index}`" class="break-all font-mono kt-text-caption">
           {{ item.namespace }}<template v-if="item.turn_index"> · {{ t("resumeImages.turn", item) }}</template
           >: {{ item.url }}
         </li>

@@ -3,27 +3,27 @@
     <template #header>
       <div class="flex items-center gap-2">
         <span class="i-carbon-search shrink-0 text-warm-500" />
-        <input ref="inputEl" v-model="palette.query" class="kt-find-input flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-warm-800 dark:text-warm-100 placeholder:text-warm-500" type="text" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="kt-find-list" :aria-activedescendant="shown[highlighted] && `kt-find-${highlighted}`" :aria-label="t('palette.placeholder')" :placeholder="t('palette.placeholder')" data-test="palette-input" @keydown="onKey" />
-        <button type="button" class="kt-find-close shrink-0 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('common.close')" :aria-label="t('common.close')" data-test="palette-close" @click="open = false"><span class="i-carbon-close text-base" /></button>
+        <input ref="inputEl" v-model="palette.query" class="kt-find-input flex-1 min-w-0 bg-transparent border-none outline-none kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" type="text" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="kt-find-list" :aria-activedescendant="shown[highlighted] && `kt-find-${highlighted}`" :aria-label="t('palette.placeholder')" :placeholder="t('palette.placeholder')" data-test="palette-input" @keydown="onKey" />
+        <button type="button" class="kt-find-close shrink-0 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('common.close')" :aria-label="t('common.close')" data-test="palette-close" @click="open = false"><span class="i-carbon-close kt-text-emphasis" /></button>
       </div>
     </template>
 
     <div id="kt-find-list" ref="listEl" class="kt-find-list overflow-y-auto" role="listbox" :aria-label="t('palette.placeholder')">
       <div v-for="group in groups" :key="group.id" role="group" :aria-label="group.title" :data-test="`find-${group.id}`">
-        <div class="px-3 pt-3 pb-1 kt-text-caption uppercase tracking-wider text-warm-500 dark:text-warm-400">{{ group.title }}</div>
+        <div class="px-3 pt-3 pb-1 kt-text-micro uppercase tracking-wider text-warm-500 dark:text-warm-400">{{ group.title }}</div>
         <button v-for="entry in group.entries" :id="`kt-find-${placeOf(entry)}`" :key="entry.id" type="button" role="option" tabindex="-1" class="kt-find-row w-full flex items-center gap-3 px-3 py-1.5 text-left rounded-lg text-warm-700 dark:text-warm-200" :class="placeOf(entry) === highlighted ? ['is-chosen', marks && 'bg-iolite/10 dark:bg-iolite/20'] : ''" :aria-selected="placeOf(entry) === highlighted" :data-find="entry.id" @click="commit(entry)" @pointermove="highlighted = placeOf(entry)">
-          <EntryIcon :entry="entry" class="w-5 text-[15px] text-warm-500 dark:text-warm-400" />
+          <EntryIcon :entry="entry" class="w-5 kt-text-emphasis text-warm-500 dark:text-warm-400" />
           <span class="flex-1 min-w-0">
             <span class="flex items-center gap-1.5"
-              ><span class="kt-find-label truncate text-[13px] leading-5">{{ entry.label }}</span
+              ><span class="kt-find-label truncate kt-text-body leading-5">{{ entry.label }}</span
               ><span v-if="entry.live" class="w-1.5 h-1.5 shrink-0 rounded-full bg-aquamarine" :title="t('lab.running')" role="img" :aria-label="t('lab.running')"
             /></span>
-            <span v-if="entry.description" class="kt-find-about block truncate text-[11.5px] leading-4 text-warm-500 dark:text-warm-400">{{ entry.description }}</span>
+            <span v-if="entry.description" class="kt-find-about block truncate kt-text-caption leading-4 text-warm-500 dark:text-warm-400">{{ entry.description }}</span>
           </span>
-          <kbd v-if="entry.shortcut" class="shrink-0 text-[11px] font-mono text-warm-500 dark:text-warm-400">{{ entry.shortcut }}</kbd>
+          <kbd v-if="entry.shortcut" class="shrink-0 kt-text-caption font-mono text-warm-500 dark:text-warm-400">{{ entry.shortcut }}</kbd>
         </button>
       </div>
-      <p v-if="looking || failed || !shown.length" class="m-0 px-3 py-4 text-[13px] text-warm-500 dark:text-warm-400" :class="shown.length ? '' : 'text-center'" role="status" data-test="find-note">{{ note }}</p>
+      <p v-if="looking || failed || !shown.length" class="m-0 px-3 py-4 kt-text-caption text-warm-500 dark:text-warm-400" :class="shown.length ? '' : 'text-center'" role="status" data-test="find-note">{{ note }}</p>
     </div>
   </LaterDialog>
   <NewSession v-if="starting" @close="starting = false" />
@@ -148,16 +148,16 @@ function focusAfterTrap() {
     min-height: 52px;
   }
   .find-dialog .kt-find-label {
-    font-size: 15px;
+    font-size: var(--kt-fs-emphasis);
     line-height: 21px;
   }
   .find-dialog .kt-find-about {
-    font-size: 13px;
+    font-size: var(--kt-fs-body);
     line-height: 18px;
   }
   /* iOS zooms into a field with smaller letters. */
   .find-dialog .kt-find-input {
-    font-size: 16px;
+    font-size: var(--kt-fs-emphasis);
     height: 32px;
   }
 }

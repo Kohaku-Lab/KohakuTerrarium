@@ -7,17 +7,18 @@
       <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="i-carbon-security text-xs text-iolite shrink-0" />
-          <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
-          <GuestMark v-if="c.guest" class="text-xs" />
+          <span data-words class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+          <GuestMark v-if="c.guest" data-words class="text-xs" />
           <span class="flex-1" />
           <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
         </div>
         <div class="text-[11px] truncate">
-          <span :class="status.text">{{ statusText(c) }}</span
-          ><span class="text-warm-400"> · {{ nameOfModel(c.model) || c.configName }}</span>
+          <span data-words :class="status.text">{{ statusText(c) }}</span
+          ><span data-soft class="text-warm-400"> · {{ nameOfModel(c.model) || c.configName }}</span>
         </div>
       </div>
     </div>
+    <CardFigure :creature="c" :dimmed="!!data.dimmed" :open="!!data.open" />
     <OpenedNode v-if="data.open" :node-id="id" kind="creature" :item="c" />
   </div>
 </template>
@@ -29,6 +30,7 @@ import { Handle, Position } from "@vue-flow/core"
 import GuestMark from "@/design/GuestMark.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
+import CardFigure from "@/features/looks/graph/CardFigure.vue"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useI18n } from "@/platform/i18n/i18n"

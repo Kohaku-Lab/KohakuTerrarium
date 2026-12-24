@@ -1,4 +1,4 @@
-import { flushPromises, shallowMount } from "@vue/test-utils"
+import { flushPromises, mount, shallowMount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
@@ -104,4 +104,21 @@ it("goes to Studio with the linked folder, and stays when it cannot be opened", 
   expect(openWorkspace).toHaveBeenLastCalledWith("@mine")
   expect(appMode.value).toBe("studio")
   _resetAppModeForTests()
+})
+
+it("shows only the packages with the tag pressed on a card", async () => {
+  const entry = (name, tags) => ({
+    ...{ name, tags, description: "" },
+    versions: [{ tag: "v1.0.0", fits: true }],
+  })
+  const packages = [entry("biome", ["creatures"]), entry("lens", ["mcp"])]
+  listPackages.mockResolvedValue({ packages, sources: [] })
+  const w = mount(CatalogTab, { attachTo: document.body })
+  await flushPromises()
+  const names = () => w.findAll("h3").map((h) => h.text())
+  expect(names()).toEqual(expect.arrayContaining(["biome", "lens"]))
+  await w.find(".gem-badge").trigger("click")
+  await flushPromises()
+  expect(names().filter((name) => ["biome", "lens"].includes(name))).toEqual(["biome"])
+  w.unmount()
 })

@@ -123,7 +123,7 @@ provider 的溢位復原處理。`enabled: false` 也會關閉這項檢查。
 
 Embedding provider（`kt embedding`）：
 
-- **model2vec**（預設，不需要 torch；預設組合包含 `@tiny`、
+- **model2vec**（預設，不需要 torch；預設集包含 `@tiny`、
   `@best`、`@multilingual-best` 等）
 - **sentence-transformer**（需要 torch）
 - **api**（外部 embedding 端點，例如 jina-v5-nano）

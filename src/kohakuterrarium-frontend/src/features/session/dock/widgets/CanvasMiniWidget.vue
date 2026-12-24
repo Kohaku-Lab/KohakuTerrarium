@@ -1,6 +1,6 @@
 <template>
   <div class="h-full min-h-0 overflow-y-auto p-2" data-test="v2-widget-canvas">
-    <div v-if="!canvas.entries.value.length" class="px-3 py-6 text-center text-xs text-warm-400">
+    <div v-if="!canvas.entries.value.length" class="px-3 py-6 text-center kt-text-caption text-warm-400">
       <b class="block pb-1 font-medium text-warm-600 dark:text-warm-300">{{ t("pearl.empty") }}</b
       >{{ t("pearl.what") }} {{ t("pearl.emptyHint") }}
     </div>
@@ -10,12 +10,12 @@
           <PearlPicture v-if="entry.pearl?.kind === 'image'" class="w-full h-full object-cover" :pearl="entry.pearl" />
           <img v-else-if="entry.local?.type === 'image'" :src="entry.local.content" :alt="entry.name" class="w-full h-full object-cover" loading="lazy" />
           <span v-else-if="entry.pearl || entry.local.type === 'widget'" :class="entry.icon" class="text-2xl text-warm-400" data-test="canvas-mini-widget" />
-          <pre v-else class="w-full h-full p-1.5 text-[8px] leading-[10px] font-mono text-warm-500 overflow-hidden whitespace-pre">{{ head(entry.local) }}</pre>
+          <pre v-else class="w-full h-full p-1.5 kt-text-micro leading-[10px] font-mono text-warm-500 overflow-hidden whitespace-pre">{{ head(entry.local) }}</pre>
         </div>
         <div class="flex items-center gap-1 px-1.5 py-1 min-w-0 w-full">
-          <span :class="entry.icon" class="text-[11px] text-warm-400 shrink-0" />
-          <span class="flex-1 text-[11px] text-warm-700 dark:text-warm-200 truncate" :title="entry.name">{{ entry.name }}</span>
-          <span v-if="entry.pearl && entry.pearl.versions.length > 1" class="shrink-0 text-[10px] text-warm-400">{{ t("pearl.version", { n: entry.pearl.latest.number }) }}</span>
+          <span :class="entry.icon" class="kt-text-body text-warm-400 shrink-0" />
+          <span class="flex-1 kt-text-body text-warm-700 dark:text-warm-200 truncate" :title="entry.name">{{ entry.name }}</span>
+          <span v-if="entry.pearl && entry.pearl.versions.length > 1" class="shrink-0 kt-text-micro text-warm-400">{{ t("pearl.version", { n: entry.pearl.latest.number }) }}</span>
         </div>
       </button>
     </div>

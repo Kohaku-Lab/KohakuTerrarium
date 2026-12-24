@@ -3,7 +3,7 @@
     <NodePorts :node-id="id" kind="channel" :name="ch.name" :direction="data.direction" :lit="data.litPort" />
     <div class="kt-graph-head h-full flex items-center gap-1.5 pl-3 pr-2">
       <span class="i-carbon-flow-stream shrink-0" :class="lod === 'far' ? 'text-lg' : 'text-sm'" />
-      <span class="font-mono font-semibold truncate" :class="lod === 'far' ? 'text-xl' : 'text-xs'">{{ ch.name }}</span>
+      <span data-words class="font-mono font-semibold truncate" :class="lod === 'far' ? 'text-xl' : 'text-xs'">{{ ch.name }}</span>
       <span v-if="ch.closed && lod !== 'far'" class="i-carbon-locked text-[11px] opacity-80 shrink-0" :title="t('graph.team.closed')" />
       <span class="flex-1" />
       <GraphSlots v-if="lod !== 'far'" variant="badge" kind="channel" :item="ch" />

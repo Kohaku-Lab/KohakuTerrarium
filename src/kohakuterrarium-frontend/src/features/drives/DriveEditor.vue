@@ -1,7 +1,7 @@
 <template>
   <el-dialog :model-value="modelValue" :title="dialogTitle" width="min(560px, 92vw)" @update:model-value="$emit('update:modelValue', $event)" @closed="onClosed">
     <!-- Stale-edit conflict banner (revision-aware compare) -->
-    <div v-if="conflict" class="mb-3 rounded border-l-3 border-l-amber bg-amber/10 px-3 py-2 text-[12px]">
+    <div v-if="conflict" class="mb-3 rounded border-l-3 border-l-amber bg-amber/10 px-3 py-2 kt-text-caption">
       <div class="flex items-center gap-2 text-amber-shadow dark:text-amber-light font-medium"><span class="i-carbon-warning" /> {{ t("edit.changed") }}</div>
       <p class="text-warm-500 mt-1">{{ t("edit.changedHint", { server: conflict.server?.revision ?? "?", base: baseRevision ?? "?" }) }}</p>
       <el-button size="small" class="mt-1" @click="loadServer">{{ t("edit.loadServer") }}</el-button>
@@ -9,29 +9,29 @@
 
     <div class="flex flex-col gap-3">
       <div v-if="mode === 'create'" class="flex flex-col gap-1">
-        <label class="text-[11px] text-warm-500">{{ t("field.kind") }}</label>
+        <label class="kt-text-body text-warm-500">{{ t("field.kind") }}</label>
         <el-select v-model="form.kind" size="small" :placeholder="t('edit.pickKind')" class="w-full">
           <el-option v-for="k in kinds" :key="k" :value="k" :label="k" />
         </el-select>
-        <p v-if="!kinds.length" class="text-[11px] text-amber-shadow dark:text-amber-light">{{ t("edit.noKinds") }}</p>
+        <p v-if="!kinds.length" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("edit.noKinds") }}</p>
       </div>
 
       <!-- Goal kind: a form over the goal spec instead of raw JSON. -->
       <template v-if="isGoal">
         <div class="flex flex-col gap-1">
-          <label class="text-[11px] text-warm-500">{{ t("edit.objective") }}</label>
+          <label class="kt-text-body text-warm-500">{{ t("edit.objective") }}</label>
           <el-input v-model="goal.objective" type="textarea" :rows="2" size="small" :placeholder="t('edit.objectiveHint')" data-testid="goal-objective" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] text-warm-500">{{ t("edit.autonomy") }}</label>
+            <label class="kt-text-body text-warm-500">{{ t("edit.autonomy") }}</label>
             <el-select v-model="goal.autonomy" size="small" class="w-full" data-testid="goal-autonomy">
               <el-option value="manual" :label="t('edit.autonomy.manual')" />
               <el-option value="continue_when_ready" :label="t('edit.autonomy.continue_when_ready')" />
             </el-select>
           </div>
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] text-warm-500">{{ t("edit.completion") }}</label>
+            <label class="kt-text-body text-warm-500">{{ t("edit.completion") }}</label>
             <el-select v-model="goal.completion_policy" size="small" class="w-full" data-testid="goal-policy">
               <el-option value="self_propose" label="self_propose" />
               <el-option value="user_confirm" label="user_confirm" />
@@ -40,42 +40,42 @@
           </div>
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-[11px] text-warm-500">{{ t("edit.criteria") }}</label>
+          <label class="kt-text-body text-warm-500">{{ t("edit.criteria") }}</label>
           <el-input v-model="goal.criteriaText" type="textarea" :rows="2" size="small" data-testid="goal-criteria" />
         </div>
         <div class="flex flex-col gap-1">
-          <label class="text-[11px] text-warm-500">{{ t("edit.constraints") }}</label>
+          <label class="kt-text-body text-warm-500">{{ t("edit.constraints") }}</label>
           <el-input v-model="goal.constraintsText" type="textarea" :rows="2" size="small" data-testid="goal-constraints" />
         </div>
         <div class="grid grid-cols-3 gap-3">
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] text-warm-500">{{ t("edit.maxTurns") }}</label>
+            <label class="kt-text-body text-warm-500">{{ t("edit.maxTurns") }}</label>
             <el-input-number v-model="goal.max_turns" size="small" :min="1" controls-position="right" class="!w-full" data-testid="goal-max-turns" />
           </div>
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] text-warm-500">{{ t("edit.maxToolCalls") }}</label>
+            <label class="kt-text-body text-warm-500">{{ t("edit.maxToolCalls") }}</label>
             <el-input-number v-model="goal.max_tool_calls" size="small" :min="1" controls-position="right" class="!w-full" />
           </div>
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] text-warm-500">{{ t("edit.maxWalltime") }}</label>
+            <label class="kt-text-body text-warm-500">{{ t("edit.maxWalltime") }}</label>
             <el-input-number v-model="goal.max_walltime_s" size="small" :min="1" controls-position="right" class="!w-full" />
           </div>
         </div>
-        <p class="text-[11px] text-warm-500">{{ t("edit.budgetHint") }}</p>
+        <p class="kt-text-caption text-warm-500">{{ t("edit.budgetHint") }}</p>
       </template>
 
       <div class="flex flex-col gap-1">
-        <label class="text-[11px] text-warm-500">{{ t("field.title") }}</label>
+        <label class="kt-text-body text-warm-500">{{ t("field.title") }}</label>
         <el-input v-model="form.title" size="small" :placeholder="isGoal ? t('edit.titleFromObjective') : t('edit.titleHint')" />
       </div>
 
       <div class="grid grid-cols-2 gap-3">
         <div class="flex flex-col gap-1">
-          <label class="text-[11px] text-warm-500">{{ t("field.priority") }}</label>
+          <label class="kt-text-body text-warm-500">{{ t("field.priority") }}</label>
           <el-input-number v-model="form.priority" size="small" controls-position="right" class="!w-full" />
         </div>
         <div v-if="mode === 'create'" class="flex flex-col gap-1">
-          <label class="text-[11px] text-warm-500">{{ t("field.scope") }}</label>
+          <label class="kt-text-body text-warm-500">{{ t("field.scope") }}</label>
           <el-select v-model="form.scope_type" size="small" class="w-full">
             <el-option value="graph" :label="t('scope.graph')" />
             <el-option value="creature" :label="t('scope.creature')" />
@@ -87,11 +87,11 @@
            a real member, not the graph id (R1-38). A graph-scoped goal still
            needs an assignee to pursue it. -->
       <div v-if="mode === 'create' && (form.scope_type === 'creature' || isGoal)" class="flex flex-col gap-1">
-        <label class="text-[11px] text-warm-500">{{ form.scope_type === "creature" ? t("edit.creature") : t("edit.assignTo") }}</label>
+        <label class="kt-text-body text-warm-500">{{ form.scope_type === "creature" ? t("edit.creature") : t("edit.assignTo") }}</label>
         <el-select v-model="form.scope_id" size="small" :placeholder="t('edit.pickCreature')" class="w-full" data-testid="creature-picker">
           <el-option v-for="c in creatures" :key="c.creature_id" :value="c.creature_id" :label="c.name || c.creature_id" />
         </el-select>
-        <p v-if="!creatures.length" class="text-[11px] text-amber-shadow dark:text-amber-light">{{ t("edit.noCreatures") }}</p>
+        <p v-if="!creatures.length" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("edit.noCreatures") }}</p>
       </div>
 
       <DriveJsonField v-model="form.presentationText" :label="t('edit.presentation')" collapsed-by-default @error="presentationErr = $event" />
@@ -101,7 +101,7 @@
 
     <template #footer>
       <div class="flex items-center gap-2">
-        <span v-if="anyError" class="text-[11px] text-coral flex-1 text-left">{{ anyError }}</span>
+        <span v-if="anyError" class="kt-text-caption text-coral flex-1 text-left">{{ anyError }}</span>
         <el-button size="small" @click="$emit('update:modelValue', false)">{{ t("edit.cancel") }}</el-button>
         <el-button size="small" type="primary" :loading="saving" :disabled="!canSubmit" @click="submit">
           {{ mode === "create" ? t("edit.create") : t("edit.save") }}

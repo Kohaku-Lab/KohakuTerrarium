@@ -112,6 +112,8 @@ function _triggerMessage(data, id, timestamp) {
     channel,
     sender,
     messageId: data.message_id || "",
+    replyTo: data.reply_to || "",
+    quote: data.quote || null,
     timestamp,
   }
 }
@@ -2630,7 +2632,7 @@ const _chatStoreOptions = {
     unreadCounts: {},
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
-    /** @type {?{tab: string, answerTo: string}} A chat being opened at its answer to a channel message */
+    /** @type {?{tab: string, message?: string, answerTo?: string}} A chat being opened, at a message or at its answer to one */
     landing: null,
     attentionByTab: {},
     /**
@@ -3409,7 +3411,7 @@ const _chatStoreOptions = {
         // Do NOT mark running parts as interrupted or remove running jobs.
         // The backend will send proper done/error events when jobs complete.
       } catch (err) {
-        console.error("Interrupt failed:", err)
+        this._tellFailed("chat.stopFailed", err)
       }
     },
 
@@ -5283,6 +5285,13 @@ const _chatStoreOptions = {
       if (this.runningJobs[jobId]) this.runningJobs[jobId].cancelling = true
     },
 
+    /** Tell the user that what they pressed was refused; `key` names the words, with {error}. */
+    _tellFailed(key, err) {
+      ElMessage.error(
+        translate(useLocaleStore().current || "en", key, { error: apiErrorDetail(err) }),
+      )
+    },
+
     /** Promote a running direct task to background via API. */
     async promoteTask(jobId) {
       if (!this._instanceId) return
@@ -5294,8 +5303,9 @@ const _chatStoreOptions = {
         if (!target || target.startsWith("ch:")) return
         const { terrariumAPI } = await import("@/platform/api/api")
         await terrariumAPI.promoteCreatureTask(this._instanceGraphId, target, jobId)
-      } catch (e) {
-        console.warn("Failed to promote task:", e)
+      } catch (err) {
+        if (this.runningJobs[jobId]) this.runningJobs[jobId].promotable = true
+        this._tellFailed("chat.promoteFailed", err)
       }
     },
 

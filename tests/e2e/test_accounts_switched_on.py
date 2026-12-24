@@ -74,15 +74,23 @@ def _joined_and_divided(server, one: str, other: str) -> None:
     assert server.http.delete(path).is_success
 
 
+def _live(kt) -> dict[str, dict]:
+    """What KT knows to be running, by the names of the files."""
+    live = LiveSessions(kt.home / "kt" / "runtime" / "live.kvault")
+    rows = {Path(row["path"]).name: row for row in live.rows()}
+    live.close()
+    return rows
+
+
 def _as_an_older_kt_left_it(kt) -> int:
     """List what was joined as still running, as KT 2.2.7 did; how many there are."""
+    rows = _live(kt)
+    row = next(iter(rows.values()))
     live = LiveSessions(kt.home / "kt" / "runtime" / "live.kvault")
-    row = live.rows()[0]
-    known = {Path(one["path"]).name for one in live.rows()}
     left = [
         path
         for path in kt.sessions(".kohakutr")
-        if path.name not in known and _successor(path)
+        if path.name not in rows and _successor(path)
     ]
     for path in left:
         live.add(
@@ -106,6 +114,37 @@ def _failed(server) -> list[str]:
     return [row["failed"] for row in state["rows"] if row["failed"]]
 
 
+def _gem_rests(server) -> dict:
+    [gem] = server.get("/api/gems")
+    assert gem["name"] == "Ruby"
+    path = f"/api/gems/{gem['id']}"
+    wait_until_sync(
+        lambda: server.get(f"{path}/diary")["entries"]
+        and server.get(path)["state"] != "working",
+        what="the wake of the Gems to end",
+        timeout=60,
+    )
+    return gem
+
+
+def _agent_joins(server) -> str:
+    """An agent from outside manages this KT from now on; its key."""
+    code = server.post("/api/symbionts/invitations", {})["code"]
+    return server.post("/api/link/join", {"code": code, "name": "claude"})["key"]
+
+
+def _agent(server, key: str, verb: str, **body) -> dict:
+    """What the agent with that key is answered."""
+    answer = httpx.post(
+        f"{server.url}/api/link/call",
+        json={"verb": verb, "body": body},
+        headers={"X-KT-Link-Key": key},
+        timeout=60,
+    )
+    assert answer.is_success, answer.text
+    return answer.json()
+
+
 def _kept(kt) -> set[str]:
     """The files of the sessions, the Gem and the agent from before."""
     found = kt.sessions(".kohakutr")
@@ -122,18 +161,6 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
     kt.env["KT_NODE_PROCESS"] = process
     port = free_port()
 
-    def gem_rests(server) -> dict:
-        [gem] = server.get("/api/gems")
-        assert gem["name"] == "Ruby"
-        path = f"/api/gems/{gem['id']}"
-        wait_until_sync(
-            lambda: server.get(f"{path}/diary")["entries"]
-            and server.get(path)["state"] != "working",
-            what="the wake of the Gems to end",
-            timeout=60,
-        )
-        return gem
-
     with kt.serve(port=port) as server:
         for name in ("first", "second"):
             _start(server, kt, creature, name)
@@ -142,22 +169,13 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         server.post(f"/api/sessions/{session}/drives", drive)
         assert _drives(server, "first") == [("watch deploy", "active")]
         server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
-        gem = gem_rests(server)
-        code = server.post("/api/symbionts/invitations", {})["code"]
-        key = server.post("/api/link/join", {"code": code, "name": "claude"})["key"]
+        gem = _gem_rests(server)
+        key = _agent_joins(server)
         before = _kept(kt)
     assert len(before) >= 5
 
     def agent_sees(server) -> str:
-        look = {"verb": "call", "body": {"tool": "kt_look", "args": {}}}
-        answer = httpx.post(
-            f"{server.url}/api/link/call",
-            json=look,
-            headers={"X-KT-Link-Key": key},
-            timeout=60,
-        )
-        assert answer.is_success, answer.text
-        return answer.text
+        return _agent(server, key, "call", tool="kt_look", args={})["text"]
 
     kt.env["KT_AUTH_MULTI_USER"] = "true"
     account = {"username": "mira", "password": "garden-pass-1"}
@@ -189,7 +207,7 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         )
         assert _says(server, "first", "are you still there") == "Still here."
         assert _drives(server, "first") == [("watch deploy", "active")]
-        assert gem_rests(server)["id"] == gem["id"]
+        assert _gem_rests(server)["id"] == gem["id"]
         seen = agent_sees(server)
         assert "first" in seen and "second" in seen
         stopped = _running(server)["second"]["session_id"]
@@ -201,7 +219,7 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         server.post("/api/auth/login", account)
         wait_until_sync(lambda: "first" in _running(server), what="first", timeout=60)
         assert "second" not in _running(server)
-        assert gem_rests(server)["id"] == gem["id"]
+        assert _gem_rests(server)["id"] == gem["id"]
 
     del kt.env["KT_AUTH_MULTI_USER"]
     with kt.serve(port=port) as server:
@@ -209,14 +227,17 @@ def test_accounts_are_switched_on_and_off_again(tmp_path, browser, process):
         assert "second" not in _running(server)
         assert _says(server, "first", "are you still there") == "Still here."
         assert _drives(server, "first") == [("watch deploy", "active")]
-        assert gem_rests(server)["id"] == gem["id"]
+        assert _gem_rests(server)["id"] == gem["id"]
         assert "first" in agent_sees(server)
     assert _kept(kt) == before
 
 
 @pytest.mark.parametrize("process", ["separate", "same"])
 def test_who_works_already_is_made_administrator(tmp_path, process):
-    """What ran before there were accounts comes to one whose own session runs on."""
+    """What ran before there were accounts comes to one whose own session runs on.
+
+    ``kt admin migrate`` moves the files to the account; everything runs again there.
+    """
     creature = _ruby(tmp_path)
     kt = Kt(tmp_path / "home", SCRIPT)
     kt.env["KT_NODE_PROCESS"] = process
@@ -225,6 +246,11 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         for name in ("one", "other"):
             _start(server, kt, creature, name)
         _joined_and_divided(server, "one", "other")
+        server.post("/api/projects", {"path": str(kt.work), "name": "My work"})
+        server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
+        gem = _gem_rests(server)
+        key = _agent_joins(server)
+        _agent(server, key, "listen", channel="one", on=True)
     assert _as_an_older_kt_left_it(kt) == 2
 
     kt.env.update(KT_AUTH_MULTI_USER="true", KT_AUTH_REGISTRATION="open")
@@ -250,3 +276,40 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         assert _failed(server) == []
         assert _running(server)["own"]["session_id"] == own
         assert _says(server, "one", "are you still there") == "Still here."
+        _gem_rests(server)
+        [project] = server.get("/api/projects")["projects"]
+        assert project["running_count"] == 3
+        listed = server.get("/api/sessions", project=project["id"])["total"]
+        assert project["session_count"] == listed >= 3
+        migrate = "admin", "migrate", "--from-shared-state", "--to-user", "mira"
+        opened = [Path(row["path"]) for row in _live(kt).values()]
+        early = kt.run(*migrate)
+        assert (early.returncode, early.stderr) == (1, "")
+        assert all(path.is_file() for path in opened), "what is open stays"
+    assert _as_an_older_kt_left_it(kt) == 2
+
+    names = sorted(path.name for path in kt.sessions(".kohakutr"))
+    assert len(names) == len({*names})
+    moved = kt.run(*migrate)
+    assert moved.returncode == 0, moved.stderr
+    with kt.serve(port=port) as server:
+        server.post("/api/auth/login", account)
+        wait_until_sync(
+            lambda: not server.get("/api/sessions/restore-state")["running"],
+            what="the sessions to come back under their new place",
+            timeout=60,
+        )
+        running = [row["name"] for row in server.get("/api/sessions/active")]
+        assert sorted({*running} - {"Ruby"}) == ["one", "other", "own"]
+        assert len(running) == len({*running}), "what was joined came back twice"
+        assert _failed(server) == []
+        heard = _agent(server, key, "wait", cursor={"seq": 0})["cursor"]
+        assert _says(server, "one", "are you still there") == "Still here."
+        news = _agent(server, key, "wait", cursor=heard, timeout=30)["messages"]
+        assert "Still here." in str(news), "the agent still listens to it"
+        assert _gem_rests(server)["id"] == gem["id"]
+        [project] = server.get("/api/projects")["projects"]
+        assert (project["name"], project["saved"]) == ("My work", True)
+    kept = kt.sessions(".kohakutr")
+    assert sorted(path.name for path in kept) == names, "nobody began a new one"
+    assert len({path.parent for path in kept}) == 1
