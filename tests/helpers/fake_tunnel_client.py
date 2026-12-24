@@ -20,7 +20,10 @@ KEY = "sk-stand-in-0123456789"
 
 
 def launcher(folder: Path) -> Path:
-    """A program that behaves like ``tunnel-client``, kept in ``folder``."""
+    """A program that behaves like ``tunnel-client``, kept in ``folder``.
+
+    It is a wrapper that waits for the program itself, as npm installs some.
+    """
     folder.mkdir(parents=True, exist_ok=True)
     start = f'"{sys.executable}" "{__file__}"'
     if os.name == "nt":
@@ -30,7 +33,7 @@ def launcher(folder: Path) -> Path:
     else:
         path = folder / "tunnel-client"
         about = f'#!/bin/sh\nexport FAKE_TUNNEL_CLIENT="{folder}"\n'
-        path.write_text(f'{about}exec {start} "$@"\n', encoding="utf-8")
+        path.write_text(f'{about}{start} "$@"\n', encoding="utf-8")
         path.chmod(0o755)
     return path
 

@@ -10,6 +10,7 @@ import sys
 import time
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,6 +18,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.records import write_json
 from tests.helpers import fake_tunnel_client
+from tests.helpers.fake_codex_issuer import free_port
 from tests.helpers.fake_tunnel_programs import launcher
 
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -31,8 +33,9 @@ THE_PAGE, THE_COMMAND = "Use from outside", "kt mcp-serve stop"
 @pytest.mark.timeout(600)
 def test_both_start_and_say_so(tmp_path, monkeypatch):
     """another tunnel: nothing is said → the same one: it starts, both say it → stopped:
-    the page is quiet → the page comes second: both say it → closed: the command is quiet
-    → an ngrok address: only one of the two gets it, and the page tells which other."""
+    its program is gone, the page is quiet → the page comes second: both say it → closed:
+    the command is quiet → an ngrok address: only one of the two gets it, and the page
+    tells which other."""
     home, project = tmp_path / "home", tmp_path / "project"
     project.mkdir()
     home.mkdir()
@@ -96,7 +99,8 @@ def test_both_start_and_say_so(tmp_path, monkeypatch):
     ngrok = launcher(tmp_path / "ngrok", "ngrok")
     monkeypatch.setenv("PATH", str(ngrok.parent), prepend=os.pathsep)
     here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
-    openai = ["--mode", "openai", "--tunnel-client-bin", programs[1]]
+    openai = ["--mode", "openai", "--port", free_port()]
+    openai += ["--tunnel-client-bin", programs[1]]
     openai += ["--openai-key-file", key, "--openai-tunnel-id"]
 
     with TestClient(app, **here) as page:
@@ -121,7 +125,11 @@ def test_both_start_and_say_so(tmp_path, monkeypatch):
 
             # An open page is told to ask again, also when nothing else changes.
             seen = remote.version
+            client = EndpointStore(home).openai_url_path.read_text()
+            assert httpx.get(f"{client}/readyz", trust_env=False).text == "ready"
             assert cli("mcp-serve", "stop")[0] == 0
+            with pytest.raises(httpx.TransportError):
+                httpx.get(f"{client}/readyz", trust_env=False)
             until(lambda: remote.version > seen, "the page hears of the end")
             assert stop_other("openai") is None
 

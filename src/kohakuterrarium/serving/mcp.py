@@ -4,9 +4,11 @@ import argparse
 import asyncio
 import logging
 import os
+import signal
 import socket
 import subprocess
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import httpx
@@ -40,6 +42,7 @@ logger = logging.getLogger(__name__)
 
 # How often to look whether the page has the same address open, in seconds.
 _LOOK_SECONDS = 3
+_STOP_SECONDS = 10
 
 
 async def _publish(store, snapshot):
@@ -114,7 +117,18 @@ class _Guarded:
         # The guardian ends the tunnel when this pipe closes; if this process
         # crashes, the system closes it.
         self._process.stdin.close()
-        await asyncio.to_thread(self._process.wait, 10)
+        try:
+            await asyncio.to_thread(self._process.wait, _STOP_SECONDS)
+        except subprocess.TimeoutExpired:
+            await asyncio.to_thread(self._kill)
+
+    def _kill(self) -> None:
+        """End a guardian that hangs, with everything it started."""
+        if os.name == "posix":
+            with suppress(ProcessLookupError, PermissionError):
+                os.killpg(self.pid, signal.SIGKILL)
+        self._process.kill()
+        self._process.wait()
 
 
 def _open_way(store: EndpointStore, record, run_id: str):
@@ -144,6 +158,7 @@ def _start_tunnel(store: EndpointStore, run_id: str):
             stderr=log,
             close_fds=True,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            start_new_session=os.name == "posix",
         )
 
 
