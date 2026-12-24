@@ -29,7 +29,7 @@ def test_an_offered_login_alone_does_not_end_setup(monkeypatch):
     flow = SetupFlow()
     assert flow.needed()
     monkeypatch.setenv("OPENAI_API_KEY", "sk-x")
-    assert readiness.usable_model() == "openai/gpt-5.6-sol"
+    assert readiness.usable_model() == "openai/gpt-6.2-sol"
     assert flow.needed()
     save_api_key("openai", "sk-x")
     assert not flow.needed()

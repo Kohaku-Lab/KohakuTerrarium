@@ -298,6 +298,7 @@ def _team_on_a_phone(page, there: str) -> None:
     _looks(page, "team-phone-question")
     page.clock.install()
     page.reload()
+    part("touch-back").click(timeout=SHOWN)
     part("touch-nav-dashboard").click(timeout=SHOWN)
     part("lab-new").click(timeout=SHOWN)
     part("new-session-sheet").locator("select").select_option("desk")

@@ -16,6 +16,8 @@ export function computeRenderGroups(parts, options = {}) {
 
   let run = []
   let blank = null
+  // Its text may still grow, and reading it would redraw the whole message for every word.
+  const last = parts[parts.length - 1]
   function flushRun() {
     if (run.length === 0) return
     if (run.length >= threshold) {
@@ -35,7 +37,7 @@ export function computeRenderGroups(parts, options = {}) {
     if (part.type === "tool" && part.kind === "tool") {
       run.push(part)
       blank = null
-    } else if (run.length && !blank && isBlank(part)) {
+    } else if (run.length && !blank && part !== last && isBlank(part)) {
       blank = { type: "part", part }
     } else {
       flushRun()
