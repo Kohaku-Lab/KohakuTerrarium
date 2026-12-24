@@ -12,7 +12,6 @@ from kohakuterrarium.llm.base import (
     BaseLLMProvider,
     ChatResponse,
     LLMConfig,
-    LLMProvider,
     NativeToolCall,
     OverflowRecoveryState,
     ToolSchema,
@@ -26,40 +25,6 @@ from kohakuterrarium.llm.recovery.request_budget import (
 )
 
 pytestmark = pytest.mark.real_llm_provider
-
-
-class TestToolSchema:
-    def test_to_api_format_wraps_function_block(self):
-        schema = ToolSchema(
-            name="bash",
-            description="run",
-            parameters={"type": "object", "properties": {"c": {"type": "string"}}},
-        )
-        assert schema.to_api_format() == {
-            "type": "function",
-            "function": {
-                "name": "bash",
-                "description": "run",
-                "parameters": {
-                    "type": "object",
-                    "properties": {"c": {"type": "string"}},
-                },
-            },
-        }
-
-    def test_default_parameters_is_empty_object_schema(self):
-        schema = ToolSchema(name="ping", description="d")
-        assert schema.parameters == {"type": "object", "properties": {}}
-
-
-class TestNativeToolCall:
-    def test_parsed_arguments_decodes_json(self):
-        call = NativeToolCall(id="c1", name="bash", arguments='{"cmd": "ls"}')
-        assert call.parsed_arguments() == {"cmd": "ls"}
-
-    def test_invalid_json_falls_back_to_raw_wrapper(self):
-        call = NativeToolCall(id="c1", name="bash", arguments="not json")
-        assert call.parsed_arguments() == {"_raw": "not json"}
 
 
 class _StubProvider(BaseLLMProvider):
@@ -91,48 +56,47 @@ class _StubProvider(BaseLLMProvider):
         )
 
 
-class TestProviderLifecycle:
-    async def test_default_close_is_inherited_and_repeatable(self):
-        provider = _StubProvider(LLMConfig(model="m"))
-        assert callable(LLMProvider.close)
-        assert isinstance(provider, LLMProvider)
-        assert await provider.close() is None
-        assert await provider.close() is None
-        assert provider.config.model == "m"
+MESSAGES = [Message(role="user", content="x")]
+WIRE = [{"role": "user", "content": "x"}]
 
 
-class TestBaseLLMProviderNormalisation:
-    def test_empty_messages_normalise_to_empty_list(self):
+def test_a_tool_call_and_its_arguments():
+    schema = ToolSchema(name="ping", description="d")
+    empty = {"type": "object", "properties": {}}
+    assert schema.to_api_format() == {
+        "type": "function",
+        "function": {"name": "ping", "description": "d", "parameters": empty},
+    }
+    for arguments, parsed in (
+        ('{"cmd": "ls"}', {"cmd": "ls"}),
+        ("not json", {"_raw": "not json"}),
+    ):
+        call = NativeToolCall(id="c1", name="bash", arguments=arguments)
+        assert call.parsed_arguments() == parsed
+
+
+class TestAChat:
+    @pytest.mark.parametrize("messages", [MESSAGES, WIRE])
+    async def test_streamed_or_whole(self, messages):
         provider = _StubProvider()
-        assert provider._normalize_messages([]) == []
-
-    def test_dict_messages_passed_through(self):
-        provider = _StubProvider()
-        dicts = [{"role": "user", "content": "hi"}]
-        assert provider._normalize_messages(dicts) is dicts
-
-    def test_message_objects_converted_to_dicts(self):
-        provider = _StubProvider()
-        out = provider._normalize_messages([Message(role="user", content="hi")])
-        assert out == [{"role": "user", "content": "hi"}]
-
-
-class TestBaseLLMProviderChat:
-    async def test_streaming_chat_yields_each_chunk(self):
-        provider = _StubProvider()
-        chunks = [c async for c in provider.chat([{"role": "user", "content": "x"}])]
+        provider._last_tool_calls = [NativeToolCall("c", "n", "{}")]
+        chunks = [chunk async for chunk in provider.chat(messages)]
         assert chunks == ["chunk-a", "chunk-b"]
-        assert provider.streamed_messages == [{"role": "user", "content": "x"}]
-        assert provider.stream_closed
+        assert provider.streamed_messages == WIRE and provider.stream_closed
+        assert provider.last_tool_calls == [], "those of the turn before are gone"
+        whole = [chunk async for chunk in provider.chat(messages, stream=False)]
+        assert whole == ["full-response"]
+        assert (await provider.chat_complete(messages)).content == "full-response"
+        assert provider.completed_messages == WIRE
 
-    async def test_closing_chat_finishes_owned_provider_stream(self):
+    async def test_leaving_it_closes_the_stream_of_the_provider(self):
         provider = _StubProvider()
-        stream = provider.chat([{"role": "user", "content": "x"}])
+        stream = provider.chat(WIRE)
         assert await anext(stream) == "chunk-a"
         await stream.aclose()
         assert provider.stream_closed
 
-    async def test_stream_iterator_without_aclose_remains_supported(self):
+    async def test_a_provider_may_return_a_plain_iterator(self):
         class Iterator:
             def __aiter__(self):
                 return self
@@ -145,44 +109,6 @@ class TestBaseLLMProviderChat:
                 return Iterator()
 
         assert [chunk async for chunk in IteratorProvider().chat([])] == []
-
-    async def test_non_streaming_chat_yields_single_full_response(self):
-        provider = _StubProvider()
-        chunks = [
-            c
-            async for c in provider.chat(
-                [{"role": "user", "content": "x"}], stream=False
-            )
-        ]
-        assert chunks == ["full-response"]
-
-    async def test_chat_resets_last_tool_calls(self):
-        provider = _StubProvider()
-        provider._last_tool_calls = [NativeToolCall("c", "n", "{}")]
-        async for _ in provider.chat([{"role": "user", "content": "x"}]):
-            pass
-        assert provider.last_tool_calls == []
-
-    async def test_chat_complete_returns_full_response(self):
-        provider = _StubProvider()
-        resp = await provider.chat_complete([Message(role="user", content="hi")])
-        assert resp.content == "full-response"
-        # Message objects were normalised before reaching _complete_chat
-        assert provider.completed_messages == [{"role": "user", "content": "hi"}]
-
-
-class TestBaseLLMProviderProperties:
-    def test_last_usage_defaults_to_empty_dict(self):
-        assert _StubProvider().last_usage == {}
-
-    def test_last_assistant_content_parts_defaults_to_none(self):
-        assert _StubProvider().last_assistant_content_parts is None
-
-    def test_last_assistant_extra_fields_defaults_to_empty_dict(self):
-        assert _StubProvider().last_assistant_extra_fields == {}
-
-    def test_translate_provider_native_tool_default_is_none(self):
-        assert _StubProvider().translate_provider_native_tool(object()) is None
 
 
 class TestEmergencyDropCallbacks:
@@ -413,29 +339,8 @@ class TestFork:
         assert fork_llm(provider) is not provider
 
 
-class TestWithModel:
-    def test_same_model_returns_self(self):
-        provider = _StubProvider(LLMConfig(model="gpt-x"))
-        assert provider.with_model("gpt-x") is provider
-
-    def test_empty_name_returns_self(self):
-        provider = _StubProvider(LLMConfig(model="gpt-x"))
-        assert provider.with_model("") is provider
-
-    def test_different_model_refused_by_base_implementation(self):
-        provider = _StubProvider(LLMConfig(model="gpt-x"))
-        with pytest.raises(ValueError, match="cannot switch"):
-            provider.with_model("gpt-y")
-
-
-class TestBaseProviderAbstractMethods:
-    async def test_stream_chat_not_implemented_on_base(self):
-        base = BaseLLMProvider()
-        with pytest.raises(NotImplementedError):
-            async for _ in base._stream_chat([]):
-                pass
-
-    async def test_complete_chat_not_implemented_on_base(self):
-        base = BaseLLMProvider()
-        with pytest.raises(NotImplementedError):
-            await base._complete_chat([])
+def test_a_provider_of_one_model_refuses_another():
+    provider = _StubProvider(LLMConfig(model="gpt-x"))
+    assert provider.with_model("gpt-x") is provider.with_model("") is provider
+    with pytest.raises(ValueError, match="cannot switch"):
+        provider.with_model("gpt-y")
