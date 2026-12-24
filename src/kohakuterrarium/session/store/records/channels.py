@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.channel import is_message
@@ -33,6 +34,20 @@ class ChannelRecordsMixin:
         self._channel_seq: dict[str, int] = {}
         # Held while a message takes its number and is written.
         self._channel_lock = threading.Lock()
+        self._channel_subscribers: list[Callable[[], None]] = []
+
+    def subscribe_channels(self, callback: Callable[[], None]) -> None:
+        """Have ``callback`` called whenever channel messages were written."""
+        self._channel_subscribers.append(callback)
+
+    def unsubscribe_channels(self, callback: Callable[[], None]) -> None:
+        """Remove a callback; one that is not registered is no error."""
+        if callback in self._channel_subscribers:
+            self._channel_subscribers.remove(callback)
+
+    def _tell_channels(self) -> None:
+        for told in tuple(self._channel_subscribers):
+            told()
 
     def _restore_channel_counters(self) -> None:
         restore_suffix_counters(self.channels, ":m", self._channel_seq)
@@ -50,7 +65,14 @@ class ChannelRecordsMixin:
             seq = self._next_channel_seq(channel)
             key = f"{channel}:m{seq:06d}"
             self.channels[key] = data
+        self._tell_channels()
         return key
+
+    def put_channel_message(self, channel: str, seq: int, data: dict) -> None:
+        """Write a message under the number it has in the file it is copied from."""
+        with self._channel_lock:
+            self.channels[f"{channel}:m{seq:06d}"] = data
+            self._channel_seq[channel] = max(self._channel_seq.get(channel, 0), seq + 1)
 
     def append_channel_messages(self, channel: str, messages: list[dict]) -> list[int]:
         """Append messages of another store unchanged. Returns their sequences."""
@@ -61,6 +83,7 @@ class ChannelRecordsMixin:
             self.channels.put_many(
                 [(f"{channel}:m{seq:06d}", data) for seq, data in placed]
             )
+        self._tell_channels()
         return [seq for seq, _ in placed]
 
     def channel_ends(self) -> dict[str, int]:

@@ -280,6 +280,8 @@ worker 在掛上 store 的當下，也會安裝一個
    type `event`）泵送給主機。
 4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
    成員和頻道在 resume 時也會回來。
+5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相
+   同。送出前先詢問鏡像已有什麼。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進
 自己的 session 目錄下的**鏡像 store**
@@ -312,6 +314,10 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
   此等三秒，剩下的在下次啟動時送出：worker session 資料夾裡的
   `mirrored-<worker>.json` 列出要檢查的 session，主機會回答鏡像裡
   已有什麼。已被刪除的鏡像不會被更動。
+- 當初沒有頻道訊息的鏡像會補上一次：能送出它們的 worker 啟動時，會
+  查看自己的 session 資料夾和歷次 resume 留下的檔案，完成後寫下
+  `.kt-channels-<worker>`。
+- 完整的對話只保存在 worker 的檔案裡。歷史清單和概覽從事件重播出它。
 - 如果那時 session 已經屬於另一台機器，主機會改為給出一個「部分」
   的 id。worker 把自己的整個檔案用這個 id 送到 `mirror/parts/`，
   它不出現在任何清單裡。主機把最後一筆共同紀錄之後的列作為分支

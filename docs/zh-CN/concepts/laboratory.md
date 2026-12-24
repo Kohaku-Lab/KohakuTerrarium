@@ -283,6 +283,8 @@ KohakuVault 的 SQLite 文件），就在托管它的那个工作节点上。
    `event`）发送给主机。
 4. 每次图检查点之后，发送有变化的 `meta` 键，这样之后加入的成
    员和频道在 resume 时也会回来。
+5. 发送每一条频道消息（type `channel`），编号与工作节点文件里的相
+   同。发送前先询问镜像已有什么。
 
 主机运行一个 **`SessionMirrorWriter`**，接收这些消息并把它们
 写入它自己 session 目录下的一个 **mirror store**
@@ -315,6 +317,10 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
   为此等三秒，剩下的在下次启动时发送：工作节点 session 目录里的
   `mirrored-<worker>.json` 列出要检查的 session，主机会回答镜像里
   已有什么。已被删除的镜像不会被改动。
+- 当初没有频道消息的镜像会补上一次：能发送它们的工作节点启动时，会
+  查看自己的 session 目录和历次 resume 留下的文件，完成后写下
+  `.kt-channels-<worker>`。
+- 完整的对话只保存在工作节点的文件里。历史列表和概览从事件重放出它。
 - 如果那时 session 已经属于另一台机器，主机会改为给出一个“部分”
   的 id。工作节点把自己的整个文件用这个 id 发到 `mirror/parts/`，
   它不出现在任何列表里。主机把最后一条共同记录之后的行作为分支

@@ -30,6 +30,13 @@ from kohakuterrarium.laboratory.protocols import (
 )
 from kohakuterrarium.session.artifact_sync.receive import ArtifactReceiver
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
+from kohakuterrarium.session.channel_sync import (
+    ASK_KEY,
+    CHANNEL_TYPE,
+    ChannelTee,
+    channel_marks,
+    keep_channel_message,
+)
 from kohakuterrarium.session.machines import (
     HOST_KEYS,
     MACHINE_KEYS,
@@ -139,10 +146,13 @@ class SessionEventTee:
         # Per namespace, where reading from the store ended, and what it lacked.
         self._read_to: dict[str, int] = {}
         self._late: set[str] = set()
-        # The event ends and metadata of the store when it was finished.
-        self._final: tuple[dict[str, int], dict[str, Any]] | None = None
+        # The event ends, metadata and channel ends of the store when it was finished.
+        self._final: tuple[dict[str, int], dict[str, Any], dict[str, int]] | None = None
         self._last_meta: dict[str, Any] | None = None
         self._artifacts: ArtifactTee | None = None
+        self._channels = ChannelTee(self._ask_channels, self._read, self._send_channel)
+        # Whether the queue has an item for the channels.
+        self._channels_wait = False
         # Set once the mirror has every record of a session that has ended.
         self.records_sent = asyncio.Event()
         # Whether the controller has all artifacts as well.
@@ -174,6 +184,9 @@ class SessionEventTee:
         if self._behind:
             self._enqueue(("missed", {}), "missed")
         self._store.subscribe(self._on_event)
+        self._store.subscribe_channels(self._on_channels)
+        if self._store.channel_ends():
+            self._enqueue_channels()
         self._pump_task = self._loop.create_task(self._pump())
         if self._link is not None:
             self._artifacts = self._send_artifacts()
@@ -189,6 +202,7 @@ class SessionEventTee:
     def _follow_no_more(self) -> None:
         self._attached = False
         self._store.unsubscribe(self._on_event)
+        self._store.unsubscribe_channels(self._on_channels)
         if self._artifacts is not None:
             self._store.unsubscribe_artifacts(self._artifacts.note)
 
@@ -233,7 +247,11 @@ class SessionEventTee:
         if self._attached:
             self._follow_no_more()
             if not self._store._closed:
-                self._final = self._store.event_ends(), _told_meta(self._store)
+                self._final = (
+                    self._store.event_ends(),
+                    _told_meta(self._store),
+                    self._store.channel_ends(),
+                )
             # Behind the events that other threads handed to the loop.
             self._loop.call_soon_threadsafe(self._enqueue, ("end", {}), "end")
         return self._pump_task
@@ -263,6 +281,32 @@ class SessionEventTee:
             self._loop.call_soon_threadsafe(self._enqueue, ("event", payload), key)
         except RuntimeError:  # pragma: no cover - loop closed during shutdown
             pass
+
+    def _on_channels(self) -> None:
+        try:
+            self._loop.call_soon_threadsafe(self._enqueue_channels)
+        except RuntimeError:  # pragma: no cover - loop closed during shutdown
+            pass
+
+    def _enqueue_channels(self) -> None:
+        """Queue one item for all channel messages written until it is sent."""
+        if not self._channels_wait:
+            self._channels_wait = True
+            self._enqueue((CHANNEL_TYPE, {}), CHANNEL_TYPE)
+
+    async def _ask_channels(self) -> dict[str, list[Any]] | None:
+        _, marks = await held_channels(self._node, self._session_id, self._target)
+        return marks
+
+    async def _send_channel(self, message: dict[str, Any]) -> None:
+        body = {"session_id": self._session_id, **_json_safe(message)}
+        await self._send(CHANNEL_TYPE, body)
+
+    async def _send_channels(self) -> None:
+        """Send the channel messages the mirror lacks, over a line that can ask it."""
+        self._channels_wait = False
+        if self._link is not None and not is_part(self._session_id):
+            await self._channels.send_missed()
 
     def _enqueue(self, item: tuple[str, dict[str, Any]], key: str) -> None:
         """Enqueue a wire item on-loop.
@@ -314,14 +358,16 @@ class SessionEventTee:
             raise LinkLostError("what was sent before may not have arrived")
         if wire_type == "end":
             await self._send_end()
-        elif wire_type == "missed":
+        elif wire_type in ("missed", CHANNEL_TYPE):
             try:
-                await self._send_missed()
+                if wire_type == "missed":
+                    await self._send_missed()
+                await self._send_channels()
             except LinkLostError:
                 raise
             except Exception:
                 logger.exception(
-                    "session-sync: the mirror of %r misses earlier events",
+                    "session-sync: the mirror of %r misses earlier records",
                     self._session_id,
                 )
         elif wire_type == "event":
@@ -351,6 +397,7 @@ class SessionEventTee:
         told = False
         while True:
             self._link = await self._node.linked()
+            self._channels.forget()
             try:
                 await self._find_held()
                 if self._unconfirmed:
@@ -358,6 +405,7 @@ class SessionEventTee:
                     await self._send("meta", body)
                     await self._confirm_meta()
                 await self._send_missed()
+                await self._send_channels()
                 return
             except LinkLostError:
                 continue
@@ -393,11 +441,14 @@ class SessionEventTee:
         """Send what is left of a session that records no more."""
         if self._final is None:
             await self._send_missed()
+            await self._send_channels()
             meta = await self._read(_told_meta)
         else:
-            ends, meta = self._final
+            ends, meta, channel_ends = self._final
             if any(self._held.get(name, 0) < end for name, end in ends.items()):
                 await self._send_missed()
+            if self._channels.lacks(channel_ends):
+                await self._send_channels()
         if self._last_meta is None:
             # A graph without members has no manifest; the mirror keeps the last.
             self._last_meta = {
@@ -425,6 +476,7 @@ class SessionEventTee:
         """
         if events:
             await self._send_missed()
+        await self._send_channels()
         meta = await self._read(lambda store: store.load_meta())
         lifecycle = read_lifecycle(meta)
         ended = {}
@@ -602,14 +654,42 @@ async def mirror_ends(
 
 
 async def _ask_mirror(
-    node: LabSender, kind: str, session_id: str, target_node: str = "_host"
+    node: LabSender,
+    kind: str,
+    session_id: str,
+    target_node: str = "_host",
+    **more: Any,
 ) -> dict[str, Any]:
     return await node.request(
         to_node=target_node,
         namespace=NAMESPACE,
         type=kind,
-        body={"session_id": session_id},
+        body={"session_id": session_id, **more},
         timeout=_ANSWER_SECONDS,
+    )
+
+
+async def held_channels(
+    node: LabSender, session_id: str, target_node: str = "_host"
+) -> tuple[dict[str, list[Any]] | None, dict[str, list[Any]] | None]:
+    """What this node's mirror of a session has of its events and of its channels.
+
+    Per channel, how many messages, and the id and time of the last. None for the
+    channels when the controller takes no channel messages.
+    """
+    how = {ASK_KEY: True}
+    answer = await _ask_mirror(node, "ends", session_id, target_node, **how)
+    return answer.get("ends"), answer.get(ASK_KEY)
+
+
+async def send_channel_message(
+    node: LabNotifier, session_id: str, channel: str, seq: int, message: Mapping
+) -> None:
+    """Send the mirror one channel message under the number it has there."""
+    told = {"channel": channel, "seq": seq, "data": _json_safe(dict(message))}
+    body = {"session_id": session_id, **told}
+    await node.notify(
+        to_node="_host", namespace=NAMESPACE, type=CHANNEL_TYPE, body=body
     )
 
 
@@ -718,7 +798,7 @@ DEFAULT_MIRROR_MAX_OPEN_STORES = 64
 # Beside the metadata a tee sends: the branches its session shows of each creature.
 _VIEWS_KEY = "branch_views"
 
-_TYPES = ("meta", "event", "withdraw", "ends", "part_done")
+_TYPES = ("meta", "event", CHANNEL_TYPE, "withdraw", "ends", "part_done")
 
 # In the mirror directory: the saved files that sessions are mirrored into.
 SAVED_PATHS_FILE = "continued.json"
@@ -1047,7 +1127,9 @@ class SessionMirrorWriter:
             and self.owner_of(session_id) == sender
         )
 
-    async def _ends(self, session_id: str, sender: str) -> dict[str, Any]:
+    async def _ends(
+        self, session_id: str, sender: str, *, channels: bool = False
+    ) -> dict[str, Any]:
         """Answer what the mirror holds to the worker it came from.
 
         A worker whose session another machine has now is told which part to send.
@@ -1055,7 +1137,23 @@ class SessionMirrorWriter:
         if not self._is_from(session_id, sender):
             return {"ends": None, **self._parting(session_id, sender)}
         store = self.store_for(session_id)
-        return {"ends": await store.run(_event_ends, store)}
+        marks = {}
+        if channels:
+            marks[ASK_KEY] = await store.run(channel_marks, store)
+        return {"ends": await store.run(_event_ends, store), **marks}
+
+    async def _keep_channel(
+        self, session_id: str, body: Mapping[str, Any], sender: str
+    ) -> None:
+        if not self._is_from(session_id, sender):
+            return
+        try:
+            store = self.store_for(session_id)
+            await store.run(keep_channel_message, store, body)
+        except Exception:  # pragma: no cover - mirroring must not affect the source
+            logger.exception(
+                "session-sync mirror: channel message failed for %s", session_id
+            )
 
     def _parting(self, session_id: str, sender: str) -> dict[str, Any]:
         if session_id in self._deleted or not self.path_of(session_id).exists():
@@ -1166,7 +1264,11 @@ class SessionMirrorWriter:
                 msg.type, session_id, body, msg.sender_node
             )
         if msg.type == "ends":
-            return await self._ends(session_id, msg.sender_node)
+            return await self._ends(
+                session_id, msg.sender_node, channels=bool(body.get(ASK_KEY))
+            )
+        if msg.type == CHANNEL_TYPE:
+            return await self._keep_channel(session_id, body, msg.sender_node)
         if msg.type == "part_done":
             return self._part_done(session_id, msg.sender_node)
         key = body.get("key")
@@ -1255,8 +1357,10 @@ __all__ = [
     "SessionMirrorWriter",
     "announce_copy",
     "complete_mirror",
+    "held_channels",
     "mirror_ends",
     "part_sent",
+    "send_channel_message",
     "wanted_part",
     "withdraw_session",
 ]

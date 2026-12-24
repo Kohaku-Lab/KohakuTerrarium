@@ -16,6 +16,7 @@ from urllib.parse import quote
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters._worker_channels import fill_channels
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.session.parts import PART_KEY, is_part
@@ -99,6 +100,10 @@ class WorkerSessionAttacher:
             self._session_dir / f"mirrored-{quote(worker_name, safe='')}.json"
             if worker_name
             else None
+        )
+        # Exists once older copies were given their channel messages.
+        self._channels_filled = (
+            self._session_dir / f".kt-channels-{quote(worker_name, safe='')}"
         )
         # Where a split puts new files when the engine has no session dir.
         engine._split_dir = self._session_dir
@@ -334,6 +339,19 @@ class WorkerSessionAttacher:
                 ending = self._ending.get(session_id)
                 ending = ending or self._complete(session_id, path)
                 await asyncio.wait([ending.task])
+            try:
+                await fill_channels(
+                    self._node,
+                    self._session_dir,
+                    self._channels_filled,
+                    runs=self._graph_tees.__contains__,
+                )
+            except Exception:
+                logger.warning(
+                    "auto-session-attach: older copies get their channel messages "
+                    "at the next start",
+                    exc_info=True,
+                )
 
         self._catching_up = asyncio.get_running_loop().create_task(complete_all())
 

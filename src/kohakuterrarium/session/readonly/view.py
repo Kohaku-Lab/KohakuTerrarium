@@ -39,7 +39,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_TABLES = frozenset({"meta", "events", "state", "conversation", "messages"})
+_TABLES = frozenset({"meta", "events", "state", "conversation", "messages", "channels"})
 _LENIENT = frozenset({"meta", "state", "messages"})
 _PATHS = "event_paths"
 

@@ -307,6 +307,8 @@ At the moment the worker attaches the store, it also installs a
    `event` for each append), addressed to the host.
 4. Sends the `meta` keys that changed after each graph checkpoint, so
    members and channels added later come back on resume.
+5. Sends every channel message (type `channel`) under the number it
+   has in the worker's file. It first asks what the mirror has.
 
 The host runs a **`SessionMirrorWriter`** that receives those
 messages and writes them into a **mirror store** under its own session
@@ -342,6 +344,12 @@ through ten thousand events doesn't round-trip per page.
   sent at its next start: `mirrored-<worker>.json` in the worker's
   session folder lists the sessions to check, and the host answers
   what its mirror holds. A mirror that was deleted is left alone.
+- Mirrors that were made without channel messages get them once, when
+  a worker that can send them starts: it looks through its session
+  folder and the files left from resumes, and writes
+  `.kt-channels-<worker>` when it is done.
+- The finished conversation is saved in the worker's file only. The
+  history list and the overview replay it from the events.
 - When another machine has the session by then, the host names a
   part instead. The worker sends its whole file under that id into
   `mirror/parts/`, which no list shows. The host appends the rows
