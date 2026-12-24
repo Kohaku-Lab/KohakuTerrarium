@@ -48,7 +48,7 @@ One process and no network: nothing listens for workers, and what a
 creature of this computer does waits for no other machine. This is what
 `kt serve` boots by default. `kt run` uses the engine directly.
 
-### With workers (`--mode lab-host` + lab-clients)
+### With workers (Settings → Machines or `--mode lab-host`, + lab-clients)
 
 ```
         ┌────────────────── HOST PROCESS ──────────────────┐
@@ -101,7 +101,7 @@ accepting connections.
 engine, the service, the connected workers and the copies of their
 sessions. A server without accounts has one. With
 [user accounts](../guides/authentication.md#layer-4-user-accounts) each
-account has its own, and two of them share nothing. `--mode lab-host` opens
+account has its own, and two of them share nothing. The switch in Settings → **Machines** and `--mode lab-host` open
 one address for the workers of all of them; the token a worker shows decides
 which host it joins.
 

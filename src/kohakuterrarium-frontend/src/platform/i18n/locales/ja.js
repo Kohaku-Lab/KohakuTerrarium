@@ -1316,7 +1316,6 @@ export default {
   "studio.module.hooks.group.other": "その他",
 
   // ─── Cluster (lab-host マルチノード UI) ──────────────────────────
-  "cluster.pill.hostOnly": "LAB · ホストのみ",
   "cluster.pill.sites": ({ n }) => `LAB · マシン ${n} 台`,
   "cluster.pill.tooltip": ({ n }) => `マシン ${n} 台が接続中 — クリックで詳細`,
   "cluster.popover.title": "接続中のマシン",
@@ -1330,8 +1329,6 @@ export default {
     `${site} は接続されていません。戻るとチャットが続きます。`,
   "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 経由のマシン間チャネル",
   "cluster.settings.title": "マシン",
-  "cluster.settings.empty":
-    "KT が lab-host モードで動いていないため、ほかのマシンは参加できません。",
   "cluster.settings.headers.site": "マシン",
   "cluster.settings.headers.status": "ステータス",
   "cluster.settings.headers.creatures": "クリーチャー数",
@@ -1348,23 +1345,10 @@ export default {
   "cluster.settings.isBlocked": "ブロック中",
   "cluster.settings.unblock": "ブロック解除",
   "cluster.settings.unblocked": "{node} のブロックを解除しました",
-  "cluster.settings.spawnClient": "クライアントを起動…",
-  "cluster.settings.rotateToken": "ペアリングトークンを更新",
-  "cluster.settings.rotateConfirm":
-    "ペアリングトークンを更新しますか？ 新しい参加には新しいトークンが必要です。今の接続は切れません。",
-  "cluster.settings.tokenRotated":
-    "ペアリングトークンを更新しました。新しい値は安全な方法で共有してください。",
-  "cluster.wizard.title": "ラボのクライアントを起動",
-  "cluster.wizard.description":
-    "参加させるマシンのターミナルで下のコマンドを実行してください。ここからリモートで何かが実行されることはありません。",
   "cluster.wizard.hostUrl": "ホストの URL（ws://…）",
-  "cluster.wizard.token": "ペアリングトークン",
-  "cluster.wizard.tokenPlaceholder": "更新したばかりのトークンを貼り付け",
-  "cluster.wizard.tokenHint": "チャットに貼ったり、リポジトリにコミットしたりしないでください。",
   "cluster.wizard.encrypted": "この接続は暗号化されます。",
   "cluster.wizard.unencrypted":
     "この接続は暗号化されません。途中のネットワークにいる人が、トークン、会話、モデルのログイン情報を読めます。自分のネットワークや VPN の中であれば問題ありません。それ以外では wss:// のアドレスを使ってください。",
-  "cluster.wizard.workerName": "マシンの名前",
   "cluster.wizard.command": "コマンド",
   "cluster.wizard.copy": "コピー",
   "cluster.wizard.copied": "コマンドをコピーしました",
@@ -1422,7 +1406,7 @@ export default {
   "settings.desc.mcp": "クリーチャーが呼び出せる MCP サーバー。",
   "settings.desc.runtime": "セッションの要約方法と、クリーチャーが持てるドライブ。",
   "settings.desc.account": "アカウントとプロバイダーの使用量。",
-  "settings.desc.sites": "このラボに接続しているマシン。",
+  "settings.desc.sites": "ここのクリーチャーと一緒に働くクリーチャーがいる、ほかのコンピューター。",
   "settings.desc.software": "バージョン、更新、インストール情報、診断。",
   "settings.desc.storage": "KohakuTerrarium がディスクに置いているもの。",
   "settings.nav.search": "設定を検索",

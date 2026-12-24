@@ -146,7 +146,7 @@
 
         <!-- ════════════════════════ Sites (lab cluster) ════════════════════════ -->
         <SectionShell v-if="section.id === 'sites'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <SitesPane data-place="machines" />
+          <SitesPane />
         </SectionShell>
 
         <!-- ════════════════════════ Agent runtime: sessions + drives ════════════════════════ -->

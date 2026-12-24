@@ -325,7 +325,7 @@ opens it. A merged session is listed for everyone who started a part of it.
 New sessions of a user are saved in the user's own folder in every mode.
 
 **Workers of an account.** On a host that takes workers
-(``kt serve start --mode lab-host``), a worker belongs to one account, and only
+(Settings → **Machines**, or ``kt serve start --mode lab-host``), a worker belongs to one account, and only
 that account sees it, its creatures and its sessions. The token the worker shows
 decides: the main one (``--lab-token``) belongs to the first active
 administrator. An administrator makes the token of another account with

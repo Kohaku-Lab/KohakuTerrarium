@@ -291,7 +291,7 @@ LLM 密鑰、設定檔和 MCP 伺服器是**共用的**（管理員只需要管�
 看到自己啟動的共用工作階段，但知道工作階段名稱仍然可以開啟它。合併後的工作階段會顯示給
 啟動過其中任一部分的每位使用者。在任何模式下，使用者的新工作階段都存放在自己的資料夾中。
 
-**帳戶的 worker。** 在接受 worker 的主機上（``kt serve start --mode lab-host``），
+**帳戶的 worker。** 在接受 worker 的主機上（設定 → **機器**，或 ``kt serve start --mode lab-host``），
 每個 worker 屬於一個帳戶，只有該帳戶能看到它、它的生物和它的工作階段。由 worker 出示的
 權杖決定：主權杖（``--lab-token``）屬於第一個啟用的管理員。管理員用
 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>`` 為其他帳戶建立權杖，它存放在

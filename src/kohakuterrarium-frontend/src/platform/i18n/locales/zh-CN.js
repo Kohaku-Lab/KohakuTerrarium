@@ -231,7 +231,7 @@ export default {
   "settings.desc.mcp": "生物可调用的 MCP 服务器。",
   "settings.desc.runtime": "会话摘要方式，以及生物可持有的驱动。",
   "settings.desc.account": "你的账户与供应商用量。",
-  "settings.desc.sites": "连接到此实验室的机器。",
+  "settings.desc.sites": "其他电脑，上面的生物和这里的一起工作。",
   "settings.desc.software": "版本、更新、安装信息与诊断。",
   "settings.desc.storage": "KohakuTerrarium 放在磁盘上的东西。",
   "settings.nav.search": "搜索设置",
@@ -1162,7 +1162,6 @@ export default {
   "shell.stats.errorsAccumulated": "自启动以来累计",
 
   // ─── Cluster (lab-host 多节点界面) ──────────────────────────────
-  "cluster.pill.hostOnly": "LAB · 仅主机",
   "cluster.pill.sites": ({ n }) => `LAB · ${n} 台机器`,
   "cluster.pill.tooltip": ({ n }) => `已连接 ${n} 台机器 — 点击查看详情`,
   "cluster.popover.title": "已连接的机器",
@@ -1175,7 +1174,6 @@ export default {
   "cluster.disconnect.body": ({ site }) => `${site} 不在线，等它回来聊天就会继续。`,
   "cluster.graphEditor.crossSiteEdge": "通过 terrarium.broadcast 转发的跨机器通道",
   "cluster.settings.title": "机器",
-  "cluster.settings.empty": "KT 不是以 lab-host 模式运行，其他机器无法加入。",
   "cluster.settings.headers.site": "机器",
   "cluster.settings.headers.status": "状态",
   "cluster.settings.headers.creatures": "生物数",
@@ -1191,22 +1189,11 @@ export default {
   "cluster.settings.isBlocked": "已封锁",
   "cluster.settings.unblock": "解除封锁",
   "cluster.settings.unblocked": ({ node }) => `已解除封锁 ${node}`,
-  "cluster.settings.spawnClient": "启动客户端…",
-  "cluster.settings.rotateToken": "轮换配对令牌",
-  "cluster.settings.rotateConfirm": "轮换配对令牌？新加入必须使用新令牌；现有连接不会被剔除。",
-  "cluster.settings.tokenRotated": "配对令牌已轮换 — 请通过安全渠道分享新值。",
 
-  "cluster.wizard.title": "启动 lab 客户端",
-  "cluster.wizard.description":
-    "在要加入的机器上，把下面的命令粘贴到终端运行。这里不会远程执行任何东西。",
   "cluster.wizard.hostUrl": "主机 URL (ws://…)",
-  "cluster.wizard.token": "配对令牌",
-  "cluster.wizard.tokenPlaceholder": "粘贴新轮换的令牌",
-  "cluster.wizard.tokenHint": "不要粘贴到聊天或提交到仓库。",
   "cluster.wizard.encrypted": "这条连接有加密。",
   "cluster.wizard.unencrypted":
     "这条连接没有加密：中间网络上的其他人能读到令牌、对话和模型登录信息。在自己的网络或 VPN 里没有关系，其他情况请用 wss:// 地址。",
-  "cluster.wizard.workerName": "机器名称",
   "cluster.wizard.command": "命令",
   "cluster.wizard.copy": "复制",
   "cluster.wizard.copied": "命令已复制到剪贴板",

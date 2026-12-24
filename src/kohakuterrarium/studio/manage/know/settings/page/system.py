@@ -36,15 +36,59 @@ def _account(here: Here) -> str:
     return f"{accounts['name']}, {kind}"
 
 
+# Why the address for other machines is not open, by the reason of the switch.
+_NOT_OPEN = {
+    "port_in_use": "another program uses its port; the user chooses another under More",
+    "port_refused": "the system does not give its port; the user chooses another "
+    "under More",
+    "address_not_here": "the address under More is not one of this computer now",
+    "no_network": "this computer is in no network; it opens once there is one",
+}
+
+
 def _machines(here: Here) -> str:
     lab = here.server.get("machines")
     if lab is None:
         return NOT_KNOWN
-    if not lab["takes"]:
-        return "only this computer; the server does not take in others"
+    if not lab["takes"] and not lab["away"]:
+        return "only this computer; others may not join"
     names = [row["name"] for row in lab["connected"]]
     away = f"; away: {counted(lab['away'])}" if lab["away"] else ""
     return f"this computer and {counted(names) or 'no other'}{away}"
+
+
+def _joining(here: Here) -> str:
+    switch = here.server.get("machines", {}).get("switch")
+    if switch is None:
+        return NOT_KNOWN
+    if switch["state"] == "closed":
+        return "off"
+    if switch["state"] == "waiting":
+        why = _NOT_OPEN.get(switch["reason"], switch["detail"] or switch["reason"])
+        return f"on, but nobody can join now: {why}"
+    given = ", set by --mode lab-host when it was started" if switch["given"] else ""
+    return f"on, at {switch['address']}{given}"
+
+
+def _joining_lines(here: Here) -> list[str]:
+    switch = here.server.get("machines", {}).get("switch")
+    if switch is None or switch["given"]:
+        return []
+    lines = [
+        "The user turns it on and off with the switch on this page (control "
+        "machine.switch). It holds at once and touches no session."
+    ]
+    if switch["creatures"]:
+        lines.append(
+            f"Creatures on other machines now: {switch['creatures']}. Once it is off, "
+            "they go on there and are away here."
+        )
+    return lines
+
+
+def _has_machines(here: Here) -> bool:
+    lab = here.server.get("machines", {})
+    return bool(lab.get("takes") or lab.get("away"))
 
 
 def machines(here: Here) -> list[str]:
@@ -57,11 +101,8 @@ def machines(here: Here) -> list[str]:
         private = "" if row["private"] else ", connection not encrypted"
         lines.append(f"{row['name']}: connected, KT {row['version']}{private}")
     lines += [f"{name}: away" for name in lab["away"]]
-    if not lab["takes"]:
-        lines.append(
-            "Other machines can join once the server runs with --mode lab-host "
-            "(guide/laboratory)."
-        )
+    if here.runs_host:
+        lines.append(f"Let other machines join: {_joining(here)}.")
     lines.append(
         "Another machine may have an older or a newer KT than this one. Only its "
         "laboratory version counts, a number of its own: not higher than the one here."
@@ -192,13 +233,25 @@ ENTRIES = (
     ),
     setting(
         "sites",
+        "machines-join",
+        "Whether other computers may join this KT, where they do, and the command for it.",
+        _joining,
+        "laboratory",
+        more=_joining_lines,
+        words=("second computer", "worker", "lab-host", "laboratory", "pairing token"),
+        cards=("machines-add",),
+        matters_in=("use-from-outside", "concepts/laboratory"),
+        by_user=ACCESS,
+    ),
+    setting(
+        "sites",
         "machines",
         "Other computers on which creatures of this KT run too: guide/laboratory.",
         _machines,
         "laboratory",
         more=machines,
         host=False,
-        there=lambda here: here.server.get("machines", {}).get("takes", False),
+        there=_has_machines,
         words=(
             "second machine",
             "second computer",

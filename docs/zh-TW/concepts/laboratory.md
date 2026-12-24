@@ -46,7 +46,7 @@ user-facing UI (web / CLI / TUI / desktop)
 一個行程、沒有網路：沒有連接埠等待 worker，這台電腦上的生物也不會等待
 其他機器。這就是 `kt serve` 預設啟動的樣子。`kt run` 直接使用引擎。
 
-### 有 worker（`--mode lab-host` + lab-clients）
+### 有 worker（設定 → 機器或 `--mode lab-host`，加上 lab-clients）
 
 ```
         ┌────────────────── HOST PROCESS ──────────────────┐
@@ -97,7 +97,7 @@ Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
 `laboratory/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
 已連線的 worker，以及它們工作階段的副本。沒有帳戶的伺服器只有一個。啟用
 [使用者帳戶](../guides/authentication.md#第-4-層使用者帳戶)時每個帳戶有自己的，
-彼此不共用任何東西。`--mode lab-host` 為所有帳戶的 worker 開啟同一個位址；
+彼此不共用任何東西。設定 → **機器** 的開關和 `--mode lab-host` 為所有帳戶的 worker 開啟同一個位址；
 worker 出示的 token 決定它加入哪一個主機。
 
 ## 為什麼用 WebSocket
