@@ -310,7 +310,13 @@ class TestHandleCreatureEventRouting:
         app, _, _ = app_and_engine
         await app._handle_creature_event("c2", "text", {"text": "hello bob"})
         assert app.live_regions["c2"].text_buffer == "hello bob"
+        # Its further pieces and a tool it uses are not messages of their own.
+        await app._handle_creature_event("c2", "text", {"text": " and all"})
+        await app._handle_creature_event("c2", "activity", {"activity_type": "x"})
         assert app.live_regions["c2"].unread_since_focus == 1
+        await app._handle_creature_event("c2", "processing_end", {})
+        await app._handle_creature_event("c2", "text", {"text": "one more"})
+        assert app.live_regions["c2"].unread_since_focus == 2
         # Focused creature is untouched.
         assert app.live_regions["c1"].text_buffer == ""
         assert app.live_regions["c1"].unread_since_focus == 0
