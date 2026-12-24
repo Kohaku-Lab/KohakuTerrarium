@@ -1,18 +1,6 @@
 <template>
   <div class="flex flex-col gap-4">
-    <header class="flex flex-col gap-1">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="text-base leading-none" :class="status.text" :title="statusText(creature)">{{ status.glyph }}</span>
-        <span class="text-base font-semibold text-warm-800 dark:text-warm-100 truncate">{{ creature.name }}</span>
-        <span v-if="creature.privileged" class="i-carbon-security text-sm text-iolite" :title="t('graph.node.privileged')" />
-        <GuestMark v-if="creature.guest" class="text-sm" />
-        <span class="flex-1" />
-        <SiteChip :node-id="creature.hostId" />
-      </div>
-      <div class="text-xs" :class="status.text">{{ statusText(creature) }}</div>
-    </header>
-
-    <div class="flex flex-wrap gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5">
       <button class="kt-graph-action kt-graph-action--primary" @click="$emit('open-chat')"><span class="i-carbon-chat" />{{ t("graph.action.chat") }}</button>
       <button v-if="creature.status === 'busy'" class="kt-graph-action" @click="actions.interrupt(creature)"><span class="i-carbon-stop-outline" />{{ t("graph.action.interrupt") }}</button>
       <template v-if="action">
@@ -21,6 +9,7 @@
       </template>
       <button class="kt-graph-action" @click="actions.openChatTab(creature.sessionId, tabKey)"><span class="i-carbon-launch" />{{ t("graph.action.openTab") }}</button>
       <button class="kt-graph-action" @click="actions.openInspector(creature.sessionId)"><span class="i-carbon-search-locate" />{{ t("graph.action.inspect") }}</button>
+      <SiteChip class="ml-auto" :node-id="creature.hostId" />
     </div>
 
     <p v-if="creature.guest" class="text-xs text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
@@ -97,12 +86,9 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import GuestMark from "@/design/GuestMark.vue"
 import { offeredAction } from "@/features/cluster/away/absent"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
-import { useStatusText } from "@/features/graph/useStatusText"
 import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"
 import CreatureModelPicker from "@/features/graph/details/CreatureModelPicker.vue"
 import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"
@@ -123,13 +109,11 @@ const { t } = useI18n()
 const runtimeGeneration = ref(0)
 watch(getRuntimeScope, () => runtimeGeneration.value++, { flush: "sync" })
 
-const statusText = useStatusText()
 const { changeWaits } = useMachineTexts()
 const waits = computed(() => changeWaits(props.creature))
 const action = computed(() => offeredAction(props.creature))
 // What tools and output wires it has is not known while its machine is away.
 const isAway = computed(() => props.creature.status === "away")
-const status = computed(() => statusStyle(shownStatus(props.creature)))
 const sessionName = computed(() => props.view.model.sessions.find((s) => s.id === props.creature.sessionId)?.name || props.creature.sessionId)
 const tabKey = computed(() => (props.creature.root ? "root" : props.creature.name))
 const contextLabel = computed(() => {
