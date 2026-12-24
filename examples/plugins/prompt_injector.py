@@ -1,9 +1,8 @@
-"""Prompt Injector Plugin — inject context into every LLM call.
+"""Prompt Injector Plugin — give the model rules and context.
 
 Demonstrates:
-  - pre_llm_call: modify the messages list before it reaches the LLM
-  - Dynamic context: inject timestamps, scratchpad data, or environment info
-  - Message format: how to add a message to one request
+  - get_prompt_content: text that always holds, in the system prompt
+  - pre_llm_call: text that differs with every request, added at the end
 
 Usage in config.yaml:
     plugins:
@@ -22,13 +21,10 @@ Usage in config.yaml:
 import time
 
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
 
 
 class PromptInjectorPlugin(BasePlugin):
-    """Inject configured rules and runtime context into each LLM request."""
+    """Tell the model configured rules, the working directory and the time."""
 
     name = "prompt_injector"
     priority = 90  # Late execution places this context after earlier plugin additions.
@@ -43,30 +39,20 @@ class PromptInjectorPlugin(BasePlugin):
         self._rules = rules or []
         self._inject_timestamp = inject_timestamp
         self._inject_cwd = inject_cwd
-        self._ctx: PluginContext | None = None
 
-    async def on_load(self, context: PluginContext) -> None:
-        self._ctx = context
+    def get_prompt_content(self, context: PluginContext) -> str | None:
+        """What always holds, as a part of the system prompt."""
+        parts = []
+        if self._rules:
+            parts.append("Rules:\n" + "\n".join(f"- {rule}" for rule in self._rules))
+        if self._inject_cwd:
+            parts.append(f"Working directory: {context.working_dir}")
+        return "\n".join(parts) or None
 
     async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
-        """Add one message with the enabled rules and context at the end."""
-        parts: list[str] = []
-
-        if self._rules:
-            parts.append("Rules:\n" + "\n".join(f"- {r}" for r in self._rules))
-
-        if self._inject_timestamp:
-            parts.append(f"Current time: {time.strftime('%Y-%m-%d %H:%M:%S %Z')}")
-        if self._inject_cwd and self._ctx:
-            parts.append(f"Working directory: {self._ctx.working_dir}")
-
-        if not parts:
+        """Add the time, which differs with every request, at the end."""
+        if not self._inject_timestamp:
             return None
-
-        note = {
-            "role": "user",
-            "content": "[Plugin: prompt_injector]\n" + "\n".join(parts),
-        }
-        logger.debug("Injected context", parts=len(parts))
+        now = time.strftime("%Y-%m-%d %H:%M:%S %Z")
         # Everything before the note stays as it was, so the provider's cache holds.
-        return [*messages, note]
+        return [*messages, {"role": "user", "content": f"[Current time: {now}]"}]

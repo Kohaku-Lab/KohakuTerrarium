@@ -22,7 +22,7 @@ plugins:
 | `hello_plugin.py` | `on_load`, `on_agent_start`, `on_agent_stop` | Beginner |
 | `tool_timer.py` | `pre_tool_execute`, `post_tool_execute`, state persistence | Beginner |
 | `tool_guard.py` | `pre_tool_execute`, `PluginBlockError` | Intermediate |
-| `prompt_injector.py` | `pre_llm_call` (message modification) | Intermediate |
+| `prompt_injector.py` | `get_prompt_content`, `pre_llm_call` (prompt and messages) | Intermediate |
 | `response_logger.py` | `post_llm_call`, `on_event`, `on_interrupt`, `on_compact_end` | Intermediate |
 | `budget_enforcer.py` | `post_llm_call`, `pre_llm_call` (blocking), state persistence | Advanced |
 | `subagent_tracker.py` | `pre_subagent_run`, `post_subagent_run`, `on_task_promoted` | Advanced |

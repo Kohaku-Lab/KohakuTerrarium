@@ -63,7 +63,7 @@ kt run examples/terrariums/<name> --mode tui
 | `hello_plugin` | `on_load`、`on_agent_start/stop` | 初学 |
 | `tool_timer` | `pre/post_tool_execute`、state | 初学 |
 | `tool_guard` | `pre_tool_execute`、`PluginBlockError` | 进阶入门 |
-| `prompt_injector` | `pre_llm_call`（消息变更） | 进阶入门 |
+| `prompt_injector` | `get_prompt_content`、`pre_llm_call`（提示词与消息） | 进阶入门 |
 | `response_logger` | `post_llm_call`、`on_event`、`on_interrupt` | 进阶入门 |
 | `budget_enforcer` | `pre/post_llm_call` 搭配阻挡与 state | 进阶 |
 | `subagent_tracker` | `pre/post_subagent_run`、`on_task_promoted` | 进阶 |
