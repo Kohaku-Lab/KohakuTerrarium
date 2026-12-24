@@ -9,8 +9,8 @@ from PIL import Image
 
 from kohakuterrarium.computer.errors import StepUnsureError
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, Desk, PlaceState
-from kohakuterrarium.computer.session import control, panel
-from kohakuterrarium.computer.session.panel import Panel
+from kohakuterrarium.screen import control, panel
+from kohakuterrarium.screen.panel import Panel
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.shared import watch
 from tests.helpers.fake_computer import FakePlace

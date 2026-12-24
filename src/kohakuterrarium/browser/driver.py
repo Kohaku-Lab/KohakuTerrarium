@@ -29,6 +29,7 @@ from kohakuterrarium.browser.launch import (
 )
 from kohakuterrarium.browser.processes import BrowserProcesses, in_thread
 from kohakuterrarium.browser.program.here import PROGRAM
+from kohakuterrarium.browser.live.playwright import Hand, PageCast
 from kohakuterrarium.browser.protocol import (
     DOCUMENT_ID_JS,
     EventSink,
@@ -199,6 +200,7 @@ class PlaywrightPage:
         self._owner = owner
         self._page = page
         self._asking: Any = None
+        self._hand = Hand(page)
 
     @property
     def url(self) -> str:
@@ -217,6 +219,16 @@ class PlaywrightPage:
 
     def _ref(self, ref: str) -> Any:
         return self._page.get_by_ref(ref)
+
+    async def cast(self) -> PageCast:
+        opening = self._page.context.new_cdp_session
+        return PageCast(await self._run(lambda: opening(self._page)), self._run)
+
+    async def by_hand(self, step: dict[str, Any]) -> None:
+        await self._run(lambda: self._hand.do(step))
+
+    async def let_go(self) -> None:
+        await self._run(self._hand.let_go)
 
     async def set_viewport(self, size: tuple[int, int]) -> None:
         width, height = size

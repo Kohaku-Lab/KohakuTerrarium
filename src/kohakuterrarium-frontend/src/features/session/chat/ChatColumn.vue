@@ -58,6 +58,7 @@ import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { provideScreenLink } from "@/features/chat/tools/screenLink"
+import { screenPath } from "@/features/session/side/screen/useScreenStream"
 import { recoveryLabel } from "@/features/chat/store/recovery"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
@@ -92,6 +93,7 @@ import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
+import { useAccessStore } from "@/platform/hosts/access"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -127,6 +129,7 @@ const props = defineProps({
 
 const ctx = useSessionV2()
 const slots = useSlots()
+const access = useAccessStore()
 const chat = ctx.chat
 const { t: it } = useI18n()
 const t = useV2T()
@@ -136,7 +139,10 @@ const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || 
 provideConversationFiles(ctx, () => tabKey.value)
 const writer = () => fileScope(ctx, tabKey.value).creature
 provideChanges(writer)
-provideScreenLink(() => ctx.openSide("screen", { creature: fileScope(ctx, tabKey.value).creature }))
+provideScreenLink({
+  open: (place) => ctx.openSide("screen", { creature: writer(), place }),
+  pathOf: (place) => (ctx.side.value?.kind === "screen" || !access.isOpen("screen") ? "" : screenPath(ctx.sessionId.value, writer(), place)),
+})
 
 watch(
   () => [tabKey.value, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],

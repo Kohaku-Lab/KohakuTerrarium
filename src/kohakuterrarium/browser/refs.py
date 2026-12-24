@@ -98,6 +98,11 @@ class RefBook:
         while len(book) > self.max_refs:
             del book[next(iter(book))]
 
+    def name_of(self, tab_id: str, ref: str) -> str:
+        """What the page called ``ref`` when it was shown; ``""`` when not known."""
+        entry = self._tabs.get(tab_id, {}).get(ref)
+        return entry[0][1] if entry else ""
+
     def document(self, tab_id: str, ref: str) -> Any:
         """The document id of the frame ``ref`` was shown in; ``None`` when not known."""
         entry = self._tabs.get(tab_id, {}).get(ref)

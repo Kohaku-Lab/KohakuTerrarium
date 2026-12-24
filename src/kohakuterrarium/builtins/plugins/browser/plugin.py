@@ -388,6 +388,10 @@ class BrowserPlugin(BasePlugin):
         await session.rejudge_connections()
         return session
 
+    async def for_the_user(self) -> "BrowserSession":
+        """The session as a screen of this creature, under the rules of its own calls."""
+        return await self.prepare(self._context)
+
     def _live_session(self) -> "BrowserSession":
         """The open session, made anew after a close; refused while not enabled."""
         enabled = self._enabled()

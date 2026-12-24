@@ -6,7 +6,8 @@ a list of steps: then the user takes over first, which ends that list.
 Frames to the panel are ``{"type": "state", …}`` and ``{"type": "frame",
 "jpeg": bytes}``, and ``{"type": "missed", "sent": bool}`` when an input of the
 user did not reach the screen, or may not have. The panel sends ``start``, ``take``,
-``give_back``, ``keep`` and ``{"type": "input", "step": {…}}``.
+``give_back``, ``keep`` and ``{"type": "input", "step": {…}}``. What a step may be
+is for the screen to say: a browser also knows an address and its tabs.
 
 Pictures are taken when the screen changes. A panel that sends ``{"type": "view",
 "fit": [width, height] | null}`` gets them no larger than that and says ``shown``
@@ -16,20 +17,17 @@ after each; the next one waits for it, so a slow line gets fewer pictures, not o
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict
 from typing import Any
 
-from kohakuterrarium.computer.errors import (
-    ComputerError,
-    ScreenError,
-    StepListError,
-    StepUnsureError,
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.screen.control import USER
+from kohakuterrarium.screen.errors import InputLeftOutError, InputUnsureError
+from kohakuterrarium.screen.source import (
+    MOVING_QUALITY,
+    STILL_QUALITY,
+    Source,
+    View,
 )
-from kohakuterrarium.computer.places.protocol import Screen
-from kohakuterrarium.computer.session.control import USER
-from kohakuterrarium.computer.session.session import ComputerSession
-from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
-from kohakuterrarium.computer.steps.check import checked_steps
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -41,27 +39,25 @@ STILL_S = 1.0
 # After this long without a change, a moving picture is sent once more, sharp.
 SETTLED_S = 0.15
 MOVING_EVERY_S = 1 / 30
-MOVING_QUALITY = 55
 # Pictures on the way to a panel that says when it has shown one.
 AHEAD = 2
 # For a panel that does not say it.
 UNPACED_EVERY_S = 0.2
 # An input waits this long for a connection that is being made again.
 HOLD_S = 2.0
-INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "type"})
 
 Send = Callable[[dict[str, Any]], Awaitable[None]]
 Receive = Callable[[], Awaitable[dict[str, Any]]]
 
 
 class Panel:
-    """One open panel on the session's screen; it never starts a computer unasked."""
+    """One open panel on a creature's screen; it never starts one unasked."""
 
-    def __init__(self, session: ComputerSession, send: Send, receive: Receive) -> None:
-        self._session = session
+    def __init__(self, source: Source, send: Send, receive: Receive) -> None:
+        self._source = source
         self._send = send
         self._receive = receive
-        self._viewer: Screen | None = None
+        self._viewer: View | None = None
         self._connecting = asyncio.Lock()
         self._told: dict[str, Any] | None = None
         self._missing = False
@@ -73,8 +69,8 @@ class Panel:
         self._room.set()
 
     async def run(self) -> None:
-        """Serve the panel until its connection ends."""
-        self._session.control.come()
+        """Serve the panel until its connection ends, or another screen took this one's place."""
+        self._source.control.come()
         parts = (self._report(), self._show(), self._listen())
         jobs = {asyncio.create_task(part) for part in parts}
         try:
@@ -85,20 +81,20 @@ class Panel:
             for job in jobs:
                 job.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)
-            self._session.control.leave()
+            self._source.control.leave()
             await self._drop_viewer()
 
     async def _report(self) -> None:
         """Keep the panel told who has the screen and what goes on there."""
         was_offered = False
-        while True:
+        while not self._source.over:
             await self._tell()
             offered = "returns_in" in self._told
             if offered and not was_offered:
                 # what the user left pressed would stay so for the creature
                 try:
                     await self._let_go()
-                except ComputerError as exc:
+                except KTError as exc:
                     logger.debug("Nothing was let go", error=str(exc))
             was_offered = offered
             await asyncio.sleep(TELL_EVERY_S)
@@ -106,18 +102,18 @@ class Panel:
     async def _show(self) -> None:
         while True:
             try:
-                if self._session.running:
+                if self._source.running:
                     await self._follow(await self._connected())
-            except ComputerError as exc:
+            except KTError as exc:
                 logger.debug("The view of a screen ended", error=str(exc))
             await self._drop_viewer()
             await asyncio.sleep(TELL_EVERY_S)
 
-    async def _follow(self, viewer: Screen) -> None:
+    async def _follow(self, viewer: View) -> None:
         """Send pictures while the screen runs: quick ones while it moves, then a sharp one."""
         self._refit = True
         last, blurred, settled = 0.0, False, False
-        while self._session.running and viewer is self._viewer:
+        while self._source.running and viewer is self._viewer:
             await self._room.wait()
             fresh, self._refit = self._refit or settled, False
             began = time.monotonic()
@@ -126,7 +122,7 @@ class Panel:
             picture = await viewer.view(
                 fresh=fresh,
                 fit=self._fit,
-                quality=MOVING_QUALITY if moving else VIEW_QUALITY,
+                quality=MOVING_QUALITY if moving else STILL_QUALITY,
                 wait=wait,
             )
             if picture is None:
@@ -158,11 +154,11 @@ class Panel:
             message = await self._receive()
             try:
                 await self._take_message(message)
-            except ComputerError as exc:
+            except KTError as exc:
                 await self._tell(error=str(exc))
 
     async def _take_message(self, message: dict[str, Any]) -> None:
-        control = self._session.control
+        control = self._source.control
         match message.get("type"):
             case "view":
                 self._set_view(message.get("fit"))
@@ -179,16 +175,16 @@ class Panel:
                 control.give_back()
             case "keep":
                 control.touch()
-            case "input" if self._session.running and self._usable:
+            case "input" if self._source.running and self._usable:
                 await self._input(message.get("step"))
 
     @property
     def _usable(self) -> bool:
-        return self._session.control.holder == USER or not self._session.doing
+        return self._source.control.holder == USER or not self._source.doing
 
     def _count(self, step: dict[str, Any]) -> None:
         """Note what the user does; a pointer that only passes over takes nothing."""
-        control = self._session.control
+        control = self._source.control
         if step["do"] == "move" and control.holder != USER:
             return
         control.use()
@@ -198,16 +194,16 @@ class Panel:
     async def _input(self, step: Any) -> None:
         viewer = await self._connected()
         try:
-            for one in checked_steps(step, viewer.size, INPUTS):
+            for one in self._source.checked(step, viewer.size):
                 self._count(one)
                 await self._perform(viewer, one)
-        except StepUnsureError:
+        except InputUnsureError:
             await self._send({"type": "missed", "sent": True})
-        except (StepListError, ScreenError) as exc:
+        except InputLeftOutError as exc:
             # a pointer beyond the edge or an unknown key of the user's keyboard
             logger.debug("An input of the user was left out", error=str(exc))
 
-    async def _perform(self, viewer: Screen, step: dict[str, Any]) -> None:
+    async def _perform(self, viewer: View, step: dict[str, Any]) -> None:
         """Do an input, unless the connection stays away; then the panel hears it.
 
         After one input that waited in vain, the next ones do not wait: the screen
@@ -240,13 +236,14 @@ class Panel:
         """Send the state when it is not what the panel was told last."""
         state = {
             "type": "state",
-            "place": self._session.place.id,
-            "running": self._session.running,
-            "doing": self._session.doing,
-            "window": asdict(at_work) if (at_work := self._session.at_work) else None,
+            "place": self._source.where,
+            "running": self._source.running,
+            "doing": self._source.doing,
+            **self._source.about(),
+            **self._source.steps.state(),
             # the screen may be turned while the creature does not look
-            "size": list((self._viewer or self._session).size or ()),
-            **self._session.control.state(),
+            "size": list((self._viewer or self._source).size or ()),
+            **self._source.control.state(),
         }
         if error:
             await self._send({**state, "error": error})
@@ -254,10 +251,10 @@ class Panel:
             await self._send(state)
         self._told = state
 
-    async def _connected(self) -> Screen:
+    async def _connected(self) -> View:
         async with self._connecting:
             if self._viewer is None:
-                self._viewer = await self._session.viewer()
+                self._viewer = await self._source.viewer()
             return self._viewer
 
     async def _drop_viewer(self) -> None:
