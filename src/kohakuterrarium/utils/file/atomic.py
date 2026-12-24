@@ -67,6 +67,21 @@ def replace_file(source: str | Path, target: Path) -> None:
     os.replace(source, target)
 
 
+def remove_file(path: Path) -> None:
+    """Delete ``path`` if it is there; Windows refuses for a moment after the program
+    that wrote it was ended.
+
+    Requires blocking.
+    """
+    for _ in range(PATIENCE):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            time.sleep(0.02)
+    path.unlink(missing_ok=True)
+
+
 def _replace_keeping_access(source: str, target: Path) -> None:
     if os.name == "nt":
         # ReplaceFileW gives the new file the access list of the old one.
@@ -121,6 +136,7 @@ def read_json(path: Path) -> Any:
 __all__ = [
     "open_to_read",
     "read_json",
+    "remove_file",
     "replace_file",
     "write_atomic",
     "write_json",
