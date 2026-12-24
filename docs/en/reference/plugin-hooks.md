@@ -90,7 +90,8 @@ The types are exported from `kohakuterrarium.modules.plugin`.
 | Member | Gives |
 |---|---|
 | `await conversation()` | `list[ConversationRecord]`: what happened on the creature's current branch, oldest first. Empty when the session is not saved. |
-| `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, else the name of its config), `project_key`, `working_dir` and `called` (the name it has now). |
+| `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, a path as a whole one that stays the same after a move KT was told of; else the name of its config), `project_key`, `working_dir` and `called` (the name it has now). |
+| `await memory()` | `list[MemoryNote]`: the notes the creature has now, those of the session, of its team and the kept ones, each with `name`, `text`, `where`, `changed` and `whole`. `whole` is `False` when the creature gets only the name or the beginning of the note at the start of a session and after a compaction. |
 | `data_dir()` | A folder for the plugin's files that outlives sessions: `<account data>/plugins/<plugin name>`, created when missing. Without accounts it is in the config directory. A UI owner finds the same folder at `context.data_dir`. |
 | `background_model(selector="")` | `BackgroundModel` with `llm`, `name`, `is_own` and `parallel`, or `None` when the creature has no usable model. The caller closes `llm`. |
 | `record_usage(role, usage, llm=None)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. `llm` is the model that was asked: with it the tokens get their cost. |
@@ -122,7 +123,7 @@ KT knows for that provider and vendor, else the creature's own with the least
 reasoning (`is_own`). `parallel` is `False` when the server should not get a
 request beside the creature's own; wait for the end of the turn then.
 
-`examples/plugins/turn_journal.py` uses all five.
+`examples/plugins/turn_journal.py` uses all of them but `memory()`.
 
 ---
 

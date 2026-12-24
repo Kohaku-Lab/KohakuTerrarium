@@ -13,13 +13,15 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2, ONCE_OPT_IN
-from kohakuterrarium.core.agent.history.settings import keep_setting
+from kohakuterrarium.core.agent.history.settings import (
+    MODEL_SELECTION_STATE_KEY,
+    keep_setting,
+)
 from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-MODEL_SELECTION_STATE_KEY = "model_selection"
 PLUGIN_SELECTION_STATE_KEY = "plugin_selection"
 # Every plugin there was when the selection was saved, on or off.
 PLUGINS_KNOWN_STATE_KEY = "plugins_known"

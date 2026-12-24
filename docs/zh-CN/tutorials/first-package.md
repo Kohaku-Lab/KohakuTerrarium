@@ -91,7 +91,7 @@ class ReserveTool(BaseTool):
 
 要给模型读的放进 `output`，出错的原因放进 `error`。
 
-模型会等到结果出来才继续。要跑好几分钟的工具请设 `execution_mode = ExecutionMode.BACKGROUND`：回合不等它，结果稍后以另一条消息送来。
+模型会等到结果出来才继续。要跑好几分钟的工具请设 `execution_mode = ExecutionMode.BACKGROUND`：轮次不等它，结果稍后以另一条消息送来。
 
 ## 第 4 步：插件和它的设置
 
@@ -222,7 +222,7 @@ python -m pytest shopkit
 
 | 改了 | 从什么时候生效 |
 |---|---|
-| `config.yaml`、prompt | 下一个使用这只生物的会话 |
+| `config.yaml`、提示词 | 下一个使用这只生物的会话 |
 | Python 代码、`kohaku.yaml` | KT 的进程下次启动：`kt run` 就是下一次命令；服务器用 `kt serve restart`；在 app，以及生物有自己进程的服务器，也可以用“设置”→**生物运行**→**重新启动生物** |
 | **工具与插件**里的设置 | 这个会话的下一次调用 |
 

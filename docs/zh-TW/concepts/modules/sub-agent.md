@@ -62,4 +62,4 @@ tags:
 - [工具](tool.md)：「它也是一種工具」這個視角。
 - [多代理概覽](../multi-agent/README.md)：縱向（子代理）與橫向（生態瓶）的差異。
 - [子代理指南](../../guides/sub-agents.md)：設定內建/內聯子代理、預算與執行期外掛。
-- [reference/builtins.md：Sub-agents](../../reference/builtins.md)：內建子代理工具包。
+- [內建功能參考：子代理](../../reference/builtins.md)：內建子代理工具包。

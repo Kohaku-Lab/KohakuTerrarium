@@ -131,6 +131,9 @@ export const moduleAPI = {
         timeout: SLOW_READ_TIMEOUT_MS,
       }),
     ),
+  /** Call the saved tool once with `{args, pwd}`: `{ok, output, error, line, seconds}`. */
+  tryTool: (name, body) =>
+    run(http.post(`/modules/tools/${encodeURIComponent(name)}/try`, body, { timeout: 0 })),
   plug: (kind, name, creatures) =>
     run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/plug`, { creatures })),
   unplug: (kind, name, creatures) =>

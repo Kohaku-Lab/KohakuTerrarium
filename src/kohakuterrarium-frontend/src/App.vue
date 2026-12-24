@@ -66,6 +66,7 @@ import { useDocumentAttention } from "@/features/attention/store/useDocumentAtte
 import { useWaitingNotices } from "@/features/shell/waiting/notices"
 import { useBrowserLanguage } from "@/features/setup/browserLanguage"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
+import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
 import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
 import { useAccess } from "@/platform/hosts/useAccess"
@@ -102,7 +103,7 @@ useDesktopPublisher(
 )
 const openOverlaySettings = (event) => {
   const section = event.detail?.section
-  if (section === "ext:virtual-pet/pets" || section === "overlays") useTabsStore().openTab({ kind: "settings", id: "settings", section })
+  if (section === "ext:virtual-pet/pets" || section === "overlays") openSettingsSection(section)
 }
 window.addEventListener("kt:overlay-settings", openOverlaySettings)
 onBeforeUnmount(() => window.removeEventListener("kt:overlay-settings", openOverlaySettings))

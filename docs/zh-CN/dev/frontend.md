@@ -1,13 +1,13 @@
 ---
 title: 前端架构
-summary: Vue 3 仪表板布局、状态存储、WebSocket 连接和 UI 贡献方式。
+summary: Vue 3 网页界面布局、状态存储、WebSocket 连接和 UI 贡献方式。
 tags:
   - dev
   - frontend
 ---
 # 前端架构
 
-这篇文档面向前端和全栈开发者，主要介绍 Vue 3 仪表板的组织方式、状态放在哪里、WebSocket 如何流转，以及如何新增 panel。
+这篇文档面向前端和全栈开发者，主要介绍 Vue 3 网页界面的组织方式、状态放在哪里、WebSocket 如何流转，以及如何新增 panel。
 
 ## 开发流程
 
@@ -80,7 +80,7 @@ src/kohakuterrarium-frontend/src/
 ## 文字大小
 
 文字的大小由它的角色决定，用尺度里的 class（在 `uno.config.js`；大小本身是 `style.css` 里的 `--kt-fs-*`，手机与平板另有一组）。
-样式表里用 token。
+样式表里用 Token。
 
 | Class | 大小 | 用在 |
 | --- | --- | --- |
@@ -143,9 +143,9 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ### Chat（`/ws/sessions/{session_id}/creatures/{creature_id}/chat`）
 
-由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、token 用量、session info 与压缩事件。
+由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、Token 用量、session info 与压缩事件。
 
-上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在回合结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
+上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在一轮结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
 
 ### Logs（`/ws/logs`）
 
@@ -154,7 +154,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ### Terminal（`/ws/sessions/{session_id}/creatures/{creature_id}/pty`）
 
-agent 工作目录下的 PTY shell。消息格式如下：
+Agent 工作文件夹下的 PTY shell。消息格式如下：
 - Client → Server: `{type: "input", data: "..."}`、`{type: "resize", rows, cols}`
 - Server → Client: `{type: "output", data: "..."}`、`{type: "error", data: "..."}`
 
@@ -174,7 +174,7 @@ agent 工作目录下的 PTY shell。消息格式如下：
 
 ## 画布的发布
 
-画布侦测器既看对话记录的增长，也看工具结果的替换，所以 controller 闲置时，后台完成的工作仍能更新较早的消息。做出图片的 job 在实时事件与保存的历史中都保留 `canvas_preview` metadata；改了文件的 job 在 `change` 里带着改动的行 (`utils/file/change.py`)。较早的记录没有这个 metadata 时，成功的 `canvas` 图片结果会直接提供图片与路径。
+画布检测器既看对话记录的增长，也看工具结果的替换，所以控制器闲置时，后台完成的工作仍能更新较早的消息。做出图片的 job 在实时事件与保存的历史中都保留 `canvas_preview` metadata；改了文件的 job 在 `change` 里带着改动的行 (`utils/file/change.py`)。较早的记录没有这个 metadata 时，成功的 `canvas` 图片结果会直接提供图片与路径。
 
 关闭画布的记录存在浏览器里，依接上的对象区分。工具 job 的 ID 用来辨认同一份发布，不论消息是实时还是重放、路径是相对还是解析后的。由消息得来的图片与文字块仍使用消息 ID，因此从实时转为历史、重新编号之后，关闭状态只能尽力保留。
 
@@ -183,18 +183,18 @@ agent 工作目录下的 PTY shell。消息格式如下：
 启用 `ui.view` 插件的生物可以对用户开着的视图提出变更（issue #626）。相关程序在 `features/chat/widgets/view/`：
 
 - `views.js` 是视图注册表，当前仅供内部使用。视图在挂载期间注册 `{id, kind, owner, title, state(), revision(), actions}`，也可以有 `target()`（当前显示的生物），卸载时注销。`owner` 是视图所属的 chat scope；live inspector 通过 `provideViewOwner` 提供它，没有 owner 的视图不会注册。action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 返回时 `revision()` 必须已经反映这次变更。
-- `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose` / `onAck`。它只处理 `inputs` 由本 chat store 发送的 widget（`store.ownsInput(ids)`）；带 `target()` 的视图只提供给该生物的 chat 分页（`store.creatureForTab(tab)` 会把 `root` 别名对应过去）。每个 widget 有一笔生命周期纪录（open，发送成功后为 replied），关闭后留下墓碑，因此最多回复一次。每个视图最多一个待处理提议，新的提议会先取消旧的。
+- `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose` / `onAck`。它只处理 `inputs` 由本 chat store 发送的 widget（`store.ownsInput(ids)`）；带 `target()` 的视图只提供给该生物的 chat 分页（`store.creatureForTab(tab)` 会把 `root` 别名对应过去）。每个 widget 有一笔生命周期记录（open，发送成功后为 replied），关闭后留下墓碑，因此最多回复一次。每个视图最多一个待处理提议，新的提议会先取消旧的。
 - 应用会立即变更视图并回复 `applied`；收到该回复的 `widget_ack`（状态 `accepted`）才算确认（`dropped`、`unknown`、`rate_limited` 的 ack 单独不作决定，因为丛集里每个 worker 都可能各回一次）。发送失败、`CONFIRM_GRACE_MS`（3 秒）内没有 `accepted`、或 store 先断线时，若视图仍是应用后的状态就回滚，提议列用一行说明。只有确认的变更才提供恢复；revision 变动、关闭提示或应用下一个提议时恢复消失。视图 revision 来自 `nextViewRevision()`，同一窗口内只增不减。放弃连接的 store 会撤回待处理的提议，不作回复。
 - `ViewProposalBar.vue` 显示待处理的提议（应用 / 取消），应用后提供本地恢复。视图把它放在自己的控件上方。
-- `register.js` 注册 renderer。由 `main.js` 调用，所以 dashboard 会声明 `kt.view`，共享 chat 包不会。renderer 在所有窗口中都是 `hidden`：视图上的提议列就是界面，工具调用块是聊天中的纪录。
+- `register.js` 注册 renderer。由 `main.js` 调用，所以网页界面会声明 `kt.view`，共享 chat 包不会。renderer 在所有窗口中都是 `hidden`：视图上的提议列就是界面，工具调用块是聊天中的记录。
 
-当前唯一的视图是 Trace 分页（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，状态 `{errors_only, agent}`，target 是选择器当前显示的 agent，action `set_errors_only`。任何 Trace 筛选条件（包括选择器）变动或重新绑定 session 时 revision 都会前进。选择器的值是 session namespace，等于作为 chat 分页名称的生物名称；附加 agent 的 namespace 不会对应到任何分页，所以不会提供。新增视图照同样的方式：在 setup 中注册、卸载时注销，并通过视图自己的状态应用变更，让用户和生物走同一条路。
+当前唯一的视图是 Trace 分页（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，状态 `{errors_only, agent}`，target 是选择器当前显示的 Agent，action `set_errors_only`。任何 Trace 筛选条件（包括选择器）变动或重新绑定会话时 revision 都会前进。选择器的值是 session namespace，等于作为 chat 分页名称的生物名称；附加 Agent 的 namespace 不会对应到任何分页，所以不会提供。新增视图照同样的方式：在 setup 中注册、卸载时注销，并通过视图自己的状态应用变更，让用户和生物走同一条路。
 
 ## 主题
 
 `platform/theme/theme.js` 管 dark/light 模式。组件用 `useThemeStore().dark` 反应式读取。CSS 以 `html.dark` class 做暗色覆盖。UnoCSS 的 `dark:` prefix 整个 app 都通。
 
-Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 token，不自己创建另一个配色范围。
+Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 Token，不自己创建另一个配色范围。
 
 在 scoped 的 Vue 样式里使用全局暗色选择器时，把完整的选择器放进 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 组合起来，可能编译成单独的 `.dark` 规则而失去目标组件的选择器。
 

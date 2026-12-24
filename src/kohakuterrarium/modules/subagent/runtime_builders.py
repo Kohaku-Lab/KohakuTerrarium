@@ -1,5 +1,6 @@
 """Runtime builder helpers for SubAgentManager."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -45,14 +46,22 @@ def build_plugin_manager(
     default_plugin_specs: list[dict[str, Any]],
     *,
     strict: bool = False,
+    init_plugins: Callable[..., Any] | None = None,
 ):
-    """Build a per-run manager from inline, catalog, and inherited plugins."""
-    # Lazy: bootstrap.plugins pulls in the builtin catalog, which reaches back
-    # here through the sub-agent package. Importing at call time breaks the cycle.
-    from kohakuterrarium.bootstrap.plugins import init_plugins  # noqa: PLC0415
+    """Build a per-run manager from inline, catalog, and inherited plugins.
 
+    ``init_plugins`` is :func:`kohakuterrarium.bootstrap.plugins.init_plugins`,
+    from whoever assembles the agent; without it there are no plugins to have.
+    """
+    inline = list(getattr(config, "plugins", []) or [])
+    if init_plugins is None:
+        if inline or config.default_plugins or default_plugin_specs:
+            raise RuntimeError(
+                f"Sub-agent {config.name!r} has plugins, and nothing here loads them"
+            )
+        return None
     return init_plugins(
-        list(getattr(config, "plugins", []) or []),
+        inline,
         loader,
         default_plugins=config.default_plugins,
         default_plugin_specs=default_plugin_specs,

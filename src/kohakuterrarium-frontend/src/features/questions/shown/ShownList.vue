@@ -4,7 +4,8 @@
       <button v-if="pictured(item)" type="button" class="kt-shown-picture kt-v2-line" :title="shownName(item)" :data-test="`question-show-${item.key}`" @click="$emit('open', item)"><img :src="item.url" :alt="shownName(item)" loading="lazy" @error="broken = [...broken, item.key]" /></button>
       <component :is="item.kind === 'link' ? 'a' : 'button'" v-else :type="item.kind === 'link' ? undefined : 'button'" :href="item.kind === 'link' ? item.url : undefined" :target="item.kind === 'link' ? '_blank' : undefined" rel="noopener noreferrer" class="kt-shown-row kt-v2-line" :data-test="`question-show-${item.key}`" @click="item.kind === 'link' || $emit('open', item)">
         <span class="shrink-0 text-warm-500" :class="shownIcon(item)" />
-        <span class="min-w-0 flex-1 truncate" :class="item.kind === 'file' ? 'font-mono' : ''" :title="shownName(item)">{{ item.kind === "file" ? endOfPath(item.name) : shownName(item) }}</span>
+        <span class="min-w-0 truncate" :class="item.kind === 'file' ? 'font-mono' : 'flex-1'" :title="shownName(item)">{{ item.path ? baseName(item.name) : shownName(item) }}</span>
+        <span v-if="item.kind === 'file'" class="kt-shown-folder truncate kt-text-caption text-warm-500" :title="item.name">{{ item.path ? folderOf(item.name) : "" }}</span>
         <span v-if="item.kind === 'pearl'" class="shrink-0 kt-text-caption text-warm-500">{{ t("pearl.version", { n: item.number }) }}</span>
         <span class="shrink-0 text-warm-400" :class="item.kind === 'link' ? 'i-carbon-launch' : 'i-carbon-chevron-right'" />
       </component>
@@ -16,6 +17,7 @@
 import { ref } from "vue"
 
 import { shownIcon, shownKind, shownName } from "@/features/questions/model"
+import { baseName } from "@/features/session/model/workspace/languageOf"
 import { pathEnd } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -26,7 +28,7 @@ defineEmits(["open"])
 const { t } = useI18n()
 const broken = ref([])
 const pictured = (item) => shownKind(item) === "image" && item.url && !broken.value.includes(item.key)
-const endOfPath = (path) => pathEnd(path, 60)
+const folderOf = (path) => pathEnd(path.slice(0, -baseName(path).length).replace(/[\\/]$/, ""), 28)
 </script>
 
 <style scoped>
@@ -50,6 +52,10 @@ const endOfPath = (path) => pathEnd(path, 60)
 .kt-shown-row:hover,
 .kt-shown-picture:hover {
   border-color: var(--kg-edge-iolite);
+}
+.kt-shown-folder {
+  flex: 1 100 0;
+  min-width: 0;
 }
 .kt-shown-picture {
   display: block;

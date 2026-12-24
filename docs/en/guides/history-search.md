@@ -86,6 +86,10 @@ kt embedding "fix the login" \
 
 Incremental: running `kt embedding` again only indexes new events.
 
+The vectors are written into the session file. A session of an older format is converted
+first, and its old file stays as it was. An ordinary search of a saved session never writes
+to the session file; its index is a file of its own in `.kt-search` beside the sessions.
+
 ## Rebuild a Session's search index
 
 Close **all** readers and writers of the Session, including external processes.

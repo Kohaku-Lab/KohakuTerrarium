@@ -530,6 +530,7 @@ describe("a page of another website", () => {
   it("gets a code to type, and a link and picture only for an address", async () => {
     await show(DeviceRequest)
     const section = await show(RemoteSection)
+    await section.get("[data-settings-fold]").trigger("click")
     server.status = withPages({ code: CODE })
     await button(section, "page-code").trigger("click")
     await flushPromises()

@@ -273,7 +273,7 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 ## What is open
 
-The list of **Settings → Check**; with accounts it takes the admin role or the admin
+The list of **Settings → Security check**; with accounts it takes the admin role or the admin
 token. Nothing is refused because of a finding.
 
 | Route | |

@@ -33,7 +33,7 @@ Python 门面是 `kohakuterrarium.Studio`。HTTP API、Web UI、`kt` 命令
 | 门面 | 层 | 掌管 |
 |---|---|---|
 | `Agent` / 生物内部 | 生物 | 一个 LLM 控制器及其工具、触发器、子代理、插件、记忆、I/O。 |
-| `Terrarium` | 运行时引擎 | 活动生物、图拓扑、频道、输出连线、热插拔、引擎事件。 |
+| `Terrarium` | 运行时引擎 | 活动生物、图拓扑、频道、输出接线、热插拔、引擎事件。 |
 | `Studio` | 管理层 | 目录、身份、活动会话、已保存会话、挂载策略、编辑器工作流。 |
 
 下层不导入上层：
@@ -56,7 +56,7 @@ Studio 出现之前，同样的职责散落在多个地方：
 - 包列表同时活在 `kt list` 和 Web 路由里；
 - profile/key/MCP 逻辑分散在 `kt config`、`kt model`、`kt login` 和
   `/api/settings`；
-- 活动 agent 路由与生态瓶路由各有一份重复的生命周期逻辑；
+- 活动 Agent 路由与生态瓶路由各有一份重复的生命周期逻辑；
 - 已保存会话的查看/导出/对比/恢复代码与运行时会话创建彼此独立；
 - WebSocket 的聊天/日志/文件/终端端点各自维护一套挂载策略。
 
@@ -73,7 +73,7 @@ HTTP API 序列化 JSON，前端渲染面板，但干活的都是 Studio。
 - `session_id`：即图 id；
 - `name`：列表里显示的名字；`has_root`：是否有一只生物是团队的 root；
 - 供 UI 标签页和生物级操作使用的生物摘要；
-- Studio 关心的元数据，如配置路径、工作目录、创建时间。
+- Studio 关心的元数据，如配置路径、工作文件夹、创建时间。
 
 这就是为什么公开的活动会话 API 用
 `/api/sessions/{sid}/creatures/{cid}/...` 这样的 URL：生物操作总是
@@ -86,7 +86,7 @@ persistence 可以列出它们、把它们恢复进运行中的引擎、fork 它
 ## 被托管的设置归属
 
 有些运行时能力由 operator 配置，而不是由 recipe 或生物配置。
-[Drive 运行时](multi-agent/drive.md)是当前的例子，它演示了归属规则。
+[驱力](multi-agent/drive.md)是当前的例子，它演示了归属规则。
 
 引擎是 **依赖注入的**：`Terrarium` 接受显式的 `drive_config` /
 `drive_registrations` / `drive_store` 参数，从不读 `~/.kohakuterrarium`
@@ -106,7 +106,7 @@ web / CLI / TUI 适配器
 由这个方向而来的后果：
 
 - 一个程序化调用者可以完全绕过 Studio 并传显式对象（见
-  [Programmatic Drive](../guides/programmatic-drive.md)）。把一个既有引擎
+  [从 Python 使用驱力](../guides/programmatic-drive.md)）。把一个既有引擎
   传给 `Studio(engine=...)` 绝不会用设置文件覆盖那个引擎的显式配置。
 - 保存设置和把它们应用到一个活引擎是 **分离的** 类型化操作，所以 UI
   真实地报告 `applied_live` / `restart_required` / `rejected`，而不是
@@ -130,15 +130,15 @@ web / CLI / TUI 适配器
 | Trace | 只读流 | 引擎事件、轮次、拓扑变化、工具活动。 |
 | 日志 | 只读流 | 进程/运行时日志。 |
 | 工作区文件 | 浏览/监视 | 文件面板与编辑器刷新。 |
-| PTY | 读/写终端 | 挂到生物工作目录的 Shell。 |
+| PTY | 读/写终端 | 挂到生物工作文件夹的 Shell。 |
 
-Web 仪表盘通过 HTTP/WebSocket 适配器暴露这些。`Studio.attach` 命名
+网页界面通过 HTTP/WebSocket 适配器暴露这些。`Studio.attach` 命名
 空间目前提供可用策略的通告；更多编程式流辅助方法可以加在那里，
 不需要改运行时引擎。
 
 ## 别把 Studio 和 Web 仪表盘混为一谈
 
-Web 仪表盘是 UI。Studio 是仪表盘所调用的 Python 管理层。不起 Web
+网页界面是 UI。Studio 是网页界面所调用的 Python 管理层。不起 Web
 服务器也能用 Studio：
 
 ```python
@@ -149,7 +149,7 @@ async with Studio() as studio:
     print(session.session_id)
 ```
 
-也可以运行 Web 仪表盘，它在同一套 Studio/Terrarium 概念之上挂载
+也可以运行网页界面，它在同一套 Studio/Terrarium 概念之上挂载
 FastAPI 路由和 WebSocket 端点：
 
 ```bash

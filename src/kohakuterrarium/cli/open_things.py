@@ -23,7 +23,7 @@ def open_things_lines() -> list[str]:
         if answer is None:
             unread = (
                 "The KohakuTerrarium at port {port} did not say what it leaves open: "
-                "look in its Settings, under Check."
+                "look in its Settings, under Security check."
             )
             notes.append(say(unread, port=port))
             unknown = True

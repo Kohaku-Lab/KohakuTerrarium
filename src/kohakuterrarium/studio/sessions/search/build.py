@@ -10,12 +10,18 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
+from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    detect_format_version,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
 HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
+saved_stats = deferred("kohakuterrarium.session.search.saved:saved_stats")
 
 logger = get_logger(__name__)
 
@@ -26,8 +32,8 @@ ProgressCallback = Callable[[dict[str, Any]], None]
 def index_status(path: Path) -> dict[str, Any]:
     """Return a status snapshot for a session's vector index.
 
-    Pure read — opens the SessionStore + HistoryIndex, reads counters,
-    closes them again. Safe to call from a request handler.
+    Pure read: the session file stays as it is. Safe to call from a request
+    handler.
 
     Returns the same shape regardless of whether an index exists:
 
@@ -41,38 +47,36 @@ def index_status(path: Path) -> dict[str, Any]:
     - ``vec_blocks``     — vector-index block count
     - ``agents``         — list of agent names that have events to index
     """
-    store = SessionStore.open_to_read(path)
+    store = SessionStore.open_readonly(path)
     try:
-        return index_status_of(store)
+        return _status(store, saved_stats(path, store))
     finally:
         store.close(update_status=False)
 
 
 def index_status_of(store: SessionStore) -> dict[str, Any]:
-    """:func:`index_status` of an open store."""
-    meta = store.load_meta()
+    """:func:`index_status` of the open store of a running session."""
     # Without an embedder no model is loaded only to read counters.
     history = HistoryIndex(str(store.path), embedder=None, store=store)
     try:
-        stats = history.get_stats()
-        saved: Any = None
-        try:
-            saved = store.state.get("embedding_config")
-        except KeyError:
-            pass
-        saved = saved if isinstance(saved, dict) else {}
-        vec_blocks = int(stats.get("vec_blocks") or 0)
-        return {
-            "indexed": vec_blocks > 0,
-            "embedder": saved.get("provider"),
-            "model": saved.get("model"),
-            "dimensions": stats.get("dimensions"),
-            "fts_blocks": int(stats.get("fts_blocks") or 0),
-            "vec_blocks": vec_blocks,
-            "agents": list(meta.get("agents", [])),
-        }
+        return _status(store, history.get_stats())
     finally:
         history.close()
+
+
+def _status(store: SessionStore, stats: dict[str, Any]) -> dict[str, Any]:
+    saved = store.state.get("embedding_config", None)
+    saved = saved if isinstance(saved, dict) else {}
+    vec_blocks = int(stats.get("vec_blocks") or 0)
+    return {
+        "indexed": vec_blocks > 0,
+        "embedder": saved.get("provider"),
+        "model": saved.get("model"),
+        "dimensions": stats.get("dimensions"),
+        "fts_blocks": int(stats.get("fts_blocks") or 0),
+        "vec_blocks": vec_blocks,
+        "agents": list(store.load_meta().get("agents", [])),
+    }
 
 
 def _report_agent(
@@ -119,7 +123,12 @@ def build_index(
     ``provider == "auto"`` resolves to ``"model2vec"`` for the
     embedder ctor (matches the lazy-init behaviour in
     :mod:`session.embedding`).
+
+    A session of an older format is converted first, as when it is opened to go on;
+    its old file stays as it is.
     """
+    if detect_format_version(path) < FORMAT_VERSION:
+        path = ensure_latest_version(path)
 
     def emit(phase: str, percent: int, agent: str = "", **extra: Any) -> None:
         if progress is None:

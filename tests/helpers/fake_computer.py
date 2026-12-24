@@ -47,6 +47,8 @@ class FakeDesktop:
     # why no words can be read, if they cannot
     wordless: str = ""
     files: set[str] = field(default_factory=set)
+    # what those hold that have something in them
+    logs: dict[str, str] = field(default_factory=dict)
     steps: list[dict[str, Any]] = field(default_factory=list)
     on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
     let_go: int = 0
@@ -136,8 +138,9 @@ class FakeScreen:
             and top <= line.center[1] < top + height
         ]
 
-    async def exists(self, path: str) -> bool:
-        return path in self._alive().files
+    async def exists(self, path: str, text: str = "") -> bool:
+        desktop = self._alive()
+        return path in desktop.files and text in desktop.logs.get(path, "")
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         desktop = self._alive()
