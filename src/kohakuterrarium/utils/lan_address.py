@@ -1,5 +1,6 @@
-"""The address of this machine on its own network."""
+"""The addresses of this machine on its networks."""
 
+import ipaddress
 import socket
 
 
@@ -15,4 +16,16 @@ def lan_address() -> str | None:
     return None if address.startswith(("127.", "0.")) else address
 
 
-__all__ = ["lan_address"]
+def is_own_address(address: str) -> bool:
+    """Whether the IP address ``address`` is one of this machine now."""
+    is_v4 = ipaddress.ip_address(address).version == 4
+    family = socket.AF_INET if is_v4 else socket.AF_INET6
+    try:
+        with socket.socket(family, socket.SOCK_DGRAM) as probe:
+            probe.bind((address, 0))
+    except OSError:
+        return False
+    return True
+
+
+__all__ = ["is_own_address", "lan_address"]

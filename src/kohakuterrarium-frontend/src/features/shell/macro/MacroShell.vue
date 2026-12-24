@@ -30,12 +30,13 @@ const { isCompact } = useDensity()
 registerBuiltinTabKinds()
 
 let stopGems = null
+let stopCluster = null
 const stopFollowing = followJoinedTabs()
 
 // Hydrate from + persist to localStorage.
 useTabPersistence()
 
-onMounted(async () => {
+onMounted(() => {
   // Default Dashboard tab is added by useTabPersistence after it
   // finishes hydrating from localStorage (so we know whether storage
   // had tabs first).
@@ -49,16 +50,13 @@ onMounted(async () => {
   conversations.startPolling()
   stopGems = startGems()
 
-  // Cluster: hydrate mode + sites once, then poll only in lab-host
-  // mode.  Standalone clients pay no polling cost.
-  await cluster.hydrate()
-  if (cluster.isCluster) cluster.startPolling()
+  stopCluster = cluster.follow()
 })
 
 onBeforeUnmount(() => {
   stopFollowing()
   conversations.stopPolling()
   stopGems?.()
-  cluster.stopPolling()
+  stopCluster?.()
 })
 </script>
