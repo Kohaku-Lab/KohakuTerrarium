@@ -16,6 +16,7 @@ from kohakuterrarium.errors import (
     WorkspaceFileError,
 )
 from kohakuterrarium.session.history.records import history_detail, history_page
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.session.pearls.read import (
     pearl_lists,
     read_content,
@@ -26,7 +27,13 @@ from kohakuterrarium.session.resume.memory import saved_memory
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
+from kohakuterrarium.studio.persistence.viewer.subagents import (
+    build_subagent_conversation_payload,
+)
+from kohakuterrarium.terrarium.multi_node.routing import (
+    creature_graph_id,
+    unheard_creature,
+)
 
 
 @dataclass(frozen=True)
@@ -109,6 +116,34 @@ class KeptCopy:
                 "away", f"This version is on {self.node}, which is not connected"
             ) from exc
 
+    async def subagent(
+        self,
+        *,
+        job_id: str | None = None,
+        name: str | None = None,
+        run: int | None = None,
+    ) -> dict[str, Any]:
+        """The conversation of one of its sub-agent runs, the last one of a ``name``.
+
+        Raises ``NotFoundError`` when its machine had not sent it.
+        """
+
+        def read(store: SessionStore) -> dict[str, Any]:
+            number = run
+            if not job_id and run is None:
+                rows = store.list_subagent_runs(parent=self.record_key, name=name)
+                number = max((row["run"] for row in rows), default=0)
+            return build_subagent_conversation_payload(
+                store,
+                self.graph_id,
+                parent=self.record_key,
+                job_id=job_id,
+                name=name,
+                run=number,
+            )
+
+        return await self._read(read)
+
     async def memory(self) -> dict[str, Any]:
         """Its notes and those of its team."""
         return await self._read(
@@ -131,21 +166,31 @@ class KeptCopy:
 
 async def kept_copy(service: Any, session_id: str, name: str) -> KeptCopy | None:
     """The copy for the creature called ``name``; None unless its machine is away."""
-    mirror = getattr(service, "mirror", None)
-    if mirror is None:
+    if getattr(service, "mirror", None) is None:
         return None
     absent = unheard_creature(service, name, session_id)
     if absent is None or absent.connected:
         return None
-    mirror.checkpoint(absent.graph_id)
-    path = mirror.path_of(absent.graph_id)
+    return await _copy(service, absent.node, absent.graph_id, absent.creature_id)
+
+
+async def copy_of_connected(service: Any, creature_id: str) -> KeptCopy | None:
+    """The copy for a creature that runs on a connected machine; None for one here."""
+    home = getattr(service, "home_of", lambda _creature_id: None)(creature_id)
+    if home in (None, HOST_NODE) or getattr(service, "mirror", None) is None:
+        return None
+    graph_id = await creature_graph_id(service, creature_id)
+    return await _copy(service, home, graph_id, creature_id) if graph_id else None
+
+
+async def _copy(
+    service: Any, node: str, graph_id: str, creature_id: str
+) -> KeptCopy | None:
+    service.mirror.checkpoint(graph_id)
+    path = service.mirror.path_of(graph_id)
     meta = await asyncio.to_thread(_meta, path)
-    if meta is None:
-        return None
-    key = _record_key(service, absent.node, absent.creature_id, meta)
-    if key is None:
-        return None
-    return KeptCopy(path, absent.node, absent.graph_id, absent.creature_id, key)
+    key = _record_key(service, node, creature_id, meta) if meta is not None else None
+    return key and KeptCopy(path, node, graph_id, creature_id, key)
 
 
 async def kept_copies(service: Any, session_id: str) -> list[KeptCopy]:
@@ -176,4 +221,4 @@ def _record_key(
     return next((name for name in names if name in recorded), None)
 
 
-__all__ = ["KeptCopy", "kept_copies", "kept_copy"]
+__all__ = ["KeptCopy", "copy_of_connected", "kept_copies", "kept_copy"]

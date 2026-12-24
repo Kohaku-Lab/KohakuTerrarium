@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
 
+from kohakuterrarium.session.run_sync.marks import INCOMING_RUNS
 from kohakuterrarium.session.store.records.artifacts import was_deleted
 
 # Files on their way in, below the artifact folder they belong to.
@@ -36,7 +37,8 @@ def folder_files(folder: Path, named: Iterable[str] | None) -> dict[str, FileSta
         named = [path.relative_to(folder).as_posix() for path in paths]
     files = {}
     for name in named:
-        if name.partition("/")[0] == INCOMING_FOLDER or was_deleted(folder, name):
+        on_its_way = name.partition("/")[0] in (INCOMING_FOLDER, INCOMING_RUNS)
+        if on_its_way or was_deleted(folder, name):
             continue
         try:
             files[name] = state(folder / name)
