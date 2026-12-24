@@ -122,8 +122,26 @@ class TestPairing:
         assert foreign.json()["detail"]["error"] == "pairing_required"
         assert entrance.desk.code == code
 
-    def test_nobody_pairs_while_the_address_is_not_verified(self, client, entrance):
+    def test_a_waiting_device_goes_on_after_the_address_was_checked(
+        self, client, entrance
+    ):
+        """Fault: its page took the check for the end, and Allow led nowhere."""
         entrance.gate.pairing_open = False
+        assert _start(client, entrance).status_code == 503
+        assert entrance.desk.request is None
+        entrance.gate.pairing_open = True
+        ticket = {"ticket": _start(client, entrance).json()["ticket"]}
+        entrance.gate.pairing_open = False
+        entrance.desk.answer(entrance.desk.request.id, True)
+        # The page asks again after 5xx alone.
+        answer = client.post("/pair/wait", json=ticket)
+        assert answer.status_code == 503 and entrance.devices.all() == []
+        entrance.gate.pairing_open = True
+        answer = client.post("/pair/wait", json=ticket)
+        assert answer.json() == {"state": "allowed"}
+
+    def test_nobody_pairs_at_an_address_for_agents(self, client, entrance):
+        entrance.gate.for_devices = entrance.gate.pairing_open = False
         assert _start(client, entrance).json()["detail"]["error"] == "pairing_required"
         assert entrance.desk.request is None
 

@@ -10,6 +10,8 @@ One home and one port, four real ``kt serve`` processes after each other.
 3. The same after a restart: what is stopped stays so.
 4. Without accounts again: everything is as before. No file has moved in all that time.
 
+The page does the same while the server runs, with a machine that is connected.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
@@ -18,6 +20,8 @@ from pathlib import Path
 
 import httpx
 import pytest
+from websockets.exceptions import ConnectionClosed
+from websockets.sync.client import connect
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
@@ -140,9 +144,9 @@ def _failed(server) -> list[str]:
     return [row["failed"] for row in state["rows"] if row["failed"]]
 
 
-def _gem_rests(server) -> dict:
+def _gem_rests(server, name: str = "Ruby") -> dict:
     [gem] = server.get("/api/gems")
-    assert gem["name"] == "Ruby"
+    assert gem["name"] == name
     path = f"/api/gems/{gem['id']}"
     wait_until_sync(
         lambda: server.get(f"{path}/diary")["entries"]
@@ -460,6 +464,7 @@ def test_three_people_share_one_server(tmp_path, browser):
         new = {"name": "Opal", "creature": str(creature)}
         gem = ada.post("/api/gems", {**new, "page_zone": "Pacific/Kiritimati"})
         assert gem["utc_offset"] == 14 * 60
+        _switched_off_and_on(kt, server, ada, mira, creature)
 
         own = Path(jo.get("/api/auth/access")["folders"][0]["path"])
         mine = {"config_path": str(_ruby(own)), "pwd": str(own), "name": "jo's"}
@@ -488,6 +493,46 @@ def test_three_people_share_one_server(tmp_path, browser):
         )
         assert refused.status_code == 404
         assert _state_paths(mira) == {came_back}
+
+
+def _switched_off_and_on(kt, server, ada: _Person, mira: _Person, creature) -> None:
+    """The creatures and Gems of ``mira`` stop with the account, and run again after."""
+
+    def teams() -> dict[str, bool]:
+        rows = _live(kt).values()
+        return {Path(r["path"]).stem: bool(r["boot_id"]) for r in rows}
+
+    def works() -> set[str]:
+        return {row["name"] for row in mira.get("/api/sessions/active")}
+
+    mira.post("/api/gems", {"name": "Beryl", "creature": str(creature)})
+    gem = _gem_rests(mira, "Beryl")
+    diary = f"/api/gems/{gem['id']}/diary"
+    [team] = [Path(row["path"]).stem for row in _live(kt).values()]
+    assert teams() == {team: True}
+    [account] = [
+        user
+        for user in ada.get("/api/auth/users")["users"]
+        if user["username"] == "mira"
+    ]
+    path, said = f"/api/auth/users/{account['id']}", len(server.said())
+    assert ada.http.patch(path, json={"is_active": False}).is_success
+    wait_until_sync(lambda: not teams()[team], what="the creatures to stop", timeout=60)
+    assert mira.http.get("/api/sessions/active").status_code == 401
+    assert ada.http.patch(path, json={"is_active": True}).is_success
+    wait_until_sync(
+        lambda: teams()[team], what="the team to come back by itself", timeout=60
+    )
+    mira.signs_in()
+    assert "pair" in works()
+    written = len(mira.get(diary)["entries"])
+    mira.post(f"/api/gems/{gem['id']}/wake", {})
+    wait_until_sync(
+        lambda: len(mira.get(diary)["entries"]) > written,
+        what="the Gems to live again",
+        timeout=60,
+    )
+    assert "Traceback" not in server.said()[said:]
 
 
 def _state_paths(person: _Person) -> set[str]:
@@ -544,3 +589,89 @@ def test_a_team_on_two_machines_comes_to_the_first_administrator(tmp_path):
         wait_until_sync(
             lambda: named(ada) == before, what="the team to come back", timeout=90
         )
+
+
+@pytest.mark.parametrize("process", ["separate", "same"])
+def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, process):
+    """Settings asks for a login from now on, and later for none, without a restart.
+
+    What ran goes on both times, for the new administrator and for everybody; a machine
+    joins again by itself; who was connected without a login is not any more. What was
+    made with an account waits in its folder.
+    """
+    creature = _ruby(tmp_path)
+    kt, desk = Kt(tmp_path / "home", SCRIPT), Kt(tmp_path / "desk", SCRIPT)
+    kt.env["KT_NODE_PROCESS"] = process
+    port, (lab, join) = free_port(), _lab()
+
+    with kt.serve(*lab, port=port) as server, desk.start(*join) as machine:
+        _start(server, kt, creature, "first")
+        drive = {"kind": "generic", "title": "watch deploy", "spec": {}}
+        session = _running(server)["first"]["session_id"]
+        server.post(f"/api/sessions/{session}/drives", drive)
+        server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
+        gem = _gem_rests(server)
+        key, before = _agent_joins(server), _kept(kt)
+        ada, mira = _Person(server, "ada"), _Person(server, "mira")
+
+        def goes_on(somebody) -> None:
+            """Everything from before runs for ``somebody``, with the machine."""
+            wait_until_sync(
+                lambda: "first" in _running(somebody)
+                and somebody.get("/api/lab/status")["clients"],
+                what="the session and the machine to come back",
+                timeout=60,
+            )
+            assert _says(somebody, "first", "are you still there") == "Still here."
+            assert _drives(somebody, "first") == [("watch deploy", "active")]
+            assert _gem_rests(somebody)["id"] == gem["id"]
+            seen = _agent(server, key, "call", tool="kt_look", args={})["text"]
+            assert "first" in seen
+            assert machine.process.poll() is None
+
+        goes_on(server)
+        stranger = connect(f"ws://127.0.0.1:{port}/ws/page")
+        page = browser.new_page(locale="en-US")
+        page.goto(f"{server.url}/?open=settings/account/people")
+        page.locator("[data-control='people.name']").fill("ada")
+        page.locator("[data-control='people.password']").fill(ada.account["password"])
+        page.locator("[data-control='people.on']").click()
+        page.locator("[data-control='people.accounts']").wait_for(timeout=60_000)
+        assert not page.locator("[data-test=login-pane]").count()
+
+        assert server.http.get("/api/sessions/active").status_code == 401
+        with pytest.raises(ConnectionClosed):
+            while True:
+                stranger.recv(timeout=10)
+        goes_on(ada.signs_in())
+        ada.post("/api/auth/users", mira.account)
+        mira.signs_in()
+        assert _running(mira) == {}
+        assert not mira.get("/api/lab/status")["clients"]
+        tokens = [
+            ada.get("/api/lab/joining/token", **whose)["token"]
+            for whose in ({}, {"account": 2})
+        ]
+        assert len({*tokens}) == 2
+        assert mira.http.get("/api/lab/joining/token").status_code == 403
+        assert mira.http.post("/api/auth/accounts/off").status_code == 403
+        _start(mira, kt, creature, "of mira")
+        [made] = _kept(kt) - before
+
+        page.locator("[data-control='people.off']").click()
+        page.locator("[data-control='people.on']").wait_for(timeout=60_000)
+        page.close()
+        goes_on(server)
+        assert "of mira" not in _running(server)
+        assert _kept(kt) == before | {made}
+
+    with kt.serve(*lab, port=port) as server:
+        wait_until_sync(lambda: "first" in _running(server), what="first", timeout=60)
+        ada.http.base_url = mira.http.base_url = server.url
+        server.post("/api/auth/accounts/on", ada.account)
+        wait_until_sync(
+            lambda: "of mira" in _running(mira.signs_in()),
+            what="the session of mira to come back with the accounts",
+            timeout=60,
+        )
+        assert "Traceback" not in server.said()

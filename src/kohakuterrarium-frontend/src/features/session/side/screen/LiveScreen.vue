@@ -11,7 +11,7 @@
       <span class="flex-1 min-w-0">{{ heldText }}</span>
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
     </div>
-    <PageBar v-if="screen?.running && screen.tabs" :address-first="addressFirst" :tabs="screen.tabs" :front="screen.tab" :usable="usable" @step="input" />
+    <PageBar v-if="screen?.running && screen.tabs && !typing" :address-first="addressFirst" :tabs="screen.tabs" :front="screen.tab" :usable="usable" @step="input" />
     <p v-if="missed || (seen && error)" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption break-words bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ missed ? t(`side.screen.${missed}`) : failed }}</p>
     <div v-if="saved" class="shrink-0 flex items-center gap-2 px-3 py-1 kt-text-caption text-warm-600 dark:text-warm-300 border-b kt-v2-line" role="status" data-test="screen-saved">
       <span class="i-carbon-download shrink-0" />
@@ -25,9 +25,9 @@
     <template v-if="seen">
       <p v-for="card in cards" :key="card.program" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-card">{{ t("side.screen.card", card) }}</p>
     </template>
-    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :swipes="screen.place === 'android'" :label="t('side.screen.keyboard')" @step="input" @fit="fit">
+    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :touched="screen.place === 'android'" :label="t('side.screen.keyboard')" @step="input" @fit="fit" @typing="typing = $event">
       <PageAsks :dialog="screen.dialog" :field="screen.field" :files="screen.files" :handing="handing" :usable="usable" @step="input" @hand="hand" />
-      <template v-if="isCompact" #below>
+      <template v-if="isCompact && !typing" #below>
         <div class="flex items-center gap-3">
           <div class="flex-1 min-w-0">
             <p v-if="atWork" class="m-0 pt-2 kt-text-body text-warm-800 dark:text-warm-100" data-test="screen-doing">{{ doingText }}</p>
@@ -106,6 +106,8 @@ const props = defineProps({
 const t = useV2T()
 const { isCompact } = useDensity()
 const viewEl = ref(null)
+/** The keyboard on the screen types into the picture, which then needs all the room. */
+const typing = ref(false)
 const { link, screen, picture, seen, error, missed, handing, send, hand, fit } = props.stream
 const live = { picture }
 

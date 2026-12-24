@@ -34,7 +34,7 @@ _THOUSANDS = re.compile(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?")
 _NUMBER = re.compile(
     r"([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:px|%|rem|em|pt|sec|secs|seconds?|s)?"
 )
-_CLOCK = re.compile(r"(?:(\d+):)?(\d{1,3}):(\d{2})")
+_CLOCK = re.compile(r"(?:(\d{1,6}):)?(\d{1,3}):(\d{2})")
 _SPAN = re.compile(r"(\d+(?:\.\d+)?)\s*(h|hours?|hrs?|m|min|mins|minutes?)")
 _ASSIGN = re.compile(r"\s*([^\W\d]\w*)\s*([+\-*/]?)=(?!=)\s*(.+)", re.DOTALL)
 _COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -151,7 +151,8 @@ def number_of(text: str) -> int | float | None:
     if _THOUSANDS.fullmatch(text):
         text = text.replace(",", "")
     found = _NUMBER.fullmatch(text)
-    return json_value(float(found.group(1))) if found else None
+    value = float(found.group(1)) if found else math.inf
+    return json_value(value) if math.isfinite(value) else None
 
 
 def seconds_of(text: str) -> int | float | None:
@@ -487,7 +488,7 @@ class Values:
 
 def _tracks(text: str) -> int:
     """How many columns a CSS ``grid-template-columns`` names."""
-    if found := re.search(r"repeat\(\s*(\d+)", text):
+    if found := re.search(r"repeat\(\s*(\d{1,4})", text):
         return int(found.group(1))
     return (
         len(text.split())

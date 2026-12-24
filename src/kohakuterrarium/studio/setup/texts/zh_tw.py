@@ -51,9 +51,9 @@ TEXTS: dict[str, str] = {
     "check.service.running": "正在連線到 {provider}",
     "check.answer.running": "等待 {model} 回答",
     "check.answer.loading": "等待 {model} 回答。模型如果要先載入，可能需要一分鐘。",
-    "sign_in.code": "打開 {url}，輸入代碼 {code}。"
+    "sign_in.code": "打開 {url}\n輸入代碼 {code}。"
     "只有在你自己從 KohakuTerrarium 開始這次登入時才繼續。如果這個代碼是某個網站或別人給你的，請取消。",
-    "sign_in.browser": "打開 {url}，在那裡同意。",
+    "sign_in.browser": "在這個網頁同意：{url}",
     "sign_in.paste": "然後貼上頁面顯示的代碼。",
     "sign_in.waiting": "等你在瀏覽器完成。",
     "models.choose": "KT 要用哪個模型？",
@@ -207,7 +207,7 @@ TEXTS: dict[str, str] = {
     "cli.yes_no": "[y/N] ",
     "cli.key": "貼上金鑰（不會顯示）：",
     "cli.key_optional": "貼上金鑰（不會顯示；沒有就按 Enter）：",
-    "cli.address": "位址：",
+    "cli.address": "位址（例如 http://127.0.0.1:11434）：",
     "cli.code": "代碼：",
     "cli.invalid": "請輸入其中一個編號。",
     "cli.later_connect": "輸入 kt setup 可以再打開",

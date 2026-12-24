@@ -78,10 +78,10 @@ lets it sleep until the next morning.
 ## What it can do
 
 A Gems has seven tools for the whole KT: `kt_look` (what runs, what is saved, what
-waits for an answer, the documentation, the settings, the tokens used, and which page
-you have open), `kt_start` (start or continue a session), `kt_send` (write to a
-creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
-creatures, channels and wires), `kt_set` (change a setting you asked for),
+waits for an answer, the documentation, the settings, the tokens used, the warnings and
+errors in KT's log, and which page you have open), `kt_start` (start or continue a session), `kt_send` (write to a
+creature, a channel or you), `kt_change` (interrupt, stop, end, rename, change the
+model, switch a tool or plugin of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
 `kt_point` (show you in the page where to press) and `kt_work` (its list and its
 next time).
 Besides them it has the tools of the creature it is made from.
@@ -120,7 +120,8 @@ with a line of text, and moves on when you have done that step, into another par
 page too. Try "show me how to add my own provider". You do every step yourself; Esc,
 Close or a click beside the frame ends it. With no page open you get a link that
 begins it. Your Gems sees which part of KT is open and which of these controls are in
-view, never what you type.
+view, never what you type. Saved sessions you delete yourself: it frames their menu in
+History.
 
 Tell it to change a setting, and it does: theme, language, zoom, notifications, the
 default model, the model for compaction, who writes summaries, how long log files stay,
@@ -289,6 +290,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
+| `stickers` | `on` | It may end an answer with a [sticker](stickers.md) when KT has some. `off`: never. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
 | `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. A model that holds less compacts earlier. 0: only when its model needs it. |

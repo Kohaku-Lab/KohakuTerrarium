@@ -126,6 +126,7 @@ reports = await (find.returns(list[str]) >> check.each(limit=8))(task)
 | custom_tools | Tools from plain functions | `@kt.tool`, `add_creature(tools=)`, `SessionReader` |
 | terrarium_recipe | Run a terrarium from code | `Terrarium.from_recipe`, `engine.channel`, `subscribe` |
 | terrarium_flow | Creatures of a terrarium in a fixed order | `step()`, `.until()`, `.stream()` |
+| team_web_service | A team behind your own web page | `attach()`, `wire_output`, `remove_creature`, FastAPI |
 | terrarium_hotplug | Live graph merge / split | `add_creature`, `connect` / `disconnect`, events |
 | discord_adventure_bot | Bot-owned interaction | shared engine, dynamic NPC creatures, game state |
 | debate_arena | Multi-agent turn-taking | `agent()`, `>>`, `async for`, `async with` |

@@ -50,7 +50,8 @@ A creature that is spawned by one that asks, asks too. A session that a [Gems](g
 
 The two answers stand in Settings → **Setup and tutorial**.
 
-- **Yes, ask me first** holds for sessions started from then on.
+- **Yes, ask me first** holds for sessions started from then on. A creature that runs already
+  goes on as it began; switch `permgate` on in it, or ask your Gems to.
 - **No, never ask**, the same as **Allow everything, never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
   `permgate` too, and lets through what is being asked right now. To be asked again, choose
   **Yes, ask me first**, or switch `permgate` on in a creature.

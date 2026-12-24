@@ -20,6 +20,7 @@ from kohakuterrarium.llm.message import (
     create_message,
     messages_to_dicts,
     normalize_content_parts,
+    says_nothing,
 )
 from kohakuterrarium.core.conversation.locator import opens_reply
 from kohakuterrarium.core.conversation.slips import (
@@ -76,6 +77,16 @@ def _get_content_text_length(content: MessageContent) -> int:
     if isinstance(content, str):
         return len(content)
     return sum(len(part.text) for part in content if isinstance(part, TextPart))
+
+
+def _round_start(messages: MessageList) -> int:
+    """Where the calls stand whose results come in now; the end without any."""
+    at = len(messages)
+    while at and messages[at - 1].role == "tool":
+        at -= 1
+    if at and messages[at - 1].role == "assistant" and messages[at - 1].tool_calls:
+        return at - 1
+    return len(messages)
 
 
 @dataclass
@@ -205,9 +216,10 @@ class Conversation:
         else:
             other_messages = list(self._messages)
 
-        max_other = self.config.max_messages - len(system_messages)
+        max_other = max(1, self.config.max_messages - len(system_messages))
         if len(other_messages) > max_other:
-            other_messages = other_messages[-max_other:]
+            start = len(other_messages) - max_other
+            other_messages = other_messages[min(start, _round_start(other_messages)) :]
             logger.debug("Truncated by message count", kept=len(other_messages))
 
         self._messages = system_messages + other_messages
@@ -251,7 +263,7 @@ class Conversation:
         ``include_metadata`` is for session snapshots only; provider calls leave
         it disabled so internal message identity never reaches the wire.
         ``slips`` is for provider calls only; it puts the slips a message
-        carries into its text.
+        carries into its text and leaves out answers that say nothing.
         """
         messages = normalize_tool_names(messages_to_dicts(self._messages))
         if include_metadata:
@@ -266,6 +278,8 @@ class Conversation:
             messages = self.sanitize_orphan_tool_pairs(
                 messages, preserve_pending_tail=preserve_pending_tail
             )
+        if slips:
+            messages = [m for m in messages if not says_nothing(m)]
         return messages
 
     def _with_notices(

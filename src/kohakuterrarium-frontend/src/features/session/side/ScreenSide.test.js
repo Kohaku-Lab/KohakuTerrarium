@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { defineComponent, h, nextTick, reactive, ref } from "vue"
 
 const sockets = vi.hoisted(() => [])
@@ -16,6 +16,8 @@ const settings = vi.hoisted(() => ({ openSettingsSection: vi.fn() }))
 vi.mock("@/features/settings/store/settingsNav", () => settings)
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { _resetSoftKeyboardForTests } from "@/platform/device/useSoftKeyboard"
+import { useDensity } from "@/platform/device/useDensity"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 
@@ -296,6 +298,35 @@ describe("ScreenSide", () => {
         clientY,
       })
     expect(sent().map((one) => one.step.do)).toEqual(["down", "move", "up"])
+  })
+
+  it("gives a phone's picture the room of the words and the address while its keyboard types", async () => {
+    let keyboard
+    window.KohakuBridge = { addKeyboardListener: (told) => (keyboard = told) }
+    _resetSoftKeyboardForTests()
+    useDensity().setOverride("compact")
+    onTestFinished(() => {
+      delete window.KohakuBridge
+      _resetSoftKeyboardForTests()
+      useDensity().setOverride("auto")
+    })
+    open({ creature: "alice" }, ["alice"], { alice: ["browser"] })
+    const tabs = [{ id: "t1", title: "Shop", url: "https://shop.test/" }]
+    const browser = { place: "browser", tabs, tab: "t1", doing: true, step: { kind: "wait" } }
+    await say({ ...PLACES, places: ["browser"] }, state(browser), FRAME)
+    expect(part("screen-doing").exists()).toBe(true)
+    await part("[data-action='take']").trigger("click")
+    expect(sent()).toContainEqual({ type: "take" })
+    // the next list begins while the user still types
+    part("screen-keys").element.focus()
+    keyboard(true)
+    await nextTick()
+    const others = () =>
+      ["screen-doing", "[data-action='take']", "screen-page"].filter((name) => part(name).exists())
+    expect(others()).toEqual([])
+    keyboard(false)
+    await nextTick()
+    expect(others()).toHaveLength(3)
   })
 
   it("shows the browser before any screen was used, which is there at once", () => {

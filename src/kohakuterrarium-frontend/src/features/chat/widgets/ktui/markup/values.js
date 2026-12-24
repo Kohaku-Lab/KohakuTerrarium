@@ -20,7 +20,7 @@ const TRUE = ["true", "yes", "on", "1", ""]
 const FALSE = ["false", "no", "off", "0", "none"]
 const THOUSANDS = /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/
 const NUMBER = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(?:px|%|rem|em|pt|sec|secs|seconds?|s)?$/
-const CLOCK = /^(?:(\d+):)?(\d{1,3}):(\d{2})$/
+const CLOCK = /^(?:(\d{1,6}):)?(\d{1,3}):(\d{2})$/
 const SPAN = /^(\d+(?:\.\d+)?)\s*(h|hours?|hrs?|m|min|mins|minutes?)$/
 const ASSIGN = /^\s*([\p{L}_][\p{L}\p{N}_]*)\s*([+\-*/]?)=(?!=)\s*([\s\S]+)$/u
 const COMMENT = /\/\*[\s\S]*?\*\//g
@@ -111,7 +111,8 @@ export function numberOf(text) {
   let said = text.trim()
   if (THOUSANDS.test(said)) said = said.replaceAll(",", "")
   const found = NUMBER.exec(said)
-  return found ? Number(found[1]) : null
+  const value = found ? Number(found[1]) : Infinity
+  return Number.isFinite(value) ? value : null
 }
 
 /** A duration such as ``25 min`` or ``25:00`` in seconds. */
@@ -135,7 +136,7 @@ export function splitList(text) {
 
 /** How many columns a CSS ``grid-template-columns`` names. */
 function tracks(text) {
-  const repeat = /repeat\(\s*(\d+)/.exec(text)
+  const repeat = /repeat\(\s*(\d{1,4})/.exec(text)
   if (repeat) return Number(repeat[1])
   return TRACKS.test(text) ? text.trim().split(/\s+/).length : 0
 }

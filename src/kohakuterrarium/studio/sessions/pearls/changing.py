@@ -63,9 +63,7 @@ async def _ask(service: Any, node: str, operation: str, **asked: Any) -> Any:
     try:
         return await service.node_call(operation, asked, node=node)
     except NodeOperationError as exc:
-        raise InvalidRequestError(
-            f"{node} runs an older KohakuTerrarium that cannot do this."
-        ) from exc
+        raise InvalidRequestError(str(exc)) from exc
 
 
 __all__ = ["change_pearl_of"]

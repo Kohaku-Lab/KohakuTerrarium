@@ -379,7 +379,8 @@ read on the page: then the card has words only.
   once. Until five seconds after your last input the creature leaves the browser to you,
   and it is told that you worked there. A list of actions it wrote without having seen what
   you did is not done: the creature gets the page as you left it and decides anew. On a touch screen,
-  tap to click and move the finger to scroll; hold it still for a moment to drag.
+  tap to click and move the finger to scroll. Hold it still for a moment and lift it for a
+  right click, or move it then to drag.
 - **Take over.** From the moment the creature works in the browser until its turn ends, the
   picture says what it does now and shows **Take over**. That ends a list of actions before
   its next action; the next call waits until you press **Give back**. After three minutes without input the

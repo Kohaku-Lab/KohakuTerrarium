@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-surface h-full w-full flex flex-col min-h-0 bg-warm-50 dark:bg-warm-950">
+  <div class="kt-graph-surface kt-tap h-full w-full flex flex-col min-h-0 bg-warm-50 dark:bg-warm-950">
     <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @relayout="relayout" @find="showFound" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
 
     <div class="flex-1 min-h-0 relative">
@@ -10,10 +10,10 @@
       </div>
     </div>
 
-    <footer class="h-6 shrink-0 flex items-center gap-3 px-2 kt-text-micro font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
+    <footer class="h-6 [@media(pointer:coarse)]:h-9 shrink-0 flex items-center gap-3 px-2 kt-text-micro font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
       <span class="flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full" :class="wsDot" />{{ wsLabel }}</span>
       <span class="shrink-0">{{ t("graph.summary.counts", view.projection.stats) }}</span>
-      <button v-if="view.projection.stats.asks" type="button" class="shrink-0 flex items-center gap-1 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light font-medium hover:bg-amber/30" :title="t('graph.asks.next')" data-test="graph-asks-next" @click="showAsking"><span class="i-carbon-warning-alt text-amber kt-text-body" />{{ t("graph.asks.count", { n: view.projection.stats.asks }) }}</button>
+      <button v-if="view.projection.stats.asks" type="button" class="kt-tap-around shrink-0 flex items-center gap-1 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light font-medium hover:bg-amber/30" :title="t('graph.asks.next')" data-test="graph-asks-next" @click="showAsking"><span class="i-carbon-warning-alt text-amber kt-text-body" />{{ t("graph.asks.count", { n: view.projection.stats.asks }) }}</button>
       <span v-if="view.projection.stats.hosts > 1" class="shrink-0">{{ t("lab.count.machines", { n: view.projection.stats.hosts }) }}</span>
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>

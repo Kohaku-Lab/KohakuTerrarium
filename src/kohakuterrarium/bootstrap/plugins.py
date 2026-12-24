@@ -4,7 +4,8 @@ import importlib
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.bootstrap.problems import config_problem
+from kohakuterrarium.bootstrap.problems import config_note, config_problem
+from kohakuterrarium.bootstrap.unknown import misnamed_hooks, no_plugin
 from kohakuterrarium.builtins.plugin_catalog import (
     is_default_on,
     list_catalog_plugins,
@@ -169,10 +170,7 @@ def _load_one(
             module, class_name = resolved
             ptype = "package"
         else:
-            unusable(
-                f"Plugin {name!r} not found in the builtin catalog "
-                "or any installed package"
-            )
+            unusable(no_plugin(name))
             return None
 
     if not module or not class_name:
@@ -202,6 +200,9 @@ def _load_one(
             plugin.name = name
         if not getattr(plugin, "description", "") and cfg.get("description"):
             plugin.description = cfg["description"]
+        if (configured or package) and not module.startswith("kohakuterrarium."):
+            for note in misnamed_hooks(plugin):
+                config_note(f"@{package}: {note}" if package else note)
         return plugin
 
     except ConfigError:

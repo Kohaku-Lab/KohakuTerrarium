@@ -33,6 +33,7 @@ from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import says_yes
 
 logger = get_logger(__name__)
 
@@ -359,7 +360,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
     async def spawn_from_event(self, event: SubAgentCallEvent) -> tuple[str, bool]:
         """Spawn from a parsed call while preserving the model's wait intent."""
         task = event.args.get("task", event.args.get("content", ""))
-        is_background = event.args.pop("run_in_background", True)
+        is_background = says_yes(event.args.pop("run_in_background", True))
         job_id = await self.spawn(event.name, task, background=True)
         return job_id, is_background
 

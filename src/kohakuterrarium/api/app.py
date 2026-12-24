@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 
 from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
@@ -17,6 +18,7 @@ from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
 from kohakuterrarium.api.auth.first_admin import MissingAdmin
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
+    is_shut,
     user_is_admin,
     user_is_limited,
 )
@@ -33,6 +35,7 @@ from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
+from kohakuterrarium.api.auth.switch_routes import router as switch_router
 from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.errors import add_error_handlers
@@ -66,6 +69,7 @@ from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import gem_chat as gem_chat_route
 from kohakuterrarium.api.routes import looks as looks_route
+from kohakuterrarium.api.routes import stickers as stickers_route
 from kohakuterrarium.api.routes import gems as gems_route
 from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
@@ -305,10 +309,12 @@ def create_app(
         limits_resolver=partial(creature_limits, app),
         rights_resolver=partial(rights_now, app),
         folders_resolver=partial(account_folders, app),
+        shut_resolver=is_shut,
     )
 
     app.state.gem_keeper = GemKeeper(app)
     app.state.symbiont_keeper = SymbiontKeeper(app)
+    app.state.account_mode = AccountMode(app)
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -366,6 +372,7 @@ def create_app(
     # Authentication endpoints share one namespace for capabilities, identity,
     # sessions, invitations, and API tokens.
     app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+    app.include_router(switch_router, prefix="/api/auth/accounts", tags=["auth"])
     app.include_router(
         remote_access_router, prefix="/api/remote-access", tags=["remote-access"]
     )
@@ -459,6 +466,7 @@ def create_app(
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(looks_route.router, prefix="/api/looks", tags=["gems"])
+    app.include_router(stickers_route.router, prefix="/api/stickers", tags=["stickers"])
     app.include_router(
         symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
     )

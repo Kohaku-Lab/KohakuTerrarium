@@ -1,9 +1,9 @@
 <template>
-  <div ref="roomEl" class="relative flex-1 min-h-0 flex flex-col items-center p-2 bg-[var(--kg-code)]">
-    <canvas ref="imgEl" class="shrink-0 select-none rounded-sm" :style="{ width: `${drawn[0]}px`, height: `${drawn[1]}px` }" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" data-test="screen-picture" :data-kt-picture="usable ? null : 'screen'" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
+  <div ref="roomEl" class="relative flex-1 min-h-0 flex flex-col items-center p-2 overflow-hidden bg-[var(--kg-code)]">
+    <canvas ref="imgEl" class="shrink-0 select-none rounded-sm" :style="{ width: `${drawn[0]}px`, height: `${drawn[1]}px`, transform: lifted ? `translateY(${-lifted}px)` : null }" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" data-test="screen-picture" :data-kt-picture="usable ? null : 'screen'" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
     <div v-if="$slots.below" ref="belowEl" class="w-full shrink-0 px-1"><slot name="below" /></div>
     <!-- Takes the keys, the text of input methods and what is pasted. -->
-    <textarea ref="keysEl" class="absolute left-2 bottom-2 w-px h-px opacity-0 resize-none" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="label" data-test="screen-keys" @keydown="keydown" @keyup.stop @beforeinput="beforeInput" @input="input" @compositionend="typed" @paste="paste" />
+    <textarea ref="keysEl" class="absolute left-2 bottom-2 w-px h-px opacity-0 resize-none" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="label" data-test="screen-keys" @keydown="keydown" @keyup.stop @beforeinput="beforeInput" @input="input" @compositionend="typed" @paste="paste" @focus="typing = true" @blur="typing = false" />
     <slot />
   </div>
 </template>
@@ -11,15 +11,17 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import { fingerInput } from "@/features/session/side/screen/fingerInput"
 import { buttonOf, isPaste, keyStep, pointAt, wheelNotches } from "@/features/session/side/screen/screenInput"
+import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
 
 /**
  * The picture of a creature's screen; while it is `usable`, mouse and keyboard on it are sent
- * as steps. A pointer that only passes over is sent once the picture was clicked. A finger taps to
- * click, moves to scroll, and drags after it was held still for a moment; on a screen that
- * `swipes`, such as a phone, it is a finger there too. `held`: the
- * user has mouse and keyboard now. The slot lies over the picture, the slot `below` stands
- * under it.
+ * as steps. A pointer that only passes over is sent once the picture was clicked. `held`: the
+ * user has mouse and keyboard now. `touched`: the screen is itself one for fingers, such as a
+ * phone, and gets each touch as it is. The slot lies over the picture, the slot `below` stands under it.
+ * Above the keyboard of a tablet or phone the picture keeps its size and shows the place that
+ * was pressed last; `typing` tells while that keyboard types into the picture.
  */
 const props = defineProps({
   // Holds the ref with the picture, so that a new one draws and renders nothing else.
@@ -27,15 +29,12 @@ const props = defineProps({
   size: { type: Array, required: true },
   usable: { type: Boolean, default: false },
   held: { type: Boolean, default: false },
-  swipes: { type: Boolean, default: false },
+  touched: { type: Boolean, default: false },
   label: { type: String, default: "" },
 })
-const emit = defineEmits(["step", "fit"])
+const emit = defineEmits(["step", "fit", "typing"])
 
 const MOVE_MS = 16
-/** A finger that stays for so long presses the mouse button; one that moves so far before scrolls. */
-const HOLD_MS = 450
-const SLOP = 8
 const PADDING = 16
 /** A picture this much smaller than the screen is not worth the loss. */
 const NEARLY = 0.9
@@ -45,11 +44,22 @@ const roomEl = ref(null)
 const imgEl = ref(null)
 const belowEl = ref(null)
 const room = ref([0, 0])
+const keyboard = useSoftKeyboard()
+const typing = ref(false)
+watch([typing, keyboard.isOpen], ([now, open]) => emit("typing", now && open))
 /** The size it is drawn in: all of the screen within the room, never larger than it is. */
 const drawn = computed(() => {
   const [width, height] = props.size
   const share = room.value[0] ? Math.min(1, room.value[0] / width, room.value[1] / height) : 1
   return [Math.max(1, Math.round(width * share)), Math.max(1, Math.round(height * share))]
+})
+/** The height that is left of the room, and where on the picture was pressed last, from its top. */
+const left = ref(0)
+const pressedAt = ref(0)
+/** How far the picture is moved up to show that place. */
+const lifted = computed(() => {
+  const over = keyboard.isOpen.value ? drawn.value[1] - left.value : 0
+  return over > 0 ? Math.round(Math.min(over, Math.max(0, pressedAt.value * drawn.value[1] - left.value / 2))) : 0
 })
 let sizes = null
 let count = 0
@@ -65,14 +75,17 @@ function draw(bitmap) {
 
 function measure() {
   const el = roomEl.value
-  room.value = [Math.max(0, el.clientWidth - PADDING), Math.max(0, el.clientHeight - PADDING - (belowEl.value?.offsetHeight || 0))]
+  const width = Math.max(0, el.clientWidth - PADDING)
+  left.value = Math.max(0, el.clientHeight - PADDING - (belowEl.value?.offsetHeight || 0))
+  if (!keyboard.isOpen.value || room.value[0] !== width) room.value = [width, left.value]
 }
 
 onMounted(() => {
   measure()
   sizes = new ResizeObserver(measure)
   sizes.observe(roomEl.value)
-  if (belowEl.value) sizes.observe(belowEl.value)
+  // what stands under the picture comes and goes
+  watch(belowEl, (el) => el && sizes.observe(el), { immediate: true, flush: "post" })
   watch(props.live.picture, draw, { immediate: true, flush: "sync" })
   watch(
     [drawn, () => props.size],
@@ -89,86 +102,55 @@ const notches = wheelNotches()
 let waiting = null
 let timer = 0
 let pressed = false
-let finger = null
 
-const send = (step) => props.usable && emit("step", step)
 const at = (event) => pointAt(event, imgEl.value.getBoundingClientRect(), props.size)
+const finger = fingerInput({ send, at, share: () => drawn.value[0] / props.size[0], touched: () => props.touched })
+const byFinger = (event) => event.pointerType === "touch"
 
 function flush() {
   clearTimeout(timer)
   timer = 0
-  if (waiting) send({ do: "move", ...waiting })
+  if (waiting && props.usable) emit("step", waiting)
   waiting = null
 }
 
+/** Moves go out as often as a picture can follow, everything else at once and after them. */
+function send(step) {
+  if (step.do === "move") {
+    waiting = step
+    timer ||= setTimeout(flush, MOVE_MS)
+    return
+  }
+  flush()
+  if (props.usable) emit("step", step)
+}
+
 function move(event) {
-  if (finger && finger.id !== event.pointerId) return
-  if (finger && !pressed) return fingerMoves(event)
+  if (byFinger(event)) return finger.move(event)
   if (!props.usable || !(pressed || props.held || document.activeElement === keysEl.value)) return
-  waiting = at(event)
-  timer ||= setTimeout(flush, MOVE_MS)
+  send({ do: "move", ...at(event) })
 }
 
 function down(event) {
   if (!props.usable) return
   event.preventDefault()
   event.currentTarget.setPointerCapture?.(event.pointerId)
-  const touch = event.pointerType === "touch"
-  if (touch && !props.swipes) return fingerDown(event)
-  if (!touch) focus()
-  press(at(event), buttonOf(event))
-}
-
-function press(point, button) {
+  if (byFinger(event)) return finger.down(event)
+  // Not for a finger: it would open the keyboard at every tap.
+  focus()
   waiting = null
-  flush()
   pressed = true
-  send({ do: "down", ...point, button })
-}
-
-function fingerDown(event) {
-  if (finger) return
-  const { pointerId: id, clientX: x, clientY: y } = event
-  const from = at(event)
-  finger = { id, x, y, from, wheel: null }
-  finger.timer = setTimeout(() => press(from, "left"), HOLD_MS)
-}
-
-function fingerMoves({ clientX: x, clientY: y }) {
-  if (!finger.wheel) {
-    if (Math.hypot(x - finger.x, y - finger.y) < SLOP) return
-    clearTimeout(finger.timer)
-    finger.wheel = wheelNotches()
-  }
-  const larger = props.size[0] / drawn.value[0]
-  const turned = finger.wheel.add({ deltaX: (finger.x - x) * larger, deltaY: (finger.y - y) * larger, deltaMode: 0 })
-  Object.assign(finger, { x, y })
-  if (turned) send({ do: "scroll", ...finger.from, ...turned })
-}
-
-function fingerUp(tapped) {
-  const { timer, wheel, from } = finger
-  clearTimeout(timer)
-  finger = null
-  if (pressed || wheel || !tapped) return
-  press(from, "left")
-  pressed = false
-  send({ do: "up", ...from, button: "left" })
-}
-
-function cancel(event) {
-  if (finger?.id === event.pointerId) fingerUp(false)
-  up(event)
+  send({ do: "down", ...at(event), button: buttonOf(event) })
 }
 
 function up(event) {
-  if (finger) {
-    if (finger.id !== event.pointerId) return
-    fingerUp(true)
+  if (byFinger(event)) {
+    const place = at(event).y / props.size[1]
+    if (finger.up(event)) pressedAt.value = place
+    return
   }
   if (!pressed) return
   pressed = false
-  flush()
   send({ do: "up", ...at(event), button: buttonOf(event) })
 }
 
@@ -215,7 +197,8 @@ const focus = () => keysEl.value?.focus({ preventScroll: true })
 
 onBeforeUnmount(() => {
   clearTimeout(timer)
-  clearTimeout(finger?.timer)
+  finger.stop()
+  emit("typing", false)
   sizes?.disconnect()
 })
 defineExpose({ focus })

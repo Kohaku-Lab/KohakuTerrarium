@@ -348,8 +348,9 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你正在對話的生物。外掛與套件會加入更多，
 例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#指令) 也有自己的指令。
 
-指令以網頁介面的語言回答；在終端裡則用電腦的語言（`LC_ALL`、`LC_MESSAGES`、`LANG`）：英文、繁體中文、
-簡體中文、日文、德文或韓文。設定 `LC_ALL=en_US.UTF-8` 就會以英文回答。
+指令以網頁介面的語言回答；在終端裡則用電腦的語言：英文、繁體中文、簡體中文、日文、德文或韓文。
+先看 `LC_ALL`、`LC_MESSAGES`、`LANG`，再看 Windows 或 macOS 的顯示語言；顯示語言不在這六種之內時，
+看地區設定的語言，都沒有就用英文。設定 `LC_ALL=en_US.UTF-8` 就會以英文回答。
 
 | 指令 | 別名 | 用途 |
 |---|---|---|

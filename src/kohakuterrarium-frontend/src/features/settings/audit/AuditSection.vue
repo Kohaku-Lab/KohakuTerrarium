@@ -102,7 +102,7 @@ const FIXES = {
   ask: (finding) => auditAPI.ask(finding.node),
   invite_only: inviteOnly,
   library: () => tabs.openTab({ kind: "catalog", id: "catalog", view: "installed" }),
-  guide: () => openGuide("authentication"),
+  login: () => openSettingsSection("account", { anchor: "people" }),
   lab_guide: () => openGuide("laboratory", ENCRYPTION),
   remote: () => openSettingsSection("remote"),
   machines: () => openSettingsSection("sites"),
@@ -114,7 +114,7 @@ const ITEM_FIXES = {
   remove_device: (_finding, item) => remoteAccessAPI.removeDevice(item.device),
   session: (_finding, item) => openSessionScope(item.session),
 }
-const LEAVES = new Set(["library", "guide", "lab_guide", "remote", "machines", "accounts", "session"])
+const LEAVES = new Set(["library", "login", "lab_guide", "remote", "machines", "accounts", "session"])
 
 async function look() {
   busy.value = true

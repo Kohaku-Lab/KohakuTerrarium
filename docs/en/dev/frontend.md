@@ -118,6 +118,18 @@ first letter of a text. On a phone every page has one line at 16 px on each side
 opens a page in Chromium, lists edges that are 2 to 12 px apart and middles of one row that differ, and draws them on
 a picture; a hit is a place to look at, not always a fault.
 
+The eye takes a round thing by its weight, not by its box. `--seen` measures it so: the ink blurred by 3 % of its
+height, its edge where the weight reaches 20 %. At the sizes of our pages that comes to one rule each:
+
+| Thing | Rule | Class |
+| --- | --- | --- |
+| circle or full round pill under or above square things | 1 px over the line | `round-left`, `round-right` |
+| icon that points to the right, alone in its button | 1 px to the right | `points-right` |
+| round corner inside a round corner | inner radius = outer radius - gap, while the gap is under half the outer radius | |
+| box with a radius under a third of its height, text, icons in a column | on the line, by the ink | |
+
+Words are never moved by their weight: "gypsy" would stand higher than "limiter".
+
 ```bash
 python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
 ```
@@ -146,7 +158,7 @@ Upstream model recovery uses transient `type: "model_recovery"` frames with
 `session_info.model_recovery` field carries the current snapshot on local and
 remote attach. `features/chat/store/recovery.js` rejects stale request/sequence markers and
 clears at turn end; the chat store gates display by the viewed branch. These
-frames are excluded from the event replay ring and session transcript. They
+frames are excluded from the session transcript. They
 describe the model connection, independently of the browser's `wsStatus`.
 
 ### Logs (`/ws/logs`)

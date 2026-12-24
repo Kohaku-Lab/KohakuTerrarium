@@ -15,6 +15,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.laboratory.bundle import DeployError, WireFiles, push_bundle
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.identity import (
@@ -26,7 +27,6 @@ from kohakuterrarium.terrarium.multi_node.group.changes import (
     ClusterChanges,
     MachineLostError,
     lost,
-    too_old,
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import Member
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
@@ -62,6 +62,15 @@ class Reserved:
     at: float = field(default_factory=time.monotonic)
 
 
+@dataclass
+class Order:
+    """How far the creature is that a machine asked for."""
+
+    creature_id: str = ""
+    called_off: bool = False
+    at: float = field(default_factory=time.monotonic)
+
+
 class SpawnRefused(KTError):
     """The creature was not started; the text is for the one that asked."""
 
@@ -72,6 +81,8 @@ class HostSpawns:
     def __init__(self, group: "GroupHost") -> None:
         self._group = group
         self._places: dict[str, Reserved] = {}
+        # (sender, id of the order) -> how far it is.
+        self._orders: dict[tuple[str, str], Order] = {}
         # (sender, receiver, name) of a config folder that was sent -> its path there.
         self._folders: dict[tuple[str, str, str], str] = {}
 
@@ -143,11 +154,13 @@ class HostSpawns:
         creature_id: str,
         to: str,
         order: Mapping[str, Any],
+        order_id: str = "",
     ) -> dict[str, Any]:
         """Start a child of a creature of ``machine`` on the machine ``to``.
 
         ``order`` was made there by ``terrarium/tools/spawn_elsewhere.py``. The
-        answer is what the tool says, or ``refused``.
+        answer is what the tool says, or ``refused``. With an ``order_id`` it can be
+        called off.
         """
         channels = list(order["channels"])
         try:
@@ -159,13 +172,44 @@ class HostSpawns:
         )
         if "refused" in held:
             return held
+        ordered = self._begin(machine, order_id)
         try:
             info = await self._start(machine, creature_id, to, order)
-            return await self._welcome(machine, creature_id, to, info, order)
+            ordered.creature_id = info.creature_id
+            if ordered.called_off:
+                await self._take_back(ordered)
+                raise SpawnRefused(f"the start of {info.name!r} was called off")
+            return await self._welcome(machine, creature_id, to, info, order, ordered)
         except (SpawnRefused, MachineLostError) as exc:
             return {"refused": str(exc)}
         finally:
             self.release(machine, held["ticket"])
+
+    async def call_off(self, machine: str, order_id: str) -> None:
+        """Remove what an order started, or will: whoever gave it was stopped."""
+        ordered = self._orders.get((machine, order_id))
+        if ordered is not None and not ordered.called_off:
+            ordered.called_off = True
+            await self._take_back(ordered)
+
+    def _begin(self, machine: str, order_id: str) -> Order:
+        """A new order. It is known for a while after its end, since its answer may
+        cross the news that it is called off."""
+        now = time.monotonic()
+        for key, one in list(self._orders.items()):
+            if now - one.at > HELD_SECONDS:
+                del self._orders[key]
+        ordered = Order()
+        if order_id:
+            self._orders[machine, order_id] = ordered
+        return ordered
+
+    async def _take_back(self, ordered: Order) -> None:
+        if ordered.creature_id:
+            with suppress(KeyError):
+                await self._group.service.remove_creature(
+                    ordered.creature_id, subtree=True
+                )
 
     async def account_rights(self) -> CommandAuthority:
         """What the account of this node may do now; all without accounts."""
@@ -220,8 +264,7 @@ class HostSpawns:
             with typing_as(rights):
                 info = await service.service_for(to).spawn_creature(body)
         except RemoteEngineError as exc:
-            text = too_old(to) if exc.kind == "unknown_type" else _failed(to, exc)
-            raise SpawnRefused(text) from exc
+            raise SpawnRefused(_failed(to, exc)) from exc
         except ServiceNotAvailableError as exc:
             raise SpawnRefused(too_old(to)) from exc
         except (
@@ -254,6 +297,7 @@ class HostSpawns:
         to: str,
         info: CreatureInfo,
         order: Mapping[str, Any],
+        ordered: Order,
     ) -> dict[str, Any]:
         """Join the new creature to its team, wire it, and give it its task."""
         service = self._group.service
@@ -280,7 +324,11 @@ class HostSpawns:
                         ) from exc
         with suppress(TimeoutError):
             await asyncio.wait_for(self._group.learn(to), LEARN_SECONDS)
-        delivered = bool(order["task"]) and await self._give_task(gctx, to, info, order)
+        delivered = (
+            bool(order["task"])
+            and not ordered.called_off
+            and await self._give_task(gctx, to, info, order)
+        )
         child = gctx.engine._creatures.get(info.creature_id)
         room = room_below(gctx.engine, gctx.caller)
         limit = spawn_limit(child) if child is not None else 0

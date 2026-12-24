@@ -1,14 +1,15 @@
 """Define tool protocols, execution context, and multimodal results."""
 
-import traceback
+import inspect
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol, runtime_checkable
+from typing import Any, ClassVar, Protocol, runtime_checkable
 
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
+from kohakuterrarium.llm.message import ContentPart, TextPart
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.tool.identity import own_schema, takes_builtin_doc
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
@@ -16,11 +17,9 @@ from kohakuterrarium.modules.tool.request_replay import RequestReplay
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
-
-if TYPE_CHECKING:
-    from kohakuterrarium.llm.message import ContentPart
 
 
 class ExecutionMode(Enum):
@@ -129,7 +128,7 @@ def has_interactive_responder(router: Any) -> bool:
 class ToolResult:
     """Represent text or multimodal tool output and execution status."""
 
-    output: "str | list[ContentPart]" = ""
+    output: str | list[ContentPart] = ""
     exit_code: int | None = None
     error: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -206,6 +205,70 @@ def _argument_list(tool: Any) -> str:
             f"- `{name}` ({', '.join(notes)})" + (f": {about}" if about else "")
         )
     return "\n## Arguments\n\n" + "\n".join(lines) + "\n" if lines else ""
+
+
+# What makes a class a tool.
+TOOL_PARTS = "a tool has a `tool_name`, a `description` and an `_execute`"
+
+
+def as_output(value: Any) -> str | list[ContentPart]:
+    """A Python value as tool output: text, or parts when it has any."""
+    items = list(value) if isinstance(value, (list, tuple)) else [value]
+    if not any(isinstance(item, ContentPart) for item in items):
+        return "" if value is None else str(value)
+    return [
+        item if isinstance(item, ContentPart) else TextPart(text=str(item))
+        for item in items
+    ]
+
+
+def _as_result(tool: str, value: Any) -> Any:
+    """What ``_execute`` of the class ``tool`` returned, as a result.
+
+    TypeError when it returned nothing, or a coroutine that nobody awaited.
+    """
+    if value is None:
+        raise TypeError(
+            f"{tool}._execute returned nothing; it has to return ToolResult(output=...)"
+        )
+    if not hasattr(value, "output"):
+        return ToolResult(output=as_output(value), exit_code=0)
+    if inspect.iscoroutine(value.output):
+        value.output.close()
+        raise TypeError(
+            f"{tool}._execute returned a coroutine as `output`; an `await` is missing"
+        )
+    if value.output is not None and not isinstance(value.output, (str, list)):
+        value.output = as_output(value.output)
+    return value
+
+
+def not_a_tool(value: Any) -> str:
+    """Why ``value`` cannot be used as a tool, or an empty text."""
+    if isinstance(value, type):
+        name = value.__name__
+        return f"{name} is a class, and a tool is an instance of it: {name}()"
+    if inspect.isroutine(value):
+        return (
+            f"{value.__name__} is a function; put `@kohakuterrarium.tool` above it to "
+            "make it a tool"
+        )
+    if not callable(getattr(value, "execute", None)):
+        return f"{type(value).__name__} is not a tool; it has to subclass BaseTool"
+    try:
+        lacks = "" if value.tool_name else "tool_name"
+        value.description
+    except NotImplementedError as exc:
+        return str(exc)
+    kind = type(value)
+    if (
+        isinstance(value, BaseTool)
+        and not value.is_provider_native
+        and kind._execute is BaseTool._execute
+        and kind.execute is BaseTool.execute
+    ):
+        lacks = "_execute"
+    return f"{kind.__name__} has no `{lacks}`; {TOOL_PARTS}" if lacks else ""
 
 
 class BaseTool(UIOwnerMixin):
@@ -292,6 +355,12 @@ class BaseTool(UIOwnerMixin):
     # Renderers :meth:`prompt_contribution` is about: without one, it is left out.
     guidance_renderers: ClassVar[frozenset[str]] = frozenset()
 
+    def __new__(cls, *args: Any, **kwargs: Any) -> "BaseTool":
+        """Make a tool whole also when its own ``__init__`` does not call this one."""
+        tool = super().__new__(cls)
+        BaseTool.__init__(tool)
+        return tool
+
     def __init__(self, config: ToolConfig | None = None):
         self.config = config or ToolConfig()
         self._manual_read = False
@@ -351,18 +420,18 @@ class BaseTool(UIOwnerMixin):
     @abstractmethod
     def tool_name(self) -> str:
         """Tool identifier."""
-        raise NotImplementedError
+        raise NotImplementedError(self._lacks("tool_name"))
 
     @property
     @abstractmethod
     def description(self) -> str:
         """One-line description."""
-        raise NotImplementedError
+        raise NotImplementedError(self._lacks("description"))
 
     @property
     def execution_mode(self) -> ExecutionMode:
-        """Default to background execution."""
-        return ExecutionMode.BACKGROUND
+        """Whether the turn waits for the result, which is the default."""
+        return ExecutionMode.DIRECT
 
     async def execute(
         self, args: dict[str, Any], context: ToolContext | None = None
@@ -378,26 +447,22 @@ class BaseTool(UIOwnerMixin):
             )
         try:
             if self.needs_context:
-                result = await self._execute(args, context=context)
+                result = self._execute(args, context=context)
             else:
-                result = await self._execute(args)
-            # Preserve compatibility with tools that predate the ToolResult contract.
-            if isinstance(result, str):
-                logger.warning(
-                    "Tool _execute returned str instead of ToolResult",
-                    tool_name=self.tool_name,
-                    result_preview=result[:100],
-                    stack="".join(traceback.format_stack()[-4:-1]),
-                )
-                return ToolResult(output=result, exit_code=0)
-            return result
-        except Exception as e:
-            return ToolResult(error=str(e), metadata=refusal_metadata(e))
+                result = self._execute(args)
+            if inspect.isawaitable(result):
+                result = await result
+            return _as_result(type(self).__name__, result)
+        except (Exception, SystemExit) as e:
+            return ToolResult(error=fault_text(e), metadata=refusal_metadata(e))
 
     @abstractmethod
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
         """Implement tool behavior while the base class handles failures."""
-        raise NotImplementedError
+        raise NotImplementedError(self._lacks("_execute"))
+
+    def _lacks(self, part: str) -> str:
+        return f"{type(self).__name__} has no `{part}`; {TOOL_PARTS}"
 
     def get_full_documentation(self, tool_format: str = "native") -> str:
         """Return built-in documentation or a minimal generated fallback."""
@@ -424,7 +489,7 @@ class ToolInfo:
 
     tool_name: str
     description: str
-    execution_mode: ExecutionMode = ExecutionMode.BACKGROUND
+    execution_mode: ExecutionMode = ExecutionMode.DIRECT
     documentation: str = ""
     _tool: "Tool | None" = None
 
