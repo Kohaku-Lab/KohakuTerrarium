@@ -347,7 +347,15 @@ class PluginManager(
         self, context: PluginContext
     ) -> list[tuple[str, str]]:
         """Runtime prompt prose beside the name of its plugin, in priority order."""
-        return self._collect_text("get_prompt_content", context)
+        found: list[tuple[str, str]] = []
+        for name, given in self._collect_text("get_prompt_content", context):
+            parts = given if isinstance(given, dict) else {"": given}
+            found += [
+                (f"{name}:{part}" if part else name, text)
+                for part, text in parts.items()
+                if text
+            ]
+        return found
 
     def collect_presentation_contributions(self, context: PluginContext) -> list[str]:
         """Collect ``## Presenting your answer`` parts in plugin priority order."""
@@ -355,8 +363,8 @@ class PluginManager(
             text for _, text in self._collect_text("presentation_contribution", context)
         ]
 
-    def _collect_text(self, hook: str, context: PluginContext) -> list[tuple[str, str]]:
-        out: list[tuple[str, str]] = []
+    def _collect_text(self, hook: str, context: PluginContext) -> list[tuple[str, Any]]:
+        out: list[tuple[str, Any]] = []
         for plugin in self._applicable_plugins():
             method = getattr(plugin, hook, None)
             if not callable(method):

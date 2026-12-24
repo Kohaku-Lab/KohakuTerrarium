@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
-from kohakuterrarium.builtins.ktui.commands import command_list
+from kohakuterrarium.builtins.ktui.commands import command_list, skill_list
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.models.items import model_id, model_items
@@ -162,6 +162,14 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             action=f"{'fill' if c.get('args') else COMMAND}:{c['name']}",
         )
         for c in command_list(shell.focused, remote)
+    ] + [
+        Entry(
+            name=f"/{c['name']}",
+            about=c["desc"],
+            kind=COMMAND,
+            action=f"fill:{c['name']}",
+        )
+        for c in skill_list(shell.focused)
     ]
 
 

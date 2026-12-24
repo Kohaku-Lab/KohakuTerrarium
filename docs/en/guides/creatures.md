@@ -185,6 +185,11 @@ include the total count and a next-page call, and `offset` (default 0) /
 Pass `name` with optional `arguments` to invoke a skill. When the prompt skill
 index omits entries, its overflow notice points to browse and search.
 
+`$ARGUMENTS` in a skill stands for all arguments, `$0` for the first one, and `$name` for
+the one that `arguments: [name, ...]` in the front matter names. Without such a place the
+arguments follow the instructions. `disable-model-invocation: true` leaves a skill to the
+user alone, `user-invocable: false` takes it out of the `/` menu.
+
 Skills with matching `paths` filters also add a short hint about the working folder
 beside the user's message. The model gets it once: nothing is added while its context
 still has the same hint.

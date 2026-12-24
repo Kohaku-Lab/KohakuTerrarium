@@ -133,3 +133,17 @@ class SlashCommandCompleter(Completer):
                         display=f"/{alias}",
                         display_meta=f"alias for /{name}",
                     )
+        for skill in self._skills():
+            if skill.name.lower().startswith(prefix) and skill.name not in seen:
+                yield Completion(
+                    text=skill.name,
+                    start_position=-len(prefix),
+                    display=f"/{skill.name}",
+                    display_meta=skill.description,
+                )
+
+    def _skills(self) -> list[Any]:
+        """The skills and commands that the user calls."""
+        registry = getattr(self._agent, "skills", None)
+        enabled = registry.list_enabled() if registry is not None else []
+        return [skill for skill in enabled if skill.user_invocable]

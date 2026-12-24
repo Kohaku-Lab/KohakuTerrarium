@@ -117,6 +117,9 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   the server with it.
   With `--task-background-wait inf` it is waited for too, until you stop it. Another
   command that never ends, such as one that watches files, is always waited for.
+- An input that begins with `/` is a command or skill, as in a chat:
+  `--task "/release 1.2"`. What a command says goes to stdout. In Git Bash, set
+  `MSYS_NO_PATHCONV=1`, or it turns `/release` into a path.
 - The last reply that says anything is the only thing written to stdout.
   Errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
