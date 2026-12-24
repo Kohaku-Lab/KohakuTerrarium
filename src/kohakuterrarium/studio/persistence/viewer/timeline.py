@@ -9,6 +9,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
+from kohakuterrarium.session.history.told import JOB_TOLD
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.session.store.events.tally import event_failed, event_turn
@@ -17,8 +18,8 @@ from kohakuterrarium.session.store.events.tally import event_failed, event_turn
 #: dropped so the payload stays proportional to event count, not bytes.
 _DURATION_KEYS = ("duration_ms", "elapsed_ms")
 
-#: Types that carry no timeline signal (pure counters / noise).
-_NOISE_TYPES = frozenset({"cache_stats"})
+#: Types that carry no timeline signal: pure counters, and results told once more.
+_NOISE_TYPES = frozenset({"cache_stats", JOB_TOLD})
 
 #: Result event types that close a ``tool_call`` span (by ``call_id``).
 _TOOL_RESULT_TYPES = frozenset({"tool_result", "tool_error"})
