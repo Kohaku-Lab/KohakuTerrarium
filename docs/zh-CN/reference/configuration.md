@@ -755,13 +755,6 @@ runtime:
     initial_backoff_s: 2.0
     max_backoff_s: 300.0          # 必须 >= initial_backoff_s
     jitter: 0.1                   # 在 [0, 1] 内
-  retention:
-    terminal_days: 90
-    acknowledged_delivery_days: 30
-    superseded_delivery_days: 7
-    dead_letter_days: 90
-    progress_max_count: 500
-    progress_max_age_days: 90
 registrations:                    # 省略：这两项；写出：只有写到的
   generic:                        # 一个注册项以它的稳定 name 为键
     enabled: true
@@ -789,12 +782,6 @@ registrations:                    # 省略：这两项；写出：只有写到�
 | `retry.max_attempts` | int ≥ 1 | `5` | 死信之前的投递尝试次数。 |
 | `retry.initial_backoff_s` / `retry.max_backoff_s` | number ≥ 0 | `2.0` / `300.0` | 指数退避边界（`max` ≥ `initial`）。 |
 | `retry.jitter` | number 0–1 | `0.1` | 退避抖动比例。 |
-| `retention.terminal_days` | int ≥ 0 | `90` | 一个终态 Drive 在可被退休之前保留的天数。 |
-| `retention.acknowledged_delivery_days` | int ≥ 0 | `30` | 已确认投递的保留。 |
-| `retention.superseded_delivery_days` | int ≥ 0 | `7` | 被作废投递的保留。 |
-| `retention.dead_letter_days` | int ≥ 0 | `90` | 死信的保留。 |
-| `retention.progress_max_count` | int ≥ 1 | `500` | 每个 Drive 保留的最大进度记录数。 |
-| `retention.progress_max_age_days` | int ≥ 0 | `90` | 保留进度记录的最大年龄。 |
 
 ### `registrations`：已安装不等于已启用
 

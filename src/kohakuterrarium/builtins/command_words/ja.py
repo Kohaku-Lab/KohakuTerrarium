@@ -583,6 +583,15 @@ WORDS = {
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
     "No model is connected": "モデルがつながっていません",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "「{name}」というモデルはありません。{names} のことですか？"
+    ),
+    "Sub-agent '{name}' sets `{key}` to {file}, which is not there; it runs without that text": (
+        "サブエージェント「{name}」の `{key}` に書かれた {file} がありません。その文章なしで動きます"
+    ),
+    "`{place}` sets {names}, without effect: commands get every environment variable and the temporary folder of the system": (
+        "`{place}` の {names} は効きません。コマンドはすべての環境変数とシステムの一時フォルダーを使います"
+    ),
     "Model profile not found: {name}": "「{name}」というモデルはありません。",
     "Unknown built-in tool: '{name}'": ("「{name}」という組み込みツールはありません"),
     "{place}: `system_prompt_file` names {path}, which is not there": (

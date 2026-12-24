@@ -117,12 +117,8 @@ export default {
   "settings.moduleField.network.doc":
     "지원되는 웹 및 하위 프로세스 작업의 네트워크 권한을 재정의합니다.",
   "settings.moduleField.syscall.label": "하위 프로세스 기능",
-  "settings.moduleField.syscall.doc": "하위 프로세스 작업의 기능 범위를 지정합니다.",
-  "settings.moduleField.env.label": "환경 변수",
-  "settings.moduleField.env.doc":
-    "기록만 됩니다. 무엇을 선택하든 명령은 모든 환경 변수를 받습니다.",
-  "settings.moduleField.tmp.label": "임시 디렉터리",
-  "settings.moduleField.tmp.doc": "기록만 됩니다. 명령은 시스템의 임시 디렉터리를 사용합니다.",
+  "settings.moduleField.syscall.doc":
+    "크리처가 실행할 수 있는 명령입니다. '파일 시스템'은 파일 쓰기를 거부하면 실행할 수 없고, '셸'은 언제나 실행할 수 있습니다.",
   "settings.moduleField.fs_deny.label": "접근 차단 경로",
   "settings.moduleField.fs_deny.doc": "더 넓은 파일 접근이 허용되어도 이 경로는 차단합니다.",
   "settings.moduleField.network_allowlist.label": "허용 호스트",
@@ -192,11 +188,6 @@ export default {
   "settings.moduleValue.pure": "순수 연산",
   "settings.moduleValue.fs": "파일 시스템",
   "settings.moduleValue.shell": "셸",
-  "settings.moduleValue.any": "모두",
-  "settings.moduleValue.filtered": "필터링",
-  "settings.moduleValue.inherit": "상속",
-  "settings.moduleValue.private": "전용",
-  "settings.moduleValue.shared": "공유",
   "settings.moduleValue.require": "필수",
   "settings.moduleValue.modal": "대화 상자",
   "settings.moduleValue.chat": "채팅",

@@ -72,7 +72,7 @@ recipe 对象不变——recipe 从不携带 Drive 字段（见
 [recipe 只管图结构](terrariums.md)）。把同一个 recipe 应用到两个引擎上
 可能得到不同的 Drive 能力，因为不同的是引擎参数，而不是 recipe。
 
-`DriveRuntimeConfig` 是调度器 / 重试 / 保留 / 载荷限制所在之处；每个字段
+`DriveRuntimeConfig` 是调度器 / 重试 / 载荷限制所在之处；每个字段
 及其默认值都在 [配置参考](../reference/configuration.md)里。
 
 ## 创建与管理 Drive

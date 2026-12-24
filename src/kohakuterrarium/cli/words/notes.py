@@ -1,6 +1,20 @@
 """What ``kt doctor`` says of a config that has a part without effect."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "`{place}` sets {names}, without effect: commands get every environment variable and the temporary folder of the system": (
+        "`{place}` 設了 {names}，但沒有作用：指令會取得全部環境變數與系統的暫存目錄",
+        "`{place}` 设了 {names}，但没有作用：命令会得到全部环境变量与系统的临时目录",
+        "`{place}` の {names} は効きません。コマンドはすべての環境変数とシステムの一時フォルダーを使います",
+        "`{place}`의 {names}은(는) 효과가 없습니다. 명령은 모든 환경 변수와 시스템의 임시 폴더를 씁니다",
+        "`{place}` setzt {names}, ohne Wirkung: Befehle erhalten alle Umgebungsvariablen und den temporären Ordner des Systems",
+    ),
+    "Sub-agent '{name}' sets `{key}` to {file}, which is not there; it runs without that text": (
+        "子代理「{name}」的 `{key}` 寫的 {file} 不存在；它會在沒有這段文字的情況下執行",
+        "子代理“{name}”的 `{key}` 写的 {file} 不存在；它会在没有这段文字的情况下运行",
+        "サブエージェント「{name}」の `{key}` に書かれた {file} がありません。その文章なしで動きます",
+        "하위 에이전트 '{name}'의 `{key}`에 적힌 {file}이(가) 없습니다. 그 글 없이 실행됩니다",
+        "{file} aus `{key}` des Sub-Agenten „{name}“ gibt es nicht; er läuft ohne diesen Text",
+    ),
     "`{where}` is a key KT does not know; did you mean `{meant}`?": (
         "KT 不認得 `{where}` 這個鍵；你是不是要寫 `{meant}`？",
         "KT 不认得 `{where}` 这个键；你是不是要写 `{meant}`？",

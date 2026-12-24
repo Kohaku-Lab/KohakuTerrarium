@@ -17,6 +17,8 @@ _UNREACHED = "Connection error."
 _KNOWN = (
     "Model profile not found: {name}",
     "Unknown built-in tool: '{name}'",
+    "Sub-agent '{name}' sets `{key}` to {file}, which is not there; it runs without that text",
+    "`{place}` sets {names}, without effect: commands get every environment variable and the temporary folder of the system",
     "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?",
     "{place}: `system_prompt_file` names {path}, which is not there",
 )

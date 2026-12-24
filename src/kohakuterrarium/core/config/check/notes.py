@@ -5,6 +5,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from kohakuterrarium.core.config.check.wording import is_number
+from kohakuterrarium.modules.sandbox.profile import WITHOUT_EFFECT
 
 # Close enough to be the same word with a slip in it.
 _CLOSE = 0.8
@@ -103,6 +104,18 @@ def _compact_notes(block: Any) -> Iterator[str]:
             yield f"`compact.{key}` is not a number, so compaction fails: {value!r}"
 
 
+def _sandbox_notes(place: str, entry: Any) -> Iterator[str]:
+    if not isinstance(entry, dict) or entry.get("name") != "sandbox":
+        return
+    options = entry.get("options")
+    unused = [key for key in WITHOUT_EFFECT if key in (options or ())]
+    if unused:
+        yield (
+            f"`{place}` sets {', '.join(unused)}, without effect: commands get every "
+            "environment variable and the temporary folder of the system"
+        )
+
+
 def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[str]:
     """One sentence for each part of a config file that has no effect.
 
@@ -122,6 +135,8 @@ def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[st
             )
     for place, entry in _entries(data, "triggers"):
         notes += _trigger_notes(place, entry)
+    for place, entry in _entries(data, "plugins"):
+        notes += _sandbox_notes(place, entry)
     notes += _compact_notes(data.get("compact"))
     for key in _NAMES:
         if (value := data.get(key)) and isinstance(value, dict):

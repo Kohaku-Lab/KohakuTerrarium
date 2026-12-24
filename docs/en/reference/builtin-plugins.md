@@ -75,9 +75,7 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 | `fs_read` | enum | `default` / `deny` / `workspace` / `broad` | from profile | File-read scope override. |
 | `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | from profile | File-write scope override. |
 | `network` | enum | `default` / `deny` / `allow` | from profile | Network access override. |
-| `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | from profile | Subprocess capability level. |
-| `env` | enum | `default` / `filtered` / `inherit` | from profile | Recorded only: commands get every environment variable. |
-| `tmp` | enum | `default` / `private` / `shared` | from profile | Recorded only: commands use the system's temporary directory. |
+| `syscall` | enum | `default` / `pure` / `fs` / `shell` | from profile | Which commands run: `pure` = none, `fs` = none while `fs_write=deny`, `shell` = every one. |
 | `fs_deny` | list[str] | paths | `[]` | Paths denied in addition to the built-in list (env-var expansion supported). |
 | `network_allowlist` | list[str] | hostnames | `[]` | Allowed hosts when `network=allow`. Empty list = allow all when network is allowed. |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | Kernel write confinement for subprocesses (macOS `sandbox-exec`, Linux Landlock). `auto` = confine where the OS supports it, `require` = refuse to spawn where it does not, `off` = policy checks only. |
@@ -88,13 +86,13 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
 
 ### Profile presets
 
-| Profile     | fs_read | fs_write   | network | syscall | env      |
-|-------------|---------|------------|---------|---------|----------|
-| `PURE`      | deny    | deny       | deny    | pure    | filtered |
-| `READ_ONLY` | broad   | deny       | deny    | fs      | filtered |
-| `WORKSPACE` | broad   | workspace  | allow   | fs      | filtered |
-| `NETWORK`   | deny    | deny       | allow   | pure    | filtered |
-| `SHELL`     | broad   | workspace  | allow   | shell   | filtered |
+| Profile     | fs_read | fs_write   | network | syscall |
+|-------------|---------|------------|---------|---------|
+| `PURE`      | deny    | deny       | deny    | pure    |
+| `READ_ONLY` | broad   | deny       | deny    | fs      |
+| `WORKSPACE` | broad   | workspace  | allow   | fs      |
+| `NETWORK`   | deny    | deny       | allow   | pure    |
+| `SHELL`     | broad   | workspace  | allow   | shell   |
 
 ### Behaviour
 
@@ -225,8 +223,8 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
     Launchers and control sockets are not refused on Linux: a command can
     still reach `systemd-run --user`, Docker or tmux through their sockets.
   Reads and network are not confined by the kernel, so secrets stay
-  readable. The `env` option is recorded but does not strip variables,
-  so API keys in the server's environment reach every command. The
+  readable. A command gets every environment variable of the server, API
+  keys included, and the temporary directory of the system. The
   confinement targets accidental damage (a misdirected `rmtree`, a stray
   `open`); it is not a boundary against a program that deliberately
   escapes, for example by submitting a launchd or systemd job or logging in

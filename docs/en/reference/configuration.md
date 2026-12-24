@@ -998,13 +998,6 @@ runtime:
     initial_backoff_s: 2.0
     max_backoff_s: 300.0          # must be >= initial_backoff_s
     jitter: 0.1                   # within [0, 1]
-  retention:
-    terminal_days: 90
-    acknowledged_delivery_days: 30
-    superseded_delivery_days: 7
-    dead_letter_days: 90
-    progress_max_count: 500
-    progress_max_age_days: 90
 registrations:                    # left out: these two; written: only what it names
   generic:                        # a registration is keyed by its stable name
     enabled: true
@@ -1033,12 +1026,6 @@ is already active.
 | `retry.max_attempts` | int ≥ 1 | `5` | Delivery attempts before dead-letter. |
 | `retry.initial_backoff_s` / `retry.max_backoff_s` | number ≥ 0 | `2.0` / `300.0` | Exponential backoff bounds (`max` ≥ `initial`). |
 | `retry.jitter` | number 0–1 | `0.1` | Backoff jitter fraction. |
-| `retention.terminal_days` | int ≥ 0 | `90` | Days a terminal Drive is kept before it is eligible for retirement. |
-| `retention.acknowledged_delivery_days` | int ≥ 0 | `30` | Retention for acknowledged deliveries. |
-| `retention.superseded_delivery_days` | int ≥ 0 | `7` | Retention for superseded deliveries. |
-| `retention.dead_letter_days` | int ≥ 0 | `90` | Retention for dead letters. |
-| `retention.progress_max_count` | int ≥ 1 | `500` | Max retained progress records per Drive. |
-| `retention.progress_max_age_days` | int ≥ 0 | `90` | Max age of retained progress records. |
 
 ### `registrations`: installed is not enabled
 

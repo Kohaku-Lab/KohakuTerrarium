@@ -577,6 +577,15 @@ WORDS = {
     "size unknown": "크기 알 수 없음",
     "session {id}": "세션 {id}",
     "No model is connected": "연결된 모델이 없습니다",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "'{name}' 라는 모델이 없습니다. {names} 인가요?"
+    ),
+    "Sub-agent '{name}' sets `{key}` to {file}, which is not there; it runs without that text": (
+        "하위 에이전트 '{name}'의 `{key}`에 적힌 {file}이(가) 없습니다. 그 글 없이 실행됩니다"
+    ),
+    "`{place}` sets {names}, without effect: commands get every environment variable and the temporary folder of the system": (
+        "`{place}`의 {names}은(는) 효과가 없습니다. 명령은 모든 환경 변수와 시스템의 임시 폴더를 씁니다"
+    ),
     "Model profile not found: {name}": "'{name}' 라는 모델이 없습니다.",
     "Unknown built-in tool: '{name}'": ("'{name}' 라는 기본 도구가 없습니다"),
     "{place}: `system_prompt_file` names {path}, which is not there": (

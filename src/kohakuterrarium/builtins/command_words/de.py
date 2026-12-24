@@ -651,6 +651,15 @@ WORDS = {
     "size unknown": "Größe unbekannt",
     "session {id}": "Sitzung {id}",
     "No model is connected": "Kein Modell ist verbunden",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "Kein Modell heißt „{name}“. Ist {names} gemeint?"
+    ),
+    "Sub-agent '{name}' sets `{key}` to {file}, which is not there; it runs without that text": (
+        "{file} aus `{key}` des Sub-Agenten „{name}“ gibt es nicht; er läuft ohne diesen Text"
+    ),
+    "`{place}` sets {names}, without effect: commands get every environment variable and the temporary folder of the system": (
+        "`{place}` setzt {names}, ohne Wirkung: Befehle erhalten alle Umgebungsvariablen und den temporären Ordner des Systems"
+    ),
     "Model profile not found: {name}": "Kein Modell heißt „{name}“.",
     "Unknown built-in tool: '{name}'": ("Kein eingebautes Werkzeug heißt „{name}“"),
     "{place}: `system_prompt_file` names {path}, which is not there": (

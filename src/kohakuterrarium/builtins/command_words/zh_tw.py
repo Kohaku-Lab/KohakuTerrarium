@@ -567,6 +567,15 @@ WORDS = {
     "size unknown": "大小不明",
     "session {id}": "工作階段 {id}",
     "No model is connected": "還沒有連接模型",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "沒有叫「{name}」的模型。是不是 {names}？"
+    ),
+    "Sub-agent '{name}' sets `{key}` to {file}, which is not there; it runs without that text": (
+        "子代理「{name}」的 `{key}` 寫的 {file} 不存在；它會在沒有這段文字的情況下執行"
+    ),
+    "`{place}` sets {names}, without effect: commands get every environment variable and the temporary folder of the system": (
+        "`{place}` 設了 {names}，但沒有作用：指令會取得全部環境變數與系統的暫存目錄"
+    ),
     "Model profile not found: {name}": "沒有叫「{name}」的模型。",
     "Unknown built-in tool: '{name}'": ("沒有叫「{name}」的內建工具"),
     "{place}: `system_prompt_file` names {path}, which is not there": (
