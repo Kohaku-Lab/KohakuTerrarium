@@ -64,6 +64,23 @@ def model_items(presets: list[dict[str, Any]], current: str) -> list[dict[str, A
     return items
 
 
+def model_name(selector: str, presets: list[dict[str, Any]]) -> str:
+    """What a model is called on the screen: its own name, and ``provider/name`` only when
+    another provider that can be used has one of the same name. Variations stay behind it.
+    """
+    base, at, chosen = selector.partition("@")
+    provider, slash, name = base.partition("/")
+    if not slash:
+        return selector
+    another = any(
+        preset.get("name") == name
+        and (preset.get("provider") or preset.get("login_provider") or "") != provider
+        and preset.get("available", True)
+        for preset in presets
+    )
+    return selector if another else f"{name}{at}{chosen}"
+
+
 def selector_of(answer: Any) -> str:
     """The ``/model`` argument for a picker answer (plain value or value with choices)."""
     if isinstance(answer, dict):

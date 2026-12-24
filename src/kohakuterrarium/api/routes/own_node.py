@@ -27,6 +27,7 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
         "since": round(status.since),
         "crashes": status.crashes,
         "exit_code": status.exit_code,
+        "next_try": status.next_try and round(status.next_try),
         "left_out": [Path(path).stem for path in status.left_out],
     }
 
@@ -45,7 +46,7 @@ async def get_state(node: HostNode | None = Depends(get_node)) -> dict[str, Any]
 
 @router.post("/start")
 async def start(node: ApartNode = Depends(_apart)) -> dict[str, Any]:
-    """Start the process again after it ended too often."""
+    """Start a stopped process now, before its next try."""
     node.keeper.start()
     return node_state(node)
 

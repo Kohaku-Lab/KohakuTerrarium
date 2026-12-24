@@ -2,6 +2,7 @@ import { cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
 import { endsAnswer } from "@/features/chat/message/answers.js"
+import { provideDecisions } from "@/features/chat/tools/decisions.js"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
 import {
   inboundGrouper,
@@ -90,6 +91,7 @@ export default defineComponent({
   ],
   setup(props, { emit }) {
     provideMessageEditDrafts()
+    const { isDecision } = provideDecisions(() => props.messages)
     let viewport = null
     let previousKeys = new WeakMap()
     const groupOf = inboundGrouper()
@@ -256,6 +258,7 @@ export default defineComponent({
         return { key, explicit }
       })
       for (const [start, end] of inboundRuns(props.messages, inboundOf)) {
+        const inToolRow = isDecision(props.messages[start])
         for (const { key, explicit } of rowKeys.slice(start, end)) {
           if (explicit == null) continue
           content.push(
@@ -267,6 +270,7 @@ export default defineComponent({
             }),
           )
         }
+        if (inToolRow) continue
         const message =
           end - start > 1 ? groupOf(props.messages.slice(start, end)) : props.messages[start]
         const absoluteIndex = props.messageOffset + end - 1

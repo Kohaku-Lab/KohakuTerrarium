@@ -549,6 +549,10 @@ again by itself. Until then the host remembers what it runs:
 - The chat of such a creature, in the browser and in ktui, shows what the host's mirror
   has of it, with the time up to which that reaches. What the mirror does not have
   shows once the worker is back.
+- Its [pearls](canvas.md) and the memory notes of the session can be read from the mirror
+  too, also after a reload. A text you change is kept in your browser and saved once the
+  worker is back. Notes can be changed only then; drives, plugins, sub-agent
+  conversations and notes for later sessions are on the worker alone.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of

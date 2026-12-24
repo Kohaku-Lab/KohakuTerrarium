@@ -3,6 +3,9 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
+import { activeSection } from "@/features/settings/store/settingsNav"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { loadLocale } from "@/platform/i18n/locales"
 
@@ -50,6 +53,37 @@ describe("an error in the chat", () => {
       expect(tones.map((c) => c.includes("is-stopped"))).toEqual([true, false])
       expect(tones.map((c) => c.includes("is-error"))).toEqual([false, true])
     }
+  })
+
+  describe("of a turn without a model", () => {
+    const said = (why) =>
+      `This creature has no usable model yet: ${why}. Once one is set up (a key or sign-in and a default model, or a model picked for this session), send the message again: the conversation is kept.`
+    const mounted = (content) =>
+      mount(ChatMessage, {
+        props: {
+          message: { id: "e1", role: "error", errorType: "RuntimeError", content },
+          messageIdx: 0,
+          tabId: "main",
+        },
+      })
+
+    it("says what to do and leads to the providers in Settings", async () => {
+      const none = mounted(said("No LLM model configured and no default model set"))
+      expect(none.text()).toContain("Connect one, then send the message again")
+      expect(none.text()).not.toMatch(/RuntimeError|LLM/)
+      await none.get("[data-action=connect-model]").trigger("click")
+      expect(useTabsStore().activeId).toBe("settings")
+      expect(activeSection.value).toBe("providers")
+      const unusable = mounted(said("There is no key for openai"))
+      expect(unusable.text()).toContain("There is no key for openai")
+    })
+
+    it("sends somebody who may not connect one to whoever runs this KT", () => {
+      useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+      const row = mounted(said("No LLM model configured and no default model set"))
+      expect(row.find("[data-action=connect-model]").exists()).toBe(false)
+      expect(row.text()).toContain("Ask whoever runs this KT")
+    })
   })
 
   describe("of a stopped turn, in the language of the user", () => {

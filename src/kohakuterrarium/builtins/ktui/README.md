@@ -55,6 +55,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
+| `remote_news.py` | The server's change feed: the members of a session in a server are read again as soon as they change |
 | `remote_parts.py` | Smaller stand-ins: history events, triggers, widget and `<ui>` state, a channel, modules |
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
 | `servers.py` | Finding a KT server, its running sessions (and stopping one) and its log file |

@@ -8,7 +8,7 @@ def add_list(subparsers: Any) -> None:
     parser.add_argument(
         "--path",
         default="agents",
-        help="Path to the folder of local creatures",
+        help="A folder with creatures of your own",
     )
 
 
@@ -16,7 +16,7 @@ def add_info(subparsers: Any) -> None:
     parser = subparsers.add_parser("info", help="Show creature info")
     parser.add_argument(
         "agent_path",
-        help="Path to creature config folder",
+        help="A creature folder, or @package/creatures/name",
     )
 
 
@@ -27,27 +27,27 @@ def add_install(subparsers: Any) -> None:
     parser.add_argument(
         "source",
         help=(
-            "Marketplace spec (@name, @name@version, @source/name), git URL, "
-            "or local path"
+            "@name from the marketplace (also @name@version, @source/name), "
+            "a git address, or a folder"
         ),
     )
     parser.add_argument(
         "-e",
         "--editable",
         action="store_true",
-        help="Install as editable (symlink, like pip -e)",
+        help="Use the folder where it is instead of a copy",
     )
-    parser.add_argument("--name", default=None, help="Override package name")
+    parser.add_argument("--name", default=None, help="Call the package so")
     parser.add_argument(
         "--no-deps",
         action="store_true",
-        help="Skip installing the package's declared Python dependencies",
+        help="Leave out the Python packages it needs",
     )
 
 
 def add_uninstall(subparsers: Any) -> None:
     parser = subparsers.add_parser("uninstall", help="Remove an installed package")
-    parser.add_argument("name", help="Package name to remove")
+    parser.add_argument("name", help="Name of the package")
 
 
 def add_update(subparsers: Any) -> None:
@@ -58,12 +58,12 @@ def add_update(subparsers: Any) -> None:
         "target",
         nargs="?",
         default=None,
-        help="Package name or @package reference",
+        help="Name of the package",
     )
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Update all installed git-backed packages",
+        help="Update all that came from git",
     )
 
 

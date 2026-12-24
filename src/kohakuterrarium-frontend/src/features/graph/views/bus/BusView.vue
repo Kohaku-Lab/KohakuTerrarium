@@ -27,7 +27,7 @@
                 </div>
                 <div v-if="col.creature.status === 'away'" class="text-[10px] text-warm-500 truncate" :title="statusText(col.creature)">{{ statusText(col.creature) }}</div>
                 <FullBadge v-else-if="col.creature.full" :creature="col.creature" />
-                <div v-else class="text-[10px] text-warm-500 truncate font-mono">{{ col.creature.model || col.creature.configName }}</div>
+                <div v-else class="text-[10px] text-warm-500 truncate font-mono">{{ nameOfModel(col.creature.model) || col.creature.configName }}</div>
               </div>
               <OpenedNode v-if="opened[col.id]" :node-id="col.id" kind="creature" :item="col.creature" />
             </div>
@@ -92,11 +92,13 @@ import { groupIcon, groupTitle, shownStatus, statusStyle } from "@/features/grap
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useGraphLiveStore } from "@/features/graph/store/live"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { busModel, nextMembership } from "@/features/graph/model/layout/place/bus"
 import { lineWords } from "@/features/graph/model/line"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
 
+const nameOfModel = useModelNames()
 const props = defineProps({
   view: { type: Object, required: true },
   actions: { type: Object, required: true },

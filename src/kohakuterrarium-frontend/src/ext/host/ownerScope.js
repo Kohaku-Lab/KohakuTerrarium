@@ -3,18 +3,20 @@
  *
  * Matches the module panels' routing: the session is the instance's
  * ``graph_id`` (or id); the creature is the focused chat tab, or the only
- * creature of a solo session. Outside a session both are empty.
+ * creature of a solo session. Outside a session both are empty. `away` is the
+ * machine of that creature while it is not connected, or "".
  */
 
 import { computed } from "vue"
 
 import { injectScope } from "@/platform/scope/useScope"
 import { useChatStore } from "@/features/chat/store/chat"
+import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useInstancesStore } from "@/features/shell/store/instances"
 
 export function useOwnerScope() {
   const scope = injectScope()
-  if (!scope) return computed(() => ({ sessionId: "", creatureId: "" }))
+  if (!scope) return computed(() => ({ sessionId: "", creatureId: "", away: "" }))
   const instances = useInstancesStore()
   const chat = useChatStore(scope)
   return computed(() => {
@@ -24,6 +26,10 @@ export function useOwnerScope() {
       : instances.list.find(match) || null
     const creatures = instance?.creatures || []
     const creatureId = chat.terrariumTarget || (creatures.length === 1 ? creatures[0].name : "")
-    return { sessionId: instance?.graph_id || instance?.id || scope, creatureId: creatureId || "" }
+    return {
+      sessionId: instance?.graph_id || instance?.id || scope,
+      creatureId: creatureId || "",
+      away: chat.machineAwayAt?.(tabKeyFor(creatureId, chat._rootSourceName)) || "",
+    }
   })
 }

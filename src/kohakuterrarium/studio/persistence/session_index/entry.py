@@ -226,6 +226,12 @@ class SessionIndexEntry:
             converted_from=_older_files_of(meta),
         )
 
+    @property
+    def shown(self) -> str:
+        """What a list calls the session: its title, else what it is about; "" when new."""
+        said = (self.title, self.summary, self.last_user, self.preview)
+        return next((text for text in said if text.strip()), "")
+
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "SessionIndexEntry":
         """Recreate an entry from a stored row.

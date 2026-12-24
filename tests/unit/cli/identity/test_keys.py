@@ -32,7 +32,7 @@ class TestSecretKeyPrompts:
 
         assert prompts == ["API key for openai: "]
         assert saved == [("openai", "secret-key")]
-        assert "Saved key for: openai" in capsys.readouterr().out
+        assert "key for openai is saved" in capsys.readouterr().out
 
     @pytest.mark.parametrize("exc_type", [EOFError, KeyboardInterrupt])
     def test_set_cancels_cleanly_when_hidden_prompt_stops(
@@ -91,7 +91,7 @@ class TestSecretKeyPrompts:
 def test_an_unknown_provider_is_answered_with_the_known_ones(monkeypatch, capsys):
     assert identity_keys.set_cli("ghost", "sk-x") == 1
     out = capsys.readouterr().out
-    assert "Unknown provider: ghost" in out and "openrouter" in out
+    assert "no provider 'ghost'" in out and "openrouter" in out
     # Those are signed in to and take no key.
     assert "codex" not in out and "grok-subscription" not in out
     monkeypatch.setattr(identity_keys, "_confirm", lambda *_args, **_kwargs: True)

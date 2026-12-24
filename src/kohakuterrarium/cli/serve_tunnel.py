@@ -10,12 +10,22 @@ from typing import Any
 import httpx
 
 from kohakuterrarium.cli.qr_terminal import print_qr
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import facts, wrapped
 from kohakuterrarium.utils.host_api import ports as announced_ports
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.remote_control_key import sign_request
 
 _BASE = "/api/remote-access"
 _POLL_SECONDS = 1.0
+# columns of a longer explanation
+LINE = 78
+NGROK_KEY_PAGE = "https://dashboard.ngrok.com/get-started/your-authtoken"
+_STATES = {
+    "open": "Use from other devices is open.",
+    "opening": "Use from other devices is being opened.",
+    "checking": "Use from other devices is being opened.",
+}
 # Fixed addresses, which open again when KT starts.
 _REOPENING = ("cloudflare_fixed", "ngrok")
 
@@ -74,11 +84,12 @@ class _Server:
         if answer.is_success and isinstance(data, dict) and "ways" in data:
             return data
         if answer.status_code == 401:
-            raise _Refused("the server uses another config folder; name it: --home-dir")
+            other = "the server uses another config folder; name it: --home-dir"
+            raise _Refused(say(other))
         detail = data.get("detail") if isinstance(data, dict) else None
         error = detail.get("error", "") if isinstance(detail, dict) else ""
-        fallback = f"the server answered {answer.status_code}"
-        raise _Refused(REASONS.get(error) or error or fallback)
+        fallback = say("the server answered {code}", code=answer.status_code)
+        raise _Refused(_reason(error) or fallback)
 
 
 def _find_server(url: str | None) -> tuple[_Server, dict[str, Any]] | None:
@@ -104,7 +115,8 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
     try:
         found = _find_server(url)
         if found is None:
-            print("KohakuTerrarium is not running. Start it with: kt serve start")
+            stopped = "KT is not running. Start it: {command}"
+            print(say(stopped, command="kt serve start"))
             return 1
         server, status = found
         match args.tunnel_action:
@@ -112,37 +124,41 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 _print_status(status)
             case "close":
                 server.ask("POST", "/close")
-                print("Closed. No other device can reach this computer's KT now.")
+                print(say("Closed. No other device can reach this computer's KT now."))
             case "forget":
                 way = _way_id(args.forgotten_way)
                 server.ask("DELETE", f"/ways/{way}/setup")
-                print("Forgotten here. The address stays in your account there.")
+                print(say("Forgotten here. The address stays in your account there."))
             case "page":
                 return _allow_page(server, args.page)
             case "allow-public":
                 server.ask("POST", "/public", {"allow": True})
-                print(
+                open_now = (
                     "Allowed: requests from the internet reach this KT without a login."
                 )
-                print(
-                    "Your own tunnel or proxy decides who gets in. Undo: refuse-public"
-                )
+                yours = "Your own tunnel or proxy decides who gets in. Undo: {command}"
+                print(say(open_now))
+                print(say(yours, command="kt serve tunnel refuse-public"))
             case "refuse-public":
                 server.ask("POST", "/public", {"allow": False})
-                print("Requests from the internet are refused while KT has no login.")
+                refused = (
+                    "Requests from the internet are refused while KT has no login."
+                )
+                print(say(refused))
             case "remove":
                 server.ask("DELETE", f"/devices/{args.device}")
-                print("Removed. That device has to pair again.")
+                print(say("Removed. That device has to pair again."))
             case _:
                 return _open_and_pair(server, status, _way_id(args.way))
     except _Refused as exc:
-        print(f"Not done: {exc}.")
+        print(say("Not done: {reason}.", reason=exc))
         return 1
     except httpx.HTTPError as exc:
-        print(f"The server does not answer: {exc}")
+        print(say("The server does not answer: {error}", error=exc))
         return 1
     except KeyboardInterrupt:
-        print("\nStill open. Close it with: kt serve tunnel close")
+        still = "\nStill open. Close it with: {command}"
+        print(say(still, command="kt serve tunnel close"))
     return 0
 
 
@@ -151,17 +167,19 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         if not _have_program(server, status, way) or not _set_up(server, way):
             return 1
         if way == "cloudflare_quick":
-            print("Experimental. Everything passes through Cloudflare, which can read")
-            print("it, and Cloudflare does not promise that the address keeps working.")
-        print("Opening and checking the address ...")
+            _print_wrapped(
+                "Experimental. Everything passes through Cloudflare, which can read "
+                "it, and Cloudflare does not promise that the address keeps working."
+            )
+        print(say("Opening and checking the address ..."))
         status = server.ask("POST", "/open", {"way": way})
     while status["state"] in ("opening", "checking"):
         time.sleep(_POLL_SECONDS)
         status = server.ask("GET")
     if status["state"] in ("closed", "waiting"):
         reason = status["reason"]
-        said = _reason(reason, status["reason_detail"]) if reason else "it was closed"
-        print(f"Not open: {said}.")
+        said = _reason(reason, status["reason_detail"]) or say("it was closed")
+        print(say("Not open: {reason}.", reason=said))
         return 1
     if status["code"] is None and status["request"] is None:
         status = server.ask("POST", "/code")
@@ -171,10 +189,11 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         return 0
     if not _wait_and_ask(server, lambda now: now["code"]):
         return 1
-    print("Allowed. See it with `kt serve tunnel status`.")
-    print("It stays open until `kt serve tunnel close` or until KT stops.")
+    print(say("Allowed. See it with: {command}", command="kt serve tunnel status"))
+    stays = "It stays open until KT stops, or until: {command}"
+    print(say(stays, command="kt serve tunnel close"))
     if way in _REOPENING:
-        print("When KT starts again, it opens by itself.")
+        print(say("When KT starts again, it opens by itself."))
     return 0
 
 
@@ -182,19 +201,24 @@ def _allow_page(server: _Server, page: str) -> int:
     """Show the code for a page of another website and ask about the page."""
     here = {"page": page, "here": server.url}
     code = server.ask("POST", "/pages/code", here)["pages"]["code"]
-    print("On the page of the other KohakuTerrarium, add this one as a server and")
-    print(f"enter this code:\n\n    {code['text']}\n")
+    _print_wrapped(
+        "On the page of the other KohakuTerrarium, add this one as a server and "
+        "enter this code:"
+    )
+    print(f"\n    {code['text']}\n")
     if code["link"]:
         if not code["only_here"]:
             print_qr(code["link"])
-        where = " in a browser on this computer" if code["only_here"] else ""
-        print(f"Or open this link{where}: {code['link']}")
-    print("The code is valid for 5 minutes and for one page.")
+        here = "Or open this link in a browser on this computer: {url}"
+        anywhere = "Or open this link: {url}"
+        print(say(here if code["only_here"] else anywhere, url=code["link"]))
+    print(say("The code is valid for 5 minutes and for one page."))
     if not sys.stdin.isatty():
         return 0
     if not _wait_and_ask(server, lambda now: now["pages"]["code"]):
         return 1
-    print("Allowed, in that browser. See it with `kt serve tunnel status`.")
+    allowed = "Allowed, in that browser. See it with: {command}"
+    print(say(allowed, command="kt serve tunnel status"))
     return 0
 
 
@@ -203,30 +227,37 @@ def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
     download = _part(status, way, "download")
     missing = _part(status, way, "missing")
     if download is None and missing in ("ngrok_missing", "not_supported"):
-        print(f"Not open: {REASONS[missing]}.")
+        print(say("Not open: {reason}.", reason=_reason(missing)))
         return False
     if download is None:
         return True
     size = download["size"] / 1e6
-    print(f"This way needs {download['name']}, a program by Cloudflare.")
-    print(f"KT would download it from {download['source']} ({size:.0f} MB) and check")
-    print("its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms")
+    _print_wrapped(
+        "This way needs {name}, a program by Cloudflare. KT would download it from "
+        "{source} ({size} MB) and check its fingerprint. Cloudflare's terms apply: "
+        "cloudflare.com/website-terms",
+        name=download["name"],
+        source=download["source"],
+        size=f"{size:.0f}",
+    )
     if not sys.stdin.isatty():
-        print("Not downloaded: run this in a terminal to answer.")
+        print(say("Not downloaded: run this in a terminal to answer."))
         return False
-    if input("Download it? [y/N] ").strip().lower() not in ("y", "yes"):
-        print("Not downloaded.")
+    if input(say("Download it? [y/N] ")).strip().lower() not in ("y", "yes"):
+        print(say("Not downloaded."))
         return False
     status = server.ask("POST", f"/ways/{way}/download")
     download = _part(status, way, "download")
     while download is not None and download["done"] is not None:
-        print(f"\r  {download['done'] / 1e6:.0f} of {size:.0f} MB", end="", flush=True)
+        done, whole = f"{download['done'] / 1e6:.0f}", f"{size:.0f}"
+        far = say("{done} of {size} MB", done=done, size=whole)
+        print(f"\r  {far}", end="", flush=True)
         time.sleep(_POLL_SECONDS)
         download = _part(server.ask("GET"), way, "download")
     print()
     if download is not None:
-        reason = download["reason"]
-        print(f"Not downloaded: {REASONS.get(reason, reason)}.")
+        why = _reason(download["reason"])
+        print(say("Not downloaded: {reason}.", reason=why))
     return download is None
 
 
@@ -234,24 +265,25 @@ def _set_up(server: _Server, way: str) -> bool:
     """Whether the way's fixed address is ready, after asking for what is missing."""
     while (setup := _part(server.ask("GET"), way, "setup")) is not None:
         if setup["reason"]:
-            print(f"Not done: {_reason(setup['reason'], setup['detail'])}.")
+            why = _reason(setup["reason"], setup["detail"])
+            print(say("Not done: {reason}.", reason=why))
         if not sys.stdin.isatty():
-            print("Not set up: run this in a terminal to answer.")
+            print(say("Not set up: run this in a terminal to answer."))
             return False
         match setup["step"]:
             case "login":
-                input("Press Enter to log in at Cloudflare and choose a domain. ")
+                input(say("Press Enter to log in at Cloudflare and choose a domain. "))
                 server.ask("POST", f"/ways/{way}/login")
             case "name":
-                print("The address needs a name of your domain that is still free.")
-                name = input("Name, for example kt.example.com: ")
+                free = "The address needs a name of your domain that is still free."
+                print(say(free))
+                name = input(say("Name, for example kt.example.com: "))
                 server.ask("POST", f"/ways/{way}/setup", {"name": name})
             case _:
-                print(
-                    "Copy the key: https://dashboard.ngrok.com/get-started/your-authtoken"
-                )
-                key = getpass.getpass("Key (it is not shown): ")
-                name = input("Address of a paid plan, or Enter for your own free one: ")
+                print(say("Copy the key: {url}", url=NGROK_KEY_PAGE))
+                key = getpass.getpass(say("Key (it is not shown): "))
+                plan = "Address of a paid plan, or Enter for your own free one: "
+                name = input(say(plan))
                 server.ask("POST", f"/ways/{way}/setup", {"key": key, "name": name})
         _wait_for_setup(server, way)
     return True
@@ -266,7 +298,7 @@ def _wait_for_setup(server: _Server, way: str) -> None:
             return
         if setup["link"] and setup["link"] != link:
             link = setup["link"]
-            print(f"If no browser opened, open this page: {link}")
+            print(say("If no browser opened, open this page: {url}", url=link))
         time.sleep(_POLL_SECONDS)
 
 
@@ -279,15 +311,19 @@ def _way_id(name: str) -> str:
     return name.replace("-", "_")
 
 
-def _reason(reason: str, detail: str) -> str:
-    said = REASONS.get(reason, reason)
-    return f"{said} ({detail})" if detail else said
+def _reason(reason: str | None, detail: str = "") -> str:
+    said = say(REASONS[reason]) if reason in REASONS else reason or ""
+    return f"{said} ({detail})" if said and detail else said
+
+
+def _print_wrapped(sentence: str, **values: str) -> None:
+    print("\n".join(wrapped(say(sentence, **values), LINE)))
 
 
 def _print_code(code: dict[str, Any]) -> None:
     print_qr(code["link"])
-    print(f"\nScan it with the phone, or open there: {code['link']}")
-    print("The code is valid for 5 minutes and for one device.")
+    print(say("\nScan it with the phone, or open there: {url}", url=code["link"]))
+    print(say("The code is valid for 5 minutes and for one device."))
 
 
 def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
@@ -298,53 +334,62 @@ def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
         if request is not None:
             break
         if code_of(status) is None:
-            print("The code is over. Run the command again for a new one.")
+            print(say("The code is over. Run the command again for a new one."))
             return False
         time.sleep(_POLL_SECONDS)
-    device = request["device"] or "an unknown device"
+    device = request["device"] or say("an unknown device")
     if request["page"]:
-        device = f"The website {request['page']} ({device})"
-    print(f"\n{device} wants to use this computer. Its screen must show:")
+        site = "The website {page} ({device})"
+        device = say(site, page=request["page"], device=device)
+    wants = "\n{device} wants to use this computer. Its screen must show:"
+    print(say(wants, device=device))
     print(f"\n    {request['number']}\n")
-    allow = input("Same number, and allow it? [y/N] ").strip().lower() in ("y", "yes")
+    answer = input(say("Same number, and allow it? [y/N] "))
+    allow = answer.strip().lower() in ("y", "yes")
     server.ask("POST", f"/requests/{request['id']}", {"allow": allow})
     if not allow:
-        print("Refused.")
+        print(say("Refused."))
     return allow
 
 
 def _print_status(status: dict[str, Any]) -> None:
-    print(f"Use from outside: {status['state']}")
+    print(say(_STATES.get(status["state"], "Use from other devices is closed.")))
     if status["address"]:
-        print(f"  address: {status['address']}")
+        print("\n".join(facts([(say("address"), status["address"])])))
     if status["reason"]:
         said = _reason(status["reason"], status["reason_detail"])
-        tail = "; trying again by itself" if status["state"] == "waiting" else ""
-        print(f"  not open because {said}{tail}")
+        again = "Not open because {reason}; trying again by itself."
+        waits = status["state"] == "waiting"
+        print("  " + say(again if waits else "Not open: {reason}.", reason=said))
     for device in status["devices"]:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))
-        now = "connected" if device["connected"] else f"last used {used}"
-        now += ", not used for 90 days" if device["unused"] else ""
-        name = device["name"] or "unknown device"
+        last = say("last used {time}", time=used)
+        now = [say("connected") if device["connected"] else last]
+        now += [say("not used for 90 days")] if device["unused"] else []
+        name = device["name"] or say("an unknown device")
         name = f"{device['page']}, {name}" if device["page"] else name
-        print(f"  {device['id']}  {name}  ({now})")
+        print(f"  {device['id']}  {name}  ({', '.join(now)})")
     if not status["devices"]:
-        print("  no paired devices")
+        print("  " + say("No device is paired."))
     public = status["public"]
     if public["allowed"] and not public["login"]:
-        print(
+        reach = (
             "Requests from the internet reach this KT without a login (allow-public)."
         )
+        print(say(reach))
     elif public["refused"]:
-        name = public["refused"]["name"] or "a tunnel"
-        print(
-            f"A request from the internet through {name} was refused: KT has no login."
+        name = public["refused"]["name"] or say("a tunnel")
+        refused = (
+            "A request from the internet through {name} was refused: KT has no login."
         )
-        print("If something else checks who gets in: kt serve tunnel allow-public")
+        checked = "If something else checks who gets in: {command}"
+        print(say(refused, name=name))
+        print(say(checked, command="kt serve tunnel allow-public"))
     page = status["pages"]["refused"]
     if page:
-        print(f"Refused: {page['count']} requests of the website {page['name']}.")
-        print("If it is yours: kt serve tunnel page")
+        refused = "Refused: {count} requests of the website {page}."
+        print(say(refused, count=page["count"], page=page["name"]))
+        print(say("If it is yours: {command}", command="kt serve tunnel page"))
 
 
 __all__ = ["serve_tunnel_cli"]

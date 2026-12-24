@@ -42,9 +42,7 @@ class TestResolveMissingPwd:
         path = _make_store(tmp_path, str(tmp_path / "gone"))
         _fake_stdin(monkeypatch, tty=False)
         assert _resolve_missing_pwd(path, None) is False
-        assert (
-            "cannot resume without an explicit --pwd" in capsys.readouterr().out.lower()
-        )
+        assert "another one with --pwd" in capsys.readouterr().out
 
     def test_missing_dir_prompts_until_valid(self, tmp_path, monkeypatch):
         path = _make_store(tmp_path, str(tmp_path / "gone"))

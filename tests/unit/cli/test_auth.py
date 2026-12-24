@@ -26,7 +26,7 @@ class TestPackageBackendLogin:
         monkeypatch.setattr(auth_mod, "login_with_api_key", _no_key_prompt)
         assert login_cli("echo") == 1
         out = capsys.readouterr().out
-        assert "pkg-x" in out and "own login" in out
+        assert "pkg-x" in out and "signed in" in out
 
     def test_api_key_package_backend_uses_the_key_flow(self, kt_home, monkeypatch):
         install_backend_package(kt_home, "pkg-x", [echo_backend()])
@@ -50,5 +50,5 @@ class TestPackageBackendLogin:
     def test_unknown_provider(self, kt_home, capsys):
         assert login_cli("ghost") == 1
         out = capsys.readouterr().out
-        assert "Unknown provider: ghost" in out
+        assert "no provider 'ghost'" in out
         assert "codex" in out and "openai" in out

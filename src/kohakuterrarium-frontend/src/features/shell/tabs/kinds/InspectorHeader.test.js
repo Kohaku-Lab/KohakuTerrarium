@@ -67,7 +67,7 @@ describe("InspectorHeader — token total source (Bug 1)", () => {
     }
 
     const wrapper = mountHeader({ id: "g1", model: "default-model" })
-    expect(wrapper.text()).toContain("openai/gpt-5")
+    expect(wrapper.text()).toContain("gpt-5")
     expect(wrapper.text()).not.toContain("default-model")
     wrapper.unmount()
   })
@@ -92,7 +92,7 @@ describe("InspectorHeader — per-creature info (Bug 2)", () => {
     })
 
     const wrapper = mountHeader({ id: "g1", status: "running" })
-    expect(wrapper.text()).toContain("anthropic/claude-a")
+    expect(wrapper.text()).toContain("claude-a")
     expect(wrapper.text()).not.toContain("openai/gpt-b")
     wrapper.unmount()
   })

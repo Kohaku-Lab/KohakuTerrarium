@@ -27,6 +27,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.routes.persistence import pearls
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.session.search.embedding import BaseEmbedder
@@ -377,7 +378,9 @@ class TestLists:
                 7,
             )
 
-    def test_pearls_are_those_of_the_listed_sessions(self, host):
+    def test_pearls_are_those_of_the_listed_sessions(self, host, monkeypatch):
+        # On a slow computer one look does not read every session.
+        monkeypatch.setattr(pearls, "READ_SECONDS", 60)
         owners = {"ann": [], "boss": [], "shared": [], "by-ann": [str(ANN)]}
         for owner, started_by in owners.items():
             folder = getattr(host, owner, host.shared)

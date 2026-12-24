@@ -40,7 +40,8 @@ export function ownerKind(owner) {
 }
 
 /**
- * ``scope`` is a ref/getter of ``{ sessionId, creatureId }``; package owners ignore it.
+ * ``scope`` is a ref/getter of ``{ sessionId, creatureId, away }``; package owners ignore
+ * it. An owner is asked again once the machine in ``away`` is back.
  * ``status``: idle | loading | ready | absent | error.
  */
 export function createOwnerClient(owner, scope) {
@@ -55,6 +56,7 @@ export function createOwnerClient(owner, scope) {
       owner,
       sessionId: isRuntime ? s?.sessionId || "" : "",
       creatureId: isRuntime ? s?.creatureId || "" : "",
+      away: isRuntime ? s?.away || "" : "",
     }
   })
   let unsubscribe = null
@@ -135,8 +137,9 @@ export function createOwnerClient(owner, scope) {
   function start() {
     if (stopWatch) return
     stopWatch = watch(
-      () => `${params.value.sessionId}\u0000${params.value.creatureId}`,
-      () => {
+      () => [params.value.sessionId, params.value.creatureId, params.value.away],
+      ([session, creature, away], before = []) => {
+        if (session === before[0] && creature === before[1] && (away || !before[2])) return
         resubscribe()
         refresh()
       },

@@ -59,7 +59,6 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_legacy, set_service
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
-from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
@@ -3554,17 +3553,23 @@ terrarium:
         resp = client.post(add_url, json={"name": "x", "config_yaml": "- a\n- b"})
         assert resp.status_code == 400
         assert "mapping" in resp.json()["detail"]
-        resp = client.post(
-            add_url,
-            json={
-                "name": "dora",
-                "config_yaml": (
-                    'system_prompt: "You are dora."\n'
-                    "input: {type: none}\noutput: {type: stdout}\n"
-                ),
-            },
-        )
-        assert resp.status_code == 200
+        # A page that watches the session hears of the newcomer long before the next look.
+        monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 3600.0)
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": [f"session:{session_id}"]})
+            assert ws.receive_json()["type"] == "watching"
+            resp = client.post(
+                add_url,
+                json={
+                    "name": "dora",
+                    "config_yaml": (
+                        'system_prompt: "You are dora."\n'
+                        "input: {type: none}\noutput: {type: stdout}\n"
+                    ),
+                },
+            )
+            assert resp.status_code == 200
+            assert ws.receive_json()["kinds"] == [f"session:{session_id}"]
         assert resp.json()["status"] == "running"
         # The dialog wires channels after the add, through the topology route.
         resp = client.post(
@@ -3771,8 +3776,7 @@ terrarium:
                 asked.setattr("builtins.input", lambda _: "0")
                 with redirect_stdout(said):
                     resolve_session(None)
-                rows = re.findall(r"^  \d+\. (\S+)", said.getvalue(), re.M)
-            return {normalize_session_stem(Path(row)) for row in rows}
+                return set(re.findall(r"(\S+)  \d{4}-\d\d-\d\d ", said.getvalue()))
 
         apart = listed()
         [dave_file] = listed(search="walrus")

@@ -76,7 +76,7 @@ kt app --port 8002
 ```bash
 kt serve start                  # 分離式 daemon
 kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
-kt serve status                 # running/stopped/stale、PID、URL、uptime
+kt serve status                 # 是否在執行、位址、行程編號
 kt serve logs --follow          # 持續 tail daemon log
 kt serve logs --lines 200
 kt serve stop                   # 有序結束，30 秒後強制結束
@@ -95,7 +95,7 @@ kt serve at-login on            # 登入時自動啟動；預設關閉
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-如果這些檔案是已經結束的 server 留下的 (例如當機或重新開機之後)，`kt serve status` 會回報 `stale`。`kt serve start`、`stop` 與 `restart` 會清理它們。
+如果這些檔案是已經結束的 server 留下的 (例如當機或重新開機之後)，`kt serve status` 會說上一個伺服器沒有收尾就結束了。`kt serve start`、`stop` 與 `restart` 會清理它們。
 
 這時系統可能已經把舊的 process id 分配給別的程式。`kt serve` 會比對程序的建立時間，不會結束不是自己 server 的程式。無法判斷時，`status` 會回報 `unknown`，`stop`、`start` 與 `restart` 則不動那個程序，只印出它的 id 與手動結束它的指令。
 
@@ -150,7 +150,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **它很忙。** 生物卡住程序超過 3 秒時顯示為忙碌。列表顯示最後知道的內容，訊息在那一步做完後才讀。
 - **它結束了。** KT 會重新啟動它並開啟它的工作階段。被中斷的回合會標出來，只有按下**繼續**（或傳送訊息）才會接著做。排在它後面的訊息會送出。
 - **同一個工作階段在工作時它連續結束三次。** 那個工作階段保持關閉，直到你開啟它，還在排隊的訊息那時標示為**未傳送**；其他的會回來。
-- **十分鐘內結束三次，而找不到這樣的工作階段。** 它會停下來，直到你在頁面上按**重新啟動**，或重新啟動 KT。已保存的工作階段仍在列表裡。
+- **十分鐘內結束三次，而找不到這樣的工作階段。** 它會停下來，KT 在 10 分鐘後再啟動它，之後隔一小時，接著每小時一次，直到它能執行滿十分鐘。頁面會寫出下次再試的時間；按**重新啟動**就立刻再試。已保存的工作階段仍在列表裡，伺服器的紀錄檔會寫出程序每次結束時在做什麼，例如正在帶回哪個工作階段或哪個 Gem。
 - **你重新啟動它**：設定 → 生物執行 → 重新啟動生物。頁面不受影響，正在工作的生物會自己接著做，和伺服器重新啟動之後一樣。
 
 有[帳號](authentication.md)時，帳號的程序 15 分鐘沒有人需要就會結束（[`idle_minutes`](../reference/configuration.md#節點程序-nodejson)），把記憶體讓出來。帳號的下一個頁面或請求會再啟動它，工作階段和之前一樣。只要裡面有事在進行，或有什麼可能自己醒來，它就不會結束：
@@ -169,8 +169,8 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ## 疑難排解
 
 - **`kt web` 印出 "frontend not built"。** 請先做上面的 build，或用 `kt web --dev` 並另外跑 `vite dev`。
-- **`kt serve status` 顯示 `stale`。** server 沒有清理就結束了 (當機、`kill -9`、重新開機)。再跑一次 `kt serve start`，它會刪除舊檔案。
-- **`kt serve status` 顯示 `unknown`。** 記錄的 process id 正在使用中，但 `kt serve` 無法判斷那是不是它的 server。照印出的訊息處理：是 server 就手動結束它，不是就刪除 `~/.kohakuterrarium/run/web.json`。
+- **`kt serve status` 說上一個伺服器沒有收尾就結束了。** 它來不及清理 (當機、`kill -9`、重新開機)。再跑一次 `kt serve start`，它會刪除舊檔案。
+- **`kt serve status` 說無法確定伺服器是否在執行。** 記錄的 process id 正在使用中，但 `kt serve` 無法判斷那是不是它的 server。照印出的訊息處理：是 server 就手動結束它，不是就刪除 `~/.kohakuterrarium/run/web.json`。
 - **兩個實例在搶 port 8001。** `kt web` 會自動遞增；`kt serve` 若設定的 port 被占用則會失敗。請改用 `--port`。
 - **`kt web` 沒有自動開瀏覽器。** 它只會印出 URL，請自己打開。
 - **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請先設定登入（見[身份驗證](authentication.md)），再用 `--host 0.0.0.0` 重啟。啟動訊息會列出其他裝置可用的位址；未設定登入時會警告：能連到伺服器的任何人都能在這台電腦上執行命令。

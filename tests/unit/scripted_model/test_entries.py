@@ -186,7 +186,7 @@ def test_a_background_server_inherits_the_script_and_a_real_one_is_refused(
         assert _chat(f"http://127.0.0.1:{port}", creature, tmp_path) == "SCRIPTED REPLY"
         assert asked == []
         again = _serve(env, *start)
-        assert again.returncode == 0 and "already running" in again.stdout
+        assert again.returncode == 0 and f":{port}" in again.stdout
         assert _serve(env, "stop").returncode == 0
 
         assert _serve(real, *start).returncode == 0

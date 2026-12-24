@@ -48,7 +48,7 @@ class ShellInput:
             text, now = str(value.get("text", "")), bool(value.get("now"))
         else:
             text, now = str(value or ""), False
-        self.composing.submitted()
+        text = self.composing.submitted(text)
         self.history.add(text)
         if await self.messages.submit_edit(text):
             return

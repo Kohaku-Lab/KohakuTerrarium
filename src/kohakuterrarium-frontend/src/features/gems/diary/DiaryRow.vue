@@ -19,7 +19,7 @@
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
       <p v-else class="m-0">
-        <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.diary.failed") }}<span v-if="open" class="block font-mono text-[12px] text-warm-600 dark:text-warm-400">{{ troubleText(entry.trouble, t) }}</span>
+        <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.diary.failed") }}<span v-if="open" class="block font-mono text-[12px] text-warm-600 dark:text-warm-400">{{ troubleText(entry.trouble, t, { whole: true }) }}</span>
       </p>
 
       <ul v-if="done.sessions.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">
@@ -52,7 +52,7 @@ import { computed, ref } from "vue"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import { deeds, nameOf, troubleText, whyText } from "@/features/gems/model/diary"
-import { clockTime } from "@/features/gems/model/times"
+import { clockTime } from "@/platform/time/clockTime"
 import { changedText } from "@/features/settings/changed/changedText"
 import { useI18n } from "@/platform/i18n/i18n"
 

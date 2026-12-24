@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Awaitable
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -9,12 +10,22 @@ from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2._helpers import (
+    place_to_read,
+    resolve_creature_id,
+)
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
-from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.studio.persistence.kept_copy import kept_copies
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+delete_pearl_of = deferred(
+    "kohakuterrarium.studio.sessions.pearl_deletion:delete_pearl_of"
+)
 
 logger = get_logger(__name__)
 
@@ -67,11 +78,23 @@ def _branch_view(raw: str | None) -> dict | None:
     return view
 
 
+async def _read(service: TerrariumService, session_id: str, creature_id: str, op, **kw):
+    """Read pearls where the creature lives, or here while its machine is away."""
+    cid, copy = await place_to_read(service, session_id, creature_id)
+    if copy is not None:
+        return await _answer(getattr(copy, op)(**kw))
+    return await _answer(getattr(service, op)(cid, **kw))
+
+
 async def _call(service: TerrariumService, session_id: str, creature_id: str, op, **kw):
     """Run one pearl operation where the creature lives."""
     cid = await resolve_creature_id(service, creature_id, session_id)
+    return await _answer(getattr(service, op)(cid, **kw))
+
+
+async def _answer(asked: Awaitable[dict]) -> dict:
     try:
-        return await getattr(service, op)(cid, **kw)
+        return await asked
     except NotFoundError:
         raise
     except KeyError as exc:
@@ -87,25 +110,28 @@ async def list_session_pearls(
 ):
     """The pearls of every creature of the session, by creature id.
 
-    One that cannot be read soon, such as a creature on a silent machine, is left
-    out; its own request says why.
+    Those of a machine that is away are read from this server's copy. One that
+    cannot be read soon, such as a creature on a silent machine, is left out; its own
+    request says why.
     """
-    scope = session_scope(service, session_id)
+    scope = record_of(service).team_of(service, session_id)
     ids = [c.creature_id for c in await service.list_creatures() if c.graph_id in scope]
-    if not ids:
+    copies = await kept_copies(service, session_id)
+    if not ids and not copies:
         raise HTTPException(404, f"Session not found: {session_id}")
 
-    async def read(creature_id: str) -> dict | None:
+    async def read(creature_id: str, pearls: Awaitable[dict]) -> dict | None:
         try:
-            return await asyncio.wait_for(
-                service.list_pearls(creature_id), SESSION_READ_SECONDS
-            )
+            return await asyncio.wait_for(pearls, SESSION_READ_SECONDS)
         except Exception as exc:  # noqa: BLE001 - one creature never hides the others
             logger.debug("Pearls not read", creature_id=creature_id, error=str(exc))
             return None
 
-    lists = await asyncio.gather(*map(read, ids))
-    return {"creatures": {cid: one for cid, one in zip(ids, lists, strict=True) if one}}
+    asked = {cid: service.list_pearls(cid) for cid in ids}
+    asked |= {copy.creature_id: copy.list_pearls() for copy in copies}
+    lists = await asyncio.gather(*(read(cid, one) for cid, one in asked.items()))
+    found = zip(asked, lists, strict=True)
+    return {"creatures": {cid: one for cid, one in found if one}}
 
 
 @router.get(_BASE)
@@ -117,7 +143,7 @@ async def list_pearls(
 ):
     """The creature's pearls with their versions, on the given or selected branch."""
     view = _branch_view(branch_view)
-    return await _call(
+    return await _read(
         service, session_id, creature_id, "list_pearls", branch_view=view
     )
 
@@ -131,7 +157,7 @@ async def read_pearl_version(
     service: TerrariumService = Depends(get_service),
 ):
     """One version; a page comes with its source, data and saved state."""
-    return await _call(
+    return await _read(
         service,
         session_id,
         creature_id,
@@ -150,7 +176,7 @@ async def read_pearl_content(
     service: TerrariumService = Depends(get_service),
 ):
     """The version's content file. It never changes, so browsers may keep it."""
-    found = await _call(
+    found = await _read(
         service,
         session_id,
         creature_id,
@@ -241,12 +267,21 @@ async def delete_pearl(
     creature_id: str,
     pearl_id: str,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ):
     """Delete a pearl with every version; returns the pearls left.
 
     What the chat says of making it stays, and the creature reads of the deletion
-    with its next message.
+    with its next message. With ``node_waits`` the machines in ``node`` are away and
+    delete it once they are back.
     """
-    return await _call(
-        service, session_id, creature_id, "delete_pearl", pearl_id=pearl_id
-    )
+    cid, copy = await place_to_read(service, session_id, creature_id)
+    if copy is None:
+        return await _answer(service.delete_pearl(cid, pearl_id=pearl_id))
+    path, folder = await asyncio.to_thread(folders.locate, copy.graph_id)
+    if path is None:
+        raise HTTPException(404, f"Session not found: {session_id}")
+    key = copy.record_key
+    waiting = await _answer(delete_pearl_of(service, path, folder, key, pearl_id))
+    left = await copy.list_pearls()
+    return {**left, "node": ", ".join(waiting), "node_waits": bool(waiting)}

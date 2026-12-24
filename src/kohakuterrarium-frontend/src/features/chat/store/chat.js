@@ -3182,6 +3182,7 @@ const _chatStoreOptions = {
         }
       }
       this._adoptCreatureUsage(instance)
+      this.takeKeptMessages()
 
       // Reset status store too. Actions run detached from any Vue
       // setup context, so ``injectScope()`` would return null —
@@ -6797,6 +6798,7 @@ const _chatStoreOptions = {
         const said = new Set((next || []).map((row) => row.eventId).filter(Boolean))
         this.queuedMessagesByTab[tab] = queue.filter((message) => !said.has(message.eventId))
       }
+      this._settleArrived(tab)
     },
 
     _touchPearls(tab) {

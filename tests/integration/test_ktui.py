@@ -64,7 +64,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
 from kohakuterrarium.terrarium.engine.cli.ktui import run_engine_with_ktui
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw, show_in
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
@@ -689,12 +689,25 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _type(app, server.base_url)
             await _until(lambda: "Do creatures ask before" in screen(), "the question")
             assert "queued · who are you" in screen()
-            app.inject({"key": "right"}, {"key": "enter"})
+            assert screen().count("Yes, ask me first") == 1
+            app.inject({"key": "down"}, {"key": "enter"})
             await _until(lambda: "hello from the server" in screen(), "the answer")
             assert not approvals.asks()
             assert "queued" not in screen() and "F2 to answer" not in screen()
             asked = [body["messages"][-1]["content"] for body in server.chats]
             assert "who are you" in str(asked[-1])
+
+            shell.composing.suggest("What can you do?")
+            await _until(lambda: "What can you do?" in screen(), "the suggestion")
+            await _type(app, "just this")
+            await _until(lambda: len(server.chats) > len(asked), "the second message")
+            assert server.chats[-1]["messages"][-1]["content"] == "just this"
+            shell.composing.suggest("What can you do?")
+            await _type(app, "")
+            await _until(
+                lambda: ("What can you do?" in str(server.chats[-1]["messages"][-1])),
+                "the suggestion as it was",
+            )
             shell.exit()
             await asyncio.wait_for(run, 10)
 
@@ -2114,7 +2127,8 @@ class TestKtuiWorkflow:
         monkeypatch.setattr(output_page, "EVERY", 0.1)
         monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
         monkeypatch.setattr(guests, "LOOKS_EVERY", 0.2)
-        monkeypatch.setattr(ktui_remote, "POLL_SECONDS", 0.3)
+        # what the server tells is what is shown; ktui does not look by itself
+        monkeypatch.setattr(ktui_remote, "POLL_SECONDS", 60)
         slow = ScriptEntry("one moment " * 12, delay_per_chunk=0.3)
         ending = ScriptEntry("nearly " * 24, match="ends soon", delay_per_chunk=0.3)
         script = [
@@ -2128,6 +2142,10 @@ class TestKtuiWorkflow:
             ScriptEntry("you said blue"),
             ScriptEntry("said while away", match="meanwhile"),
             ending,
+            still := ScriptEntry("still at it " * 12, "take long", 0.3),
+            ScriptEntry(
+                "[/ask_user]\n@@question=Left or right?\n[ask_user/]", match="show bob"
+            ),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
             ScriptEntry("it was stopped"),
@@ -2187,6 +2205,7 @@ class TestKtuiWorkflow:
                 json={"config_path": str(creature)},
                 timeout=30,
             ).json()
+            slow = (slow, still)
             story = self._attached(
                 url, created["session_id"], tmp_path, slow, ending, monkeypatch
             )
@@ -2202,10 +2221,11 @@ class TestKtuiWorkflow:
         url: str,
         session_id: str,
         tmp_path: Path,
-        slow: ScriptEntry,
+        slow: tuple,
         ending: ScriptEntry,
         monkeypatch,
     ) -> None:
+        slow, still = slow
         app = App(
             backend="test",
             size=(100, 30),
@@ -2223,7 +2243,7 @@ class TestKtuiWorkflow:
             app=app,
         )
         shell.attach(focus)
-        session.on_state = lambda level, text: app.notify(text, level)
+        show_in(shell, session)
         redrawn = []
 
         async def reconnected() -> None:
@@ -2231,7 +2251,6 @@ class TestKtuiWorkflow:
             redrawn.append(True)
 
         session.on_connect = reconnected
-        session.on_refused = shell.give_back
         link = asyncio.create_task(session.run())
         run = asyncio.create_task(shell.run())
         screen = lambda: "\n".join(app.screen())  # noqa: E731
@@ -2331,20 +2350,31 @@ class TestKtuiWorkflow:
         monkeypatch.setattr(ktui_remote, "ws_connect", connect)
         await _until(lambda: not shell.is_busy(shell.focused), "the end of the turn")
 
-        # nor is anything drawn twice when a creature joins; one that is gone cannot be
-        # written to, and what was typed stands in the input box again
+        # nor is anything drawn twice when a creature joins while another one works; what it
+        # asks shows at once. One that is gone cannot be written to, and what was typed stands
+        # in the input box again
         bob = tmp_path / "bob"
         bob.mkdir()
         alone = (tmp_path / "alice" / "config.yaml").read_text(encoding="utf-8")
         (bob / "config.yaml").write_text(
             alone.replace("alice", "bob"), encoding="utf-8"
         )
-        redrawn.clear()
+        await _type(app, "take long")
+        await _until(lambda: "still at it" in screen(), "alice at work")
         await session.post(members, {"name": "bob", "config_path": str(bob)})
-        await _until(lambda: "bob" in _left(app), "bob")
-        await _until(lambda: bool(redrawn) and session.connected, "the new members")
+        (gone,) = [
+            one["creature_id"]
+            for one in await session.get(members)
+            if one["name"] == "bob"
+        ]
+        chat = f"/api/sessions/{session_id}/creatures/{gone}/input"
+        await session.post(chat, {"content": "show bob", "event_id": "to-bob"})
+        await _until(lambda: "Left or right?" in screen(), "what bob asks")
+        await _until(lambda: "! bob" in _left(app), "his mark in the list")
+        assert shell.is_busy(shell.focused)
         assert shell.focused.view.doc is shown
-        (gone,) = [cid for cid in shell.entries if cid != focus.creature_id]
+        still.delay_per_chunk = 0
+        await _until(lambda: not shell.is_busy(shell.focused), "alice is done")
         await session.delete(f"{members}/{gone}")
         await _type(app, "@bob are you there")
         await _until(lambda: "not found in this session" in screen(), "the refusal")

@@ -9,6 +9,7 @@ import yaml
 
 from kohakuterrarium.cli import run, run_end
 from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput
@@ -166,7 +167,8 @@ def test_a_session_with_anything_of_the_user_stays_and_is_announced(
     (kept,) = sessions.glob("*.kohakutr")
     said = capsys.readouterr().out
     assert said.count("saved. To resume:") == 1
-    assert kept.stem in said
+    title = read_session_meta(kept, keys=("name",)).get("name")
+    assert (title or kept.stem) in said
 
 
 def test_a_file_the_user_named_stays_though_nothing_happened(

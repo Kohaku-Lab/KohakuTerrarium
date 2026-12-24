@@ -3,6 +3,8 @@
 questions, ``<ui>`` block state, channel messages and errors.
 """
 
+from collections import deque
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
@@ -11,9 +13,12 @@ from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.file_note import AWAY, FILE_NOTE
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
+
+logger = get_logger(__name__)
 
 # frame fields that are not activity metadata
 FRAME_KEYS = {"type", "activity_type", "name", "detail", "id", "source", "ts"}
@@ -35,7 +40,14 @@ class FrameDispatch:
     on_refused: Any
     spawn: Any
     refresh_creatures: Any
+    follow_members: Any
     read_again: Any
+
+    def __init__(self) -> None:
+        # draws the conversation of a creature that is new here
+        self.on_join: Callable[[RemoteCreature], Awaitable[Any]] | None = None
+        # what creatures did that are not drawn yet, by name
+        self._early: dict[str, deque[dict]] = {}
 
     def _publish(self, ev: EngineEvent) -> None:
         raise NotImplementedError
@@ -71,6 +83,28 @@ class FrameDispatch:
             ),
         )
 
+    async def _look_for(self, name: str) -> None:
+        """Read who is in the session; frames of one that is not are dropped."""
+        try:
+            await self.follow_members()
+        finally:
+            if self._by_name(name) is None:
+                self._early.pop(name, None)
+
+    async def _meet(self, creature: "RemoteCreature") -> None:
+        """Draw a creature that is new here: its history, then what it did since."""
+        name = creature.name
+        try:
+            if self.on_join is not None:
+                await self.on_join(creature)
+            while frames := self._early.get(name):
+                try:
+                    await self._show(creature, frames.popleft())
+                except Exception as exc:
+                    logger.warning("remote frame failed", error=str(exc), exc_info=True)
+        finally:
+            self._early.pop(name, None)
+
     async def dispatch(self, frame: dict) -> None:
         kind = str(frame.get("type", ""))
         if kind == "channel_message":
@@ -87,11 +121,22 @@ class FrameDispatch:
             # it may be about a creature that is no longer here
             self.spawn(self.refresh_creatures())
             return
-        creature = self._by_name(str(frame.get("source", "")))
-        out = creature.agent.output_router.default_output if creature else None
-        if creature is None or out is None:
-            return
+        name = str(frame.get("source", ""))
+        creature = self._by_name(name)
+        if name in self._early:
+            self._early[name].append(frame)
+        elif creature is not None:
+            await self._show(creature, frame)
+        elif name:
+            self._early[name] = deque([frame])
+            self.spawn(self._look_for(name))
+
+    async def _show(self, creature: "RemoteCreature", frame: dict) -> None:
+        kind = str(frame.get("type", ""))
         agent = creature.agent
+        out = agent.output_router.default_output
+        if out is None:
+            return
         turn, branch = frame.get("turn_index"), frame.get("branch_id")
         if isinstance(turn, int) and isinstance(branch, int):
             agent._turn_index, agent._branch_id = turn, branch

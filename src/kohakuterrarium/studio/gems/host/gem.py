@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any, Callable
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession
@@ -21,12 +22,12 @@ from kohakuterrarium.studio.gems.rhythm.plan import (
 from kohakuterrarium.studio.gems.talk.reasons import (
     ASKED,
     CUT,
-    LETTER,
-    NEWS,
     OUTSIDE,
     TALKED,
     TOO_LONG,
     WROTE,
+    heard,
+    is_letter,
 )
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.caller import Reach
@@ -34,9 +35,9 @@ from kohakuterrarium.studio.manage.look import creature_state
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.manage.targets import members, session_path
-from kohakuterrarium.studio.manage.watch.clock import Clock
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.terrarium.service.direct import send_direct
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -47,13 +48,6 @@ AGAIN_AFTER_ERROR_S = 60
 BUSY_LOOK_S = 5
 STOP_PATIENCE_S = 60
 STOP_LOOK_S = 0.05
-# The reasons that news gives, and whether they are those of letters.
-_HEARD = ((LETTER, True), (NEWS, False))
-
-
-def _is_letter(entry: dict[str, Any]) -> bool:
-    """Whether a creature wrote it to the Gem; words of a chat group are none."""
-    return entry["kind"] == "message" and not entry.get("place")
 
 
 class LivingGem:
@@ -95,6 +89,7 @@ class LivingGem:
     def start(self) -> None:
         """Begin to live; a wake that a restart cut off is tried again."""
         cut = self.gem.state.open_wake
+        self.gem.state.boot_id = run_state.BOOT_ID
         if cut is not None:
             self._note(cut["at"], cut["reasons"], TurnReport("failed", CUT), [])
             self._failed(CUT, cut["reasons"])
@@ -129,12 +124,17 @@ class LivingGem:
 
     async def _load(self) -> None:
         """Have its session loaded, so the user can write to it at any time."""
+        self.gem.state.loads = True
+        self.save()
         try:
             await self.session.ready()
         except Exception as exc:  # noqa: BLE001 - the next wake tries it again
             logger.warning(
                 "The session of a Gem is not loaded", gem=self.name, error=str(exc)
             )
+        finally:
+            self.gem.state.loads = False
+            self.save()
 
     async def _round(self) -> float:
         """Do what is due now; the time to look again at the latest."""
@@ -239,7 +239,7 @@ class LivingGem:
                 sender += f" ({letter['session']})"
             send_direct(creature, letter["text"], sender=sender, kind="group_send")
             state.news_handed.append(letter["seq"])
-            if _is_letter(letter):
+            if is_letter(letter):
                 self.desk.wrote.add(letter["path"])
             self._just_handed.append(letter["seq"])
         if letters:
@@ -268,8 +268,7 @@ class LivingGem:
         since = min((c.at for c in found if c.at <= now), default=None)
         reasons = [ASKED] if self._asked else []
         reasons += [c.reason for c in found] + state.unfinished
-        kinds = {_is_letter(e) for e in self._waking()}
-        reasons += [text for text, is_letter in _HEARD if is_letter in kinds]
+        reasons += heard(self._waking())
         for one in found:
             if one.item:
                 self.folder.work.woken(one.item, now + merge)
@@ -291,7 +290,7 @@ class LivingGem:
     async def _wake(self, now: float, reasons: list[str], since: float | None) -> None:
         state, told, kept = self.gem.state, self.folder.news.last_seq, []
         news = self._news(state.news_seen)
-        self.desk.wrote = {e["path"] for e in news if _is_letter(e)}
+        self.desk.wrote = {e["path"] for e in news if is_letter(e)}
         replaced = ""
         try:
             creature = await self.session.ready()

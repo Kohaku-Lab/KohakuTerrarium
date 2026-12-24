@@ -3,6 +3,7 @@
 import argparse
 import sys
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.deferred import deferred
 
@@ -90,9 +91,9 @@ def web_command(args: argparse.Namespace) -> int:
 def _quit_app() -> int:
     ended, left = quit_waiting()
     if left:
-        print("KT is still open in a window; quit it there.")
+        print(say("KT is still open in a window; quit it there."))
         return 1
-    print("KT has ended." if ended else "KT was not running.")
+    print(say("KT has ended." if ended else "KT was not running."))
     return 0
 
 

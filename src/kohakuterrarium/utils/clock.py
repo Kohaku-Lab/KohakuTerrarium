@@ -1,4 +1,4 @@
-"""The clock a manager lives by."""
+"""The clock of what waits for a time of day, however long that is."""
 
 import asyncio
 import time

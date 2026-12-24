@@ -357,7 +357,7 @@ def test_every_entry_says_whether_a_manager_changes_it():
 def test_the_page_has_words_for_every_value_a_manager_changes(tmp_path):
     here = _here(tmp_path)
     labels = re.findall(
-        r'^  "([a-z_.-]+)": "[\w.]+",$', CHANGED.read_text("utf-8"), re.M
+        r'^  "([a-z_-]+\.[a-z_.-]+)": "[\w.]+",$', CHANGED.read_text("utf-8"), re.M
     )
     # A Gem has rare settings without a label; a label without its value is an error.
     of_gems = {one for one in labels if one.startswith("gems.")}

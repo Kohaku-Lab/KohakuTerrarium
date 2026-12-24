@@ -135,7 +135,7 @@ WORDS = {
     "state": ("狀態", "状态", "状態", "상태", "Zustand"),
     "machine": ("機器", "机器", "マシン", "컴퓨터", "Maschine"),
     "then": ("之後", "之后", "その後", "그다음", "dann"),
-    "agent": ("代理", "Agent", "エージェント", "에이전트", "Agent"),
+    "agent": ("agent", "Agent", "エージェント", "에이전트", "Agent"),
     "provider": ("供應商", "供应商", "プロバイダー", "제공자", "Anbieter"),
     "context": ("上下文", "上下文", "コンテキスト", "컨텍스트", "Kontext"),
     "{pct}% of {most} (the model holds {holds})": (

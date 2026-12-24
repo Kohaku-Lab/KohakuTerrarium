@@ -212,6 +212,33 @@ def version_content(store: Any, version: dict[str, Any]) -> bytes:
     ).read_bytes()
 
 
+def pearl_lists(
+    store: Any, agent: str, branch_view: dict | None = None
+) -> dict[str, Any]:
+    """The answer for a client: ``pearls`` and ``deleted`` of :func:`listed_pearls`."""
+    pearls, deleted = listed_pearls(store, agent, branch_view)
+    return {"recorded": True, "pearls": pearls, "deleted": deleted}
+
+
+def read_version(
+    store: Any, agent: str, pearl_id: str, version_id: str
+) -> dict[str, Any]:
+    """The answer for a client that opens one version, see :func:`version_detail`."""
+    pearl, version = find_version(store, agent, pearl_id, version_id)
+    return version_detail(pearl, version, version_content(store, version))
+
+
+def read_content(
+    store: Any, agent: str, pearl_id: str, version_id: str
+) -> dict[str, Any]:
+    """The bytes and media type of one version's content file."""
+    _, version = find_version(store, agent, pearl_id, version_id)
+    return {
+        "content": version_content(store, version),
+        "media_type": version["media_type"],
+    }
+
+
 def version_detail(
     pearl: dict[str, Any], version: dict[str, Any], content: bytes
 ) -> dict[str, Any]:

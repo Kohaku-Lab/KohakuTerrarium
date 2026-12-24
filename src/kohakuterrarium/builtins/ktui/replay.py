@@ -10,6 +10,7 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
@@ -270,8 +271,9 @@ class _Replay:
                     view.render("notice", file_note_line(data), tone, None)
             case "processing_error":
                 self.flush_text()
-                label = data.get("error_type") or say("Error")
-                view.render("error", f"{label}: {data.get('error', '')}")
+                kind = data.get("error_type") or say("Error")
+                said = said_error(kind, str(data.get("error", "")), "/setup")
+                view.render("error", ": ".join(said))
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)
                 by = written_by(data)

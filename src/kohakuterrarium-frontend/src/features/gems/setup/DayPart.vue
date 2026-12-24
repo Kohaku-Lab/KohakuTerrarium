@@ -33,6 +33,7 @@ import { RHYTHMS, WAKES, costOf, roughly } from "@/features/gems/model/rhythm"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import DayLine from "@/features/gems/setup/DayLine.vue"
 import { HINT, LABEL } from "@/features/gems/setup/words"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -44,6 +45,7 @@ const props = defineProps({
 })
 const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
+const nameOfModel = useModelNames()
 
 const model = computed(() => draft.value.model || props.standard)
 const priceOf = useModelPrices(() => [model.value])
@@ -51,7 +53,7 @@ const known = computed(() => priceOf(model.value))
 const hint = computed(() => {
   if (model.value && !known.value) return ""
   if (!known.value?.price) return t("gems.setup.costUnknown")
-  return t(known.value.subscription ? "gems.setup.costSubscription" : "gems.setup.costHint", { model: model.value })
+  return t(known.value.subscription ? "gems.setup.costSubscription" : "gems.setup.costHint", { model: nameOfModel(model.value) })
 })
 const own = (kind) => props.slots[kind] || ["09:00", "21:00"]
 const timesOf = (kind) => (kind === draft.value.settings.rhythm && draft.value.settings.slots.length ? draft.value.settings.slots : own(kind))

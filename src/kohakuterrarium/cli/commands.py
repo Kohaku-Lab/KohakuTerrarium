@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from operator import attrgetter
 from typing import Any
 
+from kohakuterrarium.cli.parser.base import Parser
 from kohakuterrarium.utils.deferred import load
 
 _CLI = "kohakuterrarium.cli"
@@ -101,9 +102,12 @@ COMMANDS: dict[str, Command] = {
 
 def build_parser(only: str | None = None) -> argparse.ArgumentParser:
     """The ``kt`` argument parser, with every command or with one of them."""
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog="kt",
-        description="KohakuTerrarium - Universal Agent Framework",
+        description=(
+            "KohakuTerrarium (KT): creatures, each with a model, tools and a folder, "
+            "work for you alone or together. New here? Start with: kt setup"
+        ),
     )
     parser.add_argument(
         "--version",
@@ -115,7 +119,9 @@ def build_parser(only: str | None = None) -> argparse.ArgumentParser:
         action="store_true",
         help="Show additional details for commands that support verbose output",
     )
-    subparsers = parser.add_subparsers(dest="command", help="Commands")
+    subparsers = parser.add_subparsers(
+        dest="command", title="commands", metavar="COMMAND"
+    )
     wanted = [COMMANDS[only]] if only in COMMANDS else COMMANDS.values()
     added: set[str] = set()
     for command in wanted:

@@ -74,15 +74,17 @@ def _runnable_items() -> list[dict]:
         logger.debug("catalog not read", error=str(exc))
         return []
     items = []
+    several = len(groups) > 1
     for group in groups:
         for r in group.items():
+            source = f"{group.source} · " if several and group.source else ""
             icon = "▦" if r.kind == "terrarium" else "●"
             items.append(
                 {
                     "label": f"{icon} {r.name}",
-                    "detail": one_line(r.description or r.ref, 60) or None,
+                    "detail": one_line(source + (r.description or r.ref), 60),
                     "value": f"run:{r.ref}",
-                    "group": group.source or say("creatures"),
+                    "group": say("start something new"),
                 }
             )
     return items

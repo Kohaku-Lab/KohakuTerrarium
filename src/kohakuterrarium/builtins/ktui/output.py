@@ -11,6 +11,7 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.ktui.drawn import Recorded
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
@@ -426,8 +427,9 @@ class KtuiOutput(BaseOutputModule):
                     "notice", say("This session is saved again."), "muted", None
                 )
             case "processing_error":
-                error = md.get("error", rest)
-                view.render("error", f"{md.get('error_type') or say('Error')}: {error}")
+                kind = md.get("error_type") or say("Error")
+                said = said_error(kind, str(md.get("error", rest)), "/setup")
+                view.render("error", ": ".join(said))
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")

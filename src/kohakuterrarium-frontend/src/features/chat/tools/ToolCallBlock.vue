@@ -11,8 +11,9 @@
           ><span v-if="piece.file && openFile" role="link" tabindex="0" class="hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="piece.file.path" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ piece.text }}</span
           ><template v-else>{{ piece.text }}</template></template
         >
-        <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: tc.llm_name || tc.model }) }}</span>
+        <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: nameOfModel(tc.llm_name || tc.model) }) }}</span>
       </span>
+      <span v-if="decision" class="text-[11px] text-warm-500 shrink-0 max-w-[45%] truncate" :title="decision" data-testid="tool-decision">{{ decision }}</span>
       <span v-if="tc.notStarted" class="text-[11px] text-warm-500 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="away" class="text-[10px] text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
@@ -120,6 +121,8 @@ import { computed, inject, unref } from "vue"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { toolRenderers } from "@/ext/kinds/renderers"
 import { useChatStore } from "@/features/chat/store/chat"
+import { useDecision } from "@/features/chat/tools/decisions"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { useFileLinks } from "@/features/chat/markdown/fileLinks.js"
@@ -142,6 +145,7 @@ import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
 import { useScreenLink, worksAtScreen } from "./screenLink.js"
 
+const nameOfModel = useModelNames()
 const props = defineProps({
   tc: { type: Object, required: true },
   expanded: { type: Boolean, default: false },
@@ -155,6 +159,7 @@ const messageTab = inject("messageTab", null)
 const name = computed(() => toolName(props.tc.name))
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()
+const decision = useDecision(() => props.tc.jobId, t)
 const openFile = useFileLinks()
 const openScreen = useScreenLink()
 const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc))

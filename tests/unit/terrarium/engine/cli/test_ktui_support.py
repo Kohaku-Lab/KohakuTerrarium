@@ -34,11 +34,20 @@ class TestKtuiUnavailable:
 class TestResumeNote:
     def test_title_and_command(self, tmp_path):
         note = resume_note("ktui", tmp_path / "solo_1.kohakutr", tmp_path, "Fix it")
-        assert note == 'Session "Fix it" saved. To resume:\n  kt-ui resume solo_1'
+        assert note == 'Session "Fix it" saved. To resume:\n  kt-ui resume "Fix it"'
+
+    @pytest.mark.parametrize(
+        "title", ['say "hi"', "$HOME", "`id`", "100%", "a\\b", "-x", "wow!", "x" * 80]
+    )
+    def test_a_title_a_shell_would_change_is_left_out(self, tmp_path, title):
+        note = resume_note("cli", tmp_path / "solo_1.kohakutr", tmp_path, title)
+        assert note.endswith("\n  kt resume solo_1")
 
     def test_untitled_in_another_surface(self, tmp_path):
         note = resume_note("cli", tmp_path / "solo_1.kohakutr", tmp_path)
         assert note == "Session saved. To resume:\n  kt resume solo_1"
+        note = resume_note("cli", tmp_path / "solo_1.kohakutr", tmp_path, "", "Hi")
+        assert note == 'Session "Hi" saved. To resume:\n  kt resume solo_1'
 
     def test_in_the_language_of_the_user(self, tmp_path):
         prefer("zh-TW")
@@ -47,7 +56,7 @@ class TestResumeNote:
         finally:
             prefer(None)
         assert "「修好」" in note and "Session" not in note
-        assert note.endswith("\n  kt resume solo_1")
+        assert note.endswith("\n  kt resume 修好")
 
     def test_a_file_elsewhere_is_named_by_its_path(self, tmp_path):
         path = tmp_path / "my work" / "a.kohakutr"

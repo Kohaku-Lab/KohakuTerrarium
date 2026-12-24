@@ -606,7 +606,7 @@ class KtuiShell(ShellInput):
         if channel is not None:
             return name, say("you send as human")
         pct = view.usage.context_pct()
-        model = view.usage.model.rpartition("/")[2]
+        model = self.models.called(view.usage.model)
         parts = (model, say("ctx {pct}%", pct=pct) if pct is not None else "")
         return name, " · ".join(p for p in parts if p)
 

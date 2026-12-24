@@ -4,8 +4,8 @@ The page names the kinds it shows; the server reads them on a fixed beat with
 the functions below the HTTP routes, for the same user, and sends the kinds
 whose answer differs. It carries no content: the page asks the normal route.
 Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
-The lists of running sessions are also read when the node process of the user says
-that its sessions changed, and the open conversations when an engine tells of a turn:
+The lists of running sessions are also read when a session of the user began, ended or
+changed members, and the open conversations when an engine tells of a turn:
 that it began, asks the user, goes on or ended.
 
 Wire format:
@@ -150,7 +150,7 @@ async def _packages(caller: Caller, _: str) -> Any:
 class Kind:
     """How to read one kind of list, every how many beats, and whether it names a session.
 
-    With ``news`` it is also read when the sessions of the node process changed,
+    With ``news`` it is also read when a session began, ended or changed members,
     with ``turns`` when a turn of any session began, asks, goes on or ended.
     """
 

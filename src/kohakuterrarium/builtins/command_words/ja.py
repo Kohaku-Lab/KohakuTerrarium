@@ -574,4 +574,8 @@ WORDS = {
     "{name} is deleted.": "{name} を削除しました。",
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
+    "No model is connected": "モデルがつながっていません",
+    "Connect one with {command}, then send the message again. The conversation is kept.": (
+        "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
+    ),
 }

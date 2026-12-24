@@ -1,6 +1,5 @@
 """Options of the commands that start or manage a KT server."""
 
-import argparse
 from typing import Any
 
 DEFAULT_WAY = "home"
@@ -9,7 +8,9 @@ WAYS = ("home", "cloudflare-quick", "cloudflare-fixed", "ngrok")
 
 def add_serve_subparser(subparsers) -> None:
     """Register web-server lifecycle commands."""
-    serve_parser = subparsers.add_parser("serve", help="Manage the web UI daemon")
+    serve_parser = subparsers.add_parser(
+        "serve", help="The KT server in the background: start, stop, use from a phone"
+    )
     serve_parser.set_defaults(
         serve_command="start",
         host="127.0.0.1",
@@ -19,22 +20,24 @@ def add_serve_subparser(subparsers) -> None:
     )
     serve_sub = serve_parser.add_subparsers(dest="serve_command")
 
-    start_parser = serve_sub.add_parser("start", help="Start the web daemon")
+    start_parser = serve_sub.add_parser(
+        "start", help="Start the KT server in the background"
+    )
     _add_start_options(start_parser)
     start_parser.add_argument("--dev", action="store_true")
     start_parser.add_argument(
         "--lab-token",
         default="",
-        help="lab-host: token workers must present (default: one the host makes and shows)",
+        help="lab-host: the token machines need (default: one the host makes and shows)",
     )
     start_parser.add_argument(
         "-f",
         "--foreground",
         action="store_true",
-        help="Run inline instead of spawning a daemon (Ctrl+C to stop)",
+        help="Run in this terminal instead of the background (Ctrl+C stops it)",
     )
 
-    stop_parser = serve_sub.add_parser("stop", help="Stop the web daemon")
+    stop_parser = serve_sub.add_parser("stop", help="Stop it; its sessions are saved")
     stop_parser.add_argument(
         "--timeout",
         type=float,
@@ -42,7 +45,7 @@ def add_serve_subparser(subparsers) -> None:
         help="Seconds it may take to save its sessions before it is ended (default 30)",
     )
 
-    restart_parser = serve_sub.add_parser("restart", help="Restart the web daemon")
+    restart_parser = serve_sub.add_parser("restart", help="Restart it")
     restart_parser.add_argument("--host", default="127.0.0.1")
     restart_parser.add_argument("--port", type=int, default=8001)
     restart_parser.add_argument("--dev", action="store_true")
@@ -66,9 +69,9 @@ def add_serve_subparser(subparsers) -> None:
     restart_parser.add_argument("-f", "--foreground", action="store_true")
     restart_parser.add_argument("--no-resume", action="store_true")
 
-    serve_sub.add_parser("status", help="Show daemon status")
+    serve_sub.add_parser("status", help="Whether it runs, and where")
     at_login = serve_sub.add_parser(
-        "at-login", help="Start the web daemon whenever you log in (off by default)"
+        "at-login", help="Start it whenever you log in (off by default)"
     )
     at_login.add_argument(
         "at_login_action",
@@ -80,7 +83,7 @@ def add_serve_subparser(subparsers) -> None:
     _add_start_options(at_login)
     add_tunnel_subparser(serve_sub)
 
-    logs_parser = serve_sub.add_parser("logs", help="Show daemon logs")
+    logs_parser = serve_sub.add_parser("logs", help="Show its log")
     logs_parser.add_argument("--follow", action="store_true")
     logs_parser.add_argument("--lines", type=int, default=80)
 
@@ -98,19 +101,19 @@ def _add_start_options(parser: Any) -> None:
         "--mode",
         choices=["standalone", "lab-host"],
         default="standalone",
-        help="standalone (default) or lab-host (multi-node controller)",
+        help="standalone (default), or lab-host: other machines can join",
     )
     parser.add_argument(
         "--lab-bind",
         default="",
-        help="lab-host: host:port to bind the Lab WebSocket transport (default 127.0.0.1:8100)",
+        help="lab-host: the address and port machines connect to (default 127.0.0.1:8100)",
     )
     parser.add_argument(
         "--home-dir",
         default="",
         help=(
-            "config home (api keys, OAuth tokens, profiles, MCP servers, "
-            "sessions). Sets KT_CONFIG_DIR. Default: ~/.kohakuterrarium."
+            "The folder for keys, logins, settings and sessions (KT_CONFIG_DIR; "
+            "default ~/.kohakuterrarium)"
         ),
     )
     parser.add_argument(
@@ -134,7 +137,9 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
         "internet through Cloudflare (experimental); cloudflare-fixed: a name of your "
         "own domain at Cloudflare; ngrok: the address of your ngrok account",
     )
-    parser.add_argument("--home-dir", default="", help="config home of the server")
+    parser.add_argument(
+        "--home-dir", default="", help="The folder of the settings of the server"
+    )
     actions = parser.add_subparsers(dest="tunnel_action")
     actions.add_parser("status", help="Show the address and the paired devices")
     actions.add_parser("close", help="Close it; no other device gets in")
@@ -164,24 +169,24 @@ def add_web(subparsers: Any) -> None:
     parser.add_argument(
         "--host",
         default="127.0.0.1",
-        help="Bind host (default: 127.0.0.1, use 0.0.0.0 for LAN)",
+        help="The address it listens at (default: only this computer; 0.0.0.0: the home network too)",
     )
     parser.add_argument(
         "--port",
         type=int,
         default=8001,
-        help="Bind port (auto-increments if busy)",
+        help="The port; the next free one when it is taken",
     )
     parser.add_argument(
         "--dev",
         action="store_true",
-        help="API-only mode (run vite dev server separately)",
+        help="Without the web page (for developers of KT)",
     )
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         default="INFO",
-        help="Logging level",
+        help="How much goes into the log",
     )
 
 
@@ -194,18 +199,20 @@ def add_app(subparsers: Any) -> None:
         action="store_true",
         help="End a KT that goes on without a window because a Gem lives in it",
     )
-    parser.add_argument("--port", type=int, default=8001, help="Internal server port")
+    parser.add_argument(
+        "--port", type=int, default=8001, help="The port the window uses"
+    )
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         default="INFO",
-        help="Logging level",
+        help="How much goes into the log",
     )
 
 
 def add_run_server(subparsers: Any) -> None:
     """``kt __run-server``: the process behind ``kt serve start``."""
-    parser = subparsers.add_parser("__run-server", help=argparse.SUPPRESS)
+    parser = subparsers.add_parser("__run-server")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--dev", action="store_true")
@@ -227,6 +234,6 @@ def add_run_server(subparsers: Any) -> None:
 
 def add_run_at_login(subparsers: Any) -> None:
     """``kt __serve-at-login``: what the system starts at the login."""
-    parser = subparsers.add_parser("__serve-at-login", help=argparse.SUPPRESS)
+    parser = subparsers.add_parser("__serve-at-login")
     _add_start_options(parser)
     parser.set_defaults(dev=False)

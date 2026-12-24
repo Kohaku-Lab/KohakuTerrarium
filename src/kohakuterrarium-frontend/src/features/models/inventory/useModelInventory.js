@@ -14,9 +14,11 @@ import {
 export { MODEL_INVENTORY_FRESH_MS, _resetModelInventoryForTests }
 
 export function useModelInventory() {
+  return { ...useSavedModels(), catalog: settingsAPI }
+}
+
+/** The saved models of the host in use, without the lists of the providers. */
+export function useSavedModels() {
   const hosts = useHostsStore()
-  return {
-    ...createModelInventory({ getHostKey: () => hosts.activeHostId || "_same_origin" }),
-    catalog: settingsAPI,
-  }
+  return createModelInventory({ getHostKey: () => hosts.activeHostId || "_same_origin" })
 }

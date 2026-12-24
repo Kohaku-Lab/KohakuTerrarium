@@ -63,7 +63,7 @@ Positional：
 
 - `@package/...` 會解析到 `~/.kohakuterrarium/packages/<pkg>/...`，遇到 `.link` 指標會跟 (給 editable 安裝用)。
 - 除非有 `--no-session`，會在 `~/.kohakuterrarium/sessions/` 自動建一個 `.kohakutr` 工作階段。
-- 離開時會印 `kt resume <name>` 提示。什麼都沒發生的工作階段不會保留，也就沒有提示。
+- 離開時會印出恢復這個工作階段的指令，有標題就用標題。什麼都沒發生的工作階段不會保留，也就沒有提示。
 - 在 Rich CLI 模式下，Ctrl+C 會中斷目前 turn；閒置時按兩次 Ctrl+C（或 Ctrl+D / `/exit`）會乾淨退出。
 
 沒有終端機時（腳本、排程、管線）：
@@ -110,7 +110,7 @@ kt resume [session] [flags]
 
 Positional：
 
-- `session`：名字前綴、完整檔名、或完整路徑。不給就進互動式選單 (顯示最近 10 個)。
+- `session`：標題（沒有標題的，就是清單上顯示的那句）、檔名、其中一部分，或完整路徑。不給就進互動式選單 (顯示最近 10 個)。
 
 旗標：
 
@@ -127,7 +127,7 @@ Positional：
 行為：
 
 - `.kohakutr` 與舊的 `.kt` 副檔名都接受、會自動去掉。
-- 前綴比對有歧義時會彈選單。
+- 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
 
 ### `kt list`
 
@@ -243,7 +243,7 @@ kt open <path>...
 
 ### `kt link`
 
-邀請在 KT 外面執行的代理（Claude Code、Codex 等）進入執行中伺服器的一個工作階段，或管理整個 KT。見[共生者](../guides/symbionts.md)。
+邀請在 KT 外面執行的 agent（Claude Code、Codex 等）進入執行中伺服器的一個工作階段，或管理整個 KT。見[共生者](../guides/symbionts.md)。
 
 ```
 kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
@@ -753,7 +753,7 @@ kt serve restart [--timeout 30] [flags of start]
 
 #### `kt serve status`
 
-印出 `running` / `stopped` / `stale` / `unknown`、PID、URL、started_at、版本、git commit。
+印出伺服器是否在執行，以及位址、行程編號、版本、git commit 與記錄檔。上一個伺服器沒有收尾就結束時會說明，並以 1 結束。
 
 #### `kt serve at-login`
 
@@ -1047,7 +1047,7 @@ kt mcp logout <name> [--agent <path>]
 
 這些指令可能會進入互動式 prompt：
 
-- `kt resume` 沒給引數或前綴有歧義。
+- `kt resume` 沒給引數，或有好幾個符合。
 - `kt login`。
 - `kt config` 底下所有 `... add` 子指令。
 - `kt config key set` 沒給值。

@@ -29,8 +29,11 @@ from kohakuterrarium.studio.sessions.registry import get_session_meta
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions, stop_returned
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_level_name
+
+was_doing = deferred("kohakuterrarium.studio.node.ended:was_doing")
 
 operations.load()
 
@@ -69,6 +72,7 @@ def make_node(
                 log_level=get_level_name(),
             ),
             at_work=partial(at_work, session_dir),
+            was_doing=partial(was_doing, session_dir),
             version=__version__,
             on_join=take_in,
         )

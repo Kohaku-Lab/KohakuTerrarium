@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from "vitest"
 
+import { unsentKeyFor } from "@/features/chat/store/unanswered"
 import { keepWork, readKept } from "@/platform/prefs/keptWork"
 
 import { draftKeyFor, moveDrafts } from "./drafts"
@@ -19,8 +20,11 @@ it("takes what is open along, and unsaved work without losing any", () => {
   keepWork(FILES("graph_a"), "one.md", { content: "typed" })
   keepWork(FILES("graph_a"), "two.md", { content: "older" })
   keepWork(FILES("graph_b"), "two.md", { content: "newer" })
+  const said = { content: [{ type: "text", text: "not sent" }] }
+  keepWork(unsentKeyFor("graph_a"), "c_1", { tab: "root", ...said })
+  keepWork(unsentKeyFor("graph_a"), "c_2", { tab: "far", ...said })
 
-  moveDrafts("graph_a", "graph_b")
+  moveDrafts("graph_a", "graph_b", { root: "alice" })
 
   expect(localStorage.getItem("kt.v2.canvas.graph_b")).toBe('{"open":true}')
   expect(localStorage.getItem("kt.v2.canvas.graph_a")).toBeNull()
@@ -33,4 +37,8 @@ it("takes what is open along, and unsaved work without losing any", () => {
     "two.md": { content: "newer" },
   })
   expect(all(FILES("graph_a"))).toEqual({ "two.md": { content: "older" } })
+  expect(all(unsentKeyFor("graph_b"))).toEqual({
+    c_1: { tab: "alice", ...said },
+    c_2: { tab: "far", ...said },
+  })
 })

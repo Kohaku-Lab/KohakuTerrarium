@@ -14,11 +14,14 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
  */
 function placeIn(loaded, tab, before) {
   const chat = useChatStore(tab.target)
-  const was = creatureNameFor(chat.activeTab, chat._rootSourceName) || tab.config_name || ""
+  const there = before?.creatures || []
+  const lead = (there.find((one) => one.is_lead) || there[0])?.name
+  const read = creatureNameFor(chat.activeTab, chat._rootSourceName)
+  const was = read || lead || tab.config_name || ""
   if (was.startsWith("ch:")) {
     return loaded.channels?.some(({ name }) => `ch:${name}` === was) ? was : null
   }
-  const { creature_id: id } = before?.creatures?.find(({ name }) => name === was) || {}
+  const { creature_id: id } = there.find(({ name }) => name === was) || {}
   const members = loaded.creatures || []
   const member =
     members.find((one) => id && one.creature_id === id) || members.find((one) => one.name === was)
@@ -38,5 +41,7 @@ export function followJoined(tab, before, loaded) {
   const read = useChatStore(tab.target).activeTab
   moveDrafts(tab.target, loaded.id, place && read ? { [read]: place } : {})
   tabs.followSession(tab.target, loaded.id, { config_name, type, initialTab: place })
-  if (place && moves) useChatStore(loaded.id).openTab(place)
+  const chat = useChatStore(loaded.id)
+  if (place && moves) chat.openTab(place)
+  chat.takeKeptMessages()
 }

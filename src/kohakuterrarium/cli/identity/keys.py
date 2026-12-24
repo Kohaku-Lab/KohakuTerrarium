@@ -3,6 +3,7 @@
 import getpass
 
 from kohakuterrarium.cli.config.prompts import confirm as _confirm
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
     key_provider_names,
@@ -18,13 +19,13 @@ def _prompt_for_key(prompt: str) -> str | None:
     try:
         return getpass.getpass(prompt).strip()
     except (EOFError, KeyboardInterrupt):
-        print("\nCancelled")
+        print(say("\nCancelled"))
         return None
 
 
 def _unknown_provider(provider: str) -> int:
-    print(f"Unknown provider: {provider}")
-    print(f"Known providers: {', '.join(key_provider_names())}")
+    unknown = "There is no provider '{name}'. There are: {names}"
+    print(say(unknown, name=provider, names=", ".join(key_provider_names())))
     return 1
 
 
@@ -47,7 +48,7 @@ def set_cli(provider: str, value: str | None) -> int:
     if key is None:
         return 0
     if not key:
-        print("Key is required.")
+        print(say("No key was given."))
         return 1
     try:
         set_key(provider, key)
@@ -56,7 +57,7 @@ def set_cli(provider: str, value: str | None) -> int:
     except ValueError as e:
         print(str(e))
         return 1
-    print(f"Saved key for: {provider}")
+    print(say("The key for {name} is saved.", name=provider))
     return 0
 
 
@@ -81,22 +82,20 @@ def login_with_api_key(provider: str, env_var: str) -> int:
     existing = get_existing_key(provider)
     if existing:
         masked = f"{existing[:4]}...{existing[-4:]}" if len(existing) > 8 else "****"
-        print(f"Existing {provider} key: {masked}")
-        answer = input("Replace? [y/N]: ").strip().lower()
+        print(say("{name} has a key already: {key}", name=provider, key=masked))
+        answer = input(say("Replace it? [y/N]: ")).strip().lower()
         if answer != "y":
             return 0
 
-    print(f"Enter token/API key for provider '{provider}'")
     if env_var:
-        print(f"Environment fallback: {env_var}")
-    print()
-
-    key = _prompt_for_key("API key: ")
+        without = "Without a stored key, KT reads the variable {name}."
+        print(say(without, name=env_var))
+    key = _prompt_for_key(say("Key for {name} (it is not shown): ", name=provider))
     if key is None:
         return 0
 
     if not key:
-        print("No key provided")
+        print(say("No key was given."))
         return 1
 
     try:
@@ -107,8 +106,8 @@ def login_with_api_key(provider: str, env_var: str) -> int:
     except ValueError as e:
         print(str(e))
         return 1
-    print(f"\nSaved provider token for: {provider}")
-    print("You can now use presets bound to this provider:")
-    print("  kt model list")
-    print("  kt run @kt-biome/creatures/swe --llm <model>")
+    print(say("The key for {name} is saved.", name=provider))
+    print(say("Its models: {command}", command="kt model list"))
+    default = f"kt model default {provider}/<model>"
+    print(say("Make one the default: {command}", command=default))
     return 0

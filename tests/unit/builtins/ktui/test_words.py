@@ -15,8 +15,17 @@ from kohakuterrarium.builtins.ktui.keys.arming import Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.line import key_line
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
 from kohakuterrarium.builtins.ktui.pages.settings.sections import GROUPS, SECTIONS
-from kohakuterrarium.builtins.ktui.words import LANGUAGES, TABLES, WORDS, many, say
+from kohakuterrarium.builtins.ktui.words import (
+    LANGUAGES,
+    TABLES,
+    WORDS,
+    many,
+    said_by_server,
+    say,
+)
+from kohakuterrarium.cli.gem.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
+from kohakuterrarium.laboratory.node.apart.words import STOPPED_UNTIL
 from kohakuterrarium.terrarium.engine import cli
 from kohakuterrarium.utils.language import LANGUAGES as OFFERED
 from kohakuterrarium.utils.language import prefer
@@ -149,3 +158,15 @@ def test_a_word_nobody_translated_stays_and_a_number_chooses_its_sentence():
     assert say("somebody's own word") == "somebody's own word"
     assert many(1, "{n} day", "{n} days") == "1 Tag"
     assert many(3, "{n} day", "{n} days") == "3 Tage"
+
+
+@pytest.mark.parametrize("say_refusal", [said_by_server, refused])
+def test_a_stopped_process_is_told_in_the_language_of_the_user(say_refusal):
+    detail = STOPPED_UNTIL.format(time="14:20")
+    prefer("zh-TW")
+    try:
+        said = say_refusal(detail)
+        assert "14:20" in said and "KohakuTerrarium" not in said
+        assert say_refusal("no such session") == "no such session"
+    finally:
+        prefer(None)

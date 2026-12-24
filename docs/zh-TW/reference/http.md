@@ -543,11 +543,12 @@ job 不存在時回傳 404。
 
 生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、
-`exit_code` 和 `left_out`（沒有重新開啟的工作階段）。`WS /ws/changes` 以 `node` 這一類通知變化。
+`exit_code`、`left_out`（沒有重新開啟的工作階段）和 `next_try`（KT 何時再啟動停下的程序，
+自 1970 年起的秒數，否則為 `null`）。`WS /ws/changes` 以 `node` 這一類通知變化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
-啟動停下的程序，或關閉它的工作階段並在新程序裡開啟。兩者的回應與 `GET /api/node` 相同；生物
+立刻啟動停下的程序，或關閉它的工作階段並在新程序裡開啟。兩者的回應與 `GET /api/node` 相同；生物
 在伺服器裡執行時為 `409`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`

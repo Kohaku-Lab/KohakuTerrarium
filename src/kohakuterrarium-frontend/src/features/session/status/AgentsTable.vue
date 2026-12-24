@@ -12,7 +12,7 @@
             <span v-if="row.status !== 'running'" class="px-1.5 rounded bg-warm-100 dark:bg-warm-800 text-[10px] text-warm-500" :class="row.status === 'away' ? 'min-w-0 truncate' : 'shrink-0'">{{ stateText(row, row.status) }}</span>
           </span>
           <span class="flex items-center gap-2 min-w-0 text-xs text-warm-500">
-            <span class="truncate font-mono">{{ row.guest ? it("guests.mark") : row.model || "—" }}</span>
+            <span class="truncate font-mono">{{ row.guest ? it("guests.mark") : nameOfModel(row.model) || "—" }}</span>
             <span class="shrink-0 font-mono">{{ formatTokens(row.tokens) }}</span>
           </span>
         </span>
@@ -50,7 +50,7 @@
               <el-select v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
                 <el-option v-for="m in models" :key="m" :label="m" :value="m" />
               </el-select>
-              <span v-else class="font-mono text-warm-500 truncate">{{ row.model || "—" }}</span>
+              <span v-else class="font-mono text-warm-500 truncate">{{ nameOfModel(row.model) || "—" }}</span>
             </td>
             <td class="px-2 py-2 text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
             <td class="px-2 py-2">
@@ -87,6 +87,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { rosterPending } from "@/features/session/model/sessionModel"
 import { agentRows, formatTokens, STATE_TONE } from "@/features/session/model/status/statusModel"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
@@ -101,6 +102,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
+const nameOfModel = useModelNames()
 const sayWhatWaits = useWaitingToast()
 const { absentLine } = useMachineTexts()
 const stateText = (row, state) => (state === "away" ? absentLine(row.absence) : t(`status.state.${state}`))
