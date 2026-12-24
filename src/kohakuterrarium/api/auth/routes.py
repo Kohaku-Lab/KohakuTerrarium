@@ -20,6 +20,7 @@ import kohakuterrarium.api.auth.tokens as tokens_db
 import kohakuterrarium.api.auth.users as users_db
 from kohakuterrarium import __version__
 from kohakuterrarium.api.auth.account_changes import account_changes
+from kohakuterrarium.api.auth.account_space import account_space
 from kohakuterrarium.api.auth.caller import is_at_the_computer
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
@@ -196,6 +197,7 @@ class AdminUserPatchRequest(BaseModel):
     is_active: bool | None = None
     kind: Kind | None = None
     folders: list[str] | None = None
+    password: str | None = Field(default=None, min_length=1)
 
 
 class PasswordChangeRequest(BaseModel):
@@ -648,6 +650,15 @@ def admin_list_users(
     return {"users": [_user_public(u) for u in all_users]}
 
 
+@router.get("/users/space")
+def admin_account_space(user: User = Depends(get_current_user)) -> dict[str, object]:
+    """What KT keeps for each account on the disk, deleted ones included; reads every folder."""
+    _require_admin(user)
+    with connection() as conn:
+        names = {one.id: one.username for one in users_db.list_users(conn)}
+    return account_space(names)
+
+
 @router.post("/users")
 def admin_create_user(
     req: AdminUserCreateRequest,
@@ -678,12 +689,14 @@ def admin_patch_user(
     req: AdminUserPatchRequest,
     request: Request,
     actor: User = Depends(get_current_user),
+    auth_config: AuthConfig = Depends(get_auth_config),
 ) -> dict[str, object]:
     """Change an account; its running creatures follow at once.
 
     Creatures of an account that becomes limited or inactive stop. Their sessions stay
     saved, and those that ran come back when it is active again. Its open connections
-    end, terminals with them, and come back with the new rights.
+    end, terminals with them, and come back with the new rights. With a new password
+    its browsers have to log in again.
     """
     _require_admin(actor)
     folders = _named_folders(req.folders) if req.folders is not None else None
@@ -711,8 +724,12 @@ def admin_patch_user(
             if not req.is_active:
                 # Disabled users must lose all existing session access immediately.
                 sessions_db.delete_user_sessions(conn, user_id)
+        if req.password is not None:
+            rounds = auth_config.bcrypt_rounds
+            users_db.set_password(conn, user_id, req.password, bcrypt_rounds=rounds)
+            sessions_db.delete_user_sessions(conn, user_id)
         updated = users_db.get_user_by_id(conn, user_id)
-    if updated != target:
+    if updated != target or req.password is not None:
         account_changes(request.app).apply(user_id, updated)
     return {"user": _user_public(updated)}  # type: ignore[arg-type]
 
