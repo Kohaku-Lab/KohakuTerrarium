@@ -11,6 +11,7 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
+from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.boot_restore import restore_on_boot
 from kohakuterrarium.api.deps import _session_dir, stop_shared
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
@@ -22,6 +23,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
 )
+from kohakuterrarium.studio.persistence.session_index.said.reader import SaidReader
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
@@ -79,6 +81,9 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     except Exception:  # A record that cannot be followed is no reason not to start.
         logger.exception("what KT kept was not followed to its new place")
     parts.stops_with("session index", _read_index(Path(_session_dir())))
+    words = SaidReader(lambda: _is_busy(app))
+    words.start()
+    parts.stops_with("words of the sessions", words.stop)
     if is_wanting():
         # creatures that start meanwhile wait for it
         libraries = asyncio.create_task(asyncio.to_thread(bring_back))
@@ -122,6 +127,11 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     await app.state.remote_access.reopen()
     for keeper in keepers.values():
         keeper.start(after=restore_task)
+
+
+async def _is_busy(app: FastAPI) -> bool:
+    """Whether a creature works or somebody asks for something."""
+    return app.state.asked.lately or await sessions_at_work(app.state)
 
 
 def _read_index(session_dir: Path) -> Callable[[], Awaitable[None]]:

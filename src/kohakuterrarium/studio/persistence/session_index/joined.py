@@ -1,9 +1,11 @@
 """Read the session indexes of several folders as one list."""
 
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.persistence.session_index.store import (
+    Counts,
     SessionIndex,
     SessionIndexPage,
     count_locations,
@@ -48,6 +50,7 @@ class JoinedIndex:
         order: str = "desc",
         limit: int = 20,
         offset: int = 0,
+        first: Collection[str] = (),
         **query: Any,
     ) -> SessionIndexPage:
         """One page over all folders; ``query`` is that of ``SessionIndex.matching``."""
@@ -55,7 +58,13 @@ class JoinedIndex:
         rows = self.matching(reach=limit + offset, **query)
         search = query.get("search") or ""
         return page_of(
-            rows, sort=sort, order=order, limit=limit, offset=offset, search=search
+            rows,
+            sort=sort,
+            order=order,
+            limit=limit,
+            offset=offset,
+            search=search,
+            first=first,
         )
 
     def count(self) -> int:
@@ -67,9 +76,9 @@ class JoinedIndex:
         """The session folders it lists."""
         return tuple(folder for index, _ in self._parts for folder in index.folders)
 
-    def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
-        """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``."""
-        return count_locations(self.matching())
+    def location_counts(self, names: frozenset[str] | None = None) -> Counts:
+        """Those of :meth:`SessionIndex.location_counts` over all folders."""
+        return count_locations(self.matching(), names)
 
 
 def as_one_index(*parts: tuple[SessionIndex, str | None]) -> SessionIndex | JoinedIndex:
