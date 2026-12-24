@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -44,6 +45,7 @@ class MessageShelf:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
         self._db: sqlite3.Connection | None = None
+        self._hold: FileHold | None = None
         self._closed = False
         self._lock = threading.Lock()
 
@@ -89,7 +91,11 @@ class MessageShelf:
         with self._lock:
             self._closed = True
             if self._db is not None:
+                if self._hold is not None:
+                    self._hold.release()
                 self._db.close()
+                if self._hold is not None:
+                    self._hold.close()
                 self._db = None
 
     def _run(self, order: str, *values: Any, make: bool = False) -> Any:
@@ -100,6 +106,7 @@ class MessageShelf:
             try:
                 if self._db is None:
                     self._db = self._opened()
+                    self._hold = FileHold(self.path)
                 return self._db.execute(order, values)
             except (OSError, sqlite3.Error) as exc:
                 logger.warning(
