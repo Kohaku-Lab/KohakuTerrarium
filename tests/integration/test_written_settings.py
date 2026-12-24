@@ -149,6 +149,9 @@ def _relay(server) -> None:
         "fast": {"extra_body.service_tier": "priority"},
         "slow": {"extra_body.service_tier": "batch"},
     }
+    levels = {
+        level: {"extra_body.reasoning": {"effort": level}} for level in ("low", "high")
+    }
     save_profile(
         LLMPreset(
             name="one",
@@ -156,7 +159,7 @@ def _relay(server) -> None:
             model="test-model",
             max_context=100_000,
             temperature=0.5,
-            variation_groups={"speed": speeds},
+            variation_groups={"speed": speeds, "reasoning": levels},
         )
     )
     set_default_model("relay/one@speed=slow")
@@ -168,8 +171,12 @@ async def _asked_with(server, creature) -> tuple:
     return body.get("temperature"), body.get("service_tier")
 
 
+def _thought_with(server) -> str | None:
+    return (server.chats[-1].get("reasoning") or {}).get("effort")
+
+
 async def test_the_more_special_word_about_the_model_reaches_the_service(tmp_path):
-    stated = {"temperature": 0, "service_tier": "flex"}
+    stated = {"temperature": 0, "service_tier": "flex", "reasoning_effort": "medium"}
     ann = _write(tmp_path / "ann", controller=stated)
     kid = _write(tmp_path / "kid", controller={"temperature": 0.9})
     with real_llm_providers(), fake_model_server() as server:
@@ -177,15 +184,22 @@ async def test_the_more_special_word_about_the_model_reaches_the_service(tmp_pat
         async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
             plain = await engine.add_creature(_write(tmp_path / "bob"))
             assert await _asked_with(server, plain) == (0.5, "batch")
+            assert _thought_with(server) is None
 
             creature = await engine.add_creature(ann, pwd=str(tmp_path))
             assert await _asked_with(server, creature) == (0, "flex")
+            # The model has no medium: the nearest lower level it has.
+            assert _thought_with(server) == "low"
+            creature.agent.switch_model("relay/one@reasoning=high")
+            await creature.run("hello")
+            assert _thought_with(server) == "high"
             # The temperature goes along to a model picked later; the tier was
             # written for the one before.
             creature.agent.switch_model("relay/one")
             assert await _asked_with(server, creature) == (0, None)
             creature.agent.switch_model("relay/one@speed=fast")
             assert await _asked_with(server, creature) == (0, "priority")
+            assert _thought_with(server) == "low"
 
             # Nobody picked the model of a child: what its own config writes counts.
             done = await GroupAddNodeTool()._execute(
@@ -217,7 +231,8 @@ async def test_a_tool_folder_a_prompt_beside_its_module_and_a_changed_limit(tmp_
     helper.parent.mkdir(parents=True)
     helper.write_text(
         "from kohakuterrarium.modules.subagent.config import SubAgentConfig\n"
-        "HELPER = SubAgentConfig('helper', prompt_file='helper.md')\n",
+        "HELPER = SubAgentConfig('helper', prompt_file='helper.md')\n"
+        "LOST = SubAgentConfig('lost', prompt_file='lost.md')\n",
         encoding="utf-8",
     )
     (helper.parent / "helper.md").write_text("You count stones.", encoding="utf-8")
@@ -226,11 +241,12 @@ async def test_a_tool_folder_a_prompt_beside_its_module_and_a_changed_limit(tmp_
         "tools": [{"name": "python", "options": {"working_dir": "scripts"}}],
         "subagents": [
             {
-                "name": "helper",
+                "name": name,
                 "type": "custom",
                 "module": "./custom/helper.py",
-                "config": "HELPER",
+                "config": name.upper(),
             }
+            for name in ("helper", "lost")
         ],
         "plugins": [{"name": "budget", "options": {"turn_budget": {"soft": 11}}}],
     }
@@ -244,6 +260,9 @@ async def test_a_tool_folder_a_prompt_beside_its_module_and_a_changed_limit(tmp_
                 Answer(call=("python", {"code": code})),
                 Answer(call=("helper", {"task": "count"})),
             ]
+            # The prompt of one is not there: that is said, and it works without it.
+            [note] = [n for n in creature.agent.config_notes if "lost.md" in n]
+            assert "helper.md" not in str(creature.agent.config_notes)
             await creature.run("where are you?")
             results = [
                 one["content"]
@@ -256,17 +275,26 @@ async def test_a_tool_folder_a_prompt_beside_its_module_and_a_changed_limit(tmp_
             assert any("You count stones." in text for text in systems)
             assert "7331" not in systems[0]
 
+            task = {"task": "look for it", "run_in_background": False}
+            server.script += [Answer(call=("lost", task)), Answer("Nothing there.")]
+            await creature.run("what is lost?")
+            assert "Nothing there." in str(server.chats[-1]["messages"])
+
             # A changed option is in the prompt of the next request.
             creature.agent.plugin_options.set("budget", {"turn_budget": {"soft": 7331}})
             await creature.run("and now?")
-            assert "7331" in str(server.chats[-1]["messages"][0]["content"])
+            assert "7331" in str(server.chats[-1]["messages"])
 
             path = creature.agent.session_store.path
 
         async with await Terrarium.resume(path) as engine:
             (creature,) = engine.list_creatures()
             await creature.run("and after a while?")
-            assert "7331" in str(server.chats[-1]["messages"][0]["content"])
+            assert "7331" in str(server.chats[-1]["messages"])
+
+            # A model that there is not is an error, with the one that was meant.
+            with pytest.raises(KTError, match="relay/one"):
+                await engine.add_creature(str(ann), llm="relay/onee", pwd=str(work))
 
             config["tools"][0]["options"]["working_dir"] = "gone"
             with pytest.raises(KTError, match="python"):

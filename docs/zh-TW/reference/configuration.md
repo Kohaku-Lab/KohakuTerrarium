@@ -87,7 +87,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `temperature` | float | 模型的值 | Sampling temperature。寫在這裡的值一定算數，`0` 也是。 |
 | `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
 | `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。 |
-| `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接讀取；其他 provider 請用 `@reasoning=` 選項或 `extra_body` (見 [Provider 專屬 `extra_body` 說明](#provider-專屬-extra_body-說明))。 |
+| `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等於選擇模型的同名選項（`@reasoning=`），因此對每個有推理檔位的模型都有效。模型沒有的檔位會改用最接近的較低檔位；沒有更低的，就用它最低的。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。會送給 Codex、Anthropic 與 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
 | `tool_doc_mode`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format` | | | 對映頂層同名欄位。 |
@@ -147,7 +147,7 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 
 ### Provider 專屬 `extra_body` 說明
 
-`extra_body` 會被深層合併進 JSON request body，下面說明的框架設定除外。每個 provider 讀 reasoning/effort 旋鈕的路徑不一樣，請設 provider 實際會認的那個旋鈕：
+`extra_body` 會被深層合併進 JSON request body，下面說明的框架設定除外。controller 區塊裡的 `reasoning_effort` 對下面任何 preset 都有效；寫在 `extra_body` 時，每個 provider 讀取的路徑不同：
 
 | Provider | 標準路徑 | 說明 |
 |---|---|---|
@@ -517,6 +517,7 @@ Preset 別名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`
 - **以 identity 為 key 的 list** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 聯集。撞名時**子層勝出**並原地取代 base 條目 (保留 base 順序)。沒 `name` 的項目會串接。
 - **其他 list**：子層取代父層。
 - **Prompt 檔**：`system_prompt_file` 沿繼承鏈串接；行內 `system_prompt` 最後附上。
+- **`reasoning_effort`**：子層在模型上寫了檔位 (`llm: <model>@reasoning=max`) 時，不繼承父層的值。
 
 兩個可以退出預設行為的指令：
 

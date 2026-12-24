@@ -39,7 +39,7 @@ from kohakuterrarium.cli.session_file import session_dir
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
-from kohakuterrarium.llm.profiles.resolve import choose_login_of
+from kohakuterrarium.llm.profiles.resolve import check_picked_model, choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
@@ -173,6 +173,7 @@ def run_agent_cli(
         return 2
 
     try:
+        check_picked_model(llm)
         return asyncio.run(
             _run(
                 str(path),

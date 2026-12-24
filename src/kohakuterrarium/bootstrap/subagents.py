@@ -7,7 +7,7 @@ import difflib
 from dataclasses import fields
 from typing import Any
 
-from kohakuterrarium.bootstrap.problems import config_problem
+from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_list
 from kohakuterrarium.core.config.files import config_folders
@@ -99,6 +99,22 @@ def _with_found_prompts(
         if found is not None:
             setattr(config, key, str(found.resolve()))
     return config
+
+
+def _note_missing_prompts(config: SubAgentConfig, loader: ModuleLoader | None) -> None:
+    """Note each prompt file of a sub-agent that is not there."""
+    folder = loader.agent_path if loader is not None else None
+    if folder is None:
+        return
+    keys = ["extra_prompt_file"] + ([] if config.system_prompt else ["prompt_file"])
+    for key in keys:
+        file = getattr(config, key)
+        if file and not (folder / file).is_file():
+            config_note(
+                f"Sub-agent {config.name!r} sets `{key}` to {file}, which is not "
+                "there; it runs without that text",
+                subagent_name=config.name,
+            )
 
 
 def unused_settings(item: Any) -> list[str]:
@@ -282,6 +298,7 @@ def init_subagents(
             continue
         sa_config = create_subagent_config(subagent_item, loader, strict=strict)
         if sa_config:
+            _note_missing_prompts(sa_config, loader)
             subagent_manager.register(sa_config)
 
     if subagent_manager.list_subagents():

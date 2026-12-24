@@ -15,10 +15,11 @@ from kohakuterrarium.utils.template import values_of
 _UNREACHED = "Connection error."
 # What KT finds wrong with the settings of a creature.
 _KNOWN = (
+    "Model profile not found: {name}. Did you mean {names}?",
     "Model profile not found: {name}",
-    "Unknown built-in tool: '{name}'",
     "Sub-agent '{name}' sets `{key}` to {file}, which is not there; it runs without that text",
     "`{place}` sets {names}, without effect: commands get every environment variable and the temporary folder of the system",
+    "Unknown built-in tool: '{name}'",
     "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?",
     "{place}: `system_prompt_file` names {path}, which is not there",
 )

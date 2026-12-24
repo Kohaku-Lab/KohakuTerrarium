@@ -27,7 +27,6 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 from kohakuterrarium.llm.profiles.resolve import (
     LLMProfile,
     get_default_model,
-    missing_provider,
     profile_to_identifier,
     resolve_controller_llm,
     unresolved_model,
@@ -107,7 +106,7 @@ def create_llm_provider(
     if not named and "model" not in controller_data:
         named = get_default_model()
     provider = "" if llm else controller_data.get("provider", "")
-    if named and (missing_provider(named, provider) or not config.model):
+    if named:
         raise unresolved_model(named, provider)
 
     # Inline controller fields remain a compatibility fallback.
@@ -181,11 +180,11 @@ def stated_knobs(config: AgentConfig) -> dict[str, Any]:
     }
     return {key: value for key, value in stated.items() if value not in (None, "")}
 
+
 def stated_of_own_model(config: AgentConfig) -> dict[str, Any]:
     """All that the config writes about the model it runs unless another is picked."""
     written = _extract_controller_data(config)
     return {k: v for k, v in written.items() if k in STATED_KEYS} | stated_knobs(config)
-
 
 
 def config_names_llm(config: AgentConfig) -> bool:

@@ -4,9 +4,15 @@ The more special word wins: an option the user picked, then the config, then wha
 the model's selector or preset brings along.
 """
 
+from collections.abc import Iterable
 from copy import deepcopy
 from typing import Any
 
+from kohakuterrarium.llm.presets.groups import (
+    NOT_THINKING,
+    REASONING_GROUPS,
+    REASONING_ORDER,
+)
 from kohakuterrarium.llm.profiles.types import LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.variations import (
     CONTEXT_SELECTION_KEY,
@@ -25,13 +31,13 @@ _FIELDS = {
     "retry_policy": "retry_policy",
     "extra_body": "extra_body",
 }
+STATED_KEYS = frozenset(_FIELDS)
 _ABSENT = object()
 
 
 def stated_fields(config: dict[str, Any], backend_type: str) -> dict[str, Any]:
     """The profile fields that a creature's config writes.
 
-STATED_KEYS = frozenset(_FIELDS)
     A model of an OpenAI endpoint has its service tier in the request body, where
     its own options put it too.
     """
@@ -70,6 +76,41 @@ def offered_selections(
             continue
         chosen = own | chosen
     return chosen
+
+
+def offered_effort(effort: str, preset: LLMPreset) -> tuple[str, str] | None:
+    """The group and option of ``preset`` for a written ``reasoning_effort``.
+
+    That level, else the nearest lower one, else the lowest there is. None when the
+    model offers no level, or the word is none.
+    """
+    level = effort.strip().lower()
+    for group in REASONING_GROUPS:
+        options = (preset.variation_groups or {}).get(group)
+        if not options:
+            continue
+        try:
+            exact = normalize_variation_selections({group: level}, preset)
+        except ValueError:
+            exact = {}
+        if exact:
+            return group, exact[group]
+        found = _nearest_level(level, options)
+        return (group, found) if found else None
+    return None
+
+
+def _nearest_level(level: str, options: Iterable[str]) -> str:
+    if level not in REASONING_ORDER:
+        return ""
+    offered = [one for one in REASONING_ORDER if one in options]
+    still = [one for one in offered if one in NOT_THINKING]
+    thinking = [one for one in offered if one not in NOT_THINKING]
+    if level in NOT_THINKING:
+        return (still or thinking or [""])[0]
+    rank = REASONING_ORDER.index(level)
+    lower = [one for one in thinking if REASONING_ORDER.index(one) < rank]
+    return (lower[-1:] or thinking[:1] or [""])[0]
 
 
 def lay_over(
@@ -138,4 +179,11 @@ def _at(tree: dict[str, Any], path: str) -> Any:
     return found
 
 
-__all__ = ["body_with_tier", "lay_over", "offered_selections", "stated_fields"]
+__all__ = [
+    "STATED_KEYS",
+    "body_with_tier",
+    "lay_over",
+    "offered_effort",
+    "offered_selections",
+    "stated_fields",
+]

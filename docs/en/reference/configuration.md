@@ -98,7 +98,7 @@ All fields may also be set at the top level for backward compatibility.
 | `temperature` | float | the model's | Sampling temperature. A value written here always counts, `0` included. |
 | `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
-| `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. Consumed directly by Codex; for other providers use a `@reasoning=` option or `extra_body` (see [Provider-specific `extra_body` notes](#provider-specific-extra_body-notes)). |
+| `reasoning_effort` | str | the model's | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. The same as the model's option of that level (`@reasoning=`), so it counts for every model that offers one. A level the model does not have becomes the nearest lower one, or its lowest. |
 | `service_tier` | str | the model's | `priority`, `flex`. Sent to Codex, Anthropic and OpenAI endpoints. |
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
 | `tool_doc_mode`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format` | | | Mirror top-level fields. |
@@ -181,8 +181,9 @@ per-preset catalogue of groups and options.
 ### Provider-specific `extra_body` notes
 
 `extra_body` is deep-merged into the JSON request body, except for framework
-settings described below. Each provider reads reasoning/effort knobs from a
-different path; set the knob the provider actually honours:
+settings described below. `reasoning_effort` in the controller block sets the
+level of any preset below; in `extra_body` each provider reads it from a
+different path:
 
 | Provider | Canonical path | Notes |
 |---|---|---|
@@ -734,6 +735,8 @@ unified rule set for every field:
 - **Other lists**: child replaces base.
 - **Prompt files**: `system_prompt_file` concatenates along the chain;
   inline `system_prompt` is appended last.
+- **`reasoning_effort`** of the base is left out when the child names a level
+  in its model instead (`llm: <model>@reasoning=max`).
 
 Two directives opt out of defaults:
 
