@@ -29,6 +29,7 @@ from kohakuterrarium.computer.shared.reader_package import (
 )
 from kohakuterrarium.computer.windows.environment import of_a_shell_undone
 from kohakuterrarium.computer.windows.package import DriverPackage, wheel_for_here
+from kohakuterrarium.computer.windows.runtime import runtime_link, runtime_there
 from kohakuterrarium.computer.windows.screen import WindowsScreen
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
@@ -53,6 +54,10 @@ ABOUT = (
     "user had open in it; work only in your own"
 )
 NO_WORDS = ". Words cannot be read out"
+NO_RUNTIME = (
+    " or clicked by their text before the user has installed Microsoft's Visual C++ "
+    "runtime from {link} and started the session again; work from the picture until then"
+)
 # Kept from the environment of KohakuTerrarium; the rest may hold keys.
 KEPT = (
     *("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS"),
@@ -123,15 +128,23 @@ class WindowsPlace:
 
     @property
     def features(self) -> Features:
-        words = self.reader.there
+        about = ABOUT
+        if not self._reads:
+            about += NO_WORDS
+        if self.reader.there and not self._reads:
+            about += NO_RUNTIME.format(link=runtime_link())
         return Features(
             steps=STEPS,
-            words=words,
-            about=ABOUT if words else ABOUT + NO_WORDS,
+            words=self._reads,
+            about=about,
             walled=False,
             keeps=False,
             with_user=True,
         )
+
+    @property
+    def _reads(self) -> bool:
+        return self.reader.there and runtime_there(PYTHON)
 
     async def state(self) -> PlaceState:
         if sys.platform != "win32":
@@ -145,6 +158,8 @@ class WindowsPlace:
             return PlaceState(SETTING_UP, "installing", stage, usable=usable)
         if not self.package.there:
             return PlaceState(CAN_SET_UP, "driver_missing", self._work.fault, SIZE_MB)
+        if self.reader.there and not runtime_there(PYTHON):
+            return PlaceState(READY, "runtime_missing", runtime_link())
         if self.reader.there or runtime_for_here() is None:
             return PlaceState(READY)
         return PlaceState(READY, "words_missing", self._work.fault, READER_MB)

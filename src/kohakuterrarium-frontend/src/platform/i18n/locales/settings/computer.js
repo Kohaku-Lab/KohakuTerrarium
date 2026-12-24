@@ -39,6 +39,9 @@ export default {
       "It works, but newer parts are missing, such as better reading of words. Set up again takes about {size} GB; new desktops then have them.",
     "computer.reason.system_older":
       "It works, but newer parts are missing, such as better reading of words. Set up again gets them; desktops that run in WSL end first, and their files stay.",
+    "computer.reason.runtime_missing":
+      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing on this computer. Install it from Microsoft, then start the session again.",
+    "computer.runtime.get": "Get it from Microsoft",
     "computer.reason.words_missing":
       "It works, but creatures cannot read words there yet. Set up again gets that, about {size} GB.",
     "computer.reason.reader_missing":
@@ -115,6 +118,9 @@ export default {
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝約需 {size} GB，之後的新桌面就會有。",
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
+    "computer.reason.runtime_missing":
+      "可以用，但生物在那裡讀不到文字：這台電腦缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
+    "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
     "computer.reason.reader_missing":
@@ -190,6 +196,9 @@ export default {
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装约需 {size} GB，之后的新桌面就会有。",
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
+    "computer.reason.runtime_missing":
+      "可以用，但生物在那里读不到文字：这台电脑缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
+    "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
     "computer.reason.reader_missing":
@@ -270,6 +279,9 @@ export default {
       "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると約 {size} GB 使い、新しいデスクトップで使えるようになります。",
     "computer.reason.system_older":
       "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると追加されます。WSL で動いているデスクトップは先に終了しますが、ファイルは残ります。",
+    "computer.reason.runtime_missing":
+      "使えますが、クリーチャーはそこの文字を読めません。このコンピューターに Microsoft の Visual C++ ランタイムがないためです。Microsoft から入手してインストールし、セッションを始め直してください。",
+    "computer.runtime.get": "Microsoft から入手",
     "computer.reason.words_missing":
       "使えますが、クリーチャーはそこの文字をまだ読めません。もう一度準備すると読めるようになります。約 {size} GB 必要です。",
     "computer.reason.reader_missing":
@@ -352,6 +364,9 @@ export default {
       "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 약 {size} GB가 필요하며, 새 데스크톱부터 적용됩니다.",
     "computer.reason.system_older":
       "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 추가됩니다. WSL에서 실행 중인 데스크톱은 먼저 종료되고 파일은 남습니다.",
+    "computer.reason.runtime_missing":
+      "사용할 수 있지만 크리처가 그곳의 글자를 읽지 못합니다. 이 컴퓨터에 Microsoft Visual C++ 런타임이 없기 때문입니다. Microsoft에서 받아 설치한 다음 세션을 다시 시작하세요.",
+    "computer.runtime.get": "Microsoft에서 받기",
     "computer.reason.words_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 아직 읽지 못합니다. 다시 설치하면 읽을 수 있으며 약 {size} GB가 필요합니다.",
     "computer.reason.reader_missing":
@@ -434,6 +449,9 @@ export default {
       "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten braucht etwa {size} GB; neue Desktops haben sie dann.",
     "computer.reason.system_older":
       "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
+    "computer.reason.runtime_missing":
+      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Auf diesem Computer fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
+    "computer.runtime.get": "Bei Microsoft holen",
     "computer.reason.words_missing":
       "Funktioniert, aber Kreaturen können dort noch keine Wörter lesen. Erneutes Einrichten holt das, etwa {size} GB.",
     "computer.reason.reader_missing":

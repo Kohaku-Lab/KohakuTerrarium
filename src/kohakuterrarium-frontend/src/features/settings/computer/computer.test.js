@@ -140,6 +140,16 @@ describe("ComputerSection", () => {
     expect(row("windows.background").text()).toContain("Being set up")
   })
 
+  it("where a program of Microsoft is missing it links to it, and offers nothing that would not help", async () => {
+    const detail = "https://aka.ms/vc14/vc_redist.x64.exe"
+    serve([place("windows.background", "ready", { reason: "runtime_missing", detail })])
+    const { row } = await open()
+    const shown = row("windows.background")
+    expect(shown.find("a").attributes("href")).toBe(detail)
+    expect(shown.find("[data-action='set-up-again']").exists()).toBe(false)
+    expect(shown.find("input").exists()).toBe(true)
+  })
+
   it("shows a licence first, and does nothing until the user accepts it", async () => {
     serve([
       place("linux.docker", "ready"),
