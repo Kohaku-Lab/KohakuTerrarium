@@ -133,7 +133,7 @@ class ChannelView:
             names.get(c, c) for c, chs in graph.send_edges.items() if self.name in chs
         ]
         info = graph.channels.get(self.name)
-        lines = [say("no messages on **#{name}** yet", name=self.name)]
+        lines = [f"**#{self.name}**"]
         if info is not None and info.description:
             lines.append(f"*{info.description}*")
         lines.append(

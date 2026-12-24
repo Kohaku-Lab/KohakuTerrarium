@@ -19,7 +19,9 @@ def summarize_question(widget_id: str, spec: Any, title: str = "") -> dict[str, 
     spec = spec if isinstance(spec, dict) else {}
     tool, args = spec.get("tool"), spec.get("args")
     if tool and isinstance(args, list):
-        values = (_first_line(arg.get("value")) for arg in args if isinstance(arg, dict))
+        values = (
+            _first_line(arg.get("value")) for arg in args if isinstance(arg, dict)
+        )
         return {
             "id": widget_id,
             "tool": str(tool),

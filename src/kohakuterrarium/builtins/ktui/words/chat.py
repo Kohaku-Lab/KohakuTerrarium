@@ -589,13 +589,6 @@ WORDS = {
         "#{name}에 아직 메시지가 없습니다",
         "noch keine Nachrichten in #{name}",
     ),
-    "no messages on **#{name}** yet": (
-        "**#{name}** 還沒有訊息",
-        "**#{name}** 还没有消息",
-        "**#{name}** にはまだメッセージがありません",
-        "**#{name}**에 아직 메시지가 없습니다",
-        "noch keine Nachrichten in **#{name}**",
-    ),
     "listen: {listen} · send: {send}": (
         "收聽：{listen} · 發送：{send}",
         "收听：{listen} · 发送：{send}",

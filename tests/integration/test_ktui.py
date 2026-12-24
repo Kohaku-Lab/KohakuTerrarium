@@ -1607,6 +1607,9 @@ class TestKtuiWorkflow:
             run = asyncio.create_task(shell.run())
             await _until(lambda: shell.composer is not None, "the composer")
 
+            def screen():
+                return "\n".join(app.screen())
+
             await _type(app, "@helper hi")
             await _until(
                 lambda: helper.agent.controller.conversation.get_last_assistant_message()
@@ -1678,6 +1681,29 @@ class TestKtuiWorkflow:
             assert _seen(app).count(told) == 1
             await engine.remove_creature(scout)
             await _until(lambda: "scout left" in _seen(app), "the scout gone")
+
+            # ctrl+k adds a creature to the one on screen, without the Graph page
+            folder = tmp_path / "newt"
+            folder.mkdir()
+            (folder / "config.yaml").write_text("name: newt\n", encoding="utf-8")
+            app.inject({"key": "ctrl+k"})
+            await _until(lambda: shell.palette.covers, "the palette")
+            await _type(app, "add creature")
+            await _until(lambda: "a config path" in screen(), "what may be added")
+            app.inject({"key": "enter"})
+            await _until(lambda: "Creature config path" in screen(), "the path")
+            await _type(app, str(folder))
+            await _until(lambda: "Name (empty" in screen(), "the name")
+            app.inject({"key": "enter"})
+
+            def newts():
+                return [e for e in shell.entries.values() if e.view.name == "newt"]
+
+            await _until(newts, "the added creature")
+            [newt] = [e.creature for e in newts()]
+            assert newt.graph_id == helper.graph_id
+            await engine.remove_creature(newt)
+            await _until(lambda: not newts(), "it gone again")
 
             # full screen: pages on top, the rail lists agents and the graph's channels
             await engine.add_channel(helper.graph_id, "review", "review requests")
