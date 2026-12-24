@@ -1,6 +1,5 @@
 """How a terminal says that a turn failed."""
 
-import re
 from datetime import datetime
 from typing import Any
 
@@ -10,6 +9,7 @@ from kohakuterrarium.builtins.command_words.refused_tools import (
     said_title,
     said_tool_error,
 )
+from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN, NO_USABLE_MODEL
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.refusal import Refusal, told_apart
@@ -20,31 +20,20 @@ NOT_COMPACTED = "CompactError"
 _NOT_COMPACTED = "The conversation could not be compacted; it is unchanged"
 # What a provider's library says without a connection.
 _UNREACHED = "Connection error."
-# What KT finds wrong with the settings of a creature.
-_KNOWN = (
+# The one that names another model comes first: the short one fits it too.
+_NO_SUCH_MODEL = (
+    "Model profile not found: {name}. Did you mean {names}?",
     "Model profile not found: {name}",
-    "Unknown built-in tool: '{name}'",
-    "The options of the tool '{name}' do not work: {reason}",
-    "DeepSeek API key is not configured. Run: {command}",
-    "Codex subscription is not connected. Run: {command}",
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?",
-    "{place}: `system_prompt_file` names {path}, which is not there",
 )
-_IN_FILE = re.compile(r"(?P<file>.+?\.ya?ml: )(?P<reason>.+)", re.DOTALL)
 
 
-def said_reason(error: str, say: Say | None = None) -> str:
-    """``error`` in the language of ``say``, else of the user, when it is a known one."""
-    say = say or Say(system_language())
-    for sentence in _KNOWN:
+def said_reason(error: str) -> str:
+    """``error`` in the language of the user, when it is a known one."""
+    for sentence in _NO_SUCH_MODEL:
         if (values := values_of(sentence, error)) is not None:
-            if "reason" in values:
-                values["reason"] = said_reason(values["reason"], say)
-            return say(sentence, **values)
-    # one that names the file first
-    if (named := _IN_FILE.fullmatch(error)) is not None:
-        return named["file"] + said_reason(named["reason"], say)
-    return said_tool_error(error, say)
+            return Say(system_language())(sentence, **values)
+    said = translated(error)
+    return said if said != error else said_tool_error(error, Say(system_language()))
 
 
 def returns_line(returns_at: str) -> str:
@@ -79,7 +68,7 @@ def said_error(
     if error == _UNREACHED:
         return say("The service of the model cannot be reached"), kind or error
     if not error.startswith(NO_USABLE_MODEL):
-        said = said_reason(error, say)
+        said = said_reason(error)
         return kind, f"{said}\n{returns_line(returns_at)}" if returns_at else said
     text = say(
         "Connect one with {command}, then send the message again. The conversation is kept.",
@@ -87,7 +76,7 @@ def said_error(
     )
     reason = error.removeprefix(NO_USABLE_MODEL).partition(". Once ")[0].strip(": ")
     if reason and not reason.startswith(NO_MODEL_CHOSEN):
-        text = f"{text}\n{said_reason(reason, say)}"
+        text = f"{text}\n{said_reason(reason)}"
     return say("No model is connected"), text
 
 

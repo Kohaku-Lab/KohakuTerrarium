@@ -1,0 +1,144 @@
+"""The saved sessions of a folder, each with the machines that have it.
+
+A session of a worker is found by the copy that its host keeps in ``mirror``.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.session.files import newest_sessions, normalize_session_stem
+from kohakuterrarium.session.machines import (
+    MACHINE_KEYS,
+    MIRROR_FOLDER,
+    TEAM_KEY,
+    is_of_worker,
+    workers_of,
+)
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.joined import home_of
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, merged_into
+from kohakuterrarium.studio.persistence.teams import Named, named_by, team_of
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+_KEYS = (SUCCESSOR_KEY, TEAM_KEY, *MACHINE_KEYS)
+
+
+@dataclass(frozen=True)
+class Row:
+    """One session of a list: the files of its team, and of those merged into it."""
+
+    # A session without a team is its only part.
+    parts: tuple[Path, ...]
+    joined: list[Path]
+    # The workers that have a part.
+    machines: tuple[str, ...]
+    # The part that this computer has.
+    here: Path | None
+
+    @property
+    def path(self) -> Path:
+        """The file that stands for the session."""
+        return self.parts[0]
+
+    @cached_property
+    def names(self) -> tuple[str, ...]:
+        return tuple(map(normalize_session_stem, self.parts))
+
+
+class _Files:
+    """The files in use of all sessions, their metadata read once and when asked."""
+
+    def __init__(self, files: Iterable[Path]) -> None:
+        self._by_name = {normalize_session_stem(path): path for path in files}
+        self._metas: dict[Path, dict[str, Any]] = {}
+
+    def _meta(self, path: Path) -> dict[str, Any]:
+        if path not in self._metas:
+            self._metas[path] = _read(path)
+        return self._metas[path]
+
+    def _following(self, path: Path) -> Path | None:
+        after = merged_into(self._meta(path))
+        return self._by_name.get(normalize_session_stem(after)) if after else None
+
+    def _team(self, name: str) -> Named | None:
+        path = self._by_name.get(name)
+        return None if path is None else named_by(self._meta(path))
+
+    def row_of(self, path: Path) -> Row:
+        """The row in which a list shows the session at ``path``."""
+        home = home_of(path, self._following)
+        name = normalize_session_stem(home)
+        self._by_name.setdefault(name, home)
+        names, _gone = team_of(name, self._team)
+        parts = tuple(self._by_name[one] for one in names)
+        metas = [self._meta(part) for part in parts]
+        away = [workers_of(meta)[0] for meta in metas if is_of_worker(meta)]
+        own = (p for p, m in zip(parts, metas) if not is_of_worker(m))
+        return Row(parts, [], tuple(dict.fromkeys(away)), next(own, None))
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        return read_session_meta(path, keys=_KEYS)
+    except Exception as error:  # noqa: BLE001 - who opens the file says what is wrong
+        logger.warning("Session not read", path=str(path), error=str(error))
+        return {}
+
+
+def saved_files(folder: Path) -> list[Path]:
+    """The file in use of every session, the last changed one first."""
+    files, copies = newest_sessions(folder), folder / MIRROR_FOLDER
+    if copies.is_dir():
+        own = set(map(normalize_session_stem, files))
+        files += [
+            file
+            for file in newest_sessions(copies)
+            if normalize_session_stem(file) not in own
+        ]
+        files.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+    return files
+
+
+def files_here(folder: Path) -> list[Path]:
+    """:func:`saved_files` without the sessions that a worker has."""
+    return [
+        file
+        for file in saved_files(folder)
+        if file.parent.name != MIRROR_FOLDER or not is_of_worker(_read(file))
+    ]
+
+
+def listed(
+    files: Iterable[Path], every: Iterable[Path], limit: int | None = None
+) -> list[Row]:
+    """``files`` as a list shows them: each team once, with those merged into it.
+
+    ``every`` has the file in use of all sessions. Files are read only until there
+    are ``limit`` rows.
+    """
+    known, rows = _Files(every), {}
+    for path in files:
+        found = known.row_of(path)
+        if found.path not in rows and len(rows) == limit:
+            break
+        row = rows.setdefault(found.path, found)
+        if path not in row.parts:
+            row.joined.append(path)
+    return list(rows.values())
+
+
+def row_in(folder: Path, path: Path) -> Row | None:
+    """The row of the session at ``path``; None for a file that is not in ``folder``."""
+    places = (folder.resolve(), (folder / MIRROR_FOLDER).resolve())
+    if path.resolve().parent not in places:
+        return None
+    return _Files(saved_files(folder)).row_of(path)
+
+
+__all__ = ["Row", "files_here", "listed", "row_in", "saved_files"]

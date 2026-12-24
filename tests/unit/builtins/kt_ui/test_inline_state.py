@@ -195,7 +195,7 @@ class TestSubmit:
         assert service.get(1, 1, _first_id()) is None
         store.close()
 
-    async def test_list_content_and_a_malformed_block(self, tmp_path):
+    async def test_list_content_and_a_block_without_that_state(self, tmp_path):
         bad = "<ui><card><text>x</card></ui>"
         store = SessionStore(tmp_path / "s.kohakutr")
         store.append_event(
@@ -213,7 +213,7 @@ class TestSubmit:
         service, _, _ = _service(store)
         assert service.submit(3, 1, _first_id(), {"people": 2}) == "accepted"
         bad_id = f"{block_hash(bad)}.0"
-        assert service.submit(3, 1, bad_id, {"x": 1}) == "unknown"
+        assert service.submit(3, 1, bad_id, {"x": 1}) == "dropped"
         store.close()
 
 

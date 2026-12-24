@@ -52,8 +52,10 @@ WORDS = {
     "Show available commands": "사용할 수 있는 명령 표시",
     "List running jobs for the focused creature": "포커스된 크리처의 실행 중인 작업 나열",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "메모리 표시 또는 변경: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | clear"
     ),
+    "<name>": "<이름>",
+    "<text>": "<내용>",
     "List models or switch: /model [name]": "모델 나열 또는 전환: /model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "실행 중 모듈 옵션 나열, 확인, 켜기/끄기, 편집(플러그인 + 도구 + 제공자 기본 도구). /module enable|disable|set|edit|reset <name> …"
@@ -577,14 +579,10 @@ WORDS = {
     "size unknown": "크기 알 수 없음",
     "session {id}": "세션 {id}",
     "No model is connected": "연결된 모델이 없습니다",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "'{name}' 라는 모델이 없습니다. {names} 인가요?"
+    ),
     "Model profile not found: {name}": "'{name}' 라는 모델이 없습니다.",
-    "Unknown built-in tool: '{name}'": ("'{name}' 라는 기본 도구가 없습니다"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}: `system_prompt_file`에 적힌 {path}이(가) 없습니다"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}: KT 는 `{key}` 설정을 모릅니다. `{meant}` 인가요?"
-    ),
     "The service of the model cannot be reached": "모델 서비스에 연결할 수 없습니다",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
@@ -595,8 +593,5 @@ WORDS = {
     "Trying again at {time} ({nth} of {of}).": "{time}에 다시 시도합니다({of}번 중 {nth}번째).",
     "Trying again at {time} (try {nth}).": "{time}에 다시 시도합니다({nth}번째).",
     "The conversation could not be compacted; it is unchanged": "대화를 압축하지 못했습니다. 내용은 그대로입니다",
-    "The options of the tool '{name}' do not work: {reason}": "도구 {name}의 옵션을 쓸 수 없습니다: {reason}",
-    "DeepSeek API key is not configured. Run: {command}": "저장된 DeepSeek 키가 없습니다. 실행: {command}",
-    "Codex subscription is not connected. Run: {command}": "ChatGPT에 로그인되어 있지 않습니다. 실행: {command}",
     "The service answers again at {time}.": "서비스는 {time}에 다시 응답합니다.",
 }

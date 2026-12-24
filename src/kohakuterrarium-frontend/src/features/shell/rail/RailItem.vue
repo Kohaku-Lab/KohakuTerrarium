@@ -5,7 +5,7 @@
     <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
 
     <div class="flex-1 min-w-0">
-      <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
+      <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="shownName" :disabled="resuming" @click.stop="onRowClick">
         <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="shownName" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
         <span v-if="resuming" class="block truncate kt-text-micro text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
         <span v-if="turnState && !asks.length" class="flex items-center gap-2 kt-text-micro" :class="statusColor" data-test="rail-turn">
@@ -20,13 +20,13 @@
     <span v-if="instance.pwd_change_pending" class="shrink-0 kt-text-micro text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
 
     <!-- Surface indicators — Chat / Inspector -->
-    <button class="w-5 h-5 flex items-center justify-center rounded kt-text-micro font-mono shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" :aria-label="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat">C</button>
-    <button class="w-5 h-5 flex items-center justify-center rounded kt-text-micro font-mono shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" :aria-label="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector">I</button>
+    <button class="w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" :aria-label="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat"><span class="i-carbon-chat" /></button>
+    <button class="w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" :aria-label="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector"><span class="i-carbon-radar" /></button>
 
     <button type="button" class="w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
-      <RailContextMenu v-if="menuPosition" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" @end="endConversation" />
+      <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" @end="endConversation" />
     </Teleport>
   </div>
 </template>
@@ -64,7 +64,7 @@ const conversations = useConversationsStore()
 const { t } = useI18n()
 const menuPosition = ref(null)
 const editingName = ref(false)
-const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name })
+const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name, given: () => [props.label, props.instance.config_name] })
 
 const { awaySentence, sessionLine } = useMachineTexts()
 const away = computed(() => (props.instance.is_live ? null : useClusterStore().awayOf(props.instance.saved_name)))
@@ -75,7 +75,7 @@ const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))
 const resuming = computed(() => conversations.isResuming(props.instance.conversation_id || props.instance.id))
 
 const { state: turnState, elapsed } = useRailTurn(() => props.instance)
-const shownName = computed(() => sessionTitle.label.value || props.label || props.instance.config_name || "")
+const shownName = sessionTitle.name
 const waiting = useWaiting()
 const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
 const faces = computed(() => (looksShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))

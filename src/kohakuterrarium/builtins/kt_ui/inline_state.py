@@ -14,11 +14,7 @@ import json
 import re
 from typing import Any
 
-from kohakuterrarium.builtins.kt_ui.markup import (
-    MarkupError,
-    convert_block,
-    split_message,
-)
+from kohakuterrarium.builtins.kt_ui.markup import convert_block, split_message
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -172,11 +168,7 @@ class InlineUiStates:
             for found, source in block_ids(text):
                 if found != block:
                     continue
-                try:
-                    spec = convert_block(source)
-                except MarkupError:
-                    return None
-                names = frozenset((spec.get("state") or {}).keys())
+                names = frozenset(convert_block(source).get("state") or {})
                 if len(self._keys) >= MAX_CACHED_BLOCKS:
                     self._keys.pop(next(iter(self._keys)))
                 self._keys[key] = names

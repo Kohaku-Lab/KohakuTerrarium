@@ -7,6 +7,7 @@
       <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="i-carbon-security text-xs text-iolite shrink-0" />
+          <StatusSign :creature="c" asks-only />
           <span data-words class="kt-graph-text-name font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
           <GuestMark v-if="c.guest" data-words class="text-xs" />
           <span class="flex-1" />
@@ -29,7 +30,8 @@ import { Handle, Position } from "@vue-flow/core"
 
 import GuestMark from "@/design/GuestMark.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
-import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
+import StatusSign from "@/features/graph/canvas/nodes/StatusSign.vue"
+import { ASKS_FRAME, asksUser, shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import CardFigure from "@/features/looks/graph/CardFigure.vue"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
@@ -50,6 +52,7 @@ const status = computed(() => statusStyle(shownStatus(c.value)))
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40"
   if (props.data.lit) return "border-iolite/60"
+  if (asksUser(c.value)) return ASKS_FRAME
   return "border-iolite/40"
 })
 </script>

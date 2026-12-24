@@ -46,7 +46,7 @@ const nameOf = (tr) => triggerName(say, tr.trigger_id, tr.trigger_type)
 /** What a trigger is, where its name does not say it. */
 function kindOf(tr) {
   const kind = triggerKind(say, tr.trigger_type)
-  return kind === nameOf(tr) ? "" : kind
+  return nameOf(tr).startsWith(kind) ? "" : kind
 }
 
 function formatTs(ts) {

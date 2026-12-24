@@ -353,7 +353,7 @@ class AgentClearWayMixin:
         in_flight = self._turn_in_flight()
         if not in_flight:
             return
-        self.interrupt()
+        self.interrupt(by_user=False)
         if (
             completion is not None
             or getattr(self, "_turn_completion", None) is not None

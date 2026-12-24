@@ -15,6 +15,20 @@ export default {
   "settings.modules.groupByOrigin": "출처별로 묶기",
   "settings.modules.originHint":
     "builtin으로 표시된 도구는 이 컴퓨터에서 실행됩니다. 다른 출처가 같은 이름의 도구를 대체하면 목록에는 현재 사용 중인 도구가 표시됩니다.",
+  "settings.modules.standing.browser.shared":
+    "공유 브라우저를 사용하며 설정에서 한 로그인이 적용됩니다.",
+  "settings.modules.standing.browser.limited":
+    "네트워크가 제한되어 있어 자기만의 빈 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
+  "settings.modules.standing.browser.own":
+    "옵션에 따라 자기 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
+  "settings.modules.standing.browser.apart":
+    "계정이 이 컴퓨터의 프로그램을 쓸 수 없어 자기만의 빈 브라우저를 사용합니다.",
+  "settings.modules.standing.browser.closed": "브라우저가 켜져 있지 않습니다.",
+  "settings.modules.standing.browser.missing": "브라우저는 켜져 있지만 아직 프로그램이 없습니다.",
+  "settings.modules.standing.computer.closed": "작업할 컴퓨터가 켜져 있지 않습니다.",
+  "settings.modules.standing.on":
+    "이 크리처는 {machine}에서 실행되므로 그 컴퓨터의 스위치가 적용됩니다.",
+  "settings.modules.standing.open": "설정 열기",
   "settings.modules.off": "꺼짐",
   "settings.modules.toggleWarning": "{name}을(를) 껐습니다. {warning}",
   "settings.modules.toggleMissing":
@@ -117,12 +131,8 @@ export default {
   "settings.moduleField.network.doc":
     "지원되는 웹 및 하위 프로세스 작업의 네트워크 권한을 재정의합니다.",
   "settings.moduleField.syscall.label": "하위 프로세스 기능",
-  "settings.moduleField.syscall.doc": "하위 프로세스 작업의 기능 범위를 지정합니다.",
-  "settings.moduleField.env.label": "환경 변수",
-  "settings.moduleField.env.doc":
-    "기록만 됩니다. 무엇을 선택하든 명령은 모든 환경 변수를 받습니다.",
-  "settings.moduleField.tmp.label": "임시 디렉터리",
-  "settings.moduleField.tmp.doc": "기록만 됩니다. 명령은 시스템의 임시 디렉터리를 사용합니다.",
+  "settings.moduleField.syscall.doc":
+    "크리처가 실행할 수 있는 명령입니다. '파일 시스템'은 파일 쓰기를 거부하면 실행할 수 없고, '셸'은 언제나 실행할 수 있습니다.",
   "settings.moduleField.fs_deny.label": "접근 차단 경로",
   "settings.moduleField.fs_deny.doc": "더 넓은 파일 접근이 허용되어도 이 경로는 차단합니다.",
   "settings.moduleField.network_allowlist.label": "허용 호스트",
@@ -192,11 +202,6 @@ export default {
   "settings.moduleValue.pure": "순수 연산",
   "settings.moduleValue.fs": "파일 시스템",
   "settings.moduleValue.shell": "셸",
-  "settings.moduleValue.any": "모두",
-  "settings.moduleValue.filtered": "필터링",
-  "settings.moduleValue.inherit": "상속",
-  "settings.moduleValue.private": "전용",
-  "settings.moduleValue.shared": "공유",
   "settings.moduleValue.require": "필수",
   "settings.moduleValue.modal": "대화 상자",
   "settings.moduleValue.chat": "채팅",

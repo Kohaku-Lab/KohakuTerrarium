@@ -111,9 +111,11 @@ def test_the_row_of_a_team_tells_what_its_parts_say(index):
         for name, day, more in (("a", 1, {}), ("b", 2, {"title": "Ours", **talk}))
     )
     one.agents, two.agents, two.node_id = ["mika"], ["ren"], "w1"
+    one.creatures, two.creatures = ["Mika"], ["ren"]
     index.upsert_many([one, two])
     (row,) = index.list(node_id="w1").rows
     assert (row["name"], row["node_id"], row["agents"]) == ("a", "", ["mika", "ren"])
+    assert row["creatures"] == ["Mika", "ren"]
     assert (row["title"], row["last_active"][:10]) == ("Ours", "2026-01-02")
     assert {key: row[key] for key in talk} == talk
 

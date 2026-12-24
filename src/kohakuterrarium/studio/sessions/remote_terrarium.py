@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.module_defaults import (
@@ -43,7 +44,7 @@ async def start_remote_terrarium(
     if not config_path:
         raise ValueError("remote recipe deployment requires config_path")
 
-    source_path = Path(config_path).resolve()
+    source_path = resolve_any_path(config_path).resolve()
     if source_path.is_file():
         allowed = {source_path.name, "system.md", "config.yaml", "config.yml"}
         unexpected = [

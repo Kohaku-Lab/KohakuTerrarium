@@ -62,7 +62,7 @@ class UserCommand:
     async def run(self) -> None:
         view, job = self.entry.view, self.job
         view.jobs[job.job_id] = job
-        view.render("command_start", job.job_id, job.detail)
+        view.render("command_start", job.job_id, self.line)
         self.shell.refresh()
         status, error = "error", ""
         try:

@@ -388,6 +388,10 @@ change of an account also ends its open connections, terminals included, and the
 connects again with the new rights. Changes made with ``kt admin`` reach a running
 server within a few seconds.
 
+While an account is not active, nobody can sign in to it and its creatures do not
+run. Everything saved stays, and the sessions that ran come back when it is active
+again.
+
 ## Bootstrap recipe
 
 For a fresh family server:

@@ -78,7 +78,7 @@ class Audience:
         """Nobody comes in any more; ``place`` is an address that never returns."""
 
     async def closed(self) -> None:
-        """Somebody closed it, or the server ends: nothing has to go on."""
+        """It does not open again by itself, or the server ends: nothing has to go on."""
 
 
 class Devices(Audience):

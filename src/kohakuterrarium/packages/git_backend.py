@@ -33,8 +33,10 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.launcher.trust import windows_context
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.refusal import Refusal
+from kohakuterrarium.utils.secrets import hide_logins
 
 logger = get_logger(__name__)
 
@@ -154,6 +156,12 @@ def pull_repo(target: Path) -> None:
         _pull_dulwich(target)
 
 
+def _why(error: Exception) -> str:
+    """What went wrong, in git's own words, without the login of an address."""
+    said = getattr(error, "stderr", None)
+    return hide_logins(said.decode(errors="replace").strip() if said else str(error))
+
+
 # ─── native git binary ────────────────────────────────────────────
 
 
@@ -189,7 +197,7 @@ def _clone_native(url: str, target: Path, ref: str | None = None) -> None:
             if target.exists():
                 shutil.rmtree(target, ignore_errors=True)
             raise RuntimeError(
-                f"Git checkout {ref!r} failed after clone: {_stderr(exc)}"
+                f"Git checkout {ref!r} failed after clone: {_why(exc)}"
             ) from exc
 
 
@@ -232,10 +240,6 @@ def _origin(target: Path) -> str:
     return (found.stdout or b"").decode(errors="replace").strip()
 
 
-def _stderr(exc: subprocess.CalledProcessError) -> str:
-    return exc.stderr.decode(errors="replace").strip() if exc.stderr else str(exc)
-
-
 # ─── what a server refused ─────────────────────────────────────────
 
 _NO_REPOSITORY = (
@@ -272,10 +276,9 @@ _HOST = re.compile(r"(?:[a-z+]+://(?:[^@/]+@)?|[^@/:]+@)(?P<host>[^/:]+)")
 
 def _failed(what: str, exc: Exception, url: str) -> RuntimeError:
     """The error of a clone or a pull, with what the server of ``url`` refused first."""
-    native = isinstance(exc, subprocess.CalledProcessError)
-    told = _stderr(exc) if native else str(exc) or type(exc).__name__
+    told = _why(exc) or type(exc).__name__
     said = f"{type(exc).__name__} {told}".lower()
-    host = _HOST.match(url)
+    host = _HOST.match(hide_logins(url))
     if not host:
         return RuntimeError(f"{what}: {told}")
     service = host["host"]
@@ -299,7 +302,11 @@ def _failed(what: str, exc: Exception, url: str) -> RuntimeError:
 def _import_dulwich():
     try:
         from dulwich import porcelain  # noqa: PLC0415  — lazy by design
+        from urllib3.util import ssl_ as urllib3_ssl  # noqa: PLC0415
 
+        # Dulwich connects through urllib3, which makes its contexts from this.
+        if (kind := windows_context()) is not None:
+            urllib3_ssl.SSLContext = kind
         return porcelain
     except ImportError as exc:
         raise RuntimeError(
@@ -391,7 +398,9 @@ def _clone_dulwich(url: str, target: Path, ref: str | None = None) -> None:
     except Exception as exc:
         if target.exists():
             shutil.rmtree(target, ignore_errors=True)
-        raise RuntimeError(f"Git checkout {ref!r} failed (dulwich): {exc}") from exc
+        raise RuntimeError(
+            f"Git checkout {ref!r} failed (dulwich): {_why(exc)}"
+        ) from exc
 
 
 def _close_returned_repo(maybe_repo) -> None:

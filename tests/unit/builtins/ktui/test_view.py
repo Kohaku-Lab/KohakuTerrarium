@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from kohakutui import App
 
+from kohakuterrarium.builtins.ktui import view_state
 from kohakuterrarium.builtins.ktui.replay import replay
 from kohakuterrarium.builtins.ktui.tool_bodies import tool_body
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
@@ -42,6 +43,24 @@ def test_a_sent_message_is_shown_as_a_message(app):
     assert "It waits." in shown and "caller_graph_id" not in shown
     opened = tool_body("send_channel", args, answer)
     assert [line.value for line in opened.children] == [args["message"], "It waits."]
+
+
+@pytest.mark.parametrize("columns", [60, 150])
+def test_a_folded_call_says_as_much_as_one_line_has_room_for(columns):
+    size = (columns, 24)
+    app = App(backend="test", size=size, mode="fullscreen").start()
+    try:
+        view = CreatureView(app, "c", "coder", columns=lambda: columns)
+        line = " ".join(f"word{n}" for n in range(40))
+        view.render("tool_start", "j1", "bash", "", False)
+        view.render("tool_end", "j1", "bash", line, "", 0.1, {})
+        app.sync()
+        told = [row for row in app.screen() if "word0" in row]
+        assert len(told) == 1 and told[0].rstrip().endswith("…")
+        assert len(told[0].rstrip()) > columns - 15
+        assert not any("word39" in row for row in app.screen())
+    finally:
+        app.stop()
 
 
 DENIED = refusal.blocked("write", "deny")
@@ -194,6 +213,40 @@ def test_calls_worth_a_look_are_kept_when_they_end(kind, background, seconds, ke
     assert view.end_job("a", "error") is None and job.status == "ok", "it ends once"
 
 
+def test_the_time_of_a_call_leaves_out_what_it_waited(monkeypatch):
+    now = SimpleNamespace(at=100.0)
+    monkeypatch.setattr(view_state.time, "monotonic", lambda: now.at)
+    job = Job("a", "edit", kind="tool", started=now.at)
+
+    def after(seconds: float, **waits) -> tuple[float, float]:
+        now.at += seconds
+        if waits:
+            job.now(**waits)
+        return job.took(), job.so_far()
+
+    assert after(2, waiting_for="bash") == (2, 0)
+    # from one wait into the other
+    assert after(10, asks=True, waiting_for="") == (2, 10)
+    assert after(20) == (2, 30)
+    assert after(0, asks=False) == (2, 2)
+    assert after(3) == (5, 5)
+    # refused: it ends while it asks
+    assert after(0, asks=True) == (5, 0)
+    now.at += 60
+    job.ended = now.at
+    assert job.took() == 5
+
+
+def test_a_call_that_ends_in_the_background_still_says_what_it_did(app):
+    view = CreatureView(app, "c", "coder")
+    view.render("tool_start", "j1", "grep", "notify", False)
+    view.render("promote", "j1", "grep")
+    view.render("tool_end", "j1", "grep", "a\nb", "", 0.1, {"pattern": "notify"})
+    app.sync()
+    (line,) = [row for row in app.screen() if "2 lines" in row]
+    assert "grep" in line and "notify" in line
+
+
 def test_only_the_last_finished_calls_are_kept():
     view = CreatureView(App(backend="test", size=(80, 24)), "c", "coder")
     for i in range(KEEP_FINISHED + 5):
@@ -277,6 +330,25 @@ def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):
     replay(lines.view, events, dividers=False)
     shown = lines.screen()
     places = ["The answer is whole.", "compacted · round 1", "compacted · round 2"]
+    assert [shown.count(place) for place in places] == [1, 1, 1]
+    assert sorted(places, key=shown.index) == places
+
+
+def test_a_recorded_stop_of_the_user_stands_behind_what_was_said_until_then(app):
+    lines = Lines(app, inline=False)
+    events = [
+        {"type": "user_input", "content": "first"},
+        {"type": "text_chunk", "content": "Half an ans"},
+        {"type": "activity:interrupt", "stopped_by": "user"},
+        {"type": "processing_end"},
+        {"type": "user_input", "content": "second"},
+        {"type": "text_chunk", "content": "Cut by a machine"},
+        {"type": "activity:interrupt"},
+        {"type": "processing_end"},
+    ]
+    replay(lines.view, events, dividers=False)
+    shown = lines.screen()
+    places = ["Half an ans", "Stopped by you", "second"]
     assert [shown.count(place) for place in places] == [1, 1, 1]
     assert sorted(places, key=shown.index) == places
 

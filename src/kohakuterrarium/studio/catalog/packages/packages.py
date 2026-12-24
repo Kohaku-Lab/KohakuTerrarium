@@ -14,6 +14,7 @@ from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_p
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.refusal import told_apart
+from kohakuterrarium.utils.secrets import hide_logins
 
 can_update = deferred("kohakuterrarium.packages.install:can_update")
 head_commit = deferred("kohakuterrarium.packages.git_backend:head_commit")
@@ -59,7 +60,7 @@ def install_package_op(
 
 def install_failed(error: Exception) -> str:
     """What to tell of a failed install; one that a server refused says so itself."""
-    text = str(error)
+    text = hide_logins(str(error))
     return text if told_apart(text) else f"Install failed: {text}"
 
 

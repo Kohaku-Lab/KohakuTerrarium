@@ -14,7 +14,9 @@ from typing import Any
 from urllib.parse import urlencode
 
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
+from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui.change import compared, counts
 from kohakuterrarium.builtins.ktui.format import one_line, result_summary
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.media.reference import (
@@ -52,16 +54,18 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
             edits = [e for e in args["edits"] if isinstance(e, dict) and "old" in e]
             if not edits:
                 return None
-            # the path titles the first change; each change is its own short diff
-            diffs: list[Component] = [
+            # one title for all changes; each change is its own short diff
+            texts = [(str(e.get("old", "")), str(e.get("new", ""))) for e in edits]
+            changed = [line for text in texts for line in compared(*text, 0)]
+            diffs: list[Component] = [_title(path, *counts(changed))] if path else []
+            diffs += [
                 Diff(
-                    old=str(e.get("old", "")),
-                    new=str(e.get("new", "")),
-                    path=_name(path) if i == 0 else None,
-                    start=_line_of(path, str(e.get("new", ""))),
+                    old=old,
+                    new=new,
+                    start=_line_of(path, new),
                     max_lines=DIFF_LINES // 2,
                 )
-                for i, e in enumerate(edits)
+                for old, new in texts
             ]
             return Stack(children=diffs)
         case "write" if "content" in args:
@@ -81,9 +85,14 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
 
 
 def tool_summary(
-    name: str, args: Any, output: str, place: "MediaPlace | None" = None
+    name: str,
+    args: Any,
+    output: str,
+    place: "MediaPlace | None" = None,
+    limit: int = 80,
 ) -> str:
-    """What the folded cell of a finished call says; its title names the receiver."""
+    """What the folded cell of a finished call says in ``limit`` columns; its title names
+    the receiver."""
     if name == "canvas" and _made_pearl(args, output):
         if place is not None and place.server:
             return say("to see it: {url}", url=place.server)
@@ -91,9 +100,10 @@ def tool_summary(
     if name in SENDS and isinstance(args, dict) and args.get("message"):
         message, note = str(args["message"]), _sent(output).get("note")
         if note:
-            return f"{one_line(message, 40)} · {one_line(str(note), 50)}"
-        return one_line(message, 80)
-    return result_summary(output)
+            said = one_line(str(note), limit // 2)
+            return f"{one_line(message, limit - cell_len(said) - 3)} · {said}"
+        return one_line(message, limit)
+    return result_summary(output, limit)
 
 
 def _made_pearl(args: Any, output: str) -> bool:
@@ -113,6 +123,17 @@ def _sent(output: str) -> dict[str, Any]:
 
 # files larger than this are not read to number a diff
 NUMBER_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _title(path: str, comes: int, goes: int) -> Text:
+    """The line a ``Diff`` with a path begins with."""
+    return Text(
+        spans=[
+            {"text": _name(path) or path, "bold": True},
+            {"text": f"  +{comes}", "tone": "ok"},
+            {"text": f" -{goes}", "tone": "danger"},
+        ]
+    )
 
 
 def _name(path: str) -> str | None:

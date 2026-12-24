@@ -3,9 +3,10 @@
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, WebSocketDisconnect
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.ws import screen as module
@@ -33,6 +34,8 @@ class Stream(NodeStream):
 
 
 class Service:
+    node_id = "_host"
+
     def __init__(self):
         self.opened = []
 
@@ -43,7 +46,7 @@ class Service:
             )
         ]
 
-    async def node_stream(self, name, args, *, creature):
+    async def node_stream(self, name, args, *, creature="", node=""):
         self.opened.append((name, args, creature))
         return Stream()
 
@@ -80,6 +83,26 @@ def test_another_sessions_creature_is_not_shown(app, service):
     assert service.opened == []
 
 
-def test_the_route_asks_for_an_account_without_limits():
-    (route,) = module.router.routes
-    assert [needed.dependency for needed in route.dependencies] == [require_unlimited]
+def test_a_limited_account_gets_no_screen(app, service):
+    def limited():
+        raise HTTPException(403)
+
+    app.dependency_overrides[require_unlimited] = limited
+    url = "/ws/sessions/g1/creatures/alice/screen"
+    with pytest.raises(WebSocketDisconnect):
+        with TestClient(app).websocket_connect(url) as socket:
+            socket.receive_json()
+    assert service.opened == []
+
+
+def test_only_who_may_change_the_settings_signs_in_for_the_creatures(app, service):
+    app.state.auth_config = AuthConfig(admin_token="secret")
+    url, client = "/ws/settings/browser/sign-in", TestClient(app)
+    for headers in ({}, {"X-Admin-Token": "secre"}):
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect(url, headers=headers) as socket:
+                socket.receive_json()
+    assert service.opened == []
+    with client.websocket_connect(url, headers={"X-Admin-Token": "secret"}) as socket:
+        assert socket.receive_json() == {"type": "places", **Stream.setup}
+    assert [name for name, *_ in service.opened] == ["attach.sign_in"]

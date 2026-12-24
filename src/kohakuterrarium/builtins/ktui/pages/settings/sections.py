@@ -279,7 +279,7 @@ def _trigger_rows(source: Source, entry: "Entry") -> list[Row]:
         kind = trigger_kind(i.trigger_type)
         told = [
             say("waits" if i.running else "stopped"),
-            *([] if name == kind else [kind]),
+            *([] if name.startswith(kind) else [kind]),
             say("since {when}", when=f"{i.created_at:%m-%d %H:%M}"),
         ]
         rows.append(Row(name, " · ".join(told)))

@@ -231,13 +231,9 @@ class TestWithoutBrowser:
 
     def test_missing_playwright_is_a_typed_error(self, monkeypatch):
         monkeypatch.setitem(sys.modules, "playwright", None)
-        with pytest.raises(
-            BrowserUnavailableError, match=r"kohakuterrarium\[browser-use\]"
-        ):
+        with pytest.raises(BrowserUnavailableError):
             load_playwright()
-        with pytest.raises(
-            BrowserUnavailableError, match="playwright install chromium"
-        ):
+        with pytest.raises(BrowserUnavailableError):
             asyncio.run(PlaywrightDriver().launch(None, None))
 
     def test_launch_failure_messages(self):
@@ -245,7 +241,7 @@ class TestWithoutBrowser:
             [(Candidate("bundled chromium"), "Executable doesn't exist at /x")]
         )
         assert isinstance(missing, BrowserUnavailableError)
-        assert "playwright install chromium" in str(missing)
+        assert "pip" not in str(missing) and "playwright" not in str(missing)
         other = driver_module._launch_failure(
             [(Candidate("channel chrome"), "Target crashed")]
         )
@@ -439,7 +435,7 @@ class TestWithoutBrowser:
         assert started == [], "nothing could have started"
 
         async def no_candidate(self, api, playwright, plan):
-            raise BrowserUnavailableError("no usable Chromium was found")
+            raise BrowserUnavailableError("no usable browser was found")
 
         monkeypatch.setattr(PlaywrightDriver, "_open", no_candidate)
         Manager.fail = False
@@ -1822,7 +1818,7 @@ async def test_a_launch_that_started_no_browser_frees_its_profile_at_once(
         BrowserSession(BrowserOptions.from_mapping(options), downloads_dir=downloads)
     )
     try:
-        with pytest.raises(BrowserUnavailableError, match="no usable Chromium"):
+        with pytest.raises(BrowserUnavailableError, match="no usable browser"):
             await session.snapshot()
         (await profiles_module.claim_profile(profile)).drop()
     finally:

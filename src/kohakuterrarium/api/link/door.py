@@ -41,7 +41,10 @@ class GuestRefusedError(Exception):
         self.void = void
 
 
-_NO_KEY = "This key is not valid any more. Ask the user for a new invitation."
+_NO_KEY = (
+    "You are not in KT any more: the user took you out, or the session is gone. "
+    "Stop your work there. To come back you need a new invitation from the user."
+)
 _NO_CODE = "This code is not valid: it was used or is older than 10 minutes. Ask the user for a new one."
 _SENT_AWAY = "You were removed from this session. Ask the user for a new invitation."
 _NOT_OPEN = "The session is not open now. Try again when the user has opened it."

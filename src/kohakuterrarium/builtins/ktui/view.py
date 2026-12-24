@@ -24,6 +24,7 @@ from kohakutui.ui import (
     Stack,
     Text,
 )
+from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
@@ -32,6 +33,7 @@ from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
+    args_preview,
     duration,
     one_line,
     tokens,
@@ -69,6 +71,9 @@ logger = get_logger(__name__)
 # finished tool calls kept for the Work page: those that ran in the background or this long
 KEEP_FINISHED = 40
 WORTH_LISTING = 1.0
+# the marks before and after the text of a call's line, and the least that is left for it
+LINE_MARKS = 7
+LINE_MIN = 40
 # rows in the shared live region: only the focused creature shows them
 LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 # a new transcript entry (or turn) freezes the live <ui> blocks above it, inline (D26)
@@ -94,6 +99,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         focused: bool = True,
         row: LiveRow | None = None,
         doc: "Transcript | PlaceAbove | None" = None,
+        columns: Callable[[], int] = lambda: 80,
     ):
         self.app = app
         self.creature_id = creature_id
@@ -101,6 +107,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self.on_change = on_change
         self.collapse_tools = collapse_tools
         self.batch_size = batch_size
+        # how wide the conversation is drawn now
+        self.columns = columns
         self.usage = Usage()
         self.jobs: dict[str, Job] = {}
         # tool calls that took a while, newest last
@@ -347,9 +355,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             focused=False,
             row=self._row,
             doc=place,
+            columns=self.columns,
         )
         view.media = self.media
         return Above(self, view, place)
+
+    def room(self, beside: str = "") -> int:
+        """The cells one line of a call has for its text, with ``beside`` in the same line."""
+        return max(LINE_MIN, self.columns() - LINE_MARKS - cell_len(beside))
 
     def take_open(self, other: "CreatureView") -> None:
         """Take over the ``<ui>`` blocks and lines of ``other`` that can still be used."""
@@ -643,17 +656,21 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
+        room = self.room(name if cell is None else "")
         summary = (
-            one_line(error, 70)
+            one_line(error, room)
             if error
-            else tool_summary(name, args, output, self.media)
+            else tool_summary(name, args, output, self.media, room)
         )
         if cell is None:
             self._runs.done(job_id)
         if cell is None:
             # backgrounded: the call's cell was never opened
+            about = args_preview(name, args, room // 2)
+            left = room - cell_len(about) - 3 if about else room
+            told = " · ".join(p for p in (about, one_line(summary, left)) if p)
             spec = Cell(
-                role="tool", title=name, status=status, tone="tool", detail=summary
+                role="tool", title=name, status=status, tone="tool", detail=told
             )
             self._seal_late(spec)
             return

@@ -1,5 +1,5 @@
 <template>
-  <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] max-md:grid-cols-1">
+  <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] tight:grid-cols-1">
     <label class="flex flex-col gap-1" data-control="model.provider">
       <span :class="LABEL">{{ t("settings.models.field.provider") }}</span>
       <el-select :model-value="provider" size="small" class="w-full" :placeholder="t('settings.models.field.providerPlaceholder')" data-field="provider" @update:model-value="(value) => emit('provider', value)">

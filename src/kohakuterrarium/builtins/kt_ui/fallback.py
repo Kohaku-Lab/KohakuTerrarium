@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.kt_ui.expr import (
     truthy,
 )
 from kohakuterrarium.builtins.kt_ui.fallback_extra import EXTRA_TYPES, extra_lines
+from kohakuterrarium.builtins.kt_ui.settle import settled
 from kohakuterrarium.builtins.kt_ui.spec import ValidatedSpec, build_scope
 
 MAX_FALLBACK_CHARS = 4000
@@ -128,6 +129,7 @@ def _chart(node: dict, scope: dict[str, Any]) -> list[str]:
 def _render(node: Any, scope: dict[str, Any], out: list[str], depth: int) -> None:
     if not isinstance(node, dict) or not _visible(node, scope):
         return
+    node = settled(node, scope)
     pad = "  " * depth
     node_type = node.get("type")
     if "alt" in node and node_type != "image":
@@ -143,6 +145,8 @@ def _render(node: Any, scope: dict[str, Any], out: list[str], depth: int) -> Non
                 _render(child, scope, out, inner)
             if node_type == "form":
                 out.append(f"{pad}[{_text(node.get('submit', 'Submit'), scope)}]")
+        case "left_out":
+            out.append(f"{pad}[{node.get('what')}: ?]")
         case "tabs":
             for child in node.get("children") or []:
                 _render(child, scope, out, depth)

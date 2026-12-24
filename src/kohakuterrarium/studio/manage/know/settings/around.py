@@ -1,11 +1,15 @@
 """What a person sets in other places than the settings page."""
 
+from collections import Counter
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from kohakuterrarium.packages.marketplace.marketplace import list_sources
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.studio.chat.record import ChatRecord
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
@@ -82,7 +86,11 @@ def _gems(here: Here) -> str:
 def _links(here: Here) -> list[str]:
     lines = []
     for name, path in _gems_there(here):
-        record = ChatRecord.load(path / "chat" / "door.json")
+        try:
+            record = ChatRecord.load(path / "chat" / "door.json")
+        except OSError as exc:
+            lines.append(f"of {name}: cannot be read now ({exc.strerror})")
+            continue
         for link in record.links:
             places = [p.address for p in record.places if p.link == link.id]
             state = (
@@ -112,7 +120,45 @@ def _outside_agents(here: Here) -> str:
 
 def _sessions(here: Here) -> str:
     folders = " and ".join(map(str, here.reach.session_dirs))
-    return f"{saved_sessions(here.reach).list(limit=1).total} there, in {folders}"
+    count = saved_sessions(here.reach).list(limit=1).total
+    space = "kt_look at='settings/sessions' adds what they take on the disk"
+    return f"{count} there, in {folders} ({space})"
+
+
+def _space(here: Here) -> list[str]:
+    """What the saved sessions take on this computer, and the largest of them."""
+    taken: Counter[str] = Counter()
+    copies = [folder / MIRROR_FOLDER for folder in here.reach.session_dirs]
+    for folder in (*here.reach.session_dirs, *copies):
+        for path in folder.glob("*.kohakutr*"):
+            taken[normalize_session_stem(path)] += _size(path)
+        for path in folder.glob("*.artifacts/**/*"):
+            name = path.relative_to(folder).parts[0].removesuffix(".artifacts")
+            taken[name] += _size(path)
+    if not taken:
+        return []
+    largest = [f"{name} {_megabytes(size)}" for name, size in taken.most_common(5)]
+    lines = [
+        f"On the disk of this computer: {_megabytes(taken.total())}. "
+        f"Largest: {', '.join(largest)}"
+    ]
+    if any(folder.is_dir() for folder in copies):
+        lines.append(
+            "Of sessions on other machines this counts the copies kept here, not the "
+            "pictures and files they have there."
+        )
+    return lines
+
+
+def _size(path: Path) -> int:
+    """The bytes of a file; 0 for a folder and for a file that is just gone."""
+    with suppress(OSError):
+        return path.stat().st_size if path.is_file() else 0
+    return 0
+
+
+def _megabytes(size: int) -> str:
+    return f"{size / 1e6:.1f} MB"
 
 
 async def _spent(here: Here) -> str:
@@ -199,8 +245,9 @@ ENTRIES = (
         "Saved sessions: go on with one, search, delete.",
         _sessions,
         "sessions",
+        more=_space,
         host=False,
-        words=("history", "old", "resume", "export"),
+        words=("history", "old", "resume", "export", "disk", "space"),
         by_user=SESSIONS,
     ),
     Entry(

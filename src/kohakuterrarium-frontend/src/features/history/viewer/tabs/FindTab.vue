@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 max-sm:px-0">
+  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 tight:px-0">
     <!-- Search bar + filters -->
     <div class="flex flex-wrap items-center gap-2">
       <el-input v-model="query" :placeholder="t('sessionViewer.find.placeholder')" size="small" clearable style="flex: 1; min-width: 180px" @keydown.enter="runSearch" @clear="onClear">

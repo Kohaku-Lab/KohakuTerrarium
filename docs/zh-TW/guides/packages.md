@@ -136,6 +136,8 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 並以目前 release 自帶的套件庫版本作為約束。傳 `--no-deps` 可以跳過；
 依賴安裝失敗會拋 `PackageError`，不會降級成警告。
 
+自帶 Python 的 KT 換了新的 Python 時，會在第一次啟動時重新安裝這些函式庫，用 `--no-deps` 裝的套件除外。沒有網路時照常啟動，並說明缺了哪些套件的函式庫，下次啟動再試；`kt doctor` 會立即再試一次。
+
 ### 其他 manifest 槽位
 
 除了 `tools`、`plugins` 與 `llm_presets`，套件還可以提供：

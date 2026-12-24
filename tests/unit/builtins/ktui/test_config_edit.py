@@ -12,6 +12,8 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     mcp_rows,
     model_rows,
 )
+from kohakuterrarium.builtins.ktui.forms import Forms
+from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     load_presets,
@@ -121,6 +123,71 @@ async def test_model_edit_keeps_fields_the_form_does_not_show(
     assert (saved.max_context, saved.context_window) == (350000, 400000)
     assert list(saved.variation_groups) == ["reasoning"]
     assert saved.api_dialect == expected
+
+
+@pytest.mark.parametrize(
+    ("provider", "asked"),
+    [
+        ("openai", {"max_output", "temperature", "service_tier"}),
+        ("codex", {"reasoning_effort", "service_tier"}),
+        ("grok-subscription", {"max_output", "temperature"}),
+    ],
+)
+async def test_the_model_form_asks_for_what_the_chosen_provider_sends(provider, asked):
+    kept = LLMPreset(
+        "mine", "m", "openai", max_output=7000, temperature=0.3, reasoning_effort="low"
+    )
+    save_profile(kept)
+    answers = {
+        "provider": provider,
+        "max_output": "8000",
+        "temperature": "0.7",
+        "reasoning_effort": "high",
+        "service_tier": "flex",
+    }
+    labels = {
+        "Provider": "provider",
+        "Max output": "max_output",
+        "Temperature": "temperature",
+        "Reasoning effort": "reasoning_effort",
+        "Service tier": "service_tier",
+    }
+    questions = []
+
+    async def panel(spec):
+        title = getattr(spec, "question", None) or spec.title
+        if " · " not in title:
+            return "edit"
+        name = labels.get(title.split(" · ")[1], "")
+        questions.append(name)
+        return answers.get(name, "")
+
+    shell = SimpleNamespace(mode="inline", panel=panel, app=Mock())
+    shell.forms = Forms(shell)
+    await ConfigEdit(shell).model("openai/mine")
+    shown = {"max_output", "temperature", "reasoning_effort", "service_tier"}
+    assert set(questions) & shown == asked
+    saved = load_presets()[(provider, "mine")]
+    for field in shown:
+        wanted = answers[field] if field in asked else getattr(kept, field)
+        assert str(getattr(saved, field)) == str(wanted), field
+
+
+async def test_a_model_whose_provider_is_gone_gets_another_one():
+    save_backend(LLMBackend("shop", "openai"))
+    save_profile(LLMPreset("mine", "m", "shop", max_output=7000))
+    delete_backend("shop")
+
+    async def ask(title, fields, check):
+        values = {f["name"]: f["value"] for f in fields}
+        shown = [f for f in fields if f.get("when", lambda _: True)(values)]
+        assert "max_output" in [f["name"] for f in shown]
+        return {f["name"]: f["value"] for f in shown} | {"provider": "openai"}
+
+    shell = SimpleNamespace(panel=AsyncMock(return_value="edit"), app=Mock())
+    shell.forms = SimpleNamespace(ask=ask)
+    await ConfigEdit(shell).model("shop/mine")
+    assert load_presets()[("openai", "mine")].max_output == 7000
 
 
 @pytest.mark.parametrize("transport", ["openai", "anthropic", "codex"])

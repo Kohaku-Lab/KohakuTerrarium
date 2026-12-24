@@ -19,6 +19,7 @@ from kohakuterrarium.studio.identity.session_summary import (
     SummarySettings,
 )
 from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
+from kohakuterrarium.studio.persistence.session_index.first_said import first_said_in
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.studio.sessions.summary.record import (
     USER,
@@ -69,11 +70,13 @@ async def compose(
     messages: list | None,
     compaction: str,
     llm_factory: Callable[[], Any],
+    first: str = "",
     failed: Callable[[str], None] | None = None,
 ) -> tuple[str, str]:
     """``(text, source)`` from the configured source, falling back toward heuristic.
 
-    ``failed`` hears why the model did not write it.
+    ``first`` is what was said first in the session; ``failed`` hears why the model
+    did not write it.
     """
     if configured == LLM:
         llm = None
@@ -92,7 +95,7 @@ async def compose(
         text = compaction_text(compaction)
         if text:
             return text, COMPACTION
-    return heuristic_text(messages), HEURISTIC
+    return heuristic_text(messages, first), HEURISTIC
 
 
 async def summarize(
@@ -134,7 +137,10 @@ async def summarize(
         quick = heuristic_text(messages)
         if quick:
             current = await store.run(write_summary, store, quick, HEURISTIC, turns)
-    text, source = await compose(configured, messages, compaction, llm_factory, failed)
+    first = await store.run(first_said_in, store, meta, lambda _agent: messages)
+    text, source = await compose(
+        configured, messages, compaction, llm_factory, first, failed
+    )
     if not text:
         return None
     if reason != MANUAL and not should_replace(current, source, configured):

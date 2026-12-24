@@ -48,7 +48,7 @@ class ForeignPages:
     ) -> None:
         self.desk = PageDesk(changed)
         self.devices = devices
-        self.connections = Connections(changed)
+        self.connections = Connections(changed, devices.ids)
         # The desktop app answers its own window only, so no pairing helps there.
         self.reachable = True
         self._public = public

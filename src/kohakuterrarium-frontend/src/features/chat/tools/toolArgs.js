@@ -12,7 +12,8 @@ const FILE_TOOLS = new Set([
   "notebook_read",
   "notebook_edit",
 ])
-const MAX_VALUE = 50
+// The row cuts the line where it ends; this only keeps a whole file out of it.
+const MAX_VALUE = 200
 // Tools whose result has its own card in the chat; only these arguments say anything beside it.
 const CARD_TOOL_ARGS = {
   canvas: ["title", "path"],
@@ -24,6 +25,13 @@ const CARD_TOOL_ARGS = {
 // Tools that take a list of steps, each naming what it does.
 const STEP_TOOLS = new Set(["computer_do"])
 
+/** The arguments with the one that says what the call is about in front. */
+function leadFirst(call, args) {
+  const leads = (key) => key === "command" || (FILE_TOOLS.has(call.name) && PATH_KEYS.has(key))
+  const entries = Object.entries(args)
+  return [...entries.filter(([key]) => leads(key)), ...entries.filter(([key]) => !leads(key))]
+}
+
 /** A value in words: steps as what they do, other lists and objects as JSON. */
 function textOf(value) {
   if (!value || typeof value !== "object") return value
@@ -31,7 +39,7 @@ function textOf(value) {
   return steps ? value.map((step) => step.do).join(", ") : JSON.stringify(value)
 }
 
-function argsOf(call) {
+export function argsOf(call) {
   if (typeof call.args !== "string") return call.args || {}
   try {
     const parsed = JSON.parse(call.args)
@@ -72,8 +80,8 @@ export function toolArgPieces(call, { carded = false } = {}) {
     !STEP_TOOLS.has(call.name) &&
     !Object.keys(args).some((key) => PATH_KEYS.has(key))
   )
-    return [{ text: call.args.slice(0, 80), file: null }]
-  return Object.entries(args)
+    return [{ text: call.args.slice(0, MAX_VALUE), file: null }]
+  return leadFirst(call, args)
     .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
     .flatMap(([key, raw]) => {
       const value = textOf(raw)

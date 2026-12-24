@@ -4,6 +4,7 @@ import importlib
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.builtins.plugin_catalog import (
     is_default_on,
     list_catalog_plugins,
@@ -47,7 +48,7 @@ def init_plugins(
 
     # Configured plugins are active unless the entry says ``enabled: false``.
     for cfg in merged_configs:
-        plugin = _load_one(cfg, loader, strict=strict)
+        plugin = _load_one(cfg, loader, strict=strict, configured=True)
         if plugin:
             config_names.add(plugin.name)
             manager.register(plugin)
@@ -135,8 +136,23 @@ def _load_one(
     loader: ModuleLoader | None,
     *,
     strict: bool = False,
+    configured: bool = False,
+    package: str = "",
 ) -> BasePlugin | None:
-    """Load one plugin, raising configured failures only in strict mode."""
+    """Load one plugin.
+
+    One that cannot be used raises in strict mode; one that is ``configured`` or
+    comes with an installed ``package`` is noted.
+    """
+
+    def unusable(message: str, **log_fields: Any) -> None:
+        if package:
+            message = f"@{package}: {message}"
+        if strict or configured or package:
+            config_problem(strict, message, plugin_name=name, **log_fields)
+        else:
+            logger.warning(message, plugin_name=name)
+
     if isinstance(cfg, str):
         cfg = {"name": cfg}
 
@@ -153,18 +169,14 @@ def _load_one(
             module, class_name = resolved
             ptype = "package"
         else:
-            if strict:
-                raise ConfigError(
-                    f"Plugin {name!r} not found in the builtin catalog "
-                    "or any installed package"
-                )
-            logger.debug("Plugin not found", plugin_name=name)
+            unusable(
+                f"Plugin {name!r} not found in the builtin catalog "
+                "or any installed package"
+            )
             return None
 
     if not module or not class_name:
-        if strict:
-            raise ConfigError(f"Plugin {name!r} is missing module/class")
-        logger.warning("Plugin missing module/class", plugin_name=name)
+        unusable(f"Plugin {name!r} is missing module/class")
         return None
 
     if module.startswith("kohakuterrarium."):
@@ -181,11 +193,7 @@ def _load_one(
             plugin = cls(**options) if options else cls()
 
         if not isinstance(plugin, BasePlugin):
-            if strict:
-                raise ConfigError(
-                    f"Plugin {name!r} ({module}.{class_name}) is not a " "BasePlugin"
-                )
-            logger.warning("Not a BasePlugin", plugin_name=name)
+            unusable(f"Plugin {name!r} ({module}.{class_name}) is not a BasePlugin")
             return None
 
         if name:
@@ -202,13 +210,10 @@ def _load_one(
         logger.info("Plugin left out", plugin_name=name, reason=str(e))
         return None
     except Exception as e:
-        if strict:
-            raise ConfigError(
-                f"Failed to load plugin {name!r} " f"({module}.{class_name}): {e}"
-            ) from e
-        logger.warning(
-            "Failed to load plugin", plugin_name=name, error=str(e), exc_info=True
+        unusable(
+            f"Failed to load plugin {name!r} ({module}.{class_name}): {e}", cause=e
         )
+        logger.debug("Plugin failure", plugin_name=name, exc_info=True)
         return None
 
 
@@ -235,7 +240,7 @@ def _discover_package_plugins(
             name = plugin_def.get("name", "")
             if not name or name in already_loaded:
                 continue
-            plugin = _load_one(plugin_def, loader)
+            plugin = _load_one(plugin_def, loader, package=pkg["name"])
             if plugin:
                 manager.register(plugin)
                 manager.disable(name)  # Discovery must not activate policy implicitly.

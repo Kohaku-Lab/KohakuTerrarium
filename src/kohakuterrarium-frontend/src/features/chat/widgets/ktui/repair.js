@@ -3,15 +3,12 @@
  *
  * ``validateSpec`` reports every problem of a spec. Instead of refusing the
  * whole block, ``repairSpec`` fixes each problem where it is: a bad optional
- * prop is dropped, a bad node is replaced by a small "skipped" placeholder and
+ * prop is dropped, a bad node is replaced by a ``left_out`` node and
  * a bad top-level part (computed value, reserved state key, title, layout) is
- * dropped. Only a missing or unusable ``root`` stays fatal.
+ * dropped. Only a missing ``root`` stays fatal.
  */
 
 import { propKind, validateSpec } from "./validate.js"
-import { translate } from "@/platform/i18n/i18n"
-
-const english = (key, params) => translate("en", key, params)
 
 const MAX_ROUNDS = 8
 const TOP_LEVEL_DROPPABLE = new Set(["title", "layout", "version"])
@@ -35,17 +32,12 @@ function isNode(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value) && "type" in value
 }
 
-function plainText(message) {
-  return String(message).replaceAll("{{", "{ {").replaceAll("}}", "} }")
-}
-
-function placeholder(t, message, asTab) {
-  const note = {
-    type: "callout",
-    tone: "warning",
-    value: t("chat.inlineUi.partFailed", { error: plainText(message) }),
-  }
-  return asTab ? { type: "tab", label: t("chat.inlineUi.partSkipped"), children: [note] } : note
+/** The note that stands where ``node`` cannot be drawn; a tab keeps its place among its tabs. */
+function leftOut(node, message, asTab) {
+  const named = [node?.label, node?.title].find((v) => typeof v === "string" && !v.includes("{{"))
+  const what = [node?.type ?? "component", named].filter(Boolean).join(" ")
+  const note = { type: "left_out", what, why: String(message) }
+  return asTab ? { type: "tab", label: named || "▲", children: [note] } : note
 }
 
 /** The deepest component on ``segs`` and the segments left after it. */
@@ -77,7 +69,7 @@ function replaceAt(spec, segs, replacement) {
 }
 
 /** Fix one ``[path, message]`` problem in place; returns false when it cannot be fixed. */
-function fixOne(spec, path, message, t) {
+function fixOne(spec, path, message) {
   const segs = pathSegments(path)
   const [top] = segs
   if (top !== "root") {
@@ -98,13 +90,13 @@ function fixOne(spec, path, message, t) {
   if (!node) return false
   const nodeSegs = segs.slice(0, segs.length - rest.length)
   if (rest.length === 0 || (rest.length === 1 && rest[0] === "type")) {
-    if (nodeSegs.length <= 1) return false
+    if (!nodeSegs.length) return false
     const parentKind =
       typeof nodeSegs[nodeSegs.length - 1] === "number" ? nodeSegs[nodeSegs.length - 2] : null
     replaceAt(
       spec,
       nodeSegs,
-      placeholder(t, message, parentKind === "children" && locateParentIsTabs(spec, nodeSegs)),
+      leftOut(node, message, parentKind === "children" && locateParentIsTabs(spec, nodeSegs)),
     )
     return true
   }
@@ -115,19 +107,19 @@ function fixOne(spec, path, message, t) {
     typeof index === "number" &&
     Array.isArray(node[prop])
   ) {
-    node[prop][index] = placeholder(t, message, kind.kind === "tabs")
+    node[prop][index] = leftOut(node[prop][index], message, kind.kind === "tabs")
     return true
   }
   if (kind?.kind === "child") {
-    node[prop] = placeholder(t, message, false)
+    node[prop] = leftOut(node[prop], message, false)
     return true
   }
   if (!kind || (!kind.required && prop in node)) {
     delete node[prop]
     return true
   }
-  if (nodeSegs.length <= 1) return false
-  replaceAt(spec, nodeSegs, placeholder(t, message, locateParentIsTabs(spec, nodeSegs)))
+  if (!nodeSegs.length) return false
+  replaceAt(spec, nodeSegs, leftOut(node, message, locateParentIsTabs(spec, nodeSegs)))
   return true
 }
 
@@ -142,9 +134,8 @@ function locateParentIsTabs(spec, nodeSegs) {
  * ``{spec, skipped, fatal}``: a drawable copy of ``spec`` with every local
  * problem fixed, the ``[path, message]`` problems that were skipped, and the
  * problems that make the whole block undrawable (empty when it can be drawn).
- * ``t`` words the notes left in place of what could not be drawn.
  */
-export function repairSpec(spec, t = english) {
+export function repairSpec(spec) {
   if (!spec || typeof spec !== "object") return { spec, skipped: [], fatal: validateSpec(spec) }
   // A spec is JSON data; a JSON copy also reads through reactive proxies.
   const work = JSON.parse(JSON.stringify(spec))
@@ -153,7 +144,7 @@ export function repairSpec(spec, t = english) {
     const errors = validateSpec(work)
     if (!errors.length) return { spec: work, skipped, fatal: [] }
     for (const [path, message] of errors) {
-      if (!fixOne(work, path, message, t)) return { spec: work, skipped, fatal: [[path, message]] }
+      if (!fixOne(work, path, message)) return { spec: work, skipped, fatal: [[path, message]] }
       skipped.push([path, message])
     }
   }

@@ -21,6 +21,12 @@ class ModuleOptionsRequest(BaseModel):
     values: dict[str, Any] = {}
 
 
+class ToggleModuleRequest(BaseModel):
+    """The state the module shall have; without one it is flipped."""
+
+    enabled: bool | None = None
+
+
 @router.get("/{session_id}/creatures/{creature_id}/modules")
 async def list_modules(
     session_id: str,
@@ -100,11 +106,14 @@ async def toggle_module(
     creature_id: str,
     module_type: str,
     name: str,
+    req: ToggleModuleRequest | None = None,
     service: TerrariumService = Depends(get_service),
 ):
+    """Turn a module on or off: to `enabled`, or to the other state without it."""
     cid = await resolve_creature_id(service, creature_id, session_id)
+    enabled = req.enabled if req is not None else None
     try:
-        return await service.toggle_module(cid, module_type, name)
+        return await service.toggle_module(cid, module_type, name, enabled)
     except KeyError:
         raise HTTPException(
             404,

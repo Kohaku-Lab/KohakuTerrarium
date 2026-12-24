@@ -589,11 +589,14 @@ class TestProcessingLifecycle:
     async def test_start_event(self, tmp_path):
         store, out = _make(tmp_path)
         try:
+            store.meta["last_active"] = "2020-01-01T00:00:00+00:00"
             await out.on_processing_start()
             await out.drain()
             store.flush()
             evts = store.get_events("alice")
             assert any(e["type"] == "processing_start" for e in evts)
+            # The list of saved sessions puts the one used last on top.
+            assert store.load_meta()["last_active"] > "2021"
         finally:
             store.close()
 

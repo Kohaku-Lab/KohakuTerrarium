@@ -22,8 +22,8 @@ tags:
 
 | 旗標 | 用途 |
 |---|---|
-| `--version` | 印出版本、安裝來源、套件路徑、Python 版本、git commit。 |
-| `--verbose` | 配 `--version` 使用；加印 `$VIRTUAL_ENV`、executable、git branch。 |
+| `--version` | 印出版本、安裝來源、套件路徑、Python 版本、executable、git commit（在 checkout 裡也有 branch）。 |
+| `--verbose` | 配 `--version` 使用；加印完整的 commit、系統、處理器、目前資料夾、`$VIRTUAL_ENV`。 |
 
 ---
 
@@ -47,7 +47,7 @@ Positional：
 |---|---|---|---|
 | `--log-level` | `DEBUG\|INFO\|WARNING\|ERROR` | `INFO` | Root logger 等級。 |
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把日誌也顯示在終端機（stderr）；日誌一定會寫進 `~/.kohakuterrarium/logs/` 裡的檔案。`auto` = 給了 `--log-level`，而且 `--mode` 不是 `cli`、`tui`、`ktui` 時顯示；沒給 `--log-level` 就只顯示錯誤，而執行任務、輸入文字或用管線傳入文字時連錯誤的日誌也不顯示，因為執行本身會印出錯誤。`on` = 永遠顯示；`off` = 永不。需要在 stderr 看到完整日誌的服務，用 `--log-stderr on` 啟動。 |
-| `--session` | path | 自動 | 工作階段檔；絕對路徑或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
+| `--session` | path | 自動 | 要寫入的工作階段檔；相對路徑從目前資料夾算起。不給路徑時，在工作階段資料夾裡建一個新檔。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
@@ -119,11 +119,12 @@ Positional：
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--pwd` | path | 工作階段記錄的 cwd | 覆寫工作目錄。 |
+| `--pwd` | path | 工作階段記錄的 cwd | 覆寫工作目錄。記錄的資料夾不見時，在終端機裡會詢問另一個；沒有終端機時要給這個旗標。 |
 | `--last` | flag |（無）| 直接 resume 最近一個，不彈選單。 |
 | `--log-level` | 同 `kt run` | | |
 | `--log-stderr` | 同 `kt run` | `auto` | `on` 把日誌也顯示在終端機。 |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 開 `kt ui` 的前端，`cli` 與 `plain` 開 rich CLI，`tui` 開全螢幕 TUI。沒有終端機時，`plain` 或不給旗標會讀標準輸入的每一行，和 `kt run` 一樣。 |
+| `--here` | flag |（無）| worker 上的工作階段改在這台電腦上繼續。不加時會在那個 worker 上繼續。 |
 | `--missing-images` | `ignore\|warn\|error` | 詢問 | 已存對話裡的圖片不見時怎麼處理。 |
 | `--llm` | str | | 覆寫這次 resume 的 LLM profile。支援 variation-selector 簡寫。 |
 
@@ -131,6 +132,10 @@ Positional：
 
 - `.kohakutr` 與舊的 `.kt` 副檔名都接受、會自動去掉。
 - 有好幾個符合時（例如兩個同名的），會全部列出來讓你選。
+- worker 上的工作階段也在清單裡，並寫出它的機器（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
+  或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
+  `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；不讀標準輸入。`--pwd` 是 worker 上的資料夾。
+  worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 1。
 
 ### `kt list`
 
@@ -170,15 +175,15 @@ kt ui attach [session] [flags]
 |---|---|---|
 | `--llm`、`--log-level`、`--log-stderr` | 啟動、`resume` | 同 `kt run`。 |
 | `--session`、`--no-session`、`--add`、`--channel` | 啟動 | 同 `kt run`。 |
-| `--daemon` | 啟動 | 在背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。 |
-| `--url` | 啟動、`attach` | 要使用的 KT server。預設是 `kt serve` 執行的那個。 |
-| `--pwd`、`--last`、`--missing-images` | `resume` | 同 `kt resume`。 |
+| `--daemon` | 啟動 | 在這台電腦背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。必須給生物或 recipe，不接受 `--add` 與 `--channel`，並忽略 `--session`、`--no-session` 與 `--url`。為此啟動的 server 在沒有人使用兩分鐘後會自己停止。 |
+| `--url` | 啟動、`attach` | 啟動器也會列出它的工作階段、或 `attach` 要連線的 KT server。預設是 `KT_SERVER_URL`，沒有則是這台電腦上的 server。 |
+| `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 這次執行的版面。 |
 
 ### `kt attach`
 
-在 ktui 裡打開 KT server（`kt serve` / `kt web`）中執行的工作階段。離開時只會斷開，工作階段繼續。
+在 ktui 裡打開 KT server（`kt serve`、`kt web`、應用程式）中執行的工作階段。離開時只會斷開，工作階段繼續。`session` 是它的標題或代號。
 
 ```
 kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscreen]
@@ -186,7 +191,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--url` | str | `kt serve` 的 server | 要連線的 KT server。 |
+| `--url` | str | `KT_SERVER_URL`，沒有則是這台機器上的 server | 要連線的 KT server。 |
 | `--creature` | str |（無）| 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
 
@@ -233,7 +238,7 @@ kt setup --check [--json]
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`：要以嚴格檢查建構的生物資料夾或套件參照。看起來像寫錯的未知欄位、沒有意義的子代理欄位，以及 KT 沒有的內建子代理，以 `!` 列出，不算失敗。
+- `target`：要以嚴格檢查建構的生物資料夾、配方或套件參照。看起來像寫錯的未知欄位、沒有意義的子代理欄位，KT 沒有的內建子代理，以及配方寫了但團隊裡沒有的頻道或生物，以 `!` 列出，不算失敗。
 - `--llm`：改檢查這個模型，而不是預設模型。
 - `--ping`：另外進行一次真實（會計費）的模型呼叫。
 - `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
@@ -281,6 +286,8 @@ kt shims {install | status | uninstall}
 - `status`：它們在哪裡、該資料夾是否在 PATH 上。
 - `uninstall`：移除它建立的指令。
 
+在 Windows 上用 pip 安裝時，它不建立任何東西，而是告訴你改用 `pipx install kohakuterrarium`。
+
 ---
 
 ## 套件
@@ -315,7 +322,7 @@ kt uninstall <name>
 
 ### `kt update`
 
-更新 git 來源的套件。會跳過 editable 與非 git 的套件。
+更新一個 git 來源的套件，或用 `--all` 更新全部。會跳過 editable 與非 git 的套件。
 
 ```
 kt update [target] [--all]
@@ -393,7 +400,7 @@ kt config edit [name]
 
 #### `kt config provider add`
 
-互動式。會問 backend type、base URL、`api_key_env`、provider identity，以及要暴露的 provider-native tools。選單提供 `openai`、`anthropic` 與 `codex`；儲存時也使用這些標準 backend type 值。
+互動式。會問 backend type、base URL、`api_key_env`、provider identity，以及要暴露的 provider-native tools。選單提供 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安裝套件帶來的類型。
 
 ```
 kt config provider add [name]
@@ -483,7 +490,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一回合採用。
 
 ```
 kt config key set <provider> [value]
@@ -506,7 +513,7 @@ kt config key delete <provider>
 管理全域 MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：顯示檔案路徑與 server 清單。
-- `add [name]`：互動式。會問 transport（`stdio`、`streamable_http` 或 `sse`；`http` 作為 `sse` 的舊名稱仍被接受）、command、args JSON、env JSON、URL、headers JSON。未知的 transport 會被拒絕並列出可選值。
+- `add [name]`：互動式。會問 transport（`stdio`、`streamable_http` 或 `sse`；`http` 作為 `sse` 的舊名稱仍被接受）、command、args JSON、env JSON、URL、headers JSON、connect timeout。未知的 transport 會被拒絕並列出可選值。
 - `edit <name>`：互動式編輯。
 - `delete <name>`：移除條目。
 
@@ -522,7 +529,7 @@ kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|de
 ### `kt config node`
 
 顯示或選擇伺服器的生物在哪裡執行（[節點程序](configuration.md#節點程序-nodejson)）。
-伺服器在啟動時讀取。
+伺服器在啟動時讀取。`idle_minutes 0` 表示程序永不結束。
 
 ```
 kt config node {show | set process <same|separate|default> | set idle_minutes <分鐘|default>}
@@ -550,8 +557,9 @@ kt config drive {show | registrations | set <field> <value> | apply}
 - `registrations`：列出已安裝的 Drive 註冊項及其 enabled / 載入狀態。
 - `set <field> <value>`：設一個執行期欄位或切換一個註冊項，然後儲存
   （CAS 檢查）。欄位形式：執行期欄位（`enabled true`、
-  `max_active_per_creature 8`）或 `registration:<name> on|off`（例如
-  `registration:generic on`）。
+  `max_active_per_creature 8`、`retry.max_attempts 3`）或
+  `registration:<name> on|off`（例如 `registration:generic on`）。不存在的名稱會報錯，
+  並列出可用的名稱。
 - `apply`：校驗已儲存設定能否解析；報告
   `restart_required` / `rejected`（執行中的伺服器在重啟時，或在設定頁按**套用**後，才拾取有效檔案）。
 
@@ -569,6 +577,8 @@ kt login [<provider>] [--device-auth] [--home-dir PATH]
 
 - 沒有 `base_url` 的 `codex` backend：在這台電腦的瀏覽器中用 ChatGPT 登入，完成後回到 `127.0.0.1` 的 1455 或 1457 埠。透過 SSH、沒有桌面，或兩個埠都被占用時，會印出一個網址和一個代碼，可在任何裝置上輸入；`--device-auth` 直接使用代碼。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。
 - API-key backend：遮罩提示輸入，存到 `~/.kohakuterrarium/api_keys.yaml`。
+- 經由自己套件登入的 provider：會說出是哪個套件；KT 不保存它的 key。
+- 不給 provider 時列出它們的名稱，並以 `2` 結束。
 - `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
 
 ---
@@ -615,7 +625,7 @@ kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
                           [--model ...] [--dimensions N]
 ```
 
-已有舊向量時，必須明確指定策略或在互動詢問中確認。Provider、model 與 dimensions 用於重建向量。更新開始後若維護失敗，請讓工作階段保持停止，直到重建成功或還原備份。備份、相容性與復原說明見[歷史搜尋指南](../guides/history-search.md)。
+`--vectors` 預設是 `auto`：已有向量時，在終端機裡會詢問怎麼處理，指令稿則必須指定 `drop` 或 `rebuild`。Provider、model 與 dimensions 用於重建向量；不給時沿用這個工作階段上次索引所用的。更新開始後若維護失敗，請讓工作階段保持停止，直到重建成功或還原備份。備份、相容性與復原說明見[歷史搜尋指南](../guides/history-search.md)。
 
 ### `kt history search`、`kt search`
 
@@ -669,7 +679,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 ## Gems：`kt gems`
 
 [Gems](../guides/gems.md) 是照看你整個 KT、會自己醒來的生物。Gems 住在 KT server
-裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。
+裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。舊名 `kt gem` 仍可使用。
 
 ```
 kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
@@ -680,7 +690,7 @@ kt gems [--json] {list | new | show | open | wake | rest | diary | work | connec
 | 子指令 | 形式 | 說明 |
 |---|---|---|
 | `list` | `list` | 所有 Gems 與各自下次醒來的時間。預設子指令。 |
-| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 設定一個新的，它立刻醒來。它看得到整個 KT；`--folder` 是請它特別留意的資料夾，可以給多次。 |
+| `new` | `new [name] [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 設定一個新的，它立刻醒來。不給名稱時，用一種寶石的名字。它看得到整個 KT；`--folder` 是請它特別留意的資料夾，可以給多次。 |
 | `show` | `show <name>` | 狀態與所有設定。 |
 | `open` | `open <name>` | 在終端 UI 裡和它說話。 |
 | `wake` | `wake <name>` | 立刻叫醒，休息中也一樣。 |
@@ -866,7 +876,7 @@ kt lab-client --host <ws-url> --token <token> [flags]
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔。 |
 | `--log-level` | 同 `kt run` | | |
 
-host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或設定目錄裡的 `client.yaml`。
+host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或設定目錄裡的 `client.yaml`：見[不用旗標的伺服器設定](#不用旗標的伺服器設定)。
 
 ### `kt service`
 
@@ -902,7 +912,7 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 | `kt admin set-host-token` | 產生並儲存 host token。 |
 | `kt admin rotate-host-token` | 換掉它；既有用戶端會失去存取權。 |
 | `kt admin show-host-token --yes` | 印出它。`--yes` 確認你要看明文。 |
-| `kt admin show-host-qr [--url URL] --yes` | 讓手機與這個 host 配對的 QR code。`--url` 是手機要用的位址（預設：這台機器的 LAN 位址）。 |
+| `kt admin show-host-qr [--url URL] --yes` | 讓手機與這個 host 配對的 QR code。`--url` 是手機要用的位址（預設：這台機器的 LAN 位址，連接埠 `8001` 或 `KT_SERVE_PORT` 的值）。 |
 | `kt admin set-admin-token` | 產生並儲存 admin token。 |
 | `kt admin users list` | |
 | `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳戶預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<機器>: <路徑>'` 表示已連線機器上的資料夾。 |
@@ -927,7 +937,7 @@ kt self-update [flags]
 
 | 旗標 | 說明 |
 |---|---|
-| `--check-only` | 印出最新版本。有更新時結束碼為 `0`，已是最新則為 `1`。 |
+| `--check-only` | 印出最新版本。有更新時結束碼為 `0`，已是最新為 `1`，查不到為 `2`。 |
 | `--dry-run` | 印出會安裝什麼。 |
 | `--rollback` | 回到先前安裝的版本。 |
 | `--channel` | `stable`、`beta` 或 `nightly`；會記住供之後更新使用。 |
@@ -936,7 +946,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令、它們在 PATH 裡的項目、worker 的登入啟動項目與執行環境。
+移除安裝器放置的指令、它們在 PATH 裡的項目、伺服器與 worker 的登入啟動項目，以及執行環境。從那裡執行的背景伺服器會先停止。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
@@ -945,17 +955,20 @@ kt self-uninstall [--purge] [-y|--yes]
 - `--purge`：連同設定、工作階段與套件一起移除（整個 `~/.kohakuterrarium`）。
 - `-y`、`--yes`：不詢問。
 
+用 pip 或 pipx 安裝的 KohakuTerrarium 會留下，請用 `pip uninstall kohakuterrarium` 或
+`pipx uninstall kohakuterrarium` 移除。用[套件管理工具](../guides/package-managers.md)安裝的，它會列出移除套件的指令。
+
 ---
 
 ## Extension
 
 ### `kt extension list`
 
-列已安裝套件提供的所有工具、外掛、LLM preset。Editable 安裝會標註。
+列已安裝套件提供的所有工具、外掛、LLM preset、Drive registration。Editable 安裝會標註。
 
 ### `kt extension info`
 
-顯示套件 metadata，加上它的生物、生態瓶、工具、外掛、LLM preset。
+顯示套件 metadata，加上它的生物、生態瓶、工具、外掛、LLM preset、Drive registration。
 
 ```
 kt extension info <name>
@@ -978,13 +991,13 @@ kt extension new <name> [--ui] [--dir .]
 
 ### `kt mcp list`
 
-列某隻代理 `config.yaml` 的 `mcp_servers:` 區段裡宣告的 MCP server。欄位：name、transport、command、URL、args、env key。
+列某隻代理 `config.yaml` 的 `mcp_servers:` 區段裡宣告的 MCP server。每個都列出 transport、command、URL、args，以及環境變數與 header 的名稱。
 
 ```
 kt mcp list --agent <path>
 ```
 
-MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 的全域目錄裡，由 [`kt config mcp`](#kt-config-mcp) 管理。兩邊的 registry 是獨立的：每隻代理的條目會在代理啟動時連上；目錄裡的條目不會自動連，但可以用名字引用。
+MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 的全域目錄裡，由 [`kt config mcp`](#kt-config-mcp) 管理。每隻生物也都會得到那些 server；自己的條目同名時以自己的為準。`kt mcp list` 只顯示它自己的。
 
 ### `kt mcp logout`
 
@@ -1003,7 +1016,7 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 說明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 問答式設定，或用 `--non-interactive` 搭配下列旗標。 |
-| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。`--download`：不詢問就下載它需要的 `cloudflared`。`--wait`：等待公開位址回應的秒數（預設 30，臨時網址為 120）。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。`--download`：不詢問就下載它需要的 `cloudflared`。`--wait`：等待公開位址回應的秒數（1 到 120；預設 30，臨時網址為 120）。 |
 | `kt mcp-serve restart [--download] [--wait 30]` | 套用變更後的設定。臨時網址會換成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
@@ -1045,6 +1058,14 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/sessions/*.kohakutr` | 存起來的工作階段 (舊的 `*.kt` 也接受)。 |
 | `~/.kohakuterrarium/packages/` | 已安裝套件 (複製或 `.link` 指標)。 |
 | `~/.kohakuterrarium/run/web.{pid,json,log}` | Web daemon 狀態。 |
+| `~/.kohakuterrarium/logs/` | 記錄檔，每個程序一個；[`logs.json`](configuration.md#記錄檔-logsjson) 決定保留多久。 |
+| `~/.kohakuterrarium/config.toml`、`auth.db` | 伺服器的 token 與帳號；見[驗證](../guides/authentication.md)。 |
+| `~/.kohakuterrarium/host-token` | worker 向 lab host 出示的 token。 |
+| `~/.kohakuterrarium/host.yaml`、`client.yaml` | [不用旗標的伺服器設定](#不用旗標的伺服器設定)。 |
+| `~/.kohakuterrarium/drive-settings.yaml`、`spawn.json`、`node.json` | [Drive](configuration.md#drive-設定-drive-settingsyaml)、[生成上限](configuration.md#生成上限)、[節點程序](configuration.md#節點程序-nodejson)。 |
+| `~/.kohakuterrarium/ktui.json` | ktui 的版面、主題與語言。 |
+| `~/.kohakuterrarium/projects.json` | 專案。 |
+| `~/.kohakuterrarium/marketplace-sources.json` | `kt marketplace` 的來源。 |
 
 ## 環境變數
 
@@ -1055,19 +1076,53 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每個 provider 的 `api_key_env` 指到的變數。 |
 | `KT_LOOP_STALL_MS` | 伺服器行程：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 伺服器行程：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
+| `KT_SECRET_STORE` | API 金鑰存放的位置：`file` 或 `keychain`。優先於設定裡的開關，此時開關會鎖住。 |
 | `KT_NODE_PROCESS` | 伺服器行程：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在沒有指定 shell 專用覆寫時，覆寫 `bash` 工具使用的 shell executable。 |
 | `KT_CONFIG_DIR` | 設定、金鑰、工作階段、套件與 web daemon 狀態檔所在的目錄（預設 `~/.kohakuterrarium`）。 |
-| `KT_SESSION_DIR` | 覆寫 web API 的工作階段目錄 (預設 `~/.kohakuterrarium/sessions`)。 |
+| `KT_SESSION_DIR` | 覆寫 CLI、Studio 與 web API 的工作階段目錄（預設 `<KT_CONFIG_DIR>/sessions`）。產生的檔案跟著工作階段放在旁邊的 `*.artifacts/` 目錄。 |
+| `KT_SERVER_URL` | 沒給 `--url` 時，`kt ui` 與 `kt attach` 使用的 KT server。 |
+| `KT_HOST_TOKEN` | `kt ui`、`kt attach`、`kt link` 與 `kt gems` 向要求 host token 的 server 送出的 token；對 lab host 與它的 worker 則是共享 token。 |
+| `KT_LOG_STDERR` | `1` 讓任何 KT 程式也把日誌寫到 stderr。 |
+| `KT_KTUI_RENDERER` | ktui 的版面：`inline`、`hybrid` 或 `fullscreen`。旗標優先於它，它優先於上次記住的版面。 |
+| `KT_SESSION_SUMMARY_SOURCE` | 工作階段的一行摘要從哪裡來：`llm`、`compaction`、`heuristic` 或 `off`。優先於設定裡的選擇。 |
+| `KT_SANDBOX_ALLOW_UNLOCK` | `1` 允許放寬已鎖定的 [sandbox](builtin-plugins.md)。 |
+| `KT_CREATURES_DIRS`、`KT_TERRARIUMS_DIRS` | 伺服器行程：另外尋找生物與 recipe 的資料夾，以逗號分隔。 |
+| `KT_MARKETPLACE_SOURCES`、`KT_MARKETPLACE_CACHE_TTL` | marketplace 的來源（以逗號分隔），以及清單保留幾秒（預設 `3600`）。見[套件](../guides/packages.md)。 |
+| `KT_AUTH_*` | Token 與帳號：見[驗證](../guides/authentication.md)。 |
+| `KT_UI_DEV` | 開發 [UI 擴充](../guides/ui-extensions.md)時使用。 |
 | `KT_SWITCH_INTERVAL_MS` | 伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長工作階段期間其他請求越慢。 |
 | `KT_GC_THRESHOLDS` | 伺服器行程：垃圾回收門檻，格式為 `gen0,gen1,gen2`。預設 `50000,20,10`；設為 `python` 則保留 Python 內建的值。一次完整回收會暫停所有執行緒，每百萬個物件約 0.1 秒。數值越大回收越少，互相參照成環的物件也會在記憶體中停留更久。 |
 | `KT_STARTUP_TRACE`、`KT_STARTUP_ORIGIN_NS` | 把啟動過程的各個時間點寫進檔案；見[測量啟動時間](../dev/testing.md#測量啟動時間)。 |
+
+### 不用旗標的伺服器設定
+
+`kt serve start`、`kt lab-client` 與容器用的 `kt-aio` 也從環境變數與 YAML 檔讀取設定。旗標優先於變數，變數優先於檔案。
+檔案依序是（後面的優先於前面的）：`/etc/kohakuterrarium/<role>.yaml`、設定目錄裡的 `<role>.yaml`，以及 `KT_CONFIG_FILE` 指定的檔案。
+`<role>` 對 `kt serve start` 是 `host`，對 `kt lab-client` 是 `client`，對 `kt-aio` 是 `all`。
+
+| 變數 | 鍵 | 設定 |
+|---|---|---|
+| `KT_HTTP_HOST`、`KT_HTTP_PORT` | `http.host`、`http.port` | `host`、`all`：`--host` 與 `--port`。 |
+| `KT_LAB_BIND` | `lab.bind` | `host`、`all`：`--lab-bind`。 |
+| `KT_HOST_TOKEN`、`KT_LAB_TOKEN` | `lab.token` | `host`、`all`：`--lab-token`。前者優先於後者。 |
+| `KT_AUTO_RESUME` | `auto_resume` | `host`：`false` 等於 `--no-resume`。 |
+| `KT_HOST_URL`、`KT_HOST_TOKEN` | `host_url`、`host_token` | `client`：`--host` 與 `--token`。 |
+| `KT_CLIENT_NAME` | `client_name` | `client`：`--name`；`all`：裡面那個 worker 的名稱。 |
+| `KT_SESSION_DIR` | `session_dir` | `client`：`--session-dir`。 |
+| `KT_HEARTBEAT_INTERVAL` | `heartbeat_interval` | `client`：`--heartbeat-interval`。 |
+| `KT_LOG_LEVEL` | `log_level` | `client`：`--log-level`。 |
+| `KT_CONFIG_DIR` | `home_dir` | `--home-dir`。 |
+
+`kt host` 有自己的位址，讓其他機器連得到，所以只從這裡讀取連接埠、token 與設定目錄。
 
 ## Exit code
 
 - `0`：成功。
 - `1`：一般錯誤。
+- `2`：引數錯誤或缺少引數。
+- `kt run --task` 另有 `124` 與 `130`；見 [`kt run`](#kt-run)。
 - 編輯器的 exit code，用於 `kt edit` / `kt config edit`。
 - `kt drive` 用一套擴充碼好讓腳本分支：`0` ok、`1` 錯誤、`2` 用法、
   `3` 衝突（revision 變了——重新拉取）、`4` 未找到、`5` 權限拒絕。
@@ -1076,14 +1131,16 @@ kt mcp logout <name> [--agent <path>]
 
 這些指令可能會進入互動式 prompt：
 
-- `kt resume` 沒給引數，或有好幾個符合。
-- `kt login`。
-- `kt config` 底下所有 `... add` 子指令。
-- `kt config key set` 沒給值。
+- 新安裝後的 `kt`、`kt setup`、`kt login`。
+- `kt resume` 沒給引數、有好幾個符合，或工作階段的資料夾或圖片不見時。
+- `kt config` 底下 `provider`、`llm`、`mcp` 的所有 `... add`、`... edit`、`... delete`（`mcp delete` 不詢問）、`kt config key delete`，以及沒給值的 `kt config key set`。
+- `kt history rebuild`，當工作階段已有向量時。
+- `kt gems connect`、`kt serve tunnel`、`kt mcp-serve setup`、`kt mcp-serve start`。
+- `kt admin users add`、`reset-password`、`delete`；`kt service uninstall`；`kt self-uninstall`。
 
 ## 套件參照語法
 
-`@<pkg-name>/<path-inside-pkg>` 會解析到 `~/.kohakuterrarium/packages/<pkg-name>/<path-inside-pkg>`，或跟 `<pkg-name>.link` 走。`kt run`、`kt info`、`kt edit`、`kt doctor` 與 `--add` 都接受。
+`@<pkg-name>/<path-inside-pkg>` 會解析到 `~/.kohakuterrarium/packages/<pkg-name>/<path-inside-pkg>`，或跟 `<pkg-name>.link` 走。`kt run`、`kt ui`、`kt info`、`kt edit`、`kt doctor` 與 `--add` 都接受。
 
 ## Slash 指令
 

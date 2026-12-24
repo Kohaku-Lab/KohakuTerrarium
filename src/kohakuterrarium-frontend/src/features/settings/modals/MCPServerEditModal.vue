@@ -79,7 +79,7 @@
             {{ t("common.refresh") }}
           </el-button>
         </div>
-        <ul v-if="usage.length" class="mt-2 space-y-1 kt-text-caption font-mono">
+        <ul v-if="usage.length" class="list-none mt-2 space-y-1 kt-text-caption font-mono">
           <li v-for="u in usage" :key="u.path" class="text-warm-500 truncate">
             <span v-if="u.kind === 'creature'" class="i-carbon-bot mr-1 align-middle" />
             <span v-else class="i-carbon-network-4 mr-1 align-middle" />
@@ -91,6 +91,11 @@
     </div>
 
     <template #footer>
+      <div v-if="newer" class="mb-3 flex items-center gap-2 text-left px-3 py-1.5 rounded-md kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="alert" data-test="mcp-newer">
+        <span class="i-carbon-warning-alt shrink-0" />
+        <span class="flex-1 min-w-0">{{ t("settings.mcp.newer") }}</span>
+        <button class="shrink-0 hover:underline" data-test="mcp-load-newer" @click="reset(newer)">{{ t("settings.mcp.loadNewer") }}</button>
+      </div>
       <el-button @click="visible = false">{{ t("common.cancel") }}</el-button>
       <el-button type="primary" :loading="saving" @click="save">{{ t("common.save") }}</el-button>
     </template>
@@ -175,8 +180,14 @@ function headersStrToObject(text) {
   return out
 }
 
+// The row the form was made from, and the server as another window saved it meanwhile.
+const basedOn = ref(null)
+const newer = ref(null)
+
 function reset(srv) {
   if (!srv) return
+  basedOn.value = srv
+  newer.value = null
   form.transport = transportChoice(srv.transport)
   form.command = srv.command || ""
   form.argsStr = argsText(srv.args)
@@ -220,15 +231,23 @@ async function save() {
       patch.env = {}
     }
     patch.connect_timeout = form.connectTimeout || null
+    patch.based_on = newer.value || basedOn.value
     await settingsAPI.patchMCP(props.server.name, patch)
     ElMessage.success(t("settings.mcp.saved", { name: props.server.name }))
     emit("saved")
     visible.value = false
   } catch (err) {
-    ElMessage.error(err?.response?.data?.detail || t("settings.mcp.saveFailed"))
+    if (err?.response?.status !== 409 || !(await readNewer())) ElMessage.error(err?.response?.data?.detail || t("settings.mcp.saveFailed"))
   } finally {
     saving.value = false
   }
+}
+
+/** Read the server as it is now; false when it cannot be read. */
+async function readNewer() {
+  const { servers = [] } = await settingsAPI.listMCP().catch(() => ({}))
+  newer.value = servers.find((one) => one.name === props.server.name) || null
+  return !!newer.value
 }
 
 async function testConnection() {

@@ -606,7 +606,7 @@ class AgentEventLoopMixin:
         primary = events[0]
         self._clear_rerun_execution_error(primary)
         self._bind_deferred_model()
-        await self._renew_refused_model()
+        await self._renew_model_access()
         self._prepare_processing_cycle(primary, controller)
         # The controller turns this batch into one user message; declare the
         # branch it is written on so a later compaction can attribute its text.
@@ -639,9 +639,7 @@ class AgentEventLoopMixin:
             await loop_task
         except asyncio.CancelledError:
             logger.info("Processing cancelled by interrupt")
-            self.output_router.notify_activity(
-                "interrupt", "[system] Processing interrupted"
-            )
+            self._tell_interrupted()
         except Exception as e:
             model_failed = e is controller.model_fault
             error_type = type(e).__name__
@@ -679,9 +677,7 @@ class AgentEventLoopMixin:
             try:
                 await self._processing_task
             except asyncio.CancelledError:
-                self.output_router.notify_activity(
-                    "interrupt", "[system] Processing interrupted"
-                )
+                self._tell_interrupted()
             finally:
                 self._processing_task = None
         if self._interrupt_requested and not any(

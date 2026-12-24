@@ -114,7 +114,7 @@ describe("i18n helpers", () => {
         "generic",
         "Opaque-spec drive with manual terminal proposals.",
       ),
-    ).toBe("不透明规格的驱动，需手动提交终态提议。")
+    ).toBe("不透明规格的驱力，需手动提交终态提议。")
     expect(
       translateDriveRegistrationDescription("zh-TW", "goal", "Durable objective pursuit policy."),
     ).toBe("持久目標推進策略。")

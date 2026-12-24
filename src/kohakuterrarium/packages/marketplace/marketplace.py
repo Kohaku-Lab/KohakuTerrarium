@@ -38,6 +38,7 @@ from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.refusal import Refusal
+from kohakuterrarium.utils.secrets import hide_logins
 
 if TYPE_CHECKING:
     from packaging.version import Version
@@ -168,7 +169,7 @@ def list_sources() -> list[MarketplaceSource]:
             continue
         out.append(
             MarketplaceSource(
-                alias=item.get("alias") or url,
+                alias=hide_logins(item.get("alias") or url),
                 url=url,
                 added=item.get("added", ""),
             )
@@ -186,7 +187,7 @@ def _save_sources(sources: list[MarketplaceSource]) -> None:
 def add_source(url: str, *, alias: str | None = None) -> MarketplaceSource:
     """Append a source.  Duplicate URL OR alias rejected.
 
-    Alias defaults to the URL — uniqueness on both axes keeps
+    Alias defaults to the URL without a login — uniqueness on both axes keeps
     ``remove_source(alias)`` unambiguous (otherwise two sources
     sharing an alias would both be removed in one call).
     """
@@ -196,13 +197,14 @@ def add_source(url: str, *, alias: str | None = None) -> MarketplaceSource:
     # Materialise the default if no settings file exists yet so the
     # write preserves the default + the user's addition both.
     sources = list_sources() if sources_path().exists() else [_builtin_default_source()]
-    requested_alias = (alias or url).strip()
+    requested_alias = hide_logins((alias or url).strip())
     for existing in sources:
         if existing.url == url:
-            raise ValueError(f"Source already configured: {url}")
+            raise ValueError(f"Source already configured: {hide_logins(url)}")
         if existing.alias == requested_alias:
             raise ValueError(
-                f"Alias already in use by {existing.url!r}: {requested_alias!r}"
+                f"Alias already in use by {hide_logins(existing.url)!r}: "
+                f"{requested_alias!r}"
             )
     new = MarketplaceSource(
         alias=requested_alias,
@@ -224,7 +226,7 @@ def remove_source(url_or_alias: str) -> bool:
         return False
     _save_sources(kept)
     invalidate_cache()
-    logger.info("Marketplace source removed", target=url_or_alias)
+    logger.info("Marketplace source removed", target=hide_logins(url_or_alias))
     return True
 
 
@@ -379,7 +381,7 @@ def _parse_entries(
                 framework=str(item.get("framework", "")),
                 versions=tuple(versions),
                 homepage=str(item.get("homepage", "")),
-                source_url=source.url,
+                source_url=hide_logins(source.url),
                 source_alias=source.alias,
             )
         )
@@ -437,7 +439,7 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
             try:
                 new_etag, parsed = await _fetch_one(client, source, etag)
             except (httpx.HTTPError, MarketplaceError) as exc:
-                silent[source.url] = str(exc) or type(exc).__name__
+                silent[source.url] = hide_logins(str(exc)) or type(exc).__name__
                 if existing is not None:
                     logger.warning(
                         "Marketplace fetch failed; using cached copy",

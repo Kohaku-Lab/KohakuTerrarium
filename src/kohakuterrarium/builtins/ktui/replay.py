@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.ktui.format import (
     model_shown,
     one_line,
     page_line,
+    stop_line,
     trigger_line,
     written_by,
 )
@@ -260,6 +261,9 @@ class _Replay:
             case "trigger_fired":
                 self.flush_text()
                 view.render("notice", trigger_line(data), "attention", None)
+            case "activity:interrupt" if data.get("stopped_by"):
+                self.flush_text()
+                view.render("notice", stop_line(data), "attention", None)
             case "activity:page_message":
                 self.flush_text()
                 view.render("notice", page_line(data), "attention", None)

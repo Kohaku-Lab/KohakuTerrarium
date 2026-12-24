@@ -1,17 +1,22 @@
 """Fetch backend selection, bounded content, and fallback boundaries."""
 
 import asyncio
-import sys
 
 import httpx
 import pytest
 
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
 from kohakuterrarium.builtins.tools.web import missing
-from kohakuterrarium.builtins.tools.web import fetch as web_fetch
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
+from kohakuterrarium.builtins.tools.web.page import ways
+from kohakuterrarium.builtins.tools.web.page.markdown import page_text
 from kohakuterrarium.modules.tool.base import ToolConfig
 from kohakuterrarium.utils.refusal import told_apart
+
+
+@pytest.fixture(autouse=True)
+def no_browser(monkeypatch):
+    monkeypatch.setattr(ways.browser_program.PROGRAM, "uses", lambda: "")
 
 
 @pytest.fixture
@@ -46,24 +51,69 @@ async def test_deepseek_fetch_truncates_and_records_provenance(fetch_http):
     assert "test-secret" not in repr(result)
 
 
-async def test_default_preserves_auto_chain(monkeypatch):
-    called = []
+ARTICLE = "<p>" + "A long article about terrariums. " * 40 + "</p>"
+APP = "<p>Loading</p><script>draw()</script>"
+READER = "read by a third party " * 10
 
-    async def crawl(url):
-        called.append("crawl4ai")
-        raise web_fetch._SkipBackend
 
-    async def extract(url):
-        called.append("trafilatura")
-        return "page text"
+@pytest.mark.parametrize(
+    "answer, shown, backend, text, browsers",
+    [
+        ({"html": ARTICLE + "<script>1</script>"}, None, "trafilatura", "article", 0),
+        ({"html": "<p>Short, and done</p>"}, None, "trafilatura", "Short, and done", 0),
+        ({"json": {"stars": 7}}, None, "httpx", '"stars"', 0),
+        ({"html": APP}, "Drawn by its script", "browser", "Drawn by its script", 1),
+        ({"html": APP}, None, "trafilatura", "Loading", 1),
+        ({"status_code": 403}, "Shown to a browser", "browser", "Shown to", 1),
+        ({"status_code": 403}, None, "jina", READER, 1),
+        (
+            {"content": b"%PDF", "headers": {"content-type": "application/pdf"}},
+            None,
+            "jina",
+            READER,
+            0,
+        ),
+    ],
+)
+async def test_a_page_is_read_by_the_first_way_that_shows_it(
+    fetch_http, monkeypatch, answer, shown, backend, text, browsers
+):
+    """A page that a later way would show is not lost, and no browser starts in vain."""
+    opened = []
 
-    monkeypatch.setattr(web_fetch, "_fetch_crawl4ai", crawl)
-    monkeypatch.setattr(web_fetch, "_fetch_trafilatura", extract)
+    async def by_browser(url, context):
+        opened.append(url)
+        if shown is None:
+            raise ways.NotReadError("there is no browser here")
+        return page_text(f"<p>{shown}</p>", shown)
+
+    def handle(request):
+        if request.url.host == "r.jina.ai":
+            return httpx.Response(200, text=READER)
+        return httpx.Response(**{"status_code": 200, **answer})
+
+    fetch_http(handle)
+    monkeypatch.setattr(ways, "by_browser", by_browser)
     result = await WebFetchTool()._execute({"url": "https://example.com"})
-    assert result.output == "page text"
-    assert called == ["crawl4ai", "trafilatura"]
+    assert text in result.output
     assert result.metadata["requested_backend"] == "auto"
-    assert result.metadata["backend"] == "trafilatura"
+    assert result.metadata["backend"] == backend
+    assert len(opened) == browsers
+
+
+async def test_a_page_that_no_way_reads_says_what_each_met(fetch_http):
+    fetch_http(lambda request: httpx.Response(403))
+    result = await WebFetchTool()._execute({"url": "https://example.com"})
+    assert "403" in result.error and "no browser" in result.error
+
+
+def test_a_page_is_read_as_a_browser_holds_it():
+    """Links of tables without a body stay, words for browsers without scripts do not."""
+    row = '<tr><td><a href="https://a.test/{0}">Story {0}</a></td><td>{0} points</td>'
+    rows = "".join(row.format(number) + "</tr>" for number in range(30))
+    html = f"<body><noscript>Turn on scripts</noscript><table>{rows}</table></body>"
+    text = page_text(html).text
+    assert "(https://a.test/7)" in text and "Turn on scripts" not in text
 
 
 @pytest.mark.parametrize(
@@ -81,7 +131,7 @@ async def test_terminal_errors_never_fallback(fetch_http, monkeypatch, status, k
         pytest.fail("terminal failure fell back")
 
     fetch_http(handle)
-    monkeypatch.setattr(web_fetch, "_fetch_crawl4ai", unexpected)
+    monkeypatch.setattr(ways, "ask", unexpected)
     tool = WebFetchTool(ToolConfig(extra={"backend": "deepseek", "fallback": "auto"}))
     result = await tool._execute({"url": "https://example.com"})
     assert told_apart(result.error)[0].kind == kind
@@ -94,11 +144,11 @@ async def test_transient_fallback_is_explicit(fetch_http, monkeypatch, fallback)
     monkeypatch.setattr(deepseek_web, "MAX_ATTEMPTS", 1)
     called = []
 
-    async def crawl(url):
+    async def ask(url):
         called.append(url)
-        return "Recovered page"
+        return ways.Answer("Recovered page", "text/plain")
 
-    monkeypatch.setattr(web_fetch, "_fetch_crawl4ai", crawl)
+    monkeypatch.setattr(ways, "ask", ask)
     result = await WebFetchTool(
         ToolConfig(extra={"backend": "deepseek", "fallback": fallback})
     )._execute({"url": "https://example.com"})
@@ -107,7 +157,7 @@ async def test_transient_fallback_is_explicit(fetch_http, monkeypatch, fallback)
     else:
         assert result.output == "Recovered page"
         assert result.metadata["fallback_from"] == "deepseek"
-        assert result.metadata["backend"] == "crawl4ai"
+        assert result.metadata["backend"] == "httpx"
         assert called == ["https://example.com"]
 
 
@@ -141,7 +191,7 @@ async def test_cancel_never_triggers_fallback(fetch_http, monkeypatch):
         pytest.fail("cancel triggered fallback")
 
     fetch_http(handle)
-    monkeypatch.setattr(web_fetch, "_fetch_crawl4ai", unexpected)
+    monkeypatch.setattr(ways, "ask", unexpected)
     tool = WebFetchTool(ToolConfig(extra={"backend": "deepseek", "fallback": "auto"}))
     task = asyncio.create_task(tool._execute({"url": "https://example.com"}))
     await started.wait()
@@ -172,7 +222,7 @@ class _Policy:
 
 @pytest.fixture
 def redirecting_site(monkeypatch):
-    """A site that redirects to a local port, read without optional extractors."""
+    """A site that redirects to a local port, read without a browser."""
 
     def handler(request):
         if request.url.host == "site.test":
@@ -181,11 +231,9 @@ def redirecting_site(monkeypatch):
             return httpx.Response(503)
         return httpx.Response(200, text="<p>local api</p>")
 
-    for name in ("crawl4ai", "trafilatura"):
-        monkeypatch.setitem(sys.modules, name, None)
     original = httpx.AsyncClient
     monkeypatch.setattr(
-        web_fetch.httpx,
+        httpx,
         "AsyncClient",
         lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
     )

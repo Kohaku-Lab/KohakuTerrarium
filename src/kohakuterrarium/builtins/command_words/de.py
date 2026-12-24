@@ -62,8 +62,10 @@ WORDS = {
         "Laufende Aufgaben der ausgewählten Kreatur auflisten"
     ),
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "Gedächtnis anzeigen oder ändern: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "Gedächtnis anzeigen oder ändern: [Name] | set <Name> <Text> | share <Name> | keep <Name> | delete <Name> | clear"
     ),
+    "<name>": "<Name>",
+    "<text>": "<Text>",
     "List models or switch: /model [name]": (
         "Modelle auflisten oder wechseln: /model [name]"
     ),
@@ -651,14 +653,10 @@ WORDS = {
     "size unknown": "Größe unbekannt",
     "session {id}": "Sitzung {id}",
     "No model is connected": "Kein Modell ist verbunden",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "Kein Modell heißt „{name}“. Ist {names} gemeint?"
+    ),
     "Model profile not found: {name}": "Kein Modell heißt „{name}“.",
-    "Unknown built-in tool: '{name}'": ("Kein eingebautes Werkzeug heißt „{name}“"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}: {path} aus `system_prompt_file` gibt es nicht"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}: `{key}` kennt KT nicht; ist `{meant}` gemeint?"
-    ),
     "The service of the model cannot be reached": "Der Dienst des Modells ist nicht erreichbar",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
@@ -669,8 +667,5 @@ WORDS = {
     "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
     "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
     "The conversation could not be compacted; it is unchanged": "Das Gespräch ließ sich nicht verdichten; es ist unverändert",
-    "The options of the tool '{name}' do not work: {reason}": "Die Optionen des Werkzeugs {name} funktionieren nicht: {reason}",
-    "DeepSeek API key is not configured. Run: {command}": "Für DeepSeek ist kein Schlüssel gespeichert. Ausführen: {command}",
-    "Codex subscription is not connected. Run: {command}": "Bei ChatGPT ist niemand angemeldet. Ausführen: {command}",
     "The service answers again at {time}.": "Der Dienst antwortet wieder ab {time}.",
 }

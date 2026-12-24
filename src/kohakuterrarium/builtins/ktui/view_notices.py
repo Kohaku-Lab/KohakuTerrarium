@@ -21,6 +21,7 @@ from kohakuterrarium.builtins.ktui.words import say
 
 # How long a line that waits for the end of a reply is shown as a passing notice.
 TOLD_SECONDS = 12.0
+FINDS_SHOWN = "ctrl+f finds only what is loaded here"
 
 
 # What a creature is told or does, after which a question of before is not open any more.
@@ -89,7 +90,7 @@ class NoticeCells:
             title=title,
             tone="accent",
             collapsed=collapsed or None,
-            summary=one_line(body, 70) if collapsed else None,
+            summary=one_line(body, self.room()) if collapsed else None,
             children=[Markdown(source=body)],
         )
         if late:
@@ -114,10 +115,9 @@ class NoticeCells:
                 if self.goes_back
                 else say("{turns} older turns not shown", turns=turns)
             ),
-            detail=say(
-                "/older (or a click, or ctrl+↑ then l) loads more · /export saves all"
-            ),
+            detail=say("/older (or a click) loads more, /older all everything"),
             actions=[{"key": "l", "label": say("load older"), "value": "msg:older"}],
+            children=[] if self._inline() else [Text(say(FINDS_SHOWN), tone="muted")],
         )
         node = self.doc.add_mark(spec, turns, index)
         node.seal()

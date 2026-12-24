@@ -145,6 +145,8 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 并用当前 release 自带的库版本作为约束。传 `--no-deps` 可以跳过；
 依赖安装失败会抛 `PackageError`，而不是降级成一条警告。
 
+自带 Python 的 KT 换了新的 Python 时，会在第一次启动时重新安装这些库，用 `--no-deps` 装的包除外。没有网络时照常启动，并说明缺了哪些包的库，下次启动再试；`kt doctor` 会立即再试一次。
+
 ### 其他清单槽位
 
 除了 `tools`、`plugins` 和 `llm_presets`，包还可以提供：

@@ -1,6 +1,7 @@
 """Typed errors of the computer runtime; every one derives from ``KTError``."""
 
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, KTError
+from kohakuterrarium.screen.errors import InputLeftOutError, InputUnsureError
 
 
 class ComputerError(KTError):
@@ -15,7 +16,7 @@ class PlaceBusyError(ComputerError, ConflictError):
     """Another creature works in the place; there is only one of it."""
 
 
-class StepListError(ComputerError, InvalidRequestError):
+class StepListError(ComputerError, InputLeftOutError, InvalidRequestError):
     """The list of steps cannot be done as written; nothing of it was done."""
 
     def __init__(self, faults: list[str]) -> None:
@@ -23,11 +24,11 @@ class StepListError(ComputerError, InvalidRequestError):
         self.faults = faults
 
 
-class ScreenError(ComputerError, RuntimeError):
+class ScreenError(ComputerError, InputLeftOutError, RuntimeError):
     """The screen refused one operation; the text says why."""
 
 
-class StepUnsureError(ScreenError):
+class StepUnsureError(ScreenError, InputUnsureError):
     """The connection broke off during a step; nobody knows whether it was done."""
 
 
