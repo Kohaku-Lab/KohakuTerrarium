@@ -1260,6 +1260,42 @@ async def test_codex_catalog_default_level_is_read(kt_home, monkeypatch):
     assert by_id["broken-default"].default_reasoning_level == ""
 
 
+async def test_a_relay_may_list_its_efforts_under_another_name():
+    """``effort.supported_levels`` goes before ``reasoning_efforts``; neither is needed."""
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+    efforts = ["Low", "high", 3, "max"]
+    rows = [
+        {"id": "listed", "reasoning_efforts": efforts},
+        {
+            "id": "both",
+            "reasoning_efforts": efforts,
+            "effort": {"supported_levels": ["medium"]},
+        },
+        {
+            "id": "empty",
+            "effort": {"supported_levels": []},
+            "reasoning_efforts": ["low"],
+        },
+        {"id": "wrong", "reasoning_efforts": "high"},
+        {"id": "none"},
+    ]
+    models = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json={"data": rows})
+        ),
+        registry_transport=_empty_registry,
+    )
+    assert {model.id: model.reasoning_levels for model in models} == {
+        "listed": ("low", "high", "max"),
+        "both": ("medium",),
+        "empty": ("low",),
+        "wrong": (),
+        "none": (),
+    }
+
+
 async def test_openai_relay_effort_default_level_is_read():
     save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
     save_api_key("relay", "secret")

@@ -232,8 +232,11 @@ class ExternalTurnMixin:
                 await asyncio.gather(steer_task, return_exceptions=True)
 
     async def _steer_loop(self) -> None:
-        """Hand input that arrives during the turn to ``steer``."""
+        """Hand input that arrives during the turn to ``steer``, unless its message
+        was sent alone: then what waits opens the next turn."""
         inbox = self._event_inbox
+        if self._active_event_run and self._active_event_run[0].alone:
+            return
         while True:
             claimed = self._claim_foldable()
             if not claimed:

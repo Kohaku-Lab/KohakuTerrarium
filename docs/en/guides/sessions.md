@@ -20,10 +20,14 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
-| Search what was said | **History** → **View** → **Find** | | `kt search <session> <words>` |
-| Copy it into a new one | | `/fork` | |
-| Write the conversation to a file | **History** → **View** → **Export** | `/export` | |
+| Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | | |
+| Search inside one | **History** → **View** → **Find** | | `kt search <session> <words>` |
+| Go on from the middle in a new one | The branch button under an answer, in the chat or in **History** → **View** | `/fork` | |
+| Compare two | **History** → **View** → **Diff** | | |
+| Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
+| Open one that somebody gave you | **History** → **Open a session file** | | `kt resume <file>` |
 | Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher | |
+| Delete several | **History** → **Select several**; on a phone it is in the sheet beside the search | | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
@@ -474,8 +478,20 @@ readable snapshot fall back to their first user-input event. An empty saved
 conversation has an empty preview. This is a short text preview, not an AI summary;
 compacted snapshots may not contain older user messages.
 
-Search, choose a project, and sort by **Recently active** or **Newest** on that page.
-The search covers all saved sessions, not only the ones on the screen.
+Search, choose a project, a month or a creature, and sort by **Recently active**,
+**Newest** or, for a search, **Best match** on that page. The search covers all saved
+sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
+and what you and the creatures said in them. What tools returned is found by the search
+inside a session. A row found by what was said shows that place, and **View** opens the
+session at it. After an update the first search reads the words of all sessions once: the
+page shows what it has and how many are left.
+
+## Going on from the middle
+
+The branch button under an answer copies the session up to that answer into a new one and
+opens it. The first session stays as it is. The new one has the files, turns and token
+counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
+shows what came from what. There is no button for a session on another machine or one that a Gems lives in.
 
 ## Projects
 
@@ -565,6 +581,12 @@ In [ktui](ktui.md), Esc twice stops the running turn, and so does Ctrl+C once. L
 ## Copying or archiving sessions
 
 The whole of KT with its projects, Gems and settings: [Back up and move](back-up-and-move.md).
+
+**Export as a session file** in the menu of a session gives one file named after its title:
+the `.kohakutr`, or a zip archive of it with its pictures and other files. It holds all of
+the session, also what tools returned. Whoever gets it opens it with **Open a session
+file** and can read it, search it and go on with it. A web page is only to be read, in any
+browser.
 
 ```bash
 # Backup
@@ -715,7 +737,11 @@ Query parameters on `GET /api/sessions`:
 |---|---|---|
 | `limit` | `20` | page size, at most `500` |
 | `offset` | `0` | page offset |
-| `search` | `""` | Words of the title, summary, first message, latest exchange, paths and creatures; every word has to be there, its beginning is enough |
+| `search` | `""` | Words of the title, summary, paths, creatures and of what was said; every word has to be there, its beginning is enough |
+| `read` | `false` | with `search`: spend about a second on reading what was said in sessions that no search has seen yet; `unread` in the answer counts those left over |
+| `after`, `before` | (none) | ISO times: last active from `after` on and before `before` |
+| `creature` | (none) | only sessions with a creature of this name |
+| `gems` | `true` | `false` leaves out the sessions that Gems live in |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
 | `order` | `desc` | `desc` \| `asc` |
 | `status` | (none) | exact match (`running`, `paused`, …) |

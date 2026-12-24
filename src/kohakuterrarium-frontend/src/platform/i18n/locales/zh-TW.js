@@ -91,7 +91,7 @@ export default {
   "sessions.failedTitle": "載入工作階段失敗",
   "sessions.noSaved": "沒有已儲存的工作階段",
   "sessions.noSavedHint": "KT 會自動儲存每個工作階段。用「新工作階段」開始一個。",
-  "sessions.searchPlaceholder": "依名稱、設定、生物、預覽內容搜尋工作階段...",
+  "sessions.searchPlaceholder": "標題、摘要、資料夾、生物，以及說過的話",
   "sessions.noMatch": '找不到符合 "{query}" 的工作階段',
   "sessions.agentCount": ({ count }) => `${count} 隻生物`,
   "sessions.resuming": "正在恢復...",

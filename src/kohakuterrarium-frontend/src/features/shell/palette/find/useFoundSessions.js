@@ -5,6 +5,7 @@
 
 import { computed, ref, watch } from "vue"
 
+import { plainLine } from "@/features/chat/message/plainText"
 import { historyRow, liveOf, whenLabel } from "@/features/history/list/historyRows"
 import { openSaved } from "@/features/history/list/openSaved"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -22,8 +23,18 @@ export function useFoundSessions(isOpen, text) {
   const { t } = useI18n()
   const conversations = useConversationsStore()
   const recent = ref({ scope: null, sessions: [], total: 0 })
-  const { found, looking, failed, again } = useAsked(isOpen, text, (search) =>
-    sessionAPI.list({ search, limit: FOUND }),
+  const { found, looking, reading, failed, again } = useAsked(
+    isOpen,
+    text,
+    async (search, read) => {
+      const answer = await sessionAPI.list({ search, limit: FOUND, read })
+      if (!read) return answer
+      // What is on the screen stays where it is, and what is found later comes below.
+      const shown = found.value.answer?.sessions || []
+      const later = answer.sessions.filter(({ name }) => !shown.some((one) => one.name === name))
+      return { ...answer, sessions: [...shown, ...later].slice(0, FOUND) }
+    },
+    ({ unread, sessions }) => (sessions.length < FOUND ? unread : 0),
   )
 
   /** Whether this server has said what it has saved. */
@@ -31,8 +42,7 @@ export function useFoundSessions(isOpen, text) {
 
   async function readRecent(refresh = false) {
     const scope = getRuntimeScope()
-    // More than are shown: the session a Gem lives in is left out.
-    const answer = await sessionAPI.list({ limit: RECENT * 2, refresh }).catch(() => null)
+    const answer = await sessionAPI.list({ limit: RECENT, refresh, gems: false }).catch(() => null)
     if (scope !== getRuntimeScope()) return
     if (answer || !known.value)
       recent.value = { scope, sessions: answer?.sessions || [], total: answer?.total ?? null }
@@ -55,7 +65,7 @@ export function useFoundSessions(isOpen, text) {
     },
     { immediate: true },
   )
-  function entryOf(session) {
+  function entryOf(session, search = "") {
     const row = historyRow(session)
     const live = liveOf(session, conversations.liveBySavedName)
     return {
@@ -67,14 +77,14 @@ export function useFoundSessions(isOpen, text) {
         row.damage && t(`history.damage.${row.damage}`),
         row.agents > 1 && row.agentNames.join(", "),
         row.projectName,
-        row.line || row.asked,
+        plainLine(row.said) || row.line || row.asked,
       ]
         .filter(Boolean)
         .join(" · "),
       live: Boolean(live),
       run: () => {
         setAppMode("terrarium")
-        return live ? conversations.openSurface(live, "chat") : openSaved(row)
+        return live ? conversations.openSurface(live, "chat") : openSaved(row, search)
       },
     }
   }
@@ -93,19 +103,17 @@ export function useFoundSessions(isOpen, text) {
   return {
     known,
     looking,
+    /** Whether something may still be found in sessions the server reads for the first time. */
+    reading,
     failed,
     /** Whether nothing was ever saved here. */
     none: computed(() => known.value && recent.value.total === 0),
-    recent: computed(() =>
-      recent.value.sessions
-        .filter((session) => !session.kept_by)
-        .slice(0, RECENT)
-        .map(entryOf),
-    ),
+    recent: computed(() => recent.value.sessions.map((session) => entryOf(session))),
     found: computed(() => {
       const { sessions = [], total = 0 } = found.value.answer || {}
       const all = total > sessions.length ? [allOf(found.value.text, total)] : []
-      return [...sessions.map(entryOf), ...all]
+      const { text: asked } = found.value
+      return [...sessions.map((session) => entryOf(session, asked)), ...all]
     }),
   }
 }
