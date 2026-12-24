@@ -8,7 +8,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from "vue"
 
 import { onClock, stir } from "@/features/looks/figure/clock"
 import { watchInView } from "@/features/looks/figure/inView"
@@ -49,12 +49,18 @@ const visible = ref(false)
 const playing = ref("")
 const me = Symbol("figure")
 const here = new Map()
+// The loops whose pictures have no address yet.
+const awaited = shallowReactive(new Set())
 
 /** Whether the picture of a loop is here; asking for it fetches it. */
 function ready(name) {
   if (!here.has(name)) {
     const address = props.look.files[name]
-    if (!address) return false
+    if (!address) {
+      awaited.add(name)
+      return false
+    }
+    awaited.delete(name)
     here.set(name, false)
     const image = new Image()
     image.src = address
@@ -156,6 +162,7 @@ watch(
   () => props.look,
   (look) => {
     here.clear()
+    awaited.clear()
     const { stage } = props
     const places = stage && { may: (name, greeted) => stage.may(me, greeted || name === "wait"), done: () => stage.leave(me) }
     // What a user has drawn for work means work.
@@ -165,10 +172,7 @@ watch(
   },
   { immediate: true },
 )
-watch(
-  () => props.situation,
-  () => stir(draw),
-)
+watch([() => props.situation, () => [...awaited].filter((name) => props.look.files[name]).length], () => stir(draw))
 watch(acts, (moves, _, onCleanup) => (moves ? onCleanup(onClock(draw)) : rest()), { immediate: true })
 
 const leaves = [followPointer((at) => acts.value && meets(at) && greet())]
