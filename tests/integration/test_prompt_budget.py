@@ -50,7 +50,7 @@ MAX_CALLABLES = 20
 MAX_SCHEMA_CHARS = 1_500
 # A list of actions of many kinds, whose fields all stand in one item.
 MAX_LIST_SCHEMA_CHARS = 1_700
-MAX_TOOL_GUIDANCE_CHARS = 1050
+MAX_TOOL_GUIDANCE_CHARS = 1100
 MAX_BROWSER_PROMPT_CHARS = 600
 MAX_WIDGET_GUIDANCE_CHARS = 900
 # ``## Presenting your answer`` with the inline-UI reference and the app part.
