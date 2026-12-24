@@ -44,6 +44,7 @@ import { attachAPI } from "@/platform/api/api"
 import { resumeWithImageChoices } from "@/features/shell/resume/resumeImages"
 import { resumedTabMeta } from "@/features/shell/tabs/store/resumedTab"
 import { isSessionName } from "@/features/shell/store/sessionName"
+import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { parseTabId } from "@/features/shell/tabs/store/tabsUrl"
 import {
   firstLeafId,
@@ -232,9 +233,10 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** Add or activate a tab. New tabs land in the focused group. */
+    /** Add or activate a tab, in front of Studio. New tabs land in the focused group. */
     openTab(spec) {
       this._ensureTree()
+      setAppMode("terrarium")
       if (this.byId[spec.id]) {
         if (spec.kind === "settings" && typeof spec.section === "string") {
           this.byId[spec.id].section = spec.section

@@ -275,6 +275,7 @@ import { sayToChat } from "@/features/chat/widgets/ktui/sayMessage.js"
 import { makeWidgetHost } from "@/features/chat/widgets/widgetHost.js"
 import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
 import { copyText } from "@/platform/clipboard/clipboard.js"
+import { useCodePin } from "@/features/chat/markdown/codePin.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import { useMessageActions } from "@/features/chat/message/messageActions.js"
@@ -355,7 +356,7 @@ function toggleTool(id) {
 
 function renderSharedText(content, breaks = false, options = null) {
   if (options?.assistant) {
-    return h(AssistantText, { content, breaks, origin: markdownOrigin, streaming: options.streaming === true, canOpenCanvas: hostActions?.canvas !== false, uiStore: chat, uiAddress: uiAddress.value, onSay: sendUiMessage, onOpenCanvas: openUiInCanvas })
+    return h(AssistantText, { content, breaks, origin: markdownOrigin, streaming: options.streaming === true, canOpenCanvas: hasCanvas, uiStore: chat, uiAddress: uiAddress.value, onSay: sendUiMessage, onOpenCanvas: openUiInCanvas })
   }
   return h(MarkdownRenderer, { content, breaks, origin: markdownOrigin })
 }
@@ -406,6 +407,8 @@ function renderSharedContentPart(part) {
 
 const chat = inject("chatStore", null) || useChatStore()
 const canvasStore = inject("canvasStore", null) || useCanvasStore()
+// The page around the row shows a canvas when it takes code blocks for one.
+const hasCanvas = hostActions?.canvas !== false && Boolean(useCodePin())
 const messageTab = computed(() => props.tabId || chat.activeTab)
 provide("messageTab", messageTab)
 // History-mutating affordances (Edit & rerun, Regenerate) require a creature
@@ -448,7 +451,7 @@ const widgetHost = makeWidgetHost({
   store: chat,
   tab: () => messageTab.value,
   eventId: props.message.eventId,
-  canvas: canvasStore,
+  canvas: hasCanvas ? canvasStore : null,
   extra: {
     origin: markdownOrigin,
     pageErrors: pearlHost?.errorsOf?.(

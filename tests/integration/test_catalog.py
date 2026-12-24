@@ -365,6 +365,10 @@ def test_a_package_from_git_is_updated_while_the_server_runs(client, kt, tmp_pat
         1,
         1,
     ), updated
+    # Once more there is nothing new, and nobody is told of an update.
+    again = client.post("/api/registry/update-all").json()
+    assert (again["ok"], again["updated"], again["skipped"]) == (True, 0, 2), again
+    assert client.post("/api/registry/garden/update").json()["status"] == "newest"
     scanned = _named(client, "/api/catalog/creatures-scan")
     assert scanned["digger"]["path"] == "@garden/creatures/digger"
     # What it is based on is not installed, and still it is listed.
