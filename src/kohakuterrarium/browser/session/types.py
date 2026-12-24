@@ -15,7 +15,6 @@ CALL_MARGIN_S = 0.5
 CLOSE_STAGE_TIMEOUT_S = 5.0
 CLOSE_TIMEOUT_S = 20.0
 PROBE_TIMEOUT_S = 1.0
-COMPACT_MAX_CHARS = 4000
 PAGE_TEXT_MAX_CHARS = 8000
 FULL_PAGE_MAX_HEIGHT = 8000
 EVAL_MAX_CHARS = 10000
@@ -26,6 +25,7 @@ JPEG_QUALITIES = (75, 50, 30)
 HISTORY_STEPS = ("back", "forward", "reload")
 LOST_CRASH = "the browser crashed or was closed from outside"
 LOST_HUNG = "the browser stopped responding"
+NO_CONTENT = "(no accessible content)"
 MAX_TABS = 20
 NAV_CHAIN_MAX = 20
 
@@ -37,6 +37,7 @@ class BrowserResult:
     ``text`` carries page-chosen text only inside ``page_content`` wrappers.
     ``meta`` carries tab ids, a capped redacted URL, the pending dialog kind,
     action kinds and statuses; never page text, typed text or secret values.
+    ``whole`` is the uncut result of a script, page data without a wrapper.
     """
 
     text: str
@@ -44,6 +45,7 @@ class BrowserResult:
     image: bytes | None = None
     mime_type: str | None = None
     is_error: bool = False
+    whole: str | None = None
 
 
 @dataclass(eq=False)

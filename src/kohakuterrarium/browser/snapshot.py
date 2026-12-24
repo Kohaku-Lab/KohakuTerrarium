@@ -9,7 +9,7 @@ the ``render`` filters each return a new tree and never mutate their input.
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 
 from kohakuterrarium.errors import NotFoundError
@@ -128,7 +128,8 @@ class Node:
     ``uid`` is the ref the element had when parsed; it is never rendered and
     survives ``prune_refs``, so it identifies the element across snapshots.
     ``lifted`` counts the wrapper lines ``collapse_wrappers`` removed directly
-    above the node, and ``via`` is the uid of the innermost of them.
+    above the node, and ``via`` is the uid of the innermost of them. ``inline``
+    are the elements whose refs stand in the text of ``value``.
     """
 
     kind: str = "element"
@@ -141,6 +142,7 @@ class Node:
     uid: str | None = field(default=None, compare=False, repr=False)
     via: str | None = field(default=None, compare=False, repr=False)
     lifted: int = field(default=0, compare=False, repr=False)
+    inline: tuple["Node", ...] = field(default=(), compare=False, repr=False)
 
     def has_attr(self, key: str) -> bool:
         return any(k == key for k, _ in self.attrs)
@@ -160,12 +162,23 @@ class Node:
         return (self.role, self.name or "")
 
 
+def refs_of(nodes: Iterable[Node]) -> dict[str, tuple[str, str]]:
+    """``(role, name)`` of every ref that stands on the lines of ``nodes`` themselves."""
+    return {
+        each.ref: each.fingerprint
+        for node in nodes
+        for each in (node, *node.inline)
+        if each.ref
+    }
+
+
 @dataclass(frozen=True)
 class Rendered:
     """Rendered snapshot text plus what the ``max_chars`` cap cut off.
 
     ``fingerprints`` maps each ref that appears in ``text`` to its
-    ``(role, name)``, ready for ``RefBook.record``.
+    ``(role, name)``, ready for ``RefBook.record``. ``next_line`` is the line
+    at which what was cut begins, counted from 1; 0 when nothing was.
     """
 
     text: str
@@ -173,6 +186,7 @@ class Rendered:
     cut_lines: int
     cut_refs: int
     fingerprints: dict[str, tuple[str, str]]
+    next_line: int = 0
 
 
 def normalize(text: str) -> str:
@@ -353,13 +367,20 @@ def _render_line(node: Node, level: int) -> str:
     return f"{indent}- {line_of(node)}"
 
 
-def _lines(nodes: list[Node]) -> list[tuple[str, Node]]:
+def _dedented(lines: list[tuple[str, Node]]) -> list[tuple[str, Node]]:
+    """``lines`` without the indentation that the least indented of them has."""
+    shared = min((len(line) - len(line.lstrip()) for line, _ in lines), default=0)
+    return [(line[shared:], node) for line, node in lines]
+
+
+def lines_of(nodes: list[Node]) -> list[tuple[str, Node]]:
+    """Every line of the tree with its node, in page order."""
     return [(_render_line(node, level), node) for node, level, _ in walk(nodes)]
 
 
 def to_text(nodes: list[Node]) -> str:
     """Render a tree back to snapshot text."""
-    return "\n".join(line for line, _ in _lines(nodes))
+    return "\n".join(line for line, _ in lines_of(nodes))
 
 
 def walk(nodes: list[Node]) -> Iterator[tuple[Node, int, Node | None]]:
@@ -585,16 +606,43 @@ def _matches(node: Node, needle: str) -> bool:
     return any(f and needle in f.lower() for f in fields)
 
 
+def text_of(node: Node) -> str:
+    """The name of ``node``, or everything it says when it has none."""
+    if node.name:
+        return normalize(node.name)
+    parts = [n.name or n.value for n, _, _ in walk([node]) if n.kind != "prop"]
+    return normalize(" ".join(part for part in parts if part))
+
+
+def _heading_of(node: Node) -> Node | None:
+    """``node`` when it is a heading, or the heading an unnamed wrapper begins with."""
+    while node.role == "generic" and not node.name and node.children:
+        node = node.children[0]
+    return node if node.role == "heading" else None
+
+
+def _level(heading: Node) -> int:
+    level = heading.attr("level") or ""
+    return int(level) if level.isdigit() else 1
+
+
 def filter_query(nodes: list[Node], query: str) -> list[Node]:
-    """Matching nodes with their subtree and ancestor chain.
+    """Matching nodes with their subtree and ancestor chain; a heading with what it heads.
 
     Ancestors also keep their own ``text`` and prop children as context.
     """
     needle = query.lower()
     kept: list[Node] = []
     hit = False
+    under = 0  # the level of the heading whose part is being kept
     for node in nodes:
-        if _matches(node, needle):
+        heading = _heading_of(node)
+        if heading is not None:
+            if under and _level(heading) <= under:
+                under = 0
+            if not under and needle in text_of(heading).lower():
+                under = _level(heading)
+        if under or _matches(node, needle):
             kept.append(node)
             hit = True
             continue
@@ -676,12 +724,15 @@ def render(
     depth: int | None = None,
     query: str | None = None,
     interactive: bool = False,
+    start: int = 1,
     max_chars: int | None = None,
 ) -> Rendered:
     """Apply ``ref`` → ``interactive`` → ``query`` → ``depth``, then cap at ``max_chars``.
 
-    The cap cuts at a line boundary; ``cut_lines`` / ``cut_refs`` count what
-    was left out so the caller can say how to narrow.
+    ``start`` is the first line shown of what the filters leave; from a later one on,
+    the indentation all lines share is left out. The cap cuts at a line boundary;
+    ``cut_lines`` / ``cut_refs`` count what was left out so the caller can say how to
+    narrow.
     """
     if depth is not None and depth < 1:
         raise ValueError("depth must be at least 1")
@@ -693,7 +744,8 @@ def render(
         nodes = filter_query(nodes, query)
     if depth is not None:
         nodes = limit_depth(nodes, depth)
-    lines = _lines(nodes)
+    total = lines_of(nodes)
+    lines = _dedented(total[start - 1 :]) if start > 1 else total
     kept = len(lines)
     if max_chars is not None:
         used = -1
@@ -705,8 +757,9 @@ def render(
     shown, cut = lines[:kept], lines[kept:]
     return Rendered(
         text="\n".join(line for line, _ in shown),
-        total_lines=len(lines),
+        total_lines=len(total),
         cut_lines=len(cut),
-        cut_refs=sum(1 for _, node in cut if node.ref),
-        fingerprints={node.ref: node.fingerprint for _, node in shown if node.ref},
+        cut_refs=len(refs_of(node for _, node in cut)),
+        fingerprints=refs_of(node for _, node in shown),
+        next_line=start + kept if cut else 0,
     )

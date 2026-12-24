@@ -114,7 +114,7 @@ Chromium，頁面來的文字會包在標記為不受信任的 `page_content` �
 模型使用。見 [guides/browser](../guides/browser.md)。
 
 **`browser_navigate`**：開啟 URL，或上一頁、下一頁、重新載入。回傳頁首行（分頁 id
-與 URL）以及帶 ref 的頁面文字；頁面超過 8000 個字元時只列可互動元素。網路政策拒絕的 URL 會回傳指出原因的錯誤。
+與 URL）以及帶 ref 的頁面文字；頁面超過 8000 個字元時顯示開著的對話框、主要內容的開頭與控制項。PDF 會逐頁顯示文字。網路政策拒絕的 URL 會回傳指出原因的錯誤。
 
 - 參數：`url`（http 或 https）、`action`（預設 `goto`，另有 `back`、`forward`、
   `reload`；後三者會忽略 `url`）。
@@ -123,13 +123,13 @@ Chromium，頁面來的文字會包在標記為不受信任的 `page_content` �
 目前頁面；ref 標在可互動元素、frame、對話框、表格、列、article 與有名稱的容器上，frame 的來源與頁面不同時寫在它那一行；隱藏文字會丟掉，密碼與密鑰的值會遮蔽，長度上限為外掛的
 `snapshot_max_chars`。沒有瀏覽器在跑時會啟動它。
 
-- 參數：`ref`（單一子樹）、`depth`（0 表示不限）、`query`（符合的行與其祖先）、`interactive`
-  （只列控制項）、`boxes`（元素在 viewport 中的像素位置）。
+- 參數：`ref`（單一子樹）、`depth`（0 表示不限）、`query`（符合的行與其祖先，標題帶出它底下的內容）、`interactive`
+  （只列控制項）、`start`（從第幾行開始）、`boxes`（元素在 viewport 中的像素位置）。
 
 **`browser_act`**：在單一分頁上依序執行一批動作，遇到第一個失敗就停。每個動作回傳
-一行狀態，加上頁面的變化（新增或變更的行、標成 `(moved)` 的元素、導覽、新開的
+一行狀態，加上頁面的變化（新增或變更的行、消失的部分、標成 `(moved)` 的元素、導覽、新開的
 分頁及其文字、對話框、下載、被擋下的請求）；載入了新頁面、或變化會藏住的比顯示的多時，改為顯示整個頁面。導向被擋下頁面的動作會回報為失敗並結束這批動作；卡住的動作（預設超過 60 秒）也會結束這批動作。動作數量不限，一批最多執行 10 分鐘。`click`、
-`hover`、`drag` 也接受 viewport 座標（`x` / `y`、`to_x` / `to_y`）；非空的 `ref`
+`hover`、`drag`、`scroll`、`upload` 也接受 viewport 座標（`x` / `y`、`to_x` / `to_y`）；非空的 `ref`
 優先於座標。
 
 - 參數：`actions`（動作物件清單：`click`、`type`、`select`、`check`、`press`、
@@ -150,11 +150,11 @@ Chromium，頁面來的文字會包在標記為不受信任的 `page_content` �
   `tab`（`select` / `close` 用）、`url`（`new` 用）。
 
 **`browser_eval`**：在頁面中執行 JavaScript 運算式或函式（可接收一個元素），回傳
-JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執行：它看得到頁面持有的一切，包括輸入過的密鑰，
+JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案）。指令碼以頁面的權限執行：它看得到頁面持有的一切，包括輸入過的密鑰，
 也能改變頁面，並經由瀏覽器的代理發出請求。想在沒有它的情況下使用外掛，就關掉這個工具
 （`/module disable browser_eval`）。
 
-- 參數：`expression`、`ref`。
+- 參數：`expression`、`ref`、`path`。
 
 
 ### Provider-native 媒體

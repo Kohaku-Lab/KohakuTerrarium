@@ -22,6 +22,15 @@ class Unanswered(RemoteError):
         self.status = status
 
 
+class LineLost(RemoteError):
+    """The connection went before a call that takes a whole turn was answered."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            say("the connection went; what became of it is shown once it is back")
+        )
+
+
 class NotRunning(RemoteError):
     """The server is there and does not run the attached session.
 

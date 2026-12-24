@@ -664,6 +664,13 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.get_by_title("Fit to view").click()
         page.get_by_text("The view is fitted already").wait_for(timeout=SHOWN)
 
+        # The picture the network view is left with is there again after the others.
+        moved = "() => getComputedStyle(document.querySelector('%s')).transform"
+        moved %= ".vue-flow__transformationpane"
+        page.locator(".vue-flow__controls-zoomin").click()
+        page.wait_for_timeout(500)
+        left = page.evaluate(moved)
+
         # In every other view a click opens the same conversation below the head
         # of the creature, which stays as it is, and a line opens its card.
         for view, place, line in (
@@ -716,6 +723,10 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
 
         page.get_by_role("radio", name="Network").click()
         node("Otto").wait_for(timeout=SHOWN)
+        page.wait_for_timeout(700)
+        assert page.evaluate(moved) == left, "the picture was moved"
+        page.get_by_title("Fit to view").click()
+        page.wait_for_timeout(400)
         shows(now, "back in the network view")
 
         # A click in the Bus puts a creature of another session on the channel, as a

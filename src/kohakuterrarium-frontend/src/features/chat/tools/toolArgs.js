@@ -75,11 +75,10 @@ function fileTarget(call, args, value) {
   if (!target && FILE_TOOLS.has(call.name) && !/[\\/]$|^[a-z][a-z\d+.-]+:|^[\\/]{2}/i.test(value))
     target = { path: value, line: null, endLine: null }
   if (!target) return null
-  // `read` counts lines from zero.
   const offset = Number(args.offset)
   if (call.name === "read" && offset > 0 && !/\.pdf$/i.test(target.path)) {
     const limit = Number(args.limit)
-    return { ...target, line: offset + 1, endLine: limit > 1 ? offset + limit : null }
+    return { ...target, line: offset, endLine: limit > 1 ? offset + limit - 1 : null }
   }
   return target
 }

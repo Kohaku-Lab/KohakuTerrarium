@@ -3187,7 +3187,9 @@ class TestTerrariumBroadcastAdapter:
                 assert (gid, "chat") not in adapter._subs
 
                 # An unknown verb is rejected by name.
-                with pytest.raises(ServiceNotAvailableError, match="is too old for this"):
+                with pytest.raises(
+                    ServiceNotAvailableError, match="is too old for this"
+                ):
                     await call(host, "bogus", where)
             finally:
                 await peer_client.stop()

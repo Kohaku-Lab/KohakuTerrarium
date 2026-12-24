@@ -60,8 +60,19 @@ def message_refusal(gctx: GroupContext, target: "Creature") -> str:
     return (
         "non-privileged creatures can only group_send to privileged creatures, to "
         "the creature that spawned them and to creatures they spawned; "
-        f"{target.name!r} is none of these"
+        f"{target.name!r} is none of these. {_way_to(gctx, target)}"
     )
+
+
+def _way_to(gctx: GroupContext, target: "Creature") -> str:
+    """How the caller reaches a creature that it may not write to."""
+    heard = gctx.graph.listen_edges.get(target.creature_id, set())
+    if shared := sorted(sendable_channels(gctx) & heard):
+        return f"It listens on `{shared[0]}`: use send_channel there."
+    creators = ancestors(gctx.graph, gctx.caller.creature_id)[:1]
+    if not creators:
+        return "Ask the user, or a privileged creature, for a channel you both use."
+    return "Ask your creator to pass it on, or for a channel you both use."
 
 
 def holds_drive_below(gctx: GroupContext, holders: Iterable[str]) -> bool:

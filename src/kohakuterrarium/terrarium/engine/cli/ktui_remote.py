@@ -8,14 +8,19 @@ directly). Leaving ktui detaches: the session keeps running in the server.
 """
 
 import asyncio
+import shutil
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
+from kohakuterrarium.builtins.ktui.managers import Managers
 from kohakuterrarium.builtins.ktui.notices import LINK, UNTIL_REPLACED, tell_about
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
 from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
+from kohakuterrarium.builtins.ktui.server_login import sign_in
 from kohakuterrarium.builtins.ktui.servers import (
     reach_servers,
     running_everywhere,
@@ -31,10 +36,14 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     take_full_screen,
 )
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.switches import RENDERER
 
 logger = get_logger(__name__)
+
+# how long leaving waits until the server has what was typed last
+LEAVE_SECONDS = 3.0
 
 
 async def attach_ktui(
@@ -75,7 +84,8 @@ async def _attach_once(
         config.normalized()
     session = RemoteSession(url, session_id)
     try:
-        await session.open()
+        with _saying(say("connecting to {url}…", url=url)):
+            await session.open()
     except RemoteError as exc:
         await session.close()
         said = say(
@@ -120,11 +130,14 @@ async def _attach_once(
     show_in(shell, session)
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
+    asked = asyncio.create_task(Managers(shell, session).follow())
     try:
         await shell.run()
     finally:
         shell.chrome.release()
+        await _finish(session)
         link.cancel()
+        asked.cancel()
         await session.close()
     if shell.next_attach:
         keep_full_screen(shell.mode == "fullscreen")
@@ -132,6 +145,33 @@ async def _attach_once(
             print()
     left = shell.stopped or attach_note(url, session.session_id)
     return 0, left, shell.next_attach
+
+
+@contextmanager
+def _saying(text: str) -> Iterator[None]:
+    """Shows ``text`` in the terminal while something is waited for."""
+    out = sys.stderr
+    if not is_terminal(out):
+        yield
+        return
+    columns = shutil.get_terminal_size().columns
+    # a sign of Chinese or Japanese is two columns wide
+    out.write(text[: columns // 2 - 1])
+    out.flush()
+    try:
+        yield
+    finally:
+        out.write(f"\r{' ' * (columns - 1)}\r")
+        out.flush()
+
+
+async def _finish(session: RemoteSession) -> None:
+    """The server gets what was typed last; what it is not known to have is said."""
+    with _saying(say("sending what you typed…") if len(session.outbox) else ""):
+        left = await session.finish(LEAVE_SECONDS)
+    if left:
+        print(say("The server may not have what you typed last:"), file=sys.stderr)
+        print(*(f"  {text}" for text in left), sep="\n", file=sys.stderr)
 
 
 def show_in(shell: KtuiShell, session: RemoteSession) -> None:
@@ -144,8 +184,11 @@ def show_in(shell: KtuiShell, session: RemoteSession) -> None:
 
 
 def tell_link(shell: KtuiShell, level: str, text: str) -> None:
-    """A lost connection stays on screen until it is told that there is one again."""
-    ttl = 3.0 if level == "success" else UNTIL_REPLACED
+    """What the line says stays on screen until it says something else; no text: nothing."""
+    if not text:
+        ttl = 0.0
+    else:
+        ttl = 3.0 if level == "success" else UNTIL_REPLACED
     tell_about(shell.app, LINK, text, level, ttl)
 
 
@@ -153,11 +196,16 @@ async def draw(session: RemoteSession, shell: KtuiShell) -> None:
     """Every transcript as the server's history has it, when the link is up (again)."""
     await shell.mounted.wait()
     again = False
-    for entry in list(shell.entries.values()):
-        anew = await _draw_one(session, shell, entry)
-        again |= anew and entry is shell.focused
-    for tab in list(shell.chrome.channels.values()):
-        await tab.read()
+    entries = list(shell.entries.values())
+    read = [asyncio.ensure_future(session.history(e.creature)) for e in entries]
+    try:
+        for entry, events in zip(entries, read):
+            anew = await _draw_one(shell, entry, await events)
+            again |= anew and entry is shell.focused
+    finally:
+        for events in read:
+            events.cancel()
+    await asyncio.gather(*(tab.read() for tab in shell.chrome.channels.values()))
     if again:
         shell.splits.tell_again()
     shell.refresh()
@@ -170,13 +218,13 @@ async def draw_newcomer(
     await shell.mounted.wait()
     shell.sync_creatures()
     if (entry := shell.entries.get(creature.creature_id)) is not None:
-        await _draw_one(session, shell, entry)
+        await _draw_one(shell, entry, await session.history(creature))
         shell.refresh()
 
 
-async def _draw_one(session: RemoteSession, shell: KtuiShell, entry: Entry) -> bool:
+async def _draw_one(shell: KtuiShell, entry: Entry, events: list[dict]) -> bool:
     """Whether the whole transcript was drawn anew."""
-    anew = await entry.output.on_rejoin(await session.history(entry.creature))
+    anew = await entry.output.on_rejoin(events)
     if anew:
         shell.tell_config_notes(entry)
     if entry.agent.processing and not entry.view.processing:
@@ -224,15 +272,24 @@ def _not_running(url: str | None, session: str) -> tuple[str, str]:
 async def _choose(url: str | None, session: str | None) -> tuple[str, str] | None:
     """The server and the id of the session that is meant; None when there is none."""
     base = server_url(url)
-    sessions = await running_everywhere(url)
+    asks = is_terminal(sys.stdin) and is_terminal(sys.stdout)
+    with _saying(say("connecting to {url}…", url=base)):
+        why = await sign_in(base, ask=False)
+    if why and asks:
+        why = await sign_in(base)
+    if why is None:
+        return None
+    with _saying(say("connecting to {url}…", url=base)):
+        sessions = await running_everywhere(url)
+    if why and not sessions:
+        print(why, file=sys.stderr)
+        return None
     if session:
         sessions = _called(session, sessions)
         if not sessions:
             return await asyncio.to_thread(_not_running, url, session)
     if not sessions:
-        said = say(
-            "no running sessions at {url} (start one with `kt serve start`)", url=base
-        )
+        said = say("no running sessions at {url} (start one in its web page)", url=base)
         print(said, file=sys.stderr)
         return None
     if len(sessions) == 1:
@@ -251,6 +308,8 @@ def attach_cli(
         return 1
 
     async def main() -> int:
+        if url:
+            await asyncio.to_thread(require_scripted_server, server_url(url))
         chosen = await _choose(url, session_id)
         if not chosen:
             return 1

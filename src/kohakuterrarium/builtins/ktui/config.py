@@ -9,8 +9,9 @@ import json
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from kohakutui import THEMES
 
+from kohakuterrarium.builtins.ktui.frame.ground import AUTO
+from kohakuterrarium.builtins.ktui.frame.look import CHOICES
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.language import LANGUAGES as OFFERED
@@ -40,7 +41,7 @@ class KtuiConfig:
     """``renderer``: inline, hybrid (inline chat, full-screen panels) or fullscreen."""
 
     renderer: str = "hybrid"
-    theme: str = "kohaku-dark"
+    theme: str = AUTO
     verbosity: str = "medium"
     links: str = "auto"
     language: str = "auto"
@@ -81,8 +82,8 @@ class KtuiConfig:
         """Replaces unknown choices with the defaults."""
         if self.renderer not in RENDERERS:
             self.renderer = "hybrid"
-        if self.theme not in THEMES:
-            self.theme = "kohaku-dark"
+        if self.theme not in CHOICES:
+            self.theme = AUTO
         if self.verbosity not in VERBOSITY:
             self.verbosity = "medium"
         if self.links not in LINKS:

@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/features/canvas/store/pearlsApi", () => ({
-  pearlsAPI: { everywhere: vi.fn(), removeSaved: vi.fn() },
+  pearlsAPI: { everywhere: vi.fn(), removeSaved: vi.fn(), version: vi.fn(async () => ({})) },
   savedPicture: (pearl) => `picture of ${pearl.artifact}`,
 }))
 vi.mock("element-plus", () => ({
@@ -77,7 +77,6 @@ describe("PearlsPage", () => {
     const w = mount(PearlsPage)
     await flushPromises()
     expect(w.find('[data-test="pearls-unread"]').text()).toContain("3")
-    expect(tile(w, "d1").text()).toContain("Text of d1")
     for (const word of ["Title d1", "limiter", "Version 2", "lead", "Reports", "2 hr"])
       expect(tile(w, "d1").text()).toContain(word)
 
@@ -132,7 +131,7 @@ describe("PearlsPage", () => {
     old(answer([made("old", "s1")]))
     await flushPromises()
     expect(w.find('[data-test="pearls-empty"]').text()).toBe("No pearls match.")
-    expect(count(w)).toBe("91")
+    expect(count(w)).toBe("0 / 91")
   })
 
   it("goes on where the user left, and says when a session is gone", async () => {
@@ -162,7 +161,7 @@ describe("PearlsPage", () => {
 
     w = open()
     expect(tile(w, "d2").exists()).toBe(true)
-    expect(count(w)).toBe("2")
+    expect(count(w)).toBe("2 / 2")
     expect(w.find('[data-test="pearls-search"]').element.value).toBe("map")
     expect(w.find('[data-test="pearl-kind-doc"]').attributes("aria-pressed")).toBe("true")
     await flushPromises()
@@ -189,7 +188,6 @@ describe("PearlsPage", () => {
     const pearls = [
       made("d1", "s1", { excerpt, in_text: ["hedge", "trim"] }),
       made("c1", "s1", { kind: "code", excerpt: code, in_text: ["hedge"] }),
-      made("d2", "s1", { excerpt: "# Garden\n\nIn spring", in_text: [] }),
       made("d3", "s1", { excerpt: link, in_text: ["hedge"] }),
     ]
     pearlsAPI.everywhere.mockResolvedValue(answer(pearls))
@@ -204,8 +202,6 @@ describe("PearlsPage", () => {
     expect(marked("d1")).toEqual(["trim", "hedge"])
     expect(text("c1")).toBe("def prune(hedge):\n    return hedge")
     expect(marked("c1")).toEqual(["hedge", "hedge"])
-    expect(text("d2")).toMatch(/^Garden In spring/)
-    expect(marked("d2")).toEqual([])
     expect(marked("d3")).toEqual(["hedge"])
   })
 

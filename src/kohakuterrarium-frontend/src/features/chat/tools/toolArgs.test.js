@@ -19,7 +19,7 @@ describe("toolArgPieces", () => {
   it("keeps the summary text and marks the file", () => {
     const call = { name: "read", args: { path: "src/a b.py", offset: 19, limit: 5 } }
     expect(text(call)).toBe("src/a b.py offset=19 limit=5")
-    expect(file(call)).toEqual({ path: "src/a b.py", line: 20, endLine: 24 })
+    expect(file(call)).toEqual({ path: "src/a b.py", line: 19, endLine: 23 })
   })
 
   it("keeps the whole path behind a shortened one, and reads JSON arguments", () => {
