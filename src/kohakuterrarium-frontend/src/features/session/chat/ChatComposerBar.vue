@@ -51,7 +51,7 @@
       <template #compact-icon><span class="i-carbon-collapse-all" /></template>
       <template #clear-icon><span class="i-carbon-clean" /></template>
       <template #stop-icon><span class="i-carbon-stop-filled" /></template>
-      <template #send-icon><span class="i-carbon-send" /></template>
+      <template #send-icon><span class="i-carbon-send points-right" /></template>
     </ChatComposer>
     <AttachSheet v-if="attaching" project :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" />
   </div>
