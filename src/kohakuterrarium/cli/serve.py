@@ -198,7 +198,7 @@ def _write_started_state(
             "python": sys.executable,
             "log_path": str(log_path()),
             "version": get_package_version(),
-            "git_commit": git.get("short_commit", "") or git.get("summary", ""),
+            "git_commit": git.get("short_commit", ""),
         }
     )
     server_run_dir().mkdir(parents=True, exist_ok=True)

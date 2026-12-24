@@ -19,17 +19,12 @@ def summarize_question(widget_id: str, spec: Any, title: str = "") -> dict[str, 
     spec = spec if isinstance(spec, dict) else {}
     tool, args = spec.get("tool"), spec.get("args")
     if tool and isinstance(args, list):
-        text = ""
-        for arg in args:
-            value = _first_line(arg.get("value")) if isinstance(arg, dict) else ""
-            if value:
-                text = value if len(args) == 1 else f"{arg.get('name')}: {value}"
-                break
+        values = (_first_line(arg.get("value")) for arg in args if isinstance(arg, dict))
         return {
             "id": widget_id,
             "tool": str(tool),
             "subagent": str(spec.get("subagent") or ""),
-            "text": text[:MAX_TEXT],
+            "text": next((value for value in values if value), ""),
         }
     text = _first_line(spec.get("prompt") or spec.get("title") or title)
     return {"id": widget_id, "tool": "", "subagent": "", "text": text}

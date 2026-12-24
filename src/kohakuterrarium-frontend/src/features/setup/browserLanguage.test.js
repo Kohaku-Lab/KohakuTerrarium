@@ -41,6 +41,15 @@ it("keeps the language of the first look as the choice of a KT that is new", asy
   expect(localStorage.getItem("kt-locale")).toContain("ja")
 })
 
+it("keeps English too, which a second device then finds chosen", async () => {
+  const speak = vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-US"])
+  meetBrowser()
+  expect(await followBrowserLanguage()).toBe(false)
+  speak.mockReturnValue(["zh-TW"])
+  expect(await followBrowserLanguage()).toBe(false)
+  expect(useLocaleStore().locale).toBe("en")
+})
+
 it("follows the browser only where nobody chose a language", async () => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["ja-JP"])
   const store = useLocaleStore()
