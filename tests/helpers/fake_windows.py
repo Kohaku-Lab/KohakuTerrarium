@@ -30,6 +30,8 @@ class FakeWindow:
     # asks about unsaved work instead of closing
     unsaved: bool = False
     furniture: bool = False
+    # the frame of a packaged program, before the program is in it
+    empty: bool = False
     # a push button of a dialog of Windows, on the monitor; pressing it closes the dialog
     button: tuple[int, int, int, int] | None = None
 
@@ -78,7 +80,7 @@ class FakeApi:
         return list(self.there)
 
     def program_of(self, window):
-        return self.there[window].process
+        return 0 if self.there[window].empty else self.there[window].process
 
     def path(self, process):
         return self.files.get(process, "")
@@ -178,9 +180,12 @@ class FakeApi:
 
     def minimise(self, window):
         self.there[window].minimised = True
-        if self.front_window == window:
-            left = [w for w in self.order if not self.there[w].minimised]
+        if self.main_of(self.front_window) == window:
+            left = [w for w in self.order if not self._is_away(w)]
             self.front_window = left[0] if left else 0
+
+    def _is_away(self, window):
+        return self.there[self.main_of(window)].minimised
 
     def idle_ms(self):
         return self.idle

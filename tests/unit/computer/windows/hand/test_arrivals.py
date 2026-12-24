@@ -73,6 +73,18 @@ def test_a_program_outside_the_group_is_the_creatures_only_when_certain(
     assert [arrivals.kind(window) for window in (1, 2, 3)] == [USERS, whose, whose]
 
 
+def test_an_empty_frame_is_judged_once_the_program_is_in_it(api, arrivals):
+    """Until then it is of the step that is being done, and does not get the front."""
+    api.files[21], api.began[21] = r"C:\Apps\CalculatorApp.exe", BEGAN + 1
+    step = arrivals.begin("calc")
+    api.idle = 0
+    frame = api.open(2, "Calculator", (0, 0, 9, 9), 21, empty=True)
+    assert arrivals.kind(2) == DOUBTFUL and arrivals.just_came(2)
+    frame.empty = False
+    assert arrivals.kind(2) == CREATURES
+    arrivals.end(step)
+
+
 def test_what_comes_long_after_a_step_is_the_users(api, arrivals, clock):
     arrivals.end(arrivals.begin(OPEN_NOTES))
     clock.now += GRACE_S + 1

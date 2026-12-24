@@ -147,23 +147,30 @@ class WindowsApi(Programs):
 
     def started(self, process: int) -> float:
         """When a process began, in seconds since 1970; 0 when it is not told."""
+        began = self._times(process)[0]
+        return began - _FROM_1601_TO_1970_S if began else 0.0
+
+    def worked(self, process: int) -> float:
+        """For how many seconds the processor worked for a process."""
+        return sum(self._times(process)[2:])
+
+    def _times(self, process: int) -> list[float]:
+        """Its beginning, its end, and its time in the system and in the program."""
         times = [wintypes.FILETIME() for _ in range(4)]
-        handle = self._kernel.OpenProcess(MAY_ASK, False, process)
-        if not handle:
-            return 0.0
-        self._kernel.GetProcessTimes(handle, *map(ctypes.byref, times))
-        self._kernel.CloseHandle(handle)
-        ticks = times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
-        return ticks / _TICKS_A_SECOND - _FROM_1601_TO_1970_S
+        if handle := self._kernel.OpenProcess(MAY_ASK, False, process):
+            self._kernel.GetProcessTimes(handle, *map(ctypes.byref, times))
+            self._kernel.CloseHandle(handle)
+        ticks = (time.dwHighDateTime << 32 | time.dwLowDateTime for time in times)
+        return [number / _TICKS_A_SECOND for number in ticks]
 
     def program_of(self, window: int) -> int:
-        """The process of the program in a window. Windows keeps the frame of some
-        packaged programs in a process of its own."""
+        """The process of the program in a window, 0 while it is not in it yet.
+        Windows keeps the frame of some packaged programs in a process of its own."""
         process = self.process_of(window)
         if self._class_of(window) != _FRAME_OF_PACKAGED:
             return process
         inner = self._user.FindWindowExW(window, None, _INSIDE_OF_PACKAGED, None)
-        return self.process_of(inner) if inner else process
+        return self.process_of(inner) if inner else 0
 
     def end(self, process: int) -> None:
         handle = self._kernel.OpenProcess(_MAY_END, False, process)

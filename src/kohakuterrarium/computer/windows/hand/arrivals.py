@@ -11,6 +11,8 @@ GRACE_S = 10.0
 LOOK_EVERY_S = 0.1
 # So long a window counts as one that has just come.
 NEW_S = 2.0
+# A program may bring a window up twice while it opens a file.
+AGAIN_S = 1.5
 # A program may still come to the front this long after an action in it.
 ACTS_ON_S = 0.5
 # The user touched mouse or keyboard this shortly before: the window may be theirs.
@@ -37,8 +39,8 @@ class Step:
     on: int = 0
     # the windows as they lay, the front one first
     order: tuple[int, ...] = ()
-    # windows of the user that it brought up, and that went back once
-    gone_back: set[int] = field(default_factory=set)
+    # windows that it brought up, and when they first went back
+    gone_back: dict[int, float] = field(default_factory=dict)
 
 
 class Arrivals:
@@ -95,6 +97,9 @@ class Arrivals:
         """``USERS``, ``DOUBTFUL`` or ``CREATURES``; a dialog is what its window is."""
         main = self._api.main_of(window)
         if (said := self._kinds.get(main)) is None:
+            if not self._api.program_of(main) and self.came_of(main):
+                self._came[main] = self._clock()
+                return DOUBTFUL
             said = self._judged(main)
             # a window without a title is not finished yet, or never one to work in
             if self._api.title(main):
@@ -123,13 +128,12 @@ class Arrivals:
     def called_up(self, window: int) -> bool:
         """Whether a step, and not the user, brought up this window that was there.
 
-        If they typed meanwhile, in another window as far as anyone knows, it is so
-        only once.
+        That is so only for a moment after it went back: then they want to see it.
         """
         return any(
             self._clock() <= step.until
             and window in step.before
-            and (self._untouched_since(step) or window not in step.gone_back)
+            and self._may_go_back(step, window)
             and self._is_named(step, window)
             for step in self._steps
         )
@@ -151,7 +155,7 @@ class Arrivals:
     def went_back(self, window: int) -> None:
         """The window gave the front back to the user."""
         for step in self._steps:
-            step.gone_back.add(window)
+            step.gone_back.setdefault(window, self._clock())
 
     def above(self, window: int) -> int:
         """The window that lay right above it before the latest step, if any does."""
@@ -184,6 +188,9 @@ class Arrivals:
         fresh = self._api.started(program) >= step.began_at
         sure = (named or untouched) if fresh else (named and untouched)
         return CREATURES if sure else USERS
+
+    def _may_go_back(self, step: Step, window: int) -> bool:
+        return self._clock() - step.gone_back.get(window, self._clock()) < AGAIN_S
 
     def _untouched_since(self, step: Step) -> bool:
         return self._api.idle_ms() >= (self._clock() - step.began) * 1000

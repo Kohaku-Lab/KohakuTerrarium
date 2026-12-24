@@ -27,13 +27,16 @@ def test_the_front_goes_back_to_the_user_unless_they_took_it(api):
     api.open(2, "Paint", (100, 50, 400, 300))
     api.front_window = 2
     assert guard.look() and api.front_window == 1
+    assert not guard.look()
     # what has just come took the front while they were typing
     api.front_window, api.idle, api.may_set_front = 2, 20, 1
     assert guard.look() and api.front_window == 1
+    assert not guard.look()
     # a click of the user on the window is their own wish
     api.front_window, api.pointer_at, api.may_set_front = 2, (150, 90), 1
     # the pointer may just lie there while they type
     assert guard.look() and api.front_window == 1
+    assert not guard.look()
     api.front_window, api.button = 2, True
     assert not guard.look() and api.front_window == 2
 
@@ -59,6 +62,19 @@ def test_the_front_goes_back_each_time_a_program_opens(api):
         assert api.front_window == 1
         # still open for the creature
         assert not any(api.is_minimised(there) for there in api.windows())
+
+
+def test_a_program_that_is_hidden_while_it_opens_is_shown_again(api):
+    guard = guard_of(api)
+    api.may_set_front = 0
+    api.open(2, "Calculator", (100, 50, 400, 300))
+    api.front_window = 2
+    guard.look()
+    api.order.remove(2)
+    guard.look()
+    api.order.append(2)
+    guard.look()
+    assert api.front_window == 1 and not api.is_minimised(2)
 
 
 def test_a_window_of_the_user_is_never_minimised(api):
@@ -175,3 +191,51 @@ def test_the_front_goes_back_when_a_menu_of_a_running_program_closes(api):
     # the closed menu is hidden, not gone
     api.order.remove(6)
     assert guard.look() and api.front_window == 1
+
+
+@pytest.mark.parametrize("closes", [True, False])
+def test_the_next_window_of_the_user_stays_when_they_leave_theirs(api, closes):
+    """Their old folders are open, and a script has just opened another one."""
+    arrivals = Arrivals(api)
+    guard = FrontGuard(api, desk_of(api, arrivals))
+    api.files[20], api.may_set_front = "C:/explorer.exe", 0
+    api.open(4, "pictures - Explorer", (0, 0, 90, 70), 20)
+    api.open(5, "letters - Explorer", (0, 0, 90, 70), 20)
+    api.order = [1, 5, 4]
+    arrivals.end(arrivals.begin("explorer C:/work"))
+    api.close(1) if closes else api.minimise(1)
+    api.front_window = 5
+    for _ in range(5):
+        guard.look()
+    assert api.front_window == 5
+    assert not api.is_minimised(4) and not api.is_minimised(5)
+
+
+def test_a_menu_that_stays_in_front_gives_way(api):
+    now = [0.0]
+    clock = lambda: now[0]  # noqa: E731
+    arrivals = Arrivals(api, clock)
+    api.open(2, "pic - Paint", (100, 50, 400, 300))
+    desk = desk_of(api, arrivals)
+    guard = FrontGuard(api, desk, clock)
+    desk.windows()
+    now[0], api.may_set_front, api.idle = 60.0, 0, 20
+    arrivals.begin(on=2)
+    api.open(3, "", (100, 50, 9, 9), owner=2)
+    api.front_window = 3
+    for _ in range(4):
+        guard.look()
+        now[0] += 0.03
+    assert api.front_window == 1
+
+
+def test_a_front_that_only_seemed_to_go_back_is_given_back_again(api):
+    """Windows says yes, and the program keeps the front all the same."""
+    now = [0.0]
+    guard = FrontGuard(api, desk_of(api), lambda: now[0])
+    api.open(2, "work - Explorer", (100, 50, 400, 300))
+    api.front_window, api.bring_front = 2, lambda window: True
+    for _ in range(4):
+        guard.look()
+        now[0] += 0.03
+    assert api.front_window == 1 and not api.is_minimised(2)

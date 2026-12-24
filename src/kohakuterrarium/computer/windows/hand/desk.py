@@ -80,6 +80,10 @@ class WindowsDesk:
     def acted_on(self, window: int) -> bool:
         return self._arrivals.acted_on(window)
 
+    def acted_in(self) -> int:
+        """The window in which something is done now, or 0."""
+        return next((there for there in self._order if self.acted_on(there)), 0)
+
     def is_at_work(self) -> bool:
         """Whether something is being done now that can bring a window forward."""
         return self._arrivals.is_at_work()
