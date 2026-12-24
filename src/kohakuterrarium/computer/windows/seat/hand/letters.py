@@ -83,6 +83,12 @@ class Letters:
         layout = self._user.GetKeyboardLayout(self._thread(front))
         return self._found(char, layout)
 
+    def stroke_in(self, window: int, char: str) -> Stroke | None:
+        """The key for ``char`` on the keyboard of a window that need not be in front."""
+        if ord(char) > 0xFFFF:
+            return None
+        return self._found(char, self._user.GetKeyboardLayout(self._thread(window)))
+
     def _found(self, char: str, layout: int) -> Stroke | None:
         found = self._user.VkKeyScanExW(char, layout)
         code, held = found & 0xFF, found >> 8 & 0xFF
