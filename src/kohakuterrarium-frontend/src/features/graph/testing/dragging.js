@@ -60,6 +60,7 @@ export async function stage(team, view, aspect = 1.6) {
 
   return {
     boxes: () => boxes.value,
+    groups,
     /** Map(id → {points, ends: [id, id]}) of every line between two ports, as drawn. */
     lines: () =>
       new Map(
