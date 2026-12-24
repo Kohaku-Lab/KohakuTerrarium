@@ -6,6 +6,14 @@ export default {
     "chat.noModel.ask":
       "Ask whoever runs this KT to connect one, then send the message again. The conversation is kept.",
     "chat.noModel.open": "Connect a model",
+    "chat.noModel.package.title": "{machine} lacks {package}",
+    "chat.noModel.package.text":
+      "The model of this creature needs it. Install it, then send the message again. The conversation is kept.",
+    "chat.noModel.package.ask":
+      "The model of this creature needs it. Ask whoever runs this KT to install it there, then send the message again.",
+    "chat.noModel.package.install": "Install on {machine}",
+    "chat.noModel.package.running": "Installing…",
+    "chat.noModel.package.done": "Installed. Send the message again.",
     "chat.row.inboundFrom": "Inbound from {name}",
     "chat.row.inboundCount": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.you": "You",
@@ -116,6 +124,13 @@ export default {
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.ask": "請管理這個 KT 的人接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.open": "連接模型",
+    "chat.noModel.package.title": "{machine} 還沒有 {package}",
+    "chat.noModel.package.text": "這隻生物的模型需要它。裝好後再把訊息送一次，對話都還在。",
+    "chat.noModel.package.ask":
+      "這隻生物的模型需要它。請管理這個 KT 的人裝到那台機器，再把訊息送一次。",
+    "chat.noModel.package.install": "安裝到 {machine}",
+    "chat.noModel.package.running": "安裝中…",
+    "chat.noModel.package.done": "裝好了，把訊息再送一次吧。",
     "chat.row.inboundFrom": "來自 {name}",
     "chat.row.inboundCount": "{count} 則訊息",
     "chat.row.you": "你",
@@ -219,6 +234,13 @@ export default {
     "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.ask": "请管理这个 KT 的人接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.open": "连接模型",
+    "chat.noModel.package.title": "{machine} 还没有 {package}",
+    "chat.noModel.package.text": "这只生物的模型需要它。装好后再把消息发一次，对话都还在。",
+    "chat.noModel.package.ask":
+      "这只生物的模型需要它。请管理这个 KT 的人装到那台机器，再把消息发一次。",
+    "chat.noModel.package.install": "安装到 {machine}",
+    "chat.noModel.package.running": "安装中…",
+    "chat.noModel.package.done": "装好了，把消息再发一次吧。",
     "chat.row.inboundFrom": "来自 {name}",
     "chat.row.inboundCount": "{count} 条消息",
     "chat.row.you": "你",
@@ -323,6 +345,14 @@ export default {
     "chat.noModel.ask":
       "この KT を管理している人にモデルをつないでもらい、メッセージをもう一度送ってください。会話はそのまま残っています。",
     "chat.noModel.open": "モデルをつなぐ",
+    "chat.noModel.package.title": "{machine} に {package} がありません",
+    "chat.noModel.package.text":
+      "このクリーチャーのモデルに必要です。インストールしてから、もう一度メッセージを送ってください。会話は残っています。",
+    "chat.noModel.package.ask":
+      "このクリーチャーのモデルに必要です。この KT の管理者にインストールを頼み、もう一度メッセージを送ってください。",
+    "chat.noModel.package.install": "{machine} にインストール",
+    "chat.noModel.package.running": "インストール中…",
+    "chat.noModel.package.done": "インストールしました。もう一度メッセージを送ってください。",
     "chat.row.inboundFrom": "{name} から受信",
     "chat.row.inboundCount": "メッセージ {count} 件",
     "chat.row.you": "あなた",
@@ -432,6 +462,14 @@ export default {
     "chat.noModel.ask":
       "이 KT를 관리하는 사람에게 모델 연결을 부탁한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
     "chat.noModel.open": "모델 연결",
+    "chat.noModel.package.title": "{machine}에 {package}이(가) 없습니다",
+    "chat.noModel.package.text":
+      "이 크리처의 모델에 필요합니다. 설치한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
+    "chat.noModel.package.ask":
+      "이 크리처의 모델에 필요합니다. 이 KT의 관리자에게 설치를 부탁한 뒤 메시지를 다시 보내세요.",
+    "chat.noModel.package.install": "{machine}에 설치",
+    "chat.noModel.package.running": "설치 중…",
+    "chat.noModel.package.done": "설치했습니다. 메시지를 다시 보내세요.",
     "chat.row.inboundFrom": "{name}에서 받음",
     "chat.row.inboundCount": "메시지 {count}개",
     "chat.row.you": "나",
@@ -541,6 +579,14 @@ export default {
     "chat.noModel.ask":
       "Bitte wer dieses KT betreibt, eins zu verbinden, und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
     "chat.noModel.open": "Modell verbinden",
+    "chat.noModel.package.title": "{machine} fehlt {package}",
+    "chat.noModel.package.text":
+      "Das Modell dieser Kreatur braucht es. Installiere es und sende die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
+    "chat.noModel.package.ask":
+      "Das Modell dieser Kreatur braucht es. Bitte wer dieses KT betreibt, es dort zu installieren, und sende die Nachricht noch einmal.",
+    "chat.noModel.package.install": "Auf {machine} installieren",
+    "chat.noModel.package.running": "Wird installiert…",
+    "chat.noModel.package.done": "Installiert. Sende die Nachricht noch einmal.",
     "chat.row.inboundFrom": "Eingang von {name}",
     "chat.row.inboundCount": ({ count }) => `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.you": "Du",

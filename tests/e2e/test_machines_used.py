@@ -2,7 +2,8 @@
 
 Both ends are real ``kt`` processes with homes of their own; the only seam is the model
 (``KT_TEST_LLM_SCRIPT``). Nothing of the other computer is known here: its folders are
-looked at there, a package is installed there and one of its creatures starts there. It
+looked at there, a package is installed there and one of its creatures starts there. What
+only this computer has is offered for it too, and a start brings it there. The creature
 comes into a session of this computer by a channel, and is known to the others by its
 name; while its computer is off the session stays one in the list. The worker ends with a creature in the middle of an answer and is started again:
 the session is there again with what was answered so far, never missing in between, and
@@ -35,11 +36,11 @@ def _config(folder, name: str) -> str:
     return str(folder)
 
 
-def _package(root) -> str:
-    """A package on the disk with the one creature ``bay``."""
-    _config(root / "creatures" / "bay", "bay")
+def _package(root, name: str = "shorebirds", creature: str = "bay") -> str:
+    """A package on the disk with one creature."""
+    _config(root / "creatures" / creature, creature)
     (root / "kohaku.yaml").write_text(
-        "name: shorebirds\nversion: 1.0.0\ncreatures:\n  - name: bay\n",
+        f"name: {name}\nversion: 1.0.0\ncreatures:\n  - name: {creature}\n",
         encoding="utf-8",
     )
     return str(root)
@@ -51,6 +52,10 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
     desk = Kt(tmp_path / "desk", ["Hello.", slow])
     source = _package(desk.home / "birds")
     kiln = _config(host.home / "kiln", "kiln")
+    _config(host.home / "kt" / "project" / "creatures" / "heron", "heron")
+    # Each has a project of its own.
+    _config(desk.home / "kt" / "project" / "creatures" / "tern", "tern")
+    host.run("install", _package(host.home / "woods", "woodland", "owl"))
     with _two_machines(host, desk) as both:
         server = both.server
         wait_until_sync(both.connected, what="the desk", timeout=90)
@@ -71,8 +76,30 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
 
         spec = {"spec": source, "on_node": "desk"}
         server.post("/api/catalog/marketplace/install", spec)
-        assert ("shorebirds" in packages("desk"), packages("_host")) == (True, set())
-        [found] = server.get("/api/configs/creatures", on_node="desk")
+        assert ("shorebirds" in packages("desk"), packages("_host")) == (
+            True,
+            {"", "woodland"},
+        )
+        offered = server.get("/api/configs/creatures", on_node="desk")
+        own = {one["name"]: one for one in offered if not one.get("from_here")}
+        assert set(own) == {"bay", "tern"}
+        found = own["bay"]
+
+        # What only this computer has comes along with a start: a package, a folder.
+        brought = {one["name"]: one for one in offered if one.get("from_here")}
+        assert {name: one.get("installs") for name, one in brought.items()} == {
+            "owl": "woodland",
+            "heron": None,
+        }
+        for name, one in brought.items():
+            body = {"config_path": one["path"], "on_node": "desk"}
+            began = server.post("/api/sessions/active/creature", body)
+            [creature] = began["creatures"]
+            assert (creature["name"], creature["home_node"]) == (name, "desk")
+            server.http.delete(
+                f"/api/sessions/active/{began['session_id']}"
+            ).raise_for_status()
+        assert packages("desk") >= {"shorebirds", "woodland"}
 
         # Into a session of this computer.
         body = {"config_path": kiln, "pwd": str(host.work)}
@@ -119,10 +146,12 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
         both.worker.kill()
         wait_until_sync(lambda: not both.connected(), what="the desk to be away")
         rows = server.get("/api/sessions/open")
-        assert {row["runtime_id"]: row.get("part_of") for row in rows} == {
-            sid: None,
-            None: sid,
-        }
+        team = [
+            (row["runtime_id"], row.get("part_of"))
+            for row in rows
+            if sid in (row["runtime_id"], row.get("part_of"))
+        ]
+        assert sorted(team, key=str) == [(sid, None), (None, sid)]
 
 
 def test_a_machine_started_again_has_its_session_and_repeats_nothing(tmp_path):

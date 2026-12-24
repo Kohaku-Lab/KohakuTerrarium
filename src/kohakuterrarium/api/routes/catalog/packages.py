@@ -23,6 +23,7 @@ from kohakuterrarium.api.routes.catalog.elsewhere import (
     INSTALL_SECONDS,
     ask_catalog,
 )
+from kohakuterrarium.api.routes.catalog.bring import bring_package
 from kohakuterrarium.api.routes.catalog.install_flight import (
     InstallConflictError,
     install_flight,
@@ -67,6 +68,13 @@ class UninstallRequest(BaseModel):
 
     name: str
     on_node: str = HOST_NODE
+
+
+class BringRequest(BaseModel):
+    """Request body for installing a package of this computer on another machine."""
+
+    name: str
+    on_node: str
 
 
 class FileEntry(BaseModel):
@@ -154,6 +162,13 @@ async def uninstall(req: UninstallRequest, service: Any = Depends(get_service)):
     if not removed:
         raise HTTPException(404, f"Package not found: {req.name}")
     return {"status": "uninstalled", "name": req.name}
+
+
+@router.post("/bring", dependencies=[Depends(verify_admin_token)])
+async def bring(req: BringRequest, service: Any = Depends(get_service)):
+    """Install a package of this computer on ``on_node``, as it is here."""
+    await bring_package(service, req.on_node, req.name)
+    return {"status": "installed", "name": req.name, "on_node": req.on_node}
 
 
 @router.post("/{name}/update", dependencies=[Depends(verify_admin_token)])

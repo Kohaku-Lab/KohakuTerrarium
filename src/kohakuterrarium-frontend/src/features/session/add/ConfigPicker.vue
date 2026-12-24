@@ -18,6 +18,7 @@
           <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>
           <span v-if="r.description" class="kt-text-caption text-warm-500 line-clamp-2">{{ r.description }}</span>
           <span class="block kt-text-micro font-mono text-warm-400 truncate">{{ r.path }}</span>
+          <span v-if="r.from_here" class="block kt-text-caption text-warm-500" :data-test="`add-brings-${r.name}`">{{ it(r.installs ? "machine.brings.package" : "machine.brings.creature", { package: r.installs, machine: onNode }) }}</span>
         </span>
       </button>
     </div>
@@ -37,7 +38,7 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 /**
  * A filterable single-choice list of creature configs (`kind="creature"`) or
  * terrarium recipes (`kind="terrarium"`); `modelValue` is the chosen path.
- * `onNode` lists the creature configs of that machine; with `siteRequired`
+ * `onNode` lists the creature configs for that machine, and says what a start brings there; with `siteRequired`
  * and no `onNode` it lists nothing and asks for a machine. Without any it
  * leads to the library of that machine and emits `left`, or says whom to ask where this account installs nothing.
  */

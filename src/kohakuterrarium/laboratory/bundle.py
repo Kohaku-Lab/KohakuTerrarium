@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
@@ -69,6 +70,13 @@ def wire_files(files: Mapping[str, bytes]) -> WireFiles:
         rel: [hashlib.sha256(data).hexdigest(), base64.b64encode(data).decode("ascii")]
         for rel, data in files.items()
     }
+
+
+def name_of_files(name: str, files: WireFiles) -> str:
+    """A folder name for these files, another one whenever one of them changed."""
+    plain = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-") or "creature"
+    marks = "\n".join(f"{rel} {files[rel][0]}" for rel in sorted(files))
+    return f"{plain}-{hashlib.sha256(marks.encode()).hexdigest()[:12]}"
 
 
 def in_requests(files: WireFiles) -> Iterator[WireFiles]:
@@ -158,6 +166,7 @@ __all__ = [
     "DeployError",
     "WireFiles",
     "in_requests",
+    "name_of_files",
     "push_bundle",
     "read_folder",
     "wire_files",

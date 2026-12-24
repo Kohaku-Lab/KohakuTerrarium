@@ -25,6 +25,7 @@
         <span class="flex-1 min-w-0">
           <span class="block text-[15.5px] leading-[21px] break-words" :class="r.path === picked ? 'font-semibold text-iolite dark:text-iolite-light' : 'text-warm-800 dark:text-warm-100'">{{ r.name }}</span>
           <span class="text-[13px] leading-[18px] text-warm-600 dark:text-warm-400 line-clamp-2 break-words">{{ r.description || r.path }}</span>
+          <span v-if="r.from_here" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" :data-test="`new-brings-${r.name}`">{{ t(r.installs ? "machine.brings.package" : "machine.brings.creature", { package: r.installs, machine: onNode }) }}</span>
         </span>
         <span v-if="r.path === picked" class="i-carbon-checkmark text-iolite dark:text-iolite-light shrink-0" />
       </button>

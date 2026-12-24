@@ -1832,6 +1832,12 @@ export const registryAPI = {
     )
     return data
   },
+  /** Install a package of this KT on the machine `onNode`, as it is here. */
+  async bring(name, onNode) {
+    const body = { name, on_node: onNode }
+    const { data } = await api.post("/registry/bring", body, DEPENDENCY_INSTALL)
+    return data
+  },
   /** Update a single git-backed installed package. */
   async update(name, { onNode } = {}) {
     const { data } = await api.post(`/registry/${encodeURIComponent(name)}/update`, undefined, {

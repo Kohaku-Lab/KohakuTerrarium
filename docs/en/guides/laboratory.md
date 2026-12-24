@@ -317,11 +317,14 @@ starting. Pick a worker, choose the creature, click **Start**. **Browse…** sho
 folders of that worker, from its home folder on.
 Creature choices reload from the selected worker's installed
 packages and local configuration roots (`KT_CREATURES_DIRS`, `./creatures`, and
-`./agents` on that worker). Switching workers clears the previous choice.
+`./agents` on that worker). What this KT has and the worker lacks follows, and says what a
+start brings there: a package of this KT is installed in the version it has here, a
+creature from a folder is sent. Switching workers clears the previous choice.
 If that fails, the window says why and shows no choices.
 
 The same list is available through `GET /api/configs/creatures?on_node=<worker>`.
-Without `on_node` it is the list of the host. The page posts:
+Without `on_node` it is the list of the host. In the list for a worker `from_here` marks
+what comes from this KT, and `installs` names the package a start installs. The page posts:
 
 ```http
 POST /api/sessions/active/creature
@@ -335,12 +338,15 @@ Without `on_node`, or with `_host`, the creature runs on the host.
 
 `config_path` can also be a package reference such as
 `@kt-biome/creatures/general`. The selected worker resolves it using its own
-installed packages; the host does not need the same package or directory layout.
-Install the package from the Library: its machine list chooses where packages are shown,
+installed packages; the host does not need the same package or directory layout. A
+package that only this KT has is installed on the worker first, also for a team, if the
+account may install packages. `POST /api/registry/bring` with `name` and `on_node` does
+only that. In the Library the machine list chooses where packages are shown,
 installed, updated and removed. On the worker itself it is `kt install @kt-biome`, with
 the same `KT_CONFIG_DIR` as the worker's `--home-dir` when a custom home is configured.
-Starting a creature does not install missing packages automatically. Ordinary
-filesystem paths must still be absolute paths on the worker.
+Other filesystem paths must be absolute paths on the worker. When the model of a creature
+needs a package that its machine lacks, the chat names it and has a button that installs
+it there.
 
 **Add creature** in a running session has **Run on** too. A creature on another machine
 than the session starts there in the folder you choose and joins the session by a channel,

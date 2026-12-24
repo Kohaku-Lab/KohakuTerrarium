@@ -3,12 +3,14 @@
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.dependencies import may_change_host
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE, ask_catalog
+from kohakuterrarium.api.routes.catalog.bring import offered_there
+from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE
 from kohakuterrarium.studio.catalog.packages.scan import (
     dedupe_dirs,
     scan_creatures_in_dirs,
@@ -31,13 +33,20 @@ async def list_creature_configs(
     on_node: str = "_host",
     service: Any = Depends(get_service),
     paths: HostPaths = Depends(get_host_paths),
+    may_install: bool = Depends(may_change_host),
 ):
-    """Discover configurations on the selected execution node."""
+    """Discover configurations for the selected execution node.
+
+    Those of this computer that another machine lacks follow its own.
+    """
+    here = await creatures_here(paths)
     if on_node and on_node != HOST_NODE:
-        found = await ask_catalog(service, on_node, "creatures", {}, 10.0)
-        if not isinstance(found.get("creatures"), list):
-            raise HTTPException(502, f"No creature configs from {on_node}")
-        return found["creatures"]
+        return await offered_there(service, on_node, here, may_install=may_install)
+    return here
+
+
+async def creatures_here(paths: HostPaths) -> list[dict[str, Any]]:
+    """The creatures of this computer that a caller may use."""
     dirs = _creatures_dirs
     if paths.limited:
         dirs = [*dirs, paths.own_project() / "creatures"]

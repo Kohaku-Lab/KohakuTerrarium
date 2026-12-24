@@ -36,6 +36,20 @@ it("leads to the library where nothing is installed, not where the filter finds 
   expect(none.emitted("left")).toHaveLength(1)
 })
 
+it("says what a start brings to another machine", async () => {
+  configs.rows = [
+    { name: "there", path: "/there" },
+    { name: "owl", path: "@woods/creatures/owl", from_here: true, installs: "woods" },
+    { name: "heron", path: "@/creatures/heron", from_here: true },
+  ]
+  const picker = mount(ConfigPicker, { props: { onNode: "desk" } })
+  await flushPromises()
+  const brings = (name) => picker.find(`[data-test=add-brings-${name}]`)
+  expect(brings("there").exists()).toBe(false)
+  expect(brings("owl").text()).toContain("woods")
+  expect(brings("heron").text()).toContain("desk")
+})
+
 it("shows a package that is installed while it is open", async () => {
   configs.rows = []
   const picker = mount(ConfigPicker)

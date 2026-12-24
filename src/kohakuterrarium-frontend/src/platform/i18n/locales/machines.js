@@ -1,6 +1,8 @@
 /** What the page says about other machines of a laboratory, in every supported locale. */
 export default {
   en: {
+    "machine.brings.package": "Starting it installs {package} on {machine} first.",
+    "machine.brings.creature": "Starting it sends it to {machine}.",
     "machine.own.startCutOff":
       "The process that runs the creatures ended while this session was starting. KohakuTerrarium starts that process again by itself. If the session did start, it appears in the list.",
     "machine.own.addCutOff":
@@ -88,6 +90,8 @@ export default {
     "machine.partGone": "What ran on {machine} is no longer saved here.",
   },
   "zh-TW": {
+    "machine.brings.package": "開始時會先在 {machine} 安裝 {package}。",
+    "machine.brings.creature": "開始時會把它傳到 {machine}。",
     "machine.own.startCutOff":
       "工作階段啟動途中，執行生物的程序結束了。KohakuTerrarium 會自己重新啟動它。如果工作階段已經啟動，就會出現在清單裡。",
     "machine.own.addCutOff":
@@ -171,6 +175,8 @@ export default {
     "machine.partGone": "在 {machine} 上執行的部分已不再保存在這裡。",
   },
   "zh-CN": {
+    "machine.brings.package": "开始时会先在 {machine} 安装 {package}。",
+    "machine.brings.creature": "开始时会把它传到 {machine}。",
     "machine.own.startCutOff":
       "会话启动途中，运行生物的进程结束了。KohakuTerrarium 会自己重新启动它。如果会话已经启动，就会出现在列表里。",
     "machine.own.addCutOff":
@@ -252,6 +258,8 @@ export default {
     "machine.partGone": "在 {machine} 上运行的部分已不再保存在这里。",
   },
   ja: {
+    "machine.brings.package": "開始するときに {package} を {machine} にインストールします。",
+    "machine.brings.creature": "開始するときに {machine} へ送ります。",
     "machine.own.startCutOff":
       "セッションの開始中に、クリーチャーを動かすプロセスが終了しました。KohakuTerrarium が自動で起動し直します。セッションが開始できていれば、一覧に表示されます。",
     "machine.own.addCutOff":
@@ -343,6 +351,8 @@ export default {
     "machine.partGone": "{machine} で動いていた部分は、もうここに保存されていません。",
   },
   ko: {
+    "machine.brings.package": "시작할 때 {machine}에 {package}을(를) 먼저 설치합니다.",
+    "machine.brings.creature": "시작할 때 {machine}(으)로 보냅니다.",
     "machine.own.startCutOff":
       "세션을 시작하는 중에 크리처를 실행하는 프로세스가 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 세션이 시작되었다면 목록에 나타납니다.",
     "machine.own.addCutOff":
@@ -434,6 +444,8 @@ export default {
     "machine.partGone": "{machine}에서 실행된 부분은 더 이상 여기에 저장되어 있지 않습니다.",
   },
   de: {
+    "machine.brings.package": "Beim Start wird zuerst {package} auf {machine} installiert.",
+    "machine.brings.creature": "Beim Start wird es an {machine} geschickt.",
     "machine.own.startCutOff":
       "Der Prozess, in dem die Kreaturen laufen, endete, während diese Sitzung startete. KohakuTerrarium startet ihn von selbst neu. Falls die Sitzung gestartet ist, erscheint sie in der Liste.",
     "machine.own.addCutOff":
