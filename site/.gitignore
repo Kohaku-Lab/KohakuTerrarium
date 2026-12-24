@@ -1,2 +1,5 @@
 node_modules/
 dist/
+# Sources of the page for developers, not a build output.
+!src/client/build/
+!src/pages/build/
