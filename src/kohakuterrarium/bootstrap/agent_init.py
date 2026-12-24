@@ -11,6 +11,7 @@ from kohakuterrarium.bootstrap.io import create_input, create_output
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider, create_llm_provider
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.bootstrap.subagents import init_subagents
 from kohakuterrarium.bootstrap.tools import init_tools
 from kohakuterrarium.bootstrap.triggers import init_triggers
@@ -39,6 +40,7 @@ from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.subagent import SubAgentManager
+from kohakuterrarium.modules.tool.folder import folder_problem
 from kohakuterrarium.modules.user_command.aggregate import (
     CommandContribution,
     CommandProvenance,
@@ -255,6 +257,10 @@ class AgentInitMixin:
             self.executor._working_dir = Path(explicit_pwd).resolve()
         else:
             self.executor._working_dir = Path.cwd()
+        for name in self.registry.list_tools():
+            tool = self.registry.get_tool(name)
+            if problem := folder_problem(tool, self.executor._working_dir):
+                config_problem(getattr(self, "_strict", True), problem)
         if hasattr(self.config, "agent_path") and self.config.agent_path:
             memory_config = getattr(self.config, "memory", None)
             if isinstance(memory_config, dict) and memory_config.get("path"):

@@ -23,6 +23,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     refusal_metadata,
 )
+from kohakuterrarium.modules.tool.folder import command_place
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import (
     bundled_sh_command,
@@ -352,11 +353,9 @@ class ShellTool(BaseTool):
                     os.pathsep + existing if existing else ""
                 )
 
-        # Agent working directories take precedence over tool and process defaults.
-        if context and getattr(context, "working_dir", None):
-            cwd = str(context.working_dir)
-        else:
-            cwd = self.config.working_dir or os.getcwd()
+        cwd, place = command_place(self, context)
+        if not Path(cwd).is_dir():
+            return ToolResult(error=f"The folder to run in is not there: {cwd}")
 
         process = None
         output_path = None
@@ -371,6 +370,7 @@ class ShellTool(BaseTool):
                     env=env,
                     timeout=_wait_timeout(timeout),
                     max_output_bytes=self.config.max_output or None,
+                    **place,
                 )
                 output = (result.get("stdout", b"") + result.get("stderr", b"")).decode(
                     "utf-8", errors="replace"
