@@ -40,7 +40,9 @@ class SpawnCommand(BaseUserCommand):
                 error=say("/spawn requires a privileged focused creature")
             )
         try:
-            spawned = await engine.add_creature(recipe, graph=focus.graph_id, io="none")
+            spawned = await engine.add_creature(
+                recipe, graph=focus.graph_id, io="hosted"
+            )
             await inherit_plugin_options(
                 focus.agent, spawned.agent, "", only=("permgate",)
             )

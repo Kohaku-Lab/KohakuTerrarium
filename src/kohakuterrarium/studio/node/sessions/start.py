@@ -76,7 +76,7 @@ async def start_creature(
         is_privileged=True,
         strict=False,
         name=name,
-        io="none",
+        io="hosted",
         start=False,
     )
     cid = creature.creature_id
@@ -137,7 +137,7 @@ async def start_terrarium(
         strict=False,
         session=False,
         start=False,
-        io="none",
+        io="hosted",
     )
     sid = graph.graph_id
     # In the order the recipe added them: a root starts last.

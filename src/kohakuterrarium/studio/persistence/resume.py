@@ -194,6 +194,7 @@ async def _resume(
             llm=llm,
             missing_images=missing_images,
             image_repair_confirmation=image_repair_confirmation,
+            io="hosted",
             **options,
         )
     _drop_replay_history(engine, sid)

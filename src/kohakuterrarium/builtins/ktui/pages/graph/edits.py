@@ -207,7 +207,7 @@ class GraphEdit:
         creature = await shell.engine.add_creature(
             config,
             graph=graph_id,
-            io="none",
+            io="hosted",
             name=str(name).strip() or None,
         )
         if not getattr(shell.engine, "keeps_running", False):

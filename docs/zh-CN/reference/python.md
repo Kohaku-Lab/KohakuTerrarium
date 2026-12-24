@@ -314,7 +314,8 @@ async for ev in agent.run_stream("Refactor utils.py"):
     不会把已建好的生物降权。
   - `spawn_limit`：它底下可以活着多少生物；只能降低它在这条线的位置与设置给它的数字。
   - `io`：路径或 `AgentConfig` 默认为 `"config"` (运行声明的输入与输出)，
-    `CreatureConfig` 默认为 `"none"`，传 `io="config"` 才使用它声明的输入。
+    `CreatureConfig` 默认为 `"none"`，传 `io="config"` 才使用它声明的输入。`"hosted"` 等于 `"none"`，
+    但不把内容印到终端：`Studio` 与服务器用的就是它。
   - `llm` / `strict` / `tools` / `plugins`：契约同 `Agent.build`。
   - `name`：生成时的显示名称覆盖。
 - `await engine.remove_creature(creature, *, subtree=False)`：停止 + 删除；可能触发
@@ -349,7 +350,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`：
   `io` 取 `"config"` (每只生物声明的输入都会运行，读终端的除外)、
-  `"none"` 或 `"headless"`，意义同 `add_creature`。
+  `"none"`、`"hosted"` 或 `"headless"`，意义同 `add_creature`。
   `session` 遵循 `add_creature` 的契约，但会替整张图创建一个
   生态瓶型的 store。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
@@ -734,9 +735,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 import kohakuterrarium as kt
 
 kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5@reasoning=high")
+kt.validate.llm("openai/gpt-5.5@reasoning=high")
 report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5")
+await kt.validate.ping("openai/gpt-5.5")
 ```
 
 ---

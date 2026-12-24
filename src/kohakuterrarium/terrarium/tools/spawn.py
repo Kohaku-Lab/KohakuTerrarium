@@ -222,7 +222,7 @@ async def _start_here(
             is_privileged=False,
             parent_creature_id=caller.creature_id,
             spawn_limit=asked.spawn_limit,
-            io="none",
+            io="hosted",
             # Started once it runs under its parent's plugin policies.
             start=False,
             _admit=admit,

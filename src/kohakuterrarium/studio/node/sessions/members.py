@@ -38,7 +38,7 @@ async def add_creature(
         is_privileged=is_privileged,
         start=False,
         pwd=session_pwd(service, session_id),
-        io="none",
+        io="hosted",
     )
     creature_id = creature.creature_id
     try:

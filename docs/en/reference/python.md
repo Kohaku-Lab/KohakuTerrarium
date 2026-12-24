@@ -352,7 +352,8 @@ Creature CRUD:
     place in the line and its config give.
   - `io`: by default `"config"` (the declared input and output run) for a path
     or an `AgentConfig`, and `"none"` for a `CreatureConfig`, which then uses its
-    declared input only with `io="config"`.
+    declared input only with `io="config"`. `"hosted"` is `"none"` without the
+    output that prints on the terminal: what `Studio` and the servers use.
   - `llm` / `strict` / `tools` / `plugins`: same contract as `Agent.build`.
   - `name`: spawn-time display-name override.
 - `await engine.remove_creature(creature, *, subtree=False)`: stop + remove; may
@@ -391,7 +392,7 @@ Recipes and resume-into:
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`:
   `io` is `"config"` (each creature's declared input runs, except one that
-  reads the terminal), `"none"` or `"headless"`, as in `add_creature`.
+  reads the terminal), `"none"`, `"hosted"` or `"headless"`, as in `add_creature`.
   `session` follows the `add_creature` contract but mints one
   terrarium-typed store for the whole graph.
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`:
@@ -804,9 +805,9 @@ on the first problem; `kt doctor` is the CLI wrapper.
 import kohakuterrarium as kt
 
 kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5@reasoning=high")
+kt.validate.llm("openai/gpt-5.5@reasoning=high")
 report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5")
+await kt.validate.ping("openai/gpt-5.5")
 ```
 
 ---

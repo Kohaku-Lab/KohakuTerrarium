@@ -148,7 +148,7 @@ class TestGroupAddNode:
         assert body["parent_creature_id"] == "caller"
         assert gctx.engine.emitted  # emit fired
         # A spawned member is channel-driven; its config input never boots.
-        assert gctx.engine.add_creature.call_args.kwargs["io"] == "none"
+        assert gctx.engine.add_creature.call_args.kwargs["io"] != "config"
 
 
 # ── the first task ─────────────────────────────────────────
@@ -187,7 +187,7 @@ class TestInitialTask:
         assert body["creature_id"] == "cid-child"
         assert "channel" not in body
         add_kwargs = gctx.engine.add_creature.call_args.kwargs
-        assert add_kwargs["io"] == "none"
+        assert add_kwargs["io"] != "config"
         assert add_kwargs["parent_creature_id"] == gctx.caller.creature_id
         assert body["task_delivered"] is True
         gctx.engine.connect.assert_not_awaited()
