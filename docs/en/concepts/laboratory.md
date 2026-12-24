@@ -311,7 +311,14 @@ At the moment the worker attaches the store, it also installs a
    edits, the branch it shows) is sent as soon as it is saved.
 5. Sends every channel message (type `channel`) under the number it
    has in the worker's file. It first asks what the mirror has.
-6. Sends the conversation of each sub-agent that has ended (types
+6. Sends what plugins keep with `set_state` and `set_session_state`
+   (types `plugin_state` and `plugin_state_piece`) when no record
+   waits: writes that follow quickly go together, and only rows that
+   the mirror does not have. At the end of a session this goes before
+   the session counts as sent, because a resume reads it from the
+   mirror. A value over 8 MiB, or one that is no plain data, stays on
+   the worker, and its log says so.
+7. Sends the conversation of each sub-agent that has ended (types
    `runs` and `run_piece`), one small piece at a time and only while
    nothing else waits. A broken transfer goes on where it stopped.
 
