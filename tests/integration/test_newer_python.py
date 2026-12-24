@@ -4,6 +4,7 @@ import subprocess
 import sys
 import sysconfig
 import venv
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -48,12 +49,14 @@ def index(tmp_path, monkeypatch):
         del sys.modules[name]
 
 
-def package(root: Path, name: str, needs: str) -> Path:
+def package(root: Path, name: str, needs: str, encoding: str = "utf-8") -> Path:
     folder = root / name
     creature = folder / "creatures" / "one"
     creature.mkdir(parents=True)
     (folder / "kohaku.yaml").write_text(f"name: {name}\nversion: 1.0.0\n")
-    (folder / "requirements.txt").write_text(f"# for the tool\n{needs}\n")
+    (folder / "requirements.txt").write_text(
+        f"# for the tool\n{needs}\n", encoding=encoding
+    )
     (folder / f"{name}_tool.py").write_text(TOOL)
     (creature / "config.yaml").write_text(
         f"name: one\nsystem_prompt: hi\ntools:\n  - name: word_of_the_library\n"
@@ -69,12 +72,19 @@ async def test_the_libraries_come_again_with_a_newer_python(
     apt = PackageInstall("apt", "kt", tmp_path / "usr-lib-kt")
     for module in (manifest, state):
         monkeypatch.setattr(module, "package_install", lambda: apt)
+    # A home behind a link, where the system allows one.
+    (tmp_path / "real").mkdir()
+    with suppress(OSError):
+        (tmp_path / "home").symlink_to(tmp_path / "real", target_is_directory=True)
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
     # KT ran before there was any package.
     assert restore.bring_back() == {}
     deep = write_wheel(index, "demo-deep", "1.0.0", {"demo_deep.py": "WORD = 'hi'\n"})
     code = {"demo_top.py": "from demo_deep import WORD\n"}
     write_wheel(index, "demo-top", "1.0.0", code, requires=("demo-deep",))
     install_package(str(package(tmp_path, "extra", "demo-top>=1  # the word")))
+    # as the console of Windows writes it
+    install_package(str(package(tmp_path, "saved", "demo-deep", "utf-16")))
     # its user wants no libraries for this one
     install_package(str(package(tmp_path, "bare", "demo-nowhere")), deps="never")
 
@@ -92,11 +102,12 @@ async def test_the_libraries_come_again_with_a_newer_python(
         await Agent.build(creature)
     doctor_cli()
     said = capsys.readouterr().out
-    assert "extra: " in said and "bare: " not in said
+    assert "extra: " in said and "saved: " in said and "bare: " not in said
 
     away.rename(deep)
     doctor_cli()
-    assert "extra: " not in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "extra: " not in said and "saved: " not in said
     assert "word_of_the_library" in (await Agent.build(creature)).tools
     assert former.is_dir()
 
