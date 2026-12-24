@@ -1,5 +1,5 @@
 <template>
-  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="reserveRight ? { paddingRight: '23.5rem' } : null" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
+  <div ref="columnEl" v-text-place="textPlace" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="[textZoom(textPlace), reserveRight ? { paddingRight: `${23.5 / textSize(textPlace)}rem` } : null]" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
@@ -80,6 +80,8 @@ import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDe
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { textSize, textZoom } from "@/platform/textSize/sizes"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 import { addressClosed } from "@/platform/ws/addressClosed"
 import { serverSilent } from "@/platform/ws/serverSilent"
 
@@ -104,6 +106,8 @@ const props = defineProps({
   strip: { type: Boolean, default: true },
   // Keeps the right lane free for an open floating widget.
   reserveRight: { type: Boolean, default: false },
+  // The place whose text size it has (`platform/textSize/places.js`).
+  textPlace: { type: String, default: "chat" },
 })
 
 const ctx = useSessionV2()
