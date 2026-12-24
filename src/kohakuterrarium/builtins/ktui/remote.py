@@ -484,15 +484,7 @@ class RemoteSession(FrameDispatch):
                         if not first and not self._rejoining:
                             self.on_link("success", say("reconnected"))
                         self._rejoining = False
-                        if self.on_connect is not None:
-                            try:
-                                await self.on_connect()
-                            except Exception as exc:  # the link stays up regardless
-                                logger.warning(
-                                    "remote redraw failed",
-                                    error=str(exc),
-                                    exc_info=True,
-                                )
+                        await self._redraw()
                         first = False
                         await self._serve(ws)
                 except (
@@ -526,6 +518,15 @@ class RemoteSession(FrameDispatch):
             for task in beside:
                 task.cancel()
 
+    async def _redraw(self) -> None:
+        """Draw what the server's history has now; the link stays up regardless."""
+        if self.on_connect is None:
+            return
+        try:
+            await self.on_connect()
+        except Exception as exc:
+            logger.warning("remote redraw failed", error=str(exc), exc_info=True)
+
     async def _serve(self, ws: Any) -> None:
         self._ws = ws
         sender = asyncio.get_running_loop().create_task(self._send_loop(ws))
@@ -536,6 +537,10 @@ class RemoteSession(FrameDispatch):
                 except ValueError:
                     continue
                 if isinstance(frame, dict):
+                    if frame.get("type") == "attached":
+                        # What came before this frame is in the history only.
+                        await self._redraw()
+                        continue
                     try:
                         await self.dispatch(frame)
                     except Exception as exc:  # one bad frame must not drop the link

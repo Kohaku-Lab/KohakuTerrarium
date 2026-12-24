@@ -91,7 +91,12 @@ async def runtime_graph_stream(
     finally:
         for task in tasks:
             task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        # ``gather`` would answer a cancellation from outside with one of its own.
+        if tasks:
+            await asyncio.wait(tasks)
+        for task in tasks:
+            if not task.cancelled() and (failure := task.exception()) is not None:
+                logger.debug("Runtime graph WS ended", error=str(failure))
 
 
 async def _until_gone(websocket: WebSocket) -> None:
