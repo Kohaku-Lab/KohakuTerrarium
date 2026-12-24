@@ -166,6 +166,10 @@ When the LLM calls `search_history`, the tool runs over the *current* session's 
 `search_memory` is the former name of the tool. Configs, permission lists and
 recorded sessions that use it keep working; models are shown the new name only.
 
+A search waits at most 30 seconds for the index, then answers from what is indexed
+and says how much of the session that is. Indexing goes on in the background, also
+when the search is cancelled, and continues where it stopped after a restart.
+
 Live searches keep model loading and encoding off the session's storage thread,
 so a stalled embedder does not prevent history reads, event persistence, or graph
 shutdown. `fts` never loads or calls an embedder. `auto` and `hybrid` answer with

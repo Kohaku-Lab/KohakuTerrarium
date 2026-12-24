@@ -141,8 +141,7 @@ tool previews. It is available only with the app's local backend selected; remot
 hosts, ordinary browser windows, and images that are not session artifacts keep
 the browser's normal drag behavior. Clicking a preview does not start a file drag.
 A pending path lookup is discarded if you release the pointer, leave the window,
-or start another gesture. The handler cancels the browser drag itself, so its
-`dragend` is not used as the physical-release signal.
+or start another gesture.
 
 ## Application menu (macOS)
 

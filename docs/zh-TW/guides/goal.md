@@ -152,6 +152,15 @@ Goal 它就只是喚醒。加上 id，它也能把一個已取消的 Goal 連同
   Drive 分發器發出下一個普通 Drive 事件。續跑是分發器對就緒的反應，
   **而不是** 一個特殊的代理迴圈。
 
+Goal 變成 `waiting` 時就停下來。定期掃描只在設了 `not_before` 或 `dependency_ids` 而且條件
+滿足時喚醒它；沒有這些條件時它會一直等。等的結果到了，受派者可以用目前的 revision 呼叫
+`drive_transition(status="active")`，之後的投遞照既有的 autonomy 與預算規則。已經用掉第一次
+機會的 manual Goal，還需要 `/goal resume` 這類喚醒才會有下一次投遞。
+
+`continue_when_ready` 本身不會越過 `waiting`。
+[`registrations.goal.unconditional_wake`](../reference/configuration.md#drive-設定-drive-settingsyaml)
+可以讓 Goal 不需要條件也自動醒來。
+
 ## 所有權
 
 誰擁有一個 Goal（以及誰可以完全管理它）取決於建立路徑。所有權不是指派：

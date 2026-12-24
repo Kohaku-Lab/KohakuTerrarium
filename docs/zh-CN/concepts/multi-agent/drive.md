@@ -35,7 +35,7 @@ Drive 刻意 **不是**：
 
 ## 它为什么存在
 
-应用程序已经用插件状态、scratchpad、计时器、命令和手工编排来近似持久的
+应用程序已经用插件状态、记忆、计时器、命令和手工编排来近似持久的
 追求。这些拼块证明了这个想法可以组合，但每个应用都重造了一套微妙不同、
 通常也不完整的外层生命周期：持久身份、指派、resume 校正、带版本的变更、
 重试、以及管理性检视。缺的那块是 **运行时协调，而非推理**，它和 Terrarium
@@ -129,9 +129,16 @@ waiting、blocked、paused 或 cancelled 的 Drive 继续，不论是谁停下�
 受派者自己恢复的 Drive 仍看就绪；由其他人恢复或唤醒的会立刻得到一个回合。Drive 停下时若它的
 回合还在生物的队列里等待，那个回合会取消；已经开始的则继续做完。
 
-waiting 的 Drive 只携带
-确定性的唤醒条件——一个时间戳、一个依赖谓词、一个具名外部信号、一个注册
-就绪函数，或一位被授权 actor 的手动唤醒。管理器绝不从自由文本推断就绪。
+定期扫描只在 `waiting` 的 Drive 写明的 `not_before` 与／或 `dependency_ids` 条件满足时
+唤醒它。两者都没有时，它会一直等到有权的 actor 启动或唤醒它。外部结果到了，受派者可以
+要求 `waiting -> active`；运行时不会从结果的内容推断这件事，也从不从自由文本推断就绪。
+
+`registrations.<name>.unconditional_wake: true` 让某个注册项的 kind 即使没有这些条件，
+也由扫描自动从 `waiting` 变成 `active`；默认是 false，写明的时间与依赖条件仍然有效。见
+[Drive 设置](../../reference/configuration.md#drive-设置-drive-settingsyaml)。
+
+自动唤醒只改变状态；之后 active 的 Drive 能不能得到一次投递，由注册项的 **就绪** 函数
+决定。扫描不会对 waiting 的记录调用就绪函数。
 
 ## 投递：至少一次，逻辑去重
 
@@ -184,7 +191,7 @@ store 附着之前就启动生物；Drive 要求一个显式的次序：
 
 ```text
 构建 creature
--> 恢复 conversation / scratchpad / 插件 / session 状态
+-> 恢复 conversation / 记忆 / 插件 / session 状态
 -> 附着图的 SessionStore 与 Drive 仓库
 -> 重放运行时拓扑
 -> 启动 creature

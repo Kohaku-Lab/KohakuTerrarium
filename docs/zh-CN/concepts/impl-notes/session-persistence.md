@@ -58,12 +58,12 @@ tags:
 1. 加载 `meta` → 取得 session id、config path、生物清单。
 2. 加载该 Agent 保存的对话 → 重建 Agent 的
   `Conversation` 对象。
-3. 加载 `state[Agent]:*` → 还原记忆。
+3. 加载 `state[agent]:*` → 还原记忆。
 4. 加载 `type == "trigger_state"` 的 events → 透过
   `from_resume_dict` 重新建立 triggers。
 5. 将事件重播给 output module 的 `on_resume` → 为 TTY 用户
   重绘 scrollback。
-6. 加载 `sub-agents[parent:name:run]` → 重新接回子代理对话。
+6. 加载 `subagents[parent:name:run]` → 重新接回子代理对话。
 7. 关闭上一个进程留下、还没回答的问题与审批：记录一条原因为 `cancelled` 的
    `widget_close`。它不属于任何回合，所以在每个显示这张卡片的分支都有效。
 
@@ -124,6 +124,9 @@ SQLite 每次提交都会把动到的页整页写出，所以写入量取决于�
 正在运行的会话（不论在本进程还是别的进程）保持原来的格式，下次打开时才转换。
 
 打开会话时，网页和终端都会显示进行到哪一步；终端只用一行显示，而且超过一秒才出现。
+
+文件打开来写入之前会先读它的格式。比这个版本新的格式，或读不出格式的文件会被拒绝，并保持
+原样；没有标记的视为格式 1。只读取（`read_only=True`）不受此限。
 
 ### 搜寻路径
 

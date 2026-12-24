@@ -80,7 +80,7 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## Skill mode / Skill 模式
 
-配置旋钮 (`tool_doc_mode: standard | static`)，决定 system prompt 要不要一开始就放上完整的工具说明 (`static`，比较大) 或只放名字加一行描述、等 Agent 需要时用 `info` 框架指令扩展 (`dynamic`，比较小)。纯粹的取舍；其他行为没变。完整说明：[提示词组合](impl-notes/prompt-aggregation.md)。
+配置旋钮 (`tool_doc_mode: brief | standard | full`)，决定 system prompt 要不要一开始就放上完整的工具说明 (`full`，比较大)，或只放名字加一行描述，附上 (`standard`) 或不附 (`brief`) 简短指引，等 Agent 需要时用 `info` 查看。纯粹的取舍；其他行为没变。完整说明：[提示词组合](impl-notes/prompt-aggregation.md)。
 
 ## Framework commands / 框架指令
 

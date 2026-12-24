@@ -151,6 +151,11 @@ is converted the next time it is opened.
 The web page and the terminal show the steps while a session is opened; the
 terminal shows them in one line, and only when it takes longer than a second.
 
+Before a file is opened for writing, its format is read. A file of a newer format
+than this installation knows, or with an unreadable one, is refused and stays as it
+is; one without a mark counts as format 1. Reading alone (`read_only=True`) is not
+refused.
+
 ### Search path
 
 The index is append-only and holds every branch. A block carries the number of

@@ -241,7 +241,7 @@ recorded when the session was created) and re-applies the recipe
 against a fresh engine: declares channels, adds creatures, wires
 listen / send edges, registers output wires, calls `assign_root_to`
 if the recipe declared one. Per-creature saved state (conversation,
-scratchpad, triggers) is then injected by `session.resume.async_flow.inject_saved_state_async`
+memory, triggers) is then injected by `session.resume.async_flow.inject_saved_state_async`
 on each rebuilt creature.
 
 A consequence: if the session was in a *split* state at save time,

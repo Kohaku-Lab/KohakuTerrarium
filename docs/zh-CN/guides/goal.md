@@ -153,6 +153,15 @@ Goal 继续，它的聊天里会有一张卡片告诉你，系统也会请它说
   Drive 分发器发出下一个普通 Drive 事件。续跑是分发器对就绪的反应，
   **而不是** 一个特殊的 agent 循环。
 
+Goal 变成 `waiting` 时就停下来。定期扫描只在设了 `not_before` 或 `dependency_ids` 而且条件
+满足时唤醒它；没有这些条件时它会一直等。等的结果到了，受派者可以用当前的 revision 调用
+`drive_transition(status="active")`，之后的投递照既有的 autonomy 与预算规则。已经用掉第一次
+机会的 manual Goal，还需要 `/goal resume` 这类唤醒才会有下一次投递。
+
+`continue_when_ready` 本身不会越过 `waiting`。
+[`registrations.goal.unconditional_wake`](../reference/configuration.md#drive-设置-drive-settingsyaml)
+可以让 Goal 不需要条件也自动醒来。
+
 ## 所有权
 
 谁拥有一个 Goal（以及谁可以完全管理它）取决于创建路径。所有权不是指派：

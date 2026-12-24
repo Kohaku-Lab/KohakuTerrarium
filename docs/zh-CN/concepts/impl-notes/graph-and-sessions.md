@@ -199,7 +199,7 @@ store 自己的线程上复制：
 上重新套用 recipe：宣告频道、加入生物、接 listen / send 边、注
 册输出接线、若 recipe 宣告 root 则呼叫 `assign_root_to`。每一只重建
 的生物之上接著由 `session.resume.async_flow.inject_saved_state_async` 注入保存的状态
-（对话、scratchpad、触发器）。
+（对话、记忆、触发器）。
 
 一个推论：如果保存当下 session 处于*分裂状态*，resume 会从 recipe 重
 建一张图。血缘 metadata（`parent_session_ids`、`merged_at`、

@@ -413,7 +413,7 @@ host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
         → resume_agent_async (reads meta, rebuilds Agent, injects saved
-          conversation + scratchpad + triggers, attaches store)
+          conversation + memory + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)
 worker: WorkerSessionAttacher.attach(creature_id)

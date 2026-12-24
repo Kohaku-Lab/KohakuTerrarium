@@ -169,9 +169,9 @@ revision. This restores eligibility; delivery still follows the existing autonom
 and budget rules. A manual Goal that consumed its initial opportunity still
 needs a wake such as `/goal resume` for another delivery.
 
-`continue_when_ready` alone does not override `waiting`. The optional
+`continue_when_ready` alone does not override `waiting`. 
 [`registrations.goal.unconditional_wake`](../reference/configuration.md#drive-settings-drive-settingsyaml)
-compatibility setting can restore automatic unconditional wake for Goals.
+lets Goals wake by themselves without such a condition.
 
 A goal that is paused, blocked, or cancelled can be made to run again by you, by
 the creature it is assigned to, by a creature above that one in the team, and by

@@ -34,7 +34,7 @@ Drive 刻意 **不是**：
 
 ## 它為什麼存在
 
-應用程式已經用外掛狀態、scratchpad、計時器、命令和手工編排來近似持久的
+應用程式已經用外掛狀態、記憶、計時器、命令和手工編排來近似持久的
 追求。這些拼塊證明了這個想法可以組合，但每個應用都重造了一套微妙不同、
 通常也不完整的外層生命週期：持久身份、指派、resume 校正、帶版本的變更、
 重試、以及管理性檢視。缺的那塊是 **執行期協調，而非推理**，它和生態瓶
@@ -126,9 +126,16 @@ blocked、paused 或 cancelled 的 Drive 繼續，不論是誰停下的。沒有
 其他人恢復或喚醒的會立刻得到一個回合。Drive 停下時若它的回合還在生物的佇列裡
 等待，那個回合會取消；已經開始的則繼續做完。
 
-waiting 的 Drive 只攜帶
-確定性的喚醒條件——一個時間戳、一個依賴述詞、一個具名外部信號、一個註冊
-就緒函式，或一位被授權 actor 的手動喚醒。管理器絕不從自由文字推斷就緒。
+定期掃描只在 `waiting` 的 Drive 寫明的 `not_before` 與／或 `dependency_ids` 條件滿足時
+喚醒它。兩者都沒有時，它會一直等到有權的 actor 啟動或喚醒它。外部結果到了，受派者可以
+要求 `waiting -> active`；執行期不會從結果的內容推斷這件事，也從不從自由文字推斷就緒。
+
+`registrations.<name>.unconditional_wake: true` 讓某個註冊項的 kind 即使沒有這些條件，
+也由掃描自動從 `waiting` 變成 `active`；預設是 false，寫明的時間與依賴條件仍然有效。見
+[Drive 設定](../../reference/configuration.md#drive-設定-drive-settingsyaml)。
+
+自動喚醒只改變狀態；之後 active 的 Drive 能不能得到一次投遞，由註冊項的**就緒**函式
+決定。掃描不會對 waiting 的記錄呼叫就緒函式。
 
 ## 投遞：至少一次，邏輯去重
 
@@ -181,7 +188,7 @@ store 附著之前就啟動生物；Drive 要求一個顯式的次序：
 
 ```text
 建構 creature
--> 還原 conversation / scratchpad / 外掛 / session 狀態
+-> 還原 conversation / 記憶 / 外掛 / session 狀態
 -> 附著圖的 SessionStore 與 Drive 倉庫
 -> 重放執行期拓樸
 -> 啟動 creature

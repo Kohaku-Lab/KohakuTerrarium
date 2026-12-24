@@ -143,9 +143,9 @@ prompt. A `pre_*` hook can raise
 ## Skill mode
 
 Config knob (`tool_doc_mode: brief | standard | full`) that decides whether the
-system prompt ships full tool documentation up front (`static`,
-bigger) or just names + one-liners that the agent expands on demand
-via the `info` framework command (`dynamic`, smaller). Pure trade-off; nothing else
+system prompt ships full tool documentation up front (`full`,
+bigger) or names and one-liners, with short guidance (`standard`) or without
+(`brief`), that the agent expands on demand with `info`. Pure trade-off; nothing else
 changes. Full: [prompt aggregation](impl-notes/prompt-aggregation.md).
 
 ## Framework commands

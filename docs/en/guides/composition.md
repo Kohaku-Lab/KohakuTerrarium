@@ -331,7 +331,7 @@ Pick a terrarium when:
 
 - Creatures need to run *continuously* and react to messages on their own schedule.
 - You need hot-plug creatures or external observability.
-- Multiple creatures share a workspace (scratchpad, channels) and need `Environment` isolation.
+- Multiple creatures share a workspace (memory, channels) and need `Environment` isolation.
 
 Pick composition when:
 

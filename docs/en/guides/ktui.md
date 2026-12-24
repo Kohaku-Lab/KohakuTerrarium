@@ -11,7 +11,8 @@ tags:
 
 ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
 runs in a KT server. `kt-ui` opens it; [Terminal commands](terminal-commands.md) has every way to
-start it, and how to install it.
+start it, and how to install it; with `pip` it is the extra `ktui`:
+`pip install "kohakuterrarium[ktui]"`.
 
 ```sh
 kt-ui                                  # the launcher

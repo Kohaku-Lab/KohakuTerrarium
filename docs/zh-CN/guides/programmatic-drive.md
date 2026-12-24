@@ -246,7 +246,7 @@ epoch、assignment ID 和 readiness generation 去重。
 与 session 配对的 **sidecar** 里：
 
 ```text
-runs/run.kohakutr          <- 对话、事件、scratchpad（KohakuVault）
+runs/run.kohakutr          <- 对话、事件、记忆（KohakuVault）
 runs/run.kohakutr.drives   <- Drive 仓库（它自己的 SQLite 数据库）
 ```
 
@@ -277,7 +277,7 @@ engine = await Terrarium.resume(
 ```
 
 resume 时，在生物通过 [恢复屏障](../concepts/multi-agent/drive.md)
-之前不投递任何 Drive：conversation / scratchpad / 插件 / session 状态
+之前不投递任何 Drive：conversation / 记忆 / 插件 / session 状态
 已恢复、Drive 仓库已附着、拓扑已重放、生物已启动、其启动 trigger
 已落定。只有到那时管理器才校正指派并重新引入仍然当前的 Drive——干净停止
 用 `drive_resume`，半途被打断的尝试用 `drive_recovery`（带「可能已执行

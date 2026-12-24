@@ -39,7 +39,7 @@ A Drive is deliberately **not**:
 ## Why it exists
 
 Applications already approximate durable pursuit with plugin state,
-scratchpads, timers, commands, and hand-rolled orchestration. Those
+memory notes, timers, commands, and hand-rolled orchestration. Those
 pieces prove the idea composes, but each app reinvents a subtly
 different — and usually incomplete — outer lifecycle: durable identity,
 assignment, resume reconciliation, versioned mutation, retry, and
@@ -147,15 +147,14 @@ condition it stays waiting until an authorized actor activates or wakes it.
 An external result can prompt the assignee to request `waiting -> active`;
 the runtime does not infer this transition from the result's contents.
 
-For compatibility, `registrations.<name>.unconditional_wake: true` can opt a
-registration's kind into the previous automatic `waiting -> active` scan even
-without those conditions. It defaults to false. Explicit time/dependency conditions
+`registrations.<name>.unconditional_wake: true` lets the scan move a
+registration's kind from `waiting` to `active` even without those conditions.
+It defaults to false. Explicit time/dependency conditions
 still apply. See [Drive settings](../../reference/configuration.md#drive-settings-drive-settingsyaml).
 
 Automatic wake changes status; registration **readiness** decides whether an
 active Drive earns a delivery afterward. The scanner does not call readiness
-on waiting records. Its `ready`, initial-grant, budget, and continuation rules
-are unchanged. A Drive its own assignee resumes still observes readiness; one
+on waiting records. A Drive its own assignee resumes still observes readiness; one
 that anybody else resumes or wakes gets a turn at once. A Drive that is stopped
 while its turn still waits in the creature's queue loses that turn; one that has
 begun goes on.

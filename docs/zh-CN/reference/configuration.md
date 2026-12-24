@@ -899,6 +899,22 @@ presets:
 
 `backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。模型默认中的同名字段优先于后端；两者皆省略时，沿用原有的 URL 侦测。`generic` 明确停用厂商专属处理；`gemini` 省略会话缓存键、还原工具调用的思考签章，并将工具返回的图片移到用户消息；`anthropic` 加上提示缓存标记；`opencode-go` 使用 Go 会话路由。这些选项不会更换客户端或凭证。同一网关服务多种模型时，可只在 Gemini 默认中设置 `api_dialect: gemini`，其他默认继续继承后端设置。
 
+```yaml
+backends:
+  gateway:
+    backend_type: openai
+    base_url: https://gateway.example/v1
+    api_key_env: GATEWAY_API_KEY
+    api_dialect: generic
+presets:
+  gateway:
+    Gemini:
+      model: google-ai-studio/gemini-4-argon
+      api_dialect: gemini
+    Other:
+      model: other-model
+```
+
 两个选填的标记说明插件可以怎么在生物旁边使用模型（[插件 hook](plugin-hooks.md)）：preset 上的 `background: true` 让它成为该供应商做这类工作的小模型，`background: false` 则排除它。backend 上的 `parallel: false` 表示它的服务器不该同时收到另一个请求；没写时，本机或私人网络上的服务器视为如此。
 
 内置 provider 名称 (`codex`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`) 不能删除；它们的 base URL 与 `api_key_env` 由内置默认值写死。每只代理仍然可以用 `controller.base_url` / `controller.api_key_env` 覆盖。

@@ -109,7 +109,7 @@ Key points:
   it to build the tool schema the LLM sees.
 - `_execute` is async. Return a `ToolResult`. `output` is either a
   string or a list of `ContentPart` for multimodal results.
-- If your tool needs working directory / session / scratchpad, set
+- If your tool needs working directory / session / memory, set
   `needs_context = True` on the class and accept `context` as a
   keyword argument in `_execute`. See
   [tool concept](../concepts/modules/tool.md) for the full

@@ -25,7 +25,7 @@ KohakuTerrarium 里有两个不同的多 Agent 轴向，它们解决不同的问
 Claude Code、OpenClaw、Oh-My-Opencode 以及大多数现代的 coding Agent 都属于这一类。
 
 - **什么时候用**： 任务可以很自然地拆成若干阶段，而且你想把上下文隔离开。
-- **KT 给你的东西**： 子代理是原生功能。在 `sub-agents[]` 里配置，用名字调用。参见 [子代理](../modules/sub-agent.md)。
+- **KT 给你的东西**： 子代理是原生功能。在 `subagents[]` 里配置，用名字调用。参见 [子代理](../modules/sub-agent.md)。
 
 ## 横向 (模块式)
 

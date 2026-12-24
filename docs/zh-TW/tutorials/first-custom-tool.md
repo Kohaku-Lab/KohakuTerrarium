@@ -96,7 +96,7 @@ class WordCountTool(BaseTool):
 - 繼承 `BaseTool`。實作 `tool_name`、`description` 與 `_execute`。`BaseTool` 上公開的 `execute` 包裝器已經處理好 try/except，發生例外時會回傳 `ToolResult(error=...)`。
 - `parameters` 是與 JSON Schema 相容的 dict。controller 會用它來建立讓 LLM 看見的工具 schema。
 - `_execute` 是 async。請回傳 `ToolResult`。`output` 可以是字串，也可以是 `ContentPart` 清單，用於多模態結果。
-- 如果你的工具需要工作目錄 / 工作階段 / scratchpad，請在類別上設定 `needs_context = True`，並在 `_execute` 中接受 `context` 關鍵字參數。完整的 `ToolContext` 介面請參考[工具概念](../concepts/modules/tool.md)。
+- 如果你的工具需要工作目錄 / 工作階段 / 記憶，請在類別上設定 `needs_context = True`，並在 `_execute` 中接受 `context` 關鍵字參數。完整的 `ToolContext` 介面請參考[工具概念](../concepts/modules/tool.md)。
 
 ## 步驟 3：把它接進生物設定
 
