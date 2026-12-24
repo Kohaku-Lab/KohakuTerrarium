@@ -18,6 +18,7 @@ from kohakuterrarium.computer.places.protocol import (
     NOT_HERE,
     READY,
     Desk,
+    PlaceState,
 )
 
 
@@ -30,7 +31,7 @@ class FakeWsl:
         self.distributions = ["Ubuntu"]
         self.installed = True
         self.after_install = True
-        self.packages_fail = False
+        self.packages_fail = self.reader_fails = False
         self.given: list[bytes] = []
         self.version = ""
         self.listing = ""
@@ -59,6 +60,8 @@ class FakeWsl:
             self.given.append(input)
         if command[-1].endswith("packages.sh") and self.packages_fail:
             raise WslError("sh in x: no space left")
+        if command[-1].endswith("reader.sh") and self.reader_fails:
+            raise WslError("sh in x: could not resolve host")
         if command[-1] == "list":
             return self.listing
         if command[0] == "tar":
@@ -131,6 +134,34 @@ async def test_programs_that_failed_are_installed_at_the_next_try(fake):
     await _ready(place)
     installs = [args for args in fake.asked if args[0] == "--install"]
     assert len(installs) == 1 and (await place.state()).status == READY
+
+
+async def test_an_older_desktop_works_until_it_is_set_up_again(fake, monkeypatch):
+    place = await _ready(WslPlace())
+    monkeypatch.setattr(distribution_module, "packages_version", lambda: "newer")
+    state = await place.state()
+    assert (state.status, state.reason) == (READY, "system_older")
+    await place.open(Desk("s1", "alice"))
+    fake.packages_fail = True
+    with pytest.raises(PlaceUnavailableError, match="no space left"):
+        await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert state.status == READY and "no space left" in state.detail
+    fake.packages_fail = False
+    await _ready(place)
+    assert await place.state() == PlaceState(READY)
+
+
+async def test_without_the_reader_the_desktop_is_there_and_can_get_it(fake):
+    fake.reader_fails = True
+    place = WslPlace()
+    with pytest.raises(PlaceUnavailableError, match="could not resolve host"):
+        await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (READY, "system_older")
+    fake.reader_fails = False
+    await _ready(place)
+    assert await place.state() == PlaceState(READY)
 
 
 async def test_wsl_itself_is_installed_first(fake):

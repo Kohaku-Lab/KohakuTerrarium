@@ -66,6 +66,7 @@ const VIEW_LISTS = [
   "/src/features/shell/macro/registerBuiltins.js",
   "/src/features/shell/touch/lazyParts.js",
   "/src/features/shell/newSession/lazyDialog.js",
+  "/src/features/shell/palette/lazyDialog.js",
   "/src/features/graph/lazyGraphSurface.js",
 ]
 

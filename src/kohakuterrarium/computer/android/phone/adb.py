@@ -239,6 +239,17 @@ def usable(port: int) -> bool:
     return True
 
 
+def is_heard(port: int) -> bool:
+    """Whether a program listens there.
+
+    On Linux and macOS a port without one is not usable for a minute after a talk.
+    """
+    if os.name == "nt":
+        return not usable(port)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as asking:
+        return asking.connect_ex(("127.0.0.1", port)) == 0
+
+
 def _bound(port: int) -> socket.socket:
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     if os.name == "nt":

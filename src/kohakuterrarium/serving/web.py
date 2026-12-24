@@ -21,6 +21,7 @@ from uvicorn.main import STARTUP_FAILURE
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.laboratory.host_token import host_token_path
+from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
@@ -52,6 +53,7 @@ ASK_SECONDS = 2.0
 
 
 def create_app(**kwargs):
+    start_early()
     from kohakuterrarium.api.app import create_app
 
     return create_app(**kwargs)

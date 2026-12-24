@@ -1,0 +1,111 @@
+"""What ``kt gem new`` and ``list`` say of a Gem."""
+
+WORDS = {
+    "{name}: lives in another KT that is running now": (
+        "{name}：在另一個正在執行的 KT 裡",
+        "{name}：在另一个正在运行的 KT 里",
+        "{name}: 今動いている別の KT にいます",
+        "{name}: 지금 실행 중인 다른 KT에 있습니다",
+        "{name}: lebt in einem anderen KT, das gerade läuft",
+    ),
+    "{name}: {state}, wakes {when} ({why}), {open} open": (
+        "{name}：{state}，下次醒來 {when}（{why}），清單上 {open} 件事",
+        "{name}：{state}，下次醒来 {when}（{why}），清单上 {open} 件事",
+        "{name}: {state}、次に起きる時刻 {when}（{why}）、リストに {open} 件",
+        "{name}: {state}, 다음 기상 {when} ({why}), 목록에 {open}건",
+        "{name}: {state}, wacht auf {when} ({why}), {open} auf der Liste",
+    ),
+    ", {count} unread": (
+        "，{count} 個還沒看",
+        "，{count} 个还没看",
+        "、未読 {count} 件",
+        ", 읽지 않음 {count}건",
+        ", {count} ungelesen",
+    ),
+    "working": (
+        "工作中",
+        "工作中",
+        "作業中",
+        "일하는 중",
+        "arbeitet",
+    ),
+    "resting": (
+        "休息中",
+        "休息中",
+        "休み",
+        "쉬는 중",
+        "ruht",
+    ),
+    "waiting": (
+        "等待中",
+        "等待中",
+        "待機中",
+        "대기 중",
+        "wartet",
+    ),
+    "last wake failed: {error}": (
+        "上次沒做完：{error}",
+        "上次没做完：{error}",
+        "前回は終わりませんでした: {error}",
+        "지난번에 끝내지 못했습니다: {error}",
+        "Zuletzt nicht fertig geworden: {error}",
+    ),
+    "It cannot work yet: no model is connected. Connect one, then wake it:": (
+        "牠還不能工作：還沒有連接模型。先連接一個，再叫醒牠：",
+        "它还不能工作：还没有连接模型。先连接一个，再叫醒它：",
+        "まだ働けません。モデルが接続されていません。接続してから起こしてください:",
+        "아직 일할 수 없습니다. 연결된 모델이 없습니다. 하나를 연결한 뒤 깨우세요:",
+        "Es kann noch nicht arbeiten: Kein Modell ist verbunden. Verbinde eines und wecke es dann:",
+    ),
+    "Talk with it: {command}": (
+        "跟牠說話：{command}",
+        "跟它说话：{command}",
+        "話しかける: {command}",
+        "대화하기: {command}",
+        "Mit ihm reden: {command}",
+    ),
+    "In Discord or Telegram too: {command}": (
+        "也可以在 Discord 或 Telegram：{command}",
+        "也可以在 Discord 或 Telegram：{command}",
+        "Discord や Telegram でも: {command}",
+        "Discord나 Telegram에서도: {command}",
+        "Auch in Discord oder Telegram: {command}",
+    ),
+    "It lives in the KT server, which runs in the background now.": (
+        "牠住在 KT 伺服器裡，伺服器現在在背景執行。",
+        "它住在 KT 服务器里，服务器现在在后台运行。",
+        "KT サーバーの中で暮らします。サーバーは今バックグラウンドで動いています。",
+        "KT 서버 안에서 살며, 서버는 지금 백그라운드에서 실행 중입니다.",
+        "Es lebt im KT-Server, der jetzt im Hintergrund läuft.",
+    ),
+    "After a restart of the computer it sleeps until KT runs again: {command}": (
+        "電腦重新開機後，牠會睡到 KT 再次執行：{command}",
+        "电脑重启后，它会睡到 KT 再次运行：{command}",
+        "コンピューターを再起動すると、KT がまた動くまで眠ります: {command}",
+        "컴퓨터를 다시 시작하면 KT가 다시 실행될 때까지 잡니다: {command}",
+        "Nach einem Neustart des Computers schläft es, bis KT wieder läuft: {command}",
+    ),
+    "To start KT by itself whenever you log in: {command}": (
+        "要讓 KT 在你登入時自動啟動：{command}",
+        "要让 KT 在你登录时自动启动：{command}",
+        "ログインのたびに KT を自動で起動するには: {command}",
+        "로그인할 때마다 KT를 자동으로 시작하려면: {command}",
+        "Damit KT bei jeder Anmeldung von selbst startet: {command}",
+    ),
+    "KT starts by itself whenever you log in.": (
+        "KT 會在你登入時自動啟動。",
+        "KT 会在你登录时自动启动。",
+        "KT はログインのたびに自動で起動します。",
+        "KT는 로그인할 때마다 자동으로 시작됩니다.",
+        "KT startet bei jeder Anmeldung von selbst.",
+    ),
+    "No Gem yet. Set one up: {command}": (
+        "還沒有 Gem。設定一隻：{command}",
+        "还没有 Gem。设置一只：{command}",
+        "まだ Gem がいません。迎えるには: {command}",
+        "아직 Gem이 없습니다. 하나 만드세요: {command}",
+        "Noch kein Gem. Richte eines ein: {command}",
+    ),
+}
+
+__all__ = ["WORDS"]

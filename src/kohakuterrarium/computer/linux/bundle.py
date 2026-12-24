@@ -7,9 +7,14 @@ from pathlib import Path
 
 LINUX = Path(__file__).parent
 SYSTEM = LINUX / "system"
-IMAGE_FILES = ("Dockerfile", "packages.sh", "desktop.sh", "hand.sh", "tint2rc")
-WSL_FILES = ("packages.sh", "desktop.sh", "hand.sh", "tint2rc", "desk.sh")
+IMAGE_FILES = (
+    *("Dockerfile", "packages.sh", "reader.sh", "desktop.sh", "hand.sh", "tint2rc"),
+)
+PROGRAM_FILES = ("packages.sh", "reader.sh")
+WSL_FILES = (*PROGRAM_FILES, "desktop.sh", "hand.sh", "tint2rc", "desk.sh")
 HAND_PACKAGE = "kohakuterrarium/computer/linux/hand"
+SHARED_PACKAGE = "kohakuterrarium/computer/shared"
+SHARED_FILES = ("reader.py", "signs.py")
 
 
 def image_files() -> dict[str, bytes]:
@@ -24,7 +29,7 @@ def image_version() -> str:
 
 def packages_version() -> str:
     """A short name of the list of programs a desktop needs."""
-    return version_of({"packages.sh": _text(SYSTEM / "packages.sh")})
+    return version_of({name: _text(SYSTEM / name) for name in PROGRAM_FILES})
 
 
 def wsl_files() -> dict[str, bytes]:
@@ -46,10 +51,12 @@ def hand_files() -> dict[str, bytes]:
         f"{HAND_PACKAGE}/{path.name}": _text(path)
         for path in sorted((LINUX / "hand").glob("*.py"))
     }
-    folder = HAND_PACKAGE.rpartition("/")[0]
-    while folder:
-        files[f"{folder}/__init__.py"] = b""
-        folder = folder.rpartition("/")[0]
+    shared = LINUX.parent / "shared"
+    files |= {f"{SHARED_PACKAGE}/{name}": _text(shared / name) for name in SHARED_FILES}
+    for folder in (HAND_PACKAGE.rpartition("/")[0], SHARED_PACKAGE):
+        while folder:
+            files[f"{folder}/__init__.py"] = b""
+            folder = folder.rpartition("/")[0]
     return files
 
 

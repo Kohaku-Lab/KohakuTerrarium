@@ -151,6 +151,8 @@ FINAL_STATE_LABELS = {
 
 # The error of a job that ends because its agent does.
 AGENT_STOPPED = "Agent stopped while this job was still running."
+# The error of a job that the user stopped.
+USER_STOPPED = "User manually interrupted this job."
 
 
 def failed_final_state(

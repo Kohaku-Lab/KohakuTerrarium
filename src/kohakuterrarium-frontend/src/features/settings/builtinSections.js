@@ -25,7 +25,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-color-palette",
     group: "general",
     order: 10,
-    keywords: ["theme", "dark", "language", "zoom", "font", "workspace", "open file"],
   },
   {
     id: "notifications",
@@ -34,7 +33,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-notification",
     group: "general",
     order: 20,
-    keywords: ["sound", "badge", "alert", "attention"],
   },
   {
     id: "desktop",
@@ -43,7 +41,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-screen",
     group: "general",
     order: 30,
-    keywords: ["tray", "startup", "shortcut", "terminal", "keychain"],
     visible: () => hasDesktopHost(),
   },
   {
@@ -53,7 +50,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-qr-code",
     group: "general",
     order: 40,
-    keywords: ["phone", "tablet", "qr", "tunnel", "device", "pair", "outside", "network"],
     visible: () => {
       const remote = useRemoteAccessStore()
       return remote.relevant && (!!remote.self.device || !useAuthStore().refusedForGood)
@@ -66,7 +62,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-cloud-service-management",
     group: "ai",
     order: 10,
-    keywords: ["api key", "oauth", "login", "backend"],
     scope: "node",
     visible: mayChangeHost,
   },
@@ -77,7 +72,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-model-alt",
     group: "ai",
     order: 20,
-    keywords: ["preset", "profile", "default model"],
     width: "fill",
     visible: mayChangeHost,
   },
@@ -88,7 +82,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-connect",
     group: "ai",
     order: 30,
-    keywords: ["server", "tools"],
     visible: mayChangeHost,
   },
   {
@@ -98,7 +91,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-tools",
     group: "agents",
     order: 20,
-    keywords: ["tools", "plugins", "search", "backend", "defaults"],
     visible: mayChangeHost,
   },
   {
@@ -108,7 +100,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-bot",
     group: "agents",
     order: 10,
-    keywords: ["session", "summary", "drive"],
     visible: mayChangeHost,
   },
   {
@@ -118,7 +109,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-cursor-1",
     group: "agents",
     order: 30,
-    keywords: ["computer use", "desktop", "mouse", "keyboard", "docker", "wsl", "browser"],
     visible: mayChangeHost,
     component: ComputerSection,
   },
@@ -129,7 +119,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-user",
     group: "account",
     order: 10,
-    keywords: ["login", "usage", "quota"],
     scope: "node",
   },
   {
@@ -139,7 +128,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-network-3",
     group: "account",
     order: 20,
-    keywords: ["cluster", "node", "lab"],
     visible: () => useClusterStore().isCluster,
   },
   {
@@ -149,7 +137,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-update-now",
     group: "system",
     order: 10,
-    keywords: ["log", "update", "version", "about", "channel", "diagnostics"],
   },
   {
     id: "setup",
@@ -158,7 +145,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-education",
     group: "system",
     order: 5,
-    keywords: ["first run", "tutorial", "demo", "login", "ask", "approval", "permission"],
     component: SetupSection,
   },
   {
@@ -168,7 +154,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-folder",
     group: "system",
     order: 20,
-    keywords: ["config", "files", "paths", "yaml", "deleted", "disk", "pictures"],
     width: "wide",
   },
   {
@@ -178,7 +163,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-inspection",
     group: "system",
     order: 30,
-    keywords: ["audit", "security", "open", "permission", "approval", "login"],
     visible: mayChangeHost,
     badge: () => useAuditStore().fresh.length,
   },

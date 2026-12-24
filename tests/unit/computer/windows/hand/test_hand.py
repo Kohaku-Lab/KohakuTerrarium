@@ -66,6 +66,31 @@ async def test_the_picture_has_the_creatures_windows_and_no_others(hand):
     assert part.size == (20, 20) and part.getpixel((19, 19)) == (0, 0, 255)
 
 
+async def test_words_are_read_in_the_creatures_windows_where_they_stand(api, driver):
+    def read(image, left, top):
+        """One word that fills what is blue."""
+        x, y, right, bottom = (
+            image.convert("RGB")
+            .getchannel("B")
+            .point(lambda value: 255 * (value > 200))
+            .getbbox()
+        )
+        return [{"x": left + x, "y": top + y, "size": (right - x, bottom - y)}]
+
+    hand = Hand(
+        *(WindowsDesk(api), UserWatch(api), driver, None, threading.Event()), read
+    )
+    whole = await hand.answer({"op": "words", "region": None})
+    assert whole["words"] == [{"x": 50, "y": 30, "size": (400, 300)}]
+    part = await hand.answer({"op": "words", "region": [40, 20, 30, 40]})
+    assert part["words"] == [{"x": 50, "y": 30, "size": (20, 30)}]
+
+
+async def test_a_place_without_a_reader_says_so(hand):
+    with pytest.raises(HandError, match="look at the picture"):
+        await hand.answer({"op": "words", "region": None})
+
+
 async def test_points_are_counted_in_the_window_that_is_hit(hand, api, driver):
     api.open(3, "Notes", (200, 100, 100, 100))
     await step(hand, do="click", x=120, y=70, button="right", count=2)

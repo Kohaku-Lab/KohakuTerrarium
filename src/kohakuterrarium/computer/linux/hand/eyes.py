@@ -2,14 +2,19 @@
 
 import csv
 import io
+import os
 import subprocess
+from pathlib import Path
 from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw
 from Xlib import X, Xatom, error
 
+from kohakuterrarium.computer.shared.reader import Reader, open_reader
+
 PNG_LEVEL = 1
 VIEW_QUALITY = 70
+READER_FOLDER = Path(os.environ.get("KT_READER", "/opt/kt-reader"))
 # tesseract reads interface text better when it is larger
 READ_SCALE = 2
 READ_CONFIDENCE = 40.0
@@ -27,6 +32,8 @@ class Eyes:
         screen = display.screen()
         self._root = screen.root
         self._last_view: Image.Image | None = None
+        self._reader: Reader | None = None
+        self._looked_for_reader = False
 
     @property
     def size(self) -> tuple[int, int]:
@@ -87,9 +94,17 @@ class Eyes:
         return found
 
     def words(self, region: Region | None = None) -> list[dict[str, Any]]:
-        """Each line of text that can be read, with the box it stands in."""
+        """Each line of text that can be read, with the box it stands in.
+
+        tesseract reads where the better reader is not installed.
+        """
         image = self.image(region)
         left, top = region[:2] if region else (0, 0)
+        if not self._looked_for_reader:
+            self._looked_for_reader = True
+            self._reader = open_reader(READER_FOLDER)
+        if self._reader is not None:
+            return self._reader.lines(image, left, top)
         out = io.BytesIO()
         image.resize(
             (image.width * READ_SCALE, image.height * READ_SCALE), Image.LANCZOS

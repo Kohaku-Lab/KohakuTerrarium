@@ -377,7 +377,7 @@ class GemPlaces:
         problem = self.door.problem_of(place)
         did = {"do": "wrote", "session": place.address, "text": text}
         if problem:
-            return Outcome(f"It waits: {problem}", did=did)
+            return Outcome(f"It waits: {problem.text}", did=did)
         return Outcome(f"{place.address} gets it.", did=did)
 
     def react(self, address: str, emoji: str) -> Outcome:

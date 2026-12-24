@@ -8,7 +8,7 @@ from typing import Any
 from kohakuterrarium.computer.desks import kept_desks, remove_desk, used_places
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.known import known_places
-from kohakuterrarium.computer.places.protocol import DeskInfo, Licensed, Place
+from kohakuterrarium.computer.places.protocol import READY, DeskInfo, Licensed, Place
 from kohakuterrarium.computer.settings import load_settings, save_settings
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.deleting import files_of
@@ -42,6 +42,7 @@ async def read(service: Any) -> dict[str, Any]:
                 "shared": place.features.shared,
                 "licensed": isinstance(place, Licensed),
                 **asdict(state),
+                "usable": state.usable or state.status == READY,
             }
             for place, state in zip(places.values(), states)
         ],

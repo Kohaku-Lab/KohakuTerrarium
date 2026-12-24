@@ -259,6 +259,13 @@ def plan_change(
     return delta if delta.kind in ("merge", "split") else None
 
 
+def _write_through(store: SessionStore) -> None:
+    """Write to the file of ``store``, also when nothing waits; a failure propagates."""
+    if (version := store.meta.get("format_version")) is not None:
+        store.meta["format_version"] = version
+    store.flush()
+
+
 async def _prepare(
     engine: "Terrarium", delta: TopologyDelta, prepared: PreparedCopies
 ) -> None:
@@ -272,7 +279,7 @@ async def _prepare(
         return
     # A file that cannot be written now ends the change before anything is copied.
     for source in sources:
-        await source.run(source.flush)
+        await source.run(_write_through, source)
     # A merge has one target; a split gives each child its own.
     if delta.kind == "merge":
         targets = [(gid, store_path_for(engine, gid)) for gid in delta.new_graph_ids]

@@ -162,14 +162,17 @@ class StoreHandleMixin:
         """Commit what waits; while the file cannot be written it goes on waiting."""
         self._flush_events_cache()
 
-    def checkpoint(self) -> None:
+    def checkpoint(self, *, hold: bool = False) -> None:
         """Commit buffered rows and checkpoint the WAL — without closing.
 
         Raw file copies omit cached and WAL-only rows. Call this before copying
         bytes from an open store so metadata and recent events are complete.
+        With ``hold``, for a caller that copies nothing, rows go on waiting while the
+        file cannot be written.
         """
+        commit = self.flush_or_hold if hold else self.flush
         try:
-            self.flush()
+            commit()
         except Exception:  # pragma: no cover - the checkpoint still runs
             logger.warning("checkpoint: flush failed", exc_info=True)
         # One WAL serves every table of the file.

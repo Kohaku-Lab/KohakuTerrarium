@@ -46,7 +46,7 @@ import KButton from "@/design/ActionButton.vue"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
 import { step } from "@/features/pointing/pointing"
 import { errorOf, openTutorial } from "@/features/setup/sessions"
-import { backToAsker, connecting, leaveConnecting, loadSetup, setup } from "@/features/setup/state"
+import { backToBefore, connecting, leaveConnecting, loadSetup, setup } from "@/features/setup/state"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
@@ -70,7 +70,7 @@ function again() {
   leaveConnecting()
   connecting.value = true
 }
-const leave = () => backToAsker() || leaveConnecting()
+const leave = () => backToBefore() || leaveConnecting()
 
 useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value })
 onBeforeUnmount(leaveConnecting)

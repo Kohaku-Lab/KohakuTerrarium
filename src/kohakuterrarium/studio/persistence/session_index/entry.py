@@ -14,6 +14,7 @@ from typing import Any
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
+from kohakuterrarium.session.search.query import split_words
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
@@ -56,7 +57,9 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 8 has no sender in the summary either.
 # Version 9 has the session that one was merged into.
 # Version 10 has the team a session names.
-SCHEMA_VERSION = 10
+# Version 11 finds words by their beginning, and Chinese, Japanese and Korean
+# ones inside a sentence.
+SCHEMA_VERSION = 11
 
 
 def starter_name(meta: dict[str, Any]) -> str:
@@ -281,7 +284,7 @@ class SessionIndexEntry:
 
     def to_search_columns(self) -> dict[str, str]:
         """Return denormalized FTS text using ``SessionIndex`` column names."""
-        return {
+        columns = {
             "name": self.name,
             "preview": self.preview,
             "config_path": self.config_path,
@@ -294,6 +297,7 @@ class SessionIndexEntry:
             "last_user": self.last_user,
             "last_reply": self.last_reply,
         }
+        return {name: split_words(text) for name, text in columns.items()}
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize all fields for sidecar storage."""

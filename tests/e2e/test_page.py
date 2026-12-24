@@ -4,7 +4,8 @@
 (``KT_TEST_LLM_SCRIPT``). In a real Chromium the person starts a session, gets
 an answer about a picture, allows one change to a file and denies another,
 loads the page again, types while the connection ends, and goes on after the
-server was killed and started once more. Every message arrives, and once.
+server was killed and started once more. Every message arrives, and once. They
+find the session again by words of it.
 
 Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
@@ -250,6 +251,16 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows(LATER[1])
         shows_the_plan()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
+
+        # From the Lab the search finds the session by what was said in it.
+        page.locator("[data-test=rail-nav-lab]").click()
+        page.keyboard.press("Control+k")
+        page.locator("[data-test=palette-input]").fill("room whi")
+        found = page.locator("[data-test=find-sessions] [role=option]")
+        found.first.wait_for(timeout=SHOWN)
+        assert found.count() == 1
+        page.keyboard.press("Enter")
+        shows(LATER[1])
         page.close()
     assert errors == []
 

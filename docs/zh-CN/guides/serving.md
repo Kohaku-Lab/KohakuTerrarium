@@ -24,7 +24,7 @@ tags:
 | 看日志 | 会话的 **调试** 页 | `kt serve logs` |
 | 开机时自动启动 (Linux) | | `kt service install` |
 | 从其他设备使用 | 设置 → **在外面使用** | `kt serve tunnel` |
-| [让生物在自己的进程里运行](#让生物在自己的进程里运行) | 设置 → **生物运行** → **生物在哪里运行** | `kt config node set process separate` |
+| [让生物在服务器里运行，而不是自己的进程](#让生物在自己的进程里运行) | 设置 → **生物运行** → **生物在哪里运行** | `kt config node set process same` |
 | 有自己的进程时：重新启动生物，页面不受影响 | 设置 → **生物运行** → **重新启动生物** | |
 
 ## 我该用哪一个？
@@ -81,6 +81,7 @@ kt serve logs --lines 200
 kt serve stop                   # 有序结束，30 秒后强制结束
 kt serve stop --timeout 60       # 给它更多时间
 kt serve restart                # 先 stop 再 start
+kt serve at-login on            # 登录时自动启动；默认关闭
 ```
 
 `stop` 和 `restart` 会让服务器保存会话，并结束它们正在运行的东西。有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。原来在运行的会话会在下次启动时回来，回合进行到一半的生物会继续做完。
@@ -143,7 +144,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 ## 让生物在自己的进程里运行
 
-设置 [`node.process: separate`](../reference/configuration.md#节点进程-nodejson) 后，服务器只负责页面，每个账号的生物在旁边的一个进程里运行：
+服务器只负责页面，每个账号的生物在旁边的一个进程里运行；设置 [`node.process: same`](../reference/configuration.md#节点进程-nodejson) 则全部放在服务器里：
 
 - **它很忙。**生物卡住进程超过 3 秒时显示为忙碌。列表显示最后知道的内容，消息在那一步做完后才读。
 - **它结束了。** KT 会重新启动它并打开它的会话。被中断的回合会标出来，只有按下**继续**（或发送消息）才会接着做。排在它后面的消息会发送。

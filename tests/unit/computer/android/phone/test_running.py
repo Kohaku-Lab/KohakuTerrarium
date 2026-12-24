@@ -50,7 +50,11 @@ async def test_only_the_phone_of_that_name_is_found(starter):
     assert await starter.find("two") is None
     found = await starter.find("one")
     assert found.console == started.console
+    now = asyncio.get_running_loop().time
+    began = now()
     await found.sleep()
+    # Its ports are not usable for a while on Linux and macOS, though it has ended.
+    assert now() - began < running.SLEEP_S / 2
     assert await starter.find("one") is None
 
 

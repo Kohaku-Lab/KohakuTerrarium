@@ -3,8 +3,9 @@
 import base64
 from typing import Any
 
-from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.places.protocol import Features, Region, Window, Words
+from kohakuterrarium.computer.shared.connection import HandConnection
+from kohakuterrarium.computer.shared.words import words_of
 from kohakuterrarium.computer.steps.kinds import KINDS
 
 OWN_LINUX = Features(
@@ -60,8 +61,7 @@ class LinuxScreen:
         return [Window(**row) for row in (await self._hand.ask("windows"))["windows"]]
 
     async def words(self, region: Region | None = None) -> list[Words]:
-        rows = (await self._hand.ask("words", region=region))["words"]
-        return [_words(row) for row in rows]
+        return words_of((await self._hand.ask("words", region=region))["words"])
 
     async def exists(self, path: str) -> bool:
         return (await self._hand.ask("exists", path=path))["exists"]
@@ -74,9 +74,3 @@ class LinuxScreen:
 
     async def close(self) -> None:
         await self._hand.close()
-
-
-def _words(row: dict[str, Any]) -> Words:
-    """A line that was read; a desktop made by an older version names no parts."""
-    parts = tuple(Words(**part) for part in row.get("parts", ()))
-    return Words(**{**row, "parts": parts})

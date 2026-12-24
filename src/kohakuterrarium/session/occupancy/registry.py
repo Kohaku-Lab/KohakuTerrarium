@@ -50,7 +50,7 @@ def unregister_open_store(path: str | Path, store: Any) -> None:
 def live_store_for(path: str | Path) -> Any | None:
     """Return a store that holds ``path`` open in this process, or ``None``."""
     with _lock:
-        return _live(_key(path))
+        return _live(_key(path)) if _open else None
 
 
 def _live(key: str) -> Any | None:

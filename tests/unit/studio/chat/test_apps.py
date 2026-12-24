@@ -26,6 +26,7 @@ def test_an_app_of_a_package(chat):
         "package": "chat-package",
         "steps": ["Make a bot.", "Copy its token."],
         "steps_i18n": {"zh-TW": ["建立機器人。", "複製它的 token。"]},
+        "errors_i18n": {"zh-TW": {"token": "{app} 不認得這個 token。再複製一次。"}},
     }
 
 

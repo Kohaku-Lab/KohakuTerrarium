@@ -42,9 +42,9 @@ describe.each(["en", "de"])("%s", (language) => {
   })
 })
 
-// Agents that run outside KT, and what a creature or a sub-agent is.
+// Agents that run outside KT, what a creature or a sub-agent is, and words a search understands.
 const REAL_AGENTS =
-  /^(?:guests\.|symbionts\.(?:invite|intro)$|add\.kind\.guest$|setup\.after\.agents\.|studioApp\.(?:overview\.creatureHint|kind\.subagents\.what)$)/
+  /^(?:guests\.|find\.words\.|symbionts\.(?:invite|intro)$|add\.kind\.guest$|setup\.after\.agents\.|studioApp\.(?:overview\.creatureHint|kind\.subagents\.what)$)/
 
 it("calls a creature a creature", () => {
   const agents = Object.entries(tables.en)

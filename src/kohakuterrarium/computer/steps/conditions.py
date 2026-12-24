@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.computer.pictures import opened, share_different
 from kohakuterrarium.computer.places.protocol import Region, Screen
+from kohakuterrarium.computer.steps.reading import in_reading_order
 
 CHANGED_FROM = 0.002
 STILL_BELOW = 0.0008
@@ -16,6 +17,8 @@ SHOWN_TEXT = 300
 STILL_GONE_S = 0.3
 # The same at the end of a repeat, where a button is often hidden while it works.
 ENDED_S = 1.5
+# Stands for a line that cannot be read, so that no text is found across it.
+_GAP = "\0"
 
 
 class Judge:
@@ -85,12 +88,15 @@ class Judge:
         return (share > CHANGED_FROM) == condition["changed"], seen
 
     async def _reads(self, wanted: str, region: Region | None) -> tuple[bool, str]:
+        """Whether the text stands there, in the order of the place or row by row."""
         words = await self._screen.words(region)
-        text = " ".join(line.text for line in words)
-        return (
-            _plain(wanted) in _plain(text),
-            f"text read: {text[:SHOWN_TEXT] or 'none'}",
+        rows = in_reading_order(words)
+        there = any(
+            _plain(wanted) in _plain(" ".join(line.text or _GAP for line in lines))
+            for lines in (words, rows)
         )
+        read = " ".join(line.shown for line in rows)
+        return there, f"text read: {read[:SHOWN_TEXT] or 'none'}"
 
     async def _difference(
         self, before: bytes, crop: Region | None, region: Region | None

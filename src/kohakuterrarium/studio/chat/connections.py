@@ -6,6 +6,7 @@ from typing import Callable
 from kohakuterrarium.modules.chat_app.base import (
     ChatApp,
     ChatEvent,
+    ChatProblem,
     ChatRefused,
     Connected,
 )
@@ -27,7 +28,7 @@ class Connection:
         self.app = app
         self.connected = False
         # Why there is no connection, in words for the user.
-        self.problem = ""
+        self.problem: ChatProblem | None = None
         self.listeners: list[Listener] = []
         # Who has not stored the last event yet.
         self._storing: dict[Listener, asyncio.Future] = {}
@@ -49,15 +50,20 @@ class Connection:
             try:
                 async for event in self.app.receive():
                     if isinstance(event, Connected):
-                        self.connected, self.problem, wait = True, "", FIRST_WAIT_S
+                        self.connected, self.problem, wait = True, None, FIRST_WAIT_S
                     self._tell(event)
                     if self.app.confirms and self._storing:
                         await asyncio.wait(self._storing.values())
             except ChatRefused as exc:
-                self.problem, wait = str(exc), REFUSED_WAIT_S
+                self.problem, wait = exc.problem, REFUSED_WAIT_S
                 logger.warning("A chat app refuses the connection", error=exc.message)
             except Exception as exc:  # noqa: BLE001 - it connects again
-                self.problem = f"No connection ({type(exc).__name__}). KT tries again."
+                name = type(exc).__name__
+                self.problem = ChatProblem(
+                    f"No connection ({name}). KT tries again.",
+                    "no_connection",
+                    {"error": name},
+                )
                 logger.warning("A chat connection broke", error=str(exc))
             self.connected = False
             self._again.clear()

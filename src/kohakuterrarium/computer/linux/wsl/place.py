@@ -98,6 +98,8 @@ class WslPlace:
             return PlaceState(SETTING_UP, "installing", work.stage)
         if await self.distribution.ready():
             return PlaceState(READY)
+        if await self.distribution.usable():
+            return PlaceState(READY, "system_older", work.fault)
         if not await _wsl_works():
             return PlaceState(CAN_SET_UP, "wsl_not_installed", work.fault, SYSTEM_MB)
         return PlaceState(CAN_SET_UP, "system_missing", work.fault, SYSTEM_MB)

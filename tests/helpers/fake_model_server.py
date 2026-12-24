@@ -3,8 +3,10 @@
 import json
 import threading
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from typing import Any
+
+from tests.helpers.local_http import LocalHTTPServer
 
 _CHATS = ("/completions", "/messages", "/responses")
 
@@ -181,7 +183,7 @@ class _Handler(BaseHTTPRequestHandler):
 def fake_model_server():
     """Run a :class:`FakeModelServer` for the block."""
     fake = FakeModelServer()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    server = LocalHTTPServer(("127.0.0.1", 0), _Handler)
     server.daemon_threads = True
     server.fake = fake
     fake.port = server.server_address[1]

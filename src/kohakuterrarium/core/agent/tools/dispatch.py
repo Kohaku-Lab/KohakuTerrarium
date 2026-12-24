@@ -20,6 +20,7 @@ from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.jobs.job import (
     AGENT_STOPPED,
     FINAL_STATE_LABELS,
+    USER_STOPPED,
     JobResult,
     JobState,
     failed_final_state,
@@ -290,7 +291,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         meta = self._direct_job_meta.get(job_id, {})
         kind = meta.get("kind", "tool")
         _, label = _make_job_label(job_id)
-        error = getattr(result, "error", None) or "User manually interrupted this job."
+        error = getattr(result, "error", None) or USER_STOPPED
         activity = "subagent_error" if kind == "subagent" else "tool_error"
         # User interruption is a terminal outcome and must contribute to metrics.
         started_at = meta.get("started_at")
@@ -371,11 +372,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             stop_requested = bool(meta.get("stop_requested"))
             result = JobResult(
                 job_id=job_id,
-                error=(
-                    AGENT_STOPPED
-                    if stop_requested
-                    else "User manually interrupted this job."
-                ),
+                error=(AGENT_STOPPED if stop_requested else USER_STOPPED),
                 metadata={"interrupted": True, "final_state": "interrupted"},
             )
             store = (
@@ -471,7 +468,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             event = create_tool_complete_event(
                 job_id=job_id,
                 content="",
-                error="User manually interrupted this job.",
+                error=USER_STOPPED,
                 **extra_context,
             )
         elif isinstance(result, BaseException):
@@ -551,9 +548,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
 
         if isinstance(result, (Exception, asyncio.CancelledError)):
             interrupted = isinstance(result, asyncio.CancelledError)
-            error_text = (
-                "User manually interrupted this job." if interrupted else str(result)
-            )
+            error_text = USER_STOPPED if interrupted else str(result)
             metadata: dict[str, Any] = {
                 "job_id": job_id,
                 "interrupted": interrupted,
@@ -706,11 +701,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
 
             if isinstance(result, (Exception, asyncio.CancelledError)):
                 interrupted = isinstance(result, asyncio.CancelledError)
-                error_text = (
-                    "User manually interrupted this job."
-                    if interrupted
-                    else str(result)
-                )
+                error_text = USER_STOPPED if interrupted else str(result)
                 prefix = "Interrupted" if interrupted else "Error"
                 content = f"{prefix}: {error_text}"
             elif result is not None and hasattr(result, "error") and result.error:
@@ -754,11 +745,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
 
             if isinstance(result, (Exception, asyncio.CancelledError)):
                 interrupted = isinstance(result, asyncio.CancelledError)
-                error_text = (
-                    "User manually interrupted this job."
-                    if interrupted
-                    else str(result)
-                )
+                error_text = USER_STOPPED if interrupted else str(result)
                 result_strs.append(
                     f"## {job_id} - {'INTERRUPTED' if interrupted else 'FAILED'}\n{error_text}"
                 )

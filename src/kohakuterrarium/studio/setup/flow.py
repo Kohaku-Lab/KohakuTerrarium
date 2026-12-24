@@ -72,8 +72,16 @@ class SetupFlow:
             raise InvalidRequestError(f"Unknown start: {choice}")
         creature = await asyncio.to_thread(prepare[choice])
         chosen = "" if choice == "ready" else creature
-        await asyncio.to_thread(state.update, creature=chosen)
+        await asyncio.to_thread(state.update, creature=chosen, start=choice)
         return creature
+
+    def take_ready_made(self) -> None:
+        """Begin with the ready-made creatures that have just been installed."""
+        state.update(creature="", start="ready")
+
+    def chosen_start(self) -> str:
+        """How this first run begins when the user has said so already, or empty."""
+        return state.load().start if self.fresh() else ""
 
     def choose_approvals(self, choice: str) -> None:
         """Whether creatures ask before they change something, in the whole KT.

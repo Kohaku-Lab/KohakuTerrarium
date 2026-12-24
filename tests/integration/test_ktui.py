@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import httpx
@@ -49,6 +49,7 @@ from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.llm.codex.sign_in import flow as codex_flow
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.demo.provider import DemoProvider
+from kohakuterrarium.llm.demo.script import script
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend
@@ -75,6 +76,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.local_http import LocalHTTPServer
 
 
 class _EchoTool(BaseTool):
@@ -260,9 +262,11 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         except AssertionError as late:
             raise AssertionError(f"{late}; it shows:\n{screen()}")
 
-    def chosen(language: str) -> bool:
-        row = next((r for r in app.screen() if r.startswith("  ›")), "")
-        return f"‹ {language} ›" in row
+    def chosen(row: str = "") -> str:
+        """The value of the row the page is on (only if that is ``row``), as shown."""
+        rows = (r[3:].strip() for r in app.screen() if r.startswith("  ›"))
+        at = next((r for r in rows if r.startswith(row)), "")
+        return at.partition("‹ ")[2].partition(" ›")[0]
 
     async def turn_to(row: str, language: str) -> None:
         """Finds the setting by its present name and goes on to ``language``."""
@@ -273,14 +277,15 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         app.inject({"text": row})
         await shows(f"› {row}")
         app.inject({"key": "enter"})
-        await _until(lambda: "╭" not in screen(), "the row")
+        await _until(lambda: "╭" not in screen() and chosen(row), "the row")
         for _ in LANGUAGES:
-            if chosen(language):
+            before = chosen()
+            if before == language:
                 break
-            before = screen()
             app.inject({"key": "right"})
-            await _until(lambda: screen() != before, "the next language")
-        await _until(lambda: chosen(language), language)
+            # the value itself: a notice that goes by changes the screen too
+            await _until(lambda: chosen() not in ("", before), "the next language")
+        assert chosen() == language, screen()
 
     async def deny(prompt: str, no: str) -> None:
         event = OutputEvent(
@@ -304,7 +309,8 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         app.inject({"key": "f2"})
         await shows(f"✗  {no}")
         assert "Allow" not in screen() and "Deny" not in screen()
-        assert say("enter select · esc cancel") in screen(), "the engine's own hint"
+        waits = say("enter select · esc {esc}", esc=say("later"))
+        assert waits in screen(), "the engine's own hint"
         box = [row for row in app.screen() if row.startswith("│")]
         assert not _left_in_english(box), screen()
         app.inject({"key": "enter"})
@@ -736,6 +742,19 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         app.inject({"key": "down"}, {"key": "enter"})
         await _until(lambda: "Five tasks are in" in screen(), "the file")
         assert (practice_folder() / "list.md").is_file()
+
+        # asked for it again and refused: one plain line for the user
+        await _settled()
+        await _type(app, script("en").send["list"])
+        await _until(lambda: shell.interactions.count == 2, "the question again")
+        app.inject({"key": "alt+j"})
+        await _until(lambda: "Allow tool: write?" in screen(), "the next one")
+        await _settled()
+        app.inject({"key": "f2"})
+        await _until(lambda: "Allow once" in screen(), "the answers")
+        app.inject({"key": "enter"})
+        await _until(lambda: "You said no to write." in screen(), "the refusal")
+        assert not any(word in screen() for word in ("ERROR", "permgate"))
         await next_step("2/5  Tools", "Next lesson")
 
         await next_step("3/5  Channels", "Add reviewer and ask it", opened=True)
@@ -2139,7 +2158,7 @@ class TestKtuiWorkflow:
         )
         thread = threading.Thread(target=server.run, daemon=True)
         thread.start()
-        provider = ThreadingHTTPServer(("127.0.0.1", 0), _ModelList)
+        provider = LocalHTTPServer(("127.0.0.1", 0), _ModelList)
         threading.Thread(target=provider.serve_forever, daemon=True).start()
         save_backend(
             LLMBackend(
@@ -2352,7 +2371,8 @@ class TestKtuiWorkflow:
         app.inject({"text": "repeat_guard"})
         await _until(lambda: "› repeat_guard" in screen(), "the words")
         app.inject({"key": "enter"})
-        await _until(lambda: "Find a setting" not in screen(), "the row")
+        # the finder is gone a moment before the page takes the keys again
+        await _until(lambda: "› [✓] repeat_guard" in screen(), "the row")
         app.inject({"key": "space"})
         await _until(lambda: "[ ] repeat_guard" in screen(), "the plugin off")
         # a connection lost while a page is shown: its transcript is redrawn behind the page

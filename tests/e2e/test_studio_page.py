@@ -106,7 +106,11 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         text.fill(CONFIG.replace("the crew", "on the way"))
         phone.locator("[data-test=part-copy]").click()
         phone.get_by_text("creatures/helper-2/config.yaml").last.wait_for(timeout=SHOWN)
-        assert "on the way" in text.input_value()
+        wait_until_sync(
+            lambda: "on the way" in text.input_value(),
+            what="the typed text in the copy",
+            timeout=SHOWN / 1000,
+        )
         phone.get_by_role("button", name="Save", exact=True).click()
         phone.get_by_text("Saved creatures/helper-2").wait_for(timeout=SHOWN)
         third = project / "creatures" / "helper-2" / "config.yaml"

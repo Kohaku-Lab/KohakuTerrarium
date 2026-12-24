@@ -1636,7 +1636,11 @@ async def test_worker_disconnect_drops_creature_and_keeps_api_responsive(
 async def test_the_host_works_beside_its_worker(tmp_path, monkeypatch):
     """Start here, chat, stop, resume here, and move to the worker and back."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
+    # The worker runs in this process, the creatures of the host in one of their own.
     install_scripted_llm(monkeypatch, script=["said the creature"])
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps({"script": ["said the creature"] * 20}), "utf-8")
+    monkeypatch.setenv("KT_TEST_LLM_SCRIPT", str(script))
     cfg_dir = _write_creature_config(tmp_path, "homely", "You are at home.")
 
     async with RealLabHost(tmp_path) as host:

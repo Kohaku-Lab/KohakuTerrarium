@@ -492,6 +492,16 @@ each, with links and bold text in Markdown. `steps_i18n` holds the same
 sentences in other languages, by locale (`zh-TW`); without the user's language
 the page shows `steps`.
 
+A `ChatRefused` can speak the user's language too: `key` names a sentence in `errors_i18n`, by
+locale and then by key, where `{name}` stands for one of its `values`. Without that language or
+key the page shows the English sentence.
+
+```python
+errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
+
+raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+```
+
 - `receive()` connects and yields messages. Yield `Connected()` after every new
   connection: KT then reads with `history()` what it missed. It may also yield
   `Typing(place, author_id)`, so that KT waits for somebody who is still writing, and

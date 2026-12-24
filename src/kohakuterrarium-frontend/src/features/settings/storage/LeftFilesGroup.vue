@@ -40,7 +40,7 @@ const ask = computed(() => {
 function linesOf(item) {
   const age = relativeTime((item.last_changed || NaN) * 1000, locale.value)
   const note = item.kind === "before_upgrade" ? t("settings.left.before") : item.maybe_shown && t("settings.left.maybe")
-  return [[amount(item), age].filter(Boolean).join(" · "), note].filter(Boolean)
+  return [[amount(item), age].filter(Boolean), note && [note]].filter(Boolean)
 }
 
 async function remove(chosen) {

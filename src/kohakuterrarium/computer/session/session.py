@@ -31,6 +31,7 @@ from kohakuterrarium.computer.session.control import USER, Control
 from kohakuterrarium.computer.steps.beside import NOBODY, Tell
 from kohakuterrarium.computer.steps.check import checked_region, checked_steps
 from kohakuterrarium.computer.steps.kinds import STOP
+from kohakuterrarium.computer.steps.reading import in_reading_order
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
 
 # The part of the screen around a point that must still look the same.
@@ -236,7 +237,7 @@ class ComputerSession:
 
     async def _ready(self) -> None:
         state = await self.place.state()
-        if state.status == SETTING_UP:
+        if state.status == SETTING_UP and not state.usable:
             raise PlaceUnavailableError(
                 f"{self.place.id} is still being set up"
                 + (f" ({state.detail})" if state.detail else "")
@@ -263,7 +264,7 @@ class ComputerSession:
             screen.size,
             region,
             await screen.windows(),
-            await screen.words(region) if words else None,
+            in_reading_order(await screen.words(region)) if words else None,
             others=(await screen.others() if isinstance(screen, SharedScreen) else []),
         )
 

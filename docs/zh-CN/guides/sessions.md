@@ -483,7 +483,7 @@ compact:
 |---|---|---|
 | `limit` | `20` | 页面大小 |
 | `offset` | `0` | 页面位移 |
-| `search` | `""` | 对 `name` / `preview` / `config_path` / `agents` / `pwd` 的 FTS5 查询 |
+| `search` | `""` | 标题、摘要、第一条消息、最近一次往来、路径和生物里的字；每个词都要有，打出开头就够 |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
 | `order` | `desc` | `desc` \| `asc` |
 | `status` | (无) | 精确比对 (`running`、`paused`…) |

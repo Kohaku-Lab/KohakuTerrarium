@@ -37,7 +37,7 @@ This guide covers:
 | `tool-renderer` | replaces the body of that tool's call/result block in chat | `tool` | one creature |
 | `trigger-renderer` | replaces the body of that trigger's event block in chat | `trigger` | one creature |
 | `widget` | draws every chat widget whose renderer id is the contribution's `renderer` | any | wherever the widget opens |
-| `command` | a command palette entry with an optional key combination | `package` | host-wide |
+| `command` | a command in the search (Ctrl+K), with an optional key combination | `package` | host-wide |
 | `overlay` | a floating window above the whole app, on every page and in the browser as well as the desktop app | `package` | host-wide |
 | `status-item` | a segment in the bar at the top of a session | `package` | host-wide |
 | `message-renderer` | replaces a closed code fence named after its `renderer` id inside an assistant reply | any | wherever replies are drawn |
@@ -432,7 +432,7 @@ host.
 
 ### Commands and shortcuts
 
-A `command` contribution adds an entry to the command palette (Ctrl+K) and,
+A `command` contribution adds a command to the search (Ctrl+K) and,
 optionally, an in-app key combination:
 
 ```yaml
@@ -449,7 +449,7 @@ contributes:
 kt.registerCommand("toggle-pet", () => kt.toggleOverlay("pet"))
 ```
 
-The palette entry exists before the package loads; running the command (or
+The command is found before the package loads; running the command (or
 pressing its shortcut) loads the package, then calls the handler. A failing
 handler shows an error toast. `Ctrl` also matches `Cmd` on macOS. A shortcut
 that the app (`Ctrl+K`, `Ctrl+Shift+0`, `Ctrl+1`…`Ctrl+6`)

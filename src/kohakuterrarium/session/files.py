@@ -16,7 +16,11 @@ from kohakuterrarium.utils.file.look import file_key
 
 _FIRST_WITH_DASH = 4
 _VERSION_RE = re.compile(r"(?:(?<=\.kohakutr)|(?<=\.kt))[.-]v([0-9]+)\Z", re.IGNORECASE)
-_FILE_RE = re.compile(r"\.(?:kohakutr|kt)(?:[.-]v[0-9]+)?\Z")
+_FILE = r"\.(?:kohakutr|kt)(?:[.-]v[0-9]+)?"
+_FILE_RE = re.compile(_FILE + r"\Z")
+_DATABASE_RE = re.compile(
+    _FILE + r"(?:\.drives)?(?:-(?:wal|shm|journal))?\Z", re.IGNORECASE
+)
 
 
 def is_session_file_name(name: str) -> bool:
@@ -26,6 +30,14 @@ def is_session_file_name(name: str) -> bool:
     session files, whether or not the session file is versioned.
     """
     return _FILE_RE.search(name) is not None
+
+
+def is_session_database(name: str) -> bool:
+    """Whether a file is a session, its Drives, or what SQLite keeps beside either.
+
+    A bare ``.kt`` is not taken for one, as Kotlin source ends in it too.
+    """
+    return not name.lower().endswith(".kt") and _DATABASE_RE.search(name) is not None
 
 
 def normalize_session_stem(path: Path) -> str:
@@ -83,6 +95,7 @@ def newest_sessions(folder: Path) -> list[Path]:
 
 
 __all__ = [
+    "is_session_database",
     "is_session_file_name",
     "lasting_path",
     "name_with_version",

@@ -16,7 +16,7 @@
           <template v-else>
             <StatusDot :status="getCreatureStatus(tab)" />
             <span>{{ tab }}</span>
-            <SiteChip :node-id="getCreatureHomeNode(tab)" />
+            <SiteChip v-if="getCreatureHomeNode(tab)" :node-id="getCreatureHomeNode(tab)" />
           </template>
 
           <button v-if="!readOnly && tab !== 'root' && (viewTabs.length > 1 || multipleGroupsExist)" class="ml-1 w-7 h-7 sm:w-4 sm:h-4 flex items-center justify-center rounded-sm text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 transition-colors" :aria-label="t('chat.closeTab', { tab })" @click.stop="closeTab(tab)">
@@ -37,7 +37,7 @@
         <template v-if="activeTokens > 0">
           <span class="i-carbon-meter text-amber" />
           <span :title="t('chat.cumulativeInputTokens')">{{ t("common.in") }}: {{ formatTokens(activeUsage.prompt) }}</span>
-          <span v-if="activeUsage.cached > 0" class="text-aquamarine" :title="t('chat.cachedInputTokens')">(cache {{ formatTokens(activeUsage.cached) }})</span>
+          <span v-if="activeUsage.cached > 0" class="text-aquamarine-shadow dark:text-aquamarine-light" :title="t('chat.cachedInputTokens')">({{ t("common.cached") }} {{ formatTokens(activeUsage.cached) }})</span>
           <span :title="t('chat.cumulativeOutputTokens')">{{ t("common.out") }}: {{ formatTokens(activeUsage.completion) }}</span>
         </template>
         <template v-if="viewModelInfo.compactThreshold > 0 && activeUsage.prompt > 0">
@@ -502,7 +502,7 @@ function getCreatureStatus(name) {
 
 function getCreatureHomeNode(name) {
   const creature = props.instance.creatures.find((c) => c.name === name)
-  return creature?.home_node || props.instance?.home_node || "_host"
+  return creature?.home_node || props.instance?.home_node || (props.readOnly ? "" : "_host")
 }
 
 function closeTab(tab) {

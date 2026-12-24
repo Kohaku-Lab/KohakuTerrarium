@@ -139,10 +139,10 @@ async function acceptLicences() {
   )
 }
 
-/** Setting a place up means that creatures shall use it. */
+/** Setting a place up means that creatures shall use it; bringing it up to date does not. */
 async function begin(place, accepted) {
   error.value = ""
-  if (!place.chosen) await choose(place, true)
+  if (!place.chosen && place.status !== "ready") await choose(place, true)
   if (!error.value) await run(() => computerAPI.setUp(node.value, place.id, accepted))
 }
 

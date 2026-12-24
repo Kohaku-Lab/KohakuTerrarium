@@ -7,20 +7,52 @@ protocol of the app.
 
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, KTError
 
 
-class ChatRefused(InvalidRequestError):
-    """The app refuses until the user does something; ``fix`` says what to click."""
+@dataclass(frozen=True)
+class ChatProblem:
+    """What does not work, for the user: in English, and how to find it in their language.
 
-    def __init__(self, message: str, fix: str = "") -> None:
+    ``key`` names the sentences in :attr:`ChatApp.errors_i18n`, where ``{name}`` stands
+    for a value; the page shows ``text`` in a language that lacks the key.
+    """
+
+    text: str
+    key: str = ""
+    values: dict[str, str] = field(default_factory=dict)
+
+
+class ChatRefused(InvalidRequestError):
+    """The app refuses until the user does something; ``fix`` says what to click.
+
+    ``key`` and ``values`` are those of a :class:`ChatProblem`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        fix: str = "",
+        *,
+        key: str = "",
+        values: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(f"{message} {fix}".strip())
         self.message = message
         self.fix = fix
+        self.key = key
+        self.values = dict(values or {})
+
+    @property
+    def problem(self) -> ChatProblem:
+        return ChatProblem(str(self), self.key, self.values)
+
+    def payload(self) -> dict[str, Any]:
+        return {"detail": str(self), "problem": asdict(self.problem)}
 
 
 class MessageRefused(ChatRefused):
@@ -54,8 +86,8 @@ class ChatAccount:
     # Where the user adds the bot to a place; empty when that is not needed.
     invite_url: str = ""
     pair_url: str = ""
-    # What does not work yet, in whole sentences that say what to click.
-    problems: tuple[str, ...] = ()
+    # What does not work yet: whole sentences that say what to click, or the refusal.
+    problems: tuple[str | ChatRefused, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -197,6 +229,8 @@ class ChatApp(ABC):
     steps: tuple[str, ...] = ()
     # The same in other languages of the page, by locale such as ``zh-TW``.
     steps_i18n: dict[str, tuple[str, ...]] = {}
+    # What a :class:`ChatRefused` says, by locale and then by its key.
+    errors_i18n: dict[str, dict[str, str]] = {}
 
     def __init__(self, token: str) -> None:
         self.token = token
@@ -276,6 +310,7 @@ __all__ = [
     "ChatEvent",
     "ChatFile",
     "ChatMessage",
+    "ChatProblem",
     "ChatRefused",
     "ChatSymbol",
     "Connected",

@@ -23,6 +23,7 @@ except ImportError:  # Windows
     pwd = None
 
 PREFIX = "com.kohaku.terrarium.worker."
+SERVER_PREFIX = "com.kohaku.terrarium.server."
 # Below HKEY_CURRENT_USER.
 _RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _SWITCHED_OFF = (
@@ -60,15 +61,15 @@ class RunKey:
         self._delete(_RUN, name)
         self._delete(_SWITCHED_OFF, name)
 
-    def names(self) -> list[str]:
-        """The entries of all workers of this user."""
+    def names(self, prefix: str = PREFIX) -> list[str]:
+        """The entries of this user whose name starts with ``prefix``."""
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN) as key:
                 count = winreg.QueryInfoKey(key)[1]
                 found = [winreg.EnumValue(key, index)[0] for index in range(count)]
         except FileNotFoundError:
             return []
-        return [name for name in found if name.startswith(PREFIX)]
+        return [name for name in found if name.startswith(prefix)]
 
     def switched_off(self, name: str) -> bool:
         """Whether the user switched the entry off among the startup apps of Windows."""
@@ -132,9 +133,9 @@ class LaunchAgents:
     def remove(self, name: str) -> None:
         self._file(name).unlink(missing_ok=True)
 
-    def names(self) -> list[str]:
-        """The entries of all workers of this user."""
-        return [path.stem for path in self._file("x").parent.glob(f"{PREFIX}*.plist")]
+    def names(self, prefix: str = PREFIX) -> list[str]:
+        """The entries of this user whose name starts with ``prefix``."""
+        return [path.stem for path in self._file("x").parent.glob(f"{prefix}*.plist")]
 
     def switched_off(self, name: str) -> bool:
         return False
@@ -188,10 +189,11 @@ class UserUnits:
     def write(self, name: str, command: list[str]) -> None:
         """Add or replace one entry, also when the user had switched it off."""
         line = " ".join(f'"{_for_unit(part)}"' for part in command)
+        what = "server" if name.startswith(SERVER_PREFIX) else "worker"
         path, link = self._file(name), self._link(name)
         link.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            "[Unit]\nDescription=KohakuTerrarium worker\n\n"
+            f"[Unit]\nDescription=KohakuTerrarium {what}\n\n"
             f"[Service]\nExecStart={line}\nRestart=on-failure\nRestartSec=5\n\n"
             "[Install]\nWantedBy=default.target\n",
             encoding="utf-8",
@@ -206,9 +208,9 @@ class UserUnits:
             self._file(name).unlink(missing_ok=True)
             self._systemctl("daemon-reload")
 
-    def names(self) -> list[str]:
-        """The entries of all workers of this user."""
-        return [path.stem for path in self._file("x").parent.glob(f"{PREFIX}*.service")]
+    def names(self, prefix: str = PREFIX) -> list[str]:
+        """The entries of this user whose name starts with ``prefix``."""
+        return [path.stem for path in self._file("x").parent.glob(f"{prefix}*.service")]
 
     def switched_off(self, name: str) -> bool:
         """Whether ``systemctl --user disable`` took it out of the login."""
@@ -256,6 +258,7 @@ def login_entries() -> RunKey | LaunchAgents | UserUnits | None:
 __all__ = [
     "LONGEST_COMMAND",
     "PREFIX",
+    "SERVER_PREFIX",
     "LaunchAgents",
     "RunKey",
     "UserUnits",

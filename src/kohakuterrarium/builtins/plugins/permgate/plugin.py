@@ -9,6 +9,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
+import kohakuterrarium.builtins.plugins.permgate.refusal as refusal
 import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
     describe_args,
@@ -285,15 +286,11 @@ class PermGatePlugin(BasePlugin):
         if action == "__timeout__":
             if not router.attended:
                 raise PluginBlockError(
-                    f"permgate: {tool_name} did not run, because "
-                    + nobody_answered(event.payload["prompt"])
+                    refusal.nobody_here(
+                        tool_name, nobody_answered(event.payload["prompt"])
+                    )
                 )
             timeout_label = f"{self._timeout_s}s" if self._timeout_s else "timeout"
-            raise PluginBlockError(
-                f"permgate: no response for {tool_name} within "
-                f"{timeout_label} — denied."
-            )
+            raise PluginBlockError(refusal.unanswered(tool_name, timeout_label))
         # Every non-allow action, including cancellation or supersession, denies.
-        raise PluginBlockError(
-            f"permgate: tool {tool_name} blocked by user ({action})."
-        )
+        raise PluginBlockError(refusal.blocked(tool_name, action))

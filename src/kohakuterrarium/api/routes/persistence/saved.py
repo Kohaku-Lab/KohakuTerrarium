@@ -26,6 +26,7 @@ to preserve the session API URLs.
 
 import os
 from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,7 @@ from kohakuterrarium.studio.persistence.projects import (
 from kohakuterrarium.studio.persistence.session_index import (
     aggregate_stats,
     get_session_index_default,
+    index_reading,
 )
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.refresh import (
@@ -179,6 +181,18 @@ async def get_session_stats(folders: SessionFolders = Depends(get_session_folder
     persistence executor to keep it off the event loop.
     """
     return await run_in_persistence_executor(_stats_via_index, folders.widest)
+
+
+@router.get("/reading")
+async def get_index_reading(folders: SessionFolders = Depends(get_session_folders)):
+    """How far the first look at the session files after a start is.
+
+    ``reading`` is ``null``, or ``{"done", "total", "after_update"}`` while lists wait
+    for it; ``after_update`` says that a new version of KT is the reason.
+    """
+    now = (index_reading(folder) for folder, _owner in folders.listed())
+    found = next((one for one in now if one is not None), None)
+    return {"reading": None if found is None else asdict(found)}
 
 
 def _stats_via_index(session_dir: Path) -> dict:

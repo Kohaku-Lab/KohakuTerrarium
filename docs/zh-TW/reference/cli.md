@@ -755,6 +755,18 @@ kt serve restart [--timeout 30] [flags of start]
 
 印出 `running` / `stopped` / `stale` / `unknown`、PID、URL、started_at、版本、git commit。
 
+#### `kt serve at-login`
+
+在這位使用者登入時啟動伺服器，不開視窗。預設關閉。
+
+```
+kt serve at-login [on | off | status] [start 的旗標]
+```
+
+旗標和 `start` 相同，但沒有 `--dev`、`--foreground` 與 `--lab-token`。`on` 會記住它們，以及說明 KT 的檔案在哪裡、誰能連進來的 `KT_*` 變數。不加字時說明目前的狀態。
+它只屬於這位使用者，不需要管理員權限：在 Windows 是啟動應用程式，在 macOS 是 launch agent，
+在 Linux 是使用者的 systemd unit。當機後伺服器會再次啟動；`kt serve stop` 之後則停到下次登入。
+
 #### `kt serve logs`
 
 讀 `~/.kohakuterrarium/run/web.log`。

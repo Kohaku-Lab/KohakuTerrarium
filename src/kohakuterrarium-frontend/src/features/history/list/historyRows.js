@@ -64,6 +64,13 @@ export function sessionStatus(session) {
   return ""
 }
 
+/** The machines a `historyRow` waits for, or "" when it waits for none or does not say. */
+export function awayOn({ status, node, parts }) {
+  if (status !== "away") return ""
+  const away = parts.filter((part) => part.stop_reason === "away").map((part) => part.node_id)
+  return away.join(", ") || node
+}
+
 /**
  * Display fields of one saved session. `label` is the session's name, else
  * its one-line summary, else the recipe/creature it started from

@@ -282,9 +282,12 @@ class AgentTUI(App):
         return self._terrarium_tabs[0] if self._terrarium_tabs else ""
 
     async def reconcile_terrarium_tabs(self, tab_names: list[str]) -> None:
-        """Reconcile mounted chat panes with the current terrarium topology."""
+        """Reconcile mounted chat panes with the current terrarium topology.
+
+        The tab the user is on stays, also one gone to meanwhile; when it leaves, the
+        first one that was there before is shown.
+        """
         desired = list(dict.fromkeys(tab_names))
-        active_name = self.get_active_tab_name()
         try:
             tabs = self.query_one("#chat-tabs", TabbedContent)
         except Exception as e:
@@ -295,6 +298,12 @@ class AgentTUI(App):
         for pane in tabs.query(TabPane):
             if pane.id:
                 mounted[_id_to_name(pane.id.removeprefix("tab-"))] = pane
+
+        ids = {f"tab-{_safe_id(name)}" for name in desired}
+        if tabs.active not in ids:
+            staying = next((name for name in desired if name in mounted), None)
+            if staying is not None:
+                tabs.active = f"tab-{_safe_id(staying)}"
 
         for name, pane in list(mounted.items()):
             if name not in desired and pane.id:
@@ -325,9 +334,8 @@ class AgentTUI(App):
             mounted[name] = pane
 
         self._terrarium_tabs = desired
-        if desired:
-            selected = active_name if active_name in desired else desired[0]
-            tabs.active = f"tab-{_safe_id(selected)}"
+        if desired and tabs.active not in ids:
+            tabs.active = f"tab-{_safe_id(desired[0])}"
 
     def action_interrupt(self) -> None:
         if self.on_interrupt:
