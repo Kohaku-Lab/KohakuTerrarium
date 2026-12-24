@@ -3,7 +3,7 @@
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PureWindowsPath
 
 # So long after a step a window still counts as one that came with it.
@@ -11,6 +11,8 @@ GRACE_S = 10.0
 LOOK_EVERY_S = 0.1
 # So long a window counts as one that has just come.
 NEW_S = 2.0
+# A program may still come to the front this long after an action in it.
+ACTS_ON_S = 0.5
 # The user touched mouse or keyboard this shortly before: the window may be theirs.
 TOUCHED_MS = 2000
 SHORTEST_NAME = 4
@@ -31,6 +33,12 @@ class Step:
     began: float
     began_at: float
     until: float = float("inf")
+    # the window a click or a key goes to
+    on: int = 0
+    # the windows as they lay, the front one first
+    order: tuple[int, ...] = ()
+    # windows of the user that it brought up, and that went back once
+    gone_back: set[int] = field(default_factory=set)
 
 
 class Arrivals:
@@ -55,12 +63,21 @@ class Arrivals:
         self._came: dict[int, float] = {}
         self._looked = -LOOK_EVERY_S
 
-    def begin(self, code: str = "") -> Step:
-        """A step begins; ``code`` is the script it runs, if it runs one."""
+    def begin(self, code: str = "", on: int = 0) -> Step:
+        """A step begins: a script with this ``code``, or an action ``on`` a window."""
         self._forget()
         known = frozenset(self._api.all_windows())
-        put_away = frozenset(filter(self._api.is_minimised, self._api.windows()))
-        step = Step(known, put_away, names_in(code), self._clock(), self._now())
+        order = tuple(self._api.windows())
+        put_away = frozenset(filter(self._api.is_minimised, order))
+        step = Step(
+            known,
+            put_away,
+            names_in(code),
+            self._clock(),
+            self._now(),
+            on=on,
+            order=order,
+        )
         self._steps.append(step)
         return step
 
@@ -104,14 +121,41 @@ class Arrivals:
         return step.names if step else frozenset()
 
     def called_up(self, window: int) -> bool:
-        """Whether a step, and not the user, brought up this window that was there."""
+        """Whether a step, and not the user, brought up this window that was there.
+
+        If they typed meanwhile, in another window as far as anyone knows, it is so
+        only once.
+        """
         return any(
             self._clock() <= step.until
             and window in step.before
-            and self._untouched_since(step)
+            and (self._untouched_since(step) or window not in step.gone_back)
             and self._is_named(step, window)
             for step in self._steps
         )
+
+    def acted_on(self, window: int) -> bool:
+        """Whether an action of the creature in this window is being done now."""
+        main, now = self._api.main_of(window), self._clock()
+        return any(
+            step.on == main and now <= step.until - GRACE_S + ACTS_ON_S
+            for step in self._steps
+            if step.on
+        )
+
+    def went_back(self, window: int) -> None:
+        """The window gave the front back to the user."""
+        for step in self._steps:
+            step.gone_back.add(window)
+
+    def above(self, window: int) -> int:
+        """The window that lay right above it before the latest step, if any does."""
+        shown = [w for w in self._api.windows() if not self._api.is_minimised(w)]
+        for step in reversed(self._steps):
+            if window in step.order:
+                higher = step.order[: step.order.index(window)]
+                return next((w for w in reversed(higher) if w in shown), 0)
+        return 0
 
     def was_put_away(self, window: int) -> bool:
         """Whether a window that a step called up was minimised before."""

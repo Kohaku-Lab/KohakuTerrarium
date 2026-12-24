@@ -258,7 +258,7 @@ class Hand:
         self._fresh.clear()
         main = self._desk.main_of(window)
         self._desk.documents.before(main)
-        came = self._arrivals.begin()
+        came = self._arrivals.begin(on=main)
         try:
             said = await self._driver.act(tool, window.process, window.id, **values)
         finally:

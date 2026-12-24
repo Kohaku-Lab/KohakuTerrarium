@@ -75,12 +75,27 @@ class WindowsDesk:
     def just_came(self, window: int) -> bool:
         return self._arrivals.just_came(window)
 
-    def is_unfinished(self, window: int) -> bool:
-        """Whether it has no title, and a program with a window on the desk made it."""
+    def acted_on(self, window: int) -> bool:
+        return self._arrivals.acted_on(window)
+
+    def is_closing_menu(self, window: int) -> bool:
+        """Whether it has no title and is of a program in which a step does something:
+        the front goes on from it to a window of that program."""
         if self._api.title(window):
             return False
-        programs = {self._api.process_of(w) for w in self._order if self.is_own(w)}
-        return self._api.process_of(window) in programs
+        process = self._api.process_of(window)
+        return any(
+            self._api.process_of(there) == process and self.acted_on(there)
+            for there in self._order
+        )
+
+    def went_back(self, window: int) -> None:
+        self._arrivals.went_back(window)
+
+    def show_again(self, window: int) -> None:
+        """Show a window that gave up the front; one of the user where it lay."""
+        above = 0 if self.is_own(window) else self._arrivals.above(window)
+        self._api.show_behind(window, above)
 
     def was_put_away(self, window: int) -> bool:
         return self._arrivals.was_put_away(window)

@@ -145,10 +145,18 @@ class FakeApi:
     def is_minimised(self, window):
         return self.there[window].minimised
 
-    def show_behind(self, window):
+    def show_behind(self, window, above=0):
         self.there[window].minimised = False
         self.order.remove(window)
-        self.order.append(window)
+        place = self.order.index(above) + 1 if above else len(self.order)
+        self.order.insert(place, window)
+
+    def raise_front(self, window):
+        """A program brings its window to the front by itself."""
+        self.there[window].minimised = False
+        self.order.remove(window)
+        self.order.insert(0, window)
+        self.front_window = window
 
     def put(self, window, box):
         self.there[window].box = box

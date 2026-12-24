@@ -31,7 +31,10 @@ def test_the_front_goes_back_to_the_user_unless_they_took_it(api):
     api.front_window, api.idle, api.may_set_front = 2, 20, 1
     assert guard.look() and api.front_window == 1
     # a click of the user on the window is their own wish
-    api.front_window, api.pointer_at = 2, (150, 90)
+    api.front_window, api.pointer_at, api.may_set_front = 2, (150, 90), 1
+    # the pointer may just lie there while they type
+    assert guard.look() and api.front_window == 1
+    api.front_window, api.button = 2, True
     assert not guard.look() and api.front_window == 2
 
 
@@ -112,13 +115,43 @@ def test_a_script_that_calls_up_a_window_of_the_user(api, was_put_away):
     arrivals = Arrivals(api)
     guard = FrontGuard(api, desk_of(api, arrivals))
     api.may_set_front, api.files[20] = 0, "C:/Notepad.exe"
+    api.open(4, "Mail", (0, 0, 90, 70), USERS)
     api.open(5, "diary.txt - Notepad", (0, 0, 90, 70), 20, minimised=was_put_away)
+    api.order = [1, 5, 4]
     arrivals.begin("notepad notes.txt")
-    api.there[5].minimised, api.front_window = False, 5
+    api.raise_front(5)
+    for _ in range(3):
+        guard.look()
+    assert api.front_window == 1 and api.is_minimised(5) == was_put_away
+    # one that was open lies where it was, not under everything
+    assert was_put_away or api.order == [1, 5, 4]
+
+
+@pytest.mark.parametrize("own", [True, False])
+@pytest.mark.parametrize("idle", [60_000, 20])
+def test_a_click_of_the_creature_never_takes_the_keyboard(api, own, idle):
+    """The program comes to the front, also while the user types elsewhere."""
+    now = [0.0]
+    arrivals = Arrivals(api, lambda: now[0])
+    api.open(5, "notes.txt - Notepad", (100, 50, 90, 70), 77 if own else 20)
+    desk = desk_of(api, arrivals)
+    if not own:
+        desk.take_in(5)
+    guard = FrontGuard(api, desk)
+    desk.windows()
+    now[0], api.may_set_front, api.idle = 60.0, 0, idle
+    step = arrivals.begin(on=5)
+    api.raise_front(5)
+    for _ in range(3):
+        guard.look()
+    assert api.front_window == 1 and not api.is_minimised(5)
+    arrivals.end(step)
+    now[0] += 2
+    # when nothing is being done there, they went to it themselves
+    api.raise_front(5)
+    api.idle = 20
     guard.look()
-    # put away again only if it was; one that was open is never minimised
-    assert api.is_minimised(5) == was_put_away
-    assert api.front_window == (1 if was_put_away else 5)
+    assert api.front_window == 5
 
 
 def test_the_front_goes_back_when_a_menu_of_a_running_program_closes(api):
@@ -132,7 +165,7 @@ def test_the_front_goes_back_when_a_menu_of_a_running_program_closes(api):
     desk.windows()
     arrivals.end(step)
     # the click on the menu is a step of its own, a while later
-    arrivals.begin()
+    arrivals.begin(on=5)
     api.began[20], api.may_set_front = 0.0, 0
     popup = api.open(6, "", (100, 50, 9, 9), 20)
     api.front_window = 6

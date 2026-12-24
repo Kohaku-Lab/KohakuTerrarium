@@ -10,72 +10,74 @@ LOOK_EVERY_S = 0.015
 # So long after a key or a click the user still counts as working in a window.
 WORKS_S = 2.0
 # A window that comes to the front this soon after an input was wanted by the user.
-WANTED_MS = 500
+WANTED_S = 0.5
 
 
 class FrontGuard:
     """Gives the front back to the user when a program of the desk takes it by itself."""
 
-    def __init__(self, api, desk: WindowsDesk) -> None:
+    def __init__(
+        self, api, desk: WindowsDesk, clock: Callable[[], float] = time.monotonic
+    ) -> None:
         self._api = api
         self._desk = desk
+        self._clock = clock
         self._users = api.front()
-        # own windows that were minimised to give up the front
+        self._clicked = -WANTED_S
+        # windows that were minimised to give up the front
         self._stepped_back: set[int] = set()
 
     def look(self) -> bool:
         """Look once; whether the front was given back."""
+        if self._api.button_is_down():
+            self._clicked = self._clock()
         front = self._api.front()
         if self._stepped_back:
             self._open_again(front)
-        if not front or front == self._users:
+        if not front or front == self._users or self._desk.is_closing_menu(front):
             return False
         called_up = self._desk.called_up(front)
+        acted_on = self._desk.acted_on(front)
         ours = called_up or (
-            self._desk.belongs(front) and not self._goes_with_the_users(front)
+            (acted_on or self._desk.belongs(front))
+            and not self._goes_with_the_users(front)
         )
-        if not ours or self._is_wanted(front):
-            if self._is_wanted(front) or not self._desk.is_unfinished(front):
-                self._users = front
+        if not ours or self._is_wanted(front, called_up or acted_on):
+            self._users = front
             return False
         if self._api.bring_front(self._users):
+            self._desk.went_back(front)
             return True
         # Windows allows that to a process once; a minimised window passes the front on
-        if not self._desk.is_own(front):
-            if called_up:
-                self._put_away_again(front)
+        if not (called_up or acted_on or self._desk.is_own(front)):
             return False
+        self._desk.went_back(front)
         self._api.minimise(front)
-        self._stepped_back.add(front)
+        if not (called_up and self._desk.was_put_away(front)):
+            self._stepped_back.add(front)
         return True
 
-    def _is_wanted(self, window: int) -> bool:
+    def _is_wanted(self, window: int, is_worked_in: bool) -> bool:
         """Whether the user went to this window with a click or a key.
 
-        One that has just come took the front from under their hands, except when they
-        clicked on it.
+        One that has just come, or in which the creature does something now, took the
+        front from under their hands, except when they clicked on it.
         """
-        if self._api.idle_ms() >= WANTED_MS:
+        if self._api.idle_ms() >= WANTED_S * 1000:
             return False
-        if not self._desk.just_came(window):
+        if not is_worked_in and not self._desk.just_came(window):
             return True
         left, top, width, height = self._api.frame(window)
         x, y = self._api.pointer()
-        return left <= x < left + width and top <= y < top + height
-
-    def _put_away_again(self, window: int) -> None:
-        """A window of the user that a script called up goes back to where it was."""
-        if self._desk.was_put_away(window):
-            self._api.minimise(window)
-        else:
-            self._users = window
+        inside = left <= x < left + width and top <= y < top + height
+        return inside and self._clock() - self._clicked < WANTED_S
 
     def _open_again(self, front: int) -> None:
-        """Show the windows that stepped back once more, behind all others."""
+        """Show the windows that stepped back once more, without the front."""
         self._stepped_back &= set(self._api.windows())
         for window in self._stepped_back - {front}:
             if self._api.is_minimised(window):
-                self._api.show_behind(window)
+                self._desk.show_again(window)
                 self._stepped_back.discard(window)
 
     def _goes_with_the_users(self, front: int) -> bool:

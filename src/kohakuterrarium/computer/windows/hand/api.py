@@ -240,11 +240,13 @@ class WindowsApi(Programs):
         """Minimise a window; the one behind it gets the front."""
         self._user.ShowWindowAsync(window, MINIMISE)
 
-    def show_behind(self, window: int) -> None:
-        """Show a window under all others, without giving it the keyboard."""
+    def show_behind(self, window: int, above: int = 0) -> None:
+        """Show a window under ``above``, or under all others, without giving it the
+        keyboard."""
         if self.is_minimised(window):
             self._user.ShowWindowAsync(window, SHOW_NOT_ACTIVE)
-        self._place(window, (0, 0, 0, 0), _KEEP_SIZE | _KEEP_PLACE)
+        keep = _KEEP_SIZE | _KEEP_PLACE
+        self._place(window, (0, 0, 0, 0), keep, above or BOTTOM)
 
     def put(self, window: int, box: Box) -> None:
         self._place(window, box, 0)
@@ -307,5 +309,5 @@ class WindowsApi(Programs):
         ):
             raise ctypes.WinError(ctypes.get_last_error())
 
-    def _place(self, window: int, box: Box, keep: int) -> None:
-        self._user.SetWindowPos(window, BOTTOM, *box, keep | _KEEP_ACTIVE)
+    def _place(self, window: int, box: Box, keep: int, above: int = BOTTOM) -> None:
+        self._user.SetWindowPos(window, above, *box, keep | _KEEP_ACTIVE)
