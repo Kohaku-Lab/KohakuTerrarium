@@ -156,9 +156,7 @@ def test_lines_of_a_file_stay_inside_their_element_and_a_limit():
 async def test_every_way_to_the_model_reads_the_same_text():
     controller = TestAgentBuilder().with_llm_script(["x"]).build().controller
     content = [{"type": "text", "text": "Label it"}, part()]
-    [message] = await controller._resolve_message_files(
-        [{"role": "user", "content": content}]
-    )
+    [message] = await controller.given.resolved([{"role": "user", "content": content}])
     texts = [one["text"] for one in message["content"]]
     assert texts == ["Label it", pointing_text(json.dumps(SAID))]
     assert render_content_text(content) == "\n".join(texts)

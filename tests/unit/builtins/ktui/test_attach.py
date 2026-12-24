@@ -1,14 +1,13 @@
 """What ktui makes of an attached file."""
 
-import base64
-import io
 from types import SimpleNamespace
 
+import pytest
 from PIL import Image
 
 from kohakuterrarium.builtins.ktui import attach
+from kohakuterrarium.builtins.ktui.remote_files import RemoteFiles
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
-from tests.helpers.type_registry import written_types  # noqa: F401
 
 
 def _picture(path, size=(300, 200)):
@@ -16,57 +15,148 @@ def _picture(path, size=(300, 200)):
     return path
 
 
-def test_a_large_text_file_goes_by_path(tmp_path, monkeypatch):
+class Screen:
+    """What ktui shows of its attachments: the chips and the notices."""
+
+    def __init__(self, root, **given):
+        self.chips, self.said, self.jobs = [], [], []
+        self.composer = SimpleNamespace(update=self._update)
+        self.app = SimpleNamespace(notify=lambda text, kind="": self.said.append(text))
+        self.chrome = SimpleNamespace(channel=None)
+        self.palette = SimpleNamespace(close=lambda: None)
+        self.messages = SimpleNamespace(editing=None)
+        self.focus_id = "ann"
+        self.focused = SimpleNamespace(
+            agent=SimpleNamespace(workspace=SimpleNamespace(get=lambda: str(root))),
+            view=SimpleNamespace(usage=SimpleNamespace(given=given)),
+        )
+
+    def _update(self, **changes):
+        self.chips = changes.get("attachments", self.chips)
+
+    def spawn(self, job):
+        self.jobs.append(job)
+
+    async def settled(self):
+        jobs, self.jobs = self.jobs, []
+        for job in jobs:
+            await job
+
+
+async def test_what_the_creature_does_not_get_is_told_before_sending(tmp_path):
+    screen = Screen(tmp_path, pictures=False, whole_text=8, lines=9, line_chars=9)
+    helper = attach.ComposerHelper(screen)
+    (tmp_path / "short.txt").write_text("hello")
+    (tmp_path / "long.txt").write_text("hello " * 10)
+    (tmp_path / "song.mp3").write_bytes(b"ID3")
+    _picture(tmp_path / "a.png")
+    helper.attach("short.txt")
+    await screen.settled()
+    assert screen.said == []
+    for name in ("long.txt", "song.mp3", "a.png"):
+        screen.said.clear()
+        helper.attach(name)
+        await screen.settled()
+        [told] = screen.said
+        assert name in told
+    assert [chip.split(" ")[0] for chip in screen.chips] == [
+        "short.txt",
+        "long.txt",
+        "song.mp3",
+        "a.png",
+    ]
+
+
+async def test_files_belong_to_the_conversation_they_were_attached_in(tmp_path):
+    screen = Screen(tmp_path)
+    helper = attach.ComposerHelper(screen)
     note = tmp_path / "note.txt"
-    note.write_text("hello")
-    assert attach.to_part(note).content == "hello"
-    monkeypatch.setattr(attach, "INLINE_ATTACHMENT_BYTES", 4)
-    part = attach.to_part(note)
-    assert (part.path, part.content, part.name) == (str(note), None, "note.txt")
+    note.write_text("for ann")
+    helper.attach("note.txt")
+    screen.focus_id = "bob"
+    helper.follow_conversation()
+    assert screen.chips == []
+    assert helper.content("hello", screen.focused) == "hello"
+    screen.focus_id = "ann"
+    helper.follow_conversation()
+    _, part = helper.content("hello", screen.focused)
+    await screen.settled()
+    assert (part.path, part.name) == (str(note), "note.txt")
 
 
-def test_a_large_image_is_made_smaller(tmp_path, monkeypatch):
-    path = _picture(tmp_path / "a.png")
-    size = path.stat().st_size
-    monkeypatch.setattr(attach, "INLINE_IMAGE_BYTES", size - 1)
-    part = attach.to_part(path)
-    header, data = part.url.split(",", 1)
-    raw = base64.b64decode(data)
-    picture = Image.open(io.BytesIO(raw))
-    assert len(raw) < size and picture.size == (300, 200)
-    assert header == f"data:{picture.get_format_mimetype()};base64"
+async def test_a_file_that_is_gone_stops_the_message_and_stays_attached(tmp_path):
+    screen = Screen(tmp_path)
+    helper = attach.ComposerHelper(screen)
+    note = tmp_path / "note.txt"
+    note.write_text("x")
+    helper.add(note)
+    await screen.settled()
+    note.unlink()
+    with pytest.raises(OSError):
+        helper.content("hello", screen.focused)
+    assert helper.files == [note]
 
 
-def test_an_image_that_cannot_be_made_smaller_goes_by_path(tmp_path, monkeypatch):
-    broken = tmp_path / "broken.png"
-    broken.write_bytes(b"not a picture")
-    monkeypatch.setattr(attach, "INLINE_IMAGE_BYTES", 4)
-    part = attach.to_part(broken)
-    assert (part.path, part.mime) == (str(broken), "image/png")
+class FarSession:
+    """The session of a server that keeps what is uploaded to it."""
+
+    def __init__(self):
+        self.uploaded = []
+
+    async def surely(self, ask):
+        return await ask()
+
+    async def upload(self, _creature_id, path):
+        self.uploaded.append(path.name)
+        return f"/srv/attachments/{path.name}"
 
 
-def test_a_picture_is_one_whatever_the_registry_says(
-    tmp_path, written_types  # noqa: F811
-):
-    part = attach.to_part(_picture(tmp_path / "a.png"))
-    assert part.url.startswith("data:image/png;base64,")
+async def test_a_message_to_a_server_carries_what_fits_and_uploads_the_rest(tmp_path):
+    """Ten photos in one frame would end the connection."""
+    session = FarSession()
+    far = SimpleNamespace(session=session, creature_id="ann", pwd="/srv")
+    screen = Screen(tmp_path)
+    screen.focused.agent.files = files = RemoteFiles(far)
+    helper = attach.ComposerHelper(screen)
+    helper.add(tmp_path)
+    assert helper.files == [], "a folder of this computer is not on the server"
+    (tmp_path / "data.bin").write_bytes(b"\0\1")
+    for number in range(4):
+        photo = _picture(tmp_path / f"{number}.png")
+        with photo.open("ab") as out:
+            out.truncate(4 * 1024 * 1024)
+        helper.add(photo)
+    helper.add(tmp_path / "data.bin")
+    await screen.settled()
+    content = [part.to_dict() for part in helper.content("", screen.focused)]
+    brought = await files.brought(content)
+    assert [part["type"] for part in brought] == [
+        "image_url",
+        "image_url",
+        "file",
+        "file",
+        "file",
+    ]
+    assert session.uploaded == ["2.png", "3.png"]
+    assert brought[2]["file"]["path"] == "/srv/attachments/2.png"
+    assert brought[4]["file"]["data_base64"] == "AAE="
 
 
-def test_a_named_file_sends_its_place_and_an_attached_one_its_text(tmp_path):
+async def test_a_named_file_sends_its_place_and_an_attached_one_too(tmp_path):
     root = tmp_path / "work"
     (root / "src").mkdir(parents=True)
     named, elsewhere = root / "src/cart.py", tmp_path / "other.txt"
     named.write_text("NAMED", "utf-8")
     elsewhere.write_text("ELSEWHERE", "utf-8")
     (root / "both.txt").write_text("BOTH", "utf-8")
-    helper = attach.ComposerHelper(SimpleNamespace(composer=None))
+    screen = Screen(root)
+    helper = attach.ComposerHelper(screen)
     helper.add(root / "both.txt")
-    entry = SimpleNamespace(
-        agent=SimpleNamespace(workspace=SimpleNamespace(get=lambda: str(root)))
-    )
+    await screen.settled()
+    entry = screen.focused
     text = f"fix @src/cart.py, like @{elsewhere} and @both.txt, not @none.py"
     said, attached, *places = helper.content(text, entry)
-    assert (said.text, attached.content) == (text, "BOTH")
+    assert (said.text, attached.path) == (text, str(root / "both.txt"))
     assert all(map(is_pointing, places))
     assert [pointing_text(part.content) for part in places] == [
         "[file] The user points at src/cart.py",

@@ -1184,7 +1184,8 @@ Response：`{"status": "removed", "name"}`。
 伺服器送出：
 
 - 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、Token、`capabilities`，以及正在等待的內容。
+  大小、Token、`capabilities`、正在等待的內容，以及 `given`：模型會收到檔案的哪些部分，即 `pictures`（看不看得到圖片）、
+  `whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
 - `user_input`：一則訊息，也包含其他用戶端送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的機器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
 - `activity`：工具呼叫、結果、Token 等；見[事件型別](#事件型別)。

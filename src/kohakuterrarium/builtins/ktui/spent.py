@@ -37,12 +37,15 @@ class Usage:
     max_context: int = 0
     # What the conversation is kept to, where that is less than the model holds.
     context_limit: int = 0
+    # What the creature gets of files, see ``given_rules``.
+    given: dict[str, Any] = field(default_factory=dict)
     cost: dict[str, float] = field(default_factory=no_cost)
     # The last report of each sub-agent, by its job.
     children: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def take_sizes(self, info: Mapping[str, Any]) -> None:
-        """Take over the context sizes of a ``session_info``, if it has them."""
+        """Take over the context sizes and file rules of a ``session_info``, if it has them."""
+        self.given = info.get("given") or self.given
         if most := int(info.get("max_context", 0) or 0):
             self.max_context = most
             self.context_limit = int(info.get("context_limit", 0) or 0) or most

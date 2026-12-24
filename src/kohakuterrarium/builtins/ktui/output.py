@@ -265,6 +265,7 @@ class KtuiOutput(BaseOutputModule):
             "max_context": before.max_context,
             "context_limit": before.context_limit,
             "last_prompt": before.last_prompt,
+            "given": before.given,
         }
         recorded = Recorded(Usage(**known))
         store = getattr(self.agent, "session_store", None)

@@ -618,13 +618,15 @@ class TestApiCreatureJourney:
             edit_events = client.get(
                 f"/api/sessions/{session_id}/creatures/{creature_id}/history"
             ).json()["events"]
-            [picture, *others] = next(
+            [picture, text, attached] = next(
                 event
                 for event in edit_events
                 if event.get("type") == "user_message"
                 and event.get("request_id") == "m1b-e2e-edit"
             )["content"]
-            assert others == replacement_parts[1:]
+            assert text == replacement_parts[1]
+            assert attached["file"]["name"] == "kept.txt"
+            assert client.get(attached["file"]["path"]).content == b"e2e bytes"
             assert picture["meta"] == {"source_name": "kept.png"}
             assert client.get(picture["image_url"]["url"]).content == b"a"
             assert (

@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.core.agent.turn.pictures import keep_waiting_pictures
+from kohakuterrarium.core.given.files import keep_waiting_given
 from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.llm.message import ImagePart
@@ -37,7 +37,7 @@ def _inbox():
 async def test_an_edit_during_the_write_wins(tmp_path):
     inbox = _inbox()
     folder = Folder(tmp_path, lambda: inbox.edit("m1", "Never mind."))
-    await keep_waiting_pictures(inbox, folder)
+    await keep_waiting_given(inbox, folder)
     [waiting] = inbox.envelopes()
     assert waiting.event.content == "Never mind."
 
@@ -48,6 +48,6 @@ async def test_a_full_disk_keeps_the_message(tmp_path):
         raise OSError("no space left")
 
     inbox = _inbox()
-    await keep_waiting_pictures(inbox, Folder(tmp_path, full))
+    await keep_waiting_given(inbox, Folder(tmp_path, full))
     [waiting] = inbox.envelopes()
     assert waiting.event.content[0].url == PICTURE

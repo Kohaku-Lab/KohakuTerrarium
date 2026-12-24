@@ -540,6 +540,20 @@ export default {
   "chat.clearConfirm":
     "会話コンテキストを消去しますか？ チャット履歴はセッションに保存されたままになります。",
   "chat.attachmentTooLarge": "{name} は {size} で、添付の上限 {limit} を超えています。",
+  "chat.given.picture": "このモデルは画像を見られません。{name} は名前と場所だけが届きます。",
+  "chat.given.sound":
+    "{name}：クリーチャーには名前と場所だけが届き、中身を直接見たり聞いたりはしません。",
+  "chat.given.pages": "{name}：長い PDF では、クリーチャーは必要なページだけを読みます。",
+  "chat.given.rest": "{name}：クリーチャーには冒頭が届き、必要なら続きを読みます。",
+  "chat.given.content": "{name}：クリーチャーには名前と場所が届き、必要なものを自分で開きます。",
+  "chat.given.saved":
+    "{name}：メッセージには大きすぎるため、クリーチャーの「attachments」フォルダーに保存され、クリーチャーが自分で開きます。",
+  "chat.given.folder":
+    "{name} はフォルダーです。中のファイルを添付するか、メッセージにパスを書いてください。",
+  "chat.given.noRoom":
+    "{name} はチャンネルには大きすぎます。クリーチャー 1 体に渡すか、メッセージにパスを書いてください。",
+  "chat.given.notSaved":
+    "接続が切れているため {name} を保存できませんでした。メッセージは残っています。つながったらもう一度送ってください。",
   "chat.attachmentNotImage": "{name} は認識できる画像ではありません。",
   "chat.disconnected": "切断されました。再接続しています…",
   "chat.queueShowMore": "ほか {count} 件が待機中",

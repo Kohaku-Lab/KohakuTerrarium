@@ -59,12 +59,15 @@ class FilePart:
     data_base64: str | None = None
     encoding: Literal["utf-8", "base64"] | None = None
     is_inline: bool = False
+    # What the model gets of it: its ``path`` on this machine and the ``parts``.
+    shown: dict[str, Any] | None = None
     type: Literal["file"] = "file"
 
     def to_dict(self) -> dict[str, Any]:
         return _part_wire(
             self,
             {
+                **({"shown": self.shown} if self.shown else {}),
                 "type": "file",
                 "file": {
                     "path": self.path,
@@ -148,6 +151,7 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
             data_base64=file_data.get("data_base64"),
             encoding=file_data.get("encoding"),
             is_inline=bool(file_data.get("is_inline", False)),
+            shown=data.get("shown"),
         )
     else:
         return None

@@ -80,6 +80,7 @@ const sidebarStructure = {
     "guides/frontend-layout.md",
     "guides/split-tabs.md",
     "guides/multi-chat.md",
+    "guides/giving-files.md",
   ],
   conceptsRoot: ["concepts/README.md"],
   conceptsFoundations: [

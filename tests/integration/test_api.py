@@ -1419,7 +1419,13 @@ class TestApiIntegration:
             address = shown[0]["image_url"]["url"]
             assert client.get(address).content == b"a"
             kept = {**parts[0]["image_url"], "url": address}
-            assert shown == [{**parts[0], "image_url": kept}, *parts[1:]]
+            assert shown[:2] == [{**parts[0], "image_url": kept}, parts[1]]
+            files = [part["file"] for part in shown[2:]]
+            assert [client.get(one["path"]).content for one in files] == [
+                b"FILE-A",
+                b"FILE-B",
+            ]
+            assert {one["name"] for one in files} == {"duplicate.txt"}
         after_edit = client.get(f"{base}/history").json()["events"]
         assert after_edit[: len(original_events)] == original_events
         edited_root = next(
@@ -1434,11 +1440,14 @@ class TestApiIntegration:
             for message in reversed(scripted_llm.call_log[-1])
             if message["role"] == "user"
         )
-        assert prepared[0] == parts[0]
-        assert prepared[1] == parts[1]
+        place = prepared[0]["text"].removeprefix(
+            "Attached picture: original.png\nPath: "
+        )
+        assert Path(place).read_bytes() == b"a"
+        assert prepared[1:3] == parts[:2]
         attachment_paths = [
             Path(part["text"].split("Path: ", 1)[1])
-            for part in prepared[2:]
+            for part in prepared[3:]
             if part.get("type") == "text" and part["text"].startswith("Attached file:")
         ]
         assert len(attachment_paths) == 2, prepared

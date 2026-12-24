@@ -43,6 +43,9 @@ class DefaultMaxOutput(int):
 
 # About 25,000 tokens of English.
 DEFAULT_MAX_OUTPUT = DefaultMaxOutput(96 * 1024)
+# Of a text file, so many lines at once, each up to so many characters.
+MAX_DEFAULT_LINES = 2000
+MAX_LINE_CHARS = 2000
 
 
 @dataclass
