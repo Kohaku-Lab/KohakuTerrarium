@@ -116,9 +116,15 @@ def _has_all(desk: Kt) -> bool:
         store.close(update_status=False)
 
 
-@pytest.mark.parametrize("restarted", [False, True], ids=["runs on", "started anew"])
-def test_a_conversation_that_went_on_at_both_ends_is_one(tmp_path, restarted):
+@pytest.mark.parametrize(
+    ("restarted", "process"),
+    [(False, "separate"), (True, "same")],
+    ids=["runs on", "started anew"],
+)
+def test_a_conversation_that_went_on_at_both_ends_is_one(tmp_path, restarted, process):
     host = Kt(tmp_path / "host", ["On the host now."] * 3)
+    # Whether the creatures of the host have a process of their own.
+    host.env["KT_NODE_PROCESS"] = process
     slow = {"response": "".join(STEPS), "delay_per_chunk": 0.25}
     desk = Kt(tmp_path / "desk", ["Hello.", slow])
     folder = desk.home / "bay"

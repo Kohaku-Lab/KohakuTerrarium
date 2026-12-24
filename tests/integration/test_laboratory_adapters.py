@@ -1489,10 +1489,11 @@ class TestWorkerSessionResume:
         said = [m["content"] for m in history if m["role"] == "user"]
         assert said == ["first", "typed meanwhile", "second"]
         await wait_until(lambda: notes(mirror.store_for(graph_id)), timeout=10)
-        assert {p.stem for p in cluster.sessions.rglob("*.kohakutr")} == {
-            graph_id,
-            stays.session_id,
-        }
+        only = {graph_id, stays.session_id}
+        await wait_until(
+            lambda: {p.stem for p in cluster.sessions.rglob("*.kohakutr")} == only,
+            timeout=10,
+        )
 
         # Back on its first worker it runs on, whoever lists the creatures meanwhile.
         await lifecycle.stop_session(service, graph_id)
