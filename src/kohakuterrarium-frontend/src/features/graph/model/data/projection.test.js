@@ -62,6 +62,29 @@ describe("graph projection", () => {
     expect(p.stats).toMatchObject({ creatures: 3, channels: 1, wires: 1, busy: 1, hosts: 2 })
   })
 
+  it("counts who waits for the user apart from who works", () => {
+    const waits = { turn: { state: "waiting" } }
+    const asking = buildGraphModel({
+      graphs: [
+        {
+          graph_id: "g",
+          creatures: [
+            creature("works", { is_processing: true, home_node: "_host" }),
+            creature("asks", { is_processing: true, home_node: "w1", ...waits }),
+            creature("rests", { home_node: "w1", ...waits }),
+            creature("stopped", { running: false, home_node: "w1", ...waits }),
+          ],
+        },
+      ],
+    })
+    const p = projectGraph(asking, { sessionId: "g" })
+    expect(p.stats).toMatchObject({ creatures: 4, busy: 1, asks: 2 })
+    expect(p.groups.map((g) => [g.key, g.busy, g.asks])).toEqual([
+      ["_host", 1, 0],
+      ["w1", 0, 2],
+    ])
+  })
+
   it("orders host groups host-first regardless of creature order", () => {
     const workerFirst = buildGraphModel({
       graphs: [

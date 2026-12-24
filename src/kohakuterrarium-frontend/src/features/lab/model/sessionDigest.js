@@ -22,7 +22,7 @@ export function sessionDigest(payload) {
  */
 export function digestRead(session, prev = "") {
   if (!session.savedName) return { key: "", fetch: false }
-  const busy = !!session.counts?.busy
+  const busy = !!(session.counts?.busy || session.counts?.asks)
   const key = `${session.savedName}|${busy ? "busy" : "rest"}`
   const seen = prev.startsWith(`${session.savedName}|`)
   return { key, fetch: key !== prev && !(busy && seen) }

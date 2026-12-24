@@ -204,6 +204,29 @@ async def test_all_machines_count_for_one_limit(scout):
         await use(lead, ADD, config_path=scout, name="d")
 
 
+async def test_two_children_from_one_folder_start_at_once(scout, monkeypatch):
+    """The folder of both has arrived before either of them starts."""
+    async with lead_on_w1() as (service, engines, lead):
+        spawns = service.group.spawns
+        spawn, asked, both = spawns.spawn, [], asyncio.Event()
+
+        async def together(*args, **kwargs):
+            asked.append(kwargs)
+            if len(asked) == 2:
+                both.set()
+            await both.wait()
+            return await spawn(*args, **kwargs)
+
+        monkeypatch.setattr(spawns, "spawn", together)
+        await asyncio.gather(
+            *(
+                use(lead, ADD, config_path=scout, name=name, machine="w2")
+                for name in ("a", "b")
+            )
+        )
+        assert {c.name for c in engines["w2"].list_creatures()} == {"a", "b"}
+
+
 async def test_a_folder_that_does_not_arrive_is_told_with_its_reason(
     scout, monkeypatch
 ):

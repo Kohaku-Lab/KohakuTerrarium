@@ -112,6 +112,32 @@ describe("graph view store", () => {
     expect(view.collapsed.size).toBe(0)
   })
 
+  it("keeps the groups as they were left while creatures come and go", async () => {
+    const live = useGraphLiveStore()
+    const team = (n) => ({
+      graphs: [
+        {
+          graph_id: "g",
+          creatures: Array.from({ length: n }, (_, i) =>
+            creature(`c${i}`, { home_node: i % 2 ? "w1" : "_host" }),
+          ),
+        },
+      ],
+    })
+    live.snapshot = team(24)
+    const view = useGraphViewStore(`t${key}`)
+    view.setSession("g")
+    await Promise.resolve()
+    expect(view.collapsed.size).toBe(0)
+    const [first] = view.projection.groups
+    view.toggleCollapse(first.id)
+    for (const n of [25, 26, 24]) {
+      live.snapshot = team(n)
+      await Promise.resolve()
+      expect([...view.collapsed]).toEqual([first.id])
+    }
+  })
+
   it("switches to generated sample data without touching the live snapshot", () => {
     const view = useGraphViewStore(`t${key}`)
     view.sample = "small"

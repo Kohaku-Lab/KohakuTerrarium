@@ -237,7 +237,7 @@ class HostSpawns:
         """How the machine names the config, and the folder that was sent for it."""
         if "ref" in config:
             return config["ref"], None
-        root = self._folders.pop((machine, to, config["folder"]), "")
+        root = self._folders.get((machine, to, config["folder"]), "")
         if not root:
             raise SpawnRefused(_failed(to, "its config folder did not arrive"))
         return "/".join(filter(None, (root, config["path"]))), root

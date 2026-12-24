@@ -1536,6 +1536,8 @@ export default {
   "graph.section.members": "Mitglieder",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
+  "graph.asks.count": ({ n }) => (n === 1 ? "1 wartet auf dich" : `${n} warten auf dich`),
+  "graph.asks.next": "Chat der nächsten Kreatur öffnen, die auf dich wartet",
   "graph.summary.sample": "Beispieldaten",
   "graph.summary.sampleData": "Beispiel",
   "graph.summary.keys":

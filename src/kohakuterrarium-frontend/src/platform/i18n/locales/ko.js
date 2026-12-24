@@ -723,6 +723,8 @@ export default {
   "graph.section.lineage": "생성 관계",
   "graph.section.members": "구성원",
   "graph.summary.counts": "크리처 {creatures} · 작업 중 {busy} · 채널 {channels} · 연결 {wires}",
+  "graph.asks.count": "답을 기다리는 중 {n}",
+  "graph.asks.next": "답을 기다리는 다음 크리처의 채팅 열기",
   "graph.summary.sample": "예시 데이터",
   "graph.summary.sampleData": "예시",
   "graph.summary.keys": "포트를 끌어 연결 · Del 제거 · Enter 채팅 · F 화면 맞춤 · / 검색",

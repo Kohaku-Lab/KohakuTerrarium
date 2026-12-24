@@ -1359,6 +1359,8 @@ export default {
   "graph.section.members": "成員",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures} 個生物 · ${busy} 個工作中 · ${channels} 個頻道 · ${wires} 條接線`,
+  "graph.asks.count": "{n} 個等你決定",
+  "graph.asks.next": "打開下一個等你決定的生物的對話",
   "graph.summary.sample": "範例資料",
   "graph.summary.sampleData": "範例",
   "graph.summary.keys": "拖曳連接埠以連線 · Del 移除 · Enter 對話 · F 置中 · / 搜尋",
