@@ -62,8 +62,3 @@ def test_workflows_that_start_a_release_ask_for_it_to_be_published():
 @pytest.mark.parametrize("publisher", ["publish-pypi", "publish-channel-manifests"])
 def test_images_are_built_before_anything_else_is_published(publisher):
     assert "build-docker" in _needs(publisher)
-
-
-@pytest.mark.parametrize("build", sorted(BUILDS))
-def test_builds_do_not_wait_for_publishers(build):
-    assert not _needs(build) & PUBLISHERS

@@ -1,19 +1,38 @@
-"""Locate the repo checkout for tests that drive ``scripts/*.py``.
+"""Run the scripts of the repository; they are no part of the installed package."""
 
-The scripts are not part of the installed package, so tests reach them
-through pytest's rootdir rather than walking up from ``__file__``.
-"""
+import sys
 
 import pytest
 
-
-@pytest.fixture
-def repo_root(pytestconfig):
-    """Path to the checkout under test (pytest's rootdir)."""
-    return pytestconfig.rootpath
+from tests.helpers.scripts import ROOT, load_script
 
 
 @pytest.fixture
-def scripts_dir(repo_root):
-    """Directory holding the CI helper scripts."""
-    return repo_root / "scripts"
+def repo_root():
+    """The checkout under test."""
+    return ROOT
+
+
+@pytest.fixture
+def run(monkeypatch):
+    """Call the ``main`` of ``scripts/<name>.py`` with these arguments."""
+
+    def _run(name: str, *args):
+        script = load_script(f"scripts/{name}.py")
+        monkeypatch.setattr(sys, "argv", [name, *map(str, args)])
+        return script.main()
+
+    return _run
+
+
+@pytest.fixture
+def outputs(run, tmp_path):
+    """Like ``run``, and return what the script tells the workflow."""
+
+    def _outputs(name: str, *args) -> dict[str, str]:
+        file = tmp_path / "github-output"
+        assert not run(name, *args, "--github-output", file)
+        lines = file.read_text(encoding="utf-8").splitlines()
+        return dict(line.split("=", 1) for line in lines)
+
+    return _outputs
