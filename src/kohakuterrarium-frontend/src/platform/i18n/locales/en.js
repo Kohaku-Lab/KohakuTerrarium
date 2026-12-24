@@ -832,6 +832,7 @@ export default {
   "studio.frame.discard": "Discard",
   "studio.frame.back": "Back",
   "studio.frame.unsaved": "unsaved",
+  "studio.frame.notSaved": "Not saved, your changes are still here: {reason}",
 
   "studio.common.loading": "Loading…",
   "studio.common.error": "Error",
