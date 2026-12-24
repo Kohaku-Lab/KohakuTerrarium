@@ -29,6 +29,7 @@ from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.look import know
 from kohakuterrarium.studio.manage.know.settings.entry import ACCESS, NOTHING, Here
 from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, show, visible
+from kohakuterrarium.studio.manage.point.controls import controls
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.file.scope import FolderScope
@@ -41,6 +42,36 @@ CHANGED = FRONTEND / "features/settings/changed/changedText.js"
 NAMED_BY_THINGS = {
     *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems"),
     "service-outage",
+}
+PLACES = FRONTEND / "features/shell/places/places.js"
+ROW = re.compile(r'<SettingsRow\b(?:[^>"]|"[^"]*")*?\s:?title="([^"]+)"')
+TEXT = re.compile(r"t\([`']([^`']+)[`']")
+# Rows of the settings page that ``kt_set`` does not change, by the text on them, and the
+# entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
+TOLD_ROWS = {
+    "computer.new.": "computer-places",
+    "computer.place.": "computer-places",
+    "density.layout": "look",
+    "joining.": "machines-join",
+    "looks.shown": "pictures",
+    "remote.agents.": "agents",
+    "remote.ask.waits": "devices",
+    "remote.pages.": "public-requests",
+    "remote.public.": "public-requests",
+    "remote.self.title": "devices",
+    "remote.way.": "ways",
+    "settings.desktop.backendTitle": "tray",
+    "settings.desktop.diagnosticsTitle": "tray",
+    "settings.desktop.keychainTitle": "tray",
+    "settings.desktop.runtimeTitle": "tray",
+    "settings.desktop.stayTitle": "tray",
+    "settings.desktop.terminalTitle": "tray",
+    "settings.desktop.updateTitle": "tray",
+    "settings.models.": "models",
+    "setup.connected": "first-model",
+    "setup.practice": "learn",
+    "software.advanced.": "updates",
+    "textSize.place.": "text-size",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
@@ -170,6 +201,32 @@ def test_every_card_in_a_section_can_be_pointed_at():
             continue
         for tag in re.findall(r"<SettingsGroup\b[^>]*>", file.read_text("utf-8")):
             assert "data-place=" in tag, f"{file.name}: {tag}"
+
+
+def test_every_row_of_the_page_is_changed_or_told_of():
+    """A switch added to a card that is there already is not missed."""
+    changed = set(re.findall(r'": "([\w.]+)",$', CHANGED.read_text("utf-8"), re.M))
+    found = set()
+    for folder in ("features/settings", "features/setup/settings"):
+        for file in (FRONTEND / folder).rglob("*.vue"):
+            for title in ROW.findall(file.read_text("utf-8")):
+                found.update(TEXT.findall(title)[:1])
+    assert len(found) > 40
+    told = {row: [k for k in TOLD_ROWS if row.startswith(k)] for row in found - changed}
+    assert not [row for row, by in told.items() if not by]
+    assert {k for by in told.values() for k in by} == set(TOLD_ROWS)
+    assert set(TOLD_ROWS.values()) <= set(IDS)
+
+
+def test_every_page_a_link_can_open_is_told_of():
+    """A new page of the rail gets an entry, or a control that leads to it."""
+    listed = PLACES.read_text("utf-8").partition("const PLACES = {")[2]
+    pages = set(re.findall(r"^  (\w+): ", listed.partition("\n}\n")[0], re.M))
+    told = {entry.page.split("/")[0] for entry in ENTRIES if entry.page}
+    told |= {control.place.split("/")[0] for control in controls().values()}
+    assert pages == told | {"guide"}
+    rail = (FRONTEND / "features/shell/rail/RailNav.vue").read_text("utf-8")
+    assert set(re.findall(r'\{ id: "(\w+)", label', rail)) <= pages
 
 
 def test_every_route_that_changes_a_setting_has_an_entry():

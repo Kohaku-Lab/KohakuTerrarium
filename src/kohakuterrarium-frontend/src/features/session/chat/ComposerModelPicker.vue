@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2-composer-model min-w-0" :title="channel ? t('composer.modelChannel') : ''" data-test="v2-composer-model">
+  <div class="kt-v2-composer-model min-w-0" :title="channel ? t('composer.modelChannel') : ''" data-test="v2-composer-model" data-control="session.model">
     <ModelSwitcherShared />
   </div>
 </template>

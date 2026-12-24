@@ -62,3 +62,14 @@ it("names another trigger, and says that one without a name fired", () => {
   expect(shown({ type: "trigger_fired", trigger_id: "clock" })[1]).toBe("Triggered by clock")
   expect(shown({ type: "trigger_fired" })[1]).toBe("A trigger fired")
 })
+
+it.each([
+  ["timer_builtin", "", "Triggered by timer"],
+  ["rain_builtin", "", "Triggered by rain"],
+  ["custom_RainTrigger", "", "Triggered by RainTrigger"],
+  ["trigger_3fa9c1de", "timer", "Triggered by timer"],
+  ["trigger_3fa9c1de", "", "A trigger fired"],
+  ["custom_feed", "", "Triggered by custom_feed"],
+])("says what %s is, whose id nobody chose", (trigger_id, event_type, text) => {
+  expect(shown({ type: "trigger_fired", trigger_id, event_type })[1]).toBe(text)
+})

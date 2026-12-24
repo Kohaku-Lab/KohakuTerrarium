@@ -31,6 +31,7 @@ SOURCES = [
     ROOT / "builtins/command_words/__init__.py",
     ROOT / "builtins/command_words/drive.py",
     ROOT / "builtins/command_words/outage.py",
+    ROOT / "builtins/command_words/trigger.py",
     ROOT / "builtins/command_words/turn_error.py",
     ROOT / "terrarium/engine/cli/ktui_support.py",
     ROOT / "terrarium/creature/ops.py",

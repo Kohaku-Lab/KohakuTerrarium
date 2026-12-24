@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="min-w-0 h-9 px-2 rounded-lg flex items-center gap-1 text-xs text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="agent ? t('phone.modelFor', { name: agent }) : t('phone.modelTitle')" data-test="phone-model-chip" @click="ctx.openSheet('model', { agent })">
+  <button type="button" class="min-w-0 h-9 px-2 rounded-lg flex items-center gap-1 text-xs text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="agent ? t('phone.modelFor', { name: agent }) : t('phone.modelTitle')" data-test="phone-model-chip" data-control="session.model" @click="ctx.openSheet('model', { agent })">
     <span class="i-carbon-chip shrink-0" />
     <span v-if="agent" class="shrink-0 max-w-[6rem] max-[379px]:hidden truncate text-warm-700 dark:text-warm-200">{{ agent }}</span>
     <span v-if="agent" class="shrink-0 max-[379px]:hidden text-warm-500">·</span>

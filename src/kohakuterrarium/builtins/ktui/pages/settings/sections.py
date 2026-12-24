@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.command_words.trigger import trigger_kind, trigger_name
 from kohakuterrarium.builtins.ktui.attach import working_dir
 from kohakuterrarium.builtins.ktui.models.book import Listed
 from kohakuterrarium.builtins.ktui.models.items import (
@@ -272,19 +273,17 @@ def _folder(source: Source, entry: "Entry") -> Reading:
 def _trigger_rows(source: Source, entry: "Entry") -> list[Row]:
     manager = getattr(entry.agent, "trigger_manager", None)
     infos = manager.list() if manager is not None else []
-    return [
-        Row(
-            i.trigger_type,
-            " · ".join(
-                (
-                    say("waits" if i.running else "stopped"),
-                    i.trigger_id,
-                    say("since {when}", when=f"{i.created_at:%m-%d %H:%M}"),
-                )
-            ),
-        )
-        for i in infos
-    ]
+    rows = []
+    for i in infos:
+        name = trigger_name(i.trigger_id, i.trigger_type)
+        kind = trigger_kind(i.trigger_type)
+        told = [
+            say("waits" if i.running else "stopped"),
+            *([] if name == kind else [kind]),
+            say("since {when}", when=f"{i.created_at:%m-%d %H:%M}"),
+        ]
+        rows.append(Row(name, " · ".join(told)))
+    return rows
 
 
 def _triggers(source: Source, entry: "Entry") -> Reading:
