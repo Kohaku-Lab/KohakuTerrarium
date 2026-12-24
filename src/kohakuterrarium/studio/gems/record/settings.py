@@ -44,7 +44,7 @@ class GemSettings:
     keep_done_days: float = 14
     quote_chars: int = 600
     # Its conversation is compacted at this many tokens; 0 leaves it to its model.
-    compact_at: int = 100_000
+    compact_at: int = 200_000
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
