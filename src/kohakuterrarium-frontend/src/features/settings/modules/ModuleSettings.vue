@@ -17,10 +17,10 @@
         <span v-else>{{ section.label }}</span>
         <span class="font-mono font-normal text-warm-400">{{ section.items.length }}</span>
       </h3>
-      <div v-for="module in section.items" :key="keyOf(module)" class="rounded-lg border kt-v2-line" :class="{ 'opacity-60': isOff(module) }" :data-module="keyOf(module)">
+      <div v-for="module in section.items" :key="keyOf(module)" class="rounded-lg border kt-v2-line" :data-module="keyOf(module)">
         <div class="flex items-center gap-3 px-3 py-3">
           <component :is="hasOptions(module) ? 'button' : 'div'" :type="hasOptions(module) ? 'button' : undefined" :disabled="hasOptions(module) ? busy : undefined" class="flex-1 min-w-0 text-left" :aria-expanded="hasOptions(module) ? selected === keyOf(module) : undefined" @click="hasOptions(module) && changeView(() => select(module))">
-            <span class="font-mono kt-text-body text-warm-800 dark:text-warm-100">{{ module.name }}</span>
+            <span class="font-mono kt-text-body" :class="isOff(module) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ module.name }}</span>
             <span v-if="module.type === 'native_tool'" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.native") }}</span>
             <span v-if="module.origin && !section.origin" class="ml-2"><ToolOriginBadge :origin="module.origin" /></span>
             <span v-if="isOff(module)" class="ml-2 kt-text-caption font-medium text-warm-500" data-test="off-label">{{ t("settings.modules.off") }}</span>

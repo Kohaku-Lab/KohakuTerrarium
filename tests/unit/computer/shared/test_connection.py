@@ -16,7 +16,7 @@ asked, stop = queue.Queue(), threading.Event()
 def read():
     for line in sys.stdin:
         request = json.loads(line)
-        stop.set() if request["op"] == "cancel" else asked.put(request)
+        stop.set() if request["op"] in ("cancel", "hurry") else asked.put(request)
     asked.put(None)
 threading.Thread(target=read, daemon=True).start()
 while (request := asked.get()) is not None:
@@ -24,7 +24,7 @@ while (request := asked.get()) is not None:
     match request["op"]:
         case "ready": stop.clear()
         case "size": answer |= {"width": 64, "height": 48}
-        case "slow": answer["ended"] = stop.wait(20)
+        case "slow": answer["ended"] = stop.wait(20); stop.clear()
         case "bad": answer["error"] = "there is no key 'x'"
         case "die": sys.exit("Xlib.error: display is gone")
         case "warn": print("Schema error: registered twice", file=sys.stderr, flush=True)
@@ -64,6 +64,17 @@ async def test_a_cancelled_request_is_stopped_over_there(hand):
     # the next request gets its own answer, and long before the slow one would end
     answer = await asyncio.wait_for(hand.ask("echo", text="next"), 10)
     assert answer["said"] == "next"
+
+
+async def test_a_request_that_gives_way_ends_for_the_next_one(hand):
+    waiting = asyncio.create_task(hand.ask("slow", gives_way=True))
+    await asyncio.sleep(0.1)
+    asked = [hand.ask("echo", text="step"), hand.ask("slow", gives_way=True)]
+    asked = [asyncio.create_task(one) for one in (*asked, hand.ask("echo", text="on"))]
+    async with asyncio.timeout(10):
+        assert (await waiting)["ended"]
+        step, again, last = await asyncio.gather(*asked)
+    assert (step["said"], again["ended"], last["said"]) == ("step", True, "on")
 
 
 async def test_the_end_of_the_program_is_a_lost_screen_with_its_last_words(hand):

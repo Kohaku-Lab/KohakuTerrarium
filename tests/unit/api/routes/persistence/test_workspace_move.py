@@ -89,6 +89,18 @@ async def env(tmp_path):
             close_session_index()
 
 
+async def _start(engine, name, pwd, **options):
+    """A running creature that works in ``pwd``."""
+    return await engine.add_creature(
+        AgentConfig(name=name),
+        llm="codex/gpt-6-astra",
+        pwd=pwd,
+        io="headless",
+        start=True,
+        **options,
+    )
+
+
 async def test_stopped_move_updates_listing_and_persists_notice(env):
     _, client, sessions, a, b, p1, p2 = env
     store = SessionStore(sessions / "saved.kohakutr")
@@ -133,13 +145,7 @@ async def test_stopped_move_updates_listing_and_persists_notice(env):
 
 async def test_live_move_rejects_missing_and_cross_node_destinations(env):
     engine, client, _, a, b, _, p2 = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     url = f"/api/sessions/{creature.graph_id}/project"
     remote = (
         await client.post("/api/projects", json={"path": "/srv/app", "node": "worker"})
@@ -239,21 +245,8 @@ async def test_failed_move_retains_actual_directory_when_source_disappears(
 ):
     monkeypatch.delenv(UNLOCK_ENV, raising=False)
     engine, client, _, a, b, _, p2 = env
-    first = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a / "nested",
-        io="headless",
-        start=True,
-    )
-    second = await engine.add_creature(
-        AgentConfig(name="bob"),
-        llm="codex/gpt-6-astra",
-        pwd=a / "nested",
-        io="headless",
-        start=True,
-        graph=first.graph_id,
-    )
+    first = await _start(engine, "alice", a / "nested")
+    second = await _start(engine, "bob", a / "nested", graph=first.graph_id)
     graph_id = first.graph_id
     store = engine._session_stores[graph_id]
     async with second.agent._processing_lock:
@@ -282,41 +275,9 @@ async def test_failed_move_retains_actual_directory_when_source_disappears(
     assert not row["pwd_change_pending"]
 
 
-async def test_live_move_updates_manifest_and_runtime(env):
-    engine, client, _, a, b, _, p2 = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a / "nested",
-        io="headless",
-        start=True,
-    )
-    graph_id = creature.graph_id
-    store = engine._session_stores[graph_id]
-    old = creature.agent.workspace.get()
-    move = await client.put(
-        f"/api/sessions/{graph_id}/project", json={"project_id": p2}
-    )
-    assert move.status_code == 200, move.text
-    assert creature.agent.workspace.get() == str(b)
-    assert load_manifest(store).creatures[0].pwd == str(b)
-    notice = f"[system] 工作目录已从 {old} 改为 {b}"
-    assert [
-        m.content
-        for m in creature.agent.controller.conversation.get_messages()
-        if m.role == "user"
-    ].count(notice) == 1
-
-
 async def test_move_keeps_the_working_directory_of_an_already_running_job(env):
     engine, client, _, a, b, _, p2 = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     started, release = asyncio.Event(), asyncio.Event()
 
     @tool
@@ -335,6 +296,8 @@ async def test_move_keeps_the_working_directory_of_an_already_running_job(env):
         )
         assert response.status_code == 200, response.text
         assert creature.agent.workspace.get() == str(b)
+        store = engine._session_stores[creature.graph_id]
+        assert load_manifest(store).creatures[0].pwd == str(b)
         assert executor.get_result(job) is None
     finally:
         release.set()
@@ -345,21 +308,8 @@ async def test_move_keeps_the_working_directory_of_an_already_running_job(env):
 
 async def test_deferred_move_blocks_chat_until_all_creatures_are_idle(env):
     engine, client, _, a, b, _, p2 = env
-    first = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
-    second = await engine.add_creature(
-        AgentConfig(name="bob"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-        graph=first.graph_id,
-    )
+    first = await _start(engine, "alice", a)
+    second = await _start(engine, "bob", a, graph=first.graph_id)
     graph_id = first.graph_id
     async with second.agent._processing_lock:
         move = await client.put(
@@ -426,13 +376,7 @@ async def test_deferred_move_blocks_chat_until_all_creatures_are_idle(env):
 @pytest.mark.parametrize("pause", [True, False])
 async def test_held_input_rechecks_admission_when_move_settles(env, pause, monkeypatch):
     engine, _, _, a, _, _, _ = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     agent = creature.agent
     reached, first, second, settling, started = (asyncio.Event() for _ in range(5))
     run_batch = agent._run_turn_for_batch
@@ -471,13 +415,7 @@ async def test_held_input_rechecks_admission_when_move_settles(env, pause, monke
 
 async def test_interrupt_releases_pending_move_and_preserves_channel_input(env):
     engine, client, _, a, b, _, p2 = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     graph_id = creature.graph_id
     creature.agent.llm.script = [
         ScriptEntry("working", delay_per_chunk=20),
@@ -509,21 +447,8 @@ async def test_interrupt_releases_pending_move_and_preserves_channel_input(env):
 
 async def test_failure_rolls_back_and_clears_pending(env):
     engine, client, _, a, b, p1, p2 = env
-    first = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
-    second = await engine.add_creature(
-        AgentConfig(name="bob"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-        graph=first.graph_id,
-    )
+    first = await _start(engine, "alice", a)
+    second = await _start(engine, "bob", a, graph=first.graph_id)
     graph_id = first.graph_id
     store = engine._session_stores[graph_id]
     async with second.agent._processing_lock:
@@ -559,13 +484,7 @@ async def test_failure_rolls_back_and_clears_pending(env):
 
 async def test_pending_move_survives_shutdown_and_resume(env):
     engine, client, _, a, b, _, p2 = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     graph_id = creature.graph_id
     path = engine._session_stores[graph_id].path
     async with creature.agent._processing_lock:
@@ -615,13 +534,7 @@ async def test_pending_move_survives_shutdown_and_resume(env):
 
 async def test_in_turn_card_reply_is_accepted_while_move_pending(env):
     engine, client, _, a, b, _, p2 = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     graph_id = creature.graph_id
     router = creature.agent.output_router
     async with creature.agent._processing_lock:
@@ -651,13 +564,7 @@ async def test_in_turn_card_reply_is_accepted_while_move_pending(env):
 @pytest.mark.parametrize("interrupted_after_event", [False, True])
 async def test_resume_settles_pending_marker_once(env, interrupted_after_event):
     engine, _, _, a, b, _, _ = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     path = Path(engine._session_stores[creature.graph_id].path)
     await engine.shutdown()
     store = SessionStore(path, writer_lock=True)
@@ -811,13 +718,7 @@ async def test_project_order_keeps_legacy_shape_and_isolates_groups(env):
 
 async def test_chat_attachment_receives_the_committed_move_once(env, monkeypatch):
     engine, client, _, a, _, _, p2 = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     router = creature.agent.output_router
     emit = router.emit
     delivery_started = asyncio.Event()
@@ -875,13 +776,7 @@ async def test_chat_attachment_receives_the_committed_move_once(env, monkeypatch
 
 async def test_chat_snapshot_tags_only_the_workspace_notice(env):
     engine, client, _, a, _, _, p2 = env
-    creature = await engine.add_creature(
-        AgentConfig(name="alice"),
-        llm="codex/gpt-6-astra",
-        pwd=a,
-        io="headless",
-        start=True,
-    )
+    creature = await _start(engine, "alice", a)
     conversation = creature.agent.controller.conversation
     conversation.append("user", "before", metadata={"kind": "user_input"})
     conversation.append("assistant", "answer")

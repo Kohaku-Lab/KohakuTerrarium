@@ -31,13 +31,10 @@ vi.mock("@/platform/api/api", () => {
   const switchCreatureModel = vi.fn()
   return { __api: { switchCreatureModel }, terrariumAPI: { switchCreatureModel } }
 })
-vi.mock("@/features/shell/palette/layoutEvents", () => ({
-  LAYOUT_EVENTS: { MODEL_CONFIG_OPEN: "model:config-open" },
-  onLayoutEvent: () => () => {},
-}))
 
 import ComposerModelPicker from "./ComposerModelPicker.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { fireModelConfigOpen } from "@/features/shell/palette/layoutEvents"
 import { __inventory } from "@/features/models/inventory/useModelInventory"
 import { __api } from "@/platform/api/api"
 
@@ -51,14 +48,14 @@ const STUBS = {
   ArrowDown: true,
 }
 
-function mountPicker(chat, instance) {
+function mountPicker(chat, instance, tabKey) {
   const refresh = vi.fn()
   const Host = defineComponent({
     setup() {
       provideSessionV2(
         createSessionV2({ instance: ref(instance), instanceId: ref("g1"), chat, refresh }),
       )
-      return () => h(ComposerModelPicker, { tabKey: chat.activeTab })
+      return () => h(ComposerModelPicker, { tabKey: tabKey || chat.activeTab })
     },
   })
   return { wrapper: mount(Host, { global: { stubs: STUBS } }), refresh }
@@ -103,6 +100,21 @@ describe("ComposerModelPicker", () => {
     await flushPromises()
     expect(pill(wrapper).text()).toContain("live")
     expect(pill(wrapper).text()).toContain("reasoning=high")
+  })
+
+  it("opens for the conversation that a request names, else for the active one", async () => {
+    const chat = reactive({ activeTab: "boss", _rootSourceName: null, modelByTab: {} })
+    const { wrapper } = mountPicker(chat, INSTANCE, "worker")
+    const open = async (request) => {
+      fireModelConfigOpen({ instanceId: "g1", ...request })
+      await flushPromises()
+      return wrapper.findAll(".model-row").length > 0
+    }
+    await flushPromises()
+    expect(await open({})).toBe(false)
+    expect(await open({ tab: "boss" })).toBe(false)
+    expect(await open({ tab: "worker" })).toBe(true)
+    wrapper.unmount()
   })
 
   it("is disabled in a channel conversation and never switches", async () => {

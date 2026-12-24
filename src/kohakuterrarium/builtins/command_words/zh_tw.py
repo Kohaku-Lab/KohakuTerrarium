@@ -402,6 +402,10 @@ WORDS = {
     "Failed to list triggers: {error}": "無法列出觸發器：{error}",
     "No active triggers.": "沒有作用中的觸發器。",
     "Active triggers ({n}):": "作用中的觸發器（{n}）：",
+    "timer": "計時器",
+    "schedule": "排程",
+    "channel": "頻道",
+    "context change": "情境變化",
     # /unsent
     "{n} message was not sent: {first}": "有 {n} 則訊息未傳送：{first}",
     "{n} messages were not sent: {first}, …": "有 {n} 則訊息未傳送：{first}、…",
@@ -567,4 +571,5 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",
     "Trying again at {time} ({nth} of {of}).": "{time} 再試一次（第 {nth} 次，共 {of} 次）。",
     "Trying again at {time} (try {nth}).": "{time} 再試一次（第 {nth} 次）。",
+    "The service answers again at {time}.": "服務會在 {time} 恢復。",
 }

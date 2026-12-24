@@ -34,7 +34,7 @@ from kohakuterrarium.core.tools.output import (
     render_content_text,
 )
 from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
-from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.recovery.outage import passing_fault
@@ -48,6 +48,7 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
 from kohakuterrarium.modules.subagent.result import (  # noqa: F401
     SUBAGENT_FRAMEWORK_HINTS,
     SubAgentJob,
@@ -155,6 +156,7 @@ class SubAgent:
         # Messages are admitted between turns without changing task completion semantics.
         self._inbox: asyncio.Queue = asyncio.Queue()
         self._tries: Tries | None = None
+        self._new_model: Callable[[], LLMProvider | None] = lambda: None
         self._broken_answer: _BrokenAnswer | None = None
 
         self._total_tokens = 0
@@ -328,9 +330,13 @@ class SubAgent:
                 subagent_name=self.config.name,
                 error=str(e),
             )
+            returns_at = self._tries.returns_at(e) if self._tries is not None else None
+            later = (
+                f"\nThe service answers again at {returns_at}." if returns_at else ""
+            )
             return SubAgentResult(
                 success=False,
-                error=str(e),
+                error=f"{e}{later}",
                 turns=self._turns,
                 duration=self._calculate_duration(),
                 total_tokens=self._total_tokens,
@@ -473,11 +479,29 @@ class SubAgent:
                     self.conversation.append("user", GO_ON_TEXT)
                     said += broken.output
                 self._drain_inbox_into_conversation()
+                await self._follow_model()
                 continue
             if self._tries is not None:
                 self._tries.answered()
             return tool_calls, [*said, *output]
         return [], said
+
+    async def _follow_model(self) -> None:
+        """Go on with the model that the creature was switched to meanwhile."""
+        new = self._new_model()
+        if new is None:
+            return
+        old, self.llm = self.llm, new
+        manager = self.compact_manager
+        if manager is not None and manager._llm is not None:
+            if manager._llm is not old:
+                await release_forked_llm(manager._llm)
+            manager._llm = fork_llm(new)
+        if self._snapshot is not None:
+            await old.close()
+        else:
+            await release_forked_llm(old)
+        self._wire_overflow_recovery()
 
     async def _run_single_turn(
         self, native_tool_schemas: Any
@@ -1091,8 +1115,14 @@ class SubAgent:
             if self._tries is not None:
                 self._tries.wake()
 
-    def wait_at(self, desk: OutageDesk | None) -> None:
-        """Wait for silent services at the ``desk`` of the creature it works for."""
+    def wait_at(
+        self, desk: OutageDesk | None, new_model: Callable[[], LLMProvider | None]
+    ) -> None:
+        """Wait for silent services at the ``desk`` of the creature it works for.
+
+        ``new_model`` gives its model anew when the creature's was changed.
+        """
+        self._new_model = new_model
         self._tries = desk.tries(self.config.name) if desk is not None else None
 
     def _drain_inbox_into_conversation(self) -> int:

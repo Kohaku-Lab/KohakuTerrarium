@@ -7,6 +7,7 @@
  */
 
 import { GEM } from "@/design/format/colors"
+import { machineName } from "@/features/cluster/machineName"
 import { HOST_SITE } from "@/features/graph/model/data/model"
 
 export const EDGE_COLOR = Object.freeze({
@@ -68,7 +69,7 @@ export function groupIcon(kind) {
 
 /** Display title of a group; a privileged-node group carries its session name only when several are shown. */
 export function groupTitle(group, t) {
-  if (group.key === HOST_SITE) return t("cluster.site.host")
+  if (group.key === HOST_SITE) return machineName(group.key, t)
   const key = GROUP_TITLE_KEY[group.kind]
   if (!key) return group.label
   return group.label ? `${t(key)} · ${group.label}` : t(key)

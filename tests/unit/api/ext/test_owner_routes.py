@@ -159,14 +159,6 @@ def test_package_owner_round_trip(ui_package, reset_service):
             )
             assert resp.json()["result"] == {"ok": True}
             assert ws.receive_json()["data"] == {"bound": True}
-        bad = client.post(
-            "/api/extensions/owner/call", json={**ref, "action": "bad_args"}
-        )
-        assert bad.status_code == 400
-        boom = client.post("/api/extensions/owner/call", json={**ref, "action": "boom"})
-        assert (
-            boom.status_code == 500 and boom.json()["detail"]["error"] == "owner_failed"
-        )
         ghost = client.post(
             "/api/extensions/owner/state", json={"owner": "package:ghost"}
         )

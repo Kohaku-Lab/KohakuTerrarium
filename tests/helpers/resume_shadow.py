@@ -64,14 +64,13 @@ def shadowed_read_resume_window(
     return window
 
 
-def shadowed_compact_inputs(store, agent_name, agent, messages, keep_count):
+def shadowed_compact_inputs(store, agent_name, path, messages, keep_count):
     """Read compaction inputs from the digest, then fail if the whole log disagrees."""
-    indexed = _real_compact(store, agent_name, agent, messages, keep_count)
+    indexed = _real_compact(store, agent_name, path, messages, keep_count)
     if indexed is None:
         return None
     try:
         events = list(store._iter_events(agent_name))
-        path = compact_branch.current_path(agent)
         replaced = (
             compact_branch.compute_replaced_range(events, keep_count, path)
             if events

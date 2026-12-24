@@ -14,8 +14,8 @@ The state holds:
 - ``footer`` — model/token-usage info shown in the bottom strip.
 - ``recent_events`` — bounded ring buffer of ``(timestamp, event)``
   pairs the peek panel reads from (Phase G).
-- ``unread_since_focus`` — count of new events for THIS creature
-  since the user last focused it; cleared on focus (Phase H).
+- ``unread_since_focus`` — count of answers of THIS creature with a
+  text since the user last focused it; cleared on focus.
 """
 
 import time
@@ -48,6 +48,8 @@ class LiveRegionState:
     recent_events: deque = field(default_factory=lambda: deque(maxlen=_PEEK_BUFFER_MAX))
     unread_since_focus: int = 0
     last_event_at: float = 0.0
+    # Whether the text that arrives now belongs to an answer counted already.
+    answer_counted: bool = False
 
     def append_text(self, text: str) -> None:
         if not text:
@@ -59,11 +61,20 @@ class LiveRegionState:
         self.active_blocks.clear()
 
     def record_event(self, event: Any, now: float | None = None) -> None:
-        """Record an event for peek history and unread tracking."""
+        """Keep an event for the peek panel."""
         ts = now if now is not None else time.time()
         self.recent_events.append((ts, event))
         self.last_event_at = ts
-        self.unread_since_focus += 1
+
+    def note_answer(self, text: str) -> None:
+        """Count the answer that ``text`` is a piece of as unread, once."""
+        if text.strip() and not self.answer_counted:
+            self.answer_counted = True
+            self.unread_since_focus += 1
+
+    def end_answer(self) -> None:
+        """What is said after this is another answer."""
+        self.answer_counted = False
 
     def reset_unread(self) -> None:
         self.unread_since_focus = 0

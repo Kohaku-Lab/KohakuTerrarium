@@ -9,7 +9,6 @@ import os
 import sys
 
 from kohakuterrarium.utils.owned_child import run_owned
-from kohakuterrarium.utils.process_job import join_own_job
 
 OWNER = "kohakuterrarium.serving.tunnel.owner"
 # First argument for a program whose own children, such as a browser, stay.
@@ -67,11 +66,8 @@ def main() -> int:
     if not command:
         return 2
     try:
-        if os.name == "nt" and not alone:
-            join_own_job()
-        return run_owned(
-            command, sys.stdin.buffer, env=passed_environment(dict(os.environ))
-        )
+        env = passed_environment(dict(os.environ))
+        return run_owned(command, sys.stdin.buffer, env=env, alone=alone)
     except OSError as exc:
         sys.stderr.write(f"tunnel program not started: {exc.strerror or exc}\n")
         return 1

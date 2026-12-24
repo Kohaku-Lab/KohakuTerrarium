@@ -47,20 +47,26 @@ async def pearl_source(
         version = _named(listed, pearl_id, version_id)
     if version is None:
         return None
-    name = version["artifact"]
+    source = await artifact_source(service, copy.path, version["artifact"])
+    return source and replace(source, media_type=version["media_type"])
+
+
+async def artifact_source(
+    service: TerrariumService, saved: Path, name: str
+) -> FileSource | None:
+    """The artifact ``name`` of the session at ``saved``, from here or its machine."""
 
     def held() -> FileSource | None:
         try:
-            found = resolve_artifact_file(artifacts_folder(copy.path), name)
+            found = resolve_artifact_file(artifacts_folder(saved), name)
         except ArtifactDeletedError:
             raise
         except NotFoundError:
             return None
         return file_here(found)
 
-    source = await asyncio.to_thread(held)
-    source = source or await from_its_machine(service, copy.path, name)
-    return source and replace(source, media_type=version["media_type"])
+    here = await asyncio.to_thread(held)
+    return here or await from_its_machine(service, saved, name)
 
 
 def _named(
@@ -122,4 +128,4 @@ async def _ask(
     return await service.node_call("files.session_part", args, node=node)
 
 
-__all__ = ["from_its_machine", "pearl_source"]
+__all__ = ["artifact_source", "from_its_machine", "pearl_source"]

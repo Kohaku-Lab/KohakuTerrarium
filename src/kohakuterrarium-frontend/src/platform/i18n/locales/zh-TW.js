@@ -244,6 +244,9 @@ export default {
   "software.status.available": "有新版本 {version}",
   "software.status.unmanaged":
     "KT 不會自己更新這個安裝。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
+  "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",
+  "software.package.noSource": "{manager} 還沒有我們的套件來源。",
+  "software.package.addSource": "如何加入",
   "software.status.unknown": "尚未檢查",
   "software.status.checked": "檢查於 {time}",
   "software.action.check": "檢查更新",
@@ -799,6 +802,7 @@ export default {
   "studio.frame.discard": "放棄",
   "studio.frame.back": "返回",
   "studio.frame.unsaved": "未儲存",
+  "studio.frame.notSaved": "還沒有儲存，你的修改都還在：{reason}",
 
   "studio.common.loading": "載入中…",
   "studio.common.error": "錯誤",
@@ -1094,6 +1098,7 @@ export default {
   "settings.desktop.backendState.restarting": "重新啟動中",
   "settings.desktop.backendState.failed": "已停止",
   "settings.desktop.runtimeTitle": "執行環境",
+  "settings.desktop.runtimePackage": "{version}，由 {manager} 安裝",
   "settings.desktop.runtimeSummary": "目前 {active}，應用程式內建 {shipped}",
   "settings.desktop.runtimeNewer": "此應用程式內建 {version}，重新啟動後端時將取代目前的執行環境。",
   "settings.desktop.runtimeRepair": "修復執行環境",
@@ -1167,7 +1172,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `已連接 ${n} 台機器 — 點擊查看詳情`,
   "cluster.popover.title": "已連接的機器",
   "cluster.popover.close": "關閉",
-  "cluster.site.host": "主機",
   "cluster.site.creatureCount": ({ n }) => `${n} 個生物`,
   "cluster.chat.crossSiteBadge": "跨機器",
   "cluster.spawn.label": "執行於",

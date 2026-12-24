@@ -1,6 +1,7 @@
 """Unit tests for ``studio.persistence.projects.store``."""
 
 import json
+import os
 import threading
 
 import pytest
@@ -87,7 +88,7 @@ class TestUpdate:
         def fail(*_args):
             raise OSError("disk full")
 
-        monkeypatch.setattr(store_mod.os, "replace", fail)
+        monkeypatch.setattr(os, "replace", fail)
         with pytest.raises(OSError):
             update_document(_append("/b"))
         assert sorted(p.name for p in config.iterdir()) == [

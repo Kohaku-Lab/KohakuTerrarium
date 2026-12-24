@@ -2,6 +2,7 @@
 
 import asyncio
 
+from kohakuterrarium.builtins.cli_rich.live_state import LiveRegionState
 from kohakuterrarium.builtins.cli_rich.multiplex import MultiplexedRichOutput
 
 
@@ -31,3 +32,14 @@ async def test_a_picture_that_fails_does_not_end_the_turn():
     output = MultiplexedRichOutput(broken, "alice")
     await output.write("hi")
     await output.on_processing_end()
+
+
+def test_an_answer_is_unread_once_whatever_its_pieces_are():
+    state = LiveRegionState(creature_id="c1")
+    for piece in (" ", "hello", " and all"):
+        state.note_answer(piece)
+    state.record_event("a tool it uses")
+    assert state.unread_since_focus == 1
+    state.end_answer()
+    state.note_answer("one more")
+    assert state.unread_since_focus == 2

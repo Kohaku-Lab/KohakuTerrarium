@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from kohakuterrarium.builtins.tools.python import PythonTool
-from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
 
 
 @pytest.fixture
@@ -44,3 +44,9 @@ async def test_one_call_leaves_nothing_to_the_next_or_to_kt(run, tmp_path):
     assert first.output.strip() == str(tmp_path) and os.getcwd() == before
     assert (await run("print('x' in dir())")).output == "False\n"
     assert (await run("")).error
+
+
+async def test_the_option_env_reaches_the_code_beside_the_environment():
+    tool = PythonTool(ToolConfig(env={"GREETING": "hello"}))
+    code = "import os; print(os.environ['GREETING'], len(os.environ) > 1)"
+    assert "hello True" in (await tool.execute({"code": code})).output

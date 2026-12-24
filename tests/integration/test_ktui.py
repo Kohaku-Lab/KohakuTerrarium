@@ -1806,7 +1806,8 @@ class TestKtuiWorkflow:
             monkeypatch,
             tmp_path,
             [
-                ScriptEntry("helper reply", match="hi"),
+                ScriptEntry('[/bash]\n@@command="echo first"\n[bash/]', match="hi"),
+                "helper reply",
                 ScriptEntry(_printer(tmp_path), match="print please"),
                 ScriptEntry("[/gate][gate/]", match="work quietly"),
                 ScriptEntry("the gate is open", match="gate opened"),
@@ -1832,12 +1833,15 @@ class TestKtuiWorkflow:
 
             await _type(app, "@helper hi")
             await _until(
-                lambda: helper.agent.controller.conversation.get_last_assistant_message()
-                is not None,
+                lambda: "helper reply"
+                in str(
+                    helper.agent.controller.conversation.get_last_assistant_message()
+                ),
                 "helper's answer",
             )
             unread = shell.entries["helper"].view
             await _until(lambda: unread.unread > 0, "the unread count")
+            assert unread.unread == 1, "one answer, whatever it did before it"
             assert "helper reply" not in _seen(app), "unfocused output stays off-screen"
 
             await _type(app, "/focus helper")

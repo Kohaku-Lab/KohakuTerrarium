@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
+import { pearlTab, readPearlTab } from "@/features/canvas/alone/pearlTab"
 import { gemsAPI } from "@/features/gems/api"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { activeSection } from "@/features/settings/store/settingsNav"
@@ -11,6 +12,7 @@ const opened = vi.hoisted(() => vi.fn())
 vi.mock("@/platform/links/openLinks", () => ({ openExternal: opened }))
 
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { addressOf } from "./placeAddress.js"
 import { installPlaceLinks, openPlace, placeOf, takePlace } from "./places.js"
 
 const BASE = "http://127.0.0.1:8001/?tabs=a"
@@ -115,6 +117,23 @@ describe("openPlace", () => {
     expect(openPlace(["constructor"])).toBe(false)
     expect(useTabsStore().tabs).toEqual([])
   })
+})
+
+it.each([
+  ["s 1/a%b", "琥珀/1", "p&1"],
+  ["Report.v2", "Kohaku", "w_1"],
+])("a pearl is in the address of its page and opened from there: %s", (...names) => {
+  const [session, creature, pearl] = names
+  const { id } = pearlTab({ session, creature, pearl })
+  window.history.replaceState(null, "", "/?a=1#x")
+  window.history.replaceState(null, "", addressOf(id))
+  expect(addressOf("pearls")).toBe("/?a=1#x")
+
+  openPlace(takePlace())
+  const { activeId } = useTabsStore()
+  expect(readPearlTab(activeId)).toMatchObject({ session, creature, pearl })
+  expect(placeOf("/?open=pearl/s/c")).toBeNull()
+  expect(placeOf("/?open=pearl/%25/c/p")).toBeNull()
 })
 
 it("takes the place out of the page's address and keeps the rest", () => {

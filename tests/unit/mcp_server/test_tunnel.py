@@ -115,7 +115,9 @@ def test_parent_pipe_eof_reaps_owned_child(tmp_path):
             f"Path({str(marker)!r}).write_text('started'); time.sleep(60)",
         ]
         worker = threading.Thread(
-            target=lambda: completed.append(run_owned(command, parent_input))
+            target=lambda: completed.append(
+                run_owned(command, parent_input, alone=True)
+            )
         )
         worker.start()
         try:

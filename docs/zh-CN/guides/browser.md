@@ -358,7 +358,7 @@ async def summarize_page(url: str, context) -> str:
 - 下载上限约束的是会话保留的文件。超过上限的文件会先被完整下载再删除，所以它们不约束下载进行中的磁盘占用和流量；Chromium 自己的临时下载文件、profile 和缓存也不在上限之内。
 - 网络隔离靠的是过滤代理、DNS 固定（每个连接都连到经过检查的那个地址）和 Chromium 的启动参数。Chromium 以运行生物的用户身份作为普通进程运行，没有操作系统级的进程、文件系统或网络隔离。
 - 浏览器是为受信任的本地用户的 Agent 设计的。「多用户主机」中的限制缩小了非管理员的生物能要求的范围，但它们不是沙箱。多租户服务，或你不信任的生物，需要在浏览器外加一层更强的边界：每个租户一个独立的操作系统用户、容器或虚拟机，并有各自的存储配额和出站网络控制。
-- 不支持：连接到你自己正在运行的 Chrome 或其默认 profile；隐身、反机器人规避或破解验证码（遇到验证码或两步验证提示，应交给用户处理）；控制桌面或其他应用程序。
+- 不支持：连接到你自己正在运行的 Chrome 或其默认 profile；隐身、反机器人规避或破解验证码（遇到验证码或两步验证提示，应交给用户处理）；控制桌面或其他应用程序（见[电脑操作](computer-use.md)）。
 - 尚未实现：专门的浏览子代理、提示注入分类器、提供商原生的 computer-use 工具，以及对既往浏览流程的记忆。
 
 ## 示例
@@ -366,7 +366,7 @@ async def summarize_page(url: str, context) -> str:
 [`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型生物。它启用浏览器，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
 
 ```bash
-kt run examples/agent-apps/web_tester --llm <你的预设>
+kt run examples/agent-apps/web_tester --llm <model>
 ```
 
 ## 疑难排解

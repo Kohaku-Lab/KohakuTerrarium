@@ -3,6 +3,7 @@
 import asyncio
 import json
 import threading
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI, WebSocketDisconnect
@@ -40,63 +41,32 @@ def client(app):
     return TestClient(app)
 
 
-class TestBacklog:
-    def test_backlog_no_follow_returns_terminal(self, client):
-        with client.websocket_connect("/ws/daemon/logs?follow=false&lines=10") as ws:
-            frames = []
-            while True:
-                msg = ws.receive_text()
-                frame = json.loads(msg)
-                frames.append(frame)
-                if "status" in frame:
-                    break
-        lines = [f["line"] for f in frames if "line" in f]
-        # INFO is the default min level — DEBUG is filtered out.
-        assert any("starting" in line for line in lines)
-        assert any("ERROR" in line for line in lines)
-        assert not any("DEBUG" in line for line in lines)
-        assert frames[-1]["status"] == "closed"
+def _lines(client, query):
+    """Every line up to the last frame, which says that the stream is closed."""
+    lines = []
+    with client.websocket_connect(f"/ws/daemon/logs?follow=false{query}") as ws:
+        while "status" not in (frame := json.loads(ws.receive_text())):
+            lines.append(frame["line"])
+    assert frame == {"status": "closed", "reason": "follow=false"}
+    return [line.rsplit("] ", 1)[-1] for line in lines]
 
-    def test_level_error_only(self, client):
-        with client.websocket_connect("/ws/daemon/logs?follow=false&level=ERROR") as ws:
-            frames = []
-            while True:
-                msg = ws.receive_text()
-                frame = json.loads(msg)
-                frames.append(frame)
-                if "status" in frame:
-                    break
-        lines = [f["line"] for f in frames if "line" in f]
-        assert all("ERROR" in line for line in lines)
-        assert len(lines) == 1
 
-    def test_path_query_is_ignored(self, client, tmp_path):
-        """SECURITY regression: an attacker-controlled ``?path=...``
-        query string MUST NOT redirect the tail to another file.
+@pytest.mark.parametrize(
+    "query, shown",
+    [
+        ("&lines=10", ["starting", "something", "oops", "still alive"]),
+        ("&level=ERROR", ["oops"]),
+        ("&lines=0", []),
+    ],
+)
+def test_the_last_lines_of_the_level_asked_for(client, query, shown):
+    assert _lines(client, query) == shown
 
-        Previously the handler honoured ``q.get("path")`` and would
-        stream the contents of any file the daemon could read. The
-        fix pinned the path to the server's own log. This test
-        creates a "secret" file outside the configured log path and
-        asserts its contents never appear in the stream.
-        """
-        secret = tmp_path / "should-not-leak.txt"
-        secret.write_text(
-            "SECRET-MARKER-THIS-MUST-NOT-APPEAR-IN-WS-STREAM\n",
-            encoding="utf-8",
-        )
-        with client.websocket_connect(
-            f"/ws/daemon/logs?follow=false&path={secret.as_posix()}"
-        ) as ws:
-            frames = []
-            while True:
-                msg = ws.receive_text()
-                frame = json.loads(msg)
-                frames.append(frame)
-                if "status" in frame:
-                    break
-        combined = "\n".join(f.get("line", "") for f in frames if "line" in f)
-        assert "SECRET-MARKER" not in combined
+
+def test_no_other_file_of_the_computer_is_read(client, tmp_path):
+    secret = tmp_path / "should-not-leak.txt"
+    secret.write_text("[1] [x] [ERROR] SECRET\n", encoding="utf-8")
+    assert _lines(client, f"&level=ERROR&path={secret.as_posix()}") == ["oops"]
 
 
 @pytest.mark.parametrize("ending", ["\n", "\r\n", ""])
@@ -126,14 +96,6 @@ def test_backlog_reads_only_suffix(tmp_path, monkeypatch, ending):
     assert dl_mod._read_backlog(path, 2) == payload.decode().splitlines()[-2:]
     assert reads and all(0 < size <= 65536 for size in reads)
     assert sum(reads) < len(payload) // 4
-
-
-def test_zero_backlog(client):
-    with client.websocket_connect("/ws/daemon/logs?follow=false&lines=0") as ws:
-        assert json.loads(ws.receive_text()) == {
-            "status": "closed",
-            "reason": "follow=false",
-        }
 
 
 @pytest.mark.parametrize(
@@ -186,6 +148,9 @@ async def test_tail_utf8_partial_lines_truncation_and_worker(tmp_path, monkeypat
     path = tmp_path / "web.log"
     path.write_bytes(b"")
     monkeypatch.setattr(dl_mod, "_READ_CHUNK_BYTES", 4)
+    without_pause = {**vars(asyncio), "sleep": lambda _: sleep(0)}
+    sleep = asyncio.sleep
+    monkeypatch.setattr(dl_mod, "asyncio", SimpleNamespace(**without_pause))
     read = dl_mod._read_chunk
     disk_threads = []
     stage = 0

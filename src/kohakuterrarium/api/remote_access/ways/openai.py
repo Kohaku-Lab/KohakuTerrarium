@@ -12,8 +12,10 @@ from kohakuterrarium.api.remote_access.ways.setup.openai import OpenAISetup
 from kohakuterrarium.mcp_server.records import SECRET_HEADER
 from kohakuterrarium.serving.tunnel.installed import installed_program
 from kohakuterrarium.serving.tunnel.openai.client import (
+    ANSWER_SECONDS,
     PROXIES,
     REFUSALS,
+    SILENT,
     ClientState,
     probe_client,
     run_command,
@@ -25,7 +27,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 PROGRAM = "tunnel-client"
-_FIRST_SECONDS = 60
 _LOOK_SECONDS = 1
 _LATER_SECONDS = 15
 
@@ -139,7 +140,7 @@ class OpenAIWay:
         self, process: TunnelProcess, probe: Callable[[], Awaitable[ClientState]]
     ) -> None:
         clock = asyncio.get_running_loop().time
-        until, said = clock() + _FIRST_SECONDS, ""
+        until, said, silent = clock() + ANSWER_SECONDS, "", True
         while clock() < until:
             if not process.running:
                 raise WayError("tunnel_ended", said)
@@ -147,9 +148,12 @@ class OpenAIWay:
             if state.ready:
                 return
             said = state.said or said
+            silent = silent and state.silent
             if state.status in REFUSALS:
                 raise WayError("openai_refused", said, f"HTTP {state.status}")
             await asyncio.sleep(_LOOK_SECONDS)
+        if silent:
+            raise WayError("tunnel_client_silent", SILENT)
         raise WayError("openai_unreachable", said)
 
 

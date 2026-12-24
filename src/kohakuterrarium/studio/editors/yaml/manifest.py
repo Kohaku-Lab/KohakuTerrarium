@@ -5,10 +5,12 @@ existing comments, formatting, quoting, and key order. The helpers expose only
 the loading, saving, and list-entry operations needed by manifest editors.
 """
 
+import io
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.atomic import open_to_read, write_user_file
 
 if TYPE_CHECKING:
     from ruamel.yaml import YAML
@@ -34,18 +36,16 @@ def load_manifest(path: Path) -> Any:
     if not path.exists():
         return comments.CommentedMap()
     y = _yaml()
-    with path.open("r", encoding="utf-8") as f:
+    with open_to_read(path, encoding="utf-8") as f:
         data = y.load(f)
     return data if data is not None else comments.CommentedMap()
 
 
 def save_manifest(path: Path, data: Any) -> None:
-    """Atomically persist a manifest through a sibling temporary file."""
-    y = _yaml()
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with tmp.open("w", encoding="utf-8", newline="\n") as f:
-        y.dump(data, f)
-    tmp.replace(path)
+    """Atomically replace a manifest with ``data``."""
+    out = io.StringIO()
+    _yaml().dump(data, out)
+    write_user_file(path, out.getvalue().encode("utf-8"))
 
 
 def ensure_list(doc: Any, key: str) -> "CommentedSeq":

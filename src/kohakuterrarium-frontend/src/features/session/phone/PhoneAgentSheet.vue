@@ -14,7 +14,7 @@
       <div class="px-4 py-2 text-sm">
         <div class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b">
           <span class="text-warm-500">{{ t("phone.status") }}</span>
-          <span class="px-2 py-0.5 rounded text-xs" :class="STATE_TONE[row?.state || 'stopped']" data-test="phone-agent-state">{{ row?.state === "away" ? absentLine(row.absence) : t(`status.state.${row?.state || "stopped"}`) }}</span>
+          <span class="px-2 py-0.5 rounded text-xs" :class="STATE_TONE[row?.state || 'stopped']" data-test="phone-agent-state">{{ stateText }}</span>
         </div>
         <div v-if="row.guest" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b text-warm-500">{{ it("guests.markHint") }}</div>
         <div v-else-if="row.status === 'away'" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b">
@@ -74,6 +74,11 @@ const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
 const { absentLine } = useMachineTexts()
+const stateText = computed(() => {
+  const state = row.value?.state || "stopped"
+  if (state === "away") return absentLine(row.value.absence)
+  return state === "outage" ? it("outage.state") : t(`status.state.${state}`)
+})
 const chat = ctx.chat
 const busy = ref(false)
 const error = ref("")

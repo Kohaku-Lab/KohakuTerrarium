@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.api.deps`."""
+"""Whose node a request reaches, where sessions are kept, and what a node starts with."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,109 +10,81 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.deps import (
     _session_dir,
-    get_service_legacy as get_service,
+    get_service_legacy,
     has_accounts,
     node_of,
     set_service,
     shared_node,
     stop_shared,
 )
+from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
+from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
 @pytest.fixture(autouse=True)
-def _reset_singleton():
+def _own_node():
     set_service(None)
     yield
     set_service(None)
 
 
-# ── _session_dir ─────────────────────────────────────────────────
+@pytest.mark.parametrize("given", ["nothing", "config", "sessions", "sessions as url"])
+def test_the_folder_of_the_sessions(tmp_path, monkeypatch, given):
+    for name in ("KT_SESSION_DIR", "KT_CONFIG_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    wanted = Path.home() / ".kohakuterrarium" / "sessions"
+    if given == "config":
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt"))
+        wanted = tmp_path / "kt" / "sessions"
+    elif given.startswith("sessions"):
+        wanted = (tmp_path / "saved").resolve()
+        url = given.endswith("url")
+        monkeypatch.setenv("KT_SESSION_DIR", wanted.as_uri() if url else str(wanted))
+    assert Path(_session_dir()) == wanted
 
 
-class TestSessionDir:
-    def test_default(self, monkeypatch):
-        # ``_session_dir`` now derives from ``config_dir() / sessions``
-        # when ``KT_SESSION_DIR`` is unset.  Verify the HOME-derived
-        # fallback by clearing BOTH env vars (the autouse fixture in
-        # conftest.py sets ``KT_CONFIG_DIR`` to tmp).
-        monkeypatch.delenv("KT_SESSION_DIR", raising=False)
-        monkeypatch.delenv("KT_CONFIG_DIR", raising=False)
-        assert _session_dir() == str(Path.home() / ".kohakuterrarium" / "sessions")
-
-    def test_env_override(self, monkeypatch):
-        monkeypatch.setenv("KT_SESSION_DIR", "/custom/path")
-        assert _session_dir() == "/custom/path"
-
-    def test_file_uri_env_override(self, tmp_path, monkeypatch):
-        target = (tmp_path / "sessions").resolve()
-        monkeypatch.setenv("KT_SESSION_DIR", target.as_uri())
-        assert _session_dir() == str(target)
-
-    def test_kt_config_dir_overrides_default_subdir(self, tmp_path, monkeypatch):
-        # When KT_SESSION_DIR is unset, KT_CONFIG_DIR drives the fallback
-        # — pollution-safe by construction.
-        monkeypatch.delenv("KT_SESSION_DIR", raising=False)
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "custom-config"))
-        assert _session_dir() == str(tmp_path / "custom-config" / "sessions")
+async def test_a_stopped_node_is_not_used_again():
+    node = shared_node()
+    assert get_service_legacy() is get_service_legacy() is node.service
+    await stop_shared()
+    with pytest.raises(RuntimeError, match="stopped"):
+        await node.open()
+    assert shared_node() is not node
+    await stop_shared()
 
 
-# ── set_service / get_service ────────────────────────────────────
+async def test_a_given_service_stops_with_its_engine():
+    stopped = []
+
+    async def shutdown():
+        stopped.append(True)
+
+    set_service(SimpleNamespace(engine=SimpleNamespace(shutdown=shutdown)))
+    await stop_shared()
+    assert stopped == [True]
 
 
-class _FakeService:
-    def __init__(self):
-        self.meta_lookup_set = False
+def test_only_the_server_starts_with_the_drive_settings_of_the_computer():
+    drive_settings.save_settings(
+        drive_settings.DriveSettings(
+            runtime=DriveRuntimeConfig(enabled=True),
+            registrations={
+                "generic": drive_settings.RegistrationSetting(enabled=True),
+                "goal": drive_settings.RegistrationSetting(enabled=False),
+            },
+        )
+    )
 
-    def set_runtime_graph_meta_lookup(self, fn):
-        self.meta_lookup_set = True
+    def kinds(engine):
+        return {entry.descriptor.name for entry in engine.drives.snapshot.entries}
 
-
-class TestServiceSingleton:
-    def test_set_and_get_service(self):
-        svc = _FakeService()
-        set_service(svc)
-        assert get_service() is svc
-
-    def test_set_none_clears(self):
-        svc = _FakeService()
-        set_service(svc)
-        set_service(None)
-        # get_service will now lazy-instantiate a real LocalTerrariumService,
-        # which we don't want to actually do — install another fake first.
-        svc2 = _FakeService()
-        set_service(svc2)
-        assert get_service() is svc2
-
-    def test_the_first_call_makes_a_node_and_later_ones_use_it(self, tmp_path):
-        service = get_service()
-        assert get_service() is service is shared_node().service
-        assert service.connected_nodes() == ()
-        assert shared_node().session_dir == Path(_session_dir())
-        assert not (shared_node().session_dir / "mirror").exists()
-
-    async def test_the_node_stops_and_the_next_call_makes_another(self):
-        node = shared_node()
-        await stop_shared()
-        with pytest.raises(RuntimeError, match="stopped"):
-            await node.open()
-        assert shared_node() is not node
-        await stop_shared()
-
-    async def test_a_given_service_stops_with_its_engine(self):
-        stopped = []
-
-        async def shutdown():
-            stopped.append(True)
-
-        set_service(SimpleNamespace(engine=SimpleNamespace(shutdown=shutdown)))
-        await stop_shared()
-        assert stopped == [True]
+    of_the_server = kinds(get_service_legacy().engine)
+    of_a_program = kinds(Terrarium())
+    assert "goal" in of_a_program and "goal" not in of_the_server
 
 
-# ── one node per account ─────────────────────────────────────────
-
-
-def test_without_accounts_everybody_gets_the_shared_node():
+async def test_without_accounts_everybody_gets_the_shared_node():
     state = SimpleNamespace(scopes=Scopes(), auth_config=AuthConfig())
     assert not has_accounts(state)
     assert node_of(state, None) is shared_node()

@@ -470,6 +470,10 @@ WORDS = {
     "Failed to list triggers: {error}": "Trigger nicht lesbar: {error}",
     "No active triggers.": "Keine aktiven Trigger.",
     "Active triggers ({n}):": "Aktive Trigger ({n}):",
+    "timer": "Timer",
+    "schedule": "Zeitplan",
+    "channel": "Kanal",
+    "context change": "Kontextänderung",
     # /unsent
     "{n} message was not sent: {first}": "{n} Nachricht wurde nicht gesendet: {first}",
     "{n} messages were not sent: {first}, …": "{n} Nachrichten wurden nicht gesendet: {first}, …",
@@ -651,4 +655,5 @@ WORDS = {
     "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",
     "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
     "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
+    "The service answers again at {time}.": "Der Dienst antwortet wieder ab {time}.",
 }

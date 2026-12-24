@@ -24,7 +24,7 @@ class CreatureStatus:
     name: str
     state: StatusState
     activity: str
-    # Unread events are tracked only for unfocused creatures.
+    # Answers not seen yet; counted only for unfocused creatures.
     unread: int = 0
     # Canonical profile name is empty when the model cannot be resolved.
     model: str = ""

@@ -9,7 +9,11 @@ import pytest
 
 from kohakuterrarium.builtins.inputs import cli
 from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
-from kohakuterrarium.modules.user_command.base import UserCommandResult
+from kohakuterrarium.builtins.user_commands.exit import ExitCommand
+from kohakuterrarium.modules.user_command.base import (
+    UserCommandContext,
+    UserCommandResult,
+)
 
 
 class _Keyboard:
@@ -177,3 +181,21 @@ async def test_a_question_left_by_a_stop_or_a_cancel_makes_room(keyboard, stop):
     assert (await asyncio.wait_for(again, 5)).output == "Cancelled."
     await module.stop()
     assert await asyncio.wait_for(reading, 5) is None
+
+
+@pytest.mark.parametrize("kind", [CLIInput, NonBlockingCLIInput])
+async def test_a_configured_exit_word_ends_the_input(monkeypatch, keyboard, kind):
+    """Also where slash commands are installed, as every run does."""
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    module = kind(exit_commands=["bye"])
+    context = UserCommandContext(input_module=module)
+    module.set_user_commands({"exit": ExitCommand()}, context)
+    await module.start()
+    keyboard.type("hello")
+    keyboard.type("BYE")
+    heard = []
+    async with asyncio.timeout(10):
+        while not module.exit_requested:
+            heard.append(await module.get_input())
+    assert [event.content for event in heard if event] == ["hello"]
+    await module.stop()

@@ -408,6 +408,10 @@ WORDS = {
     "Failed to list triggers: {error}": "트리거를 나열할 수 없습니다: {error}",
     "No active triggers.": "활성 트리거가 없습니다.",
     "Active triggers ({n}):": "활성 트리거({n}):",
+    "timer": "타이머",
+    "schedule": "예약",
+    "channel": "채널",
+    "context change": "컨텍스트 변경",
     # /unsent
     "{n} message was not sent: {first}": "보내지 않은 메시지 {n}개: {first}",
     "{n} messages were not sent: {first}, …": "보내지 않은 메시지 {n}개: {first}, …",
@@ -577,4 +581,5 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에 응답하지 않습니다.",
     "Trying again at {time} ({nth} of {of}).": "{time}에 다시 시도합니다({of}번 중 {nth}번째).",
     "Trying again at {time} (try {nth}).": "{time}에 다시 시도합니다({nth}번째).",
+    "The service answers again at {time}.": "서비스는 {time}에 다시 응답합니다.",
 }

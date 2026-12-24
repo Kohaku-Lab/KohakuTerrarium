@@ -313,7 +313,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`cli`**：Stdin 提示。选项：`prompt`、`exit_commands`。
 
- **`cli_nonblocking`**：与 `cli` 相同的接口，但会在按键之间把控制权交回事件回圈（当输入期间有 trigger 触发时很有用）。
+ **`cli_nonblocking`**：与 `cli` 相同的接口，但会在按键之间把控制权交回事件回圈（当输入期间有 trigger 触发时很有用）。不读斜杠命令。选项：`prompt`、`exit_commands`、`timeout`（两次查看键盘之间的秒数，默认 `0.1`）。
 
  **`none`**：不接收输入。供仅使用 trigger 的 agent 使用。
 

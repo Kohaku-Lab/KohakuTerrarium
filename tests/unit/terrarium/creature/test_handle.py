@@ -12,35 +12,9 @@ class _FakeAgent:
         self.is_running = running
 
 
-class _FakeOutput:
-    async def start(self):
-        pass
-
-    async def stop(self):
-        pass
-
-    async def write(self, _):
-        pass
-
-    async def write_stream(self, _):
-        pass
-
-    async def flush(self):
-        pass
-
-    async def on_processing_start(self):
-        pass
-
-    async def on_processing_end(self):
-        pass
-
-    def on_activity(self, *_):
-        pass
-
-
 def _make_handle(*, with_log=True) -> CreatureHandle:
     cfg = CreatureConfig(name="alice", config_data={}, base_dir=Path("."))
-    log = OutputLogCapture(_FakeOutput()) if with_log else None
+    log = OutputLogCapture() if with_log else None
     return CreatureHandle(
         name="alice",
         agent=_FakeAgent(),

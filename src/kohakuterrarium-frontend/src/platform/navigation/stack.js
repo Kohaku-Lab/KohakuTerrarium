@@ -8,11 +8,11 @@
 export const HOME = "dashboard"
 const ROOTS = new Set(["settings", "catalog", "saved-sessions", "pearls", "stats", "graph"])
 
-/** 0 the Lab, 1 the other main pages, 2 a session or editor, 3 a page about one session. */
+/** 0 the Lab, 1 the other main pages, 2 a session or editor, 3 a page about one session or of one pearl. */
 export function pageLevel(id) {
   if (id === HOME) return 0
   if (ROOTS.has(id)) return 1
-  return id.startsWith("inspect:") || id.startsWith("code-editor:") ? 3 : 2
+  return ["inspect:", "code-editor:", "pearl:"].some((kind) => id.startsWith(kind)) ? 3 : 2
 }
 
 /** Show `id`: go back to it when it is behind, else put it over the pages above which it belongs. */
