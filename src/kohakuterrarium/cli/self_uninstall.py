@@ -25,7 +25,7 @@ from pathlib import Path
 from kohakuterrarium.cli.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.shell_path import remove_from_path
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, _dest_for, build_plan, is_ours
-from kohakuterrarium.cli.shims import shims_uninstall
+from kohakuterrarium.cli.install.shims import shims_uninstall
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import (
