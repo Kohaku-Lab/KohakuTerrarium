@@ -350,7 +350,7 @@ KEYS = (
     ),
     Key(
         "p",
-        "pause or resume the goal",
+        "pause or resume the drive",
         WORK,
         (("p", "work_pause"),),
         _pause,
@@ -358,7 +358,7 @@ KEYS = (
     ),
     Key(
         "e",
-        "edit the goal or the note",
+        "edit the drive or the note",
         WORK,
         (("e", "work_edit"),),
         _can("edit", "edit"),
@@ -374,10 +374,10 @@ KEYS = (
     ),
     Key(
         "n",
-        "a new goal",
+        "a new drive",
         WORK,
         (("n", "work_new_goal"),),
-        _can("new_goal", "new goal"),
+        _can("new_goal", "new drive"),
         page="work",
     ),
     Key(

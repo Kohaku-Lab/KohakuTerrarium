@@ -39,7 +39,7 @@ kt run my-creature --mode ktui         # the same from kt run
 | --- | --- |
 | **Chat** `alt+1` | The conversation. |
 | **Graph** `alt+2` | Which creature sends to which channel and listens to it, as a table you change in place. |
-| **Work** `alt+3` | What waits for your answer, what runs, goals, the creatures' notes, and what is finished. |
+| **Work** `alt+3` | What waits for your answer, what runs, the drives, the creatures' notes, and what is finished. |
 | **Debug** `alt+4` | The log, the recorded events, the parts of the system prompt, and the tool calls. |
 | **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (keys, providers, MCP servers, spawned creatures, look), and what can only be read (environment, cost, packages). |
 
@@ -131,15 +131,15 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 ## What runs
 
 The Work page shows an entry beside its list: a command with its output, the trace of a sub-agent, a
-goal with its progress.
+drive with its goal and progress.
 
 | Key | Does |
 | --- | --- |
 | `s` | Stop the call or the sub-agent. |
 | `b` | Let the call go on in the background. |
-| `p` | Pause or resume the goal. |
-| `n` | A new goal. |
-| `e` | Edit the goal or the note. |
+| `p` | Pause or resume the drive. |
+| `n` | A new drive. |
+| `e` | Edit the drive or the note. |
 | `o` | Open the creature's conversation. |
 
 ## Commands

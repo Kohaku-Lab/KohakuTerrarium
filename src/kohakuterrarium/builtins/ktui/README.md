@@ -135,15 +135,15 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   Work page. A click on a column's title folds it, on its strip opens it; drag a divider to resize.
   Widths and folds are remembered. alt+↑↓ step through the conversations, F6 moves the keys between
   the chat, the tabs, the columns and the input (a click on the input or esc gives it the keys back).
-- **Work** (alt+3): a list of what waits for an answer, what runs, the goals, what is finished
+- **Work** (alt+3): a list of what waits for an answer, what runs, the drives, what is finished
   (sub-agents, and calls that ran in the background or a second and longer), pictures and sounds of
-  the conversations. The creatures' notes stand between the goals and what is finished: enter or e
+  the conversations. The creatures' notes stand between the drives and what is finished: enter or e
   on a note edits it, enter also deletes it. It opens on the first that needs you, else the first that runs;
   ↑↓ move and the entry is shown beside the list: a question with everything it says, a call's
-  command and output, a sub-agent's trace, a goal's progress. Output follows its newest line
+  command and output, a sub-agent's trace, a drive's progress. Output follows its newest line
   until you scroll up. A command whose output is not readable while it runs (in a sandbox, for
   one) says "output appears when it ends". Below 100 columns the list and the entry take turns:
-  enter goes in, esc comes out. A job, sub-agent or goal chosen beside the chat, in the board or
+  enter goes in, esc comes out. A job, sub-agent or drive chosen beside the chat, in the board or
   the palette opens here, and esc returns to where it was chosen.
 - **Debug** (alt+4): four views on one row, ←→ between them: the log (attached to a server on this
   machine, its log file above it), what the session recorded for a creature, the parts of its
@@ -302,10 +302,10 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `s` | stop the call or the sub-agent |
 | `w` | stop what the call waits for |
 | `b` | let the call run in the background |
-| `p` | pause or resume the goal |
-| `e` | edit the goal or the note |
+| `p` | pause or resume the drive |
+| `e` | edit the drive or the note |
 | `o` | open the creature's conversation |
-| `n` | a new goal |
+| `n` | a new drive |
 | `↑ ↓` | the entry above, below; it is shown beside the list |
 | **On the Debug page** | |
 | `←→` | logs, events, the system prompt, tool calls |
