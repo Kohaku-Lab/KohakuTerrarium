@@ -1,6 +1,6 @@
 ---
 title: Laboratory（多节点）
-summary: 让 KohakuTerrarium 跨两台或更多机器运行：`kt host` + `kt lab-client`、每工作节点凭据、程序化用法、多节点生态瓶与恢复。
+summary: 一个 KT 用好几台机器：让别台机器加入、在上面运行生物、每台机器自己的登录、跨机器的生态瓶，以及机器离线时会怎样。
 tags:
   - guides
   - laboratory
@@ -10,9 +10,7 @@ tags:
 
 # Laboratory（多节点）
 
-Laboratory 层让一个 **主机**（host）进程协调跑在远程 **工作节
-点**（worker）机器上的生物。本指南是实战 how-to。设计上的来
-龙去脉请见 [概念 → Laboratory](../concepts/laboratory.md)。
+Laboratory 让一台**主机**管理在其他机器（**worker**）上运行的生物。这一页说明怎么用；为什么这样设计，看[概念：Laboratory](../concepts/laboratory.md)。
 
 只是要在另一台电脑的浏览器打开这个 KT、生物仍在这里运行，请看[在外面使用](use-from-outside.md)。
 
@@ -33,16 +31,11 @@ Laboratory 层让一个 **主机**（host）进程协调跑在远程 **工作节
 
 在以下场景让别的机器加入：
 
-- 你希望生物跑在和 UI 不同的机器上（GPU 服务器、沙箱 VM、云
-  节点）。
-- 你希望某台机器用**自己的**登录（例如另一份 Codex 或 ChatGPT
-  订阅）。没有自己登录的工作节点会借用
-  [主机的登录](#每工作节点的-provider-凭据)。
-- 你希望某只生物的文件系统操作（工作区文件、子进程 shell、
-  MCP 服务器）落在和网页界面不同的主机上。
+- 你想让生物在另一台机器上运行，例如有 GPU 的电脑、沙箱虚拟机或云端主机。
+- 你想让某台机器用**自己的**登录，例如另一份 Codex 或 ChatGPT 订阅。没有自己登录的 worker 会借用[主机的登录](#每工作节点的-provider-凭据)。
+- 你想让生物在另一台机器上读写文件、运行命令、启动 MCP 服务器，而不是在放网页的这一台。
 
-其他情况（单用户、单机器）请继续用 `kt serve` / `kt web` /
-`kt app`，它们更简单。
+其他情况（一个人、一台电脑）用 `kt serve` 或 `kt app` 就好，简单得多。
 
 ## 在页面上让机器加入
 
@@ -58,7 +51,7 @@ Laboratory 层让一个 **主机**（host）进程协调跑在远程 **工作节
 
 - 这台电脑的 IP 地址（有好几个时）：KT 在那里等待；
 - 这台电脑的名称：KT 等待的位置不变，命令里写这个名称；
-- 你的代理或隧道的 `ws://`、`wss://` 地址：只写在命令里。
+- 你的反向代理或隧道的 `ws://`、`wss://` 地址：只写在命令里。
 
 **加一台机器** → **复制命令** 给你一行命令，粘贴到另一台电脑的终端；地址和通行码已经在
 里面。那台电脑要先装好 KT，安装用的命令在 **名称与启动…** 里。机器会用那台电脑的名称；同一个
@@ -87,44 +80,30 @@ Laboratory 层让一个 **主机**（host）进程协调跑在远程 **工作节
 ## 从命令行启动主机
 
 ```bash
-# 前台运行（推荐在配置阶段使用）
+# 留在前台（还在设置时建议这样）
 kt serve start --mode lab-host \
                --foreground \
                --lab-bind 0.0.0.0:8100 \
                --lab-token "$(openssl rand -hex 24)" \
                --home-dir ~/.kohakuterrarium-host
 
-# 守护进程（生产环境，退出终端）
+# 在后台运行，关掉终端也继续
 kt serve start --mode lab-host \
                --lab-bind 0.0.0.0:8100 \
                --lab-token <shared-secret> \
                --home-dir /var/lib/kohakuterrarium/host
 ```
 
-旗标：
+选项：
 
-- `--mode lab-host`：在普通 web 栈之外，还接受工作节点连
-  接。生物照常在主机上运行，除非你为它选择一个工作节点。
-- `--lab-bind host:port`：工作节点连过来的 WebSocket
-  endpoint。请使用工作节点能访问到的 bind 地址；生产环境请
-  放在带 TLS 卸载的 nginx / Cloudflare 后面。默认是
-  `127.0.0.1:8100`，只有这台电脑连得到。
-- `--lab-token`：共享密钥。每个工作节点在 Hello 握手中出示
-  这个；令牌不匹配会被拒绝。未指定时主机会自己生成一个，保存在
-  `<KT_CONFIG_DIR>/host-token`，并显示工作节点加入所用的命令。启用用户账号时，
-  每个账号有自己的工作节点，见[账号的工作节点](authentication.md#第-4-层用户账户)。
-- `--home-dir`：重新指定 `KT_CONFIG_DIR`。API key、OAuth
-  令牌、LLM profile、MCP server、会话全部存在这里。省略
-  时默认为 `~/.kohakuterrarium`。
+- `--mode lab-host`：除了平常的网页，也接受 worker 连进来。生物照常在主机上运行，除非你为它选了一台 worker。
+- `--lab-bind host:port`：worker 要连到的地址（WebSocket），必须是 worker 连得到的。放在互联网上时，请在前面加上 nginx 或 Cloudflare 处理 TLS。默认是 `127.0.0.1:8100`，只有这台电脑连得到。
+- `--lab-token`：共用的令牌，worker 连进来时要出示，不对就会被拒绝。没有指定时，主机会自己生成一个，存在 `<KT_CONFIG_DIR>/host-token`，并显示 worker 加入要用的命令。启用用户账号时，每个账号有自己的 worker，见[账号的 worker](authentication.md#第-4-层用户账户)。
+- `--home-dir`：换一个 `KT_CONFIG_DIR`。密钥、登录、模型设置、MCP 服务器和会话都放在里面。不写就是 `~/.kohakuterrarium`。
 
-Web UI 仍然在 `--host:--port`（默认 `127.0.0.1:8001`）上提供
-服务，与独立模式完全一致；`--lab-bind` 是用于工作节点连接的
-*第二个* 监听端口。
+网页还是在 `--host:--port`（默认 `127.0.0.1:8001`），和只有一台机器时一样；`--lab-bind` 是*另外*给 worker 用的地址。
 
-`kt host` 是简短的写法，给一开始就要让其他机器连到的服务器用：它留在前台，网页在
-`0.0.0.0:8001`，工作节点的端口在 `0.0.0.0:8100`。`kt serve start` 的旗标，以及
-`kt host` 的端口、令牌和配置文件夹，也可以写在环境变量或 `host.yaml` 里，见
-[不用旗标的服务器设置](../reference/cli.md#不用旗标的服务器设置)。
+`kt host` 是简短的写法，给一开始就要让其他机器连到的服务器用：它留在前景，网页在 `0.0.0.0:8001`，worker 的埠在 `0.0.0.0:8100`。`kt serve start` 的选项，以及 `kt host` 的埠、令牌和设置文件夹，也可以写在环境变量或 `host.yaml` 里，见 [不用旗标的服务器设置](../reference/cli.md#不用旗标的服务器设置)。
 
 ## 连接一个工作节点
 
@@ -138,22 +117,15 @@ kt lab-client \
   --home-dir ~/.kohakuterrarium-workers/gpu1
 ```
 
-旗标：
+选项：
 
-- `--host`：直接连主机时用 `ws://<主机>:<lab 端口>`；该端口
-  本身没有 TLS。如果前面有加上 TLS 的 Cloudflare 或 nginx
-  代理，就填公共的 `wss://` endpoint；Lab 协议可以原样穿越
-  支持 WebSocket 的代理。
-- `--token`：必须与主机的 `--lab-token` 匹配。
-- `--name`：主机用来识别这个工作节点的 node id。在已连接的
-  工作节点中必须唯一。不给时用那台电脑的名称。
-- `--home-dir`：**每工作节点的** 配置 home。给每个工作节点
-  自己的目录，避免它们的 `api_keys.yaml`、Codex OAuth 令牌、
-  会话文件相互冲突。这是从工作节点使用 Codex 的唯一可靠
-  方式。
-- `--session-dir`：可选覆盖；默认为 `<home-dir>/sessions`。
-- `--heartbeat-interval`：两次心跳之间的秒数，默认 5。
-- `--log-level`：工作节点写进日志的级别，默认 `INFO`。
+- `--host`：直接连到主机时写 `ws://<主機>:<lab 埠>`，这个埠本身没有加密。前面有处理 TLS 的 Cloudflare 或 nginx 时，写对外的 `wss://` 地址；只要那个反向代理支持 WebSocket 就能用。
+- `--token`：和主机的 `--lab-token` 相同。
+- `--name`：主机用这个名称认得它，连接中的 worker 不能重复。不写就用那台电脑的名称。
+- `--home-dir`：这台 worker **自己的**设置文件夹。每台都要不同，密钥（`api_keys.yaml`）、Codex 登录和会话才不会混在一起。要在 worker 上用 Codex，一定要这样做。
+- `--session-dir`：会话放在别的地方；默认是 `<home-dir>/sessions`。
+- `--heartbeat-interval`：每隔几秒告诉主机自己还在，默认 5。
+- `--log-level`：日志写得多详细，默认 `INFO`。
 
 `kt client` 是同一个命令。地址、令牌、名称和其他设置也可以来自环境变量或 `client.yaml`，见
 [不用旗标的服务器设置](../reference/cli.md#不用旗标的服务器设置)。
@@ -241,32 +213,20 @@ macOS 保存在 `~/Library/LaunchAgents`。在 macOS 的“登录项”里关掉
 设置 → **供应商** 有一个**管理位置**菜单，用来选
 择正在编辑哪个节点的凭据存储。
 
-- **Host**：key + Codex 令牌落在主机（lab-host 进程的
-  `--home-dir`）。
-- **某个工作节点名**：key + Codex login 通过 Lab APP 路由
-  到该工作节点；工作节点写到自己的 `--home-dir`。登录
-  [Codex](#在工作节点上使用-codex) 时，页面会显示工作节点的网址和代码。
+- **Host**：密钥和 Codex 登录存在主机上（lab-host 的 `KT_CONFIG_DIR`）。
+- **某一台 worker**：密钥和 Codex 登录会送到那台 worker，存在它自己的 `--home-dir`。登录 [Codex](#在工作节点上使用-codex) 时，页面会显示 worker 的网址和代码。
 
-本地优先的查找意味着 `worker-gpu-1` 上的生物查找它的 OpenAI
-key 时按这个顺序：
+先找自己的，再找主机的：`worker-gpu-1` 上的生物需要 OpenAI 密钥时，依序看
 
 1. `worker-gpu-1` 的 `<--home-dir>/api_keys.yaml`
 2. 工作节点上的 `OPENAI_API_KEY` 环境变量
-3. 主机的 identity 存储（通过 Lab APP 的 `studio.identity` 命
-   名空间），仅在 (1) 和 (2) 都 miss 时。
+3. 主机存下的密钥，前两个地方都没有时才会去问。
 
-主机在为该工作节点启动生物、应用 recipe、resume session 或切换模型期间借出登录信息：
-其中指定的模型所用的那些，包括子代理和压缩所用的模型。如果生物的配置放在工作节点上，
-主机读不到，便借出工作节点所要的登录信息，最多八个。默认模型和压缩用的模型为所有生物服务：
-启动过生物的工作节点都能借到它们的登录信息，之后才选的模型也一样。没有指定模型的生物使用工作节点的
-默认模型，工作节点没有设置时则用主机的。
+主机只在需要时借出登录：在那台 worker 上启动生物、套用配方、恢复会话或更换模型的时候，而且只借那些模型用得到的，包括子代理和压缩所用的模型。如果生物的配置文件放在 worker 上，主机读不到，就借出 worker 所要的，最多八个。默认模型和压缩用的模型为所有生物服务：启动过生物的 worker 都能借到它们的登录，之后才选的模型也一样。没有指定模型的生物使用 worker 的默认模型，worker 没有设置时用主机的。
 
-已经借出的登录信息，工作节点随时可以再次取得，因此使用自己模型的子代理几小时后也能启动。
-你在主机上删除或更改的 key，在借出 30 秒以后，会在工作节点下一次使用后被替换。
+借出的登录 worker 随时可以再拿一次，所以用自己模型的子代理过了几小时也能启动。你在主机上删除或更改的密钥，在借出 30 秒之后，worker 下一次用到时就会换掉。
 
-Codex 登录以 access 令牌的形式借出，不含 refresh 令牌；过期后工作
-节点会向主机请求新的。工作节点重启后，需要再次启动生物或选择模型才会
-重新借出。若要让工作节点不依赖主机，请在工作节点上登录 Codex。
+Codex 登录只借出短期的令牌；过期后 worker 会再向主机要新的。worker 重新启动后，要再启动一次生物或选一次模型，才会重新借到。不想让 worker 依赖主机，就在 worker 上登录 Codex。
 
 工作节点只能向主机请求运行生物所需的内容，对其他工作节点只能收发频道
 消息。工作节点上的生物可以请主机在另一个工作节点上启动孩子，但不能在主机本身启动。
@@ -307,11 +267,10 @@ POST /api/sessions/active/creature
 
 ### 从 HTTP API
 
-每个会话 / 拓扑 endpoint 都接受 `on_node` 用于新生成，并
-在生成后通过 home 注册表路由每生物粒度的操作。
+建立会话的端点都接受 `on_node`，决定在哪一台运行。之后对某一只生物做的事，KT 会自己送到它所在的机器。
 
 ```bash
-# 在 worker-gpu-1 上生成一个 recipe 定义的生物
+# 在 worker-gpu-1 上运行一份配方
 curl -X POST http://localhost:8001/api/sessions/active/creature \
      -H 'Content-Type: application/json' \
      -d '{"config_path": "/home/user/creatures/researcher",
@@ -320,12 +279,11 @@ curl -X POST http://localhost:8001/api/sessions/active/creature \
 
 ### 程序化
 
-程序化使用面有两个不同的入口；按照你要构建的东西挑一个：
+从 Python 使用有两种做法，看你要做的是什么：
 
-#### A) 你**身处**运行中的 `kt serve start --mode lab-host` 内部
+#### A) 你的代码**就在** `kt serve start --mode lab-host` 里面运行
 
-例如：自定义的 HTTP 路由、插件、或者从同一进程派生出的后台任
-务。使用 FastAPI 的依赖注入来取得 active service：
+例如自己的 HTTP 路由、插件，或同一个进程里的后台任务。用 FastAPI 的相依注入取得正在使用的 service：
 
 ```python
 from fastapi import Depends, APIRouter
@@ -345,16 +303,11 @@ async def my_spawn(service: TerrariumService = Depends(get_service)):
     return {"creature_id": info.creature_id}
 ```
 
-注入的 `service` 是发出请求的账号的 `MultiNodeTerrariumService`；
-没有账号的服务器只有一个。每种模式下都是同一个类，没有工作节点连接时
-`connected_nodes()` 为空。**你不能在 module load 时就调用
-`get_service()`**：它是一个 dependency provider，需要一个请求。
+被注入的 `service` 是发出请求的账号的 `MultiNodeTerrariumService`；没有账号的服务器只有一个。每种模式下都是同一个 class，没有 worker 连接时 `connected_nodes()` 是空的。**你不能在 module load 时就调用 `get_service()`**：它要有一个请求才知道是谁在问。
 
-#### B) 你正在**把 lab-host 嵌入**自己的 Python 程序
+#### B) 你要把 lab-host **放进**自己的 Python 程序
 
-如果你写的是一个 daemon / Python 入口点，想直接驱动一个多节
-点集群（不走 FastAPI），就像服务器那样，自己搭起主机的节点和
-工作节点连接的地址：
+你写的是一个常驻程序或 Python 进入点，想直接管理好几台机器，不经过 FastAPI。那就像服务器一样，自己建起主机的节点和 worker 要连的地址：
 
 ```python
 import asyncio
@@ -386,7 +339,7 @@ async def main():
         await asyncio.sleep(0.5)
     print("connected nodes:", list(service.connected_nodes()))
 
-    # 4. 在工作节点上 spawn。不带 ``on_node`` 时生物在这里运行。
+    # 4. 在工作节点上启动一只生物。不写 ``on_node`` 时在这里运行。
     info = await service.add_creature(
         "/abs/path/to/creature/on/worker/disk",
         on_node="worker-gpu-1",
@@ -394,7 +347,7 @@ async def main():
     )
     print(info.creature_id, info.graph_id, service.home_of(info.creature_id))
 
-    # 5. 通过 Protocol 驱动 chat。
+    # 5. 和它对话。
     async for token in service.chat(info.creature_id, "hello"):
         print(token, end="", flush=True)
 
@@ -405,11 +358,10 @@ async def main():
 asyncio.run(main())
 ```
 
-让该路径在工作节点上可解析的两种方式：
+生物的文件夹在主机上，worker 看不到。有两个办法：
 
-1. **共享文件系统**：主机和工作节点挂载同一个网络共享；不
-   需要部署。
-2. **`studio.deploy`**：通过 Lab 推送生物文件夹：
+1. **共用文件夹**：主机和 worker 挂上同一个网络磁盘，什么都不用送。
+2. **`studio.deploy`**：把生物的文件夹送过去：
 
 ```python
 from pathlib import Path
@@ -426,8 +378,7 @@ info = await service.add_creature(target_path, on_node="worker-gpu-1")
 改动后再发送一次即可：文件会放进单独的文件夹，正在运行的生物仍用自己的那份。
 请始终使用返回的路径。
 
-对于 inline 的 `AgentConfig`（任何地方磁盘上都没有文件夹），
-直接把 config 对象传过去，它会以 packed dict 的形式过 wire：
+`AgentConfig` 是在程序里直接建立、磁盘上没有文件夹时，把对象传过去就好：
 
 ```python
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
@@ -444,44 +395,31 @@ info = await service.add_creature(cfg, on_node="worker-gpu-1")
 
 ## 多节点生态瓶
 
-一个 *生态瓶*（多生物图）可以通过跨节点通道横跨多个工作节
-点。Recipe 文件目前还不支持每生物的节点指定。Studio 的
-**Run on** 选择器（或 `apply_recipe(..., on_node="worker-1")`）
-会把整份 recipe 部署到一个已连接的工作节点，并由该节点持有
-会话持久化。同一份 recipe 可以在多个工作节点上运行：一个生物 id
-同一时间只在一个工作节点上使用，第二个团队会得到带编号的 id（`coder_2`）。
-若要让一个生态瓶横跨多个工作节点，请用
-命令式的方式搭建拓扑：
+一个*生态瓶*可以有分散在好几台 worker 上的生物，用频道连在一起。配方文件里（目前）不能写每只生物在哪一台；页面的**运行于**（或 `apply_recipe(..., on_node="worker-1")`）会把整份配方放到一台 worker 上，会话也存在那里。同一份配方可以在好几台 worker 上运行：一个生物 id 同一时间只在一台上使用，第二个团队会得到带编号的 id（`coder_2`）。要让一个生态瓶跨越好几台，请在程序里一只一只建立：
 
 ```python
-# 在 worker-1 上生成 alpha、在 worker-2 上生成 bravo
+# worker-1 上一只 alpha，worker-2 上一只 bravo
 alpha = await service.add_creature(alpha_cfg, on_node="worker-1")
 bravo = await service.add_creature(bravo_cfg, on_node="worker-2")
 
-# 跨节点连接：在两边自动创建通道、接好 send + listen、通过
-# broadcast 适配器交叉订阅、记录集群链接。
+# 跨机器连接：两边都会有这个频道，一边发、一边收，
+# 主机也会记下它们连在一起。
 result = await service.connect(alpha.creature_id, bravo.creature_id)
 print(result.channel, result.delta_kind)  # "alpha_to_bravo", "cross_node"
 ```
 
-`connect` 之后，`alpha` 与 `bravo` 组成一个 **集群**。从所有
-读 API（列表、history viewer、运行时图快照、聊天 WS）看，这
-个集群就像一个带有两只生物的逻辑会话，即使每个工作节
-点仍然各自拥有自己的引擎图 + 会话文件。
+`connect` 之后，`alpha` 与 `bravo` 就是一个**丛集**。列表、历史、关系图和聊天里，它都像一个有两只生物的会话；实际上每台 worker 还是各有自己的引擎和会话文件。
 
 ## Resume
 
-某个工作节点上的单生物（在同一个工作节点上恢复同一个
-会话，或者把它搬到另一个工作节点）：
+只有一只生物时（在同一台 worker 上恢复，或换到另一台）：
 
 ```http
 POST /api/sessions/{sid}/resume
 {"on_node": "worker-1"}
 ```
 
-集群（跨多个工作节点的图）：传入完整的成员列表，让每个工作
-节点重新采纳自己的那部分，然后主机重新发起 `service.connect`
-来重新填充 `_cluster_links`：
+跨越好几台 worker 的团队：把每个成员都写出来，每台 worker 才会接回自己的那一部分，主机再把它们连起来：
 
 ```http
 POST /api/sessions/{primary_sid}/resume
@@ -494,8 +432,7 @@ POST /api/sessions/{primary_sid}/resume
 }
 ```
 
-省略 `members` 时，该路由会从已保存的会话读取成员。团队运行期间，主机把团队记在每个
-成员的文件里，所以断电也不会丢掉任何一个。`on_node` 也省略时，每个成员在自己的机器上恢复。
+省略 `members` 时，KT 会从存下的会话读出成员。团队运行期间，主机把团队记在每个成员的文件里，所以断电也不会遗失任何一个。`on_node` 也省略时，每个成员在自己的机器上恢复。
 
 机器没有连接的成员不会拖住其他成员：其他成员一起恢复，响应用 `absent` 列出缺少的生物，
 等它们的机器回来后会自动加入。会话已被你删除的成员会略过。把会话带到
@@ -509,12 +446,7 @@ POST /api/sessions/{primary_sid}/resume
 > 你自己指定的机器必须已连接。如果它不在线，你会得到 `404 not a connected lab node`；
 > 重新连接后重试，或者指定另一台。
 
-实际在 wire 上发生的事（完整机制见
-[概念文档](../concepts/laboratory.md)）：主机打开每个成员的
-镜像文件、checkpoint 内存中的写入、把字节流式传到目标工作节
-点的 `config://resume/` scope，然后调用工作节点的
-`terrarium.session.resume` 适配器；工作节点重建引擎图并重新
-attach session store。之后的事件像往常一样流回主机镜像。
+过程是这样（完整说明见[概念](../concepts/laboratory.md)）：主机把手上那份会话的副本写完整，传给要恢复的 worker；worker 用它把生物建回来。之后发生的事照常送回主机的副本。
 
 ## 文件与图片
 
@@ -559,9 +491,7 @@ attach session store。之后的事件像往常一样流回主机镜像。
   以及它回来后会做什么。停止、启动和移除都和其他生物一样。关系图不会显示它们的输出接到哪里。
 - 在浏览器和 ktui 里，这种生物的对话显示主机镜像里已有的内容，并标出内容截至什么时间。
   镜像里没有的，等工作节点回来后就会显示。
-- 它的[珍珠](canvas.md)和这个会话的记忆笔记也能从镜像读取，重新加载页面后也一样。你修改的文字会留在
-  浏览器里，等工作节点回来后保存。笔记要等它回来才能修改；drive、插件，以及留给之后
-  会话的笔记，都只在工作节点上。
+- 它的[珍珠](canvas.md)和这个会话的记忆笔记也能从镜像读取，重新加载页面后也一样。你修改的文字会留在浏览器里，等 worker 回来后保存。笔记要等它回来才能修改；驱力、插件，以及留给之后会话的笔记，都只在 worker 上。
 - 子代理的对话也能从镜像读取。子代理结束后，它的对话会发送一次，排在其他所有内容之后，所以线路慢时
   可能要等一会儿；还没送到的，等工作节点回来后就会显示。KohakuTerrarium 版本较旧的工作节点不会发送。
 - 发给它的生物的频道消息、`group_send` 消息和接线输出会在发送方的机器上等待，
@@ -605,14 +535,11 @@ answer" 结束。工作节点发来的任何内容都算动静，所以慢速线
 - 如果对话已经在别处继续，显示的仍然是那一边。两边分开的地方会有一行说明发生了什么
   （`bay 离线时自己继续了对话（14:02 – 14:40）：6 条消息。`），并可以切换到另一个分支再回来：
   浏览器里是**显示**和**返回**，终端里是那一行写出的 `/branch` 命令。
-- 在主机的终端里，`kt resume` 也会列出工作节点上的会话和它的机器，并在那个工作节点上恢复。
-  工作节点离线时会说明。`kt resume 名称 --here` 则改在主机上继续，并有一行说明它原本在哪个
-  工作节点上运行。
+- 在 host 的终端里，`kt resume` 也会列出 worker 上的会话和它的机器，并在那个 worker 上恢复。 worker 离线时会说明。`kt resume 名稱 --here` 则改在主机上继续，并有一行说明它原本在哪个 worker 上运行。
 - 如果之后没有人说过话，对话就直接接着工作节点做的内容继续，前面有同样的一行。
 - 每次离线都有自己的一行和分支，每只生物也各有自己的。只运行团队一部分的工作节点，只带回它
   自己那些生物的对话。
-- 图片和珍珠会一起带回来，子代理的对话稍后也会跟上。生物改过的文件留在那个工作节点的目录里，分支末尾有一条说明告诉生物
-  这件事。它的 drive 和记忆在这期间的变化留在那个工作节点的文件里。
+- 图片和珍珠会一起带回来，子代理的对话稍后也会跟上。生物改过的文件留在那个 worker 的文件夹里，分支结尾有一条说明告诉生物这件事。它的驱力和记忆在这期间的变化留在那个 worker 的文件里。
 
 如果会话在这期间与别的合并或分开了，就没有一个可以加上分支的对话。这时它会成为一个以工作节点
 命名的已保存会话（`会议记录 (worker-1)`）；KohakuTerrarium 版本较旧的工作节点也是如此。
@@ -629,11 +556,11 @@ answer" 结束。工作节点发来的任何内容都算动静，所以慢速线
 ### 把生物从你的笔记本搬走
 
 ```bash
-# 你的开发机保留 dashboard、代码编辑器、终端。
+# 你写代码的电脑照常用编辑器、终端和网页界面。
 kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
-# 远端更强的机器运行真正的 Agent。
+# 远端那台更强的机器负责运行生物。
 ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
@@ -650,21 +577,15 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
    输入代码即可。
 3. 登录信息落在
    `<worker --home-dir>/codex-auth.json`。
-4. 在那个工作节点上以 Codex 支持的模型生成任何生物；它会通
-   过本地优先的 IdentityCache 拿到本地令牌。
+4. 在那台 worker 上启动用 Codex 模型的生物，它就会用那台机器自己的登录。
 
 ### 两台笔记本，共享 session
 
-两台笔记本都连到第三台跑 `kt serve start --mode lab-host` 的机器。
-任一笔记本的网页界面都能看到相同的会话列表、相同的生
-物，并且通过主机对工作节点会话文件的镜像与它们交谈。
-（会话文件在托管该生物的工作节点上；镜像在主机上。）
+两台笔记本都打开第三台机器的网页（那台运行 `kt serve start --mode lab-host`），看到的是同样的会话、同样的生物，都能和它们聊天。会话文件存在运行生物的那台 worker，主机有一份副本。
 
 ### 分布式调试
 
-每个工作节点有自己的文件系统、终端
-和进程组。`worker-test` 上的生物可以跑 `pytest` 而不碰开发
-机。主机的 PTY 面板透明地代理 stdin/stdout/stderr。
+每台 worker 有自己的文件和终端。`worker-test` 上的生物跑 `pytest`，不会动到你写程序的电脑；要看那边的终端，在主机的网页上打开就好。
 
 ## 验证接线
 
@@ -675,32 +596,24 @@ curl http://localhost:8001/api/runtime/graph \
   | jq '.graphs[].creatures[] | {name, home_node}' # 每只生物和它的机器
 ```
 
-如果工作节点已连接但看不到它的生物：
-请查看工作节点的 stderr：大部分启动时的适配器错误以
-WARNING 级别记录在工作节点侧，不会出现在主机的日志里。
+worker 连上了，却看不到它的生物：看 worker 那边的终端输出。启动时的错误多半以 WARNING 写在 worker 那边，主机的日志里没有。
 
 ## 故障排查
 
 | 现象 | 可能原因 |
 |------|----------|
-| 生物运行在主机而不是工作节点上 | 请求没有带 `on_node`。请选择该工作节点；recipe 会完整运行在所选的机器上，不会自动拆分到多台机器。 |
-| 工作节点连上后立刻断开 | Token 不匹配。Hello/Welcome 握手会在 INFO 级别记录拒绝。 |
+| 生物运行在主机而不是 worker 上 | 请求没有带 `on_node`。请选择该 worker；配方会整份在所选的机器上运行，不会自动拆分到多台机器。 |
+| Worker 连上后立刻断开 | 令牌不对。主机的日志里有一行 INFO 写着拒绝的原因。 |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的文件没有记录是哪一只生物。请重新启动那只生物。 |
 | `The host has no valid Codex login to lend to this machine` | 工作节点没有自己的 Codex 登录，主机的又不存在或已过期。在主机上登录（`kt login codex`），再选一次模型；或者[在工作节点上登录](#在工作节点上使用-codex)。 |
 | `Codex subscription login expired. Run: kt login codex` | 工作节点自己的登录已经失效。请再[在工作节点上登录](#在工作节点上使用-codex)一次。 |
-| `worker 'X' is not a connected lab node`（resume） | 工作节点已断开。通过 `kt lab-client …` 重新连接后重试。 |
+| `worker 'X' is not a connected lab node`（恢复时） | worker 断开了。用 `kt lab-client …` 连回来再试。 |
 | 远程生成时路径形式 `add_creature("./creature/")` 失败 | 工作节点看不到该路径。请共享文件系统，或者先 `studio.deploy.deploy_creature_to_node(...)`。 |
 
 ## 参考
 
 - CLI：见 [`kt serve start`](../reference/cli.md) 以及
   `kt lab-client --help`。
-- HTTP API：每个现有的 `/api/sessions/...` endpoint 都接受
-  `on_node`（生成时是 POST body 字段，identity 路由是
-  `?node=` 查询参数）。请见 [HTTP API 参考](../reference/http.md)。
-- Python：`kohakuterrarium.terrarium.MultiNodeTerrariumService`
-  （lab-host 模式）、`RemoteTerrariumService`（每工作节点的
-  handle）、`kohakuterrarium.laboratory._internal.client.ClientConnector`（工
-  作节点的 client 对象，驱动你自己内嵌的工作节点）。
-- 概念：[Laboratory](../concepts/laboratory.md)：wire 格
-  式、会话同步、恢复语义、identity 模型。
+- HTTP API：建立会话的端点接受 `on_node`（启动生物时写在请求内容里，密钥和登录的路由用 `?node=`）。见 [HTTP API 参考](../reference/http.md)。
+- Python：`kohakuterrarium.terrarium.MultiNodeTerrariumService`（管理好几台机器）、`RemoteTerrariumService`（操作单一一台 worker）、`kohakuterrarium.laboratory._internal.client.ClientConnector`（在自己的程序里放一个 worker）。
+- 概念：[Laboratory](../concepts/laboratory.md)，说明机器之间怎么发送、会话怎么同步、恢复代表什么，以及登录怎么借出。
