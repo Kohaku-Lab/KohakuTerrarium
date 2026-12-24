@@ -428,6 +428,20 @@ class EventDigestMixin:
         with self._digest_lock:
             return list(digest.questions)
 
+    def open_question_rows(self, agent: str) -> list[tuple[dict, list[list[int]]]]:
+        """The rows of ``agent``'s open questions, oldest first, with their places.
+
+        A place is a turn and a branch that shows the question.
+        """
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            seqs = dict(digest.questions)
+            places = {key: list(digest.question_places.get(key, ())) for key in seqs}
+        if not seqs:
+            return []
+        found = self.get_events_at_seqs(agent, list(seqs.values()))
+        return [(found[seq], places[key]) for key, seq in seqs.items() if seq in found]
+
     def get_events_in_seq_range(self, agent: str, start: int, stop: int) -> list[dict]:
         """``agent``'s events with ``start <= seq < stop``, in sequence order."""
         self._flush_events_cache()

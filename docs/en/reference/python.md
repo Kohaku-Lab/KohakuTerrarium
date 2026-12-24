@@ -327,7 +327,7 @@ the package root). The typed observation surface returned / yielded by
 - `Activity`: `kind: str`, `detail: str`, `metadata: dict`; a
   non-text event (`tool_start`, `tool_done`, `tool_error`,
   `subagent_start`, `subagent_done`, `processing_start`,
-  `processing_end`, `processing_error`, `session_info`, `ask_user`,
+  `processing_end`, `processing_error`, `session_info`, `ask_text`,
   `assistant_image` with its `url`, ...).
 - `TurnEnded`: `result: TurnResult`; terminal event of a `run_stream`.
 - `TurnEvent = TextChunk | Activity | TurnEnded`: the union the

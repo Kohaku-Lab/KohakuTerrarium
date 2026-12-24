@@ -54,6 +54,18 @@ export function findRenderWindowStart(
   return start
 }
 
+/** The end of the rows from `start` that fit the budget, at least one more where there is one. */
+export function findRenderWindowEnd(messages, start, { unitBudget, messageLimit }) {
+  let end = Math.max(0, start)
+  let units = 0
+  while (end < messages.length && end - start < messageLimit) {
+    units += messageRenderUnits(messages[end])
+    if (end > start && units > unitBudget) break
+    end += 1
+  }
+  return end
+}
+
 export function isTailRenderBudgetFull(messages) {
   if (findRenderWindowStart(messages) > 0 || messages.length >= CHAT_RENDER_MESSAGE_LIMIT)
     return true
@@ -102,11 +114,22 @@ export function indexOfSemanticKey(messages, key) {
 // scoped store, and the conversation in it, stays alive.
 const viewStates = new WeakMap()
 
-/** Scroll offsets and history-window anchors, keyed by scroll key, for one chat store. */
+/**
+ * For one chat store, by scroll key: scroll offsets, history-window anchors and the row a
+ * reader was at; `slowSteps` counts how often this computer took long to mount rows.
+ */
 export function chatViewState(chat) {
   let state = viewStates.get(chat)
   if (!state)
-    viewStates.set(chat, (state = { scrollPositions: new Map(), windowStarts: new Map() }))
+    viewStates.set(
+      chat,
+      (state = {
+        scrollPositions: new Map(),
+        windowStarts: new Map(),
+        places: new Map(),
+        slowSteps: 0,
+      }),
+    )
   return state
 }
 
@@ -118,6 +141,8 @@ export function useChatRenderWindow(
   tail = { unitBudget: CHAT_RENDER_UNIT_BUDGET, messageLimit: CHAT_RENDER_MESSAGE_LIMIT },
 ) {
   const activeAnchorId = ref(null)
+  // The last mounted row of a history window; null up to the end of the conversation.
+  const activeEndId = ref(null)
   const tailMinimum = ref(CHAT_RENDER_MIN_MESSAGES)
   const tailWindowStart = computed(() =>
     findRenderWindowStart(messages.value, messages.value.length, {
@@ -158,6 +183,7 @@ export function useChatRenderWindow(
 
   function leaveHistory(key = getScopeKey()) {
     activeAnchorId.value = null
+    activeEndId.value = null
     if (key) windowStarts.delete(key)
   }
 
@@ -170,7 +196,13 @@ export function useChatRenderWindow(
     }
     return index
   })
-  const windowMessages = computed(() => messages.value.slice(windowStart.value))
+  const windowEnd = computed(() => {
+    const length = messages.value.length
+    if (activeAnchorId.value == null || activeEndId.value == null) return length
+    const index = findAnchorIndex(activeEndId.value)
+    return index < windowStart.value ? length : index + 1
+  })
+  const windowMessages = computed(() => messages.value.slice(windowStart.value, windowEnd.value))
   const isHistoryMode = computed(() => activeAnchorId.value != null)
 
   function enterHistoryAt(index) {
@@ -185,12 +217,20 @@ export function useChatRenderWindow(
     if (key) windowStarts.set(key, anchor)
   }
 
+  /** Mount the rows from `start` to before `end` and no others. */
+  function showRows(start, end) {
+    enterHistoryAt(start)
+    const last = end < messages.value.length ? messages.value[end - 1] : null
+    activeEndId.value = last ? rowAnchorKey(last) : null
+  }
+
   function expandHistory(step = {}) {
     enterHistoryAt(findRenderWindowStart(messages.value, windowStart.value, step))
   }
 
   function restoreHistory(key = getScopeKey()) {
     tailMinimum.value = CHAT_RENDER_MIN_MESSAGES
+    activeEndId.value = null
     const anchor = windowStarts.get(key)
     if (!anchor) {
       activeAnchorId.value = null
@@ -212,6 +252,8 @@ export function useChatRenderWindow(
     isHistoryMode,
     leaveHistory,
     restoreHistory,
+    showRows,
+    windowEnd,
     windowMessages,
     windowStart,
   }

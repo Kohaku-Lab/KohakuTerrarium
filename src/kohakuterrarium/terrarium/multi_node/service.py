@@ -68,6 +68,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
+from kohakuterrarium.terrarium.multi_node.group.limits import spread_limits
 from kohakuterrarium.terrarium.multi_node.group.settle import change_one_machine
 from kohakuterrarium.terrarium.multi_node.joining import wire_from_elsewhere
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
@@ -515,6 +516,7 @@ class MultiNodeTerrariumService(
         await self._route_per_creature(
             creature_id, lambda svc: svc.set_spawn_budget(creature_id, **limits)
         )
+        await spread_limits(self, creature_id, limits)
 
     async def start_creature(self, creature_id: str) -> None:
         if await self.group.start(creature_id):

@@ -289,7 +289,7 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文本事件（`tool_start`、`tool_done`、`tool_error`、
   `subagent_start`、`subagent_done`、`processing_start`、
-  `processing_end`、`processing_error`、`session_info`、`ask_user`、
+  `processing_end`、`processing_error`、`session_info`、`ask_text`、
   带有 `url` 的 `assistant_image` 等）。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的终结事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：流产出的联合类型。

@@ -58,6 +58,7 @@ from kohakuterrarium.builtins.kt_ui.spec import LAYOUTS, valid_name
 _DECLARATIONS = ("state", "let")
 _BOOLEAN_INPUTS = frozenset({"toggle", "checkbox"})
 _NUMBER_INPUTS = frozenset({"slider", "number", "rating"})
+TOO_DEEP = "it nests too deeply and was shown as its source"
 
 
 @dataclass
@@ -659,8 +660,12 @@ def read_block(source: str, *, streaming: bool = False) -> Reading:
     start = len(source) - len(source.lstrip())
     if not source.startswith("<ui", start):
         return Reading({}, ["a block starts with <ui>"])
-    tree = read_tree(source, start, final=not streaming)
-    spec = block.read(tree.root)
+    try:
+        tree = read_tree(source, start, final=not streaming)
+        spec = block.read(tree.root)
+    except RecursionError:
+        written = {"type": "code", "value": guard(source.strip()), "lang": "html"}
+        return Reading({"root": written}, [TOO_DEEP])
     return Reading(spec, list(dict.fromkeys(block.told)), tree.cut)
 
 

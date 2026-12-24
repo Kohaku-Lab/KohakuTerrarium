@@ -36,6 +36,8 @@ def init_branch_state(agent: Any) -> None:
     agent._turn_index = 0
     agent._branch_id = 0
     agent._parent_branch_path = []
+    # Whether the user was told that the working folder is not there.
+    agent._folder_gone_told = False
     agent._last_turn_text = []
     agent._turn_usage_accum = dict.fromkeys(_TOKEN_KEYS, 0)
 

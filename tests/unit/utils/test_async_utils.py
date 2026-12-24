@@ -8,6 +8,7 @@ import pytest
 
 from kohakuterrarium.utils.async_utils import (
     cancel_tasks,
+    end_tasks,
     let_loop_run,
     start_in_daemon_thread,
 )
@@ -15,6 +16,18 @@ from kohakuterrarium.utils.async_utils import (
 
 async def _never():
     await asyncio.Event().wait()
+
+
+async def test_who_cancels_an_ending_task_gets_the_own_cancellation_back():
+    """A cancel scope that does not know the error again lets it escape."""
+    child = asyncio.create_task(_never())
+    ending = asyncio.create_task(end_tasks(child))
+    await asyncio.sleep(0)
+    ending.cancel("by the scope")
+    with pytest.raises(asyncio.CancelledError) as raised:
+        await ending
+    assert raised.value.args == ("by the scope",)
+    assert child.cancelled()
 
 
 async def test_let_loop_run_lets_a_task_with_a_due_timer_run():

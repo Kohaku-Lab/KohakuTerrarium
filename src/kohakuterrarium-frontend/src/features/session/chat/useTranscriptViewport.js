@@ -11,7 +11,8 @@
  * each conversation's scroll offset and may outlive the column. `roomBelow`
  * is the px of empty room under the last row while a window covers the end:
  * the end is that of the text, and a reader may scroll on into the room, which
- * following the tail then keeps.
+ * following the tail then keeps. Above the end only the rows around the reader
+ * are mounted (rowsAround); `atEnd` tells whether the last one is.
  */
 
 import {
@@ -35,7 +36,9 @@ import {
   CHAT_RENDER_UNIT_BUDGET,
   chatViewState,
   findRenderWindowStart,
+  indexOfSemanticKey,
   isTailRenderBudgetFull,
+  semanticKey,
   useChatRenderWindow,
 } from "@/features/chat/transcript/chatRenderWindow"
 import { createChatScrollScheduler } from "@/features/chat/transcript/chatScrollScheduler"
@@ -46,6 +49,7 @@ import {
   restoreReadingAnchor,
 } from "@/features/chat/transcript/readingAnchor"
 import { createReaderGesture, isUpKey } from "@/features/session/chat/readerGesture"
+import { createRowsAround, placeOf } from "@/features/session/chat/rowsAround"
 
 const NEAR_BOTTOM_PX = 80
 // A reader who scrolls up is at the end again only this close to it (a bounce at the end returns there).
@@ -68,6 +72,14 @@ const GROW_ROWS = 5
 // mounted only when they are read.
 const GROW_MS = 25
 const SLOW_ROWS = { unitBudget: 250, messageLimit: 40 }
+const nextIdle = {
+  run: (work) =>
+    typeof requestIdleCallback === "function"
+      ? requestIdleCallback(work, { timeout: 400 })
+      : setTimeout(work, 120),
+  stop: (id) =>
+    typeof cancelIdleCallback === "function" ? cancelIdleCallback(id) : clearTimeout(id),
+}
 // How often in a row an older page may be refused before a search for a message gives up.
 const READ_BACK_RETRIES = 3
 
@@ -110,6 +122,8 @@ export function useTranscriptViewport({
   // Bumped whenever the reading intent changes; a pending page fetch from an older epoch is dropped.
   let readingEpoch = 0
   let disposed = false
+  const kept = chatViewState(chat)
+  const rows = useChatRenderWindow(messages, () => scrollKey(), kept.windowStarts, FIRST_ROWS)
   const {
     enterHistoryAt,
     expandHistory,
@@ -119,7 +133,8 @@ export function useTranscriptViewport({
     restoreHistory,
     windowMessages,
     windowStart,
-  } = useChatRenderWindow(messages, () => scrollKey(), chatViewState(chat).windowStarts, FIRST_ROWS)
+  } = rows
+  const atEnd = computed(() => rows.windowEnd.value === messages.value.length)
 
   const hasOlderHistory = computed(() =>
     tabKey.value ? !!chat.historyPageByTab?.[tabKey.value]?.hasOlder : false,
@@ -149,8 +164,7 @@ export function useTranscriptViewport({
     return !!el && shown && el.clientHeight > 0 && textEnd(el) < FILL_VIEWS * el.clientHeight
   }
 
-  let slowSteps = 0
-  const isSlow = () => slowSteps > 1
+  const isSlow = () => kept.slowSteps > 1
   /** How many rows above a view at the end can be mounted ahead of the reader. */
   const canGrow = () => {
     const list = messages.value
@@ -163,7 +177,7 @@ export function useTranscriptViewport({
     growTail(Math.min(GROW_ROWS, canGrow() || GROW_ROWS))
     nextTick(() => {
       // Reading the height has the new rows laid out.
-      if (viewportEl.value?.scrollHeight && performance.now() - began > GROW_MS) slowSteps += 1
+      if (viewportEl.value?.scrollHeight && performance.now() - began > GROW_MS) kept.slowSteps += 1
     })
   }
 
@@ -177,13 +191,24 @@ export function useTranscriptViewport({
     }
   }
 
+  // A message that comes takes no row from the start while there is room for both.
+  watch(
+    () => [scope.value, isHistoryMode.value, semanticKey(windowMessages.value[0])],
+    ([now, above, first], [before, wasAbove, had]) => {
+      if (now !== before || above || wasAbove || !had || first === had) return
+      const at = indexOfSemanticKey(messages.value, had)
+      const left = Math.min(windowStart.value - at, canGrow())
+      if (at >= 0 && left > 0) growTail(left)
+    },
+  )
+
   // The view as last seen: its offset, the largest it could have, its size, and the first mounted row.
   let lastScrollTop = 0
   let lastMaxTop = 0
   let lastHeight = 0
   let lastWidth = 0
   let lastWindowStart = 0
-  const gesture = createReaderGesture()
+  const gesture = createReaderGesture({ toEnd: () => atEnd.value || scrollToBottom() })
   function remember(el) {
     lastScrollTop = el.scrollTop
     lastMaxTop = el.scrollHeight - el.clientHeight
@@ -292,10 +317,28 @@ export function useTranscriptViewport({
   })
 
   function leaveHistory() {
+    const wasAbove = isHistoryMode.value
     readingEpoch += 1
     historyExpander.cancelIdleExpand()
+    around.stop()
     leaveWindowHistory()
+    if (!wasAbove) return
+    nextTick(async () => {
+      await fillView()
+      if (!isHistoryMode.value) historyExpander.startInitialFill()
+    })
   }
+
+  const around = createRowsAround({
+    messages,
+    rows,
+    view: () => (shown && isHistoryMode.value ? viewportEl.value : null),
+    end: textEnd,
+    ahead: lookahead,
+    slow: isSlow,
+    moved: remember,
+    idle: nextIdle,
+  })
 
   // The line at the top of the view while reading above the tail, kept for a width change to restore.
   let readingAnchor = null
@@ -303,14 +346,15 @@ export function useTranscriptViewport({
   function updateNearBottom() {
     const el = viewportEl.value
     if (!el || !shown) return
-    isNearBottom.value = textEnd(el) - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
+    isNearBottom.value =
+      atEnd.value && textEnd(el) - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
     remember(el)
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
 
   function letGo(el) {
     const left = textEnd(el) - el.scrollTop - el.clientHeight
-    isNearBottom.value = gesture.acting() ? left < 1 : left <= AT_END_PX
+    isNearBottom.value = atEnd.value && (gesture.acting() ? left < 1 : left <= AT_END_PX)
     remember(el)
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
@@ -436,7 +480,7 @@ export function useTranscriptViewport({
       if (!shown || !width || !height) return
       const wasAtEnd =
         isNearBottom.value ||
-        textEnd(viewport) - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX
+        (atEnd.value && textEnd(viewport) - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX)
       const resized = height !== viewportHeight
       viewportHeight = height
       if (Math.abs(width - viewportWidth) < 1) {
@@ -458,8 +502,30 @@ export function useTranscriptViewport({
     // A column that hides and goes at once is told so before `shown` is.
     if (!el || !key || !shown || el.isConnected === false) return
     // A reader following the tail comes back to the tail, not to an offset the conversation has outgrown.
+    const place = isNearBottom.value
+      ? null
+      : placeOf(el, readingAnchor) || placeOf(el, captureReadingAnchor(el))
+    if (place) kept.places.set(key, place)
+    else kept.places.delete(key)
     if (isNearBottom.value && !isHistoryMode.value) scrollPositions.delete(key)
     else scrollPositions.set(key, el.scrollTop)
+  }
+
+  /** Mount the rows a reader left this conversation at, or those of its end. */
+  function restoreRows(key) {
+    restoreHistory(key)
+    const at = isHistoryMode.value ? around.indexOf(kept.places.get(key)?.id) : -1
+    if (at >= 0) around.showAround(at)
+  }
+
+  /** Mount what the view needs around row `id`, then the rest little by little. */
+  async function settleAt(id, put) {
+    const context = scrollKey()
+    await around.makeRoom(id)
+    if (disposed || scrollKey() !== context) return
+    put()
+    around.follow()
+    if (viewportEl.value) historyExpander.maybeExpandAtTop(viewportEl.value.scrollTop)
   }
 
   function restorePosition(inst = instanceId.value, tab = tabKey.value) {
@@ -472,6 +538,12 @@ export function useTranscriptViewport({
       return false
     }
     cancelTailFrame()
+    const place = isHistoryMode.value ? kept.places.get(key) : null
+    if (place && around.putBack(place)) {
+      updateNearBottom()
+      settleAt(place.id, () => around.putBack(place))
+      return true
+    }
     el.scrollTop = Math.max(0, Math.min(saved, el.scrollHeight - el.clientHeight))
     updateNearBottom()
     return true
@@ -556,6 +628,12 @@ export function useTranscriptViewport({
           followGrowth = true
         } else if (el && scrolledUp) {
           historyExpander.maybeExpandAtTop(el.scrollTop)
+        }
+        if (view && isHistoryMode.value) {
+          // Who pulls the scroll bar to the end of what is mounted wants the end.
+          const left = textEnd(view) - view.scrollTop - view.clientHeight
+          if (!atEnd.value && left <= AT_END_PX && gesture.pullsBar()) scrollToBottom()
+          else around.scrolled()
         }
         scrolledUp = false
         scrolledDown = false
@@ -662,7 +740,8 @@ export function useTranscriptViewport({
         scrollFrame = null
       }
       if (previous?.instanceId && previous.tab) savePosition(previous.instanceId, previous.tab)
-      restoreHistory(scrollKey(next.instanceId, next.tab))
+      around.stop()
+      restoreRows(scrollKey(next.instanceId, next.tab))
       nextTick(() => {
         if (next !== scope.value) return
         forceScrollOnNextUpdate.value = !restorePosition(next.instanceId, next.tab)
@@ -711,13 +790,17 @@ export function useTranscriptViewport({
     scrollScheduler.suppress()
     cancelTailFrame()
     isNearBottom.value = false
-    if (index < windowStart.value) {
-      enterHistoryAt(index)
-      await nextTick()
+    const show = (how) => {
+      const row = `[data-message-id="${CSS.escape(String(id))}"]`
+      viewportEl.value?.querySelector(row)?.scrollIntoView?.({ behavior: how, block })
     }
-    const el = viewportEl.value
-    const node = el?.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`)
-    if (node?.scrollIntoView) node.scrollIntoView({ behavior, block })
+    if (index >= windowStart.value && index < rows.windowEnd.value) return show(behavior)
+    // Other rows take the place of those in view, so there is no way to show between them.
+    readingEpoch += 1
+    around.stop()
+    around.showAround(index)
+    await nextTick()
+    await settleAt(String(id), () => show("instant"))
   }
 
   /**
@@ -779,6 +862,7 @@ export function useTranscriptViewport({
     readingEpoch += 1
     scrollScheduler.dispose()
     historyExpander.dispose()
+    around.stop()
     gesture.detach()
     sizeObserver?.disconnect()
     stopGrowthObserver()
@@ -795,6 +879,7 @@ export function useTranscriptViewport({
     windowStart,
     hasOlderHistory,
     isHistoryMode,
+    atEnd,
     enterHistoryAt,
     handlers,
     detach,

@@ -57,7 +57,7 @@ from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
-from kohakuterrarium.builtins.ktui.words import say, tell
+from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
 
@@ -99,6 +99,7 @@ class KtuiShell(ShellInput):
     ):
         self.engine = engine
         self.config = config
+        config.on_unsaved = self._tell_unsaved
         full_screen = full_screen or config.renderer == "fullscreen"
         mode = "fullscreen" if full_screen else "inline"
         self.app = app or App(
@@ -164,6 +165,10 @@ class KtuiShell(ShellInput):
         self._done = asyncio.Event()
         # what became of a session in a server that was stopped from here
         self.stopped = ""
+
+    def _tell_unsaved(self, error: Exception) -> None:
+        why = reason_of(error)
+        self.app.notify(say("The settings could not be saved: {why}", why=why), "error")
 
     def _models_read(self) -> None:
         self.chrome.pages.settings.models_changed()
@@ -375,6 +380,7 @@ class KtuiShell(ShellInput):
                 self.focused.output.on_saved(saved)
             if not getattr(self.engine, "keeps_running", False):
                 for entry in self.entries.values():
+                    entry.output.show_open()
                     self.tell_config_notes(entry)
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())

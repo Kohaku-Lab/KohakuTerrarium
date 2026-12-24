@@ -14,6 +14,7 @@ from kohakuterrarium.llm.profiles import api_keys as _api_keys, login_consent
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     backend_api_key,
+    check_keys_readable,
     usable_key,
 )
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -24,6 +25,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     load_backend_class,
     package_backend,
 )
+from kohakuterrarium.llm.profiles.backends import check_profiles_readable
 from kohakuterrarium.llm.profiles.resolve import (
     LLMProfile,
     get_default_model,
@@ -306,6 +308,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
                 f"{profile.provider or 'openai'}`` (on the host).  The "
                 f"worker's own env / file is intentionally NOT consulted."
             )
+        check_keys_readable()
         login = to_run(f"kt login {profile.provider or 'openai'}", "'")
         raise ValueError(
             f"API key not found for profile '{profile.name}'. "
@@ -399,6 +402,7 @@ def create_llm_from_profile_name(name: str, **stated: Any) -> LLMProvider:
 def _create_from_inline(config: AgentConfig) -> LLMProvider:
     """Create a provider from legacy inline controller fields."""
     if not config.model:
+        check_profiles_readable()
         setup = to_run("kt setup", "'")
         raise ValueError(
             f"{NO_MODEL_CHOSEN}. "

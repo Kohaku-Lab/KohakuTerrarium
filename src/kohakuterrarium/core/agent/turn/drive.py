@@ -19,6 +19,7 @@ from kohakuterrarium.core.viewing import VIEWING
 from kohakuterrarium.core.ways import WAY
 from kohakuterrarium.llm.message import ContentPart
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import ANSWER_PREFIX
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -168,6 +169,11 @@ class AgentDriveMixin:
             if capture is not None:
                 self._close_reply_capture(capture)
             return True
+        questions = self.output_router.widgets.questions
+        if not (pending_id or "").startswith(ANSWER_PREFIX):
+            if capture is None and not view and questions.hear(content):
+                return True
+            questions.note_message()
         event = create_user_input_event(content, source=source)
         if pending_id:
             event.context["pending_id"] = pending_id

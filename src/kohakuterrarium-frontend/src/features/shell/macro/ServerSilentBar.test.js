@@ -69,6 +69,25 @@ it("speaks when KT stops answering and is quiet when it answers again", async ()
   expect(bar.text()).toBe("")
 })
 
+it("speaks soon after the device lost its network, and is quiet at once when it is back", async () => {
+  const network = (onLine) => {
+    vi.stubGlobal("navigator", { ...navigator, onLine })
+    window.dispatchEvent(new Event(onLine ? "online" : "offline"))
+  }
+  server.answers = false
+  network(false)
+  await pass(FIRST_LOOK_MS)
+  expect(bar.text()).toContain("KT does not answer")
+  server.answers = true
+  network(true)
+  await pass(0)
+  expect(bar.text()).toBe("")
+  // KT on this computer needs no network.
+  network(false)
+  await pass(FIRST_LOOK_MS)
+  expect(bar.text()).toBe("")
+})
+
 it("does not speak of a socket that is lost while KT answers", async () => {
   FakeSocket.last.onclose()
   await pass(FIRST_LOOK_MS + NEXT_LOOK_MS)

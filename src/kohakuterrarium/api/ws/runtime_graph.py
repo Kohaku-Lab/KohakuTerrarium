@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -89,9 +90,7 @@ async def runtime_graph_stream(
         with suppress(Exception):
             await websocket.close()
     finally:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await end_tasks(*tasks)
 
 
 async def _until_gone(websocket: WebSocket) -> None:

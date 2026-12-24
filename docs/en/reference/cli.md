@@ -96,7 +96,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 - When the model's service does not answer, the turn fails, unless a setting says to
   [wait](configuration.md#while-a-service-does-not-answer).
 - The answers go to stdout; errors and the session hint go to stderr. A question from
-  `ask_user` is told that nobody is here; one from `permgate` waits, and stderr names it.
+  `ask` is told that nobody is here; one from `permgate` waits, and stderr names it.
 
 One task, then exit (`--task` / `--task-file`):
 
