@@ -16,6 +16,7 @@ from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.search.query import split_words
 from kohakuterrarium.session.store.owners import owners_of
+from kohakuterrarium.session.store.records.questions import open_questions_in
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.teams import named_by
@@ -132,6 +133,8 @@ class SessionIndexEntry:
     started_by: str = ""
     # Name and mark of the older file this one was converted from.
     converted_from: dict = field(default_factory=dict)
+    # What it asks the user, each with its creature; an older row has none.
+    questions: list[dict] = field(default_factory=list)
 
     _search_rowid: int = 0
 
@@ -224,6 +227,7 @@ class SessionIndexEntry:
             owners=owners_of(meta),
             started_by=starter_name(meta),
             converted_from=_older_files_of(meta),
+            questions=open_questions_in(meta),
         )
 
     @property
@@ -283,6 +287,7 @@ class SessionIndexEntry:
             "owners",
             "started_by",
             "converted_from",
+            "questions",
             "_search_rowid",
         ):
             if f in d:

@@ -5,7 +5,11 @@ from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.locator import turn_opening_index
-from kohakuterrarium.core.conversation.slips import placed_slips, put_slip
+from kohakuterrarium.core.conversation.slips import (
+    mentioned,
+    placed_slips,
+    put_slip,
+)
 from kohakuterrarium.core.memory.slips import (
     block_slip,
     mark_slip,
@@ -155,6 +159,10 @@ class AgentSlipsMixin:
         self._waiting_slips = []
         # The notes need to know a waiting block of theirs before they add changes.
         placed = [*waiting, *note_slips(self, waiting)]
+        known = f"{[slip.text for slip in placed]}"
+        placed += self.output_router.widgets.questions.reminders(
+            lambda one: one in known or mentioned(messages, one)
+        )
         for slip in placed:
             put_slip(messages[-1].role, messages[-1].metadata, slip)
             self._record_slip(slip)

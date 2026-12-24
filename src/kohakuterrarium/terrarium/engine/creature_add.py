@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.creature.host import (
     apply_creature_name,
     build_creature,
 )
+from kohakuterrarium.terrarium.creature.kept_inputs import run_detached, run_kept
 from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.spawn.budget import (
@@ -159,6 +160,7 @@ async def add_creature(
     creature.on_turn = partial(_tell_turn, engine)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)
+    _take_answers(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
     minted = None
@@ -269,6 +271,19 @@ def _share_answerers(engine: "Terrarium", creature: Creature) -> None:
         router.ask_from_afar(
             lambda: any(answers(creature) for answers in tuple(engine._answerers))
         )
+
+
+def _take_answers(engine: "Terrarium", creature: Creature) -> None:
+    """An answer nobody waits for is a message, which also wakes the creature."""
+    router = getattr(creature.agent, "output_router", None)
+    if not isinstance(router, OutputRouter):
+        return
+
+    def deliver(message: str, input_id: str) -> None:
+        entry = {"id": input_id, "content": message}
+        run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
+
+    router.widgets.questions.deliver = deliver
 
 
 def _prepare_creature(

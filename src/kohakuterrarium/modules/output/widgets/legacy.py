@@ -17,6 +17,8 @@ from kohakuterrarium.modules.output.event import (
     OutputEvent,
     UIReply,
 )
+from kohakuterrarium.modules.output.questions.desk import QuestionDesk
+from kohakuterrarium.modules.output.questions.model import split_version_id
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
@@ -96,6 +98,7 @@ class LegacyWidgetsMixin:
     def _init_legacy(self) -> None:
         self.pending_replies: dict[str, asyncio.Future[UIReply]] = {}
         self.closed_interactions: dict[str, None] = {}
+        self.questions = QuestionDesk(self)
 
     async def emit_legacy(self, event: OutputEvent) -> None:
         """Record a legacy-kind event as a widget and deliver it to every output."""
@@ -132,6 +135,8 @@ class LegacyWidgetsMixin:
             )
         widget_id = event.id or target or f"ev_{secrets.token_hex(6)}"
         spec = dict(event.payload)
+        if split_version_id(widget_id):
+            self.questions.opened(event)
         self.registry.add(
             self._record_type(
                 widget_id=widget_id,
@@ -187,7 +192,10 @@ class LegacyWidgetsMixin:
             with waiting_for_person(self._router.attended):
                 return await asyncio.wait_for(future, timeout=effective_timeout)
         except asyncio.TimeoutError:
-            self.close_legacy(event.id, "timeout")
+            if split_version_id(event.id):
+                self._schedule(self._stop_waiting(event.id))
+            else:
+                self.close_legacy(event.id, "timeout")
             return UIReply(
                 event_id=event.id,
                 action_id=ACTION_TIMEOUT,
@@ -195,7 +203,9 @@ class LegacyWidgetsMixin:
                 timestamp=time.time(),
             )
         except asyncio.CancelledError as e:
-            self.close_legacy(event.id, "cancelled")
+            # A question of ``ask`` outlives a stopped KT, not a stop by the user.
+            if not split_version_id(event.id) or getattr(self.agent, "_running", True):
+                self.close_legacy(event.id, "cancelled")
             if self._router.attended:
                 raise
             raise NobodyAnsweredError(nobody_answered(question)) from e
@@ -210,6 +220,11 @@ class LegacyWidgetsMixin:
     def submit_legacy_reply(self, reply: UIReply) -> tuple[bool, str]:
         """Deliver a reply with ``accepted``, ``unknown`` or ``superseded`` status."""
         future = self.pending_replies.get(reply.event_id)
+        asked = split_version_id(reply.event_id) is not None
+        if future is None and asked:
+            self._router.note_answer()
+            status = self.questions.answer(reply)
+            return (status == "accepted", status)
         if future is None:
             self.close_abandoned(reply.event_id)
             return (False, "unknown")
@@ -218,6 +233,12 @@ class LegacyWidgetsMixin:
             self.close_legacy(reply.event_id, "superseded")
             return (False, "superseded")
         self._router.note_answer()
+        if reply.action_id == ACTION_TIMEOUT and asked:
+            # Whoever ends the wait does not end the question.
+            future.set_result(reply)
+            self._schedule(self._stop_waiting(reply.event_id))
+            return (True, "accepted")
+        question = self.questions.find(reply.event_id) if asked else None
         future.set_result(reply)
         self.close_legacy(
             reply.event_id,
@@ -226,7 +247,39 @@ class LegacyWidgetsMixin:
             values=reply.values,
             by=reply.user,
         )
+        if question is not None:
+            self.questions.note_answer(question, reply)
         return (True, "accepted")
+
+    async def _stop_waiting(self, widget_id: str) -> None:
+        """Tell renderers that the creature goes on without the answer."""
+        await self._router.emit_widget(
+            OutputEvent(
+                type="widget",
+                id=widget_id,
+                update_target=widget_id,
+                payload={"awaiting": False, "left_open": True},
+            )
+        )
+
+    async def show_again(self, event: OutputEvent) -> None:
+        """Put a question to the user again whose answer was taken back."""
+        await self._router.emit(event)
+
+    async def show_done(self, widget_id: str, index: int) -> None:
+        """Mark one of the calls listed with a question as made."""
+        record = self.registry.get(widget_id)
+        done = [*(record.state.get("done") or () if record else ()), index]
+        if record is not None:
+            record.state["done"] = done
+        await self._router.emit_widget(
+            OutputEvent(
+                type="widget_state",
+                id=widget_id,
+                update_target=widget_id,
+                payload={"state": {"done": done}},
+            )
+        )
 
     def close_abandoned(self, event_id: str) -> bool:
         """Close a question the session shows as open though nobody waits for its answer.
@@ -235,6 +288,8 @@ class LegacyWidgetsMixin:
         """
         record = self.registry.get(event_id)
         if event_id in self.waited_for() or (record is not None and record.closed):
+            return False
+        if split_version_id(event_id):
             return False
         agent = self.agent
         store = getattr(agent, "session_store", None) if agent else None
@@ -258,7 +313,9 @@ class LegacyWidgetsMixin:
         """Tell every output, once and synchronously, that an interaction is over.
 
         ``reason`` is ``replied``, ``timeout``, ``cancelled`` (nobody waits for the
-        answer any more) or ``superseded`` (another client settled it).
+        answer any more) or ``superseded`` (another client settled it). A question of
+        ``ask`` also ends ``settled`` (in the conversation) or ``replaced`` (by a newer
+        version).
 
         Outputs with ``on_widget_close`` get a ``widget_close`` event; the
         others get ``on_supersede(event_id)``. The ``widget_close`` payload

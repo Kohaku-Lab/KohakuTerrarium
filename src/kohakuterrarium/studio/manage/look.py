@@ -28,7 +28,11 @@ from kohakuterrarium.studio.persistence.session_index.exchange import recent_exc
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
-from kohakuterrarium.terrarium.service.direct import Question, question_of
+from kohakuterrarium.terrarium.service.direct import (
+    Question,
+    open_questions_of,
+    question_of,
+)
 
 LISTED = 30
 LINE = 160
@@ -128,22 +132,25 @@ def _waiting(service: Any, caller: Caller) -> str:
     for session_id, name in running(service).items():
         if session_id == caller.home:
             continue
+        word = session_name(service, session_id)
         for creature in members(service, session_id):
-            question = question_of(creature)
-            if question is None:
-                continue
-            word = session_name(service, session_id)
-            if question.is_approval:
-                if caller.kind == "symbiont":
+            for question in open_questions_of(creature):
+                if not question.is_approval:
+                    lines.append(_question(question, word, name))
+                elif caller.kind == "symbiont":
                     lines.append(_approval(question, word))
-                continue
-            line = f'{question.id} from {creature.name} in {word} "{name}": '
-            line += question.text
-            if question.choices:
-                labels = (str(c.get("label") or c.get("id")) for c in question.choices)
-                line += f" [{' | '.join(labels)}]"
-            lines.append(line)
     return "\n".join(lines) or "Nobody waits for an answer."
+
+
+def _question(question: Question, session: str, name: str) -> str:
+    line = f'{question.id} from {question.creature.name} in {session} "{name}": '
+    line += question.text
+    if question.choices:
+        labels = [str(c.get("label") or c.get("id")) for c in question.choices]
+        if question.own_words:
+            labels.append("or in your own words")
+        line += f" [{' | '.join(labels)}]"
+    return line
 
 
 def _approval(question: Question, session: str) -> str:

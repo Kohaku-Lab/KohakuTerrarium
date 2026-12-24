@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, UIReply
+from kohakuterrarium.modules.output.questions.model import split_version_id
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 
 _YES_NO = ({"id": "confirm", "label": "Yes"}, {"id": "cancel", "label": "No"})
@@ -25,6 +26,8 @@ class Question:
     detail: str = ""
     # Ids and labels to choose from; empty when any words are an answer.
     choices: tuple[dict[str, Any], ...] = field(default=())
+    # Whether words of one's own are an answer beside the choices.
+    own_words: bool = False
 
     @property
     def is_approval(self) -> bool:
@@ -67,22 +70,41 @@ def question_of(creature: Any) -> Question | None:
         tool=ask.get("tool") or "",
         detail=str(spec.get("detail") or "") if ask.get("tool") else "",
         choices=tuple(c for c in choices if isinstance(c, dict)),
+        own_words=split_version_id(ask["id"]) is not None,
     )
 
 
+def open_questions_of(creature: Any) -> list[Question]:
+    """What ``creature`` waits with, then what it asked and goes on without."""
+    waiting = question_of(creature)
+    desk = creature.agent.output_router.widgets.questions
+    return ([waiting] if waiting else []) + [
+        Question(
+            id=one.id,
+            creature=creature,
+            text=str(one.spec.get("prompt") or one.spec.get("title") or ""),
+            choices=tuple(one.spec.get("options") or ()),
+            own_words=True,
+        )
+        for one in (desk.open() if desk.listed else ())
+        if waiting is None or one.id != waiting.id
+    ]
+
+
 def find_question(engine: Any, question_id: str) -> Question:
-    """The waiting question with that id, in any graph of ``engine``."""
+    """The open question with that id, in any graph of ``engine``."""
     for creature in engine.list_creatures():
-        question = question_of(creature)
-        if question is not None and question.id == question_id:
-            return question
+        for question in open_questions_of(creature):
+            named = split_version_id(question.id) or (question.id,)
+            if question_id in (question.id, named[0]):
+                return question
     raise NotFoundError(f"Nobody waits with the question {question_id!r}")
 
 
 def answer_question(question: Question, text: str, *, user: str) -> None:
-    """Answer in words; where there are choices, by the id or label of one."""
+    """Answer in words; where only choices are an answer, by the id or label of one."""
     action, values = "submit", {"text": text}
-    if question.choices:
+    if question.choices and not question.own_words:
         chosen = _choice(question, text)
         record = _record(question)
         if record is not None and record.legacy == "selection":
@@ -146,6 +168,7 @@ __all__ = [
     "answer_question",
     "close_question",
     "find_question",
+    "open_questions_of",
     "question_of",
     "send_direct",
 ]

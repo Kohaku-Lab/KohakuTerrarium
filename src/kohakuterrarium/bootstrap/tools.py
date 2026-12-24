@@ -32,6 +32,7 @@ from kohakuterrarium.packages.resolve import (
     resolve_package_tool,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 
 logger = get_logger(__name__)
 
@@ -264,6 +265,9 @@ def init_tools(
 ) -> None:
     """Create and register configured tools, honoring strict failure semantics."""
     for tool_config in config.tools:
+        if is_removed(tool_config):
+            logger.info("Tool no longer exists", tool_name=tool_config.name)
+            continue
         try:
             tool = create_tool(tool_config, loader, strict=strict)
         except CodeLeftOutError as exc:
@@ -274,6 +278,11 @@ def init_tools(
             registry.register_tool(tool, origin=config_tool_origin(tool_config, config))
     if wants_memory_tool(config):
         registry.register_tool(get_builtin_tool(TOOL_NAME), origin=BUILTIN_ORIGIN)
+
+
+def is_removed(tool_config: Any) -> bool:
+    """Whether a configuration names a built-in tool that KT had once."""
+    return tool_config.type == "builtin" and tool_config.name in REMOVED_TOOLS
 
 
 def _joined(registry: Registry, tool: BaseTool) -> bool:

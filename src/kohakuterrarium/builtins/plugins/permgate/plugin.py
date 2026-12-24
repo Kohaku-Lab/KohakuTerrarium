@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
 from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.calls import call_key
 from kohakuterrarium.modules.output.widgets.legacy import nobody_answered
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -237,6 +238,15 @@ class PermGatePlugin(BasePlugin):
         if not remembered.allow(self._context, tool_name):
             self._session_approvals.add(tool_name)
 
+    def _was_allowed(self, tool_name: str, args: dict, cwd: str) -> bool:
+        """Whether the user said yes to exactly this call on a card of ``ask``."""
+        router = getattr(self._context.host_agent, "output_router", None)
+        questions = getattr(getattr(router, "widgets", None), "questions", None)
+        if questions is None:
+            return False
+        name = current_tool_name(tool_name)
+        return questions.take_grant(name, call_key(name, args), cwd)
+
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Gate the tool call on user consent."""
         tool_name = self._asked_name(args, **kwargs)
@@ -246,6 +256,10 @@ class PermGatePlugin(BasePlugin):
         ctx = self._context
         if ctx is None or ctx.host_agent is None:
             # Lifecycle races must not block tools before a host can render consent.
+            return None
+
+        cwd = str(getattr(kwargs.get("context"), "working_dir", "") or "")
+        if self._was_allowed(kwargs.get("tool_name") or tool_name, args, cwd):
             return None
 
         subagent = kwargs.get("subagent")
@@ -266,7 +280,7 @@ class PermGatePlugin(BasePlugin):
                 "subagent": subagent or "",
                 "job_id": str(kwargs.get("job_id") or ""),
                 "args": shown,
-                "cwd": str(getattr(kwargs.get("context"), "working_dir", "") or ""),
+                "cwd": cwd,
                 "truncated": any("size" in arg for arg in shown),
                 "options": [
                     {

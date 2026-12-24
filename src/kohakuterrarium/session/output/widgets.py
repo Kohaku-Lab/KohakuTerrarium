@@ -4,6 +4,7 @@ from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import split_version_id
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, is_deletion
 from kohakuterrarium.session.resume.checkpoint import verified_text_checkpoint
 
@@ -15,13 +16,21 @@ MAX_UNRECORDED = 1024
 def close_left_open(store: Any, agent_name: str, waited_for: Collection[str]) -> None:
     """Record the end of every question whose process ended while it was open.
 
+    One of ``ask`` stays open; only the call that waited for it is gone.
+
     ``waited_for`` are those that somebody still waits for (requires blocking).
     """
     if verified_text_checkpoint(store, agent_name) is not None:
         # The session ended with a finished turn of text alone.
         return
     for question_id in store.open_questions(agent_name):
-        if question_id not in waited_for:
+        if question_id in waited_for:
+            continue
+        if split_version_id(question_id):
+            patch = {"awaiting": False, "left_open": True}
+            data = {"widget_id": question_id, "patch": patch}
+            store.append_event(agent_name, "widget_update", data)
+        else:
             data = {"widget_id": question_id, "reason": "cancelled"}
             store.append_event(agent_name, "widget_close", data)
 
@@ -45,6 +54,8 @@ class SessionWidgetsMixin:
         self._submit_store_write(
             close_left_open, self._store, self._event_key_prefix, waited_for
         )
+        if (questions := getattr(widgets, "questions", None)) is not None:
+            questions.look()
 
     async def on_widget(self, event: OutputEvent) -> None:
         if not self._capture_activity:

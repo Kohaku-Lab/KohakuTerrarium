@@ -1,0 +1,187 @@
+"""One version of a question of ``ask``, the answers to it, and their words."""
+
+import re
+import secrets
+from dataclasses import dataclass, field
+from typing import Any
+
+# Every version is a widget of its own; its id is the question's and a number.
+_VERSION_ID = re.compile(r"(q_[0-9a-f]{6})-(\d+)")
+YES = "yes"
+NO = "no"
+SUBMIT = "submit"
+# Source of the slips about questions.
+SOURCE = "ask"
+# The answer of a version is sent under this and the version's id.
+ANSWER_PREFIX = "answer_"
+MAX_TITLE = 200
+
+
+def new_question_id() -> str:
+    return f"q_{secrets.token_hex(3)}"
+
+
+def version_id(question_id: str, number: int) -> str:
+    return f"{question_id}-{number}"
+
+
+def split_version_id(widget_id: Any) -> tuple[str, int] | None:
+    """The question and the number of a version, None for any other widget."""
+    found = _VERSION_ID.fullmatch(widget_id) if isinstance(widget_id, str) else None
+    return (found[1], int(found[2])) if found else None
+
+
+def takes_yes(spec: dict[str, Any]) -> bool:
+    """Whether a plain yes answers it: something is handed in, not asked for."""
+    if spec.get("options"):
+        return False
+    return bool(
+        spec.get("yes") or spec.get("then") or spec.get("show") or not spec.get("wait")
+    )
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What the user said to one version; ``kind`` is yes, no, option or text."""
+
+    kind: str
+    text: str = ""
+    options: tuple[str, ...] = field(default=())
+    # Whether the button of the card was pressed; words are never a yes to calls.
+    pressed: bool = False
+    remarks: tuple[dict[str, str], ...] = field(default=())
+
+
+def read_answer(
+    spec: dict[str, Any], action_id: str, values: dict[str, Any] | None
+) -> Answer:
+    """What a reply of any client means for the question ``spec``."""
+    values = values or {}
+    text = str(values.get("text") or "").strip()
+    remarks = tuple(_remarks(values.get("remarks")))
+    if action_id in (YES, NO):
+        return Answer(action_id, text, pressed=True, remarks=remarks)
+    chosen = values.get("selected")
+    chosen = chosen if isinstance(chosen, list) else [chosen] if chosen else []
+    if not chosen and action_id not in (SUBMIT, "cancel"):
+        chosen = [action_id]
+    names = {str(one["id"]): one["label"] for one in spec.get("options") or ()}
+    if not chosen and (typed := _typed_choice(names, text)):
+        chosen, text = [typed], ""
+    picked = tuple(names[str(one)] for one in chosen if str(one) in names)
+    if picked:
+        return Answer("option", text, options=picked, remarks=remarks)
+    if text or remarks:
+        return Answer("text", text, remarks=remarks)
+    return Answer(NO)
+
+
+def _typed_choice(names: dict[str, str], text: str) -> str:
+    """The option that ``text`` names by its number or its label, else ""."""
+    said = text.casefold().rstrip(".)")
+    return next(
+        (one for one, label in names.items() if said in (one, label.casefold())), ""
+    )
+
+
+def _remarks(raw: Any) -> list[dict[str, str]]:
+    found = []
+    for one in raw if isinstance(raw, list) else ():
+        if isinstance(one, dict) and str(one.get("text") or "").strip():
+            place = str(one.get("place") or "").strip()
+            found.append({"place": place, "text": str(one["text"]).strip()})
+    return found
+
+
+def answer_words(answer: Answer) -> str:
+    """The answer as the creature reads it."""
+    match answer.kind:
+        case "yes":
+            said = "yes"
+        case "no":
+            said = "no, or not now"
+        case "option":
+            said = f"picked {', '.join(answer.options)}"
+        case _:
+            said = ""
+    parts = [part for part in (said, answer.text) if part]
+    for number, remark in enumerate(answer.remarks, 1):
+        place = f"{remark['place']}: " if remark["place"] else ""
+        parts.append(f"{number}. {place}{remark['text']}")
+    return "\n".join(parts)
+
+
+def named(widget_id: str, spec: dict[str, Any]) -> str:
+    """How the creature reads which of its questions is meant."""
+    question = split_version_id(widget_id)
+    return f'{question[0] if question else widget_id} "{spec.get("title") or ""}"'
+
+
+def answer_message(
+    widget_id: str, spec: dict[str, Any], answer: Answer, by: str = ""
+) -> str:
+    """The message that brings an answer nobody waits for any more."""
+    head = f"[answer to {named(widget_id, spec)}{f' from {by}' if by else ''}]"
+    if answer.kind == YES and answer.pressed and spec.get("then"):
+        words = answer_words(answer).removeprefix(YES)
+        return f"{head} yes. The calls you listed run without asking again.{words}"
+    return f"{head} {answer_words(answer)}"
+
+
+def as_text(spec: dict[str, Any]) -> str:
+    """The whole question for a client that draws only text."""
+    parts = [spec["title"]]
+    if spec.get("text"):
+        parts += ["", spec["text"]]
+    if shown := [_shown_line(one) for one in spec.get("show") or ()]:
+        parts += ["", *shown]
+    for name, label in (("yes", "Yes means"), ("undo", "To undo"), ("until", "Until")):
+        if spec.get(name):
+            parts.append(f"{label}: {spec[name]}")
+    if spec.get("then"):
+        parts += ["After a yes, without asking again:", *_indented(spec["then"])]
+    return "\n".join(parts)
+
+
+def in_full(spec: dict[str, Any]) -> str:
+    """The question with its numbered options, for a place that has no buttons."""
+    lines = [as_text(spec)]
+    for option in spec.get("options") or ():
+        note = option.get("description")
+        lines.append(f"{option['id']}. {option['label']}{f' - {note}' if note else ''}")
+    return "\n".join(lines)
+
+
+def _indented(entries: list[dict[str, Any]]) -> list[str]:
+    return [f"  {line}" for one in entries for line in one["shown"].splitlines()]
+
+
+def _shown_line(one: dict[str, Any]) -> str:
+    match one["kind"]:
+        case "pearl":
+            return f'- {one["title"]} (Pearl {one["pearl_id"]})'
+        case "link":
+            return f'- {one["url"]}'
+        case _:
+            return f'- {one["path"]}'
+
+
+__all__ = [
+    "ANSWER_PREFIX",
+    "MAX_TITLE",
+    "NO",
+    "SOURCE",
+    "SUBMIT",
+    "YES",
+    "Answer",
+    "answer_message",
+    "answer_words",
+    "as_text",
+    "in_full",
+    "named",
+    "new_question_id",
+    "read_answer",
+    "split_version_id",
+    "takes_yes",
+    "version_id",
+]
