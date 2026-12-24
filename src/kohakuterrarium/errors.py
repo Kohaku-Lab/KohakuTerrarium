@@ -409,6 +409,10 @@ class MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError):
     """A stdio MCP server's command could not be started."""
 
 
+class MCPToolError(MCPError):
+    """A tool of an MCP server failed; the text is what the server said."""
+
+
 class MCPTimeoutError(MCPConnectionError, TimeoutError):
     """An MCP server did not finish the handshake within its connect timeout."""
 
