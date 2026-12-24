@@ -69,9 +69,10 @@ ROUTES: dict[tuple[str, str], dict] = {
     },
     ("GET", "/search/status"): {},
     ("GET", "/search"): {"params": {"q": "marker", "mode": "fts"}},
+    ("POST", "/search/prepare"): {},
     ("POST", "/search/build"): {"json": {}},
     ("WS", "/search/build"): {},
-    # Former names of the four routes above.
+    # Former names of the routes above, without prepare.
     ("GET", "/memory/status"): {},
     ("GET", "/memory/search"): {"params": {"q": "marker", "mode": "fts"}},
     ("POST", "/memory/build"): {"json": {}},

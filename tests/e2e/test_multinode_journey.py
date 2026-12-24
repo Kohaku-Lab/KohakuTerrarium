@@ -1644,6 +1644,15 @@ async def _drive_journey(
 
     # === 22. user opens search pane =============================
     r = await asyncio.wait_for(
+        host.http.post(f"/api/sessions/{graph_a}/search/prepare", params={"wait": 20}),
+        timeout=OP_TIMEOUT,
+    )
+    bugs.check(
+        "22 the whole history is made ready to search",
+        r.status_code == 200 and r.json() == {},
+        f"{r.status_code} {r.text[:400]}",
+    )
+    r = await asyncio.wait_for(
         host.http.get(
             f"/api/sessions/{graph_a}/search",
             params={"q": "greet"},

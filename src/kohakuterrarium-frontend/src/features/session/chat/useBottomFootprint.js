@@ -21,12 +21,7 @@ export function useBottomFootprint(hostEl, el, name, { beside = null } = {}) {
       footprint.value = 0
       return
     }
-    const box = host.getBoundingClientRect()
-    // Rects are zoomed px under the UI zoom (CSS `zoom` on <html>); publish CSS px.
-    const layout = host.offsetHeight
-    const zoomed = layout > 0 && box.height > 0 && Math.abs(box.height - layout) > 1
-    const reach = box.bottom - target.getBoundingClientRect().top
-    footprint.value = Math.max(0, Math.ceil(zoomed ? (reach * layout) / box.height : reach))
+    footprint.value = Math.max(0, Math.ceil(reachFromBottom(host, target)))
   }
 
   function stop() {
@@ -50,6 +45,16 @@ export function useBottomFootprint(hostEl, el, name, { beside = null } = {}) {
   onBeforeUnmount(stop)
 
   return computed(() => (footprint.value > 0 ? { [name]: `${footprint.value}px` } : null))
+}
+
+/** How far `el` reaches up from the bottom of `host`, in layout px. */
+export function reachFromBottom(host, el) {
+  const box = host.getBoundingClientRect()
+  // Rects are zoomed px under the UI zoom (CSS `zoom` on <html>).
+  const layout = host.offsetHeight
+  const zoomed = layout > 0 && box.height > 0 && Math.abs(box.height - layout) > 1
+  const reach = box.bottom - el.getBoundingClientRect().top
+  return zoomed ? (reach * layout) / box.height : reach
 }
 
 function overlapsHorizontally(el, other) {

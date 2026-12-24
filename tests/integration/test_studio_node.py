@@ -179,6 +179,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await ask("sessions.view", name=sid, view=view, args=args)
     messages = await ask("sessions.messages", name=sid, agent="alice")
     assert "hello there" in str(messages[0])
+    assert await ask("sessions.prepare_search", name=sid, wait=20) == {}
     query = {"q": "hello", "mode": "fts", "k": 5, "agent": None}
     found = await ask(
         "sessions.search_history", name=sid, **query, types=["user"], tool=None

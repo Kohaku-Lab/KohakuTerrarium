@@ -63,7 +63,7 @@ Drag a divider to change a width; ktui remembers it.
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
 | `@` | Name a file or a creature. The creature is told where the file is and reads it itself. |
-| `!` | Run a shell command in the creature's folder. |
+| `!` | Run a shell command in the creature's folder. After 10 minutes it is stopped with everything it started; what a finished command left running goes on. |
 | `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `esc` | One step back: close, leave a page, clear the draft. |

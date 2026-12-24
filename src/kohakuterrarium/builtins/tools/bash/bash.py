@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
     start_process_tree,
     terminate_process_tree,
+    with_input_note,
 )
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -264,7 +265,7 @@ class ShellTool(BaseTool):
             "properties": {
                 "command": {
                     "type": "string",
-                    "description": "Shell command to execute",
+                    "description": "Shell command to execute; it has no input to read",
                 },
                 "type": {
                     "type": "string",
@@ -438,7 +439,7 @@ class ShellTool(BaseTool):
             )
 
             return ToolResult(
-                output=output,
+                output=with_input_note(command, output, exit_code),
                 exit_code=exit_code,
                 error=(
                     None if exit_code == 0 else f"Command exited with code {exit_code}"
