@@ -29,6 +29,8 @@ WRITTEN_AT_ONCE = frozenset(
         "inbound_message",
         "tool_result",
         "widget_close",
+        "widget_state",
+        "inline_ui_state",
         "pearl_version",
         "processing_end",
         "processing_error",

@@ -75,7 +75,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 17 has the sessions that one records.
 # Version 18 has the line of a skill in place of its instructions.
 # Version 19 has what the user said, for the lists of a terminal.
-SCHEMA_VERSION = 19
+# Version 20 has the words of a message with pictures, or their names, without marks.
+SCHEMA_VERSION = 20
 
 
 def _present(meta: dict[str, Any]) -> list[str]:

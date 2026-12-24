@@ -102,13 +102,13 @@ async def test_a_summary_that_was_cut_is_written_by_the_creatures_own_model(chea
         (256_000, 65_536, 64_000),
         (256_000, 20_000, 20_000),
         (256_000, None, 16_000),
-        (60_000, 65_536, 28_500),
+        (120_000, 65_536, 61_000),
     ],
 )
 async def test_reasoning_has_room_beside_the_summary(window, limit, most):
     own = _Model("big", window)
     own.config.max_tokens = limit
-    text = "word " * 20_000 if window < 100_000 else "a"
+    text = "word " * 40_000 if window < 200_000 else "a"
     await SummaryWriting(own, 16_000, window).write(text, "inherit")
     assert most * 0.9 <= own.most <= most
 

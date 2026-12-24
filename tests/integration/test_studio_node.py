@@ -430,6 +430,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("login.state") == no_worker
     assert await ask("login.switch", on=True) == no_worker
     await ask("login.renew_token", token="next")
+    await ask("sessions.reread", session_id=team["session_id"])
+    await _raise_creatures(ask, script, engine, team["session_id"])
     await ask("sessions.stop", session_id=team["session_id"])
     path = str(engine._session_stores[sid].path)
     # Who deletes a session hears that it runs, and stops it.
@@ -446,6 +448,45 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert kept == {"files": 0, "bytes": 0, "desks": 1}
     assert await place.desks() == []
     assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
+
+
+async def _raise_creatures(
+    ask, script: _Script, engine: Terrarium, session_id: str
+) -> None:
+    """Keep the team of the session, make a creature of its member and raise that."""
+    own, running = str(script.root / "own"), set(engine._session_stores)
+    where = {"session_id": session_id, "workspace": own}
+    assert (await ask("raising.team_of", **where))["there"] is False
+    assert await ask("raising.save_team", **where, name="crew")
+    await ask("raising.save_team", **where, name="crew")
+    [member] = engine.get_graph(session_id).creature_ids
+    made = await ask("raising.creature_from", **where, creature_id=member)
+    folder = Path(own) / "creatures" / made["name"]
+    at = {"folder": str(folder), "workspace": own, "works_in": ""}
+
+    await ask("raising.before", at=at)
+    await ask("raising.open", at=at, kind="trial")
+    keeper = (await ask("raising.open", at=at, kind="keeper"))["keeper"]
+    assert [t async for t in script.service.chat(keeper["creature_id"], "Hi")]
+    look = "raising.look", {"at": at}
+    while (await script.service.node_call(*look, node=script.node()))["keeper"]["busy"]:
+        await asyncio.sleep(0.01)
+    prompt = folder / "prompts" / "system.md"
+    before = prompt.read_text(encoding="utf-8")
+    prompt.write_text("You are a bird.", encoding="utf-8")
+    assert await ask("raising.before", at=at)
+    await ask("raising.restore", at=at, files=["prompts/system.md"])
+    assert prompt.read_text(encoding="utf-8") == before
+    elsewhere = str(script.root / "elsewhere")
+    moved = await ask("raising.work_in", at=at, folder=elsewhere)
+    assert moved["trial"]["works_in"] == elsewhere
+    assert await ask("raising.start_over", at=at, kind="trial")
+    assert await ask("raising.rename", at=at, name="wren")
+    assert await ask("raising.look", at=at) == {"moved_to": "wren"}
+    at["folder"] = str(folder.with_name("wren"))
+    assert (await ask("raising.look", at=at))["keeper"]["session_id"]
+    await ask("raising.forget", at=at)
+    assert set(engine._session_stores) == running
 
 
 async def _recorded_elsewhere(store: SessionStore, folder: Path) -> Path:
