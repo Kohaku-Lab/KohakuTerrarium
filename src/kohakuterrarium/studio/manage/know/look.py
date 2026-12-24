@@ -17,7 +17,11 @@ from kohakuterrarium.studio.manage.know.settings.show import (
     where,
 )
 from kohakuterrarium.studio.manage.know.usage import usage
-from kohakuterrarium.studio.manage.point.point import has_page, ways_to_show
+from kohakuterrarium.studio.manage.point.point import (
+    has_page,
+    page_language,
+    ways_to_show,
+)
 
 PLACES = ("guide", "settings", "machines", "usage", "log")
 
@@ -41,7 +45,9 @@ async def know(
         text = await show(here, name, search, table=not has_page(service))
         entries = find(here, name.partition("/")[0]) if name else []
         return await _with_controls(here, entries, text)
-    language = await asyncio.to_thread(guide.language_of_user, reach.user_id)
+    language = page_language(service)
+    if language not in guide.WHERE:
+        language = await asyncio.to_thread(guide.language_of_user, reach.user_id)
     if place == "usage":
         text = await usage(reach, name)
         table = await asyncio.to_thread(where, language, "cost", has_page(service))
@@ -49,7 +55,9 @@ async def know(
     if not search and not name:
         return await asyncio.to_thread(guide.contents, language)
     if search:
-        text, page = await asyncio.to_thread(guide.search, language, search)
+        text, page = await asyncio.to_thread(
+            guide.search, language, search, page_only=has_page(service)
+        )
         if page:
             table = await asyncio.to_thread(where, language, page, has_page(service))
             text += f"\n\n{table}"

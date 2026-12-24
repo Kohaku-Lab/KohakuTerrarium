@@ -99,11 +99,12 @@ _BASICS = """\
   question, a choice, or work that is ready for their yes. Not what you can decide.
     kt-link ask user "Merge the login fix?" --show fix.diff --show new.png \\
         --yes "I merge it" --undo "git revert"
-    kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
+    kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red" \\
+        --text "Then I paint sign.svg in it and hand it in."
   The card has Yes and No by itself: --yes says what you do after a yes, --undo how to
-  take that back later. --option is for other choices. --show takes a file or picture of
-  yours, a link or a pearl, --text says more, also what you do with their answer (you may
-  have forgotten it by then), --until when it is too late, --ran a command
+  take that back later. --option is for other choices; then --text says what you do
+  next, which you read here if you come back in a new conversation. --show takes a file
+  or picture of yours, a link or a pearl, --until when it is too late, --ran a command
   that proves it. It prints an id and ends at once: go on with the rest. The answer comes
   through `kt-link wait`, with remarks on lines and pictures. Remarks alone are no yes
   and no choice: change your files as they say, with your own tools as always, and hand

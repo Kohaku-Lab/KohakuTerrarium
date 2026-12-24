@@ -68,7 +68,7 @@ middle of a turn goes on with it. Anything else you open from **History** → **
 
 ## When you deleted a session
 
-A deleted session cannot be recovered or undeleted: KT keeps no copy, there is no bin, and the copies
+A deleted session cannot be recovered or undeleted: KT keeps no copy, there is no trash to restore it from, and the copies
 on other machines go too. What is still there:
 
 - **What it changed in your folders.** Deleting a session touches none of it.

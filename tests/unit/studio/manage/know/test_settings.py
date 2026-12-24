@@ -163,6 +163,9 @@ class _Node:
     def list_creatures(self):
         return []
 
+    def list_graphs(self):
+        return []
+
     async def node_call(self, name, args, *, node):
         if name == "browser.settings":
             program = {"status": "can_set_up", "uses": ""}

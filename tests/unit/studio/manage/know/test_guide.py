@@ -101,6 +101,8 @@ def test_a_search_finds_the_section_and_other_languages(docs):
     assert page == "tea"
     assert found[1].startswith("- tea#Where to set it: Tea: a drink.")
     assert not any("README" in line or "secret" in line for line in found)
+    # One that fits better than the table brings its text, in the language of the user.
+    assert "Milk last." in guide.search("en", "black tea with milk")[0]
     assert "- tea" in guide.search("zh-TW", "茶壺在哪裡")[0]
     assert "- concepts/deep/water: Water" in guide.search("zh-TW", "boiled")[0]
     none, page = guide.search("en", "zebra")

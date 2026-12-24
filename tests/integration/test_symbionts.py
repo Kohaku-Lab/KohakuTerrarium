@@ -315,7 +315,7 @@ class TestSymbionts:
                 assert "behind something else" in said
                 assert "The user went through all of it." in said
                 await page("POST", f"/{row['id']}/messages", text="is it expensive?")
-                said = await kt_link("read", "--last", "1")
+                said = await kt_link("wait", "--for", "0")
                 assert "is it expensive?" in said and f"in commands: {here}" in said
                 assert 'at the session "Mine" last' in said and "second idle" in said
                 entry, *_ = (await page("GET", f"/{row['id']}/timeline"))["entries"]

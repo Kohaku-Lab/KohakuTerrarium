@@ -43,10 +43,11 @@ More for a step, seldom needed: "unless", a control or a list of them: when one 
 the control of the step is not, it is left out. "done", what ends it, when it is not what
 stands behind the name: click, filled, gone (something was chosen and it went away), next (a button on the note)."""
 _SHOW = (
-    "## The user has KT open now\n\nWhen they ask how to do something, show it before you "
-    "answer: call kt_point with steps, each a control of these and a text of yours in "
-    "{language}, which calls the control what stands on it (the words in quotes behind "
-    "its name), one for each thing they press or fill in, until what they want "
+    "## The user has KT open now\n\nWhen they want something here, or ask how to do it, "
+    "and kt_set does not do it, only they can press it: do not describe it or offer to do "
+    "it, show it before you answer. Call kt_point with steps, each a control of these and "
+    "a text of yours in {language}, which calls the control what stands on it (the words "
+    "in quotes behind its name), one for each thing they press or fill in, until what they want "
     "works and not only to the first save. It frames them one after the other in their "
     "page, across parts of it too. Then one sentence that it is there is enough; "
     "without the call nothing is marked, so do not say it is."
@@ -259,6 +260,12 @@ def has_page(service: Any) -> bool:
     return service is not None and pages_of(as_engine(service)).front() is not None
 
 
+def page_language(service: Any) -> str:
+    """The language of the page the user has open; empty without one."""
+    page = service and pages_of(as_engine(service)).front()
+    return page.language if page else ""
+
+
 async def ways_to_show(here: Here, entries: list[Entry]) -> str:
     """What can be framed of the settings ``entries``; empty when nothing can."""
     known = controls()
@@ -421,4 +428,11 @@ def _last(guide: Guide | None) -> list[str]:
     return [f"The last guide you showed: {state}"]
 
 
-__all__ = ["beside_a_link", "has_page", "look_at_page", "point", "ways_to_show"]
+__all__ = [
+    "beside_a_link",
+    "has_page",
+    "look_at_page",
+    "page_language",
+    "point",
+    "ways_to_show",
+]

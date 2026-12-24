@@ -29,6 +29,8 @@ WHERE = {
 PAGE_CHARS = 16000
 FOUND = 8
 SNIPPET = 160
+# So much of the section that fits best comes with a search.
+SECTION_CHARS = 1800
 # Where a row of a table is cut; a pipe inside a cell is written as \\|.
 _CELL = re.compile(r"(?<!\\)\|")
 _HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
@@ -176,8 +178,12 @@ def _of_page(rows: list[str]) -> list[str]:
     return [f"|{'|'.join(two)}|" for two in cells if len(two) == 2 and two[1].strip()]
 
 
-def search(language: str, words: str) -> tuple[str, str]:
-    """The sections that fit best, each under the name it is read by; and the best page."""
+def search(language: str, words: str, *, page_only: bool = False) -> tuple[str, str]:
+    """The sections that fit best, each under the name it is read by, and the best page.
+
+    The text of the first comes along, unless it is the table of where to set things.
+    ``page_only`` leaves of a row of that table what is for the page.
+    """
     terms = subjects(words)
     best: dict[str, tuple[float, Section]] = {}
     for each in dict.fromkeys((language, ENGLISH)):
@@ -192,8 +198,20 @@ def search(language: str, words: str) -> tuple[str, str]:
     for _, section in found:
         page = section.page
         name = page.name + (f"#{section.heading}" if section.heading else "")
-        lines.append(f"- {name}: {page.title}. {_snippet(section, terms)}")
-    return "\n".join(lines), found[0][1].page.name
+        lines.append(f"- {name}: {page.title}. {_snippet(section, terms, page_only)}")
+    first = found[0][1]
+    if first.heading and first.heading not in WHERE.values():
+        name = f"{first.page.name}#{first.heading}"
+        text = read(language, name)
+        if len(text) > SECTION_CHARS:
+            text = f"{text[:SECTION_CHARS]}... (at='guide/{name}' has all of it)"
+        lines += [
+            "",
+            f"What fits best, from guide/{first.page.name}:",
+            "",
+            text.rstrip(),
+        ]
+    return "\n".join(lines), first.page.name
 
 
 def sections_of(page: Page) -> list[Section]:
@@ -355,7 +373,7 @@ def _terms(text: str) -> list[str]:
     return terms
 
 
-def _snippet(section: Section, terms: list[str]) -> str:
+def _snippet(section: Section, terms: list[str], page_only: bool) -> str:
     wanted = set(terms)
     lines = [
         line
@@ -363,6 +381,8 @@ def _snippet(section: Section, terms: list[str]) -> str:
         if line.strip() and not line.startswith(("#", "```", "|--", "| --"))
     ]
     best = max(lines, key=lambda one: len(wanted & set(_terms(one))), default="")
+    if page_only and section.heading in WHERE.values():
+        best = "".join(_of_page([best])) or best
     line = " ".join(best.split())
     return line if len(line) <= SNIPPET else line[: SNIPPET - 1] + "…"
 
