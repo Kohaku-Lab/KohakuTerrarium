@@ -1143,7 +1143,8 @@ export default {
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
   "software.package.updates":
     "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
-  "software.package.noSource": "{manager} kennt unsere Paketquelle noch nicht. Füge sie einmal hinzu; danach wird KT zusammen mit deinem System aktualisiert:",
+  "software.package.noSource":
+    "{manager} kennt unsere Paketquelle noch nicht. Füge sie einmal hinzu; danach wird KT zusammen mit deinem System aktualisiert:",
   "software.status.unknown": "Noch nicht geprüft",
   "software.status.checked": "Geprüft {time}",
   "software.action.check": "Nach Updates suchen",

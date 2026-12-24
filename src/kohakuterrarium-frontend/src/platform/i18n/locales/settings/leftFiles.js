@@ -32,7 +32,8 @@ export default {
     "settings.old.kept.damaged": ({ n }) =>
       `${n === 1 ? "One old file" : `${n} old files`} stayed: the new file is damaged. Open the session, and KT repairs it from the old file.`,
     "settings.copies.row": "Old copies of KT",
-    "settings.copies.hint": "KT was updated by your system or came with a newer Python, and nothing uses these any more. Your sessions, settings and packages stay.",
+    "settings.copies.hint":
+      "KT was updated by your system or came with a newer Python, and nothing uses these any more. Your sessions, settings and packages stay.",
     "settings.copies.release": "KohakuTerrarium {version}",
     "settings.copies.libraries": "Libraries for Python {version}",
   },
@@ -66,7 +67,8 @@ export default {
     "settings.old.kept.damaged":
       "有 {n} 個沒刪除：新檔案已損壞。開啟該工作階段，KT 會用舊檔案修復。",
     "settings.copies.row": "KT 的舊副本",
-    "settings.copies.hint": "KT 改由系統更新，或換了新的 Python 之後，這些就不再使用了。工作階段、設定與套件都不受影響。",
+    "settings.copies.hint":
+      "KT 改由系統更新，或換了新的 Python 之後，這些就不再使用了。工作階段、設定與套件都不受影響。",
     "settings.copies.release": "KohakuTerrarium {version}",
     "settings.copies.libraries": "給 Python {version} 用的函式庫",
   },
@@ -99,7 +101,8 @@ export default {
     "settings.old.kept.changed": "有 {n} 个没删除：升级之后，旧版 KT 又写入过。",
     "settings.old.kept.damaged": "有 {n} 个没删除：新文件已损坏。打开该会话，KT 会用旧文件修复。",
     "settings.copies.row": "KT 的旧副本",
-    "settings.copies.hint": "KT 改由系统更新，或换了新的 Python 之后，这些就不再使用了。会话、设置和包都不受影响。",
+    "settings.copies.hint":
+      "KT 改由系统更新，或换了新的 Python 之后，这些就不再使用了。会话、设置和包都不受影响。",
     "settings.copies.release": "KohakuTerrarium {version}",
     "settings.copies.libraries": "给 Python {version} 用的库",
   },
@@ -135,7 +138,8 @@ export default {
     "settings.old.kept.damaged":
       "{n} 件は残りました。新しいファイルが壊れています。セッションを開くと、KT が古いファイルから修復します。",
     "settings.copies.row": "KT の古いコピー",
-    "settings.copies.hint": "KT がシステムと一緒に更新されるようになったか、新しい Python に変わったため、もう使われていません。セッション、設定、パッケージはそのまま残ります。",
+    "settings.copies.hint":
+      "KT がシステムと一緒に更新されるようになったか、新しい Python に変わったため、もう使われていません。セッション、設定、パッケージはそのまま残ります。",
     "settings.copies.release": "KohakuTerrarium {version}",
     "settings.copies.libraries": "Python {version} 用のライブラリ",
   },
@@ -169,7 +173,8 @@ export default {
     "settings.old.kept.damaged":
       "{n}개는 남았습니다. 새 파일이 손상되었습니다. 세션을 열면 KT가 옛 파일로 복구합니다.",
     "settings.copies.row": "KT의 옛 사본",
-    "settings.copies.hint": "KT가 시스템과 함께 업데이트되거나 새 Python으로 바뀌어 더 이상 쓰지 않는 것입니다. 세션, 설정, 패키지는 그대로 남습니다.",
+    "settings.copies.hint":
+      "KT가 시스템과 함께 업데이트되거나 새 Python으로 바뀌어 더 이상 쓰지 않는 것입니다. 세션, 설정, 패키지는 그대로 남습니다.",
     "settings.copies.release": "KohakuTerrarium {version}",
     "settings.copies.libraries": "Python {version}용 라이브러리",
   },
@@ -206,7 +211,8 @@ export default {
     "settings.old.kept.damaged": ({ n }) =>
       `${n === 1 ? "Eine alte Datei ist" : `${n} alte Dateien sind`} geblieben: Die neue Datei ist beschädigt. Öffne die Sitzung, dann repariert KT sie mit der alten.`,
     "settings.copies.row": "Alte Kopien von KT",
-    "settings.copies.hint": "KT wird jetzt von deinem System aktualisiert oder bringt ein neueres Python mit, und nichts benutzt sie mehr. Deine Sitzungen, Einstellungen und Pakete bleiben.",
+    "settings.copies.hint":
+      "KT wird jetzt von deinem System aktualisiert oder bringt ein neueres Python mit, und nichts benutzt sie mehr. Deine Sitzungen, Einstellungen und Pakete bleiben.",
     "settings.copies.release": "KohakuTerrarium {version}",
     "settings.copies.libraries": "Bibliotheken für Python {version}",
   },
