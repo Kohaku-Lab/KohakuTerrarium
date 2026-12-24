@@ -45,7 +45,7 @@ from kohakuterrarium.modules.tool.doc_mode import (
 )
 from kohakuterrarium.modules.tool.identity import takes_builtin_doc
 from kohakuterrarium.prompt.presentation import build_presentation_section
-from kohakuterrarium.prompt.sections import BASE, Section, compose
+from kohakuterrarium.prompt.sections import BASE, PLUGIN, Section, compose
 from kohakuterrarium.prompt.template import render_template_safe
 from kohakuterrarium.prompt.tool_contributions import tool_guidance_sections
 from kohakuterrarium.skills.index import (
@@ -235,6 +235,16 @@ def aggregate_system_prompt(
     return result
 
 
+def plugin_sections(
+    plugins: PluginManager, context: RuntimePluginContext
+) -> list[Section]:
+    """What the plugins give with ``get_prompt_content`` now."""
+    return [
+        Section(f"{PLUGIN}{name}", text)
+        for name, text in plugins.named_prompt_contributions(context)
+    ]
+
+
 def prompt_sections(
     base_prompt: str,
     registry: Registry | None = None,
@@ -321,12 +331,7 @@ def prompt_sections(
 
     # Plugin guidance shares the tool-guidance position before execution hints.
     if runtime_plugins is not None and plugin_context is not None:
-        parts += (
-            Section(f"plugin:{name}", contribution)
-            for name, contribution in runtime_plugins.named_prompt_contributions(
-                plugin_context
-            )
-        )
+        parts += plugin_sections(runtime_plugins, plugin_context)
 
     # Shown while the ``skill`` tool is visible; the byte budget bounds its size.
     if skill_registry is not None and is_tool_visible("skill", visibility):

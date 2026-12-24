@@ -4,7 +4,8 @@ import asyncio
 from dataclasses import dataclass
 from typing import Any, AsyncIterator
 
-from kohakuterrarium.llm.base import CACHE_LIFETIME, ChatResponse
+from kohakuterrarium.llm.base import ChatResponse
+from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
 from kohakuterrarium.llm.media.reference import (
     current_media_session_path,
@@ -46,7 +47,7 @@ class ScriptedLLM:
         # The names in the tool list of each call, in the order they were sent.
         self.tool_log: list[list[str]] = []
         # Set to 0 for a provider whose cache never lasts until the next request.
-        self.cache_seconds: float = CACHE_LIFETIME
+        self.cache_seconds: float = UNSTATED
         # Whether a message may bring tools (see ``BaseLLMProvider``).
         self.adds_tools: bool = False
         # Provider-style usage of the most recent call; empty when unscripted.

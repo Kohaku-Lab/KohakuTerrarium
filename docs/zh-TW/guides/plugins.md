@@ -60,6 +60,8 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
+文字可以在生物執行時改變。KT 在每次請求前詢問，模型會在最新訊息旁讀到新的版本；外掛不必通知任何人。每次請求都不同的文字，例如時間，請改用 `context.inject_message_before_llm("user", text)`。
+
 prompt 聚合器依 priority 收集這些貢獻，放進 system prompt 的 `## Plugin contributions` 位置，父代理與子代理都一樣。框架自己的區段（工具清單、工具指引、skills、group 區塊、執行模型）是框架區塊而不是外掛，見 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
 教模型一種回答形式的外掛（行內元件、整頁應用），改為實作 `presentation_contribution(context) -> str | None`。這些內容依 priority 收集進 `## Presenting your answer`，緊接在生物的基礎 prompt 之後；沒有外掛回傳內容時，這個區段不存在。內容取決於連著的用戶端能畫什麼時，把那些 renderer id 列在類別屬性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一個出現或離開時，prompt 會重建，和用 `requires_renderers` 限制的工具一樣。
@@ -79,7 +81,7 @@ Priority 越低越早執行。用它把外掛放到正確的位置。
 | `on_disable()` | 同步；執行期停用生效後呼叫 | 只是通知，不是拆除屏障：釋放外掛持有的資源；管理器不會等待清理，需自行安排它與之後重新啟用時 `on_load` 的順序，並在 `on_unload` 中等待 |
 | `keeps_awake()` | 同步；回傳 `bool` | [閒置的程序](serving.md#讓生物在自己的程序裡執行)現在結束的話，是否會錯過或失去外掛的什麼。它的 task 與觸發器會自動算進去；執行緒、程式與連線由它說明 |
 | `should_apply(context)` | 回傳 `bool` | 依代理或模型動態決定是否適用 |
-| `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息 |
+| `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息。請加在最後，[不要加在開頭](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | 回傳 `str \| None` | 改寫助理最後的文字 |
 | `pre_tool_dispatch(call, context)` | 回傳改寫後的呼叫，或 raise `PluginBlockError` | 在交給 executor 之前，改寫或否決解析出的工具呼叫 |
 | `pre_tool_execute(args, **kwargs)` | 回傳 `dict \| None`；或 raise `PluginBlockError` | 取代參數或阻擋呼叫 |
@@ -252,7 +254,7 @@ class TokenAccountant(BasePlugin):
 
 ## 範例：seamless memory（在外掛裡用 agent）
 
-做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們 prepend 到 messages 前面。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：plugin 就是普通 Python，所以裡面用 agent 完全合法。可參考 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
+做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們加在最新訊息後面：要讓模型留著的用 `self.ctx.add_slip(text)`，只給這次請求的就附加一則 `user` 訊息。放在 messages 開頭會讓供應商對整個對話的快取失效。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：plugin 就是普通 Python，所以裡面用 agent 完全合法。可參考 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。
 
 ## 內建執行期外掛
 

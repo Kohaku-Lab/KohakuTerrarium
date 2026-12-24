@@ -33,16 +33,20 @@ from kohakuterrarium.core.conversation.sent_prompt import (
     told_prompt,
 )
 from kohakuterrarium.core.slips.model import Slip
-from kohakuterrarium.llm.base import CACHE_LIFETIME, ToolSchema
+from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
+from kohakuterrarium.prompt.aggregator import plugin_sections
 from kohakuterrarium.prompt.sections import (
     MANAGED,
+    PLUGIN,
     WHOLE,
     Section,
     by_heading,
     compose,
     digest,
 )
+from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -62,6 +66,7 @@ class AgentPromptMixin:
     config: Any
     controller: Any
     llm: Any
+    plugins: Any
 
     def _init_prompt_state(self) -> None:
         self._system_prompt_override: str | None = None
@@ -154,6 +159,16 @@ class AgentPromptMixin:
         """Compose again when the prompt tells of another folder than the present one."""
         told = getattr(self, "_prompt_folder", None)
         if told is not None and told != str(self.executor._working_dir):
+            self.refresh_system_prompt()
+
+    def follow_plugin_prompts(self) -> None:
+        """Compose again when a plugin's ``get_prompt_content`` gives another text now."""
+        if self._system_prompt_override is not None or not self.plugins:
+            return
+        composed = [one for one in self._prompt_sections if one.key.startswith(PLUGIN)]
+        with under(limits_of(self)):
+            now = plugin_sections(self.plugins, self._prompt_plugin_context())
+        if now != composed:
             self.refresh_system_prompt()
 
     # ── what was sent ────────────────────────────────────────────
@@ -263,7 +278,7 @@ class AgentPromptMixin:
 
     def _cache_lifetime(self) -> float:
         lifetime = getattr(self.llm, "cache_lifetime", None)
-        return lifetime() if callable(lifetime) else CACHE_LIFETIME
+        return lifetime() if callable(lifetime) else UNSTATED
 
     # ── the tools of a request ───────────────────────────────────
 

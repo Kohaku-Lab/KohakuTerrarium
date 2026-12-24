@@ -1,12 +1,9 @@
 """Responses-API tool wire fields: function tools and replay declarations."""
 
-import re
 from typing import Any
 
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.modules.tool.request_replay import validate_request_replay
-
-_GPT_RE = re.compile(r"^gpt-(\d+)(?:\.(\d+))?")
 
 
 def function_tool(schema: ToolSchema) -> dict[str, Any]:
@@ -30,12 +27,6 @@ def added_tools_item(schemas: list[ToolSchema]) -> dict[str, Any]:
         "role": "developer",
         "tools": [function_tool(schema) for schema in schemas],
     }
-
-
-def model_takes_added_tools(model: str | None) -> bool:
-    """Whether an OpenAI model takes tools within its input: GPT-5.4 and later."""
-    match = _GPT_RE.search((model or "").lower())
-    return bool(match) and (int(match[1]), int(match[2] or 0)) >= (5, 4)
 
 
 def prepare_request_tools(body: dict) -> tuple[dict, list[str]]:

@@ -14,6 +14,7 @@ from kohakuterrarium.llm.catalog_endpoints import (
     looks_like_bearer_endpoint as looks_like_bearer_endpoint,
 )
 from kohakuterrarium.llm.base import NativeToolCall, ToolSchema, added_schemas
+from kohakuterrarium.llm.cache_lifetime import ANTHROPIC as ANTHROPIC_LIFETIMES
 from kohakuterrarium.llm.message import ADDED_TOOLS_KEY
 
 # Preserve the historical import path; pairing logic lives in anthropic_pairing.
@@ -27,7 +28,6 @@ INTERNAL_EXTRA_KEYS = {
     "prompt_cache_ttl",
     "request_max_bytes",
 }
-CACHE_LIFETIMES = {"5m": 5 * 60.0, "1h": 60 * 60.0}
 ADDED_TOOLS_BETA = "inline-tools-2026-09-15"
 ANTHROPIC_KNOWN_BODY_FIELDS = {
     "metadata",
@@ -449,9 +449,9 @@ def cache_marker(lifetime: Any = None) -> dict[str, str]:
     """The ``cache_control`` value for ``lifetime``: unset means five minutes."""
     if lifetime is None or lifetime == "5m":
         return {"type": "ephemeral"}
-    if lifetime not in CACHE_LIFETIMES or not isinstance(lifetime, str):
+    if lifetime not in ANTHROPIC_LIFETIMES or not isinstance(lifetime, str):
         raise ValueError(
-            f"prompt_cache_ttl must be one of {', '.join(CACHE_LIFETIMES)}; "
+            f"prompt_cache_ttl must be one of {', '.join(ANTHROPIC_LIFETIMES)}; "
             f"got {lifetime!r}"
         )
     return {"type": "ephemeral", "ttl": lifetime}

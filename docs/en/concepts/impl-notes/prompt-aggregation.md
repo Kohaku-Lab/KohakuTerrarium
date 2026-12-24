@@ -100,7 +100,7 @@ A provider caches a conversation from its beginning: tools, system prompt, then
 messages. Once a request has gone out, KT therefore keeps the system prompt, the
 pins and the tool list of that request as they are. Before each request
 `core/agent/prompt/` compares what the model was told with what holds now, section
-by section, and puts the difference beside the newest message, as text the user does
+by section, asks the plugins for their `get_prompt_content`, and puts the difference beside the newest message, as text the user does
 not see:
 
 - a new or changed section in full, a section that ended or is as before in one line;
@@ -118,7 +118,9 @@ The system prompt is built anew, and the additions leave the context, after a
 compaction or a clear, for another model or provider, for a new tool that the provider
 cannot add, for a changed tool that runs at the provider, for a changed pin with a
 picture, and when there are changes to tell after a rest longer than the provider keeps
-its cache. A resumed session goes on with the prompt it was saved with.
+its cache (`llm/cache_lifetime.py`: 5 minutes or 1 hour for Claude, 30 minutes or 12
+hours for GPT-5.6 and later, 24 hours for earlier GPT models and where the provider
+states nothing). A resumed session goes on with the prompt it was saved with.
 `agent.get_system_prompt()` and `/system_prompt` give what holds now;
 `agent.prompt_changes()` names the parts that the sent prompt does not have yet.
 

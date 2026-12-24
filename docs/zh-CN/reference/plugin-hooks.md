@@ -87,6 +87,14 @@ tags:
 | `pre_llm_call` | `async pre_llm_call(messages: list[dict], **kwargs) -> list[dict] \| None` | 每次 LLM 请求前（controller、sub-agent、compact 都会走）。 | `None` 保留原消息；返回新 list 则取代。可抛出 `PluginBlockError`。 |
 | `post_llm_call` | `async post_llm_call(messages: list[dict], response: str, usage: dict, **kwargs) -> str \| None` | 最后的 assistant 消息组装完成后。 | `None` 保留文字；返回的字符串会改写它，再交给下一个插件或最终输出。 |
 
+`pre_llm_call` 把文字加在哪里，决定这次请求的费用。供应商从对话的开头开始缓存，所以加在前面或写进较早消息里的文字，每次一变，它后面的全部内容就都没有缓存。请加在最后：写进最后一条消息，或在它后面加一条 `user` 消息。多数情况有比这个 hook 更简单的做法：
+
+| 文字 | 用什么给 |
+|---|---|
+| 一直有效，偶尔改变 | `get_prompt_content(context)`：KT 在每次请求前询问，把差异放在最新消息旁告诉模型 |
+| 说一次，留在对话里 | `context.add_slip(text)` |
+| 每次请求都不同，例如时间 | `context.inject_message_before_llm("user", text)`：只在下一次请求中 |
+
 `post_llm_call` 改变最后的 assistant 文字时，运行时会发送 `assistant_message_edited` 活动标记，让 UI 能查核这次改写。
 
 ---
@@ -188,7 +196,7 @@ def get_prompt_content(self, context: PluginContext) -> str | None: ...
 def presentation_contribution(self, context: PluginContext) -> str | None: ...
 ```
 
-- `get_prompt_content(context) -> str | None`：返回要插入的文字块；返回 `None` 代表不提供内容。
+- `get_prompt_content(context) -> str | None`：返回要插入的文字块；返回 `None` 代表不提供内容。KT 在生物的每次请求前询问；与模型手上的不同时，新文字放在最新消息旁告诉它，system prompt 则从下一次重建起包含它。没有改变时请返回相同的文字，并且要快：这个 hook 不是 async。
 - `presentation_contribution(context) -> str | None`：返回此插件在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：插件贡献之间的排序键。
 

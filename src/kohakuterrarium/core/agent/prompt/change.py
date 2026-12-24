@@ -87,7 +87,7 @@ class PromptChange:
         for name, difference in self.anew.items():
             says = json.dumps(difference, ensure_ascii=False, default=str)
             lines.append(
-                f"[The tool `{name}` differs from its schema: {says}]"
+                f"[The tool `{name}` now differs from its schema only in: {says}]"
                 if difference
                 else f"[The tool `{name}` is again as in its schema.]"
             )

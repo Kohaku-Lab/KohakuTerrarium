@@ -60,6 +60,11 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
+The text may change while the creature runs. KT asks for it before each request, and
+the model reads a new version beside the newest message; the plugin has nothing to
+report. Text that is different with every request, such as the time, goes to
+`context.inject_message_before_llm("user", text)` instead.
+
 The prompt aggregator collects these contributions in priority order into
 the `## Plugin contributions` position of the system prompt, for both parent
 agents and sub-agents. The framework's own sections (tool inventory, tool
@@ -93,7 +98,7 @@ Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` an
 | `on_disable()` | sync; after a runtime disable took effect | Notification, not a teardown barrier: release what the plugin owns; the manager does not wait for cleanup, so order it against a later re-enable's `on_load` and await it in `on_unload` |
 | `keeps_awake()` | sync; return `bool` | Whether something of the plugin would be missed or lost if an [idle process](serving.md#creatures-in-a-process-of-their-own) ended now. Its tasks and triggers count by themselves; say so for threads, programs and connections |
 | `should_apply(context)` | return `bool` | Dynamic per-agent/model gating |
-| `pre_llm_call(messages, **kwargs)` | return `list[dict] \| None` | Replace messages sent to LLM |
+| `pre_llm_call(messages, **kwargs)` | return `list[dict] \| None` | Replace messages sent to LLM. Add at the end, [never at the beginning](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | return `str \| None` | Rewrite final assistant text |
 | `pre_tool_dispatch(call, context)` | return rewritten call or raise `PluginBlockError` | Rewrite or veto a parsed tool call before executor submission |
 | `pre_tool_execute(args, **kwargs)` | return `dict \| None`; or raise `PluginBlockError` | Replace args or block the call |
@@ -313,7 +318,7 @@ reports the tokens with `context.record_usage("journal", usage, llm)` and writes
 
 ## Example: seamless memory (agent inside plugin)
 
-A `pre_llm_call` plugin that retrieves relevant past events and prepends them to the messages. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
+A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
 
 ## Built-in runtime plugins
 

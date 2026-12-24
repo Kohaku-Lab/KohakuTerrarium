@@ -13,6 +13,8 @@ from kohakuterrarium import __version__
 from kohakuterrarium.llm.dialect import resolve_api_dialect
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.anthropic.cache import apply_anthropic_cache_markers
+from kohakuterrarium.llm.anthropic.models import claude_version
+from kohakuterrarium.llm.cache_lifetime import anthropic_lifetime, openai_lifetime
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -64,10 +66,8 @@ from kohakuterrarium.llm.responses.ws_recovery import (
     fresh_recovery,
     server_rejected,
 )
-from kohakuterrarium.llm.responses.tools import (
-    model_takes_added_tools,
-    prepare_request_tools,
-)
+from kohakuterrarium.llm.responses.models import model_takes_added_tools
+from kohakuterrarium.llm.responses.tools import prepare_request_tools
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -161,6 +161,13 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             model=model,
             base_url=base_url,
         )
+
+    def cache_lifetime(self) -> float:
+        if self.api_dialect == "anthropic" or claude_version(self.config.model):
+            mark = self.extra_body.get("cache_control")
+            chosen = mark.get("ttl") if isinstance(mark, dict) else None
+            return anthropic_lifetime({**self.extra_body, "prompt_cache_ttl": chosen})
+        return openai_lifetime(self.config.model, self.extra_body)
 
     def takes_added_tools(self) -> bool:
         return (

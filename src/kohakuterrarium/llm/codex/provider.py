@@ -25,6 +25,7 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
+from kohakuterrarium.llm.cache_lifetime import openai_lifetime
 from kohakuterrarium.llm.client_slot import import_sdk, sdk_imported
 from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
 from kohakuterrarium.llm.codex.effort import wire_effort
@@ -658,6 +659,9 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         if isinstance(override, dict):
             reasoning.update(override)
         return reasoning
+
+    def cache_lifetime(self) -> float:
+        return openai_lifetime(self.model, self.extra_body)
 
     def _wire_extra_body(self) -> dict[str, Any]:
         """Return extra_body wire fields (framework knobs and reasoning removed)."""

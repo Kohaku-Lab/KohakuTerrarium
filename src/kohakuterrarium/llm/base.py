@@ -8,6 +8,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, AsyncIterator, Callable, Protocol, runtime_checkable
 
+from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import ADDED_TOOLS_KEY, Message
 from kohakuterrarium.llm.recovery.context_repair import (
     CONTENT_REPAIR_LADDER,
@@ -30,9 +31,6 @@ from kohakuterrarium.llm.scripted_model import refuse_real_provider
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-# How long a provider may still know the beginning of a conversation, in seconds.
-CACHE_LIFETIME = 24 * 60 * 60.0
 
 
 @dataclass
@@ -241,7 +239,7 @@ class BaseLLMProvider:
 
     def cache_lifetime(self) -> float:
         """Seconds after a request in which its prompt may still be in a cache."""
-        return CACHE_LIFETIME
+        return UNSTATED
 
     def takes_added_tools(self) -> bool:
         """Whether a user message may bring tools, as ``ADDED_TOOLS_KEY`` holds them.

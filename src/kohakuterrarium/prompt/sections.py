@@ -15,6 +15,8 @@ BASE = "base"
 WHOLE = "whole"
 # Begins the keys of the parts that KT manages while the creature runs.
 MANAGED = "section:"
+# Begins the key of what a plugin gives with ``get_prompt_content``.
+PLUGIN = "plugin:"
 
 
 def digest(text: str) -> str:

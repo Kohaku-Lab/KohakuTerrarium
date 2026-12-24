@@ -16,7 +16,6 @@ from kohakuterrarium.llm.anthropic.binding import (
 from kohakuterrarium.llm.anthropic.format import (
     ADDED_TOOLS_BETA,
     ANTHROPIC_KNOWN_BODY_FIELDS,
-    CACHE_LIFETIMES,
     INTERNAL_EXTRA_KEYS,
     KT_CONTENT_KEY,
     SAMPLING_FIELDS,
@@ -45,6 +44,7 @@ from kohakuterrarium.llm.anthropic.models import (
     takes_system_between,
 )
 from kohakuterrarium.llm.anthropic.outcome import TRUNCATED, ensure_usable
+from kohakuterrarium.llm.cache_lifetime import anthropic_lifetime
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -154,10 +154,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
         )
 
     def cache_lifetime(self) -> float:
-        if self.extra_body.get("disable_prompt_caching"):
-            return 0.0
-        lifetime = str(self.extra_body.get("prompt_cache_ttl") or "5m")
-        return CACHE_LIFETIMES.get(lifetime, CACHE_LIFETIMES["5m"])
+        return anthropic_lifetime(self.extra_body)
 
     def takes_added_tools(self) -> bool:
         return is_anthropic_api_endpoint(self.base_url) and takes_system_between(

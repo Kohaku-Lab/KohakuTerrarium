@@ -21,9 +21,10 @@ from kohakuterrarium.modules.plugin.base import BasePlugin
 
 class House(BasePlugin):
     name = "house"
+    rule = "wipe your feet."
 
     def get_prompt_content(self, context):
-        return "## House rules\\n\\nHOUSE-RULE: wipe your feet."
+        return "## House rules\\n\\nHOUSE-RULE: " + self.rule
 """
 CONFIG = """
 name: keeper
@@ -146,6 +147,14 @@ async def test_changes_are_told_beside_the_messages_until_the_next_compaction(
         back = await turn("seven")
         assert "House rules" in back and "HOUSE-RULE" not in back
         assert _goes_on(llm) and _prompt(llm) == sent
+
+        # A plugin says something else from now on, and does not have to report it.
+        house = agent.plugins.get_plugin("house")
+        house.rule = "close the door."
+        assert "close the door." in await turn("seven and a half")
+        assert await turn("nearly eight") == "nearly eight"
+        assert _goes_on(llm) and _prompt(llm) == sent
+        house.rule = "wipe your feet."
 
         # A tool goes off while the model calls it: the call does not run, the change is
         # told behind its result, and the list of tools stays the one that was sent.

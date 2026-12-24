@@ -129,6 +129,18 @@ request beside the creature's own; wait for the end of the turn then.
 | `pre_llm_call` | `async pre_llm_call(messages: list[dict], **kwargs) -> list[dict] \| None` | Before every LLM request (controller, sub-agent, compact). | `None` keeps the list; a new list replaces it. May raise `PluginBlockError`. |
 | `post_llm_call` | `async post_llm_call(messages: list[dict], response: str, usage: dict, **kwargs) -> str \| None` | After the final assistant message is assembled. | `None` keeps the text; a returned string rewrites it for the next plugin / final output. |
 
+Where a `pre_llm_call` hook adds text decides what the request costs. Providers cache a
+conversation from its beginning, so a text put before or into earlier messages makes
+everything behind it uncached, with every change of that text. Add at the end: to the
+last message, or as a `user` message behind it. For most cases there is a simpler way
+than the hook:
+
+| The text | Give it with |
+|---|---|
+| holds always and changes from time to time | `get_prompt_content(context)`: KT asks before each request and tells the model a difference beside the newest message |
+| is said once and stays in the conversation | `context.add_slip(text)` |
+| is different with every request, such as the time | `context.inject_message_before_llm("user", text)`: in the next request only |
+
 When a `post_llm_call` rewrite changes the final assistant text, the runtime emits an `assistant_message_edited` activity marker so UIs can audit that rewrite.
 
 ---
@@ -269,7 +281,10 @@ def presentation_contribution(self, context: PluginContext) -> str | None: ...
 ```
 
 - `get_prompt_content(context) -> str | None`: Return the text block to
-  insert, or `None` to contribute nothing.
+  insert, or `None` to contribute nothing. KT asks before each request of a
+  creature; a text that differs from the one the model has is told beside the newest
+  message, and the system prompt has it from its next build on. Return the same text
+  while nothing changed, and answer quickly: the hook is not async.
 - `presentation_contribution(context) -> str | None`: Return this plugin's
   part of `## Presenting your answer`, or `None`.
 - `priority`: ordering key among plugin contributions.

@@ -540,7 +540,14 @@ class BasePlugin(UIOwnerMixin):
         return True
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
-        """Return optional runtime prompt prose collected in plugin priority order."""
+        """Return the plugin's part of the system prompt, or ``None``.
+
+        KT asks before each model request. When the text differs from the one the
+        model has, the new one is told beside the newest message, and the prompt
+        itself has it from its next build on. Return the same text while nothing
+        changed; what differs with every request goes to
+        ``PluginContext.inject_message_before_llm``.
+        """
         return None
 
     def presentation_contribution(self, context: PluginContext) -> str | None:
@@ -617,7 +624,11 @@ class BasePlugin(UIOwnerMixin):
         """
 
     async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
-        """Optionally transform messages before a model call."""
+        """Optionally transform messages before a model call.
+
+        Add text behind the newest message: what stands before older ones takes
+        them out of the provider's cache whenever it changes.
+        """
         return None
 
     async def post_llm_call(

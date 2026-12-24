@@ -423,16 +423,7 @@ class AgentInitMixin:
             tool_format=tool_format_name,
             hint_override_keys=sorted(hint_overrides.keys()) if hint_overrides else [],
         )
-        plugin_context = None
-        if getattr(self, "plugins", None):
-            plugin_context = PluginContext(
-                agent_name=self.config.name,
-                working_dir=(
-                    Path(self.executor._working_dir) if self.executor else Path.cwd()
-                ),
-                model=getattr(self.llm, "model", ""),
-                _host_agent=self,
-            )
+        plugin_context = self._prompt_plugin_context()
         # The folder the prompt tells of; a later one is told beside a message.
         self._prompt_folder = str(self.executor._working_dir) if self.executor else ""
         # Supply standard runtime variables expected by prompt templates.
@@ -462,6 +453,17 @@ class AgentInitMixin:
             visibility=visibility,
             renderers=router_renderers(getattr(self, "output_router", None)),
             working_folder=self._prompt_folder,
+        )
+
+    def _prompt_plugin_context(self) -> PluginContext:
+        """What a plugin sees when it is asked for its part of the prompt."""
+        return PluginContext(
+            agent_name=self.config.name,
+            working_dir=(
+                Path(self.executor._working_dir) if self.executor else Path.cwd()
+            ),
+            model=getattr(self.llm, "model", ""),
+            _host_agent=self,
         )
 
     def _ensure_skill_tool_registered(self) -> None:
