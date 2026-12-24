@@ -1,5 +1,6 @@
 """The conversations of a worker's sub-agents reach the controller behind all else."""
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -15,6 +16,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter
 from kohakuterrarium.studio.persistence.artifact_use import count_files
+from kohakuterrarium.studio.persistence.deletion import delete_saved
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.session.record_copy import RecordCopy
 from tests.helpers.lab_sockets import Wire, join, laboratory
@@ -175,6 +177,62 @@ async def test_runs_from_before_the_update_follow_from_every_file_of_a_session(
         mirror.close()
 
 
+async def test_older_runs_stay_when_their_session_is_deleted_meanwhile(
+    tmp_path, at_host, monkeypatch
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    for name, size in (("s2", 10), ("s1", 2_000_000)):
+        for folder in ("w1", "mirror"):
+            path = tmp_path / folder / f"{name}.kohakutr"
+            path.parent.mkdir(exist_ok=True)
+            with closing(SessionStore(path)) as store:
+                store.init_meta(name, "agent", "/c", "/w", ["alice"])
+                if folder == "mirror":
+                    store.meta["on_node"] = "w1"
+                else:
+                    store.save_subagent(**run(0), conv_json=talk(size))
+    os.utime(tmp_path / "w1" / "s2.kohakutr", (1, 1))
+    async with laboratory() as (host,), Wire(host) as wire:
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        worker = await join(host, "w1", over=wire)
+        attacher = WorkerSessionAttacher(
+            Terrarium(), worker, session_dir=tmp_path / "w1", worker_name="w1"
+        )
+        wire.pace = (65536, 0.02)
+        attacher.catch_up()
+        await wait_until(lambda: wire.carried > 200_000)
+        async with attacher.deleting("s1"):
+            (tmp_path / "w1" / "s1.kohakutr").unlink()
+        await wait_until(lambda: at_host(runs_of, "s2"), timeout=20)
+        assert at_host(runs_of) == {}
+        attacher.close_all()
+        await worker.stop()
+        mirror.close()
+
+
+async def test_what_is_added_to_an_ended_session_waits_for_no_run(tmp_path, at_host):
+    async with laboratory() as (host,), Wire(host) as wire:
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        worker = await join(host, "w1", over=wire)
+        async with running(tmp_path, worker, name="w1") as (store, attacher):
+            await wait_until((tmp_path / "mirror" / "s1.kohakutr").exists)
+            wire.pace = (65536, 0.02)
+            store.save_subagent(**run(0), conv_json=talk(2_000_000))
+            attacher.end_graph("s1")
+            del attacher._engine._session_stores["s1"]
+            store.close()
+            await attacher.records_sent("s1")
+            path = tmp_path / "w1" / "s1.kohakutr"
+            with closing(SessionStore(path)) as again:
+                again.append_event("alice", "user_message", {"content": "added"})
+            attacher.send_added("s1", path)
+            await wait_until(lambda: at_host(lambda s: s.event_ends()) == {"alice": 1})
+            assert at_host(runs_of) == {}
+            await wait_until(lambda: at_host(runs_of), timeout=30)
+        await worker.stop()
+        mirror.close()
+
+
 @pytest.mark.parametrize(
     ("sender", "text", "changed"),
     [
@@ -217,8 +275,11 @@ async def test_nothing_but_the_talk_of_its_own_session_is_kept(
         mirror.close()
 
 
-async def test_half_a_run_is_no_file_of_the_session(tmp_path, at_host):
-    """Neither a fork nor a merged session takes it along, and it is not counted."""
+async def test_half_a_run_is_no_file_of_the_session_and_goes_with_it(tmp_path, at_host):
+    """Neither a fork nor a merged session takes it along, and it is not counted.
+
+    Deleting the session leaves nothing of it, and its worker does not bring it back.
+    """
     async with laboratory() as (host,), Wire(host) as wire:
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
         worker = await join(host, "w1", over=wire)
@@ -233,16 +294,29 @@ async def test_half_a_run_is_no_file_of_the_session(tmp_path, at_host):
             await wait_until(lambda: list(half.rglob("*incoming*/*")), timeout=20)
             wire.go_dead()
             whole = runs_of(store)[0]
-        copy = mirror.store_for("s1")
-        assert count_files([half / "s1.kohakutr"]) == (0, 0)
-        with (
-            closing(copy.fork(str(tmp_path / "fork.kohakutr"), at_event_id=1)) as fork,
-            closing(SessionStore(tmp_path / "merged.kohakutr")) as merged,
-        ):
-            RecordCopy(copy, merged).finish(["alice"], {}, duplicate=True)
-            assert runs_of(fork) == runs_of(merged) == {0: whole}
-        for name in ("fork", "merged"):
-            folder = artifacts_folder(tmp_path / f"{name}.kohakutr")
-            assert not [path for path in folder.rglob("*") if path.is_file()]
+            copy, into = mirror.store_for("s1"), tmp_path / "others"
+            into.mkdir()
+            assert count_files([half / "s1.kohakutr"]) == (0, 0)
+            with (
+                closing(copy.fork(str(into / "fork.kohakutr"), at_event_id=1)) as fork,
+                closing(SessionStore(into / "merged.kohakutr")) as merged,
+            ):
+                RecordCopy(copy, merged).finish(["alice"], {}, duplicate=True)
+                assert runs_of(fork) == runs_of(merged) == {0: whole}
+            for name in ("fork", "merged"):
+                folder = artifacts_folder(into / f"{name}.kohakutr")
+                assert not [path for path in folder.rglob("*") if path.is_file()]
+
+            mirror.drop(["s1"])
+            deleted = await asyncio.to_thread(delete_saved, "s1", tmp_path)
+            assert deleted.files and deleted.artifacts == "none"
+            before = worker.link
+            wire.cut_at_worker()
+            wire.pace = (65536, 0.0)
+            wire.repair()
+            await wait_until(lambda: worker.link > before)
+            store.save_subagent(**run(2), conv_json=talk(10))
         await worker.stop()
+        assert not [path for path in half.rglob("s1*/**/*") if path.is_file()]
+        assert not (half / "s1.kohakutr").exists()
         mirror.close()

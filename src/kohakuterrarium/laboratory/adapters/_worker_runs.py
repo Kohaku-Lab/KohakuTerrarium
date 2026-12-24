@@ -1,7 +1,7 @@
 """Give the controller's copies the sub-agent runs they were made without."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,11 +18,17 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-async def fill_runs(node: LabNode, folder: Path, done: Path) -> None:
+async def fill_runs(
+    node: LabNode,
+    folder: Path,
+    done: Path,
+    until_deleted: Callable[[str, Awaitable[bool]], Awaitable[bool]],
+) -> None:
     """Send the runs of the sessions in ``folder`` whose numbers the copies lack.
 
     ``done`` is written afterwards, and nothing is read once it exists. A controller
-    that takes no runs is asked again at the next start.
+    that takes no runs is asked again at the next start. ``until_deleted`` awaits what
+    is sent of a session, and answers False when the session is deleted meanwhile.
     """
     if await asyncio.to_thread(done.exists):
         return
@@ -38,7 +44,7 @@ async def fill_runs(node: LabNode, folder: Path, done: Path) -> None:
                 session_id, _reader(path), node, NAMESPACE, "_host", only_new=True
             )
             try:
-                every &= await runs.finish()
+                every &= await until_deleted(session_id, runs.finish())
             finally:
                 runs.stop()
             if runs.refused:
