@@ -14,6 +14,7 @@ from kohakuterrarium.session.store.records.artifacts import (
 from kohakuterrarium.session.store.events.counters import persist_event_counter
 from kohakuterrarium.session.store.records.resume_point import publish_point
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
+from kohakuterrarium.session.store.lifecycle.resources import OpenedAnew
 from kohakuterrarium.session.store.lifecycle.tables import open_store_tables
 from kohakuterrarium.session.store.lifecycle.table_policy import (
     TablePolicy,
@@ -77,7 +78,7 @@ class StoreHandleMixin:
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only)
         self._table_policy = resolve_table_policy(table_policy)
-        self._writes = HeldWrites(self._saving_changed)
+        self._writes = HeldWrites(self._saving_changed, file=OpenedAnew(self))
 
     @property
     def read_only(self) -> bool:
@@ -173,10 +174,17 @@ class StoreHandleMixin:
         if callback in self._choice_subscribers:
             self._choice_subscribers.remove(callback)
 
-    def register_companion_closer(self, closer: Callable[[], None]) -> None:
-        # Registration is idempotent; companion resources close in reverse order.
-        if closer not in self._companion_closers:
-            self._companion_closers.append(closer)
+    def register_companion_closer(
+        self, closer: Callable[[], None], *, in_file: bool = False
+    ) -> None:
+        """Have ``closer`` called when the store closes, the last one first.
+
+        What it closes is open on the session file itself when ``in_file``; it is then
+        also called, once, before the store opens its file anew.
+        """
+        closers = self._in_file_closers if in_file else self._companion_closers
+        if closer not in closers:
+            closers.append(closer)
 
     def flush(self) -> None:
         """Commit everything that waits in memory; a failure propagates."""

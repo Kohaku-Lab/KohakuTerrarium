@@ -44,10 +44,14 @@ from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.registry import hosted_by_another_server
 from kohakuterrarium.studio.sessions.live.restore import (
     drop_merged,
+    folder_is_away,
     restore_live_sessions,
 )
 
 logger = get_logger(__name__)
+
+# How often it is looked whether the folder of a session has come back.
+AWAY_LOOK_S = 5.0
 
 
 def service_resolver(app: Any):
@@ -203,7 +207,39 @@ async def restore_on_boot(app: Any) -> list[dict]:
         logger.info(
             "Boot session restore done", restored=len(restored), failed=len(failed)
         )
+    if await asyncio.to_thread(_away):
+        app.state.away_task = asyncio.create_task(bring_when_there(app))
     return outcomes
+
+
+def _away() -> set[str]:
+    """The files of this server's sessions whose folder is not there (blocking)."""
+    return {
+        row["path"]
+        for row in live_sessions().rows()
+        if not run_state.is_this_boot(row.get("boot_id"))
+        and not hosted_by_another_server(row)
+        and folder_is_away(row["path"])
+    }
+
+
+async def bring_when_there(app: Any) -> None:
+    """Bring back the sessions whose drive was not connected, once it is."""
+    waiting = await asyncio.to_thread(_away)
+    while waiting:
+        await asyncio.sleep(AWAY_LOOK_S)
+        away = await asyncio.to_thread(_away)
+        there, waiting = sorted(waiting - away), away
+        # One that the user removed from the list or opened meanwhile is left alone.
+        there = [path for path in there if _still_waits(live_sessions().get(path))]
+        for path in there:
+            live_sessions().update(path, claimed_by=None)
+        if there:
+            await _bring_over(app, there, None)
+
+
+def _still_waits(row: dict | None) -> bool:
+    return row is not None and not run_state.is_this_boot(row.get("boot_id"))
 
 
 def _rows_of(user_ids: Collection[int]) -> list[str]:
@@ -278,8 +314,10 @@ async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> lis
             path_key(outcome["path"]): outcome
             for outcome in await ask_here(service, "sessions.brought_back")
         }
+        before = found.get(path_key(row["path"]))
         outcomes.append(
-            found.get(path_key(row["path"]))
-            or await ask_here(service, "sessions.bring_one_back", path=row["path"])
+            before
+            if before is not None and not before.get("away")
+            else await ask_here(service, "sessions.bring_one_back", path=row["path"])
         )
     return outcomes

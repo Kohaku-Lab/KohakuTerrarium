@@ -111,6 +111,10 @@ class DriveStorageError(DriveError):
     """The Drive storage backend failed outside any Drive semantic rule."""
 
 
+class DriveStorageAwayError(DriveStorageError):
+    """The file of the Drives is out of reach, as when its disk was pulled out."""
+
+
 class DriveSettingsConflictError(DriveError, ConflictError):
     """A managed Drive settings save lost an optimistic-concurrency race."""
 

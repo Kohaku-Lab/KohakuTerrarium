@@ -8,7 +8,7 @@ import json
 import sqlite3
 import threading
 from collections.abc import Collection, Iterable
-from contextlib import closing
+from contextlib import closing, suppress
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -17,6 +17,7 @@ from weakref import WeakKeyDictionary
 from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA, DRIVE_SCHEMA_VERSION
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
+from kohakuterrarium.utils.file.computer import is_cut_off
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
@@ -78,6 +79,8 @@ class _Beside:
         try:
             if self._closed:
                 raise sqlite3.ProgrammingError(f"{self.path} is closed")
+            if self._db is not None:
+                self._look()
             if self._db is None and Path(self.path).exists():
                 self._open()
             return self._db
@@ -85,8 +88,36 @@ class _Beside:
             self._lock.release()
             raise
 
-    def __exit__(self, *_exc: object) -> None:
-        self._lock.release()
+    def __exit__(self, _kind: object, error: BaseException | None, _tb: object) -> None:
+        try:
+            if error is not None and is_cut_off(error, self.path):
+                self._let_go()
+        finally:
+            self._lock.release()
+
+    def let_go(self) -> None:
+        """Close the database; the next use opens it anew."""
+        with self._lock:
+            self._let_go()
+
+    def _let_go(self) -> None:
+        db, self._db = self._db, None
+        if db is None:
+            return
+        try:
+            with suppress(OSError, sqlite3.Error):
+                self._hold.release()
+                db.close()
+        finally:
+            self._hold.close()
+
+    def _look(self) -> None:
+        """Let a database go that no longer reaches its file."""
+        try:
+            self._db.execute("PRAGMA schema_version")
+        except sqlite3.Error as error:
+            if is_cut_off(error, self.path):
+                self._let_go()
 
     def _open(self) -> None:
         hold = FileHold(self.path)
@@ -121,14 +152,7 @@ class _Beside:
     def close(self) -> None:
         with self._lock:
             self._closed = True
-            db, self._db = self._db, None
-            if db is None:
-                return
-            self._hold.release()
-            try:
-                db.close()
-            finally:
-                self._hold.close()
+            self._let_go()
 
 
 _beside: WeakKeyDictionary[SessionStore, _Beside] = WeakKeyDictionary()
@@ -142,6 +166,17 @@ def _of(store: SessionStore) -> _Beside:
             found = _beside[store] = _Beside(drive_sidecar_path(store.path))
             store.register_companion_closer(found.close)
     return found
+
+
+def let_go_of(path: str) -> None:
+    """Close what is open here on the database ``path``; the next use opens it anew.
+
+    Two connections of one process that lost their file keep each other from it.
+    """
+    with _beside_lock:
+        found = [beside for beside in _beside.values() if beside.path == path]
+    for beside in found:
+        beside.let_go()
 
 
 def read_drive_rows(
@@ -220,6 +255,7 @@ def _match(names: Iterable[str]) -> str:
 __all__ = [
     "delete_drive_rows",
     "is_drive_row",
+    "let_go_of",
     "read_drive_rows",
     "row_key",
     "write_drive_row",

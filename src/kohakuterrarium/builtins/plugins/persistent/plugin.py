@@ -36,6 +36,7 @@ from kohakuterrarium.modules.plugin.base import (
     ToolVisibility,
 )
 from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.utils.clock import LOOK_AGAIN_S
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -310,11 +311,15 @@ class PersistentPlugin(BasePlugin):
         while True:
             self._changed.clear()
             delay = self._next_delay()
+            if delay:
+                # In short steps, for the clock may be set and the computer may sleep.
+                delay = min(delay, LOOK_AGAIN_S)
             try:
                 await asyncio.wait_for(self._changed.wait(), timeout=delay)
                 continue
             except asyncio.TimeoutError:
-                pass
+                if self._next_delay() != 0:
+                    continue
             if self._busy() and not self._takes_wake():
                 await asyncio.sleep(self._busy_poll_s)
                 continue

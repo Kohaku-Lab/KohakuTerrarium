@@ -11,6 +11,7 @@ KohakuVault's WAL and busy retries. Entry updates are last-writer-wins.
 
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from threading import Event, RLock
@@ -24,7 +25,7 @@ from kohakuterrarium.session.files import (
     version_in_name,
 )
 from kohakuterrarium.session.machines import MIRROR_FOLDER
-from kohakuterrarium.session.vault.handles import dispose
+from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.search.query import typing_expressions
@@ -42,6 +43,12 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     nodes_of,
     places_of,
     with_stop_reasons,
+)
+from kohakuterrarium.utils.file.computer import (
+    HELD,
+    computer_refusal,
+    file_gone,
+    is_cut_off,
 )
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
@@ -138,6 +145,12 @@ class SessionIndex:
         self._writer: ThreadPoolExecutor | None = None
         self._path = str(sidecar_path)
         sidecar_path.parent.mkdir(parents=True, exist_ok=True)
+        # Whether a write failed since the file was last known to be reached.
+        self._doubted = False
+        self._closed = False
+        self._open(sidecar_path)
+
+    def _open(self, sidecar_path: Path) -> None:
         # FTS column definitions are fixed at table creation. Purging stale
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
@@ -158,9 +171,52 @@ class SessionIndex:
         self._pearls.enable_auto_pack()
         self._pearl_texts = KVault(self._path, table="pearl_texts", page_size=PAGE_SIZE)
         self._pearl_texts.enable_auto_pack()
-        self._closed = False
         self._stamp_schema()
         self._hold.take()
+
+    @property
+    def _tables(self) -> tuple[Any, ...]:
+        return (
+            self._entries,
+            self._search,
+            self._meta,
+            self._pearls,
+            self._pearl_texts,
+        )
+
+    def ready(self) -> None:
+        """Be open on the file that is there now; raises while its folder is away.
+
+        After a folder that went away came back, the open tables no longer reach it.
+        """
+        path = Path(self._path)
+        with self._write_lock:
+            if self._closed or (path.exists() and self._reaches()):
+                return
+            if not path.parent.is_dir():
+                self._doubted = True
+                raise file_gone(path.parent)
+            logger.info("Session index opened again", path=self._path)
+            # What changed meanwhile is found by looking at the files again.
+            self._startup_reconciled = False
+            self._doubted = True
+            for table in self._tables:
+                let_go(table)
+            with suppress(OSError):
+                self._hold.release()
+            self._hold.close()
+            self._open(path)
+            self._doubted = False
+
+    def _reaches(self) -> bool:
+        if self._doubted:
+            return False
+        try:
+            self._meta.get("schema_version")
+            return True
+        except Exception as error:  # noqa: BLE001 - whatever it is, a new table tells
+            refusal = computer_refusal(error, self._path)
+            return refusal is not None and refusal.code == HELD
 
     def _stamp_schema(self) -> None:
         """Persist schema telemetry and the authoritative FTS column order.
@@ -259,32 +315,38 @@ class SessionIndex:
         session takes the place of the one of its older file.
         """
         with self._write_lock:
-            cols = entry.to_search_columns()
-            self._mark_changed(entry.filename)
-            existing = self._entries.get(entry.filename)
-            rowid = int((existing or {}).get("_search_rowid", 0))
-            if rowid:
-                try:
-                    if self._search.get_by_id(rowid)[0] != cols:
-                        self._search.update(rowid, cols, entry.filename)
-                    entry._search_rowid = rowid
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning(
-                        "FTS row missing; reinserting",
-                        rowid=rowid,
-                        error=str(exc),
-                        exc_info=True,
-                    )
-                    entry._search_rowid = int(
-                        self._search.insert(cols, value=entry.filename)
-                    )
-            else:
+            self.ready()
+            try:
+                self._upsert(entry)
+            except Exception as error:
+                self._doubted = is_cut_off(error, self._path)
+                raise
+
+    def _upsert(self, entry: SessionIndexEntry) -> None:
+        cols = entry.to_search_columns()
+        self._mark_changed(entry.filename)
+        existing = self._entries.get(entry.filename)
+        rowid = int((existing or {}).get("_search_rowid", 0))
+        if rowid:
+            try:
+                if self._search.get_by_id(rowid)[0] != cols:
+                    self._search.update(rowid, cols, entry.filename)
+                entry._search_rowid = rowid
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "FTS row missing; reinserting",
+                    rowid=rowid,
+                    error=str(exc),
+                    exc_info=True,
+                )
                 entry._search_rowid = int(
                     self._search.insert(cols, value=entry.filename)
                 )
-            self._entries.put(entry.filename, asdict(entry))
-            if existing is None:
-                self._drop_older(entry.filename)
+        else:
+            entry._search_rowid = int(self._search.insert(cols, value=entry.filename))
+        self._entries.put(entry.filename, asdict(entry))
+        if existing is None:
+            self._drop_older(entry.filename)
 
     def _drop_older(self, filename: str) -> None:
         """Remove the rows of the session of ``filename`` in older formats."""
@@ -615,13 +677,7 @@ class SessionIndex:
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
         self._hold.release()
-        for table in (
-            self._entries,
-            self._search,
-            self._meta,
-            self._pearls,
-            self._pearl_texts,
-        ):
+        for table in self._tables:
             try:
                 dispose(table)
             except Exception as exc:  # noqa: BLE001

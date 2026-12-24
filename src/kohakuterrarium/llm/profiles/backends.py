@@ -242,6 +242,8 @@ def write_profile_bytes(path: Path, content: bytes) -> None:
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
         # Windows can refuse replacement while a reader still holds the destination.
         for attempt in range(_REPLACE_ATTEMPTS):
             try:

@@ -13,6 +13,7 @@ HELD = "held"
 READ_ONLY = "read_only"
 NO_DRIVE = "no_drive"
 BROKEN = "broken"
+GONE = "gone"
 
 _SENTENCES = {
     FULL: "The disk is full, so {path} could not be written. Free some space.",
@@ -27,6 +28,10 @@ _SENTENCES = {
     READ_ONLY: "{path} is on a disk that can only be read.",
     NO_DRIVE: "{path} cannot be reached, because {drive} is not there.",
     BROKEN: "The disk of {path} gave an error. Look whether it is still in order.",
+    GONE: (
+        "{path} is not there. It was moved or deleted, or the drive it is on is not "
+        "connected."
+    ),
 }
 _DRIVE_ALONE = "{drive} is not there. Connect that drive, or choose another folder."
 _CODES = {
@@ -54,6 +59,7 @@ _DATABASE = {
     "database is locked": HELD,
     "unable to open database file": DENIED,
     "disk i/o error": BROKEN,
+    "locking protocol": BROKEN,
 }
 # The file that is written first, or the lock beside it, tells people nothing.
 _BESIDE = re.compile(r"(?:\.[^.]+\.kt-tmp|\.lock)$")
@@ -75,8 +81,27 @@ def computer_refusal(
     if isinstance(error, OSError):
         path = path or error.filename2 or error.filename or ""
         code = code or _code_of(error, path)
+    elif code in (DENIED, BROKEN) and path and not os.path.exists(path):
+        return file_gone(path)
     if not code or not path:
         return None
+    return _refused(code, path)
+
+
+def is_cut_off(error: BaseException, path: str | Path) -> bool:
+    """Whether ``error`` says that an open database no longer reaches its file ``path``."""
+    refusal = computer_refusal(error, path)
+    return refusal is not None and refusal.code in (BROKEN, GONE, NO_DRIVE)
+
+
+def file_gone(path: str | Path) -> ComputerRefusedError:
+    """What to raise when a file that was in use is not there any more."""
+    anchor = Path(path).anchor
+    away = bool(anchor) and not os.path.exists(anchor)
+    return _refused(NO_DRIVE if away else GONE, path)
+
+
+def _refused(code: str, path: str | Path) -> ComputerRefusedError:
     file = _BESIDE.sub("", os.fsdecode(path) if isinstance(path, bytes) else str(path))
     drive = Path(file).anchor
     alone = code == NO_DRIVE and Path(file) == Path(drive)
@@ -100,4 +125,13 @@ def why_unreadable(path: Path, error: Exception) -> str:
     )
 
 
-__all__ = ["FULL", "computer_refusal", "why_unreadable"]
+__all__ = [
+    "DENIED",
+    "FULL",
+    "HELD",
+    "READ_ONLY",
+    "computer_refusal",
+    "file_gone",
+    "is_cut_off",
+    "why_unreadable",
+]

@@ -33,6 +33,7 @@ from kohakuterrarium.terrarium.drive.config import (
     validate_runtime_selection,
 )
 from kohakuterrarium.terrarium.drive.policy import UNFINISHED_STATUSES
+from kohakuterrarium.terrarium.drive.errors import DriveStorageAwayError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.injection import (
     install_drive_runtime,
@@ -500,6 +501,9 @@ class DriveRuntime:
             await manager.resume_user_interrupted(creature_id)
         except DriveRepositoryClosedError:
             return
+        except DriveStorageAwayError as error:
+            # The chat already says that the session cannot be saved.
+            logger.warning("Paused drives wait for a later turn", error=str(error))
 
     async def on_creature_removed(
         self,

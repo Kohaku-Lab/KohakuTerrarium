@@ -238,7 +238,8 @@ class OutageDesk:
         self._tell()
         try:
             with waiting_for_service():
-                await self.clock.wait_until(wait.at, wait.changed)
+                # A clock that is set meanwhile does not change how long it takes.
+                await self.clock.wait(wait.at - self.clock.now(), wait.changed)
             return wait.woken
         finally:
             waited = self.waited_s
