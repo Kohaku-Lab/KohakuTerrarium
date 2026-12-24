@@ -33,6 +33,20 @@ class Environment:
             )
         return self._sessions[key]
 
+    def fresh_session(self, key: str) -> Session:
+        """Return an isolated runtime session without replacing an occupied slot."""
+        if key not in self._sessions:
+            return self.get_session(key)
+        logger.debug(
+            "Fresh session created in environment", env_id=self.env_id, session_key=key
+        )
+        return Session(key=key)
+
+    def remove_session(self, key: str, session: Session) -> None:
+        """Release ``key`` when it still points to ``session``."""
+        if self._sessions.get(key) is session:
+            self._sessions.pop(key, None)
+
     def list_sessions(self) -> list[str]:
         """Return all creature session keys in this environment."""
         return list(self._sessions.keys())

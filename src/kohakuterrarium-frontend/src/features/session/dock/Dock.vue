@@ -6,7 +6,7 @@
 
     <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-sm p-0.5">
       <template v-if="expanded">
-        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || titleOf(item)" :data-test="`v2-dock-${item.id}`" @click="pick(item)">
+        <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || titleOf(item)" :data-test="`v2-dock-${item.id}`" :data-control="{ screen: 'session.screen' }[item.id]" @click="pick(item)">
           <span :class="item.icon" /><span v-if="item.target === 'side'">{{ titleOf(item) }}</span
           ><span v-else class="font-mono">{{ item.label ?? item.count }}</span>
         </button>

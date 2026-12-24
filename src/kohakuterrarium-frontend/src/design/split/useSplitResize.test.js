@@ -1,6 +1,6 @@
 /**
- * ``useSplitResize`` — shared pointer-drag resize math for chat
- * and tab group splits. The composable is
+ * ``useSplitResize`` — shared pointer-drag resize math for tab
+ * group splits. The composable is
  * pure-ish: containerEl ref, reactive ratio-derived styles, and a
  * pointer-down handler that listens for move/up.
  *
@@ -11,7 +11,7 @@
  * a destructured value) — the regression that bug guards against
  * is the visible "horizontal split renders with height: 50% instead
  * of width: 50%" issue when a leaf becomes a split on the same
- * ChatGroupNode instance.
+ * SplitTreeNode instance.
  */
 import { ref } from "vue"
 import { describe, expect, it } from "vitest"
@@ -52,7 +52,7 @@ describe("useSplitResize — computed styles", () => {
 
   it("REACTIVITY: tracks direction changes when the node ref updates", () => {
     // Regression for the "horizontal split renders height: 50% instead
-    // of width: 50%" bug. ``ChatGroupNode`` reuses the same instance
+    // of width: 50%" bug. ``SplitTreeNode`` reuses the same instance
     // across leaf→split transitions; the composable MUST observe the
     // new node via the getter, not freeze on the initial value.
     const nodeRef = ref({ type: "leaf", groupId: "g1" })

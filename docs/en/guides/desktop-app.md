@@ -15,7 +15,7 @@ between them.
 
 | | Installed app | `kt app` |
 |---|---|---|
-| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS), `.AppImage` / `.deb` / `.rpm` (Linux) from the release page | `pip install "kohakuterrarium[desktop]"` |
+| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS), `.AppImage` / `.deb` / `.rpm` (Linux) from the release page, or a [package manager](package-managers.md) | `pip install "kohakuterrarium[desktop]"` |
 | Window | Tauri (system webview) | pywebview |
 | Python | bundled with the app | your interpreter |
 | Updates | new releases install through the launcher's update flow, without reinstalling ([App update](app-update.md)) | `pip install -U` |
@@ -50,6 +50,9 @@ updates**: **Check for updates** looks for a newer shell published with the late
 stable release, and **Install and restart** downloads it, verifies its signature
 against the key built into the app, installs it and restarts. Shell updates are
 rare; most releases only change the runtime.
+
+Every `.deb` and `.rpm` is updated as a whole by [apt or dnf](package-managers.md). The app then shows the
+command instead of installing updates itself.
 
 ## Terminal command
 
@@ -123,10 +126,10 @@ default).
 ## Deleting a saved session from the sidebar
 
 In the desktop app, right-click a saved session's row under its project in the
-left sidebar and choose **Delete**. A confirmation asks before the session data
-is removed; generated artifacts are retained, and the row disappears without a
-manual refresh. Sessions that live on a remote worker node's project offer no
-menu there — delete those from the History page on that node instead.
+left sidebar and choose **Delete**. A confirmation asks first. Its pictures, videos
+and other files stay on the disk unless you tick the box that deletes them too.
+Sessions that live on a remote worker node's project offer no menu there — delete
+those from the History page on that node instead.
 
 The WebView's own right-click menu (Back, Refresh, Save as, Print) never opens
 in the app window; the native menu stays available on text fields and on

@@ -15,7 +15,8 @@ from Xlib import X, Xatom, error
 from Xlib.ext import damage, res
 
 from kohakuterrarium.computer.linux.hand.hands import HandError
-from kohakuterrarium.computer.shared.picture import VIEW_QUALITY, for_a_person
+from kohakuterrarium.computer.shared.picture import for_a_person
+from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.reader import Reader, open_reader
 
 PNG_LEVEL = 1

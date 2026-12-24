@@ -14,8 +14,8 @@ const knownStates = new Set([
 ])
 const millis = (value) => (typeof value === "number" ? value : Date.parse(value))
 
-export function formatTurnElapsed(startedAt, endedAt) {
-  const duration = millis(endedAt) - millis(startedAt)
+export function formatTurnElapsed(startedAt, endedAt, waitedSeconds = 0) {
+  const duration = millis(endedAt) - millis(startedAt) - waitedSeconds * 1000
   if (!Number.isFinite(duration)) return ""
   const seconds = Math.floor(Math.max(0, duration) / 1000)
   const hours = Math.floor(seconds / 3600)
@@ -42,12 +42,13 @@ export function useRailTurn(getInstance) {
   )
   const elapsed = computed(() => {
     if (!state.value || state.value === "idle") return ""
-    const { started_at, ended_at, now: serverNow } = turn.value
+    // The time in which a model's service was waited for is no work.
+    const { started_at, ended_at, now: serverNow, waits_since, waited_s } = turn.value
     const offset = millis(serverNow) - getInstance()._receivedAt
     const end = activeStates.has(state.value)
       ? now.value + (Number.isFinite(offset) ? offset : 0)
       : ended_at
-    return formatTurnElapsed(started_at, end)
+    return formatTurnElapsed(started_at, waits_since || end, waited_s || 0)
   })
   const doing = computed(() => state.value && doingOf(turn.value))
   return { state: doing, elapsed }

@@ -172,6 +172,12 @@
   background: var(--kg-mark-amber);
 }
 
+.kt-transcript-processing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.625rem;
+}
+
 .kt-transcript-processing__action {
   padding: 0.125rem 0.5rem;
   border: 0;

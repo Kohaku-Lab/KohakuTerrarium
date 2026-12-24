@@ -21,7 +21,7 @@ tags:
 |---|---|---|---|
 | 尋找並安裝 | **資源庫** → **瀏覽** | | `kt marketplace search`、`kt install @<name>` |
 | 從網址或資料夾安裝 | **資源庫** → **從來源安裝** | | `kt install <網址或資料夾>` |
-| 看裝了什麼 | **資源庫** → **已安裝** | 全螢幕（`ctrl+t`）的 Settings（`alt+5`） → **Packages** | `kt list` |
+| 看裝了什麼 | **資源庫** → **已安裝** | 全螢幕（`ctrl+t`）的設定（`alt+5`） → **套件** | `kt list` |
 | 更新 | **資源庫** → **已安裝** → **更新** | | `kt update <name>`、`kt update --all` |
 | 解除安裝 | **資源庫** → **已安裝** → **解除安裝** | | `kt uninstall <name>` |
 | 修改套件的檔案 | **資源庫** → **已安裝** → **編輯檔案** | | `kt edit @<package>/creatures/<name>` |

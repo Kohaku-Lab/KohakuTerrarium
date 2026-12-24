@@ -68,14 +68,6 @@ logger = get_logger(__name__)
 # finished tool calls kept for the Work page: those that ran in the background or this long
 KEEP_FINISHED = 40
 WORTH_LISTING = 1.0
-UNREAD_KINDS = {
-    "user_message",
-    "assistant_end",
-    "tool_start",
-    "subagent_start",
-    "notice",
-    "inbound",
-}
 # rows in the shared live region: only the focused creature shows them
 LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 # a new transcript entry (or turn) freezes the live <ui> blocks above it, inline (D26)
@@ -195,13 +187,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
     # -- dispatch -------------------------------------------------------
 
     def render(self, method: str, *args: Any) -> None:
-        """Draws into this creature's document, shown or not; counts unread while not."""
+        """Draws into this creature's document, shown or not."""
         if not self.focused:
             if method in LIVE_ONLY:
                 return
-            if method in UNREAD_KINDS:
-                self.unread += 1
-                self.on_change()
+            if method == "inbound":
+                self._new_message()
         if method in FREEZE_ON and self._lingering and self._inline():
             self.freeze_blocks()
         if method in FREEZE_ON and self._inline():
@@ -210,6 +201,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             self._question_passed(method, args, self._inline())
         self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
+
+    def _new_message(self) -> None:
+        """An answer or a message to the creature begins: unread while it is not shown."""
+        if not self.focused:
+            self.unread += 1
+            self.on_change()
 
     def set_focused(self, focused: bool, note: str | None = None) -> None:
         """Shows this creature's document (``note``: inline, the divider written before it) or
@@ -386,9 +383,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         # closes an open run first, so later calls never join a batch above the divider
         self._assistant_end()
         self._seal(
-            Cell(
-                role="system", icon="─", children=[Text(f"── {label} ──", tone="muted")]
-            )
+            Cell(role="system", icon="─", children=[Text(f"{label} ─", tone="muted")])
         )
 
     def _user_message(
@@ -460,6 +455,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
             self._inbound_end()
             self._runs.end()
             self._assistant = self.doc.add(Cell(role="assistant", stream_flush=True))
+            self._new_message()
             self._reply = ReplyStream(
                 self.app, self._assistant, self.ui, self._next_turn
             )
@@ -617,6 +613,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         if cell is not None:
             note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
             cell.update(summary=note)
+
+    def _tool_asks(self, job_id: str, asks: bool) -> None:
+        """The call waits for the user, or goes on."""
+        cell = self._cells.get(job_id)
+        if cell is not None:
+            cell.update(summary=say("waiting for your answer") if asks else "")
 
     def _tool_end(
         self,

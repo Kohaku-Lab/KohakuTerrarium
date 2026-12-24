@@ -74,6 +74,7 @@ const sidebarStructure = {
     "guides/deployment-reverse-proxy.md",
     "guides/desktop-app.md",
     "guides/vscode.md",
+    "guides/package-managers.md",
     "guides/app-update.md",
     "guides/examples.md",
     "guides/frontend-layout.md",

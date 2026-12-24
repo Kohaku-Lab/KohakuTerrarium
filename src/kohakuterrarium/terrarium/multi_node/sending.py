@@ -96,7 +96,8 @@ class MessagesToWorkers:
 
     One that cannot be delivered waits without a time limit. A target that is not
     found is waited for once its worker was silent or away: its session may still be
-    resumed there. ``home(target)`` names the worker that has a target now.
+    resumed there. So is one that ``is_missed``: its worker is back without it.
+    ``home(target)`` names the worker that has a target now.
 
     After :meth:`keep_on` a message is on disk until it arrived, failed or was taken
     back, and the first use after a start goes on with those of the process before.
@@ -109,6 +110,7 @@ class MessagesToWorkers:
         workers: Mapping[str, Any],
         home: Callable[[Target], str | None],
         *,
+        is_missed: Callable[[Target], bool] = lambda _target: False,
         retry: float | None = None,
     ) -> None:
         self.renew: Callable[[CommandAuthority], CommandAuthority | None] | None = None
@@ -116,6 +118,7 @@ class MessagesToWorkers:
         self._sender = sender
         self._workers = workers
         self._home = home
+        self._is_missed = is_missed
         self._restored = False
         self._held = HeldMessages(
             self._deliver,
@@ -207,8 +210,8 @@ class MessagesToWorkers:
         except (RequestAbortedError, NodeLostError):
             return self._wait(message, ask=True)
         except (KeyError, ServiceNotAvailableError) as exc:
-            if message.waited:
-                return Delivery.HELD
+            if message.waited or self._is_missed(message.target):
+                return self._wait(message)
             message.failure = exc
         except RequestEndedError as exc:
             message.failure = exc

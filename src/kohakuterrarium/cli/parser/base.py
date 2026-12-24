@@ -101,6 +101,9 @@ def _no_such_command(value: str, choices: str, **_: str) -> str:
     lines = [say("There is no command '{name}'.", name=value)]
     if value.startswith("@") or "/" in value or "\\" in value:
         lines.append(say("To start a creature: {command}", command=f"kt ui {value}"))
+    if value in ("version", "help"):
+        lines.append(say("Perhaps you meant: {command}", command=f"kt --{value}"))
+        return "\n".join(lines)
     for near in get_close_matches(value, re.findall(r"[\w-]+", choices), n=1):
         lines.append(say("Perhaps you meant: {command}", command=f"kt {near}"))
     lines.append(say("All commands: {command}", command="kt --help"))

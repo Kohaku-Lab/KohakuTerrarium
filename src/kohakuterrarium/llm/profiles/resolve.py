@@ -20,6 +20,7 @@ from kohakuterrarium.llm.profiles.api_keys import save_api_key as save_api_key
 from kohakuterrarium.llm.profiles.backend_registry import (
     exclusive_to,
     package_backend,
+    provider_title,
 )
 from kohakuterrarium.llm.profiles.backends import (
     effective_native_tools,
@@ -872,6 +873,7 @@ def list_all() -> list[dict[str, Any]]:
     backends = load_backends()
     availability: dict[str, bool] = {}
     owners: dict[str, str | None] = {}
+    titles = {name: provider_title(name) for name in backends}
 
     def _exclusive_to(backend_type: str) -> str | None:
         if backend_type not in owners:
@@ -891,6 +893,7 @@ def list_all() -> list[dict[str, Any]]:
             "model": profile.model,
             "provider": profile.provider,
             "login_provider": profile.provider,
+            "provider_title": titles.get(profile.provider, ""),
             "backend_type": profile.backend_type,
             "exclusive_to": _exclusive_to(profile.backend_type),
             # a login that waits is used once one of its models is chosen

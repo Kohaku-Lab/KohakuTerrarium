@@ -41,7 +41,7 @@ kt run examples/agent-apps/<name>
 ## `examples/terrariums/`：多代理生態瓶設定
 
 ```bash
-kt run examples/terrariums/<name> --mode tui
+kt-ui examples/terrariums/<name>
 ```
 
 | 生態瓶 | 拓樸 | 生物 |

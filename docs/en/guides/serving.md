@@ -174,7 +174,7 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 - **Port 8001 is taken.** `kt web` and `kt serve` use the next free port and print the address. Choose another one with `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
 - **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.
-- **`kt app` opens no window.** `~/.kohakuterrarium/app.log` says why. If `pywebview` is missing, run `pip install "kohakuterrarium[desktop]"`; or use `kt web`.
+- **`kt app` opens no window.** When `pywebview` is missing, the terminal names the command that installs it. For anything else `~/.kohakuterrarium/app.log` says why. `kt web` works without a window.
 
 ## See also
 

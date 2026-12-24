@@ -225,7 +225,7 @@ pub async fn apply_update(
         return Err("shell updates are unavailable in source mode".into());
     }
     if !crate::updater::installs_in_place() {
-        return Err("this install is updated by downloading a new package".into());
+        return Err("this install is updated by its package manager or a new download".into());
     }
     let bytes = update
         .download(|_, _| {}, || {})

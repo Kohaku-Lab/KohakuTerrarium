@@ -31,7 +31,8 @@ from kohakuterrarium.computer.places.protocol import (
     Window,
     Words,
 )
-from kohakuterrarium.computer.shared.picture import VIEW_QUALITY, for_a_person
+from kohakuterrarium.computer.shared.picture import for_a_person
+from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
 from kohakuterrarium.computer.steps.kinds import KINDS
 

@@ -408,6 +408,10 @@ WORDS = {
     "Failed to list triggers: {error}": "트리거를 나열할 수 없습니다: {error}",
     "No active triggers.": "활성 트리거가 없습니다.",
     "Active triggers ({n}):": "활성 트리거({n}):",
+    "timer": "타이머",
+    "schedule": "예약",
+    "channel": "채널",
+    "context change": "컨텍스트 변경",
     # /unsent
     "{n} message was not sent: {first}": "보내지 않은 메시지 {n}개: {first}",
     "{n} messages were not sent: {first}, …": "보내지 않은 메시지 {n}개: {first}, …",
@@ -569,6 +573,15 @@ WORDS = {
     "size unknown": "크기 알 수 없음",
     "session {id}": "세션 {id}",
     "No model is connected": "연결된 모델이 없습니다",
+    "Model profile not found: {name}": "'{name}' 라는 모델이 없습니다.",
+    "Unknown built-in tool: '{name}'": ("'{name}' 라는 기본 도구가 없습니다"),
+    "{place}: `system_prompt_file` names {path}, which is not there": (
+        "{place}: `system_prompt_file`에 적힌 {path}이(가) 없습니다"
+    ),
+    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
+        "{place}: KT 는 `{key}` 설정을 모릅니다. `{meant}` 인가요?"
+    ),
+    "The service of the model cannot be reached": "모델 서비스에 연결할 수 없습니다",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
     ),
@@ -577,4 +590,5 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에 응답하지 않습니다.",
     "Trying again at {time} ({nth} of {of}).": "{time}에 다시 시도합니다({of}번 중 {nth}번째).",
     "Trying again at {time} (try {nth}).": "{time}에 다시 시도합니다({nth}번째).",
+    "The service answers again at {time}.": "서비스는 {time}에 다시 응답합니다.",
 }

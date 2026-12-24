@@ -224,7 +224,8 @@ class AgentTurnMixin:
         Args:
             timeout: As for :meth:`run`, follow-up turns included.
             idle_timeout: Seconds to wait with nothing but background jobs
-                running; a turn in between starts the count again. On expiry
+                running, those not counted in which a job waits for its model's
+                service; a turn in between starts the count again. On expiry
                 the result is a ``timeout`` and the jobs are left running.
             on_wait: Called with a description of each job when only
                 background jobs are left running, and when they change.
@@ -306,10 +307,14 @@ class AgentTurnMixin:
         turn was submitted.
         """
         seen_turns = 0
-        idle_since: float | None = None
+        idle, idle_since = WorkClock(), None
         announced: set[str] = set()
         notice_at = math.inf
-        with clock.on_change(self._settle_wake.set):
+        with (
+            self.outage.waits.pausing(idle),
+            clock.on_change(self._settle_wake.set),
+            idle.on_change(self._settle_wake.set),
+        ):
             while self._running:
                 self._settle_wake.clear()
                 if self.settled:
@@ -319,7 +324,7 @@ class AgentTurnMixin:
                 if not parked or queued:
                     idle_since = None
                 elif idle_since is None or follow_up.turns != seen_turns:
-                    idle_since = time.monotonic()
+                    idle_since = idle.spent
                 seen_turns = follow_up.turns
                 if idle_since is not None and (
                     announced != self._awaited_background
@@ -336,8 +341,12 @@ class AgentTurnMixin:
                         await self._interrupt_follow_up_turn()
                         return f"exceeded timeout={timeout}s"
                 idle_left = None
-                if idle_timeout is not None and idle_since is not None:
-                    idle_left = idle_since + idle_timeout - time.monotonic()
+                if (
+                    idle_timeout is not None
+                    and idle_since is not None
+                    and not idle.paused
+                ):
+                    idle_left = idle_since + idle_timeout - idle.spent
                     if idle_left <= 0:
                         jobs = ", ".join(self._describe_jobs(self._awaited_background))
                         return (

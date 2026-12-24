@@ -265,6 +265,9 @@ class Controller:
         # the conversation holds the text that came before it.
         self.model_fault: Exception | None = None
         self.answer_broke_off = False
+        # The length of the conversation when a request without any answer is sent
+        # again as it was: its round has begun already.
+        self.round_begun_at: int | None = None
         self._message_origin: dict[str, Any] | None = None
         # Path guidance belongs to the whole user turn, including tool rounds.
         self._skill_path_hint: str | None = None

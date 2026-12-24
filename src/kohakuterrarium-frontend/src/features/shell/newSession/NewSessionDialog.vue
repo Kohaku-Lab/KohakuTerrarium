@@ -58,6 +58,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
+import { popupOpen } from "@/design/openPopup"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import LocalPathField from "@/features/session/add/LocalPathField.vue"
@@ -121,11 +122,10 @@ function close() {
 useBackClose(close)
 
 // An open dropdown or nested dialog (folder browser) takes Esc first.
-const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"
 function onKeydown(e) {
   if (e.key !== "Escape") return
   if (e.target?.matches?.('[data-test="new-pwd-input"][aria-expanded="true"]')) return
-  if ([...document.querySelectorAll(".el-select__popper, .el-overlay")].some(visible)) return
+  if (popupOpen()) return
   e.stopPropagation()
   close()
 }

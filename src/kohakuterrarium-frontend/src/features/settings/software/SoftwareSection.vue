@@ -4,8 +4,10 @@
       <VersionCard :update="update" :diagnostics="diagnostics" />
       <UpdateLine class="kt-v2-card min-h-11 !px-5 max-md:!px-3" />
       <template v-if="auth.mayChangeHost">
-        <UpdateSettingsGroup :update="update" />
-        <AdvancedUpdateGroup :update="update" />
+        <template v-if="!update.state.package">
+          <UpdateSettingsGroup :update="update" />
+          <AdvancedUpdateGroup :update="update" />
+        </template>
         <LogFilesGroup />
       </template>
       <DetailsGroup data-place="details" :data="diagnostics" :loading="loading" :error="diagnosticsError" @reload="reload" />

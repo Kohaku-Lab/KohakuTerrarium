@@ -63,6 +63,8 @@ class LiveRegion:
         self._active = False
         self._turn_active = False
         self._active_started_at: float = 0.0
+        # Since when nothing works because a model's service is silent.
+        self._held_since: float | None = None
         self._sa_child_counter = 0
         # Injected inputs remain visible here until acknowledged by the agent.
         self._queued_inputs: list[str] = []
@@ -308,6 +310,16 @@ class LiveRegion:
         self._turn_active = value
         self.footer.set_processing(value)
 
+    def hold_clock(self, held: bool) -> None:
+        """Leave the time while ``held`` out of the elapsed time."""
+        now = time.monotonic()
+        if held and self._held_since is None:
+            self._held_since = now
+        elif not held and self._held_since is not None:
+            since = max(self._held_since, self._active_started_at)
+            self._active_started_at += now - since
+            self._held_since = None
+
     def _render_compaction_banner(self) -> RenderableType:
         return Panel(
             Text(
@@ -368,7 +380,9 @@ class LiveRegion:
     def _render_activity_line(self) -> RenderableType:
         """Render the turn-wide activity pulse and elapsed time."""
         now = time.monotonic()
-        elapsed = now - self._active_started_at if self._active_started_at else 0.0
+        until = now if self._held_since is None else self._held_since
+        started = self._active_started_at or until
+        elapsed = max(0.0, until - started)
         frame = spinner_frame(now)
         label = self._activity_label()
         line = Text()

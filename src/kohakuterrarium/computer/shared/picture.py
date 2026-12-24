@@ -4,8 +4,6 @@ import io
 
 from PIL import Image
 
-VIEW_QUALITY = 85
-
 
 def for_a_person(
     image: Image.Image, fit: tuple[int, int] | None, quality: int

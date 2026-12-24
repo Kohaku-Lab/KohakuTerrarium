@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.cli.recipe_terminal import wakes_itself_later
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
@@ -22,6 +23,9 @@ if TYPE_CHECKING:
 
 outage_line = deferred("kohakuterrarium.builtins.command_words.outage:outage_line")
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
+returns_line = deferred(
+    "kohakuterrarium.builtins.command_words.turn_error:returns_line"
+)
 open_engine_commands = deferred(
     "kohakuterrarium.terrarium.engine.cli.commands:open_engine_commands"
 )
@@ -51,7 +55,7 @@ def read_lines(agent: "Agent") -> None:
 
 
 class WaitNotes(BaseOutputModule):
-    """Names on stderr when an agent asks the silent service of its model again."""
+    """Names on stderr when a silent service is asked again, or answers again."""
 
     async def write(self, content: str) -> None:
         pass
@@ -64,6 +68,8 @@ class WaitNotes(BaseOutputModule):
     ) -> None:
         if activity_type == "service_outage" and metadata and metadata["outage"]:
             print(outage_line(metadata["outage"]), file=sys.stderr)
+        elif activity_type == "processing_error" and (metadata or {}).get("returns_at"):
+            print(returns_line(metadata["returns_at"]), file=sys.stderr)
 
 
 class _Notes(WaitNotes):
@@ -83,7 +89,7 @@ class _Notes(WaitNotes):
     def on_activity(self, activity_type: str, detail: str) -> None:
         if activity_type == "processing_error":
             self.failed = True
-            print(f"Error: {detail}", file=sys.stderr)
+            print(say("Error: {error}", error=reason(detail)), file=sys.stderr)
 
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict[str, Any] | None
@@ -92,13 +98,14 @@ class _Notes(WaitNotes):
         error = str((metadata or {}).get("error", ""))
         kind, text = said_error("", error)
         if activity_type == "processing_error" and kind:
-            detail = f"{kind}. {text}"
+            detail = f"{kind}\n{text}"
         self.on_activity(activity_type, detail)
 
     async def emit(self, event: OutputEvent) -> None:
         if event.interactive and not has_interactive_responder(self._router):
             asked = legacy_fallback(event.type, event.payload)
-            print(f"Nobody is here to answer: {asked}", file=sys.stderr)
+            nobody = "Nobody is here to answer: {question}"
+            print(say(nobody, question=asked), file=sys.stderr)
         await super().emit(event)
 
 
@@ -145,7 +152,8 @@ class PipedRun:
         failed = self._notes[focus.creature_id].failed
         unread = getattr(focus.agent.input, "read_error", "")
         if unread:
-            print(f"Error: cannot read the input: {unread}", file=sys.stderr)
+            why = say("The input cannot be read: {error}", error=unread)
+            print(say("Error: {error}", error=why), file=sys.stderr)
         return int(failed or bool(unread) or focus.status == "error")
 
     async def _work_done(self) -> None:
@@ -161,7 +169,8 @@ class PipedRun:
 
     @staticmethod
     def _tell_wait(jobs: list[str]) -> None:
-        print(f"Waiting for background work: {', '.join(jobs)}", file=sys.stderr)
+        waiting = "Waiting for background work: {jobs}"
+        print(say(waiting, jobs=", ".join(jobs)), file=sys.stderr)
 
     def _woken_later(self) -> bool:
         for member in self._engine.list_creatures():

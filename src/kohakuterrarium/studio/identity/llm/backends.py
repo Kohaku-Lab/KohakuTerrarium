@@ -22,6 +22,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     exclusive_to,
     package_backend,
     package_backends,
+    provider_title,
 )
 from kohakuterrarium.llm.profiles.backends import (
     effective_native_tools,
@@ -92,6 +93,7 @@ def list_backends() -> list[dict[str, Any]]:
         rows.append(
             {
                 "name": name,
+                "title": provider_title(name),
                 "backend_type": backend.backend_type,
                 "base_url": backend.base_url or "",
                 "api_dialect": backend.api_dialect,

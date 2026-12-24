@@ -5,7 +5,8 @@ drives:
 
   settings → bundled first_install → run_update (no-op) → manifest
   fetch (urlopen monkeypatched) → run_update with full
-  download→extract→smoke→pointer-swap → rollback → reset.
+  download→extract→smoke→pointer-swap → rollback → reset
+  → the same home under a KT a package manager installed.
 
 Per ``tests/README.md`` the integration tier holds at most one
 workflow function per folder; this file IS that function for the
@@ -21,9 +22,11 @@ test gets the same coverage by intercepting the network boundary one
 function deeper.
 """
 
+import argparse
 import hashlib
 import io
 import json
+import os
 import sys
 import tarfile
 
@@ -31,7 +34,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes import app_update
-
+from kohakuterrarium.cli.self_uninstall import self_uninstall_cli
+from kohakuterrarium.cli.self_update import self_update_cli
+from kohakuterrarium.cli.shims import build_plan
+from kohakuterrarium.cli.version import format_version_report
+from kohakuterrarium.launcher import bootloader as _boot
 from kohakuterrarium.launcher import downloader as _dl
 from kohakuterrarium.launcher import feeds as _feeds
 from kohakuterrarium.launcher import paths as _paths
@@ -106,11 +113,37 @@ def _build_release_tarball(path, *, version: str) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _package(root, *, manager: str, package: str, version: str | None):
+    """The files of an installed package; without ``version`` its release is packed."""
+    python = root / "python" / "bin" / "python3"
+    python.parent.mkdir(parents=True)
+    python.write_text("")
+    (root / "installed-by.json").write_text(
+        json.dumps({"manager": manager, "package": package})
+    )
+    if version is not None:
+        site = root / "release" / "site-packages" / "kohakuterrarium"
+        site.mkdir(parents=True)
+        (site / "__init__.py").write_text(f'__version__ = "{version}"\n')
+        (root / "release" / "manifest.json").write_text(
+            json.dumps({"version": version, "build_id": "pkg", "channel": "stable"})
+        )
+    return python
+
+
+def _wrapper(folder, python) -> str:
+    """The ``kt`` that ``kt shims`` writes for ``python``, in ``folder``."""
+    plan = build_plan(target_dir=folder, runtime=(str(python), str(python)))
+    folder.mkdir()
+    plan.items[0].dest.write_text(plan.items[0].content, encoding="utf-8")
+    return str(plan.items[0].dest)
+
+
 # ── The single integration workflow ────────────────────────────────
 
 
 class TestLauncherJourney:
-    def test_full_journey(self, monkeypatch, tmp_path):
+    def test_full_journey(self, monkeypatch, tmp_path, capsys):
         # ── Setup: isolate config dir, point bundled-release at fixture.
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
         bundled = tmp_path / "bundled-release"
@@ -225,3 +258,76 @@ class TestLauncherJourney:
         # ── 7. Settings round-trip survived everything.
         cfg = _settings.load()
         assert cfg.runtime.active_version == "1.0.0"
+
+        # ── 8. The user installs KT with a package manager: its release runs, and
+        # neither the versions of the home folder nor the feed get in its way.
+        python = _package(
+            tmp_path / "usr-lib-kt", manager="winget", package="Kt.kt", version="1.5.0"
+        )
+        monkeypatch.setattr(sys, "executable", str(python))
+        cfg.update.mode = "auto-on-launch"
+        _settings.save(cfg)
+        started = _boot.prepare([])
+        assert started.version == "1.5.0"
+        assert started.site_packages.is_relative_to(tmp_path / "usr-lib-kt")
+
+        update = "winget upgrade --id Kt.kt"
+        with TestClient(app) as client:
+            state = client.get("/api/app/state").json()
+            assert state["active"]["version"] == "1.5.0"
+            assert (state["installed"], state["package"]["update"]) == ([], update)
+            probe = client.post("/api/app/feeds/probe").json()
+            assert (probe["latest_version"], probe["update_available"]) == (
+                "2.0.0",
+                True,
+            )
+            for refused in ("update", "rollback"):
+                answer = client.post(f"/api/app/{refused}")
+                assert answer.status_code == 409 and update in answer.json()["detail"]
+
+        # ── 9. A terminal finds the one-line install first: both are named.
+        monkeypatch.setenv(
+            "PATH",
+            os.pathsep.join(str(tmp_path / name) for name in ("home-bin", "usr-bin")),
+        )
+        home = _wrapper(tmp_path / "home-bin", _paths.terminal_dir() / "python")
+        system = _wrapper(tmp_path / "usr-bin", python)
+        report = format_version_report()
+        assert report.index(home) < report.index(system)
+        asked = argparse.Namespace(
+            check_only=False,
+            dry_run=False,
+            rollback=False,
+            channel="nightly",
+            feed_url=None,
+            pin=None,
+        )
+        assert self_update_cli(asked) == 2
+        said = capsys.readouterr().out
+        assert update in said and home in said and "2.0.0" in said
+        assert _settings.load().channel == "stable"
+
+        # ── 10. Leaving it touches neither the package, nor the other install, nor data.
+        monkeypatch.setenv("KT_PYTHON", str(python))
+        monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(tmp_path / "usr-lib-kt/bootstrap"))
+        assert self_uninstall_cli(argparse.Namespace(purge=False, yes=True)) == 0
+        assert "winget uninstall --id Kt.kt" in capsys.readouterr().out
+        assert python.is_file() and os.path.isfile(home)
+        assert {p.version for p in _tree.list_installed_versions()} == {"1.0.0"}
+        monkeypatch.delenv("KT_BOOTSTRAP_DIR")
+
+        # ── 11. A package whose release is packed runs that very version, beside the
+        # one-line install; the version before it stays, older ones go.
+        python = _package(tmp_path / "app", manager="brew", package="kt", version=None)
+        monkeypatch.setattr(sys, "executable", str(python))
+        packed = tmp_path / "app" / "bundled-release"
+        packed.mkdir()
+        for version in ("0.7.0", "0.8.0", "0.9.0"):
+            for old in packed.iterdir():
+                old.unlink()
+            name = f"kohakuterrarium-{version}-linux-x64-py3.13.tar.gz"
+            _build_release_tarball(packed / name, version=version)
+            assert _boot.prepare([]).version == version
+        kept = {tree.name for tree in _paths.package_releases_dir().iterdir()}
+        assert kept == {"0.8.0", "0.9.0"}
+        assert _tree.read_active_pointer().version == "1.0.0"

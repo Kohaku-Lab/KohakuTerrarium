@@ -114,6 +114,12 @@ kt config mcp delete sqlite
 
 本機 MCP 伺服器（sqlite、filesystem、git）通常選 stdio；大多數現代託管伺服器優先選 `streamable_http`；只有伺服器只提供舊式 SSE 端點時再選 `sse`。
 
+### 需要登入的伺服器
+
+有些遠端伺服器要求在瀏覽器登入，而不是用權杖。只要填網址，選 `streamable_http`，不寫 `Authorization` header：伺服器要求登入時，
+KT 會在執行 KT 的那台電腦上，用瀏覽器打開它的登入頁。登入資訊存在系統的鑰匙圈，所以用 `pip` 安裝時需要 `kohakuterrarium[keychain]`。
+`kt mcp logout <name>` 會清除它。
+
 ## MCP 工具如何進到 LLM
 
 當伺服器連上後，KohakuTerrarium 會透過 **meta-tool** 暴露它的工具：
@@ -223,7 +229,7 @@ URL（不含查詢字串和憑證）以及原因。**測試連線**按鈕、`mcp
 
 | 訊息 | 處理方式 |
 | --- | --- |
-| `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` header 缺少或錯誤。如果用了 `${VAR}`，確認 KT 程序裡設定了該變數。 |
+| `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` header 缺少或錯誤。如果用了 `${VAR}`，確認 KT 程序裡設定了該變數。伺服器要求登入時，見[上面](#需要登入的伺服器)。 |
 | `HTTP 400 Bad Request from <url>; the server may speak streamable HTTP: try the streamable_http transport` | 條目用的是 `sse` / `http`，但伺服器只支援 streamable HTTP。 |
 | `HTTP 404 Not Found from <url>; check the URL path (for example /mcp)` | 端點路徑錯誤。FastMCP 的 streamable HTTP 在 `/mcp`，SSE 在 `/sse`。 |
 | `HTTP 5xx ...; server error: check the MCP server's logs` | 伺服器處理請求時出錯。 |

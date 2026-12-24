@@ -41,8 +41,15 @@ def interpreter(resources: Path) -> Path:
     return windows if windows.is_file() else resources / "python" / "bin" / "python3"
 
 
-def release_site_packages(config_dir: Path) -> Path:
-    """The site-packages of the release tree the app installed on first run."""
+def runs_in_place(resources: Path) -> bool:
+    """Whether the package brings its release unpacked, which only its manager repairs."""
+    return (resources / "release" / "site-packages").is_dir()
+
+
+def release_site_packages(resources: Path, config_dir: Path) -> Path:
+    """The site-packages the app runs: the package's own, or those it installed."""
+    if runs_in_place(resources):
+        return resources / "release" / "site-packages"
     pointer = json.loads(
         (config_dir / "runtime" / "active").read_text(encoding="utf-8")
     )
@@ -72,7 +79,7 @@ def run_app(exe: Path, resources: Path, config_dir: Path, report: Path) -> dict:
         "KT_DESKTOP_SMOKE_MENU": "1",
         "KT_DESKTOP_SMOKE_BACKEND": "1",
         "KT_DESKTOP_SMOKE_DIAGNOSTICS": "1",
-        "KT_DESKTOP_SMOKE_REPAIR": "1",
+        **({} if runs_in_place(resources) else {"KT_DESKTOP_SMOKE_REPAIR": "1"}),
         "KT_DESKTOP_SMOKE_CHROME": "1",
     }
     if os.environ.get("KT_DESKTOP_RESOURCES") is None and resources != exe.parent:
@@ -95,8 +102,8 @@ def windows_build() -> int:
     return sys.getwindowsversion().build if sys.platform == "win32" else 0
 
 
-def check_report(data: dict) -> list[str]:
-    """Return what is wrong with the headless report."""
+def check_report(data: dict, *, repairs: bool = True) -> list[str]:
+    """Return what is wrong with the headless report; ``repairs``: it tried a repair."""
     problems = []
     if data.get("ok") is not True:
         problems.append(f"the app did not report ok: {data}")
@@ -137,7 +144,9 @@ def check_report(data: dict) -> list[str]:
     if windows_build() >= WINDOWS_11_BUILD and chrome.get("painted") is not True:
         problems.append(f"Windows did not accept a caption colour: {chrome}")
     repair = data.get("runtimeRepair") or {}
-    if repair.get("repaired") is not True:
+    if not repairs:
+        pass
+    elif repair.get("repaired") is not True:
         problems.append(f"the runtime could not be repaired: {repair}")
     elif not (
         repair.get("pointerRewritten") is True
@@ -254,12 +263,12 @@ def main(argv: list[str] | None = None) -> int:
 
     data = run_app(args.exe, args.resources, config_dir, report)
     print("app report:", json.dumps(data))
-    problems = check_report(data)
+    problems = check_report(data, repairs=not runs_in_place(args.resources))
     if problems:
         raise SmokeFailure("\n".join(problems))
 
     env = child_environment(args.resources, config_dir)
-    site = release_site_packages(config_dir)
+    site = release_site_packages(args.resources, config_dir)
     print("kt --version:", check_kt_command(python, env))
     print("pip:", check_pip(python, env))
     check_python_tool(python, env, site)

@@ -229,13 +229,18 @@ api.interceptors.response.use(noteSaved, async (error) => {
     return Promise.reject(error)
   }
   const config = error.config || {}
-  if (config[RETRY_FLAG]) return Promise.reject(error)
+  if (config[RETRY_FLAG]) {
+    readRefusal(error)
+    return Promise.reject(error)
+  }
   let auth
   try {
     auth = useAuthStore()
   } catch (_err) {
     return Promise.reject(error)
   }
+  // Whoever is refused in the end shows a sentence, also behind the login.
+  readRefusal(error)
   config[RETRY_FLAG] = true
   const sent = config.headers?.["X-KT-Host-Token"] || ""
   // The retry goes out with the logins saved by then.
@@ -1473,6 +1478,11 @@ export const sessionAPI = {
     const params = new URLSearchParams({ format })
     if (agent) params.set("agent", agent)
     return `/api/sessions/${encodeURIComponent(sessionName)}/export?${params.toString()}`
+  },
+
+  /** The address of a saved session's file as it is, also when it is damaged. */
+  fileUrl(sessionName) {
+    return `/api/sessions/${encodeURIComponent(sessionName)}/file`
   },
 
   /**

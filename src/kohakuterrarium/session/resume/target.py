@@ -1,7 +1,6 @@
 """Resolve retired session files only when resuming execution."""
 
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -9,12 +8,11 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.repair.check import looks_broken
+from kohakuterrarium.session.repair.damage import damage_told, shows_damage
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     archive_family,
 )
-from kohakuterrarium.session.vault.apart.program import is_corruption
-from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.utils.deferred import deferred
 
 # Only a resume that opens the file mends it.
@@ -65,14 +63,24 @@ def current_file(path: str | Path) -> Path:
     if not candidates:
         return bare if bare is not None and not path.exists() else path
     if bare is not None and bare.is_file() and not looks_broken(bare):
-        with SessionReadView(bare) as view:
-            try:
-                version = int(view.get("meta", "format_version", 1))
-            except (TypeError, ValueError):
-                version = 1
-        candidates.append((version, 1, bare))
+        version = _format_inside(bare)
+        if version is not None:
+            candidates.append((version, 1, bare))
     readable = [item for item in candidates if item[0] <= FORMAT_VERSION]
     return max(readable or candidates)[2]
+
+
+def _format_inside(path: Path) -> int | None:
+    """The format a session file says it has; None when it is damaged."""
+    try:
+        with SessionReadView(path) as view:
+            return int(view.get("meta", "format_version", 1))
+    except (TypeError, ValueError):
+        return 1
+    except Exception as exc:
+        if not shows_damage(exc):
+            raise
+        return None
 
 
 def _was_deleted(path: Path) -> bool:
@@ -102,19 +110,6 @@ def _highest_file(path: Path) -> Path:
     return max(known, default=(0, path))[1]
 
 
-@contextmanager
-def _readable(path: Path) -> Iterator[None]:
-    """Say in words that nothing can be read of the file at ``path``."""
-    try:
-        yield
-    except Exception as exc:
-        if not (is_damage(exc) or is_corruption(exc)):
-            raise
-        raise SessionNotResumableError(
-            f"{path.name} is not a session file, or so damaged that KT cannot read it"
-        ) from exc
-
-
 def resolve_resume_path(
     path: str | Path, *, session_dir: str | Path | None = None
 ) -> Path:
@@ -135,7 +130,7 @@ def resolve_resume_path(
                 "Resume successor is outside the session directory"
             )
         # A damaged file is mended before an older one is taken in its place.
-        with _readable(current):
+        with damage_told(current):
             for file in dict.fromkeys((_highest_file(current), current_file(current))):
                 mend_if_broken(file, thorough=True)
             current = current_file(current)
@@ -151,7 +146,9 @@ def resolve_resume_path(
             if len(seen) == 1:
                 raise FileNotFoundError(f"Session is missing: {current}")
             raise SessionNotResumableError(f"Resume successor is missing: {current}")
-        with _readable(current), SessionReadView(current) as view:
+        with damage_told(current), SessionReadView(current) as view:
+            # Single values that are damaged read like absent ones.
+            view.has_rows("meta")
             meta = {
                 key: view.get("meta", key)
                 for key in (

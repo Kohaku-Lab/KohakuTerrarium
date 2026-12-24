@@ -40,6 +40,7 @@ class Recorded:
     def __init__(self, usage: Usage) -> None:
         self.usage = usage
         self.versions: dict[int, tuple[int, int]] = {}
+        self.unread = 0
         self.calls: list[Call] = []
 
     def render(self, method: str, *args: Any) -> None:

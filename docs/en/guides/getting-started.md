@@ -35,6 +35,10 @@ At the end it opens `kt setup`, which connects a model and starts your first ses
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
+### With a package manager
+
+apt, dnf, winget and Homebrew work too: [Package managers](package-managers.md).
+
 ### With pip (to use KT from your own Python code)
 
 Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (only Python 3.12 and newer is tested):
@@ -186,7 +190,7 @@ See [Serving](serving.md) for when each surface is appropriate.
 - **`kt run` says "no model set".** No model is connected. Run `kt setup`, or `kt model default <name>`, or pass `--llm <name>`.
 - **The creature says it has no usable model, or that you are not signed in to Codex.** Set up the key or run `kt login codex`, then send the message again: a session that is already open picks it up and keeps the conversation.
 - **You are not sure the model works.** `kt doctor` checks that credentials are there; `kt doctor --ping` makes one real request with them.
-- **`kt app` opens no window.** A pip install needs `pip install "kohakuterrarium[desktop]"` for it. On Linux it also needs a [webview of the system](desktop-app.md#kt-app-on-linux) and opens the browser without one. `kt web` works without either.
+- **`kt app` says that it needs pywebview.** Run the command it names. On Linux the window also needs a [webview of the system](desktop-app.md#kt-app-on-linux) and `kt app` opens the browser without one. `kt web` works without either.
 
 ## See also
 

@@ -10,6 +10,11 @@ from pathlib import Path
 
 from kohakuterrarium.skills import Skill
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import (
+    read_json,
+    read_json_to_change,
+    write_atomic,
+)
 
 
 def _state_file() -> Path:
@@ -23,23 +28,24 @@ def _state_file() -> Path:
 
 def load_state() -> dict[str, bool]:
     """Return the persisted ``{skill_name: enabled}`` map (empty when missing)."""
-    path = _state_file()
-    if not path.exists():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return _states(read_json(_state_file()))
+
+
+def _states(data: object) -> dict[str, bool]:
     if not isinstance(data, dict):
         return {}
     return {str(k): bool(v) for k, v in data.items()}
 
 
+def set_enabled(name: str, enabled: bool) -> None:
+    """Store the choice for one skill beside those for the others."""
+    save_state({**_states(read_json_to_change(_state_file())), name: enabled})
+
+
 def save_state(state: dict[str, bool]) -> None:
     """Persist skill overrides, creating the parent directory as needed."""
-    path = _state_file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, indent=2, sort_keys=True), "utf-8")
+    text = json.dumps(state, indent=2, sort_keys=True)
+    write_atomic(_state_file(), text.encode("utf-8"), keep_access=True)
 
 
 def serialize(skill: Skill, state: dict[str, bool]) -> dict:

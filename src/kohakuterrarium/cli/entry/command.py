@@ -2,16 +2,22 @@
 
 import argparse
 import sys
+from pathlib import Path
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.stdin_line import decoded, piped_text
 
 run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
+native_window_available = deferred(
+    "kohakuterrarium.serving.desktop.webview_probe:native_window_available"
+)
+window_missing = deferred("kohakuterrarium.cli.entry.window:window_missing")
 launch_desktop_app = deferred(
     "kohakuterrarium.serving.desktop.desktop:launch_desktop_app"
 )
@@ -24,9 +30,8 @@ def task_input(args: argparse.Namespace) -> str | None:
     if path is None:
         return args.task
     if path == "-":
-        return sys.stdin.read()
-    with open(path, encoding="utf-8") as handle:
-        return handle.read()
+        return piped_text(sys.stdin.read())
+    return decoded(Path(path).read_bytes())
 
 
 def run_command(args: argparse.Namespace) -> int:
@@ -34,7 +39,11 @@ def run_command(args: argparse.Namespace) -> int:
     try:
         task = task_input(args)
     except OSError as exc:
-        print(f"Error: cannot read the task: {exc}", file=sys.stderr)
+        there = "There is nothing at {path}."
+        gone = isinstance(exc, FileNotFoundError)
+        why = say(there, path=args.task_file) if gone else exc.strerror
+        failed = say("The task cannot be read: {error}", error=why)
+        print(say("Error: {error}", error=failed), file=sys.stderr)
         return 2
 
     def start() -> int:
@@ -110,6 +119,10 @@ def app_command(args: argparse.Namespace) -> int:
     """``kt app``."""
     if args.quit:
         return _quit_app()
+    # Without a system webview the page opens in the browser, which needs no pywebview.
+    if native_window_available() and (reason := window_missing()):
+        print(reason, file=sys.stderr)
+        return 1
     launch_desktop_app(port=args.port, log_level=args.log_level)
     return 0
 

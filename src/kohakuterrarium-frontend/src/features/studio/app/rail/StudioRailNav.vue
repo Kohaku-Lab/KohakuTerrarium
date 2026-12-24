@@ -1,7 +1,7 @@
 <template>
   <div class="kt-v2 flex flex-col py-1" data-test="studio-rail">
     <StudioWorkspaceMenu />
-    <button type="button" class="mx-3 mb-1.5 h-8 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium" data-test="studio-rail-new" @click="goStudio({ view: 'new' })"><span class="i-carbon-add-large" />{{ t("studioApp.nav.new") }}</button>
+    <button type="button" class="mx-3 mb-1.5 h-8 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium" data-test="studio-rail-new" data-control="creature.new" @click="goStudio({ view: 'new' })"><span class="i-carbon-add-large" />{{ t("studioApp.nav.new") }}</button>
     <button type="button" :class="itemClass(route.view === 'overview')" data-test="studio-rail-overview" @click="goStudio({ view: 'overview' })"><span class="i-carbon-dashboard shrink-0" />{{ t("studioApp.nav.overview") }}</button>
 
     <div :class="HEAD">

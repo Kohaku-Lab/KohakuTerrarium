@@ -75,6 +75,7 @@ class Source:
         if self.kind == "program":
             button = "button" if self.installs else "button_ready"
             shown["button"] = text(f"source.program.{button}", lang, **values)
+            shown["installs"] = self.installs
             shown["usable"] = self.detail in PROGRAM_READY
             shown["terms"] = text("source.program.terms", lang, **values)
             shown |= {

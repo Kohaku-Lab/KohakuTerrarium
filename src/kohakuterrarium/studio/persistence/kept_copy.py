@@ -27,6 +27,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.memory import saved_memory
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
+from kohakuterrarium.terrarium.multi_node.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.studio.persistence.viewer.subagents import (
     build_subagent_conversation_payload,
@@ -192,10 +193,13 @@ class KeptCopy:
 
 
 async def kept_copy(service: Any, session_id: str, name: str) -> KeptCopy | None:
-    """The copy for the creature called ``name``; None unless its machine is away."""
+    """The copy for the creature called ``name``; None unless its team misses it."""
     if getattr(service, "mirror", None) is None:
         return None
     absent = unheard_creature(service, name, session_id)
+    if absent is None and (missed := missed_creature(service, name, session_id)):
+        (node, graph_id), creature_id = missed
+        return await copy_from(service, node, graph_id, creature_id)
     if absent is None or absent.connected:
         return None
     return await copy_from(service, absent.node, absent.graph_id, absent.creature_id)

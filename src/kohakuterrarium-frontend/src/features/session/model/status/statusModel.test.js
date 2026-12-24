@@ -32,6 +32,8 @@ describe("what a creature does", () => {
     const [row] = agentRows({ creatures: [{ name: "c", running: true }] }, live)
     expect(row.state).toBe(state)
     expect(STATE_TONE[state]).toBeTruthy()
+    // The texts of the app say this one, as elsewhere.
+    if (state === "outage") return
     for (const words of Object.values(V2_STRINGS))
       expect(words[`status.state.${state}`]).toBeTruthy()
   })

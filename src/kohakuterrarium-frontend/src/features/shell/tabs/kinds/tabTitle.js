@@ -19,6 +19,8 @@ export function tabTitle(tab, t) {
       return t("lab.history.title")
     case "pearls":
       return t("pearl.list.title")
+    case "pearl":
+      return tab.name || t("pearl.name")
     case "studio-editor":
       if (tab.entityKind === "creature") return `${tab.entity} · ${t("shell.tab.suffix.creature")}`
       if (tab.entityKind === "module") return `${tab.entity} · ${t("shell.tab.suffix.module")}`

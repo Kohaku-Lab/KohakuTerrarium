@@ -29,6 +29,7 @@ export const BUILTIN_KINDS = [
   "session-viewer",
   "saved-sessions",
   "pearls",
+  "pearl",
   "stats",
   "studio-editor",
   "catalog",

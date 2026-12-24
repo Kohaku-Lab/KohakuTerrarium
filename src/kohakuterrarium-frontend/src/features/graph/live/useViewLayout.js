@@ -27,6 +27,8 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   const chosen = ref("")
   const layoutError = ref("")
   const fitSignal = ref(0)
+  // Counts the arrangements that came to an end, whatever that was.
+  const layoutEnds = ref(0)
   let token = 0
   let lastFitScope = null
   // The placement the shown positions are for, and whether links changed on it since.
@@ -35,6 +37,11 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
 
   async function relayout() {
     const mine = ++token
+    await arrange(mine)
+    if (mine === token) layoutEnds.value += 1
+  }
+
+  async function arrange(mine) {
     const target = placement?.value
     if (!input.value.nodes.length) {
       positions.value = new Map()
@@ -97,5 +104,5 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     return out
   })
 
-  return { boxes, routes, chosen, layoutError, fitSignal, relayout }
+  return { boxes, routes, chosen, layoutError, fitSignal, layoutEnds, relayout }
 }

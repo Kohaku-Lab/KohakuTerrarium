@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import IO, Any
 
 PATIENCE = 10
+# DACL_SECURITY_INFORMATION
+_ACCESS_LIST = 4
 
 
 def write_atomic(path: Path, data: bytes, *, keep_access: bool = False) -> None:
@@ -67,14 +69,36 @@ def replace_file(source: str | Path, target: Path) -> None:
     os.replace(source, target)
 
 
+def remove_file(path: Path) -> None:
+    """Delete ``path`` if it is there; Windows refuses for a moment after the program
+    that wrote it was ended.
+
+    Requires blocking.
+    """
+    for _ in range(PATIENCE):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            time.sleep(0.02)
+    path.unlink(missing_ok=True)
+
+
+def _copy_access_list(source: Path, target: str) -> None:
+    """Give ``target`` who may use ``source`` on Windows, as far as it can be read."""
+    security = ctypes.WinDLL("advapi32")
+    size = ctypes.c_ulong()
+    asked = (ctypes.c_wchar_p(str(source)), _ACCESS_LIST)
+    security.GetFileSecurityW(*asked, None, 0, ctypes.byref(size))
+    held = ctypes.create_string_buffer(size.value)
+    if size.value and security.GetFileSecurityW(*asked, held, size, ctypes.byref(size)):
+        security.SetFileSecurityW(ctypes.c_wchar_p(target), _ACCESS_LIST, held)
+
+
 def _replace_keeping_access(source: str, target: Path) -> None:
     if os.name == "nt":
-        # ReplaceFileW gives the new file the access list of the old one.
-        replaced = ctypes.windll.kernel32.ReplaceFileW(
-            ctypes.c_wchar_p(str(target)), ctypes.c_wchar_p(source), None, 0, None, None
-        )
-        if replaced:
-            return
+        # ReplaceFileW would do both, but leaves a moment without any file.
+        _copy_access_list(target, source)
     else:
         old, new = target.stat(), os.stat(source)
         if (old.st_uid, old.st_gid) != (new.st_uid, new.st_gid):
@@ -118,9 +142,23 @@ def read_json(path: Path) -> Any:
         return None
 
 
+def read_json_to_change(path: Path) -> Any:
+    """The JSON of ``path`` for who writes it back; ``None`` when it is missing or broken.
+
+    Raises ``OSError`` when it cannot be opened, so that it is not written over then.
+    """
+    try:
+        with open_to_read(path, encoding="utf-8") as file:
+            return json.load(file)
+    except (FileNotFoundError, ValueError):
+        return None
+
+
 __all__ = [
     "open_to_read",
     "read_json",
+    "read_json_to_change",
+    "remove_file",
     "replace_file",
     "write_atomic",
     "write_json",

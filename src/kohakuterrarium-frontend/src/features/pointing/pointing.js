@@ -1,8 +1,8 @@
 /**
  * Points at one control after the other, like the first steps of a game.
  *
- * A guide is a list of steps: `{control, text, done, unless}`. `control` is a name of
- * `controls.js`, `done` says what ends the step: "click" on it, "filled" when something
+ * A guide is a list of steps: `{control, text, done, unless, place}`. `control` is a name of
+ * `controls.js`; for `setting:NAME`, a part of the settings page, `place` says where. `done` says what ends the step: "click" on it, "filled" when something
  * was put in, "gone" when the control left the page, because something was chosen in it, or
  * "next"; without it the usual end of that control holds. A step is left out when a control
  * of `unless` (a name or a list of names) is in view and its own is not, and one that only
@@ -18,6 +18,7 @@ import { controlOf } from "@/features/pointing/controls"
 import { openPlace } from "@/features/shell/places/places"
 
 export const DONE = ["click", "filled", "gone", "next"]
+const SETTING = "setting:"
 
 const state = reactive({ steps: [], at: 0 })
 
@@ -39,7 +40,14 @@ export function controlsInView() {
 
 /** The control `name` where it can be seen; a tab in the background may have it too. */
 export function elementOf(name) {
+  if (name?.startsWith(SETTING)) return partOf(name.slice(SETTING.length))
   return controlsInView().find(([known]) => known === name)?.[1] || null
+}
+
+/** The part of the settings page for one setting. */
+function partOf(id) {
+  const parts = document.querySelectorAll(`[data-place=${JSON.stringify(id)}]`)
+  return [...parts].find((one) => one.getBoundingClientRect().width > 0) || null
 }
 
 // A tab that is chosen, a part that is unfolded.
@@ -83,11 +91,13 @@ function complete(step, i, steps) {
 
 /** The step is over: go on to the next one, or end after the last. */
 export function next() {
-  const { control } = step.value
+  const from = placeOf(step.value)
   if (state.at + 1 >= state.steps.length) return close("done")
   state.at += 1
-  go(controlOf(control).place)
+  go(from)
 }
+
+const placeOf = ({ control, place }) => place || controlOf(control).place
 
 /** Go on from a later step whose control has `target`; false when none has it. */
 export function skipTo(target) {
@@ -114,6 +124,6 @@ function close(how) {
  */
 function go(from) {
   const { control } = step.value
-  const { place } = controlOf(control)
+  const place = placeOf(step.value)
   if (place !== from && !elementOf(control)) openPlace(place.split("/").slice(0, 2))
 }

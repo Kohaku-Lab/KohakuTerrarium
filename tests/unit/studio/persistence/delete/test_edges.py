@@ -129,8 +129,9 @@ class TestDiskUsageListingErrors:
         monkeypatch.setattr(store_mod, "_SESSION_DIR", default)
         index = get_session_index_default(other)
         assert [row["name"] for row in index.iter_entries()] == ["alice"]
-        # A part of the name finds the session in that directory only.
-        assert store_mod.delete_session_files("ali", other)
+        # Only the whole name finds the session, in that directory only.
+        assert store_mod.delete_session_files("ali", other) == []
+        assert store_mod.delete_session_files("alice", other)
         assert not (other / "alice.kohakutr").exists()
         assert (default / "alice.kohakutr").exists()
         assert list(index.iter_entries()) == []

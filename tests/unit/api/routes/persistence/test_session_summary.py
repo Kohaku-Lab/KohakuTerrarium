@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.routes.identity import session_summary as settings_routes
 from kohakuterrarium.api.routes.persistence import summary_edit, viewer
+from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.session.store import SessionStore
@@ -118,9 +119,9 @@ async def test_title_route_renames_a_running_session_live(tmp_path, monkeypatch)
         session = await start_creature(service, config_path=str(creature))
         sid = session.session_id
         body = summary_edit.TitleBody(title=" Live  name ")
-        assert await summary_edit.put_title(sid, body, service=service) == {
-            "title": "Live name"
-        }
+        folders = SessionFolders(tmp_path / "sessions")
+        named = await summary_edit.put_title(sid, body, service, folders)
+        assert named == {"title": "Live name"}
         assert engine._session_stores[sid].meta.get("name") == "Live name"
         assert meta_for(service)[sid]["name"] == "Live name"
     finally:

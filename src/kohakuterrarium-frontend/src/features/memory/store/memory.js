@@ -21,6 +21,13 @@ export const useMemoryStore = defineStore("memory", () => {
     return entries.value[keyOf(session, creature)] || null
   }
 
+  function forget(session, creature) {
+    const key = keyOf(session, creature)
+    requests.set(key, (requests.get(key) || 0) + 1)
+    const { [key]: _, ...rest } = entries.value
+    entries.value = rest
+  }
+
   /** Read the notes; an answer overtaken by a later request is dropped. */
   async function load(session, creature) {
     if (!session || !creature) return
@@ -48,5 +55,5 @@ export const useMemoryStore = defineStore("memory", () => {
     return answer.conflict
   }
 
-  return { entries, getFor, load, write }
+  return { entries, getFor, forget, load, write }
 })
