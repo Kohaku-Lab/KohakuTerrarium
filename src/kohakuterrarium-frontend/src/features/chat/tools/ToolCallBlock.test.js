@@ -47,6 +47,46 @@ function mountBlock(tc, expanded = true, provide = {}) {
   return wrapper
 }
 
+it.each([
+  ["permgate: tool write blocked by user (deny).", "You said no to write."],
+  [
+    "ERROR: permgate: no response for bash within 30s \u2014 denied.",
+    "bash did not run: nobody answered in time.",
+  ],
+  [
+    "permgate: bash did not run, because nobody was here to answer: Allow tool: bash?",
+    "bash did not run: nobody answered in time.",
+  ],
+  ["Agent stopped while this job was still running.", "Stopped together with its creature."],
+])("says in one plain line that a call was refused or stopped: %s", (result, said) => {
+  const text = mountBlock({
+    type: "tool",
+    kind: "tool",
+    name: "write",
+    status: "error",
+    result,
+  }).text()
+  expect(text).toContain(said)
+  expect(text).not.toMatch(/ERROR|permgate/)
+})
+
+it("shows a real error and an output that quotes a refusal as they are", () => {
+  const quoted = "permgate: tool write blocked by user (deny)."
+  expect(
+    mountBlock({ type: "tool", kind: "tool", name: "read", status: "done", result: quoted }).text(),
+  ).toContain(quoted)
+  const failed = "ERROR: No such file"
+  expect(
+    mountBlock({
+      type: "tool",
+      kind: "tool",
+      name: "read",
+      status: "error",
+      result: failed,
+    }).text(),
+  ).toContain(failed)
+})
+
 it("passes the Dashboard origin to tool-result Markdown", () => {
   const href = `${window.location.origin}/sessions/tool-result`
   const wrapper = mountBlock({

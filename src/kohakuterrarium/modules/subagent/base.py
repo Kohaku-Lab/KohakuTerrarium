@@ -23,6 +23,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
 from kohakuterrarium.core.jobs.executor import Executor
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import (
@@ -349,7 +350,7 @@ class SubAgent:
         while self.config.max_turns == 0 or self._turns < self.config.max_turns:
             if self._cancelled:
                 return self._build_partial_result(
-                    self.cancel_reason or "User manually interrupted this job.",
+                    self.cancel_reason or USER_STOPPED,
                     interrupted=True,
                 )
             # Admit live messages before spending the next model call.
@@ -379,7 +380,7 @@ class SubAgent:
 
             if self._cancelled:
                 return self._build_partial_result(
-                    self.cancel_reason or "User manually interrupted this job.",
+                    self.cancel_reason or USER_STOPPED,
                     interrupted=True,
                 )
 

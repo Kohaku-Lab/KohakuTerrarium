@@ -15,6 +15,7 @@ from kohakuterrarium.core.tools.execution_context import (
 from kohakuterrarium.core.events import TriggerEvent, create_tool_complete_event
 from kohakuterrarium.core.jobs.durable import commit_records
 from kohakuterrarium.core.jobs.job import (
+    USER_STOPPED,
     JobResult,
     JobState,
     JobStatus,
@@ -404,7 +405,7 @@ class Executor(ExecutorContextMixin):
             return job_result
 
         except asyncio.CancelledError as cancelled:
-            error_msg = "User manually interrupted this job."
+            error_msg = USER_STOPPED
             if isinstance(cancelled, NobodyAnsweredError):
                 error_msg = f"This call was stopped: {cancelled}"
             logger.info("Tool cancelled", job_id=job_id, reason=error_msg)
@@ -492,7 +493,7 @@ class Executor(ExecutorContextMixin):
         if not task.cancelled() or self.job_store.get_result(job_id) is not None:
             return
 
-        error_msg = "User manually interrupted this job."
+        error_msg = USER_STOPPED
         self.job_store.update_status(
             job_id,
             state=JobState.CANCELLED,

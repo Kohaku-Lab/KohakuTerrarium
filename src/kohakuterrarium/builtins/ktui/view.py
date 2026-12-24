@@ -26,6 +26,7 @@ from kohakutui.ui import (
 )
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
     duration,
@@ -535,7 +536,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             self._closed.discard(job_id)
             return
         cell = self._cells.pop(job_id, None)
+        plain = plain_end(error)
+        error = plain or error
         status = "error" if error else "ok"
+        if plain:
+            status = "interrupted"
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
@@ -552,7 +557,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
 
         body = None if error else tool_body(name, args, output)
         if error:
-            tone = "muted" if ended == "not_started" else "danger"
+            tone = "muted" if plain or ended == "not_started" else "danger"
             cell.add(Text(error, tone=tone))
         elif body is not None:
             cell.add(body)

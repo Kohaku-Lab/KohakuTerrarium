@@ -52,7 +52,7 @@
                 </template>
               </div>
             </template>
-            <MarkdownRenderer v-else :content="tc.result" :origin="markdownOrigin" />
+            <MarkdownRenderer v-else :content="ended || tc.result" :origin="markdownOrigin" />
           </div>
         </div>
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
@@ -97,7 +97,7 @@
             </div>
           </template>
           <template v-else>
-            {{ tc.result || (away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.noOutput")) }}
+            {{ ended || tc.result || (away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.noOutput")) }}
           </template>
         </div>
         <div v-if="tc.resultMeta?.truncated" class="px-3 py-1 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 text-amber-shadow dark:text-amber-light font-mono">
@@ -133,6 +133,7 @@ import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
+import { plainEnd } from "./callEnd.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
@@ -279,10 +280,15 @@ const canPromote = computed(() => {
   return Date.now() - (props.tc.startedAt || 0) > 1000
 })
 
+const ended = computed(() => {
+  const plain = props.tc.status === "error" || props.tc.status === "interrupted" ? plainEnd(props.tc.result) : null
+  return plain ? t(plain.key, plain.values) : ""
+})
+
 const statusIcon = computed(() => {
   if (away.value) return { icon: "\u25cb", class: "text-warm-500" }
   if (props.tc.status === "running") return { icon: "\u2699", class: "text-amber kohaku-pulse" }
-  if (props.tc.notStarted) return { icon: "\u25cb", class: "text-warm-500" }
+  if (props.tc.notStarted || ended.value) return { icon: "\u25cb", class: "text-warm-500" }
   if (props.tc.status === "error") return { icon: "\u2717", class: "text-coral" }
   if (props.tc.status === "interrupted") return { icon: "\u25cb", class: "text-amber" }
   return { icon: "\u2713", class: "text-sage" }

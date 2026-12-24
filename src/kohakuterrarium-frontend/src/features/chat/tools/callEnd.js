@@ -1,0 +1,24 @@
+/** How a call ended that failed by nobody's fault: refused, or stopped with its creature. */
+
+const REFUSED = [
+  [/^permgate: tool (.+?) blocked by user \(deny\)\.$/, "chat.call.denied"],
+  [/^permgate: tool (.+?) blocked by user \(.+\)\.$/, "chat.call.closed"],
+  [/^permgate: no response for (.+?) within .+ — denied\.$/, "chat.call.unanswered"],
+  [/^permgate: (.+?) did not run, because .+$/s, "chat.call.unanswered"],
+]
+const STOPPED = {
+  "Agent stopped while this job was still running.": "chat.call.stoppedWithCreature",
+  "User manually interrupted this job.": "chat.call.stoppedByYou",
+}
+
+/** The `key` and `values` of one line for the user, or null when `result` is something else. */
+export function plainEnd(result) {
+  if (typeof result !== "string") return null
+  const said = result.trim().replace(/^(?:ERROR|INTERRUPTED|CANCELLED): /, "")
+  if (STOPPED[said]) return { key: STOPPED[said], values: {} }
+  for (const [pattern, key] of REFUSED) {
+    const found = pattern.exec(said)
+    if (found) return { key, values: { tool: found[1] } }
+  }
+  return null
+}
