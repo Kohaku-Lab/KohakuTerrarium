@@ -28,7 +28,7 @@ function button(text, style) {
   el.type = "button"
   el.textContent = text
   el.style.cssText =
-    "padding:6px 14px;border-radius:6px;border:1px solid rgba(255,255,255,.35);" +
+    "min-height:44px;padding:6px 18px;border-radius:6px;border:1px solid rgba(255,255,255,.35);" +
     "background:rgba(0,0,0,.55);color:#fff;font:inherit;font-size:var(--kt-fs-body);cursor:pointer;" +
     (style || "")
   return el
