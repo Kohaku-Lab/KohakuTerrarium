@@ -6,8 +6,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-from pathspec.patterns.gitignore import GitIgnorePatternError
-from pathspec.patterns.gitignore.spec import GitIgnoreSpecPattern
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+GitIgnoreSpecPattern = deferred("pathspec.patterns.gitignore.spec:GitIgnoreSpecPattern")
+_gitignore = deferred_module("pathspec.patterns.gitignore")
 
 
 class _Rule(NamedTuple):
@@ -39,7 +41,7 @@ def _compile_rules(lines: list[str]) -> tuple[_Rule, ...]:
             line = line.rstrip()[:-1] + "/*/"
         try:
             pattern = GitIgnoreSpecPattern(line)
-        except GitIgnorePatternError:
+        except _gitignore.GitIgnorePatternError:
             continue
         regex = pattern.regex
         rules.append(
