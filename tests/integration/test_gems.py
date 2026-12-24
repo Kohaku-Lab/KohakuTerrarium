@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
+from kohakuterrarium.looks import own_looks
 from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
@@ -78,6 +79,11 @@ class TestGemsIntegration:
         assert not ruby.session.creature.agent.plugins.is_enabled("permgate")
         own_file = ruby.gem.state.session_path
         assert own_file not in [row["path"] for row in live_sessions().rows()]
+        # It has a picture of its own, which is kept with it and shown in its session.
+        look = ruby.gem.look
+        assert look in own_looks()
+        assert ruby.folder.load().look == look
+        assert ruby.session.creature.get_status()["look"] == look
 
         # A week in which nobody speaks: three wakes a day, each with its reason.
         asked = len(minds.read)

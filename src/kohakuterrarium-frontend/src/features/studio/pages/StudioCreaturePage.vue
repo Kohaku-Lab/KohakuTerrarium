@@ -10,12 +10,12 @@
       </template>
 
       <template #main>
-        <div v-if="creature.loading && !creature.saved" class="h-full flex items-center justify-center text-warm-500 text-sm">
+        <div v-if="creature.loading && !creature.saved" class="h-full flex items-center justify-center text-warm-500 kt-text-body">
           {{ t("studio.common.loading") }}
         </div>
         <div v-else-if="creature.error" class="h-full flex flex-col items-center justify-center gap-2 text-warm-500 px-6">
           <div class="i-carbon-warning text-2xl text-coral" />
-          <div class="max-w-full text-sm text-coral whitespace-pre-line [overflow-wrap:anywhere]">
+          <div class="max-w-full kt-text-body text-coral whitespace-pre-line [overflow-wrap:anywhere]">
             {{ creature.error.message || t("studio.common.error") }}
           </div>
           <KButton variant="ghost" size="sm" @click="reload">

@@ -416,6 +416,20 @@ Send each family member a link, ``<address of KT>/#invite=<token>``: it opens
 the page where they choose a name and a password. An invitation created in the
 admin page is shown as that link.
 
+The page lets somebody at the computer of the server, or with the host or admin token, create the
+first administrator. Behind a proxy of your own that does not say it is one (no `X-Forwarded-For`
+or similar header), every visitor looks like somebody at that computer: create the first
+administrator before you open the proxy to others, or set a host token and `loopback_bypass = false`.
+
+`kt admin` works in `~/.kohakuterrarium`. For a server started with `--home-dir`, set `KT_CONFIG_DIR`
+to the same folder first:
+
+```bash
+KT_CONFIG_DIR=/srv/kt kt admin users add operator --role admin
+```
+
+In PowerShell, run `$env:KT_CONFIG_DIR = "D:\kt"` before the command.
+
 ## Migrating an existing single-user host to multi-user
 
 When accounts are required, the first administrator has what was there before: sessions, Gems,
@@ -428,6 +442,9 @@ To give the sessions, projects and preferences of the page to another account, m
 kt admin migrate --from-shared-state --to-user NAME --dry-run   # says what it would move
 kt admin migrate --from-shared-state --to-user NAME
 ```
+
+Stop KT first: a session that is open is not moved, and the command says which. Sessions that were
+running, Gems and symbionts come back in the new place when KT starts again.
 
 ## Cryptography
 

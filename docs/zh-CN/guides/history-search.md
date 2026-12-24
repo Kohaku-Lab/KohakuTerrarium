@@ -53,7 +53,7 @@ Source Anchor 用于定位确切物理事件。
 | `api` | 网路 + API key | 远端 embedder（OpenAI、Jina、Gemini）。品质最好，但按次计费。 |
 | `auto` | （无） | 若可用 API，优先用 `jina-v5-nano`，否则退回 `model2vec`。 |
 
-默认模型名称（可跨 provider 使用）：
+预设模型名称（可跨 provider 使用）：
 
 - `@tiny`：最小、最快
 - `@base`：默认平衡

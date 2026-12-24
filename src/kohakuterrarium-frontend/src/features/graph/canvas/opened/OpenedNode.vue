@@ -3,13 +3,11 @@
     <div class="flex items-center gap-1 h-9 px-2 border-y border-warm-200 dark:border-warm-700 shrink-0" role="tablist">
       <button v-for="entry in TABS" :key="entry.id" role="tab" class="px-2.5 h-7 rounded text-xs flex items-center gap-1.5" :class="tab === entry.id ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="tab === entry.id" :data-test="`graph-opened-${entry.id}`" @click="show(entry.id)"><span :class="entry.icon" />{{ t(`graph.dock.${entry.id}`) }}</button>
       <span class="flex-1" />
-      <template v-if="tab === 'chat'">
-        <button v-for="by in [-1, 1]" :key="by" class="kt-graph-text-size" :title="t(by < 0 ? 'graph.chat.smaller' : 'graph.chat.larger')" :disabled="!canStep(by)" :data-test="`graph-chat-${by < 0 ? 'smaller' : 'larger'}`" @click="stepSize(by)"><span :class="by < 0 ? 'text-[10px]' : 'text-[14px]'" aria-hidden="true">A</span></button>
-      </template>
+      <TextSizeButton class="w-7 h-7 rounded text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :place="PLACES[tab]" />
       <button class="i-carbon-close text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('graph.dock.close')" data-test="graph-opened-close" @click="view.closeNode(nodeId)" />
     </div>
-    <NodeChat v-if="chatShown" v-show="tab === 'chat'" class="flex-1 min-h-0" :session-id="item.sessionId" :creature="kind === 'creature' ? item : null" :channel="kind === 'channel' ? item : null" :sample="view.isSample" :style="{ zoom: size }" />
-    <div v-if="tab === 'details'" class="flex-1 min-h-0 overflow-y-auto p-3" @click.capture="before = view.selection" @click="onDetails">
+    <NodeChat v-if="chatShown" v-show="tab === 'chat'" class="flex-1 min-h-0" :session-id="item.sessionId" :creature="kind === 'creature' ? item : null" :channel="kind === 'channel' ? item : null" :sample="view.isSample" :box="view.opened[nodeId]" />
+    <div v-if="tab === 'details'" v-text-place="PLACES.details" class="flex-1 min-h-0 overflow-y-auto p-3" :style="textZoom(PLACES.details)" @click.capture="before = view.selection" @click="onDetails">
       <ConfirmCard v-if="request" :key="request.title" class="mb-3" :request="request" @cancel="ask(null)" @done="ask(null)" />
       <CreatureDetails v-if="kind === 'creature'" :view="view" :actions="actions" :creature="item" @open-chat="show('chat')" @confirm="ask" />
       <ChannelDetails v-else :view="view" :actions="actions" :channel="item" @open-chat="show('chat')" @confirm="ask" />
@@ -23,13 +21,15 @@
 import { computed, inject, ref, watch } from "vue"
 
 import { holdPointer } from "@/design/dom/holdPointer"
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
 import NodeChat from "@/features/graph/canvas/opened/NodeChat.vue"
 import ChannelDetails from "@/features/graph/details/ChannelDetails.vue"
 import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
 import CreatureDetails from "@/features/graph/details/CreatureDetails.vue"
 import { useI18n } from "@/platform/i18n/i18n"
-import { useGraphChatSize } from "@/platform/theme/graphChatSize"
+import { textZoom } from "@/platform/textSize/sizes"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /** What an opened node holds below its head: its conversation, and its details as a second tab. */
 const props = defineProps({
@@ -43,8 +43,10 @@ const TABS = [
   { id: "details", icon: "i-carbon-information" },
 ]
 
+/** The places whose text sizes the tabs have (`platform/textSize/places.js`). */
+const PLACES = { chat: "graphChat", details: "graphDetails" }
+
 const { t } = useI18n()
-const { size, stepSize, canStep } = useGraphChatSize()
 const { view, actions, asked, goTo } = inject("ktGraphParts")
 
 const tab = computed(() => view.opened[props.nodeId]?.tab || "chat")

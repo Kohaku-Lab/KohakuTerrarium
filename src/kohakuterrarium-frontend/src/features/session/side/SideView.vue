@@ -2,8 +2,8 @@
   <aside class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-l" :style="{ width: isPinnedWidget ? `${widgetPx}px` : `${widthPct}%`, maxWidth: `${MAX_PCT}%` }" data-test="v2-side">
     <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="v2-side-grip" @pointerdown="startDrag" />
     <!-- The canvas draws its own header line. -->
-    <header v-if="side.kind !== 'canvas'" class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b text-xs font-medium text-warm-700 dark:text-warm-200">
-      <span :class="showsMembers ? 'i-carbon-user-multiple' : icon" class="text-warm-500" />
+    <header v-if="side.kind !== 'canvas'" class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200">
+      <HelperMark :kind="side.kind === 'subagent' ? 'axolotl' : ''"><span :class="showsMembers ? 'i-carbon-user-multiple' : icon" class="text-warm-500" /></HelperMark>
       <span class="truncate">{{ showsMembers ? `# ${channel}` : title }}</span>
       <span class="flex-1" />
       <button v-if="isPinnedWidget && channel" class="i-carbon-user-multiple" :class="showsMembers ? 'text-iolite dark:text-iolite-light' : 'text-warm-400 hover:text-warm-700 dark:hover:text-warm-200'" :title="t(showsMembers ? 'members.hide' : 'members.show')" :aria-label="t('members.show')" :aria-pressed="showsMembers" data-test="v2-side-members" @click="membersWanted = !membersWanted" />
@@ -22,6 +22,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue"
 
+import HelperMark from "@/features/looks/helpers/HelperMark.vue"
 import MembersPanel from "@/features/room/members/MembersPanel.vue"
 import { SIDES, WIDGETS } from "@/features/session/model/registry"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/dockPanels"

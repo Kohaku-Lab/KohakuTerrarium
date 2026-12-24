@@ -1,17 +1,17 @@
 <template>
   <div class="ui-event-card" :class="{ 'ui-event-done': isResolved }">
     <div class="ui-event-header">
-      <span class="i-carbon-list-checked text-iolite text-sm" />
-      <span class="text-xs font-medium text-iolite">{{ spec.multi ? t("chat.widget.pickMany") : t("chat.widget.pickOne") }}</span>
-      <span v-if="isResolved" class="text-[10px] text-warm-400 ml-auto">{{ resolvedLabel }}</span>
+      <span class="i-carbon-list-checked text-iolite kt-text-body" />
+      <span class="kt-text-body font-medium text-iolite">{{ spec.multi ? t("chat.widget.pickMany") : t("chat.widget.pickOne") }}</span>
+      <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
-    <div v-if="spec.prompt" class="text-sm py-2 px-1">{{ spec.prompt }}</div>
+    <div v-if="spec.prompt" class="kt-text-body py-2 px-1">{{ spec.prompt }}</div>
     <div v-if="!isResolved" class="flex flex-col gap-2">
       <template v-if="spec.multi">
         <el-checkbox-group v-model="multiSelectedValues">
           <div v-for="opt in spec.options || []" :key="opt.id" class="flex flex-col py-1">
             <el-checkbox :label="opt.id" :value="opt.id">{{ opt.label || opt.id }}</el-checkbox>
-            <span v-if="opt.description" class="text-xs text-warm-400 ml-7">{{ opt.description }}</span>
+            <span v-if="opt.description" class="kt-text-caption text-warm-400 ml-7">{{ opt.description }}</span>
           </div>
         </el-checkbox-group>
       </template>
@@ -19,7 +19,7 @@
         <el-radio-group v-model="singleSelectedValue">
           <div v-for="opt in spec.options || []" :key="opt.id" class="flex flex-col py-1">
             <el-radio :label="opt.id" :value="opt.id">{{ opt.label || opt.id }}</el-radio>
-            <span v-if="opt.description" class="text-xs text-warm-400 ml-6">{{ opt.description }}</span>
+            <span v-if="opt.description" class="kt-text-caption text-warm-400 ml-6">{{ opt.description }}</span>
           </div>
         </el-radio-group>
       </template>
@@ -30,7 +30,7 @@
         <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
       </div>
     </div>
-    <div v-else-if="repliedSelectionLabel" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ repliedSelectionLabel }}</div>
+    <div v-else-if="repliedSelectionLabel" class="kt-text-body text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ repliedSelectionLabel }}</div>
   </div>
 </template>
 

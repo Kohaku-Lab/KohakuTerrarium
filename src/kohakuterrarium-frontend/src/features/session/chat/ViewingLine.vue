@@ -1,5 +1,5 @@
 <template>
-  <div v-if="file" class="flex items-center gap-1.5 min-w-0 pl-1 text-xs text-warm-500" data-test="viewing">
+  <div v-if="file" class="flex items-center gap-1.5 min-w-0 pl-1 kt-text-caption text-warm-500" data-test="viewing">
     <span class="i-carbon-view shrink-0" aria-hidden="true" />
     <span class="min-w-0 truncate" :title="`${file.path}\n${t('reference.viewingHint')}`"
       >{{ t("reference.viewing") }} <span class="font-mono text-warm-700 dark:text-warm-300">{{ name }}</span></span

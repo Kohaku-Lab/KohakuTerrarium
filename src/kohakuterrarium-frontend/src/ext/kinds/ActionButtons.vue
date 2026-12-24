@@ -25,7 +25,7 @@ const props = defineProps({
   /** `icon` renders one button per action; `menu` renders full-width menu rows. */
   variant: { type: String, default: "icon" },
   buttonClass: { type: String, default: "" },
-  iconClass: { type: String, default: "text-xs" },
+  iconClass: { type: String, default: "kt-text-caption" },
 })
 
 const emit = defineEmits(["ran"])

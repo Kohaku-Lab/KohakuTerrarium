@@ -1,9 +1,9 @@
 <template>
   <ItemPool :title="t('studio.creature.pool.title')" searchable :search-value="search" @update:search-value="search = $event">
-    <div v-if="catalog.loading && !catalog.loaded" class="px-3 py-4 text-xs text-warm-500">
+    <div v-if="catalog.loading && !catalog.loaded" class="px-3 py-4 kt-text-caption text-warm-500">
       {{ t("studio.common.loading") }}
     </div>
-    <div v-else-if="catalog.error" class="px-3 py-4 text-xs text-coral">
+    <div v-else-if="catalog.error" class="px-3 py-4 kt-text-caption text-coral">
       {{ catalog.error.message || t("studio.common.error") }}
     </div>
     <div v-else class="flex flex-col py-1">

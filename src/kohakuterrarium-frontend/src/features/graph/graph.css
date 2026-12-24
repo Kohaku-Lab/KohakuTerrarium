@@ -415,24 +415,6 @@ html.dark .kt-graph-channel-body {
   text-align: center;
   color: var(--kt-color-warm-500);
 }
-.kt-graph-text-size {
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  line-height: 24px;
-  font-weight: 600;
-  color: var(--kt-color-warm-400);
-}
-.kt-graph-text-size:last-of-type {
-  margin-right: 4px;
-}
-.kt-graph-text-size:not(:disabled):hover {
-  color: var(--kt-graph-text);
-  background: color-mix(in srgb, var(--kt-color-warm-500) 16%, transparent);
-}
-.kt-graph-text-size:disabled {
-  opacity: 0.4;
-}
 .kt-graph-size {
   position: absolute;
   right: 0;

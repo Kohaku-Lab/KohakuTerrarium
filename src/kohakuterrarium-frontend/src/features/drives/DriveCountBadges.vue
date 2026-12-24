@@ -1,6 +1,6 @@
 <template>
   <div v-if="anyShown" class="inline-flex items-center gap-1 flex-wrap">
-    <component :is="clickable ? 'button' : 'span'" v-for="b in badges" :key="b.key" :type="clickable ? 'button' : undefined" class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded" :class="[b.chip, clickable ? 'cursor-pointer hover:brightness-110' : '']" @click="clickable && $emit('badge-click', b.key)">
+    <component :is="clickable ? 'button' : 'span'" v-for="b in badges" :key="b.key" :type="clickable ? 'button' : undefined" class="inline-flex items-center gap-1 kt-text-micro px-1.5 py-0.5 rounded" :class="[b.chip, clickable ? 'cursor-pointer hover:brightness-110' : '']" @click="clickable && $emit('badge-click', b.key)">
       <span :class="b.icon" />
       {{ b.count }} {{ b.label }}
     </component>

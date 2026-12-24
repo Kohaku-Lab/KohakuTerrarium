@@ -8,7 +8,7 @@
     </div>
   </div>
   <div v-else class="kt-ext-contribution kt-v2" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
-    <p v-if="madeForOther" class="m-0 mb-3 flex items-start gap-2 text-[12px] text-warm-500" :class="{ 'px-3 pt-3': contribution.kind !== 'settings' }" data-test="ext-made-for-other">
+    <p v-if="madeForOther" class="m-0 mb-3 flex items-start gap-2 kt-text-caption text-warm-500" :class="{ 'px-3 pt-3': contribution.kind !== 'settings' }" data-test="ext-made-for-other">
       <span class="i-carbon-information mt-0.5 shrink-0" />
       <span>
         {{ t("extensions.madeForOther", { pkg, version: findPackage(pkg).version }) }}
@@ -20,7 +20,7 @@
       <span class="i-carbon-warning-alt" />
       <div class="min-w-0">
         <div class="font-medium">{{ t("extensions.partFailed", { name: contribution.label, pkg }) }}</div>
-        <pre class="text-[11px] whitespace-pre-wrap break-words">{{ failure }}</pre>
+        <pre class="kt-text-caption whitespace-pre-wrap break-words">{{ failure }}</pre>
         <el-button size="small" @click="retry">{{ t("common.retry") }}</el-button>
       </div>
     </div>
@@ -129,7 +129,7 @@ watch(key, load, { immediate: true })
   gap: 0.5rem;
   align-items: flex-start;
   padding: 1rem;
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
   color: var(--color-text-muted);
 }
 </style>

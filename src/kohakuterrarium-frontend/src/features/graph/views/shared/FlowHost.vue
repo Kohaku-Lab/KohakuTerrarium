@@ -176,6 +176,10 @@ function openMenuFor(event, id) {
   emit("menu", { ...anchor, target })
 }
 provide("ktGraphMenu", openMenuFor)
+provide(
+  "ktGraphZoom",
+  computed(() => viewport.value.zoom),
+)
 
 // Vue Flow also runs this over every edge it is given; those carry an id and are already valid.
 function isValidConnection(conn) {

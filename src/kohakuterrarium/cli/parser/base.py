@@ -8,6 +8,7 @@ from typing import Any, NoReturn
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.cli.words.layout import cells, wrapped
+from kohakuterrarium.utils.deferred import load
 from kohakuterrarium.utils.template import values_of
 
 # What argparse says of a mistake, and what KT says instead.
@@ -68,7 +69,15 @@ class Parser(argparse.ArgumentParser):
             self.exit(2, _no_such_command(**choice.groupdict()) + "\n")
         self.print_usage(sys.stderr)
         said = _wrong_choice(choice) if choice else _in_words(message)
+        if choice and (meant := _written_apart(self.prog, choice["value"])):
+            said += "\n" + say("Perhaps you meant: {command}", command=f"kt {meant}")
         self.exit(2, f"{self.prog}: {said}\n")
+
+
+def help_with(action: argparse.Action, text: str, **values: Any) -> None:
+    """Give an option a help text that names ``values`` as ``%(name)s``."""
+    vars(action).update(values)
+    action.help = text
 
 
 def _no_such_command(value: str, choices: str, **_: str) -> str:
@@ -80,6 +89,12 @@ def _no_such_command(value: str, choices: str, **_: str) -> str:
         lines.append(say("Perhaps you meant: {command}", command=f"kt {near}"))
     lines.append(say("All commands: {command}", command="kt --help"))
     return "\n".join(lines)
+
+
+def _written_apart(prog: str, value: str) -> str | None:
+    """The command that ``kt mcp serve`` means: ``mcp-serve``."""
+    name = "-".join([*prog.split()[1:], value])
+    return name if name in load("kohakuterrarium.cli.commands:COMMANDS") else None
 
 
 def _wrong_choice(choice: re.Match) -> str:
@@ -96,4 +111,4 @@ def _in_words(message: str) -> str:
     return message
 
 
-__all__ = ["Help", "Parser"]
+__all__ = ["Help", "Parser", "help_with"]

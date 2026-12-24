@@ -1,7 +1,7 @@
 <template>
   <div class="kt-v2 flex flex-col py-1" data-test="studio-rail">
     <StudioWorkspaceMenu />
-    <button type="button" class="mx-3 mb-1.5 h-8 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 text-[13px] font-medium" data-test="studio-rail-new" @click="goStudio({ view: 'new' })"><span class="i-carbon-add-large" />{{ t("studioApp.nav.new") }}</button>
+    <button type="button" class="mx-3 mb-1.5 h-8 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium" data-test="studio-rail-new" @click="goStudio({ view: 'new' })"><span class="i-carbon-add-large" />{{ t("studioApp.nav.new") }}</button>
     <button type="button" :class="itemClass(route.view === 'overview')" data-test="studio-rail-overview" @click="goStudio({ view: 'overview' })"><span class="i-carbon-dashboard shrink-0" />{{ t("studioApp.nav.overview") }}</button>
 
     <div :class="HEAD">
@@ -29,7 +29,7 @@
     </div>
     <p v-if="ws.isOpen && !modules.length" :class="EMPTY">{{ t("studioApp.nav.noModules") }}</p>
     <template v-for="group in groups" :key="group.kind">
-      <div class="px-3 pt-1.5 pb-0.5 flex items-center gap-1.5 text-[11px] text-warm-500"><span :class="[group.icon, group.accent]" />{{ t(`studioApp.kind.${group.kind}.noun`) }}</div>
+      <div class="px-3 pt-1.5 pb-0.5 flex items-center gap-1.5 kt-text-caption text-warm-500"><span :class="[group.icon, group.accent]" />{{ t(`studioApp.kind.${group.kind}.noun`) }}</div>
       <button v-for="m in group.items" :key="m.name" type="button" :class="itemClass(route.view === 'module' && route.kind === m.kind && route.name === m.name)" class="!pl-7" :data-test="`studio-rail-module-${m.kind}-${m.name}`" @click="goStudio({ view: 'module', kind: m.kind, name: m.name })">
         <span class="truncate">{{ m.name }}</span>
         <span v-if="m.users && !m.users.length" class="ml-auto w-1.5 h-1.5 rounded-full bg-amber shrink-0" :title="t('studioApp.overview.unused')" />
@@ -52,8 +52,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 
 /** The rail in Studio mode: the workspace, New, the overview, and every creature and module of the workspace. */
-const HEAD = "mt-3 px-3 pb-1 flex items-center gap-1 text-[10px] uppercase tracking-wider text-warm-500"
-const EMPTY = "px-3 py-1 text-[12px] text-warm-400"
+const HEAD = "mt-3 px-3 pb-1 flex items-center gap-1 kt-text-micro uppercase tracking-wider text-warm-500"
+const EMPTY = "px-3 py-1 kt-text-caption text-warm-400"
 
 const { t } = useI18n()
 const ws = useStudioWorkspaceStore()

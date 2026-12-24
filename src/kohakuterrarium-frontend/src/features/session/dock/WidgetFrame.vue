@@ -1,6 +1,6 @@
 <template>
   <section ref="rootEl" tabindex="-1" role="dialog" aria-modal="false" :aria-label="title" class="kt-v2-float kt-v2-edge w-[var(--kt-v2-window,22rem)] max-w-[calc(100vw-2rem)] min-h-28 flex flex-col rounded-xl border shadow-xl overflow-hidden outline-none" :class="keepsHeight ? 'h-[50vh]' : 'max-h-[50vh]'" :data-test="`v2-widget-${id}`" @keydown.esc="onEsc">
-    <header class="kt-v2-chrome kt-v2-line h-9 shrink-0 flex items-center gap-2 px-3 border-b text-xs font-medium text-warm-700 dark:text-warm-200">
+    <header class="kt-v2-chrome kt-v2-line h-9 shrink-0 flex items-center gap-2 px-3 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200">
       <span class="truncate">{{ title }}</span>
       <span class="flex-1" />
       <button class="i-carbon-pin text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('dock.pin')" :aria-label="t('dock.pin')" data-test="v2-window-pin" @click="ctx.pinWidget(id)" />

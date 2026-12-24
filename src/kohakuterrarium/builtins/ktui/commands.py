@@ -142,6 +142,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     entry = shell.focused
     view = entry.view
     name, args = parse_slash_command(text)
+    if name == "older" and shell.chrome.channel is not None:
+        await shell.chrome.channel.load_older()
+        return
     section = SECTION_OF.get(name)
     if section is not None and not args.strip() and shell.mode == "fullscreen":
         area = DETAIL if section else MAIN

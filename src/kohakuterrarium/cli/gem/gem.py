@@ -98,7 +98,7 @@ def _set(server: httpx.Client, args: argparse.Namespace) -> dict:
     return ask(server, "PATCH", f"/{args.gem}", json={**about, "settings": settings})
 
 
-_ABOUT = ("name", "creature", "model", "color", "purpose", "looks_after")
+_ABOUT = ("name", "creature", "model", "look", "purpose", "looks_after")
 
 
 def _switch(text: str) -> bool:

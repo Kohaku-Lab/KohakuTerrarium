@@ -4,7 +4,7 @@
       <TabItem v-for="t in stripTabs" :key="t.id" :tab="t" :active="t.id === activeId" :group-id="groupId" :shift="shiftOf(t.id)" :dragging="draggingId === t.id" @activate="tabs.activateTab(t.id)" @close="tabs.closeTab(t.id)" />
     </div>
     <button class="w-8 h-8 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/50 dark:hover:bg-warm-800/50 shrink-0" :title="i18n.t('newTab.menu')" @click="openMenu">
-      <span class="i-carbon-add text-sm" />
+      <span class="i-carbon-add kt-text-body" />
     </button>
     <NewTabMenu v-if="menuOpen" :group-id="groupId" @close="menuOpen = false" />
   </div>

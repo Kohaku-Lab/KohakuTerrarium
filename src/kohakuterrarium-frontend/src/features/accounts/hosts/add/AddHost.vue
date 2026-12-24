@@ -4,7 +4,7 @@
       <label :class="LABEL" for="kt-host-address">{{ t("hosts.add.address") }}</label>
       <div class="flex items-stretch gap-2">
         <input id="kt-host-address" ref="first" v-model="address" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" :class="[INPUT, 'flex-1', problem ? 'border-coral!' : '']" placeholder="192.168.1.20:8001" data-test="host-address" @input="reset" />
-        <button v-if="canScan" type="button" :class="[SECONDARY, 'px-3!']" :title="t('hosts.scan')" :aria-label="t('hosts.scan')" data-test="host-scan" @click="scan"><span class="i-carbon-qr-code text-lg" /></button>
+        <button v-if="canScan" type="button" :class="[SECONDARY, 'px-3!']" :title="t('hosts.scan')" :aria-label="t('hosts.scan')" data-test="host-scan" @click="scan"><span class="i-carbon-qr-code kt-text-title" /></button>
         <button v-if="!found" type="submit" :class="PRIMARY" :disabled="busy || !address.trim()" data-test="host-connect"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t("hosts.add.connect") }}</button>
       </div>
       <QrCamera v-if="scanning" @found="scanned" @cancel="scanning = false" @failed="cameraFailed" />
@@ -13,11 +13,11 @@
     </form>
 
     <template v-if="found">
-      <p class="m-0 flex items-center gap-2 text-[13px] text-warm-600 dark:text-warm-300" data-test="host-found"><span class="i-carbon-checkmark-filled shrink-0 text-aquamarine" />{{ t("hosts.add.found", { address: shownAddress(found.url) }) }}</p>
+      <p class="m-0 flex items-center gap-2 kt-text-caption text-warm-600 dark:text-warm-300" data-test="host-found"><span class="i-carbon-checkmark-filled shrink-0 text-aquamarine" />{{ t("hosts.add.found", { address: shownAddress(found.url) }) }}</p>
       <PageCode v-if="found.status === 'page'" :key="found.url" :url="found.url" :code="code" @allowed="allowed" />
       <TokenField v-else-if="found.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :action="t('hosts.add.next')" :test="tryToken" test-id="host-token" />
       <section v-else-if="found.status === 'login'" class="flex flex-col gap-3">
-        <h3 class="m-0 text-sm font-semibold text-warm-800 dark:text-warm-100">{{ t("hosts.add.login") }}</h3>
+        <h3 class="m-0 kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ t("hosts.add.login") }}</h3>
         <LoginPane :host="{ url: found.url, token, pageKey }" :registration="found.capabilities.multi_user.registration" :first-admin="found.firstAdmin" @success="loggedIn" />
       </section>
       <form v-else class="flex flex-col gap-2" @submit.prevent="save">

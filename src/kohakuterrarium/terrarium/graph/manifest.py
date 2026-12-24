@@ -65,6 +65,8 @@ class ManifestCreature:
     injected_runtime: tuple[str, ...] = ()
     # What it still had to be given before it may work (``creature.settling``).
     unsettled: dict[str, Any] | None = None
+    # The id of its picture.
+    look: str | None = None
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -208,6 +210,7 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
             _string(value, f"{prefix}.injected_runtime") for value in injected
         ),
         unsettled=unsettled,
+        look=_optional_string(data.get("look"), f"{prefix}.look"),
     )
 
 
@@ -303,6 +306,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["injected_runtime"] = list(creature.injected_runtime)
     if creature.unsettled is not None:
         out["unsettled"] = creature.unsettled
+    if creature.look is not None:
+        out["look"] = creature.look
     return out
 
 
@@ -564,6 +569,7 @@ def capture_manifest(
                 "parent_elsewhere": parent_elsewhere(engine, creature),
                 "injected_runtime": list(getattr(creature, "injected_runtime", ())),
                 "unsettled": getattr(creature, "unsettled", None),
+                "look": getattr(creature, "look", "") or None,
             }
         )
 

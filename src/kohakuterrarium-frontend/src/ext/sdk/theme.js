@@ -9,6 +9,7 @@ export const THEME_TOKENS = Object.freeze([
   "--color-text-faint",
   "--kt-fs-micro",
   "--kt-fs-caption",
+  "--kt-fs-code",
   "--kt-fs-body",
   "--kt-fs-emphasis",
   "--kt-fs-title",

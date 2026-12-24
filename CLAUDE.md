@@ -58,6 +58,7 @@ it exits 0 and blocks nothing.
 
 ### Frontend Style
 - Vue 3 + Vite, JavaScript only (no TypeScript)
+- Text sizes only by role: `kt-text-body`, `-caption`, `-micro`, ... (`docs/en/dev/frontend.md`, "Sizes of text")
 - Run `npm run format:check` and `npm run build` before committing
 
 ### Development Setup

@@ -212,8 +212,8 @@ plugins:
   憑證呼叫 API。
 - Content-Security-Policy 放在應用自己的標記之前。`connect-src` 永遠是 `'none'`：應用不能 fetch、不能打開 WebSocket，也
   不能送 beacon。應用自己宣告的政策只能讓它更嚴格。
-- `allowed_hosts` 開放從列出的主機載入腳本、樣式、字型與圖片。預設組合有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、
-  Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。清單可以混合預設組合與主機名稱：`[common, cdn.example.org]`。
+- `allowed_hosts` 開放從列出的主機載入腳本、樣式、字型與圖片。預設集有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、
+  Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。清單可以混合預設集與主機名稱：`[common, cdn.example.org]`。
   這些主機幾乎提供任何公開套件，所以清單放寬的是能執行哪些程式碼，而不是資料能送到哪裡。
 
 ### 修改珍珠

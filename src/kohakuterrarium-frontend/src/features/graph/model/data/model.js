@@ -56,7 +56,7 @@ export function creatureStatus(raw) {
   if (raw.paused) return "paused"
   if (raw.status && BACKEND_STATUS[raw.status]) return BACKEND_STATUS[raw.status]
   if (raw.running === false) return "stopped"
-  if (raw.is_processing) return "busy"
+  if (raw.is_processing || raw.helpers?.subagents || raw.helpers?.commands) return "busy"
   return "idle"
 }
 
@@ -75,6 +75,9 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     privileged: !!(raw.is_privileged || raw.is_root),
     // An agent outside KT: `{last_seen, waiting}`, else null.
     guest: raw.guest || null,
+    look: raw.look || "",
+    // `{subagents, commands}`: how many work for it now.
+    helpers: raw.helpers || null,
     // The chat store aliases this creature as the "root" tab only when the session has a root.
     root: !!raw.is_root && hasRoot,
     parentId: raw.parent_creature_id || null,

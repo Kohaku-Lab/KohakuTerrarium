@@ -1,26 +1,26 @@
 """Projects: list, add, change, and forget working-folder projects.
 
 Mounted at ``/api/projects``. Thin adapter over
-:mod:`kohakuterrarium.studio.persistence.projects`: the session directory and
-the saved-projects file follow the request's L4 user, and running counts come
-from the same rows ``GET /api/sessions/open`` returns.
+:mod:`kohakuterrarium.studio.persistence.projects`: the saved-projects file
+follows the request's L4 user, sessions are counted as ``GET /api/sessions`` lists
+them, and running ones as ``GET /api/sessions/open`` does.
 """
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StringConstraints
 
 from kohakuterrarium.api.auth import User, get_optional_user
-from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.open_sessions import (
     build_open_session_rows,
 )
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import (
     ConflictError,
@@ -30,9 +30,6 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.studio.persistence import projects
 from kohakuterrarium.studio.persistence.live import live_facts
-from kohakuterrarium.studio.persistence.session_index import (
-    get_session_index_default,
-)
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -93,7 +90,7 @@ def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
 
 async def _with_live(
     service: TerrariumService,
-    session_dir: Path,
+    folders: SessionFolders,
     op: Callable[..., Any],
     *args: Any,
     **kwargs: Any,
@@ -102,16 +99,16 @@ async def _with_live(
     facts = await live_facts(service)
 
     def run() -> Any:
-        rows = build_open_session_rows(service, session_dir, facts)
-        index = get_session_index_default(session_dir)
-        return _call(op, index, *args, live=projects.live_locations(rows), **kwargs)
+        rows = build_open_session_rows(service, folders.own, facts)
+        live = projects.live_locations(rows)
+        return _call(op, folders.index(), *args, live=live, **kwargs)
 
     return await run_in_persistence_executor(run)
 
 
 async def project_rows(
     service: TerrariumService,
-    session_dir: Path,
+    folders: SessionFolders,
     user_id: int | None,
     *,
     include_hidden: bool,
@@ -119,7 +116,7 @@ async def project_rows(
     """The user's projects with session counts, plus the unassigned tally."""
     return await _with_live(
         service,
-        session_dir,
+        folders,
         projects.list_projects,
         user_id=user_id,
         include_hidden=include_hidden,
@@ -129,20 +126,20 @@ async def project_rows(
 @router.get("")
 async def list_projects(
     include_hidden: bool = False,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ):
     """Every project with session counts, plus the unassigned tally."""
     return await project_rows(
-        service, session_dir, _user_id(user), include_hidden=include_hidden
+        service, folders, _user_id(user), include_hidden=include_hidden
     )
 
 
 @router.post("")
 async def add_project(
     req: ProjectCreateRequest,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
     work: WorkFolders = Depends(get_work_folders),
@@ -151,7 +148,7 @@ async def add_project(
     path = await work.check(req.path, service=service, node=req.node or "_host")
     return await _with_live(
         service,
-        session_dir,
+        folders,
         projects.add_project,
         path,
         node=req.node,
@@ -163,14 +160,14 @@ async def add_project(
 @router.put("/order")
 async def reorder_projects(
     req: ProjectOrderRequest,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ):
     """Replace the displayed order of one node and pin group."""
     return await _with_live(
         service,
-        session_dir,
+        folders,
         projects.reorder_projects,
         [entry.model_dump(exclude_unset=True) for entry in req.order],
         node=req.node,
@@ -183,14 +180,14 @@ async def reorder_projects(
 @router.get("/{project_id}/session-order")
 async def get_session_order(
     project_id: str,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ):
     """Return or initialize the stored order for a project's saved sessions."""
     return await _with_live(
         service,
-        session_dir,
+        folders,
         projects.get_session_order,
         project_id,
         user_id=_user_id(user),
@@ -201,14 +198,14 @@ async def get_session_order(
 async def set_session_order(
     project_id: str,
     req: SessionOrderRequest,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ):
     """Replace the stored order for a project's saved sessions."""
     return await _with_live(
         service,
-        session_dir,
+        folders,
         projects.set_session_order,
         project_id,
         req.order,
@@ -220,14 +217,14 @@ async def set_session_order(
 async def update_project(
     project_id: str,
     req: ProjectPatchRequest,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ):
     """Rename, pin, or hide a project; ``name: null`` restores the default."""
     return await _with_live(
         service,
-        session_dir,
+        folders,
         projects.update_project,
         project_id,
         req.model_dump(exclude_unset=True),
@@ -238,15 +235,15 @@ async def update_project(
 @router.delete("/{project_id}")
 async def forget_project(
     project_id: str,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     user: User | None = Depends(get_optional_user),
 ):
     """Forget a saved project; its sessions stay and it may reappear as found.
 
-    ``session_dir`` is unused; resolving it applies the same L4 gate as the
+    ``folders`` is unused; resolving it applies the same L4 gate as the
     other project routes.
     """
-    del session_dir
+    del folders
     return await run_in_persistence_executor(
         _call, projects.forget_project, project_id, user_id=_user_id(user)
     )

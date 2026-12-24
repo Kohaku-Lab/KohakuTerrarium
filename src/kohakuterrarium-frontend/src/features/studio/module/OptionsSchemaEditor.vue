@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-2">
-    <p class="text-[11px] text-warm-500 leading-relaxed">
+    <p class="kt-text-caption text-warm-500 leading-relaxed">
       {{ t("studio.module.optionsSchema.intro") }}
     </p>
     <ParamsTable :params="modelValue" @update:params="$emit('update:modelValue', $event)" />

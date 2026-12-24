@@ -1,5 +1,5 @@
 <template>
-  <div v-if="text" class="flex items-center gap-2 min-w-0 text-[11px] text-amber-shadow dark:text-amber-light" data-testid="tool-waiting">
+  <div v-if="text" class="flex items-center gap-2 min-w-0 kt-text-caption text-amber-shadow dark:text-amber-light" data-testid="tool-waiting">
     <span class="truncate min-w-0 flex-1" :title="text">{{ text }}</span>
     <span v-if="failed" class="shrink-0 max-w-[50%] truncate text-coral" role="alert" :title="failed">{{ failed }}</span>
     <button v-if="holder" type="button" class="relative shrink-0 px-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 disabled:opacity-50" :class="isCompact ? 'h-7 px-3 after:content-empty after:absolute after:-inset-2' : 'h-6'" :disabled="holder.cancelling" :title="t('chat.call.stopHolder', { name: holder.name })" data-testid="tool-waiting-stop" @click.stop="stop">{{ t("chat.call.stopIt") }}</button>

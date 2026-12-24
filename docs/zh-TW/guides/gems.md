@@ -36,7 +36,7 @@ Gems 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。ser
 | 看它的日記與清單 | 它那一行 → **日記**、**清單** | | `kt gems diary <name>`、`kt gems work <name>` |
 | 和它聊天 | 它那一行 → **聊天** | | `kt gems open <name>` |
 | 叫醒它，或讓它今天休息 | 它那一行 → **現在醒來**、**今天休息** | | `kt gems wake <name>`、`kt gems rest <name>` |
-| 改模型、節奏、時間或安靜時段 | 它那一行 → **設定** | | `kt gems set <name> <key>=<value>` |
+| 改樣子、模型、節奏、時間或安靜時段 | 它那一行 → **設定** | | `kt gems set <name> <key>=<value>` |
 | 從聊天軟體聯絡它 | 它那一行 → **設定** → **聊天軟體** | | `kt gems connect <name>`、`kt gems chat <name>` |
 | 移除 | 它那一行 → **設定** → **移除** | | `kt gems remove <name>` |
 

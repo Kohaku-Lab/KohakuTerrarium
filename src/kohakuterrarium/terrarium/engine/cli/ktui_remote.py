@@ -132,6 +132,8 @@ async def draw(session: RemoteSession, shell: KtuiShell) -> None:
     for entry in list(shell.entries.values()):
         anew = await _draw_one(session, entry)
         again |= anew and entry is shell.focused
+    for tab in list(shell.chrome.channels.values()):
+        await tab.read()
     if again:
         shell.splits.tell_again()
     shell.refresh()

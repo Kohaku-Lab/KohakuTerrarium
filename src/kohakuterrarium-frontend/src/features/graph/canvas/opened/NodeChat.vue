@@ -1,15 +1,16 @@
 <template>
   <div class="kt-graph-chat" data-test="graph-node-chat" @focusin="focused = true" @focusout="focused = false">
     <p v-if="sample" class="kt-graph-chat-note">{{ t("graph.chat.sample") }}</p>
-    <ChatColumn v-else-if="instance && tab" :tab="tab" :strip="false" narrow />
+    <ChatColumn v-else-if="instance && tab" :tab="tab" text-place="graphChat" :strip="false" narrow :figure-size="figurePx" />
     <p v-else class="kt-graph-chat-note">{{ loading ? t("graph.chat.loading") : t("graph.chat.unavailable") }}</p>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, toRef, watch } from "vue"
+import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, toRef, watch } from "vue"
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { sizeInNode } from "@/features/looks/graph/standing"
 import ChatColumn from "@/features/session/chat/ChatColumn.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
@@ -29,6 +30,8 @@ const props = defineProps({
   creature: { type: Object, default: null },
   channel: { type: Object, default: null },
   sample: { type: Boolean, default: false },
+  /** Size of the opened node. */
+  box: { type: Object, default: null },
 })
 
 const { t } = useI18n()
@@ -41,11 +44,18 @@ const chat = useChatStore(props.sessionId)
 const instance = ref(null)
 const loading = ref(true)
 const focused = ref(false)
+const zoom = inject("ktGraphZoom", ref(1))
+const figurePx = computed(() => sizeInNode(props.box, zoom.value))
 
 const tab = computed(() => (props.channel ? `ch:${props.channel.name}` : tabKeyFor(props.creature.name, chat._rootSourceName)))
 
 const ctx = createSessionV2({ instance, instanceId: toRef(props, "sessionId"), chat, focused, refresh: () => load() })
 const openSession = () => tabs.openSurface(ctx.sessionId.value, "chat", { initialTab: tab.value })
+ctx.showConversation = (key) => {
+  if (chat.landing?.tab !== key) chat.landing = { tab: key }
+  chat.openTab(key)
+  void tabs.openSurface(ctx.sessionId.value, "chat", { initialTab: key })
+}
 for (const way of ["setTab", "openSettings", "openWidget", "openSide", "openSheet", "openAdd"]) ctx[way] = openSession
 provideSessionV2(ctx)
 

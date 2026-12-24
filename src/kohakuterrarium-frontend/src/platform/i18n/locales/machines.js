@@ -40,6 +40,7 @@ export default {
     "machine.undelivered": "not delivered",
     "machine.undeliveredHint": "{machine} did not get this message. Take it back to send it again.",
     "machine.takeBack": "Take the message back",
+    "machine.notTakenBack": "The message could not be taken back. It may be on its way already.",
     "machine.callAway": "{machine} is away. How this went shows once it is back.",
     "machine.away": "{machine} is away.",
     "machine.awaySince": "{machine} is away since {time}.",
@@ -117,6 +118,7 @@ export default {
     "machine.undelivered": "未送達",
     "machine.undeliveredHint": "{machine} 沒有收到這則訊息。可以取回後再送一次。",
     "machine.takeBack": "取回訊息",
+    "machine.notTakenBack": "無法取回訊息，它可能已經送出。",
     "machine.callAway": "{machine} 不在線，回來後才會顯示結果。",
     "machine.away": "{machine} 不在線。",
     "machine.awaySince": "{machine} 從 {time} 起不在線。",
@@ -192,6 +194,7 @@ export default {
     "machine.undelivered": "未送达",
     "machine.undeliveredHint": "{machine} 没有收到这条消息。可以取回后再发一次。",
     "machine.takeBack": "取回消息",
+    "machine.notTakenBack": "无法取回消息，它可能已经送出。",
     "machine.callAway": "{machine} 不在线，回来后才会显示结果。",
     "machine.away": "{machine} 不在线。",
     "machine.awaySince": "{machine} 从 {time} 起不在线。",
@@ -275,6 +278,7 @@ export default {
     "machine.undeliveredHint":
       "{machine} はこのメッセージを受け取っていません。取り戻して送り直せます。",
     "machine.takeBack": "メッセージを取り戻す",
+    "machine.notTakenBack": "メッセージを取り戻せませんでした。すでに送信中かもしれません。",
     "machine.callAway": "{machine} は接続されていません。戻ると結果が表示されます。",
     "machine.away": "{machine} は接続されていません。",
     "machine.awaySince": "{machine} は {time} から接続されていません。",
@@ -361,6 +365,7 @@ export default {
     "machine.undeliveredHint":
       "{machine}이(가) 이 메시지를 받지 못했습니다. 되돌려서 다시 보낼 수 있습니다.",
     "machine.takeBack": "메시지 되돌리기",
+    "machine.notTakenBack": "메시지를 되돌리지 못했습니다. 이미 보내지고 있을 수 있습니다.",
     "machine.callAway": "{machine}이(가) 연결되어 있지 않습니다. 돌아오면 결과가 표시됩니다.",
     "machine.away": "{machine}이(가) 연결되어 있지 않습니다.",
     "machine.awaySince": "{machine}이(가) {time}부터 연결되어 있지 않습니다.",
@@ -447,6 +452,8 @@ export default {
     "machine.undeliveredHint":
       "{machine} hat diese Nachricht nicht erhalten. Hol sie zurück, um sie erneut zu senden.",
     "machine.takeBack": "Nachricht zurückholen",
+    "machine.notTakenBack":
+      "Die Nachricht ließ sich nicht zurückholen. Sie ist vielleicht schon unterwegs.",
     "machine.callAway": "{machine} ist nicht verbunden. Das Ergebnis erscheint nach der Rückkehr.",
     "machine.away": "{machine} ist nicht verbunden.",
     "machine.awaySince": "{machine} ist seit {time} nicht verbunden.",

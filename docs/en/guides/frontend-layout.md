@@ -121,6 +121,7 @@ list down reads it again.
 | Ctrl+1..6 | Go to a page of the session |
 | Esc | Stop the turn |
 | Ctrl+Shift+> / < / 0 | Zoom in, out, reset |
+| Ctrl with +, - or 0, or Ctrl and the mouse wheel | Text size of the pane under the pointer: chat, file tree, file, document |
 | ? | List the keys that work on this page |
 
 Ctrl+K and the page keys also work while an input is focused; a terminal keeps Ctrl and a digit for

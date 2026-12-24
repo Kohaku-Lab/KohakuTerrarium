@@ -11,6 +11,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useSlots, watch } from "vue"
 
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
+import { editorText } from "@/features/editor/editorText"
 import { useLineMark } from "@/features/editor/useLineMark"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useThemeStore } from "@/platform/theme/theme"
@@ -29,6 +30,8 @@ const props = defineProps({
   fold: { type: Boolean, default: false },
   // The bar at the edge that marks the changes of the whole text.
   overview: { type: Boolean, default: true },
+  // How much larger than usual the text is.
+  textSize: { type: Number, default: 1 },
 })
 
 const emit = defineEmits(["ask"])
@@ -64,7 +67,7 @@ onMounted(async () => {
     minimap: { enabled: false },
     renderOverviewRuler: props.overview,
     hideUnchangedRegions: { enabled: props.fold },
-    fontSize: 13,
+    ...editorText(props.textSize),
     scrollBeyondLastLine: false,
     theme: monacoTheme.value,
   })
@@ -76,6 +79,10 @@ onMounted(async () => {
 })
 
 watch(() => [props.original, props.modified, props.language], setModels)
+watch(
+  () => props.textSize,
+  (size) => diffEditor?.updateOptions(editorText(size)),
+)
 watch(monacoTheme, (name) => monacoApi?.editor.setTheme(name))
 
 onBeforeUnmount(() => {

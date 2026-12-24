@@ -65,7 +65,7 @@ const style = computed(() => {
   justify-content: space-between;
   gap: 8px;
   padding: 4px 6px 4px 10px;
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
   user-select: none;
   border-bottom: 1px solid var(--color-border, rgba(0, 0, 0, 0.1));
 }

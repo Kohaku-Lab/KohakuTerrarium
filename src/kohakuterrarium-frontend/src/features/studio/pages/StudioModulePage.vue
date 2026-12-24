@@ -10,17 +10,17 @@
       </template>
 
       <template #main>
-        <div v-if="!ws.isOpen" class="h-full flex items-center justify-center text-warm-500 text-sm">
+        <div v-if="!ws.isOpen" class="h-full flex items-center justify-center text-warm-500 kt-text-body">
           {{ t("studio.common.loading") }}
         </div>
         <SourceGuard v-else-if="blockedSource" :kind="kindParam" :name="nameParam" :source="blockedSource" @back="goBack" />
-        <div v-else-if="mod.loading && !mod.saved" class="h-full flex items-center justify-center text-warm-500 text-sm">
+        <div v-else-if="mod.loading && !mod.saved" class="h-full flex items-center justify-center text-warm-500 kt-text-body">
           {{ t("studio.common.loading") }}
         </div>
         <NotFound v-else-if="loadError404" :kind="kindParam" :name="nameParam" @back="goBack" />
         <div v-else-if="mod.error" class="h-full flex flex-col items-center justify-center gap-2 text-warm-500 px-6">
           <div class="i-carbon-warning text-2xl text-coral" />
-          <div class="text-sm text-coral">{{ mod.error.message || t("studio.common.error") }}</div>
+          <div class="kt-text-body text-coral">{{ mod.error.message || t("studio.common.error") }}</div>
           <KButton variant="ghost" size="sm" @click="reload">{{ t("common.retry") }}</KButton>
         </div>
         <template v-else>
@@ -36,7 +36,7 @@
 
       <template #right>
         <IntrospectionPreview v-if="mod.saved" :kind="kindParam" :name="nameParam" :path="mod.path" :current-identity="currentIdentity" :refresh-key="introspectKey" @open-creature="openCreature" />
-        <div v-else class="h-full flex items-center justify-center text-xs text-warm-500">
+        <div v-else class="h-full flex items-center justify-center kt-text-caption text-warm-500">
           {{ t("studio.common.loading") }}
         </div>
       </template>

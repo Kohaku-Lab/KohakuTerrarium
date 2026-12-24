@@ -1,13 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const openTab = vi.fn()
-const activateTab = vi.fn()
 const openConversation = vi.fn()
 let instances = []
-
-vi.mock("@/features/shell/tabs/store/tabs", () => ({
-  useTabsStore: () => ({ openTab, activateTab }),
-}))
 
 vi.mock("@/features/chat/store/chat", () => ({
   useChatStore: () => ({ openTab: openConversation }),
@@ -21,29 +15,31 @@ vi.mock("@/features/shell/store/instances", () => ({
   }),
 }))
 
+import { createPinia, setActivePinia } from "pinia"
+
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { attentionTargetLabel, navigateToAttention } from "./attentionNavigation"
 
 describe("navigateToAttention", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
     instances = []
   })
 
-  it("activates the target attach surface and inner conversation", () => {
+  it("shows the chat of the session and the conversation in it, whatever its tab shows", () => {
+    const tabs = useTabsStore()
+    tabs.openTab({ kind: "attach", id: "attach:graph-a", target: "graph-a" })
     expect(navigateToAttention({ scope: "graph-a", tab: "reviewer" })).toBe(true)
 
-    expect(openTab).toHaveBeenCalledWith({
-      kind: "attach",
-      id: "attach:graph-a",
-      target: "graph-a",
-    })
-    expect(activateTab).toHaveBeenCalledWith("attach:graph-a")
+    expect(tabs.activeId).toBe("attach:graph-a")
+    expect(tabs.takeWantedChat("graph-a")).toBeTruthy()
     expect(openConversation).toHaveBeenCalledWith("reviewer")
   })
 
   it("ignores incomplete targets", () => {
     expect(navigateToAttention({ scope: "graph-a" })).toBe(false)
-    expect(openTab).not.toHaveBeenCalled()
+    expect(useTabsStore().tabs).toEqual([])
   })
 })
 

@@ -1,10 +1,10 @@
 <template>
   <div class="flex flex-col gap-1">
-    <span class="text-[10px] uppercase tracking-wider text-warm-500">{{ label }}</span>
-    <span class="text-xl font-medium text-warm-800 dark:text-warm-200 tabular-nums">
+    <span class="kt-text-micro uppercase tracking-wider text-warm-500">{{ label }}</span>
+    <span class="kt-text-h2 font-medium text-warm-800 dark:text-warm-200 tabular-nums">
       {{ value }}
     </span>
-    <span v-if="hint" class="text-[10px] text-warm-400">{{ hint }}</span>
+    <span v-if="hint" class="kt-text-micro text-warm-400">{{ hint }}</span>
   </div>
 </template>
 

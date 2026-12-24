@@ -223,11 +223,11 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/gems` |  |  |
-| `POST /api/gems` |  | `{name, creature, model, color, purpose, looks_after, settings}` |
+| `POST /api/gems` |  | `{name, creature, model, look, purpose, looks_after, settings}` |
 | `GET /api/gems/options` |  |  |
 | `DELETE /api/gems/{gem_id}` |  |  |
 | `GET /api/gems/{gem_id}` |  |  |
-| `PATCH /api/gems/{gem_id}` |  | `{name, creature, model, color, purpose, looks_after, settings}` |
+| `PATCH /api/gems/{gem_id}` |  | `{name, creature, model, look, purpose, looks_after, settings}` |
 | `GET /api/gems/{gem_id}/chat` |  |  |
 | `POST /api/gems/{gem_id}/chat/links` |  | `{app*, token*, language}` |
 | `DELETE /api/gems/{gem_id}/chat/links/{link_id}` |  |  |

@@ -1,0 +1,220 @@
+<template>
+  <div ref="edge" class="edge-figure" :style="{ height: `${size * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
+    <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ right: `${right}px`, width: `${size}px`, height: `${size}px` }">
+      <ActingFigure :look="look" :situation="situation" :rests="!up" :size="size" />
+    </span>
+    <HelperAnimals v-if="up" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+
+import ActingFigure from "@/features/looks/figure/ActingFigure.vue"
+import { behind } from "@/features/looks/chat/behind"
+import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
+
+/**
+ * The creature of a conversation leaning on the upper edge of what lies below
+ * the transcript, at the right end, with its helpers beside it. The pointer
+ * goes through all of them. The conversation ends above her. She stands left of the dock
+ * and of its open window, and goes below the edge while there is no room beside them, the
+ * reader is further up, the composer is tall or a greeting reaches behind her.
+ */
+const props = defineProps({
+  look: { type: Object, required: true },
+  situation: { type: String, required: true },
+  helpers: { type: Object, required: true },
+  size: { type: Number, required: true },
+  // The scrolling element of the transcript.
+  transcript: { type: Object, default: null },
+  // What stands there instead while the conversation is empty.
+  greeting: { type: Object, default: null },
+  reading: { type: Boolean, default: false },
+})
+
+// The height of the largest loop, in sizes of the leaning picture.
+const TALLEST = 1.4
+// The air around her that lines keep free, in the same sizes.
+const AIR = 0.05
+const MARGIN = 12
+const BESIDE = 12
+// A composer that has grown by this much leaves her no room.
+const GROWN = 90
+// The dock gets wider and narrower as jobs come and go; she moves only in steps of this.
+const DOCK_STEP = 200
+const ROOM = "--kt-figure-room"
+// A line behind her for longer than this was brought there by the reader.
+const STAYS_MS = 200
+
+const edge = ref(null)
+const grown = ref(false)
+const covers = ref(false)
+// The width at the right end that the dock and its window take while they lie on the composer.
+const docked = ref(0)
+const squeezed = ref(false)
+const right = computed(() => MARGIN + docked.value)
+const animals = computed(() => Math.round(props.size * 0.36))
+const beside = computed(() => Math.min(3, props.helpers.subagents.length) + Math.min(3, props.helpers.commands.length))
+const further = ref(false)
+const up = computed(() => !further.value && !grown.value && !covers.value && !squeezed.value)
+// The end of the conversation leaves the view for a moment when rows change.
+watch(
+  () => props.reading,
+  (reading, _, onCleanup) => {
+    if (!reading) return (further.value = false)
+    const timer = setTimeout(() => (further.value = true), STAYS_MS)
+    onCleanup(() => clearTimeout(timer))
+  },
+  { immediate: true },
+)
+
+let frame = 0
+let since = 0
+let kept = 0
+// A conversation that has just come into view has her room at once.
+let fresh = true
+function measure() {
+  frame = 0
+  const view = props.transcript
+  const list = view?.firstElementChild
+  if (!edge.value) return
+  const place = edge.value.getBoundingClientRect()
+  makeWay(place)
+  if (!list && !props.greeting) return
+  // Rects are zoomed px under the UI zoom.
+  const zoom = place.width / edge.value.offsetWidth || 1
+  const { size } = props
+  const her = place.right - (right.value + size) * zoom
+  const side = size * AIR * zoom
+  const tall = Math.max(1, props.look.loops.work?.tall || 1) + AIR
+  const boxes = [{ left: her - side, right: her + size * zoom + side, height: size * tall * zoom }]
+  if (beside.value) boxes.push({ left: her - beside.value * animals.value * 1.6 * zoom, right: her, height: (animals.value + 12) * zoom })
+  if (!list) {
+    const words = props.greeting.lastElementChild?.getBoundingClientRect().bottom
+    return (covers.value = behind(props.greeting, boxes, place.bottom, words) > 0)
+  }
+  const end = view.getBoundingClientRect().bottom - parseFloat(getComputedStyle(view).paddingBottom) * zoom
+  const over = end - place.bottom + boxes[0].height
+  const room = Math.max(0, Math.ceil(over / zoom))
+  if (room !== kept) {
+    view.style.setProperty(`${ROOM}-ease`, room > kept && !fresh ? "0.3s" : "0s")
+    view.style.setProperty(ROOM, `${room}px`)
+    kept = room
+    fresh = false
+  }
+
+  const last = list.lastElementChild
+  const covered = !!last && view.scrollHeight - view.scrollTop - view.clientHeight > 2 && behind(list, boxes, place.bottom, last.getBoundingClientRect().bottom) > 2
+  if (!covered) return (covers.value = !!(since = 0))
+  since ||= performance.now()
+  covers.value = performance.now() - since > STAYS_MS
+  if (!covers.value) measureSoon()
+}
+function measureSoon() {
+  frame ||= requestAnimationFrame(measure)
+}
+watch([() => props.size, () => props.greeting, right, beside], measureSoon, { flush: "post" })
+
+// Holds the dock and, while one is open, the window above it.
+let stack = null
+/** Moves her out of the way of the dock and its window while they lie beside `place`, on the composer. */
+function makeWay(place) {
+  const column = edge.value.parentElement.getBoundingClientRect()
+  const zoom = column.width / edge.value.parentElement.offsetWidth || 1
+  let taken = 0
+  for (const part of stack?.children || []) {
+    const box = part.getBoundingClientRect()
+    if (!box.width || box.top >= column.bottom || box.bottom <= place.top) continue
+    const over = (column.right - box.left) / zoom
+    if (over > 0) taken = Math.max(taken, part.dataset.test === "v2-dock-slot" ? Math.ceil(over / DOCK_STEP) * DOCK_STEP : Math.ceil(over))
+  }
+  docked.value = taken
+  squeezed.value = taken > 0 && MARGIN + taken + props.size > place.width / zoom
+}
+
+let sizes = null
+let parts = null
+onMounted(() => {
+  const column = edge.value.parentElement
+  stack = column.closest("[data-test='v2-chat-area']")?.querySelector("[data-test='v2-dock-stack']")
+  const box = () => column.querySelector("textarea")?.clientHeight || 0
+  const lowest = box()
+  sizes = new ResizeObserver(() => {
+    grown.value = box() - lowest > GROWN
+    measureSoon()
+  })
+  sizes.observe(column)
+  const follow = () => {
+    for (const part of stack.children) sizes.observe(part)
+    measureSoon()
+  }
+  if (stack) {
+    follow()
+    parts = new MutationObserver(follow)
+    parts.observe(stack, { childList: true })
+  }
+  // An open window moves the composer to the left without a change of its size.
+  column.addEventListener("transitionend", measureSoon)
+})
+watch(
+  () => props.transcript,
+  (view, _, onCleanup) => {
+    if (!view) return
+    fresh = true
+    const changes = new MutationObserver(measureSoon)
+    const resized = new ResizeObserver(measureSoon)
+    changes.observe(view, { childList: true, characterData: true, subtree: true })
+    resized.observe(view)
+    resized.observe(view.firstElementChild)
+    view.addEventListener("scroll", measureSoon, { passive: true })
+    onCleanup(() => {
+      changes.disconnect()
+      resized.disconnect()
+      view.removeEventListener("scroll", measureSoon)
+      view.style.removeProperty(ROOM)
+      kept = 0
+    })
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  sizes?.disconnect()
+  parts?.disconnect()
+  cancelAnimationFrame(frame)
+})
+</script>
+
+<style scoped>
+.edge-figure {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.edge-figure :deep(*) {
+  pointer-events: none;
+}
+.edge-figure__seat {
+  position: absolute;
+  bottom: 0;
+  transition:
+    transform 0.22s cubic-bezier(0.3, 1.3, 0.5, 1),
+    right 0.18s ease;
+}
+.edge-figure__seat.is-down {
+  transform: translateY(140%);
+}
+.edge-figure__helpers {
+  position: absolute;
+  bottom: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .edge-figure__seat {
+    transition: none;
+  }
+}
+</style>

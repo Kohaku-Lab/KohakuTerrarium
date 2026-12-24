@@ -327,10 +327,12 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         # Chats in nodes have a size of their own, smaller than that of the Chat tab.
         words = chat.get_by_text("One page is enough.")
         first = words.evaluate(WORDS)
-        node("Otto").locator("[data-test=graph-chat-larger]").click()
+        node("Otto").locator("[data-test=text-size-graphChat]").click()
+        page.locator("[data-test=text-size-larger]").click()
         assert words.evaluate(WORDS) > first
         for _ in range(2):
-            node("Otto").locator("[data-test=graph-chat-smaller]").click()
+            page.locator("[data-test=text-size-smaller]").click()
+        page.keyboard.press("Escape")
         assert words.evaluate(WORDS) < first
         tab = page.locator("[data-test=graph-opened-chat]")
         share = words.evaluate(WORDS) / tab.evaluate(WORDS)

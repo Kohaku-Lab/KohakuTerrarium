@@ -13,8 +13,8 @@
       <button type="button" class="pearl-edit-btn" data-test="pearl-edit-mine" @click="keepMine">{{ t("pearl.keepMine") }}</button>
       <button v-if="both" type="button" class="pearl-edit-btn pearl-edit-save" data-test="pearl-edit-both" @click="keepBoth">{{ t("pearl.keepBoth") }}</button>
     </div>
-    <DiffView v-if="comparing && behind" class="flex-1 min-h-0" :original="newest" :modified="draft.content" :language="language" wrap fold :overview="false" />
-    <MonacoEditor v-show="!comparing || !behind" ref="editor" class="flex-1 min-h-0" :file-path="pearl.key" :content="draft.content" :language="language" @change="(content) => change({ content })" @save="save" />
+    <DiffView v-if="comparing && behind" class="flex-1 min-h-0" :text-size="textSize('canvas')" :original="newest" :modified="draft.content" :language="language" wrap fold :overview="false" />
+    <MonacoEditor v-show="!comparing || !behind" ref="editor" class="flex-1 min-h-0" :text-size="textSize('canvas')" :file-path="pearl.key" :content="draft.content" :language="language" @change="(content) => change({ content })" @save="save" />
   </div>
 </template>
 
@@ -30,6 +30,7 @@ import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import DiffView from "@/features/session/workspace/DiffView.vue"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { useI18n } from "@/platform/i18n/i18n"
+import { textSize } from "@/platform/textSize/sizes"
 
 const MonacoEditor = defineAsyncComponent(() => import("@/features/editor/MonacoEditor.vue"))
 
@@ -164,7 +165,7 @@ function keepMine() {
   gap: 0.375rem;
   padding: 0.375rem 0.5rem 0.375rem 0.75rem;
   border-bottom: 1px solid var(--color-border, rgba(160, 160, 160, 0.25));
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
 }
 .pearl-edit-behind {
   flex-wrap: wrap;
@@ -179,7 +180,7 @@ function keepMine() {
   border-bottom: 1px solid var(--color-border, rgba(160, 160, 160, 0.25));
   background: var(--kg-wash-amber);
   color: var(--kg-ink-amber);
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
 }
 .pearl-edit-said {
   flex: 1 1 14rem;
