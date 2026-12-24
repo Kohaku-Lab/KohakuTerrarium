@@ -266,7 +266,7 @@ it("says what waits in a place, and how to link a group", async () => {
     links: [{ ...BOT, place_code: "c0de42", places: [place] }],
   })
   await open()
-  expect(part("gem-chat-waits").text()).toContain("2 waiting")
+  expect(part("gem-chat-waits").text()).toContain("to be sent: 2.")
   expect(part("gem-chat-waits").text()).toContain("Only after you wrote.")
   expect(part("gem-chat-place-code").text()).toContain(`@${BOT.name} c0de42`)
 })

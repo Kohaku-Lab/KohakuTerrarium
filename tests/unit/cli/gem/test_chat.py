@@ -54,7 +54,7 @@ LINK = {
         ),
         (
             {"text": "Discord does not know it.", "key": "token", "values": {"n": "3"}},
-            "不認得這個 token，第 3 次",
+            "這裡 (https://x)不認得這個 token，第 3 次",
         ),
     ],
     ids=["the words of KT", "the words of the package"],
@@ -63,7 +63,7 @@ def test_what_a_chat_app_refuses_is_said_in_the_language_of_the_user(
     server, typed, capsys, problem, words
 ):
     _asked, answers = server
-    app = {**APP, "errors_i18n": {"zh-TW": {"token": "不認得這個 token，第 {n} 次"}}}
+    app = {**APP, "errors_i18n": {"zh-TW": {"token": "[這裡](https://x)不認得這個 token，第 {n} 次"}}}
     refused = {"detail": problem["text"], "problem": problem}
     answers[CHAT] = (200, {"apps": [app], "links": []})
     answers[f"{CHAT}/links"] = (400, refused)
@@ -217,4 +217,5 @@ def test_what_waits_and_how_to_link_a_group(server, capsys):
     assert run("chat", "ruby") == 0
     out = capsys.readouterr().out
     assert "@Rubybot c0de42" in out
+    assert "knows you: c0de" in out, "for who left kt gems connect too early"
     assert "to be sent: 2. Only after you wrote." in out

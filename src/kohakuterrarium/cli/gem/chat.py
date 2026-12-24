@@ -37,17 +37,15 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     try:
         link = ask(server, "POST", f"/{args.gem}/chat/links", json=body)
     except Refused as exc:
-        raise Refused(problem(exc.problem, app) if exc.problem else str(exc)) from exc
+        why = _plain(problem(exc.problem, app)) if exc.problem else str(exc)
+        raise Refused(why) from exc
     name = link["name"]
     _tell("\n" + say("{name} is connected.", name=name))
     for refused in link["problems"]:
         _tell(f"! {_plain(problem(refused, app))}")
     if pair := link["pair"]:
-        known = "Send this to {name}, so that it knows you: {code}"
-        _tell(say(known, name=name, code=pair["code"]))
-        if pair["url"]:
-            start = "Or open this link, and press Start if it is there: {url}"
-            _tell(say(start, url=pair["url"]))
+        for line in _pairing(name, pair):
+            _tell(line)
     if link["invite_url"]:
         invite = "To have it in a server or group, open: {url}"
         _tell(say(invite, url=link["invite_url"]))
@@ -64,6 +62,16 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     except KeyboardInterrupt:
         _tell("")
     return {"apps": apps, "links": [link]}
+
+
+def _pairing(name: str, pair: dict[str, str]) -> list[str]:
+    """How a bot whose owner is not known yet learns who that is."""
+    known = "Send this to {name}, so that it knows you: {code}"
+    lines = [say(known, name=name, code=pair["code"])]
+    if pair["url"]:
+        start = "Or open this link, and press Start if it is there: {url}"
+        lines.append(say(start, url=pair["url"]))
+    return lines
 
 
 def _token(parts: list[str]) -> str:
@@ -115,6 +123,8 @@ def say_chat(answer: dict[str, Any]) -> str:
         app = apps.get(link["app"])
         lines.append(f"{link['name']} ({link['app']}): {linked(link['state'])}")
         lines += [f"  ! {_plain(problem(p, app))}" for p in link["problems"]]
+        if pair := link.get("pair"):
+            lines += [f"  {line}" for line in _pairing(link["name"], pair)]
         if code := link.get("place_code"):
             more = "For a group: add {name} to it and write there once: @{name} {code}"
             lines.append(f"  {say(more, name=link['name'], code=code)}")
