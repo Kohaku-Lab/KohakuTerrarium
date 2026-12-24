@@ -20,6 +20,7 @@ function fakeViewport({ scrollHeight = 2000, clientHeight = 400 } = {}) {
     scrollHeight,
     clientHeight,
     classList: { add() {} },
+    style: {},
     querySelector: () => null,
   }
 }
@@ -371,6 +372,7 @@ describe("useTranscriptViewport with the render window full", () => {
         top = Math.max(0, Math.min(value, max()))
       },
       classList: { add() {} },
+      style: {},
       querySelector: () => null,
     }
     s.viewport.handlers.onViewportReady(el)
@@ -788,6 +790,7 @@ describe("useTranscriptViewport loading earlier messages", () => {
         return Math.max(400, viewport.windowMessages.value.length * ROW)
       },
       classList: { add() {} },
+      style: {},
       querySelector: () => null,
     }
     viewport.handlers.onViewportReady(el)

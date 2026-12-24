@@ -37,6 +37,7 @@ def build_plugin_manager(
         default_plugins=config.default_plugins,
         default_plugin_specs=default_plugin_specs,
         strict=strict,
+        for_subagent=True,
     )
 
 

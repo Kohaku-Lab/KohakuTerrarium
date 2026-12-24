@@ -13,7 +13,7 @@ the [HTTP API reference](../../../../docs/en/reference/http.md#websocket-endpoin
 | `trace.py`         | `/ws/sessions/{session_name}/events`                        | The events of a running session as they are saved                                                             |
 | `search_build.py`  | `/ws/sessions/{session_name}/search/build`                  | Builds the search index of a saved session and reports progress                                               |
 | `runtime_graph.py` | `/ws/runtime/graph`                                         | A snapshot of all running graphs, then their changes                                                          |
-| `changes.py`       | `/ws/changes`                                               | Says which of the lists a page shows changed; the page then asks the normal route. Carries no content         |
+| `changes.py`       | `/ws/changes`                                               | Says which of the lists a page shows changed; the page then asks the normal route. Carries stamps, no content |
 | `page.py`          | `/ws/page`                                                  | An open page: its managers see where the user is and point at controls (`studio/manage/point/pages.py`)       |
 | `screen.py` | `/ws/sessions/{sid}/creatures/{cid}/screen`, `/ws/settings/browser/sign-in` | The screen a creature works at; the browser the user signs in with |
 | `files.py`         | `/ws/files/{agent_id}`                                      | File changes in the creature's working directory                                                              |
@@ -37,6 +37,11 @@ over to `studio/attach/` or to the service.
 - `changes.py` reads its lists on a beat, and before it when `SessionNews`
   (`studio/node/sessions/news.py`) tells that sessions or turns changed. A list that
   shows where a turn stands says so with `turns` in `KINDS`; it needs no poll of its own.
+- A new list that pages show gets a kind there, read by the function its route uses. The
+  stamp must be the same for the same content, also after a restart of the server: a page
+  that comes back reads only the lists with another stamp.
+- What the page does with these sockets, and in a gap:
+  `../../../kohakuterrarium-frontend/src/platform/ws/README.md`.
 
 ## See also
 

@@ -1,4 +1,4 @@
-"""Which saved sessions somebody in this process keeps for itself, as a Gem does."""
+"""Which saved sessions somebody keeps for itself, as a Gem and Studio do."""
 
 import os
 from collections.abc import Collection
@@ -11,7 +11,8 @@ from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.sessions.live.tracking import kept_by, kept_files
+from kohakuterrarium.studio.raising.record import Records
+from kohakuterrarium.studio.sessions.live.tracking import STUDIO, kept_by, kept_files
 from kohakuterrarium.utils.file.look import file_key, stat_of
 
 # What a file said about its start, and the state of the file then.
@@ -48,7 +49,11 @@ def kept_names(
 
     The sessions whose ``session_key`` is in ``but`` are left out unopened.
     """
-    names = {}
+    names = {
+        normalize_session_stem(Path(path)): {"kind": STUDIO, "id": folder}
+        for path, folder in Records.at(session_dir).sessions().items()
+        if session_key(path) not in but
+    }
     here = file_key(session_dir)
     for path, by in kept_files():
         key = session_key(path)

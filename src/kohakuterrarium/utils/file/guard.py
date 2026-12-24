@@ -171,9 +171,11 @@ class PathBoundaryGuard:
         # The owning controller revokes them when its live session ends.
         self._session_allowed_paths: set[str] = set()
 
-    def allow_session_path(self, path: str | Path) -> None:
-        """Allow one exact controller-owned attachment path for this session."""
+    def allow_session_path(self, path: str | Path) -> bool:
+        """Allow one exact attachment path for this session; whether it was not before."""
+        known = len(self._session_allowed_paths)
         self._session_allowed_paths.add(str(Path(path).resolve()))
+        return len(self._session_allowed_paths) > known
 
     def revoke_session_path(self, path: str | Path) -> None:
         """Remove a previously registered session attachment path."""

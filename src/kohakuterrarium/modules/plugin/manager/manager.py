@@ -6,7 +6,6 @@ runtime contribution refresh share the same applicability rules.
 
 import asyncio
 import functools
-import inspect
 import time
 from typing import Any, Callable
 
@@ -19,6 +18,7 @@ from kohakuterrarium.modules.plugin.base import (
 )
 from kohakuterrarium.modules.plugin.dispatch import (
     call_method as _call_method,
+    call_now as _call_now,
     checked as _checked,
     has_override as _has_override,
 )
@@ -36,22 +36,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _plugin_applies(plugin: BasePlugin, context: PluginContext | None) -> bool:
-    """Evaluate applicability, defaulting to enabled when context or evaluation fails."""
-    if context is None:
-        return True
-    try:
-        return bool(plugin.should_apply(context))
-    except Exception as e:  # pragma: no cover — defensive
-        logger.warning(
-            "Plugin should_apply raised; defaulting to True",
-            plugin_name=getattr(plugin, "name", "?"),
-            error=str(e),
-            exc_info=True,
-        )
-        return True
-
-
 class PluginManager(
     PluginCommandRefreshMixin, PluginDocsMixin, ToolVisibilityCollectorMixin
 ):
@@ -62,8 +46,10 @@ class PluginManager(
         self._disabled: set[str] = set()
         self._needs_load: set[str] = set()
         self._load_context: PluginContext | None = None
-        self._plugin_contexts: list[PluginContext] = []
-        self._unloaded: set[int] = set()
+        # Plugin name -> the context its ``on_load`` had.
+        self._plugin_contexts: dict[str, PluginContext] = {}
+        # The ids of plugins whose ``on_load`` ran and ``on_unload`` did not.
+        self._loaded: set[int] = set()
         # Plugin id -> (plugin, tools): contribute_tools runs once per instance.
         self._contributed_tools: dict[int, tuple[BasePlugin, list[Any]]] = {}
         # Plugins on only by default: they stand down instead of failing a build.
@@ -91,8 +77,13 @@ class PluginManager(
                 self._told.add(failed)
                 self._on_failure(*failed, said)
 
+    def note_failure(self, plugin: str, hook: str, said: str) -> None:
+        """Tell the observer that ``hook`` of ``plugin`` failed, the first time only."""
+        self._failures.setdefault((plugin, hook), said)
+        self._tell_failures()
+
     def hook_failed(self, plugin: BasePlugin, hook: str, error: Exception) -> None:
-        """Log what a hook raised, and tell the observer of it the first time."""
+        """Log what a hook raised, the first time with its place, and tell the observer."""
         name = getattr(plugin, "name", "?")
         said = str(error) or type(error).__name__
         logger.warning(
@@ -100,7 +91,7 @@ class PluginManager(
             plugin_name=name,
             hook=hook,
             error=said,
-            exc_info=error,
+            exc_info=None if (name, hook) in self._failures else error,
         )
         if isinstance(error, ComputerRefusedError) and error.code in (
             GONE,
@@ -108,8 +99,7 @@ class PluginManager(
         ):
             # Whoever saves the session already says that its file is out of reach.
             return
-        self._failures.setdefault((name, hook), said)
-        self._tell_failures()
+        self.note_failure(name, hook, said)
 
     def set_hook_timing_callback(
         self, cb: Callable[[str, str, float, bool], None] | None
@@ -141,7 +131,6 @@ class PluginManager(
     def register(self, plugin: BasePlugin) -> None:
         if name := getattr(plugin, "name", ""):
             self.unregister(name)
-        self._unloaded.discard(id(plugin))
         self._plugins.append(plugin)
         self._plugins.sort(key=lambda p: getattr(p, "priority", 50))
         logger.info(
@@ -165,26 +154,6 @@ class PluginManager(
         except Exception:  # noqa: BLE001 - an observer must never break a toggle
             logger.warning("plugin selection callback failed", exc_info=True)
 
-    def _notify_disabled(self, plugin: BasePlugin) -> None:
-        hook = getattr(plugin, "on_disable", None)
-        if not callable(hook):
-            return
-        try:
-            result = hook()
-        except Exception:  # noqa: BLE001 - a hook must never undo a disable
-            logger.warning(
-                "plugin on_disable failed",
-                plugin_name=getattr(plugin, "name", "?"),
-                exc_info=True,
-            )
-            return
-        if inspect.iscoroutine(result):
-            result.close()
-            logger.warning(
-                "plugin on_disable must be synchronous; its coroutine was not run",
-                plugin_name=getattr(plugin, "name", "?"),
-            )
-
     def enable(self, name: str, *, by_hand: bool = True) -> bool:
         """Enable a plugin, rolling back state if host inventory refresh fails.
 
@@ -205,7 +174,7 @@ class PluginManager(
             logger.info("Plugin enabled", plugin_name=name)
             plugin = self.get_plugin(name)
             if by_hand and isinstance(plugin, BasePlugin):
-                plugin.turned_on_by_hand()
+                self.ask(plugin, "turned_on_by_hand")
             self._notify_selection_change()
             return True
         return any(getattr(p, "name", "") == name for p in self._plugins)
@@ -213,7 +182,7 @@ class PluginManager(
     def disable(self, name: str) -> bool:
         for p in self._plugins:
             if getattr(p, "name", "") == name:
-                if p.refuses_disable():
+                if self.ask(p, "refuses_disable"):
                     raise PluginLockedError(f"plugin {name!r} is locked")
                 changed = name not in self._disabled
                 self._disabled.add(name)
@@ -225,7 +194,7 @@ class PluginManager(
                     raise
                 logger.info("Plugin disabled", plugin_name=name)
                 if changed:
-                    self._notify_disabled(p)
+                    self.ask(p, "on_disable")
                     self._notify_selection_change()
                 return True
         return False
@@ -233,7 +202,7 @@ class PluginManager(
     def working_dir_pinned_by(self) -> str | None:
         """Name of an active plugin that forbids switching the working directory."""
         for plugin in self._active_plugins():
-            if plugin.pins_working_dir():
+            if self.ask(plugin, "pins_working_dir"):
                 return getattr(plugin, "name", "?")
         return None
 
@@ -262,40 +231,18 @@ class PluginManager(
 
     def list_plugins_with_options(self) -> list[dict[str, Any]]:
         """List plugins with option schemas and current values for runtime editors."""
-        out: list[dict[str, Any]] = []
-        for p in self._plugins:
-            try:
-                schema = type(p).option_schema()
-            except Exception as e:  # pragma: no cover — defensive
-                logger.warning(
-                    "Plugin option_schema raised; skipping",
-                    plugin_name=getattr(p, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
-                schema = {}
-            try:
-                values = p.get_options() if hasattr(p, "get_options") else {}
-            except Exception as e:  # pragma: no cover — defensive
-                logger.warning(
-                    "Plugin get_options raised; skipping",
-                    plugin_name=getattr(p, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
-                values = {}
-            out.append(
-                {
-                    "name": getattr(p, "name", "?"),
-                    "priority": getattr(p, "priority", 50),
-                    "enabled": getattr(p, "name", "") not in self._disabled,
-                    "description": getattr(p, "description", ""),
-                    "schema": schema or {},
-                    "options": values or {},
-                    "standing": p.standing() if hasattr(p, "standing") else "",
-                }
-            )
-        return out
+        return [
+            {
+                "name": getattr(p, "name", "?"),
+                "priority": getattr(p, "priority", 50),
+                "enabled": getattr(p, "name", "") not in self._disabled,
+                "description": getattr(p, "description", ""),
+                "schema": self.ask(p, "option_schema") or {},
+                "options": self.ask(p, "get_options") or {},
+                "standing": self.ask(p, "standing") or "",
+            }
+            for p in self._plugins
+        ]
 
     def set_plugin_options(self, name: str, values: dict[str, Any]) -> dict[str, Any]:
         """Apply validated overrides and return the plugin's merged options."""
@@ -313,23 +260,38 @@ class PluginManager(
 
     def awake(self) -> list[str]:
         """The names of the enabled plugins that need the process to go on."""
-        return [one.name for one in self._active_plugins() if one.keeps_awake()]
+        return [p.name for p in self._active_plugins() if self.ask(p, "keeps_awake")]
 
-    def _applicable_plugins(self) -> list[BasePlugin]:
-        """Return active plugins whose current context passes applicability checks."""
-        ctx = self._load_context
-        return [p for p in self._active_plugins() if _plugin_applies(p, ctx)]
+    def _applicable_plugins(
+        self, context: PluginContext | None = None
+    ) -> list[BasePlugin]:
+        """The active plugins that apply to the creature as it is now."""
+        context = context or self._load_context
+        if context is None:
+            return self._active_plugins()
+        return [
+            p
+            for p in self._active_plugins()
+            if self.ask(p, "should_apply", context, default=True)
+        ]
+
+    def ask(
+        self, plugin: BasePlugin, hook: str, *args: Any, default: Any = None
+    ) -> Any:
+        """What a hook without ``await`` answers, or ``default`` when it fails."""
+        if getattr(plugin, hook, None) is None:
+            return default
+        try:
+            return _call_now(plugin, hook, *args)
+        except Exception as e:
+            self.hook_failed(plugin, hook, e)
+            return default
 
     def collect_runtime_services(self, context: Any) -> dict[str, Any]:
         """Collect optional per-call services from active plugins."""
         services: dict[str, Any] = {}
         for plugin in self._applicable_plugins():
-            try:
-                contributed = plugin.runtime_services(context) or {}
-            except Exception as e:
-                self.hook_failed(plugin, "runtime_services", e)
-                continue
-            services.update(contributed)
+            services.update(self.ask(plugin, "runtime_services", context) or {})
         return services
 
     def prompt_renderers(self) -> frozenset[str]:
@@ -366,28 +328,16 @@ class PluginManager(
     def _collect_text(self, hook: str, context: PluginContext) -> list[tuple[str, Any]]:
         out: list[tuple[str, Any]] = []
         for plugin in self._applicable_plugins():
-            method = getattr(plugin, hook, None)
-            if not callable(method):
-                continue
-            try:
-                content = method(context)
-            except Exception as e:
-                self.hook_failed(plugin, hook, e)
-                continue
-            if content:
-                out.append((getattr(plugin, "name", "?"), content))
+            name = getattr(plugin, "name", "?")
+            if content := self.ask(plugin, hook, context.scoped(name)):
+                out.append((name, content))
         return out
 
     def collect_commands(self) -> list[tuple[BasePlugin, dict[str, Any]]]:
         """Collect command contributions while isolating individual plugin failures."""
         out: list[tuple[BasePlugin, dict[str, Any]]] = []
         for plugin in self._applicable_plugins():
-            try:
-                contributed = plugin.contribute_commands() or {}
-            except Exception as e:
-                self.hook_failed(plugin, "contribute_commands", e)
-                continue
-            if contributed:
+            if contributed := self.ask(plugin, "contribute_commands"):
                 out.append((plugin, contributed))
         return out
 
@@ -397,83 +347,59 @@ class PluginManager(
         """Collect named termination checkers for per-turn evaluation."""
         checkers: list[tuple[str, Callable[[Any], Any]]] = []
         for plugin in self._applicable_plugins():
-            try:
-                fn = plugin.contribute_termination_check()
-            except Exception as e:
-                self.hook_failed(plugin, "contribute_termination_check", e)
-                continue
-            if fn is None:
-                continue
-            checkers.append((getattr(plugin, "name", "?"), fn))
+            fn = self.ask(plugin, "contribute_termination_check")
+            if fn is not None:
+                checkers.append((getattr(plugin, "name", "?"), fn))
         return checkers
 
     async def load_all(self, context: PluginContext, *, strict: bool = False) -> None:
         """Call on_load for enabled plugins only."""
-        self._unloaded.clear()
+        self._loaded.clear()
+        self._needs_load.clear()
         self._load_context = context
         self._plugin_contexts.clear()
-        host_agent = context._host_agent
         for plugin in self._active_plugins():
-            try:
-                ctx = PluginContext(
-                    agent_name=context.agent_name,
-                    working_dir=context.working_dir,
-                    session_id=context.session_id,
-                    model=context.model,
-                    _host_agent=host_agent,
-                    _plugin_name=getattr(plugin, "name", "unnamed"),
-                    _spawn_child_agent_helper=context._spawn_child_agent_helper,
-                )
-                self._plugin_contexts.append(ctx)
-                await _call_method(plugin, "on_load", context=ctx)
-            except Exception as e:
-                if strict:
-                    raise
-                self.hook_failed(plugin, "on_load", e)
+            await self._load(plugin, strict)
+
+    async def _load(self, plugin: BasePlugin, strict: bool = False) -> None:
+        name = getattr(plugin, "name", "unnamed")
+        context = self._plugin_contexts[name] = self._load_context.scoped(name)
+        self._loaded.add(id(plugin))
+        try:
+            await _call_method(plugin, "on_load", context=context)
+        except Exception as e:
+            if strict:
+                raise
+            self.hook_failed(plugin, "on_load", e)
 
     def set_agent_name(self, name: str) -> None:
         """Change the name loaded plugins keep their creature state under."""
-        for context in (self._load_context, *self._plugin_contexts):
+        for context in (self._load_context, *self._plugin_contexts.values()):
             if context is not None:
                 context.agent_name = name
 
-    async def load_pending(self) -> None:
-        """Call on_load for plugins that were enabled at runtime."""
-        if not self._needs_load or not self._load_context:
+    async def load_pending(self, *added: str) -> None:
+        """Call on_load for plugins that were enabled at runtime, and those ``added``."""
+        self._needs_load.update(added)
+        if self._load_context is None:
             return
-        host_agent = self._load_context._host_agent
-        for plugin in self._plugins:
-            pname = getattr(plugin, "name", "")
-            if pname not in self._needs_load:
-                continue
-            self._unloaded.discard(id(plugin))
-            try:
-                ctx = PluginContext(
-                    agent_name=self._load_context.agent_name,
-                    working_dir=self._load_context.working_dir,
-                    session_id=self._load_context.session_id,
-                    model=self._load_context.model,
-                    _host_agent=host_agent,
-                    _plugin_name=pname,
-                    _spawn_child_agent_helper=(
-                        self._load_context._spawn_child_agent_helper
-                    ),
-                )
-                self._plugin_contexts.append(ctx)
-                await _call_method(plugin, "on_load", context=ctx)
-            except Exception as e:
-                self.hook_failed(plugin, "on_load", e)
+        for plugin in list(self._plugins):
+            name = getattr(plugin, "name", "")
+            if name in self._needs_load:
+                self._needs_load.discard(name)
+                await self._load(plugin)
         self._needs_load.clear()
 
     async def unload_all(self, *, strict: bool = False) -> None:
-        """Unload plugins in reverse order.
+        """Unload the plugins that were loaded or turned on, in reverse order.
 
-        Strict mode attempts every cleanup, then raises the first failure (including
-        cancellation). Retries skip successes until the next load or registration.
+        One whose cleanup failed is tried again by the next call. Strict mode
+        attempts every cleanup, then raises the first failure, a cancellation too.
         """
         errors = []
         for plugin in reversed(self._plugins):
-            if strict and id(plugin) in self._unloaded:
+            pending = getattr(plugin, "name", "") in self._needs_load
+            if id(plugin) not in self._loaded and not pending:
                 continue
             try:
                 await _call_method(plugin, "on_unload")
@@ -481,16 +407,60 @@ class PluginManager(
                 if isinstance(e, asyncio.CancelledError) and not strict:
                     raise
                 errors.append(e)
-                logger.warning(
-                    "Plugin on_unload failed",
-                    plugin_name=getattr(plugin, "name", "?"),
-                    error=str(e),
-                    exc_info=True,
-                )
+                if isinstance(e, Exception):
+                    self.hook_failed(plugin, "on_unload", e)
             else:
-                self._unloaded.add(id(plugin))
+                self._loaded.discard(id(plugin))
         if strict and errors:
             raise errors[0]
+
+    # ── hooks around the work ────────────────────────────────────────
+
+    def hooked(self, hook: str) -> list[BasePlugin]:
+        """The plugins that ``hook`` runs in now, in their order."""
+        return [p for p in self._applicable_plugins() if _has_override(p, hook)]
+
+    async def call(
+        self,
+        plugin: BasePlugin,
+        hook: str,
+        /,
+        *args: Any,
+        may_block: bool = False,
+        **kwargs: Any,
+    ) -> Any:
+        """What one hook answers, ``None`` when it fails.
+
+        With ``may_block`` its ``PluginBlockError`` goes on to the caller.
+        """
+        start = time.perf_counter()
+        blocked = False
+        try:
+            return _checked(hook, await _call_method(plugin, hook, *args, **kwargs))
+        except Exception as e:
+            if may_block and isinstance(e, PluginBlockError):
+                blocked = True
+                raise
+            self.hook_failed(plugin, hook, e)
+            return None
+        finally:
+            self._emit_hook_timing(hook, plugin, start, blocked)
+
+    async def _change(
+        self,
+        plugins: list[BasePlugin],
+        hook: str,
+        value: Any,
+        kwargs: dict[str, Any],
+        may_block: bool = False,
+    ) -> Any:
+        """``value`` after ``hook`` of each of ``plugins`` had it."""
+        for plugin in plugins:
+            changed = await self.call(
+                plugin, hook, value, may_block=may_block, **kwargs
+            )
+            value = value if changed is None else changed
+        return value
 
     def wrap_method(
         self,
@@ -502,144 +472,69 @@ class PluginManager(
         extra_kwargs: dict[str, Any] | None = None,
     ) -> Callable:
         """Wrap a method with linear transforming pre-hooks and post-hooks."""
-        if not self._plugins:
+        if not any(
+            _has_override(p, hook)
+            for p in self._plugins
+            for hook in (pre_hook, post_hook)
+        ):
             return original
-
-        has_pre = any(_has_override(p, pre_hook) for p in self._plugins)
-        has_post = any(_has_override(p, post_hook) for p in self._plugins)
-        if not has_pre and not has_post:
-            return original
-
-        manager = self
         injected = extra_kwargs or {}
 
         @functools.wraps(original)
         async def wrapper(first_arg, *args, **kwargs):
-            active = manager._applicable_plugins()
             hook_kw = {**kwargs, **injected}
-
-            if has_pre:
-                for plugin in active:
-                    if not _has_override(plugin, pre_hook):
-                        continue
-                    start = time.perf_counter()
-                    blocked = False
-                    try:
-                        modified = await _call_method(
-                            plugin, pre_hook, first_arg, **hook_kw
-                        )
-                        if modified is not None:
-                            first_arg = _checked(pre_hook, modified)
-                    except PluginBlockError:
-                        blocked = True
-                        raise
-                    except Exception as e:
-                        manager.hook_failed(plugin, pre_hook, e)
-                    finally:
-                        manager._emit_hook_timing(pre_hook, plugin, start, blocked)
-
+            # Whoever saw the call start sees how it ended.
+            before, after = self.hooked(pre_hook), self.hooked(post_hook)
+            first_arg = await self._change(
+                before, pre_hook, first_arg, hook_kw, may_block=True
+            )
             result = await original(first_arg, *args, **kwargs)
-
-            if has_post:
-                post_kwargs = {**hook_kw}
-                if input_kwarg:
-                    post_kwargs[input_kwarg] = first_arg
-                for plugin in active:
-                    if not _has_override(plugin, post_hook):
-                        continue
-                    start = time.perf_counter()
-                    try:
-                        modified = await _call_method(
-                            plugin, post_hook, result, **post_kwargs
-                        )
-                        if modified is not None:
-                            result = _checked(post_hook, modified)
-                    except Exception as e:
-                        manager.hook_failed(plugin, post_hook, e)
-                    finally:
-                        manager._emit_hook_timing(
-                            post_hook, plugin, start, blocked=False
-                        )
-
-            return result
+            if input_kwarg:
+                hook_kw[input_kwarg] = first_arg
+            return await self._change(after, post_hook, result, hook_kw)
 
         return wrapper
 
     async def run_pre_hooks(self, hook_name: str, value: Any, **kwargs: Any) -> Any:
         """Run transforming pre-hooks where method wrapping cannot apply."""
-        if not self._plugins:
-            return value
-        for plugin in self._applicable_plugins():
-            if not _has_override(plugin, hook_name):
-                continue
-            start = time.perf_counter()
-            blocked = False
-            try:
-                modified = await _call_method(plugin, hook_name, value, **kwargs)
-                if modified is not None:
-                    value = _checked(hook_name, modified)
-            except PluginBlockError:
-                blocked = True
-                raise
-            except Exception as e:
-                self.hook_failed(plugin, hook_name, e)
-            finally:
-                self._emit_hook_timing(hook_name, plugin, start, blocked)
-        return value
+        plugins = self.hooked(hook_name)
+        return await self._change(plugins, hook_name, value, kwargs, may_block=True)
+
+    async def rewrite_answer(
+        self, messages: list[dict], answer: str, usage: dict, model: str
+    ) -> tuple[str, list[str]]:
+        """The answer of the model after ``post_llm_call``, and who changed it."""
+        changed_by: list[str] = []
+        for plugin in self.hooked("post_llm_call"):
+            rewritten = await self.call(
+                plugin, "post_llm_call", messages, answer, usage, model=model
+            )
+            if rewritten is not None and rewritten != answer:
+                answer = rewritten
+                changed_by.append(getattr(plugin, "name", "?"))
+        return answer, changed_by
 
     async def notify(self, callback_name: str, **kwargs: Any) -> None:
         """Fire a callback on all active plugins."""
-        if not self._plugins:
-            return
-        for plugin in self._applicable_plugins():
-            if not _has_override(plugin, callback_name):
-                continue
-            start = time.perf_counter()
-            try:
-                await _call_method(plugin, callback_name, **kwargs)
-            except Exception as e:
-                self.hook_failed(plugin, callback_name, e)
-            finally:
-                self._emit_hook_timing(callback_name, plugin, start, blocked=False)
+        for plugin in self.hooked(callback_name):
+            await self.call(plugin, callback_name, **kwargs)
 
     async def call_ended(self, call: CallEnd) -> StopTurn | None:
         """Tell every plugin about a finished call; the first stop counts."""
         stop: StopTurn | None = None
-        for plugin in self._applicable_plugins():
-            if not _has_override(plugin, "on_call_end"):
-                continue
-            start = time.perf_counter()
-            try:
-                answer = await _call_method(plugin, "on_call_end", call)
-            except Exception as e:
-                self.hook_failed(plugin, "on_call_end", e)
-                continue
-            finally:
-                self._emit_hook_timing("on_call_end", plugin, start, blocked=False)
+        for plugin in self.hooked("on_call_end"):
+            answer = await self.call(plugin, "on_call_end", call)
             if stop is None and isinstance(answer, StopTurn):
                 stop = answer
         return stop
 
     async def should_proceed(self, callback_name: str, **kwargs: Any) -> bool:
         """Return false when any applicable plugin explicitly vetoes an action."""
-        if not self._plugins:
-            return True
-        vetoed: list[str] = []
-        for plugin in self._applicable_plugins():
-            if not hasattr(plugin, callback_name):
-                continue
-            try:
-                result = await _call_method(plugin, callback_name, **kwargs)
-            except Exception as e:
-                self.hook_failed(plugin, callback_name, e)
-                continue
-            if result is False:
-                vetoed.append(getattr(plugin, "name", "?"))
+        vetoed = [
+            getattr(plugin, "name", "?")
+            for plugin in self.hooked(callback_name)
+            if await self.call(plugin, callback_name, **kwargs) is False
+        ]
         if vetoed:
-            logger.info(
-                "Plugin vetoed action",
-                callback=callback_name,
-                plugins=vetoed,
-            )
-            return False
-        return True
+            logger.info("Plugin vetoed action", callback=callback_name, plugins=vetoed)
+        return not vetoed

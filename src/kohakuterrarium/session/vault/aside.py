@@ -13,10 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.held import HeldWrites, Waiting
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.utils.config_dir import config_dir, config_path
 from kohakuterrarium.utils.logging import get_logger
 
