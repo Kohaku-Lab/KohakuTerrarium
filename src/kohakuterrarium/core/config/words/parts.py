@@ -250,6 +250,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "플러그인 '{name}'의 메서드 {method}은(는) KT의 훅이 아니어서 호출되지 않습니다",
         "Das Plugin '{name}' hat eine Methode {method}; einen solchen Hook hat KT nicht und ruft sie nie auf",
     ),
+    "{tool}._execute returned a coroutine as `output`; an `await` is missing": (
+        "{tool}._execute 的 `output` 是 coroutine；少了一個 `await`",
+        "{tool}._execute 的 `output` 是 coroutine；少了一个 `await`",
+        "{tool}._execute の `output` がコルーチンです。`await` が抜けています",
+        "{tool}._execute의 `output`이 코루틴입니다. `await`가 빠졌습니다",
+        "{tool}._execute gab als `output` eine Coroutine zurück; ein `await` fehlt",
+    ),
     # their code
     "Module file not found: {path}": (
         "沒有這個檔案：{path}",

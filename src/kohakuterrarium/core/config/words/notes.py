@@ -169,4 +169,18 @@ WORDS: dict[str, tuple[str, ...]] = {
         "하위 에이전트 '{name}'의 `{key}`은(는) KT가 모르는 항목이라 쓰이지 않습니다. `{meant}`을(를) 쓰려던 것인가요?",
         "Der Sub-Agent '{name}' setzt `{key}`, das KT nicht kennt und nicht benutzt; meintest du `{meant}`?",
     ),
+    "`{name}` no longer exists and is left out": (
+        "`{name}` 已經不存在，所以不載入",
+        "`{name}` 已经不存在，所以不加载",
+        "`{name}` はもうないため、読み込みません",
+        "`{name}`은(는) 더 이상 없어서 불러오지 않습니다",
+        "`{name}` gibt es nicht mehr und wird weggelassen",
+    ),
+    "`{name}` no longer exists and is left out; add `ask` if the creature should ask the user": (
+        "`{name}` 已經不存在，所以不載入；生物要問使用者的話，請加上 `ask`",
+        "`{name}` 已经不存在，所以不加载；生物要问用户的话，请加上 `ask`",
+        "`{name}` はもうないため、読み込みません。クリーチャーがユーザーに質問するなら `ask` を足してください",
+        "`{name}`은(는) 더 이상 없어서 불러오지 않습니다. 크리처가 사용자에게 물어야 하면 `ask`를 추가하세요",
+        "`{name}` gibt es nicht mehr und wird weggelassen; ergänze `ask`, wenn die Kreatur den Benutzer fragen soll",
+    ),
 }

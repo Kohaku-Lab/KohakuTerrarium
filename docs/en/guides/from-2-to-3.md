@@ -94,6 +94,7 @@ The old tool names keep one config working on both. The short form `- read` need
 A renamed tool has its new name in the creature, also when the config says the old one.
 Code that compares names has to know both:
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # before
 if kwargs.get("tool_name") == "search_memory":
@@ -120,6 +121,7 @@ no fixed number of turns.
 On 3.0 the creatures may run in a process of their own. A route that takes the engine out of
 `LocalTerrariumService` then finds none. Move that part to the module that `ui.node` names:
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # before, my_pkg/api.py
 @router.get("/bots")
@@ -129,6 +131,7 @@ async def bots(service=Depends(current_service)):
     return [c.name for c in service.engine.list_creatures()]
 ```
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # after, my_pkg/node.py                (ui.node: my_pkg.node)
 def bots(engine):
@@ -149,6 +152,7 @@ has the rules.
 The twelve example programs of 2.2.7 that need no Discord bot run on 3.0 with the same
 calls, one of them only after the first change here:
 
+<!-- kt-docs: not run: a piece of a larger file, before and after -->
 ```python
 # before
 alice = await engine.add_creature("@kt-biome/creatures/general")
