@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils"
+import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -38,7 +38,7 @@ async function waitingWith(...stops) {
   ]
   await useConversationsStore().fetchAll()
   const wrapper = mount(WaitingList)
-  await flushPromises()
+  await vi.waitFor(() => expect(wrapper.find("[data-test=stopped-d1]").exists()).toBe(true))
   return wrapper
 }
 
