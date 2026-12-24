@@ -1,7 +1,7 @@
 <template>
   <div v-if="conversation.error.value" class="flex items-center gap-2 kt-text-caption text-coral" role="alert">
     <span class="flex-1 min-w-0 line-clamp-3 [overflow-wrap:anywhere]">{{ conversation.error.value }}</span>
-    <button type="button" class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="t('common.close')" :aria-label="t('common.close')" @click="conversation.error.value = ''" />
+    <button type="button" class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="t('common.close')" :aria-label="t('common.close')" @click="conversation.closeError" />
   </div>
 </template>
 

@@ -129,6 +129,7 @@ export function useConversation({
     canLoadEarlier,
     resetRequired,
     error,
+    closeError: () => (error.value = ""),
     reload,
     jumpToLatest,
     loadDetail,
