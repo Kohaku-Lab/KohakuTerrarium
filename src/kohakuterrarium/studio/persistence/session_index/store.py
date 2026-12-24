@@ -20,15 +20,18 @@ from kohakuvault import KVault, TextVault
 
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import read_prefix, read_values, scan_keys
+from kohakuterrarium.session.vault.io import read_prefix, scan_keys
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
+from kohakuterrarium.session.search.query import typing_expressions
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
 )
 from kohakuterrarium.studio.persistence.session_index.folding import (
     PLACES,
+    SCORE,
     fold,
+    fold_words,
     merged_under,
     nodes_of,
     places_of,
@@ -409,18 +412,47 @@ class SessionIndex:
         """Every row a query selects, for :func:`page_of`.
 
         A session that was merged into another one is found as that one, and a team on
-        several machines as one row, unless ``every_file``. ``reach`` is the last row the caller shows; a search reads
+        several machines as one row, by the words of any of them, unless
+        ``every_file``. ``reach`` is the last row the caller shows; a search reads
         enough hits for it.
         """
         q = (search or "").strip()
-        rows = self._search_rows(q, reach) if q else self._entry_rows()
-        if not every_file:
-            rows = list(rows)
-            rows = fold(rows, self._entry_rows() if q else rows)
+        rows = every = list(self._entry_rows())
+        if q and every_file:
+            rows = self._hits(" AND ".join(typing_expressions(q)), every, reach)
+        elif q:
+            words = typing_expressions(q)
+            rows = fold_words([self._hits(w, every, reach) for w in words], every)
+        elif not every_file:
+            rows = fold(every, every)
         return [
             row
             for row in rows
             if row and self._passes(row, status, config_type, node_id, locations)
+        ]
+
+    def _hits(
+        self, expression: str, every: list[dict[str, Any]], reach: int
+    ) -> list[dict[str, Any]]:
+        """The rows of ``every`` a full-text search finds, best first, with a score."""
+        if not expression:
+            return []
+        # Over-fetch before facet filtering. The requested page size prevents
+        # full-index programmatic searches from truncating at the HTTP-oriented
+        # baseline of 2,000 hits.
+        hits = [
+            (value, score)
+            for _rowid, score, value in self._search.search(
+                expression, k=max(2_000, reach * 5, len(every)), escape=False
+            )
+            if isinstance(value, str) and value
+        ]
+        # Orphaned FTS rows are absent here; reconciliation owns their cleanup.
+        found = {str(row.get("filename") or ""): row for row in every}
+        return [
+            {**found[name], SCORE: float(score)}
+            for name, score in hits
+            if name in found
         ]
 
     def list(
@@ -471,24 +503,6 @@ class SessionIndex:
         if node_id is not None and node_id not in nodes_of(e):
             return False
         return locations is None or not locations.isdisjoint(places_of(e))
-
-    def _search_rows(self, q: str, reach: int) -> Iterator[dict[str, Any]]:
-        """Stored rows of the full-text hits, most relevant first, with their score."""
-        # Over-fetch before facet filtering. The requested page size prevents
-        # full-index programmatic searches from truncating at the HTTP-oriented
-        # baseline of 2,000 hits.
-        hits = [
-            (value, score)
-            for _rowid, score, value in self._search.search(q, k=max(2_000, reach * 5))
-            if isinstance(value, str) and value
-        ]
-        # Orphaned FTS rows are absent here; reconciliation owns their cleanup.
-        found = dict(
-            read_values(self._entries, [f for f, _ in hits], what="index entry")
-        )
-        for fname, score in hits:
-            if entry := found.get(fname):
-                yield {**entry, "_fts_score": float(score)}
 
     def meta_get(self, key: str, default: Any = None) -> Any:
         return self._meta.get(key, default)
@@ -563,7 +577,7 @@ def page_of(
     """
     sort = sort if sort in _VALID_SORT_KEYS else "last_active"
     if sort == "relevance":
-        rows = sorted(rows, key=lambda e: -e.get("_fts_score", 0.0))
+        rows = sorted(rows, key=lambda e: -e.get(SCORE, 0.0))
         if order == "asc":
             rows.reverse()
     else:
@@ -576,7 +590,7 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     """A stored row as a public listing row, with ``stop_reason`` judged now."""
     e = dict(e)
     e.pop("_search_rowid", None)
-    e.pop("_fts_score", None)
+    e.pop(SCORE, None)
     e.pop(PLACES, None)
     e.pop("team", None)
     return with_stop_reasons(e)

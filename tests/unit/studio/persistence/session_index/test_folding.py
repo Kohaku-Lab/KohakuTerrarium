@@ -52,7 +52,7 @@ def test_a_merged_session_is_found_as_the_last_one_there(index, into, found_as):
     page = index.list(limit=1, sort="name", order="asc")
     assert (page.rows[0]["name"], page.total) == (listed[0], len(listed))
     for name, home in found_as.items():
-        rows = index.list(search=name).rows
+        rows = index.list(search=f'"words of {name}"').rows
         assert [row["name"] for row in rows] == [home]
         # The folder it was in still has it, under the one it went into.
         place = ("", f"/{name}")
@@ -98,7 +98,7 @@ def test_a_team_on_several_machines_is_one_row(index, teams, into, rows):
     parts = {row["name"]: "".join(p["name"] for p in row["parts"]) for row in page.rows}
     assert parts == rows
     for name in teams:
-        (row,) = index.list(search=name).rows
+        (row,) = index.list(search=f'"words of {name}"').rows
         home = into.get(name, name)
         assert home == row["name"] or home in parts[row["name"]]
         assert index.location_counts()[("", f"/{name}")][0] == 1
@@ -116,3 +116,30 @@ def test_the_row_of_a_team_tells_what_its_parts_say(index):
     assert (row["name"], row["node_id"], row["agents"]) == ("a", "", ["mika", "ren"])
     assert (row["title"], row["last_active"][:10]) == ("Ours", "2026-01-02")
     assert {key: row[key] for key in talk} == talk
+
+
+@pytest.mark.parametrize(
+    ("words", "names"),
+    [
+        ("invoices", ["a"]),
+        ("設定", ["a"]),
+        ("mail", ["a", "c"]),
+        ("invoices 設定", ["a"]),
+        ("設定 mail inv", ["a"]),
+        ("invoices calendar", []),
+        ('"mail invoices"', []),
+    ],
+)
+def test_a_team_is_found_once_by_what_any_of_its_parts_say(index, words, names):
+    team = {"a": "_host", "b": "w1"}
+    said = [
+        ("a", team, "invoices from the mail"),
+        ("b", team, "請把設定頁面與 mail 整理一下"),
+        ("c", {}, "the calendar and the mail"),
+    ]
+    entries = [_entry(name, "", 1, team=named) for name, named, _ in said]
+    for entry, (_, _, text) in zip(entries, said):
+        entry.preview = text
+    index.upsert_many(entries)
+    page = index.list(search=words, sort="name", order="asc")
+    assert ([row["name"] for row in page.rows], page.total) == (names, len(names))

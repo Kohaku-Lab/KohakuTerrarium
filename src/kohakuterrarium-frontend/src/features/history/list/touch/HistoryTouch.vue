@@ -86,7 +86,8 @@ const cluster = useClusterStore()
 const projects = useProjectsStore()
 const waiting = useWaiting()
 const places = useHistoryPlaceStore()
-const place = places.returnTo(props.tab?.project || "")
+// One who comes with something to search for begins with that.
+const place = props.tab?.search ? null : places.returnTo(props.tab?.project || "")
 const list = useSavedSessions(() => props.tab, { endless: true, place })
 const { rows, total, loading, adding, error, moreError, hasMore, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, more, takeoverOf, view, resume, act } = list
 

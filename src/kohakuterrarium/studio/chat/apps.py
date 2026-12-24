@@ -3,8 +3,8 @@
 import importlib
 from typing import Any
 
-from kohakuterrarium.errors import ConfigError, InvalidRequestError
-from kohakuterrarium.modules.chat_app.base import ChatApp
+from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.modules.chat_app.base import ChatApp, ChatRefused
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.slots.slots import iter_package_chat_app_entries
 from kohakuterrarium.utils.logging import get_logger
@@ -14,7 +14,7 @@ logger = get_logger(__name__)
 
 def chat_apps() -> list[dict[str, Any]]:
     """Every app that can be chosen: ``name``, ``title``, ``package``, ``steps``,
-    ``steps_i18n``."""
+    ``steps_i18n``, ``errors_i18n``."""
     rows = []
     for name, (package, entry) in sorted(_entries().items()):
         try:
@@ -31,6 +31,9 @@ def chat_apps() -> list[dict[str, Any]]:
                 "steps_i18n": {
                     lang: list(said) for lang, said in app.steps_i18n.items()
                 },
+                "errors_i18n": {
+                    lang: dict(said) for lang, said in app.errors_i18n.items()
+                },
             }
         )
     return rows
@@ -44,9 +47,11 @@ def chat_app_class(name: str) -> type[ChatApp]:
     """The class of the app ``name`` (requires blocking)."""
     found = _entries().get(name)
     if found is None:
-        raise InvalidRequestError(
-            f"No installed package brings the chat app {name!r}. "
-            "Install one that does, for Discord: kt install @kt-biome"
+        raise ChatRefused(
+            f"No installed package brings the chat app {name!r}.",
+            "Install one that does, for Discord: kt install @kt-biome",
+            key="app_missing",
+            values={"app": name},
         )
     return _load(*found)
 

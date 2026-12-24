@@ -320,6 +320,12 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         # Meanwhile it is one saved session, which says what of it is not here.
         (row,) = server.get("/api/sessions")["sessions"]
         assert set(row["agents"]) == {"mika", "otto", "ren"}
+        # The words of either machine find it, also those of both at once.
+        for words in ("mika", "ren", "mik ren"):
+            found = server.get("/api/sessions", search=words)
+            names = [one["name"] for one in found["sessions"]]
+            assert (names, found["total"]) == ([row["name"]], 1), words
+        assert server.get("/api/sessions", search="mika nobody")["total"] == 0
         saved = f"/api/sessions/{row['name']}/history"
         index = server.get(saved)
         parts = {

@@ -1207,7 +1207,7 @@ export default {
   "shell.rail.endConversation": "Unterhaltung beenden",
   "shell.rail.endConfirm": "Diese Unterhaltung beenden? Der gespeicherte Verlauf bleibt erhalten.",
   "shell.rail.endError": "Die Unterhaltung konnte nicht beendet werden",
-  "shell.rail.commandPalette": "Befehlspalette (Cmd/Strg+K)",
+  "shell.rail.commandPalette": "Suche und Befehle (Cmd/Strg+K)",
   "shell.rail.themeToLight": "Zum hellen Modus wechseln",
   "shell.rail.themeToDark": "Zum dunklen Modus wechseln",
   "shell.rail.cycleLocale": "Sprache wechseln",

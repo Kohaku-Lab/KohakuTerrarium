@@ -1025,7 +1025,7 @@ export default {
   "shell.rail.endConversation": "結束對話",
   "shell.rail.endConfirm": "結束此對話？已儲存的歷史仍可檢視。",
   "shell.rail.endError": "結束對話失敗",
-  "shell.rail.commandPalette": "指令面板 (Cmd/Ctrl+K)",
+  "shell.rail.commandPalette": "搜尋與指令 (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "切換為淺色模式",
   "shell.rail.themeToDark": "切換為深色模式",
   "shell.rail.cycleLocale": "切換語系",

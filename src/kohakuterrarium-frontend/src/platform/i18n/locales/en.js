@@ -1098,7 +1098,7 @@ export default {
   "shell.rail.endConversation": "End conversation",
   "shell.rail.endConfirm": "End this conversation? Its saved history will remain available.",
   "shell.rail.endError": "Failed to end conversation",
-  "shell.rail.commandPalette": "Command palette (Cmd/Ctrl+K)",
+  "shell.rail.commandPalette": "Search and commands (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "Switch to light mode",
   "shell.rail.themeToDark": "Switch to dark mode",
   "shell.rail.cycleLocale": "Cycle locale",

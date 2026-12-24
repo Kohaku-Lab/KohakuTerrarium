@@ -8,6 +8,7 @@ import {
   regenerateSummary,
   renameSession,
 } from "@/features/history/list/sessionLabelActions"
+import { openSaved } from "@/features/history/list/openSaved"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { NO_PROJECT, projectNode, useProjectsStore } from "@/features/shell/store/projects"
@@ -53,7 +54,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const adding = ref(false)
   const error = ref("")
   const moreError = ref("")
-  const search = ref(place?.search || "")
+  const wanted = tabs.takeHistorySearch(tab()?.id)
+  const search = ref(wanted || place?.search || "")
   const sort = ref(place?.sort || SORTS[0].value)
   const resumeOn = ref(place?.resumeOn || "")
   const project = ref(tab()?.project || "")
@@ -179,6 +181,12 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     () => fetchSessions(true),
   )
   watch(
+    () => tab()?.search,
+    (value) => {
+      if (value) search.value = tabs.takeHistorySearch(tab().id)
+    },
+  )
+  watch(
     () => tab()?.projectRequest,
     () => {
       if (typeof tab()?.project === "string") project.value = tab().project
@@ -190,15 +198,6 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     const machine = cluster.awayOf(row.key, row.status === "away" ? row.node : "")
     if (!machine || !resumeOn.value || resumeOn.value === machine.nodeId) return ""
     return `${awaySentence(machine)} ${onReturn(machine)}`
-  }
-
-  function view(row) {
-    tabs.openTab({
-      kind: "session-viewer",
-      id: `session:${row.key}`,
-      name: row.key,
-      config_name: row.label,
-    })
   }
 
   const resume = (row, attachMode = "chat") =>
@@ -221,7 +220,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
 
   /** Do what a row's menu offers, by the name of the entry. */
   function act(command, row) {
-    if (command === "view") return view(row)
+    if (command === "view") return openSaved(row)
     if (command === "resume") return resume(row)
     if (command === "resumeInspector") return resume(row, "both")
     if (command === "delete") return remove(row)
@@ -282,7 +281,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     more,
     page,
     takeoverOf,
-    view,
+    view: openSaved,
     resume,
     act,
     leave,
