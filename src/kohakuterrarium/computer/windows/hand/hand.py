@@ -36,6 +36,10 @@ REFUSED = {
     "scroll bar, or keys such as pagedown",
 }
 REFUSED_ELSE = "this program does not take that in the background"
+NOBODY_LISTENS = (
+    "nothing in this window takes keys now, so nothing was typed; click where the text "
+    "is to go first"
+)
 NO_WORDS = (
     "what reads words was missing when this desk started; if it was set up since, it "
     "works from the next start of the session. Until then look at the picture"
@@ -253,6 +257,10 @@ class Hand:
 
     async def _act(self, kind: str, tool: str, window: DeskWindow, **values) -> None:
         self._begin(window)
+        self._desk.listening.note(window.id)
+        if kind in ("key", "type"):
+            if not await asyncio.to_thread(self._desk.listening.again, window.id):
+                raise HandError(NOBODY_LISTENS)
         before = self._shape()
         shown = self._pictures.get(window.id) if window.id in self._fresh else None
         self._fresh.clear()
