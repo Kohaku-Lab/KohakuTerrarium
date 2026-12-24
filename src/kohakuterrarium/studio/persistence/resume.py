@@ -24,6 +24,7 @@ from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.unanswered import cut_short, note_unanswered
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
@@ -106,8 +107,27 @@ async def resume_session(
     if not path.exists() and not discover_versions(path):
         raise SessionNotFoundError(f"Session not found: {path}")
     path = await asyncio.to_thread(resolve_resume_path, path)
-    if (running := await running_session(service, path)) is not None:
-        return running
+    async with one_resume(path):
+        path = await asyncio.to_thread(resolve_resume_path, path)
+        if (running := await running_session(service, path)) is not None:
+            return running
+        return await _resume_from(
+            service,
+            path,
+            pwd_override=pwd_override,
+            workspace_overrides=workspace_overrides,
+            llm=llm,
+            restore_runs=restore_runs,
+            missing_images=missing_images,
+            image_repair_confirmation=image_repair_confirmation,
+            closed_members=list(closed_members),
+        )
+
+
+async def _resume_from(
+    service: "TerrariumService", path: Path, **asked: Any
+) -> Session:
+    """Resume a session that does not run; ``asked`` goes to its node as it is."""
     owner = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
     from_worker = is_of_worker(owner)
     known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
@@ -117,13 +137,7 @@ async def resume_session(
         service,
         "sessions.resume",
         path=str(path),
-        pwd_override=pwd_override,
-        workspace_overrides=workspace_overrides,
-        llm=llm,
-        restore_runs=restore_runs,
-        missing_images=missing_images,
-        image_repair_confirmation=image_repair_confirmation,
-        closed_members=list(closed_members),
+        **asked,
         from_worker=from_worker,
         ends=known,
         cut=cut,
