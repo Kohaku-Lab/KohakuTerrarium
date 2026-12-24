@@ -62,7 +62,8 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         "--task",
         "What is new?",
     )
-    assert kt.run(*task).stderr == ""
+    quiet = kt.run(*task).stderr
+    assert not quiet, quiet
     for asked in (("--log-level", "INFO"), ("--log-stderr", "on")):
         assert "[INFO]" in kt.run(*task, *asked).stderr
 
