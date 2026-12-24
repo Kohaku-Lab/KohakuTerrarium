@@ -22,13 +22,16 @@ single-user open-host behaviour.
 |---|---|---|
 | Set or replace the host token | **Admin** → **Security** | `kt admin set-host-token`, `kt admin rotate-host-token` |
 | Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
-| Switch accounts on | | `multi_user` in `config.toml` |
+| Switch accounts on or off | **Settings** → **Account** | `multi_user` in `config.toml`, `KT_AUTH_MULTI_USER` |
 | Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
 | Set a new password for somebody who forgot theirs | | `kt admin users reset-password` |
 | Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
 | Connect the app to another server | The server name in the sidebar → **Add a server** | |
 
 **Admin** is there for administrators when accounts are on. ktui sets none of this.
+
+What the page changes holds at once. A change in `config.toml` or of a `KT_AUTH_*` variable holds from
+the next start of the server.
 
 ## The four layers
 
@@ -400,9 +403,29 @@ While an account is not active, nobody can sign in to it and its creatures do no
 run. Everything saved stays, and the sessions that ran come back when it is active
 again.
 
+## Switching accounts on in the page
+
+**Settings** → **Account** → **Several people use this KT** asks for a name and a password and makes the
+first administrator. From then on everybody who opens KT logs in (`multi_user = "required"`). What runs
+stops for a moment and goes on by itself, connected machines join again, and no restart is needed. The
+administrator then makes the other accounts under **Admin** → **Users**, or invites people, and chooses there
+what each account may do. For the machine of another account, Settings → **Machines** gives an administrator
+the command with the pass code of that account.
+
+**Turn accounts off** in the same place takes the login away again: whoever opens KT sees and changes
+everything. What was there before the accounts is there again. Sessions made with an account stay saved in
+`users/<user_id>/sessions` and show again once accounts are on.
+
+When there were accounts before, what is there now goes to the oldest administrator. Log in with an
+administrator's name and password, or take a new name for one more administrator.
+
+Whoever may change the server sees this: everybody while there are neither accounts nor an admin token,
+else administrators and holders of the admin token. When KT was started with `KT_AUTH_MULTI_USER`, that
+decides, and the page only says so.
+
 ## Bootstrap recipe
 
-For a fresh family server:
+For a fresh family server from the command line:
 
 ```bash
 # 1. Generate auth secrets.
