@@ -443,10 +443,28 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.keyboard.press("Enter")
         shows(LATER[1])
 
-        # Both sessions become one while their tabs are in the background: one is left.
+        # A session was left on another of its pages: "Open chat" shows the
+        # conversation, and so does its name in a list that stands over Studio.
+        clerks = page.get_by_text("Take your time.", exact=True).locator("visible=true")
         row.get_by_role("button", name="Open chat").click()
         surfaces = page.locator("[data-tab-id^='attach:']")
         surfaces.nth(1).wait_for(timeout=SHOWN)
+        clerks.first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-tab-status]:visible").click()
+        wait_until_sync(lambda: not clerks.count(), what="the status page")
+        row.get_by_role("button", name="Open chat").click()
+        clerks.first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=rail-app-studio]").click()
+        wait_until_sync(lambda: not clerks.count(), what="Studio")
+        page.keyboard.press("Control+k")
+        page.locator("[data-test=palette-input]").fill("running creatures")
+        page.keyboard.press("Enter")
+        over = page.locator("[data-hud-session]", has_text="clerk")
+        over.click(timeout=SHOWN)
+        clerks.first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=overlay-close]").first.click()
+
+        # Both sessions become one while their tabs are in the background: one is left.
         page.locator("[data-test=rail-nav-lab]").click()
         (other,) = [
             one
@@ -502,6 +520,16 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         heard.locator(quote).click()
         lit = page.locator(".room-row--flash", has_text="I take the minutes.")
         lit.first.wait_for(timeout=SHOWN)
+
+        # What waits leads to the creature that asks, not to the one looked at last.
+        page.locator(f"[data-test='switch-{first}']").click()
+        page.locator("[data-test=v2-tab-status]:visible").click()
+        page.locator("[data-test=rail-nav-lab]").click()
+        tell_clerk("Save the budget once more")
+        page.locator("[data-test=rail-view-running]").click()
+        page.locator("[data-test=waiting-line]").first.click(timeout=SHOWN)
+        clerks.first.wait_for(timeout=SHOWN)
+        answer("Deny")
         page.close()
 
         # Both read the name the clerk has for itself, and it knows its own words.
