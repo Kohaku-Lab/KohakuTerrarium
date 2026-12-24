@@ -54,8 +54,12 @@ def live_store_for(path: str | Path) -> Any | None:
 
 
 def _live(key: str) -> Any | None:
+    return next(iter(_stores(key)), None)
+
+
+def _stores(key: str) -> list[Any]:
     stores = (ref() for ref in _open.get(key, []))
-    return next((store for store in stores if store is not None), None)
+    return [store for store in stores if store is not None]
 
 
 def close_beside(path: str | Path, close: Callable[[], None]) -> None:
@@ -66,7 +70,9 @@ def close_beside(path: str | Path, close: Callable[[], None]) -> None:
     """
     key = _key(path)
     with _lock:
-        if _CLOSING_DROPS_LOCKS and _live(key) is not None:
+        if _CLOSING_DROPS_LOCKS and not all(
+            getattr(store, "keeps_its_lock", False) for store in _stores(key)
+        ):
             _parked.setdefault(key, []).append(close)
             return
     close()
