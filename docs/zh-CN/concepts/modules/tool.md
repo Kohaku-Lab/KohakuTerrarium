@@ -78,7 +78,7 @@ tags:
 
 ## 因此你可以做什么
 
-- **把工具当成消息总线**。 `send_message` 会写入某个频道；另一只生物上的 `ChannelTrigger` 会读取它。两个工具加上一个 trigger，就能重现群聊模式，而不需要新增任何原语。
+- **把工具当成消息总线**。 `send_channel` 会写入某个频道；每个监听者身上的 `ChannelTrigger` 都会收到。一个工具加上一个 trigger，就是[群聊](../patterns.md)，不需要新增任何原语。
 - **把工具当成状态控制柄**。 `context.session.scratchpad` 就是典型的 KV API；任何协作中的工具都可以透过它会合。
 - **会安装 trigger 的工具**。 任何通用 trigger 类别（默认为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到呼叫者的图里。
 - **自带指引的工具**。 工具可以贡献一小段 prompt，说明怎么安全、有效地使用它。这些提示会以固定的顺序放在工具清单与框架提示之间。

@@ -1,6 +1,6 @@
 ---
 title: Use from outside
-summary: Use the KT on your computer from a phone or tablet. A switch opens a guarded address, a QR code pairs the device, and you allow it at the computer.
+summary: Use the KT on your computer from a phone or tablet, or let an agent such as ChatGPT use the computer. A switch opens a guarded address, a QR code pairs the device, and you allow it at the computer.
 tags:
   - guides
   - deployment
@@ -9,7 +9,8 @@ tags:
 
 # Use from outside
 
-This page is for using your KT on a phone, a tablet or another computer, and for ending that again.
+This page is for using your KT on a phone, a tablet or another computer, and for
+[letting an agent such as ChatGPT use this computer](#let-an-agent-use-this-computer).
 The creatures stay on this computer; to let them run on a second one too, see
 [Laboratory](laboratory.md).
 
@@ -27,6 +28,7 @@ was open opens again by itself.
 | Choose another way in | Settings → **Use from outside** | | `kt serve tunnel --way <way>` |
 | Allow a new device | The question on the computer | | The question of `kt serve tunnel` |
 | See and remove devices | Settings → **Use from outside** → **Paired devices** | | `kt serve tunnel status`, `kt serve tunnel remove <id>` |
+| Let an agent such as ChatGPT in, see what it did, remove it | Settings → **Use from outside** → **Agents** | | [`kt mcp-serve`](mcp-server.md) |
 
 ## Turn it on
 
@@ -135,6 +137,82 @@ The list shows each device and when it was here last. **Remove** disconnects it 
 device stays paired until you remove it; one that was not used for 90 days is marked. On the device itself,
 **Settings → Use from outside → Unpair** does the same.
 
+## Let an agent use this computer
+
+ChatGPT, Claude, Claude Code and other agents that speak MCP can work in folders on this
+computer: read and change files, and run commands. Everything is under
+**Settings → Use from outside → Agents**; no terminal is needed.
+
+1. Choose one or more folders. Commands an agent runs can also reach the rest of the computer;
+   a folder is where it works, not a wall around it.
+2. Choose how agents reach the computer: one of [the ways in](#the-ways-in) that lead to the
+   internet. The home network is not offered, because a sign-in needs an encrypted address.
+3. Press **Open**. The address appears, with the steps for ChatGPT, Claude and others.
+4. The agent opens a page with a number. The computer shows the same number and asks; press
+   **Allow**. This happens once per agent.
+
+For 15 minutes after **Open** or **Show the steps** the question opens by itself. Later it is a
+row on the same page. An agent that asks waits for ten minutes.
+
+| Agent | How it comes in |
+|---|---|
+| ChatGPT, claude.ai | Paste the address where the steps on the page say, and allow it |
+| Claude Code | `claude mcp add --transport http kt <address>`, then sign in with `/mcp` |
+| One that cannot sign in | **Others → Make an address**: an address of its own with a key in it. Whoever has that address gets in |
+
+Your account must be allowed to add a server of its own:
+
+- ChatGPT: certain on [Business, Enterprise and Edu](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt-beta);
+  on Business an admin or owner adds it. OpenAI does not say it for other plans: press **+** at
+  `chatgpt.com/plugins`, and without **Add custom MCP server** your account cannot do it yet. Do not
+  search the settings for a developer mode; it is not needed.
+- Claude: [on every plan, one on the free plan](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+  On Team and Enterprise an owner adds it first.
+
+**The temporary address** is a new one every time. When KT or the connection ends, remove KT in
+ChatGPT or Claude, add it with the new address, and allow it again. With your own domain or
+ngrok the address opens again by itself after a restart, and nobody is asked again.
+
+**OpenAI's tunnel** is a way for ChatGPT alone, without a public address. It is experimental:
+it was tried with OpenAI's program and a stand-in for its service, not with a real account.
+
+1. At the OpenAI Platform, create a [tunnel](https://platform.openai.com/settings/organization/tunnels)
+   and a [key](https://platform.openai.com/settings/organization/api-keys) with the tunnel rights
+   **Read** and **Use**.
+2. Download [tunnel-client](https://github.com/openai/tunnel-client/releases/latest) and unpack
+   it. KT does not download it.
+3. Choose **OpenAI's tunnel** and enter the ID of the tunnel, the key and where the program lies.
+   KT keeps the key in its config folder and does not show it again. Then press **Open**.
+4. In ChatGPT, choose **Tunnel** under **Connection** instead of pasting an address.
+
+Nobody signs in there, so there is no question: whoever may use the tunnel at OpenAI gets in.
+ChatGPT has a row like every agent; **Remove** also closes the tunnel. Do not use one tunnel for
+the page and for `kt mcp-serve` at the same time: OpenAI then sends each request to either of them.
+
+Each allowed agent has a row with its last use. **Details** lists its last 50 calls since KT
+started, and has two switches:
+
+| Switch | What the agent gets |
+|---|---|
+| **Use a screen** | A desk of its own in the places chosen for [computer use](computer-use.md) |
+| **Manage KT** | The whole KT, like a [Symbiont](symbionts.md) that manages it: sessions, creatures, their questions |
+
+After a change, refresh the tools of KT in ChatGPT or Claude; they do not look by themselves.
+**Remove** shuts one agent out at once, ends the commands it started and deletes their results;
+it has to be allowed again to come back. **Close** does this to all of them.
+
+Each agent sees the results of its own commands only. Of the others it sees what runs right now,
+without the output, and may stop what is in its way. Scripts that use the same key count as one
+agent.
+
+Phones and agents are separate: each side is opened and closed by itself. They may use the same
+way, and then share its address, or two different ones. An agent never reaches KT's own pages,
+and a paired phone is a stranger at an address that is open for agents only.
+
+[`kt mcp-serve`](mcp-server.md) does the same from a terminal, without a KT server. Both use the
+same list of folders. Both can be open at the same time with addresses of their own; one fixed
+address belongs to whichever opened it first.
+
 ## Pages of another KohakuTerrarium
 
 The page of one KT can use another KT: **Add a server** in its server list. When the page
@@ -169,6 +247,23 @@ no page needs a code.
 - KT visits its own address like a stranger before it shows the code, and again every 30
   minutes. If it gets in, it closes the address.
 - KT stores only a hash of a device's secret.
+
+## A login of Cloudflare in front
+
+With your own domain you can let Cloudflare ask for a login before anybody sees KT (Cloudflare
+Access, part of Zero Trust). It is not needed: KT checks every request itself.
+
+1. Open the address in KT first.
+2. At [dash.cloudflare.com](https://dash.cloudflare.com), open **Zero Trust**. The first time it
+   asks for a team name and a plan; the free plan asks for payment details and costs nothing.
+3. **Access controls → Applications → Create new application → Self-hosted and private → Add
+   public hostname**: choose the address of KT.
+4. Add a policy with the action **Allow** for **Emails**, and enter your own.
+5. For agents, open the application again: **Edit → Destinations → Manage public paths**. Add
+   `/agents/*` and `/.well-known/*`. There KT checks alone; the page with the number stays
+   behind the login.
+
+KT recognizes the login of Cloudflare when it visits its own address, and leaves the address open.
 
 ## Tunnels you run yourself
 

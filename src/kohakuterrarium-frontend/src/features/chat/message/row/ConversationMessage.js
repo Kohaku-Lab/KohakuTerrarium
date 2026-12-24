@@ -4,7 +4,7 @@ import "./conversation-message.css"
 import TextPart from "./ConversationTextPart"
 
 import { triggerRenderers } from "@/ext/kinds/renderers.js"
-import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
+import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
 import { skippedReason, writerWords } from "@/features/chat/message/compaction"
 import { fileNoteText, otherBranch } from "@/features/chat/message/fileNote.js"
@@ -398,8 +398,8 @@ export default defineComponent({
             "strong",
             message.fromPage
               ? message.content
-              : message.triggerName === RESTARTED
-                ? t("chat.row.serverRestarted")
+              : goesOnKey(message.triggerName)
+                ? t(goesOnKey(message.triggerName))
                 : message.content
                   ? t("chat.row.triggeredBy", { name: message.content })
                   : t("chat.row.triggered"),

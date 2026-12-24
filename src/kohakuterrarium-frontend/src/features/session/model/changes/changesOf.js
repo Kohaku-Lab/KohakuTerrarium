@@ -36,16 +36,16 @@ function turnAt(messages, index) {
 /**
  * What the turn that ends at `index` changed: `files`, last changed first, each
  * `{path, items, counts}`, and `commands`, the first lines of the commands it ran,
- * whose changes are not known.
+ * whose changes are not known. The counts leave out what `isUndone(change, n)`.
  */
-export function turnChanges(messages, index) {
+export function turnChanges(messages, index, isUndone) {
   const turn = turnAt(messages, index)
   const files = new Map()
   for (const item of changesOf(turn)) {
     const path = fullPath("", item.change.path)
     const key = pathKey(path)
     const file = files.get(key) || { path, items: [], counts: { added: 0, removed: 0 } }
-    const { added, removed } = changeCounts(item.change)
+    const { added, removed } = changeCounts(item.change, isUndone)
     file.items.push(item)
     file.counts = { added: file.counts.added + added, removed: file.counts.removed + removed }
     files.delete(key)

@@ -438,9 +438,12 @@ class PlaywrightPage:
         )
 
     async def set_checked(self, ref: str, checked: bool, timeout: float) -> None:
-        await self._run(
-            lambda: self._ref(ref).set_checked(checked, timeout=timeout * 1000)
-        )
+        async def tick() -> None:
+            # the element itself: a locator would press what has the ref later
+            box = await self._ref(ref).element_handle(timeout=timeout * 1000)
+            await box.set_checked(checked, timeout=timeout * 1000)
+
+        await self._run(tick)
 
     async def hover(self, ref: str, timeout: float) -> None:
         await self._run(lambda: self._ref(ref).hover(timeout=timeout * 1000))

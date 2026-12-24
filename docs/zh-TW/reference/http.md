@@ -135,7 +135,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
-| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個。 |
+| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個，名稱沿用接收方的工作階段；使用者取的名稱優先於 KT 自動取的。 |
 | `POST {topology}/disconnect` | 切斷連接，內容相同。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（工作階段 b 的一個生物）和 `direction`（`send` 或 `listen`），就只把這個生物接到工作階段 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個工作階段各取一個生物相連。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[輸出接線](../guides/terrariums.md#輸出接線)，或新增一條：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
@@ -467,7 +467,7 @@ job 不存在時回傳 404。
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，使用者打開的頁面發生的腳本錯誤（`version_id` 可以是 `latest`；行號未知時 `line` 為 0）。生物在下一次請求時讀到。返回 `{"told"}`，較早的版本為 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
-| `GET /api/pearls` | 所有已儲存工作階段裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "total", "unread"}`。查詢參數：`search`、`kind`、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新工作階段檔案的 `refresh`。`unread` 是這次來不及讀取的工作階段數；再請求一次就會接著讀。 |
+| `GET /api/pearls` | 所有已儲存工作階段裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "projects", "total", "cut", "unread"}`。好幾個工作階段裡沒有改過的副本是同一行，`in_sessions` 列出全部；`in_text` 是 `search` 中只有珍珠內文才有的詞，這時 `excerpt` 從找到的地方開始；`title_only` 只搜尋標題。頁面只算讀者看得到的文字。每份內文搜尋前 200,000 字；`cut` 是更長而沒有找到的珍珠數。`projects` 是有珍珠的專案。查詢參數：`search`、`kind`、`project`（id 或 `none`）、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新工作階段檔案的 `refresh`。`unread` 是這次來不及讀取的工作階段數；再請求一次就會接著讀。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 這台電腦儲存的珍珠最新版本，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定：一個版本的欄位，另有 `kind`、`number` 和 `artifact`。 |
 | `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論工作階段是否在執行。回傳 `node` 與 `node_waits`：為真時，`node` 中的機器不在線或沒有回應，會在回來後從自己的副本裡刪除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
@@ -557,6 +557,10 @@ job 不存在時回傳 404。
 讓生物接著做被中斷的回合（其回合狀態帶有 `"cut_off": true`）。Response：
 `{"going": bool}`，沒有這樣的回合時為 `false`。
 
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
+
+結束生物對模型服務的等待。Body `{"stop": bool}`：`false`（預設）立刻再問一次，`true` 不再嘗試。Response：`{"waited": bool}`，沒有在等時為 `false`。等待期間，生物的 `turn` 帶有 `"outage": {"service", "at", "try", "of", "who"}`：下次嘗試的時間、第幾次、總共幾次（0：沒有上限），以及在等的子代理，沒有則為空字串。聊天 socket 以 `service_outage` frame 送出同樣的內容，等待結束時為 `null`。
+
 ## Gems
 
 呼叫者帳號的 [Gems](../guides/gems.md)。開啟帳號時，未登入得到 401。
@@ -580,6 +584,12 @@ job 不存在時回傳 404。
 | `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 為 2，`group` 為 10）、`shows_typing`；或忘掉這個地點。 |
+| `GET /api/looks` | 帳戶替 Gems 做的圖，`{looks, limits}`：`id`（用在 `look`）、`name`、`color`、`pictures`、`loops`、`version`，以及檔案的大小限制。 |
+| `POST /api/looks/drafts` | 開始做一個。內容是放好圖的 zip 檔，或空的。每次回答都是整份草稿：`id`、`parts`（每張圖的 `file`、`fault`、`notes`）、`missing`、`unused`、`look`。`fault`（`code`、`text`）說明 zip 檔為什麼不能用。 |
+| `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | 把內容當成其中一張圖（`still`、`work`、`wait`、`idle`、`sleep`、`face`；`?name=` 是檔名），或把它拿掉。 |
+| `POST /api/looks` | 留下草稿：`{draft, name}`。 |
+| `GET /api/looks/{look}/{picture}.webp` | 一組圖或草稿裡的一張，由 KT 重新畫過。 |
+| `DELETE /api/looks/{look}` | 刪除；`gems` 是每隻用過它的 Gems 換成的新圖。 |
 
 ---
 
@@ -885,6 +895,13 @@ Response：`{"status": "removed", "provider"}`。
 
 - Body：`BackendRequest` (`name`、`backend_type` 預設 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`)。
 - Response：`{"status": "saved", "name"}`。
+
+#### `PUT /api/settings/backends/{name}/outage`
+
+修改供應商的[服務沒有回應時](configuration.md#服務沒有回應時)怎麼做。Admin。
+
+- Body：`enabled`、`tries`（0 表示沒有上限）、`first_wait`（秒）中的任何幾項；`{}` 回到預設值。
+- Response：`{"name", "outage": {"enabled", "tries", "first_wait"}}`。`GET /api/settings/backends` 的每一列都有同樣的 `outage`。
 
 #### `DELETE /api/settings/backends/{name}`
 
@@ -1204,6 +1221,7 @@ Request / response 用到的 Pydantic 模型。
 | `pwd` | str \| None | 否 | 工作目錄；不寫時是伺服器的 `workdir`。 |
 | `name` | str \| None | 否 | |
 | `on_node` | str \| None | 否 | 機器；不寫時是伺服器自己。 |
+| `name_suggested` | bool | 否 | `false`。`name` 由用戶端自動產生，不是使用者輸入的。 |
 | `watched` | bool | 否 | `false`。有人看著這個工作階段，可以被詢問。 |
 
 ### `CreatureAdd`

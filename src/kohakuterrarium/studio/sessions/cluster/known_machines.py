@@ -127,7 +127,7 @@ class KnownMachines:
         """The machines that have sessions, as the record knows them."""
         service, record = self._service, record_of(self._service)
         sessions: dict[str, set[str]] = {}
-        for node, graph_id in record.away.values():
+        for node, graph_id in {*record.away.values(), *record.coming}:
             sessions.setdefault(node, set()).add(graph_id)
         for node, creatures in record.creatures.items():
             if node != HOST_NODE and node not in record.left:

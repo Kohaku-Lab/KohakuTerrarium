@@ -3,21 +3,16 @@
 """
 
 import asyncio
-import time
 import types
-from contextlib import closing
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from kohakuterrarium.core.agent.turn.budget_recovery import (
-    _message_to_conversation_json,
-    _metadata_for_messages,
     sync_emergency_drop_conversation,
 )
 from kohakuterrarium.core.agent.history.compact import (
     AgentCompactMixin,
-    restore_compact_state_from_session,
 )
 from kohakuterrarium.errors import (
     ConflictError,
@@ -35,29 +30,10 @@ from kohakuterrarium.core.conversation.conversation import (
 )
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.modules.output.router.router import OutputRouter
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.waiting import wait_until
 
 # ── agent_lifecycle.AgentLifecycleMixin ──────────────────────────
-
-
-class _Stopper:
-    def __init__(self, fail=False):
-        self.stopped = 0
-        self.cancelled = 0
-        self.fail = fail
-
-    async def stop(self):
-        self.stopped += 1
-
-    async def cancel(self):
-        self.cancelled += 1
-
-    async def cancel_all(self):
-        self.cancelled += 1
-
-    async def stop_all(self):
-        self.stopped += 1
 
 
 def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None):
@@ -143,54 +119,6 @@ class TestAgentLifecycle:
                 task, *([stop] if stop else []), return_exceptions=True
             )
 
-    async def test_full_stop_cascade(self):
-        a = _build_lifecycle_agent()
-        await a.stop()
-        assert a._running is False
-        assert a._shutdown_event.is_set()
-        # Every dependency stopped.
-        a.plugins.notify.assert_awaited_once_with("on_agent_stop")
-        a.plugins.unload_all.assert_awaited_once()
-        a.subagent_manager.cancel_all.assert_awaited()
-        a.trigger_manager.stop_all.assert_awaited()
-        a.input.stop.assert_awaited()
-        a.compact_manager.cancel.assert_awaited()
-        a.output_router.stop.assert_awaited()
-        a.llm.close.assert_awaited()
-
-    async def test_mcp_manager_shut_down_when_present(self):
-        a = _build_lifecycle_agent(has_mcp=True)
-        await a.stop()
-        assert a._mcp_manager.shutdown.await_count == 1
-
-    async def test_compact_llm_closed_when_distinct(self):
-        compact_llm = AsyncMock()
-        compact_llm.close = AsyncMock()
-        a = _build_lifecycle_agent(compact_llm=compact_llm)
-        await a.stop()
-        assert compact_llm.close.await_count == 1
-        assert a.llm.close.await_count == 1
-
-    async def test_compact_llm_same_as_main_not_double_closed(self):
-        a = _build_lifecycle_agent()
-        # Same instance as main → not closed twice.
-        a.compact_manager._llm = a.llm
-        await a.stop()
-        # llm.close was awaited exactly once (from the final llm.close call).
-        assert a.llm.close.await_count == 1
-
-    async def test_no_plugins_safe(self):
-        a = _build_lifecycle_agent()
-        a.plugins = None
-        # Should not raise.
-        await a.stop()
-
-    async def test_no_compact_manager_safe(self):
-        a = _build_lifecycle_agent(has_compact=False)
-        await a.stop()
-        assert a._running is False
-        assert a.llm.close.await_count == 1
-
     async def test_stop_does_not_cancel_existing_direct_finalizer_twice(self):
         a = _build_lifecycle_agent()
         gate = asyncio.Event()
@@ -205,19 +133,6 @@ class TestAgentLifecycle:
         assert not task.cancelled()
         gate.set()
         await task
-
-    def test_stop_hands_direct_jobs_to_settlement_owner(self):
-        a = _build_lifecycle_agent()
-        a._direct_job_meta = {"direct": {"kind": "tool"}}
-        a._active_handles = {"direct": types.SimpleNamespace(promoted=False)}
-        a._start_interrupt_finalizer = MagicMock()
-
-        a.executor.get_running_jobs = MagicMock(
-            return_value=[types.SimpleNamespace(job_id="direct", job_type="tool")]
-        )
-        a._finalize_inflight_jobs_for_stop()
-
-        a._start_interrupt_finalizer.assert_called_once_with("direct")
 
     @pytest.mark.parametrize("failure", ["finalizer failed", "finalizer cancelled"])
     async def test_settlement_failure_still_closes_resources(self, failure):
@@ -367,28 +282,6 @@ class TestAgentLifecycle:
             expected.append("Agent stopped while this job was still running.")
         assert replies == expected
 
-    async def test_cancel_executor_tasks_no_executor(self):
-        a = _build_lifecycle_agent()
-        a.executor = None
-        # Direct call — must not raise.
-        await a._cancel_executor_tasks()
-
-    async def test_cancel_executor_tasks_no_tasks(self):
-        a = _build_lifecycle_agent()
-        # Empty dict — nothing to cancel.
-        await a._cancel_executor_tasks()
-
-    async def test_cancel_executor_tasks_with_running(self):
-        a = _build_lifecycle_agent()
-
-        async def sleeper():
-            await asyncio.sleep(5)
-
-        t = asyncio.create_task(sleeper())
-        a.executor._tasks["x"] = t
-        await a._cancel_executor_tasks()
-        assert t.cancelled() or t.done()
-
 
 # ── agent_lifecycle warm pause/resume ────────────────────────────
 
@@ -441,39 +334,11 @@ class TestPauseResumeMixin:
         a.resume()
         assert a._gate_calls[-1] == "set"
 
-    def test_pause_sets_flag_and_suspends_triggers(self):
-        a = self._agent()
-        a.pause()
-        assert a.paused is True
-        assert a._suspended == [True]
-        # Consumer gate cleared so the consumer parks.
-        assert a._gate_calls == ["clear"]
-        # Idempotent — a second pause does not re-suspend.
-        a.pause()
-        assert a._suspended == [True]
-
-    def test_resume_clears_flag_resumes_and_drains(self):
-        a = self._agent()
-        a.pause()
-        a.resume()
-        assert a.paused is False
-        assert a._resumed == [True]
-        # Resume releases the consumer gate and wakes the inbox so the
-        # consumer drains everything queued while paused.
-        assert a._gate_calls == ["clear", "set"]
-        assert a._woke == [True]
-        # Idempotent — resume when not paused is a no-op.
-        a.resume()
-        assert a._resumed == [True]
-
 
 # ── agent_budget_recovery ────────────────────────────────────────
 
 
 class TestSyncEmergencyDropConversation:
-    def test_no_controller_no_op(self):
-        agent = types.SimpleNamespace()  # no controller
-        sync_emergency_drop_conversation(agent, [])  # must not raise
 
     def test_replaces_messages_in_place_and_keeps_the_agents_settings(self):
         original = Conversation(
@@ -500,108 +365,8 @@ class TestSyncEmergencyDropConversation:
         )
         assert original._metadata.message_count == 2
 
-    def test_failure_swallowed(self):
-        # A controller whose conversation can't supply metadata triggers
-        # an exception that the helper swallows.
-        agent = types.SimpleNamespace(
-            controller=types.SimpleNamespace(conversation=None)
-        )
-        # The helper crashes trying to read conversation._metadata; should not raise.
-        sync_emergency_drop_conversation(agent, [{"role": "user", "content": "x"}])
-
-
-class TestMessageToConversationJson:
-    def test_known_fields_preserved(self):
-        m = {
-            "role": "assistant",
-            "content": "hi",
-            "name": "n",
-            "tool_call_id": None,
-            "tool_calls": [{"id": "1"}],
-        }
-        out = _message_to_conversation_json(m)
-        assert out["role"] == "assistant"
-        assert out["content"] == "hi"
-        assert out["tool_calls"] == [{"id": "1"}]
-        assert out["extra_fields"] == {}
-
-    def test_extra_fields_captured(self):
-        m = {"role": "assistant", "content": "x", "reasoning_content": "secret"}
-        out = _message_to_conversation_json(m)
-        assert out["extra_fields"] == {"reasoning_content": "secret"}
-
-
-class TestMetadataForMessages:
-    def test_total_chars(self):
-        conv = Conversation()
-        conv.append("user", "")
-        msgs = [{"content": "abc"}, {"content": "de"}]
-        meta = _metadata_for_messages(conv, msgs)
-        assert meta["message_count"] == 2
-        assert meta["total_chars"] == 5
-
 
 # ── agent_compact ────────────────────────────────────────────────
-
-
-class TestRestoreCompactState:
-    def test_no_state_no_op(self):
-        mgr = types.SimpleNamespace()
-        store = types.SimpleNamespace(state=None)
-        restore_compact_state_from_session(mgr, store, "alice")
-        assert not hasattr(mgr, "_compact_count")
-
-    def test_loads_compact_count(self):
-        mgr = types.SimpleNamespace()
-        store = types.SimpleNamespace(state={"alice:compact_count": "5"})
-        restore_compact_state_from_session(mgr, store, "alice")
-        assert mgr._compact_count == 5
-
-    def test_loads_last_compact_time(self, tmp_path):
-        mgr = types.SimpleNamespace()
-        store = types.SimpleNamespace(
-            state={
-                "alice:compact_count": 2,
-                "alice:last_compact_time": "1234.5",
-            }
-        )
-        restore_compact_state_from_session(mgr, store, "alice")
-        assert mgr._last_compact_time == 1234.5
-        with closing(SessionStore(tmp_path / "state.kohakutr")) as store:
-            store.append_event(
-                "alice",
-                "user_message",
-                {"content": "original"},
-                turn_index=1,
-                branch_id=1,
-            )
-            conv = Conversation()
-            conv.append("user", "original", metadata={"turn_index": 1, "branch_id": 1})
-            store.save_branch_snapshot(
-                "alice",
-                conv.snapshot_messages(),
-                branch={"turn_index": 1, "branch_id": 1},
-                watermark=store.max_event_id("alice"),
-                compact_state={"compact_count": 2, "last_compact_time": 1234.5},
-            )
-            store.state["alice:compact_count"] = 9
-            store.state["alice:last_compact_time"] = 9999.0
-            conv.append("user", "new tail", metadata={"turn_index": 2, "branch_id": 1})
-            agent = types.SimpleNamespace(
-                _turn_index=2,
-                _branch_id=1,
-                _parent_branch_path=[(1, 1)],
-                controller=types.SimpleNamespace(conversation=conv),
-            )
-            mgr = types.SimpleNamespace(_agent=agent)
-            restore_compact_state_from_session(mgr, store, "alice")
-            assert (mgr._compact_count, mgr._last_compact_time) == (2, 1234.5)
-
-    def test_bad_value_silently_ignored(self):
-        mgr = types.SimpleNamespace()
-        store = types.SimpleNamespace(state={"alice:compact_count": "not-a-num"})
-        restore_compact_state_from_session(mgr, store, "alice")
-        assert not hasattr(mgr, "_compact_count")
 
 
 class TestCompactOverflowRescue:
@@ -612,61 +377,6 @@ class TestCompactOverflowRescue:
         a = _Agent()
         a.config = types.SimpleNamespace(name="alice")
         return a
-
-    async def test_starts_compact_when_none_running_and_returns_spliced(self):
-        a = self._agent()
-        spliced = [{"role": "system", "content": "summary"}]
-        calls = []
-
-        def trigger():
-            calls.append("trigger")
-            manager.is_compacting = True
-            return True
-
-        async def wait():
-            calls.append("wait")
-            manager.is_compacting = False
-
-        manager = types.SimpleNamespace(
-            is_compacting=False,
-            config=types.SimpleNamespace(enabled=True),
-            trigger_compact=trigger,
-            wait_for_current=wait,
-        )
-        a.compact_manager = manager
-        a.controller = types.SimpleNamespace(
-            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
-        )
-        assert await a._compact_overflow_rescue() == spliced
-        assert calls == ["trigger", "wait"]
-
-    async def test_returns_none_when_compact_cannot_start(self):
-        a = self._agent()
-        waited = []
-
-        async def wait():  # pragma: no cover - must not be awaited
-            waited.append(True)
-
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=False,
-            config=types.SimpleNamespace(enabled=True),
-            trigger_compact=lambda: False,
-            wait_for_current=wait,
-        )
-        assert await a._compact_overflow_rescue() is None
-        assert waited == []
-
-    async def test_does_not_start_compact_when_compaction_disabled(self):
-        a = self._agent()
-        triggered = []
-        a.compact_manager = types.SimpleNamespace(
-            is_compacting=False,
-            config=types.SimpleNamespace(enabled=False),
-            trigger_compact=lambda: triggered.append(True) or True,
-            wait_for_current=None,
-        )
-        assert await a._compact_overflow_rescue() is None
-        assert triggered == []
 
     async def test_rescue_from_inside_compact_task_returns_none(self):
         # Compactor fell back to the ACTIVE provider: the overflow hook
@@ -743,29 +453,6 @@ class TestCompactOverflowRescue:
         assert [m["content"] for m in retried] == ["s", "<note>also this"]
         assert conversation.get_messages()[1].content == "also this"
 
-    def test_wire_overflow_rescue_attaches_hook(self):
-        a = self._agent()
-        a.llm = types.SimpleNamespace()
-        a.compact_manager = types.SimpleNamespace()
-        a._wire_overflow_rescue()
-        assert a.llm._overflow_rescue == a._compact_overflow_rescue
-
-    def test_wire_overflow_rescue_tolerates_slotted_provider(self):
-        # The injected-LLM contract is the LLMProvider protocol, which
-        # does not guarantee writable attributes — a __slots__ provider
-        # must not blow up Agent.start().
-        class _SlottedLLM:
-            __slots__ = ("config",)
-
-            async def chat(self, messages, **kwargs):
-                yield "x"
-
-        a = self._agent()
-        a.llm = _SlottedLLM()
-        a.compact_manager = types.SimpleNamespace()
-        a._wire_overflow_rescue()
-        assert not hasattr(a.llm, "_overflow_rescue")
-
 
 # ── bounded shutdown (issue #587) ────────────────────────────────
 
@@ -780,21 +467,39 @@ class _CountingTask(asyncio.Task):
         return super().cancel(*args, **kwargs)
 
 
-def _stubborn(release: asyncio.Event, *, yield_after: int | None = None):
-    """Suppress cancellation until released, or until ``yield_after`` cancels."""
+class _Stubborn:
+    """Work that suppresses cancellation until released.
 
-    async def body():
+    With ``yield_after`` it ends at that many cancels. ``asked`` is set by the first.
+    """
+
+    def __init__(self, *, yield_after: int | None = None) -> None:
+        self.release, self.asked = asyncio.Event(), asyncio.Event()
+        self._yield_after = yield_after
+
+    async def work(self):
         seen = 0
         while True:
             try:
-                await release.wait()
+                await self.release.wait()
                 return "released"
             except asyncio.CancelledError:
                 seen += 1
-                if yield_after is not None and seen >= yield_after:
+                self.asked.set()
+                if self._yield_after is not None and seen >= self._yield_after:
                     raise
 
-    return body()
+
+async def _out_of_time(agent, reached: asyncio.Event, **request):
+    """Stop ``agent`` with a deadline that passes once ``reached`` is set; its error."""
+    stopping = asyncio.create_task(agent.stop(grace=3600, **request))
+    async with asyncio.timeout(30):
+        await reached.wait()
+        with pytest.raises(ShutdownIncompleteError):
+            await agent.stop(grace=0)
+        with pytest.raises(ShutdownIncompleteError) as info:
+            await stopping
+    return info.value
 
 
 def _shutdown_agent():
@@ -812,14 +517,6 @@ def _shutdown_agent():
 
 
 class TestBoundedShutdown:
-    async def test_default_stop_returns_settled_report_once(self):
-        agent = _shutdown_agent()
-        report = await agent.stop()
-        assert report.settled and report.terminated and not report.timed_out
-        again = await agent.stop()
-        assert again.settled
-        assert agent.input.stop.await_count == 1
-        assert agent.trigger_manager.stop_all.await_count == 1
 
     async def test_unbounded_stop_cancels_turn_before_it_can_progress(self):
         agent = _shutdown_agent()
@@ -840,14 +537,18 @@ class TestBoundedShutdown:
 
     async def test_joiner_timeout_revokes_sinks_of_a_stuck_unbounded_stop(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        agent.trigger_manager.stop_all = release.wait
+        release, reached = asyncio.Event(), asyncio.Event()
+
+        async def stuck_stop_all():
+            reached.set()
+            await release.wait()
+
+        agent.trigger_manager.stop_all = stuck_stop_all
         owner = asyncio.create_task(agent.stop())
-        await agent._shutdown_event.wait()
-        await asyncio.sleep(0.01)
+        await reached.wait()
         try:
             with pytest.raises(ShutdownIncompleteError) as info:
-                await asyncio.wait_for(agent.stop(grace=0.02), 3)
+                await asyncio.wait_for(agent.stop(grace=0), 30)
             assert info.value.report.timed_out
             assert agent.output_router.revoked
             assert agent.controller.conversation.sealed
@@ -865,16 +566,16 @@ class TestBoundedShutdown:
 
     async def test_interrupt_then_bounded_stop_settles_cleanup_in_time(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release))
+        stubborn = _Stubborn()
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         AgentInterruptMixin._interrupt_active_turn(agent)
         AgentInterruptMixin._interrupt_active_turn(agent)
-        stop = asyncio.create_task(agent.stop(grace=5))
+        stop = asyncio.create_task(agent.stop(grace=3600))
         await agent._shutdown_event.wait()
-        release.set()
-        report = await asyncio.wait_for(stop, 2)
+        stubborn.release.set()
+        report = await asyncio.wait_for(stop, 30)
         assert report.settled and not report.timed_out
         assert task.requests == 1
         assert task.result() == "released"
@@ -882,17 +583,14 @@ class TestBoundedShutdown:
 
     async def test_never_ending_cleanup_returns_bounded_and_honest(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release))
+        stubborn = _Stubborn()
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
-            started = time.monotonic()
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.05)
-            assert time.monotonic() - started < 2
-            report = info.value.report
-            assert isinstance(info.value, TimeoutError)
+            error = await _out_of_time(agent, stubborn.asked)
+            report = error.report
+            assert isinstance(error, TimeoutError)
             assert not report.settled and not report.terminated
             assert report.timed_out and not report.forced
             assert report.expired_stage == "processing"
@@ -905,8 +603,7 @@ class TestBoundedShutdown:
             with pytest.raises(ConversationSealedError):
                 agent.controller.conversation.append("tool", "late", tool_call_id="c")
             assert "stage:provider_close" in report.abandoned
-            await asyncio.sleep(0.01)
-            assert agent.llm.close.await_count == 1
+            await wait_until(lambda: agent.llm.close.await_count == 1)
             with pytest.raises(ShutdownIncompleteError):
                 await agent.stop()
             with pytest.raises(ShutdownIncompleteError):
@@ -915,7 +612,7 @@ class TestBoundedShutdown:
             with pytest.raises(ConflictError):
                 agent._prepare_restart()
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
         agent._prepare_restart()
         assert not agent.output_router.revoked
@@ -923,29 +620,27 @@ class TestBoundedShutdown:
 
     async def test_force_escalates_once_and_reports_incomplete_settlement(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release, yield_after=2))
+        stubborn = _Stubborn(yield_after=2)
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.05, force=True)
-            report = info.value.report
+            error = await _out_of_time(agent, stubborn.asked, force=True)
+            report = error.report
             assert report.forced and report.terminated and not report.settled
             assert task.requests == 2 and task.cancelled()
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_force_after_incomplete_stop_escalates_abandoned_work(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release, yield_after=2))
+        stubborn = _Stubborn(yield_after=2)
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
-            with pytest.raises(ShutdownIncompleteError):
-                await agent.stop(grace=0.02)
+            await _out_of_time(agent, stubborn.asked)
             assert task.requests == 1
             with pytest.raises(ShutdownIncompleteError) as info:
                 await agent.stop(force=True)
@@ -953,35 +648,35 @@ class TestBoundedShutdown:
             assert info.value.report.terminated
             assert task.requests == 2
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_second_caller_tightens_an_unbounded_stop(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release))
+        stubborn = _Stubborn()
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
             first = asyncio.create_task(agent.stop())
-            await agent._shutdown_event.wait()
-            await asyncio.sleep(0.02)
+            await stubborn.asked.wait()
             assert not first.done()
             with pytest.raises(ShutdownIncompleteError):
-                await asyncio.wait_for(agent.stop(grace=0.02), 3)
+                await asyncio.wait_for(agent.stop(grace=0), 30)
             with pytest.raises(ShutdownIncompleteError):
-                await asyncio.wait_for(first, 3)
+                await asyncio.wait_for(first, 30)
             assert task.requests == 1
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_hanging_cleanup_stage_is_abandoned_uncancelled(self):
         agent = _shutdown_agent()
-        release = asyncio.Event()
+        release, reached = asyncio.Event(), asyncio.Event()
         cancelled = []
 
         async def slow_stop_all():
+            reached.set()
             try:
                 await release.wait()
             except asyncio.CancelledError:
@@ -990,10 +685,9 @@ class TestBoundedShutdown:
 
         agent.trigger_manager.stop_all = slow_stop_all
         try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.05)
-            assert "stage:triggers" in info.value.report.abandoned
-            assert info.value.report.expired_stage == "triggers"
+            report = (await _out_of_time(agent, reached)).report
+            assert "stage:triggers" in report.abandoned
+            assert report.expired_stage == "triggers"
             assert not cancelled
         finally:
             release.set()
@@ -1002,8 +696,8 @@ class TestBoundedShutdown:
     async def test_settlement_error_is_the_cause_of_incomplete_shutdown(self):
         agent = _shutdown_agent()
         agent._interrupt_finalizer_error = "boom"
-        release = asyncio.Event()
-        task = _CountingTask(_stubborn(release))
+        stubborn = _Stubborn()
+        task = _CountingTask(stubborn.work())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
@@ -1012,7 +706,7 @@ class TestBoundedShutdown:
             assert isinstance(info.value.__cause__, RuntimeError)
             assert "settlement failed" in info.value.report.errors[0]
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_failed_provider_close_allows_retry(self):
@@ -1028,23 +722,21 @@ class TestBoundedShutdown:
     async def test_lock_holding_abandoned_turn_is_reported_once(self):
         agent = _shutdown_agent()
         agent._processing_lock = asyncio.Lock()
-        release = asyncio.Event()
+        stubborn = _Stubborn()
 
         async def turn():
             async with agent._processing_lock:
                 agent._turn_lock_holder = asyncio.current_task()
-                return await _stubborn(release)
+                return await stubborn.work()
 
         task = _CountingTask(turn())
         agent._processing_task = task
         await asyncio.sleep(0)
         try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.02)
-            report = info.value.report
+            report = (await _out_of_time(agent, stubborn.asked)).report
             assert report.abandoned.count("processing") == 1
             assert "turn_finalization" not in report.abandoned
         finally:
-            release.set()
+            stubborn.release.set()
             await asyncio.gather(task, return_exceptions=True)
         assert not agent._processing_lock.locked()

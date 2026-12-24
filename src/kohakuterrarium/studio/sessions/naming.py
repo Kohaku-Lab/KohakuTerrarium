@@ -1,13 +1,14 @@
 """Session and creature display names, kept in the session file too.
 
-``persist_session_name`` writes a user-chosen name into ``meta["name"]`` so
-history and resume show it.
+``persist_session_name`` writes a name and who gave it into the session's metadata,
+where history and resume find it.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.studio._runtime import host_engine_or_none
+from kohakuterrarium.studio.node.sessions.here import HOST_NODE, ask_here
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.remote_meta import own_name
 from kohakuterrarium.terrarium.creature.ids import name_with_machine
@@ -17,31 +18,13 @@ from kohakuterrarium.terrarium.creature.naming import (
 from kohakuterrarium.terrarium.graph.manifest import save_display_name
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import Creature, Terrarium, TerrariumService
 
 logger = get_logger(__name__)
-
-
-def name_in_meta(
-    meta: Mapping[str, Any], fallback: str, *, creatures: Sequence[Mapping] = ()
-) -> str:
-    """The display name of a saved session.
-
-    That is its chosen name, else the name of its team, of its only creature in
-    ``creatures`` or of its first agent.
-    """
-    only = str(creatures[0].get("name") or "") if len(creatures) == 1 else ""
-    agents = meta.get("agents") or [""]
-    return (
-        meta.get("name")
-        or meta.get("terrarium_name")
-        or only
-        or str(agents[0] or "")
-        or fallback
-    )
 
 
 def show_remote_session_as(
@@ -56,19 +39,36 @@ def show_remote_session_as(
 
 
 def persist_session_name(
-    service: "TerrariumService", session_id: str, name: str
+    service: "TerrariumService", session_id: str, name: str, *, chosen: bool = True
 ) -> None:
-    """Write a user-chosen display name into the session file's ``meta["name"]``."""
-    store = stores_for(service).get(session_id)
+    """Write the display name of a session into its file.
+
+    ``chosen`` says that a person gave it, and not KT.
+    """
+    engine = host_engine_or_none(service)
+    store = getattr(engine, "_session_stores", {}).get(session_id)
     if store is None:
-        engine = host_engine_or_none(service)
-        store = getattr(engine, "_session_stores", {}).get(session_id)
+        store = stores_for(service).get(session_id)
     if store is None or getattr(store, "_readonly", False):
         return
     try:
-        store.meta["name"] = name
+        write_name(store.meta, name, chosen=chosen)
     except Exception as exc:  # noqa: BLE001 - the live name still applies
         logger.warning("session name persist failed", error=str(exc))
+
+
+async def mark_name_chosen(
+    service: "TerrariumService", session_id: str, node: str
+) -> None:
+    """Note on its machine that a person gave a session the name it has."""
+    args = {"session_id": session_id}
+    try:
+        if node == HOST_NODE:
+            await ask_here(service, "sessions.name_chosen", **args)
+        else:
+            await service.node_call("sessions.name_chosen", args, node=node)
+    except Exception as exc:  # noqa: BLE001 - the session has its name without that
+        logger.info("who named the session is not noted", error=str(exc))
 
 
 def show_creature_as(engine: "Terrarium", creature: "Creature", name: str) -> None:

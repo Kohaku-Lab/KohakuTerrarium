@@ -10,12 +10,18 @@ from kohakuterrarium.core.agent.history.compact import (
 )
 from kohakuterrarium.core.agent.history.selection import track_plugin_selection
 from kohakuterrarium.core.agent.mcp import (
-    init_mcp,
     inject_mcp_tools_into_prompt,
+    make_mcp_manager,
     register_tools_for_servers,
 )
+from kohakuterrarium.core.agent.mcp_start import McpStart
 from kohakuterrarium.core.channel import quoted
-from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
+from kohakuterrarium.core.compact.manager import (
+    CompactConfig,
+    CompactManager,
+    compact_config,
+)
+from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
 from kohakuterrarium.llm.client_slot import prepare_in_background
@@ -33,6 +39,8 @@ PREPARE_MODEL_AFTER_S = 0.5
 
 class AgentStartupMixin:
     """Bring a built agent's modules up: ``start`` and the steps it runs."""
+
+    _mcp_start: McpStart | None = None
 
     async def start(self) -> None:
         """Start all agent modules."""
@@ -71,9 +79,8 @@ class AgentStartupMixin:
         # A running agent keeps what its triggers bring until the consumer starts.
         await self.trigger_manager.start_all()
 
-        # Initialize MCP client manager if mcp_servers configured
-        await self._init_mcp()
-        self._inject_mcp_tools_into_prompt()
+        make_mcp_manager(self)
+        self._mcp_start = McpStart(self) if self.config.mcp_servers else None
 
         self._init_compact_manager()
         if self.plugins and self.compact_manager is not None:
@@ -178,9 +185,6 @@ class AgentStartupMixin:
 
         self.subagent_manager._on_tool_activity = _on_sa_tool_activity
 
-    async def _init_mcp(self) -> None:
-        await init_mcp(self)
-
     def _inject_mcp_tools_into_prompt(self) -> None:
         """Offer the connected servers: their meta-tools and the prompt section."""
         register_tools_for_servers(self)
@@ -192,24 +196,9 @@ class AgentStartupMixin:
         If compact.max_tokens not set, derives from LLM profile's max_context.
         Restores compact_count from session store if available.
         """
-        compact_data = self.config.compact or {}
-        default_compact_max = CompactConfig.max_tokens
-        if hasattr(self.llm, "_profile_max_context"):
-            default_compact_max = self.llm._profile_max_context
-        compact_cfg = CompactConfig(
-            max_tokens=compact_data.get("max_tokens", default_compact_max),
-            at_most=compact_data.get("at_most"),
-            threshold=compact_data.get("threshold", CompactConfig.threshold),
-            target=compact_data.get("target", CompactConfig.target),
-            keep_recent_turns=compact_data.get(
-                "keep_recent_turns", CompactConfig.keep_recent_turns
-            ),
-            enabled=compact_data.get("enabled", CompactConfig.enabled),
-            cooldown_seconds=compact_data.get(
-                "cooldown_seconds", CompactConfig.cooldown_seconds
-            ),
-            compact_model=compact_data.get("compact_model"),
-        )
+        window = getattr(self.llm, "_profile_max_context", CompactConfig.max_tokens)
+        with told_with(self.config.config_place):
+            compact_cfg = compact_config(self.config.compact, window)
         self.compact_manager = CompactManager(compact_cfg)
         self.compact_manager._controller = self.controller
         self.compact_manager._agent = self

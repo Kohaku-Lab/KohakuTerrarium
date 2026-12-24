@@ -12,7 +12,11 @@ from typing import Any
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.dialect import configured_api_dialect
 from kohakuterrarium.llm.discovery import supports_discovery
-from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP, backend_api_key
+from kohakuterrarium.llm.profiles.api_keys import (
+    NO_KEY,
+    PROVIDER_KEY_MAP,
+    backend_api_key,
+)
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
     exclusive_to,
@@ -24,6 +28,7 @@ from kohakuterrarium.llm.profiles.backends import (
     is_builtin_backend,
     package_provider_records,
 )
+from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.removal import DeletedProvider, delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     LLMBackend,
@@ -97,13 +102,15 @@ def list_backends() -> list[dict[str, Any]]:
                 "provider_name": backend.provider_name or "",
                 "provider_native_tools": effective_native_tools(backend),
                 "parallel": backend.parallel,
+                "outage": outage_policy(name).to_dict(),
                 "model_discovery": supports_discovery(backend),
                 "built_in": source == "builtin",
                 "source": source,
                 "package": descriptor.package if descriptor else "",
                 "credentials": descriptor.credentials if descriptor else "api_key",
                 "exclusive_to": exclusive_to(backend.backend_type),
-                "has_token": bool(backend_api_key(name, backend.api_key_env)),
+                "has_token": backend_api_key(name, backend.api_key_env)
+                not in ("", NO_KEY),
                 "available": _is_available(name, backends),
             }
         )

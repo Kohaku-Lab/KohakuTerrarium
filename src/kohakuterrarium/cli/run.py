@@ -22,6 +22,7 @@ from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
     PipedRun,
+    WaitNotes,
     open_engine_commands,
     read_lines,
     stdin_is_piped,
@@ -463,6 +464,7 @@ async def _run(
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
+                agent.output_router.add_secondary(WaitNotes())
                 return await _run_task(agent, task, task_timeout, task_background_wait)
             if piped_run is not None:
                 return await piped_run.wait()
@@ -562,7 +564,7 @@ async def _apply_cli_topology(
             logger.warning(
                 "kt run --add failed", config=cfg_path, error=str(exc), exc_info=True
             )
-            print(f"Warning: --add {cfg_path} failed: {exc}")
+            print(f"Warning: --add {cfg_path} failed: {exc}", file=sys.stderr)
     for ch_name in extra_channels:
         try:
             await engine.add_channel(graph_id, ch_name)
@@ -573,7 +575,7 @@ async def _apply_cli_topology(
                 error=str(exc),
                 exc_info=True,
             )
-            print(f"Warning: --channel {ch_name} failed: {exc}")
+            print(f"Warning: --channel {ch_name} failed: {exc}", file=sys.stderr)
             continue
         graph = engine.get_graph(graph_id)
         for cid in graph.creature_ids:

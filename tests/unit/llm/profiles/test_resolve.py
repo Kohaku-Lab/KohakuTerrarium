@@ -14,6 +14,7 @@ from collections import Counter
 
 import pytest
 
+from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.profiles import api_keys as ak
 from kohakuterrarium.llm.presets.aliases import resolve_deprecated
@@ -43,6 +44,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
     set_default_model,
 )
+from kohakuterrarium.testing.llm_seam import real_llm_providers
 
 from tests.unit._fakes.package_backend import echo_backend, install_backend_package
 
@@ -617,6 +619,31 @@ class TestIsAvailable:
         assert _is_available("echo") is False
         ak.save_api_key("echo", "k")
         assert _is_available("echo") is True
+
+    @pytest.mark.parametrize(
+        ("fields", "usable"),
+        [
+            ({"base_url": "http://localhost:11434/v1"}, True),
+            ({"base_url": "http://192.168.1.5:8000/v1"}, True),
+            ({"base_url": "http://nas.local/v1"}, True),
+            ({"base_url": "http://127.0.0.1:1/v1", "backend_type": "codex"}, True),
+            ({"base_url": "http://localhost:1/v1", "api_key_env": "MY_KEY"}, False),
+            ({"base_url": "https://models.example.com/v1"}, False),
+            ({"base_url": ""}, False),
+        ],
+    )
+    def test_only_a_server_nearby_is_used_without_a_key(self, fields, usable):
+        save_backend(LLMBackend(**{"name": "mine", "backend_type": "openai", **fields}))
+        save_profile(LLMPreset("m", "m-1", "mine"))
+        assert _is_available("mine") is usable
+        with real_llm_providers():
+            if usable:
+                assert create_llm_from_profile_name("mine/m")
+            else:
+                with pytest.raises(ValueError, match="API key"):
+                    create_llm_from_profile_name("mine/m")
+        ak.save_api_key("mine", "k")
+        assert _is_available("mine") is True
 
     def test_codex_unavailable_without_tokens(self):
         # CodexTokens.load stubbed to None

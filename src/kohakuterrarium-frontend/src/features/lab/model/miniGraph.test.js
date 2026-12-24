@@ -156,5 +156,7 @@ describe("mini graph layout", () => {
     expect(fitLabel("reviewer", 100, 5)).toBe("reviewer")
     expect(fitLabel("reviewer", 30, 5)).toBe("revie…")
     expect(fitLabel("reviewer", 14, 5)).toBe("")
+    expect(fitLabel("整理會議紀錄", 100, 5)).toBe("整理會議紀錄")
+    expect(fitLabel("整理會議紀錄", 40, 5)).toBe("整理會…")
   })
 })

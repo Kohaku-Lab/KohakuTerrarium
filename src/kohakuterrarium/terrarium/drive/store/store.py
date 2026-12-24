@@ -16,6 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.drives.rows import row_key
+from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA, DRIVE_SCHEMA_VERSION
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
     DriveError,
@@ -48,8 +50,6 @@ from kohakuterrarium.terrarium.drive.snapshot.saved import (
     open_offline_drive_snapshot,
 )
 from kohakuterrarium.terrarium.drive.store.migration import (
-    _SCHEMA,
-    DRIVE_SCHEMA_VERSION,
     _migrate_same_file_drives,
     _parse_schema_version,
     drive_sidecar_family,
@@ -119,6 +119,7 @@ class _SqliteDriveTransaction:
     def __init__(self, repo: "SqliteDriveRepository") -> None:
         self._repo = repo
         self.changed = False
+        self.written: set[str] | None = set()
 
     async def begin(self) -> None:
         await self._repo._ensure_open()
@@ -154,89 +155,104 @@ class _SqliteDriveTransaction:
                 raise
 
     async def apply(self, mutation: Mutation) -> None:
-        await self._repo._run(lambda c: self._apply_sync(c, mutation))
+        written = await self._repo._run(lambda c: self._apply_sync(c, mutation))
         self.changed = True
+        if mutation.deleted_drives:
+            self.written = None
+        elif self.written is not None:
+            self.written |= written
 
     @staticmethod
-    def _apply_sync(conn: sqlite3.Connection, m: Mutation) -> None:
+    def _apply_sync(conn: sqlite3.Connection, m: Mutation) -> set[str]:
+        """Write a mutation; returns the keys of the rows, but for deleted Drives."""
+        written = set()
+
+        def put(table: str, *of: str, **row: Any) -> None:
+            """Write a row whose primary key is ``of``, or else a number of its own."""
+            marks = ", ".join("?" for _ in row)
+            done = conn.execute(
+                f"INSERT OR REPLACE INTO {table}({', '.join(row)}) VALUES({marks})",
+                tuple(row.values()),
+            )
+            written.add(row_key(table, *(of or (done.lastrowid,))))
+
         for r in m.drives:
-            conn.execute(
-                "INSERT OR REPLACE INTO drives(drive_id, blob) VALUES(?, ?)",
-                (r.drive_id, _dump(pack_drive_record(r))),
-            )
+            blob = _dump(pack_drive_record(r))
+            put("drives", r.drive_id, drive_id=r.drive_id, blob=blob)
         for a in m.assignments:
-            conn.execute(
-                "INSERT OR REPLACE INTO drive_assignments(drive_id, blob) "
-                "VALUES(?, ?)",
-                (a.drive_id, _dump(pack_drive_assignment(a))),
-            )
+            blob = _dump(pack_drive_assignment(a))
+            put("drive_assignments", a.drive_id, drive_id=a.drive_id, blob=blob)
         for d in m.deliveries:
-            conn.execute(
-                "INSERT OR REPLACE INTO drive_deliveries(delivery_id, drive_id, "
-                "blob) VALUES(?, ?, ?)",
-                (d.delivery_id, d.drive_id, _dump(pack_drive_delivery(d))),
+            put(
+                "drive_deliveries",
+                d.delivery_id,
+                delivery_id=d.delivery_id,
+                drive_id=d.drive_id,
+                blob=_dump(pack_drive_delivery(d)),
             )
         for au in m.audit:
-            conn.execute(
-                "INSERT INTO drive_audit(drive_id, blob) VALUES(?, ?)",
-                (au.drive_id, _dump(pack_drive_audit(au))),
-            )
+            blob = _dump(pack_drive_audit(au))
+            put("drive_audit", drive_id=au.drive_id, blob=blob)
         for p in m.progress:
-            conn.execute(
-                "INSERT INTO drive_progress(drive_id, blob) VALUES(?, ?)",
-                (p.drive_id, _dump(pack_drive_progress(p))),
-            )
+            blob = _dump(pack_drive_progress(p))
+            put("drive_progress", drive_id=p.drive_id, blob=blob)
         for e in m.outbox:
-            conn.execute(
-                "INSERT OR REPLACE INTO drive_outbox(outbox_id, drive_id, "
-                "dispatched, blob) VALUES(?, ?, ?, ?)",
-                (e.outbox_id, e.drive_id, int(e.dispatched), _dump(outbox_to_wire(e))),
+            put(
+                "drive_outbox",
+                outbox_id=e.outbox_id,
+                drive_id=e.drive_id,
+                dispatched=int(e.dispatched),
+                blob=_dump(outbox_to_wire(e)),
             )
         for dl in m.dead_letters:
-            conn.execute(
-                "INSERT OR REPLACE INTO drive_dead_letters(delivery_id, drive_id, "
-                "blob) VALUES(?, ?, ?)",
-                (dl.delivery_id, dl.drive_id, _dump(dead_letter_to_wire(dl))),
+            put(
+                "drive_dead_letters",
+                dl.delivery_id,
+                delivery_id=dl.delivery_id,
+                drive_id=dl.drive_id,
+                blob=_dump(dead_letter_to_wire(dl)),
             )
         for idem in m.idempotency:
-            conn.execute(
-                "INSERT OR REPLACE INTO drive_idempotency(actor, key, "
-                "operation_hash, result_blob, created_at) VALUES(?, ?, ?, ?, ?)",
-                (
-                    idem.actor,
-                    idem.key,
-                    idem.operation_hash,
-                    _dump(idem.result),
-                    idem.created_at.isoformat(),
-                ),
+            put(
+                "drive_idempotency",
+                idem.actor,
+                idem.key,
+                actor=idem.actor,
+                key=idem.key,
+                operation_hash=idem.operation_hash,
+                result_blob=_dump(idem.result),
+                created_at=idem.created_at.isoformat(),
             )
         for prop in m.proposals:
-            conn.execute(
-                "INSERT OR REPLACE INTO drive_proposals(proposal_id, drive_id, blob) "
-                "VALUES(?, ?, ?)",
-                (
-                    prop.proposal_id,
-                    prop.drive_id,
-                    _dump(pack_transition_proposal(prop)),
-                ),
+            put(
+                "drive_proposals",
+                prop.proposal_id,
+                proposal_id=prop.proposal_id,
+                drive_id=prop.drive_id,
+                blob=_dump(pack_transition_proposal(prop)),
             )
         for outbox_id in m.outbox_dispatched:
+            where = "WHERE outbox_id = ?"
             conn.execute(
-                "UPDATE drive_outbox SET dispatched = 1 WHERE outbox_id = ?",
-                (outbox_id,),
+                f"UPDATE drive_outbox SET dispatched = 1 {where}", (outbox_id,)
             )
+            found = conn.execute(f"SELECT seq FROM drive_outbox {where}", (outbox_id,))
+            written |= {row_key("drive_outbox", seq) for (seq,) in found.fetchall()}
         for delivery_id in m.deleted_deliveries:
             conn.execute(
                 "DELETE FROM drive_deliveries WHERE delivery_id = ?", (delivery_id,)
             )
+            written.add(row_key("drive_deliveries", delivery_id))
         for proposal_id in m.deleted_proposals:
             conn.execute(
                 "DELETE FROM drive_proposals WHERE proposal_id = ?", (proposal_id,)
             )
+            written.add(row_key("drive_proposals", proposal_id))
         for drive_id in m.deleted_drives:
             # The actor-keyed idempotency ledger is global and must survive Drive pruning.
             for table in _DRIVE_PER_DRIVE_TABLES:
                 conn.execute(f"DELETE FROM {table} WHERE drive_id = ?", (drive_id,))
+        return written
 
     async def get_drive(self, drive_id: str) -> DriveRecord | None:
         rows = await self._repo._run(
@@ -456,7 +472,7 @@ class SqliteDriveRepository(BaseDriveRepository):
         conn.execute(f"PRAGMA busy_timeout = {self._busy_timeout_ms}")
         self._validate_existing_schema(conn)
         conn.execute("PRAGMA journal_mode = WAL")
-        conn.executescript(_SCHEMA)
+        conn.executescript(DRIVE_SCHEMA)
         # A merge or split opens a graph's store beside its own repository.
         conn.execute(
             "INSERT OR IGNORE INTO drive_meta(key, value) VALUES('schema_version', ?)",

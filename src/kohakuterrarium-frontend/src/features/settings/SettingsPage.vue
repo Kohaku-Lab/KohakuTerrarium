@@ -12,7 +12,7 @@
           <template #aside><NodeScope v-model="providerNode" /></template>
           <div class="flex flex-col gap-4">
             <div v-if="providerNode === '_host'" class="flex flex-wrap items-center gap-x-4 gap-y-2" data-test="providers-show">
-              <p class="provider-section-hint flex-1 min-w-60">{{ t("connect.providers") }}</p>
+              <p class="provider-section-hint !mt-0 flex-1 min-w-60">{{ t("connect.providers") }}</p>
               <KButton @click="connectModel({ show: true })">{{ t("connect.show") }}</KButton>
             </div>
             <section v-if="oauthBackends.length" class="kt-v2-card p-4 provider-section" data-place="subscriptions" data-provider-section="oauth">
@@ -46,7 +46,7 @@
               <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
               <p v-if="!customBackends.length && !showBackendForm" class="kt-text-caption text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
               <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
-                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
+                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @no-key="saveKey(backend.name, NO_KEY)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
                     <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
@@ -60,6 +60,7 @@
                 <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="false" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
               </div>
             </section>
+            <OutageSettings v-if="providerNode === '_host'" :backends="backends" @saved="loadBackends" />
           </div>
         </SectionShell>
 
@@ -68,7 +69,7 @@
         </SectionShell>
 
         <!-- ════════════════════════ Models ════════════════════════ -->
-        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" :stored-in="presetsPlace" @configure="configureDiscovery" />
+        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -146,7 +147,7 @@
 
         <!-- ════════════════════════ Sites (lab cluster) ════════════════════════ -->
         <SectionShell v-if="section.id === 'sites'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <SitesPane data-place="machines" />
+          <SitesPane />
         </SectionShell>
 
         <!-- ════════════════════════ Agent runtime: sessions + drives ════════════════════════ -->
@@ -208,6 +209,7 @@ import { onShownAgain } from "@/features/session/settings/useSectionTarget"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import DriveSettingsPanel from "@/features/drives/settings/DriveSettingsPanel.vue"
 import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue"
+import OutageSettings from "@/features/settings/providers/OutageSettings.vue"
 import PackageProviderRow from "@/features/settings/providers/PackageProviderRow.vue"
 import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
 import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"
@@ -353,9 +355,7 @@ const providerNode = ref("_host")
 
 // Where the server keeps them; empty: keys are in the keychain of the system.
 const KEYS_FILE = "api_keys.yaml"
-const PRESETS_FILE = "llm_profiles.yaml"
 const keysPlace = ref(KEYS_FILE)
-const presetsPlace = ref(PRESETS_FILE)
 
 function configureDiscovery(name) {
   providerNode.value = "_host"
@@ -378,11 +378,14 @@ function startEditKey(provider) {
   keyInput.value = ""
 }
 
-async function saveKey(provider) {
-  if (!keyInput.value) return
+// What the server keeps for a provider that asks for no key.
+const NO_KEY = "not-needed"
+
+async function saveKey(provider, key = keyInput.value) {
+  if (!key) return
   try {
-    await settingsAPI.saveKey(provider, keyInput.value, providerNode.value)
-    ElMessage.success(t("settings.keys.saved", { provider }))
+    await settingsAPI.saveKey(provider, key, providerNode.value)
+    ElMessage.success(key === NO_KEY ? `${provider} · ${t("settings.providers.noKeyNeeded")}` : t("settings.keys.saved", { provider }))
     keyInput.value = ""
     // Close the editor only after both reloads so a newly keyed row never folds away in between.
     await loadKeys()
@@ -513,7 +516,6 @@ async function loadBackends() {
   try {
     const data = await settingsAPI.getBackends()
     backends.value = data.backends || []
-    presetsPlace.value = data.stored_in || PRESETS_FILE
   } catch (err) {
     sayNotLoaded(err)
   }

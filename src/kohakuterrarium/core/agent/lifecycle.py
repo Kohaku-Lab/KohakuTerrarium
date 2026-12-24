@@ -361,7 +361,7 @@ class AgentLifecycleMixin:
             await self._join_work(state, {consumer: "consumer"}, "consumer")
 
         if hasattr(self, "_mcp_manager") and self._mcp_manager:
-            await self._run_stage(state, "mcp", self._mcp_manager.shutdown())
+            await self._run_stage(state, "mcp", self._end_mcp())
 
         await self._cancel_executor_tasks(state)
         await self._cancel_subagents(state)
@@ -389,6 +389,11 @@ class AgentLifecycleMixin:
             await self._run_stage(state, "compact", self.compact_manager.cancel())
         await self._run_stage(state, "output", self.output_router.stop())
         await self._close_providers(state)
+
+    async def _end_mcp(self) -> None:
+        if (start := getattr(self, "_mcp_start", None)) is not None:
+            await start.close()
+        await self._mcp_manager.shutdown()
 
     async def _await_turn_lock(self, state: ShutdownState, turn_lock: Any) -> None:
         """Wait for turn finalization to release the processing lock."""

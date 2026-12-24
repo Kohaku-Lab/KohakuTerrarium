@@ -19,12 +19,15 @@ from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.gems.keeper import GemKeeper
+from kohakuterrarium.looks import own_looks
 from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from tests.helpers.gem_life import CREATURE
+from tests.helpers.look_files import EXAMPLE, drawing
 
 GEMS = "/api/gems"
+LOOKS = "/api/looks"
 RUBY = {"kind": "gem", "id": "ruby"}
 
 
@@ -134,6 +137,25 @@ def test_a_gem_over_http_and_after_a_restart(folder):
         assert client.post(f"{GEMS}/ruby/results/r1/opened").status_code == 404
         assert client.get(f"{GEMS}/opal").status_code == 404
 
+        # The user gives it a picture of their own; what is wrong with a file is said.
+        draft = client.post(f"{LOOKS}/drafts", content=EXAMPLE.read_bytes()).json()
+        assert draft["missing"] == [] and not draft["unused"]
+        idle = f"{LOOKS}/drafts/{draft['id']}/idle"
+        bad = client.put(idle, params={"name": "x.gif"}, content=b"no picture").json()
+        assert bad["parts"]["idle"]["file"] == "x.gif"
+        assert bad["parts"]["idle"]["fault"]["code"] == "not_picture"
+        assert "idle" not in client.delete(idle).json()["parts"]
+        kept = client.post(LOOKS, json={"draft": draft["id"], "name": "Kitty"}).json()
+        assert set(kept["loops"]) == {"work", "wait", "sleep"}
+        assert client.get(LOOKS).json()["looks"] == [kept]
+        picture = client.get(f"{LOOKS}/{kept['id']}/work.webp")
+        assert picture.headers["content-type"] == "image/webp"
+        assert picture.headers["x-content-type-options"] == "nosniff"
+        unknown = client.patch(f"{GEMS}/ruby", json={"look": "own-cat"})
+        assert unknown.status_code == 400 and "own-kitty (Kitty)" in unknown.text
+        worn = client.patch(f"{GEMS}/ruby", json={"look": kept["id"]}).json()
+        assert worn["look"] == "own-kitty"
+
     set_service(None)
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
@@ -142,6 +164,13 @@ def test_a_gem_over_http_and_after_a_restart(folder):
         assert row["purpose"] == "tidy" and row["error"] == ""
         assert _keepers(client) == [None, RUBY]
         assert client.post(f"{GEMS}/ruby/open").json()["session_id"]
+        # Without its picture it wears one of KT's own.
+        assert row["look"] == "own-kitty"
+        changed = client.delete(f"{LOOKS}/own-kitty").json()["gems"]
+        assert changed["ruby"] in own_looks()
+        assert client.get(f"{GEMS}/ruby").json()["look"] == changed["ruby"]
+        assert client.get(LOOKS).json()["looks"] == []
+        assert client.delete(f"{LOOKS}/own-kitty").status_code == 404
         assert client.delete(f"{GEMS}/ruby").json() == {"status": "removed"}
         assert not keeper.has_any()
         assert client.get(GEMS).json() == []
@@ -180,6 +209,17 @@ def test_every_account_has_its_own_gems(accounts, monkeypatch):
         assert [g["name"] for g in client.get(GEMS, headers=ann).json()] == ["Ruby"]
         assert client.get(GEMS, headers=ben).json() == []
         assert client.get(f"{GEMS}/ruby", headers=ben).status_code == 404
+        # So it is with the pictures they made, also while one is being made.
+        assert client.get(LOOKS).status_code == 401
+        still = f"{LOOKS}/drafts/{{}}/still"
+        draft = client.post(f"{LOOKS}/drafts", headers=ann).json()["id"]
+        put = client.put(still.format(draft), content=drawing(), headers=ann)
+        assert put.json()["missing"] == ["work"]
+        theirs = client.put(still.format(draft), content=drawing(), headers=ben)
+        assert theirs.status_code == 404
+        assert client.get(f"{LOOKS}/{draft}/still.webp", headers=ann).is_success
+        seen = client.get(f"{LOOKS}/{draft}/still.webp", headers=ben)
+        assert seen.status_code == 404
         folder = accounts / "config" / "users" / "1" / "gems"
         assert [path.name for path in folder.iterdir()] == ["ruby"]
         body = {"name": "Opal", "looks_after": [str(folder)]}

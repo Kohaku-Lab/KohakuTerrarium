@@ -9,6 +9,8 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from kohakuterrarium.core.config.check.creature import needs_more
+
 
 class _ConfigIn(BaseModel):
     """A mapping of a config file: other keys are kept, an empty key is not set."""
@@ -39,12 +41,21 @@ class InputConfigIn(_ConfigIn):
 
 
 class TriggerConfigIn(_ConfigIn):
+    """A trigger; a plain string is its type."""
+
     type: str
     module: str | None = None
     class_name: str | None = None
     prompt: str | None = None
     options: dict[str, Any] = Field(default_factory=dict)
     name: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_type(cls, data: Any) -> Any:
+        if said := needs_more(data):
+            raise ValueError(f"this is {said}")
+        return {"type": data} if isinstance(data, str) else data
 
 
 class _NamedConfigIn(_ConfigIn):
@@ -98,7 +109,7 @@ class AgentConfigIn(_ConfigIn):
     """Validate a complete creature configuration submitted through Studio."""
 
     _null_refused: ClassVar[frozenset[str]] = frozenset(
-        {"tools", "subagents", "triggers", "pwd_guard", "mcp_tool_listing"}
+        {"pwd_guard", "mcp_tool_listing"}
     )
 
     # Without a name a creature has that of its folder.

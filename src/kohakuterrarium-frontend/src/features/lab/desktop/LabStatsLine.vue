@@ -18,10 +18,11 @@ import { around } from "@/platform/i18n/around"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The saved sessions and their disk size in one quiet line, read once and again
- * when a session is deleted in this window; opens the Stats page, which has all
- * other numbers.
+ * How many sessions the list has and what is saved takes on the disk, in one quiet
+ * line. The size is read once and again when a session is deleted in this window.
+ * Opens the Stats page, which has all other numbers.
  */
+const props = defineProps({ saved: { type: Number, required: true } })
 const { t } = useI18n()
 const tabs = useTabsStore()
 const deletes = useSessionDeleteStore()
@@ -43,7 +44,7 @@ function formatBytes(b) {
 
 const items = computed(() =>
   [
-    { id: "saved", value: disk.value.count ?? "—" },
+    { id: "saved", value: props.saved },
     { id: "disk", value: formatBytes(disk.value.total_bytes) },
   ].map((item) => ({ ...item, ...around(t, `lab.stats.${item.id}`, "n") })),
 )

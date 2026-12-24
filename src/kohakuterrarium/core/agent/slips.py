@@ -19,6 +19,8 @@ from kohakuterrarium.core.slips.model import (
     slip_from_info,
 )
 from kohakuterrarium.core.slips.saved import saved_rows, slip_row, slips_key
+from kohakuterrarium.core.viewing import VIEWING
+from kohakuterrarium.core.ways import WAY
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -31,8 +33,9 @@ class AgentSlipsMixin:
         self._waiting_slips: list[Slip] = []
         # What the session holds of the waiting slips.
         self._saved_slips: list[dict[str, Any]] = []
-        # Whether the model no longer holds what the conversation here still does.
-        self.context_lost = False
+        # Sources of slips that the model no longer holds while the conversation
+        # here still does.
+        self.context_lost: set[str] = set()
 
     def add_slip(
         self,
@@ -116,7 +119,7 @@ class AgentSlipsMixin:
 
     def repeat_notes(self) -> None:
         """Give the notes again with the next message; the context lost them."""
-        self.context_lost = True
+        self.context_lost = {VIEWING, WAY}
         if block := block_slip(self):
             self.add_slip(
                 block.text, source=block.source, key=block.key, meta=block.meta

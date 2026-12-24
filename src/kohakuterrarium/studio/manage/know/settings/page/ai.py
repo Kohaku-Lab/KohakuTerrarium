@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any
 
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.studio.identity.api_keys import key_provider_names
 from kohakuterrarium.studio.identity.llm.backends import list_backends
@@ -16,7 +17,11 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     is_set,
     setting,
 )
-from kohakuterrarium.studio.manage.know.settings.write import brought, running
+from kohakuterrarium.studio.manage.know.settings.write import (
+    brought,
+    outage,
+    running,
+)
 from kohakuterrarium.studio.manage.know.settings.write.kinds import address_of
 
 
@@ -41,7 +46,7 @@ def _keys(here: Here) -> str:
     have = [
         name
         for name in key_provider_names()
-        if name in known and known[name]["has_token"]
+        if name in known and (known[name]["has_token"] or known[name]["available"])
     ]
     missing = [name for name in key_provider_names() if name not in have]
     return f"{is_set(True)} for {counted(have) or 'none'}; {is_set(False)} for " + (
@@ -59,8 +64,14 @@ def _own_providers(here: Here) -> str:
     return counted([_provider(row) for row in rows]) or "none"
 
 
+def _outages(here: Here) -> str:
+    told = [f"{n} {outage.in_words(outage_policy(n))}" for n in outage.usable()]
+    return "; ".join(told) or "no provider can be used yet"
+
+
 def _provider(row: dict[str, Any]) -> str:
-    key = is_set(row["has_token"])
+    unneeded = row["available"] and not row["has_token"]
+    key = "not needed" if unneeded else is_set(row["has_token"])
     return f"{row['name']} at {address_of(row['base_url'])}, key {key}"
 
 
@@ -75,7 +86,7 @@ def _models(here: Here) -> str:
             for r in rows
             if r["is_default"]
         ),
-        "no preset has this name" if default != "none" else "",
+        "no model has this name" if default != "none" else "",
     )
     default += f" ({state})" if state else ""
     return f"default {default}; {works} of {len(rows)} usable, {own} saved by the user"
@@ -88,7 +99,7 @@ def _compactions(here: Here) -> str:
     rows = {f"{row['provider']}/{row['name']}": row for row in list_all()}
     row = rows.get(model.partition("@")[0])
     if row is None:
-        return f"{model} (no preset has this name)"
+        return f"{model} (no model has this name)"
     return f"{model} ({'usable' if row['available'] else _why_not(row)})"
 
 
@@ -162,15 +173,27 @@ ENTRIES = (
         by_user=ACCESS,
     ),
     setting(
+        "providers",
+        "service-outage",
+        "What a creature does when the service of its model does not answer: it waits "
+        "and asks again, for each provider.",
+        _outages,
+        "models-and-keys",
+        words=("retry", "overloaded", "timeout", "rate limit", "connection"),
+        matters_in=("creatures",),
+        write=outage.OUTAGE,
+    ),
+    setting(
         "models",
         "models",
-        "The model new creatures use, and the presets to choose from.",
+        "The model new creatures use, and all the models to choose from.",
         _models,
         "models-and-keys",
         more=_models_by_provider,
-        words=("default model", "preset", "add a model"),
+        words=("default model", "preset", "add a model", "reasoning effort"),
         matters_in=("cost", "creatures"),
         write=running.MODELS,
+        cards=("default-model", "gone-models", "locked-models"),
     ),
     setting(
         "models",

@@ -19,14 +19,19 @@ from kohakuterrarium.llm.profiles.backends import (
 from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     create_preset,
+    delete_profile,
     get_profile,
     list_all,
+    save_profile,
     set_default_model,
 )
+from kohakuterrarium.llm.presets import catalog
+from kohakuterrarium.llm.presets.changes import changes_of, with_changes
 from kohakuterrarium.llm.presets.store import (
     load_presets,
     preset_from_data,
     serialize_user_data,
+    shipped_preset,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 
@@ -304,6 +309,88 @@ class TestLoadPresets:
         )
         presets = load_presets()
         assert list(presets) == [("openai", "good")]
+
+
+SHIPPED = {
+    "model": "gpt-9",
+    "max_context": 400_000,
+    "max_output": 32_000,
+    "temperature": 0.5,
+    "extra_body": {"reasoning": {"effort": "high", "summary": "auto"}},
+    "variation_groups": {"speed": {"fast": {"service_tier": "priority"}}},
+}
+KEY = ("openai", "gpt-9")
+
+
+class TestAChangedBuiltInModel:
+    """The file holds what differs; the rest is the model as it is shipped now."""
+
+    @pytest.fixture(autouse=True)
+    def ship(self, monkeypatch):
+        def ship(**newer):
+            data = {**SHIPPED, **newer}
+            monkeypatch.setitem(catalog.get_all_presets(), KEY, data)
+
+        ship()
+        return ship
+
+    def change(self, **fields):
+        save_profile(LLMPreset("gpt-9", provider="openai", **{**SHIPPED, **fields}))
+        return load_yaml_store().get("presets", {}).get("openai", {}).get("gpt-9")
+
+    def test_nested_values_and_removed_ones_are_kept_apart_from_an_update(self, ship):
+        effort = {"reasoning": {"effort": "low"}}
+        stored = self.change(temperature=None, extra_body=effort)
+        assert stored == {
+            "changes": {"extra_body": effort},
+            "removed": [["temperature"], ["extra_body", "reasoning", "summary"]],
+        }
+        ship(
+            model="gpt-9.1",
+            temperature=0.7,
+            extra_body={"reasoning": {"effort": "max", "tools": True}},
+        )
+        set_default_model("openai/gpt-9")
+        now = load_presets()[KEY]
+        assert (now.model, now.temperature) == ("gpt-9.1", None)
+        assert now.extra_body == {"reasoning": {"effort": "low", "tools": True}}
+        assert load_yaml_store()["presets"]["openai"]["gpt-9"] == stored
+
+    def test_the_value_of_kt_again_leaves_nothing_behind(self):
+        assert self.change(max_output=8) == {"changes": {"max_output": 8}}
+        assert self.change() is None
+        assert not delete_profile("gpt-9", "openai")
+
+    def test_a_whole_copy_of_an_earlier_version_stays_until_it_is_changed(self, ship):
+        copy = {**SHIPPED, "max_context": 1_000}
+        save_yaml_store({"version": 3, "presets": {"openai": {"gpt-9": copy}}})
+        ship(max_output=64_000)
+        set_default_model("openai/gpt-9")
+        kept = load_presets()[KEY]
+        assert (kept.max_context, kept.max_output) == (1_000, 32_000)
+        assert load_yaml_store()["presets"]["openai"]["gpt-9"]["model"] == "gpt-9"
+        assert self.change(max_context=1_000, max_output=64_000) == {
+            "changes": {"max_context": 1_000}
+        }
+
+    def test_changes_wait_while_their_model_is_not_shipped(self, monkeypatch):
+        stored = self.change(max_context=1_000)
+        with monkeypatch.context() as gone:
+            gone.delitem(catalog.get_all_presets(), KEY)
+            assert KEY not in load_presets()
+            set_default_model("openai/gpt-5.6-sol")
+            assert load_yaml_store()["presets"]["openai"]["gpt-9"] == stored
+        assert load_presets()[KEY].max_context == 1_000
+
+    def test_every_built_in_model_as_the_page_shows_it_has_no_difference(self):
+        for row in list_all():
+            shipped = shipped_preset(row["provider"], row["name"])
+            shown = LLMPreset.from_dict(row["name"], row)
+            shown.inherit_context_fold(shipped)
+            shown.background = shipped.background
+            shown.provider_native_tools = shipped.provider_native_tools
+            assert changes_of(shipped, shown) is None, row["name"]
+            assert with_changes(shipped, {"changes": {}}) == shipped
 
 
 class TestSerializeUserData:

@@ -201,8 +201,9 @@ async def _choose_asking(here: Any, new: dict[str, Any]) -> None:
 APPROVALS = group(
     [Value("ask", "on or off", lambda here: approvals.asks(), switch)],
     _choose_asking,
-    "On holds for the sessions from now on; off for every creature at once, with what "
-    "is being asked now.",
+    "Off holds for every creature at once, with what is being asked now. On holds for "
+    "every new session, and at once for those that began while it was on; one that "
+    "began while it was off goes on without asking.",
 )
 
 __all__ = [

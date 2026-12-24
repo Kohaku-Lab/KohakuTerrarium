@@ -5,6 +5,7 @@ shown, and a line where they part leads to what the machine did.
 """
 
 import asyncio
+import json
 import threading
 from contextlib import asynccontextmanager
 
@@ -17,17 +18,24 @@ from kohakuterrarium.api.deps import (
     get_service_factory,
     resolve_request_session_dir,
 )
-from kohakuterrarium.api.routes.persistence import history, saved
+from kohakuterrarium.api.routes.persistence import history, saved, subagents
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.sessions_v2 import active
-from kohakuterrarium.api.routes.sessions_v2.creatures import chat, command
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    chat,
+    command,
+    subagents as live_subagents,
+)
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.laboratory.adapters import _worker_session
 from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.session.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.service import history as live_history
 from tests.helpers.host_and_worker import another_worker, host_and_worker
+from tests.helpers.slow_opening import being_opened
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(90)
@@ -39,12 +47,14 @@ async def _page(one):
     app.dependency_overrides[get_service] = lambda: one.service
     app.dependency_overrides[get_service_factory] = lambda: lambda: one.service
     app.dependency_overrides[resolve_request_session_dir] = lambda: one.sessions
+    app.include_router(subagents.router, prefix="/sessions")
     app.include_router(chat.router, prefix="/sessions")
     app.include_router(command.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(resume.router, prefix="/sessions")
     app.include_router(history.router, prefix="/sessions")
     app.include_router(saved.router, prefix="/sessions")
+    app.include_router(live_subagents.router, prefix="/live")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
         yield http
@@ -62,6 +72,13 @@ def _users(events, view):
 
 def _lines(events):
     return [event for event in events if event["type"] == "file_note"]
+
+
+def _work(store, job):
+    """Have a sub-agent of the creature end its work ``job``."""
+    talk = json.dumps({"messages": [{"role": "assistant", "content": f"did {job}"}]})
+    number = store.next_subagent_run("bay", "explore")
+    store.save_subagent("bay", "explore", number, {"job_id": job}, talk)
 
 
 class _Journey:
@@ -87,6 +104,23 @@ class _Journey:
         at = f"/sessions/{self.session_id}/history/bay"
         page = (await self.http.get(at, params={"paged": True})).json()
         return _users(page["events"], page["branch_view"]), _lines(page["events"])
+
+    async def works(self, *jobs, live=True):
+        """Wait until a page can read what these sub-agent runs did."""
+        at = f"/sessions/{self.session_id}/subagents/conversation"
+        if live:
+            at = f"/live/{self.session_id}/creatures/{self.creature_id}"
+            at += "/subagents/conversation"
+        told = {}
+        for _ in range(400):
+            for job in jobs:
+                asked = {"job_id": job, "parent": "bay"}
+                answer = (await self.http.get(at, params=asked)).json()
+                told[job] = [one["content"] for one in answer.get("messages", ())]
+            if told == {job: [f"did {job}"] for job in jobs}:
+                return
+            await asyncio.sleep(0.05)
+        raise AssertionError(told)
 
     async def lines(self, count, read):
         """What ``read`` answers once it has so many lines."""
@@ -146,9 +180,12 @@ async def test_both_sides_wrote(tmp_path, monkeypatch, restarted):
         away = await it.say(one.engine, "alone 1", "alone 2")
         picture = away.session_store.write_artifact("made/away.png", b"away")
         assert picture.exists()
+        for job in ("alone a", "alone b"):
+            _work(away.session_store, job)
         await it.resume("_host")
         here = one.node.engine
         store = (await it.say(here, "here 1")).session_store
+        _work(store, "here a")
         # A page asks before the machine is back, and is answered after its records.
         read, asked, go_on = (
             live_history.history_page,
@@ -178,6 +215,9 @@ async def test_both_sides_wrote(tmp_path, monkeypatch, restarted):
         assert files - {""} == {it.session_id}
         kept = here.get_creature(it.creature_id).agent.session_store.artifacts_dir
         assert (kept / "made" / "away.png").read_bytes() == b"away"
+        await it.works("alone a", "alone b", "here a")
+        _work(store, "here b")
+        await it.works("alone a", "alone b", "here a", "here b")
 
         # What is said next goes on where the page is.
         await it.say(here, "here 2")
@@ -186,6 +226,7 @@ async def test_both_sides_wrote(tmp_path, monkeypatch, restarted):
         await it.stop()
         texts, lines = await it.saved()
         assert (texts, len(lines)) == (["together", "here 1", "here 2"], 1)
+        await it.works("alone a", "alone b", "here a", "here b", live=False)
         await it.resume("_host")
         agent = here.get_creature(it.creature_id).agent
         said = [m["content"] for m in agent.conversation_history if m["role"] == "user"]
@@ -206,11 +247,13 @@ async def test_both_sides_wrote(tmp_path, monkeypatch, restarted):
 async def test_nothing_was_said_here_meanwhile(tmp_path, monkeypatch):
     async with _journey(tmp_path, monkeypatch) as it:
         await it.one.leave()
-        await it.say(it.one.engine, "alone 1", "alone 2")
+        away = await it.say(it.one.engine, "alone 1", "alone 2")
+        _work(away.session_store, "alone a")
         await it.resume("_host")
-        await it.back(True)
-
-        texts, [line] = await it.lines(1, it.shown)
+        async with being_opened(away.session_store.path, monkeypatch):
+            await it.back(True)
+            texts, [line] = await it.lines(1, it.shown)
+            await it.works("alone a")
         assert texts == ["together", "alone 1", "alone 2"]
         assert line["here"] is None
         here = it.one.node.engine
@@ -227,14 +270,15 @@ async def test_the_session_is_stopped_or_elsewhere_and_the_machine_leaves_again(
     async with _journey(tmp_path, monkeypatch) as it:
         one = it.one
         await one.leave()
-        await it.say(one.engine, "alone 1")
+        _work((await it.say(one.engine, "alone 1")).session_store, "alone 1")
         await it.resume("_host")
-        await it.say(one.node.engine, "here 1")
+        _work((await it.say(one.node.engine, "here 1")).session_store, "here 1")
         await it.stop()
         await it.back(True)
 
         texts, _ = await it.lines(1, it.saved)
         assert texts == ["together", "here 1"]
+        await it.works("alone 1", "here 1", live=False)
 
         # The machine gets the session back, leaves again, and a third one goes on.
         await it.resume("w1")
@@ -242,13 +286,21 @@ async def test_the_session_is_stopped_or_elsewhere_and_the_machine_leaves_again(
         await it.mirrored("together", "here 1", "alone 1", "on w1")
         async with another_worker(one, "w2", tmp_path / "w2") as w2:
             await one.leave()
-            await it.say(one.engine, "alone again")
+            away = await it.say(one.engine, "alone again")
+            _work(away.session_store, "alone again")
             await it.resume("w2")
-            await it.say(w2, "on w2")
+            there = (await it.say(w2, "on w2")).session_store
+            _work(there, "on w2")
             await it.back(False)
             texts, [first, second] = await it.lines(2, it.shown)
             assert texts == ["together", "here 1", "on w1", "on w2"]
             assert (first["turn"], second["turn"]) == (2, 4)
+            jobs = ["alone 1", "here 1", "alone again", "on w2"]
+            await it.works(*jobs)
+            # The third machine does not know the numbers that were given here.
+            _work(there, "on w2 later")
+            await it.works(*jobs, "on w2 later", live=False)
+            await it.works(*jobs, "on w2 later")
 
             def kept():
                 """What the copy of this computer shows."""
@@ -283,3 +335,62 @@ async def test_the_session_is_stopped_or_elsewhere_and_the_machine_leaves_again(
             assert _users(file.get_events("bay"), None) == ["together", "alone 1"]
         finally:
             file.close(update_status=False)
+
+
+async def test_the_machine_has_it_again_before_its_sub_agents_are_there(
+    tmp_path, monkeypatch
+):
+    send, go_on = _worker_session.send_left_runs, asyncio.Event()
+
+    async def later(*args):
+        await go_on.wait()
+        return await send(*args)
+
+    monkeypatch.setattr(_worker_session, "send_left_runs", later)
+    async with _journey(tmp_path, monkeypatch) as it:
+        await it.one.leave()
+        _work((await it.say(it.one.engine, "alone 1")).session_store, "alone 1")
+        await it.resume("_host")
+        await it.say(it.one.node.engine, "here 1")
+        await it.back(True)
+        await it.lines(1, it.shown)
+        await it.stop()
+        await it.resume("w1")
+        go_on.set()
+        await it.works("alone 1")
+
+
+async def test_the_session_is_no_more(tmp_path, monkeypatch):
+    """What the machine did alone, and its sub-agents, are a saved session.
+
+    That one stays as it is when the machine sends the same again.
+    """
+    async with host_and_worker(tmp_path, monkeypatch) as one, _page(one) as http:
+        part = {"id": ".part-0123456789", "session_id": "gone", "machine": "w1"}
+        folder = one.service.mirror.parts_folder
+        folder.mkdir(parents=True, exist_ok=True)
+
+        async def sent():
+            for name in (part["id"], f"{part['id']}-runs"):
+                store = SessionStore(folder / f"{name}.kohakutr")
+                store.init_meta(name, "agent", "/c", "/w", ["bay"])
+                done = {"on_node": "w1", PART_KEY: part, COMPLETE_KEY: True}
+                store.meta.update(done)
+                if name == part["id"]:
+                    said = {"content": "alone"}
+                    store.append_event("bay", "user_message", said, turn_index=1)
+                else:
+                    _work(store, "alone")
+                store.close()
+            await one.restart_host()
+            await wait_until(lambda: not [*folder.glob("*.kohakutr")], timeout=20)
+
+        await sent()
+        it = _Journey(one, http, "gone-fork-01234567", "")
+        await it.works("alone", live=False)
+        store = SessionStore(one.sessions / "mirror" / f"{it.session_id}.kohakutr")
+        store.append_event("bay", "user_message", {"content": "since"}, turn_index=2)
+        store.close()
+        await sent()
+        await it.works("alone", live=False)
+        assert (await it.saved())[0] == ["alone", "since"]

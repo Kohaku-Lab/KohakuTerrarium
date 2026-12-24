@@ -1,25 +1,25 @@
 <template>
   <div class="flex flex-col gap-4">
     <header class="flex flex-col gap-1">
-      <div class="text-xs uppercase tracking-wider" :class="edge.kind === 'wire' ? 'text-sapphire dark:text-sapphire-light' : edge.kind === 'direct' ? 'text-sage-ink' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ t(`graph.edge.kind.${edge.kind}`) }}</div>
-      <div class="flex items-center gap-2 text-sm min-w-0">
+      <div class="kt-text-caption uppercase tracking-wider" :class="edge.kind === 'wire' ? 'text-sapphire dark:text-sapphire-light' : edge.kind === 'direct' ? 'text-sage-ink' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ t(`graph.edge.kind.${edge.kind}`) }}</div>
+      <div class="flex items-center gap-2 kt-text-body min-w-0">
         <button class="font-semibold truncate hover:underline" @click="selectEnd(fromId)">{{ fromName }}</button>
         <span class="text-warm-400">{{ edge.kind === "channel" && edge.mode === "both" ? "⇄" : "→" }}</span>
         <button class="font-semibold truncate hover:underline" @click="selectEnd(toId)">{{ toName }}</button>
       </div>
-      <div v-if="edge.count > 1" class="text-xs text-warm-500">{{ t("graph.edge.bundled", { n: edge.count }) }}</div>
+      <div v-if="edge.count > 1" class="kt-text-caption text-warm-500">{{ t("graph.edge.bundled", { n: edge.count }) }}</div>
     </header>
 
     <section v-if="members.length" class="flex flex-col gap-1">
       <h4 class="kt-graph-section">{{ t("graph.edge.carriedBy") }}</h4>
-      <button v-for="m in members" :key="m.id" class="flex items-center gap-2 text-xs text-left hover:underline" @click="view.select('edge', m.id)">
+      <button v-for="m in members" :key="m.id" class="flex items-center gap-2 kt-text-caption text-left hover:underline" @click="view.select('edge', m.id)">
         <span class="i-carbon-flow-stream text-aquamarine-shadow dark:text-aquamarine-light shrink-0" />
         <span class="truncate">{{ m.text }}</span>
         <span class="i-carbon-edit text-warm-400 shrink-0" />
       </button>
     </section>
 
-    <p v-if="editable && (endWaits || waits)" class="m-0 text-xs text-warm-500" data-test="edge-waits">{{ endWaits || waits }}</p>
+    <p v-if="editable && (endWaits || waits)" class="m-0 kt-text-caption text-warm-500" data-test="edge-waits">{{ endWaits || waits }}</p>
 
     <template v-if="edge.kind === 'channel' && editable">
       <div class="flex gap-1.5">
@@ -29,16 +29,16 @@
     </template>
 
     <template v-if="edge.kind === 'wire' && editable">
-      <div class="flex items-center gap-2 text-xs">
+      <div class="flex items-center gap-2 kt-text-caption">
         <span class="text-warm-500">{{ t("graph.edge.payload") }}</span>
         <div class="flex rounded-md border border-warm-200 dark:border-warm-700 overflow-hidden">
           <button class="px-2 h-6" :class="edge.withContent !== false ? 'bg-sapphire text-white' : 'text-warm-600 dark:text-warm-300'" :disabled="!!endWaits" @click="setPayload(true)">{{ t("graph.edge.content") }}</button>
           <button class="px-2 h-6" :class="edge.withContent === false ? 'bg-sapphire text-white' : 'text-warm-600 dark:text-warm-300'" :disabled="!!endWaits" @click="setPayload(false)">{{ t("graph.edge.ping") }}</button>
         </div>
       </div>
-      <label class="flex flex-col gap-1 text-xs">
+      <label class="flex flex-col gap-1 kt-text-caption">
         <span class="text-warm-500">{{ t("graph.edge.prompt") }}</span>
-        <textarea id="graph-wire-prompt" v-model="prompt" rows="3" class="input-field text-xs font-mono" :placeholder="t('graph.edge.promptPlaceholder')" />
+        <textarea id="graph-wire-prompt" v-model="prompt" rows="3" class="input-field kt-text-caption font-mono" :placeholder="t('graph.edge.promptPlaceholder')" />
       </label>
       <div class="flex justify-between gap-2">
         <button class="kt-graph-action" :disabled="!!endWaits" @click="actions.reverseWire(edge)"><span class="i-carbon-arrows-horizontal" />{{ t("graph.edge.reverse") }}</button>
@@ -46,8 +46,8 @@
       </div>
     </template>
 
-    <div v-if="(edge.kind === 'via' && !members.length) || edge.kind === 'lineage'" class="text-xs text-warm-500">{{ t(`graph.edge.explain.${edge.kind}`, { channels: (edge.labels || []).join(", ") }) }}</div>
-    <div v-if="edge.kind === 'direct'" class="text-xs text-warm-500">{{ t(edge.implicit ? "graph.edge.explain.direct" : "graph.edge.explain.directAssigned") }}</div>
+    <div v-if="(edge.kind === 'via' && !members.length) || edge.kind === 'lineage'" class="kt-text-caption text-warm-500">{{ t(`graph.edge.explain.${edge.kind}`, { channels: (edge.labels || []).join(", ") }) }}</div>
+    <div v-if="edge.kind === 'direct'" class="kt-text-caption text-warm-500">{{ t(edge.implicit ? "graph.edge.explain.direct" : "graph.edge.explain.directAssigned") }}</div>
 
     <section v-if="editable" class="pt-2 border-t border-warm-200 dark:border-warm-700">
       <button class="kt-graph-action kt-graph-action--danger" :disabled="!!waits" @click="actions.removeEdge(edge)"><span class="i-carbon-unlink" />{{ t("graph.action.disconnect") }}</button>

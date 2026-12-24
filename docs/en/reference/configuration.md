@@ -96,6 +96,7 @@ All fields may also be set at the top level for backward compatibility.
 | `api_key_env` | str | `""` | Env var holding the key. |
 | `base_url` | str | `""` | Override endpoint URL. |
 | `temperature` | float | `0.7` | Sampling temperature. |
+| `outage` | bool \| dict | the provider's | What happens [while a service does not answer](#while-a-service-does-not-answer): `enabled`, `tries`, `first_wait`, or `false` alone. |
 | `max_tokens` | int \| null | `null` | Maps onto the resolved profile's `max_output` (per-response output cap), not `max_context` (total window). |
 | `reasoning_effort` | str | `"medium"` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. Consumed directly by Codex; for other providers use `extra_body` (see [Provider-specific `extra_body` notes](#provider-specific-extra_body-notes)). |
 | `service_tier` | str | `null` | `priority`, `flex`. |
@@ -562,6 +563,9 @@ Sub-agent option fields also include runtime and shared-budget controls:
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `prompt` | str | (none) | Default prompt injection when the trigger fires. |
 | `options` | dict | `{}` | Trigger-specific options. |
+
+An entry may be a name alone: `triggers: [timer]`. A trigger of an installed package
+works this way too. `channel`, `custom` and `package` need more than their name.
 
 Common per-type options:
 
@@ -1147,6 +1151,26 @@ presets:
           <dotted.path>: value
 ```
 
+For a built-in model that the user changed, the file holds only the differences.
+`changes` has the values that differ, nested like the preset, and `removed` the
+paths of what the user took away. Everything else is the built-in model of the
+installed KT version. An entry with a `model` of its own replaces the built-in one
+as a whole.
+
+```yaml
+presets:
+  openai:
+    gpt-5.5:
+      changes:
+        max_context: 200000
+        extra_body: {reasoning: {effort: low}}
+      removed:
+        - [temperature]
+```
+
+A backend without a key counts as usable when its `base_url` is on this computer or
+in its network and it names no `api_key_env`.
+
 Canonical `backend_type` values are:
 
 - `openai`: OpenAI-compatible `/chat/completions` endpoints.
@@ -1275,6 +1299,50 @@ a tool round before sending a smaller request.
 
 These controls describe `OpenAIProvider`; LiteLLM and native Anthropic clients
 have their own retry behavior.
+
+### While a service does not answer
+
+These retries take seconds. When they are used up and the fault is one that
+passes, the turn stays open: the creature waits and asks again. What it said and
+the tools it ran stay. After half an answer it is told to pick up where that broke
+off, otherwise the same request is sent again. This holds for every provider that
+KT talks to itself, and for sub-agents, whose own time limit stands still meanwhile.
+Agents of other programs, such as Claude Code as a creature, wait in their own way.
+
+| Fault | What happens |
+|---|---|
+| No connection, time-out, `408`, `429`, `5xx`, overloaded, a broken stream | It waits. |
+| `Retry-After`, or a `429` that says when the quota returns | It waits until then. From the second try on, a time shorter than the usual wait does not count. |
+| No credit or quota left, without a time | The turn ends with the error. |
+| Key refused, unknown model, request refused, context too long | The turn ends with the error, or its own repair takes over. |
+
+The waits are 30 s, 1, 2, 5 and then every 10 minutes, and after 20 tries the turn
+ends with the error. Creatures that wait for the same service ask one after the
+other. A message of the user or a stop ends the wait at once. In a
+[`compose`](../guides/composition.md) flow a creature waits only when its config has
+`outage`, because a flow has retries and fallbacks of its own. A `timeout` given to
+`agent.run()` runs on during a wait.
+
+The setting of a provider is in `~/.kohakuterrarium/llm_profiles.yaml`; Settings →
+**Providers** and [`kt config provider outage`](cli.md#kt-config-provider-outage)
+write it. A creature on a worker machine takes it over when it starts or its model
+changes. A field that is left out keeps its default:
+
+```yaml
+outage:
+  openrouter:
+    enabled: true     # false: the turn ends with the error at once
+    tries: 20         # 0 has no end
+    first_wait: 30    # seconds; later waits are 2, 4, 10 and 20 times as long
+```
+
+A creature's config names the fields that differ for it, or `false` alone:
+
+```yaml
+controller:
+  llm: openrouter/some-model
+  outage: { tries: 0 }
+```
 
 ### Adding a custom LLM backend provider
 

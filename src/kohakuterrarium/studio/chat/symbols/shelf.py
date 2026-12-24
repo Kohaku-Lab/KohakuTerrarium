@@ -52,6 +52,17 @@ class SymbolShelf:
         view = str(self._folder / row["view"]) if row["view"] else ""
         return {"key": key, "token": symbol.token, "view": view, "about": row["about"]}
 
+    async def portrait(self, name: str, app: ChatApp) -> str:
+        """The file with the picture of a bot; empty when it has none."""
+        content = await asyncio.wait_for(app.portrait(), FETCH_S)
+        if not content:
+            return ""
+        small = await asyncio.to_thread(make_small, content)
+        path = self._folder / f"portrait_{name}.{small.ending}"
+        await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(write_atomic, path, content)
+        return str(path)
+
     async def picture(self, key: str) -> tuple[bytes, str]:
         """The original and its kind of file; empty when there is none."""
         row = self._rows.get(key)
@@ -111,8 +122,7 @@ class SymbolShelf:
     ) -> bool:
         """Note what the bot may write in ``place``; whether the names told change.
 
-        They are chosen anew only when others are there, so the words of the creature
-        stay the same as long as the app has the same ones.
+        They are chosen anew only when others are there, the ones used most first.
         """
         for symbol in found:
             self._offered[f"{name}/{symbol.key}"] = (name, app, symbol)
@@ -123,7 +133,7 @@ class SymbolShelf:
             return False
         used = {row["token"]: row["used"] for row in self._rows.values()}
         chosen = sorted(names, key=lambda token: -used.get(token, 0))[:TOLD]
-        place.names, place.names_state = sorted(chosen), state
+        place.names, place.names_state = chosen, state
         return True
 
     def can_write(self, place: Place, token: str) -> bool:

@@ -5,6 +5,25 @@ import api from "@/platform/api/api"
 const send = async (method, path, body) =>
   (await api.request({ method, url: `/remote-access${path}`, data: body })).data
 
+const agent = (id) => `/agents/${encodeURIComponent(id)}`
+
+/** Agents elsewhere that use this computer; all but the last two answer with the status. */
+export const remoteAgentsAPI = {
+  open: (way) => send("post", "/agents/open", { way }),
+  close: () => send("post", "/agents/close"),
+  /** The user adds an agent now, so its question may come forward by itself. */
+  expect: () => send("post", "/agents/expect"),
+  answer: (id, allow) => send("post", `/agents/requests/${encodeURIComponent(id)}`, { allow }),
+  addFolder: (path) => send("post", "/agents/folders", { path }),
+  removeFolder: (id) => send("delete", `/agents/folders/${encodeURIComponent(id)}`),
+  /** `{ screen, manage }`: what it may use besides files and commands. */
+  change: (id, values) => send("patch", agent(id), values),
+  remove: (id) => send("delete", agent(id)),
+  /** An address with a key, for one that cannot sign in: `{ id, address }`. */
+  addKey: (name) => send("post", "/agents/keys", { name }),
+  address: async (id) => (await send("get", `${agent(id)}/address`)).address,
+}
+
 export const remoteAccessAPI = {
   /** Whether this page is at the computer, a paired device, or neither. */
   self: () => send("get", "/self"),

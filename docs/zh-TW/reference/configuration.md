@@ -85,6 +85,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `api_key_env` | str | `""` | 裝 key 的環境變數。 |
 | `base_url` | str | `""` | 覆寫 endpoint URL。 |
 | `temperature` | float | `0.7` | Sampling temperature。 |
+| `outage` | bool \| dict | 供應商的 | [服務沒有回應時](#服務沒有回應時)怎麼做：`enabled`、`tries`、`first_wait`，或只寫 `false`。 |
 | `max_tokens` | int \| null | `null` | 對映到解析後 profile 的 `max_output` (每次回應的輸出上限)，不是 `max_context` (整體 window)。 |
 | `reasoning_effort` | str | `"medium"` | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`。Codex 直接讀取；其他 provider 請用 `extra_body` (見 [Provider 專屬 `extra_body` 說明](#provider-專屬-extra_body-說明))。 |
 | `service_tier` | str | `null` | `priority`、`flex`。 |
@@ -387,6 +388,8 @@ subagents:
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `prompt` | str |（無）| 觸發器觸發時注入的預設 prompt。 |
 | `options` | dict | `{}` | 觸發器專屬選項。 |
+
+條目可以只寫名稱：`triggers: [timer]`，已安裝的套件提供的觸發器也可以。`channel`、`custom` 和 `package` 只寫名稱不夠。
 
 各型別常見選項：
 
@@ -889,6 +892,21 @@ presets:
           <dotted.path>: value
 ```
 
+使用者改過的內建模型只存差異：`changes` 是不同的值，巢狀方式和 preset 相同；`removed` 是使用者拿掉的項目的路徑。其餘都是所安裝的 KT 版本內建的樣子。自己有 `model` 的項目則整個取代內建模型。
+
+```yaml
+presets:
+  openai:
+    gpt-5.5:
+      changes:
+        max_context: 200000
+        extra_body: {reasoning: {effort: low}}
+      removed:
+        - [temperature]
+```
+
+`base_url` 在這台電腦或它的網路裡、又沒有寫 `api_key_env` 的後端，沒有金鑰也算可用。
+
 標準的 `backend_type` 值是：
 
 - `openai`：OpenAI-compatible `/chat/completions` endpoint。
@@ -949,6 +967,37 @@ child_models:
 直接建立 `OpenAIProvider` 時，沒寫 `retry_policy` 就以 `max_retries` 作為預算；明確的規則優先。預設允許三次重試。`max_retries=0` 或 `retry_policy={"max_retries": 0}` 停用重試。溢出恢復是另一回事：它可能先壓縮或去掉一輪工具，再送出較小的請求。
 
 這些說的是 `OpenAIProvider`；LiteLLM 與原生 Anthropic 用戶端有自己的重試行為。
+
+### 服務沒有回應時
+
+上面的重試只有幾秒。用完之後，如果是會過去的問題，回合會繼續開著：生物等待，然後再問一次。它說過的話和執行過的工具都留著。回答到一半中斷時，會請它從中斷的地方接著說，否則就再送出同一個請求。這適用於 KT 自己連接的每個供應商，也適用於子代理；子代理自己的時間上限在等待時不計。其他程式的 agent（例如作為生物的 Claude Code）用自己的方式等待。
+
+| 問題 | 會怎麼做 |
+|---|---|
+| 連不上、逾時、`408`、`429`、`5xx`、過載、串流中斷 | 等待。 |
+| `Retry-After`，或說明配額何時恢復的 `429` | 等到那個時間。從第二次嘗試起，比一般等待更短的時間不算。 |
+| 額度或配額用完，沒有說時間 | 回合以錯誤結束。 |
+| 金鑰被拒絕、模型不存在、請求被拒絕、上下文過長 | 回合以錯誤結束，或由它自己的修復處理。 |
+
+等待時間是 30 秒、1、2、5 分鐘，之後每 10 分鐘一次；20 次之後，回合以錯誤結束。等同一個服務的生物會一個接一個地問。使用者的訊息或停止會立刻結束等待。在 [`compose`](../guides/composition.md) 流程裡，只有設定寫了 `outage` 的生物才會等待，因為流程有自己的重試與備援。傳給 `agent.run()` 的 `timeout` 在等待時照常計時。
+
+供應商的設定在 `~/.kohakuterrarium/llm_profiles.yaml`，由「設定 → **供應商**」與 [`kt config provider outage`](cli.md#kt-config-provider-outage) 寫入。worker 機器上的生物在啟動或換模型時取得這項設定。沒寫的欄位用預設值：
+
+```yaml
+outage:
+  openrouter:
+    enabled: true     # false：回合立刻以錯誤結束
+    tries: 20         # 0 表示沒有上限
+    first_wait: 30    # 秒；之後的等待是它的 2、4、10、20 倍
+```
+
+生物的設定只寫與供應商不同的欄位，也可以只寫 `false`：
+
+```yaml
+controller:
+  llm: openrouter/some-model
+  outage: { tries: 0 }
+```
 
 ### 新增自訂 LLM backend provider
 

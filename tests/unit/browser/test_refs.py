@@ -53,10 +53,8 @@ class TestJudge:
         assert book.document("t1", "f1e2") == 100.5
         verdict = book.judge_document("t1", "f1e2", 200.5)
         assert verdict.status == "stale" and not verdict.ok
-        assert verdict.message == (
-            "ref f1e2 is from a page its frame has since left; take a snapshot to "
-            "get current refs"
-        )
+        assert verdict.message == "ref f1e2 is from a page its frame has since left"
+        assert verdict.gone
         assert book.judge_document("t1", "f1e2", 100.5).ok
 
     def test_documents_follow_their_refs(self):
@@ -85,9 +83,8 @@ class TestJudge:
         book.record("t1", fps(FRAME_BEFORE))
         verdict = book.judge("t1", "f1e2", fps('- button "Other" [ref=e9]'))
         assert verdict.status == "stale"
-        assert verdict.message == (
-            "ref f1e2 is no longer on the page; take a snapshot to get current refs"
-        )
+        assert verdict.message == "ref f1e2 is no longer on the page"
+        assert verdict.gone
         assert verdict.detail == 'ref f1e2 was button "SAME button"'
 
     def test_never_seen_and_absent_is_stale(self):

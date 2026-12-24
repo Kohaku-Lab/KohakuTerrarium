@@ -46,7 +46,9 @@ function setupPearlStore(scope) {
     const saving = new Map()
     const requests = new Map()
 
-    const pearls = computed(() =>
+    // The keys of those the user deleted and can still take back.
+    const hidden = ref(new Set())
+    const everyPearl = computed(() =>
       Object.entries(lists.value).flatMap(([creature, list]) =>
         list.pearls.map((pearl) => ({
           ...pearl,
@@ -57,6 +59,14 @@ function setupPearlStore(scope) {
         })),
       ),
     )
+    const pearls = computed(() => everyPearl.value.filter(({ key }) => !hidden.value.has(key)))
+
+    function hide(key) {
+      hidden.value = new Set(hidden.value).add(key)
+    }
+    function unhide(key) {
+      hidden.value = new Set([...hidden.value].filter((one) => one !== key))
+    }
 
     /** Whether this device holds everything the user is writing. */
     function draftsAreKept() {
@@ -104,15 +114,22 @@ function setupPearlStore(scope) {
 
     /** Whether the user deleted this pearl. */
     function isDeleted(creature, pearlId) {
-      return pearlId in (lists.value[creature]?.deleted || {})
+      return (
+        hidden.value.has(pearlKey(creature, pearlId)) ||
+        pearlId in (lists.value[creature]?.deleted || {})
+      )
     }
 
     /** The ids of all deleted pearls, and the contents they had. */
     const deleted = computed(() => {
       const all = Object.values(lists.value).map((list) => list.deleted || {})
+      const going = everyPearl.value.filter(({ key }) => hidden.value.has(key))
       return {
-        ids: new Set(all.flatMap(Object.keys)),
-        artifacts: all.flatMap(Object.values).flat(),
+        ids: new Set([...all.flatMap(Object.keys), ...going.map((pearl) => pearl.pearl_id)]),
+        artifacts: [
+          ...all.flatMap(Object.values).flat(),
+          ...going.flatMap((pearl) => pearl.versions.map((version) => version.artifact)),
+        ],
       }
     })
 
@@ -325,6 +342,8 @@ function setupPearlStore(scope) {
       isDeleted,
       deleted,
       restore,
+      hide,
+      unhide,
       remove,
       make,
       drafts,

@@ -289,12 +289,14 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Modellauswahl der Rich CLI (öffnet mit `/model` ohne Argumente):"
     ),
-    "Move through preset list": "Durch die Presets blättern",
+    "Move through the models": "Durch die Modelle blättern",
     "Cycle variation option on the hovered row": (
         "Variante der markierten Zeile wechseln"
     ),
     "Switch which variation group is being cycled": "Andere Variantengruppe wählen",
-    "Apply selected preset + variations": ("Gewähltes Preset mit Varianten übernehmen"),
+    "Apply the selected model + variations": (
+        "Gewähltes Modell mit Varianten übernehmen"
+    ),
     "Cancel": "Abbrechen",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "Modellauswahl der TUI (öffnet mit `/model` ohne Argumente oder F3):"
@@ -644,4 +646,9 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "Der Dienst von {service} antwortet nicht.",
+    "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",
+    "Trying again at {time} ({nth} of {of}).": "Nächster Versuch um {time} ({nth} von {of}).",
+    "Trying again at {time} (try {nth}).": "Nächster Versuch um {time} (Versuch {nth}).",
 }

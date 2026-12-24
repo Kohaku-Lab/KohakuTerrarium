@@ -4,13 +4,13 @@
       <span class="w-1.5 shrink-0" :class="status.dot" />
       <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
         <div class="flex items-center gap-1.5 min-w-0">
-          <span data-words class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+          <span data-words class="kt-graph-text-name font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
           <GuestMark v-if="c.guest" data-words class="text-xs" />
           <span class="flex-1" />
           <SiteChip v-if="data.showHost" data-soft :node-id="c.hostId" always-show class="shrink-0" />
           <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
         </div>
-        <div class="flex items-center gap-1.5 text-[11px]">
+        <div class="flex items-center gap-1.5 kt-graph-text-line">
           <span v-if="c.privileged" data-words class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
           <span class="min-w-0 truncate"
             ><span data-words :class="status.text">{{ statusText(c) }}</span
@@ -18,11 +18,11 @@
           >
           <FullBadge :creature="c" data-words class="ml-auto" />
         </div>
-        <div v-if="data.rooms?.length" class="flex items-center gap-1 min-w-0 mt-0.5 text-[10px]" :title="t('graph.flow.roomHint')">
+        <div v-if="data.rooms?.length" class="flex items-center gap-1 min-w-0 mt-0.5 kt-graph-text-line" :title="t('graph.flow.roomHint')">
           <span class="i-carbon-chat shrink-0 text-aquamarine-shadow dark:text-aquamarine-light" />
           <span v-for="r in data.rooms" :key="r" data-soft class="kt-graph-chiplet kt-graph-chiplet--listen">{{ r }}</span>
         </div>
-        <div v-if="data.inlets?.length || data.outlets?.length || data.wireChips?.length" class="flex items-center gap-1 min-w-0 mt-0.5 text-[10px]" :title="t('graph.flow.privilegedChipHint')">
+        <div v-if="data.inlets?.length || data.outlets?.length || data.wireChips?.length" class="flex items-center gap-1 min-w-0 mt-0.5 kt-graph-text-line" :title="t('graph.flow.privilegedChipHint')">
           <span class="i-carbon-security shrink-0 text-iolite" />
           <span v-for="r in data.inlets" :key="`in:${r}`" data-soft class="kt-graph-chiplet kt-graph-chiplet--control kt-graph-chiplet--full">↓ {{ r }}</span>
           <span v-for="r in data.outlets" :key="`out:${r}`" data-soft class="kt-graph-chiplet kt-graph-chiplet--control kt-graph-chiplet--full">↑ {{ r }}</span>

@@ -6,14 +6,14 @@
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-action="watchDraft" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed && !serverSilent" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || (viewport.hasOlderHistory.value && earlierState !== 'gone')" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="earlierState" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
+    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed && !serverSilent" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || (viewport.hasOlderHistory.value && earlierState !== 'gone')" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="earlierState" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
     <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
       <RoomPill v-if="room.channel.value && (room.pill.value || newBelow)" :has-new="newBelow" @latest="jumpToLatest" />
       <JumpToLatest v-else :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     </Teleport>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
     <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome relative' : ''">
-      <EdgeFigure v-if="look && figurePx && $slots.above" :key="tabKey" v-bind="figure" />
+      <EdgeFigure v-if="look && figurePx && $slots.above" :key="tabKey" v-bind="figure" @greeted="wake" />
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
       <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="relative w-full" :class="narrow ? '' : 'kt-v2-read'">
@@ -22,7 +22,7 @@
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
           <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" :kept="viewport.messages.value.length > 0 && !chat.awayMachine" />
-          <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" />
+          <EdgeFigure v-if="look && figurePx && !$slots.above" :key="tabKey" v-bind="figure" @greeted="wake" />
           <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
           <ChatComposerBar v-else :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
@@ -58,6 +58,7 @@ import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { provideScreenLink } from "@/features/chat/tools/screenLink"
+import { recoveryLabel } from "@/features/chat/store/recovery"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
@@ -67,6 +68,7 @@ import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
+import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
@@ -210,14 +212,13 @@ const asked = computed(() => !room.channel.value && !away.value && (viewport.mes
 // On a phone an approval has its own line in the transcript.
 const answeredBelow = (message) => !!slots.above && !away.value && isOpenPrompt(message) && !!approvalOf(message)
 const askedBelow = computed(() => (viewport.messages.value || []).some(answeredBelow))
-const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
+const outage = useOutage(ctx.instance, tabKey, () => chat)
+const showProcessing = computed(() => !!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
+  if (outage.line.value) return outage.line.value
   const n = runningJobs.value
-  if (recovery.value) {
-    const key = recovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
-    return it(n ? `${key}Bg` : key, { n })
-  }
+  if (recovery.value) return recoveryLabel(recovery.value, n, it)
   if (asked.value) return it("chat.processingAsk")
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
@@ -234,6 +235,8 @@ const watchDraft = computed(() => {
   return key && !pearlHost.isShown(key) ? { label: it("pearl.watch"), run: () => pearlHost.show(key) } : null
 })
 
+const lineActions = computed(() => (outage.line.value ? outage.actions.value : watchDraft.value ? [watchDraft.value] : []))
+
 // With a look the creature itself stands at the end of the conversation, also when it rests.
 const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
 const look = computed(() => (looksShown.value && !room.channel.value && lookOf(creature.value?.look)) || null)
@@ -242,7 +245,7 @@ const workState = computed(() => {
   if (asked.value) return "waiting"
   return showProcessing.value ? "processing" : creatureState(creatureStatus(creature.value), false)
 })
-const asleep = useSleep(() => workState.value === "idle")
+const { asleep, wake } = useSleep(() => workState.value === "idle")
 const situation = computed(() => situationOf(workState.value, asleep.value))
 const figurePx = computed(() => props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value))
 const greetingEl = ref(null)

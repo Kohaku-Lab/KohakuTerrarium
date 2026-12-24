@@ -215,8 +215,8 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** What the History tab was opened to search for, given once. */
-    takeHistorySearch(id) {
+    /** What History or the page of the pearls was opened to search for, given once. */
+    takeSearch(id) {
       const tab = this.byId[id]
       const search = tab?.search || ""
       if (search) {
@@ -246,7 +246,8 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
-        if (spec.kind === "saved-sessions" && spec.search) this.byId[spec.id].search = spec.search
+        if (["saved-sessions", "pearls"].includes(spec.kind) && spec.search)
+          this.byId[spec.id].search = spec.search
         if (spec.kind === "catalog" && spec.view) {
           this.byId[spec.id].view = spec.view
           this.byId[spec.id].viewRequest = (this.byId[spec.id].viewRequest || 0) + 1
@@ -747,6 +748,7 @@ export const useTabsStore = defineStore("tabs", {
       sessionName,
       pwd,
       name = null,
+      nameSuggested = false,
       attachMode = "chat",
       alsoOpenInspector = false,
       onNode = "_host",
@@ -788,7 +790,7 @@ export const useTabsStore = defineStore("tabs", {
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")
-        id = await instances.create(kind, configPath, pwd, name, { onNode })
+        id = await instances.create(kind, configPath, pwd, name, { onNode, nameSuggested })
       }
       let inst = null
       try {

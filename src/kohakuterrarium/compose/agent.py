@@ -369,6 +369,9 @@ async def _engine_session(
     try:
         spec = str(config) if isinstance(config, (str, Path)) else config
         creature = await engine.add_creature(spec, pwd=pwd, llm=llm, io=io)
+        # A flow has its own retries and fallbacks, which a long wait would hold up.
+        if creature.agent.config.outage is None:
+            creature.agent.outage.own = False
     except BaseException:
         if owns_engine:
             await engine.shutdown()

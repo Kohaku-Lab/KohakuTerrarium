@@ -113,6 +113,7 @@ export function useNewSession(initial = {}) {
         configPath: config,
         pwd: workdir,
         name: name.value.trim() || namePlaceholder.value,
+        nameSuggested: !name.value.trim(),
         attachMode: openMode,
         onNode: onNode.value,
       })

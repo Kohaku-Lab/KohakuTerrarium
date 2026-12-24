@@ -13,6 +13,8 @@ export default {
     "audit.failed": "The list could not be read.",
     "audit.fix.remote": "Open the settings",
     "audit.fix.guide": "Set up a login",
+    "audit.fix.machines_off": "Switch off",
+    "audit.fix.machines": "Open Machines",
     "audit.fix.lab_guide": "Set up encryption",
     "audit.fix.invite_only": "Invitation only",
     "audit.fix.ask": "Ask first",
@@ -27,6 +29,9 @@ export default {
     "audit.reach.tunnel.title": "A tunnel is open: this computer can be reached from the internet",
     "audit.reach.tunnel.meaning":
       "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
+    "audit.reach.agents.title": "Agents elsewhere can use this computer",
+    "audit.reach.agents.meaning":
+      "Only agents you allowed get in at {address} ({agents} so far). They can change files and run commands on this computer.",
     "audit.reach.home.title": "Paired devices on your own network can use this computer",
     "audit.reach.home.meaning":
       "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
@@ -55,6 +60,9 @@ export default {
     "audit.accounts.open_registration.title": "Anyone who can open the page can make an account",
     "audit.accounts.open_registration.meaning":
       "Registration is open. With an invitation link you decide who joins.",
+    "audit.reach.machines.title": "Other machines can join at an address on your network",
+    "audit.reach.machines.meaning":
+      "At {address} a machine gets in only with the pass code. Creatures can then run there, with their conversations and the model logins they need. Creatures on other machines now: {creatures}; they go on there when you switch this off.",
     "audit.lab.unencrypted.title": "Machines connected without encryption",
     "audit.lab.unencrypted.meaning":
       "Others on the network between can read what is sent: the laboratory token, conversations and model logins. This does not matter inside a VPN.",
@@ -89,6 +97,8 @@ export default {
     "audit.failed": "讀不到清單。",
     "audit.fix.remote": "打開設定",
     "audit.fix.guide": "設定登入",
+    "audit.fix.machines_off": "關掉",
+    "audit.fix.machines": "打開「機器」",
     "audit.fix.lab_guide": "設定加密",
     "audit.fix.invite_only": "改成只限邀請",
     "audit.fix.ask": "改成先問",
@@ -103,6 +113,9 @@ export default {
     "audit.reach.tunnel.title": "通道開著：從網際網路連得到這台電腦",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
+    "audit.reach.agents.title": "外面的 agent 能使用這台電腦",
+    "audit.reach.agents.meaning":
+      "在 {address}，只有你允許過的 agent 進得來（目前 {agents} 個）。它們能在這台電腦上修改檔案、執行指令。",
     "audit.reach.home.title": "你自己網路裡配對過的裝置能使用這台電腦",
     "audit.reach.home.meaning":
       "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
@@ -128,6 +141,9 @@ export default {
       "這些設定當作沒有設。後面是可以用的值：到啟動 KohakuTerrarium 的地方或 config.toml 改好，再重新啟動。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
+    "audit.reach.machines.title": "別台機器可以從你網路上的一個位址加入",
+    "audit.reach.machines.meaning":
+      "在 {address}，機器要有通行碼才進得來。之後生物可以在那裡執行，帶著它們的對話和需要的模型登入。別台機器上現在有 {creatures} 隻生物；關掉後它們會在那邊繼續。",
     "audit.lab.unencrypted.title": "沒有加密就連上的機器",
     "audit.lab.unencrypted.meaning":
       "中間網路上的其他人讀得到傳輸的內容：實驗室的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
@@ -162,6 +178,8 @@ export default {
     "audit.failed": "无法读取清单。",
     "audit.fix.remote": "打开设置",
     "audit.fix.guide": "设置登录",
+    "audit.fix.machines_off": "关掉",
+    "audit.fix.machines": "打开“机器”",
     "audit.fix.lab_guide": "设置加密",
     "audit.fix.invite_only": "改为仅限邀请",
     "audit.fix.ask": "改为先问",
@@ -176,6 +194,9 @@ export default {
     "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
+    "audit.reach.agents.title": "外面的 agent 能使用这台电脑",
+    "audit.reach.agents.meaning":
+      "在 {address}，只有你允许过的 agent 进得来（目前 {agents} 个）。它们能在这台电脑上修改文件、执行命令。",
     "audit.reach.home.title": "你自己网络里配对过的设备能使用这台电脑",
     "audit.reach.home.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
@@ -201,6 +222,9 @@ export default {
       "这些设置当作没有设。后面是可以用的值：到启动 KohakuTerrarium 的地方或 config.toml 改好，再重新启动。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
     "audit.accounts.open_registration.meaning": "注册是开放的。改用邀请链接，就由你决定谁能加入。",
+    "audit.reach.machines.title": "别的机器可以从你网络上的一个地址加入",
+    "audit.reach.machines.meaning":
+      "在 {address}，机器要有通行码才进得来。之后生物可以在那里运行，带着它们的对话和需要的模型登录。别的机器上现在有 {creatures} 只生物；关掉后它们会在那边继续。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
       "中间网络上的其他人能读到传输的内容：实验室的 token、对话和模型登录信息。在 VPN 里则没有影响。",
@@ -236,6 +260,8 @@ export default {
     "audit.failed": "一覧を読み込めませんでした。",
     "audit.fix.remote": "設定を開く",
     "audit.fix.guide": "ログインを設定",
+    "audit.fix.machines_off": "オフにする",
+    "audit.fix.machines": "「マシン」を開く",
     "audit.fix.lab_guide": "暗号化を設定",
     "audit.fix.invite_only": "招待制にする",
     "audit.fix.ask": "先に確認する",
@@ -252,6 +278,9 @@ export default {
       "トンネルが開いています：インターネットからこのコンピューターに届きます",
     "audit.reach.tunnel.meaning":
       "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
+    "audit.reach.agents.title": "外部のエージェントがこのコンピューターを使えます",
+    "audit.reach.agents.meaning":
+      "{address} に入れるのは許可したエージェントだけです（現在 {agents} 件）。このコンピューターでファイルの変更とコマンドの実行ができます。",
     "audit.reach.home.title":
       "自分のネットワーク内のペアリングした端末が、このコンピューターを使えます",
     "audit.reach.home.meaning":
@@ -281,6 +310,9 @@ export default {
     "audit.accounts.open_registration.title": "ページを開ける人は誰でもアカウントを作れます",
     "audit.accounts.open_registration.meaning":
       "登録が開放されています。招待リンクを使えば、誰が参加するかを決められます。",
+    "audit.reach.machines.title": "ほかのマシンが、自分のネットワーク上のアドレスから参加できます",
+    "audit.reach.machines.meaning":
+      "{address} に入れるのは、パスコードを持つマシンだけです。そこでクリーチャーが、会話と必要なモデルのログイン情報を使って動けるようになります。今ほかのマシンにいるクリーチャー：{creatures}。オフにしてもそこで動き続けます。",
     "audit.lab.unencrypted.title": "暗号化なしで接続しているマシン",
     "audit.lab.unencrypted.meaning":
       "途中のネットワークにいる人が、ラボのトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
@@ -319,6 +351,8 @@ export default {
     "audit.failed": "목록을 읽지 못했습니다.",
     "audit.fix.remote": "설정 열기",
     "audit.fix.guide": "로그인 설정",
+    "audit.fix.machines_off": "끄기",
+    "audit.fix.machines": "컴퓨터 페이지 열기",
     "audit.fix.lab_guide": "암호화 설정",
     "audit.fix.invite_only": "초대받은 사람만",
     "audit.fix.ask": "먼저 묻기",
@@ -333,6 +367,9 @@ export default {
     "audit.reach.tunnel.title": "터널이 열려 있습니다: 인터넷에서 이 컴퓨터에 접근할 수 있습니다",
     "audit.reach.tunnel.meaning":
       "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
+    "audit.reach.agents.title": "외부 에이전트가 이 컴퓨터를 사용할 수 있습니다",
+    "audit.reach.agents.meaning":
+      "{address}에는 허용한 에이전트만 들어올 수 있습니다(현재 {agents}개). 이 컴퓨터에서 파일을 고치고 명령을 실행할 수 있습니다.",
     "audit.reach.home.title": "내 네트워크에서 페어링한 기기가 이 컴퓨터를 사용할 수 있습니다",
     "audit.reach.home.meaning":
       "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
@@ -361,6 +398,9 @@ export default {
       "페이지를 열 수 있는 사람은 누구나 계정을 만들 수 있습니다",
     "audit.accounts.open_registration.meaning":
       "가입이 열려 있습니다. 초대 링크를 쓰면 누가 들어올지 직접 정할 수 있습니다.",
+    "audit.reach.machines.title": "다른 컴퓨터가 네트워크의 주소로 참여할 수 있습니다",
+    "audit.reach.machines.meaning":
+      "{address}에는 통행 코드가 있는 컴퓨터만 들어올 수 있습니다. 그러면 크리처가 대화와 필요한 모델 로그인을 가지고 그곳에서 실행될 수 있습니다. 지금 다른 컴퓨터에 있는 크리처: {creatures}. 꺼도 그곳에서 계속 실행됩니다.",
     "audit.lab.unencrypted.title": "암호화 없이 연결된 기기",
     "audit.lab.unencrypted.meaning":
       "중간 네트워크에 있는 다른 사람이 랩 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
@@ -397,6 +437,8 @@ export default {
     "audit.failed": "Die Liste konnte nicht gelesen werden.",
     "audit.fix.remote": "Einstellungen öffnen",
     "audit.fix.guide": "Anmeldung einrichten",
+    "audit.fix.machines_off": "Ausschalten",
+    "audit.fix.machines": "Maschinen öffnen",
     "audit.fix.lab_guide": "Verschlüsselung einrichten",
     "audit.fix.invite_only": "Nur mit Einladung",
     "audit.fix.ask": "Vorher fragen",
@@ -412,6 +454,9 @@ export default {
       "Ein Tunnel ist offen: Dieser Computer ist aus dem Internet erreichbar",
     "audit.reach.tunnel.meaning":
       "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
+    "audit.reach.agents.title": "Agenten von außen können diesen Computer benutzen",
+    "audit.reach.agents.meaning":
+      "Unter {address} kommen nur Agenten herein, die du erlaubt hast (bisher {agents}). Sie können auf diesem Computer Dateien ändern und Befehle ausführen.",
     "audit.reach.home.title":
       "Gekoppelte Geräte in deinem eigenen Netzwerk können diesen Computer benutzen",
     "audit.reach.home.meaning":
@@ -441,6 +486,10 @@ export default {
     "audit.accounts.open_registration.title": "Wer die Seite öffnen kann, kann ein Konto anlegen",
     "audit.accounts.open_registration.meaning":
       "Die Registrierung ist offen. Mit einem Einladungslink entscheidest du, wer dazukommt.",
+    "audit.reach.machines.title":
+      "Andere Maschinen können unter einer Adresse in deinem Netzwerk beitreten",
+    "audit.reach.machines.meaning":
+      "Unter {address} kommt eine Maschine nur mit dem Zugangscode herein. Kreaturen können dann dort laufen, mit ihren Gesprächen und den Modell-Anmeldungen, die sie brauchen. Kreaturen auf anderen Maschinen jetzt: {creatures}; sie machen dort weiter, wenn du das ausschaltest.",
     "audit.lab.unencrypted.title": "Ohne Verschlüsselung verbundene Maschinen",
     "audit.lab.unencrypted.meaning":
       "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Labors, Gespräche und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",

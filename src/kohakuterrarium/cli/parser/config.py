@@ -10,7 +10,7 @@ def add_config_subparser(subparsers):
     """Register configuration management commands."""
     parser = subparsers.add_parser(
         "config",
-        help="Manage KohakuTerrarium configuration (providers, presets, keys, MCP)",
+        help="Manage KohakuTerrarium configuration (providers, models, keys, MCP)",
     )
     sub = parser.add_subparsers(dest="config_command")
 
@@ -29,42 +29,52 @@ def add_config_subparser(subparsers):
     provider_sub.add_parser("list", help="List providers")
     catalog = provider_sub.add_parser("models", help="Discover models from a provider")
     catalog.add_argument("name")
-    catalog.add_argument(
-        "--save", metavar="MODEL_ID", help="Create a preset for this model"
-    )
+    catalog.add_argument("--save", metavar="MODEL_ID", help="Add this model to yours")
     p_add = provider_sub.add_parser("add", help="Add or update a provider")
     p_add.add_argument("name", nargs="?", default=None)
     p_edit = provider_sub.add_parser("edit", help="Edit an existing provider")
     p_edit.add_argument("name")
+    p_out = provider_sub.add_parser(
+        "outage", help="How a provider that does not answer is asked again"
+    )
+    p_out.add_argument("name", nargs="?", default=None)
+    p_out.add_argument("state", nargs="?", choices=("on", "off", "default"))
+    p_out.add_argument("--tries", type=int, help="How many times; 0 has no end")
+    p_out.add_argument(
+        "--first-wait",
+        type=float,
+        metavar="SECONDS",
+        help="The wait before the first try; later ones grow with it",
+    )
     p_del = provider_sub.add_parser("delete", help="Delete a provider")
     p_del.add_argument("name")
     p_del.add_argument(
         "--presets",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Delete its presets too, or keep them; asked in a terminal",
+        help="Delete its models too, or keep them; asked in a terminal",
     )
 
     llm_parser = sub.add_parser(
         "llm",
         aliases=["model", "preset"],
-        help="Manage LLM presets",
+        help="Manage models",
     )
     llm_sub = llm_parser.add_subparsers(dest="config_llm_command")
-    l_list = llm_sub.add_parser("list", help="List presets")
+    l_list = llm_sub.add_parser("list", help="List models")
     l_list.add_argument(
         "--all",
         dest="include_builtins",
         action="store_true",
         help="Include the models of providers without a key",
     )
-    l_show = llm_sub.add_parser("show", help="Show preset details")
+    l_show = llm_sub.add_parser("show", help="Show one model")
     l_show.add_argument("name")
-    l_add = llm_sub.add_parser("add", help="Add or update a preset")
+    l_add = llm_sub.add_parser("add", help="Add or update a model")
     l_add.add_argument("name", nargs="?", default=None)
-    l_edit = llm_sub.add_parser("edit", help="Edit an existing preset")
+    l_edit = llm_sub.add_parser("edit", help="Edit a model")
     l_edit.add_argument("name")
-    l_del = llm_sub.add_parser("delete", help="Delete a preset")
+    l_del = llm_sub.add_parser("delete", help="Delete a model")
     l_del.add_argument("name")
     l_def = llm_sub.add_parser("default", help="Get or set the default model")
     l_def.add_argument("name", nargs="?", default=None)

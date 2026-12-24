@@ -138,7 +138,7 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-network-3",
     group: "account",
     order: 20,
-    visible: () => useClusterStore().isCluster,
+    visible: () => mayChangeHost() || useClusterStore().isCluster,
   },
   {
     id: "software",

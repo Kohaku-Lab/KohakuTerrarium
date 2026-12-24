@@ -11,7 +11,7 @@ from tests.helpers.gem_life import MONDAY, new_life
 
 class NoteBook:
     def __init__(self):
-        self.told, self.follows = [], {}
+        self.told, self.follows, self.seen = [], {}, []
         self.hears = True
 
     def work(self, args):
@@ -22,11 +22,11 @@ class NoteBook:
         self.files = files
         return Outcome("told")
 
-    def post(self, address, text, files):
+    async def post(self, address, post):
         if address != "#chat":
             return None
-        self.told.append((address, text))
-        self.files = files
+        self.told.append((address, post.text))
+        self.files = post.files
         return Outcome("posted")
 
     def follow(self, path, *, always):
@@ -35,6 +35,9 @@ class NoteBook:
 
     def unfollow(self, path):
         self.follows.pop(path, None)
+
+    def saw(self, path, creatures):
+        self.seen = creatures
 
 
 class Desk:

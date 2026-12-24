@@ -19,9 +19,10 @@ tags:
 | 輸入金鑰 | 設定 → **供應商** | `ctrl+k` → **API 金鑰** | `kt config key set <provider>` |
 | 用訂閱登入 | 設定 → **供應商** | `/login <provider>` | `kt login codex` |
 | 加入供應商，或自己的模型伺服器 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider add` |
-| 刪除供應商；每個地方都會問要不要連它的 preset 一起刪 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider delete <name>` |
-| 把模型存成 preset | 設定 → **模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
-| 選擇預設模型 | 設定 → **模型** → 那個 preset → **設為預設** | `ctrl+k` → **預設模型** | `kt model default <name>` |
+| 刪除供應商；每個地方都會問要不要連它的模型一起刪 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider delete <name>` |
+| 選擇[服務沒有回應時](#模型沒有回答時)怎麼做 | 設定 → **供應商** | | `kt config provider outage` |
+| 新增模型 | 設定 → **模型** → **新增模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
+| 選擇預設模型 | 設定 → **模型** → **預設模型** | `ctrl+k` → **預設模型** | `kt model default <name>` |
 | 更換執行中生物的模型 | 聊天裡的模型名稱 | `/model` | |
 | 只這一次用別的模型啟動 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
 | 檢查能不能用 | | | `kt doctor`；`kt doctor --ping` 會送出一次真正的請求 |
@@ -46,7 +47,7 @@ tags:
 |---|---|
 | 金鑰 | `~/.kohakuterrarium/api_keys.yaml`，或[系統鑰匙圈](desktop-app.md#系統鑰匙圈中的-api-金鑰) |
 | Codex 登入 | `~/.kohakuterrarium/codex-auth.json` |
-| preset、供應商、預設模型 | `~/.kohakuterrarium/llm_profiles.yaml` |
+| 模型、供應商、預設模型 | `~/.kohakuterrarium/llm_profiles.yaml` |
 
 你存下的金鑰優先於環境變數裡的（例如 `OPENAI_API_KEY`、`ANTHROPIC_API_KEY`）。`kt config key list` 顯示哪些供應商已有金鑰。
 
@@ -54,6 +55,8 @@ tags:
 
 - **沒有設定模型。** 選一個預設模型，或以 `--llm` 啟動。
 - **供應商拒絕金鑰。** 重新輸入，再送一次訊息：已打開的工作階段會使用新的金鑰，並保留對話。
+- **服務停擺、過載或連不上。** 生物會等待，然後自己接著做：30 秒後，再來是 1、2、5 分鐘，之後每 10 分鐘，最多 20 次。聊天最後有一行說明何時再試，旁邊有**現在就試**與**不再嘗試**（ktui 裡是 `alt+t` 與 `alt+x`）。你送出的訊息會立刻處理。子代理也一樣會等。放棄之後，按**繼續**就從那裡接著做。要不要等、等幾次、多快開始，在「設定 → **供應商**」的**服務沒有回應時**裡按供應商設定，或用 `kt config provider outage`；只針對一隻生物時寫在[它的設定](../reference/configuration.md#服務沒有回應時)裡。
+- **額度或配額用完。** 不會重試，除非供應商說了何時恢復。
 - **不確定哪裡有問題。** `kt doctor` 檢查金鑰與登入；`kt doctor --ping` 送出一次真正的請求，供應商會計費。
 
 ## 延伸閱讀

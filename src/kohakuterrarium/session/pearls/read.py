@@ -132,6 +132,11 @@ def listed_pearls(
     return listed, deleted
 
 
+def shown_pearls(store: Any, agent: str) -> list[dict[str, Any]]:
+    """The pearls of the branch ``agent`` shows, with the data and state of pages."""
+    return fold_pearls(_events(store, agent, None, every=False))
+
+
 def in_chat(pearl: dict[str, Any]) -> bool:
     """Whether a message of the chat shows the picture of ``pearl`` too."""
     return any(not own_file(version["artifact"]) for version in pearl["versions"])

@@ -166,11 +166,22 @@ class ShellInput:
             target.view.queue(pending_id, text)
         cid = target.creature.creature_id
         self._sending[cid] = self._sending.get(cid, 0) + 1
+        waits = True
+
+        def answered() -> None:
+            nonlocal waits
+            if not waits:
+                return
+            waits = False
+            late.cancel()
+            self._sending[cid] = max(0, self._sending.get(cid, 1) - 1)
+            self.refresh()
+
         # a server writes down by itself what it is sent
         turn = self.spawn(
             target.agent.inject_input(content, source="cli", pending_id=pending_id)
             if remote
-            else inject_typed(target.creature, content, "cli", pending_id)
+            else inject_typed(target.creature, content, "cli", pending_id, answered)
         )
         self._turns.add(turn)
         # a session file that is locked holds the turn up for some seconds
@@ -179,10 +190,8 @@ class ShellInput:
         )
 
         def _sent(task: asyncio.Task) -> None:
-            late.cancel()
             self._turns.discard(task)
-            self._sending[cid] = max(0, self._sending.get(cid, 1) - 1)
-            self.refresh()
+            answered()
 
         turn.add_done_callback(_sent)
         self.refresh()

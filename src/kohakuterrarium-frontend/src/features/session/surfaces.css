@@ -10,8 +10,9 @@
  * Light mode ("stone frame") steps panels darker than a near-white canvas under a stone shell
  * frame; dark mode lifts each level lighter.
  * Region boundaries use `--v2-line-strong`; rows inside a region use `--v2-line`.
+ * The colors are known to the whole page: dialogs and menus hang outside of `.kt-v2`.
  */
-.kt-v2 {
+:root {
   --v2-chrome: var(--kt-shell-tab-active, #eeeae4);
   --v2-canvas: #fbfaf8;
   --v2-panel: #f2eee8;
@@ -22,7 +23,7 @@
   --v2-line-strong: #cdc5ba;
   --v2-tab-hover: rgb(36 33 29 / 0.07);
 }
-html.dark .kt-v2 {
+html.dark {
   --v2-chrome: #1a1816;
   --v2-canvas: #221f1d;
   --v2-panel: #2a2724;
@@ -115,6 +116,11 @@ html.dark .kt-v2 .kt-conversation-host {
 .kt-v2-tab--active::after {
   right: -0.625rem;
   background: radial-gradient(circle at 100% 0, transparent 0.625rem, var(--v2-canvas) 0.65rem);
+}
+/* The bar of such tabs ends in a strip of the canvas color, so the active tab never stands on a panel. */
+.kt-v2-tabbar {
+  box-sizing: content-box;
+  border-bottom: 0.375rem solid var(--v2-canvas);
 }
 
 /* A drag handle that is visible before it is hovered. */

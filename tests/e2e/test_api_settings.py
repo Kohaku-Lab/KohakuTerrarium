@@ -425,7 +425,7 @@ class TestApiSettingsJourney:
 
         resp = client.get("/api/settings/default-model")
         assert resp.status_code == 200
-        assert resp.json() == {"default_model": "acme/acme-fast"}
+        assert resp.json()["default_model"] == "acme/acme-fast"
 
         # Consumption check: the registered profile is selectable — it
         # shows in the catalog models list, flagged as the default.

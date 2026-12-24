@@ -1,6 +1,6 @@
 <template>
   <div class="relative h-full shrink-0" :style="{ width: (isCollapsed ? COLLAPSED_RAIL_WIDTH : width) + 'px' }">
-    <nav v-if="isCollapsed" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden" data-test="rail-collapsed">
+    <nav v-if="isCollapsed" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
       <button class="shrink-0 rounded-full" :title="t('shell.rail.expand')" @click="toggleCollapsed">
         <BrandMark class="w-7 h-7 rounded-full" />
       </button>
@@ -8,7 +8,7 @@
       <div class="w-6 my-1 shrink-0 border-t border-warm-300 dark:border-warm-700" />
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.rail.commandPalette')" @click="openPalette"><span class="i-carbon-search" /></button>
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md bg-iolite text-white hover:bg-iolite-shadow" :title="appMode === 'studio' ? t('studioApp.nav.new') : t('lab.new.title')" data-test="rail-strip-new" @click="onStripNew"><span class="i-carbon-add-large" /></button>
-      <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="railView === 'running' ? 'text-iolite' : ''" :title="t(railView === 'running' ? 'lab.rail.running' : 'lab.rail.projects.title')" data-test="rail-strip-projects" @click="toggleCollapsed"><span :class="railView === 'running' ? 'i-carbon-activity' : 'i-carbon-folders'" /></button>
+      <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="railView === 'running' ? 'text-iolite' : 'text-warm-600 dark:text-warm-500'" :title="t(railView === 'running' ? 'lab.rail.running' : 'lab.rail.projects.title')" data-test="rail-strip-projects" @click="toggleCollapsed"><span :class="railView === 'running' ? 'i-carbon-activity' : 'i-carbon-folders'" /></button>
       <button v-if="waiting.items.value.length" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-amber hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="waitLine(waiting.items.value[0], '', t)" :aria-label="t('touch.lab.waiting')" data-test="rail-strip-waiting" @click="openWaiting"><span class="i-carbon-warning-alt" /></button>
       <button v-if="update.running && !update.open" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-iolite hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('software.progress.line', { percent: update.percent })" data-test="rail-strip-update" @click="update.open = true"><span class="i-carbon-upgrade" /></button>
       <button v-for="item in STRIP" :key="item.id" class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="stripActive(item) ? 'text-iolite' : 'text-warm-600 dark:text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="t(item.label)" @click="item.app ? goTo(item.app) : openShellTab(item.tab)"><span :class="item.icon" /></button>
@@ -130,6 +130,7 @@ const extraRailGroups = computed(() => [...railGroups.entries()].map(([id, g]) =
 const STRIP = [
   { id: "lab", label: "lab.rail.lab", icon: "i-carbon-home", app: "terrarium", tab: { id: "dashboard" } },
   { id: "history", label: "lab.history.title", icon: "i-carbon-recently-viewed", tab: { kind: "saved-sessions", id: "saved-sessions" } },
+  { id: "pearls", label: "pearl.list.title", icon: "i-carbon-paint-brush", tab: { kind: "pearls", id: "pearls" } },
   { id: "library", label: "lab.library.title", icon: "i-carbon-catalog", tab: { kind: "catalog", id: "catalog" } },
   { id: "studio", label: "lab.rail.studio", icon: "i-carbon-tool-box", app: "studio", tab: { id: "dashboard" } },
 ]

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 
 from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
@@ -41,6 +41,8 @@ from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
 from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.lifespan import lifespan
+from kohakuterrarium.api.machines.joining import Joining
+from kohakuterrarium.api.machines.routes import router as joining_router
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
@@ -49,6 +51,7 @@ from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 
@@ -62,6 +65,7 @@ from kohakuterrarium.api.routes import app_secrets as app_secrets_route
 from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import gem_chat as gem_chat_route
+from kohakuterrarium.api.routes import looks as looks_route
 from kohakuterrarium.api.routes import gems as gems_route
 from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
@@ -242,7 +246,8 @@ def create_app(
         creatures_dirs: Directories to scan for creature configs.
         terrariums_dirs: Directories to scan for terrarium configs.
         static_dir: Path to built web frontend (web_dist/).
-            When provided, serves the SPA at / with API at /api/*.
+            When provided, serves the SPA at / with API at /api/*; a folder that
+            is not there is answered with how to build it.
         lab_mode: ``"standalone"`` (default) or ``"lab-host"``.
         lab_bind: ``host:port`` for the Lab WebSocket transport
             (lab-host only).
@@ -258,7 +263,7 @@ def create_app(
     )
     add_error_handlers(app)
 
-    # ``lab_mode`` says whether workers may connect; the door opens at the start.
+    # ``lab_mode`` says whether workers may connect now; ``joining`` opens the door.
     app.state.lab_door = None
     app.state.lab_mode = lab_mode
     app.state.lab_bind = lab_bind or "127.0.0.1:8100"
@@ -267,6 +272,7 @@ def create_app(
     app.state.lab_token_made = lab_mode == "lab-host" and not lab_token
     if app.state.lab_token_made:
         app.state.lab_token = load_or_make_host_token()
+    app.state.joining = Joining(app.state, config_path() / "machines.json")
 
     # Freeze one auth configuration per application instance so all requests
     # observe coherent policy even if process environment variables change.
@@ -278,7 +284,9 @@ def create_app(
 
     # Use from other devices: closed until somebody opens it.
     public_requests = PublicRequests(app.state)
-    app.state.remote_access = RemoteAccess(app, public=public_requests)
+    app.state.remote_access = RemoteAccess(
+        app, public=public_requests, keeper=lambda: app.state.symbiont_keeper
+    )
 
     app.add_middleware(JsonCompressionMiddleware)
 
@@ -453,6 +461,7 @@ def create_app(
 
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
+    app.include_router(looks_route.router, prefix="/api/looks", tags=["gems"])
     app.include_router(
         symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
     )
@@ -478,6 +487,7 @@ def create_app(
     app.include_router(lab_status_route.router, prefix="/api/lab", tags=["lab"])
     # /api/lab/clients/* + /api/lab/pairing-tokens/* — Sites tab verbs.
     app.include_router(lab_clients_route.router, prefix="/api/lab", tags=["lab"])
+    app.include_router(joining_router, prefix="/api/lab/joining", tags=["lab"])
     # /api/app/* — wrapper-aware self-update HTTP surface.
     app.include_router(app_update_route.router, prefix="/api/app", tags=["app-update"])
     # /api/app/shims — opt-in terminal command (``kt``) for desktop installs.
@@ -527,6 +537,8 @@ def create_app(
     # Static file serving for built web frontend (SPA)
     if static_dir and static_dir.is_dir():
         _mount_spa(app, static_dir)
+    elif static_dir:
+        _say_page_is_not_built(app)
     answer_unknown_routes(app)
 
     return app
@@ -736,6 +748,19 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # Attach — policy hints (informational; consumed by the macro shell's
     # Inspector Overview "IO bindings" line — never used to gate UI).
     app.include_router(attach_policies.router, prefix="/api/attach", tags=["attach"])
+
+
+def _say_page_is_not_built(app: FastAPI) -> None:
+    """Tell a browser at ``/`` how this KT gets its page."""
+
+    @app.get("/", include_in_schema=False)
+    async def page_is_not_built() -> PlainTextResponse:
+        return PlainTextResponse(
+            "This KT runs from its source and its page is not built yet.\n"
+            "Build it once, then restart KT:\n\n"
+            "npm run build --prefix src/kohakuterrarium-frontend\n",
+            status_code=503,
+        )
 
 
 def _mount_spa(app: FastAPI, static_dir: Path) -> None:

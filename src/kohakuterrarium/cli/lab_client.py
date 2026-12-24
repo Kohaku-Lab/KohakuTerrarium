@@ -11,6 +11,7 @@ worker services through Lab.
 import argparse
 import asyncio
 import os
+import platform
 import signal
 import sys
 from collections.abc import AsyncIterator
@@ -109,7 +110,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     if not args.token:
         args.token = cfg.get("host_token") or ""
     if not args.name:
-        args.name = cfg.get("client_name") or ""
+        args.name = cfg.get("client_name") or platform.node().strip()
     if not args.home_dir:
         args.home_dir = cfg.get("home_dir") or ""
     if not args.session_dir:

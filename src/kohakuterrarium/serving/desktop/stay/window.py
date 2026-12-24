@@ -22,6 +22,7 @@ from kohakuterrarium.serving.desktop.stay.record import (
     server_records,
     write_record,
 )
+from kohakuterrarium.serving.ending import END_SECONDS
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process_identity import Match, identity
@@ -29,7 +30,6 @@ from kohakuterrarium.utils.process_identity import Match, identity
 logger = get_logger(__name__)
 
 ANSWER_SECONDS = 10.0
-END_SECONDS = 15.0
 _POLL_SECONDS = 0.05
 
 

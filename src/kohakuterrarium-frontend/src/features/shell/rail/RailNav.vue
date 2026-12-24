@@ -19,7 +19,7 @@ import { useGoToApp } from "@/features/shell/rail/useOpenStudio"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The Terrarium sidebar's way in: start a session, then the lab (back in Terrarium mode), history and library. */
+/** The Terrarium sidebar's way in: start a session, then the lab (back in Terrarium mode), history, pearls and library. */
 const tabs = useTabsStore()
 const { t } = useI18n()
 const goTo = useGoToApp()
@@ -33,6 +33,7 @@ function go(item) {
 const items = computed(() => [
   { id: "lab", label: t("lab.rail.lab"), icon: "i-carbon-home", tab: { kind: "dashboard", id: "dashboard" } },
   { id: "history", label: t("lab.history.title"), icon: "i-carbon-recently-viewed", tab: { kind: "saved-sessions", id: "saved-sessions" } },
+  { id: "pearls", label: t("pearl.list.title"), icon: "i-carbon-paint-brush", tab: { kind: "pearls", id: "pearls" } },
   { id: "library", label: t("lab.library.title"), icon: "i-carbon-catalog", tab: { kind: "catalog", id: "catalog" } },
 ])
 

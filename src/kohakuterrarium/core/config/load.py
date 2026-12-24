@@ -5,12 +5,24 @@ Supports YAML, JSON, and TOML formats with environment variable interpolation.
 """
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from kohakuterrarium.errors import ConfigError, ConfigNotFoundError
+from kohakuterrarium.core.config.check.creature import check_creature, check_paths
+from kohakuterrarium.core.config.check.notes import creature_notes
+from kohakuterrarium.core.config.check.wording import (
+    A_MAPPING,
+    A_NUMBER,
+    A_TEXT,
+    at_place,
+    is_number,
+    told_with,
+    wrong_kind,
+)
 from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.merge import (
     merge_configs as _merge_configs,
@@ -35,6 +47,7 @@ from kohakuterrarium.core.config.resolve import (
 )
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import parse_wiring_list
+from kohakuterrarium.llm.recovery.outage import outage_fields
 from kohakuterrarium.modules.tool.doc_mode import validate_doc_mode
 from kohakuterrarium.packages.resolve import (
     package_ref,
@@ -93,17 +106,42 @@ def _expand(data: dict[str, Any], folder: Path) -> dict[str, Any]:
 
 
 def _load_config_file(path: Path) -> dict[str, Any]:
-    """Load config file based on extension."""
+    """Load config file based on extension.
+
+    Raises ConfigError for a file that cannot be parsed or holds no mapping.
+    """
     require_open(path)
     suffix = path.suffix.lower()
-    if suffix in (".yaml", ".yml"):
-        return _load_yaml(path)
-    elif suffix == ".json":
-        return _load_json(path)
-    elif suffix == ".toml":
-        return _load_toml(path)
-    else:
+    readers = {
+        ".yaml": _load_yaml,
+        ".yml": _load_yaml,
+        ".json": _load_json,
+        ".toml": _load_toml,
+    }
+    if suffix not in readers:
         raise ValueError(f"Unsupported config format: {suffix}")
+    with told_with(str(path)):
+        data = parsed(suffix[1:].upper(), lambda: readers[suffix](path))
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise at_place(str(path), wrong_kind("the file", data, A_MAPPING))
+    return data
+
+
+def parsed(kind: str, read: Callable[[], Any]) -> Any:
+    """What ``read`` returns; ConfigError when the text is not valid ``kind``."""
+    try:
+        return read()
+    except yaml.MarkedYAMLError as exc:
+        mark = exc.problem_mark or exc.context_mark
+        spot = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+        why = exc.problem or exc.context
+        raise ConfigError(f"not valid {kind}{spot}: {why}") from exc
+    except (yaml.YAMLError, json.JSONDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigError(f"not valid {kind}: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"not saved as UTF-8: {exc}") from exc
 
 
 def _resolve_base_config_path(base_config: str, child_dir: Path) -> Path | None:
@@ -187,13 +225,20 @@ def _load_base_config_data(base_path: Path) -> dict[str, Any] | None:
     raw = _load_config_file(config_file)
     data = with_written_names(_expand(raw, base_path))
     move_former_embedding(data)
+    place = str(config_file)
+    layers = [(place, dict(data))]
+    with told_with(place):
+        check_paths(data)
 
     if "base_config" in data and data["base_config"]:
         grandparent_path = _resolve_base_config_path(data["base_config"], base_path)
         if grandparent_path:
             grandparent_data = _load_base_config_data(grandparent_path)
             if grandparent_data:
-                data = _merge_configs(grandparent_data, data)
+                layers += grandparent_data["_layers"]
+                with told_with(place):
+                    data = _merge_configs(grandparent_data, data)
+    data["_layers"] = layers
 
     prompt_file = data.get("system_prompt_file")
     if prompt_file:
@@ -268,6 +313,12 @@ def _parse_tool_config(data: dict[str, Any]) -> ToolConfigItem:
     )
 
 
+def _listed(config_data: dict[str, Any], key: str) -> list[Any]:
+    """The list under ``key``; a text is a list of that one name."""
+    value = config_data.get(key) or []
+    return [value] if isinstance(value, str) else list(value)
+
+
 def _memory_settings(data: Any) -> dict[str, Any]:
     """The ``memory:`` block; ``memory: false`` switches it off."""
     return {"enabled": data} if isinstance(data, bool) else dict(data or {})
@@ -289,10 +340,10 @@ def _parse_output_config(data: dict[str, Any] | None) -> OutputConfig:
     if data is None:
         return OutputConfig()
 
-    named_outputs: dict[str, OutputConfigItem] = {}
-    if "named_outputs" in data:
-        for name, item_data in data["named_outputs"].items():
-            named_outputs[name] = _parse_output_config_item(item_data)
+    named_outputs = {
+        name: _parse_output_config_item(item or {})
+        for name, item in (data.get("named_outputs") or {}).items()
+    }
 
     reserved = {"type", "module", "class", "controller_direct", "named_outputs"}
     return OutputConfig(
@@ -342,7 +393,7 @@ def load_agent_config(agent_path: str | Path) -> AgentConfig:
     config file directly.
 
     Raises ConfigNotFoundError for a missing path, PackageError for a bad
-    ``@pkg`` reference, ValueError for an invalid config.
+    ``@pkg`` reference, ConfigError for an invalid config.
     """
     agent_path = resolve_any_path(agent_path)
 
@@ -365,7 +416,7 @@ def load_agent_config(agent_path: str | Path) -> AgentConfig:
 
     config_data = _expand(raw_config, agent_path)
 
-    return build_agent_config(config_data, agent_path)
+    return build_agent_config(config_data, agent_path, place=str(config_file))
 
 
 def _package_config_refs(config_data: dict[str, Any], agent_path: Path) -> list[str]:
@@ -388,6 +439,7 @@ def _resolve_inheritance(
     rather than degrading: an agent missing its base runs and behaves wrongly
     with no visible cause.
     """
+    check_paths(config_data)
     base_config_ref = config_data.get("base_config")
     if not base_config_ref:
         return config_data
@@ -417,7 +469,9 @@ def _resolve_inheritance(
 
 
 def _model_overrides(data: dict[str, Any], field: str) -> dict[str, str]:
-    models = data.get(field, {})
+    models = data.get(field)
+    if models is None:
+        return {}
     if not isinstance(models, dict):
         raise ConfigError(f"{field} must be a mapping")
     result = {}
@@ -433,6 +487,12 @@ def _model_overrides(data: dict[str, Any], field: str) -> dict[str, str]:
             )
         result[key] = value.strip()
     return result
+
+
+def _outage(value: Any) -> dict[str, Any] | bool | None:
+    """The ``outage`` setting as written, once it is known to mean something."""
+    outage_fields(value)
+    return value
 
 
 def _spawn_config(data: dict[str, Any]) -> SpawnConfig:
@@ -467,8 +527,14 @@ def check_spawn_value(key: str, value: Any) -> int | float | str | None:
 def _construct_agent_config(
     config_data: dict[str, Any], agent_path: Path
 ) -> AgentConfig:
-    """Build the AgentConfig dataclass from a (possibly merged) config dict."""
-    controller_data = config_data.get("controller", {})
+    """Build the AgentConfig dataclass from a (possibly merged) config dict.
+
+    ``config_data`` has passed :func:`check_creature`.
+    """
+    controller_data = config_data.get("controller") or {}
+    wiring = config_data.get("output_wiring")
+    budget = config_data.get("skill_index_budget_bytes")
+    max_messages = controller_data.get("max_messages", config_data.get("max_messages"))
 
     return AgentConfig(
         name=config_data.get("name", agent_path.name),
@@ -519,9 +585,14 @@ def _construct_agent_config(
         retry_policy=controller_data.get(
             "retry_policy", config_data.get("retry_policy")
         ),
-        system_prompt=config_data.get("system_prompt", "You are a helpful assistant."),
+        outage=_outage(controller_data.get("outage", config_data.get("outage"))),
+        system_prompt=(
+            "You are a helpful assistant."
+            if config_data.get("system_prompt") is None
+            else config_data["system_prompt"]
+        ),
         system_prompt_file=config_data.get("system_prompt_file"),
-        prompt_context_files=config_data.get("prompt_context_files", {}),
+        prompt_context_files=config_data.get("prompt_context_files") or {},
         tool_doc_mode=resolve_tool_doc_mode(controller_data, config_data),
         background_jobs=bool(
             controller_data.get(
@@ -539,9 +610,7 @@ def _construct_agent_config(
         # ``controller:`` block wins, top-level is the fallback.
         # (These three used to be controller-scope only — top-level
         # values were silently ignored.)
-        max_messages=controller_data.get(
-            "max_messages", config_data.get("max_messages", 0)
-        ),
+        max_messages=0 if max_messages is None else max_messages,
         ephemeral=controller_data.get("ephemeral", config_data.get("ephemeral", False)),
         pwd_guard=resolve_pwd_guard(controller_data, config_data),
         sanitize_orphan_tool_calls=controller_data.get(
@@ -552,32 +621,57 @@ def _construct_agent_config(
             "tool_format", config_data.get("tool_format", "native")
         ),
         input=_parse_input_config(config_data.get("input")),
-        triggers=[_parse_trigger_config(t) for t in config_data.get("triggers", [])],
-        tools=[_parse_tool_config(t) for t in config_data.get("tools", [])],
-        subagents=[parse_subagent_config(s) for s in config_data.get("subagents", [])],
+        triggers=[_parse_trigger_config(t) for t in config_data.get("triggers") or []],
+        tools=[_parse_tool_config(t) for t in config_data.get("tools") or []],
+        subagents=[parse_subagent_config(s) for s in _listed(config_data, "subagents")],
         fork_enabled=config_data.get("fork_enabled", True),
         output=_parse_output_config(config_data.get("output")),
         compact=config_data.get("compact"),
         startup_trigger=config_data.get("startup_trigger"),
         termination=config_data.get("termination"),
         max_iterations=config_data.get("max_iterations"),
-        default_plugins=list(config_data.get("default_plugins") or []),
+        default_plugins=_listed(config_data, "default_plugins"),
         agent_path=agent_path,
         session_key=config_data.get("session_key"),
-        mcp_servers=list(config_data.get("mcp_servers") or []),
-        plugins=list(config_data.get("plugins") or []),
+        mcp_servers=_listed(config_data, "mcp_servers"),
+        plugins=_listed(config_data, "plugins"),
         memory=_memory_settings(config_data.get("memory")),
         history=dict(config_data.get("history") or {}),
-        output_wiring=parse_wiring_list(config_data.get("output_wiring")),
-        skills=list(config_data.get("skills") or []),
-        disable_provider_tools=list(config_data.get("disable_provider_tools") or []),
-        skill_index_budget_bytes=int(config_data.get("skill_index_budget_bytes", 4096)),
+        output_wiring=parse_wiring_list(wiring),
+        skills=_listed(config_data, "skills"),
+        disable_provider_tools=_listed(config_data, "disable_provider_tools"),
+        skill_index_budget_bytes=4096 if budget is None else int(budget),
         framework_hint_overrides=dict(
             config_data.get("framework_hint_overrides")
             or config_data.get("framework_hints")
             or {}
         ),
     )
+
+
+def _text_of(path: Path, key: str) -> str:
+    """The text of the file that ``key`` names."""
+    if path.is_dir():
+        raise ConfigError(f"`{key}` names a folder, not a file: {path}")
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(
+            f"`{key}` names a file that is not saved as UTF-8: {path}"
+        ) from exc
+
+
+def _check_prompt(prompt: Any) -> None:
+    if not isinstance(prompt, str):
+        raise ConfigError(wrong_kind("system_prompt", prompt, A_TEXT))
+
+
+def _check_numbers(config: AgentConfig) -> None:
+    """Raise ConfigError for a limit that is no number."""
+    if not is_number(config.max_messages):
+        raise ConfigError(wrong_kind("max_messages", config.max_messages, A_NUMBER))
+    if config.max_iterations and not is_number(config.max_iterations):
+        raise ConfigError(wrong_kind("max_iterations", config.max_iterations, A_NUMBER))
 
 
 def _load_prompt_chain(config: AgentConfig, config_data: dict[str, Any]) -> None:
@@ -601,8 +695,7 @@ def _load_prompt_chain(config: AgentConfig, config_data: dict[str, Any]) -> None
         chain_file = Path(chain_path)
         if chain_file.exists():
             require_open(chain_file)
-            with open(chain_file, encoding="utf-8") as f:
-                prompt_parts.append(f.read())
+            prompt_parts.append(_text_of(chain_file, "system_prompt_file"))
             logger.debug("Loaded chain prompt", path=str(chain_file))
 
     if config.system_prompt_file and config.agent_path:
@@ -615,11 +708,11 @@ def _load_prompt_chain(config: AgentConfig, config_data: dict[str, Any]) -> None
             chain_resolved = [str(Path(p).resolve()) for p in prompt_chain]
             if resolved not in chain_resolved:
                 require_open(prompt_path)
-                with open(prompt_path, encoding="utf-8") as f:
-                    prompt_parts.append(f.read())
+                prompt_parts.append(_text_of(prompt_path, "system_prompt_file"))
                 logger.debug("Loaded child prompt", path=str(prompt_path))
 
     if inline_prompt:
+        _check_prompt(inline_prompt)
         prompt_parts.append(inline_prompt)
         logger.debug("Appended inline system_prompt to chain")
 
@@ -643,8 +736,8 @@ def _render_prompt_context(config: AgentConfig) -> None:
     for var_name, file_path in config.prompt_context_files.items():
         full_path = config.agent_path / file_path
         if full_path.exists() and is_open(full_path):
-            with open(full_path, encoding="utf-8") as f:
-                context_vars[var_name] = f.read()
+            key = f"prompt_context_files.{var_name}"
+            context_vars[var_name] = _text_of(full_path, key)
             logger.debug(
                 "Loaded prompt context file",
                 variable=var_name,
@@ -686,28 +779,61 @@ def _merge_global_mcp_servers(config_data: dict[str, Any]) -> dict[str, Any]:
     return config_data
 
 
+def _notes(layers: list[tuple[str, dict[str, Any]]], servers: Any) -> list[str]:
+    """What the files of a config say without effect, each with its file."""
+    servers = [one.get("name") for one in servers or () if isinstance(one, dict)]
+    return [
+        f"{place}: {note}" if place else note
+        for place, data in layers
+        for note in creature_notes(data, servers)
+    ]
+
+
 def build_agent_config(
     config_data: dict[str, Any],
     agent_path: Path | None = None,
+    *,
+    place: str = "",
 ) -> AgentConfig:
     """Build an AgentConfig from a raw config dict.
 
     Handles inheritance, system-prompt loading, and template rendering. With no
-    ``agent_path`` relative references resolve against the process cwd.
+    ``agent_path`` relative references resolve against the process cwd. ``place``
+    says where the config is written; a ConfigError begins with it.
     """
+    with told_with(place):
+        return _build_agent_config(config_data, agent_path, place)
+
+
+def _build_agent_config(
+    config_data: dict[str, Any], agent_path: Path | None, place: str
+) -> AgentConfig:
+    if not isinstance(config_data, dict):
+        raise ConfigError(wrong_kind("the config", config_data, A_MAPPING))
     if agent_path is None:
         config_data = dict(config_data)
         config_data.setdefault("name", "agent")
         agent_path = Path.cwd()
     config_data = with_written_names(_expand(config_data, agent_path))
     move_former_embedding(config_data)
+    own_layer = (place, dict(config_data))
     config_data = _resolve_inheritance(config_data, agent_path)
+    layers = [own_layer, *config_data.get("_layers", [])]
+    check_creature(config_data, layers)
     config_data = _merge_global_mcp_servers(config_data)
     package_config_refs = _package_config_refs(config_data, agent_path)
-    config = _construct_agent_config(config_data, agent_path)
-    config.package_config_refs = package_config_refs
-    _load_prompt_chain(config, config_data)
-    _render_prompt_context(config)
+    if place and len(layers) > 1:
+        bases = ", ".join(file for file, _data in layers[1:])
+        place = f"{place} (builds on {bases})"
+    with told_with(place):
+        config = _construct_agent_config(config_data, agent_path)
+        config.package_config_refs = package_config_refs
+        config.config_place = place
+        config.notes = _notes(layers, config_data.get("mcp_servers"))
+        _load_prompt_chain(config, config_data)
+        _check_prompt(config.system_prompt)
+        _check_numbers(config)
+        _render_prompt_context(config)
 
     logger.info("Agent config loaded", agent_name=config.name, model=config.model)
     return config

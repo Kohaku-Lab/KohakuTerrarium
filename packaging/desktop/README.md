@@ -44,6 +44,7 @@ platform validation.
 | `stage_runtime.py` | downloads the pinned interpreter, stages the launcher and the release archive |
 | `python-runtime.json` | pinned python-build-standalone release |
 | `macos/` | signing and notarizing of the macOS app, with the entitlements |
+| `../icons/` | every icon and the script that makes them (`../icons/README.md`) |
 
 The Rust constants and names that Python and the frontend also use are compared by
 `tests/unit/packaging/test_desktop_contract.py`.

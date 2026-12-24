@@ -48,7 +48,7 @@ One process and no network: nothing listens for workers, and what a
 creature of this computer does waits for no other machine. This is what
 `kt serve` boots by default. `kt run` uses the engine directly.
 
-### With workers (`--mode lab-host` + lab-clients)
+### With workers (Settings → Machines or `--mode lab-host`, + lab-clients)
 
 ```
         ┌────────────────── HOST PROCESS ──────────────────┐
@@ -101,7 +101,7 @@ accepting connections.
 engine, the service, the connected workers and the copies of their
 sessions. A server without accounts has one. With
 [user accounts](../guides/authentication.md#layer-4-user-accounts) each
-account has its own, and two of them share nothing. `--mode lab-host` opens
+account has its own, and two of them share nothing. The switch in Settings → **Machines** and `--mode lab-host` open
 one address for the workers of all of them; the token a worker shows decides
 which host it joins.
 
@@ -283,7 +283,8 @@ may be starting on another node.
 - Without the host a creature still changes the part of its team on its own node.
 - When a node's part of a graph falls apart but creatures elsewhere still connect
   the pieces, they stay one graph.
-- A Drive stays on the node of the creature it is assigned to.
+- A Drive stays on the node of the creature it is assigned to. When the
+  user resumes the session on another node, it goes there with it.
 
 ## Sessions: mirrored by syncing events
 
@@ -313,7 +314,8 @@ At the moment the worker attaches the store, it also installs a
    has in the worker's file. It first asks what the mirror has.
 6. Sends what the creatures and their plugins keep (types `state` and
    `state_piece`): timers and other triggers, pinned messages, known
-   files, counts, the scratchpad, the conversation of an outside
+   files, counts, the scratchpad, inputs that wait for their turn,
+   which creatures the user stopped, the conversation of an outside
    program, and what a plugin saves with `set_state` and
    `set_session_state`. Every row of the `state` table goes, except
    those named in `session/store/records/state_rows.py`, and a row
@@ -323,6 +325,11 @@ At the moment the worker attaches the store, it also installs a
    before the session counts as sent, because a resume reads it from
    the mirror. A value over 8 MiB, or one that is no plain data, stays
    on the worker, and its log says so.
+   The Drives beside the session file go the same way, row by row
+   (types `drives` and `drives_piece`). So the goals can be read while
+   the machine is away, and they are there wherever the session is
+   resumed. The mirror wakes nobody for them: only the machine that
+   runs the session does.
 7. Sends the conversation of each sub-agent that has ended (types
    `runs` and `run_piece`), one small piece at a time and only while
    nothing else waits. A broken transfer goes on where it stopped.

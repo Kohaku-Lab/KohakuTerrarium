@@ -12,6 +12,7 @@ import pytest
 
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS
 from kohakuterrarium.launcher import package_install
+from kohakuterrarium.serving import ending
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart
 from kohakuterrarium.session.files import name_with_version
@@ -43,6 +44,14 @@ def _rust_const(source: str, name: str) -> str:
 def test_launch_token_names_match_the_python_server(backend_rs):
     assert _rust_const(backend_rs, "LAUNCH_ENV") == desktop_launch.LAUNCH_ENV
     assert _rust_const(backend_rs, "QUERY_PARAM") == desktop_launch.QUERY_PARAM
+
+
+def test_the_shell_gives_the_server_the_time_it_may_take_to_save(backend_rs):
+    """A shorter wait would kill it in the middle of saving the sessions."""
+    limit = re.search(
+        r"END_TIMEOUT: Duration = Duration::from_secs\((\d+)\)", backend_rs
+    )
+    assert float(limit[1]) == ending.END_SECONDS
 
 
 def test_launch_url_has_the_shape_the_python_helper_builds(backend_rs):

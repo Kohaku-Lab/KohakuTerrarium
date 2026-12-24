@@ -65,6 +65,16 @@ class WorkerTokens:
             raise LookupError(f"no active account {user_id or 'with the admin role'}")
         return found
 
+    def present(self, user_id: int | None) -> str:
+        """The token of an account, or the main one for ``None``; made if there is none.
+
+        Raises :class:`LookupError`. Reads and may write files.
+        """
+        if self._accounts and user_id is not None:
+            if self.owner(user_id) != first_admin():
+                return _read(user_id) or self.renew(user_id)
+        return self._state.lab_token
+
     def renew(self, user_id: int | None) -> str:
         """Make the token of an account, or the main one for ``None``. Writes files.
 

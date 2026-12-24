@@ -71,6 +71,13 @@ The keys do nothing while you write in a text box; click beside it first.
 Two conversations of the same session also fit into its Chat page: see
 [Two conversations at once](multi-chat.md).
 
+## Back and Forward
+
+In a browser, Back and Forward lead through the tabs, sessions and pages of
+Studio in the order you opened them, also after a reload. Back closes an open
+dialog first; a dialog is no step of its own, and neither is a click into
+another group. The desktop app and VS Code have no such buttons.
+
 ## Persistence
 
 Your tab-group layout is saved per browser (localStorage) and restored

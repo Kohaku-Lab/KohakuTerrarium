@@ -10,16 +10,15 @@ const OWN_SIZES = [
   // The phone layout sets its sizes for a finger and a hand's distance.
   "/touch/",
   "/phone/",
-  // Drawn in the units of a graph, which is zoomed.
-  "features/graph/",
-  "ext/kinds/GraphSlots.vue",
+  // Drawn in the units of a graph, which is zoomed: signs on its cards, the small preview.
+  "features/graph/canvas/nodes/",
+  "features/graph/views/flow/",
+  "features/graph/views/tiers/",
   "features/lab/shared/LabMiniGraph.vue",
   // Rows and columns of a terminal.
   "features/chat/widgets/ktui/",
   // A field nobody sees.
   "platform/clipboard/clipboard.js",
-  "features/settings/models/",
-  "features/settings/providers/",
 ]
 
 const UTILITY = /(?<![\w-])text-(?:xs|sm|base|lg|xl|\[[\d.]+(?:px|rem|em)\])(?![\w-])/g

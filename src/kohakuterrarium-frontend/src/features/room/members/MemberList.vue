@@ -50,7 +50,7 @@ import RoomFace from "@/features/room/message/RoomFace.vue"
 import { modeOf } from "@/features/room/model/useRoomMembers"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureState, isCreatureBusy } from "@/features/session/model/sessionModel"
+import { creatureState, creatureWork } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /**
@@ -70,7 +70,7 @@ const t = useV2T()
 const { absentLine } = useMachineTexts()
 const members = computed(() => props.people.members.value)
 const others = computed(() => props.people.others.value)
-const stateOf = (creature) => creatureState(creature.status, isCreatureBusy(ctx.chat, creature.key))
+const stateOf = (creature) => creatureState(creature.status, creatureWork(ctx.chat, creature.key))
 
 function open(name) {
   ctx.chat.openTab(tabKeyFor(name, ctx.chat._rootSourceName))

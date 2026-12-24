@@ -11,6 +11,7 @@ from functools import partial
 from typing import Any, Protocol
 
 from kohakuterrarium.core.pending_input import new_pending_id
+from kohakuterrarium.core.ways import KT, SIDES
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.modules.output.event import UIReply
@@ -481,6 +482,7 @@ class ChatConnection:
         self._sink.put_nowait(shown)
         viewing = data.get("viewing")
         viewing = viewing if isinstance(viewing, dict) else None
+        way = {"name": KT, "by": data["by"]} if data.get("by") in SIDES else None
         command = None
         if is_typed_command(target.agent, content):
             command = partial(
@@ -501,6 +503,7 @@ class ChatConnection:
             pending_id=pending_id,
             branch_view=data.get("branch_view"),
             viewing=viewing,
+            way=way,
             wake=partial(self._engine.wake, target),
             command=command,
         )
@@ -509,6 +512,8 @@ class ChatConnection:
             kept.entry = {"content": content, "branch_view": data.get("branch_view")}
             if viewing is not None:
                 kept.entry["viewing"] = viewing
+            if way is not None:
+                kept.entry["way"] = way
         run_detached(self._run_input(kept, content, run))
 
     async def _run_input(

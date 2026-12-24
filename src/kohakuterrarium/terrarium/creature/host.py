@@ -30,8 +30,9 @@ from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
-from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.job import JobType
+from kohakuterrarium.core.outage import go_on_event, service_back_event
 from kohakuterrarium.core.token_ledger import (
     context_figures,
     token_snapshot,
@@ -49,6 +50,7 @@ from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
 from kohakuterrarium.terrarium.creature.naming import set_record_key
+from kohakuterrarium.terrarium.creature.screens import screens_of
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     TERMINAL_INPUT_TYPES,
     reads_terminal,
@@ -94,17 +96,8 @@ class CutOff:
     text: str
     on_sent: Callable[[], Awaitable[None]] | None = None
 
-
-def _restart_event(text: str) -> TriggerEvent:
-    """What the model reads after a restart; clients show it as a notice."""
-    notice = {"trigger_id": RESTARTED, "event_type": EventType.TIMER, "content": text}
-    return TriggerEvent(
-        type=EventType.TIMER,
-        content=text,
-        context={"trigger": RESTARTED},
-        prompt_override=text,
-        notice=EventNotice("trigger_fired", "the server restarted", notice),
-    )
+    def event(self) -> TriggerEvent:
+        return go_on_event(RESTARTED, self.text, "the server restarted")
 
 
 @dataclass
@@ -207,9 +200,10 @@ class Creature:
     on_turn: Callable[["Creature", bool], None] | None = field(
         default=None, init=False, repr=False, compare=False
     )
-    # The number of the turn, whether it ran and whether it asked, as last told.
-    _turn_told: tuple[int, bool, bool] = field(
-        default=(0, False, False), init=False, repr=False, compare=False
+    # The number of the turn, whether it ran, whether it asked and which service
+    # it waited for, as last told.
+    _turn_told: tuple[int, bool, bool, dict[str, Any] | None] = field(
+        default=(0, False, False, None), init=False, repr=False, compare=False
     )
 
     # ------------------------------------------------------------------
@@ -230,13 +224,16 @@ class Creature:
                 return {**turn, "state": "interrupted", "cut_off": True}
             # Another turn has started since.
             self.cut_off = None
+        if turn["state"] == "failed" and self._turn_observer.service_failed:
+            return {**turn, "cut_off": True}
         return turn
 
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
         in_turn = self._turn_observer.in_turn
         asks = self.agent.output_router.widgets.has_pending_reply()
-        now = (self._turn_observer.number, in_turn, asks)
+        outage = self.agent.outage.told()
+        now = (self._turn_observer.number, in_turn, asks, outage)
         if now == self._turn_told:
             return
         self._turn_told = now
@@ -246,19 +243,29 @@ class Creature:
     def go_on(self) -> bool:
         """Have it go on with what was cut off; whether there was something."""
         cut_off, self.cut_off = self.cut_off, None
-        if cut_off is None:
+        observer = self._turn_observer
+        if cut_off is not None:
+            told = self._tell_to_go_on(cut_off.event(), cut_off.on_sent)
+        elif observer is not None and observer.service_failed:
+            observer.service_failed = False
+            told = self._tell_to_go_on(service_back_event())
+        else:
             return False
-        self._going_on = asyncio.create_task(self._tell_to_go_on(cut_off))
+        self._going_on = asyncio.create_task(told)
         return True
 
-    async def _tell_to_go_on(self, cut_off: CutOff) -> None:
+    async def _tell_to_go_on(
+        self,
+        event: TriggerEvent,
+        on_sent: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
         try:
             await self.wait_restoration_ready()
             if not self.agent.is_running:
                 raise AgentNotRunningError(f"{self.name!r} is not running")
-            await self.agent.inject_event(_restart_event(cut_off.text))
-            if cut_off.on_sent is not None:
-                await cut_off.on_sent()
+            await self.agent.inject_event(event)
+            if on_sent is not None:
+                await on_sent()
         except Exception as exc:
             logger.warning(
                 "a creature was not told to go on", creature=self.name, error=str(exc)
@@ -803,6 +810,7 @@ class Creature:
             "killed": self._killed,
             "is_processing": bool(getattr(agent, "_processing_task", None)),
             "helpers": _helpers_of(agent),
+            "screens": screens_of(agent),
             "tools": agent.tools,
             "disabled_tools": sorted(getattr(agent, "disabled_tools", ())),
             "subagents": agent.subagents,
@@ -1019,7 +1027,9 @@ def _build_creature_from_config(
     member = config if isinstance(config, CreatureConfig) else None
     source_ref = None
     if member is not None:
-        agent_config = build_agent_config(member.config_data, member.base_dir)
+        agent_config = build_agent_config(
+            member.config_data, member.base_dir, place=member.place
+        )
         # A recipe member keeps its session under its own name.
         session_key = member.name
         source_ref = str(member.config_data.get("base_config") or "") or None

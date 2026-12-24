@@ -43,13 +43,22 @@ logger = get_logger(__name__)
 class GemSession:
     """Brings the creature of a Gem to life whenever it is needed."""
 
-    def __init__(self, service: Any, gem: Gem, desk: Desk, reach: Reach, home: Path):
+    def __init__(
+        self,
+        service: Any,
+        gem: Gem,
+        desk: Desk,
+        reach: Reach,
+        home: Path,
+        clock: Any,
+    ):
         self._service = service
         self._engine = as_engine(service)
         self._gem = gem
         self._desk = desk
         self._reach = reach
         self._home = home
+        self._clock = clock
         self._lock = asyncio.Lock()
         self._replaced = ""
 
@@ -79,10 +88,15 @@ class GemSession:
                 await self._engine.start(creature.creature_id)
             if creature.agent.paused:
                 creature.agent.resume()
-            creature.look = self._gem.look or creature.look
+            self.dress()
             await self._equip(creature.agent)
             self._desk.places.look()
             return creature
+
+    def dress(self) -> None:
+        """Give the loaded creature the look of the Gem."""
+        if (creature := self.creature) is not None:
+            creature.look = self._gem.look or creature.look
 
     async def follow(self) -> None:
         """Know the file again when its graph was joined with another one, or split."""
@@ -191,6 +205,7 @@ class GemSession:
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent
+        agent.outage.clock = self._clock
         if agent._path_guard.mode == "warn":
             # No folder is outside for somebody who looks after all of them.
             agent._path_guard.mode = "off"

@@ -1,5 +1,5 @@
 <template>
-  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" :line-words="wordsOf" connectable :fit-min-zoom="0.85" @hover="hoverId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
+  <FlowHost ref="host" :flow-id="flowId" :view="view" :actions="actions" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :fit-signal="fitSignal" :layout-error="layoutError" :line-words="wordsOf" connectable :fit-min-zoom="0.85" @fit="$emit('fit')" @hover="hoverId = $event" @menu="$emit('menu', $event)" @open-chat="onOpen" @show-card="showCard" @request-delete="$emit('request-delete')" @quick-add="$emit('quick-add', $event)" @focus-search="$emit('focus-search')">
     <PlaceCard v-if="card && (subject || card.request)" :view="view" :actions="actions" :at="cardAt" :subject="subject" :request="card.request" @ask="ask" @close="closeCard" @went="goTo" />
   </FlowHost>
 </template>
@@ -33,7 +33,7 @@ const props = defineProps({
   actions: { type: Object, required: true },
   flowId: { type: String, required: true },
 })
-defineEmits(["request-delete", "quick-add", "focus-search", "menu"])
+defineEmits(["fit", "request-delete", "quick-add", "focus-search", "menu"])
 
 const { t } = useI18n()
 const host = ref(null)

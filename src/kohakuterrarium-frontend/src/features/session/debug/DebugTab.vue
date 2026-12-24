@@ -40,16 +40,16 @@
   </div>
 
   <div v-else class="kt-v2-canvas h-full flex flex-col min-h-0" data-test="v2-debug-tab">
-    <div class="kt-v2-line h-11 shrink-0 flex items-center gap-2 px-4 border-b">
-      <nav class="flex items-center rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" role="tablist">
+    <div class="kt-v2-line min-h-11 shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1 py-1 px-4 border-b">
+      <nav class="shrink-0 flex items-center rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" role="tablist">
         <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-7 px-3 rounded-md kt-text-body flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
       </nav>
       <template v-if="view !== 'prompt'">
         <el-input v-model="query" size="small" class="!w-64 min-w-24" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
-        <el-select v-model="kind" size="small" class="!w-36" :placeholder="t('debug.allKinds')" clearable>
+        <el-select v-model="kind" size="small" class="!w-36 shrink-0" :placeholder="t('debug.allKinds')" clearable>
           <el-option v-for="k in kinds" :key="k" :label="k" :value="k" />
         </el-select>
-        <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-40" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
+        <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-40 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
           <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
         </el-select>
         <span class="shrink-0 whitespace-nowrap kt-text-caption font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
@@ -58,10 +58,10 @@
       </template>
       <span class="flex-1" />
       <template v-if="view !== 'prompt'">
-        <button class="h-7 px-2 rounded-md kt-text-body flex items-center gap-1" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" />{{ paused ? t("debug.resume") : t("debug.pause") }}</button>
+        <button class="shrink-0 whitespace-nowrap h-7 px-2 rounded-md kt-text-body flex items-center gap-1" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" />{{ paused ? t("debug.resume") : t("debug.pause") }}</button>
         <button v-if="view === 'logs'" class="h-7 px-2 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" @click="logs.clear()">{{ t("debug.clear") }}</button>
       </template>
-      <button class="h-7 px-2 rounded-md kt-text-body flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-download" @click="download"><span class="i-carbon-download" />{{ t("debug.download") }}</button>
+      <button class="shrink-0 whitespace-nowrap h-7 px-2 rounded-md kt-text-body flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-download" @click="download"><span class="i-carbon-download" />{{ t("debug.download") }}</button>
     </div>
 
     <div v-if="view === 'prompt'" class="flex-1 min-h-0">

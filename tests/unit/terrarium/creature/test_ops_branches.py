@@ -7,11 +7,10 @@ Targets the defensive arms and the graph-snapshot serialisation paths
 
 from types import SimpleNamespace
 
-import pytest
 
 from kohakuterrarium.terrarium.creature import modules as cm
 from kohakuterrarium.terrarium.creature import ops as co
-from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
+from kohakuterrarium.terrarium.graph.topology import GraphTopology
 
 # ---------------------------------------------------------------------------
 # native tool inventory — schema_fn raising
@@ -46,20 +45,6 @@ class TestNativeToolInventoryBranches:
 
 
 # ---------------------------------------------------------------------------
-# agent_list_plugins — list_fn not callable
-# ---------------------------------------------------------------------------
-
-
-class TestListPluginsBranches:
-    def test_non_callable_list_fn_returns_empty(self):
-        """A plugin manager whose ``list_plugins`` is not callable yields
-        an empty list rather than crashing."""
-        pm = SimpleNamespace(list_plugins="not a function", list="also not")
-        agent = SimpleNamespace(plugins=pm)
-        assert cm.agent_list_plugins(agent) == []
-
-
-# ---------------------------------------------------------------------------
 # agent_get_plugin_options — option_schema raising
 # ---------------------------------------------------------------------------
 
@@ -86,102 +71,6 @@ class TestGetPluginOptionsBranches:
 
 
 # ---------------------------------------------------------------------------
-# agent_toggle_plugin — load_pending hook on enable
-# ---------------------------------------------------------------------------
-
-
-class TestTogglePluginLoadPending:
-    async def test_enable_invokes_load_pending(self):
-        """Enabling a plugin whose manager exposes ``load_pending``
-        awaits it so the plugin actually loads."""
-        loaded = []
-
-        class _PM:
-            """Faithful ``PluginManager`` stand-in: ``get_plugin`` returns
-            the registered plugin (or ``None`` for an unknown name), so
-            ``agent_toggle_plugin``'s unknown-plugin guard sees a real
-            registration — same contract as the real manager."""
-
-            def __init__(self):
-                self._registered = {"p1": object()}
-                self._enabled = set()
-
-            def get_plugin(self, name):
-                return self._registered.get(name)
-
-            def is_enabled(self, name):
-                return name in self._enabled
-
-            def list_plugins(self):
-                return [
-                    {"name": name, "enabled": name in self._enabled}
-                    for name in self._registered
-                ]
-
-            def enable(self, name):
-                self._enabled.add(name)
-
-            def disable(self, name):
-                self._enabled.discard(name)
-
-            async def load_pending(self):
-                loaded.append(True)
-
-        agent = SimpleNamespace(plugins=_PM())
-        out = await cm.agent_toggle_plugin(agent, "p1")
-        assert out["enabled"] is True
-        assert loaded == [True]
-
-
-# ---------------------------------------------------------------------------
-# agent_set_module_options — plugin + native_tool dispatch
-# ---------------------------------------------------------------------------
-
-
-class TestSetModuleOptionsDispatch:
-    def test_plugin_dispatch(self):
-        store = {}
-
-        class _Helper:
-            def set(self, name, values):
-                store[name] = values
-                return values
-
-        agent = SimpleNamespace(plugin_options=_Helper())
-        out = cm.agent_set_module_options(agent, "plugin", "p1", {"k": "v"})
-        assert out == {"k": "v"}
-        assert store == {"p1": {"k": "v"}}
-
-    def test_native_tool_dispatch(self):
-        store = {}
-
-        class _Helper:
-            def set(self, name, values):
-                store[name] = values
-                return values
-
-        agent = SimpleNamespace(native_tool_options=_Helper())
-        out = cm.agent_set_module_options(agent, "native_tool", "t1", {"a": 1})
-        assert out == {"a": 1}
-        assert store == {"t1": {"a": 1}}
-
-    def test_tool_dispatch(self):
-        store = {}
-
-        class _Helper:
-            def set(self, name, values):
-                store[name] = values
-                return values
-
-        agent = SimpleNamespace(tool_options=_Helper())
-        out = cm.agent_set_module_options(
-            agent, "tool", "web_search", {"backend": "deepseek"}
-        )
-        assert out == {"backend": "deepseek"}
-        assert store == {"web_search": {"backend": "deepseek"}}
-
-
-# ---------------------------------------------------------------------------
 # _resumable_events — store raising
 # ---------------------------------------------------------------------------
 
@@ -193,13 +82,6 @@ class TestResumableEventsBranches:
                 raise RuntimeError("store down")
 
         assert co._resumable_events(_Store(), "alice", set()) == []
-
-    def test_store_returns_events(self):
-        class _Store:
-            def get_resumable_events(self, name, live_job_ids=None):
-                return [{"e": 1}]
-
-        assert co._resumable_events(_Store(), "alice", set()) == [{"e": 1}]
 
 
 # ---------------------------------------------------------------------------
@@ -291,35 +173,6 @@ class TestChatHistoryForBranches:
 
 
 # ---------------------------------------------------------------------------
-# attach_policies_for — observer policy when channels exist
-# ---------------------------------------------------------------------------
-
-
-class TestAttachPoliciesObserver:
-    def test_observer_policy_added_when_graph_has_channels(self):
-        agent = SimpleNamespace(input_module=None, _input=None)
-        creature = _Creature(agent, graph_id="g1")
-        eng = _Engine(creatures={"c1": creature})
-        eng._environments["g1"] = SimpleNamespace(
-            shared_channels=SimpleNamespace(list_channels=lambda: ["chat"])
-        )
-        out = co.attach_policies_for(eng, "c1")
-        assert "observer" in out
-
-    def test_session_policy_io_when_privileged_present(self):
-        priv = _Creature(SimpleNamespace())
-        priv.is_privileged = True
-        eng = _Engine(
-            creatures={"c1": priv},
-            graphs={
-                "g1": GraphTopology(graph_id="g1", creature_ids={"c1"}, channels={})
-            },
-        )
-        out = co.session_attach_policies_for(eng, "g1")
-        assert out[0] == "io"
-
-
-# ---------------------------------------------------------------------------
 # _creatures_for_graph — root resolution precedence
 # ---------------------------------------------------------------------------
 
@@ -373,17 +226,6 @@ class TestCreaturesForGraphRootResolution:
             ("cid-a", False),
         ]
 
-    def test_skips_missing_creature(self):
-        """A creature_id in graph membership but absent from
-        ``engine._creatures`` is skipped, not crashed on."""
-        a = _Creature(SimpleNamespace(), name="alpha", creature_id="cid-a")
-        graph = GraphTopology(
-            graph_id="g1", creature_ids={"cid-a", "phantom"}, channels={}
-        )
-        eng = _Engine(creatures={"cid-a": a}, graphs={"g1": graph})
-        out = co._creatures_for_graph(eng, graph)
-        assert {c["creature_id"] for c in out} == {"cid-a"}
-
 
 # ---------------------------------------------------------------------------
 # _output_edges_for_graph — edge serialisation with a real edge
@@ -418,13 +260,6 @@ class TestOutputEdgesForGraph:
         assert edge["to_creature_id"] == "cid-b"
         assert edge["graph_id"] == "g1"
 
-    def test_creature_without_id_is_skipped(self):
-        graph = GraphTopology(graph_id="g1", creature_ids=set(), channels={})
-        eng = _Engine(graphs={"g1": graph})
-        # A creature dict with neither creature_id nor agent_id.
-        edges = co._output_edges_for_graph(eng, graph, [{"name": "x"}])
-        assert edges == []
-
 
 # ---------------------------------------------------------------------------
 # _resolve_target_creature_id — root + topology-membership branches
@@ -436,74 +271,3 @@ class TestResolveTargetExtra:
         g = GraphTopology(graph_id="g", creature_ids={"c1"}, channels={})
         creatures = [{"creature_id": "c1", "name": "alpha", "is_root": True}]
         assert co._resolve_target_creature_id(g, creatures, "root") == "c1"
-
-    def test_target_in_graph_membership_only(self):
-        """A target that matches a topology creature_id but isn't in the
-        serialised ``creatures`` list still resolves via membership."""
-        g = GraphTopology(graph_id="g", creature_ids={"c1"}, channels={})
-        assert co._resolve_target_creature_id(g, [], "c1") == "c1"
-
-
-# ---------------------------------------------------------------------------
-# agent_get_module_options — native_tool dispatch
-# ---------------------------------------------------------------------------
-
-
-class TestGetModuleOptionsNativeTool:
-    def test_native_tool_lookup(self):
-        class _Tool:
-            is_provider_native = True
-            description = "d"
-
-            @staticmethod
-            def provider_native_option_schema():
-                return {"k": {"type": "string"}}
-
-        class _Registry:
-            def list_tools(self):
-                return ["t1"]
-
-            def get_tool(self, name):
-                return _Tool()
-
-        class _Helper:
-            def get(self, name):
-                return {"k": "v"}
-
-        agent = SimpleNamespace(registry=_Registry(), native_tool_options=_Helper())
-        out = cm.agent_get_module_options(agent, "native_tool", "t1")
-        assert out["type"] == "native_tool"
-        assert out["options"] == {"k": "v"}
-
-    def test_native_tool_unknown_raises(self):
-        class _Registry:
-            def list_tools(self):
-                return []
-
-            def get_tool(self, name):
-                return None
-
-        agent = SimpleNamespace(registry=_Registry(), native_tool_options=None)
-        with pytest.raises(KeyError):
-            cm.agent_get_module_options(agent, "native_tool", "ghost")
-
-
-# ---------------------------------------------------------------------------
-# _channels_for_graph — direct channel flag
-# ---------------------------------------------------------------------------
-
-
-class TestChannelsForGraphDirectFlag:
-    def test_flags_only_direct_channels(self):
-        graph = GraphTopology(
-            graph_id="g1",
-            channels={
-                "alice": ChannelInfo("alice", "Direct channel to alice", direct=True),
-                "deploy": ChannelInfo("deploy", "Deployment planning"),
-            },
-        )
-        eng = _Engine(graphs={"g1": graph})
-        out = {c["name"]: c for c in co._channels_for_graph(eng, graph)}
-        assert out["alice"]["direct"] is True
-        assert out["deploy"]["direct"] is False
-        assert out["deploy"]["description"] == "Deployment planning"

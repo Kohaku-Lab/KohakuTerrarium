@@ -243,10 +243,10 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 模型选择（输入不带参数的 `/model` 打开）："
     ),
-    "Move through preset list": "在预设列表中移动",
+    "Move through the models": "在模型列表中移动",
     "Cycle variation option on the hovered row": "切换所在行的变体选项",
     "Switch which variation group is being cycled": "换另一组变体",
-    "Apply selected preset + variations": "应用选中的预设与变体",
+    "Apply the selected model + variations": "应用选中的模型与变体",
     "Cancel": "取消",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "TUI 模型选择（输入不带参数的 `/model` 或按 F3 打开）："
@@ -562,4 +562,9 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 连接模型，再把消息发一次。对话都还在。"
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "{service} 的服务没有响应。",
+    "The service of {service} does not answer {who}.": "{service} 的服务没有响应 {who}。",
+    "Trying again at {time} ({nth} of {of}).": "{time} 再试一次（第 {nth} 次，共 {of} 次）。",
+    "Trying again at {time} (try {nth}).": "{time} 再试一次（第 {nth} 次）。",
 }

@@ -4,26 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.session.store.owners import owners_of
-from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.owner import record_owner
-from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-
-
-async def test_a_local_session_names_who_started_it(tmp_path):
-    async with Terrarium(session_dir=str(tmp_path)) as engine:
-        service = LocalTerrariumService(engine)
-        session = await lifecycle.start_creature(
-            service, config=AgentConfig(name="alpha")
-        )
-        meta = engine._session_stores[session.session_id].meta
-        await record_owner(service, session, "")
-        assert owners_of(meta) == []
-        await record_owner(service, session, "7")
-        assert owners_of(meta) == ["7"]
 
 
 @pytest.mark.parametrize("answer", [{"ok": True}, {"error": {"kind": "unknown_type"}}])

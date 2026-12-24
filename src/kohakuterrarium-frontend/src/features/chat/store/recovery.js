@@ -1,3 +1,12 @@
+const PHASES = ["waiting", "reconnecting", "mcp"]
+const LABELS = { waiting: "chat.processingRetry", mcp: "chat.processingMcp" }
+
+/** The words of a phase: what the turn waits for before the model answers. */
+export function recoveryLabel(phase, background, t) {
+  const key = LABELS[phase] || "chat.processingRecovery"
+  return t(background ? `${key}Bg` : key, { n: background })
+}
+
 /** Transient upstream recovery state. Sequence markers survive visible clears. */
 export function reduceModelRecovery(previous, frame) {
   if (!frame) return previous
@@ -31,7 +40,7 @@ export function reduceModelRecovery(previous, frame) {
   if (previous?.request_id === frame.request_id) {
     if (previous.sealed || frame.sequence <= previous.sequence) return previous
   } else if (previous && frame.request_started_at <= previous.request_started_at) return previous
-  return { ...frame, phase: ["waiting", "reconnecting"].includes(frame.phase) ? frame.phase : null }
+  return { ...frame, phase: PHASES.includes(frame.phase) ? frame.phase : null }
 }
 
 function differentBranch(a, b) {

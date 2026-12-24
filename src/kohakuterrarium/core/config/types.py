@@ -152,6 +152,8 @@ class AgentConfig:
         default_factory=dict
     )  # extra fields merged into API request body
     retry_policy: dict[str, Any] | None = None
+    # What this creature changes of its provider's setting for a silent service.
+    outage: dict[str, Any] | bool | None = None
 
     # System prompt (loaded from file or inline)
     system_prompt: str = "You are a helpful assistant."
@@ -248,6 +250,11 @@ class AgentConfig:
 
     # Limits on the creatures this one spawns in a terrarium graph.
     spawn: SpawnConfig = field(default_factory=SpawnConfig)
+
+    # The files, and in a recipe the creature, this was read from.
+    config_place: str = field(default="", kw_only=True)
+    # A sentence for each part of the config that has no effect.
+    notes: list[str] = field(default_factory=list, kw_only=True)
 
     # MCP startup prompt listing: "compact" (bounded summary) or "full".
     mcp_tool_listing: str = "compact"

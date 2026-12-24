@@ -251,10 +251,10 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI のモデル選択（引数なしの `/model` で開く）："
     ),
-    "Move through preset list": "プリセットの一覧を移動",
+    "Move through the models": "モデルの一覧を移動",
     "Cycle variation option on the hovered row": "選択中の行のバリエーションを切り替え",
     "Switch which variation group is being cycled": "切り替えるバリエーションのグループを変更",
-    "Apply selected preset + variations": "選んだプリセットとバリエーションを適用",
+    "Apply the selected model + variations": "選んだモデルとバリエーションを適用",
     "Cancel": "キャンセル",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "TUI のモデル選択（引数なしの `/model` または F3 で開く）："
@@ -578,4 +578,9 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "{service} のサービスが応答しません。",
+    "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",
+    "Trying again at {time} ({nth} of {of}).": "{time} に再試行します（{of} 回中 {nth} 回目）。",
+    "Trying again at {time} (try {nth}).": "{time} に再試行します（{nth} 回目）。",
 }

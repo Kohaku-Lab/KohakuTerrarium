@@ -7,8 +7,12 @@ loads the page again, types while the connection ends, and goes on after the
 server was killed and started once more. Every message arrives, and once; one
 typed into a page that closes while it still connects waits there to be sent.
 A window opened over the conversation moves none of its lines, until it is pinned.
+The creature at the edge answers the pointer and leaves the page under it as it is.
 A message that was sent, and one that waits, is changed and given pictures and files.
+What the creature wrote is kept as a pearl and found on the page of the pearls, by a click
+in the sidebar, the bar of a phone, or an older link.
 The size of the text of single places stays as they set it.
+While the model does not answer, the page says when it is asked again.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
 the creature itself reads that name as its own. They find the session again by
@@ -61,6 +65,14 @@ SCRIPT = [
         "response": "I look around the whole room. " * 20,
         "chunk_size": 2,
         "delay_per_chunk": 0.2,
+    },
+    {"match": "Is the line dead", "response": "It was", "breaks": True},
+    {"match": "left off", "response": " only asleep."},
+    {"match": "Dead again", "response": "", "breaks": True},
+    {"match": "left off", "response": "Awake again."},
+    {
+        "match": "Write the plan",
+        "response": "```markdown\n# Plan of the day\n\nMinutes first.\n```",
     },
     {"match": "And in both", "response": "One is red, one is blue."},
     {
@@ -256,6 +268,61 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             "list => [list.offsetWidth, list.offsetHeight, list.getBoundingClientRect().top]"
         )
 
+    def the_service_is_away(server):
+        """The creature waits for its model and says so; the person has it ask at once,
+        then gives up, goes on later, and switches the waiting off."""
+        waits = page.locator(".kt-transcript-processing.is-still:visible")
+        clock = page.locator("[data-test=conversation-rail] .i-carbon-time:visible")
+        say("Is the line dead?")
+        for again in (False, True):
+            if again:
+                page.reload()
+            waits.get_by_text(re.compile(r"1 of 20")).wait_for(timeout=SHOWN)
+            clock.first.wait_for(timeout=SHOWN)
+        answer("Try now")
+        shows("only asleep.")
+        waits.wait_for(state="hidden", timeout=SOON)
+        say("Dead again?")
+        waits.wait_for(timeout=SHOWN)
+        answer("Stop trying")
+        page.locator("[data-test=turn-go-on]").click(timeout=SHOWN)
+        shows("Awake again.")
+        page.locator("[data-test=rail-settings]").click()
+        page.get_by_role("button", name="Providers", exact=True).click()
+        row = page.locator("[data-test=outage-openai]")
+        tries = row.get_by_role("spinbutton").first
+        tries.fill("7", timeout=SHOWN)
+        tries.press("Enter")
+
+        def saved(**fields):
+            rows = server.get("/api/settings/backends")["backends"]
+            [openai] = [one for one in rows if one["name"] == "openai"]
+            return fields.items() <= openai["outage"].items()
+
+        wait_until_sync(lambda: saved(tries=7, enabled=True), what="seven tries")
+        row.locator(".el-switch").click()
+        wait_until_sync(lambda: saved(tries=7, enabled=False), what="no waiting")
+        page.locator("[data-tab-id^='attach:']").click()
+
+    def the_creature_answers_the_pointer(figure):
+        """Once for each time the pointer comes to it; what is under it gets the pointer."""
+        moves = figure.locator("[data-playing]:not([data-playing=''])")
+        box = figure.locator("[data-playing]").bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.6
+        page.mouse.move(box["x"] - 200, y)
+        moves.wait_for(state="detached", timeout=SHOWN)
+        page.mouse.move(x, y)
+        moves.wait_for(state="attached", timeout=SOON)
+        assert page.evaluate(
+            "([x, y]) => !!document.elementFromPoint(x, y).closest('.kt-transcript-viewport')",
+            [x, y],
+        )
+        moves.wait_for(state="detached", timeout=SOON)
+        page.mouse.move(x + 4, y)
+        page.wait_for_timeout(600)
+        assert moves.count() == 0
+        page.mouse.move(box["x"] - 200, y)
+
     def a_window_lies_over_the_text():
         """Opened while a person reads further up, and at the end; closed by Esc; pinned."""
         window = page.locator("section[data-test=v2-widget-agents]")
@@ -314,6 +381,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # large letters too.
         last_line_comes_out()
         figure = page.locator("[data-test=edge-figure]:visible").last
+        the_creature_answers_the_pointer(figure)
         tall = figure.bounding_box()["height"]
         letters("larger", 3)
         assert figure.bounding_box()["height"] == pytest.approx(tall, abs=2)
@@ -441,6 +509,69 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         both = [square("red"), square("blue")]
         assert was_read(server, "And in both?") == (both, [])
 
+    def a_pearl_is_one_click_away(server):
+        """Kept from an answer, found among all that the creatures made, opened where it is from."""
+        say("Write the plan")
+        page.locator(".code-pin-btn").last.click(timeout=SHOWN)
+        drawn = page.locator("[data-test=pearl-doc]:visible")
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+        drawn.wait_for(state="hidden", timeout=SOON)
+        page.locator("[data-test=rail-nav-pearls]").click()
+        plan = page.locator(".pearl-tile", has_text="Plan of the day")
+        plan.wait_for(timeout=SHOWN)
+        search = page.locator("[data-test=pearls-search]")
+        search.fill("no such thing")
+        page.locator("[data-test=pearls-empty]").wait_for(timeout=SHOWN)
+        page.keyboard.press("Control+k")
+        page.locator("[data-test=palette-input]").fill("plan of the")
+        page.locator("[data-test=find-pearls]").get_by_text("Plan of the day").click()
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+        page.locator("[data-test=rail-nav-pearls]").click()
+        search.fill("minutes first")
+        plan.locator("mark", has_text="Minutes").wait_for(timeout=SHOWN)
+        search.fill("plan of")
+        plan.click(timeout=SHOWN)
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+
+        phone = browser.new_page(locale="en-US", **SCREENS[1][2])
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        plan = phone.locator(".pearl-tile", has_text="Plan of the day")
+        phone.goto(f"{server.url}/?open=library/pearls")
+        plan.wait_for(timeout=SHOWN)
+        phone.locator("[data-test=touch-nav-saved-sessions]").tap()
+        plan.wait_for(state="detached", timeout=SHOWN)
+        phone.locator("[data-test=touch-nav-pearls]").tap()
+        plan.tap(timeout=SHOWN)
+        drawn = phone.locator("[data-test=pearl-doc]:visible")
+        drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
+        phone.go_back()
+        drawn.wait_for(state="hidden", timeout=SOON)
+        phone.go_back()
+        plan.wait_for(timeout=SHOWN)
+        phone.close()
+
+        # Deleted, taken back, and deleted for good by a window that closes at once.
+        window = browser.new_page(locale="en-US")
+        window.on("pageerror", lambda error: errors.append(str(error)))
+        window.goto(f"{server.url}/?open=pearls")
+        plan = window.locator(".pearl-place", has_text="Plan of the day")
+        plan.hover(timeout=SHOWN)
+        plan.get_by_role("button", name="Delete").click()
+        plan.wait_for(state="detached", timeout=SOON)
+        window.locator("[data-test=toast-action]").click()
+        plan.hover(timeout=SOON)
+        assert server.get("/api/pearls")["total"] == 1
+        plan.get_by_role("button", name="Delete").click()
+        plan.wait_for(state="detached", timeout=SOON)
+        window.goto("about:blank")
+        wait_until_sync(
+            lambda: server.get("/api/pearls")["total"] == 0, what="the deletion"
+        )
+        window.close()
+
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -554,6 +685,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
         they_change_what_they_sent(server)
+        the_service_is_away(server)
+        a_pearl_is_one_click_away(server)
 
         # In the workspace the letters of the files are too small: the tree gets
         # larger by its button, the open file by the wheel, the chat stays. Loaded
@@ -634,7 +767,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         tell_clerk("Take your time.")
         turn.get_by_text("Running").wait_for(timeout=SOON)
         doing.wait_for(timeout=SOON)
-        turn.get_by_text("Completed").wait_for(timeout=SOON)
+        turn.get_by_text("Finished").wait_for(timeout=SOON)
         doing.wait_for(state="hidden", timeout=SOON)
         tell_clerk("Save the budget")
         row.locator("[data-test=waiting-line]").wait_for(timeout=SOON)
@@ -650,7 +783,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             return not allow.count()
 
         wait_until_sync(allowed, what="the answer on the phone", timeout=20)
-        turn.get_by_text("Completed").wait_for(timeout=SOON)
+        turn.get_by_text("Finished").wait_for(timeout=SOON)
         phone.close()
 
         # From the Lab the search finds the session by what was said in it.
@@ -751,6 +884,19 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=waiting-line]").first.click(timeout=SHOWN)
         clerks.first.wait_for(timeout=SHOWN)
         answer("Deny")
+
+        # A team has a name none of its creatures has: looked at from outside first,
+        # its chat still opens with what its creatures said.
+        server.http.put(f"/api/sessions/{sid}/title", json={"title": "Front desk"})
+        page.evaluate("() => localStorage.clear()")
+        page.reload()
+        page.locator("[data-test=rail-view-running]").click()
+        team = page.locator("[draggable]", has_text="Front desk")
+        team.get_by_role("button", name="Open inspector").click(timeout=SHOWN)
+        page.get_by_text("Overview", exact=True).first.wait_for(timeout=SHOWN)
+        team.get_by_role("button", name="Open chat").click()
+        said = page.get_by_text(re.compile("^(Is this one lost|Take your time)"))
+        said.locator("visible=true").first.wait_for(timeout=SHOWN)
         page.close()
 
         # Both read the name the clerk has for itself, and it knows its own words.

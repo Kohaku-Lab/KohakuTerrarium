@@ -8,6 +8,7 @@ import pytest
 from kohakuterrarium.laboratory.node.apart.order import NodeOrder
 from kohakuterrarium.laboratory.node.apart.process import NodeProcess, start_early
 from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
+from tests.helpers.waiting import wait_until
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.timeout(60)]
 
@@ -32,15 +33,18 @@ async def test_the_process_that_started_early_is_used_unless_its_surroundings_ch
     monkeypatch.delenv(LAUNCH_ENV)
     used = NodeProcess(NodeOrder(str(tmp_path)))
     assert used.pid == early.pid
-    await used.stop(20)
+    # No host answers it: it still hears that it is to end, and is not killed.
+    assert await used.stop(20) == 0
 
     early = _started(start_early)
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "another"))
     other = NodeProcess(NodeOrder(str(tmp_path)))
     try:
         assert other.pid != early.pid
-        found = psutil.Process(other.pid).environ()["KT_CONFIG_DIR"]
-        assert found == os.environ["KT_CONFIG_DIR"]
+        # The system may show the environment of the program that started it at first.
+        lives_in = psutil.Process(other.pid).environ
+        folder = os.environ["KT_CONFIG_DIR"]
+        await wait_until(lambda: lives_in().get("KT_CONFIG_DIR") == folder)
         # Nobody needs the first one any more, and it knows.
         assert early.wait(20) in (0, None)
     finally:

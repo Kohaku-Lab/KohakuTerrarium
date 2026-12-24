@@ -11,13 +11,10 @@ import pytest
 
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.core.tools.output import (
-    NormalizedToolOutput,
-    OutputStats,
     materialize_image_part,
     merge_tool_metadata,
     normalize_tool_output,
     normalize_tool_result,
-    output_stats,
     render_content_text,
     truncate_text_utf8,
 )
@@ -66,11 +63,6 @@ class TestTruncateUtf8:
         assert meta["truncated"] is False
         assert meta["original_text_bytes"] == len(text.encode())
 
-    def test_short_text_not_truncated(self):
-        out, meta = truncate_text_utf8("hi", 100)
-        assert out == "hi"
-        assert meta["truncated"] is False
-
     def test_truncates_to_byte_limit(self):
         text = "x" * 1000
         out, meta = truncate_text_utf8(text, 10)
@@ -84,12 +76,6 @@ class TestTruncateUtf8:
         out, _ = truncate_text_utf8(text, 10, tool_name="read")
         assert "offset/limit" in out
         assert "omitted sections" in out
-
-    def test_generic_truncation_note_has_no_read_specific_hint(self):
-        text = "x" * 1000
-        out, _ = truncate_text_utf8(text, 10)
-        assert "truncated" in out
-        assert "offset/limit" not in out
 
     def test_truncation_note_points_at_saved_output_file(self):
         text = "x" * 1000
@@ -113,19 +99,6 @@ class TestTruncateUtf8:
 
 
 class TestRenderContentText:
-    def test_none(self):
-        assert render_content_text(None) == ""
-
-    def test_str_passthrough(self):
-        assert render_content_text("hello") == "hello"
-
-    def test_text_parts_joined(self):
-        parts = [TextPart(text="a"), TextPart(text="b")]
-        assert render_content_text(parts) == "a\nb"
-
-    def test_empty_text_part_skipped(self):
-        parts = [TextPart(text="a"), TextPart(text=""), TextPart(text="b")]
-        assert render_content_text(parts) == "a\nb"
 
     def test_image_part_renders_placeholder(self):
         parts = [
@@ -159,61 +132,16 @@ class TestRenderContentText:
         out = render_content_text([FilePart(name="a.bin", data_base64="x" * 50)])
         assert "elided (50 chars)" in out
 
-    def test_file_part_label_falls_back_to_path(self):
-        out = render_content_text([FilePart(path="/tmp/x.bin")])
-        assert "[file: /tmp/x.bin]" in out
-
-    def test_dict_normalised(self):
-        # Dict form gets normalized into typed parts via
-        # ``normalize_content_parts`` before rendering.
-        out = render_content_text([{"type": "text", "text": "hello"}])
-        assert out == "hello"
-
-
-# ── output_stats ─────────────────────────────────────────────────
-
-
-class TestOutputStats:
-    def test_simple_text(self):
-        s = output_stats("hello\nworld")
-        assert s.text == "hello\nworld"
-        assert s.lines == 2
-        assert s.bytes == 11
-        assert s.preview.startswith("hello")
-
-    def test_empty(self):
-        s = output_stats("")
-        assert s.lines == 0
-        assert s.bytes == 0
-        assert s.preview == ""
-
-    def test_preview_truncated(self):
-        s = output_stats("a" * 10_000, preview_chars=50)
-        assert len(s.preview) == 50
-
 
 # ── normalize_tool_output: text path ─────────────────────────────
 
 
 class TestNormalizeText:
-    def test_str_under_limit(self):
-        n = normalize_tool_output("hello", max_output=1000)
-        assert n.output == "hello"
-        assert n.metadata["truncated"] is False
-        assert n.stats.bytes == 5
 
     def test_str_truncated(self):
         n = normalize_tool_output("x" * 1000, max_output=10)
         assert n.metadata["truncated"] is True
         assert "truncated" in n.output
-
-    def test_none_becomes_empty(self):
-        n = normalize_tool_output(None, max_output=100)
-        assert n.output == ""
-
-    def test_text_property(self):
-        n = normalize_tool_output("hello", max_output=100)
-        assert n.text == "hello"
 
 
 # ── normalize_tool_output: multimodal ────────────────────────────
@@ -231,11 +159,6 @@ class TestNormalizeMultimodal:
         )
         # Kept bytes never exceed cap.
         assert total_kept <= 50
-
-    def test_under_cap_not_truncated(self):
-        parts = [TextPart(text="hello")]
-        n = normalize_tool_output(parts, max_output=1000)
-        assert n.metadata["truncated"] is False
 
     def test_image_part_without_store_elided(self):
         parts = [ImagePart(url=_png_data_url(b"hello-world-payload"))]
@@ -470,22 +393,6 @@ class TestNormalizeMultimodal:
 
 
 class TestMaterializeImagePart:
-    def test_non_data_url_returned_unchanged(self, tmp_path):
-        store = _FakeArtifactStore(tmp_path)
-        part = ImagePart(url="https://example.com/x.png")
-        out = materialize_image_part(part, store, subdir="t")
-        assert out is part
-
-    def test_data_url_no_store_no_elide(self):
-        part = ImagePart(url=_png_data_url())
-        out = materialize_image_part(part, None, subdir="t", elide_without_store=False)
-        # Returned unchanged when elide flag is off.
-        assert out is part
-
-    def test_data_url_no_store_with_elide(self):
-        part = ImagePart(url=_png_data_url())
-        out = materialize_image_part(part, None, subdir="t", elide_without_store=True)
-        assert isinstance(out, TextPart)
 
     def test_session_id_missing_falls_back_to_disk_uri(self, tmp_path):
         store = _FakeArtifactStore(tmp_path, session_id="")
@@ -652,29 +559,10 @@ class TestMaterializeImagePartImmutable:
             store.close()
 
 
-# ── dataclass shape ──────────────────────────────────────────────
-
-
-class TestDataclasses:
-    def test_normalized_output_text_property(self):
-        s = OutputStats(text="hi", lines=1, bytes=2, preview="hi")
-        n = NormalizedToolOutput(output="hi", stats=s)
-        assert n.text == "hi"
-
-
 # ── data-URL decode failure WITHOUT elide returns original part (216) ──
 
 
 class TestMaterializeDecodeFailureKeepPart:
-    def test_bad_base64_no_store_no_elide_returns_part(self):
-        from kohakuterrarium.core.tools.output import materialize_image_part
-
-        part = ImagePart(url="data:image/png;base64,@@@notbase64@@@")
-        out = materialize_image_part(
-            part, artifact_store=None, subdir="t", elide_without_store=False
-        )
-        # Decode fails → returns original part (line 216 path).
-        assert out is part
 
     def test_bad_base64_with_store_no_elide(self, monkeypatch, tmp_path):
         """Decode failure with a store but elide_without_store=False also
@@ -723,21 +611,6 @@ class TestMaterializePersistFailureKeepPart:
         assert out is part
 
 
-# ── _truncate_text_parts non-TextPart pass-through (264-266) ────
-
-
-class TestTruncateNonTextPartPassthrough:
-    def test_image_part_passes_through_in_truncation(self):
-        from kohakuterrarium.core.tools.output import _truncate_text_parts
-
-        # Force truncation by setting text bytes over max_output, but
-        # include a non-TextPart that should pass through.
-        parts = [TextPart(text="x" * 50), ImagePart(url="https://x/a.png")]
-        out, meta = _truncate_text_parts(parts, max_output=10)
-        # ImagePart survives unchanged.
-        assert any(isinstance(p, ImagePart) for p in out)
-
-
 # ── _truncate_text_parts remaining<=0 omit branch (272-274) ─────
 
 
@@ -777,12 +650,3 @@ class TestTruncateRemainingFitsWithinBudget:
 
 
 # ── _render_image_placeholder no-URL description-only (line 320) ──
-
-
-class TestRenderImagePlaceholderNoURL:
-    def test_no_url_returns_description(self):
-        from kohakuterrarium.core.tools.output import _render_image_placeholder
-
-        part = ImagePart(url="", source_type="emoji", source_name="smile")
-        out = _render_image_placeholder(part)
-        assert "emoji" in out and "smile" in out

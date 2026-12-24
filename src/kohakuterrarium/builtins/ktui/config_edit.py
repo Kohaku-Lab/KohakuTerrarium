@@ -251,23 +251,23 @@ class ConfigEdit:
         return new
 
     async def _delete_provider(self, name: str) -> None:
-        """Ask, with its presets by name and as a choice when it has any."""
+        """Ask, with its models by name and as a choice when it has any."""
         shell = self.shell
         own = await asyncio.to_thread(presets_of, name)
         if own:
             with_them = many(
                 len(own),
-                "delete the provider and its preset too",
-                "delete the provider and its {n} presets too",
+                "delete the provider and its model too",
+                "delete the provider and its {n} models too",
             )
             choice = await self._menu(
                 say(
-                    "Delete provider {name}? Its presets: {presets}",
+                    "Delete provider {name}? Its models: {models}",
                     name=name,
-                    presets=", ".join(own),
+                    models=", ".join(own),
                 ),
                 [
-                    ("provider", say("delete the provider, keep the presets")),
+                    ("provider", say("delete the provider, keep the models")),
                     ("presets", with_them),
                     ("no", say("cancel")),
                 ],
@@ -333,7 +333,7 @@ class ConfigEdit:
         if await shell.panel(
             Confirm(
                 question=say(
-                    "Save preset for {provider}/{selected}?",
+                    "Add {provider}/{selected} to your models?",
                     provider=provider,
                     selected=selected,
                 )
@@ -347,7 +347,7 @@ class ConfigEdit:
                     (
                         say("Saved {provider}/{name}")
                         if created
-                        else say("Existing preset: {provider}/{name}")
+                        else say("Already there: {provider}/{name}")
                     ),
                     provider=provider,
                     name=preset.name,

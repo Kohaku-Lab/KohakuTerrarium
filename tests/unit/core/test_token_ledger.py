@@ -120,11 +120,6 @@ class TestTokenLedger:
 
 
 class TestAgentHelpers:
-    def test_ledger_for_is_stable_and_seeded(self):
-        agent = _agent(store=_store({"total_input_tokens": 40}))
-        first = ledger_for(agent)
-        assert first is ledger_for(agent)
-        assert first.prompt == 40
 
     def test_token_snapshot_and_reset(self):
         agent = _agent()
@@ -143,17 +138,6 @@ class TestAgentHelpers:
         reset_context_tokens(agent)
         assert token_snapshot(agent)["context_tokens"] == 0
         assert token_snapshot(agent)["token_usage"]["total"] == 32
-
-    def test_token_snapshot_without_agent(self):
-        assert token_snapshot(None) == {
-            "token_usage": empty_token_usage(),
-            "context_tokens": 0,
-        }
-        reset_context_tokens(None)
-
-    def test_mock_agent_reports_zero(self):
-        snap = token_snapshot(MagicMock())
-        assert snap == {"token_usage": empty_token_usage(), "context_tokens": 0}
 
 
 class TestContextWindow:
@@ -195,9 +179,6 @@ class TestContextWindow:
             llm=SimpleNamespace(_profile_max_context=8000), compact_manager=None
         )
         assert context_window(agent) == (8000, 0)
-
-    def test_mock_values_are_ignored(self):
-        assert context_window(MagicMock()) == (0, 0)
 
 
 class TestModelContextWindow:

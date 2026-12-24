@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import { useInstancesStore } from "@/features/shell/store/instances"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { usePaletteStore } from "@/features/shell/palette/palette"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
@@ -16,12 +16,7 @@ import {
 
 export const POPOUT_COMMAND_ID = "session:pop-out"
 
-function sessionTitle(scope) {
-  const instances = useInstancesStore()
-  const match = (it) => it && (it.id === scope || it.graph_id === scope)
-  const instance = match(instances.current) ? instances.current : instances.list.find(match)
-  return instance?.session_name || instance?.config_name || ""
-}
+const sessionTitle = (scope, ...given) => useSessionNames().nameOf(scope, { given })
 
 /** The session shown in the focused tab, as ``{ scope, title }``, or ``null`` when it is not a session. */
 export function focusedSession() {
@@ -43,7 +38,11 @@ export async function popOutFocusedSession() {
 export function popOutInstance(instance, position = null) {
   const scope = instance?.graph_id || instance?.id
   if (!scope) return Promise.resolve(false)
-  return popOutSession(scope, instance.session_name || instance.config_name || "", position)
+  return popOutSession(
+    scope,
+    sessionTitle(scope, instance.session_name, instance.config_name),
+    position,
+  )
 }
 
 /** Move a session tab into a window of its own: the window opens first, then the tab closes. */

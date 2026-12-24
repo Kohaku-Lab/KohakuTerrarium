@@ -533,7 +533,8 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
 - `private_place(owner_id)` opens the chat with the owner alone, for an app in which a
   bot may write first. KT greets the owner there when the bot is linked.
 - Optional: `describe(place)` (its name, and `alone=True` when only the owner reads
-  it), `fetch(file)`, `typing(place)`, `file_limit`, `files_limit`, `upload_limit`, and
+  it), `fetch(file)`, `portrait()` (the bot's picture, so that the creature can see how it
+  looks there), `typing(place)`, `file_limit`, `files_limit`, `upload_limit`, and
   `caption_limit`, the longest text in one message with files.
 - The token is in KT's key store. Never write it to a log or a file.
 
@@ -560,6 +561,39 @@ ChatMessage(..., text="hi :wave:", symbols=(wave,))
 - `react(place, message, emoji)` puts an emoji, or the name of a symbol, on a message.
   Yield `Reacted(place, message, author_id, text)` when somebody does it; the creature
   reads it with the next message.
+
+### What is possible in your app
+
+A creature learns with the first message from your app what can be done there, in one
+short line, and nothing more as long as the user stays there. The line is made from what
+your class declares:
+
+```python
+from kohakuterrarium.modules.chat_app import FILES, REACT, REPLY, ChatAction
+
+class MyChat(ChatApp):
+    can = frozenset({FILES, REACT, REPLY})
+    actions = (
+        ChatAction(
+            "poll",
+            "to let them choose",
+            {"question": "one sentence", "options": "a list of texts"},
+        ),
+    )
+
+    async def act(self, place, name, arguments):
+        await self._http.post("/polls", json={"room": place, **arguments})
+        return "The poll is there."
+```
+
+- `can` holds the abilities that have the same name in every app: `FILES` (without it a
+  file is only named), `REACT` for `react()`, and `REPLY`, a message that answers another
+  one: its id is `message.reply_to` in `send()`. Send the words without it when that
+  message is gone.
+- `actions` are your app's own. The second text says when to use it, in half a sentence;
+  the creature reads the arguments when it looks the action up. `optional` names those
+  that may be left out. KT checks names and arguments before it calls `act()`, whose
+  answer the creature reads.
 
 `kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.
 

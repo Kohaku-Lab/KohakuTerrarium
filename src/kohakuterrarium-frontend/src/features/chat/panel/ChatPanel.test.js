@@ -187,7 +187,10 @@ describe("ChatPanel disconnected sends", () => {
     expect(wrapper.find(".kt-transcript-processing").text()).toContain(
       "recovering model connection",
     )
-    chat._onMessage({ ...status, phase: null, sequence: 3 })
+    chat._onMessage({ ...status, phase: "mcp", sequence: 3 })
+    await flushPromises()
+    expect(wrapper.find(".kt-transcript-processing").text()).toContain("connecting MCP servers")
+    chat._onMessage({ ...status, phase: null, sequence: 4 })
     await flushPromises()
     expect(wrapper.find(".kt-transcript-processing").text()).toContain(
       "streaming + background jobs: 1",

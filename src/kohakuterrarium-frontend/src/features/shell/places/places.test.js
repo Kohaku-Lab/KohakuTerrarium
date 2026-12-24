@@ -73,6 +73,11 @@ describe("openPlace", () => {
     expect(tabs.byId.catalog).toMatchObject({ view: "browse", viewRequest: 1 })
   })
 
+  it.each(["pearls", "library/pearls"])("opens the page of the pearls at %s", (place) => {
+    openPlace(place.split("/"))
+    expect(useTabsStore().tabs.map((tab) => tab.id)).toEqual(["pearls"])
+  })
+
   it("opens the first Gem, or the setup of one, also before the page knows them", async () => {
     const list = vi.spyOn(gemsAPI, "list").mockResolvedValue([])
     const tabs = useTabsStore()

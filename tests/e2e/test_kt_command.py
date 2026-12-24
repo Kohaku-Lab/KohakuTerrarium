@@ -20,12 +20,17 @@ pytestmark = pytest.mark.timeout(240)
 SCRIPT = [
     {"match": "What is new", "response": "The meeting moved to Friday."},
     {"match": "Which day", "response": "Friday, as I said."},
+    {"match": "Are you asleep", "response": "", "breaks": True},
+    {"match": "Are you asleep", "response": "Only dozing."},
 ]
 
 
 HELPERS = {
     "kohaku.yaml": "name: helpers\ncreatures:\n  - name: helper\n",
-    "creatures/helper/config.yaml": "name: helper\nsystem_prompt: You help.\n",
+    "creatures/helper/config.yaml": (
+        "name: helper\nsystem_prompt: You help.\n"
+        "controller: {outage: {first_wait: 0}}\n"
+    ),
 }
 
 
@@ -66,6 +71,13 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert not quiet, quiet
     for asked in (("--log-level", "INFO"), ("--log-stderr", "on")):
         assert "[INFO]" in kt.run(*task, *asked).stderr
+
+    # While the model does not answer it says so once, beside the answer.
+    waited = kt.run(*task[:-1], "Are you asleep?")
+    assert waited.stdout.strip() == "Only dozing."
+    assert len(waited.stderr.splitlines()) == 1 and "1 of 20" in waited.stderr
+    assert "off" in said("config", "provider", "outage", "openai", "off")
+    assert "openai" in said("config", "provider", "outage")
 
     # The run left one session, and what was said is found in it.
     [saved] = (kt.home / "sessions").glob("*.kohakutr")
@@ -129,6 +141,17 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     done = kt.run("run", str(broken))
     assert done.returncode == 1
     assert (done.stdout + done.stderr).count("sideways") == 1, done.stderr
+
+    # A slip in the config is told with its file and place by both commands.
+    config = broken / "config.yaml"
+    config.write_text("name: broken\ntriggers: [timer, channel]\ntols: [read]\n")
+    for ask in (("run", str(broken), "--task", "Hi"), ("doctor", str(broken))):
+        done = kt.run(*ask)
+        there = done.stdout + done.stderr
+        assert done.returncode == 1 and "Traceback" not in there
+        assert str(config) in there and "triggers[1]" in there
+    config.write_text("name: broken\ntriggers: [timer]\ntols: [read]\n")
+    assert "`tools`" in said("doctor", str(broken))
 
     # A creature with an input of its own shows its errors there too.
     (broken / "config.yaml").write_text(

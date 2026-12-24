@@ -24,6 +24,12 @@ Two directives opt out of defaults:
 
 from typing import Any
 
+from kohakuterrarium.core.config.check.creature import (
+    TRIGGERS_WITH_NEEDS,
+    check_not_inherited,
+)
+from kohakuterrarium.core.config.check.wording import is_name
+
 # Identity-keyed lists: items with the identity value present are merged
 # child-wins and replace the base entry in place. Items without an
 # identity value concatenate.
@@ -36,17 +42,31 @@ _LIST_IDENTITY: dict[str, str] = {
 }
 
 
-# Lists whose entries may be a name alone.
-_NAMED_LISTS = ("tools", "subagents", "plugins")
+# Lists whose entries may be a name alone, and the key that this name is.
+_NAMED_LISTS = {
+    "tools": "name",
+    "subagents": "name",
+    "plugins": "name",
+    "triggers": "type",
+}
 
 
 def with_written_names(config_data: dict[str, Any]) -> dict[str, Any]:
-    """``config_data`` where an entry that is only a name is ``{"name": ...}``."""
+    """``config_data`` where an entry that is only a name is a mapping.
+
+    The name of a trigger that needs more than its name stays as it is written.
+    """
+
+    def written(key: str, field: str, entry: Any) -> Any:
+        if not isinstance(entry, str):
+            return entry
+        if key == "triggers" and (not entry or entry in TRIGGERS_WITH_NEEDS):
+            return entry
+        return {field: entry}
+
     named = {
-        key: [
-            {"name": one} if isinstance(one, str) else one for one in config_data[key]
-        ]
-        for key in _NAMED_LISTS
+        key: [written(key, field, one) for one in config_data[key]]
+        for key, field in _NAMED_LISTS.items()
         if isinstance(config_data.get(key), list)
     }
     return {**config_data, **named}
@@ -58,7 +78,9 @@ def merge_configs(base_data: dict[str, Any], child_data: dict[str, Any]) -> dict
     See module docstring for the full rule set. This function is pure and
     returns a new dict; it does not mutate its inputs.
     """
-    no_inherit: set[str] = set(child_data.get("no_inherit", []))
+    dropped = child_data.get("no_inherit")
+    check_not_inherited(dropped)
+    no_inherit = {dropped} if isinstance(dropped, str) else set(dropped or ())
     prompt_mode = child_data.get("prompt_mode", "concat")
 
     if prompt_mode == "replace":
@@ -122,13 +144,13 @@ def _merge_identity_list(base_list: list, child_list: list, identity: str) -> li
     for i, item in enumerate(base_list):
         if isinstance(item, dict):
             ident = item.get(identity)
-            if ident is not None:
+            if ident is not None and is_name(ident):
                 base_index[ident] = i
 
     merged_list = list(base_list)
     for item in child_list:
         ident = item.get(identity) if isinstance(item, dict) else None
-        if ident is not None and ident in base_index:
+        if ident is not None and is_name(ident) and ident in base_index:
             merged_list[base_index[ident]] = item
         else:
             merged_list.append(item)

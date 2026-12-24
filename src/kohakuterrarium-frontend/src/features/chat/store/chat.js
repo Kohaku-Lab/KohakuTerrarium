@@ -48,6 +48,7 @@ import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -2608,6 +2609,8 @@ const _chatStoreOptions = {
      */
     processingByTab: {},
     modelRecoveryByTab: {},
+    // Tab -> the wait for a model's service that does not answer, `{service, at, try, of, who}`.
+    outageByTab: {},
     toolArgsProgressByTab: {},
     // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
     toolDraftByTab: {},
@@ -3144,6 +3147,7 @@ const _chatStoreOptions = {
       this.tabsLeft = []
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
+      this.outageByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._branchResyncPendingByTab = {}
@@ -3301,6 +3305,8 @@ const _chatStoreOptions = {
     _addTab(key) {
       if (!this.tabs.includes(key)) {
         this.tabs.push(key)
+        // A new tab starts empty and unread: showing it reads its history.
+        this._dropHistoryController(key)
         this._setMessages(key, [])
       }
       // When groups are active, also drop the tab into the focused
@@ -3579,6 +3585,8 @@ const _chatStoreOptions = {
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
       if (viewing) payload.viewing = viewing
+      // Which side of KT it came from, for its record.
+      payload.by = useShellKind().byFinger.value ? "phone" : "page"
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
       if ((!connected && !held) || away) return this._sendWithoutChat(tab, msg, payload)
@@ -3780,6 +3788,7 @@ const _chatStoreOptions = {
         this._noteClosed(event?.code)
         this._chatHeard = false
         this.modelRecoveryByTab = {}
+        this.outageByTab = {}
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
@@ -4121,6 +4130,10 @@ const _chatStoreOptions = {
       if (source) this._updateToolDraft(source, data)
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
+      if (data.type === "service_outage") {
+        if (source) this._updateOutage(source, data.outage)
+        return
+      }
       if (data.type === "tool_args_progress") {
         if (source) this._updateToolArgsProgress(source, data)
         return
@@ -4818,6 +4831,7 @@ const _chatStoreOptions = {
 
       if (at === "session_info") {
         if (Array.isArray(data.waiting)) this._applyWaiting(source, data.waiting)
+        if ("outage" in data) this._updateOutage(source, data.outage)
         if (Object.prototype.hasOwnProperty.call(data, "model_recovery")) {
           if (data.model_recovery) {
             this._updateModelRecovery(source, { ...data.model_recovery, type: "model_recovery" })
@@ -5543,6 +5557,11 @@ const _chatStoreOptions = {
           this._promoteStreamingTarget(tab, next.turn_index, next.branch_id)
         }
       }
+    },
+
+    _updateOutage(tab, told) {
+      if (told) this.outageByTab[tab] = told
+      else delete this.outageByTab[tab]
     },
 
     _updateToolArgsProgress(tab, frame) {
@@ -6696,7 +6715,8 @@ const _chatStoreOptions = {
         }
       }
       if (_historyPageMap(this).get(tab)?.kind === "saved") liveJobIds = []
-      if (Array.isArray(liveJobIds)) {
+      // How work went on that a machine had when it left is not known here.
+      if (Array.isArray(liveJobIds) && !this.machineAwayAt(tab)) {
         const live = new Set(liveJobIds)
         for (const message of messages) {
           for (const part of message.parts || []) {
@@ -7550,6 +7570,7 @@ const _chatStoreOptions = {
       this.processingByTab = {}
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
+      this.outageByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this._localCommandResultsByTab = {}
@@ -7607,6 +7628,7 @@ const _chatStoreOptions = {
       this.branchOperationByTab = {}
       this._browsedBranchByTab = {}
       this.modelRecoveryByTab = {}
+      this.outageByTab = {}
       this.toolArgsProgressByTab = {}
       this.toolDraftByTab = {}
       this.branchOperationErrorByTab = {}

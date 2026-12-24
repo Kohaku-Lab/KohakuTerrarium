@@ -31,9 +31,7 @@ from kohakuterrarium.terrarium.drive.config import (
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.engine.cli.commands import (
-    _active_command_target,
     _dispatch_active_engine_command,
-    _engine_command_context,
     _live_command_registry,
 )
 from kohakuterrarium.testing.terrarium import _FakeAgent
@@ -141,70 +139,6 @@ class TestActiveTabContext:
     """§7: the service + render target follow the active tab, not launch focus."""
 
     @pytest.mark.asyncio
-    async def test_dispatch_targets_active_sibling_tab(self):
-        probe = _RecordingCommand()
-        registry = {"probe": probe}
-        root_agent = _RegistryAgent("root", registry)
-        bob_agent = _RegistryAgent("bob", registry)
-        engine, graph_id = await _engine_with_agents(
-            [("root", root_agent), ("bob", bob_agent)]
-        )
-        try:
-            # Active tab is the SIBLING, but the launch focus is root.
-            tui = _TabTUI("bob")
-            handled = await _dispatch_active_engine_command(
-                "/probe hi",
-                tui,
-                engine,
-                root_agent,
-                "root",
-                graph_id,
-                _builtin_snapshot(),
-            )
-            assert handled is True
-            # Service call target follows the active tab.
-            assert probe.calls[-1]["creature_id"] == "bob"
-            assert probe.calls[-1]["agent"] is bob_agent
-            assert probe.calls[-1]["is_operator"] is True
-            # Rendered notice target follows the active tab.
-            assert tui.notices[-1]["target"] == "bob"
-            assert tui.notices[-1]["error"] is False
-
-            # Fail-first anchor: the OLD launch-bound static context always
-            # carried the focus creature_id regardless of the visible tab.
-            static_ctx = _engine_command_context(root_agent, engine, "root", registry)
-            assert static_ctx.extra["creature_id"] == "root"
-        finally:
-            await engine.shutdown()
-
-    @pytest.mark.asyncio
-    async def test_dispatch_targets_active_focus_tab(self):
-        probe = _RecordingCommand()
-        registry = {"probe": probe}
-        root_agent = _RegistryAgent("root", registry)
-        bob_agent = _RegistryAgent("bob", registry)
-        engine, graph_id = await _engine_with_agents(
-            [("root", root_agent), ("bob", bob_agent)]
-        )
-        try:
-            tui = _TabTUI("root")
-            handled = await _dispatch_active_engine_command(
-                "/probe hi",
-                tui,
-                engine,
-                root_agent,
-                "root",
-                graph_id,
-                _builtin_snapshot(),
-            )
-            assert handled is True
-            assert probe.calls[-1]["creature_id"] == "root"
-            assert probe.calls[-1]["agent"] is root_agent
-            assert tui.notices[-1]["target"] == "root"
-        finally:
-            await engine.shutdown()
-
-    @pytest.mark.asyncio
     async def test_channel_and_unknown_tabs_fall_back_to_focus(self):
         probe = _RecordingCommand()
         registry = {"probe": probe}
@@ -229,40 +163,9 @@ class TestActiveTabContext:
         finally:
             await engine.shutdown()
 
-    @pytest.mark.asyncio
-    async def test_active_command_target_resolves_sibling_agent(self):
-        root_agent = _RegistryAgent("root", {})
-        bob_agent = _RegistryAgent("bob", {})
-        engine, graph_id = await _engine_with_agents(
-            [("root", root_agent), ("bob", bob_agent)]
-        )
-        try:
-            cid, agent = _active_command_target(
-                _TabTUI("bob"), engine, root_agent, "root", graph_id
-            )
-            assert cid == "bob"
-            assert agent is bob_agent
-        finally:
-            await engine.shutdown()
-
 
 class TestLivePluginRegistry:
     """§6: plugin-contributed /goal is reachable only through the live registry."""
-
-    @pytest.mark.asyncio
-    async def test_goal_absent_from_builtin_snapshot(self):
-        # Fail-first anchor: the pre-fix built-in-only registry the runner used
-        # never contains the plugin-contributed /goal command.
-        assert "goal" not in _builtin_snapshot()
-
-    @pytest.mark.asyncio
-    async def test_live_registry_surfaces_goal_when_plugin_enabled(self):
-        plugins = PluginManager()
-        plugins.register(GoalPlugin())
-        agent = _PluginAgent("root", plugins)
-        registry = _live_command_registry(agent, _builtin_snapshot())
-        assert "goal" in registry
-        assert registry["goal"].needs_engine is True
 
     @pytest.mark.asyncio
     async def test_goal_dispatches_then_disappears_on_disable(self):

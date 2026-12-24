@@ -29,7 +29,13 @@ chat/
   unknown, `history()` is searched for it first.
 - An emoji stands in a text by its name. `symbols/` holds each picture once, as it came
   and small for a model; who uses the door decides whether the model has it already. The
-  names told to a creature are chosen again only when the app has others, so its prompt
-  stays the same.
+  names told to a creature are chosen again only when the app has others.
+- What is possible in a place is declared by the class of its app: `can`, the abilities
+  that have one name everywhere, and `actions`, its own. Nothing here knows an app.
+  `studio/gems/talk/ways.py` makes the line from it that a Gems reads when a message
+  comes by a way it does not know yet (`core/ways.py`), and the topic `gems:ways`.
+  `studio/gems/places/deeds.py` checks what is asked for against it.
+- A reaction without a message named goes to the last one the creature has read, which
+  need not be the last that arrived.
 - A reaction to a message of the bot waits in its place for the next message.
 - The token is in the key store under `Link.token_name`, and nowhere else.

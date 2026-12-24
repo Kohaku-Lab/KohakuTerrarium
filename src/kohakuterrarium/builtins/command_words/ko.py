@@ -247,10 +247,10 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 모델 선택(인수 없이 `/model`로 열기):"
     ),
-    "Move through preset list": "프리셋 목록에서 이동",
+    "Move through the models": "모델 목록에서 이동",
     "Cycle variation option on the hovered row": "선택한 줄의 변형 옵션 바꾸기",
     "Switch which variation group is being cycled": "바꿀 변형 그룹 전환",
-    "Apply selected preset + variations": "선택한 프리셋과 변형 적용",
+    "Apply the selected model + variations": "선택한 모델과 변형 적용",
     "Cancel": "취소",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "TUI 모델 선택(인수 없이 `/model` 또는 F3로 열기):"
@@ -572,4 +572,9 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "{service} 서비스가 응답하지 않습니다.",
+    "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에 응답하지 않습니다.",
+    "Trying again at {time} ({nth} of {of}).": "{time}에 다시 시도합니다({of}번 중 {nth}번째).",
+    "Trying again at {time} (try {nth}).": "{time}에 다시 시도합니다({nth}번째).",
 }

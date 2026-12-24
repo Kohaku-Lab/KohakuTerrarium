@@ -9,9 +9,8 @@ use crate::commands::Args;
 
 const MAX_FILES: usize = 50;
 /// Shown under the pointer at its natural size (pixels on Windows/GTK, points on macOS), so it
-/// must be icon-sized, not the 937px app icon.
-const PREVIEW_ICON: &[u8] =
-    include_bytes!("../../../../src/kohakuterrarium/app_icons/app-round-96.png");
+/// must be icon-sized.
+const PREVIEW_ICON: &[u8] = include_bytes!("../../../icons/hicolor/64x64.png");
 
 /// The existing files named by a page-supplied list of absolute paths, at most 50; anything else
 /// (relative paths, folders, missing files, non-text) is dropped.

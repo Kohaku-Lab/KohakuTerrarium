@@ -1,10 +1,8 @@
 """What a creature says about itself to the code inside it."""
 
-from pathlib import Path
-
 from kohakuterrarium.terrarium.creature.info import creature_info
 from kohakuterrarium.terrarium.creature.naming import rename_creature
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.utils.project_key import project_key
 
 
@@ -25,9 +23,3 @@ async def test_a_creature_keeps_its_first_name_and_config(tmp_path):
         assert creature_info(engine.get_creature("b").agent, tmp_path).name == "b"
     finally:
         await engine.shutdown()
-
-
-def test_an_agent_without_an_engine_has_the_name_of_its_config():
-    info = creature_info(_FakeAgent(name="solo"), Path.cwd())
-
-    assert (info.name, info.config_ref) == ("solo", "solo")

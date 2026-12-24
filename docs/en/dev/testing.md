@@ -181,6 +181,7 @@ llm = ScriptedLLM([
 - `match: str | None`: if set, only this entry if the last user
   message contains the substring; otherwise skipped.
 - `delay_per_chunk: float`: seconds between chunk yields.
+- `breaks: bool`: the connection breaks after the response.
 - `chunk_size: int`: characters per yield (default 10).
 
 After a run, inspect:
