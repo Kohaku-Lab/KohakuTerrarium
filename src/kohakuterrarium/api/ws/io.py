@@ -15,6 +15,7 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.async_utils import end_tasks
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -99,5 +100,4 @@ async def session_creature_chat(
             pass
         await websocket.close()
     finally:
-        late.cancel()
-        await asyncio.wait({late})
+        await end_tasks(late)

@@ -8,6 +8,7 @@ from pathlib import Path
 from kohakuterrarium.mcp_server.config import GlobalToolsConfig, MCPToolsConfig
 from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
 from kohakuterrarium.mcp_server.runtime import ToolRuntime
+from kohakuterrarium.utils.async_utils import end_tasks
 
 
 class WorkspacePool:
@@ -41,9 +42,7 @@ class WorkspacePool:
     async def __aexit__(self, *_):
         self._closed = True
         tasks = set(self._requests)
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await end_tasks(*tasks)
         runtimes = list(self._runtimes.items())
         self._draining.update(key for key, _ in runtimes)
         results = await asyncio.gather(
