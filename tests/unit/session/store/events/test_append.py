@@ -146,3 +146,45 @@ def test_other_events_reach_the_disk_together_without_another_append(tmp_path):
         assert done.wait(5)
         assert sum(counts) == 50 and len(counts) <= 2
         assert events_on_disk(path) == 50
+
+
+def _switch_in_turn(path):
+    path[-1] = (2, 3)
+
+
+def _edit_an_earlier_turn(path):
+    del path[1:]
+
+
+def _go_on(path):
+    path.append((3, 1))
+
+
+def _change_a_pair_in_place(path):
+    path[:] = [list(pair) for pair in path]
+    yield
+    path[0][1] = 2
+
+
+@pytest.mark.parametrize(
+    "change", [_switch_in_turn, _edit_an_earlier_turn, _go_on, _change_a_pair_in_place]
+)
+def test_a_path_changed_after_the_append_changes_only_later_events(store, change):
+    heard, expected = [], []
+    store.subscribe(lambda _key, event: heard.append(event))
+    paths = {"a": [(1, 1), (2, 1)], "b": [(1, 4)]}
+
+    def append_for_both():
+        for name in ("a", "b", "a"):
+            store.append_event(name, "x", {}, parent_branch_path=paths[name])
+            expected.append((name, [list(pair) for pair in paths[name]]))
+
+    append_for_both()
+    for _ in change(paths["a"]) or ():
+        append_for_both()
+    append_for_both()
+    assert [event["parent_branch_path"] for event in heard] == [p for _, p in expected]
+    for name in paths:
+        assert [event["parent_branch_path"] for event in store.get_events(name)] == [
+            path for owner, path in expected if owner == name
+        ]

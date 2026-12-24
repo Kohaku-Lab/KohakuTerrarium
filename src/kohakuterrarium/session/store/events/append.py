@@ -70,6 +70,8 @@ class EventAppendMixin:
         self._event_seq: dict[str, int] = {}
         # Per namespace, the sequence after its last event other than hook timing.
         self._content_seq: dict[str, int] = {}
+        # Per namespace, the branch path given last and its copy that events carry.
+        self._given_paths: dict[str, tuple[list[tuple], list[list[int]]]] = {}
         # ``None`` until a read-only store is first asked for its maximum.
         self._global_event_id: int | None = 0
         # Subscribers observe events once they are buffered for persistence.
@@ -287,6 +289,15 @@ class EventAppendMixin:
         appended_to_point(self, event["agent"], event)
         self.publish_event(key, event)
 
+    def _own_path(self, agent: str, path: Iterable[Sequence[int]]) -> list[list[int]]:
+        """``path`` as events keep it: one list for equal paths, never the caller's."""
+        given = list(path)
+        known = self._given_paths.get(agent)
+        if known is None or known[0] != given:
+            known = ([tuple(pair) for pair in given], [list(pair) for pair in given])
+            self._given_paths[agent] = known
+        return known[1]
+
     def _buffer_event(
         self,
         agent: str,
@@ -323,7 +334,7 @@ class EventAppendMixin:
             data["branch_id"] = branch_id
         # Persist lineage in JSON-safe form to avoid replay-time history scans.
         if parent_branch_path is not None:
-            data["parent_branch_path"] = [list(p) for p in parent_branch_path]
+            data["parent_branch_path"] = self._own_path(agent, parent_branch_path)
         if "ts" not in data:
             data["ts"] = time.time()
         try:
