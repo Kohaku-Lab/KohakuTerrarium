@@ -77,7 +77,7 @@ _PLACES = 5
 # A field that holds a sentence, one that holds a piece, and one that may.
 _SAID = frozenset({"said"})
 _PIECE = frozenset({"wanted", "part"})
-_MAYBE = frozenset({"given", "key", "needs", "hint", "why", "cause"})
+_MAYBE = frozenset({"command", "given", "key", "needs", "hint", "why", "cause"})
 
 
 @lru_cache(maxsize=None)
