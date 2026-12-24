@@ -477,6 +477,7 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
         "auth/namespace.py",
         "boot_restore.py",
         "deps.py",
+        "lifespan.py",
         "managers/keeper.py",
         "session_folders.py",
     }

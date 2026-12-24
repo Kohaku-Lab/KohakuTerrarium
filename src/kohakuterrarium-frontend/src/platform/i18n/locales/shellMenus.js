@@ -1,7 +1,7 @@
 // Texts of the menus and small windows around the pages.
 export default {
   en: {
-    "palette.placeholder": "Type a command…  (> @ # /)",
+    "palette.placeholder": "Search sessions, settings, pages…",
     "palette.noMatch": "No matches",
     "toast.dismiss": "Dismiss",
     "newTab.menu": "New tab menu",
@@ -35,7 +35,7 @@ export default {
     "settings.drive.card.schema": "schema v{version}",
   },
   "zh-TW": {
-    "palette.placeholder": "輸入指令…  (> @ # /)",
+    "palette.placeholder": "搜尋工作階段、設定、頁面…",
     "palette.noMatch": "沒有符合的項目",
     "toast.dismiss": "關閉",
     "newTab.menu": "新增分頁選單",
@@ -68,7 +68,7 @@ export default {
     "settings.drive.card.schema": "結構 v{version}",
   },
   "zh-CN": {
-    "palette.placeholder": "输入命令…  (> @ # /)",
+    "palette.placeholder": "搜索会话、设置、页面…",
     "palette.noMatch": "没有匹配项",
     "toast.dismiss": "关闭",
     "newTab.menu": "新建标签页菜单",
@@ -101,7 +101,7 @@ export default {
     "settings.drive.card.schema": "结构 v{version}",
   },
   ja: {
-    "palette.placeholder": "コマンドを入力…  (> @ # /)",
+    "palette.placeholder": "セッション、設定、ページを検索…",
     "palette.noMatch": "一致するものがありません",
     "toast.dismiss": "閉じる",
     "newTab.menu": "新しいタブのメニュー",
@@ -135,7 +135,7 @@ export default {
     "settings.drive.card.schema": "スキーマ v{version}",
   },
   ko: {
-    "palette.placeholder": "명령 입력…  (> @ # /)",
+    "palette.placeholder": "세션, 설정, 페이지 검색…",
     "palette.noMatch": "일치하는 항목 없음",
     "toast.dismiss": "닫기",
     "newTab.menu": "새 탭 메뉴",
@@ -169,7 +169,7 @@ export default {
     "settings.drive.card.schema": "스키마 v{version}",
   },
   de: {
-    "palette.placeholder": "Befehl eingeben…  (> @ # /)",
+    "palette.placeholder": "Sitzungen, Einstellungen, Seiten suchen…",
     "palette.noMatch": "Keine Treffer",
     "toast.dismiss": "Schließen",
     "newTab.menu": "Menü für neue Tabs",

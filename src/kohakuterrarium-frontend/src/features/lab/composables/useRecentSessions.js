@@ -15,6 +15,7 @@ import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/features/lab/model/quickStarts"
 import { historyRow, liveOf, resumeNode } from "@/features/history/list/historyRows"
+import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
@@ -63,15 +64,6 @@ export function useRecentSessions(refreshKey) {
     } finally {
       if (mine === request) loading.value = false
     }
-  }
-
-  function view(row) {
-    tabs.openTab({
-      kind: "session-viewer",
-      id: `session:${row.key}`,
-      name: row.key,
-      config_name: row.label,
-    })
   }
 
   function openHistory() {
@@ -126,5 +118,16 @@ export function useRecentSessions(refreshKey) {
   )
   onMounted(load)
 
-  return { rows, total, loading, error, resuming, starts, load, view, resume, openHistory }
+  return {
+    rows,
+    total,
+    loading,
+    error,
+    resuming,
+    starts,
+    load,
+    view: openSaved,
+    resume,
+    openHistory,
+  }
 }

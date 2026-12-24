@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.modules.chat_app.base import (
     ChatApp,
+    ChatProblem,
     ChatRefused,
     MessageRefused,
     NotNow,
@@ -39,7 +40,7 @@ class Delivery:
         record: ChatRecord,
     ) -> None:
         self.place = place
-        self.problem = ""
+        self.problem: ChatProblem | None = None
         # The newest message known in the place.
         self.newest = place.seen
         self._app = app
@@ -68,7 +69,7 @@ class Delivery:
             again: float | None = None
             try:
                 await self._send(entry)
-                self.problem, wait = "", FIRST_WAIT_S
+                self.problem, wait = None, FIRST_WAIT_S
                 continue
             except NotNow as exc:
                 self._not_sent()
@@ -79,7 +80,7 @@ class Delivery:
                 continue
             except ChatRefused as exc:
                 self._not_sent()
-                self.problem, again = str(exc), REFUSED_WAIT_S
+                self.problem, again = exc.problem, REFUSED_WAIT_S
                 logger.warning("A chat app refuses a message", error=exc.message)
             except Exception as exc:  # noqa: BLE001 - it is sent later
                 logger.warning("A chat message was not sent", error=str(exc))

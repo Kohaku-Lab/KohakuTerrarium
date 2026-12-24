@@ -171,6 +171,7 @@ tags:
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/sessions/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
+| `GET /api/sessions/reading` | How far the first look at the session files after a start is. |  |
 | `GET /api/sessions/stats` | Return aggregations from the cached session-index sidecar. |  |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
@@ -610,6 +611,7 @@ tags:
 | `POST /api/persistence/saved/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/persistence/saved/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/persistence/saved/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
+| `GET /api/persistence/saved/reading` | How far the first look at the session files after a start is. |  |
 | `GET /api/persistence/saved/stats` | Return aggregations from the cached session-index sidecar. |  |
 | `DELETE /api/persistence/saved/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/persistence/saved/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |

@@ -1,26 +1,38 @@
-/** The language of the browser, for a first run in which nobody has chosen one. */
+/** The language of the browser becomes that of a KT whose first run is not over. */
 
-import { LOCALE_PREF_KEY, SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
+import { watch } from "vue"
+
+import { loadSetup, setup, unfinished } from "@/features/setup/state"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useHostsStore } from "@/platform/hosts/hosts"
+import { spokenLocale } from "@/platform/i18n/browserLocale"
+import { DEFAULT_LOCALE, LOCALE_PREF_KEY, useLocaleStore } from "@/platform/i18n/locale"
 import { getHybridPref } from "@/platform/prefs/uiPrefs"
 
-const TRADITIONAL = /^zh-(?:hant|tw|hk|mo)\b/i
+const isChosen = async () => (await getHybridPref(LOCALE_PREF_KEY)) != null
 
-/** The first of `tags` the interface has, or "". */
-export function spokenLocale(tags) {
-  for (const tag of tags) {
-    if (/^zh\b/i.test(tag)) return TRADITIONAL.test(tag) ? "zh-TW" : "zh-CN"
-    const [primary] = tag.toLowerCase().split("-")
-    if (SUPPORTED_LOCALES.includes(primary)) return primary
-  }
-  return ""
+/** Choose the browser's language, unless one was chosen; whether that changed the page. */
+export async function followBrowserLanguage() {
+  if (await isChosen()) return false
+  const store = useLocaleStore()
+  const before = store.locale
+  const wanted = spokenLocale()
+  if (!wanted || (wanted === before && wanted === DEFAULT_LOCALE)) return false
+  await store.setLocale(wanted)
+  return wanted !== before
 }
 
-/** Show the interface in the browser's language; whether that changed it. */
-export async function followBrowserLanguage() {
-  if ((await getHybridPref(LOCALE_PREF_KEY)) != null) return false
-  const store = useLocaleStore()
-  const wanted = spokenLocale(navigator.languages || [navigator.language])
-  if (!wanted || wanted === store.locale) return false
-  await store.setLocale(wanted)
-  return true
+/** Do so on whatever page the first run begins, once its server answers. */
+export function useBrowserLanguage() {
+  const auth = useAuthStore()
+  const hosts = useHostsStore()
+  watch(
+    () => [hosts.activeHostId, auth.ready && !auth.gate],
+    async ([, isOpen]) => {
+      if (!isOpen || (await isChosen())) return
+      await loadSetup()
+      if (unfinished(setup.view) && (await followBrowserLanguage())) await loadSetup()
+    },
+    { immediate: true },
+  )
 }

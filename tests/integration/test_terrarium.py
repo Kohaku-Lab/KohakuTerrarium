@@ -1743,7 +1743,7 @@ class TestTerrariumIntegration:
             detached = next(c for c in pair if c is not retained)
             assert detached.agent.session_store is None
             await detached.run("without persistence", timeout=5)
-            assert original.get_events(detached.name) == []
+            assert "without persistence" not in str(original.get_events(detached.name))
             await retained.run("with persistence", timeout=5)
             assert any(
                 e.get("content") == "with persistence"

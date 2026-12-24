@@ -22,6 +22,14 @@ def first_session(flow: SetupFlow) -> str:
     return creature
 
 
+def ready_session(flow: SetupFlow) -> str:
+    """The same for a user who has just had the ready-made creatures installed."""
+    if not flow.needed():
+        return ""
+    flow.take_ready_made()
+    return first_session(flow)
+
+
 def plain_session(flow: SetupFlow) -> str:
     """Prepare a session without any package and return its plain creature."""
     creature = asyncio.run(flow.choose_start("own"))
@@ -39,4 +47,4 @@ def enter_first_folder(flow: SetupFlow) -> Path:
     return folder
 
 
-__all__ = ["enter_first_folder", "first_session", "plain_session"]
+__all__ = ["enter_first_folder", "first_session", "plain_session", "ready_session"]

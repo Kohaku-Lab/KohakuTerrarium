@@ -371,8 +371,7 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
     if not config.model:
         raise ValueError(
             f"{NO_MODEL_CHOSEN}. "
-            "Use 'kt login <provider>' to authenticate, then "
-            "'kt model default <name>' to set a default, "
+            "Run 'kt setup' in a terminal to connect one and make it the default, "
             "or add 'llm: <profile>' to your creature config."
         )
 

@@ -41,6 +41,11 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 - **A session whose metadata is destroyed, with no older file beside it.** Its history
   can be read. It cannot be continued, because its creature and working directory
   are recorded nowhere else.
+- **macOS: KT reads the file of a running session as an ordinary file.** This drops the
+  locks of the session, and `utils/file/hold.py` holds nothing there. If another program
+  then opens the file for writing and closes it, and KT is killed later, what was said
+  after that is lost. The file view, a download, and hashing or sending the file to
+  another machine can do it; the file tools of a creature leave such files closed.
 
 ## Dependencies
 

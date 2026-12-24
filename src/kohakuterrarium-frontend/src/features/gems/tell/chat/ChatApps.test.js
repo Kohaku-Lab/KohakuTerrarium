@@ -41,7 +41,7 @@ const PLACE = {
   collect_seconds: 10,
   shows_typing: true,
   passers_by: { eve: "Eve" },
-  problem: "",
+  problem: null,
 }
 
 let wrapper
@@ -140,14 +140,37 @@ it("shows nobody to listen to in a place that is only mine", async () => {
 })
 
 it("says what is wrong with a bot, checks again and disconnects", async () => {
-  const problems = ["The token does not work any more."]
+  const problems = [{ text: "The token does not work any more.", key: "", values: {} }]
   gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, state: "problem", problems }] })
   await open()
-  expect(part("gem-chat-bot-l1").text()).toContain(problems[0])
+  expect(part("gem-chat-bot-l1").text()).toContain(problems[0].text)
   await part("gem-chat-check").trigger("click")
   expect(gems.checkBot).toHaveBeenCalledWith("ruby", "l1")
   await part("gem-chat-disconnect").trigger("click")
   expect(gems.removeBot).toHaveBeenCalledWith("ruby", "l1")
+})
+
+const PROBLEM = {
+  text: "No [page](https://a.b).",
+  key: "gone",
+  values: { page: "https://discord.com/x" },
+}
+it.each([
+  ["as the package says it", { gone: "打開 [它的頁面]({page})。" }, "打開 它的頁面。"],
+  ["in English where the package has no such words", {}, "No page."],
+])("says what is refused %s", async (_, words, shown) => {
+  const app = { ...APP, errors_i18n: { "zh-TW": words } }
+  const link = { ...BOT, problems: [PROBLEM], places: [{ ...PLACE, problem: PROBLEM }] }
+  gems.chat.mockResolvedValue({ apps: [app], links: [link] })
+  gems.checkBot.mockRejectedValue({ response: { data: { detail: "-", problem: PROBLEM } } })
+  useLocaleStore().locale = "zh-TW"
+  await open()
+  await part("gem-chat-check").trigger("click")
+  await flushPromises()
+  for (const name of ["gem-chat-bot-l1", "gem-chat-place-work", "gem-chat-error"])
+    expect(part(name).text()).toContain(shown)
+  if (words.gone)
+    expect(part("gem-chat-error").find("a").attributes("href")).toBe(PROBLEM.values.page)
 })
 
 it("names the package when no chat app is installed, and is gone where KT has none", async () => {

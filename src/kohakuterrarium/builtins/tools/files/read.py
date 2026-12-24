@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.files.binary import is_not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.llm.message import ImagePart, TextPart
@@ -18,7 +19,6 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.file.guard import is_binary_file
 from kohakuterrarium.utils.logging import get_logger
 
 aiofiles = deferred_module("aiofiles")
@@ -84,7 +84,7 @@ class ReadTool(BaseTool):
             page_limit = int(args.get("limit", 0))
             return await self._read_pdf(file_path, path, page_offset, page_limit)
 
-        if is_binary_file(file_path):
+        if is_not_text(file_path):
             return ToolResult(
                 error=f"Binary file detected ({file_path.suffix}). "
                 "Use bash with xxd, file, or other tools to inspect binary files."

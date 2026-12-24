@@ -71,7 +71,7 @@ async def unload_session_graph(engine: "Terrarium", graph_id: str) -> tuple[str,
                 "Session topology changed during checkpoint; retry stopping it"
             )
         if store is not None:
-            store.checkpoint()
+            store.checkpoint(hold=True)
 
     except (Exception, asyncio.CancelledError) as failure:
         if (

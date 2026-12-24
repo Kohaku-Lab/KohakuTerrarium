@@ -20,6 +20,7 @@ from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,
@@ -32,7 +33,7 @@ from kohakuterrarium.studio.persistence.delete_family import (
     remove_detached_family,
 )
 from kohakuterrarium.studio.persistence.session_index import (
-    get_session_index_default,
+    open_session_index,
     sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -43,6 +44,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     resolve_session_path,
 )
 from kohakuterrarium.studio.sessions import live as _live
+from kohakuterrarium.terrarium.guest.record import DIRECT_PREFIX
 from kohakuterrarium.utils import drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -189,44 +191,44 @@ def all_versions_for_session_default(session_name: str) -> list[Path]:
 
 
 def session_targets(store: SessionStore, meta: dict[str, Any]) -> list[str]:
-    """Return ordered history targets from metadata or storage discovery.
+    """Return ordered history targets: the creatures, then the channels.
 
-    Metadata-listed agents and channels are authoritative when present.
-    Sessions without those records fall back to event and conversation keys.
+    The creatures are those of the metadata; a session that lists none has those of
+    its event and conversation keys.
     """
-    targets: list[str] = []
-    seen: set[str] = set()
+    names = list(meta.get("agents") or ()) or _recorded_agents(store)
+    channels = [f"ch:{name}" for name in _channels_of(store, meta)]
+    return [name for name in dict.fromkeys([*names, *channels]) if name]
 
-    for target in meta.get("agents", []):
-        if target and target not in seen:
-            seen.add(target)
-            targets.append(target)
 
-    for ch in meta.get("terrarium_channels", []):
-        name = ch.get("name", "")
-        target = f"ch:{name}" if name else ""
-        if target and target not in seen:
-            seen.add(target)
-            targets.append(target)
+def _recorded_agents(store: SessionStore) -> list[str]:
+    events = [key for key, _event in store.get_all_events() if ":e" in key]
+    keys = [
+        key.decode() if isinstance(key, bytes) else key
+        for key in store.conversation.keys()
+    ]
+    return [*(key.split(":e", 1)[0] for key in events), *keys]
 
-    if targets:
-        return targets
 
-    for key, _evt in store.get_all_events():
-        if ":e" not in key:
-            continue
-        target = key.split(":e", 1)[0]
-        if target and target not in seen:
-            seen.add(target)
-            targets.append(target)
+def _channels_of(store: SessionStore, meta: dict[str, Any]) -> list[str]:
+    """The channels a session has, and those it had that messages were written to.
 
-    for key_bytes in store.conversation.keys():
-        target = key_bytes.decode() if isinstance(key_bytes, bytes) else key_bytes
-        if target and target not in seen:
-            seen.add(target)
-            targets.append(target)
-
-    return targets
+    The direct channel of a creature is not one of them.
+    """
+    manifest = meta.get(MANIFEST_KEY) or {}
+    if manifest:
+        listed = manifest.get("channels") or ()
+    else:
+        listed = meta.get("terrarium_channels") or ()
+    names = [one["name"] for one in listed if one.get("name") and not one.get("direct")]
+    creatures = {one["name"] for one in listed if one.get("direct")}
+    creatures.update(meta.get("agents") or ())
+    moved = {one["old"]: one["upto"] for one in meta.get("channel_renames") or ()}
+    for name, end in store.channel_ends().items():
+        private = name in creatures or name.startswith(DIRECT_PREFIX)
+        if end > moved.get(name, 0) and not private:
+            names.append(name)
+    return names
 
 
 def session_history_payload(
@@ -443,7 +445,7 @@ def _purge_index_entries(
         session_dir = _session_dir() if session_dir is None else session_dir
         if not sidecar_path_for(session_dir).exists():
             return
-        index = get_session_index_default(session_dir)
+        index = open_session_index(session_dir)
         for path in deleted_paths:
             index.delete(path.name)
     except Exception as exc:  # noqa: BLE001 — best-effort

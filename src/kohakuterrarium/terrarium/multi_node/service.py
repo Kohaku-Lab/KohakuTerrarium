@@ -459,6 +459,7 @@ class MultiNodeTerrariumService(
         if config_name:
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
         self._record.add_creature(on_node, info)
+        teams_changed(self)
 
     async def remove_creature(
         self, creature_id: str, *, subtree: bool = False
@@ -487,6 +488,7 @@ class MultiNodeTerrariumService(
                 self._creature_name_cache[key] = retained
             else:
                 self._creature_name_cache.pop(key, None)
+        teams_changed(self)
 
     async def set_spawn_budget(
         self, creature_id: str, **limits: int | float | str

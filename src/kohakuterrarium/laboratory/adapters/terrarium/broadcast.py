@@ -6,6 +6,7 @@ but are marked so the persistence hook does not broadcast them again.
 """
 
 import asyncio
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -58,8 +59,8 @@ class _Forward:
     message: dict[str, Any]
     session: str | None
     waited: bool = False
-    # The host said once that the peer does not hear the channel any more.
-    doubted: bool = False
+    # When the host said first that the peer does not hear the channel any more.
+    doubted_at: float | None = None
 
 
 def _packed(key: Key, forward: _Forward) -> dict[str, Any]:
@@ -236,6 +237,17 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         """Keep messages that wait on disk, and go on with those of before."""
         self._held.keep_on(shelf.line("channel"))
 
+    def try_now(self) -> None:
+        """Try again at once what waits: a peer may be back."""
+        self._held.try_now()
+
+    def _try_everything(self) -> None:
+        """Try again at once what any creature here said to another machine."""
+        links = ("_broadcast_adapter", "_group_link", "_output_wire_adapter")
+        for link in (getattr(self._engine, name, None) for name in links):
+            if link is not None:
+                link.try_now()
+
     def waiting_of(self, creature_id: str) -> list[str]:
         """Where the messages of a creature wait to go, one entry for each."""
         return [
@@ -250,13 +262,13 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             return Delivery.LOST
         if key in self._not_yet:
             if await self._is_awaited(key, booked=True) is not False:
-                forward.doubted = False
-            elif forward.doubted:
+                forward.doubted_at = None
+            elif forward.doubted_at is None:
+                forward.doubted_at = time.monotonic()
+            elif time.monotonic() - forward.doubted_at >= self._held.retry_seconds:
+                # Its team may be on the way back: only a second, later no counts.
                 self._unsubscribe(*key)
                 return Delivery.LOST
-            else:
-                # Its team may be on the way back: only a second no counts.
-                forward.doubted = True
             return self._wait(forward)
         while True:
             place = self._moved.get(key, key[:2])
@@ -565,6 +577,9 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                     msg.body.get("target_graph_id"),
                 )
                 return {"unsubscribed": True}
+            case "try_now":
+                self._try_everything()
+                return {"tried": True}
             case "hears":
                 body = msg.body
                 self._listening(msg.sender_node, body["graph_id"], body["channel"])

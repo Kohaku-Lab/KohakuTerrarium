@@ -50,7 +50,12 @@ def test_from_connecting_to_leaving(client, monkeypatch):
     assert shown["links"] == []
     assert [(a["name"], len(a["steps"])) for a in shown["apps"]] == [("fake", 2)]
     wrong = client.post(f"{CHAT}/links", json={"app": "fake", "token": "no"})
-    assert wrong.status_code == 400 and "Copy it again." in wrong.json()["detail"]
+    refused = wrong.json()
+    assert wrong.status_code == 400 and "Copy it again." in refused["detail"]
+    assert (refused["problem"]["key"], refused["problem"]["values"]) == (
+        "token",
+        {"app": "Fake"},
+    )
 
     body = {"app": "fake", "token": "token-1", "language": "zh-TW"}
     link = client.post(f"{CHAT}/links", json=body).json()

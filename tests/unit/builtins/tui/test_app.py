@@ -1,5 +1,7 @@
 """Tests for the Textual application shell."""
 
+import asyncio
+
 import pytest
 from textual.containers import VerticalScroll
 from textual.widgets import Static, TabbedContent, TabPane
@@ -74,6 +76,17 @@ async def test_reconcile_terrarium_tabs_preserves_retained_panes_and_active_tab(
             f"tab-{_safe_id('new_worker')}",
         }
         assert app.get_active_tab_name() == "root"
+
+        # the user changes to another tab while one is being added
+        adding = asyncio.create_task(
+            app.reconcile_terrarium_tabs(["root", "new_worker", "late"])
+        )
+        await asyncio.sleep(0)
+        tabs.active = f"tab-{_safe_id('new_worker')}"
+        await adding
+        await pilot.pause()
+        assert len(tabs.query(TabPane)) == 3
+        assert app.get_active_tab_name() == "new_worker"
 
 
 @pytest.mark.parametrize("tabs", [None, ["root", "#talk"]])

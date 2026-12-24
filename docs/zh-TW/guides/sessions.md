@@ -463,7 +463,7 @@ compact:
 |---|---|---|
 | `limit` | `20` | 頁面大小 |
 | `offset` | `0` | 頁面位移 |
-| `search` | `""` | 對 `name` / `preview` / `config_path` / `agents` / `pwd` 的 FTS5 查詢 |
+| `search` | `""` | 標題、摘要、第一則訊息、最近一次往來、路徑和生物裡的字；每個詞都要有，打出開頭就夠 |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
 | `order` | `desc` | `desc` \| `asc` |
 | `status` | (無) | 精確比對 (`running`、`paused`…) |

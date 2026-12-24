@@ -70,7 +70,7 @@ def test_live_hook_attaches_during_bootstrap_without_stale_overwrite(
                     index_hooks.attach, "bootstrap-alice", store, tmp_path
                 )
                 attach.result(timeout=5)
-                index = pkg._get_open_index(tmp_path)
+                index = pkg.open_session_index(tmp_path)
                 assert index.get(path.name)["preview"] == "new input"
                 assert not scan.done()
             finally:
@@ -480,7 +480,7 @@ class TestSingleton:
         _make_session(sdir, "alice")
         calls: list[bool] = []
 
-        def aborted(instance, directory, *, full):
+        def aborted(instance, directory, *, full, on_read):
             calls.append(full)
             return ReconcileReport(
                 read=0, deleted=0, total=0, elapsed_ms=0.0, aborted=True

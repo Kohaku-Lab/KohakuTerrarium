@@ -46,6 +46,7 @@ from kohakuterrarium.api.deps import (
     resolve_request_session_dir,
 )
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.api.routes.persistence import history as persistence_history
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
@@ -642,6 +643,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.include_router(open_sessions.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
     app.include_router(saved_sessions.router, prefix="/sessions")
+    app.include_router(persistence_history.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(chat.router, prefix="/active")
     app.include_router(waiting.router, prefix="/active")
@@ -1019,10 +1021,12 @@ class TestWorkerSessionResume:
             async def ends():
                 """Why each saved session does not run; None for one that does."""
                 rows = await http.get("/sessions?refresh=true&full_rescan=true")
-                return {
-                    row["agents"][0]: row["stop_reason"]
-                    for row in rows.json()["sessions"]
-                }
+                found = {}
+                for row in rows.json()["sessions"]:
+                    page = await http.get(f"/sessions/{row['name']}/history")
+                    assert page.json()["stop_reason"] == row["stop_reason"], row
+                    found[row["agents"][0]] = row["stop_reason"]
+                return found
 
             async with Terrarium(session_dir=str(sessions)) as local:
                 own = await local.add_creature(AgentConfig(name="own"), io="headless")

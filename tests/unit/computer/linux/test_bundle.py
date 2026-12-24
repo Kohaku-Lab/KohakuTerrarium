@@ -32,7 +32,7 @@ def test_the_version_changes_with_any_file(monkeypatch):
 
 def test_the_hand_imports_only_what_the_desktop_has():
     files = bundle.hand_files()
-    own = "kohakuterrarium.computer.linux.hand"
+    own = {name.removesuffix(".py").replace("/", ".") for name in files}
     for name, data in files.items():
         for node in ast.walk(ast.parse(data)):
             if isinstance(node, ast.ImportFrom):
@@ -44,8 +44,11 @@ def test_the_hand_imports_only_what_the_desktop_has():
             for module in imported:
                 root = module.split(".")[0]
                 assert (
-                    module.startswith(own)
+                    module in own
+                    or f"{module}.__init__" in own
                     or root in {"PIL", "Xlib"}
+                    # the reader is left out where these are missing
+                    or (root in {"numpy", "onnxruntime"} and "/reader.py" in name)
                     or root in sys.stdlib_module_names
                 ), (name, module)
     # the packages above the hand are empty there, whatever they hold here

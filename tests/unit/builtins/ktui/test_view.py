@@ -13,6 +13,8 @@ from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import KEEP_FINISHED, CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.builtins.plugins.permgate import refusal
+from kohakuterrarium.core.jobs.job import AGENT_STOPPED, USER_STOPPED
 from kohakuterrarium.modules.output.event import OutputEvent
 
 LINE = {
@@ -40,6 +42,64 @@ def test_a_sent_message_is_shown_as_a_message(app):
     assert "It waits." in shown and "caller_graph_id" not in shown
     opened = tool_body("send_channel", args, answer)
     assert [line.value for line in opened.children] == [args["message"], "It waits."]
+
+
+DENIED = refusal.blocked("write", "deny")
+
+
+@pytest.mark.parametrize(
+    "error, said",
+    [
+        (DENIED, "You said no to write."),
+        (f"ERROR: {DENIED}", "You said no to write."),
+        (refusal.unanswered("write", "30s"), "write did not run: nobody answered"),
+        (AGENT_STOPPED, "Stopped together with its creature."),
+        (f"INTERRUPTED: {USER_STOPPED}", "Stopped by you."),
+    ],
+)
+@pytest.mark.parametrize("subagent", [False, True])
+def test_a_refused_or_stopped_call_reads_as_one_plain_line(app, error, said, subagent):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    if subagent:
+        view.render("subagent_start", "j1", "explore", "look", False)
+        view.render("subagent_end", "j1", "explore", "", error, "")
+    else:
+        view.render("tool_start", "j1", "write", "list.md", False)
+        view.render("tool_end", "j1", "write", "", error, 0.1, {"path": "list.md"})
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert said in shown
+    assert not any(word in shown for word in ("ERROR", "permgate", "INTERRUPTED"))
+
+
+def test_a_refusal_of_a_saved_session_reads_the_same(app):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    call = {"call_id": "j1", "name": "write"}
+    ended = {"output": "", "error": DENIED, "final_state": "error"}
+    replay(
+        view,
+        [
+            {"type": "tool_call", **call, "args": {"path": "list.md"}},
+            {"type": "tool_result", **call, **ended},
+        ],
+    )
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert "You said no to write." in shown and "permgate" not in shown
+
+
+def test_a_real_error_is_shown_as_it_is(app):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    view.render("tool_start", "j1", "read", "a.md", False)
+    view.render("tool_end", "j1", "read", "", f"Not text: {DENIED}", 0.1, {})
+    app.sync()
+    assert "permgate" in "\n".join(app.screen())
 
 
 class Lines:

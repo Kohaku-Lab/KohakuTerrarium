@@ -28,7 +28,8 @@ class SetupState:
     """Where the user is in setup and in the tutorial.
 
     ``begun`` means that sessions saved from now on are part of the first run,
-    ``started`` that a terminal has shown the first question.
+    ``started`` that a terminal has shown the first question. ``start`` is how the
+    user chose to begin: ``ready``, ``own``, or empty before they were asked.
     """
 
     version: int = _VERSION
@@ -37,6 +38,7 @@ class SetupState:
     dismissed: bool = False
     first_answer: bool = False
     creature: str = ""
+    start: str = ""
     lesson: str = ""
     lessons_done: tuple[str, ...] = ()
     practice_dir: str = ""

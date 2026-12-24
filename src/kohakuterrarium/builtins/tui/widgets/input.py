@@ -78,5 +78,3 @@ class ChatInput(TextArea):
             event.prevent_default()
             event.stop()
             self.post_message(self.EditQueued())
-            return
-        super()._on_key(event)

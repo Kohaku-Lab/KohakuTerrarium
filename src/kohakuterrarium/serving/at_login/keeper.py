@@ -60,7 +60,7 @@ def keep(folder: Path, *, sleep=time.sleep, clock=time.monotonic) -> None:
             break
         pause = pause_after(pause, clock() - started)
         with log_path.open("a", encoding="utf-8") as log:
-            log.write(f"worker ended ({ended}), next start in {pause:.0f} s\n")
+            log.write(f"ended ({ended}), next start in {pause:.0f} s\n")
         sleep(pause)
     (folder / PID).unlink(missing_ok=True)
 

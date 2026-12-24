@@ -5,10 +5,12 @@
     <div class="px-4 flex items-center gap-3 shrink-0" :class="touch ? 'pt-2.5 pb-1' : 'py-3'">
       <div class="min-w-0 flex-1">
         <h1 v-if="!touch" class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
-        <p class="text-secondary text-xs truncate">
+        <p class="text-secondary text-xs" :class="touch ? 'm-0' : 'truncate'">
           <template v-if="detail.meta">
             {{ kind }}<template v-if="!touch"> · v{{ detail.meta.format_version || 1 }} · {{ sessionName }}</template>
-            <span v-if="detail.meta.last_active"> · {{ t("sessionViewer.overview.lastActive") }}: {{ formatDate(detail.meta.last_active) }}</span>
+            <template v-if="detail.meta.last_active">
+              · <span :class="touch && 'inline-block'">{{ t("sessionViewer.overview.lastActive") }}: {{ formatDate(detail.meta.last_active) }}</span></template
+            >
           </template>
           <template v-else>—</template>
         </p>

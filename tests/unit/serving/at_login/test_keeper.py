@@ -36,7 +36,7 @@ def test_it_waits_longer_after_each_failure_in_a_row(folder):
     keeper.keep(folder, sleep=sleep)
     assert pauses == [5, 10, 20]
     log = (folder / keeper.LOG).read_text(encoding="utf-8").splitlines()
-    assert log[:3] == ["here", "worker ended (3), next start in 5 s", "here"]
+    assert log[:3] == ["here", "ended (3), next start in 5 s", "here"]
     assert not (folder / keeper.PID).exists()
 
 

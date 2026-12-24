@@ -309,7 +309,7 @@ _BINARY_EXTENSIONS: set[str] = {
     ".m4a",
     ".m4v",
     ".aac",
-    ".kohakutr",  # KohakuVault session files
+    ".kvault",
 }
 
 # Byte values NOT counted as control characters when content-sampling:

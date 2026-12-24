@@ -22,7 +22,10 @@ LANGUAGES = ("en", "zh-CN", "zh-TW")
 _SHARED = {"--log-level", "--log-stderr"}
 
 # Commands whose section refers to the flags of another command.
-_AS = {"kt serve restart": "kt serve start"}
+_AS = {
+    "kt serve restart": "kt serve start",
+    "kt serve at-login": "kt serve start",
+}
 
 
 @dataclass(frozen=True)

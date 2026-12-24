@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked, dispatch_tool_hooks
 from kohakuterrarium.core.tools.gate import (
@@ -204,7 +205,7 @@ class HostToolsMixin:
         meta = {"call_id": call_id} if call_id else {}
         if isinstance(result, asyncio.CancelledError):
             return ExternalToolResult(
-                text="User manually interrupted this job.",
+                text=USER_STOPPED,
                 is_error=True,
                 job_id=job_id,
                 metadata={**meta, "interrupted": True},
@@ -284,11 +285,7 @@ class HostToolsMixin:
         if isinstance(result, BaseException):
             interrupted = isinstance(result, asyncio.CancelledError)
             return ExternalToolResult(
-                text=(
-                    "User manually interrupted this job."
-                    if interrupted
-                    else str(result)
-                ),
+                text=(USER_STOPPED if interrupted else str(result)),
                 is_error=True,
                 job_id=job_id,
                 metadata={**meta, "interrupted": interrupted},

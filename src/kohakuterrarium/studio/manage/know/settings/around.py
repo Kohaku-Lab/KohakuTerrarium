@@ -83,7 +83,11 @@ def _links(here: Here) -> list[str]:
         record = ChatRecord.load(path / "chat" / "door.json")
         for link in record.links:
             places = [p.address for p in record.places if p.link == link.id]
-            state = f"; {'; '.join(link.problems)}" if link.problems else ""
+            state = (
+                f"; {'; '.join(p['text'] for p in link.problems)}"
+                if link.problems
+                else ""
+            )
             bot = link.name or "a bot"
             lines.append(
                 f"{link.app}: {bot} of {name}, {counted(places) or 'no place'}{state}"

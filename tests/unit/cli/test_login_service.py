@@ -161,7 +161,7 @@ def test_self_uninstall_names_the_workers_it_takes_out(
     monkeypatch.setattr(self_uninstall, "_confirm", lambda text: asked.append(text))
     args = argparse.Namespace(purge=False, yes=False)
     assert self_uninstall.self_uninstall_cli(args) == 1
-    assert "the start at login of mine" in asked[0] and "other" not in asked[0]
+    assert "the start at login of worker mine" in asked[0] and "other" not in asked[0]
     assert len(installed()) == 2
 
     args.yes = True

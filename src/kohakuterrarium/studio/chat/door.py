@@ -3,12 +3,18 @@
 import asyncio
 import secrets
 import shutil
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
-from kohakuterrarium.modules.chat_app.base import ChatAccount, ChatApp, ChatRefused
+from kohakuterrarium.modules.chat_app.base import (
+    ChatAccount,
+    ChatApp,
+    ChatProblem,
+    ChatRefused,
+)
 from kohakuterrarium.studio.chat.apps import chat_app_class
 from kohakuterrarium.studio.chat.inbox import Clock, Inbox, Resident
 from kohakuterrarium.studio.chat.record import (
@@ -43,7 +49,7 @@ class ChatDoor:
         self.symbols = SymbolShelf(folder / "symbols")
         self.inbox = Inbox(self.record, resident, clock, self._typing, self.say)
         self._wires: dict[str, Wire] = {}
-        self._broken: dict[str, str] = {}
+        self._broken: dict[str, ChatProblem] = {}
         self._lock = asyncio.Lock()
 
     @property
@@ -184,8 +190,7 @@ class ChatDoor:
         rows = []
         for link in self.record.links:
             wire = self._wires.get(link.id)
-            broken = self._broken.get(link.id, "")
-            problem = broken or (wire.problem if wire else "")
+            problem = wire.problem if wire else self._broken.get(link.id)
             rows.append(
                 {
                     "id": link.id,
@@ -195,7 +200,10 @@ class ChatDoor:
                     "invite_url": link.invite_url,
                     "pair": _pair(link),
                     "state": wire.state if wire else "problem",
-                    "problems": [*([problem] if problem else []), *link.problems],
+                    "problems": [
+                        *([asdict(problem)] if problem else []),
+                        *link.problems,
+                    ],
                     "places": [
                         self._show_place(place, wire)
                         for place in self.record.places
@@ -263,13 +271,13 @@ class ChatDoor:
         """Whether something from ``source`` was given to the places lately."""
         return source in self._sources
 
-    def problem_of(self, place: Place) -> str:
-        """Why nothing arrives in a place at present; mostly empty."""
+    def problem_of(self, place: Place) -> ChatProblem | None:
+        """Why nothing arrives in a place at present; mostly None."""
         wire = self._wires.get(place.link)
         if wire is None:
-            return self._broken.get(place.link, "")
+            return self._broken.get(place.link)
         delivery = wire.deliveries.get(place.key)
-        return wire.problem or (delivery.problem if delivery else "")
+        return wire.problem or (delivery.problem if delivery else None)
 
     # Inside
 
@@ -282,12 +290,15 @@ class ChatDoor:
             kind = await asyncio.to_thread(chat_app_class, link.app)
             token = await asyncio.to_thread(stored_key, link.token_name)
             if not token:
-                raise InvalidRequestError(
-                    "The token is not in the key store any more. Paste it again"
+                raise ChatRefused(
+                    "The token is not in the key store any more.",
+                    "Paste it again.",
+                    key="token_gone",
                 )
         except Exception as exc:  # noqa: BLE001 - the other links still work
             logger.warning("A chat link does not work", app=link.app, error=str(exc))
-            self._broken[link.id] = str(exc)
+            is_known = isinstance(exc, ChatRefused)
+            self._broken[link.id] = exc.problem if is_known else ChatProblem(str(exc))
             return
         self._wires[link.id] = Wire(
             link,
@@ -307,6 +318,7 @@ class ChatDoor:
 
     def _show_place(self, place: Place, wire: Wire | None) -> dict[str, Any]:
         passed = wire.passers_by.get(place.key, {}) if wire else {}
+        problem = self.problem_of(place)
         return {
             "key": place.key,
             "id": place.id,
@@ -318,7 +330,7 @@ class ChatDoor:
             "collect_seconds": place.collects,
             "shows_typing": place.shows_typing,
             "passers_by": {k: v for k, v in passed.items() if not place.hears(k)},
-            "problem": self.problem_of(place),
+            "problem": asdict(problem) if problem else None,
         }
 
     def _link(self, link_id: str) -> Link:
@@ -345,6 +357,8 @@ async def _check(kind: type[ChatApp], token: str) -> ChatAccount:
         raise ChatRefused(
             f"The chat app did not answer ({type(exc).__name__}).",
             "Look whether this computer is online, then try again.",
+            key="no_answer",
+            values={"error": type(exc).__name__},
         ) from exc
     finally:
         await app.close()
@@ -352,7 +366,11 @@ async def _check(kind: type[ChatApp], token: str) -> ChatAccount:
 
 def _describe(link: Link, account: ChatAccount) -> None:
     link.account_id, link.name = account.id, account.name
-    link.invite_url, link.problems = account.invite_url, list(account.problems)
+    link.invite_url = account.invite_url
+    link.problems = [
+        asdict(p.problem if isinstance(p, ChatRefused) else ChatProblem(p))
+        for p in account.problems
+    ]
     link.pair_url = account.pair_url
     if account.owner_id:
         link.owner_id, link.owner_name = account.owner_id, account.owner_name

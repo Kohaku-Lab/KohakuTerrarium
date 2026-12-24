@@ -14,6 +14,7 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatEvent,
     ChatFile,
     ChatMessage,
+    ChatProblem,
     ChatRefused,
     Connected,
     Moved,
@@ -104,8 +105,8 @@ class Wire:
         return "problem" if self._connection.problem else "connecting"
 
     @property
-    def problem(self) -> str:
-        return "" if self._connection.connected else self._connection.problem
+    def problem(self) -> ChatProblem | None:
+        return None if self._connection.connected else self._connection.problem
 
     def open(self, place: Place) -> None:
         self.deliveries[place.key] = Delivery(
@@ -228,7 +229,7 @@ class Wire:
             try:
                 missed = await self.app.history(place.target, since)
             except ChatRefused as exc:
-                delivery.problem = str(exc)
+                delivery.problem = exc.problem
                 continue
             except Exception as exc:  # noqa: BLE001 - tried again below
                 logger.warning("The history of a chat was not read", error=str(exc))

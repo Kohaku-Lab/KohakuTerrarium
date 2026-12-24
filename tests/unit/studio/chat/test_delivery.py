@@ -123,15 +123,21 @@ async def test_without_a_history_it_is_sent_again(dm, chat, monkeypatch):
 
 
 async def test_a_refusal_is_shown_and_goes_away(dm, chat):
-    chat.troubles = [ChatRefused("No right to write.", "Allow it in the server.")]
+    chat.troubles = [
+        ChatRefused("No right.", "Allow it.", key="right", values={"in": "Home"})
+    ]
     dm.door.say("one", source="1")
     place = dm.door.record.places[0]
-    assert "Allow it" in await until(lambda: dm.door.problem_of(place))
-    assert "Allow it" in dm.door.show()[0]["places"][0]["problem"]
+    await until(lambda: dm.door.problem_of(place))
+    assert dm.door.show()[0]["places"][0]["problem"] == {
+        "text": "No right. Allow it.",
+        "key": "right",
+        "values": {"in": "Home"},
+    }
     dm.door.say("two", source="2")
     await _all_sent(dm)
     assert _bot(chat) == ["Ruby: one", "Ruby: two"]
-    assert dm.door.problem_of(place) == ""
+    assert dm.door.problem_of(place) is None
 
 
 async def test_a_message_that_is_never_taken_holds_up_nothing(dm, chat):

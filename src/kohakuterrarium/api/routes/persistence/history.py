@@ -23,6 +23,7 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
     parts_or_404,
     read_part,
 )
+from kohakuterrarium.api.routes.persistence.worker_rows import standing
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import (
     ConflictError,
@@ -183,16 +184,23 @@ async def get_session_history_index(
 
     Of a team on several machines it is that of all of them, with ``parts``
     (``{name, node_id, agents, state}``): ``state`` is ``away`` when a machine that is
-    not connected may know more, ``gone`` when its part is not here.
+    not connected may know more, ``gone`` when its part is not here. ``lifecycle`` and
+    ``stop_reason`` are those of its row in the list.
     """
     parts = await parts_or_404(session_name, service, folders)
 
+    live = {part.name for part in parts}
+
     async def index_of(part: Part, name: str) -> dict[str, Any]:
-        read = partial(history_index_payload, part.path)
+        def read() -> dict[str, Any]:
+            live.discard(part.name)
+            return history_index_payload(part.path)
+
         return await read_part(service, name, "sessions.history_index", {}, read)
 
     if len(parts) == 1:
-        return await index_of(parts[0], session_name)
+        index = await index_of(parts[0], session_name)
+        return index | standing([(parts[0], index.get("meta") or {})], live, service)
     here = [part for part in parts if part.path is not None]
     found = await asyncio.gather(
         *(index_of(part, part.name) for part in here), return_exceptions=True
@@ -203,10 +211,12 @@ async def get_session_history_index(
         part: None if isinstance(one, BaseException) else one
         for part, one in zip(here, found, strict=True)
     }
-    return join_indexes(
+    metas = [(part, index["meta"]) for part, index in indexes.items() if index]
+    joined = join_indexes(
         [(part, indexes.get(part)) for part in parts],
         partial(is_connected, service),
     )
+    return joined | standing(metas, live, service)
 
 
 @router.get("/{session_name}/history/{target}")

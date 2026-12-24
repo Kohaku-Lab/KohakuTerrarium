@@ -14,6 +14,8 @@ Place = tuple[str, str]
 PLACES = "_places"
 # The rows of the sessions of a team, each on a machine of its own.
 PARTS = "parts"
+# How well a row answers a search; more is better.
+SCORE = "_fts_score"
 
 _PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
 # What a list says about the talk of a session: all of it is that of one creature.
@@ -42,10 +44,25 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
             shown = row if home == name else by_name[home]
             if len(team := teams.get(home, ())) > 1:
                 shown = _one_row([by_name[one] for one in team])
-            score = {key: row[key] for key in ("_fts_score",) if key in row}
+            score = {key: row[key] for key in (SCORE,) if key in row}
             where = places.get(home) or [_place_of(row)]
             listed[home] = {**shown, **score, PLACES: where}
     return list(listed.values())
+
+
+def fold_words(found: Iterable[Iterable[Row]], every: Iterable[Row]) -> list[Row]:
+    """The listed rows that answer every word of a search, each in any of their sessions.
+
+    ``found`` has the rows of each word. The scores of the words are added up.
+    """
+    words = [{row["name"]: row for row in fold(rows, every)} for rows in found]
+    if not words:
+        return []
+    return [
+        {**row, SCORE: sum(word[name].get(SCORE, 0.0) for word in words)}
+        for name, row in words[0].items()
+        if all(name in word for word in words)
+    ]
 
 
 def merged_under(name: str, every: Iterable[Row]) -> list[Row]:
@@ -152,7 +169,9 @@ def _listed_as(
 __all__ = [
     "PARTS",
     "PLACES",
+    "SCORE",
     "fold",
+    "fold_words",
     "judge",
     "merged_under",
     "nodes_of",

@@ -16,6 +16,13 @@ from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
 )
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
+from kohakuterrarium.studio.gems.record.refusals import (
+    ELSEWHERE,
+    NEEDS_NAME,
+    NO_GEM,
+    TAKEN,
+    TAKEN_BY_OTHERS,
+)
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage import letters
@@ -28,7 +35,6 @@ logger = get_logger(__name__)
 
 ABOUT = ("name", "creature", "model", "color", "purpose", "looks_after")
 NAME_CHARS = 60
-ELSEWHERE = "This Gem lives in another KT that is running now"
 
 
 class GemHost:
@@ -104,7 +110,7 @@ class GemHost:
                 return gem
         if gem_id in self._elsewhere:
             raise ConflictError(ELSEWHERE)
-        raise NotFoundError(f"There is no Gem {gem_id!r}")
+        raise NotFoundError(NO_GEM.format(name=gem_id))
 
     # Changing
 
@@ -154,16 +160,14 @@ class GemHost:
                 about[key] = value.strip()
         name = about.get("name", gem.name)
         if not name or len(name) > NAME_CHARS:
-            raise InvalidRequestError(
-                f"A Gem needs a name of 1 to {NAME_CHARS} letters"
-            )
+            raise InvalidRequestError(NEEDS_NAME.format(most=NAME_CHARS))
         for living in self._living.values():
             if living.gem is not gem and living.name.casefold() == name.casefold():
-                raise ConflictError(f"There is a Gem called {name!r} already")
+                raise ConflictError(TAKEN.format(name=name))
         if name.casefold() != gem.name.casefold() and name.casefold() in {
             taken.casefold() for taken in letters.names(self.engine)
         }:
-            raise ConflictError(f"Somebody called {name!r} looks after KT already")
+            raise ConflictError(TAKEN_BY_OTHERS.format(name=name))
         if about.get("creature") and self._reach.refuses(about["creature"]):
             raise InvalidRequestError(f"{about['creature']!r} cannot be used")
         settings = GemSettings.from_dict(gem.settings.to_dict())

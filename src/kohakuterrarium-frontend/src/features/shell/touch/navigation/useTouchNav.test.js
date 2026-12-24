@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, ref } from "vue"
 
+import { backToAsker, connectModel } from "@/features/setup/state"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
@@ -64,6 +65,21 @@ describe("useTouchNav", () => {
     await back()
     expect(tabs.activeId).toBe("dashboard")
     expect(depth()).toBe(0)
+  })
+
+  it("goes back from where a model was asked for to what was behind it", async () => {
+    start()
+    const gem = { kind: "gem", id: "gem" }
+    await open({ kind: "saved-sessions", id: "saved-sessions" })
+    await open(gem)
+    connectModel({ from: gem })
+    await wait()
+    expect(tabs.activeTab.kind).toBe("settings")
+    expect(backToAsker()).toBe(true)
+    await wait()
+    expect(tabs.activeId).toBe("gem")
+    await back()
+    expect(tabs.activeId).toBe("saved-sessions")
   })
 
   it("adds no Back press for switching between sessions", async () => {

@@ -172,6 +172,7 @@ class FakeChatApp(ChatApp):
     text_limit = 200
     steps = ("Make a bot.", "Copy its token.")
     steps_i18n = {"zh-TW": ("建立機器人。", "複製它的 token。")}
+    errors_i18n = {"zh-TW": {"token": "{app} 不認得這個 token。再複製一次。"}}
 
     def __init__(self, token: str) -> None:
         super().__init__(token)
@@ -183,7 +184,12 @@ class FakeChatApp(ChatApp):
 
     async def check(self) -> ChatAccount:
         if self.token not in self.chat.bots:
-            raise ChatRefused("The token is wrong.", "Copy it again.")
+            raise ChatRefused(
+                "The token is wrong.",
+                "Copy it again.",
+                key="token",
+                values={"app": "Fake"},
+            )
         return self.chat.bots[self.token]
 
     async def receive(self) -> AsyncIterator[ChatEvent]:

@@ -139,7 +139,7 @@ def test_old_files_are_listed_with_their_size_and_only_safe_ones_are_deleted(
         assert any(event.get("content") == "hello" for event in told["events"])
     told = client.get("/api/sessions/ancient/history/alice").json()
     assert "since then" in [event.get("content") for event in told["events"]]
-    listing = client.get("/api/sessions").json()["sessions"]
+    listing = client.get("/api/sessions?refresh=true").json()["sessions"]
     assert [one["name"] for one in listing].count("ancient") == 1
     # Whoever kept the path of an old file still gets to the session.
     assert resolve_session(str(done)) == done_now

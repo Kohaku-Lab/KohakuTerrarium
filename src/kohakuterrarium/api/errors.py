@@ -15,6 +15,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
 )
 from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.modules.chat_app.base import ChatRefused
 from kohakuterrarium.terrarium.drive.errors import (
     DriveBackpressureError,
     DriveError,
@@ -68,7 +69,7 @@ async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     _ = request
     content = (
         exc.payload()
-        if isinstance(exc, (WorkspaceFileError, WorkspaceMoveError))
+        if isinstance(exc, (ChatRefused, WorkspaceFileError, WorkspaceMoveError))
         else {"detail": str(exc)}
     )
     return JSONResponse(status_code=kt_error_status(exc), content=content)

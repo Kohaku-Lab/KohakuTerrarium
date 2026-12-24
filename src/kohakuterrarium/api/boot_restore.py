@@ -128,7 +128,6 @@ async def restore_on_boot(app: Any) -> list[dict]:
     with _gathering(app) as resolve:
         try:
             if runs_separate():
-                await app.state.first_list.wait()
                 outcomes = await _brought_back(resolve)
             else:
                 outcomes = await restore_live_sessions(

@@ -29,6 +29,9 @@ Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
 wake that says how late it is.
 
+After a restart of the computer a Gem sleeps until KT runs again. To start KT whenever
+you log in: `kt serve at-login on`, or **Start at login** of the desktop app.
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |

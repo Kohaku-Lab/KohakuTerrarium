@@ -147,6 +147,7 @@ class Pending:
                     placeholder=payload.get("placeholder") or None,
                     multiline=bool(payload.get("multiline")) or None,
                     value=payload.get("default") or None,
+                    esc=say("later"),
                 )
             case "selection":
                 multi = bool(payload.get("multi"))
@@ -155,12 +156,14 @@ class Pending:
                     items=_choices(self.options(), payload.get("default"), multi),
                     multi=multi or None,
                     title=f"{self.title}  ({source}{say(KEEPS)})",
+                    esc=say("later"),
                 )
         return Picker(
             dock="input",
             items=_answers(self.options(), clipped),
             title=self.title + (f"  ({self.view.name})" if self.view.name else ""),
             placeholder=say(CHOOSE_HINT),
+            esc=say("later"),
         )
 
 

@@ -232,6 +232,7 @@ TEXTS: dict[str, str] = {
     "ktui.back": "Back",
     "ktui.connecting": "Connecting",
     "ktui.esc": "esc stops this",
+    "ktui.lessons_later": "Five short lessons show what KT can do: /setup",
     "ktui.start_title": "Start it now?",
     "ktui.start_detail": "{creature} answers in a new session. This one closes and stays saved.",
     "ktui.start": "Start {creature}",

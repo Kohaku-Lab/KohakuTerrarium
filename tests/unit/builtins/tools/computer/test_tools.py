@@ -7,7 +7,7 @@ from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.places.protocol import Desk, Words
+from kohakuterrarium.computer.places.protocol import UNREAD, Desk, Words
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.steps import run
 from kohakuterrarium.llm.message import ImagePart, TextPart
@@ -118,6 +118,18 @@ async def test_a_model_without_eyes_gets_words_and_is_told_once(access):
     assert "and 5 more lines" in told(first)
     assert "takes no pictures" in told(first)
     assert "takes no pictures" not in told(second)
+
+
+async def test_a_row_is_told_from_left_to_right_with_what_cannot_be_read():
+    access = Access(sees=False)
+    await access.session().look()
+    access.place.desktop.words = [
+        Words("Edit", 60, 10, 20, 10),
+        Words("", 100, 10, 40, 10, unread=True),
+        Words("File", 10, 11, 20, 10),
+    ]
+    said = told(await call(ComputerLookTool(), access))
+    assert f"(20, 16) File\n(70, 15) Edit\n(120, 15) {UNREAD}" in said
 
 
 @pytest.mark.parametrize(

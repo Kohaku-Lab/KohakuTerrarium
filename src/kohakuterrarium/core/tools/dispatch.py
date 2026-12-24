@@ -3,7 +3,7 @@
 import asyncio
 
 from kohakuterrarium.core.jobs.backgroundify import backgroundify
-from kohakuterrarium.core.jobs.job import JobResult, generate_job_id
+from kohakuterrarium.core.jobs.job import USER_STOPPED, JobResult, generate_job_id
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -140,7 +140,7 @@ def tool_background_handle(
         if isinstance(result, asyncio.CancelledError):
             result = JobResult(
                 job_id=completed_id,
-                error="User manually interrupted this job.",
+                error=USER_STOPPED,
                 cancelled=True,
             )
         await on_complete(completed_id, result)
