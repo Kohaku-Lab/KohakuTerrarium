@@ -23,11 +23,11 @@
         <el-icon class="shrink-0 ml-auto text-warm-400"><ArrowDown /></el-icon>
       </template>
     </button>
-    <el-drawer v-model="popoverVisible" :direction="drawerDirection" :with-header="false" :size="drawerSize" :modal="true" :close-on-click-modal="true" :destroy-on-close="false" append-to-body class="model-switcher-drawer" @open-auto-focus="startList">
+    <el-drawer v-model="popoverVisible" :title="t('switcher.dialog')" :direction="drawerDirection" :with-header="false" :size="drawerSize" :modal="true" :close-on-click-modal="true" :destroy-on-close="false" append-to-body class="model-switcher-drawer" @open-auto-focus="startList">
       <div class="model-switcher-body flex flex-col gap-3 p-3 h-full overflow-hidden">
         <!-- Search -->
         <div class="flex items-center gap-2">
-          <el-input ref="searchField" v-model="searchQuery" size="small" :placeholder="t('switcher.search')" clearable @keydown.esc="popoverVisible = false" @keydown="enterRows($event, list)" />
+          <el-input ref="searchField" v-model="searchQuery" size="small" :placeholder="t('switcher.search')" :aria-label="t('switcher.search')" clearable @keydown.esc="popoverVisible = false" @keydown="enterRows($event, list)" />
           <el-button size="small" :title="showCatalog ? t('switcher.refreshFrom', { provider: draftProvider }) : t('switcher.refreshSaved')" :loading="refreshing || catalogBusy" @click="refreshInventory">{{ t("switcher.refresh") }}</el-button>
         </div>
 
@@ -55,7 +55,7 @@
               <template v-if="showCatalog">
                 <div v-if="!catalogBackend.available && filteredCatalog.length" class="text-warm-500 kt-text-caption p-2">{{ t("switcher.configureProvider") }}</div>
                 <template v-for="row in filteredCatalog.slice(0, catalogLimit)" :key="row.id">
-                  <button type="button" :tabindex="row.id === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': selectedId === row.id }" @click="row.stalePreset ? refreshCatalogSelection() : (selectedId = row.id)">
+                  <button type="button" :tabindex="row.id === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': selectedId === row.id }" :aria-pressed="selectedId === row.id" @click="row.stalePreset ? refreshCatalogSelection() : (selectedId = row.id)">
                     <span class="font-medium kt-text-body truncate">{{ row.preset?.model && row.preset.model !== row.id ? row.preset.name : row.name || row.id }}</span>
                     <span v-if="row.stalePreset" class="kt-text-micro text-warm-500">{{ t("switcher.refreshPreset") }}</span>
                     <span v-else-if="row.preset?.model && row.preset.model !== row.id" class="kt-text-micro text-warm-400 font-mono truncate">{{ row.preset.model }}</span>
@@ -72,7 +72,7 @@
                 </div>
               </template>
               <template v-else>
-                <button v-for="preset in shownPresets" :key="preset.name" type="button" :tabindex="preset.name === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" @click="selectPreset(preset.name)">
+                <button v-for="preset in shownPresets" :key="preset.name" type="button" :tabindex="preset.name === tabStop ? 0 : -1" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" :aria-pressed="draftPreset === preset.name" @click="selectPreset(preset.name)">
                   <div class="flex items-center gap-2 w-full">
                     <span class="font-medium kt-text-body truncate">{{ preset.name }}</span>
                     <span v-if="preset.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>

@@ -3,6 +3,7 @@ export default {
   en: {
     "switcher.loadingModels": "Loading models…",
     "switcher.noModel": "No model",
+    "switcher.dialog": "Change model",
     "switcher.search": "Search model or provider…",
     "switcher.refresh": "Refresh",
     "switcher.refreshFrom": "Refresh models from {provider}",
@@ -55,6 +56,7 @@ export default {
   "zh-TW": {
     "switcher.loadingModels": "正在載入模型…",
     "switcher.noModel": "沒有模型",
+    "switcher.dialog": "更換模型",
     "switcher.search": "搜尋模型或供應商…",
     "switcher.refresh": "重新整理",
     "switcher.refreshFrom": "從 {provider} 重新整理模型",
@@ -106,6 +108,7 @@ export default {
   "zh-CN": {
     "switcher.loadingModels": "正在加载模型…",
     "switcher.noModel": "没有模型",
+    "switcher.dialog": "更换模型",
     "switcher.search": "搜索模型或供应商…",
     "switcher.refresh": "刷新",
     "switcher.refreshFrom": "从 {provider} 刷新模型",
@@ -157,6 +160,7 @@ export default {
   ja: {
     "switcher.loadingModels": "モデルを読み込んでいます…",
     "switcher.noModel": "モデルなし",
+    "switcher.dialog": "モデルを変更",
     "switcher.search": "モデルまたはプロバイダーを検索…",
     "switcher.refresh": "再読み込み",
     "switcher.refreshFrom": "{provider} からモデルを再読み込み",
@@ -210,6 +214,7 @@ export default {
   ko: {
     "switcher.loadingModels": "모델을 불러오는 중…",
     "switcher.noModel": "모델 없음",
+    "switcher.dialog": "모델 변경",
     "switcher.search": "모델 또는 제공자 검색…",
     "switcher.refresh": "새로고침",
     "switcher.refreshFrom": "{provider}에서 모델 새로고침",
@@ -262,6 +267,7 @@ export default {
   de: {
     "switcher.loadingModels": "Modelle werden geladen…",
     "switcher.noModel": "Kein Modell",
+    "switcher.dialog": "Modell wechseln",
     "switcher.search": "Modell oder Anbieter suchen…",
     "switcher.refresh": "Neu laden",
     "switcher.refreshFrom": "Modelle von {provider} neu laden",
