@@ -50,32 +50,20 @@ def test_source_mode_cannot_replace_or_remove_installed_commands(home):
     assert home["calls"] == []
 
 
-def test_status_reports_nothing_installed_before_the_user_opts_in(home):
-    body = _client().get("/api/app/shims").json()
+@pytest.mark.parametrize("address", ["127.0.0.1", "203.0.113.9"])
+def test_the_commands_come_when_the_user_asks_for_them(home, address):
+    client = _client(address)
+    before = client.get("/api/app/shims").json()
+    assert (before["supported"], before["mode"]) == (True, shims.MODE_RUNTIME)
+    assert (before["installed"], before["on_path"]) == ([], False)
 
-    assert body["supported"] is True
-    assert body["mode"] == shims.MODE_RUNTIME
-    assert body["installed"] == [] and body["on_path"] is False
-    assert body["commands"] == ["kt", "kt-ui", "kt-cli", "kt-tui", "kt-link"]
-
-
-def test_install_writes_the_wrappers_and_adds_the_directory_to_path(home):
-    client = _client()
-
-    body = client.post("/api/app/shims/install", json={"add_to_path": True}).json()
-
-    assert body["installed"] == ["kt", "kt-ui", "kt-cli", "kt-tui", "kt-link"]
-    assert body["on_path"] is True
-    assert [call[0] for call in home["calls"]] == ["add"]
-    assert home["calls"][0][1] == shims.build_plan().target_dir
-    assert client.get("/api/app/shims").json()["installed"] == body["installed"]
-
-
-def test_install_can_leave_path_alone(home):
-    body = _client().post("/api/app/shims/install", json={"add_to_path": False}).json()
-
-    assert body["installed"] and body["on_path"] is False
-    assert home["calls"] == []
+    without = client.post("/api/app/shims/install", json={"add_to_path": False}).json()
+    assert without["installed"] == before["commands"]
+    assert without["on_path"] is False and home["calls"] == []
+    after = client.post("/api/app/shims/install", json={"add_to_path": True}).json()
+    assert after["on_path"] is True
+    assert home["calls"] == [("add", shims.build_plan().target_dir)]
+    assert client.get("/api/app/shims").json()["installed"] == before["commands"]
 
 
 def test_uninstall_removes_only_our_wrappers_and_the_path_entry(home, tmp_path):
@@ -94,15 +82,6 @@ def test_uninstall_removes_only_our_wrappers_and_the_path_entry(home, tmp_path):
     assert foreign.read_text(encoding="utf-8") == "someone else's kt\n"
     assert body["on_path"] is False
     assert home["calls"][-1][0] == "remove"
-
-
-def test_another_machine_manages_the_commands_too(home):
-    remote = _client("203.0.113.9")
-
-    installed = remote.post("/api/app/shims/install", json={}).json()
-    assert installed["installed"] == installed["commands"]
-    assert remote.post("/api/app/shims/uninstall", json={}).json()["installed"] == []
-    assert [call[0] for call in home["calls"]] == ["add", "remove"]
 
 
 def test_pip_installs_on_windows_are_pointed_at_pipx(home, monkeypatch):

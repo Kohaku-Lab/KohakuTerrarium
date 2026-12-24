@@ -196,8 +196,12 @@ async def test_no_code_is_shown_until_the_address_answers(remote_of):
     assert (await _until(remote, "open"))["code"] is not None
 
 
+async def _no_answer(origin, proof):
+    return "unreachable"
+
+
 async def test_an_address_that_never_answers_is_given_up(remote_of):
-    remote = remote_of(_Way(target="http://127.0.0.1:9"))
+    remote = remote_of(_Way(), check=_no_answer)
     await remote.open("fake")
     assert (await _until(remote, "closed", seconds=20))["reason"] == "unreachable"
 
@@ -303,7 +307,7 @@ async def test_a_fixed_address_that_was_lost_is_opened_again(remote_of):
 
 
 async def test_an_address_that_never_worked_or_let_kt_in_is_not_tried_again(remote_of):
-    never = remote_of(_Way("http://127.0.0.1:9", temporary=False, reopens=True))
+    never = remote_of(_fixed(), check=_no_answer)
     await never.open("fake")
     assert (await _until(never, "closed", seconds=20))["reason"] == "unreachable"
 

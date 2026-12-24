@@ -1325,7 +1325,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `マシン ${n} 台が接続中 — クリックで詳細`,
   "cluster.popover.title": "接続中のマシン",
   "cluster.popover.close": "閉じる",
-  "cluster.site.host": "ホスト",
   "cluster.site.creatureCount": ({ n }) => `${n} 体のクリーチャー`,
   "cluster.chat.crossSiteBadge": "マシン間",
   "cluster.spawn.label": "実行先",

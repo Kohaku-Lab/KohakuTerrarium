@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.api.schemas import ContentPartPayload
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.studio.attach.held_inputs import (
     ChatPlace,
@@ -85,7 +86,10 @@ async def send_input(
     frame = confirmed_as(body.to_frame(creature_id), body.event_id)
     if node in ("", HOST_NODE):
         args = {**place.to_args(authority), "frame": frame}
-        await service.node_call("attach.input", args, creature=found)
+        try:
+            await service.node_call("attach.input", args, creature=found)
+        except KeyError as exc:
+            raise HTTPException(404, error_text(exc)) from exc
         return {"waiting": None}
     if _entry(service, found, body.event_id) is None:
         message = input_message(authority, place, node, frame)
