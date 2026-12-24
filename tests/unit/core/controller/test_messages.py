@@ -80,6 +80,19 @@ class TestBeginAssistant:
         assert _event_types(recorder) == ["assistant_round_start"]
         assert recorder.events[0].payload == {}
 
+    async def test_a_request_sent_again_goes_on_with_the_round_it_began(self):
+        recorder = OutputRecorder()
+        controller = _controller(router=recorder)
+        controller.conversation.append("user", "hi")
+        await begin_assistant(controller)
+        controller.round_begun_at = len(controller.conversation)
+        await begin_assistant(controller)
+        assert len(recorder.events) == 1
+        controller.round_begun_at = len(controller.conversation)
+        controller.conversation.append("user", "said meanwhile")
+        await begin_assistant(controller)
+        assert len(recorder.events) == 2
+
 
 class TestIncompleteAssistant:
     @pytest.mark.parametrize(

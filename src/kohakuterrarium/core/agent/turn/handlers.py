@@ -264,6 +264,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if self._mcp_start is not None:
             await self._mcp_start.wait()
         tries = self.outage.tries()
+        controller.round_begun_at = None
         while True:
             if self._interrupt_requested:
                 self.output_router.notify_activity(
@@ -347,6 +348,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             broken.native_mode,
         ):
             return
+        if not broken.text_output:
+            controller.round_begun_at = len(controller.conversation)
         await self._drain_mid_turn_pending_inputs(controller)
         await controller.push_event(TriggerEvent(type="tool_complete", content=""))
 

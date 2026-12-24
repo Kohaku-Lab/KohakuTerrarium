@@ -8,12 +8,14 @@ The clock is the test's own, so the long waits take no time.
 import asyncio
 import json
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 import yaml
 
 from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.outage import GO_ON_TEXT
+from kohakuterrarium.core.termination import TerminationChecker, TerminationConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.outage import save_outage
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
@@ -26,6 +28,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.utils import work_clock
 from tests.helpers.fake_model_server import Answer, fake_model_server
 from tests.helpers.waiting import wait_until
 
@@ -84,6 +87,10 @@ class _World:
             creature=self.creature.creature_id,
         )
 
+    def kinds(self) -> list[str]:
+        """The type of everything in the session, in order."""
+        return [row["type"] for row in self.agent.session_store.get_events("alice")]
+
     def rows(self, kind: str) -> list[dict]:
         events = self.agent.session_store.get_events("alice")
         return [row for row in map(as_shown, events) if row["type"] == kind]
@@ -96,15 +103,16 @@ def _write_config(server, root, **controller) -> str:
     )
     save_api_key("relay", "any")
     # The short retries inside one request are not what is looked at here.
-    save_profile(
-        LLMPreset(
-            name="one",
-            provider="relay",
-            model="test-model",
-            max_context=100_000,
-            retry_policy={"max_retries": 0},
+    for name in ("one", "two"):
+        save_profile(
+            LLMPreset(
+                name=name,
+                provider="relay",
+                model=f"{name}-model",
+                max_context=100_000,
+                retry_policy={"max_retries": 0},
+            )
         )
-    )
     config = {
         "name": "alice",
         "system_prompt": "You are alice.",
@@ -118,7 +126,7 @@ def _write_config(server, root, **controller) -> str:
     return str(root / "alice")
 
 
-async def test_a_creature_goes_on_after_its_service_was_away(tmp_path):
+async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypatch):
     sessions = str(tmp_path / "sessions")
     runs: list[str] = []
 
@@ -243,6 +251,69 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path):
             assert len(server.chats) == asked
             await world.pass_time(20)
             assert (await turn).text == "at last"
+
+            # What comes back only after days ends the turn, and says when.
+            quota = {"message": "Weekly usage limit reached.", "code": "usage_limit"}
+            days = {"retry-after": str(3 * 24 * 3600)}
+            script += [Answer(status=429, error=quota, headers=days)]
+            assert (await world.say("sixth thing in days")).status == "error"
+            assert world.creature.turn_status()["cut_off"]
+            told = world.rows("processing_error")[-1]
+            at = datetime.fromisoformat(told["returns_at"]).timestamp()
+            assert at == pytest.approx(world.clock.now() + 3 * 24 * 3600, abs=1)
+            assert "Weekly usage limit" in told["error"]
+
+            # Another model is asked at once: by the creature, which goes on from its
+            # half answer, and by a sub-agent that has the creature's model.
+            script += [Answer("Half", cut=True), DOWN, Answer(" and half.")]
+            turn = world.say("sixth thing with two models")
+            await world.waiting(1)
+            asked = len(server.chats)
+            before = world.waits()
+            world.agent.switch_model("relay/two")
+            await wait_until(lambda: world.waits() not in (None, before), timeout=20)
+            assert len(server.chats) == asked + 1
+            assert await world.press()
+            assert (await turn).text == "Half and half."
+            assert [c["model"] for c in server.chats[-3:]] == ["one-model"] + [
+                "two-model"
+            ] * 2
+            assert server.chats[-1]["messages"][-1]["content"] == GO_ON_TEXT
+            script += [Answer(call=("explore", task)), DOWN]
+            script += [Answer("seen"), Answer("told again")]
+            turn = world.say("sixth thing for a sub-agent")
+            assert (await world.waiting(1))["who"] == "explore"
+            world.agent.switch_model("relay/one")
+            assert (await turn).text == "told again"
+            assert [c["model"] for c in server.chats[-3:]] == ["two-model"] + [
+                "one-model"
+            ] * 2
+
+            # Waiting is no work, for the limits of the creature and for who looks at
+            # it, and each further try leaves nothing in the session.
+            work = SimpleNamespace(now=1000.0)
+            work.monotonic = lambda: work.now
+            limits = TerminationConfig(max_duration=600, idle_timeout=300)
+            world.agent._termination_checker = checker = TerminationChecker(limits)
+            with monkeypatch.context() as patch:
+                patch.setattr(work_clock, "time", work)
+                checker.attach_waits(world.agent.outage.waits)
+                checker.start()
+                script += [DOWN, DOWN, DOWN, Answer("worked")]
+                turn = world.say("sixth thing in time")
+                await world.waiting(1)
+                saved = world.kinds()
+                for attempt in (2, 3):
+                    work.now += 3600
+                    assert await world.press()
+                    await world.waiting(attempt)
+                assert world.kinds() == saved
+                work.now += 3600
+                assert world.creature.turn_status()["waits_since"]
+                assert await world.press()
+                assert (await turn).text == "worked"
+                assert world.agent.is_running
+            world.agent._termination_checker = None
 
             # What waiting does not cure fails at once, and offers nothing.
             for status, code in (
