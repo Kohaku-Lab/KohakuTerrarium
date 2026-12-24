@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-1.5">
     <span :class="LABEL">{{ t("gems.setup.model") }}</span>
-    <el-select v-model="draft.model" filterable :empty-values="[null, undefined]" :aria-label="t('gems.setup.model')" data-test="gem-model">
+    <el-select v-if="standard || models.length" v-model="draft.model" filterable :empty-values="[null, undefined]" :aria-label="t('gems.setup.model')" data-test="gem-model">
       <el-option value="" :label="standard ? t('gems.setup.standardModel', { name: nameOfModel(standard) }) : t('gems.setup.noModel')" />
       <el-option v-for="name in models" :key="name" :value="name" :label="name" />
     </el-select>

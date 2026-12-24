@@ -46,6 +46,18 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
 | Remove it | Its row → **Settings** → **Remove** | | `kt gems remove <name>` |
 
+## Setting one up
+
+Three short steps, each filled in already, and **Start now** in every one: its name and its
+picture; what it does, its rhythm with a price for a day, and its model; and how it tells you.
+Everything else is in its settings and has a value that works. Where KT knows no project
+yet, give it a folder to begin with.
+
+It wakes at once. **Watch it** opens the conversation in which it works. Its first diary entry
+says what it found and what comes next. What you write into its list, it begins within a
+minute or two. An entry of the diary opens to what that wake took: minutes, money where the
+price is known, and tokens, with those that came from the cache apart.
+
 ## When a Gems wakes
 
 There is always a next time, at the latest on the following day. The rhythm
@@ -171,8 +183,9 @@ each Gems that had it gets one of KT's pictures. Live2D models cannot be used ye
 
 What a Gems found out always stands in its diary. While KT is open or in the tray, a
 result also rings as a notification of the app on every device that allows them; a
-click opens the Gems. Quiet hours hold results back until they are over. Both are in the
-last step of the setup and in its settings, and so are the chat apps.
+click opens the Gems. The last step of the setup asks for these notifications and for a
+chat app. Quiet hours, from 22:00 to 08:00 unless you change them in its settings, hold
+results back until they are over.
 
 In the installed desktop app, closing the window leaves KT in the tray as long as a Gems
 lives there. The setup also offers to start KT with the computer; later that is
