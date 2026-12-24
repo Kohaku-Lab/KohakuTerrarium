@@ -103,16 +103,19 @@ export const useJoiningStore = defineStore("joining", () => {
   /** Make a new pass code; the old one lets nobody in any more. */
   const renew = () => act(async () => (token.value = (await labAPI.rotatePairingToken()).token))
 
+  /** The pass code for the machines of another account, for whoever runs this KT. */
+  const tokenOf = (account) => joiningAPI.token(account)
+
   /** The line for the terminal of the other machine; `name` is that computer's own if empty. */
-  function command({ name = "", atLogin = false } = {}) {
-    if (!address.value || !token.value) return ""
+  function command({ name = "", atLogin = false, code = token.value } = {}) {
+    if (!address.value || !code) return ""
     const called = name ? `--name ${name} ` : ""
     // zsh would look for files with the brackets of an IPv6 address.
     const at = address.value.includes("[") ? `"${address.value}"` : address.value
     // What starts at login is known by its name from then on.
     if (atLogin)
-      return `kt service install --client ${called || "--name worker-1 "}--host-url ${at} --host-token=${token.value}`
-    return `kt client ${called}--host ${at} --token=${token.value}`
+      return `kt service install --client ${called || "--name worker-1 "}--host-url ${at} --host-token=${code}`
+    return `kt client ${called}--host ${at} --token=${code}`
   }
 
   return {
@@ -127,6 +130,7 @@ export const useJoiningStore = defineStore("joining", () => {
     change,
     renew,
     prepare,
+    tokenOf,
     command,
     start: () => poller.start(),
     stop: () => poller.stop(),

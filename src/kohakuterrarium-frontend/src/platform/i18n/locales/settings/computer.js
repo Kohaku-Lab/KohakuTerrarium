@@ -9,7 +9,7 @@ export default {
     "computer.place.linux.wsl.hint":
       "The same without Docker, in a small Linux system of its own. Your own WSL systems are left alone.",
     "computer.place.linux.direct.hint":
-      "An invisible screen beside yours, with the programs of this computer.",
+      "An invisible screen beside yours, with the programs of that computer.",
     "computer.place.android.hint":
       "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
     "computer.place.windows.background.hint":
@@ -40,17 +40,17 @@ export default {
     "computer.reason.system_older":
       "It works, but newer parts are missing, such as better reading of words. Set up again gets them; desktops that run in WSL end first, and their files stay.",
     "computer.reason.runtime_missing":
-      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing on this computer. Install it from Microsoft, then start the session again.",
+      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing. Install it from Microsoft, then start the session again.",
     "computer.runtime.get": "Get it from Microsoft",
     "computer.reason.words_missing":
       "It works, but creatures cannot read words there yet. Set up again gets that, about {size} GB.",
     "computer.reason.reader_missing":
       "It works, but creatures read words there badly or not at all. Set up gets what reads them well, about {size} GB.",
-    "computer.reason.no_driver": "There is no driver for the processor of this computer.",
+    "computer.reason.no_driver": "There is no driver for this kind of processor.",
     "computer.reason.system_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.wsl_not_installed":
       "Not set up yet; takes about {size} GB. WSL is installed first: Windows asks for an administrator and may need a restart.",
-    "computer.reason.docker_missing": "Docker is not installed on this computer.",
+    "computer.reason.docker_missing": "Docker is not installed.",
     "computer.reason.docker_not_running": "Docker does not run. Start it, then refresh.",
     "computer.reason.docker_windows_containers":
       "Docker is set to Windows containers; this needs Linux containers.",
@@ -89,7 +89,7 @@ export default {
       "每隻生物在容器裡有自己的桌面，與你的檔案分開。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一樣的桌面但不需要 Docker，跑在專屬的小型 Linux 系統裡。你自己的 WSL 系統不會被動到。",
-    "computer.place.linux.direct.hint": "在你的螢幕旁多一個看不見的螢幕，直接用這台電腦上的程式。",
+    "computer.place.linux.direct.hint": "在螢幕旁多一個看不見的螢幕，直接用那台電腦上的程式。",
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.place.windows.background.hint":
@@ -119,17 +119,17 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那裡讀不到文字：這台電腦缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
+      "可以用，但生物在那裡讀不到文字：缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
     "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
     "computer.reason.reader_missing":
       "可以用，但生物在那裡讀文字讀得不準，或完全讀不到。按安裝就會下載讀得準的元件，約需 {size} GB。",
-    "computer.reason.no_driver": "這台電腦的處理器沒有可用的驅動程式。",
+    "computer.reason.no_driver": "這種處理器沒有可用的驅動程式。",
     "computer.reason.system_missing": "還沒安裝，約需 {size} GB。",
     "computer.reason.wsl_not_installed":
       "還沒安裝，約需 {size} GB。會先安裝 WSL：Windows 會要求系統管理員同意，可能需要重新開機。",
-    "computer.reason.docker_missing": "這台電腦沒有安裝 Docker。",
+    "computer.reason.docker_missing": "沒有安裝 Docker。",
     "computer.reason.docker_not_running": "Docker 沒有在執行。啟動後再重新整理。",
     "computer.reason.docker_windows_containers":
       "Docker 目前設為 Windows 容器，這裡需要 Linux 容器。",
@@ -167,7 +167,7 @@ export default {
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一样的桌面但不需要 Docker，跑在专属的小型 Linux 系统里。你自己的 WSL 系统不会被动到。",
-    "computer.place.linux.direct.hint": "在你的屏幕旁多一个看不见的屏幕，直接用这台电脑上的程序。",
+    "computer.place.linux.direct.hint": "在屏幕旁多一个看不见的屏幕，直接用那台电脑上的程序。",
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.place.windows.background.hint":
@@ -197,17 +197,17 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那里读不到文字：这台电脑缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
+      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
     "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
     "computer.reason.reader_missing":
       "可以用，但生物在那里读文字读得不准，或完全读不到。按安装就会下载读得准的组件，约需 {size} GB。",
-    "computer.reason.no_driver": "这台电脑的处理器没有可用的驱动程序。",
+    "computer.reason.no_driver": "这种处理器没有可用的驱动程序。",
     "computer.reason.system_missing": "还没安装，约需 {size} GB。",
     "computer.reason.wsl_not_installed":
       "还没安装，约需 {size} GB。会先安装 WSL：Windows 会要求管理员同意，可能需要重启。",
-    "computer.reason.docker_missing": "这台电脑没有安装 Docker。",
+    "computer.reason.docker_missing": "没有安装 Docker。",
     "computer.reason.docker_not_running": "Docker 没有在运行。启动后再刷新。",
     "computer.reason.docker_windows_containers":
       "Docker 目前设为 Windows 容器，这里需要 Linux 容器。",
@@ -247,7 +247,7 @@ export default {
     "computer.place.linux.wsl.hint":
       "同じデスクトップを Docker なしで、専用の小さな Linux システムで動かします。あなたの WSL システムには触れません。",
     "computer.place.linux.direct.hint":
-      "あなたの画面とは別の見えない画面で、このコンピューターのプログラムを使います。",
+      "あなたの画面とは別の見えない画面で、そのコンピューターのプログラムを使います。",
     "computer.place.android.hint":
       "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.place.windows.background.hint":
@@ -280,18 +280,17 @@ export default {
     "computer.reason.system_older":
       "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると追加されます。WSL で動いているデスクトップは先に終了しますが、ファイルは残ります。",
     "computer.reason.runtime_missing":
-      "使えますが、クリーチャーはそこの文字を読めません。このコンピューターに Microsoft の Visual C++ ランタイムがないためです。Microsoft から入手してインストールし、セッションを始め直してください。",
+      "使えますが、クリーチャーはそこの文字を読めません。Microsoft の Visual C++ ランタイムがないためです。Microsoft から入手してインストールし、セッションを始め直してください。",
     "computer.runtime.get": "Microsoft から入手",
     "computer.reason.words_missing":
       "使えますが、クリーチャーはそこの文字をまだ読めません。もう一度準備すると読めるようになります。約 {size} GB 必要です。",
     "computer.reason.reader_missing":
       "使えますが、クリーチャーはそこの文字を正しく読めないか、まったく読めません。準備すると正しく読むための部品を入れます。約 {size} GB 必要です。",
-    "computer.reason.no_driver":
-      "このコンピューターのプロセッサーに対応するドライバーがありません。",
+    "computer.reason.no_driver": "この種類のプロセッサーに対応するドライバーがありません。",
     "computer.reason.system_missing": "まだ準備されていません。約 {size} GB 必要です。",
     "computer.reason.wsl_not_installed":
       "まだ準備されていません。約 {size} GB 必要です。先に WSL をインストールします。Windows が管理者の許可を求め、再起動が必要な場合があります。",
-    "computer.reason.docker_missing": "このコンピューターに Docker がありません。",
+    "computer.reason.docker_missing": "Docker がインストールされていません。",
     "computer.reason.docker_not_running":
       "Docker が動いていません。起動してから再読み込みしてください。",
     "computer.reason.docker_windows_containers":
@@ -334,7 +333,7 @@ export default {
     "computer.place.linux.wsl.hint":
       "같은 데스크톱을 Docker 없이 전용의 작은 Linux 시스템에서 실행합니다. 내 WSL 시스템은 건드리지 않습니다.",
     "computer.place.linux.direct.hint":
-      "내 화면 옆의 보이지 않는 화면에서 이 컴퓨터의 프로그램을 씁니다.",
+      "내 화면 옆의 보이지 않는 화면에서 그 컴퓨터의 프로그램을 씁니다.",
     "computer.place.android.hint":
       "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.place.windows.background.hint":
@@ -365,17 +364,17 @@ export default {
     "computer.reason.system_older":
       "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 추가됩니다. WSL에서 실행 중인 데스크톱은 먼저 종료되고 파일은 남습니다.",
     "computer.reason.runtime_missing":
-      "사용할 수 있지만 크리처가 그곳의 글자를 읽지 못합니다. 이 컴퓨터에 Microsoft Visual C++ 런타임이 없기 때문입니다. Microsoft에서 받아 설치한 다음 세션을 다시 시작하세요.",
+      "사용할 수 있지만 크리처가 그곳의 글자를 읽지 못합니다. Microsoft Visual C++ 런타임이 없기 때문입니다. Microsoft에서 받아 설치한 다음 세션을 다시 시작하세요.",
     "computer.runtime.get": "Microsoft에서 받기",
     "computer.reason.words_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 아직 읽지 못합니다. 다시 설치하면 읽을 수 있으며 약 {size} GB가 필요합니다.",
     "computer.reason.reader_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 잘못 읽거나 아예 읽지 못합니다. 설치하면 글자를 잘 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
-    "computer.reason.no_driver": "이 컴퓨터의 프로세서에 맞는 드라이버가 없습니다.",
+    "computer.reason.no_driver": "이 종류의 프로세서에 맞는 드라이버가 없습니다.",
     "computer.reason.system_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
     "computer.reason.wsl_not_installed":
       "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다. 먼저 WSL을 설치합니다. Windows가 관리자 허가를 묻고 다시 시작해야 할 수 있습니다.",
-    "computer.reason.docker_missing": "이 컴퓨터에 Docker가 없습니다.",
+    "computer.reason.docker_missing": "Docker가 설치되어 있지 않습니다.",
     "computer.reason.docker_not_running":
       "Docker가 실행되고 있지 않습니다. 시작한 뒤 새로 고치세요.",
     "computer.reason.docker_windows_containers":
@@ -450,7 +449,7 @@ export default {
     "computer.reason.system_older":
       "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
     "computer.reason.runtime_missing":
-      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Auf diesem Computer fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
+      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Es fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
     "computer.runtime.get": "Bei Microsoft holen",
     "computer.reason.words_missing":
       "Funktioniert, aber Kreaturen können dort noch keine Wörter lesen. Erneutes Einrichten holt das, etwa {size} GB.",
@@ -460,7 +459,7 @@ export default {
     "computer.reason.system_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.wsl_not_installed":
       "Noch nicht eingerichtet; braucht etwa {size} GB. Zuerst wird WSL installiert: Windows fragt nach einem Administrator und muss eventuell neu starten.",
-    "computer.reason.docker_missing": "Docker ist auf diesem Computer nicht installiert.",
+    "computer.reason.docker_missing": "Docker ist nicht installiert.",
     "computer.reason.docker_not_running": "Docker läuft nicht. Starte es und lade dann neu.",
     "computer.reason.docker_windows_containers":
       "Docker ist auf Windows-Container eingestellt; hier braucht es Linux-Container.",
