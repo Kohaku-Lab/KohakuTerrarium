@@ -119,6 +119,8 @@ const props = defineProps({
   kind: { type: String, default: null },
   starter: { type: String, default: null },
   mode: { type: String, default: "starter" },
+  /** The creature that a new module is for. */
+  into: { type: String, default: "" },
 })
 
 const H2 = "kt-text-body font-semibold text-warm-800 dark:text-warm-100 mb-2"
@@ -144,6 +146,7 @@ const description = ref("")
 const model = ref("")
 const models = ref([])
 const plugInto = ref([])
+const forCreature = () => (ws.creatures.some((c) => c.name === props.into) ? [props.into] : [])
 const creating = ref(false)
 const createError = ref("")
 const preview = ref({ files: [], entry: null, loading: false, error: "" })
@@ -195,7 +198,7 @@ function pickKind(kind) {
 watch(
   kindSel,
   (kind) => {
-    plugInto.value = []
+    plugInto.value = forCreature()
     if (kind !== "creatures") modeSel.value = "starter"
     if (!nameTouched.value) name.value = suggestName(kind)
     loadStarters(kind)

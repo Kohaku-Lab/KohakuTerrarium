@@ -18,12 +18,17 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.laboratory.adapters.studio import identity as identity_module
+from kohakuterrarium.laboratory.adapters.studio import lending as lending_module
 from kohakuterrarium.laboratory.adapters.studio.lending import LOGIN_REQUESTS
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles import api_keys
 from kohakuterrarium.llm.profiles.compact_model import set_compact_model
-from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
+from kohakuterrarium.llm.profiles.resolve import (
+    LLMPreset,
+    save_profile,
+    set_default_model,
+)
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
 from kohakuterrarium.studio.sessions.remote_terrarium import start_remote_terrarium
 from kohakuterrarium.terrarium import Terrarium
@@ -44,7 +49,8 @@ KEYS = {name: f"key-of-{name}" for name in ("openai", "deepseek", "anthropic")}
 
 @pytest.fixture(autouse=True)
 def logins():
-    """A host with three keys and one model of its own."""
+    """A host with three keys, one model of its own and a default without a key."""
+    set_default_model("openrouter/mimo-v2.6-pro")
     for provider, key in KEYS.items():
         set_key(provider, key)
     save_profile(LLMPreset("mine", "some-model", "deepseek"))
@@ -380,6 +386,40 @@ async def test_a_worker_gets_the_login_of_the_model_for_compactions():
             ("anthropic", "refused"),
         ):
             assert await ask(worker, "get_api_key", provider=provider) == answer
+
+
+@pytest.mark.real_llm_provider
+@pytest.mark.parametrize("chosen", ["", "third"], ids=["none", "in the page"])
+async def test_a_creature_there_gets_the_model_chosen_here(
+    monkeypatch, tmp_path, chosen
+):
+    """One that names no model has the host's default, with its login."""
+    save_profile(LLMPreset("third", "some-model", "anthropic"))
+    monkeypatch.setattr(
+        "kohakuterrarium.laboratory.identity_cache._read_local_api_key", lambda _: ""
+    )
+    monkeypatch.setattr(identity_module, "get_existing_key", KEYS.get)
+    # Host and worker share this process: only the host reads the saved default.
+    set_default_model("")
+    for module in (identity_module, lending_module):
+        monkeypatch.setattr(module, "get_default_model", lambda: "deepseek/mine")
+    (tmp_path / "config.yaml").write_text("name: cat\n", encoding="utf-8")
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        engine, cache = Terrarium(), IdentityCache(worker, key_ttl=0.2)
+        TerrariumRuntimeAdapter(engine, worker, identity_cache=cache)
+        service = MultiNodeTerrariumService(host=host)
+        service.add_remote("worker")
+        api_keys.register_api_key_resolver(cache.sync_api_key)
+        try:
+            made = await service.add_creature(
+                str(tmp_path), on_node="worker", start=False, llm=chosen or None
+            )
+            llm = engine.get_creature(made.creature_id).agent.llm
+            assert llm._client.api_key == KEYS["anthropic" if chosen else "deepseek"]
+        finally:
+            api_keys.clear_api_key_resolver()
+            await engine.shutdown()
 
 
 def tokens(access: str, *, valid: bool = True) -> CodexTokens:

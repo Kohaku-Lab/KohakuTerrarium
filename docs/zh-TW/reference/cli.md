@@ -151,7 +151,7 @@ kt list [--path agents]
 
 ### `kt info`
 
-印出生物 config 的名稱、描述、模型、工具、子代理、檔案。
+印出生物 config 的名稱、描述、模型、工具、子代理、外掛、檔案。
 
 ```
 kt info <agent_path>
@@ -985,13 +985,13 @@ kt extension info <name>
 
 ### `kt extension new`
 
-建立新套件的骨架。
+建立一個馬上能用的小套件，讓你改成自己的：一個工具、一個有設定的外掛、一隻兩者都用的生物，和一個測試。內容就是[第一個套件](../tutorials/first-package.md)裡的那一個。指令也會說接下來的兩步：怎麼安裝，怎麼和它的生物說話。
 
 ```
 kt extension new <name> [--ui] [--dir .]
 ```
 
-- `--ui`：包含 dashboard 的設定區段與側邊面板。
+- `--ui`：改為建立網頁介面用的套件：一個設定區段和一個側邊面板（[UI 擴充](../guides/ui-extensions.md)）。
 - `--dir`：要建立在哪個資料夾（預設為目前目錄）。
 
 ---

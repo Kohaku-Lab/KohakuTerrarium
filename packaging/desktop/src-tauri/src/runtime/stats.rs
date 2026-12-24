@@ -52,6 +52,8 @@ pub fn collect(root: u32) -> Option<(u64, usize)> {
     let rows: Vec<Row> = system
         .processes()
         .iter()
+        // Linux lists each thread too, with the memory of its process
+        .filter(|(_, process)| process.thread_kind().is_none())
         .map(|(pid, process)| Row {
             pid: pid.as_u32(),
             parent: process.parent().map(|parent| parent.as_u32()),
@@ -103,9 +105,14 @@ mod tests {
 
     #[test]
     fn the_running_test_process_reports_its_own_memory() {
+        let (stop, wait) = std::sync::mpsc::channel::<()>();
+        let thread = std::thread::spawn(move || wait.recv());
         let (bytes, count) = collect(std::process::id()).expect("this process exists");
+        drop(stop);
+        let _ = thread.join();
         assert!(bytes > 0);
-        assert!(count >= 1);
+        // a thread is no process of its own
+        assert_eq!(count, 1);
         assert_eq!(collect(u32::MAX - 1), None);
     }
 }

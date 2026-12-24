@@ -88,7 +88,9 @@ def add_extension(subparsers: Any) -> None:
         "info", help="Show details of a specific package"
     )
     ext_info_parser.add_argument("name", help="Package name")
-    ext_new_parser = ext_sub.add_parser("new", help="Scaffold a new package")
+    ext_new_parser = ext_sub.add_parser(
+        "new", help="Make a small package that works, to change into your own"
+    )
     ext_new_parser.add_argument("name", help="Package name")
     ext_new_parser.add_argument(
         "--ui", action="store_true", help="Include dashboard UI (settings + panel)"
