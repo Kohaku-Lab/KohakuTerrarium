@@ -37,7 +37,6 @@ def _events(store, content):
 
 
 def _fake_engine(store):
-    nothing_open = SimpleNamespace(open_events=lambda: [])
     agent = SimpleNamespace(
         session_store=store,
         conversation_history=[{"role": "user", "content": "snap"}],
@@ -45,7 +44,7 @@ def _fake_engine(store):
         _direct_job_meta={"job-x": 1},
         subagent_manager=SimpleNamespace(get_running_jobs=lambda: []),
         executor=SimpleNamespace(get_running_jobs=lambda: []),
-        output_router=SimpleNamespace(widgets=SimpleNamespace(questions=nothing_open)),
+        output_router=OutputRouter(OutputRecorder()),
     )
     creature = SimpleNamespace(agent=agent, graph_id="g", name="ag")
     return SimpleNamespace(
@@ -196,7 +195,7 @@ async def test_a_head_read_and_the_later_frames_make_one_whole_reply(store):
     engine = _fake_engine(store)
     agent = engine.get_creature("ag").agent
     agent._turn_index, agent._branch_id = 1, 1
-    router = OutputRouter(OutputRecorder())
+    router = agent.output_router
     queue: asyncio.Queue = asyncio.Queue()
     # The viewer is attached before the session output, as after a store swap.
     router.add_secondary(StreamOutput("ag", queue, [], agent=agent))
