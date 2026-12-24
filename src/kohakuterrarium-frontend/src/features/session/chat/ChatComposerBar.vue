@@ -110,6 +110,8 @@ const props = defineProps({
   tabKey: { type: String, default: null },
 })
 const emit = defineEmits(["show-pending", "pick-file"])
+// Whether the stickers are open.
+const choosing = defineModel("choosing", { type: Boolean, default: false })
 
 const StickerPicker = defineAsyncComponent(() => import("@/features/stickers/StickerPicker.vue"))
 const QUEUE_VISIBLE = 5
@@ -132,7 +134,6 @@ const removeGuest = () =>
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
 const attaching = ref(false)
-const choosing = ref(false)
 const slashMenuId = `v2-slash-menu-${useId()}`
 const mentionsId = `v2-mentions-${useId()}`
 const { named } = props.composer
