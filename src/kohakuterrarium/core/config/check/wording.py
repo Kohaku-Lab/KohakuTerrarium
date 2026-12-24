@@ -1,10 +1,11 @@
 """The sentences about a config value of the wrong kind."""
 
-from collections.abc import Hashable, Iterator
+from collections.abc import Hashable, Iterable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.utils.near_words import close_to
 
 A_LIST = "a list"
 A_MAPPING = "a mapping of keys and values"
@@ -34,6 +35,12 @@ def kind_of(value: Any) -> str:
         case dict():
             return "a mapping" if value else "an empty mapping"
     return type(value).__name__
+
+
+def did_you_mean(name: Any, known: Iterable[str]) -> str:
+    """What to put behind a sentence about an unknown ``name``, perhaps nothing."""
+    meant = close_to(name, known)
+    return f"; did you mean '{meant}'?" if meant else ""
 
 
 def wrong_kind(key: str, value: Any, wanted: str, example: str = "") -> str:

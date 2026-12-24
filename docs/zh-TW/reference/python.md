@@ -84,6 +84,7 @@ kt.__version__    # the version of KT
   - `FlowStoppedError(TurnError)`：有人停下了 [pipeline](#compose) 其中一步的生物，整條 pipeline 也跟著停。
   - `NotDoneError(TurnError)`：`.until()` 跑滿了輪數；`last` 是最後一次的輸出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已啟動的 agent。
+  - `WrongLoopError(KTError, RuntimeError)`：從 agent 所在的 event loop 以外的 loop 要求一輪。
   - `ShutdownIncompleteError(KTError, TimeoutError)`：`stop` 在所有 task 結束之前就回傳；`report` 是 `ShutdownReport`。
   - `ConversationSealedError(KTError, RuntimeError)`：這樣停止之後還有東西要寫進對話。
   - `HistoryMutationConflictError(ConflictError)`：現在不能編輯、重新產生或切換分支，例如輪次正在進行；帶有 `code` 與 `data`。
@@ -292,7 +293,8 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   非文字事件 (`tool_start`、`tool_done`、`tool_error`、
   `subagent_start`、`subagent_done`、`processing_start`、
   `processing_end`、`processing_error`、`session_info`、`ask_text`、
-  帶有 `url` 的 `assistant_image`…)。
+  帶有 `url` 的 `assistant_image`、
+  工作階段在回答之外要說的 `file_note`，例如某個外掛失敗了…)。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的終結事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：串流產出的 union。
 - `AgentEventStream`：`Creature.attach()` 背後的觀察者：

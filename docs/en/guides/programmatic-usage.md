@@ -114,7 +114,7 @@ The programmatic surface is strict by default:
 
 - **Construction** (`Agent.build`, `engine.add_creature`) raises
   `kt.errors.ConfigNotFoundError` for a missing config or uninstalled
-  package, `LLMNotConfiguredError` for an unresolvable model, and
+  package, `LLMNotConfiguredError` for an unresolvable model or none at all, and
   errors for unknown tools / broken plugins. Interactive frontends pass
   `strict=False` to degrade instead.
 - **Turns** raise `TurnError` on failure and `TurnTimeoutError` on
@@ -328,6 +328,63 @@ async with creature.attach() as stream:
         log(ev)          # tool starts, text, errors: everything
 ```
 
+## Behind your own web service
+
+`kt serve` is the server with KT's own page. To put a team behind a page or an API of your
+own, start the engine with your service and give each visitor a team:
+
+```python
+@asynccontextmanager
+async def lifespan(app):
+    async with Terrarium() as engine:        # one engine for the whole service
+        app.state.engine = engine
+        yield
+
+app = FastAPI(lifespan=lifespan)
+
+@app.websocket("/team")
+async def talk(socket: WebSocket):
+    await socket.accept()
+    engine = socket.app.state.engine
+    graph = await engine.apply_recipe("@shop/terrariums/counter", io="headless")
+    team = [engine[cid] for cid in graph.creature_ids]
+    clerk = next(member for member in team if member.name == "clerk")
+    tasks = {asyncio.create_task(show(member, socket)) for member in team}
+    try:
+        async for text in socket.iter_text():
+            tasks.add(asyncio.create_task(clerk.run(text, raise_on_error=False)))
+    finally:
+        for task in tasks:
+            task.cancel()
+        for member in team:
+            await engine.remove_creature(member)
+
+async def show(member, socket):
+    async with member.attach() as events:    # also what another creature woke it for
+        async for event in events:
+            if isinstance(event, TextChunk):
+                await socket.send_json({"who": member.name, "text": event.text})
+```
+
+`examples/code/team_web_service.py` is this service with its page, ready to run.
+
+- **Names.** The same recipe twice in one engine gives `clerk` and then an id like
+  `clerk_2`, so `engine["clerk"]` is only the first. Take the members from
+  `graph.creature_ids`, or keep the handles that `add_creature` returned.
+- **When a turn is over.** `attach()` hears the activities `processing_start` and
+  `processing_end` around each turn, and `processing_error` for a failed one.
+  `TurnEnded` comes only from `run_stream()`, which streams your own request alone.
+- **One event loop.** The engine and its creatures run in the loop that started them. A
+  handler in another thread (Flask, a job queue) uses
+  `asyncio.run_coroutine_threadsafe(creature.run(text), loop).result()`; `asyncio.run()`
+  there raises `WrongLoopError`.
+- **More than one process.** Each worker process of a web server would have an engine of
+  its own: run one, or send a visitor always to the same.
+- **Who may talk.** KT asks nobody who they are here. The login is that of your service, and
+  a creature with `bash` works as the user your service runs as.
+- **Stopping.** A page that stays open keeps uvicorn waiting; start it with
+  `--timeout-graceful-shutdown 5`.
+
 ## Sessions from code
 
 The engine owns persistence; a keyword argument turns it on:
@@ -395,6 +452,12 @@ await agent.stop()
 - **Console noise from N concurrent agents.** Pass `io="headless"` so
   the config's default stdout output is silenced; consume text via
   `run` / `run_stream` / the session store.
+
+- **`TypeError: 'coroutine' object does not support the asynchronous context
+  manager protocol`.** An `await` is missing: `async with await
+  Terrarium.from_recipe(...)`, `agent = await Agent.build(...)`.
+- **`object async_generator can't be used in 'await' expression`.** `run_stream`
+  is read with `async for`, `run` with `await`.
 
 ## See also
 

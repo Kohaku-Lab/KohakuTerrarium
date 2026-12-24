@@ -58,7 +58,7 @@ def login_findings(config: AuthConfig, bound_host: str) -> list[Finding]:
     found = []
     if not is_loopback(bound_host) and not config.guards_every_request:
         values = {"address": bound_host or "0.0.0.0"}
-        found.append(Finding("reach.no_login", OTHERS, values, fix="guide"))
+        found.append(Finding("reach.no_login", OTHERS, values, fix="login"))
     if not config.refuse_public_without_login and not config.guards_every_request:
         found.append(Finding("reach.public_allowed", CHOSEN, fix="remote"))
     asks_accounts = config.multi_user == "required"

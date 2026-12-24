@@ -11,13 +11,15 @@ from kohakuterrarium.core.agent.turn.pre_dispatch import (
 )
 from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
 
 # ── stubs ────────────────────────────────────────────────────────
 
 
-class _StubPluginManager:
+class _StubPluginManager(PluginManager):
     def __init__(self, plugins=None, prehook_result=None, prehook_raise=None):
+        super().__init__()
         self._plugins = plugins or [object()]  # truthy default
         self._app = plugins or []
         self._prehook_result = prehook_result

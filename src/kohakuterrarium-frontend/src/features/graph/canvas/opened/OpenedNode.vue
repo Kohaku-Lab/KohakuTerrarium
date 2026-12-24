@@ -1,6 +1,6 @@
 <template>
   <section class="kt-graph-opened nodrag nopan nowheel" data-test="graph-opened" @click.stop @dblclick.stop @contextmenu.stop>
-    <div class="flex items-center gap-1 h-9 px-2 border-y border-warm-200 dark:border-warm-700 shrink-0" role="tablist">
+    <div class="flex items-center gap-1 h-9 [@media(pointer:coarse)]:h-11 px-2 border-y border-warm-200 dark:border-warm-700 shrink-0" role="tablist">
       <button v-for="entry in TABS" :key="entry.id" role="tab" class="px-2.5 h-7 rounded kt-text-caption flex items-center gap-1.5" :class="tab === entry.id ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="tab === entry.id" :data-test="`graph-opened-${entry.id}`" @click="show(entry.id)"><span :class="entry.icon" />{{ t(`graph.dock.${entry.id}`) }}</button>
       <span class="flex-1" />
       <TextSizeButton class="w-7 h-7 rounded text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :place="PLACES[tab]" />
@@ -13,7 +13,8 @@
       <ChannelDetails v-else :view="view" :actions="actions" :channel="item" @open-chat="show('chat')" @confirm="ask" />
       <GraphSlots variant="panel" :kind="kind" :item="item" />
     </div>
-    <span class="kt-graph-size" data-test="graph-node-size" @pointerdown.stop="startSizing" />
+    <!-- A browser moves a touch to what listens for clicks nearby; with a listener the grip keeps its own. -->
+    <span class="kt-graph-size" data-test="graph-node-size" @click.stop @pointerdown.stop="startSizing" />
   </section>
 </template>
 

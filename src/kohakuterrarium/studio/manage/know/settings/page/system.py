@@ -40,6 +40,15 @@ def _account(here: Here) -> str:
     return f"{accounts['name']}, {kind}"
 
 
+def _people(here: Here) -> str:
+    accounts = here.server.get("accounts")
+    if accounts is None:
+        return NOT_KNOWN
+    if not accounts["on"]:
+        return "accounts are off"
+    return f"accounts are on; there are {accounts['count']}"
+
+
 # Why the address for other machines is not open, by the reason of the switch.
 _NOT_OPEN = {
     "port_in_use": "another program uses its port; the user chooses another under More",
@@ -231,6 +240,24 @@ ENTRIES = (
         "authentication",
         host=False,
         words=("password", "log out"),
+        by_user=ACCESS,
+    ),
+    setting(
+        "account",
+        "people",
+        "Whether several people use this KT, each with an account and a login of their "
+        "own; what an account may do is chosen when it is made.",
+        _people,
+        "authentication",
+        words=(
+            "accounts",
+            "login",
+            "several people",
+            "family",
+            "team",
+            "administrator",
+        ),
+        matters_in=("use-from-outside",),
         by_user=ACCESS,
     ),
     setting(
