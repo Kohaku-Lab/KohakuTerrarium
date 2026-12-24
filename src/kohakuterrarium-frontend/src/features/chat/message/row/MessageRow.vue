@@ -134,8 +134,8 @@
           <span class="i-carbon-chevron-right kt-text-body" />
         </button>
       </div>
-      <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyMessage')" @click="copyMessage">
-        <span class="i-carbon-copy kt-text-body" />
+      <button class="msg-action-btn" :title="t(copied ? 'chat.copyDone' : 'chat.copy')" :aria-label="t('chat.copyMessage')" data-test="copy-message" @click="copyMessage">
+        <span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" class="kt-text-body" />
       </button>
       <button v-if="canRerun" class="msg-action-btn" :title="t('chat.row.edit')" :aria-label="t('chat.row.editLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
         <span class="i-carbon-edit kt-text-body" />
@@ -192,8 +192,8 @@
           <span class="i-carbon-chevron-right kt-text-body" />
         </button>
       </div>
-      <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyResponse')" @click="copyAssistantText">
-        <span class="i-carbon-copy kt-text-body" />
+      <button class="msg-action-btn" :title="t(copied ? 'chat.copyDone' : 'chat.copy')" :aria-label="t('chat.copyResponse')" data-test="copy-response" @click="copyAssistantText">
+        <span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" class="kt-text-body" />
       </button>
       <!-- Regenerate: opens a new branch of this turn. Always visible
            on assistant messages — the previous duplicate "Retry"
@@ -502,7 +502,7 @@ const senderGem = computed(() => _gemForSender(props.message.sender))
 const clock = computed(() => clockOf(props.message, locale.value))
 
 // ── Message actions (copy / edit / regenerate / branch navigators) ──
-const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copyMessage, copyAssistantText, wholeAnswer, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
+const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copied, copyMessage, copyAssistantText, wholeAnswer, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
 
 // On a touch screen a tap on one's own message shows its buttons, another hides them.
 const actionsAsked = ref(false)

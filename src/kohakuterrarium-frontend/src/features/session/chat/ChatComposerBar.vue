@@ -67,6 +67,7 @@ import { computed, nextTick, ref, useId } from "vue"
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
+import { sayNotTakenBack } from "@/features/cluster/away/notTakenBack"
 import GuestPresence from "@/features/guests/GuestPresence.vue"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
@@ -194,6 +195,7 @@ async function cancelQueued(qm) {
   const tab = props.tabKey
   const text = qm.content || ""
   const cancelled = await props.chat.cancelQueuedMessage(tab, qm.eventId)
+  if (!cancelled) sayNotTakenBack(t)
   if (!cancelled || !text) return
   if (props.tabKey !== tab) return
   const draft = inputText.value

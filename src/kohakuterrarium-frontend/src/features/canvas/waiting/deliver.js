@@ -115,7 +115,7 @@ async function save(session, pearl) {
 function tell(session, { creature, pearl_id: pearlId }, { level, title, body, actions }) {
   const { t } = useI18n()
   const open = () => {
-    useTabsStore().openTab({ kind: "attach", id: `attach:${session}`, target: session })
+    void useTabsStore().openSurface(session, "chat")
     if (pearlId) useWantedPearl().want(session, { pearlId, creature })
   }
   const buttons = actions || [{ label: t("pearl.open"), run: open }]

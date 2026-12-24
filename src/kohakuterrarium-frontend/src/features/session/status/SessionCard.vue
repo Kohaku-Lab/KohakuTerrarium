@@ -18,7 +18,7 @@
       <dt class="text-warm-400">{{ t("status.sessionId") }}</dt>
       <dd class="flex items-center gap-1 min-w-0">
         <span class="font-mono kt-text-caption text-warm-500 truncate" :title="sessionLabel">{{ sessionLabel }}</span>
-        <button v-if="sessionLabel !== '—'" type="button" class="w-6 h-6 -my-1 shrink-0 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="copied ? t('status.copied') : t('status.copyId')" :aria-label="t('status.copyId')" data-test="status-copy-id" @click="copyId"><span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" /></button>
+        <button v-if="sessionLabel !== '—'" type="button" class="w-6 h-6 -my-1 shrink-0 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="copied ? t('status.copied') : t('status.copyId')" :aria-label="t('status.copyId')" data-test="status-copy-id" @click="copy(sessionLabel)"><span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" /></button>
       </dd>
     </dl>
   </div>
@@ -33,7 +33,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { formatUptime } from "@/features/session/model/status/statusModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
-import { copyText } from "@/platform/clipboard/clipboardMedia"
+import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The session at a glance: state, uptime, site, the session's (primary) model and provider, and its id, to copy. */
@@ -67,14 +67,5 @@ const modelName = computed(() => {
 })
 const sessionLabel = computed(() => savedSessionName(ctx) || "—")
 
-const COPIED_MS = 2000
-const copied = ref(false)
-let copiedTimer = 0
-async function copyId() {
-  await copyText(sessionLabel.value)
-  copied.value = true
-  clearTimeout(copiedTimer)
-  copiedTimer = setTimeout(() => (copied.value = false), COPIED_MS)
-}
-onBeforeUnmount(() => clearTimeout(copiedTimer))
+const { copied, copy } = useCopy()
 </script>
