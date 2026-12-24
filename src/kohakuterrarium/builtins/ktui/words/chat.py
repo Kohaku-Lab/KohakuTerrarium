@@ -9,12 +9,12 @@ WORDS = {
         "보려면: {url}",
         "ansehen: {url}",
     ),
-    "to see it: {command}, then Library → Pearls": (
-        "要看它：{command}，再到 資源庫 → 珍珠",
-        "要看它：{command}，再到 资源库 → 珍珠",
-        "見るには：{command}、次に ライブラリ → パール",
-        "보려면: {command}, 그다음 라이브러리 → 진주",
-        "ansehen: {command}, dann Bibliothek → Perlen",
+    "to see it: {command}, then Pearls": (
+        "要看它：{command}，再到 珍珠",
+        "要看它：{command}，再到 珍珠",
+        "見るには：{command}、次に パール",
+        "보려면: {command}, 그다음 진주",
+        "ansehen: {command}, dann Perlen",
     ),
     "queued message cancelled": (
         "已取消排隊的訊息",

@@ -4,12 +4,12 @@ import { shallowRef } from "vue"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 
 /**
- * Where the user was in the pearls of the Library when they left them: what was
+ * Where the user was on the page of the pearls when they left it: what was
  * searched, chosen and read, how many there are, and how far it was scrolled
  * (`{query, kind, everything, found, top}`).
  * Coming back on the same server goes on there.
  */
-export const useLibraryPlaceStore = defineStore("libraryPlace", () => {
+export const usePearlsPlaceStore = defineStore("pearlsPlace", () => {
   const kept = shallowRef(null)
 
   function leave(place) {

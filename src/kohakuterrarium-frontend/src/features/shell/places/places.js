@@ -20,7 +20,7 @@ import { openExternal } from "@/platform/links/openLinks"
 const PARAM = "open"
 const POINT = "point"
 const PLAIN = /^[a-z0-9][a-z0-9.-]{0,63}$/
-const LIBRARY = ["browse", "installed", "modules", "pearls"]
+const LIBRARY = ["browse", "installed", "modules"]
 
 /** The place a link of this page names, as its parts; null for every other link. */
 export function placeOf(href, base = window.location.href) {
@@ -52,9 +52,13 @@ export function openPlace([place, ...rest]) {
 const PLACES = {
   settings: (_tabs, section, card = "") =>
     section ? openSettingsSection(section, { anchor: card }) : openSettingsPage(),
+  // `library/pearls` is an older name of the page of the pearls.
   library: (tabs, view) =>
-    tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
+    view === "pearls"
+      ? PLACES.pearls(tabs)
+      : tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
   history: (tabs) => tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" }),
+  pearls: (tabs) => tabs.openTab({ kind: "pearls", id: "pearls" }),
   gems: () => useGemsStore().openFirst(),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},

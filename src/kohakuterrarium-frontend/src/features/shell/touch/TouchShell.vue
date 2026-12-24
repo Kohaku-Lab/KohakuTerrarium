@@ -38,7 +38,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The phone's shell: one page at a time under one header, the four main pages
+ * The phone's shell: one page at a time under one header, the main pages
  * in a bar at the bottom, and the sheet of everything that waits for the user.
  * A tablet has two columns: the sessions with that bar, and the page that is
  * open. The Lab and a session draw their own header.
