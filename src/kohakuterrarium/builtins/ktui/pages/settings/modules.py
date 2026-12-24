@@ -3,10 +3,12 @@ switching one on or off, and its options in a form. Works on a local engine and 
 in a server alike.
 """
 
+import time
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.settings.options import (
     NO_VALUE,
@@ -16,7 +18,9 @@ from kohakuterrarium.builtins.ktui.pages.settings.options import (
 )
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
 from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -28,6 +32,8 @@ PLUGIN = "plugin"
 TOOLS = ("native_tool", "tool")
 # the one field of a module that keeps values it has no schema for
 ALL_OPTIONS = "options"
+# a list that could not be read is asked for again when it is looked at after this time
+AGAIN_SECONDS = 5.0
 
 
 def module_service(shell: "KtuiShell") -> Any:
@@ -40,7 +46,7 @@ def _about(module: dict) -> str:
     """Where a tool comes from, and what the module does."""
     origin = module.get("origin")
     label = origin.get("label", "") if isinstance(origin, dict) else ""
-    description = plain(module.get("description"), 300)
+    description = plain(ModuleWords(module, system_language()).about, 300)
     return " · ".join(part for part in (label, description) if part)
 
 
@@ -50,6 +56,13 @@ class Modules:
         # what was read, by creature
         self.loaded: dict[str, list[dict]] = {}
         self._loading: set[str] = set()
+        # why the last try gave nothing, and when that was
+        self._failed: dict[str, tuple[str, float]] = {}
+
+    def failure(self, entry: "Entry") -> str:
+        """Why they are not known, just after a try; else empty."""
+        why, at = self._failed.get(entry.creature.creature_id, ("", 0.0))
+        return why if time.monotonic() - at < AGAIN_SECONDS else ""
 
     def known(self, entry: "Entry") -> bool:
         return entry.creature.creature_id in self.loaded
@@ -58,6 +71,10 @@ class Modules:
         """The modules of ``kinds`` (read in the background the first time)."""
         cid = entry.creature.creature_id
         if cid not in self.loaded:
+            if (away := absence_of(entry.creature)) is not None:
+                return [Row(away.why, faint=True)]
+            if why := self.failure(entry):
+                return [Row(say("not read: {why}", why=why), faint=True)]
             if cid not in self._loading:
                 self._loading.add(cid)
                 self.shell.spawn(self.load(cid))
@@ -80,7 +97,7 @@ class Modules:
             self.loaded[cid] = list(await module_service(self.shell).list_modules(cid))
         except Exception as exc:
             logger.debug("modules not listed", error=str(exc))
-            self.loaded[cid] = []
+            self._failed[cid] = (one_line(reason_of(exc), 120), time.monotonic())
         finally:
             self._loading.discard(cid)
         self.shell.chrome.pages.settings.reload()
@@ -153,7 +170,10 @@ class Modules:
         if not schema:
             shell.app.notify(say("{name} has no options", name=name), "info")
             return
-        fields = [field(key, spec, values.get(key)) for key, spec in schema.items()]
+        words = ModuleWords({"type": kind, "name": name}, system_language())
+        fields = [
+            field(key, spec, values.get(key), words) for key, spec in schema.items()
+        ]
 
         async def save(answers: dict[str, str]) -> dict[str, str]:
             changed, wrong = _changed(schema, fields, answers)

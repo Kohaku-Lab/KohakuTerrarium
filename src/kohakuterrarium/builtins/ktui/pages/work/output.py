@@ -63,6 +63,10 @@ class JobDetail(Detail):
 
     async def _follow(self) -> None:
         while True:
+            if self.job.away:
+                self._say(say("{machine} is away", machine=self.job.away), "muted")
+                await asyncio.sleep(EVERY)
+                continue
             try:
                 found = await self._read()
             except Exception as exc:

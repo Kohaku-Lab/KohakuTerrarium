@@ -47,7 +47,10 @@ def _page(monkeypatch, listed, narrow=False, jobs=()):
         app=SimpleNamespace(add_document=lambda: None),
         entries={"c": SimpleNamespace(view=view)},
         engine=SimpleNamespace(drives=None),
-        interactions=SimpleNamespace(redraw=lambda: None),
+        interactions=SimpleNamespace(
+            redraw=lambda: None,
+            find=lambda _id: SimpleNamespace(router=SimpleNamespace()),
+        ),
         refresh=lambda: None,
         is_busy=lambda entry: False,
         chrome=SimpleNamespace(),

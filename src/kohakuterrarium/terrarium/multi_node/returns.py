@@ -67,6 +67,8 @@ class Returns:
         self.given_up: set[Place] = set()
         # What graphs that ended with their worker's process had, as it listed them last.
         self.had: dict[Place, tuple["CreatureInfo", ...]] = {}
+        # When each worker that was started again had left, in seconds since the epoch.
+        self.left: dict[str, float] = {}
         self._news: dict[str, asyncio.Event] = {}
 
     def fail(

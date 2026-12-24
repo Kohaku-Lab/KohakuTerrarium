@@ -9,6 +9,7 @@ import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import enabled_actions
 from kohakuterrarium.builtins.ktui.board import stop_job
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.interactions import away_at
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.pages.frame import HEAD, ListDetail
 from kohakuterrarium.builtins.ktui.pages.work.detail import (
@@ -204,7 +205,8 @@ class WorkPage:
         reading = self.frame.reading
         can.add("scroll" if reading else "read")
         if reading and kind == "ask":
-            can.add("answer")
+            asked = self.shell.interactions.find(rest)
+            can |= {"answer"} if asked is not None and not away_at(asked) else set()
         elif reading and kind in ("drive", *NOTE_KINDS):
             can.add("menu")
         if kind in NOTE_KINDS:

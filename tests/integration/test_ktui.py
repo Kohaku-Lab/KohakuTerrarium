@@ -2989,8 +2989,8 @@ class TestKtuiWorkflow:
         await _until(lambda: "> @bob are you there" in screen(), "it in the input box")
         await _until(lambda: len(shell.entries) == 1, "bob left")
         app.inject({"key": "ctrl+u"})
-        added = await session.engine.add_creature(bob, name="bob")
-        replacement = added.creature_id
+        assert await session.engine.adding.add(str(bob), None) == "bob"
+        [replacement] = [c for c, one in session.creatures.items() if one.name == "bob"]
         assert replacement != gone
         await _until(lambda: replacement in shell.entries, "a new bob joined")
         await _type(app, "/focus bob")
