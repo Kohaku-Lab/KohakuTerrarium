@@ -12,6 +12,7 @@
     <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
       <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
       <div>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : unsaved ? "touch.session.unsaved" : "touch.session.gone") }}</div>
+      <div v-if="textWaits" class="max-w-90 px-4 text-center" data-test="attach-text-waits">{{ textWaits }}</div>
       <template v-if="waits || removed || unsaved" />
       <button v-else-if="savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
       <button v-else class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-retry" @click="retry">{{ t("common.retry") }}</button>
@@ -35,6 +36,7 @@ import { provideScope } from "@/platform/scope/useScope"
 import { useTouchBack } from "@/features/shell/touch/navigation/useTouchBack"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
+import { textsChanged, textTitles } from "@/features/canvas/waiting/waitingTexts"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -120,6 +122,12 @@ const { machine, removed, sessionName, savedRow } = useSessionMachine(
   () => gone.value,
 )
 
+/** What the user wrote in its pearls and this device holds until it runs again. */
+const textWaits = computed(() => {
+  const titles = textsChanged.value >= 0 && savedRow.value && !waits.value ? textTitles(target.value) : ""
+  return titles && t("pearl.waitsTitled", { titles })
+})
+
 const instance = computed(() => {
   const id = target.value
   if (!id) return null
@@ -148,6 +156,7 @@ async function loadInstance() {
       if (cluster.isCluster) await cluster.refreshAway()
       // What was shown stays readable while the session's machine is away.
       if (!machine.value) loadedInstance.value = null
+      else if (!machine.value.silent && !loadedInstance.value) await showAsKnownLast(id)
       if (!machine.value && unsaved.value === null) unsaved.value = await isUnsaved()
       return
     }
@@ -179,6 +188,14 @@ async function loadInstance() {
   } finally {
     loading.value = false
   }
+}
+
+/** Show a session opened while its machine is away: what this server has of it can be read. */
+async function showAsKnownLast(id) {
+  const known = await instances.peekAway(id)
+  if (disposed || !known || !gone.value || !machine.value) return
+  loadedInstance.value = known
+  chat.initForInstance(known, { initialTab: props.tab.initialTab || null })
 }
 
 async function isUnsaved() {

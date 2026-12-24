@@ -132,9 +132,11 @@ deleting the session deletes its pearls. To keep one apart from the session, use
 them by name, project, creature, or what the session is about. Opening one opens its session with the pearl
 on the canvas; back in the Library you are where you left it.
 
-When the machine of that session is away, **Read what was saved** in its tab shows the newest version of the
-pearl from the copy on this computer. It is only to look at, and pictures that a page or document takes from the
-working folder are missing.
+When the machine of that session is away, its pearls are shown from the copy on this computer; pictures that a
+page or document takes from the working folder are missing. A text you change then is kept in your browser and
+saved once the machine is back and KT is open in that browser, whichever session you look at. If the pearl was
+deleted there meanwhile, your text becomes a new pearl. If the session was stopped, it is saved when the session
+runs again; if the session no longer exists, you can download it.
 
 ## Delete one
 

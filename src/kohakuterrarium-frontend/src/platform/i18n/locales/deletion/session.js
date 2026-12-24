@@ -16,6 +16,7 @@ export default {
       n === 1
         ? "Its pearl goes with the session. A fork keeps its own."
         : `Its ${n} pearls go with the session. A fork keeps its own.`,
+    "sessionDelete.unsaved": "What you wrote in {titles} is not saved yet and goes too.",
     "sessionDelete.machine": "The copy on {machine} is deleted too.",
     "sessionDelete.machineNow": "The part on {machines} is deleted now.",
     "sessionDelete.machineAway": "{machine} is away: the copy there is deleted once it is back.",
@@ -33,6 +34,7 @@ export default {
     "sessionDelete.shared": "其他工作階段可能還會顯示它的圖片與影片，因此這些檔案會留在磁碟上。",
     "sessionDelete.pearls":
       "它的 {n} 顆珍珠會跟著工作階段一起刪除。分支出去的工作階段保有自己的珍珠。",
+    "sessionDelete.unsaved": "你在 {titles} 寫的內容還沒儲存，也會一併刪除。",
     "sessionDelete.machine": "{machine} 上的副本也會刪除。",
     "sessionDelete.machineNow": "{machines} 上的部分現在就會刪除。",
     "sessionDelete.machineAway": "{machine} 不在線：那裡的副本會在它回來後刪除。",
@@ -49,6 +51,7 @@ export default {
     "sessionDelete.filesStay": "不勾选的话，它们会留在磁盘上。",
     "sessionDelete.shared": "其他会话可能还会显示它的图片和视频，因此这些文件会留在磁盘上。",
     "sessionDelete.pearls": "它的 {n} 颗珍珠会跟着会话一起删除。分支出去的会话保有自己的珍珠。",
+    "sessionDelete.unsaved": "你在 {titles} 写的内容还没保存，也会一并删除。",
     "sessionDelete.machine": "{machine} 上的副本也会删除。",
     "sessionDelete.machineNow": "{machines} 上的部分现在就会删除。",
     "sessionDelete.machineAway": "{machine} 不在线：那里的副本会在它回来后删除。",
@@ -68,6 +71,7 @@ export default {
       "ほかのセッションが画像や動画を表示する可能性があるため、これらのファイルはディスクに残ります。",
     "sessionDelete.pearls":
       "パール {n} 個はセッションと一緒に削除されます。分岐したセッションは自分のパールを保ちます。",
+    "sessionDelete.unsaved": "{titles} に書いた内容はまだ保存されておらず、一緒に削除されます。",
     "sessionDelete.machine": "{machine} にあるコピーも削除されます。",
     "sessionDelete.machineNow": "{machines} にある分は今すぐ削除されます。",
     "sessionDelete.machineAway":
@@ -88,6 +92,7 @@ export default {
       "다른 세션이 이 이미지와 동영상을 표시할 수 있으므로 파일은 디스크에 남습니다.",
     "sessionDelete.pearls":
       "진주 {n}개는 세션과 함께 삭제됩니다. 분기한 세션은 자신의 진주를 유지합니다.",
+    "sessionDelete.unsaved": "{titles}에 작성한 내용은 아직 저장되지 않았으며 함께 삭제됩니다.",
     "sessionDelete.machine": "{machine}에 있는 사본도 삭제됩니다.",
     "sessionDelete.machineNow": "{machines}에 있는 부분은 지금 삭제됩니다.",
     "sessionDelete.machineAway":
@@ -111,6 +116,8 @@ export default {
       n === 1
         ? "Ihre Perle wird mit der Sitzung gelöscht. Eine abgezweigte Sitzung behält ihre eigene."
         : `Ihre ${n} Perlen werden mit der Sitzung gelöscht. Eine abgezweigte Sitzung behält ihre eigenen.`,
+    "sessionDelete.unsaved":
+      "Dein Text in {titles} ist noch nicht gespeichert und wird mit gelöscht.",
     "sessionDelete.machine": "Die Kopie auf {machine} wird auch gelöscht.",
     "sessionDelete.machineNow": "Der Teil auf {machines} wird jetzt gelöscht.",
     "sessionDelete.machineAway":

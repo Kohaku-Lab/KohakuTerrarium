@@ -50,6 +50,7 @@ import OverlayLayer from "@/ext/overlay/OverlayLayer.vue"
 import { useDesktopPublisher } from "@/ext/host/desktopContext"
 import { useWorkContext } from "@/ext/host/workContext"
 import { useBuiltinCommands } from "@/features/shell/commands/useBuiltinCommands"
+import { useWaitingPearls } from "@/features/canvas/waiting/useWaitingPearls"
 import { useConnectIntent } from "@/features/accounts/hosts/useConnectIntent"
 import { useDensity } from "@/platform/device/useDensity"
 import { useDesktopCommands } from "@/features/shell/desktop/useDesktopCommands"
@@ -147,6 +148,7 @@ useDesktopTrayMenu()
 useDocumentAttention()
 useAttentionEffects()
 useWaitingNotices()
+useWaitingPearls()
 useFollowSettings()
 useBuiltinCommands()
 provideCodePin(async (block) => {
