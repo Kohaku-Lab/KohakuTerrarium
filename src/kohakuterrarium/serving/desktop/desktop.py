@@ -27,6 +27,7 @@ from kohakuterrarium.serving.desktop.webview_probe import (
     INSTALL_HINT,
     native_window_available,
 )
+from kohakuterrarium.serving.ending import END_SECONDS
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.desktop_launch import (
     LAUNCH_ENV,
@@ -296,7 +297,7 @@ def _stop_server_child(child, state_path: Path | None = None) -> None:
     if state_path is not None:
         try:
             state_path.write_text(json.dumps({"status": "shutdown"}), encoding="utf-8")
-            child.wait(timeout=_STOP_SECONDS)
+            child.wait(timeout=END_SECONDS)
             return
         except (OSError, TimeoutError, subprocess.TimeoutExpired):
             pass

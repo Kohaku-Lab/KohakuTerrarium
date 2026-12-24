@@ -11,6 +11,7 @@ import sys
 import time
 from pathlib import Path
 
+from kohakuterrarium.serving.ending import wait_ended
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir, ensure_extracted
 
@@ -97,6 +98,8 @@ def _serve_and_report() -> int:
             time.sleep(0.5)
     except KeyboardInterrupt:
         server.should_exit = True
+    # The server saves the sessions in its own thread, which ends with this one.
+    wait_ended(server)
     return 0
 
 
