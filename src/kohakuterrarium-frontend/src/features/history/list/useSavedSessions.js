@@ -183,7 +183,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     read.value = Math.max(0, read.value - held)
   })
   useComingBack(rows, () => fetchSessions(false, true))
-  useServerChanged(["returns"], () => fetchSessions(false, true))
+  useServerChanged(["returns", "saved_sessions", "projects"], () => fetchSessions(false, true))
   // An endless list is read again by its own page whenever a session starts or ends.
   watch(
     () => [...conversations.liveBySavedName.keys()].sort().join("\n"),
