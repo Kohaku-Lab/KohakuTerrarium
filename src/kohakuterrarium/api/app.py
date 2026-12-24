@@ -279,7 +279,9 @@ def create_app(
 
     # Use from other devices: closed until somebody opens it.
     public_requests = PublicRequests(app.state)
-    app.state.remote_access = RemoteAccess(app, public=public_requests)
+    app.state.remote_access = RemoteAccess(
+        app, public=public_requests, keeper=lambda: app.state.symbiont_keeper
+    )
 
     app.add_middleware(JsonCompressionMiddleware)
 

@@ -41,6 +41,10 @@ class Line:
         """The reason the way ended, once it did."""
         return await asyncio.shield(self._ended)
 
+    async def is_reached(self) -> bool:
+        """Whether the way itself works, as far as it can tell."""
+        return True
+
     async def close(self) -> None:
         """Release what the way holds."""
 
@@ -49,6 +53,8 @@ class Way(Protocol):
     """One of the ways of the switch."""
 
     id: str
+    # Which audiences can come in here: "devices", "agents".
+    serves: tuple[str, ...]
     # Not promised to work well; the pages say so.
     experimental: bool
     # The address is a new one every time, so its devices end with it.
@@ -62,6 +68,9 @@ class Way(Protocol):
 
     def missing(self) -> str | None:
         """A short code for what has to be set up first, or None when it can open."""
+
+    def guest(self) -> tuple[str, str] | None:
+        """Name and secret of the only agent that can come in, when there is just one."""
 
     def listen_at(self) -> tuple[str, int]:
         """Host and port the entrance binds for this way."""

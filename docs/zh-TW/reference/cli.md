@@ -992,11 +992,11 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 說明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 問答式設定，或用 `--non-interactive` 搭配下列旗標。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公開位址回應的秒數。會把目前目錄註冊為工作區。 |
-| `kt mcp-serve restart [--wait 30]` | 套用變更後的設定。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把目前目錄註冊為工作區，並以已儲存的設定啟動；沒有設定或加上 `--temporary` 時，使用 Cloudflare 的臨時網址。`--download`：不詢問就下載它需要的 `cloudflared`。`--wait`：等待公開位址回應的秒數（預設 30，臨時網址為 120）。 |
+| `kt mcp-serve restart [--download] [--wait 30]` | 套用變更後的設定。臨時網址會換成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
-| `kt mcp-serve url [--configured]` | 連線 URL。`--configured`：下次啟動會使用的 URL。 |
+| `kt mcp-serve url [--configured]` | 連線 URL。`--configured`：下次啟動會使用的 URL。`openai` 模式下顯示要在 ChatGPT 中選擇的通道。 |
 | `kt mcp-serve rotate` | 換新密鑰；端點必須已停止。 |
 | `kt mcp-serve workspace add <name> <path>` | 註冊資料夾。 |
 | `kt mcp-serve workspace list` | |
@@ -1010,11 +1010,12 @@ kt mcp logout <name> [--agent <path>]
 | 旗標 | 說明 |
 |---|---|
 | `--non-interactive` | 不詢問；沒給的值沿用已儲存的設定。 |
-| `--mode` | `ngrok`、`cloudflare` 或 `external`（HTTPS 入口由你自己維護）。 |
-| `--origin` | 公開的 HTTPS 位址，不含路徑。 |
+| `--mode` | `cloudflare-quick`（臨時網址，適合先試試）、`ngrok`、`cloudflare-fixed` 或 `cloudflare`（你自己的網域）、`openai`（OpenAI 自己的通道，供 ChatGPT 使用）或 `external`（HTTPS 入口由你自己維護）。 |
+| `--origin` | 公開的 HTTPS 位址，不含路徑。`cloudflare-quick` 與 `openai` 模式不使用。 |
 | `--port` | 本機 port。 |
 | `--ngrok-bin`、`--ngrok-config`、`--clear-ngrok-config` | ngrok 程式與設定檔。 |
 | `--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials` | Cloudflare tunnel。 |
+| `--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file` | OpenAI 的通道：它的程式、ID，以及只放金鑰的檔案。 |
 | `--probe-proxy`、`--clear-probe-proxy` | 檢查公開位址時使用的本機 HTTP proxy。 |
 | `--config`、`--clear-config` | 列出要提供的工具與委派目標的 YAML 檔。 |
 

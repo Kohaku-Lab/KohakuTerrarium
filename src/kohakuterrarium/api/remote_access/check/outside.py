@@ -1,12 +1,14 @@
 """KT tries to get in at its own public address without being paired.
 
 The gate signs its refusal. An answer that lets the caller in, or that somebody else
-gave, means the address does not lead to a guarded entrance.
+gave, means the address does not lead to a guarded entrance. The login of Cloudflare
+Access, which a user can put in front of their own domain, keeps the caller out as well.
 """
 
 import secrets
 from collections.abc import Callable
 from typing import Literal
+from urllib.parse import urlsplit
 
 from kohakuterrarium.api.remote_access.entrance.gate import CHECK_HEADER, PROOF_HEADER
 from kohakuterrarium.utils.deferred import deferred_module
@@ -56,6 +58,20 @@ async def try_to_get_in(
     return "blocked" if set(outcomes) == {"blocked"} else "unreachable"
 
 
+def _is_access_login(location: str) -> bool:
+    """Whether a redirect leads to the login page of Cloudflare Access."""
+    try:
+        to = urlsplit(location)
+    except ValueError:
+        return False
+    at_access = (to.hostname or "").endswith(".cloudflareaccess.com")
+    return (
+        to.scheme == "https"
+        and at_access
+        and to.path.startswith("/cdn-cgi/access/login")
+    )
+
+
 async def _attempt(
     client: "httpx.AsyncClient",
     url: str,
@@ -69,9 +85,12 @@ async def _attempt(
     try:
         async with client.stream("GET", url, headers=sent) as answer:
             status, signed = answer.status_code, answer.headers.get(PROOF_HEADER, "")
+            location = answer.headers.get("location", "")
     except (httpx.HTTPError, httpx.InvalidURL):
         return "unreachable"
     if status == 401 and secrets.compare_digest(signed.encode(), proof(check).encode()):
+        return "blocked"
+    if 300 <= status < 400 and _is_access_login(location):
         return "blocked"
     # An error page of the tunnel company lets nobody in and proves nothing.
     return "open" if status < 400 else "unreachable"
