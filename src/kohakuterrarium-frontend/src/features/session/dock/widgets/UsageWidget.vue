@@ -36,7 +36,7 @@ import { computed } from "vue"
 
 import { tabLabel } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { formatTokens, percentOf } from "@/features/session/model/status/statusModel"
+import { formatTokens, percentOf } from "@/design/format/usage"
 import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ContextBar from "@/features/session/status/ContextBar.vue"

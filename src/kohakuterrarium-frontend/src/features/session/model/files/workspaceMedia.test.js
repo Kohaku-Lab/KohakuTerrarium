@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, ref } from "vue"
 
 import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
-import { isFilePath } from "@/features/chat/widgets/ktui/fileSource"
+import { isFilePath } from "@/features/chat/widgets/ktui/uiFiles"
 import UiTree from "@/features/chat/widgets/ktui/UiTree.vue"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import PearlPicture from "@/features/canvas/cards/PearlPicture.vue"

@@ -1,6 +1,6 @@
 import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
-import { fullPath } from "@/features/session/touch/files/changes"
+import { fullPath } from "@/features/session/model/files/paths"
 import { askEditor } from "@/platform/desktop/vscode/editor"
 
 /** Open a file a conversation names in the VS Code around the page; false when it is not there to open. */

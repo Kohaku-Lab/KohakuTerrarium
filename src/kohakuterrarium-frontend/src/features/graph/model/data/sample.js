@@ -3,7 +3,7 @@
  * judging the graph view at scale without running a large team.
  */
 
-import { HOST_SITE } from "@/features/graph/model/data/model"
+import { HOST_SITE } from "@/features/cluster/hosts"
 
 /**
  * `privileged`: privileged nodes per session. Like real ones they send and

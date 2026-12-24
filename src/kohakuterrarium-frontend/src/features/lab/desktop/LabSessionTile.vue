@@ -36,7 +36,7 @@
 import { computed, ref, toRef } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
-import { statusStyle } from "@/features/graph/graphTheme"
+import { statusStyle } from "@/features/session/model/creatureStatus"
 import { TILE, nameBeside } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
 import { asksOf } from "@/features/shell/waiting/asks"

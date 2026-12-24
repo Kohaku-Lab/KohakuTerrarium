@@ -69,7 +69,7 @@ import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMe
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { useSidePanel } from "@/design/split/useSidePanel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { configNameOf, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/sessionModel"
+import { configNameOf, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"

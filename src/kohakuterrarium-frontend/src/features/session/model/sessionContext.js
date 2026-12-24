@@ -59,7 +59,8 @@ import { openInEditor } from "./editor/openInEditor"
 import { createViewing } from "./files/reference/viewing"
 import { pinnedSide, setPinnedWindow } from "./pinnedWindow"
 import { visibleChannels } from "./sessionChannels"
-import { SESSION_TABS, conversationOptions, sessionTabs } from "./sessionModel"
+import { SESSION_TABS, sessionTabs } from "./sessionModel"
+import { conversationOptions } from "./creatures"
 import { createLayers } from "@/features/session/touch/model/layers"
 
 const KEY = Symbol("kt-session-v2")

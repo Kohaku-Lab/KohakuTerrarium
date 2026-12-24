@@ -22,7 +22,7 @@
 
 <script setup>
 import CreatureMark from "@/design/CreatureMark.vue"
-import { statusStyle } from "@/features/graph/graphTheme"
+import { statusStyle } from "@/features/session/model/creatureStatus"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import { useI18n } from "@/platform/i18n/i18n"
 

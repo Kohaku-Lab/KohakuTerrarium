@@ -208,7 +208,7 @@ import DesktopAppSettings from "@/features/settings/sections/DesktopAppSettings.
 import KButton from "@/design/ActionButton.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { onShownAgain } from "@/features/session/settings/useSectionTarget"
+import { onShownAgain } from "@/design/settings/useSectionLoad"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import DriveSettingsPanel from "@/features/drives/settings/DriveSettingsPanel.vue"
 import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue"

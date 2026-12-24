@@ -37,7 +37,8 @@ import CreaturePicker from "@/features/session/settings/CreaturePicker.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { useSectionLoad, useSectionTarget } from "@/features/session/settings/useSectionTarget"
+import { useSectionTarget } from "@/features/session/settings/useSectionTarget"
+import { useSectionLoad } from "@/design/settings/useSectionLoad"
 import { terrariumAPI } from "@/platform/api/api"
 
 /** A creature's working directory and environment variables (read-only; secrets are filtered server-side). */
