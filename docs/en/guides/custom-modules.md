@@ -75,6 +75,11 @@ tools:
     class: MyTool
 ```
 
+`class` also takes a function with `@kohakuterrarium.tool` above it, for a tool without
+options, and any object that the module has ready, such as `MY_TOOL = MyTool(limit=3)`. Each
+creature gets a copy of its own. The same goes for plugins, triggers, inputs, outputs and commands,
+here and in a `kohaku.yaml`. See [`@kt.tool`](../reference/python.md#kttool--functiontool).
+
 Tool execution modes (set via `BaseTool.execution_mode`):
 
 - **direct** (the default): awaited within the turn, result becomes a `tool_complete` event.

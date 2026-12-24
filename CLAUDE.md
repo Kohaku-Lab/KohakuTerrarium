@@ -559,7 +559,8 @@ src/kohakuterrarium/
 │   │                         #   coord (merge/split across graphs), event_copy, successor,
 │   │                         #   unload, observers
 │   ├── recipe/               # Apply a TerrariumConfig recipe to an engine: loader, apply,
-│   │                         #   discard, identity, transaction, remote
+│   │                         #   lineage (who created whom), discard, identity, transaction,
+│   │                         #   remote; written/ = the recipe of a live graph
 │   ├── resume/               # Engine-level resume: adopt a saved session (resume, manifest,
 │   │                         #   workspace)
 │   ├── root.py               # assign_root: privileged-node promotion + root wiring

@@ -33,7 +33,7 @@ import StatusItems from "@/ext/kinds/StatusItems.vue"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useV2T } from "@/features/session/model/v2Strings"
-import StudioLink from "@/features/studio/app/StudioLink.vue"
+import { StudioLink } from "@/features/shell/rail/useOpenStudio"
 
 /** The desktop session bar (chrome): status and name, the session tabs fused into the page below, who waits for the user while the chat is not shown, the status items of extensions, stop. While its machine is away the session cannot be stopped. */
 defineEmits(["stop"])

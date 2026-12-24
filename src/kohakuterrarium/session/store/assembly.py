@@ -26,6 +26,7 @@ from kohakuterrarium.session.store.records.conversation import (
     ConversationRecordsMixin,
 )
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
+from kohakuterrarium.session.store.records.pearls import PearlDeletionsMixin
 from kohakuterrarium.session.store.records.questions import QuestionRecordsMixin
 from kohakuterrarium.session.store.records.resume_point import open_point
 from kohakuterrarium.session.store.records.state_rows import StateRowsMixin
@@ -49,6 +50,7 @@ class SessionStore(
     StateRowsMixin,
     JobRecordsMixin,
     QuestionRecordsMixin,
+    PearlDeletionsMixin,
     StoreMetaMixin,
     JoinedNamesMixin,
     StoreDerivedMixin,
@@ -104,6 +106,7 @@ class SessionStore(
         self._restore_event_counters()
         if self._join_names():
             self._restore_event_counters()
+        self._begin_pearls_deleted()
         self._restore_channel_counters()
         self._restore_subagent_counters()
 

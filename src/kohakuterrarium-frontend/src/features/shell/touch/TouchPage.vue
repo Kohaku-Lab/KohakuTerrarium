@@ -1,6 +1,6 @@
 <template>
-  <div class="kt-v2 kt-tap kt-touch-page kt-v2-chrome z-[1800] flex flex-col" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
-    <TouchHeader v-if="header" :title="title" :sub="sub" @back="$emit('back')">
+  <div ref="pageEl" role="region" :aria-label="title || null" class="kt-v2 kt-tap kt-touch-page kt-v2-chrome z-[1800] flex flex-col" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
+    <TouchHeader v-if="header" :title="title" :sub="sub" :pill-except="pillExcept" @back="$emit('back')">
       <template v-if="$slots.title" #title><slot name="title" /></template>
       <template v-if="$slots.actions" #actions><slot name="actions" /></template>
     </TouchHeader>
@@ -9,23 +9,27 @@
 </template>
 
 <script setup>
-import { inject } from "vue"
+import { inject, ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import { LAYER_Z } from "@/design/sheet/layerZ"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import { useBackClose } from "@/platform/navigation/useBackClose"
 import { useOpeningTap } from "@/platform/navigation/useOpeningTap"
 
-/** A page of its own over the current one, header included: Back on screen and the browser's Back emit `back`. The body scrolls unless `scroll` is false. */
+/** A page of its own over the current one, header included: Back on screen and the browser's Back emit `back`. The body scrolls unless `scroll` is false; `pillExcept` leaves out of the number what the page itself shows. */
 defineProps({
   title: { type: String, default: "" },
   sub: { type: String, default: "" },
   header: { type: Boolean, default: true },
   scroll: { type: Boolean, default: true },
+  pillExcept: { type: Function, default: null },
   testId: { type: String, default: "touch-page" },
 })
 const emit = defineEmits(["back"])
 const z = inject(LAYER_Z, null)
 const onClick = useOpeningTap()
 useBackClose(() => emit("back"))
+const pageEl = ref(null)
+useLayer(pageEl, { page: true, beside: "[data-beside-pages]" })
 </script>

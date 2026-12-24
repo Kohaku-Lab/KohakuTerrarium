@@ -373,6 +373,8 @@ def _fill_child(
                 fork_point_key = key
                 break
 
+    if any(is_deletion(evt) for _, evt in in_range):
+        dest.note_pearls_deleted(True)
     if mutate is None or fork_point_event is None:
         write_rows(dest.events, in_range, what="event")
     else:
