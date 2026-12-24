@@ -33,7 +33,7 @@ const { t } = useI18n()
 }
 .helpers__more {
   color: var(--kt-conversation-muted, var(--kt-color-warm-500));
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .helper-enter-active,
 .helper-leave-active,

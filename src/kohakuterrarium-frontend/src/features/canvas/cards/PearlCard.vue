@@ -111,7 +111,7 @@ const detail = computed(() => {
   border-radius: 0.5rem;
   background: var(--kg-wash-iolite);
   color: var(--kg-ink-iolite);
-  font-size: 1.05rem;
+  font-size: var(--kt-fs-emphasis);
 }
 .pearl-card-text {
   flex: 1;
@@ -130,16 +130,16 @@ const detail = computed(() => {
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
   white-space: normal;
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
   font-weight: 600;
 }
 .pearl-card-text small {
   color: var(--color-text-muted, rgba(120, 120, 120, 0.95));
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .pearl-card-open {
   flex: none;
   color: var(--kg-ink-iolite);
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
 }
 </style>

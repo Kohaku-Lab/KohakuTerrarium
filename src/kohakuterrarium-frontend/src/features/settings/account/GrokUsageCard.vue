@@ -14,18 +14,18 @@
     </div>
 
     <template v-else>
-      <p v-if="error" class="text-sm text-coral">{{ error }}</p>
+      <p v-if="error" class="kt-text-body text-coral">{{ error }}</p>
       <p v-if="stale" data-stale class="kt-text-caption text-amber-shadow dark:text-amber-light">
         {{ t("settings.account.grok.stale", { value: staleAt }) }}
       </p>
 
-      <p v-if="statusMessage" class="text-sm text-warm-600 dark:text-warm-400">{{ statusMessage }}</p>
+      <p v-if="statusMessage" class="kt-text-body text-warm-600 dark:text-warm-400">{{ statusMessage }}</p>
 
       <template v-else-if="usage?.status === 'ok'">
         <div data-quota class="flex flex-col gap-2">
           <div class="flex items-baseline justify-between gap-3 kt-text-caption text-warm-500">
             <span>{{ periodLabel }}</span>
-            <span v-if="usedLabel" class="text-sm font-medium text-warm-700 dark:text-warm-300 tabular-nums">{{ t("settings.account.used", { value: usedLabel }) }}</span>
+            <span v-if="usedLabel" class="kt-text-body font-medium text-warm-700 dark:text-warm-300 tabular-nums">{{ t("settings.account.used", { value: usedLabel }) }}</span>
             <span v-else>{{ t("settings.account.grok.unknown") }}</span>
           </div>
           <div class="h-2 w-full rounded bg-warm-200 dark:bg-warm-700 overflow-hidden">
@@ -54,7 +54,7 @@
           </div>
           <dl data-extra-credits class="min-w-0">
             <dt class="kt-text-caption text-warm-500 mb-2">{{ t("settings.account.grok.extraCreditsLabel") }}</dt>
-            <dd class="text-sm font-medium text-warm-700 dark:text-warm-300 tabular-nums">{{ prepaidLabel ?? t("settings.account.grok.unknown") }}</dd>
+            <dd class="kt-text-body font-medium text-warm-700 dark:text-warm-300 tabular-nums">{{ prepaidLabel ?? t("settings.account.grok.unknown") }}</dd>
           </dl>
         </div>
 

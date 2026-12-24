@@ -9,7 +9,7 @@
          a saved session gets, for the running session (UXI-01). -->
     <div class="flex-1 min-h-0 overflow-hidden">
       <SessionViewerPage v-if="sessionName" :key="sessionName" :session-name-prop="sessionName" :live="true" />
-      <div v-else class="p-4 text-warm-400 italic text-sm">{{ t("shell.watch.noSession") }}</div>
+      <div v-else class="p-4 text-warm-400 italic kt-text-body">{{ t("shell.watch.noSession") }}</div>
     </div>
   </div>
 </template>

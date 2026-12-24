@@ -1,5 +1,5 @@
 <template>
-  <button v-if="show" type="button" class="kt-tap-around inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none transition-colors shrink-0" :class="pillClasses" :title="title" @click="$emit('click', $event)">
+  <button v-if="show" type="button" class="kt-tap-around inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full kt-text-micro font-medium leading-none transition-colors shrink-0" :class="pillClasses" :title="title" @click="$emit('click', $event)">
     <span class="i-carbon-network-3 w-3 h-3 shrink-0" />
     <span v-if="siteCount === 1">{{ t("cluster.pill.hostOnly") }}</span>
     <span v-else>{{ t("cluster.pill.sites", { n: siteCount }) }}</span>

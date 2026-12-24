@@ -7,6 +7,7 @@ loads the page again, types while the connection ends, and goes on after the
 server was killed and started once more. Every message arrives, and once; one
 typed into a page that closes while it still connects waits there to be sent.
 A window opened over the conversation moves none of its lines, until it is pinned.
+The size of the text of single places stays as they set it.
 A tab in the background goes over to the session its own was joined to. An answer
 in their channel says whom it answers, there and in the chat of who hears it, and
 the creature itself reads that name as its own. They find the session again by
@@ -237,25 +238,60 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             window.wait_for(state="hidden", timeout=SOON)
             assert text_stands() == before
             assert more.evaluate("button => button === document.activeElement")
-        # At the end the last line can be scrolled out from under the window.
-        jump.click()
-        page.wait_for_timeout(500)
-        before = text_stands()
+
+        def last_line_comes_out():
+            jump.click()
+            page.wait_for_timeout(500)
+            before = text_stands()
+            more.click()
+            page.locator("[data-test=v2-more-search]").click()
+            over = page.locator("section[data-test=v2-widget-search]")
+            over.wait_for(timeout=SHOWN)
+            page.wait_for_timeout(300)
+            assert text_stands() == before
+            field = page.locator("textarea:visible").last.bounding_box()
+            page.mouse.move(text.bounding_box()["x"] + 20, field["y"] - 120)
+            page.mouse.wheel(0, 3000)
+            page.wait_for_timeout(300)
+            edges = [one.bounding_box() for one in (text, over)]
+            assert edges[0]["y"] + edges[0]["height"] <= edges[1]["y"]
+            page.locator("[data-test=v2-window-close]").click()
+            over.wait_for(state="hidden", timeout=SOON)
+            page.wait_for_timeout(300)
+            assert text_stands() == before
+
+        def letters(button, times=1):
+            page.locator("[data-test=text-size-chat]").click()
+            for _ in range(times):
+                page.locator(f"[data-test=text-size-{button}]").click()
+            page.keyboard.press("Escape")
+
+        # At the end the last line can be scrolled out from under the window, with
+        # large letters too.
+        last_line_comes_out()
+        figure = page.locator("[data-test=edge-figure]:visible").last
+        tall = figure.bounding_box()["height"]
+        letters("larger", 3)
+        assert figure.bounding_box()["height"] == pytest.approx(tall, abs=2)
+        page.mouse.move(text.bounding_box()["x"] + 20, 200)
+        page.mouse.wheel(0, -300)
+        jump.wait_for(timeout=SHOWN)
+        last_line_comes_out()
+        letters("usual")
+        # With smaller letters the lines are short enough to stand beside it.
+        page.set_viewport_size({"width": 1450, "height": 560})
+        letters("smaller", 3)
         more.click()
-        page.locator("[data-test=v2-more-search]").click()
-        over = page.locator("section[data-test=v2-widget-search]")
-        over.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-more-agents]").click()
+        window.wait_for(timeout=SHOWN)
         page.wait_for_timeout(300)
-        assert text_stands() == before
-        text.hover(position={"x": 20, "y": before[1] - 200})
-        page.mouse.wheel(0, 3000)
-        page.wait_for_timeout(300)
-        edges = [one.bounding_box() for one in (text, over)]
-        assert edges[0]["y"] + edges[0]["height"] <= edges[1]["y"]
+        lines = page.locator(".kt-conversation-list").last.bounding_box()
+        assert lines["x"] + lines["width"] <= window.bounding_box()["x"] + 16
         page.locator("[data-test=v2-window-close]").click()
-        over.wait_for(state="hidden", timeout=SOON)
+        letters("usual")
+        page.set_viewport_size({"width": 1440, "height": 560})
         page.wait_for_timeout(300)
-        assert text_stands() == before
+        before = text_stands()
         more.click()
         page.locator("[data-test=v2-more-agents]").click()
         page.locator("[data-test=v2-window-pin]").click()
@@ -389,6 +425,58 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert not unsent.count()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         a_window_lies_over_the_text()
+
+        # In the workspace the letters of the files are too small: the tree gets
+        # larger by its button, the open file by the wheel, the chat stays. Loaded
+        # again the page still has them, and Settings lists the same sizes.
+        def heights():
+            """How high a row of the tree, a line of the file and one of the chat are."""
+            return [
+                page.locator(f"{place}:visible").first.bounding_box()["height"]
+                for place in (
+                    "[data-test=v2-file-tree] button",
+                    ".monaco-editor .view-line",
+                    "[data-test=v2-ws-chat] .md-content p",
+                )
+            ]
+
+        page.locator("[data-test=v2-tab-workspace]").click()
+        page.locator("[data-test=v2-file-tree]").get_by_text("agenda.txt").click()
+        page.locator(".monaco-editor .view-line").first.wait_for(timeout=SHOWN)
+        row_was, line_was, chat_was = heights()
+        page.locator("[data-test=text-size-files]").click()
+        for _ in range(3):
+            page.locator("[data-test=text-size-larger]").click()
+        page.keyboard.press("Escape")
+        page.locator(".monaco-editor").first.hover()
+        page.keyboard.down("Control")
+        for _ in range(4):
+            page.mouse.wheel(0, -100)
+        page.keyboard.up("Control")
+
+        def changed():
+            row_is, line_is, chat_is = heights()
+            grown = row_is > row_was * 1.2 and line_is > line_was * 1.25
+            return grown and abs(chat_is - chat_was) < 1
+
+        wait_until_sync(changed, what="larger files beside the same chat")
+        larger = heights()
+        page.reload()
+        page.locator("[data-test=v2-file-tree]").get_by_text("agenda.txt").click()
+        page.locator(".monaco-editor .view-line").first.wait_for(timeout=SHOWN)
+        assert heights() == pytest.approx(larger, abs=1)
+        page.locator("[data-test=rail-settings]").click()
+        page.get_by_role("button", name="Appearance", exact=True).click()
+        sizes = page.locator("[data-place=text-size]")
+        sizes.wait_for(timeout=SHOWN)
+        steps = sizes.locator("[data-test=text-size-steps-files]")
+        steps.locator("[data-test=text-size-usual]").click()
+        page.locator("[data-tab-id^='attach:']").click()
+        page.locator("[data-test=v2-file-tree]").wait_for(timeout=SHOWN)
+        row_is, line_is, _ = heights()
+        assert row_is == pytest.approx(row_was, abs=1)
+        assert line_is == pytest.approx(larger[1], abs=1)
+        page.locator("[data-test=v2-tab-chat]").click()
 
         # What another session does shows at once in the lists of every page, though
         # none of them has it open.

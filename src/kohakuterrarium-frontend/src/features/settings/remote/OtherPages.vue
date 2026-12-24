@@ -20,7 +20,7 @@
           <p class="mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-page-link>{{ code.link }}</p>
         </div>
         <form v-else class="flex flex-col gap-1.5" @submit.prevent="remote.newPageCode(address.trim())">
-          <label class="kt-text-caption text-warm-500" for="kt-page-address">{{ t("remote.pages.address") }}</label>
+          <label class="kt-text-body text-warm-500" for="kt-page-address">{{ t("remote.pages.address") }}</label>
           <div class="flex items-center gap-2">
             <el-input id="kt-page-address" v-model="address" size="small" class="flex-1" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://kt.example.com" data-page-address />
             <KButton size="sm" type="submit" :disabled="remote.busy || !address.trim()" data-action="page-link">{{ t("remote.pages.makeLink") }}</KButton>

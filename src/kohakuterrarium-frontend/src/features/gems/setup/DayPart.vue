@@ -16,7 +16,7 @@
       <span :class="LABEL">{{ t("gems.setup.times") }}</span>
       <div class="flex flex-wrap items-center gap-2">
         <span v-for="(time, at) in times" :key="at" class="kt-v2-card kt-v2-b border h-9 pl-2 pr-1 flex items-center gap-0.5">
-          <input type="time" class="dark:[color-scheme:dark] bg-transparent border-none outline-none font-mono text-[13px] text-warm-800 dark:text-warm-100" :value="time" :aria-label="t('gems.setup.time')" @change="setTime(at, $event.target.value)" />
+          <input type="time" class="dark:[color-scheme:dark] bg-transparent border-none outline-none font-mono kt-text-body text-warm-800 dark:text-warm-100" :value="time" :aria-label="t('gems.setup.time')" @change="setTime(at, $event.target.value)" />
           <button v-if="times.length > 1" type="button" class="w-6 h-6 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :aria-label="t('common.remove')" @click="dropTime(at)"><span class="i-carbon-close" /></button>
         </span>
         <button type="button" class="h-9 px-2.5 rounded-lg kt-text-body text-iolite hover:bg-iolite/10 flex items-center gap-1.5" data-test="gem-add-time" @click="addTime"><span class="i-carbon-add" />{{ t("gems.setup.addTime") }}</button>

@@ -87,6 +87,22 @@ A file belongs to the feature whose subject it is about. `design/` takes what ha
 feature needs and that knows none of them. `platform` imports only `platform`; `design` imports `design` and
 `platform`. A folder holds at most about 25 files; split it by subject before that.
 
+## Sizes of text
+
+A text takes its size from what it is, with a class of the scale (`uno.config.js`; the sizes themselves are the
+`--kt-fs-*` tokens in `style.css`, where a phone or tablet has its own). A stylesheet uses the token.
+
+| Class | Size | For |
+| --- | --- | --- |
+| `kt-text-emphasis` | 16 px | what one reads: messages, documents |
+| `kt-text-body` | 14 px | what one picks or works with: names, rows, tabs, buttons, fields, menus |
+| `kt-text-code` | 13.5 px | code, and names that are code |
+| `kt-text-caption` | 13 px | the line under a name, values, hints |
+| `kt-text-micro` | 12 px | counts, headings in capitals |
+| `kt-text-title`, `-h2`, `-h1` | 18, 20, 24 px | titles |
+
+`src/style.text-scale.test.js` fails for a size written by hand and lists the places that have sizes of their own.
+
 ## WebSocket protocols
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)

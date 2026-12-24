@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-2 min-w-0 text-[11px] text-warm-500" data-testid="work-window">
+  <div class="flex items-center gap-2 min-w-0 kt-text-caption text-warm-500" data-testid="work-window">
     <span class="i-carbon-application shrink-0" />
     <span class="truncate min-w-0" :title="title">{{ t("chat.call.worksIn", { name: title }) }}</span>
     <span v-if="users" class="shrink-0 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light" data-testid="work-window-yours">{{ t("chat.call.yourWindow") }}</span>

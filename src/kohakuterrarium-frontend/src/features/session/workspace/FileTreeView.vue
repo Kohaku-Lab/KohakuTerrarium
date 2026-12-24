@@ -1,5 +1,5 @@
 <template>
-  <div ref="scrollEl" class="h-full overflow-y-auto text-xs" data-test="v2-file-tree" @scroll="onScroll" @contextmenu="onRowMenu($event, top)">
+  <div ref="scrollEl" class="h-full overflow-y-auto kt-text-body" data-test="v2-file-tree" @scroll="onScroll" @contextmenu="onRowMenu($event, top)">
     <div v-if="!tree && treeError" class="px-3 py-4 flex flex-col items-center gap-2 text-center" role="alert">
       <span class="text-coral break-words">{{ t("ws.treeFailed", { error: treeError }) }}</span>
       <button class="text-iolite dark:text-iolite-light hover:underline" @click="refresh">{{ t("ws.retry") }}</button>
@@ -10,12 +10,12 @@
       <div :style="{ transform: `translateY(${range[0] * ROW}px)` }">
         <button v-for="row in slice" :key="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="row.node.path" :draggable="row.node.type !== 'directory'" @click="onRow(row.node)" @contextmenu.stop="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
           <template v-if="row.node.type === 'directory'">
-            <span class="w-3 shrink-0 text-[10px] text-warm-400" :class="loading.has(row.node.path) ? 'i-carbon-circle-dash animate-spin' : canExpand(row.node) ? (expanded.has(row.node.path) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right') : ''" />
+            <span class="w-3 shrink-0 kt-text-micro text-warm-400" :class="loading.has(row.node.path) ? 'i-carbon-circle-dash animate-spin' : canExpand(row.node) ? (expanded.has(row.node.path) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right') : ''" />
             <span class="shrink-0" :class="expanded.has(row.node.path) ? 'i-carbon-folder-open text-amber' : 'i-carbon-folder text-amber/70'" />
           </template>
           <span v-else class="i-carbon-document shrink-0 ml-4 text-warm-400" />
           <span class="truncate">{{ row.node.name }}</span>
-          <span v-if="row.node.type !== 'directory' && changed(row.node.path)" class="shrink-0 ml-auto px-1 rounded text-[10px] bg-sage/12 text-sage-ink" :title="t('ws.changedHint')" data-test="tree-changed">{{ t("ws.changed") }}</span>
+          <span v-if="row.node.type !== 'directory' && changed(row.node.path)" class="shrink-0 ml-auto px-1 rounded kt-text-micro bg-sage/12 text-sage-ink" :title="t('ws.changedHint')" data-test="tree-changed">{{ t("ws.changed") }}</span>
         </button>
       </div>
     </div>
@@ -58,7 +58,7 @@ const props = defineProps({
 })
 const emit = defineEmits(["select"])
 
-const ROW = 24
+const ROW = 26
 const t = useV2T()
 const editor = useEditorStore()
 const hosts = useHostsStore()

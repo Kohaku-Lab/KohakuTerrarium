@@ -1,10 +1,10 @@
 <template>
   <div class="kt-diff" :class="wrap ? '' : 'kt-diff--long'" :style="{ '--digits': digits }" data-test="unified-diff">
     <section v-for="(hunk, h) in hunks" :key="keyOf(hunk, h)">
-      <button v-if="gapBefore(hunks, h) && expandable" type="button" class="kt-diff__side w-full min-h-11 flex items-center justify-center gap-2 px-3 text-[13px] text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`diff-gap-${h}`" @click="$emit('expand', h)"><span class="i-carbon-arrows-vertical shrink-0" />{{ t("touch.files.gap", { n: gapBefore(hunks, h) }) }}</button>
+      <button v-if="gapBefore(hunks, h) && expandable" type="button" class="kt-diff__side w-full min-h-11 flex items-center justify-center gap-2 px-3 kt-text-body text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`diff-gap-${h}`" @click="$emit('expand', h)"><span class="i-carbon-arrows-vertical shrink-0" />{{ t("touch.files.gap", { n: gapBefore(hunks, h) }) }}</button>
       <header class="kt-diff__head kt-v2-line kt-v2-chrome kt-diff__side flex items-center gap-2 pl-3 border-y">
-        <span class="flex-1 min-w-0 truncate font-mono text-[12.5px] text-warm-600 dark:text-warm-400">{{ headOf(hunk) }}</span>
-        <button v-if="askable" type="button" class="h-11 shrink-0 px-3 flex items-center gap-1.5 text-[13px] font-medium text-iolite dark:text-iolite-light active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.files.askPart')" :data-test="`diff-ask-${h}`" @click="$emit('pick', changedPart(hunks, h))"><span class="i-carbon-chat text-base" />{{ t("touch.files.ask") }}</button>
+        <span class="flex-1 min-w-0 truncate font-mono kt-text-body text-warm-600 dark:text-warm-400">{{ headOf(hunk) }}</span>
+        <button v-if="askable" type="button" class="h-11 shrink-0 px-3 flex items-center gap-1.5 kt-text-body font-medium text-iolite dark:text-iolite-light active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.files.askPart')" :data-test="`diff-ask-${h}`" @click="$emit('pick', changedPart(hunks, h))"><span class="i-carbon-chat kt-text-emphasis" />{{ t("touch.files.ask") }}</button>
         <slot name="actions" :index="h" />
       </header>
       <div @click="onLine($event, h)">
@@ -113,7 +113,7 @@ function onLine(event, h) {
   width: calc(var(--digits) * 1ch + 14px);
   padding: 1px 6px 1px 0;
   text-align: right;
-  font-size: 11.5px;
+  font-size: var(--kt-fs-caption);
   color: var(--kt-color-warm-600);
   user-select: none;
 }

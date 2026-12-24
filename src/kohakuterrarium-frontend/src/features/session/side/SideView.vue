@@ -2,7 +2,7 @@
   <aside class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-l" :style="{ width: isPinnedWidget ? `${widgetPx}px` : `${widthPct}%`, maxWidth: `${MAX_PCT}%` }" data-test="v2-side">
     <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="v2-side-grip" @pointerdown="startDrag" />
     <!-- The canvas draws its own header line. -->
-    <header v-if="side.kind !== 'canvas'" class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b text-xs font-medium text-warm-700 dark:text-warm-200">
+    <header v-if="side.kind !== 'canvas'" class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b kt-text-body font-medium text-warm-700 dark:text-warm-200">
       <HelperMark :kind="side.kind === 'subagent' ? 'axolotl' : ''"><span :class="showsMembers ? 'i-carbon-user-multiple' : icon" class="text-warm-500" /></HelperMark>
       <span class="truncate">{{ showsMembers ? `# ${channel}` : title }}</span>
       <span class="flex-1" />

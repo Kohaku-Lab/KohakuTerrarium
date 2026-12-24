@@ -1,13 +1,13 @@
 <template>
   <div class="min-w-0">
-    <button type="button" class="kt-tap-around w-full flex items-start gap-1 text-left text-[14px] leading-[21px] text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :aria-expanded="open" data-test="diary-quiet-more" @click="open = !open">
+    <button type="button" class="kt-tap-around w-full flex items-start gap-1 text-left kt-text-body leading-[21px] text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :aria-expanded="open" data-test="diary-quiet-more" @click="open = !open">
       <span class="min-w-0 break-words" :class="open && !many ? 'whitespace-pre-line' : 'line-clamp-2'">{{ many ? quietText(row, t) : open ? plainText(words(row.quiet[0])) : plainLine(words(row.quiet[0])) }}</span>
-      <span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-1 shrink-0 text-[13px]" />
+      <span :class="open ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" class="mt-1 shrink-0 kt-text-body" />
     </button>
     <p v-if="open && !many" class="m-0 kt-text-caption text-warm-600 dark:text-warm-400">{{ reasons(row.quiet[0]) }}</p>
     <ol v-else-if="open" class="m-0 mt-1.5 p-0 list-none flex flex-col gap-1.5">
-      <li v-for="one in row.quiet" :key="one.seq" class="grid grid-cols-[auto_1fr] gap-x-3 text-[13px] leading-[19px] text-warm-600 dark:text-warm-400">
-        <time class="font-mono text-[12px] tabular-nums whitespace-nowrap">{{ row.days ? whenNext(one.started, t, locale.locale) : clockTime(one.started) }}</time>
+      <li v-for="one in row.quiet" :key="one.seq" class="grid grid-cols-[auto_1fr] gap-x-3 kt-text-caption leading-[19px] text-warm-600 dark:text-warm-400">
+        <time class="font-mono kt-text-caption tabular-nums whitespace-nowrap">{{ row.days ? whenNext(one.started, t, locale.locale) : clockTime(one.started) }}</time>
         <span class="min-w-0 break-words whitespace-pre-line">{{ plainText(words(one)) }}</span>
       </li>
     </ol>

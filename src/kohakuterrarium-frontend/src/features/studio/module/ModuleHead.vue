@@ -1,18 +1,18 @@
 <template>
   <div class="flex items-center gap-2 w-full min-w-0">
-    <button class="h-8 px-2 rounded-lg inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap text-[13px] text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('studio.frame.back')" data-test="module-back" @click="$emit('back')"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
+    <button class="h-8 px-2 rounded-lg inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('studio.frame.back')" data-test="module-back" @click="$emit('back')"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
     <span class="text-warm-400">/</span>
     <span :class="[meta.icon, meta.accent]" class="shrink-0" />
-    <h1 class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name">{{ name }}</h1>
-    <span class="text-[11px] text-warm-500 shrink-0 max-lg:hidden">{{ t(`studioApp.kind.${kind}.noun`) }}</span>
-    <span v-if="dirty" class="flex items-center gap-1 text-[11px] text-iolite dark:text-iolite-light shrink-0" :title="t('studio.frame.unsaved')">
+    <h1 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name">{{ name }}</h1>
+    <span class="kt-text-caption text-warm-500 shrink-0 max-lg:hidden">{{ t(`studioApp.kind.${kind}.noun`) }}</span>
+    <span v-if="dirty" class="flex items-center gap-1 kt-text-caption text-iolite dark:text-iolite-light shrink-0" :title="t('studio.frame.unsaved')">
       <span class="w-1.5 h-1.5 rounded-full bg-iolite-mark" />
       <span class="max-lg:hidden">{{ t("studio.frame.unsaved") }}</span>
     </span>
 
     <div class="flex-1" />
 
-    <span v-if="check" class="flex items-center gap-1 text-[12px] min-w-0" :class="check.ok ? 'text-sage' : 'text-coral'" :title="checkText" data-test="module-check-result">
+    <span v-if="check" class="flex items-center gap-1 kt-text-caption min-w-0" :class="check.ok ? 'text-sage' : 'text-coral'" :title="checkText" data-test="module-check-result">
       <span :class="check.ok ? 'i-carbon-checkmark-filled' : 'i-carbon-warning-filled'" class="shrink-0" />
       <span class="truncate max-w-72">{{ checkText }}</span>
     </span>

@@ -1,25 +1,25 @@
 <template>
   <div class="h-full min-h-0 flex flex-col" data-test="v2-widget-plugins">
-    <div v-if="!target" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.focus.none", { what: t("widget.plugins.what") }) }}</div>
+    <div v-if="!target" class="px-3 py-6 text-center kt-text-caption text-warm-400">{{ t("widget.focus.none", { what: t("widget.plugins.what") }) }}</div>
     <template v-else>
-      <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-[11px] text-warm-500">
+      <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption text-warm-500">
         <span class="i-carbon-bot" /><span class="font-medium truncate">{{ target }}</span>
         <span class="flex-1" />
         <span v-if="loading" class="i-carbon-circle-dash animate-spin" />
         <button class="i-carbon-renew hover:text-iolite" :title="t('set.refresh')" @click="load" />
       </div>
-      <div v-if="away" class="px-3 py-1.5 text-[11px] text-warm-500" role="status">{{ it("machine.away", { machine: away }) }}</div>
-      <div v-else-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
+      <div v-if="away" class="px-3 py-1.5 kt-text-caption text-warm-500" role="status">{{ it("machine.away", { machine: away }) }}</div>
+      <div v-else-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
       <div class="flex-1 min-h-0 overflow-y-auto pb-2">
-        <div v-if="!groups.length && !loading && !away" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.plugins.empty") }}</div>
+        <div v-if="!groups.length && !loading && !away" class="px-3 py-4 text-center kt-text-caption text-warm-400">{{ t("widget.plugins.empty") }}</div>
         <section v-for="g in groups" :key="g.type" class="mt-1">
-          <div class="px-3 py-1 text-[10px] uppercase tracking-wider text-warm-400">{{ typeLabel(g.type) }} · {{ g.items.length }}</div>
+          <div class="px-3 py-1 kt-text-micro uppercase tracking-wider text-warm-400">{{ typeLabel(g.type) }} · {{ g.items.length }}</div>
           <div v-for="m in g.items" :key="`${m.type}:${m.name}`" class="flex items-center gap-2 px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800/60">
             <div class="min-w-0 flex-1">
-              <div class="text-[12px] text-warm-800 dark:text-warm-100 truncate font-mono">{{ m.name }}</div>
-              <div v-if="m.description" class="text-[11px] text-warm-500" :class="mode === 'side' ? '' : 'truncate'">{{ m.description }}</div>
+              <div class="kt-text-body text-warm-800 dark:text-warm-100 truncate font-mono">{{ m.name }}</div>
+              <div v-if="m.description" class="kt-text-caption text-warm-500" :class="mode === 'side' ? '' : 'truncate'">{{ m.description }}</div>
             </div>
-            <span v-if="m.priority != null" class="text-[10px] text-warm-500 font-mono shrink-0">p{{ m.priority }}</span>
+            <span v-if="m.priority != null" class="kt-text-micro text-warm-500 font-mono shrink-0">p{{ m.priority }}</span>
             <el-switch v-if="m.enabled === true || m.enabled === false" :model-value="m.enabled" size="small" :loading="toggling === `${m.type}:${m.name}`" @change="toggle(m)" />
           </div>
         </section>

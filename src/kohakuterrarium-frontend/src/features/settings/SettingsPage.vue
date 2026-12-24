@@ -95,32 +95,32 @@
               </div>
             </div>
 
-            <div v-if="mcpServers.length === 0" class="text-warm-400 text-sm py-4 text-center">{{ t("settings.mcp.none") }}</div>
+            <div v-if="mcpServers.length === 0" class="text-warm-400 kt-text-body py-4 text-center">{{ t("settings.mcp.none") }}</div>
 
             <div class="kt-v2-card p-4">
               <div class="font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
                   <el-input v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
                 </div>
                 <div>
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
                   <el-select v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
                     <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
                   </el-select>
                   <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
                   <el-input v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
                   <el-input v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
                 </div>
                 <div v-if="mcpForm.transport !== 'stdio'" class="sm:col-span-2" data-test="mcp-add-url">
-                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
+                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
                   <el-input v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
                 </div>
               </div>
@@ -793,7 +793,7 @@ function onOpenDrives() {
   border-radius: 0.25rem;
   background: var(--el-fill-color-light);
   color: var(--el-text-color-placeholder);
-  font-size: 0.625rem;
+  font-size: var(--kt-fs-micro);
   line-height: 1rem;
   padding: 0 0.375rem;
 }

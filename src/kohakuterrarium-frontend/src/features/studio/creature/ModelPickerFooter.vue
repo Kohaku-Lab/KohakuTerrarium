@@ -1,17 +1,17 @@
 <template>
   <el-popover v-model:visible="open" :width="480" placement="top-end" trigger="click" :hide-after="0" popper-class="studio-model-picker-popover">
     <template #reference>
-      <button type="button" class="flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800/60 text-[11px] transition-colors" :title="t('studio.model.pickerTitle')">
-        <div class="i-carbon-machine-learning-model text-xs text-iolite dark:text-iolite-light shrink-0" />
+      <button type="button" class="flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800/60 kt-text-caption transition-colors" :title="t('studio.model.pickerTitle')">
+        <div class="i-carbon-machine-learning-model kt-text-caption text-iolite dark:text-iolite-light shrink-0" />
         <span class="font-mono truncate max-w-[16rem]">{{ summary }}</span>
-        <div class="i-carbon-chevron-up text-[10px] text-warm-400 shrink-0" />
+        <div class="i-carbon-chevron-up kt-text-micro text-warm-400 shrink-0" />
       </button>
     </template>
 
     <div class="flex flex-col gap-2 p-1 max-h-[60vh]">
       <div class="flex items-center gap-2">
-        <input v-model="search" type="text" :placeholder="t('studio.model.search')" class="flex-1 px-2 py-1 text-xs rounded bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite" />
-        <button class="text-[11px] text-warm-500 hover:text-warm-700 px-2 py-1" :disabled="loading" @click="fetchModels({ force: true })">
+        <input v-model="search" type="text" :placeholder="t('studio.model.search')" class="flex-1 px-2 py-1 kt-text-body rounded bg-warm-50 dark:bg-warm-950 border border-warm-200 dark:border-warm-700 focus:outline-none focus:border-iolite" />
+        <button class="kt-text-caption text-warm-500 hover:text-warm-700 px-2 py-1" :disabled="loading" @click="fetchModels({ force: true })">
           {{ t("studio.model.refresh") }}
         </button>
       </div>
@@ -21,37 +21,37 @@
         <div class="flex items-center gap-2">
           <div class="i-carbon-user text-warm-500 shrink-0" />
           <div class="flex-1 min-w-0">
-            <div class="text-sm font-medium text-warm-800 dark:text-warm-200">
+            <div class="kt-text-body font-medium text-warm-800 dark:text-warm-200">
               {{ t("studio.model.letUserChoose") }}
             </div>
-            <div class="text-[11px] text-warm-500">
+            <div class="kt-text-caption text-warm-500">
               {{ t("studio.model.letUserChooseHint") }}
             </div>
           </div>
         </div>
       </button>
 
-      <div class="text-[10px] uppercase tracking-wider text-warm-400 mt-1 px-1">
+      <div class="kt-text-micro uppercase tracking-wider text-warm-400 mt-1 px-1">
         {{ t("studio.model.orPick") }}
       </div>
 
       <div class="flex flex-col gap-1 max-h-72 overflow-y-auto">
-        <div v-if="loading" class="text-xs text-warm-500 p-2">
+        <div v-if="loading" class="kt-text-caption text-warm-500 p-2">
           {{ t("studio.common.loading") }}
         </div>
-        <button v-for="m in filtered" :key="m.name" :class="['text-left px-2.5 py-1.5 rounded border text-xs transition-colors', isCurrent(m) ? 'border-iolite bg-iolite/10' : m.available ? 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800' : 'border-transparent text-warm-500 cursor-not-allowed']" :disabled="!m.available" @click="onPick(m)">
+        <button v-for="m in filtered" :key="m.name" :class="['text-left px-2.5 py-1.5 rounded border kt-text-body transition-colors', isCurrent(m) ? 'border-iolite bg-iolite/10' : m.available ? 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800' : 'border-transparent text-warm-500 cursor-not-allowed']" :disabled="!m.available" @click="onPick(m)">
           <div class="flex items-center gap-2">
-            <span class="font-medium text-sm">{{ m.name }}</span>
-            <span v-if="m.is_default" class="text-[9px] px-1 rounded bg-iolite/20 text-iolite uppercase">
+            <span class="font-medium kt-text-body">{{ m.name }}</span>
+            <span v-if="m.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite uppercase">
               {{ t("studio.model.userDefault") }}
             </span>
-            <span v-if="!m.available" class="text-[9px] text-warm-500">
+            <span v-if="!m.available" class="kt-text-micro text-warm-500">
               {{ t("studio.model.notAvailable") }}
             </span>
           </div>
-          <div class="text-[10px] text-warm-500 font-mono truncate">{{ m.model }} · {{ m.provider }}</div>
+          <div class="kt-text-micro text-warm-500 font-mono truncate">{{ m.model }} · {{ m.provider }}</div>
         </button>
-        <div v-if="!loading && !filtered.length" class="text-xs text-warm-500 italic p-2 text-center">
+        <div v-if="!loading && !filtered.length" class="kt-text-caption text-warm-500 italic p-2 text-center">
           {{ t("studio.model.noMatch") }}
         </div>
       </div>

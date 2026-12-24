@@ -8,13 +8,13 @@
           {{ t("studio.home.title") }}
         </h1>
       </div>
-      <p class="text-sm text-warm-600 dark:text-warm-400 mb-8 pl-11">
+      <p class="kt-text-body text-warm-600 dark:text-warm-400 mb-8 pl-11">
         {{ t("studio.home.subtitle") }}
       </p>
 
       <!-- Picker card -->
       <div class="rounded-xl border border-warm-200 dark:border-warm-800 bg-white dark:bg-warm-900 p-5 mb-6">
-        <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500 mb-3">
+        <div class="kt-text-micro uppercase tracking-wider font-medium text-warm-500 mb-3">
           {{ t("studio.home.openWorkspace") }}
         </div>
         <div class="flex gap-2 mb-3">
@@ -29,33 +29,33 @@
             {{ t("studio.home.useCwd") }}
           </KButton>
         </div>
-        <p class="text-[11px] text-warm-500">
+        <p class="kt-text-caption text-warm-500">
           {{ t("studio.home.hint") }}
         </p>
-        <div v-if="error" class="mt-3 px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light text-xs border border-coral/20">{{ t("studio.home.errorOpen") }} {{ error }}</div>
+        <div v-if="error" class="mt-3 px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light kt-text-caption border border-coral/20">{{ t("studio.home.errorOpen") }} {{ error }}</div>
       </div>
 
       <!-- Recent -->
       <div>
         <div class="flex items-center justify-between mb-2">
-          <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500">
+          <div class="kt-text-micro uppercase tracking-wider font-medium text-warm-500">
             {{ t("studio.home.recent") }}
           </div>
-          <button v-if="ws.recent.length" class="text-[11px] text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" @click="ws.clearRecent()">
+          <button v-if="ws.recent.length" class="kt-text-body text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" @click="ws.clearRecent()">
             {{ t("studio.common.delete") }}
           </button>
         </div>
-        <div v-if="!ws.recent.length" class="text-xs text-warm-500 py-3">
+        <div v-if="!ws.recent.length" class="kt-text-caption text-warm-500 py-3">
           {{ t("studio.home.noRecent") }}
         </div>
         <ul v-else class="flex flex-col gap-1">
           <li v-for="path in ws.recent" :key="path">
             <button class="w-full text-left px-3 py-2 rounded-md bg-warm-100 dark:bg-warm-900 border border-warm-200 dark:border-warm-800 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800 transition-colors flex items-center gap-2" :disabled="loading" @click="openPath(path)">
-              <div class="i-carbon-folder text-warm-500 shrink-0 text-sm" />
-              <span class="flex-1 text-sm text-warm-800 dark:text-warm-200 font-mono truncate">
+              <div class="i-carbon-folder text-warm-500 shrink-0 kt-text-body" />
+              <span class="flex-1 kt-text-body text-warm-800 dark:text-warm-200 font-mono truncate">
                 {{ path }}
               </span>
-              <div class="i-carbon-arrow-right text-warm-400 text-sm" />
+              <div class="i-carbon-arrow-right text-warm-400 kt-text-body" />
             </button>
           </li>
         </ul>

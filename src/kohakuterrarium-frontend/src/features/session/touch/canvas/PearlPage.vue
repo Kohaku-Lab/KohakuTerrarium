@@ -11,8 +11,9 @@
       </button>
       <h1 v-else class="flex-1 min-w-0 px-1.5 truncate text-base font-semibold text-warm-800 dark:text-warm-100" data-test="touch-title">{{ v2t("side.canvas.title") }}</h1>
     </template>
-    <template v-if="more.length" #actions>
-      <button type="button" :class="ACTION" :aria-label="t('pearl.more')" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
+    <template v-if="more.length || hasText" #actions>
+      <TextSizeButton v-if="hasText" place="canvas" :class="ACTION" class="text-lg" />
+      <button v-if="more.length" type="button" :class="ACTION" :aria-label="t('pearl.more')" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
     </template>
 
     <PearlNotice v-if="older" :version="version" :comparing="comparing" :restorable="canvas.canRestore(active.pearl)" :busy="restoring" @compare="comparing = !comparing" @latest="canvas.select(active.key)" @restore="restore" />
@@ -39,6 +40,7 @@
 import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"

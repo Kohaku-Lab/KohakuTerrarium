@@ -2,7 +2,7 @@
   <div class="h-full overflow-auto px-4 py-4 flex flex-col gap-4">
     <!-- Identity -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.identity") }}
       </h3>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -20,7 +20,7 @@
 
     <!-- Behavior -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+      <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
         {{ t("studio.module.form.behavior") }}
       </h3>
       <KField :label="t('studio.module.form.subagentModel')" :hint="t('studio.module.form.subagentModelHint')">
@@ -40,10 +40,10 @@
     <!-- Tools granted -->
     <section class="flex flex-col gap-2">
       <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("studio.module.form.subagentTools") }}
         </h3>
-        <p class="text-[11px] text-warm-500 mt-0.5">{{ t("studio.module.form.subagentToolsHint") }}</p>
+        <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studio.module.form.subagentToolsHint") }}</p>
       </div>
       <ToolsMultiSelect :model-value="form.tools || []" @update:model-value="patch('tools', $event)" />
     </section>
@@ -53,10 +53,10 @@
          part of the form, not a tab. -->
     <section class="flex flex-col gap-2">
       <div>
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-warm-500">
+        <h3 class="kt-text-micro font-semibold uppercase tracking-wider text-warm-500">
           {{ t("studio.module.form.systemPrompt") }}
         </h3>
-        <p class="text-[11px] text-warm-500 mt-0.5">{{ t("studio.module.form.systemPromptHint") }}</p>
+        <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("studio.module.form.systemPromptHint") }}</p>
       </div>
       <div class="h-[260px] rounded-md border border-warm-200 dark:border-warm-800 overflow-hidden">
         <MonacoEditor language="markdown" :model-value="form.system_prompt || ''" @update:model-value="patch('system_prompt', $event)" @save="$emit('save')" />

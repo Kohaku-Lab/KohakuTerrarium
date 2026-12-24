@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-screen">
-    <div class="shrink-0 flex items-center gap-2 px-3 py-1 min-h-9 border-b kt-v2-line text-[11px] text-warm-500">
+    <div class="shrink-0 flex items-center gap-2 px-3 py-1 min-h-9 border-b kt-v2-line kt-text-caption text-warm-500">
       <el-select v-if="names.length > 1" v-model="creature" size="small" class="!w-36" :teleported="true" :aria-label="t('side.screen.creature')">
         <el-option v-for="name in names" :key="name" :label="name" :value="name" />
       </el-select>
@@ -16,13 +16,13 @@
       </template>
     </div>
     <WorkWindowLine v-if="picture && screen.window" :title="screen.window.title" :users="screen.window.users" :job-id="jobId" class="shrink-0 px-3 py-1 border-b kt-v2-line" />
-    <div v-if="held" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-xs bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-held">
+    <div v-if="held" class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-held">
       <span class="flex-1 min-w-0">{{ heldText }}</span>
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
     </div>
-    <p v-if="missed" class="shrink-0 m-0 px-3 py-1.5 text-xs bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ t(`side.screen.${missed}`) }}</p>
+    <p v-if="missed" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ t(`side.screen.${missed}`) }}</p>
     <ScreenView v-if="picture" ref="viewEl" :picture="picture" :size="screen.size" :held="held" :label="t('side.screen.keyboard')" @step="send({ type: 'input', step: $event })" />
-    <div v-else class="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center text-xs text-warm-500">
+    <div v-else class="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center kt-text-caption text-warm-500">
       <span class="i-carbon-screen text-2xl text-warm-400" />
       <p class="m-0 max-w-72" data-test="screen-said">{{ said }}</p>
       <p v-if="error" class="m-0 max-w-96 break-words text-coral" role="alert">{{ error }}</p>

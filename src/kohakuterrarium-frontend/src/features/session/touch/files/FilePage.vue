@@ -1,6 +1,7 @@
 <template>
   <TouchPage :title="baseName(payload.path)" :sub="sub" :scroll="false" test-id="file-page" @back="$emit('back')">
     <template #actions>
+      <TextSizeButton v-if="view?.isText" place="fileText" :class="ACTION" class="text-lg" />
       <button v-if="view?.isCode" type="button" :class="[ACTION, wrap ? '!text-iolite dark:!text-iolite-light' : '']" :aria-pressed="wrap" :aria-label="t('touch.files.wrap')" data-test="file-wrap" @click="wrap = !wrap"><span class="i-carbon-text-wrap text-lg" /></button>
       <button v-if="view?.canToggle" type="button" :class="ACTION" :aria-label="t(view.source ? 'touch.files.preview' : 'touch.files.source')" data-test="file-source" @click="view.toggleSource()"><span class="text-lg" :class="view.source ? 'i-carbon-view' : 'i-carbon-code'" /></button>
       <button type="button" :class="ACTION" :aria-label="t('touch.files.reload')" data-test="file-reload" @click="view?.load()"><span class="i-carbon-renew text-lg" /></button>
@@ -25,6 +26,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { placeName } from "@/features/canvas/pointing/fileReference"
 import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
