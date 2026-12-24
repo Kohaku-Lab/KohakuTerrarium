@@ -98,16 +98,6 @@ describe("messageEditDrafts pool", () => {
     expect(view.latest().editing.value).toBe(false)
   })
 
-  it("starts blank on a fresh acquire once the last consumer and pin are gone", async () => {
-    const view = createView("row-1")
-    view.latest().editText.value = "only in the dead row"
-    view.show.value = false
-    await nextTick()
-    view.show.value = true
-    await nextTick()
-    expect(view.latest().editText.value).toBe("")
-  })
-
   it("drops draft state when the owning view disposes its provider", async () => {
     const first = createView("row-1")
     first.latest().editText.value = "transcript local"

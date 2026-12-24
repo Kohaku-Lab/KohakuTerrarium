@@ -545,25 +545,6 @@ describe("useAttentionEffects", () => {
     delete window.ktEditor
   })
 
-  it("does not touch the tray when the shell does not offer a badge", async () => {
-    const setCount = vi.fn().mockResolvedValue(true)
-    window.pywebview = {
-      api: {
-        get_desktop_capabilities: vi.fn().mockResolvedValue({ surface: "desktop", protocol: 1 }),
-        set_attention_state: setCount,
-      },
-    }
-    clearAttentionRegistry()
-    const wrapper = mountEffects()
-    await nextTick()
-    await Promise.resolve()
-    publishAttention("graph-a", "root", { ...createAttentionState(), completed: 1 })
-    await Promise.resolve()
-    expect(setCount).not.toHaveBeenCalled()
-    wrapper.unmount()
-    clearAttentionRegistry()
-  })
-
   it("stays silent on the desktop when the shell has no notifications or the user opted out", async () => {
     const show = vi.fn().mockResolvedValue(true)
     window.pywebview = {

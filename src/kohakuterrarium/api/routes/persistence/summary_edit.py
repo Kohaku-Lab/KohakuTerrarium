@@ -3,9 +3,9 @@
 ``PUT /{session_name}/title`` names the session; ``PUT
 /{session_name}/summary/text`` stores a hand-written summary (empty text
 returns it to automatic writing); ``POST /{session_name}/summary/refresh``
-regenerates it now. A live session is changed through its open store and its
-index row refreshed at once; a saved file is opened, changed, re-indexed and
-closed.
+regenerates it now, and says in ``failed`` why the model did not write it. A
+live session is changed through its open store and its index row refreshed at
+once; a saved file is opened, changed, re-indexed and closed.
 """
 
 import asyncio
@@ -132,4 +132,5 @@ async def post_summary_refresh(
         lambda: ask_live(service, "sessions.refresh_summary", session_name),
         regenerate,
     )
-    return {"summary": record}
+    failed = record.pop("failed", "")
+    return {"summary": record, **({"failed": failed} if failed else {})}

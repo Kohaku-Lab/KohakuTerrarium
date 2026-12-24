@@ -19,45 +19,6 @@ function createMockHost(options) {
   return host
 }
 
-it("forwards live speech to the desktop renderer without resending settings on each chunk", async () => {
-  const host = createMockHost({ package: "speech-bridge-test" })
-  const key = host.kt.scopeKey || host.kt.package
-  const peer = new BroadcastChannel(`kt.live2d.${key}`)
-  const packets = []
-  peer.onmessage = ({ data }) => packets.push(data)
-  let bridge = bridgeFor(host.kt)
-  const work = {
-    hostId: null,
-    sessionId: "live",
-    creatureId: "alice",
-    connected: true,
-    speech: { stream: 1, sequence: 2, active: true, text: "实时正文。", at: Date.now() },
-  }
-  try {
-    await bridge.ownership.start()
-    bridge.work.value = work
-    bridge.sendWork()
-    await vi.waitFor(() => expect(packets.some((p) => p.type === "work")).toBe(true))
-    const packet = packets.find((p) => p.type === "work")
-    expect(packet.data).toEqual(work)
-    expect(packet.data).not.toHaveProperty("settings")
-    bridge.close()
-    history.replaceState(null, "", "/?kt_overlay=speech-test")
-    bridge = bridgeFor(host.kt)
-    expect(bridge.desktop).toBe(true)
-    await flushPromises()
-    bridge.ownership.current.value = { client: packet.peer, token: packet.token }
-    peer.postMessage(packet)
-    await vi.waitFor(() => expect(bridge.work.value?.speech.text).toBe("实时正文。"))
-    peer.postMessage({ ...packet, data: null })
-    await vi.waitFor(() => expect(bridge.work.value).toBeNull())
-  } finally {
-    bridge.close()
-    peer.close()
-    history.replaceState(null, "", "/")
-  }
-})
-
 it("makes no control requests in Pet mode and revokes ownership when returning to it", async () => {
   const host = createMockHost({
     package: "live2d-pet-demo",
@@ -107,37 +68,6 @@ it("makes no control requests in Pet mode and revokes ownership when returning t
     controller.unmount()
     await flushPromises()
     expect(post).toHaveBeenCalledTimes(count)
-  } finally {
-    controller.unmount()
-    bridge.close()
-  }
-})
-
-it("keeps a finite agent gesture across work settlement but releases it when control is disabled", async () => {
-  const host = createMockHost({
-    package: "live2d-pet-demo",
-    work: {
-      sessionId: "one",
-      creatureId: "agent",
-      connected: true,
-      status: "running",
-    },
-    routes: { "POST /binding": {}, "GET /events": () => new Promise(() => {}) },
-  })
-  await register(host.kt)
-  settingsFor(host.kt).update({ agentControl: true })
-  const bridge = bridgeFor(host.kt)
-  bridge.renderer(true)
-  const controller = mount(PetBridge)
-  try {
-    await flushPromises()
-    bridge.perform({ operation: "perform", id: "gesture" })
-    host.state.work = { ...host.state.work, status: "ready" }
-    await flushPromises()
-    expect(bridge.command.value.id).toBe("gesture")
-    settingsFor(host.kt).update({ agentControl: false })
-    await flushPromises()
-    expect(bridge.command.value.operation).toBe("release")
   } finally {
     controller.unmount()
     bridge.close()

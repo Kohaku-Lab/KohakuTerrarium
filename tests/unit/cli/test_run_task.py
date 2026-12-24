@@ -88,6 +88,14 @@ def test_the_answer_is_all_there_is_on_the_output(
     assert "saved. To resume:" in err and session.exists()
 
 
+def test_a_task_runs_though_its_web_search_has_no_key(creature, kt, monkeypatch):
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    search = {"name": "web_search", "options": {"backend": "deepseek"}}
+    code, out, err = kt(creature(tools=[search]), "--no-session", "--task", "say hi")
+    assert (code, out) == (0, "OK\n")
+    assert "'web_search'" in err and "kt config key set deepseek" in err
+
+
 def test_a_task_comes_from_a_file_or_the_input_too(
     creature, kt, model, monkeypatch, tmp_path
 ):

@@ -14,6 +14,7 @@ from kohakuterrarium.llm.codex.web_search import (
     _SearchCollector,
     _map_request_error,
 )
+from kohakuterrarium.llm.recovery.service import ServiceAnswer
 
 
 def _event(event_type: str, **values):
@@ -488,9 +489,9 @@ class TestCodexSubscriptionSearchBackend:
 
 class TestRequestErrorMapping:
     def test_auth_error_is_unavailable(self):
-        error = SimpleNamespace(status_code=401, response=None)
+        error = ServiceAnswer(401)
         assert isinstance(_map_request_error(error), CodexSearchUnavailable)
 
     def test_rate_limit_is_operational(self):
-        error = SimpleNamespace(status_code=429, response=None)
+        error = ServiceAnswer(429)
         assert isinstance(_map_request_error(error), CodexSearchOperationalError)

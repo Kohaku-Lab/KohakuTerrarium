@@ -31,6 +31,7 @@ FOUND = 8
 SNIPPET = 160
 _HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
 _FIELD = re.compile(r"^(title|summary):[ \t]*(.+?)[ \t]*$", re.MULTILINE)
+_TAGS = re.compile(r"^tags:[ \t]*\n((?:[ \t]*-[^\n]*\n?)+)", re.MULTILINE)
 _TERM = re.compile(r"[a-z0-9][a-z0-9_.+-]*|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
 # Words of a question that say nothing about its subject.
 _ASKING = frozenset(
@@ -48,6 +49,7 @@ class Page:
     title: str
     summary: str
     text: str
+    tags: str = ""
 
     @property
     def name(self) -> str:
@@ -256,23 +258,26 @@ def _read(root: Path, language: str, changed: int) -> dict[str, Page]:
 
 def _page(path: str, text: str) -> Page:
     about: dict[str, str] = {}
+    tags = ""
     if text.startswith("---\n") and "\n---" in text[4:]:
         head, _, text = text[4:].partition("\n---")
         about = {key: value.strip("\"'") for key, value in _FIELD.findall(head)}
+        if listed := _TAGS.search(head + "\n"):
+            tags = " ".join(line.strip(" \t-") for line in listed[1].splitlines())
     text = text.strip()
     first = _HEADING.match(text.splitlines()[0]) if text else None
     title = about.get("title") or (first[2] if first else path)
-    return Page(path, title, about.get("summary", ""), text)
+    return Page(path, title, about.get("summary", ""), text, tags)
 
 
 @lru_cache(maxsize=4)
 def _indexed(root: Path, language: str, changed: int) -> list[tuple]:
-    """Every section with the words of its page's title and the weight of all others."""
+    """Every section: the words of its page's title and tags, the weight of all others."""
     found = []
     for page in _read(root, language, changed).values():
         if page.path.endswith("README"):
             continue
-        about = _terms(f"{page.title} {page.name}"), _terms(page.summary)
+        about = _terms(f"{page.title} {page.name} {page.tags}"), _terms(page.summary)
         for section in sections_of(page):
             weights: dict[str, float] = {}
             for terms, weight in (

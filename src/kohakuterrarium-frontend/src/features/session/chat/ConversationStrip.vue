@@ -9,6 +9,7 @@
           <LookFace v-if="o.kind === 'creature'" :id="o.creature.look" :size="18" />
           <InlineName v-if="o.kind === 'creature'" :value="o.name" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
           <InlineName v-else :value="o.name" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
+          <span v-if="otherMachine(o.creature)" class="kt-text-caption font-normal text-warm-500">{{ otherMachine(o.creature) }}</span>
           <span v-if="o.privileged" class="i-carbon-security text-iolite/80" />
           <GuestMark v-if="o.guest" />
           <span v-if="chat.unreadCounts[o.key] && o.key !== chat.activeTab" class="px-1.5 rounded-full bg-amber-shadow text-white kt-text-micro leading-4 font-bold">{{ chat.unreadCounts[o.key] }}</span>
@@ -27,7 +28,7 @@ import GuestMark from "@/design/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { conversationOptions, creatureState, creatureWork } from "@/features/session/model/sessionModel"
+import { conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/sessionModel"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 

@@ -62,7 +62,7 @@ export default {
   "workspaceResume.cancel": "取消",
   "workspaceResume.chooseFolder": "选择目录",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `请输入机器 ${node} 上的现有目录。恢复前会先验证该目录。`,
+    `${node} 没有列出它的文件夹。请输入那里现有文件夹的路径。`,
   "workspaceResume.remotePathPlaceholder": "那台机器上的绝对目录路径",
   "common.back": "返回",
   "common.close": "关闭",
@@ -340,7 +340,8 @@ export default {
   "settings.prefs.desktopAttention": "桌面窗口提醒",
   "settings.prefs.desktopAttentionHint": "kt app 窗口不活跃时闪烁或标记窗口。",
   "settings.desktop.terminalTitle": "终端命令",
-  "settings.desktop.terminalHint": "在任意终端中使用此应用的运行时运行 kt、kt-cli 和 kt-tui。",
+  "settings.desktop.terminalHint":
+    "在任意终端中使用此应用的运行时运行 kt、kt-ui、kt-cli 和 kt-tui。",
   "settings.desktop.terminalLocation": "已安装到 {dir}",
   "settings.desktop.terminalReopen": "请打开新的终端使更改生效。",
   "settings.desktop.terminalFailed": "无法更改终端命令。",

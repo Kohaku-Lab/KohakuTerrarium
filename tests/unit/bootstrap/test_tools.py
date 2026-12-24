@@ -267,8 +267,12 @@ class TestStrictMode:
         with pytest.raises(ConfigError, match=says):
             create_tool(item, loader=None, strict=True)
 
-    def test_deepseek_search_without_key_raises(self, monkeypatch):
+    def test_an_option_that_is_wrong_is_an_error_and_a_missing_key_is_not(
+        self, monkeypatch
+    ):
         monkeypatch.setattr(missing, "has_api_key", lambda provider: False)
         item = ToolConfigItem(name="web_search", options={"backend": "deepseek"})
-        with pytest.raises(ConfigError, match="DeepSeek API key"):
+        assert create_tool(item, loader=None, strict=True).backend == "deepseek"
+        item = ToolConfigItem(name="web_search", options={"backend": "no-such"})
+        with pytest.raises(ConfigError, match="web_search"):
             create_tool(item, loader=None, strict=True)

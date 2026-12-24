@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.tools.web.search import (
     _unwrap_ddg_redirect,
 )
 from kohakuterrarium.modules.tool.base import ToolConfig
+from kohakuterrarium.utils.refusal import told_apart
 
 # Minimal DDG HTML response — three results, the third has the
 # redirector wrapper around its href so the unwrap path is covered.
@@ -704,16 +705,16 @@ async def test_legacy_plain_answer_without_search_call_is_an_error(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "status,fallback",
+    "status,fallback,kind",
     [
-        (200, "none"),
-        (429, "none"),
-        (429, "duckduckgo"),
-        (401, "duckduckgo"),
-        (402, "duckduckgo"),
+        (200, "none", ""),
+        (429, "none", "busy"),
+        (429, "duckduckgo", ""),
+        (401, "duckduckgo", "key"),
+        (402, "duckduckgo", "credit"),
     ],
 )
-async def test_direct_search_contract_and_fallback(monkeypatch, status, fallback):
+async def test_direct_search_contract_and_fallback(monkeypatch, status, fallback, kind):
     captured, fallback_calls = [], []
     original = httpx.AsyncClient
 
@@ -788,7 +789,7 @@ async def test_direct_search_contract_and_fallback(monkeypatch, status, fallback
         assert result.metadata["fallback_from"] == "deepseek_api"
         assert fallback_calls == [("query", 2, "")]
     else:
-        assert str(status) in result.error and fallback_calls == []
+        assert told_apart(result.error)[0].kind == kind and fallback_calls == []
 
 
 @pytest.mark.parametrize(
@@ -841,7 +842,7 @@ async def test_inflight_search_keeps_original_fallback_policy(monkeypatch):
     tool.refresh_runtime_options({"backend": "duckduckgo", "fallback": "duckduckgo"})
     release.set()
     result = await task
-    assert "503" in result.error
+    assert told_apart(result.error)[0].kind == "away"
 
 
 @pytest.mark.parametrize("backend", ["duckduckgo", "codex", "deepseek"])

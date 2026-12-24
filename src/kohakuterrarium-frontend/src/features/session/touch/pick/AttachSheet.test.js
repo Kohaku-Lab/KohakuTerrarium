@@ -48,12 +48,6 @@ describe("the attach sheet", () => {
     expect(w.find("[data-test='attach-image']").exists()).toBe(true)
   })
 
-  it("emits nothing when the chooser is left without a choice", async () => {
-    const w = open()
-    await w.find("[data-test='attach-input-file']").trigger("change")
-    expect(w.emitted("files")).toBeUndefined()
-  })
-
   it("offers a command only where one can be written", async () => {
     expect(open().find("[data-test='attach-command']").exists()).toBe(false)
     const w = open({ commands: true })

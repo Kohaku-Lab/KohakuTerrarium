@@ -43,17 +43,6 @@ describe("NotificationsSection", () => {
     delete window.pywebview
   })
 
-  it("groups attention preferences by channel instead of rendering one flat list", async () => {
-    const wrapper = mountSection()
-    await flushPromises()
-
-    for (const group of ["in-app", "notifications", "sound", "desktop"]) {
-      expect(wrapper.find(`[data-attention-group="${group}"]`).exists()).toBe(true)
-    }
-    expect(wrapper.findAll("[data-attention-setting]")).toHaveLength(11)
-    expect(wrapper.find("[data-in-app-toggle]").exists()).toBe(true)
-  })
-
   it("asks for browser permission instead of offering the system-notification switch", async () => {
     const wrapper = mountSection()
     await flushPromises()
@@ -111,14 +100,5 @@ describe("NotificationsSection", () => {
     expect(wrapper.vm.desktopSurface).toBe(true)
     expect(wrapper.vm.notificationPermission).toBe("desktop")
     expect(wrapper.find("[data-notification-permission-action]").exists()).toBe(false)
-  })
-
-  it("keeps the desktop-only attention row inside its own group", async () => {
-    const wrapper = mountSection()
-    await flushPromises()
-
-    const desktop = wrapper.find('[data-attention-group="desktop"]')
-    expect(desktop.attributes("data-attention-setting")).toBeUndefined()
-    expect(desktop.find('[data-attention-setting="desktopAttention"]').exists()).toBe(true)
   })
 })

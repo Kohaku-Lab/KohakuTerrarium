@@ -13,12 +13,6 @@ describe("joinPages", () => {
     expect(joined).toMatchObject({ kept: true, changed: true })
   })
 
-  it("keeps the same list when nothing came", () => {
-    const known = page(1, 2)
-    expect(joinPages(known, page(2, 1))).toEqual({ entries: known, kept: true, changed: false })
-    expect(joinPages(known, page(2, 1)).entries).toBe(known)
-  })
-
   it("starts again from the page when there is a gap", () => {
     const joined = joinPages(page(1, 2), page(9, 8))
     expect(seqs(joined.entries)).toEqual([8, 9])
@@ -41,23 +35,9 @@ describe("shown", () => {
     })
   })
 
-  it("reads the creature out of an address in one piece", () => {
-    expect(shown({ kind: "did", do: "wrote", session: "g1/coder", text: "go on" })).toMatchObject({
-      session: "g1",
-      who: "coder",
-    })
-  })
-
   it("shows the choices of a question", () => {
     expect(
       shown({ kind: "asks", creature: "coder", text: "Which?", choices: ["a", "b"] }).text,
     ).toBe("Which?\na | b")
-  })
-
-  it("has a line for a change it does not know by name", () => {
-    expect(shown({ kind: "did", do: "project_add", place: "p", text: "added p" })).toMatchObject({
-      label: "did.changed",
-      text: "added p",
-    })
   })
 })

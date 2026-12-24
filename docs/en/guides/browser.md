@@ -68,7 +68,7 @@ and `playwright install chromium`. There is no browser for Android.
 Creatures share one browser with one kept profile, each with its own tabs. Where one
 creature signs in, the others are signed in too, and it stays so after a restart.
 
-- **Sign in to websites** opens a window of that browser on the computer
+- **Sign in in a window** opens a window of that browser on the computer
   KohakuTerrarium runs on. Sign in there and close it; creatures wait with the
   browser meanwhile. Tick "stay signed in" where a website offers it: a login that
   a website keeps only until the browser closes ends with the window.
@@ -78,7 +78,8 @@ creature signs in, the others are signed in too, and it stays so after a restart
 - **Empty it** forgets every login and everything websites stored there.
 
 It is not your own browser: KohakuTerrarium never copies logins out of it and never
-closes it. With accounts on, each account has a profile of its own.
+closes it. With accounts on, each administrator has a profile of their own; for the
+others see [Multi-user hosts](#multi-user-hosts).
 
 The switch and the logins are those of one machine. For a creature on another machine,
 choose that machine at the top of the page. **Tools & Plugins** of a session says
@@ -421,9 +422,11 @@ creature is built.
 
 ### Launch
 
-With `executable_path`, only that browser is tried; with `channel`, only that
-channel. With neither, the plugin tries Playwright's bundled Chromium, then an
-installed Google Chrome, then Microsoft Edge. A creature without host resources
+The shared browser is the one chosen under **Browser that is used** in the settings. A
+browser of the creature's own is chosen here: with `executable_path`, only that one is
+tried; with `channel`, only that channel. With neither, the plugin tries the Chromium that
+KohakuTerrarium fetched, then the one bundled with Playwright, then an installed Google
+Chrome, then Microsoft Edge. A creature without host resources
 (see [Multi-user hosts](#multi-user-hosts)) tries the bundled Chromium only.
 Pages always get a fixed viewport at a device scale factor of 1.
 
@@ -795,7 +798,8 @@ signature.
 - A secret is set in one step with `input` and `change` events and no key
   events, so a field that needs key events cannot take a secret. It goes only
   into `input` and `textarea` fields, never into a rich-text editor.
-- One browser per creature; its calls run one at a time.
+- The calls of one creature and its sub-agents run one at a time. Creatures that share the
+  browser work side by side, each in its own tabs.
 - Chromium only, through Playwright.
 - The download caps bound the files a session keeps. A download is fetched in
   full before a file over the cap is deleted, so they do not bound disk use or
@@ -832,11 +836,11 @@ kt run examples/agent-apps/web_tester --llm <model>
 
 ## Troubleshooting
 
-- **"the browser tools need Playwright" or "no usable Chromium was found".** Press
+- **"there is no browser here that can be used" or "no usable browser was found".** Press
   the button under **Settings > Computer and browser**, or point `executable_path` or
   `channel` at an installed Chromium-based browser.
 - **"the user is signing in to websites in the browser right now".** The window opened
-  by **Sign in to websites** is still open. Close it, or press **Done** on the page.
+  by **Sign in in a window** is still open. Close it, or press **Done** on the page.
 - **"a browser window with the kept logins is still open on this computer".** Close
   that window first; two browsers on one profile would damage it.
 - **"the browser needs the Proactor event loop on Windows".** Playwright starts

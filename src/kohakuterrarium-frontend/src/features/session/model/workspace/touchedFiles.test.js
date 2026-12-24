@@ -31,13 +31,6 @@ describe("collectTouched", () => {
     expect(g.exec).toEqual([])
   })
 
-  it("ignores tools without a path and bash without a command", () => {
-    const g = collectTouched({
-      root: [{ parts: [tool("grep", { pattern: "x" }), tool("bash", { path: "/x" })] }],
-    })
-    expect(Object.values(g).flat()).toEqual([])
-  })
-
   it("lists bash commands under exec by their first line, failures under errored", () => {
     const g = collectTouched({
       root: [

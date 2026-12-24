@@ -29,6 +29,7 @@ def test_lines_of_every_thread_are_taken_until_the_end_and_nobody_waits():
         for name in ("first", "second"):
             assert _in_a_thread(lambda: log.warning("from the %s thread", name))
             assert _in_a_thread(lambda: logging.shutdown([weakref.ref(tail)]))
+        log.warning("Token usage", extra={"total": 7, "note": "two\nlines"})
         print("a stray print")
         # a program that a plugin starts writes to the error output it inherits
         said = "import os; os.write(2, '中文 from a child\\n'.encode())"
@@ -40,10 +41,12 @@ def test_lines_of_every_thread_are_taken_until_the_end_and_nobody_waits():
     print("after the end")
     log.warning("after the end")
 
-    lines = [line.split(" ", 1)[1] for line in tail.snapshot(10)]
+    lines = [line.split(" ", 1)[-1] for line in tail.snapshot(10)]
     assert lines == [
         "W probe: from the first thread",
         "W probe: from the second thread",
+        "W probe: Token usage [total=7, note=two",
+        "lines]",
         "a stray print",
         "中文 from a child",
     ]

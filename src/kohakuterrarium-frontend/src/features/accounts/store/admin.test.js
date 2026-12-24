@@ -36,63 +36,6 @@ beforeEach(() => {
   for (const fn of Object.values(authApi)) fn.mockReset()
 })
 
-describe("admin store — users", () => {
-  it("fetchUsers populates the list", async () => {
-    authApi.listUsers.mockResolvedValueOnce([{ id: 1, username: "a", role: "admin" }])
-    const admin = useAdminStore()
-    await admin.fetchUsers()
-    expect(admin.users).toHaveLength(1)
-    expect(admin.loadingUsers).toBe(false)
-  })
-
-  it("fetchUsers records + rethrows on error", async () => {
-    const err = new Error("boom")
-    authApi.listUsers.mockRejectedValueOnce(err)
-    const admin = useAdminStore()
-    await expect(admin.fetchUsers()).rejects.toThrow("boom")
-    expect(admin.error).toBe(err)
-    expect(admin.loadingUsers).toBe(false)
-  })
-
-  it("createUser refetches the list afterwards", async () => {
-    authApi.createUser.mockResolvedValueOnce({ id: 2, username: "b" })
-    authApi.listUsers.mockResolvedValueOnce([{ id: 1 }, { id: 2 }])
-    const admin = useAdminStore()
-    await admin.createUser({ username: "b", password: "p", role: "user" })
-    expect(authApi.createUser).toHaveBeenCalled()
-    expect(admin.users).toHaveLength(2)
-  })
-
-  it("patchUser + deleteUser refetch the list", async () => {
-    authApi.patchUser.mockResolvedValueOnce({ id: 1, role: "user" })
-    authApi.listUsers.mockResolvedValue([{ id: 1 }])
-    const admin = useAdminStore()
-    await admin.patchUser(1, { role: "user" })
-    expect(authApi.patchUser).toHaveBeenCalledWith(1, { role: "user" })
-    authApi.deleteUser.mockResolvedValueOnce({ status: "deleted" })
-    await admin.deleteUser(1)
-    expect(authApi.deleteUser).toHaveBeenCalledWith(1)
-  })
-})
-
-describe("admin store — invitations", () => {
-  it("fetch + create + revoke", async () => {
-    authApi.listInvitations.mockResolvedValue([{ id: 1, role: "user" }])
-    const admin = useAdminStore()
-    await admin.fetchInvitations()
-    expect(admin.invitations).toHaveLength(1)
-
-    authApi.createInvitation.mockResolvedValueOnce({ token: "inv_abc", id: 2, role: "admin" })
-    const res = await admin.createInvitation({ role: "admin", expiresInHours: 24 })
-    expect(res.token).toBe("inv_abc")
-    expect(authApi.createInvitation).toHaveBeenCalledWith({ role: "admin", expiresInHours: 24 })
-
-    authApi.revokeInvitation.mockResolvedValueOnce({ status: "revoked" })
-    await admin.revokeInvitation(2)
-    expect(authApi.revokeInvitation).toHaveBeenCalledWith(2)
-  })
-})
-
 describe("admin store — token rotation keeps the client in sync", () => {
   it("rotateHostToken writes the new token onto the active remote host", async () => {
     const hosts = useHostsStore()

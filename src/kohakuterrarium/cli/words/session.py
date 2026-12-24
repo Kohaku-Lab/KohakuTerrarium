@@ -201,6 +201,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{name}이(가) 아직 설치되어 있지 않습니다. 먼저 실행하세요: {command}",
         "{name} ist noch nicht installiert. Führe zuerst aus: {command}",
     ),
+    "Searching by keywords only.": (
+        "只用關鍵字搜尋。",
+        "只用关键词搜索。",
+        "キーワードだけで検索します。",
+        "키워드로만 검색합니다.",
+        "Es wird nur nach Wörtern gesucht.",
+    ),
     "Error: {error}": (
         "錯誤：{error}",
         "错误：{error}",

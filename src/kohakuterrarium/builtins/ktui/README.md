@@ -90,6 +90,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `ui/values.py` | Prop values evaluated in a block's scope (templates, lists, numbers) |
 | `ui/tool_widgets.py` | `ToolWidgets`: kt.ui widgets tools open (`widget` / `widget_state` / `widget_close`), drawn in the live region, frozen into the transcript on close |
 | `interactions.py` | `Interactions`: approvals and questions from all creatures: the notice above the input, F2 / alt+j, replies; `ask` for ktui's own questions |
+| `change.py` | A change of a file as lines (goes, comes, stays), for its approval and on the Work page |
 | `pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view_state.py` | The plain state beside a creature's document: jobs, messages |
 | `spent.py` | Tokens and money of a conversation and its sub-agents, and the words for them |

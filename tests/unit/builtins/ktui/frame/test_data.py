@@ -22,5 +22,7 @@ def test_the_live_row_says_what_runs_and_what_the_calls_on_screen_wait_for():
     assert at_work(shell, False) == waiting
     shell.focus_id = "b"
     assert "waiting" not in at_work(shell, True)
+    other.view.jobs["read_4"].asks = True
+    assert at_work(shell, False) == "waiting for your answer"
     shell.entries = {"b": _entry()}
     assert at_work(shell, True) == ""

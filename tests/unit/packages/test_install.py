@@ -231,7 +231,7 @@ class TestUpdatePackage:
             raise RuntimeError("Git pull failed: diverged")
 
         monkeypatch.setattr(git_backend, "pull_repo", boom)
-        with pytest.raises(RuntimeError, match="Git pull failed for gitpkg"):
+        with pytest.raises(RuntimeError, match="Git pull failed: diverged"):
             update_package("gitpkg")
 
     def test_refuses_explicitly_pinned_install(

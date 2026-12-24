@@ -29,7 +29,11 @@ class DeployError(RuntimeError):
 
 
 class BundleConflictError(DeployError):
-    """The folder there holds other files under the same names."""
+    """The folder ``target`` there holds other files under the same names."""
+
+    def __init__(self, message: str, target: str) -> None:
+        super().__init__(message)
+        self.target = target
 
 
 def read_folder(root: Path) -> dict[str, bytes]:
@@ -86,17 +90,24 @@ async def push_bundle(
     name: str,
     files: WireFiles,
     *,
+    keep_changed: bool = False,
     timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
 ) -> str:
     """Put a bundle into the folder ``name`` of a machine; returns its path there.
 
     The machine rejects files that differ from what the folder holds already.
     They surface as :class:`BundleConflictError`, partial commits and errors there as
-    another :class:`DeployError`.
+    another :class:`DeployError`. With ``keep_changed`` the folder is used as it is
+    then: ``name`` stands for these files only, and a creature there changed some.
     """
     target = ""
     for group in in_requests(files):
-        target = await _push(sender, target_node, name, group, timeout)
+        try:
+            target = await _push(sender, target_node, name, group, timeout)
+        except BundleConflictError as exc:
+            if not keep_changed:
+                raise
+            target = exc.target
     return target
 
 
@@ -119,7 +130,8 @@ async def _push(
     conflicts = response.get("conflicts", [])
     if conflicts:
         raise BundleConflictError(
-            f"deploy to {target_node!r} aborted; hash conflicts on: {conflicts}"
+            f"deploy to {target_node!r} aborted; hash conflicts on: {conflicts}",
+            str(response.get("target_path") or ""),
         )
     # A partially committed directory is not a valid creature snapshot.
     if response.get("partial"):

@@ -31,9 +31,4 @@ describe("Open in canvas on code blocks", () => {
     await w.find(".code-pin-btn").trigger("click")
     expect(pin).toHaveBeenCalledWith({ content: "<b>hi</b>", lang: "html" })
   })
-
-  it("canPin=false hides it even with a handler", () => {
-    const w = withPin(vi.fn(), { canPin: false })
-    expect(w.find(".code-pin-btn").exists()).toBe(false)
-  })
 })

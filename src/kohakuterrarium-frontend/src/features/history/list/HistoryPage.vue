@@ -142,7 +142,7 @@ import { machineName } from "@/features/cluster/machineName"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
-import { awayOn, groupByProject, machineOf, whenLabel } from "@/features/history/list/historyRows"
+import { awayOn, groupByProject, machineText, whenLabel } from "@/features/history/list/historyRows"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { PAGE, SORTS, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import { NO_PROJECT } from "@/features/shell/store/projects"
@@ -182,12 +182,11 @@ const entries = computed(() => {
 
 /** The config unless the label says it, the size of a team, the turns, the machines it is on. */
 function factsOf(row) {
-  const machine = machineOf(row)
   return [
     { id: "config", text: row.config === row.label ? "" : row.config },
     { id: "members", text: row.agents > 1 ? t("sessions.agentCount", { count: row.agents }) : "" },
     { id: "turns", text: row.turns ? t("lab.history.turns", { n: row.turns }) : "" },
-    { id: "machine", text: machine && t("lab.rail.projects.onNode", { node: machine }) },
+    { id: "machine", text: machineText(row, t) },
   ].filter((fact) => fact.text)
 }
 

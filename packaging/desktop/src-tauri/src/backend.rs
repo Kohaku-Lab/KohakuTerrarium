@@ -18,6 +18,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::os::image;
 use crate::overlay;
 use crate::popout::{self, PopoutRegistry};
 use crate::smoke;
@@ -350,7 +351,7 @@ pub fn config_dir(app: &AppHandle) -> PathBuf {
         return config.data.clone();
     }
     match std::env::var_os("KT_CONFIG_DIR") {
-        Some(dir) => PathBuf::from(dir),
+        Some(dir) => std::path::absolute(&dir).unwrap_or_else(|_| PathBuf::from(dir)),
         None => app
             .path()
             .home_dir()
@@ -364,7 +365,7 @@ pub fn python_command(app: &AppHandle, args: &[&str]) -> Result<Command, String>
     if crate::development::active() {
         return Err("runtime maintenance is unavailable in source mode".into());
     }
-    let layout = Layout::from_root(&resource_root(app)?);
+    let layout = layout(app)?;
     if !layout.python.is_file() {
         return Err(format!(
             "bundled Python not found at {}",
@@ -372,6 +373,7 @@ pub fn python_command(app: &AppHandle, args: &[&str]) -> Result<Command, String>
         ));
     }
     let mut command = Command::new(&layout.python);
+    image::leave(&mut command);
     command
         .args(args)
         .envs(environment(&layout, ""))
@@ -391,6 +393,17 @@ fn resource_root(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .resource_dir()
         .map_err(|error| format!("resource directory unavailable: {error}"))
+}
+
+/// The interpreter and launcher to run: those shipped, or their copy when an AppImage has them.
+fn layout(app: &AppHandle) -> Result<Layout, String> {
+    let shipped = Layout::from_root(&resource_root(app)?);
+    if crate::development::active() {
+        return Ok(shipped);
+    }
+    let version = app.package_info().version.to_string();
+    image::keep_python(shipped, &config_dir(app), &version)
+        .map_err(|error| format!("cannot copy Python out of the AppImage: {error}"))
 }
 
 fn spawn(
@@ -418,6 +431,14 @@ fn spawn(
         Some(config) => crate::development::command(config, port, state_path, token),
         None => {
             let mut command = Command::new(&layout.python);
+            image::leave(&mut command);
+            // a new session is offered this folder; the one of the app is not a place to work
+            if let Ok(home) = app.path().home_dir() {
+                command.current_dir(home);
+            }
+            if std::env::var_os("KT_CONFIG_DIR").is_some() {
+                command.env("KT_CONFIG_DIR", &config);
+            }
             command
                 .args(arguments(port, state_path, std::process::id()))
                 .envs(environment(layout, token));
@@ -524,7 +545,7 @@ fn fail(app: &AppHandle, message: &str) {
 /// Start the backend process on `port` (or the next free one) and wait until it serves.
 fn start_child(app: &AppHandle, token: &str, port: u16) -> Result<u16, String> {
     let backend = app.state::<Backend>();
-    let layout = Layout::from_root(&resource_root(app)?);
+    let layout = layout(app)?;
     let unique = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());

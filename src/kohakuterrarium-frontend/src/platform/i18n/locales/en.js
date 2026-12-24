@@ -52,7 +52,7 @@ export default {
   "workspaceResume.cancel": "Cancel",
   "workspaceResume.chooseFolder": "Choose folder",
   "workspaceResume.remotePathHint": ({ node }) =>
-    `Enter an existing directory on ${node}. It will be validated before resume.`,
+    `${node} does not list its folders. Type the path of one that exists there.`,
   "workspaceResume.remotePathPlaceholder": "Absolute directory path on that machine",
   "common.clear": "Clear",
   "common.confirm": "Confirm",
@@ -348,7 +348,7 @@ export default {
   "settings.prefs.desktopAttentionHint": "Flash or mark the kt app window when it is inactive.",
   "settings.desktop.terminalTitle": "Terminal command",
   "settings.desktop.terminalHint":
-    "Run kt, kt-cli and kt-tui from any terminal using this app's runtime.",
+    "Run kt, kt-ui, kt-cli and kt-tui from any terminal using this app's runtime.",
   "settings.desktop.terminalLocation": "Installed in {dir}",
   "settings.desktop.terminalReopen": "Open a new terminal for the change to take effect.",
   "settings.desktop.terminalFailed": "Could not change the terminal command.",
