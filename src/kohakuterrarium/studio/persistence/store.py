@@ -18,7 +18,6 @@ from typing import Any
 from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
-from kohakuterrarium.screen.kept import FOLDER as SCREENS
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -49,8 +48,11 @@ from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.terrarium.guest.record import DIRECT_PREFIX
 from kohakuterrarium.utils import drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
+
+screen_pictures = deferred_module("kohakuterrarium.screen.kept")
 
 logger = get_logger(__name__)
 
@@ -408,7 +410,7 @@ def delete_session_files(
         return []
 
     with held_for_deletion(targets):
-        screens = [artifacts_folder(path) / SCREENS for path in targets]
+        screens = [artifacts_folder(path) / screen_pictures.FOLDER for path in targets]
         elsewhere = shared
         if shared is None:
             asks = artifacts or any(folder.is_dir() for folder in screens)

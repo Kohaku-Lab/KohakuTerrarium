@@ -149,6 +149,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "browser.settings",
             "browser.sign_in",
             "browser.signed_in",
+            "browser.use",
         ),
         (),
     ),
