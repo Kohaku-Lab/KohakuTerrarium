@@ -43,6 +43,7 @@ platform validation.
 | `src-tauri/src/commands.rs` | native operations the app page may call (mirrors the pywebview shell) |
 | `src-tauri/src/navigation.rs` | which URLs may load in the window |
 | `src-tauri/src/smoke.rs` | headless self-check for installer tests |
+| `src-tauri/src/leave.rs` | every exit and restart of the app, with a time limit for the event loop |
 | `src-tauri/capabilities/main.json` | the loopback origin and the commands it may invoke |
 | `shell/index.html` | loading and error page shown before the backend is ready |
 | `stage_runtime.py` | downloads the pinned interpreter, stages the launcher and the release archive |
