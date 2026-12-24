@@ -83,7 +83,7 @@ terrarium:
 
 ## 4. 用 agent-in-trigger 做自适应监控器
 
-**怎么组成：** 一个自定义 trigger，其 `fire()` 内容会定时跑一个小型 judging agent。这个 agent 检查当前世界状态，返回 `fire / don't fire`。若决定触发，就向外层生物送出一个 event。
+**怎么组成：** 一个自定义 trigger，其 `wait_for_trigger()` 会定时跑一个小型 judging agent。这个 agent 检查当前世界状态，返回 `fire / don't fire`。若决定触发，就向外层生物送出一个 event。
 
 **为什么能这样用：** trigger 本质上只是异步的事件产生器。这个产生器要看什么，完全由你决定，而“内嵌一个迷你 agent”就是其中一种合法选项。
 

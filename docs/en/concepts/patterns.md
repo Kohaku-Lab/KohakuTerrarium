@@ -124,7 +124,7 @@ main agent to spend tool budget on it.
 
 ## 4. Adaptive watcher via agent-in-trigger
 
-**Shape.** A custom trigger whose `fire()` body runs a small judging
+**Shape.** A custom trigger whose `wait_for_trigger()` runs a small judging
 agent on a timer. The agent inspects the current world state and
 returns a `fire / don't fire` decision. If it fires, an event goes
 to the outer creature.

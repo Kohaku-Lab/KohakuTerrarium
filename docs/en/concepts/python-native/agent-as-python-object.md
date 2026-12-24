@@ -113,7 +113,7 @@ creature's point of view, its memory just "works better."
 
 ### Agent inside a trigger (adaptive watcher)
 
-Instead of `timer: 60s`, a custom trigger whose `fire()` body runs a
+Instead of `timer: 60s`, a custom trigger whose `wait_for_trigger()` runs a
 small agent each tick. The agent looks at the current state and
 decides whether to wake the outer creature. Ambient intelligence
 that does not follow a fixed rule.
