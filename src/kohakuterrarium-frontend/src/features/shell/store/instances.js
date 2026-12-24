@@ -177,6 +177,15 @@ export const useInstancesStore = defineStore("instances", {
       return _mapSession(await sessionAPI.getActive(id))
     },
 
+    /** The session `id`, whose machine is away, as it was known last; null when it is not known. */
+    async peekAway(id) {
+      try {
+        return _mapSession(await sessionAPI.getAway(id))
+      } catch {
+        return null
+      }
+    },
+
     renameSession(id, title) {
       for (const instance of new Set([...this.list, this.current])) {
         if (instance?.id !== id) continue

@@ -418,6 +418,17 @@ async def get_active_session(
         raise HTTPException(404, error_text(e))
 
 
+@router.get("/{session_id}/away")
+async def get_away_session(
+    session_id: str, service: TerrariumService = Depends(get_service)
+):
+    """A session whose machine is away, as it was known last; ``404`` for another."""
+    try:
+        return lifecycle.away_session(service, session_id).to_dict()
+    except KeyError as e:
+        raise HTTPException(404, error_text(e))
+
+
 @router.post("/{session_id}/end")
 @detachable
 async def end_active_session(

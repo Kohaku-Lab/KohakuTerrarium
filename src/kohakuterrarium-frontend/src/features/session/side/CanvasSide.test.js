@@ -18,7 +18,8 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
 }))
 vi.mock("@/platform/api/api", async (original) => {
   const real = await original()
-  return { ...real, filesAPI: { ...real.filesAPI, saveNew: vi.fn() } }
+  const filesAPI = { ...real.filesAPI, saveNew: vi.fn() }
+  return { ...real, filesAPI, sessionAPI: { ...real.sessionAPI, getActive: vi.fn() } }
 })
 vi.mock("@/platform/clipboard/clipboardMedia", () => ({
   copyText: vi.fn(async () => {}),
@@ -29,7 +30,9 @@ vi.mock("@/platform/clipboard/clipboardMedia", () => ({
 import CanvasSide from "./CanvasSide.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { filesAPI } from "@/platform/api/api"
+import { useWaitingPearls } from "@/features/canvas/waiting/useWaitingPearls"
+import { useInstancesStore } from "@/features/shell/store/instances"
+import { filesAPI, sessionAPI } from "@/platform/api/api"
 import { copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 
@@ -112,6 +115,7 @@ async function open(pearls, instance = {}, away = "") {
         }),
       )
       canvas = provideSessionCanvas(ctx, { phone: ref(false) })
+      useWaitingPearls()
       return () => h(CanvasSide)
     },
   })
@@ -317,8 +321,12 @@ describe("CanvasSide", () => {
     describe("while the machine of its creature is away", () => {
       const machine = async (name) => {
         chat.away = name
-        await flushPromises()
-        vi.advanceTimersByTime(200)
+        const creatures = [{ name: "alice", creature_id: "c1", running: true }]
+        if (name) sessionAPI.getActive.mockRejectedValue(new Error("no answer"))
+        else sessionAPI.getActive.mockResolvedValue({ session_id: "g1", creatures })
+        useInstancesStore().list = name ? [] : [{ id: "g1", creatures }]
+        await vi.dynamicImportSettled()
+        await vi.advanceTimersByTimeAsync(400)
         await flushPromises()
       }
       beforeEach(async () => {
