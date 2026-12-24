@@ -7,7 +7,7 @@ import re
 import signal
 import subprocess
 import sys
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from typing import Any
 from weakref import WeakKeyDictionary
 
@@ -61,11 +61,20 @@ async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.P
         options["stdin"] = subprocess.DEVNULL
     if sys.platform == "win32":
         options |= windows_process_kwargs()
+        options["env"] = _never_asking(options.get("env") or os.environ)
         starting = _in_job(asyncio.create_subprocess_exec, argv, options)
     else:
         options["start_new_session"] = True
         starting = asyncio.create_subprocess_exec(*argv, **options)
     return await finish_start(starting, terminate_process_tree)
+
+
+def _never_asking(env: Mapping[str, str]) -> dict[str, str]:
+    """``env`` in which ssh asks a program that does not exist, not a hidden console.
+
+    It then goes on without a password, or fails. Keys and agents work as before.
+    """
+    return {"SSH_ASKPASS": "no-input", "SSH_ASKPASS_REQUIRE": "force", **env}
 
 
 async def start_shell_in_job(
