@@ -2,13 +2,13 @@
   <div class="flex flex-col gap-4">
     <header class="flex flex-col gap-1">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="text-aquamarine-shadow dark:text-aquamarine-light text-lg leading-none">≋</span>
-        <span class="text-base font-semibold font-mono text-warm-800 dark:text-warm-100 truncate">{{ channel.name }}</span>
-        <span v-if="channel.closed" class="i-carbon-locked text-sm text-warm-500 shrink-0" :title="t('graph.team.closed')" />
+        <span class="text-aquamarine-shadow dark:text-aquamarine-light kt-text-title leading-none">≋</span>
+        <span class="kt-text-body font-semibold font-mono text-warm-800 dark:text-warm-100 truncate">{{ channel.name }}</span>
+        <span v-if="channel.closed" class="i-carbon-locked kt-text-body text-warm-500 shrink-0" :title="t('graph.team.closed')" />
       </div>
-      <div class="text-xs text-warm-500">{{ t("graph.channel.summary", { senders: channel.senders.length, listeners: channel.listeners.length, messages: messageCount }) }}</div>
-      <div v-if="channel.description" class="text-xs text-warm-600 dark:text-warm-300">{{ channel.description }}</div>
-      <button v-if="owner" class="text-xs text-left text-warm-500 hover:underline" data-test="channel-owner" @click="view.select('creature', owner.id)">{{ t("graph.team.madeBy", { name: owner.name }) }}</button>
+      <div class="kt-text-caption text-warm-500">{{ t("graph.channel.summary", { senders: channel.senders.length, listeners: channel.listeners.length, messages: messageCount }) }}</div>
+      <div v-if="channel.description" class="kt-text-caption text-warm-600 dark:text-warm-300">{{ channel.description }}</div>
+      <button v-if="owner" class="kt-text-caption text-left text-warm-500 hover:underline" data-test="channel-owner" @click="view.select('creature', owner.id)">{{ t("graph.team.madeBy", { name: owner.name }) }}</button>
     </header>
 
     <div class="flex flex-wrap gap-1.5">
@@ -16,25 +16,25 @@
       <button class="kt-graph-action" @click="actions.openChatTab(channel.sessionId, `ch:${channel.name}`)"><span class="i-carbon-launch" />{{ t("graph.action.openTab") }}</button>
     </div>
 
-    <div v-if="last" class="rounded-lg border border-aquamarine/30 bg-aquamarine/6 p-2 text-xs">
+    <div v-if="last" class="rounded-lg border border-aquamarine/30 bg-aquamarine/6 p-2 kt-text-caption">
       <div class="text-warm-500 mb-0.5">{{ t("graph.channel.latest", { sender: last.sender }) }}</div>
       <div class="text-warm-700 dark:text-warm-200 break-words">{{ last.preview }}</div>
     </div>
 
     <form class="flex gap-1.5" @submit.prevent="post">
-      <input id="graph-channel-post" v-model="draft" class="input-field flex-1 text-xs" :placeholder="t('graph.channel.postPlaceholder')" />
+      <input id="graph-channel-post" v-model="draft" class="input-field flex-1 kt-text-caption" :placeholder="t('graph.channel.postPlaceholder')" />
       <button class="kt-graph-action kt-graph-action--primary" :disabled="!draft.trim() || posting" type="submit"><span class="i-carbon-send" /></button>
     </form>
 
     <section class="flex flex-col gap-1.5">
       <h4 class="kt-graph-section">{{ t("graph.section.members") }}</h4>
-      <div v-for="m in members" :key="m.id" class="flex items-center gap-2 text-xs">
+      <div v-for="m in members" :key="m.id" class="flex items-center gap-2 kt-text-caption">
         <span :class="statusStyle(shownStatus(m)).text" :title="statusText(m)">{{ statusStyle(shownStatus(m)).glyph }}</span>
         <button class="truncate text-left flex-1 hover:underline" @click="view.select('creature', m.id)">{{ m.name }}</button>
-        <span class="text-[10px] text-aquamarine-shadow dark:text-aquamarine-light">{{ m.way }}</span>
+        <span class="kt-text-micro text-aquamarine-shadow dark:text-aquamarine-light">{{ m.way }}</span>
       </div>
-      <div v-if="!members.length" class="text-xs text-warm-400">{{ t("graph.channel.noMembers") }}</div>
-      <label class="flex items-start gap-2 text-xs text-warm-600 dark:text-warm-300 cursor-pointer">
+      <div v-if="!members.length" class="kt-text-caption text-warm-400">{{ t("graph.channel.noMembers") }}</div>
+      <label class="flex items-start gap-2 kt-text-caption text-warm-600 dark:text-warm-300 cursor-pointer">
         <input :key="nonce" type="checkbox" class="mt-0.5 accent-iolite" :checked="channel.closed" data-test="channel-closed" @change="setClosed($event.target.checked)" />
         <span>{{ t("graph.team.closed") }}</span>
       </label>
