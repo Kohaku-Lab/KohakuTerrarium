@@ -203,7 +203,8 @@ APPROVALS = group(
     _choose_asking,
     "Off holds for every creature at once, with what is being asked now. On holds for "
     "every new session, and at once for those that began while it was on; one that "
-    "began while it was off goes on without asking.",
+    "began while it was off goes on without asking. A session that a Gems or an agent "
+    "outside KT starts never asks, for nobody sits in front of it.",
 )
 
 __all__ = [

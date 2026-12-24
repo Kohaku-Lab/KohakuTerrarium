@@ -360,7 +360,7 @@ Query 参数：
 | `type` | str，可重复 | （无） | 只要这些类型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值返回 `400`。 |
 | `tool` | str | （无） | 只要这个工具的调用与结果。 |
 
-Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每笔 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
+Response：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`；`warning` 说明为什么只用关键字搜索。每笔 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
 Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会用 live embedder，否则从 config 加载。
 
@@ -521,8 +521,28 @@ job 不存在时返回 404。
 
 - Query：`include_hidden`（bool，默认 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`。顺序：置顶在前，然后按 `last_active`
-  由新到旧，再按名字。
+  "running_count", "last_active"}}`。顺序：置顶在前；每一组里先是没有指定位置的项目
+  （按 `last_active` 由新到旧，再按名字），然后是其他项目，按保存的顺序。
+
+### `PUT /api/projects/order`
+
+- Body：`{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`：同一个节点、同一个置顶组里显示的所有项目。发现的项目需要
+  `path` 和 `node`，并会因此保存下来。
+- Response：同 `GET /api/projects`。列表不完整时 `400`，id 不存在时 `404`。
+
+### `GET`、`PUT /api/projects/{id}/session-order`
+
+项目里已保存会话的顺序，以名称表示：`{"order": [str, ...]}`。第一次 `GET` 会按会话
+生成，最近用过的在前。
+
+### `PUT /api/sessions/{name}/project`
+
+把会话移到一个项目；它的生物从此在那个文件夹工作。
+
+- Body：`{"project_id": str}`。
+- Response：`{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`；要等一轮结束才
+  移动时是 `202`。
 
 ### `POST /api/projects`
 
@@ -719,8 +739,9 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 ### `GET /api/files/browse`
 
 文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
+`node` 指定一台已连接的机器，列出那台机器的文件夹，而不是这台服务器的。
 
-Query 参数：`path` (选用)。
+Query 参数：`path` (选用)、`node` (选用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
@@ -1038,7 +1059,7 @@ body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-连线、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`，`error` 里是可读的原因（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+连线、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`。KT 知道原因时，`error` 的第一行说明那是什么意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接着是细节（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 

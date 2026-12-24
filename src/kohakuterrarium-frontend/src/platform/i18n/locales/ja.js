@@ -246,7 +246,7 @@ export default {
   "settings.prefs.desktopAttentionHint": "非アクティブなkt appウィンドウを点滅または強調します。",
   "settings.desktop.terminalTitle": "ターミナルコマンド",
   "settings.desktop.terminalHint":
-    "このアプリのランタイムで kt、kt-cli、kt-tui を任意のターミナルから実行します。",
+    "このアプリのランタイムで kt、kt-ui、kt-cli、kt-tui を任意のターミナルから実行します。",
   "settings.desktop.terminalLocation": "{dir} にインストール済み",
   "settings.desktop.terminalReopen": "変更を反映するには新しいターミナルを開いてください。",
   "settings.desktop.terminalFailed": "ターミナルコマンドを変更できませんでした。",
@@ -1386,7 +1386,7 @@ export default {
   "workspaceResume.cancel": "キャンセル",
   "workspaceResume.chooseFolder": "フォルダーを選ぶ",
   "workspaceResume.remotePathHint":
-    "マシン {node} にある既存のフォルダーを入力してください。再開の前に確認します。",
+    "{node} のフォルダーを一覧できません。そこにある既存のフォルダーのパスを入力してください。",
   "workspaceResume.remotePathPlaceholder": "そのマシンでの絶対パス",
 
   "common.clear": "クリア",
@@ -1723,6 +1723,7 @@ export default {
   "lab.rail.projects.loadFailed": "セッションを読み込めませんでした。",
   "lab.rail.projects.missing": "フォルダーが見つかりません",
   "lab.rail.projects.onNode": "{node} 上",
+  "lab.rail.projects.alsoOnNode": "{node} でも",
   "lab.rail.projects.running": "{n} 件実行中",
   "lab.rail.projects.sessions": "{n} 件のセッション",
   "lab.new.title": "新しいセッション",
@@ -1775,6 +1776,7 @@ export default {
   "lab.history.editSummary": "要約を編集…",
   "lab.history.summaryPrompt": "1 行の要約（空欄なら自動で書きます）",
   "lab.history.regenerate": "要約を作り直す",
+  "lab.history.summaryRefused": "モデルが要約を書けなかったため、KT が会話から作りました。",
   "lab.history.saved": "保存しました",
   "lab.history.summary.user": "自分で記入",
   "lab.history.summary.llm": "モデルが作成",

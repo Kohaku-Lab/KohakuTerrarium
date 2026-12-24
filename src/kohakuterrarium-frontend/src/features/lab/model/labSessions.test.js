@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { buildGraphModel } from "@/features/graph/model/data/model"
 
-import { TILE, buildSessions, graphHeights, sessionStatus, tileColumns } from "./labSessions"
+import { TILE, buildSessions, graphHeights, sessionStatus } from "./labSessions"
 
 const creature = (id, extra = {}) => ({
   creature_id: id,
@@ -76,11 +76,6 @@ describe("lab sessions", () => {
     expect(sessionStatus([])).toBe("stopped")
     expect(sessionStatus([{ status: "away" }, { status: "stopped" }])).toBe("stopped")
     expect(sessionStatus([{ status: "away" }])).toBe("away")
-  })
-
-  it("fits as many columns as the grid", () => {
-    const w = 3 * TILE.minWidth + 2 * TILE.gap
-    expect([w, w - 1, 10].map(tileColumns)).toEqual([3, 2, 1])
   })
 
   it("gives a creature alone a low graph, except in a row with a team", () => {

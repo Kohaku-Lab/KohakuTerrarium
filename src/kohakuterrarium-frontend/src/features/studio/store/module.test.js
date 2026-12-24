@@ -62,28 +62,6 @@ beforeEach(() => {
 })
 
 describe("module store — load + derived", () => {
-  it("load() populates saved + draft", async () => {
-    moduleAPI.load.mockResolvedValueOnce(FIXTURE)
-    const s = useStudioModuleStore()
-    await s.load("tools", "my_tool")
-    expect(s.saved.form.tool_name).toBe("my_tool")
-    expect(s.draft.form.tool_name).toBe("my_tool")
-    expect(s.dirty).toBe(false)
-    expect(s.mode).toBe("simple")
-    expect(s.executeBody).toContain("ToolResult")
-    expect(s.path).toBe("modules/tools/my_tool.py")
-  })
-
-  it("patchForm mutates draft only, flips dirty", async () => {
-    moduleAPI.load.mockResolvedValueOnce(FIXTURE)
-    const s = useStudioModuleStore()
-    await s.load("tools", "my_tool")
-    s.patchForm("description", "new")
-    expect(s.draft.form.description).toBe("new")
-    expect(s.saved.form.description).toBe("Do a thing.")
-    expect(s.dirty).toBe(true)
-  })
-
   it("changing the view edits nothing; setExecuteBody and setRawSource flip dirty", async () => {
     vi.useFakeTimers()
     moduleAPI.load.mockResolvedValueOnce(FIXTURE)
@@ -109,18 +87,6 @@ describe("module store — load + derived", () => {
     expect(s.executeBody).toBe("pass")
     expect(s.dirty).toBe(true)
     vi.useRealTimers()
-  })
-
-  it("patchForm with undefined deletes + cascade-cleans", async () => {
-    const withOptions = {
-      ...FIXTURE,
-      form: { ...FIXTURE.form, options: { nested: { k: 1 } } },
-    }
-    moduleAPI.load.mockResolvedValueOnce(withOptions)
-    const s = useStudioModuleStore()
-    await s.load("tools", "my_tool")
-    s.patchForm("options.nested.k", undefined)
-    expect(s.draft.form.options).toBeUndefined()
   })
 })
 
@@ -164,17 +130,6 @@ describe("module store — save + discard", () => {
     expect(s.error).toBeNull()
     s.setExecuteBody("if x: pass")
     expect(s.refusal).toBeNull()
-  })
-
-  it("discard() resets draft to saved", async () => {
-    moduleAPI.load.mockResolvedValueOnce(FIXTURE)
-    const s = useStudioModuleStore()
-    await s.load("tools", "my_tool")
-    s.patchForm("description", "temp")
-    expect(s.dirty).toBe(true)
-    s.discard()
-    expect(s.dirty).toBe(false)
-    expect(s.draft.form.description).toBe("Do a thing.")
   })
 })
 

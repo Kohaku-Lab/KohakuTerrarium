@@ -121,7 +121,10 @@ LISTED_PROGRAMS = ("KohakuTerrarium.exe", "KohakuTerrarium worker.exe")
 
 
 def prune_python(root: Path) -> list[Path]:
-    """Remove parts an installed app never runs, static libraries too; return what went."""
+    """Remove parts an installed app never runs, static libraries too; return what went.
+
+    Links go too: an installer stores each as one more copy of the file.
+    """
     removed = []
     for lib in (root / "Lib", *(root / "lib").glob("python3*")):
         for name in PRUNED:
@@ -134,6 +137,16 @@ def prune_python(root: Path) -> list[Path]:
         removed.append(archive)
     for cache in root.rglob("__pycache__"):
         shutil.rmtree(cache, ignore_errors=True)
+    program = root / "bin" / "python3"
+    if program.is_symlink():
+        real = program.resolve()
+        program.unlink()
+        real.rename(program)
+    for folder in (root / "bin", root / "lib"):
+        for link in folder.glob("*"):
+            if link.is_symlink():
+                link.unlink()
+                removed.append(link)
     return removed
 
 

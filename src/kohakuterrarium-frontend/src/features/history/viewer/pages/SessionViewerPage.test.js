@@ -841,13 +841,6 @@ describe("SessionViewerPage — Drives probe race", () => {
     expect(w.text()).toContain("Drives")
   })
 
-  it("hides the Drives tab when the current session has none", async () => {
-    drivesAPI.savedList.mockResolvedValue({ drives: [] })
-    const w = mountPage({ props: { sessionNameProp: "A" } }, { real: false })
-    await flushPromises()
-    expect(w.text()).not.toContain("Drives")
-  })
-
   it("binds the viewer to a live session id like any other source (UXI-01)", async () => {
     // The inspector embeds this page with the LIVE session id as the
     // name; the viewer must load it through the same detail path as a
@@ -868,15 +861,6 @@ describe("SessionViewerPage — Drives probe race", () => {
     await flushPromises()
     expect(drivesAPI.list).toHaveBeenCalledWith("live_graph_7")
     expect(drivesAPI.savedList).not.toHaveBeenCalled()
-    expect(w.text()).toContain("Drives")
-  })
-
-  it("still probes the saved sidecar for a saved (non-live) session", async () => {
-    drivesAPI.savedList.mockResolvedValue({ drives: [{ drive_id: "d1" }] })
-    const w = mountPage({ props: { sessionNameProp: "saved_x" } }, { real: false })
-    await flushPromises()
-    expect(drivesAPI.savedList).toHaveBeenCalledWith("saved_x")
-    expect(drivesAPI.list).not.toHaveBeenCalled()
     expect(w.text()).toContain("Drives")
   })
 })

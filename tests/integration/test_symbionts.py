@@ -136,7 +136,9 @@ class TestSymbionts:
             here = life.file_of(mine)
             await mine.agent.run("hello")
             assert await kt_link("wait", "--for", "4") == "No new messages.\n"
-            assert f'{here} "Mine"' in await kt_link("who")
+            assert f"ready, its last turn is done\n    in commands: {here}\n" in (
+                await kt_link("who")
+            )
 
             # The user is asked there. That wakes it not, and it may answer.
             for answer in ("allow", "deny"):
@@ -169,7 +171,9 @@ class TestSymbionts:
             change = {"action": "add_creature", "at": here}
             change["args"] = {"with": helper, "name": "second"}
             await kt_link("call", "kt_change", json.dumps(change))
-            assert "second idle" in await kt_link("who")
+            running = await kt_link("who")
+            assert '"Mine" in ' in running and "second idle" in running
+            assert f"in commands: {here}\n" in running
             said = await kt_link("read", "--last", "1")
             assert f"Ruby -> {here}: second has joined {here}." in said
             await kt_link("call", "kt_work", json.dumps({"what": "x", "session": here}))
@@ -221,6 +225,8 @@ class TestSymbionts:
             [link] = re.findall(r"open=settings/providers&point=([\w-]+)", said)
             at_page = ("call", "kt_look", "at=page")
             assert "It has not been opened." in await kt_link(*at_page)
+            pointed = "Ruby -> the page of the user: Press here"
+            assert pointed in await kt_link("read", "--last", "3")
             guide = ("call", "kt_look", "at=guide/models-and-keys")
             assert "kt_point" not in await kt_link(*guide)
             async with connect(server.url.replace("http", "ws") + "/ws/page") as tab:
@@ -274,7 +280,7 @@ class TestSymbionts:
             code, said = await agent.run(
                 "call", "kt_point", "steps.1.control=key.edit", "steps.1.text=x"
             )
-            assert code == 1 and "Near it: key.edit:" in said
+            assert code == 1 and "key.edit: needs a name behind it" in said
 
             # The user writes to it, and a creature by its name; it answers the user.
             waiting = asyncio.create_task(kt_link("wait"))

@@ -36,7 +36,7 @@ const open = ref(false)
 const withoutFolder = (said) => said.replace(FOLDER, "")
 
 function sentence({ names }, note) {
-  if (instance.value.creatures.length < 2) return note
+  if (instance.value.creatures.length < 2 || !names.length) return note
   const more = names.length - NAMES
   const shown = more > 0 ? [...names.slice(0, NAMES), t("configNotes.more", { n: more })] : names
   return t("configNotes.of", { names: listText(shown, locale.value), note })

@@ -261,6 +261,11 @@ converting full history, including after reconnect or session resume.
 default: replay only for model names starting with `deepseek-` or `deepseek/`
 (case-insensitive). Other value types are rejected by Responses conversion.
 
+One answer may hold several messages, a progress update and then the result. They
+are shown as paragraphs of one text. To the ChatGPT subscription, OpenAI and Azure
+OpenAI each goes back as its own message with its `phase` (`commentary` or
+`final_answer`); other endpoints get the text without it.
+
 This setting does not enable model thinking, reconstruct missing reasoning,
 or convert reasoning summaries or encrypted state into plaintext. It is
 removed before sending a request and does not change Chat Completions
@@ -1003,6 +1008,12 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `output_log` | bool | `false` | Keep what the creature says and does lately in memory, for programs that use KT as a library: [`creature.get_log_entries()` and `creature.get_log_text()`](python.md). It is kept where the creature runs, and starts empty after a resume. |
 | `output_log_size` | int | `100` | How many entries the log keeps; the oldest drops out. An entry is a text or an activity, such as a tool call. |
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
+
+A recipe also runs when it names something its team does not have: a channel in
+`listen` or `can_send` that is neither declared nor the name of a member, or an
+`output_wiring` target that no creature is called. A line above the chat, `kt run`,
+`kt ui` and `kt doctor <recipe>` say so, as they do for a key that looks misspelled
+and for a `name` under `root:`, which is always called `root`.
 
 Channel entry fields:
 

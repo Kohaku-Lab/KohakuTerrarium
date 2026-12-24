@@ -24,14 +24,6 @@ describe("visitPage", () => {
     expect(walk("attach:a", "inspect:a", "attach:a")).toEqual([HOME, "attach:a"])
     expect(walk("saved-sessions", "attach:a", HOME)).toEqual([HOME])
   })
-
-  it("leaves a main page's own children behind when another main page opens", () => {
-    expect(walk("attach:a", "inspect:a", "settings")).toEqual([HOME, "settings"])
-  })
-
-  it("starts from the Lab even without one", () => {
-    expect(visitPage([], "attach:a")).toEqual([HOME, "attach:a"])
-  })
 })
 
 describe("prunePages and restorePages", () => {

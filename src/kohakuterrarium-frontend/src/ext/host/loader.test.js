@@ -19,7 +19,6 @@ import {
   ensurePackageLoaded,
   reloadUiExtensions,
   setLoaderDeps,
-  setUiExtensionEnabled,
   unloadUiExtensions,
 } from "@/ext/host/loader"
 import { refreshAssetTokens } from "@/ext/host/loader"
@@ -314,14 +313,6 @@ describe("ui extension loader", () => {
     expect(assetUrlFor("p q", "a b/c.js", "T")).toBe(
       "https://remote.example/api/ext/p%20q/ui/T/a%20b/c.js",
     )
-  })
-
-  it("toggles a package through the admin route and reloads", async () => {
-    listing([pkg("alpha")])
-    api.put.mockResolvedValue({ data: {} })
-    await setUiExtensionEnabled("alpha", false)
-    expect(api.put).toHaveBeenCalledWith("/extensions/ui/alpha", { enabled: false })
-    expect(api.get).toHaveBeenCalled()
   })
 
   it("asks for a token per package and refreshes it before expiry", async () => {

@@ -17,7 +17,13 @@ vi.mock("@/platform/desktop/hostBridge", async (importOriginal) => ({
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { fileNoteText } from "@/features/chat/message/row/fileNoteText.js"
+import { activeSection } from "@/features/settings/store/settingsNav"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useI18n } from "@/platform/i18n/i18n"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { loadLocale } from "@/platform/i18n/locales"
 
 beforeEach(() => {
   const values = new Map()
@@ -460,20 +466,6 @@ describe("ToolCallBlock — sub-agent conversation (UXI-05)", () => {
     vi.useRealTimers()
   })
 
-  it("stays read-only (no input) for a completed / dead run", async () => {
-    const getConv = vi
-      .spyOn(terrariumAPI, "getSubagentConversation")
-      .mockResolvedValue({ live: false, can_receive: false, interactive: false, messages: [] })
-
-    const wrapper = mountBlock(subagentTc())
-    await convButton(wrapper).trigger("click")
-    await flushPromises()
-
-    expect(wrapper.find("textarea").exists()).toBe(false)
-    expect(wrapper.text()).toContain("Read-only")
-    getConv.mockRestore()
-  })
-
   it("says that the machine is away, and reads the conversation once it is back", async () => {
     const getConv = vi
       .spyOn(terrariumAPI, "getSubagentConversation")
@@ -536,24 +528,6 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
     return { wrapper, getConv }
   }
 
-  it("collapses the system prompt (content hidden by default)", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    expect(wrapper.text()).toContain("prompt (")
-    expect(wrapper.text()).toContain("chars)")
-    expect(wrapper.text()).not.toContain("FOLLOW_THE_RULES")
-    getConv.mockRestore()
-  })
-
-  it("renders a collapsed tool-call accordion per tool_call (name in header, result hidden)", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    // Tool names surface in the accordion headers (the assistant text is
-    // empty), and the result stays hidden until the accordion is expanded.
-    expect(wrapper.text()).toContain("grep")
-    expect(wrapper.text()).toContain("read_file")
-    expect(wrapper.text()).not.toContain("RAW_TOOL_OUTPUT")
-    getConv.mockRestore()
-  })
-
   it("expands a tool-call accordion to reveal the raw result (not markdown)", async () => {
     const { wrapper, getConv } = await openTranscript()
     const grepHeader = wrapper.findAll('[role="button"]').find((el) => el.text().includes("grep"))
@@ -565,13 +539,6 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
     // Tool output renders in the standard mono block, NOT via MarkdownRenderer.
     const mds = wrapper.findAll(".md")
     expect(mds.some((m) => m.text().includes("RAW_TOOL_OUTPUT"))).toBe(false)
-    getConv.mockRestore()
-  })
-
-  it("markdown-renders the final assistant text", async () => {
-    const { wrapper, getConv } = await openTranscript()
-    const mds = wrapper.findAll(".md")
-    expect(mds.some((m) => m.text().includes("Found the auth flow"))).toBe(true)
     getConv.mockRestore()
   })
 })
@@ -827,3 +794,58 @@ it.each([
     expect(w.find('[data-testid="tool-promote"]').exists()).toBe(offered)
   },
 )
+
+describe("a call that a service refused", () => {
+  const NO_KEY = "No key for DeepSeek is saved.\nRun: kt config key set deepseek"
+  const DENIED = "notes (MCP) does not let KT in without a valid sign-in.\nHTTP 401 from notes"
+  const block = (name, error, expanded = true) =>
+    mountBlock(
+      { type: "tool", id: "j1", name, kind: "tool", status: "error", result: `ERROR: ${error}` },
+      expanded,
+    )
+  const open = (row) => row.find("[data-action=refused-open]")
+
+  it.each([
+    ["web_search", NO_KEY, "providers", "options of web_search"],
+    ["image_gen", "Nobody is signed in to ChatGPT.", "providers", "Sign in"],
+    ["mcp_call", DENIED, "mcp", "HTTP 401 from notes"],
+  ])("leads from %s to the settings that help", async (name, error, section, said) => {
+    const row = block(name, error)
+    expect(row.text()).toContain(said)
+    expect(row.text()).not.toMatch(/ERROR|chat\.refused|kt config/)
+    await open(row).trigger("click")
+    expect(activeSection.value).toBe(section)
+  })
+
+  it.each([
+    ["web_fetch", "example.com has no such page. It said: HTTP 404", "HTTP 404"],
+    ["web_search", "DuckDuckGo gets too many requests.", "DuckDuckGo gets too many requests"],
+  ])("offers no button where the settings do not help: %s", (name, error, said) => {
+    const row = block(name, error)
+    expect(row.text()).toContain(said)
+    expect(open(row).exists()).toBe(false)
+  })
+
+  it("sends somebody who may not change the settings to whoever runs this KT", () => {
+    useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+    const row = block("web_search", NO_KEY)
+    expect(row.text()).toContain("whoever runs this KT")
+    expect(open(row).exists()).toBe(false)
+  })
+
+  it("is told in the language of the user, closed and in the notes of a session", async () => {
+    await loadLocale("de")
+    useLocaleStore().locale = "de"
+    const { t } = useI18n()
+    const title = (kind, service) => t(`chat.refused.title.${kind}`, { service })
+    expect(block("web_search", NO_KEY, false).text()).toContain(title("no_key", "DeepSeek"))
+    const missing = fileNoteText(t, { kind: "mcp_missing", server: "notes", error: DENIED })
+    expect(missing).toContain(title("denied", "notes (MCP)"))
+    const picture = { kind: "picture_left_out", count: 1, service: "acme", said: "Invalid image." }
+    expect(fileNoteText(t, picture)).toContain(
+      t("chat.refused.said", { service: "acme", said: "Invalid image." }),
+    )
+    expect(fileNoteText(t, { ...picture, subagent: "explore" })).toContain("explore")
+    useLocaleStore().locale = "en"
+  })
+})

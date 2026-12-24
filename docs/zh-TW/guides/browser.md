@@ -61,7 +61,7 @@ browser 外掛。
 生物共用一個瀏覽器與一份保留的設定檔，各有自己的分頁。一隻生物登入了某個網站，其他生物也是
 登入狀態，重新啟動後也一樣。
 
-- **登入網站**會在執行 KohakuTerrarium 的電腦上打開這個瀏覽器的視窗。登入後把視窗關掉；這段
+- **開視窗登入**會在執行 KohakuTerrarium 的電腦上打開這個瀏覽器的視窗。登入後把視窗關掉；這段
   時間生物暫時不能用瀏覽器。網站有「保持登入」時請勾選：只保留到瀏覽器關閉為止的登入，會隨著
   視窗結束。
 - **在這裡登入**改為在設定頁上顯示這個瀏覽器的一個分頁，用手機或對另一台機器也可以。操作
@@ -342,8 +342,9 @@ options，以及停用後再啟用外掛。它只認得這個行程啟動的瀏�
 ### 啟動
 
 設了 `executable_path` 時只會試那一個瀏覽器；設了 `channel` 時只試那個 channel。
-兩者都沒設時，外掛依序嘗試 Playwright 內附的 Chromium、已安裝的 Google Chrome、
-Microsoft Edge。沒有主機資源的生物（見[多使用者主機](#多使用者主機)）只試內附的
+兩者都沒設時，外掛依序嘗試 KohakuTerrarium 下載的 Chromium、Playwright 內附的 Chromium、
+已安裝的 Google Chrome、Microsoft Edge。這只用在生物自己的瀏覽器；共用的瀏覽器由設定裡的
+**使用的瀏覽器** 決定。沒有主機資源的生物（見[多使用者主機](#多使用者主機)）只試內附的
 Chromium。頁面一律使用固定的 viewport，device scale factor 為 1。
 
 ## 網路政策
@@ -637,7 +638,7 @@ async def summarize_page(url: str, context) -> str:
   存下來。
 - 密鑰一步設定，只有 `input` 與 `change` 事件、沒有按鍵事件，所以需要按鍵事件的
   欄位無法接收密鑰。密鑰只會輸入到 `input` 與 `textarea`，不會輸入到富文字編輯器。
-- 每隻生物一個瀏覽器；它的呼叫一次只跑一個。
+- 一隻生物和它的子代理的呼叫一次只跑一個。共用瀏覽器的生物可以同時工作，各用自己的分頁。
 - 只支援 Chromium，透過 Playwright。
 - 下載上限約束的是工作階段保留的檔案。超過上限的檔案會先完整下載再刪除，所以它們
   不約束下載進行中的磁碟用量與流量；Chromium 自己的暫存下載檔、設定檔與快取也不在
@@ -667,9 +668,9 @@ kt run examples/agent-apps/web_tester --llm <model>
 
 ## 疑難排解
 
-- **「the browser tools need Playwright」或「no usable Chromium was found」。** 按下**設定 >
+- **「there is no browser here that can be used」或「no usable browser was found」。** 按下**設定 >
   電腦和瀏覽器**裡的按鈕，或把 `executable_path` 或 `channel` 指向已安裝的 Chromium 系瀏覽器。
-- **「the user is signing in to websites in the browser right now」。** **登入網站**打開的視窗
+- **「the user is signing in to websites in the browser right now」。** **開視窗登入**打開的視窗
   還開著。關掉它，或在頁面上按**好了**。
 - **「a browser window with the kept logins is still open on this computer」。** 先關掉那個
   視窗；兩個瀏覽器用同一份設定檔會損壞它。

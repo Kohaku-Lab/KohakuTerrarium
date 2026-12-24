@@ -38,8 +38,10 @@
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst.manifest.json"
 !macroend
 
-; Starts those again that ran before the files were replaced.
+; Names the publisher in the list of apps, and starts those again that ran before the files
+; were replaced. bundle.publisher would also name the registry key that remembers the folder.
 !macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "Kohaku-Lab"
   ClearErrors
   FileOpen $R8 "$PLUGINSDIR\kt-workers.txt" r
   ${IfNot} ${Errors}

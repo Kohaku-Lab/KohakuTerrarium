@@ -5,7 +5,9 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from kohakuterrarium.core.config.check.wording import is_name
-from kohakuterrarium.modules.sandbox.profile import WITHOUT_EFFECT
+from kohakuterrarium.utils.deferred import deferred_module
+
+sandbox_profile = deferred_module("kohakuterrarium.modules.sandbox.profile")
 
 # Close enough to be the same word with a slip in it.
 _CLOSE = 0.8
@@ -112,7 +114,7 @@ def _sandbox_notes(place: str, entry: Any) -> Iterator[str]:
     if not isinstance(entry, dict) or entry.get("name") != "sandbox":
         return
     options = entry.get("options")
-    unused = [key for key in WITHOUT_EFFECT if key in (options or ())]
+    unused = [key for key in sandbox_profile.WITHOUT_EFFECT if key in (options or ())]
     if unused:
         yield (
             f"`{place}` sets {', '.join(unused)}, without effect: commands get every "

@@ -995,9 +995,11 @@ export const filesAPI = {
   /** The same calls for the files of a connected machine. */
   at: (node) => fileCalls(node),
 
-  async browseDirectories(path = null, { signal } = {}) {
+  /** The folders in `path`, or where to begin without one, on the machine `node`. */
+  async browseDirectories(path = null, { signal, node = "" } = {}) {
     const params = {}
     if (path) params.path = path
+    if (node && node !== "_host") params.node = node
     const { data } = await api.get("/files/browse", { params, signal })
     return data
   },

@@ -78,7 +78,6 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
 
 def running(shell: "KtuiShell") -> list[Entry]:
     """Tool calls and sub-agents at work, the oldest first."""
-    now = time.monotonic()
     found = []
     for cid, entry in shell.entries.items():
         for job in entry.view.jobs.values():
@@ -88,7 +87,7 @@ def running(shell: "KtuiShell") -> list[Entry]:
             made = Entry(
                 name=job.name,
                 about=one_line(job.where if job.waiting_for else job.detail, 120),
-                kind=clock(now - job.started),
+                kind=clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
                 icon="◆" if agent else "⚙",
                 tone="running",

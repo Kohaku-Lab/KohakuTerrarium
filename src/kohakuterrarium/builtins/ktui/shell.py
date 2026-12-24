@@ -408,7 +408,7 @@ class KtuiShell(ShellInput):
 
     def tell_config_notes(self, entry: Entry) -> None:
         """What its config says in vain, below what its transcript shows."""
-        for note in getattr(entry.agent, "config_notes", ()):
+        for note in getattr(entry.creature, "config_notes", ()):
             entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
 
     def exit(self) -> None:

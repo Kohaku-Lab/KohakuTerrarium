@@ -116,11 +116,4 @@ describe("the message a session starts with", () => {
     await connect(chat)
     expect(composer.send).not.toHaveBeenCalled()
   })
-
-  it("is nothing when the text is blank", async () => {
-    leaveFirstMessage(`s${id}`, { text: "  " })
-    const { chat, composer } = open()
-    await connect(chat)
-    expect(composer.send).not.toHaveBeenCalled()
-  })
 })

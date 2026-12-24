@@ -1,11 +1,14 @@
 /** Which part of the end of a conversation stands behind a figure at the lower edge of it. */
 
+// One for all: every range that lives makes each change of the page slower.
+let range = null
+
 /** The boxes of what can be read in `element` below `top`: the lines of its text, its pictures and its marks. */
 function* readable(element, top) {
   for (let node = element.lastChild; node; node = node.previousSibling) {
     if (node.nodeType === Node.TEXT_NODE) {
       if (!node.data.trim()) continue
-      const range = document.createRange()
+      range ??= document.createRange()
       range.selectNodeContents(node)
       yield* range.getClientRects()
     } else if (node.nodeType === Node.ELEMENT_NODE) {

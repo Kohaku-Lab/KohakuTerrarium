@@ -62,6 +62,9 @@ class Job:
     holder: str = ""
     # it runs once the user has allowed it
     asks: bool = False
+    # since when it waits, for the user or another job, and how long it did before
+    _waits_since: float = field(default_factory=time.monotonic)
+    _waited: float = 0.0
     # the ``UserCommand`` it is, when the user runs it and not the creature
     by_user: Any = None
 
@@ -74,5 +77,25 @@ class Job:
             return say("waiting for {name}", name=self.waiting_for)
         return say("background" if self.background else "foreground")
 
+    @property
+    def waits(self) -> bool:
+        return self.asks or bool(self.waiting_for)
+
+    def now(self, **waits: Any) -> None:
+        """What it waits for from now on: ``asks``, ``waiting_for`` and ``holder``."""
+        waited, at = self.waits, time.monotonic()
+        for name, value in waits.items():
+            setattr(self, name, value)
+        if self.waits and not waited:
+            self._waits_since = at
+        elif waited and not self.waits:
+            self._waited += at - self._waits_since
+
     def took(self) -> float:
-        return (self.ended or time.monotonic()) - self.started
+        """How long it ran, without the time it waited."""
+        end = self._waits_since if self.waits else self.ended or time.monotonic()
+        return max(0.0, end - self.started - self._waited)
+
+    def so_far(self) -> float:
+        """How long it does what :attr:`where` says."""
+        return time.monotonic() - self._waits_since if self.waits else self.took()

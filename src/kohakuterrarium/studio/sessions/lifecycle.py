@@ -402,7 +402,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
     Raises :class:`KeyError` if the session does not exist.  Remote
     sessions (created via ``start_creature(... on_node=...)``) are
     looked up in ``_meta`` and re-synthesised from there since the
-    controller has no engine handle to walk.
+    controller has no engine handle to walk. A team has the id and the name of its
+    first session, and is where :func:`cluster_fold.home_member` is.
     """
     # Cluster sessions are addressed through their primary member.
     session_id = cluster_fold.sid_to_primary(service).get(session_id, session_id)
@@ -424,16 +425,24 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
             service, session_id, meta_registry
         )
         if clustered is not None:
+            place = cluster_fold.home_member(service, session_id)
+            name = meta.get("name", session_id)
+            if is_session_here(service, place):
+                session = session_here(service, place)
+                return replace(
+                    session, session_id=session_id, name=name, creatures=clustered
+                )
+            began = meta_registry[place]
             return Session(
                 session_id=session_id,
-                name=meta.get("name", session_id),
+                name=name,
                 creatures=clustered,
                 channels=[],
-                has_root=False,
-                pwd=meta.get("pwd", ""),
-                created_at=meta.get("created_at", ""),
-                config_path=meta.get("config_path", ""),
-                home_node=home,
+                has_root=bool(began.get("has_root", False)),
+                pwd=began.get("pwd", ""),
+                created_at=began.get("created_at", ""),
+                config_path=began.get("config_path", ""),
+                home_node=began["on_node"],
             )
         return Session(
             session_id=session_id,
@@ -750,6 +759,7 @@ async def apply_recipe_to_session(
     ``watched`` as in :func:`add_creature`.
     Sessions on other machines take no recipe.
     """
+    session_id = cluster_fold.home_member(service, session_id)
     if is_session_here(service, session_id):
         return await ask_here(
             service,
@@ -790,8 +800,10 @@ async def add_creature(
 
     The creature joins the session's member group, so it stays in the
     session until removed. ``is_privileged`` None makes it privileged, as any
-    creature the user adds. ``sent`` as in :func:`start_creature`.
+    creature the user adds. ``sent`` as in :func:`start_creature`. A team gets it at
+    its :func:`cluster_fold.home_member`.
     """
+    session_id = cluster_fold.home_member(service, session_id)
     if is_session_here(service, session_id):
         if directory_of(service) is not None:
             config = stringify_paths(asdict(config))

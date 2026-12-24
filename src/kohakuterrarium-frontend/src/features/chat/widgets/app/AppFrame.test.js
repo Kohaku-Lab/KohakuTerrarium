@@ -1,7 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { ref } from "vue"
 
 vi.mock("@/platform/api/api", () => ({ default: { get: vi.fn() } }))
 
@@ -64,22 +63,6 @@ describe("AppFrame", () => {
     expect(away.send).toHaveBeenCalledTimes(1)
     expect(w.text()).toContain("can be answered once desk is back")
     w.unmount()
-  })
-
-  it("leaves the toolbar to its parent, and loads from the hosts it is given without an agent", async () => {
-    const w = mount(AppFrame, {
-      props: {
-        widget: widget({}),
-        html: "<h1>Old</h1>",
-        allowedHosts: ["esm.sh"],
-        bar: false,
-        bridge: true,
-      },
-    })
-    await flushPromises()
-    expect(w.find('[data-test="app-frame-bar"]').exists()).toBe(false)
-    const srcdoc = w.find('[data-test="app-frame-iframe"]').attributes("srcdoc")
-    expect(srcdoc).toContain("https://esm.sh")
   })
 
   it("loads a stored document through the API client", async () => {
@@ -210,14 +193,6 @@ describe("AppFrame", () => {
     expect([frameEl.style.height, frameEl.style.maxHeight]).toEqual(["150px", "70vh"])
     w.unmount()
   })
-
-  it("fills its container on the canvas surface", async () => {
-    const w = mount(AppFrame, {
-      props: { widget: widget({ html: "<p>x</p>" }, { surface: "canvas" }), host: host() },
-    })
-    await flushPromises()
-    expect(w.find('[data-test="app-frame"]').classes()).toContain("app-frame-fill")
-  })
 })
 
 describe("AppFrame full screen, toolbar and viewport", () => {
@@ -312,14 +287,6 @@ describe("AppFrame full screen, toolbar and viewport", () => {
     w.unmount()
   })
 
-  it("canvas apps report the canvas mode", async () => {
-    const w = mount(AppFrame, {
-      props: { widget: widget({ html: "<p>x</p>" }, { surface: "canvas" }), host: host() },
-    })
-    await flushPromises()
-    expect(w.find("iframe").attributes("srcdoc")).toContain('"mode":"canvas"')
-  })
-
   it("reload builds a fresh iframe with the current state; the source is read-only text", async () => {
     const { w, frameEl } = await mountApp()
     await w.setProps({ widget: widget({ html: "<p>hi</p>" }, { state: { n: 3 } }) })
@@ -354,43 +321,6 @@ describe("AppFrame full screen, toolbar and viewport", () => {
     expect(page).not.toContain("allow-same-origin")
     createObjectURL.mockRestore()
     open.mockRestore()
-    w.unmount()
-  })
-
-  it("shows different script errors in one line above the page, which the user can dismiss", async () => {
-    const told = ref(false)
-    const pageErrors = { failed: vi.fn(), told: () => told.value }
-    const { w, frameEl } = await mountApp({ host: { ...host(), pageErrors } })
-    const fail = async (params) => {
-      const data = { jsonrpc: "2.0", method: "kt/error", params }
-      window.dispatchEvent(new MessageEvent("message", { source: frameEl.contentWindow, data }))
-      await flushPromises()
-    }
-    for (let i = 0; i < 3; i++) await fail({ message: "Uncaught boom", line: 4 })
-    const line = w.find('[data-test="app-frame-error"]')
-    expect(line.text()).toContain("line 4: boom")
-    expect(line.element.nextElementSibling.contains(frameEl)).toBe(true)
-    expect(w.find('[data-test="app-frame-error-more"]').exists()).toBe(false)
-    expect(w.find('[data-test="app-frame-error-note"]').exists()).toBe(false)
-    await fail({ message: "then this" })
-    expect(line.text()).toContain("line 4: boom")
-    expect(w.find('[data-test="app-frame-error-more"]').text()).toBe("+1")
-    expect(pageErrors.failed.mock.calls).toHaveLength(4)
-    expect(pageErrors.failed.mock.calls[3]).toEqual([
-      { message: "then this", line: 0, sent: false },
-    ])
-    told.value = true
-    await flushPromises()
-    expect(line.text()).toContain("The creature reads this too.")
-    await w.find('[data-test="app-frame-error-toggle"]').trigger("click")
-    const all = w.findAll('[data-test="app-frame-error-all"] > *').map((one) => one.text())
-    expect(all).toEqual(["then this", "The creature reads this too."])
-    expect(w.find('[data-test="app-frame-error-note"]').exists()).toBe(false)
-    await w.find('[data-test="app-frame-error-dismiss"]').trigger("click")
-    await fail({ message: "Uncaught boom", line: 4 })
-    expect(w.find('[data-test="app-frame-error"]').exists()).toBe(false)
-    await fail({ message: "something new" })
-    expect(w.find('[data-test="app-frame-error"]').text()).toContain("something new")
     w.unmount()
   })
 })

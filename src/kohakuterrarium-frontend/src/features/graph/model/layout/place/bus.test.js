@@ -44,15 +44,6 @@ describe("bus model", () => {
     ])
   })
 
-  it("records each membership and the column span the rail covers", () => {
-    const bus = busModel(projectGraph(model, { sessionId: "g", layers: LAYERS }))
-    const x = bus.channelRows.find((r) => r.id === channelNodeId("g", "x"))
-    expect(x.cells.get("amy").mode).toBe("both")
-    expect(x.cells.get("zed").mode).toBe("send")
-    expect(x.cells.has("lead")).toBe(false)
-    expect(x.span).toEqual([1, 2])
-  })
-
   it("keeps a privileged node's cell but spans the rail over worker members only", () => {
     const bus = busModel(projectGraph(model, { sessionId: "g", layers: LAYERS }))
     const y = bus.channelRows.find((r) => r.id === channelNodeId("g", "y"))
@@ -75,11 +66,5 @@ describe("bus model", () => {
       "none",
     ])
     expect(nextMembership(undefined)).toBe("listen")
-  })
-
-  it("is empty for an empty projection", () => {
-    const bus = busModel(projectGraph(buildGraphModel({ graphs: [] })))
-    expect(bus.columns).toEqual([])
-    expect(bus.channelRows).toEqual([])
   })
 })

@@ -238,7 +238,7 @@ kt setup --check [--json]
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`：要以嚴格檢查建構的生物資料夾或套件參照。看起來像寫錯的未知欄位、沒有意義的子代理欄位，以及 KT 沒有的內建子代理，以 `!` 列出，不算失敗。
+- `target`：要以嚴格檢查建構的生物資料夾、配方或套件參照。看起來像寫錯的未知欄位、沒有意義的子代理欄位，KT 沒有的內建子代理，以及配方寫了但團隊裡沒有的頻道或生物，以 `!` 列出，不算失敗。
 - `--llm`：改檢查這個模型，而不是預設模型。
 - `--ping`：另外進行一次真實（會計費）的模型呼叫。
 - `--home-dir`: 伺服器的資料夾，如果它啟動時另外指定了（`--home-dir` 或 `KT_CONFIG_DIR`）。
@@ -679,7 +679,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 ## Gems：`kt gems`
 
 [Gems](../guides/gems.md) 是照看你整個 KT、會自己醒來的生物。Gems 住在 KT server
-裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。舊名 `kt gem` 仍可使用。
+裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。
 
 ```
 kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}

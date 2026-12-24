@@ -25,8 +25,7 @@ class _Terminal:
         monkeypatch.setattr(ui, "install_cli", self._install)
         monkeypatch.setattr(ui, "_run", lambda ns, ref: self.runs.append(ref) or 0)
         monkeypatch.setattr("builtins.input", self._input)
-        monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
-        monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
+        monkeypatch.setattr(ui, "is_terminal", lambda stream: True)
 
     def _install(self, source, ways):
         self.installs.append(source)

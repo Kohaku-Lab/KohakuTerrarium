@@ -24,6 +24,19 @@ it.each([
   expect(dateText(evening, clock).replace(/\s/g, " ")).toBe(text)
 })
 
+it.each([
+  undefined,
+  {},
+  { hourCycle: "h23" },
+  { month: "short", day: "numeric" },
+  { timeZone: "UTC" },
+  { dateStyle: "medium" },
+])("writes what the browser writes with %j", (options) => {
+  document.documentElement.lang = "en"
+  for (const date of [evening, new Date(2024, 0, 1), new Date("no date")])
+    expect(dateText(date, options, "de")).toBe(date.toLocaleString("de", options))
+})
+
 it("a language that is given comes before the one of the page", () => {
   document.documentElement.lang = "en"
   expect(dateText(evening, { weekday: "long" }, "zh-TW")).toBe("星期三")

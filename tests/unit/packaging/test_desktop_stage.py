@@ -182,6 +182,25 @@ def test_pruning_drops_test_suites_and_caches_but_keeps_the_library(stage, tmp_p
         assert not (lib / "asyncio" / "__pycache__").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the Python of Windows has no links")
+def test_an_app_ships_the_interpreter_once(stage, tmp_path):
+    """An installer stores a link as a copy of the whole file."""
+    for folder, real, links in (
+        ("bin", "python3.13", ("python", "python3")),
+        ("lib", "libpython3.13.so.1.0", ("libpython3.13.so",)),
+    ):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / real).write_text(real, encoding="utf-8")
+        for link in links:
+            (tmp_path / folder / link).symlink_to(real)
+
+    stage.prune_python(tmp_path)
+
+    assert (tmp_path / "bin" / "python3").read_text(encoding="utf-8") == "python3.13"
+    left = {path.name for path in tmp_path.rglob("*") if path.is_file()}
+    assert left == {"python3", "libpython3.13.so.1.0"}
+
+
 def test_python_writes_nothing_into_a_tree_with_its_bytecode(stage, tmp_path):
     """A file written into the signed macOS app would break its signature."""
     module = tmp_path / "package" / "module.py"

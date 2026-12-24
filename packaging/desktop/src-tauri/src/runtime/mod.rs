@@ -13,6 +13,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::backend::{self, Backend, Phase};
+use crate::os::image;
 use crate::tray::{self, TrayState};
 
 /// File in the config folder that tells `kt open` where this app is installed.
@@ -63,7 +64,7 @@ pub fn describe(backend: &Backend, usage: Option<(u64, usize)>) -> Value {
 
 /// Record where this app is installed so `kt open` can hand it folders and session files.
 pub fn publish_shell_path(app: &AppHandle) {
-    let Ok(exe) = std::env::current_exe() else {
+    let Ok(exe) = image::program() else {
         return;
     };
     let directory = backend::config_dir(app);

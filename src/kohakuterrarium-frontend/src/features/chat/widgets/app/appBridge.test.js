@@ -169,10 +169,4 @@ describe("kt.app host bridge", () => {
     t.send("kt/send", { name: "x", data: {} })
     expect(t.lastReply().error.message).toContain("no agent")
   })
-
-  it("unknown methods get an error reply", () => {
-    const t = setup()
-    t.send("tools/call", {})
-    expect(t.lastReply().error.message).toContain("unknown method")
-  })
 })

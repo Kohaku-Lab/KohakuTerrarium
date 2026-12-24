@@ -2,6 +2,7 @@
  * Files named in a conversation, read through the server on behalf of one
  * creature: its working directory and its session's artifacts, nothing else.
  * A `scope` is `{session, creature}`; the server resolves and checks the path.
+ * `{machine}` instead stands for any file of that machine, by its whole path.
  */
 
 import api from "@/platform/api/api"
@@ -31,6 +32,7 @@ async function toFileError(error) {
 }
 
 function query(scope, path) {
+  if (scope?.machine) return scope.machine === "_host" ? { path } : { path, node: scope.machine }
   if (!scope?.session || !scope?.creature) throw new WorkspaceFileError("not_running")
   return { path, session: scope.session, creature: scope.creature }
 }

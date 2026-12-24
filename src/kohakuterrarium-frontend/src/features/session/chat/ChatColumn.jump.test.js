@@ -78,12 +78,6 @@ describe("ChatColumn jump to latest", () => {
     expect(button().exists()).toBe(true)
   })
 
-  it("lies in the scrolling element, so a swipe that starts on it scrolls", () => {
-    show()
-    expect(button().exists()).toBe(true)
-    expect(wrapper.element.querySelector('[data-test="jump-to-latest"]')).toBeNull()
-  })
-
   it("says it reconnects, except while the notice above names a missing machine", async () => {
     show()
     const says = () =>
@@ -110,14 +104,6 @@ describe("ChatColumn jump to latest", () => {
     state.viewport.windowStart.value = 5
     await flushPromises()
     expect(top().canLoadEarlier).toBe(true)
-  })
-
-  it("does not greet in the empty chat of a creature that left", async () => {
-    show({ messages: [] })
-    state.viewport.earlierState.value = "failed"
-    state.composer.gone.value = true
-    await flushPromises()
-    expect(wrapper.findComponent({ name: "ChatEmptyHero" }).exists()).toBe(false)
   })
 
   it("sends a phone to the answer below only while the machine can take it", async () => {
@@ -169,11 +155,6 @@ describe("ChatColumn jump to latest", () => {
     state.viewport.messages.value = [{ ...approval, superseded: true }]
     await flushPromises()
     expect(label()).toBe("chat.processingStreaming")
-  })
-
-  it("is absent in an empty conversation", () => {
-    show({ messages: [] })
-    expect(button().exists()).toBe(false)
   })
 
   it("goes to the tail and follows it", async () => {

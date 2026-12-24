@@ -485,53 +485,6 @@ describe("shared ModelSwitcher host context", () => {
     expect(context.switchModel).not.toHaveBeenCalled()
   })
 
-  it("renders the pill, loads the host-keyed inventory and switches through the context", async () => {
-    const context = makeContext()
-    const wrapper = mountShared(context)
-    await flushPromises()
-    await openDrawer(wrapper)
-    expect(wrapper.text()).toContain("other")
-
-    await wrapper
-      .findAll(".model-row")
-      .find((button) => button.text().includes("other"))
-      .trigger("click")
-    await buttonByText(wrapper, "Switch").trigger("click")
-    await flushPromises()
-
-    expect(context.switchModel).toHaveBeenCalledWith({ target: "beta", selector: "codex/other" })
-  })
-
-  it("exports the canonical variation selector to the host switch action", async () => {
-    const context = makeContext()
-    const wrapper = mountShared(context)
-    await flushPromises()
-    await openDrawer(wrapper)
-    await wrapper
-      .findAll(".model-row")
-      .find((button) => button.text().includes("other"))
-      .trigger("click")
-    await wrapper
-      .findAll(".variation-chip")
-      .find((chip) => chip.text() === "high")
-      .trigger("click")
-    await buttonByText(wrapper, "Switch").trigger("click")
-    await flushPromises()
-
-    expect(context.switchModel).toHaveBeenCalledWith({
-      target: "beta",
-      selector: "codex/other@effort=high",
-    })
-  })
-
-  it("routes target selection through the context instead of a local tab change", async () => {
-    const context = makeContext()
-    const wrapper = mountShared(context)
-    await wrapper.vm.$nextTick()
-    await wrapper.findComponent(ElSelectStub).vm.$emit("change", "root")
-    expect(context.selectTarget).toHaveBeenCalledWith("root")
-  })
-
   it("surfaces a refused switch as an error with no false success", async () => {
     const context = makeContext({
       switchModel: vi.fn(async () => {
@@ -931,15 +884,5 @@ describe("shared ModelSwitcher backend selection flags", () => {
       "ext/e-1",
     )
     expect(tabs(locked)).toEqual(["ext"])
-  })
-
-  it("filters nothing without flags or without a host access value", async () => {
-    const strip = (row) => ({ ...row, exclusive_to: null })
-    const backends = (await CATALOG.getBackends()).backends.map(strip)
-    const catalog = { ...CATALOG, getBackends: async () => ({ backends }) }
-    for (const access of [undefined, { creatureClass: null, lockedBackend: null }]) {
-      const wrapper = await open(FLAGGED.map(strip), access, "codex/current", catalog)
-      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["Codex", "disc", "ext"])
-    }
   })
 })

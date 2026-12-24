@@ -94,12 +94,10 @@ Agent 工厂包装器处理生命周期样板：进入/离开时 start / stop �
 ```python
 import asyncio
 from kohakuterrarium.compose import agent, factory
-from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 
 def make_agent(name, prompt):
-    c = load_agent_config("@kt-biome/creatures/general")
-    c.name, c.system_prompt, c.tools, c.subagents = name, prompt, [], []
-    return c
+    return AgentConfig(name=name, system_prompt=prompt)
 
 async def main():
     async with await agent(make_agent("writer", "You are a writer.")) as writer, \

@@ -38,6 +38,7 @@ class _FilesHere:
 
     def __init__(self, paths: HostPaths) -> None:
         self._paths = paths
+        self.limited = paths.limited
 
     async def _check(self, path: str, access: str = "read") -> None:
         await asyncio.to_thread(self._paths.check, path, access)
@@ -53,6 +54,17 @@ class _FilesHere:
         await self._check(root)
         tree = await workspace_files.get_file_tree(root, depth)
         return await asyncio.to_thread(self._paths.prune, tree)
+
+    async def browse(self, path: str | None) -> dict[str, Any]:
+        if path:
+            await self._check(path)
+        if self.limited:
+            listing = await workspace_files.browse_open_folders(
+                path, self._paths.folders(), self._paths.refuses
+            )
+        else:
+            listing = await workspace_files.browse_directories(path)
+        return await asyncio.to_thread(self._paths.prune, listing)
 
     async def find(self, root: str, query: str) -> dict[str, Any]:
         await self._check(root)
@@ -134,35 +146,20 @@ async def find_file(
     return await files.find(root, query)
 
 
-def _open_listing(listing: dict, paths: HostPaths) -> dict:
-    """``listing`` with the open folders as its roots and no way above them."""
-    listing["roots"] = [workspace_files.root_entry(path) for path in paths.folders()]
-    if listing["parent"] and paths.refuses(listing["parent"]):
-        listing["parent"] = None
-    return paths.prune(listing)
-
-
 @router.get("/browse")
 async def browse_directories(
     path: str | None = None,
-    paths: HostPaths = Depends(get_host_paths),
+    files: _FilesHere | NodeFiles = Depends(get_files),
     folder: Path | None = Depends(get_account_folder),
 ):
-    """Return browsable directories, with the caller's own folder first among the roots.
+    """Return browsable directories, on this server with the caller's own folder first.
 
     A limited account gets only the folders open to it, and none before it chose one.
     """
-    if path:
-        await asyncio.to_thread(paths.check, path)
-    if paths.limited:
-        listing = {"current": None, "parent": None, "directories": []}
-        if path:
-            listing = await workspace_files.browse_directories(path)
-        return await asyncio.to_thread(_open_listing, listing, paths)
-    listing = await workspace_files.browse_directories(path)
-    if folder is not None:
+    listing = await files.browse(path)
+    if folder is not None and isinstance(files, _FilesHere) and not files.limited:
         listing["roots"].insert(0, workspace_files.root_entry(folder))
-    return await asyncio.to_thread(paths.prune, listing)
+    return listing
 
 
 @router.get("/read")

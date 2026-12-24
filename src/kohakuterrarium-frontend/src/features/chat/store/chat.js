@@ -71,7 +71,7 @@ import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
-import { fileNoteText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
+import { awayText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
@@ -4799,7 +4799,7 @@ const _chatStoreOptions = {
 
       if (at === "file_note" && data.note?.kind === "away") {
         const lang = useLocaleStore().current || "en"
-        const title = fileNoteText((key, params) => translate(lang, key, params), data.note)
+        const title = awayText((key, params) => translate(lang, key, params), data.note)
         useNotificationsStore().push({ level: "info", title, timeoutMs: 8000 })
         this._resyncHistory(source)
         return

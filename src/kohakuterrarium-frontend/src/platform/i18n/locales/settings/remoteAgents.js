@@ -83,8 +83,8 @@ export default {
     "remote.agents.nothing": "It has not done anything since KT started.",
     "remote.agents.screen": "Use a screen",
     "remote.agents.screen.hint":
-      "It sees a screen and uses mouse and keyboard, in the places chosen under “Computer use”.",
-    "remote.agents.screen.none": "First choose a place under “Computer use” in Settings.",
+      "It sees a screen and uses mouse and keyboard, in the places chosen under “Computer and browser”.",
+    "remote.agents.screen.none": "First choose a place under “Computer and browser” in Settings.",
     "remote.agents.manage": "Manage KT",
     "remote.agents.manage.hint":
       "It sees every session, starts and stops creatures, writes to them and answers their questions.",
@@ -180,8 +180,8 @@ export default {
     "remote.agents.less": "收起",
     "remote.agents.nothing": "KT 啟動後，它還沒有做過任何事。",
     "remote.agents.screen": "使用螢幕",
-    "remote.agents.screen.hint": "看得到螢幕，也能用滑鼠和鍵盤，在設定的「電腦操作」選的地方。",
-    "remote.agents.screen.none": "要先到設定的「電腦操作」選一個地方。",
+    "remote.agents.screen.hint": "看得到螢幕，也能用滑鼠和鍵盤，在設定的「電腦和瀏覽器」選的地方。",
+    "remote.agents.screen.none": "要先到設定的「電腦和瀏覽器」選一個地方。",
     "remote.agents.manage": "管理 KT",
     "remote.agents.manage.hint":
       "看得到所有工作階段，能啟動和停止生物、傳訊息給它們、回答它們的問題。",
@@ -274,8 +274,8 @@ export default {
     "remote.agents.less": "收起",
     "remote.agents.nothing": "KT 启动后，它还没有做过任何事。",
     "remote.agents.screen": "使用屏幕",
-    "remote.agents.screen.hint": "看得到屏幕，也能用鼠标和键盘，在设置的「电脑操作」选的地方。",
-    "remote.agents.screen.none": "要先到设置的「电脑操作」选一个地方。",
+    "remote.agents.screen.hint": "看得到屏幕，也能用鼠标和键盘，在设置的「电脑和浏览器」选的地方。",
+    "remote.agents.screen.none": "要先到设置的「电脑和浏览器」选一个地方。",
     "remote.agents.manage": "管理 KT",
     "remote.agents.manage.hint": "看得到所有会话，能启动和停止生物、给它们发消息、回答它们的问题。",
     "remote.agents.refresh": "改了之后，要在 ChatGPT 或 Claude 里刷新 KT 的工具，它才看得到。",
@@ -377,8 +377,8 @@ export default {
     "remote.agents.nothing": "KT の起動後、まだ何もしていません。",
     "remote.agents.screen": "画面を使う",
     "remote.agents.screen.hint":
-      "画面を見て、マウスとキーボードを使います。場所は「コンピューター操作」で選んだものです。",
-    "remote.agents.screen.none": "先に設定の「コンピューター操作」で場所を選んでください。",
+      "画面を見て、マウスとキーボードを使います。場所は「コンピューターとブラウザー」で選んだものです。",
+    "remote.agents.screen.none": "先に設定の「コンピューターとブラウザー」で場所を選んでください。",
     "remote.agents.manage": "KT を管理する",
     "remote.agents.manage.hint":
       "すべてのセッションを見て、クリーチャーを起動・停止し、メッセージを送り、質問に答えます。",
@@ -485,8 +485,8 @@ export default {
     "remote.agents.nothing": "KT가 시작된 뒤로 아직 아무것도 하지 않았습니다.",
     "remote.agents.screen": "화면 사용",
     "remote.agents.screen.hint":
-      "화면을 보고 마우스와 키보드를 씁니다. 장소는 ‘컴퓨터 조작’에서 고른 곳입니다.",
-    "remote.agents.screen.none": "먼저 설정의 ‘컴퓨터 조작’에서 장소를 고르세요.",
+      "화면을 보고 마우스와 키보드를 씁니다. 장소는 ‘컴퓨터와 브라우저’에서 고른 곳입니다.",
+    "remote.agents.screen.none": "먼저 설정의 ‘컴퓨터와 브라우저’에서 장소를 고르세요.",
     "remote.agents.manage": "KT 관리",
     "remote.agents.manage.hint":
       "모든 세션을 보고 크리처를 시작하고 멈추며 메시지를 보내고 질문에 답합니다.",
@@ -594,9 +594,9 @@ export default {
     "remote.agents.nothing": "Seit KT läuft, hat er noch nichts getan.",
     "remote.agents.screen": "Einen Bildschirm benutzen",
     "remote.agents.screen.hint":
-      "Er sieht einen Bildschirm und benutzt Maus und Tastatur, an den unter „Computernutzung“ gewählten Orten.",
+      "Er sieht einen Bildschirm und benutzt Maus und Tastatur, an den unter „Computer und Browser“ gewählten Orten.",
     "remote.agents.screen.none":
-      "Wähle zuerst in den Einstellungen unter „Computernutzung“ einen Ort.",
+      "Wähle zuerst in den Einstellungen unter „Computer und Browser“ einen Ort.",
     "remote.agents.manage": "KT verwalten",
     "remote.agents.manage.hint":
       "Er sieht jede Sitzung, startet und stoppt Kreaturen, schreibt ihnen und beantwortet ihre Fragen.",
