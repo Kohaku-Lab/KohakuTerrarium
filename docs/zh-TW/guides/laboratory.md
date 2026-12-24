@@ -124,6 +124,9 @@ KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
 
+還在執行 KohakuTerrarium 2 的 worker 可以連線，它的工作階段也能閱讀，
+但要等那台機器更新 KohakuTerrarium 之後，上面的 creature 才會回應。
+
 ## 登入時啟動 worker
 
 在 Windows、macOS 和 Linux 上，worker 可以在你每次登入那台電腦時自己連回來。沒有打開
@@ -489,8 +492,10 @@ POST /api/sessions/{primary_sid}/resume
 - 在瀏覽器和 ktui 裡，這種生物的對話顯示主機鏡像裡已有的內容，並標出內容截至什麼時間。
   鏡像裡沒有的，等 worker 回來後就會顯示。
 - 它的[珍珠](canvas.md)和這個工作階段的記憶筆記也能從鏡像讀取，重新載入頁面後也一樣。你修改的文字會留在
-  瀏覽器裡，等 worker 回來後儲存。筆記要等它回來才能修改；drive、外掛、子代理的對話，以及留給之後
+  瀏覽器裡，等 worker 回來後儲存。筆記要等它回來才能修改；drive、外掛，以及留給之後
   工作階段的筆記，都只在 worker 上。
+- 子代理的對話也能從鏡像讀取。子代理結束後，它的對話會傳送一次，排在其他所有內容之後，所以線路慢時
+  可能要等一會兒；還沒送到的，等 worker 回來後就會顯示。KohakuTerrarium 版本較舊的 worker 不會傳送。
 - 傳給它的生物的頻道訊息、`group_send` 訊息和接線輸出會在傳送方的機器上等待，
   等它回來後依序送達，每則只送一次。等待沒有時間限制，
   訊息儲存在磁碟上，傳送方的機器重新啟動也不會遺失；重新啟動之後，直接訊息和接線輸出
@@ -525,7 +530,7 @@ answer" 結束。worker 傳來的任何內容都算動靜，所以慢速線路�
 - 每次離線都有自己的一行和分支，每個生物也各有自己的。只執行團隊一部分的 worker，只帶回它
   自己那些生物的對話。
 - 圖片和珍珠會一起帶回來。生物改過的檔案留在那個 worker 的資料夾裡，分支結尾有一條說明告訴生物
-  這件事。它的 drive、記憶和子代理的對話留在那個 worker 的檔案裡。
+  這件事。它的 drive、記憶和子代理在這期間的對話留在那個 worker 的檔案裡。
 
 如果 session 在這期間與別的合併或分開了，就沒有一個可以加上分支的對話。這時它會成為一個以 worker
 命名的已儲存 session（`會議記錄 (worker-1)`）；KohakuTerrarium 版本較舊的 worker 也是如此。

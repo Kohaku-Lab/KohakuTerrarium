@@ -159,6 +159,8 @@ class CreatureInfo:
     guest: dict[str, Any] | None = field(default=None, compare=False)
     # Its place in the line of creators; see ``spawn.budget.Place``.
     place: dict[str, Any] | None = field(default=None, compare=False)
+    # In the answer to a start: it has the defaults that came with the request.
+    prepared: bool = field(default=False, compare=False)
 
 
 def recorded_channel_message(channel: str, row: dict[str, Any]) -> dict[str, Any]:

@@ -12,8 +12,8 @@ from typing import Any
 from kohakuterrarium.builtins.tools.bash.windows import windows_git_bash_candidates
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
+    start_process_tree,
     terminate_process_tree,
-    windows_process_kwargs,
 )
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -217,41 +217,6 @@ def _subprocess_runner(context: Any) -> Any:
     return None
 
 
-# Negative values cannot collide with legitimate Linux process exit codes.
-_BUSYBOX_TIMEOUT_SENTINEL = -2
-
-
-def _run_busybox_blocking(
-    *,
-    argv: list[str],
-    executable: str,
-    kwargs: dict[str, Any],
-    timeout: float | None,
-) -> int:
-    """Run bundled BusyBox with distinct executable and ``argv[0]`` values."""
-    process = subprocess.Popen(
-        argv,
-        executable=executable,
-        **kwargs,
-    )
-    try:
-        process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        try:
-            if sys.platform != "win32":
-                os.killpg(os.getpgid(process.pid), 9)
-            else:
-                process.kill()
-        except (OSError, ProcessLookupError):
-            pass
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            pass
-        return _BUSYBOX_TIMEOUT_SENTINEL
-    return process.returncode or 0
-
-
 @register_builtin("bash")
 class ShellTool(BaseTool):
     """Execute a command with the selected shell and working directory."""
@@ -430,73 +395,41 @@ class ShellTool(BaseTool):
                     "cwd": cwd,
                     "env": env,
                 }
-                if sys.platform == "win32":
-                    popen_kwargs.update(windows_process_kwargs())
-                else:
-                    popen_kwargs["start_new_session"] = True
-
-                # asyncio cannot separate the executable path from ``argv[0]``;
-                # BusyBox native-library packaging requires both, so use Popen on
-                # a worker thread for this platform-specific path.
+                # BusyBox chooses its program by argv[0], not by its own name.
                 if _is_bundled_busybox(resolved_exe):
-                    exit_code = await asyncio.to_thread(
-                        _run_busybox_blocking,
-                        argv=full_command,
-                        executable=resolved_exe,
-                        kwargs=popen_kwargs,
-                        timeout=_wait_timeout(timeout),
+                    popen_kwargs["executable"] = resolved_exe
+                process = await start_process_tree(
+                    *full_command,
+                    **popen_kwargs,
+                )
+
+                if output_handle is not None:
+                    output_handle.close()
+                    output_handle = None
+
+                try:
+                    await asyncio.wait_for(
+                        process.wait(), timeout=_wait_timeout(timeout)
                     )
-                    if output_handle is not None:
-                        output_handle.close()
-                        output_handle = None
-                    if exit_code == _BUSYBOX_TIMEOUT_SENTINEL:
-                        output = _read_output_file(output_path)
-                        return ToolResult(
-                            output=output,
-                            error=(
-                                f"Command timed out after "
-                                f"{_format_timeout(timeout)}"
-                            ),
-                            exit_code=-1,
-                            metadata=_shell_metadata(
-                                output_path, shell_type, resolved_exe, env, timeout
-                            ),
-                        )
+                except asyncio.TimeoutError:
+                    await terminate_process_tree(process)
                     output = _read_output_file(output_path)
-                else:
-                    process = await asyncio.create_subprocess_exec(
-                        *full_command,
-                        **popen_kwargs,
+                    return ToolResult(
+                        output=output,
+                        error=(
+                            f"Command timed out after " f"{_format_timeout(timeout)}"
+                        ),
+                        exit_code=-1,
+                        metadata=_shell_metadata(
+                            output_path, shell_type, resolved_exe, env, timeout
+                        ),
                     )
+                except asyncio.CancelledError:
+                    await terminate_process_tree(process)
+                    raise
 
-                    if output_handle is not None:
-                        output_handle.close()
-                        output_handle = None
-
-                    try:
-                        await asyncio.wait_for(
-                            process.wait(), timeout=_wait_timeout(timeout)
-                        )
-                    except asyncio.TimeoutError:
-                        await terminate_process_tree(process)
-                        output = _read_output_file(output_path)
-                        return ToolResult(
-                            output=output,
-                            error=(
-                                f"Command timed out after "
-                                f"{_format_timeout(timeout)}"
-                            ),
-                            exit_code=-1,
-                            metadata=_shell_metadata(
-                                output_path, shell_type, resolved_exe, env, timeout
-                            ),
-                        )
-                    except asyncio.CancelledError:
-                        await terminate_process_tree(process)
-                        raise
-
-                    output = _read_output_file(output_path)
-                    exit_code = process.returncode or 0
+                output = _read_output_file(output_path)
+                exit_code = process.returncode or 0
 
             logger.debug(
                 "Command completed",

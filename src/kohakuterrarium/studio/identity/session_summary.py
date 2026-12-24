@@ -8,19 +8,15 @@ overrides ``source`` for the process.
 """
 
 import json
-import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.switches import SUMMARY_SOURCE
 
-LLM = "llm"
-COMPACTION = "compaction"
-HEURISTIC = "heuristic"
-OFF = "off"
-SOURCES = (LLM, COMPACTION, HEURISTIC, OFF)
-SOURCE_ENV = "KT_SESSION_SUMMARY_SOURCE"
+SOURCES = (LLM, COMPACTION, HEURISTIC, OFF) = SUMMARY_SOURCE.choices
+SOURCE_ENV = SUMMARY_SOURCE.name
 
 
 @dataclass(frozen=True)
@@ -58,8 +54,8 @@ def load_settings(*, apply_env: bool = True) -> SummarySettings:
         settings = parse_settings(json.loads(settings_path().read_text("utf-8")))
     except (OSError, ValueError):
         settings = SummarySettings()
-    override = os.environ.get(SOURCE_ENV, "").strip()
-    if apply_env and override in SOURCES:
+    override = SUMMARY_SOURCE.read()
+    if apply_env and override:
         settings = SummarySettings(override, settings.every_n_turns, settings.model)
     return settings
 

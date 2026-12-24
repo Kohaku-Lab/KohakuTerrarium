@@ -7,6 +7,19 @@ import signal
 import subprocess
 import sys
 from typing import Any
+from weakref import WeakKeyDictionary
+
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.process_job import (
+    CREATE_SUSPENDED,
+    ProcessJob,
+    resume_in_job,
+)
+
+logger = get_logger(__name__)
+
+# The job of each command started here (Windows), until the command is forgotten.
+_jobs: WeakKeyDictionary[Any, ProcessJob] = WeakKeyDictionary()
 
 
 def windows_process_kwargs() -> dict[str, Any]:
@@ -14,7 +27,7 @@ def windows_process_kwargs() -> dict[str, Any]:
 
     ``CREATE_NO_WINDOW`` detaches the child from the parent console, so console
     control events no longer reach it; callers must terminate children
-    explicitly (``terminate_process_tree`` uses ``taskkill``).
+    explicitly (``terminate_process_tree``).
     """
     if sys.platform != "win32":
         return {}
@@ -28,6 +41,54 @@ def windows_process_kwargs() -> dict[str, Any]:
             subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
         ),
     }
+
+
+async def start_process_tree(*argv: str, **options: Any) -> asyncio.subprocess.Process:
+    """Start a program whose whole tree ``terminate_process_tree`` can end.
+
+    It gets a job of its own on Windows and a session of its own elsewhere. What it
+    leaves running when it ends by itself goes on. Cancelled meanwhile, it ends too.
+    """
+    if sys.platform == "win32":
+        options |= windows_process_kwargs()
+        options["creationflags"] |= CREATE_SUSPENDED
+    else:
+        options["start_new_session"] = True
+    starting = asyncio.ensure_future(_start(argv, options))
+    try:
+        return await asyncio.shield(starting)
+    except asyncio.CancelledError:
+        with contextlib.suppress(OSError):
+            await terminate_process_tree(await starting)
+        raise
+
+
+async def _start(
+    argv: tuple[str, ...], options: dict[str, Any]
+) -> asyncio.subprocess.Process:
+    process = await asyncio.create_subprocess_exec(*argv, **options)
+    if sys.platform != "win32":
+        return process
+    try:
+        job = resume_in_job(process.pid)
+    except OSError:
+        process.kill()
+        await process.wait()
+        raise
+    if job is None:
+        logger.warning("Windows gave the command no job", pid=process.pid)
+    else:
+        _jobs[process] = job
+    return process
+
+
+async def _end_job(process: asyncio.subprocess.Process, job: ProcessJob) -> None:
+    """End everything the command started, and return when it is gone."""
+    job.terminate()
+    deadline = asyncio.get_running_loop().time() + 5
+    await asyncio.wait_for(process.wait(), timeout=5)
+    while job.running() and asyncio.get_running_loop().time() < deadline:
+        await asyncio.sleep(0.02)
 
 
 async def _wait_for_process_group_exit(pgid: int, deadline: float) -> bool:
@@ -49,6 +110,9 @@ async def _wait_for_process_group_exit(pgid: int, deadline: float) -> bool:
 async def terminate_process_tree(process: asyncio.subprocess.Process) -> None:
     """Terminate a process tree, escalating after bounded graceful waits."""
     try:
+        if (job := _jobs.pop(process, None)) is not None:
+            await _end_job(process, job)
+            return
         if process.returncode is not None and sys.platform == "win32":
             return
         group_deadline: float | None = None

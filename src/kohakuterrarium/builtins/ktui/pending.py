@@ -6,7 +6,7 @@ highlight onto another row.
 """
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -34,6 +34,10 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
+# lets a prompt say what is typed in it, with a KohakuTUI that can
+REPORTS_DRAFT = (
+    {"report_draft": True} if "report_draft" in {f.name for f in fields(Prompt)} else {}
+)
 ALLOW = "Allow tool: {tool}?"
 ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers of a tool approval say, by the id of the option
@@ -53,6 +57,8 @@ class Pending:
     router: Any
     view: "CreatureView"
     created: float = field(default_factory=time.monotonic)
+    # what stands in its dialog and was not given as the answer; None: nothing typed
+    typed: str | None = None
 
     @property
     def id(self) -> str:
@@ -139,13 +145,15 @@ class Pending:
         titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
         match self.event.type:
             case "ask_text":
+                value = payload.get("default") if self.typed is None else self.typed
                 return Prompt(
                     dock="input",
                     question=titled,
                     placeholder=payload.get("placeholder") or None,
                     multiline=bool(payload.get("multiline")) or None,
-                    value=payload.get("default") or None,
+                    value=value or None,
                     esc=say("later"),
+                    **REPORTS_DRAFT,
                 )
             case "selection":
                 multi = bool(payload.get("multi"))

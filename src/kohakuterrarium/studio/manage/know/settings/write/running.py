@@ -1,6 +1,5 @@
 """How creatures run: their model, their limits, whether they ask, what is kept."""
 
-import os
 from dataclasses import asdict
 from typing import Any
 
@@ -29,6 +28,7 @@ from kohakuterrarium.studio.manage.know.settings.write.kinds import (
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.utils import log_files
+from kohakuterrarium.utils.switches import SUMMARY_SOURCE
 
 
 def _use_model(here: Any, new: dict[str, Any]) -> None:
@@ -93,8 +93,8 @@ def _save_summary(here: Any, new: dict[str, Any]) -> None:
 
 
 def _decided_outside() -> str:
-    chosen = os.environ.get(session_summary.SOURCE_ENV, "").strip()
-    if chosen not in session_summary.SOURCES:
+    chosen = SUMMARY_SOURCE.read()
+    if not chosen:
         return ""
     return (
         f"The environment of this KT ({session_summary.SOURCE_ENV}) says {chosen!r} "

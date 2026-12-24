@@ -12,7 +12,16 @@ def values_of(template: str, text: str) -> dict[str, str] | None:
 
 @lru_cache(maxsize=64)
 def _pattern(template: str) -> re.Pattern:
-    named = re.sub(r"\\{(\w+)\\}", r"(?P<\1>.+?)", re.escape(template))
+    seen: set[str] = set()
+
+    def group(found: re.Match) -> str:
+        name = found[1]
+        if name in seen:
+            return f"(?P={name})"
+        seen.add(name)
+        return f"(?P<{name}>.+?)"
+
+    named = re.sub(r"\\{(\w+)\\}", group, re.escape(template))
     return re.compile(named, re.DOTALL)
 
 

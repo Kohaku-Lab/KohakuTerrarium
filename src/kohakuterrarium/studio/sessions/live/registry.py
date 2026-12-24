@@ -4,12 +4,13 @@ One small KVault file, ``<config_dir>/runtime/live.kvault``, separate from
 the session files. A row is keyed by the session file's resolved path:
 
     {path, session_id, session_dir, server, added_at, boot_id, claimed_by, failed,
-     coming}
+     coming, starting}
 
 ``session_dir`` is the hosting engine's session directory, which tells boot
 which engine (shared or per user) restores it, and ``server`` which server
 hosts it when several share one config dir; ``coming`` is the boot that brings
-it back at this moment. Rows are added when a session goes live and removed only
+it back at this moment and ``starting`` is set until its start is over (see
+``live.starting``). Rows are added when a session goes live and removed only
 by a user stop / end / delete, so a server shutdown or crash leaves them for the
 next boot.
 """
@@ -60,6 +61,7 @@ class LiveSessions:
         session_dir: str,
         boot_id: str,
         server: str | None = None,
+        starting: dict | None = None,
     ) -> dict:
         key = path_key(path)
         row = {
@@ -72,6 +74,7 @@ class LiveSessions:
             "claimed_by": None,
             "failed": None,
             "coming": None,
+            "starting": starting,
         }
         with _lock:
             prev = self._kv.get(key)
@@ -80,6 +83,8 @@ class LiveSessions:
                 row["added_at"] = prev.get("added_at", row["added_at"])
                 row["claimed_by"] = prev.get("claimed_by")
                 row["coming"] = prev.get("coming")
+                if prev.get("boot_id") == boot_id:
+                    row["starting"] = starting or prev.get("starting")
             self._kv[key] = row
         return row
 

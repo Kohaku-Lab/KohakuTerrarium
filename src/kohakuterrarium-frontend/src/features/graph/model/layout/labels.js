@@ -154,10 +154,11 @@ export function labelObstacles(boxes, routes, groups) {
   return grid
 }
 
-/** Collisions of a label rect: other lines, boxes and placed labels it covers. */
-function collisions(grid, rect, own) {
+/** Collisions of a label rect, counted up to `most`: other lines, boxes and placed labels it covers. */
+function collisions(grid, rect, own, most) {
   let n = 0
   for (const o of grid.near(rect)) {
+    if (n >= most) break
     if (o.kind === "seg") {
       if (!own.has(o.id) && segmentHitsBox(o.seg, rect, 1)) n += 1
     } else if (rectsOverlap(rect, o.rect)) n += 1
@@ -180,7 +181,8 @@ export function placeLabels(items, grid) {
     let best = null
     for (const c of candidates(item.path, item.size, item.anchor)) {
       const rect = rectAt(c.center, item.size)
-      const score = collisions(grid, rect, item.own) * HIT + c.cost
+      const most = best ? Math.ceil((best.score - c.cost) / HIT) : Infinity
+      const score = collisions(grid, rect, item.own, most) * HIT + c.cost
       if (!best || score < best.score) best = { score, center: c.center, rect }
     }
     if (!best) continue

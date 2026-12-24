@@ -90,7 +90,8 @@ class RemoteNodeStream(NodeStream):
                 self._demux.unregister(self._stream_id)
                 if group.get("disconnected"):
                     self._failure = NodeLostError(
-                        f"the connection to {self._target} was lost"
+                        f"the connection to {self._target} was lost",
+                        node=self._target,
                     )
                 elif group.get("failure"):
                     self._failure = unpack_error(group["failure"])
@@ -105,7 +106,9 @@ class RemoteNodeStream(NodeStream):
                 body={"stream_id": self._stream_id, "frame": pack_value(frame)},
             )
         except KeyError:
-            raise NodeLostError(f"{self._target} is not connected") from None
+            raise NodeLostError(
+                f"{self._target} is not connected", node=self._target
+            ) from None
 
     async def aclose(self) -> None:
         self._demux.unregister(self._stream_id)

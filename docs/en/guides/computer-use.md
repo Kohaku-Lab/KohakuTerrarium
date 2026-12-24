@@ -135,6 +135,9 @@ doing ends there and it is told so; its next one waits until you press **Give
 back**. After three minutes without input the panel offers the return, after five
 it happens by itself. When you close the panel it happens after ten seconds.
 
+When you stop a creature while a script of its runs, or the script runs out of time, the
+script ends and the programs it opened stay open, with what is not saved in them.
+
 ## Desktops are kept
 
 A desktop keeps its programs and files, also when it is stopped.

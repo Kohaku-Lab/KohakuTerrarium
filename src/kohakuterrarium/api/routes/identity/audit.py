@@ -27,6 +27,7 @@ from kohakuterrarium.studio.audit.finding import (
     OTHERS,
     OWNER,
     Finding,
+    unread_findings,
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
@@ -136,6 +137,7 @@ async def read_audit(
     remote: RemoteAccess = request.app.state.remote_access
     reach = [
         *login_findings(config, bound),
+        *unread_findings(request.app.state.unread_settings),
         *account_findings(await asyncio.to_thread(users_of, config)),
         *machine_findings(getattr(service, "host", None)),
         *remote_findings(remote.overview()),

@@ -17,6 +17,7 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_channels import fill_channels
+from kohakuterrarium.laboratory.adapters._worker_runs import fill_runs
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.session.parts import PART_KEY, is_part
@@ -105,6 +106,10 @@ class WorkerSessionAttacher:
         self._channels_filled = (
             self._session_dir / f".kt-channels-{quote(worker_name, safe='')}"
         )
+        # Exists once older copies were given their sub-agent runs.
+        self._runs_filled = (
+            self._session_dir / f".kt-runs-{quote(worker_name, safe='')}"
+        )
         # Where a split puts new files when the engine has no session dir.
         engine._split_dir = self._session_dir
         # The messages of creatures here that wait for another machine.
@@ -177,7 +182,7 @@ class WorkerSessionAttacher:
 
         async def finish() -> None:
             await pump
-            if not await self._part_taken(graph_id) and tee.artifacts_sent:
+            if not await self._part_taken(graph_id) and tee.rest_sent:
                 await self._confirm(graph_id)
 
         ending = self._keep_until_done(graph_id, finish, tee.records_sent)
@@ -205,7 +210,7 @@ class WorkerSessionAttacher:
 
     async def _confirm(self, graph_id: str) -> None:
         """Take a session off the list once the controller has all of it."""
-        if graph_id in self._listed:
+        if graph_id in self._listed and graph_id not in self._graph_tees:
             await mirror_ends(self._node, graph_id)
             self._listed.remove(graph_id)
 
@@ -280,7 +285,8 @@ class WorkerSessionAttacher:
             if whole:
                 if is_part(session_id):
                     await part_sent(self._node, session_id)
-                self._listed.remove(session_id)
+                if session_id not in self._graph_tees:
+                    self._listed.remove(session_id)
 
         return self._keep_until_done(session_id, complete, records)
 
@@ -329,6 +335,7 @@ class WorkerSessionAttacher:
         self._ran_before = {str(path): session_id for session_id, path in waiting}
 
         async def complete_all() -> None:
+            following = []
             for session_id, path in waiting:
                 if (
                     session_id in self._graph_tees
@@ -338,7 +345,8 @@ class WorkerSessionAttacher:
                     continue
                 ending = self._ending.get(session_id)
                 ending = ending or self._complete(session_id, path)
-                await asyncio.wait([ending.task])
+                following.append(ending.task)
+                await ending.records.wait()
             try:
                 await fill_channels(
                     self._node,
@@ -349,6 +357,16 @@ class WorkerSessionAttacher:
             except Exception:
                 logger.warning(
                     "auto-session-attach: older copies get their channel messages "
+                    "at the next start",
+                    exc_info=True,
+                )
+            if following:
+                await asyncio.wait(following)
+            try:
+                await fill_runs(self._node, self._session_dir, self._runs_filled)
+            except Exception:
+                logger.warning(
+                    "auto-session-attach: older copies get their sub-agent runs "
                     "at the next start",
                     exc_info=True,
                 )

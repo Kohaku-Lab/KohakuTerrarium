@@ -21,7 +21,7 @@
               <KButton data-control="model.blank" @click="models.startBlank"><span class="i-carbon-add" />{{ t("settings.models.newBlank") }}</KButton>
               <KButton @click="pickerOpen = true">{{ t("settings.models.newFromExisting") }}</KButton>
             </div>
-            <p class="kt-text-caption text-warm-500">{{ t("settings.models.storageHint") }}</p>
+            <p class="kt-text-caption text-warm-500 max-w-full break-words">{{ t("settings.models.storageHint", { place: storedIn }) }}</p>
           </div>
         </section>
       </div>
@@ -52,6 +52,7 @@ const props = defineProps({
   title: { type: String, default: "" },
   hint: { type: String, default: "" },
   backends: { type: Array, default: () => [] },
+  storedIn: { type: String, default: "" },
 })
 
 const { t } = useI18n()

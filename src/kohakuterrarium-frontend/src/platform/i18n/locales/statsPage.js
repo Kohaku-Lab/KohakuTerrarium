@@ -72,7 +72,7 @@ export default {
     "shell.stats.cost": "估計費用",
     "shell.stats.localCreatures": "本機生物",
     "shell.stats.localTerrariums": "本機生態瓶",
-    "shell.stats.presets": "LLM 預設",
+    "shell.stats.presets": "LLM 預設集",
     "shell.stats.backends": "LLM 後端",
     "shell.stats.noProviders": "尚未設定供應商。請在「設定 → 供應商」新增 API 金鑰或登入。",
     "shell.stats.noMcp": "尚未設定 MCP 伺服器。",

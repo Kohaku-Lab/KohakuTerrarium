@@ -11,7 +11,6 @@ import { blockPearl } from "@/features/canvas/cards/blockPearl"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { findWidgetMessage } from "@/features/chat/widgets/widgetHost"
 import { canvasEntries } from "@/features/session/model/canvas/canvasEntries"
-import { saveWaitingDrafts } from "@/features/session/model/canvas/waitingDrafts"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { createPageErrors } from "@/features/canvas/store/pageErrors"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
@@ -153,7 +152,6 @@ export function provideSessionCanvas(ctx, { phone }) {
     show,
     open: (creature, pearlId, versionId) => show(pearlKey(creature, pearlId), versionId),
   })
-  saveWaitingDrafts(ctx, pearls, { tabOf, canSave: canRestore })
   openWhenFirst(ctx, canvas, loadPearls(ctx, pearls, tabOf), phone)
   showWanted(ctx, canvas)
   followDrafts(canvas, drafts, ctx.chat)

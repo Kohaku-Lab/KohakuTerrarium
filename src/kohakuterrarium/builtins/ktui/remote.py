@@ -30,9 +30,9 @@ from kohakuterrarium.builtins.ktui.absence import (
     session_away,
 )
 from kohakuterrarium.builtins.ktui.remote_errors import (
-    AddCutOff,
     NotRunning,
     RemoteError,
+    Unanswered,
 )
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_news import follow_news
@@ -44,7 +44,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
 from kohakuterrarium.builtins.ktui.servers import server_token
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
-from kohakuterrarium.core.conversation.continuation import normalize_branch_view
+from kohakuterrarium.session.history.page_paths import whole_paths
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -52,8 +52,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 HISTORY_LIMIT = 400
-# a long history is read this many pages back at most
-HISTORY_PAGES = 25
 # a picture larger than this stays a link
 MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 8.0, 15.0)
@@ -82,6 +80,8 @@ class RemoteSession(FrameDispatch):
         self._has_mail = asyncio.Event()
         self._closing = asyncio.Event()
         self._seen_messages: set[str] = set()
+        # texts typed for questions, until the server has taken them
+        self.typed_answers: dict[str, str] = {}
         # pictures fetched from the server, by URL
         self._media: dict[str, str] = {}
         self._subscribers: list[tuple[Any, asyncio.Queue]] = []
@@ -137,8 +137,8 @@ class RemoteSession(FrameDispatch):
                 detail = said.get("detail")
             except Exception:
                 said, detail = {}, response.text
-            if said.get("code") == "add_cut_off":
-                raise AddCutOff(str(said.get("machine")), response.status_code)
+            if said.get("code") and said.get("machine"):
+                raise Unanswered(said_by_server(str(detail)), response.status_code)
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
             raise RemoteError(said_by_server(str(detail)), response.status_code)
@@ -334,29 +334,40 @@ class RemoteSession(FrameDispatch):
         ]
         return Moved(creature.name, session_id, channels)
 
-    async def history(self, creature: RemoteCreature) -> list[dict]:
-        """The creature's recorded events, page by page from the newest (up to
-        ``HISTORY_PAGES`` pages), for drawing its transcript and its versions. While its
-        machine is away: what the server keeps of it, or else what was read before."""
+    async def history(
+        self, creature: RemoteCreature, anew: bool = True, turns: int = 0
+    ) -> list[dict]:
+        """The creature's recorded events as far back as they are held, for drawing its
+        transcript and its versions: read ``anew``, or only what came since; with ``turns``
+        further back until so many turns are held. While its machine is away: what the
+        server keeps of it, or else what was read before."""
+        held = creature.agent.session_store
         path = (
             f"/api/sessions/{self.session_id}/creatures/{creature.creature_id}/history"
         )
-        pages: list[list[dict]] = []
-        branch_view: dict[int, int] = {}
-        before: str | None = None
+
+        async def ask(before: str | None) -> dict:
+            params: dict[str, Any] = {"limit": HISTORY_LIMIT, "shared_paths": True}
+            if before:
+                params["before"] = before
+            body = await self.get(path, **params) or {}
+            if body.get("events") and body.get("history_page"):
+                body["events"] = whole_paths(body)
+            for event in body.get("events") or ():
+                # pictures in tool results: fetched in so a redraw draws them
+                data = (
+                    event.get("data") if isinstance(event.get("data"), dict) else event
+                )
+                if isinstance(data.get("output"), list):
+                    data["output"] = await self.inline_parts(data["output"])
+            return body
+
         try:
-            for _ in range(HISTORY_PAGES):
-                params: dict[str, Any] = {"limit": HISTORY_LIMIT}
-                if before:
-                    params["before"] = before
-                body = await self.get(path, **params) or {}
-                pages.append(list(body.get("events") or []))
-                if before is None:
-                    branch_view = normalize_branch_view(body.get("branch_view")) or {}
-                page = body.get("history_page") or {}
-                before = page.get("before")
-                if not page.get("has_older") or not before:
-                    break
+            if turns:
+                await held.read_back(ask, turns)
+            else:
+                await held.read(ask, anew)
+                creature.agent._branch_view = dict(held.branches)
         except RemoteError as exc:
             if absence_of(creature) is None:
                 self.on_state(
@@ -365,17 +376,7 @@ class RemoteSession(FrameDispatch):
                         "history of {name} not read: {why}", name=creature.name, why=exc
                     ),
                 )
-            return list(creature.agent.session_store.events)
-        events = [e for page in reversed(pages) for e in page]
-        for event in events:
-            # pictures in tool results: fetched in so a redraw draws them
-            data = event.get("data") if isinstance(event.get("data"), dict) else event
-            if isinstance(data.get("output"), list):
-                data["output"] = await self.inline_parts(data["output"])
-        # kept for what reads the history again (versions, redraws)
-        creature.agent.session_store.events = events
-        creature.agent._branch_view = branch_view
-        return events
+        return list(held.events)
 
     def events(self, event_filter: Any = None) -> AsyncIterator[EngineEvent]:
         async def follow() -> AsyncIterator[EngineEvent]:

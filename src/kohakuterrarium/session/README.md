@@ -26,6 +26,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |
 | `sync.py`           | Session event mirroring across the Laboratory layer                                                                          |
 | `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
+| `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files) and `run_sync/` (conversations of sub-agents, last in line) |
 | `parts.py`          | What a machine recorded of a session after another one went on with it: its id, its folder, its marks                         |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
@@ -71,6 +72,9 @@ Where no process can be started (Android) the work is done in the same process.
   then opens the file for writing and closes it, and KT is killed later, what was said
   after that is lost. The file view, a download, and hashing or sending the file to
   another machine can do it; the file tools of a creature leave such files closed.
+- **A deleted session of which another machine recorded a part alone.** The part becomes
+  a saved session of its own if the last machine with a copy deletes that and the host
+  restarts within about 30 seconds after it, before it looked at the waiting part again.
 
 ## Dependencies
 

@@ -5,6 +5,9 @@ assistant message, and tool calls wait for their results so each lands as one se
 Token usage and the context limit are restored too.
 """
 
+import asyncio
+import time
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.command_words.turn_error import said_error
@@ -20,28 +23,17 @@ from kohakuterrarium.builtins.ktui.format import (
 )
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.builtins.ktui.turns import SAID_KINDS, Part, part_of
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.session.file_note import ANSWERING, CUT_OFF, notes_at_their_turn
-from kohakuterrarium.session.history.replay import (
-    collect_branch_metadata,
-    dedupe_adjacent_duplicate_events,
-    select_live_event_ids,
-)
+from kohakuterrarium.session.file_note import ANSWERING, CUT_OFF
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
-
-
-def shown_branches(agent: Any) -> dict[int, int]:
-    """The version chosen per turn: a remote proxy's own copy, else the agent's."""
-    remote = getattr(agent, "_branch_view", None)
-    return dict(selected_branch_view(agent) if remote is None else remote)
 
 
 def replay(
@@ -53,43 +45,31 @@ def replay(
     last_turns: int | None = None,
     running: bool = False,
 ) -> None:
-    """Draws ``events`` (as stored by the session) into ``view``: the branches of
-    ``branch_view`` (the latest of every turn without one). ``until`` = (turn, keep its
-    messages) stops at that turn: an edit redraws up to the message it replaces, a retry up to
-    and with the message it answers again and those that joined it. ``running``: the last turn
-    goes on, so its reply and its calls stay open. ``dividers`` frame what was said, if
-    anything was."""
-    if not events:
-        return
-    dividers = dividers and any(event.get("type") in SAID_KINDS for event in events)
-    events = dedupe_adjacent_duplicate_events(events)
-    live = select_live_event_ids(events, branch_view=branch_view)
-    view.versions = _versions(events, branch_view)
+    """Draws ``events`` (as stored by the session) into ``view``: see ``part_of`` for the
+    part of them, :func:`draw` for the rest."""
+    if events:
+        part = part_of(events, branch_view, until=until, turns=last_turns)
+        draw(view, part, dividers, running)
+
+
+def draw(
+    view: "CreatureView", part: Part, dividers: bool = False, running: bool = False
+) -> None:
+    """Draws a part of a history at the end of ``view``. ``running``: the last turn goes on,
+    so its reply and its calls stay open. ``dividers`` frame what was said, if anything
+    was; above it the mark of older turns stands instead."""
+    said = part.is_cut or any(e.get("type") in SAID_KINDS for e in part.events)
+    dividers = dividers and bool(said)
+    view.versions, view.begins = part.versions, part.begins
+    view.goes_back = part.unread
     state = _Replay(view)
-    if dividers:
+    if dividers and not part.is_cut:
         view.render("divider", say("resumed session"))
-    events = [
-        e
-        for e in events
-        if not (isinstance(e.get("event_id"), int) and e["event_id"] not in live)
-    ]
-    events = notes_at_their_turn(events, branch_view)
-    if until is not None:
-        events = _up_to(events, *until)
-    # a long history starts with its last turns; the older ones load on demand
-    starts = [i for i, e in enumerate(events) if (e.get("type") or "") in USER_KINDS]
-    if last_turns is not None and len(starts) > last_turns:
-        cut = starts[len(starts) - last_turns]
-        for event in events[:cut]:
-            if (event.get("type") or "") in ("token_usage", "session_info"):
-                state.handle(event)
-            elif event.get("type") in COMPACTION_ENDS:
-                state.count_compaction(event)
-            elif event.get("type") in CHILD_KINDS:
-                view.usage.report(event)
-        view.render("older", len(starts) - last_turns)
-        events = events[cut:]
-    for event in events:
+    for event in part.counted:
+        state.count(event)
+    if part.is_cut:
+        view.render("older", part.older)
+    for event in part.events:
         state.handle(event)
     if dividers and running:
         # what the creature is writing now stands under it, and grows
@@ -99,47 +79,34 @@ def replay(
         view.render("divider", say("resume complete"))
 
 
-USER_KINDS = ("user_input", "user_input_injected")
-# what the user and others said in a turn
-SPOKEN_KINDS = (
-    *USER_KINDS,
-    "inbound_message",
-    "trigger_fired",
-    "activity:wire_inbound",
-    "activity:page_message",
-)
-SAID_KINDS = (*SPOKEN_KINDS, "text", "text_chunk")
-# a resumed (or redrawn) history shows its last turns; the older ones load on demand
-RESUME_TURNS = 40
-
-
-def _up_to(events: list[dict], last: int, keep_messages: bool) -> list[dict]:
-    """The events before turn ``last``, with what was said in it when ``keep_messages``."""
-    kept = []
-    for event in events:
-        turn = event.get("turn_index")
-        if isinstance(turn, int) and turn >= last:
-            if turn > last or not keep_messages:
+async def draw_above(view: "CreatureView", part: Part) -> None:
+    """Draws the turns before those shown above them, a little at a time, so that typing
+    and a running reply go on."""
+    above = view.above()
+    if above is None:
+        return
+    above.view.versions = part.versions
+    state = _Replay(above.view)
+    events = iter(part.events)
+    while True:
+        until = time.monotonic() + _DRAW_SECONDS
+        with view.app.batch():
+            for event in events:
+                state.handle(event)
+                if time.monotonic() >= until:
+                    break
+            else:
+                state.finish(later=part.later)
+                above.done(part.older, part.unread)
                 break
-            if event.get("type") not in SPOKEN_KINDS:
-                continue
-        kept.append(event)
-    return kept
+        await asyncio.sleep(0)
+        if not above.goes_on():
+            return
+    view.begins = part.begins
 
 
-def _versions(
-    events: list[dict], branch_view: dict[int, int] | None
-) -> dict[int, tuple[int, int]]:
-    """turn → (version shown, versions) for the turns with several branches."""
-    out: dict[int, tuple[int, int]] = {}
-    for turn, info in collect_branch_metadata(events, branch_view=branch_view).items():
-        branches = sorted(info.get("branches") or [])
-        if len(branches) < 2:
-            continue
-        shown = (branch_view or {}).get(turn, info.get("latest_branch") or branches[-1])
-        index = branches.index(shown) + 1 if shown in branches else len(branches)
-        out[turn] = (index, len(branches))
-    return out
+# How long drawing keeps the event loop at a time.
+_DRAW_SECONDS = 0.02
 
 
 def _is_line(widget: dict) -> bool:
@@ -170,6 +137,16 @@ class _Replay:
         compacted, self.compacted = self.compacted, []
         for ended in compacted:
             self.view.render("compact_end", *ended)
+
+    def count(self, event: dict) -> None:
+        """Take over the figures of an event that is not drawn."""
+        kind = event.get("type")
+        if kind in ("token_usage", "session_info"):
+            self.handle(event)
+        elif kind in COMPACTION_ENDS:
+            self.count_compaction(event)
+        elif kind in CHILD_KINDS:
+            self.view.usage.report(event)
 
     def count_compaction(self, data: dict) -> None:
         """Count the tokens that writing a summary took."""
@@ -308,11 +285,14 @@ class _Replay:
             case "compact_skipped":
                 self.count_compaction(data)
 
-    def finish(self, running: bool = False) -> None:
+    def finish(self, running: bool = False, later: Collection[str] = ()) -> None:
+        """Close what is open; the calls in ``later`` stand where they ended."""
         self.flush_text(running)
         if not running:
             self.view.render("inbound_end")
         for call_id, (name, detail, _) in self.calls.items():
+            if call_id in later:
+                continue
             view = self.view
             view.render("tool_start", call_id, name, detail, False)
             if not running:

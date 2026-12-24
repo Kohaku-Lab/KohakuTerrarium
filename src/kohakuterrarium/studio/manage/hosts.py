@@ -60,8 +60,10 @@ class _Place:
             if folders is not None:
                 self._scope = await asyncio.to_thread(lambda: FolderScope(**folders))
         session_dir = Path(about.pop("session_dir"))
+        earlier = tuple(map(Path, about.pop("earlier_dirs", ())))
         return Reach(
             session_dir=session_dir,
+            earlier_dirs=earlier,
             refuses=self._refuses,
             protects=self._protects,
             server=lambda: self._server,

@@ -33,6 +33,7 @@ tags:
 | `POST /api/sessions/active/terrariums/{session_id}/rename` |  | `{name*}` |
 | `DELETE /api/sessions/active/{session_id}` | Stop a session. | `?wait, operation` |
 | `GET /api/sessions/active/{session_id}` | Return one unified session by graph or creature identifier. |  |
+| `GET /api/sessions/active/{session_id}/away` | A session whose machine is away, as it was known last; `404` for another. |  |
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, those of its team on other machines included. |  |
 | `POST /api/sessions/active/{session_id}/creatures` |  | `?wait, operation` `{name*, config_path, config_yaml, listen_channels, send_channels, watched}` |
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature, with `subtree` also everything spawned below it. | `?subtree, wait, operation` |
@@ -377,7 +378,7 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/settings/backend-types` | Return every backend type a backend record may use. |  |
-| `GET /api/settings/backends` | Return all configured LLM backends. |  |
+| `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
@@ -471,6 +472,7 @@ tags:
 | `POST /api/auth/admin/rotate-host-token` | Rotate the host token and require it on every subsequent request. |  |
 | `GET /api/auth/admin/token-status` | Return enabled flags and short token tails without exposing full secrets. |  |
 | `GET /api/auth/capabilities` | Advertise non-secret authentication requirements before login. |  |
+| `POST /api/auth/first-admin` | Create the first administrator and start a session; 404 once there is one. | `{username*, password*, client_kind}` |
 | `GET /api/auth/host` | Name this host to a caller with its token, and tell what the logins sent are worth. |  |
 | `GET /api/auth/invitations` |  |  |
 | `POST /api/auth/invitations` |  | `{role, kind, folders, expires_in_hours}` |

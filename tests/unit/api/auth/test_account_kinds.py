@@ -750,14 +750,18 @@ class TestSockets:
         """The connection of the watcher is never closed under a reading thread."""
         reading, go_on, told = threading.Event(), threading.Event(), []
 
+        async def nothing_more():
+            return
+
         class Slow(account_changes.AccountChanges):
             def compare(self, conn):
                 reading.set()
                 go_on.wait(10)
                 told.append(len(list_users(conn)))
+                return True
 
         monkeypatch.setattr(account_changes, "LOOK_SECONDS", 0)
-        task = await account_changes.watch_accounts(Slow(_app()))
+        task = await account_changes.watch_accounts(Slow(_app()), nothing_more)
         with connection() as conn:
             set_kind(conn, TESS, "limited")
         assert await asyncio.to_thread(reading.wait, 10)
@@ -776,16 +780,16 @@ class TestSockets:
         with connection() as conn:
             changes.learn(list_users(conn))
             touch_last_login(conn, TESS)
-            changes.compare(conn)
+            assert not changes.compare(conn)
             assert ended == []
             set_folders(conn, ANN, [])
             changes.apply(ANN, get_user_by_id(conn, ANN))
             assert ended == [ANN]
-            changes.compare(conn)
+            assert changes.compare(conn), "what waits for an administrator is told"
             assert ended == [ANN], "the change of a request is followed once"
             set_role(conn, BEN, "admin")
-            changes.compare(conn)
-            changes.compare(conn)
+            assert changes.compare(conn)
+            assert not changes.compare(conn)
         assert ended == [ANN, BEN]
 
     async def test_an_ended_socket_that_only_sends_closes_once(self):

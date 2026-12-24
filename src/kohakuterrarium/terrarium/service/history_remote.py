@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.laboratory._internal.protocol import SHARED_PATHS_SINCE
 from kohakuterrarium.session.history.page_paths import share_page_paths
 from kohakuterrarium.session.history.records import history_detail
 from kohakuterrarium.terrarium.channels.answers import put_answers, take_answers
@@ -13,11 +14,15 @@ class RemoteHistoryServiceMixin:
     async def chat_history_page(
         self, creature_id: str, *, shared_paths: bool = False, **kwargs
     ) -> dict:
-        # A node of another version answers with full paths; they are shared here.
+        shares = shared_paths and self._worker_knows(SHARED_PATHS_SINCE)
+        if shares:
+            kwargs["shared_paths"] = True
         page = await self._history_request(
             "chat_history_page", {"creature_id": creature_id, **kwargs}
         )
-        if shared_paths and page["history_page"]["stream"] == "events":
+        # An older node answers with full paths; they are shared here.
+        is_events = page["history_page"]["stream"] == "events"
+        if shared_paths and not shares and is_events:
             return share_page_paths(page)
         return page
 

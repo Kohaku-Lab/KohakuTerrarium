@@ -207,6 +207,13 @@ WORDS = {
         "버전 {shown}/{count} · [ ] 전환",
         "Fassung {shown}/{count} · [ ] wechselt",
     ),
+    "older turns not shown": (
+        "更早的內容沒有顯示",
+        "更早的内容没有显示",
+        "以前のターンは表示していません",
+        "이전 턴은 표시하지 않음",
+        "ältere Durchgänge nicht gezeigt",
+    ),
     "{turns} older turns not shown": (
         "更早的 {turns} 輪沒有顯示",
         "更早的 {turns} 轮没有显示",
@@ -214,12 +221,19 @@ WORDS = {
         "이전 턴 {turns}개는 표시하지 않음",
         "{turns} ältere Durchgänge nicht gezeigt",
     ),
-    "/older (or a click, or ctrl+↑ then l) loads them · /export saves all": (
-        "/older（或點一下，或 ctrl+↑ 再按 l）載入 · /export 儲存全部",
-        "/older（或点一下，或 ctrl+↑ 再按 l）加载 · /export 保存全部",
-        "/older（クリック、または ctrl+↑ のあと l）で読み込み · /export で全部を保存",
-        "/older(또는 클릭, 또는 ctrl+↑ 후 l)로 불러오기 · /export로 전체 저장",
-        "/older (oder ein Klick, oder ctrl+↑, dann l) lädt sie · /export speichert alles",
+    "/older (or a click, or ctrl+↑ then l) loads more · /export saves all": (
+        "/older（或點一下，或 ctrl+↑ 再按 l）載入更多 · /export 儲存全部",
+        "/older（或点一下，或 ctrl+↑ 再按 l）加载更多 · /export 保存全部",
+        "/older（クリック、または ctrl+↑ のあと l）でさらに読み込み · /export で全部を保存",
+        "/older(또는 클릭, 또는 ctrl+↑ 후 l)로 더 불러오기 · /export로 전체 저장",
+        "/older (oder ein Klick, oder ctrl+↑, dann l) lädt mehr · /export speichert alles",
+    ),
+    "no older turns than these": (
+        "沒有更早的回合了",
+        "没有更早的回合了",
+        "これより前のターンはありません",
+        "이보다 이전 턴은 없습니다",
+        "keine älteren Durchgänge als diese",
     ),
     "older messages not shown · the channel's history keeps them": (
         "更早的訊息沒有顯示 · 頻道的記錄裡都有",
@@ -589,13 +603,6 @@ WORDS = {
         "#{name}에 아직 메시지가 없습니다",
         "noch keine Nachrichten in #{name}",
     ),
-    "no messages on **#{name}** yet": (
-        "**#{name}** 還沒有訊息",
-        "**#{name}** 还没有消息",
-        "**#{name}** にはまだメッセージがありません",
-        "**#{name}**에 아직 메시지가 없습니다",
-        "noch keine Nachrichten in **#{name}**",
-    ),
     "listen: {listen} · send: {send}": (
         "收聽：{listen} · 發送：{send}",
         "收听：{listen} · 发送：{send}",
@@ -618,14 +625,6 @@ WORDS = {
         "#{name} gibt es nicht mehr",
     ),
     # a machine that is away
-    "The connection to {machine} broke while this creature was being added. "
-    "If it was added, it appears in the session when {machine} is back.": (
-        "加入生物途中，與 {machine} 的連線中斷了。如果已經加入，{machine} 回來後它就會出現在工作階段裡。",
-        "添加生物途中，与 {machine} 的连接断开了。如果已经添加，{machine} 回来后它就会出现在会话里。",
-        "クリーチャーの追加中に {machine} との接続が切れました。追加できていれば、{machine} が戻ったときにセッションに表示されます。",
-        "크리처를 추가하는 중에 {machine}과(와)의 연결이 끊어졌습니다. 추가되었다면 {machine}이(가) 돌아왔을 때 세션에 나타납니다.",
-        "Die Verbindung zu {machine} brach ab, während diese Kreatur hinzugefügt wurde. Falls sie hinzugefügt ist, erscheint sie in der Sitzung, sobald {machine} wieder da ist.",
-    ),
     "this session runs on {machine}": (
         "這個工作階段在 {machine} 上執行",
         "这个会话在 {machine} 上运行",
@@ -787,6 +786,20 @@ WORDS = {
         "セッションにクリーチャーが残っていません",
         "세션에 남은 크리처가 없습니다",
         "in der Sitzung ist keine Kreatur mehr",
+    ),
+    "not sent: {text}": (
+        "沒有送出：{text}",
+        "没有发出：{text}",
+        "送信していません：{text}",
+        "보내지 않음: {text}",
+        "nicht gesendet: {text}",
+    ),
+    "your answer did not arrive: {text}": (
+        "你的回答沒有送達：{text}",
+        "你的回答没有送达：{text}",
+        "回答が届きませんでした：{text}",
+        "답변이 전달되지 않았습니다: {text}",
+        "deine Antwort ist nicht angekommen: {text}",
     ),
     "reply not taken ({status})": (
         "回答沒有被接受（{status}）",

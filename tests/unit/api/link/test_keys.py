@@ -114,6 +114,6 @@ def test_a_seat_is_remembered(keys):
 def test_accounts_with_sessions_of_one_name_do_not_see_each_others_guests(keys):
     _, hers = invite(keys, user_id=1)
     _, his = invite(keys, graph_id="g2", user_id=2)
-    assert [li.guest_id for li in keys.of_session("g1", "s1", 1)] == [hers.guest_id]
-    assert [li.guest_id for li in keys.of_session("g2", "s1", 2)] == [his.guest_id]
+    assert [li.guest_id for li in keys.of_session("g1", "s1", (1,))] == [hers.guest_id]
+    assert [li.guest_id for li in keys.of_session("g2", "s1", (2,))] == [his.guest_id]
     assert keys.of_session("g1", "s1") == []

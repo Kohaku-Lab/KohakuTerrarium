@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="relative flex flex-col items-end gap-2" data-test="v2-dock">
-    <div v-if="moreOpen" class="kt-v2-float kt-v2-edge absolute bottom-full right-0 z-10 mb-2 rounded-lg border shadow-lg py-1 w-52" data-test="v2-dock-more-menu">
+    <div v-if="moreOpen" class="kt-v2-float kt-v2-edge absolute bottom-full right-0 z-10 mb-2 rounded-lg border shadow-lg py-1 w-52 overflow-y-auto" :style="{ maxHeight: `${room}px` }" data-test="v2-dock-more-menu">
       <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || t(item.target === "side" ? `side.${item.id}.title` : `widget.${item.id}.title`) }}</button>
     </div>
 
@@ -9,7 +9,7 @@
         <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 text-xs hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item.id) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || t(`widget.${item.id}.title`)" :data-test="`v2-dock-${item.id}`" @click="ctx.openWidget(item.id)">
           <span :class="item.icon" /><span class="font-mono">{{ item.label ?? item.count }}</span>
         </button>
-        <button class="h-7 px-2 rounded-full flex items-center text-xs hover:bg-warm-100 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" data-test="v2-dock-more" @click="moreOpen = !moreOpen"><span class="i-carbon-overflow-menu-horizontal" /></button>
+        <button class="h-7 px-2 rounded-full flex items-center text-xs hover:bg-warm-100 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" data-test="v2-dock-more" @click="toggleMore"><span class="i-carbon-overflow-menu-horizontal" /></button>
         <button class="h-7 w-7 rounded-full flex items-center justify-center text-warm-400 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('dock.collapse')" @click="setExpanded(false)"><span class="i-carbon-chevron-right" /></button>
       </template>
       <button v-else class="h-7 px-2 rounded-full flex items-center gap-1.5 text-xs text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('dock.expand')" data-test="v2-dock-pill" @click="onPill">
@@ -56,6 +56,8 @@ const rootEl = ref(null)
 
 const expanded = ref(readLocalPref(EXPANDED_KEY) !== "0")
 const moreOpen = ref(false)
+// The height between the dock and the top of the column: the menu scrolls where it needs more.
+const room = ref(0)
 
 const panels = computed(() => dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: "", title: panel.label, target: "widget", button: panel.button })))
 const extensionItems = computed(() => panels.value.filter((panel) => panel.button))
@@ -93,6 +95,12 @@ function setExpanded(value) {
 function onPill() {
   if (ctx.widget.value) ctx.closeWidget()
   else setExpanded(true)
+}
+
+function toggleMore() {
+  const stack = rootEl.value.offsetParent
+  room.value = Math.max(rootEl.value.offsetTop + (stack?.offsetTop || 0) - 16, 72)
+  moreOpen.value = !moreOpen.value
 }
 
 function openMore(item) {

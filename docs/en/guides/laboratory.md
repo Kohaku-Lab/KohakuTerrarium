@@ -130,6 +130,9 @@ is older than this machine: update KohakuTerrarium on the host". So when you
 update, update the host first. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
+A worker that still runs KohakuTerrarium 2 connects and its sessions can be
+read, but its creatures do not answer until KohakuTerrarium is updated there.
+
 ## Start a worker when you log in
 
 On Windows, macOS and Linux a worker can come back by itself whenever you log in to its
@@ -551,8 +554,12 @@ again by itself. Until then the host remembers what it runs:
   shows once the worker is back.
 - Its [pearls](canvas.md) and the memory notes of the session can be read from the mirror
   too, also after a reload. A text you change is kept in your browser and saved once the
-  worker is back. Notes can be changed only then; drives, plugins, sub-agent
-  conversations and notes for later sessions are on the worker alone.
+  worker is back. Notes can be changed only then; drives, plugins and notes for later
+  sessions are on the worker alone.
+- The conversation of a sub-agent can be read from the mirror as well. It is sent once,
+  when the sub-agent has ended, after everything else, so over a slow line it can take
+  a while; what had not arrived shows once the worker is back. A worker with an older
+  KohakuTerrarium sends none.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of
@@ -600,7 +607,8 @@ session is stopped by then:
   part of a team brings back the conversations of its creatures only.
 - Pictures and pearls come along. The files the creature changed stay in the folder on
   that worker, and a note at the end of the branch tells the creature so. Its drives,
-  its memory and the conversations of its sub-agents stay in the file on that worker.
+  its memory and the conversations its sub-agents had meanwhile stay in the file on that
+  worker.
 
 If the session was joined with another or divided meanwhile, there is no one conversation
 to add a branch to. Then it becomes a saved session with the name of the worker

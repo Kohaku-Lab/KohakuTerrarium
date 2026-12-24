@@ -5,13 +5,16 @@
 
 import { baseName } from "@/features/history/list/historyRows"
 
+// The creatures of the tutorial know their lessons only.
+const TUTORIAL = /[\\/]practice[\\/]\.tutorial[\\/]/
+
 /** Up to `limit` `{configPath, kind, label}` from saved sessions (newest first). */
 export function quickStarts(sessions, limit = 3) {
   const seen = new Set()
   const out = []
   for (const s of sessions || []) {
     const configPath = String(s?.config_path || "").trim()
-    if (!configPath || seen.has(configPath)) continue
+    if (!configPath || TUTORIAL.test(configPath) || seen.has(configPath)) continue
     seen.add(configPath)
     out.push({
       configPath,

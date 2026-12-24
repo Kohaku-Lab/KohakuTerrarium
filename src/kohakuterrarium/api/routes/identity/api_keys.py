@@ -5,10 +5,13 @@ independent across nodes. Host mutations notify every live local provider so
 rotated or fallback credentials can take effect without restarting creatures.
 """
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import awake_services, get_service
 from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
@@ -17,6 +20,7 @@ from kohakuterrarium.api.routes.identity.node_routing import (
 from kohakuterrarium.api.routes.identity.telling import tell_nodes
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.identity.api_keys import (
+    keys_place,
     list_keys_payload,
     remove_key,
     set_key,
@@ -47,12 +51,24 @@ class ApiKeyRequest(BaseModel):
 
 
 @router.get("/keys")
-async def get_keys(node: str = "", service: TerrariumService = Depends(get_service)):
-    """List configured provider keys on the targeted node without exposing secrets."""
+async def get_keys(
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
+):
+    """List configured provider keys on the targeted node without exposing secrets.
+
+    ``stored_in`` is their file, empty for the keychain of the system; it is missing
+    when an older worker does not say it.
+    """
     if is_host_target(node):
-        return {"providers": list_keys_payload()}
-    resp = await call_node_identity(service, node, "list_keys")
-    return {"providers": resp.get("providers") or []}
+        resp = {"providers": list_keys_payload(), "stored_in": keys_place()}
+    else:
+        resp = await call_node_identity(service, node, "list_keys")
+    answer: dict[str, Any] = {"providers": resp.get("providers") or []}
+    if "stored_in" in resp:
+        answer["stored_in"] = paths.shown(resp["stored_in"])
+    return answer
 
 
 @router.post("/keys", dependencies=[Depends(verify_admin_token)])

@@ -1,10 +1,31 @@
 /** What the page says about other machines of a laboratory, in every supported locale. */
 export default {
   en: {
+    "machine.own.startCutOff":
+      "The process that runs the creatures ended while this session was starting. KohakuTerrarium starts that process again by itself. If the session did start, it appears in the list.",
+    "machine.own.addCutOff":
+      "The process that runs the creatures ended while this creature was being added. KohakuTerrarium starts that process again by itself. If the creature was added, it appears in the session.",
+    "machine.own.lost":
+      "The process that runs the creatures ended before it answered. KohakuTerrarium starts it again by itself. If nothing has changed then, try again.",
+    "machine.own.slow":
+      "The process that runs the creatures takes long to answer. This may still be done; if it is not, try again later.",
+    "machine.own.starting":
+      "The process that runs the creatures is still starting. Nothing was done; try again in a moment.",
     "machine.startCutOff":
       "The connection to {machine} broke while this session was starting. If it did start, it appears in the list when {machine} is back.",
     "machine.addCutOff":
       "The connection to {machine} broke while this creature was being added. If it was added, it appears in the session when {machine} is back.",
+    "machine.startSlow":
+      "{machine} takes long to start this session. It may still start; it appears in the list if it does.",
+    "machine.addSlow":
+      "{machine} takes long to add this creature. It may still be added; it appears in the session if it is.",
+    "machine.lost":
+      "The connection to {machine} broke before it answered. If nothing has changed when {machine} is back, try again.",
+    "machine.slow":
+      "{machine} takes long to answer. This may still be done; if it is not, try again later.",
+    "machine.own.ended": "The process of the creatures ended",
+    "machine.own.silent": "The process of the creatures does not answer yet",
+    "machine.silent": "{machine} takes long to answer",
     "machine.lineBroke": "Connection to {machine} broke",
     "lab.history.status.away": "machine away",
     "lab.history.status.awayOn": "{machine} away",
@@ -61,10 +82,28 @@ export default {
     "machine.partGone": "What ran on {machine} is no longer saved here.",
   },
   "zh-TW": {
+    "machine.own.startCutOff":
+      "工作階段啟動途中，執行生物的程序結束了。KohakuTerrarium 會自己重新啟動它。如果工作階段已經啟動，就會出現在清單裡。",
+    "machine.own.addCutOff":
+      "加入生物途中，執行生物的程序結束了。KohakuTerrarium 會自己重新啟動它。如果生物已經加入，就會出現在工作階段裡。",
+    "machine.own.lost":
+      "執行生物的程序還沒回應就結束了。KohakuTerrarium 會自己重新啟動它。如果之後沒有任何改變，請再試一次。",
+    "machine.own.slow": "執行生物的程序很久沒有回應。這件事可能還會完成；如果沒有，請晚點再試。",
+    "machine.own.starting": "執行生物的程序還在啟動。什麼都還沒做，請稍後再試。",
     "machine.startCutOff":
       "工作階段啟動途中，與 {machine} 的連線中斷了。如果已經啟動，{machine} 回來後它就會出現在清單裡。",
     "machine.addCutOff":
       "加入生物途中，與 {machine} 的連線中斷了。如果已經加入，{machine} 回來後它就會出現在工作階段裡。",
+    "machine.startSlow":
+      "{machine} 啟動這個工作階段花了很久。它可能還會啟動；啟動後就會出現在清單裡。",
+    "machine.addSlow":
+      "{machine} 加入這個生物花了很久。它可能還會加入；加入後就會出現在工作階段裡。",
+    "machine.lost":
+      "{machine} 還沒回應，連線就中斷了。如果 {machine} 回來後沒有任何改變，請再試一次。",
+    "machine.slow": "{machine} 很久沒有回應。這件事可能還會完成；如果沒有，請晚點再試。",
+    "machine.own.ended": "執行生物的程序結束了",
+    "machine.own.silent": "執行生物的程序還沒回應",
+    "machine.silent": "{machine} 很久沒有回應",
     "machine.lineBroke": "與 {machine} 的連線中斷了",
     "lab.history.status.away": "機器不在線",
     "lab.history.status.awayOn": "{machine} 不在線",
@@ -120,10 +159,26 @@ export default {
     "machine.partGone": "在 {machine} 上執行的部分已不再保存在這裡。",
   },
   "zh-CN": {
+    "machine.own.startCutOff":
+      "会话启动途中，运行生物的进程结束了。KohakuTerrarium 会自己重新启动它。如果会话已经启动，就会出现在列表里。",
+    "machine.own.addCutOff":
+      "添加生物途中，运行生物的进程结束了。KohakuTerrarium 会自己重新启动它。如果生物已经添加，就会出现在会话里。",
+    "machine.own.lost":
+      "运行生物的进程还没回应就结束了。KohakuTerrarium 会自己重新启动它。如果之后没有任何改变，请再试一次。",
+    "machine.own.slow": "运行生物的进程很久没有回应。这件事可能还会完成；如果没有，请晚点再试。",
+    "machine.own.starting": "运行生物的进程还在启动。什么都还没做，请稍后再试。",
     "machine.startCutOff":
       "会话启动途中，与 {machine} 的连接断开了。如果已经启动，{machine} 回来后它就会出现在列表里。",
     "machine.addCutOff":
       "添加生物途中，与 {machine} 的连接断开了。如果已经添加，{machine} 回来后它就会出现在会话里。",
+    "machine.startSlow": "{machine} 启动这个会话花了很久。它可能还会启动；启动后就会出现在列表里。",
+    "machine.addSlow": "{machine} 添加这个生物花了很久。它可能还会添加；添加后就会出现在会话里。",
+    "machine.lost":
+      "{machine} 还没回应，连接就断开了。如果 {machine} 回来后没有任何改变，请再试一次。",
+    "machine.slow": "{machine} 很久没有回应。这件事可能还会完成；如果没有，请晚点再试。",
+    "machine.own.ended": "运行生物的进程结束了",
+    "machine.own.silent": "运行生物的进程还没回应",
+    "machine.silent": "{machine} 很久没有回应",
     "machine.lineBroke": "与 {machine} 的连接断开了",
     "lab.history.status.away": "机器不在线",
     "lab.history.status.awayOn": "{machine} 不在线",
@@ -179,10 +234,31 @@ export default {
     "machine.partGone": "在 {machine} 上运行的部分已不再保存在这里。",
   },
   ja: {
+    "machine.own.startCutOff":
+      "セッションの開始中に、クリーチャーを動かすプロセスが終了しました。KohakuTerrarium が自動で起動し直します。セッションが開始できていれば、一覧に表示されます。",
+    "machine.own.addCutOff":
+      "クリーチャーの追加中に、クリーチャーを動かすプロセスが終了しました。KohakuTerrarium が自動で起動し直します。追加できていれば、セッションに表示されます。",
+    "machine.own.lost":
+      "クリーチャーを動かすプロセスが応答する前に終了しました。KohakuTerrarium が自動で起動し直します。そのあとも何も変わっていなければ、もう一度試してください。",
+    "machine.own.slow":
+      "クリーチャーを動かすプロセスの応答に時間がかかっています。まだ実行される可能性があります。されなければ、あとでもう一度試してください。",
+    "machine.own.starting":
+      "クリーチャーを動かすプロセスはまだ起動中です。何も行われていません。少し待ってからもう一度試してください。",
     "machine.startCutOff":
       "セッションの開始中に {machine} との接続が切れました。開始できていれば、{machine} が戻ったときに一覧に表示されます。",
     "machine.addCutOff":
       "クリーチャーの追加中に {machine} との接続が切れました。追加できていれば、{machine} が戻ったときにセッションに表示されます。",
+    "machine.startSlow":
+      "{machine} でのセッションの開始に時間がかかっています。まだ開始される可能性があり、開始されれば一覧に表示されます。",
+    "machine.addSlow":
+      "{machine} でのクリーチャーの追加に時間がかかっています。まだ追加される可能性があり、追加されればセッションに表示されます。",
+    "machine.lost":
+      "{machine} が応答する前に接続が切れました。{machine} が戻っても何も変わっていなければ、もう一度試してください。",
+    "machine.slow":
+      "{machine} の応答に時間がかかっています。まだ実行される可能性があります。されなければ、あとでもう一度試してください。",
+    "machine.own.ended": "クリーチャーのプロセスが終了しました",
+    "machine.own.silent": "クリーチャーのプロセスがまだ応答しません",
+    "machine.silent": "{machine} の応答に時間がかかっています",
     "machine.lineBroke": "{machine} との接続が切れました",
     "lab.history.status.away": "マシン未接続",
     "lab.history.status.awayOn": "{machine} 未接続",
@@ -243,10 +319,31 @@ export default {
     "machine.partGone": "{machine} で動いていた部分は、もうここに保存されていません。",
   },
   ko: {
+    "machine.own.startCutOff":
+      "세션을 시작하는 중에 크리처를 실행하는 프로세스가 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 세션이 시작되었다면 목록에 나타납니다.",
+    "machine.own.addCutOff":
+      "크리처를 추가하는 중에 크리처를 실행하는 프로세스가 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 크리처가 추가되었다면 세션에 나타납니다.",
+    "machine.own.lost":
+      "크리처를 실행하는 프로세스가 응답하기 전에 종료되었습니다. KohakuTerrarium이 자동으로 다시 시작합니다. 그 뒤에도 바뀐 것이 없으면 다시 시도하세요.",
+    "machine.own.slow":
+      "크리처를 실행하는 프로세스의 응답이 오래 걸립니다. 아직 처리될 수 있습니다. 처리되지 않으면 나중에 다시 시도하세요.",
+    "machine.own.starting":
+      "크리처를 실행하는 프로세스가 아직 시작되는 중입니다. 아무것도 처리되지 않았습니다. 잠시 후 다시 시도하세요.",
     "machine.startCutOff":
       "세션을 시작하는 중에 {machine}과(와)의 연결이 끊어졌습니다. 시작되었다면 {machine}이(가) 돌아왔을 때 목록에 나타납니다.",
     "machine.addCutOff":
       "크리처를 추가하는 중에 {machine}과(와)의 연결이 끊어졌습니다. 추가되었다면 {machine}이(가) 돌아왔을 때 세션에 나타납니다.",
+    "machine.startSlow":
+      "{machine}에서 이 세션을 시작하는 데 오래 걸립니다. 아직 시작될 수 있으며, 시작되면 목록에 나타납니다.",
+    "machine.addSlow":
+      "{machine}에서 이 크리처를 추가하는 데 오래 걸립니다. 아직 추가될 수 있으며, 추가되면 세션에 나타납니다.",
+    "machine.lost":
+      "{machine}이(가) 응답하기 전에 연결이 끊어졌습니다. {machine}이(가) 돌아온 뒤에도 바뀐 것이 없으면 다시 시도하세요.",
+    "machine.slow":
+      "{machine}의 응답이 오래 걸립니다. 아직 처리될 수 있습니다. 처리되지 않으면 나중에 다시 시도하세요.",
+    "machine.own.ended": "크리처 프로세스가 종료되었습니다",
+    "machine.own.silent": "크리처 프로세스가 아직 응답하지 않습니다",
+    "machine.silent": "{machine}의 응답이 오래 걸립니다",
     "machine.lineBroke": "{machine}과(와)의 연결이 끊어졌습니다",
     "lab.history.status.away": "컴퓨터 연결 끊김",
     "lab.history.status.awayOn": "{machine} 연결 끊김",
@@ -307,10 +404,31 @@ export default {
     "machine.partGone": "{machine}에서 실행된 부분은 더 이상 여기에 저장되어 있지 않습니다.",
   },
   de: {
+    "machine.own.startCutOff":
+      "Der Prozess, in dem die Kreaturen laufen, endete, während diese Sitzung startete. KohakuTerrarium startet ihn von selbst neu. Falls die Sitzung gestartet ist, erscheint sie in der Liste.",
+    "machine.own.addCutOff":
+      "Der Prozess, in dem die Kreaturen laufen, endete, während diese Kreatur hinzugefügt wurde. KohakuTerrarium startet ihn von selbst neu. Falls die Kreatur hinzugefügt ist, erscheint sie in der Sitzung.",
+    "machine.own.lost":
+      "Der Prozess, in dem die Kreaturen laufen, endete, bevor er geantwortet hat. KohakuTerrarium startet ihn von selbst neu. Falls sich dann nichts geändert hat, bitte noch einmal versuchen.",
+    "machine.own.slow":
+      "Der Prozess, in dem die Kreaturen laufen, braucht lange für eine Antwort. Das kann noch erledigt werden; falls nicht, bitte später noch einmal versuchen.",
+    "machine.own.starting":
+      "Der Prozess, in dem die Kreaturen laufen, startet noch. Es wurde nichts getan; bitte gleich noch einmal versuchen.",
     "machine.startCutOff":
       "Die Verbindung zu {machine} brach ab, während diese Sitzung startete. Falls sie gestartet ist, erscheint sie in der Liste, sobald {machine} wieder da ist.",
     "machine.addCutOff":
       "Die Verbindung zu {machine} brach ab, während diese Kreatur hinzugefügt wurde. Falls sie hinzugefügt ist, erscheint sie in der Sitzung, sobald {machine} wieder da ist.",
+    "machine.startSlow":
+      "{machine} braucht lange, um diese Sitzung zu starten. Sie kann noch starten; dann erscheint sie in der Liste.",
+    "machine.addSlow":
+      "{machine} braucht lange, um diese Kreatur hinzuzufügen. Sie kann noch hinzukommen; dann erscheint sie in der Sitzung.",
+    "machine.lost":
+      "Die Verbindung zu {machine} brach ab, bevor eine Antwort kam. Falls sich nichts geändert hat, wenn {machine} wieder da ist, bitte noch einmal versuchen.",
+    "machine.slow":
+      "{machine} braucht lange für eine Antwort. Das kann noch erledigt werden; falls nicht, bitte später noch einmal versuchen.",
+    "machine.own.ended": "Der Prozess der Kreaturen ist beendet",
+    "machine.own.silent": "Der Prozess der Kreaturen antwortet noch nicht",
+    "machine.silent": "{machine} braucht lange für eine Antwort",
     "machine.lineBroke": "Verbindung zu {machine} abgebrochen",
     "lab.history.status.away": "Maschine nicht verbunden",
     "lab.history.status.awayOn": "{machine} nicht verbunden",

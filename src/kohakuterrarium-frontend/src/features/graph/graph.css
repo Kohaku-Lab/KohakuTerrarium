@@ -454,23 +454,46 @@ html.dark .kt-graph-channel-body {
   inset: -7px;
   border-radius: 999px;
 }
-/* A finger needs more room; it lies outside the node, whose head is tapped to open it. */
+/* A finger gets 40 px on the screen, down to about half the size, outside the node, whose head is tapped to open it. */
 @media (pointer: coarse) {
+  .kt-graph-port {
+    --finger: min(40px / var(--kt-graph-zoom, 1), 74px);
+    --aside: calc(-1 * max(7px, var(--finger) / 2 - 4px));
+    --outward: calc(-1 * clamp(7px, var(--finger) - 4px, 40px));
+    /* Half the way to the port beside it. */
+    --shared: max(var(--aside), -1 * var(--kt-port-half, 1000px));
+  }
   .kt-graph-port::after {
-    inset: -16px;
+    inset: var(--aside);
     border-radius: 12px;
   }
   .kt-graph-port[data-side="top"]::after {
-    bottom: -7px;
+    top: var(--outward);
+    bottom: 4px;
   }
   .kt-graph-port[data-side="bottom"]::after {
-    top: -7px;
+    top: 4px;
+    bottom: var(--outward);
   }
   .kt-graph-port[data-side="left"]::after {
-    right: -7px;
+    right: 4px;
+    left: var(--outward);
   }
   .kt-graph-port[data-side="right"]::after {
-    left: -7px;
+    right: var(--outward);
+    left: 4px;
+  }
+  .kt-graph-port--send:is([data-side="top"], [data-side="bottom"])::after {
+    right: var(--shared);
+  }
+  .kt-graph-port--wire:is([data-side="top"], [data-side="bottom"])::after {
+    left: var(--shared);
+  }
+  .kt-graph-port--send:is([data-side="left"], [data-side="right"])::after {
+    bottom: var(--shared);
+  }
+  .kt-graph-port--wire:is([data-side="left"], [data-side="right"])::after {
+    top: var(--shared);
   }
 }
 /* Its machine is away: nothing it shows is live. */

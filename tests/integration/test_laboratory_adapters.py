@@ -2207,12 +2207,12 @@ class TestWorkerSessionResume:
                     ]
         assert not kept
 
-        # A worker that cannot take a start back still removes the creature.
+        # An older worker is told each step; one that fails still leaves no creature.
         ask = cluster.host.request
 
         async def as_an_older_worker(**request):
-            if request["type"] == "undo_start":
-                return {"error": {"kind": "unknown_type", "message": "undo_start"}}
+            for new in ("defaults", "start_prepared"):
+                request["body"].pop(new, None)
             return await ask(**request)
 
         _files, running = left()

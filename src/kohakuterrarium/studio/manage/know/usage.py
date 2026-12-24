@@ -61,7 +61,7 @@ def _said(used: Sum) -> str:
 async def in_short(reach: Reach) -> str:
     """Today and the last days in one line."""
     now = datetime.now().astimezone()
-    found = await asyncio.to_thread(spent, reach.session_dir, now, DAYS)
+    found = await asyncio.to_thread(spent, reach.session_dirs, now, DAYS)
     return (
         f"today {_said(found.total(start_of_day(now)))}; "
         f"last {DAYS} days {_said(found.total())}"
@@ -78,7 +78,7 @@ async def usage(reach: Reach, name: str) -> str:
     days = int(name or DAYS)
     now = datetime.now().astimezone()
     found, plans = await asyncio.gather(
-        asyncio.to_thread(spent, reach.session_dir, now, days), plans_left()
+        asyncio.to_thread(spent, reach.session_dirs, now, days), plans_left()
     )
     lines = [_HEAD, "", f"Today: {_said(found.total(start_of_day(now)))}"]
     if days > 1:

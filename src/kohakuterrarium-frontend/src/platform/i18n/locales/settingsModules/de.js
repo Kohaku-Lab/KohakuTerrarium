@@ -7,7 +7,7 @@ export default {
   "settings.modules.tools": "Werkzeuge",
   "settings.modules.plugins": "Plugins",
   "settings.modules.filter": "Werkzeuge und Plugins filtern…",
-  "settings.modules.refresh": "Aktualisieren",
+  "settings.modules.refresh": "Neu laden",
   "settings.modules.loading": "Wird geladen…",
   "settings.modules.empty": "Keine passenden konfigurierbaren Komponenten.",
   "settings.modules.native": "Anbieterintern",
@@ -18,7 +18,7 @@ export default {
   "settings.modules.off": "aus",
   "settings.modules.toggleWarning": "{name} ist aus. {warning}",
   "settings.modules.toggleMissing":
-    "{name} ist nicht mehr an dieser Kreatur. Die Liste wurde aktualisiert.",
+    "{name} ist nicht mehr an dieser Kreatur. Die Liste wurde neu geladen.",
   "settings.modules.originKind.builtin":
     "Wird mit KohakuTerrarium geliefert und läuft auf diesem Rechner.",
   "settings.modules.originKind.package": "Wird von einem installierten Paket bereitgestellt.",

@@ -8,7 +8,12 @@ input rejection, and the capabilities-shape projection used by the
 
 import pytest
 
-from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
+from kohakuterrarium.api.auth.config import (
+    AuthConfig,
+    load_auth_config,
+    unread_settings,
+)
+from kohakuterrarium.utils.config_dir import config_dir
 
 
 @pytest.fixture(autouse=True)
@@ -190,73 +195,68 @@ class TestTomlFallback:
         assert cfg.host_token == ""
 
 
-class TestModeValidation:
-    @pytest.mark.parametrize("value", ["off", "optional", "required"])
-    def test_valid_multi_user_values_accepted(self, monkeypatch, value):
-        monkeypatch.setenv("KT_AUTH_MULTI_USER", value)
-        cfg = load_auth_config()
-        assert cfg.multi_user == value
+class TestWords:
+    """What each setting understands, wherever it stands, and what is said of the rest."""
 
-    @pytest.mark.parametrize("value", ["enabled", "yes", "true", "garbage"])
-    def test_invalid_multi_user_falls_back_to_default(self, monkeypatch, value):
-        monkeypatch.setenv("KT_AUTH_MULTI_USER", value)
-        cfg = load_auth_config()
-        # Defaults
-        assert cfg.multi_user == "off"
+    @pytest.fixture
+    def config(self):
+        path = config_dir() / "config.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
 
-    @pytest.mark.parametrize("value", ["open", "invite_only", "admin_only"])
-    def test_valid_registration_values_accepted(self, monkeypatch, value):
-        monkeypatch.setenv("KT_AUTH_REGISTRATION", value)
-        cfg = load_auth_config()
-        assert cfg.registration == value
-
-    def test_invalid_registration_falls_back(self, monkeypatch):
-        monkeypatch.setenv("KT_AUTH_REGISTRATION", "wide_open")
-        cfg = load_auth_config()
-        assert cfg.registration == "admin_only"
-
-
-class TestBoolCoercion:
     @pytest.mark.parametrize(
-        "raw,expected",
+        "field, raw, expected",
         [
-            ("1", True),
-            ("true", True),
-            ("True", True),
-            ("YES", True),
-            ("on", True),
-            ("0", False),
-            ("false", False),
-            ("no", False),
-            ("OFF", False),
+            ("multi_user", "optional", "optional"),
+            ("multi_user", " Required ", "required"),
+            ("multi_user", "no", "off"),
+            ("multi_user", True, "required"),
+            ("multi_user", "1", "required"),
+            ("multi_user", False, "off"),
+            ("registration", "invite-only", "invite_only"),
+            ("registration", "OPEN", "open"),
+            ("loopback_bypass", "OFF", False),
+            ("loopback_bypass", 0, False),
+            ("refuse_public_without_login", "yes", True),
+            ("refuse_public_without_login", "0", False),
+            ("session_expire_hours", "24", 24),
+            ("bcrypt_rounds", 10, 10),
         ],
     )
-    def test_loopback_bypass_coerces(self, monkeypatch, raw, expected):
-        monkeypatch.setenv("KT_AUTH_LOOPBACK_BYPASS", raw)
-        cfg = load_auth_config()
-        assert cfg.loopback_bypass is expected
+    def test_understood(self, monkeypatch, config, field, raw, expected):
+        text = str(raw).lower() if isinstance(raw, (bool, int)) else f'"{raw}"'
+        config.write_text(f"[auth]\n{field} = {text}\n", encoding="utf-8")
+        assert getattr(load_auth_config(), field) == expected
+        assert unread_settings() == []
+        config.unlink()
+        monkeypatch.setenv(f"KT_AUTH_{field.upper()}", str(raw))
+        assert getattr(load_auth_config(), field) == expected
+        assert unread_settings() == []
 
-    def test_garbage_falls_back_to_default(self, monkeypatch):
-        monkeypatch.setenv("KT_AUTH_LOOPBACK_BYPASS", "definitely_not_bool")
-        cfg = load_auth_config()
-        assert cfg.loopback_bypass is True  # default
-
-
-class TestIntCoercion:
-    def test_session_expire_hours_from_env(self, monkeypatch):
-        monkeypatch.setenv("KT_AUTH_SESSION_EXPIRE_HOURS", "24")
-        cfg = load_auth_config()
-        assert cfg.session_expire_hours == 24
-
-    def test_session_expire_hours_garbage_falls_back(self, monkeypatch):
-        monkeypatch.setenv("KT_AUTH_SESSION_EXPIRE_HOURS", "many")
-        cfg = load_auth_config()
-        assert cfg.session_expire_hours == 24 * 90
-
-    def test_bcrypt_rounds_from_env(self, monkeypatch):
-        monkeypatch.setenv("KT_AUTH_BCRYPT_ROUNDS", "10")
-        cfg = load_auth_config()
-        assert cfg.bcrypt_rounds == 10
+    @pytest.mark.parametrize(
+        "field, raw, stored",
+        [
+            ("multi_user", "requierd", "required"),
+            ("registration", "wide_open", "invite_only"),
+            ("loopback_bypass", "maybe", False),
+            ("session_idle_minutes", "30m", 45),
+        ],
+    )
+    def test_not_understood_is_named_and_counts_as_not_set(
+        self, monkeypatch, config, field, raw, stored
+    ):
+        monkeypatch.setenv(f"KT_AUTH_{field.upper()}", raw)
+        [one] = unread_settings()
+        assert one.setting == f"KT_AUTH_{field.upper()}={raw}"
+        assert getattr(load_auth_config(), field) == getattr(AuthConfig(), field)
+        text = str(stored).lower() if not isinstance(stored, str) else f'"{stored}"'
+        config.write_text(f"[auth]\n{field} = {text}\n", encoding="utf-8")
+        assert getattr(load_auth_config(), field) == stored
+        monkeypatch.setenv(f"KT_AUTH_{field.upper()}", "")
+        assert unread_settings() == []
+        config.write_text(f'[auth]\n{field} = "{raw}"\n', encoding="utf-8")
+        [one] = unread_settings()
+        assert one.setting == f"config.toml: {field}={raw}"
 
 
 class TestCapabilitiesProjection:

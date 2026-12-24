@@ -309,6 +309,9 @@ At the moment the worker attaches the store, it also installs a
    members and channels added later come back on resume.
 5. Sends every channel message (type `channel`) under the number it
    has in the worker's file. It first asks what the mirror has.
+6. Sends the conversation of each sub-agent that has ended (types
+   `runs` and `run_piece`), one small piece at a time and only while
+   nothing else waits. A broken transfer goes on where it stopped.
 
 The host runs a **`SessionMirrorWriter`** that receives those
 messages and writes them into a **mirror store** under its own session

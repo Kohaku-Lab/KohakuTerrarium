@@ -20,6 +20,7 @@ from kohakuterrarium.core.agent.history.last_answer import (
     held_turn,
     prepare_before_last_answer,
     prepare_recorded_turn,
+    read_answer_window,
     summary_tells_answer,
 )
 from kohakuterrarium.core.agent.history.message_history import (
@@ -33,9 +34,9 @@ from kohakuterrarium.core.agent.history.message_history import (
 )
 from kohakuterrarium.core.agent.history.raw_history import (
     prepare_held_prefix,
-    prepare_held_turn,
     prepare_raw_prefix_for_target,
     raw_target_content,
+    shown_message,
 )
 from kohakuterrarium.core.agent.turn.pictures import keep_pictures
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
@@ -77,6 +78,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
 )
 from kohakuterrarium.llm.message import content_parts_to_dicts, normalize_content_parts
+from kohakuterrarium.session.history.prefix_window import read_prefix_window
 from kohakuterrarium.session.history.replay import REWOUND_EVENT, replay_conversation
 from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 from kohakuterrarium.session.history.raw import (
@@ -198,12 +200,18 @@ class AgentMessagesMixin:
         in_place: bool,
         prepare: Callable[..., _T],
         *args: Any,
+        window: Callable[[], list[dict] | None] | None = None,
         **kwargs: Any,
     ) -> _T:
-        """Run ``prepare`` on this agent; it is still admissible afterwards."""
+        """Run ``prepare`` on this agent; it is still admissible afterwards.
+
+        ``window`` reads the part of the log that is tried before all of it.
+        """
         if in_place:
             return prepare(self, *args, **kwargs)
-        prepared = await prepare_beside(self, captured, prepare, *args, **kwargs)
+        prepared = await prepare_beside(
+            self, captured, prepare, *args, window=window, **kwargs
+        )
         self._ensure_still_admissible()
         return prepared
 
@@ -254,7 +262,24 @@ class AgentMessagesMixin:
         if held is not None:
             return held
         return await self._prepare(
-            captured, in_place, prepare_raw_prefix_for_target, target, **named
+            captured,
+            in_place,
+            prepare_raw_prefix_for_target,
+            target,
+            window=self._window_up_to(target, branch_view),
+            **named,
+        )
+
+    def _window_up_to(
+        self, target: UserMessageSelector, branch_view: dict[int, int] | None
+    ) -> Callable[[], list[dict] | None]:
+        """Reads the part of the log that the history up to ``target`` needs."""
+        return partial(
+            read_prefix_window,
+            self.session_store,
+            self.config.name,
+            target,
+            branch_view,
         )
 
     async def _with_saved_results(
@@ -298,11 +323,13 @@ class AgentMessagesMixin:
         )
         if len(targets) != 1:
             raise ConflictError("Cannot identify the summarized turn to mutate")
+        target = UserMessageSelector(targets[0]["event_id"], turn_index, branch_id)
         return await self._prepare(
             captured,
             in_place,
             prepare_raw_prefix_for_target,
-            UserMessageSelector(targets[0]["event_id"], turn_index, branch_id),
+            target,
+            window=self._window_up_to(target, source.view),
             branch_view=source.view,
             source=source,
         )
@@ -349,6 +376,9 @@ class AgentMessagesMixin:
                 turn_index,
                 branch_view,
                 target,
+                window=partial(
+                    read_answer_window, self, captured, turn_index, branch_view, target
+                ),
             )
         elif source is not None and summary_tells_answer(
             source.conversation.get_messages(),
@@ -356,7 +386,11 @@ class AgentMessagesMixin:
             source.turn_index,
         ):
             source = await self._prepare(
-                captured, in_place, prepare_before_last_answer, source
+                captured,
+                in_place,
+                prepare_before_last_answer,
+                source,
+                window=partial(read_answer_window, self, source, source.turn_index),
             )
         if source is None:
             logger.warning("Cannot find the turn to answer again", turn=turn_index)
@@ -622,17 +656,19 @@ class AgentMessagesMixin:
         in_place: bool,
     ) -> bool:
         captured = source = PreparedHistorySource.capture(self)
+        if target is None and turn_index and branch_view and self.session_store:
+            shown = await self._look_up(
+                captured,
+                in_place,
+                partial(shown_message, self, turn_index, branch_view),
+            )
+            target, branch_view = shown or (None, branch_view)
         if target is not None:
             source = await self._prefix_up_to(captured, in_place, target, branch_view)
             turn_index = target.turn_index
             user_position = None
         elif branch_view and self.session_store is not None:
-            held = turn_index and await self._look_up(
-                captured,
-                in_place,
-                partial(prepare_held_turn, self, turn_index, branch_view, captured),
-            )
-            source = held or await self._prepare(
+            source = await self._prepare(
                 captured, in_place, _prepare_selected_branch, source, branch_view
             )
 

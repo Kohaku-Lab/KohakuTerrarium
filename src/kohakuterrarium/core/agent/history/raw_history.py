@@ -22,6 +22,10 @@ from kohakuterrarium.core.conversation.snapshot import (
     replayed_compact_state,
 )
 from kohakuterrarium.llm.message import dicts_to_messages
+from kohakuterrarium.session.history.prefix_window import (
+    check_stand_ins,
+    refuse_stand_ins,
+)
 from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     normalize_tool_call_events,
@@ -202,13 +206,13 @@ def prepare_held_prefix(
     return None if native is None else _native_source(native, target, prefix, source)
 
 
-def prepare_held_turn(
-    agent: RawHistoryAgent,
-    turn_index: int,
-    branch_view: dict[int, int],
-    source: PreparedHistorySource,
-) -> PreparedHistorySource | None:
-    """``prepare_held_prefix`` for the message of ``turn_index`` that ``branch_view`` shows."""
+def shown_message(
+    agent: RawHistoryAgent, turn_index: int, branch_view: dict[int, int]
+) -> tuple[UserMessageSelector, dict[int, int]] | None:
+    """The message of ``turn_index`` that ``branch_view`` shows, and all it shows.
+
+    ``None`` when the index of the log cannot tell.
+    """
     store, name = agent.session_store, agent.config.name
     digest_of = getattr(store, "event_digest", None)
     if not callable(digest_of):
@@ -223,8 +227,8 @@ def prepare_held_turn(
     said = store.user_message_events(name, turn_index, shown[turn_index])
     if len(said) != 1:
         return None
-    target = UserMessageSelector(said[0]["event_id"], turn_index, shown[turn_index])
-    return prepare_held_prefix(agent, target, branch_view=shown, source=source)
+    named = UserMessageSelector(said[0]["event_id"], turn_index, shown[turn_index])
+    return named, shown
 
 
 def prepare_raw_prefix_for_target(
@@ -238,8 +242,8 @@ def prepare_raw_prefix_for_target(
 ) -> PreparedHistorySource:
     """Prepare a detached canonical prefix without adopting history state.
 
-    ``events`` and ``records`` are the agent's log and checkpoints, for a caller
-    that has read them.
+    ``events`` and ``records`` are the agent's log, or the window of it that
+    ends with the target, and its checkpoints, for a caller that has read them.
     """
     if agent.session_store is None:
         raise ValueError("raw persisted history is unavailable")
@@ -292,11 +296,13 @@ def prepare_raw_prefix_for_target(
         agent.config.name,
         all_events,
         prefix.branch_view,
-        replay=replay_with_settled_tools,
+        replay=refuse_stand_ins(replay_with_settled_tools),
         needs_replay=snapshot_needs_settled_tool_replay,
         before_turn=target.turn_index,
         records=records,
     )
+    if prepared is None:
+        check_stand_ins(raw_events, prefix.branch_view)
     messages = (
         prepared["messages"]
         + replay_conversation([prefix.target], include_metadata=True)

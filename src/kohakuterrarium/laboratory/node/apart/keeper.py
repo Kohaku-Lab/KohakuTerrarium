@@ -60,7 +60,18 @@ def nothing_known(_boot_id: str) -> list[str]:
 
 
 class NodeStoppedError(KTError, RuntimeError):
-    """The node of this computer ended again and again and is stopped for a while."""
+    """The node of this computer ended again and again and is stopped for a while.
+
+    ``time`` is the time of day of the next try, empty when there is none.
+    """
+
+    def __init__(self, message: str, *, time: str = "") -> None:
+        super().__init__(message)
+        self.time = time
+
+    def payload(self) -> dict[str, str]:
+        said = {"code": "node_stopped", "time": self.time} if self.time else {}
+        return {"detail": str(self), **said}
 
 
 @dataclass(frozen=True)
@@ -232,7 +243,7 @@ class NodeKeeper:
                 raise NodeStoppedError("KohakuTerrarium is closing.")
             if self._status.state == STOPPED:
                 at = _clock_time(self._status.next_try)
-                raise NodeStoppedError(STOPPED_UNTIL.format(time=at))
+                raise NodeStoppedError(STOPPED_UNTIL.format(time=at), time=at)
             self.wake()
             await self._ready.wait()
             await asyncio.sleep(_LOOK_SECONDS)
