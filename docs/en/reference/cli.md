@@ -483,7 +483,7 @@ settings, for example the default model or a Gems, have no working model now.
 
 ### `kt config llm` (aliases: `kt config model`, `kt config preset`)
 
-Manage LLM presets.
+Manage models: your own and changed ones, and those KT ships.
 
 #### `kt config llm list`
 

@@ -59,7 +59,7 @@ class TestRows:
     def test_the_running_model_is_marked_under_its_saved_name(self):
         items = _items(_rows(), "acme/b")
         assert [key for key, item in items.items() if item["current"]] == ["twice"]
-        assert items["twice"]["chosen"] == {"preset": "b"}
+        assert items["twice"]["chosen"] == {"model": "b"}
         items = _items(_rows(), "acme/mine@x=y")
         assert [key for key, item in items.items() if item["current"]] == ["saved"]
 
@@ -79,7 +79,7 @@ class TestRows:
         rows = _rows()
         assert offer_selector("acme", rows["new/one"], "offer:x") == "acme/new-one"
         assert offer_selector("acme", rows["grown"], "offer:x") == "acme/old"
-        answer = {"value": "offer:x", "choices": {"preset": "b"}}
+        answer = {"value": "offer:x", "choices": {"model": "b"}}
         assert offer_selector("acme", rows["twice"], answer) == "acme/b"
         assert offer_selector("acme", rows["twice"], "offer:x") == "acme/a"
         (group, _), *_ = _items(rows)["levels"]["choices"]

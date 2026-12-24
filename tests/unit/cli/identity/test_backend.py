@@ -53,8 +53,8 @@ def test_its_presets_go_only_when_wanted(
     assert "acme" not in load_backends()
     assert (("acme", "fast") in load_presets()) is kept
     out = capsys.readouterr().out
-    assert ("Presets without a provider now: acme/fast" in out) is kept
-    assert ("Deleted presets: acme/fast" in out) is not kept
+    assert ("Models without a provider now: acme/fast" in out) is kept
+    assert ("Deleted models: acme/fast" in out) is not kept
     list_cli()
     assert ("its provider is gone" in capsys.readouterr().out) is kept
 

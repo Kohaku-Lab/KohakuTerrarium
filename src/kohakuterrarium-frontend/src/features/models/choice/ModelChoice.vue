@@ -9,15 +9,13 @@
 </template>
 
 <script setup>
-import { computed, watch } from "vue"
+import { computed } from "vue"
 import { ElMessage } from "element-plus"
 
-import { useModelInventory } from "@/features/models/inventory/useModelInventory"
+import { useSettingPicker } from "@/features/models/choice/settingContext"
 import ModelSwitcherShared from "@/features/models/switcher/ModelSwitcherShared.vue"
-import { provideModelSwitcherContext } from "@/features/models/switcher/modelSwitcherContext"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
-import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 
 /** A setting that is one of a few `options` or a model, which the usual model picker chooses. `save(value)` keeps it and answers the value it kept. */
 const props = defineProps({
@@ -32,7 +30,6 @@ const ANOTHER = "\0another"
 const { t } = useI18n()
 const isOption = (value) => props.options.some((option) => option.value === value)
 const shown = computed(() => (isOption(props.value) ? props.value : ANOTHER))
-let openPicker = () => {}
 
 async function choose(value) {
   if (value === ANOTHER) return openPicker()
@@ -43,20 +40,9 @@ async function choose(value) {
   }
 }
 
-provideModelSwitcherContext({
-  instance: computed(() => (props.disabled ? null : { id: "setting" })),
-  isTerrarium: computed(() => false),
-  targetOptions: computed(() => []),
-  selectedTarget: computed(() => "setting"),
-  currentModel: computed(() => (isOption(props.value) ? "" : props.value)),
-  selectTarget: () => {},
-  switchModel: ({ selector }) => props.save(selector),
-  inventory: useModelInventory(),
-  onHostChange: (callback) => watch(getRuntimeScope, () => callback(), { flush: "sync" }),
-  onOpenRequest: (callback) => {
-    openPicker = callback
-    return () => (openPicker = () => {})
-  },
-  setting: true,
+const openPicker = useSettingPicker({
+  value: () => (isOption(props.value) ? "" : props.value),
+  save: (selector) => props.save(selector),
+  disabled: () => props.disabled,
 })
 </script>

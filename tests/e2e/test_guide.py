@@ -30,10 +30,8 @@ STEPS = [
     ("provider.key-field", "Put the key in here.", "{key}"),
     ("provider.key-save", "Save the key.", None),
     ("model.new", "Add a model of it.", None),
-    ("model.find", "Ask the provider for its models.", None),
     ("model.from", "Choose your provider here.", None),
     ("model.found", "Choose a model.", None),
-    ("model.save", "Save the model.", None),
     ("model.default", "Make it the usual one.", None),
 ]
 
@@ -97,9 +95,6 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
         note.wait_for(timeout=SHOWN)
         words = next(json.loads(r)["words"] for r in reports if '"words"' in r)
         for name, text, value in STEPS:
-            if name == "model.new":
-                # The page of the models shows what this menu opens, so it is left out.
-                continue
             note.get_by_text(text, exact=True).wait_for(timeout=SHOWN)
             control = page.locator(
                 f"[data-control='{name}']:visible, [data-control-as='{name}']:visible"

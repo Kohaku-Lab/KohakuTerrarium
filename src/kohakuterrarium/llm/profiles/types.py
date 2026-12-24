@@ -139,6 +139,8 @@ class LLMPreset:
     api_dialect: str | None = None
     # A small model for work beside a creature; ``None`` says nothing about it.
     background: bool | None = None
+    # What a changed built-in model differs in, as stored; ``None`` for a whole preset.
+    changes: dict[str, Any] | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         self.api_dialect = validate_api_dialect(self.api_dialect)
@@ -163,7 +165,10 @@ class LLMPreset:
             self.folded_from = previous.folded_from
 
     def to_stored_dict(self) -> dict[str, Any]:
-        """``to_dict`` that keeps a folded legacy group as written while unchanged."""
+        """What the profile file holds: differences, or ``to_dict`` with a folded
+        legacy group as written while unchanged."""
+        if self.changes is not None:
+            return deepcopy(self.changes)
         data = self.to_dict()
         if self.folded_from is None:
             return data

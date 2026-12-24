@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { cloneOf, formatCount, freeName, groupPresets, presetKey } from "./presetModel"
+import { cloneOf, formatCount, freeName, presetKey } from "./presetModel"
 
 const PRESETS = [
   { name: "b", model: "mb", provider: "openai", source: "preset", available: true },
@@ -10,33 +10,6 @@ const PRESETS = [
 ]
 
 describe("preset model helpers", () => {
-  it("groups by provider with ready providers first and the user's presets first inside", () => {
-    const groups = groupPresets(PRESETS)
-
-    expect(groups.map((g) => g.provider)).toEqual(["grok", "openai", "codex"])
-    expect(groups.find((g) => g.provider === "openai").presets.map((p) => p.name)).toEqual([
-      "a",
-      "b",
-    ])
-  })
-
-  it("filters by text and by ownership or readiness", () => {
-    expect(groupPresets(PRESETS, "ma").flatMap((g) => g.presets.map((p) => p.name))).toEqual(["a"])
-    expect(groupPresets(PRESETS, "", "mine").flatMap((g) => g.presets.map((p) => p.name))).toEqual([
-      "a",
-    ])
-    expect(
-      groupPresets(PRESETS, "", "builtin")
-        .flatMap((g) => g.presets.map((p) => p.name))
-        .sort(),
-    ).toEqual(["b", "c", "d"])
-    expect(
-      groupPresets(PRESETS, "", "ready")
-        .flatMap((g) => g.presets.map((p) => p.name))
-        .sort(),
-    ).toEqual(["a", "b", "d"])
-  })
-
   it("names a copy after the first free slot of its provider only", () => {
     expect(freeName("a", "openai", PRESETS)).toBe("a-custom")
     const taken = [

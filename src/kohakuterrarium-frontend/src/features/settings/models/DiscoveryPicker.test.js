@@ -102,7 +102,7 @@ describe("provider model discovery", () => {
     await wrapper.get("button.w-full").trigger("click")
     expect(wrapper.emitted("pick")).toEqual([[row.preset]])
   })
-  it("says whether a preset exists and which reasoning levels a new one offers", async () => {
+  it("lists what is not in KT first and says which reasoning levels it offers", async () => {
     settingsAPI.discoverModels.mockReset()
     const fresh = {
       id: "gpt-6-sol",
@@ -126,7 +126,7 @@ describe("provider model discovery", () => {
       context_window: null,
     }
     const legacy = { id: "old", name: "old" }
-    settingsAPI.discoverModels.mockResolvedValueOnce({ models: [fresh, known, legacy] })
+    settingsAPI.discoverModels.mockResolvedValueOnce({ models: [known, fresh, legacy] })
     const wrapper = mount(DiscoveryPicker, {
       props: {
         modelValue: true,
@@ -135,9 +135,8 @@ describe("provider model discovery", () => {
       global: { stubs },
     })
     await flushPromises()
-    const [freshRow, knownRow, legacyRow] = wrapper.findAll("button.w-full")
-    expect(freshRow.get("[data-preset-badge]").attributes("data-preset-badge")).toBe("new")
-    expect(freshRow.get("[data-preset-badge]").text()).toBe("discovery.newPreset")
+    const [freshRow, legacyRow, knownRow] = wrapper.findAll("button.w-full")
+    expect(freshRow.find("[data-preset-badge]").exists()).toBe(false)
     expect(freshRow.findAll("[data-reasoning-level]").map((chip) => chip.text())).toEqual([
       "none",
       "minimal",
@@ -148,7 +147,6 @@ describe("provider model discovery", () => {
     ])
     expect(freshRow.get("[data-reasoning-levels]").text()).toContain("+1")
     expect(freshRow.get("[data-context]").exists()).toBe(true)
-    expect(knownRow.get("[data-preset-badge]").attributes("data-preset-badge")).toBe("existing")
     expect(knownRow.get("[data-preset-badge]").text()).toBe("discovery.hasPreset")
     expect(knownRow.find("[data-reasoning-levels]").exists()).toBe(false)
     expect(knownRow.find("[data-context]").exists()).toBe(false)

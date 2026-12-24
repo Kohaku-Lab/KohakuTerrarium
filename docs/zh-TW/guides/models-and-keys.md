@@ -19,9 +19,9 @@ tags:
 | 輸入金鑰 | 設定 → **供應商** | `ctrl+k` → **API 金鑰** | `kt config key set <provider>` |
 | 用訂閱登入 | 設定 → **供應商** | `/login <provider>` | `kt login codex` |
 | 加入供應商，或自己的模型伺服器 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider add` |
-| 刪除供應商；每個地方都會問要不要連它的 preset 一起刪 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider delete <name>` |
-| 把模型存成 preset | 設定 → **模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
-| 選擇預設模型 | 設定 → **模型** → 那個 preset → **設為預設** | `ctrl+k` → **預設模型** | `kt model default <name>` |
+| 刪除供應商；每個地方都會問要不要連它的模型一起刪 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider delete <name>` |
+| 新增模型 | 設定 → **模型** → **新增模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
+| 選擇預設模型 | 設定 → **模型** → **預設模型** | `ctrl+k` → **預設模型** | `kt model default <name>` |
 | 更換執行中生物的模型 | 聊天裡的模型名稱 | `/model` | |
 | 只這一次用別的模型啟動 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
 | 檢查能不能用 | | | `kt doctor`；`kt doctor --ping` 會送出一次真正的請求 |
@@ -46,7 +46,7 @@ tags:
 |---|---|
 | 金鑰 | `~/.kohakuterrarium/api_keys.yaml`，或[系統鑰匙圈](desktop-app.md#系統鑰匙圈中的-api-金鑰) |
 | Codex 登入 | `~/.kohakuterrarium/codex-auth.json` |
-| preset、供應商、預設模型 | `~/.kohakuterrarium/llm_profiles.yaml` |
+| 模型、供應商、預設模型 | `~/.kohakuterrarium/llm_profiles.yaml` |
 
 你存下的金鑰優先於環境變數裡的（例如 `OPENAI_API_KEY`、`ANTHROPIC_API_KEY`）。`kt config key list` 顯示哪些供應商已有金鑰。
 
