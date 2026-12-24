@@ -8,6 +8,13 @@ WORDS = {
         "F2로 답하기",
         "F2 zum Antworten",
     ),
+    "enter or F2 to answer": (
+        "按 enter 或 F2 回答",
+        "按 enter 或 F2 回答",
+        "enter か F2 で回答",
+        "enter 또는 F2로 답하기",
+        "enter oder F2 zum Antworten",
+    ),
     "actions": ("操作", "操作", "操作", "작업", "Aktionen"),
     "add creature": (
         "新增生物",

@@ -160,8 +160,9 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             about=f"{c['args']} · {c['desc']}" if c.get("args") else c["desc"],
             kind=COMMAND,
             action=f"{'fill' if c.get('args') else COMMAND}:{c['name']}",
+            words=c["also"],
         )
-        for c in command_list(shell.focused, remote)
+        for c in command_list(shell.focused, remote, alone=not shell.multi)
     ]
 
 

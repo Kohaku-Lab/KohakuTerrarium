@@ -38,7 +38,7 @@ MOST_KEYS = 9
 MAX_SHOWN = 200_000
 _IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
 _NO_TEXT = {".pdf", ".zip", ".mp3", ".wav", ".ogg", ".mp4", ".webm", ".mov", ".docx"}
-_BOLD = re.compile(r"\*\*(.+?)\*\*")
+_MARKS = re.compile(r"\*\*(.+?)\*\*|`([^`\n]+)`")
 _ANSWER = re.compile(
     r'\[answer to q_[0-9a-f]{6} "(?P<title>[^\n]*?)"(?: from (?P<by>[^\n\]]*))?\] '
 )
@@ -59,7 +59,7 @@ def is_asked(payload: dict | None) -> bool:
 
 def brief(spec: dict[str, Any]) -> str:
     """The card at the input: everything but its title, with the options by number."""
-    parts = [_BOLD.sub(r"\1", str(spec.get("text") or ""))]
+    parts = [_MARKS.sub(lambda m: m[1] or m[2], str(spec.get("text") or ""))]
     if shown := spec.get("show"):
         parts.append("\n".join(f"↗ {name_of(item)}" for item in shown))
     parts.append(

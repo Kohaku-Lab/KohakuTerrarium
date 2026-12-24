@@ -331,6 +331,7 @@ kt resume --last            # most recent session
 kt resume                   # the 10 most recent; Enter takes the newest
 kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
+kt resume "retry timeout"   # by words you said in it, when no name fits
 kt resume ~/backup/run.kohakutr
 ```
 

@@ -70,7 +70,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 15 has only words of the user as what was said first and last.
 # Version 16 has the vectors of the present history index.
 # Version 17 has the sessions that one records.
-SCHEMA_VERSION = 17
+# Version 18 finds a session by all that the user said in it.
+SCHEMA_VERSION = 18
 
 
 def _present(meta: dict[str, Any]) -> list[str]:
@@ -144,6 +145,8 @@ class SessionIndexEntry:
     summary_source: str = ""
     last_user: str = ""
     last_reply: str = ""
+    # What the user said in it, for a search; no list shows it.
+    said: str = ""
     turn_count: int = 0
     # Whether the primary creature's last turn ended with an error.
     last_turn_failed: bool = False
@@ -250,6 +253,7 @@ class SessionIndexEntry:
             summary_source=summary["source"],
             last_user=str(exchange.get("last_user") or ""),
             last_reply=str(exchange.get("last_reply") or ""),
+            said=str(exchange.get("said") or ""),
             turn_count=int(exchange.get("turn_count") or 0),
             last_turn_failed=bool((run or {}).get("failed")),
             lifecycle=dict(run_state.read_lifecycle(meta)),
@@ -341,6 +345,7 @@ class SessionIndexEntry:
             "summary_source",
             "last_user",
             "last_reply",
+            "said",
             "turn_count",
             "last_turn_failed",
             "lifecycle",
@@ -373,6 +378,7 @@ class SessionIndexEntry:
             "summary": self.summary,
             "last_user": self.last_user,
             "last_reply": self.last_reply,
+            "said": self.said,
         }
         return {name: split_words(text) for name, text in columns.items()}
 
@@ -392,6 +398,7 @@ class SessionIndexEntry:
         d.pop("team", None)
         d.pop("workers", None)
         d.pop("kin", None)
+        d.pop("said", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

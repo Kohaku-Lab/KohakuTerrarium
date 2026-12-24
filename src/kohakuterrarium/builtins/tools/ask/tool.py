@@ -103,7 +103,10 @@ class AskTool(BaseTool):
         """Put the question and return what the user said to it."""
         if not has_interactive_responder(router):
             return ToolResult(
-                output="(no responder: no interactive UI is attached to answer)",
+                output=(
+                    "(no responder: nobody can choose an answer here. Put the question "
+                    "and its choices into your reply)"
+                ),
                 exit_code=0,
             )
         timeout_s = float(timeout) if timeout is not None else None

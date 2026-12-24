@@ -112,6 +112,7 @@ SEARCH_COLUMNS = (
     "summary",
     "last_user",
     "last_reply",
+    "said",
 )
 
 # Unsupported sort keys fall back to ``last_active``.
@@ -780,4 +781,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
+    e.pop("said", None)
     return with_stop_reasons(e)

@@ -40,6 +40,7 @@ from kohakuterrarium.builtins.ktui.format import (
     tokens,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
+from kohakuterrarium.builtins.ktui.long_message import message_body
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.builtins.ktui.spent import Usage
@@ -461,7 +462,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             )
         return Cell(
             role="user",
-            children=[Text(shown_message(text))],
+            children=message_body(shown_message(text)),
             actions=named(actions),
             trailer=trailer,
         )
@@ -613,6 +614,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
     def unqueue(self, pending_id: str) -> None:
         """Forgets a queued message that is sent again or was taken back."""
         self._queue_remove(pending_id)
+
+    def unqueue_text(self, text: str) -> bool:
+        """Forgets the first queued message that says ``text``; False when there is none."""
+        said = (one for one, (shown, _) in self._queued.items() if shown == text)
+        pending_id = next(said, None) if text else None
+        if pending_id is not None:
+            self._queue_remove(pending_id)
+        return pending_id is not None
 
     def unqueue_last(self) -> str | None:
         """Forgets the newest queued message and returns its id (the caller cancels it in KT)."""
