@@ -477,6 +477,7 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
         if "_session_dir()" in path.read_text(encoding="utf-8")
     }
     assert knowing == {
+        "auth/first_admin.py",
         "auth/namespace.py",
         "boot_restore.py",
         "deps.py",

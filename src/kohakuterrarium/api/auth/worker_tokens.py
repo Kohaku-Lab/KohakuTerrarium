@@ -10,10 +10,9 @@ import secrets
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.first_admin import active_users, first_admin
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.scopes import user_data_dir
-from kohakuterrarium.api.auth.users import list_users
 from kohakuterrarium.laboratory.host_token import save_host_token
 from kohakuterrarium.utils.file.private import write_private_text
 
@@ -44,8 +43,8 @@ class WorkerTokens:
             if is_main:
                 return None
             raise UnknownTokenError
-        users = _active_users()
-        if is_main and (first := _first_admin(users)) is not None:
+        users = active_users()
+        if is_main and (first := first_admin(users)) is not None:
             return first
         for user in users:
             if _same(token, _read(user.id)):
@@ -57,9 +56,9 @@ class WorkerTokens:
 
         Raises :class:`LookupError`.
         """
-        users = _active_users()
+        users = active_users()
         if user_id is None:
-            found = _first_admin(users)
+            found = first_admin(users)
         else:
             found = next((user for user in users if user.id == user_id), None)
         if found is None:
@@ -74,7 +73,7 @@ class WorkerTokens:
         token = secrets.token_urlsafe(24)
         if self._accounts and user_id is not None:
             owner = self.owner(user_id)
-            if owner != _first_admin(_active_users()):
+            if owner != first_admin():
                 write_private_text(_path(user_id), token + "\n")
                 return token
         self._state.lab_token = token
@@ -82,16 +81,6 @@ class WorkerTokens:
         if self._state.lab_token_made:
             save_host_token(token)
         return token
-
-
-def _active_users() -> list[User]:
-    with connection() as conn:
-        return [user for user in list_users(conn) if user.is_active]
-
-
-def _first_admin(users: list[User]) -> User | None:
-    admins = [user for user in users if user.role == "admin"]
-    return min(admins, key=lambda user: user.id, default=None)
 
 
 def _path(user_id: int) -> Path:

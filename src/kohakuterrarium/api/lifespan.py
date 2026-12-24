@@ -13,7 +13,11 @@ from kohakuterrarium.api.auth.account_changes import account_changes, watch_acco
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.idle import end_idle_nodes
 from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
-from kohakuterrarium.api.boot_restore import restore_on_boot
+from kohakuterrarium.api.boot_restore import (
+    restore_on_boot,
+    settle_rows,
+    take_over,
+)
 from kohakuterrarium.api.deps import (
     _session_dir,
     node_of,
@@ -99,6 +103,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     has_accounts = app.state.auth_config.multi_user_enabled
     app.state.scopes.loop = asyncio.get_running_loop()
     parts.stops_with("nodes of the accounts", app.state.scopes.evict_all_async)
+    await asyncio.to_thread(settle_rows, app)
     if not has_accounts:
         await open_shared()
         parts.stops_with("node", stop_shared)
@@ -120,7 +125,15 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     app.state.restore_task = restore_task
     parts.stops_with("remote access", app.state.remote_access.shut_down)
     if has_accounts:
-        parts.ends("accounts", await watch_accounts(account_changes(app)))
+
+        async def follow_accounts() -> None:
+            await asyncio.to_thread(app.state.missing_admin.look)
+            await take_over(app)
+            for keeper in keepers.values():
+                keeper.look()
+
+        watching = await watch_accounts(account_changes(app), follow_accounts)
+        parts.ends("accounts", watching)
         if runs_separate() and (minutes := load_settings().idle_minutes):
             idle = end_idle_nodes(app.state.scopes, minutes * 60)
             parts.ends("idle nodes", asyncio.create_task(idle))

@@ -122,6 +122,9 @@ KohakuTerrarium on the host"。所以更新时先更新主机。`GET
 /api/lab/status` 会给出主机和每个已连接工作节点的 `lab_version` 与
 `kt_version`。
 
+还在运行 KohakuTerrarium 2 的工作节点可以连接，它的会话也能阅读，
+但要等那台机器更新 KohakuTerrarium 之后，上面的 creature 才会回应。
+
 ## 登录时启动工作节点
 
 在 Windows、macOS 和 Linux 上，工作节点可以在你每次登录那台电脑时自己连回来。没有打开

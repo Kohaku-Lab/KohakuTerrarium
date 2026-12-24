@@ -80,21 +80,22 @@ def start_of_day(now: datetime, days_ago: int = 0) -> datetime:
     return datetime(day.year, day.month, day.day).astimezone()
 
 
-def spent(session_dir: Path, now: datetime, days: int = 7) -> Spent:
-    """What the sessions of ``session_dir`` used today and on the days before it."""
+def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
+    """What the sessions of these folders used today and on the days before it."""
     out = Spent(since=start_of_day(now, days - 1))
     start = out.since.timestamp()
-    index = get_session_index_default(session_dir)
-    reconcile_guarded(session_dir, index, full_rescan=False)
+    rows = []
+    for folder in session_dirs:
+        index = get_session_index_default(folder)
+        reconcile_guarded(folder, index, full_rescan=False)
+        rows += [
+            (index.path_of(row["filename"]), row)
+            for row in index.matching(every_file=True)
+        ]
     # The latest session comes first and keeps what others are copies of.
-    rows = sorted(
-        index.matching(every_file=True),
-        key=lambda row: row.get("last_active") or "",
-        reverse=True,
-    )
+    rows.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
     marks: set[tuple[Any, ...]] = set()
-    for row in rows:
-        path = index.path_of(row["filename"])
+    for path, row in rows:
         if not path.is_file() or row.get("file_mtime", 0) < start:
             continue
         try:

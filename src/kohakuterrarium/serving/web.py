@@ -316,10 +316,25 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
 
 
 def server_address_lines(app, host: str, port: int) -> list[str]:
-    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it and
-    on settings that nobody can read."""
+    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it, on
+    settings that nobody can read and on a missing administrator."""
     protected = app.state.auth_config.guards_every_request
-    return [*_address_lines(host, port, protected), *_unread_lines(app)]
+    return [
+        *_address_lines(host, port, protected),
+        *_unread_lines(app),
+        *_admin_lines(app),
+    ]
+
+
+def _admin_lines(app) -> list[str]:
+    command = app.state.missing_admin.command()
+    if not command:
+        return []
+    logger.warning("Accounts are on, and there is no administrator", make_one=command)
+    return [
+        "WARNING: accounts are on, and there is no administrator yet. Open the page "
+        f"on this computer to make one, or run: {command}"
+    ]
 
 
 def _unread_lines(app) -> list[str]:
@@ -333,6 +348,16 @@ def _unread_lines(app) -> list[str]:
             f"It takes: {one.takes}"
         )
     return lines
+
+
+def _forget_once_made(app, state_path: str | None, notes: list[str]) -> None:
+    """Take the note on a missing administrator out of the state file once there is one."""
+    command = app.state.missing_admin.command()
+    if command:
+        others = [note for note in notes if not note.endswith(command)]
+        app.state.missing_admin.when_made.append(
+            lambda: _update_state(state_path, notes=others)
+        )
 
 
 def worker_join_lines(app) -> list[str]:
@@ -448,6 +473,7 @@ def run_web_server(
         print(f"  {note}")
 
     mark_startup("web_server_run", surface="web", host=host, port=port)
+    _forget_once_made(app, state_path, notes + join_lines)
     announce_host_api(port)
     try:
         activity = _Activity(app) if idle_exit else None

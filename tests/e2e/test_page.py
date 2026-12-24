@@ -4,8 +4,9 @@
 (``KT_TEST_LLM_SCRIPT``). In a real Chromium the person starts a session, gets
 an answer about a picture, allows one change to a file and denies another,
 loads the page again, types while the connection ends, and goes on after the
-server was killed and started once more. Every message arrives, and once; one
-typed into a page that closes while it still connects waits there to be sent.
+server was killed and started once more. The size of the text of single places
+stays as they set it. Every message arrives, and once; one typed into a page
+that closes while it still connects waits there to be sent.
 A tab in the background goes over to the session its own was joined to. They
 find the session again by words of it.
 
@@ -281,6 +282,58 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows(KEPT[1])
         assert not unsent.count()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
+
+        # In the workspace the letters of the files are too small: the tree gets
+        # larger by its button, the open file by the wheel, the chat stays. Loaded
+        # again the page still has them, and Settings lists the same sizes.
+        def heights():
+            """How high a row of the tree, a line of the file and one of the chat are."""
+            return [
+                page.locator(f"{place}:visible").first.bounding_box()["height"]
+                for place in (
+                    "[data-test=v2-file-tree] button",
+                    ".monaco-editor .view-line",
+                    "[data-test=v2-ws-chat] .md-content p",
+                )
+            ]
+
+        page.locator("[data-test=v2-tab-workspace]").click()
+        page.locator("[data-test=v2-file-tree]").get_by_text("agenda.txt").click()
+        page.locator(".monaco-editor .view-line").first.wait_for(timeout=SHOWN)
+        row_was, line_was, chat_was = heights()
+        page.locator("[data-test=text-size-files]").click()
+        for _ in range(3):
+            page.locator("[data-test=text-size-larger]").click()
+        page.keyboard.press("Escape")
+        page.locator(".monaco-editor").first.hover()
+        page.keyboard.down("Control")
+        for _ in range(4):
+            page.mouse.wheel(0, -100)
+        page.keyboard.up("Control")
+
+        def changed():
+            row_is, line_is, chat_is = heights()
+            grown = row_is > row_was * 1.2 and line_is > line_was * 1.25
+            return grown and abs(chat_is - chat_was) < 1
+
+        wait_until_sync(changed, what="larger files beside the same chat")
+        larger = heights()
+        page.reload()
+        page.locator("[data-test=v2-file-tree]").get_by_text("agenda.txt").click()
+        page.locator(".monaco-editor .view-line").first.wait_for(timeout=SHOWN)
+        assert heights() == pytest.approx(larger, abs=1)
+        page.locator("[data-test=rail-settings]").click()
+        page.get_by_role("button", name="Appearance", exact=True).click()
+        sizes = page.locator("[data-place=text-size]")
+        sizes.wait_for(timeout=SHOWN)
+        steps = sizes.locator("[data-test=text-size-steps-files]")
+        steps.locator("[data-test=text-size-usual]").click()
+        page.locator("[data-tab-id^='attach:']").click()
+        page.locator("[data-test=v2-file-tree]").wait_for(timeout=SHOWN)
+        row_is, line_is, _ = heights()
+        assert row_is == pytest.approx(row_was, abs=1)
+        assert line_is == pytest.approx(larger[1], abs=1)
+        page.locator("[data-test=v2-tab-chat]").click()
 
         # What another session does shows at once in the lists of every page, though
         # none of them has it open.

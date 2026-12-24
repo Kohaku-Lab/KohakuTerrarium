@@ -11,7 +11,7 @@ const json = (status, body) => ({ ok: status < 400, status, json: async () => bo
 
 /**
  * Stub `fetch` with servers by address, "" being the page's own. A server is
- * `{ token, admin, accounts, users, name, old, pages, reply }`: `users` maps a login
+ * `{ token, admin, accounts, firstAdmin, users, name, old, pages, reply }`: `users` maps a login
  * token (or "cookie") to a user, `old` leaves out `/api/auth/host`, `pages` is
  * `{ code, key, answer }` of a server that knows no page without `key`, and `reply`
  * answers everything itself. An address that is not listed does not answer.
@@ -58,6 +58,7 @@ export function stubServers(servers) {
       version: "3.0.0",
       admin_token: server.admin ? admin : "off",
       user,
+      ...(server.firstAdmin && { first_admin: server.firstAdmin }),
     })
   })
   vi.stubGlobal("fetch", fetch)

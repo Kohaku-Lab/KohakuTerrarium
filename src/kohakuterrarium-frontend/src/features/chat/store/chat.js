@@ -66,6 +66,7 @@ import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
+import { dropTypedAnswer } from "@/features/chat/widgets/legacy/typedAnswers"
 import {
   isOpenQuestion,
   legacyKindOf,
@@ -4342,6 +4343,7 @@ const _chatStoreOptions = {
       if (data.status === "accepted") {
         // Confirms our optimistic update; idempotent.
         target.replied = true
+        dropTypedAnswer(data.event_id)
         return
       }
       if (data.status === "superseded") {
@@ -4465,6 +4467,7 @@ const _chatStoreOptions = {
       switch (data.status) {
         case "accepted":
           target.replied = true
+          dropTypedAnswer(data.event_id)
           break
         case "superseded":
           if (!target.replied) target.superseded = true

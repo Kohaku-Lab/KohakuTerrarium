@@ -68,6 +68,7 @@ describe("history rows", () => {
     expect(sessionStatus({ stop_reason: "crash" })).toBe("crashed")
     expect(sessionStatus({ stop_reason: "shutdown", lifecycle: { live: true } })).toBe("shutdown")
     expect(sessionStatus({ stop_reason: "away", lifecycle: { live: true } })).toBe("away")
+    expect(sessionStatus({ stop_reason: "coming", lifecycle: { live: true } })).toBe("coming")
     expect(sessionStatus({ stop_reason: null, lifecycle: { live: true } })).toBe("running")
     expect(sessionStatus({ stop_reason: "user", lifecycle: { live: false } })).toBe("")
     expect(sessionStatus({})).toBe("")

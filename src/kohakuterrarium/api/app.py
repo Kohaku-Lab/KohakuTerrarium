@@ -14,6 +14,7 @@ from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
+from kohakuterrarium.api.auth.first_admin import MissingAdmin
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
     user_is_admin,
@@ -271,6 +272,7 @@ def create_app(
     # observe coherent policy even if process environment variables change.
     app.state.auth_config = load_auth_config()
     app.state.unread_settings = unread_settings()
+    app.state.missing_admin = MissingAdmin(app.state)
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
