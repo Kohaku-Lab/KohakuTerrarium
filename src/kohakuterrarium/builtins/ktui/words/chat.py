@@ -924,6 +924,13 @@ WORDS = {
         "다른 곳에서 답변함",
         "anderswo beantwortet",
     ),
+    "answered elsewhere: {answer}": (
+        "已在別處回答：{answer}",
+        "已在别处回答：{answer}",
+        "別の画面で回答済み: {answer}",
+        "다른 곳에서 답변함: {answer}",
+        "anderswo beantwortet: {answer}",
+    ),
     "{title} · too late ({status})": (
         "{title} · 太遲了（{status}）",
         "{title} · 太迟了（{status}）",
