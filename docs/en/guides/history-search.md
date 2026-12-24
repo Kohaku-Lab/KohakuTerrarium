@@ -69,13 +69,13 @@ You can also pass a Hugging Face path directly.
 ## Build an index
 
 ```bash
-kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
+kt embedding "fix the login"
 ```
 
 With explicit options:
 
 ```bash
-kt embedding swe.kohakutr \
+kt embedding "fix the login" \
   --provider sentence-transformer \
   --model @best \
   --dimensions 384
@@ -128,12 +128,12 @@ A branch change needs no work on the index.
 ## Search from the CLI
 
 ```bash
-kt search swe "auth bug"                # auto mode (hybrid if vectors exist, else fts)
-kt search swe "auth bug" --mode fts     # keyword only
-kt search swe "auth bug" --mode semantic
-kt search swe "auth bug" --mode hybrid
-kt search swe "auth bug" --agent swe -k 5
-kt search swe "auth bug" --type tool_result --tool bash
+kt search "fix the login" "auth bug"                # auto mode (hybrid if vectors exist, else fts)
+kt search "fix the login" "auth bug" --mode fts     # keyword only
+kt search "fix the login" "auth bug" --mode semantic
+kt search "fix the login" "auth bug" --mode hybrid
+kt search "fix the login" "auth bug" --agent swe -k 5
+kt search "fix the login" "auth bug" --type tool_result --tool bash
 ```
 
 Modes:
@@ -233,7 +233,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 
-store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
+store = SessionStore("~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr")
 index = HistoryIndex(store.path, store=store)
 
 index.index_events("swe", sourced_events(store, "swe"))

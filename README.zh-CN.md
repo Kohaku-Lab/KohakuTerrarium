@@ -456,7 +456,7 @@ sudo systemctl enable --now kohakuterrarium-host kohakuterrarium-client@worker-a
 ```bash
 kt resume            # 交互式挑选
 kt resume --last     # 恢复最近一次
-kt resume swe_team   # 按名称前缀恢复
+kt resume "fix the login"   # 用标题，或标题的一部分
 ```
 
 同一份存储也支撑可搜索的历史：

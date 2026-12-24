@@ -30,7 +30,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 
 ## The `.kohakutr` file
 
-`.kohakutr` is a SQLite database (via KohakuVault) with nine tables:
+`.kohakutr` is a SQLite database (via KohakuVault). Its main tables:
 
 | Table | Purpose |
 |---|---|
@@ -41,8 +41,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
 | `jobs` | tool and sub-agent job records |
 | `messages` | saved conversations per agent and branch, in shared segments (for fast resume) |
-| `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`) |
-| `vectors` | optional embedding column (populated by `kt embedding`) |
+| `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`; the vectors come from `kt embedding`) |
 
 The format is append-only for event data and versioned through KohakuVault's auto-pack. Binary artifacts can also live in a sibling `<session>.artifacts/` directory, so when a run generated images or other binary outputs, archive the `.kohakutr` file and its artifacts directory together.
 
@@ -147,7 +146,8 @@ automatically repair a previously migrated file.
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` is auto-generated from the creature/terrarium name plus a timestamp.
+`<name>` is made by KT, such as `graph_1a2b3c4d5e6f_7a8b9c0d`, and says nothing about the content:
+sessions are found by their title. `kt run` and `kt resume` print the name when they end.
 `KT_SESSION_DIR` changes the root for CLI, Studio, and the web API; an explicit
 `--session <path>` wins for that run. Generated media is stored beside the
 session file that owns the run — including a custom `session=` path or a
@@ -288,11 +288,11 @@ supported operating conditions.
 kt resume --last            # most recent session
 kt resume                   # interactive picker (10 most-recent shown)
 kt resume "Shopping list"  # by title, or a part of it
-kt resume my-agent_20240101 # by file name, or a part of it
+kt resume graph_1a2b        # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
 ```
 
-Resume is auto-detected: agent sessions mount a single creature; terrarium sessions mount the full wiring and force TUI mode.
+A session comes back with all its creatures, channels and wiring. It opens full screen (`--mode tui`) unless `--mode` says otherwise.
 
 Flags the same as `kt run`: `--mode`, `--llm`, `--log-level`, plus `--pwd <dir>` to override the working directory.
 
@@ -380,20 +380,19 @@ fork or a copy open beside its source.
 
 ## Open conversations in the web UI
 
-The Conversations rail lists only conversations whose runtime is currently
+**Running**, at the left of the page, lists the conversations whose runtime is
 attached. The persisted conversation lifecycle remains a separate concern:
 
 - **Live and open:** a runtime is attached, so the conversation appears in the rail.
 - **Dormant and open:** no runtime is attached. The saved conversation remains
-  available from Sessions but is not rendered in the rail.
+  available from **History** but is not in that list.
 - **Ended:** the user explicitly ended the conversation. Its saved history remains
-  available from Sessions.
+  available from **History**.
 
 Closing a Chat or Inspector tab only detaches that view. It never stops or ends
 the conversation, so a still-live runtime remains in the rail. After the backend
 reports a stopped or disconnected creature as inactive, the row disappears on
-the next refresh. The Sessions history page is read-only and has the actions
-**View** and **Resume**.
+the next refresh. **View** on the **History** page only reads; **Resume** starts the session again.
 
 Every newly persisted conversation has a stable `conversation_id`. Runtime graph
 IDs may change after restart or resume, and filenames may be moved or renamed,
@@ -419,9 +418,8 @@ degraded partial cluster.
 
 ## Finding saved sessions in Studio
 
-The recent-session list, Sessions page, and Resume dialog display the saved
-terrarium name or primary creature name, with the storage key as a secondary
-label. Resume, history, and deletion use the file key. Open chat
+The **History** page shows the name of the terrarium or of the primary creature, and
+below it the title. Resume, history, and deletion use the file name. Open chat
 and inspector tabs refresh their names when runtime metadata arrives, without
 closing the tab.
 
@@ -431,9 +429,8 @@ readable snapshot fall back to their first user-input event. An empty saved
 conversation has an empty preview. This is a short text preview, not an AI summary;
 compacted snapshots may not contain older user messages.
 
-Use search, session type, and last-active or creation-time sorting on the Sessions
-page. The Resume dialog searches the server index and pages through results, so
-older sessions are reachable beyond the initial recent page.
+Search, choose a project, and sort by **Recently active** or **Newest** on that page.
+The search covers all saved sessions, not only the ones on the screen.
 
 ## Projects
 
@@ -517,11 +514,11 @@ In Rich CLI mode, Ctrl+C interrupts the active turn; when idle, pressing Ctrl+C 
 
 ```bash
 # Backup
-cp ~/.kohakuterrarium/sessions/swe_20240101.kohakutr ~/backups/
-cp -r ~/.kohakuterrarium/sessions/swe_20240101.artifacts ~/backups/   # if present
+cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)
+cp -r ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.artifacts ~/backups/   # if present
 
 # Resume from a moved location
-kt resume ~/backups/swe_20240101.kohakutr
+kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 ```
 
 Inspect without resuming via `SessionReader` (below); it opens the
@@ -596,7 +593,7 @@ reading never bumps `last_active` or flips `status`:
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/swe_20240101.kohakutr") as r:
+with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # live-branch turns, reassembled
@@ -716,8 +713,8 @@ for row in page.rows:
 Sessions are also a searchable knowledge base. After building an index:
 
 ```bash
-kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
-kt search swe "auth bug"
+kt embedding "fix the login"            # a part of its title
+kt search "fix the login" "auth bug"
 ```
 
 The agent itself can search with the `search_history` tool. Full walk-through: [History search](history-search.md).

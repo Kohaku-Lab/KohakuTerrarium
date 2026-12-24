@@ -20,9 +20,9 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 繼續舊的工作階段 | **歷史** → 那個工作階段 → **恢復** | `/resume`，或啟動畫面（`kt-ui`） | `kt resume`、`kt resume --last` |
-| 搜尋說過的話 | **歷史** → **檢視** → **Find** | | `kt search <session> <文字>` |
+| 搜尋說過的話 | **歷史** → **檢視** → **搜尋** | | `kt search <session> <文字>` |
 | 複製成新的工作階段 | | `/fork` | |
-| 把對話寫成檔案 | **歷史** → **檢視** → **Export** | `/export` | |
+| 把對話寫成檔案 | **歷史** → **檢視** → **匯出** | `/export` | |
 | 刪除 | **歷史** → 工作階段的選單（`···`）→ **刪除** | 啟動畫面 | |
 | 把工作階段放在別的資料夾 | | | `KT_SESSION_DIR`，或這一次加 `--session <檔案>` |
 | 這一次不儲存 | | | `--no-session` |
@@ -30,7 +30,7 @@ tags:
 
 ## `.kohakutr` 檔案
 
-`.kohakutr` 是一個 SQLite 資料庫 (透過 KohakuVault)，有九張表：
+`.kohakutr` 是一個 SQLite 資料庫 (透過 KohakuVault)，主要的表：
 
 | 表 | 用途 |
 |---|---|
@@ -41,8 +41,7 @@ tags:
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
 | `jobs` | 工具與子代理的 job 紀錄 |
 | `messages` | 各 agent 與分支儲存的對話，切成共用的段 (為了快速恢復) |
-| `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用) |
-| `vectors` | 選用的 embedding 欄位 (由 `kt embedding` 填入) |
+| `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用；向量由 `kt embedding` 建立) |
 
 事件資料是 append-only 的，版本管理透過 KohakuVault 的 auto-pack。二進位產物可以放在旁邊的 `<session>.artifacts/` 目錄，所以如果一次執行產生了圖片或其他二進位輸出，封存時要把 `.kohakutr` 檔和它的 artifacts 目錄一起帶走。
 
@@ -107,7 +106,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物 / 生態瓶名稱加時間戳自動產生。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
+`<name>` 由 KT 產生，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表內容：要找工作階段就用標題。`kt run` 與 `kt resume` 結束時會印出這個名稱。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
 
 什麼都沒發生的 `kt run` 不會留下工作階段檔。只要有過一個回合、頻道裡有訊息、有目標或其他 drive、取了名稱、改動過圖，或還有訊息在等待，檔案就會保留。用 `--session <path>` 指定的檔案一律保留，無法讀取的檔案也是。
 
@@ -211,11 +210,11 @@ metadata 使用端或實際恢復操作，也不提供跨程序安全保證。�
 kt resume --last            # 最近的工作階段
 kt resume                   # 互動選擇 (顯示最近 10 個)
 kt resume 購物清單         # 用標題，或標題的一部分
-kt resume my-agent_20240101 # 用檔名，或檔名的一部分
+kt resume graph_1a2b        # 用檔名，或檔名的一部分
 kt resume ~/backup/run.kohakutr
 ```
 
-恢復會自動判斷類型：代理的工作階段掛載單一生物；生態瓶的工作階段掛載完整接線，並強制 TUI 模式。
+工作階段會連同所有生物、頻道與接線一起恢復。沒有指定 `--mode` 時以全螢幕開啟（`--mode tui`）。
 
 旗標與 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆寫工作目錄。
 
@@ -270,13 +269,13 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 ## Web UI 中的開放對話
 
-Conversations Rail 只顯示目前仍附加 runtime 的對話。持久化對話的生命週期仍是獨立維度：
+頁面左側的 **執行中** 只列出目前仍附加 runtime 的對話。持久化對話的生命週期仍是獨立維度：
 
 - **在線且開放：** runtime 已附加，因此對話顯示在 Rail 中。
-- **休眠且開放：** 目前沒有附加 runtime。儲存的對話仍可從 Sessions 存取，但不會渲染在 Rail 中。
-- **已結束：** 使用者明確結束對話。儲存的歷史仍可在 Sessions 中檢視。
+- **休眠且開放：** 目前沒有附加 runtime。儲存的對話仍可從 **歷史** 開啟，但不在這個清單裡。
+- **已結束：** 使用者明確結束對話。儲存的歷史仍可在 **歷史** 中檢視。
 
-關閉 Chat 或 Inspector 分頁只會 detach 該檢視，不會停止或結束對話，因此仍在線的 runtime 會保留在 Rail 中。後端將已停止或斷線的生物回報為非活躍後，對應列會在下一次重新整理時消失。Sessions 歷史頁維持唯讀，並沿用既有的 **View** 與 **Resume** 操作。
+關閉 Chat 或 Inspector 分頁只會 detach 該檢視，不會停止或結束對話，因此仍在線的 runtime 會保留在 Rail 中。後端將已停止或斷線的生物回報為非活躍後，對應列會在下一次重新整理時消失。**歷史** 頁的 **檢視** 只讀取；**恢復** 會重新啟動工作階段。
 
 每個新持久化的對話都有穩定的 `conversation_id`。runtime graph ID 在重新啟動或恢復後可以改變，檔案也可以移動或重新命名，但這些變化不會產生重複記錄。`GET /api/sessions/open` 使用此 identity 聚合在線 runtime 與帶開放 marker 的已儲存 session，並讓在線列優先；Rail 只渲染 `is_live: true` 的列。Session index 與查詢依已驗證使用者的 session directory 隔離，因此一位使用者的索引不會回傳另一位使用者的資料。
 
@@ -286,11 +285,11 @@ Resume 依儲存對話執行 singleflight：兩個瀏覽器同時要求時只執
 
 ## 在 Studio 中找到已儲存的工作階段
 
-最近工作階段清單、Sessions 頁面與 Resume 對話框都顯示存下的生態瓶名稱或主要生物名稱，並以儲存 key 作為次要標籤。恢復、歷史與刪除使用檔案 key。打開的聊天與檢視分頁在執行期 metadata 到達時更新名稱，不會關閉分頁。
+**歷史** 頁面顯示生態瓶或主要生物的名稱，下面是標題。恢復、歷史與刪除使用檔案名稱。打開的聊天與檢視分頁在執行期 metadata 到達時更新名稱，不會關閉分頁。
 
 清單的預覽取主要生物存下的目前對話中，最後一則不是空白的使用者訊息，不含工具回饋。沒有可讀快照的舊工作階段使用第一個使用者輸入事件；空的對話預覽為空。這是一小段文字預覽，不是 AI 摘要；壓縮後的快照可能不含較早的使用者訊息。
 
-在 Sessions 頁面可以搜尋、篩選工作階段類型，並依最後活動或建立時間排序。Resume 對話框搜尋伺服器的索引並分頁，所以第一頁之外的舊工作階段也找得到。
+在那個頁面可以搜尋、選擇專案，並依最近使用或最新建立排序。搜尋涵蓋所有已儲存的工作階段，不只是畫面上的。
 
 ## 專案
 
@@ -340,11 +339,11 @@ Rich CLI 模式下，Ctrl+C 會中斷進行中的輪次；閒置時連按兩次 
 
 ```bash
 # 備份
-cp ~/.kohakuterrarium/sessions/swe_20240101.kohakutr ~/backups/
-cp -r ~/.kohakuterrarium/sessions/swe_20240101.artifacts ~/backups/   # 若存在
+cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)
+cp -r ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.artifacts ~/backups/   # 若存在
 
 # 從移動後的位置恢復
-kt resume ~/backups/swe_20240101.kohakutr
+kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 ```
 
 不恢復、只檢視，用下面的 `SessionReader`，它以唯讀模式開檔，
@@ -404,7 +403,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/swe_20240101.kohakutr") as r:
+with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # 重組出來的 live-branch 輪次
@@ -501,8 +500,8 @@ for row in page.rows:
 工作階段也是一個可搜尋的知識庫。建好索引之後：
 
 ```bash
-kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
-kt search swe "auth bug"
+kt embedding "fix the login"            # 標題的一部分
+kt search "fix the login" "auth bug"
 ```
 
 agent 自己可以用 `search_history` 工具搜尋。完整走讀：[歷史搜尋](history-search.md)。

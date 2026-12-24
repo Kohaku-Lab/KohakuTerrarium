@@ -21,9 +21,9 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 继续旧的会话 | **历史** → 那个会话 → **恢复** | `/resume`，或启动画面（`kt-ui`） | `kt resume`、`kt resume --last` |
-| 搜索说过的话 | **历史** → **查看** → **Find** | | `kt search <session> <文字>` |
+| 搜索说过的话 | **历史** → **查看** → **搜索** | | `kt search <session> <文字>` |
 | 复制成新的会话 | | `/fork` | |
-| 把对话写成文件 | **历史** → **查看** → **Export** | `/export` | |
+| 把对话写成文件 | **历史** → **查看** → **导出** | `/export` | |
 | 删除 | **历史** → 会话的菜单（`···`）→ **删除** | 启动画面 | |
 | 把会话放在别的文件夹 | | | `KT_SESSION_DIR`，或这一次加 `--session <文件>` |
 | 这一次不保存 | | | `--no-session` |
@@ -31,7 +31,7 @@ tags:
 
 ## `.kohakutr` 文件
 
-`.kohakutr` 是一个 SQLite 数据库（经 KohakuVault），有九张表：
+`.kohakutr` 是一个 SQLite 数据库（经 KohakuVault），主要的表：
 
 | 表 | 用途 |
 |---|---|
@@ -42,8 +42,7 @@ tags:
 | `subagents` | 按父 Agent + 名称 + 运行编号索引的子代理对话快照 |
 | `jobs` | 工具与子代理的任务记录 |
 | `messages` | 每个 Agent 与分支保存的对话，切成共用的段（用于快速恢复） |
-| `history_blocks`, `history_vectors` | 事件上的关键字（FTS5）与向量索引（供 `kt search`） |
-| `vectors` | 可选的嵌入列（由 `kt embedding` 填充） |
+| `history_blocks`, `history_vectors` | 事件上的关键字（FTS5）与向量索引（供 `kt search`；向量由 `kt embedding` 创建） |
 
 事件数据是追加式的，版本管理走 KohakuVault 的自动打包。二进制产物
 还可以放在同级的 `<session>.artifacts/` 目录里：一次运行生成过图片
@@ -117,7 +116,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物/terrarium 名加时间戳自动生成。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **存储**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
+`<name>` 由 KT 生成，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表内容：要找会话就用标题。`kt run` 与 `kt resume` 结束时会打印这个名称。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **存储**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
 
 什么都没发生的 `kt run` 不会留下会话文件。只要有过一个回合、频道里有消息、有目标或其他 drive、取了名称、改动过图，或还有消息在等待，文件就会保留。用 `--session <path>` 指定的文件一律保留，无法读取的文件也是。
 
@@ -226,11 +225,11 @@ Best effort 指的是**受准入控制的优化**，而不是静默恢复错误�
 kt resume --last            # 最近的会话
 kt resume                   # 互动选择 (显示最近 10 个)
 kt resume 购物清单         # 用标题，或标题的一部分
-kt resume my-agent_20240101 # 用文件名，或文件名的一部分
+kt resume graph_1a2b        # 用文件名，或文件名的一部分
 kt resume ~/backup/run.kohakutr
 ```
 
-恢复会自动判断类型：代理的会话挂载单一生物；生态瓶的会话挂载完整接线，并强制 TUI 模式。
+会话会连同所有生物、频道与接线一起恢复。没有指定 `--mode` 时以全屏打开（`--mode tui`）。
 
 旗标与 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆盖工作目录。
 
@@ -285,13 +284,13 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 
 ## Web UI 中的开放对话
 
-Conversations Rail 只显示当前仍附加 runtime 的对话。持久化对话的生命周期仍是独立维度：
+页面左侧的 **运行中** 只列出当前仍附加 runtime 的对话。持久化对话的生命周期仍是独立维度：
 
 - **在线且开放：** runtime 已附加，因此对话显示在 Rail 中。
-- **休眠且开放：** 当前没有附加 runtime。保存的对话仍可从 Sessions 访问，但不会渲染在 Rail 中。
-- **已结束：** 用户显式结束对话。保存的历史仍可在 Sessions 中查看。
+- **休眠且开放：** 当前没有附加 runtime。保存的对话仍可从 **历史** 打开，但不在这个清单里。
+- **已结束：** 用户显式结束对话。保存的历史仍可在 **历史** 中查看。
 
-关闭 Chat 或 Inspector 标签页只会 detach 该视图，不会停止或结束对话，因此仍在线的 runtime 会保留在 Rail 中。后端将已停止或断线的生物报告为非活跃后，对应行会在下一次刷新时消失。Sessions 历史页继续保持只读，并沿用现有的 **View** 与 **Resume** 操作。
+关闭 Chat 或 Inspector 标签页只会 detach 该视图，不会停止或结束对话，因此仍在线的 runtime 会保留在 Rail 中。后端将已停止或断线的生物报告为非活跃后，对应行会在下一次刷新时消失。**历史** 页的 **查看** 只读取；**恢复** 会重新启动会话。
 
 每个新持久化的对话都有稳定的 `conversation_id`。runtime graph ID 在重启或恢复后可以变化，文件也可以移动或重命名，但这些变化不会产生重复记录。`GET /api/sessions/open` 使用该 identity 聚合在线 runtime 与带开放 marker 的已保存 session，并让在线行优先；Rail 只渲染 `is_live: true` 的行。Session index 与查询按已认证用户的 session directory 隔离，因此一个用户的索引不会返回另一个用户的数据。
 
@@ -301,11 +300,11 @@ Resume 按保存对话执行 singleflight：两个浏览器同时请求时只执
 
 ## 在 Studio 中找到已保存的会话
 
-最近会话列表、Sessions 页面与 Resume 对话框都显示存下的生态瓶名称或主要生物名称，并以保存 key 作为次要标签。恢复、历史与删除使用文件 key。打开的聊天与查看分页在运行时 metadata 到达时更新名称，不会关闭分页。
+**历史** 页面显示生态瓶或主要生物的名称，下面是标题。恢复、历史与删除使用文件名称。打开的聊天与查看分页在运行时 metadata 到达时更新名称，不会关闭分页。
 
 列表的预览取主要生物存下的当前对话中，最后一条不是空白的用户消息，不含工具回馈。没有可读快照的旧会话使用第一个用户输入事件；空的对话预览为空。这是一小段文字预览，不是 AI 摘要；压缩后的快照可能不含较早的用户消息。
 
-在 Sessions 页面可以搜索、筛选会话类型，并依最后活动或创建时间排序。Resume 对话框搜索服务器的索引并分页，所以第一页之外的旧会话也找得到。
+在那个页面可以搜索、选择项目，并按最近使用或最新创建排序。搜索涵盖所有已保存的会话，不只是画面上的。
 
 ## 项目
 
@@ -358,11 +357,11 @@ kt resume --last
 
 ```bash
 # Backup
-cp ~/.kohakuterrarium/sessions/swe_20240101.kohakutr ~/backups/
-cp -r ~/.kohakuterrarium/sessions/swe_20240101.artifacts ~/backups/   # if present
+cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)
+cp -r ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.artifacts ~/backups/   # if present
 
 # Resume from a moved location
-kt resume ~/backups/swe_20240101.kohakutr
+kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 ```
 
 不想恢复、只想看看，就用 `SessionReader`（见下）：它以只读方式
@@ -422,7 +421,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/swe_20240101.kohakutr") as r:
+with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # live-branch turns, reassembled
@@ -521,8 +520,8 @@ for row in page.rows:
 会话同时也是可搜索的知识库。建好索引之后：
 
 ```bash
-kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
-kt search swe "auth bug"
+kt embedding "fix the login"            # 标题的一部分
+kt search "fix the login" "auth bug"
 ```
 
 Agent 自己可以用 `search_history` 工具搜索。完整讲解：[历史搜索](history-search.md)。

@@ -19,8 +19,8 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
-| 搜尋已保存的工作階段 | **歷史** → **檢視** → **Find** | | `kt search <session> <query>` |
-| 建立依意思搜尋用的索引 | **歷史** → **檢視** → **Find** → **建立嵌入向量** | | `kt embedding <session>` |
+| 搜尋已保存的工作階段 | **歷史** → **檢視** → **搜尋** | | `kt search <session> <query>` |
+| 建立依意思搜尋用的索引 | **歷史** → **檢視** → **搜尋** → **建立嵌入向量** | | `kt embedding <session>` |
 | 選擇生物用的嵌入模型 | **Studio** → 該生物 → **歷史搜尋 / 嵌入** | | 生物設定的 `history.embedding` |
 | 讓生物自己搜尋 | 直接請牠找；牠的工具是 `search_history` | 相同 | |
 
@@ -62,13 +62,13 @@ tags:
 ## 建立索引
 
 ```bash
-kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
+kt embedding "fix the login"
 ```
 
 指定明確選項：
 
 ```bash
-kt embedding swe.kohakutr \
+kt embedding "fix the login" \
   --provider sentence-transformer \
   --model @best \
   --dimensions 384
@@ -87,12 +87,12 @@ kt embedding swe.kohakutr \
 ## 從 CLI 搜尋
 
 ```bash
-kt search swe "auth bug"                # auto 模式（若已有向量則 hybrid，否則 fts）
-kt search swe "auth bug" --mode fts     # 僅關鍵字
-kt search swe "auth bug" --mode semantic
-kt search swe "auth bug" --mode hybrid
-kt search swe "auth bug" --agent swe -k 5
-kt search swe "auth bug" --type tool_result --tool bash
+kt search "fix the login" "auth bug"                # auto 模式（若已有向量則 hybrid，否則 fts）
+kt search "fix the login" "auth bug" --mode fts     # 僅關鍵字
+kt search "fix the login" "auth bug" --mode semantic
+kt search "fix the login" "auth bug" --mode hybrid
+kt search "fix the login" "auth bug" --agent swe -k 5
+kt search "fix the login" "auth bug" --type tool_result --tool bash
 ```
 
 模式：
@@ -177,7 +177,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 
-store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
+store = SessionStore("~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr")
 index = HistoryIndex(store.path, store=store)
 
 index.index_events("swe", sourced_events(store, "swe"))

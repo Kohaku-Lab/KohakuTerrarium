@@ -462,7 +462,7 @@ Sessions save to `~/.kohakuterrarium/sessions/` unless disabled.
 ```bash
 kt resume            # pick interactively
 kt resume --last     # resume most recent
-kt resume swe_team   # resume by name prefix
+kt resume "fix the login"   # by title, or a part of it
 ```
 
 The same store powers searchable history:
