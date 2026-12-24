@@ -1312,16 +1312,17 @@ Agents of other programs, such as Claude Code as a creature, wait in their own w
 | Fault | What happens |
 |---|---|
 | No connection, time-out, `408`, `429`, `5xx`, overloaded, a broken stream | It waits. |
-| `Retry-After`, or a `429` that says when the quota returns | It waits until then. From the second try on, a time shorter than the usual wait does not count. |
+| `Retry-After`, or a `429` that says when the quota returns | It waits until then, for up to 6 hours; if it takes longer, the turn ends with the error and that time. From the second try on, a time shorter than the usual wait does not count. |
 | No credit or quota left, without a time | The turn ends with the error. |
 | Key refused, unknown model, request refused, context too long | The turn ends with the error, or its own repair takes over. |
 
 The waits are 30 s, 1, 2, 5 and then every 10 minutes, and after 20 tries the turn
 ends with the error. Creatures that wait for the same service ask one after the
-other. A message of the user or a stop ends the wait at once. In a
-[`compose`](../guides/composition.md) flow a creature waits only when its config has
-`outage`, because a flow has retries and fallbacks of its own. A `timeout` given to
-`agent.run()` runs on during a wait.
+other. A message of the user or a stop ends the wait at once, and another model is
+asked at once. The wait does not count for `max_duration` and `idle_timeout` of
+`termination`. In a [`compose`](../guides/composition.md) flow a creature waits only
+when its config has `outage`, because a flow has retries and fallbacks of its own. A
+`timeout` given to `agent.run()` runs on during a wait.
 
 The setting of a provider is in `~/.kohakuterrarium/llm_profiles.yaml`; Settings →
 **Providers** and [`kt config provider outage`](cli.md#kt-config-provider-outage)

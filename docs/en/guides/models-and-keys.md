@@ -63,13 +63,15 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
   the new key and keeps its conversation.
 - **The service is down, overloaded or out of reach.** The creature waits and goes on by itself:
   after 30 seconds, then 1, 2, 5 and every 10 minutes, up to 20 times. A line at the end of the
-  chat says when it asks again, with **Try now** and **Stop trying** (`alt+t` and `alt+x` in ktui).
-  A message of yours goes at once. A sub-agent waits in the same way. When it has given up,
+  chat says when it asks again, with **Try now**, **Change model** and **Stop trying** (`alt+t`,
+  `/model` and `alt+x` in ktui). A message of yours goes at once, and so does the question to
+  another model. A sub-agent waits in the same way. When it has given up,
   **Continue** goes on from there. Whether it waits, how often and how soon is set per provider
   under **When a service does not answer** in Settings → **Providers**, or with
   `kt config provider outage`; for one creature in
   [its config](../reference/configuration.md#while-a-service-does-not-answer).
-- **No credit or quota left.** Nothing is tried again, unless the provider says when it returns.
+- **No credit or quota left.** Nothing is tried again, unless the provider says that it returns within 6
+  hours. When it names a later time, such as that of a weekly limit, the error says so.
 - **Not sure what is wrong.** `kt doctor` checks the credentials, `kt doctor --ping` makes one real
   request, which the provider charges.
 

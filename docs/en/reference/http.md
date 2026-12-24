@@ -686,7 +686,8 @@ End the wait of a creature whose model's service does not answer. Body `{"stop":
 `false` (the default) asks the service now, `true` gives up. Response: `{"waited": bool}`,
 `false` when nothing waited. During the wait the creature's `turn` has
 `"outage": {"service", "at", "try", "of", "who"}`: the time of the next try, its number,
-how many there are (0: no end) and the sub-agent that waits, or an empty text. The chat socket sends the
+how many there are (0: no end) and the sub-agent that waits, or an empty text. `waits_since`
+(or null) and `waited_s` say how much of the turn was no work. The chat socket sends the
 same as a `service_outage` frame, with `null` when the wait is over.
 
 ## Gems
