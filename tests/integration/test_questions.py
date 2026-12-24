@@ -4,12 +4,20 @@ import asyncio
 import json
 from pathlib import Path
 
+import pytest
+
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.types import InputConfig, OutputConfig, ToolConfigItem
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.questions import open_questions_in
+from kohakuterrarium.studio.sessions.live.run_classes import (
+    apply_run_classes,
+    read_killed_jobs,
+    read_run_classes,
+)
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.direct import (
     answer_question,
@@ -31,6 +39,12 @@ def _ask(**args: object) -> str:
 
 def _write(path: Path, text: str) -> str:
     return f"[/write]\n@@path={path.as_posix()}\n{text}\n[write/]"
+
+
+@pytest.fixture(autouse=True)
+def _boot(monkeypatch):
+    """Restarts change the boot of this process."""
+    monkeypatch.setattr(run_state, "BOOT_ID", run_state.BOOT_ID)
 
 
 class _Talk:
@@ -61,16 +75,29 @@ class _Talk:
         self.ada = await self.engine.add_creature(
             config, pwd=str(self.folder), llm=self.llm
         )
-        self.path = self.engine._session_stores[self.ada.graph_id].path
+        self.path = self.store.path
+        run_state.set_lifecycle(self.store, live=True)
 
-    async def restart(self, *script: str, path: str = "") -> None:
+    @property
+    def store(self) -> SessionStore:
+        return self.engine._session_stores[self.ada.graph_id]
+
+    async def restart(self, *script: str, path: str = "") -> dict:
         """The server stops and comes back with the saved session, or that of ``path``."""
+        run_state.mark_shutdown(self.store)
         await self.engine.shutdown()
+        run_state.BOOT_ID = run_state.new_node_boot()
         self.path = path or self.path
+        classes, jobs = read_run_classes(self.path), read_killed_jobs(self.path)
         self.engine = Terrarium(served=True, session_dir=self.sessions)
         self.llm = ScriptedLLM(list(script))
         await self.engine.adopt_session(self.path, llm=self.llm)
         self.ada = self.engine.list_creatures()[0]
+        run_state.thaw(self.store)
+        run_state.set_lifecycle(self.store, live=True)
+        return await apply_run_classes(
+            self.engine, self.ada.graph_id, classes, nudge=True, jobs=jobs
+        )
 
     def say(self, text: str) -> asyncio.Task:
         return asyncio.create_task(self.ada.agent.inject_input(text, source="web"))
@@ -143,13 +170,19 @@ async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_
     await talk.engine.shutdown()
 
 
-async def test_a_question_outlives_the_server_and_takes_a_late_answer(tmp_path):
+async def test_a_question_outlives_the_server_and_takes_a_late_answer(
+    tmp_path,
+):
     talk = _Talk(tmp_path)
     await talk.begin(_ask(title="Paint it?", wait=True), "unused")
     turn = talk.say("go")
     question = await talk.asked("Paint it?")
-    await talk.restart("I paint it green.")
+    back = await talk.restart("I paint it green.")
     turn.cancel()
+
+    # It stood still for the answer, so nothing goes on, and nothing is asked twice.
+    assert back["interrupted"] == [] and back["killed"] == {}
+    assert read_run_classes(talk.path) == {"ada": "idle"}
 
     assert [one.id for one in talk.questions()] == [question.id]
     # Nobody waits any more, and lists of sessions know it from the file alone.
@@ -176,6 +209,9 @@ async def test_a_question_outlives_the_server_and_takes_a_late_answer(tmp_path):
     source.fork(path, at_event_id=last).close()
     source.close()
     assert open_questions_in(read_session_meta(path)) == []
+    talk.engine = Terrarium(served=True, session_dir=talk.sessions)
+    await talk.engine.adopt_session(talk.path, llm=ScriptedLLM(["unused"]))
+    talk.ada = talk.engine.list_creatures()[0]
     await talk.restart(_ask(title="Who wants it?"), "Asked.", path=path)
     desk = talk.ada.agent.output_router.widgets.questions
     assert [e.payload.get("inherited") for e in desk.open_events()] == [True]

@@ -7,7 +7,7 @@ tags: [interaction]
 
 # ask
 
-Puts one card before the user. They press a button or answer in their own words.
+Puts a card before the user. They press a button or answer in their own words.
 
 ## Arguments
 
@@ -30,8 +30,7 @@ Puts one card before the user. They press a button or answer in their own words.
 
 - Without `wait` the call returns an id. The answer comes later as a message that
   names it, also after a restart.
-- A pressed yes lets each call of `then` run once without asking again, exactly as
-  listed.
+- A pressed yes lets each call of `then` run once unasked, exactly as listed.
 - Files in `show` are copied as they are now.
 
 ## Limits

@@ -67,11 +67,10 @@ class AskTool(BaseTool):
 
     def prompt_contribution(self) -> str | None:
         return (
-            "Ask when only the user has the fact or the preference; when your work "
-            "stands apart from their files and is ready to go in; when something "
-            "leaves this computer or costs money and they did not say to do it. What "
-            "they told you to do, just do. Without `wait`, go on with what does not "
-            "depend on the answer, then end your turn."
+            "Ask when only the user has the fact or preference, when work that "
+            "stands apart from their files is ready to go in, or before something "
+            "leaves this computer or costs money. What they told you to do, just do. "
+            "Without `wait`, go on with the rest, then end your turn."
         )
 
     async def _execute(
