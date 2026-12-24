@@ -79,6 +79,7 @@
           <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :away="awayAt" :depth="depth" :live="conversationLive" />
         </div>
       </template>
+      <RefusedRow v-else-if="refusedCall" :message="refusedCall" :tool="tc.name" class="bg-sapphire/4 dark:bg-sapphire/6 text-warm-600 dark:text-warm-300" />
       <!-- A UI extension owning this tool renders its body. -->
       <component :is="toolRenderer.component" v-else-if="toolRenderer" :call="tc" />
       <template v-else>
@@ -138,7 +139,8 @@ import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
 import { plainEnd } from "./callEnd.js"
-import { saidInResult } from "@/features/chat/message/row/refusal.js"
+import RefusedRow from "@/features/chat/message/row/RefusedRow.vue"
+import { refusalInResult, refusalTitle, saidInResult } from "@/features/chat/message/row/refusal.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -295,9 +297,13 @@ const ended = computed(() => {
 
 const refusedChild = computed(() => (props.tc.kind === "subagent" && props.tc.status === "error" ? saidInResult(t, props.tc.result) : ""))
 
+/** A tool call that a service or a server refused: `{refusal, rest}`. */
+const refusedCall = computed(() => (props.tc.kind !== "subagent" && props.tc.status === "error" ? refusalInResult(props.tc.result) : null))
+
 /** Why the call failed, in its first line; the opened row says it whole. */
 const failure = computed(() => {
   if (refusedChild.value || props.tc.status !== "error" || ended.value || props.expanded || typeof props.tc.result !== "string") return ""
+  if (refusedCall.value) return refusalTitle(t, refusedCall.value.refusal)
   return props.tc.result
     .trim()
     .replace(/^ERROR: /, "")

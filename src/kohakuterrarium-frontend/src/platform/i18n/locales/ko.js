@@ -1740,6 +1740,7 @@ export default {
   "lab.history.editSummary": "요약 편집…",
   "lab.history.summaryPrompt": "한 줄 요약 (비워 두면 자동으로 작성)",
   "lab.history.regenerate": "요약 다시 만들기",
+  "lab.history.summaryRefused": "모델이 요약을 쓰지 못해 KT가 대화에서 가져왔습니다.",
   "lab.history.saved": "저장됨",
   "lab.history.summary.user": "직접 작성",
   "lab.history.summary.llm": "모델이 작성",

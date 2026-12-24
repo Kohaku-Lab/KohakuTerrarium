@@ -151,6 +151,7 @@ export default {
     "sessionViewer.find.readingMeaning":
       "All of it is searched by words. By meaning: {percent}% so far.",
     "sessionViewer.find.hint": "Type a query and hit Enter to search this session.",
+    "sessionViewer.find.wordsOnly": "Searching by words only.",
     "sessionViewer.find.failed": "Search failed",
     "sessionViewer.find.foundN": ({ n }) => `${n} match${n === 1 ? "" : "es"}`,
     "sessionViewer.find.inTool": "tool: {name}",
@@ -328,6 +329,7 @@ export default {
       "目前還沒找到。這個工作階段很長，已搜尋 {percent}%，其餘仍在讀取。",
     "sessionViewer.find.readingMeaning": "已用文字搜尋全部內容。依語意搜尋：目前 {percent}%。",
     "sessionViewer.find.hint": "輸入文字後按 Enter，即可搜尋這個工作階段。",
+    "sessionViewer.find.wordsOnly": "目前只依文字搜尋。",
     "sessionViewer.find.failed": "搜尋失敗",
     "sessionViewer.find.foundN": "{n} 筆結果",
     "sessionViewer.find.inTool": "工具：{name}",
@@ -503,6 +505,7 @@ export default {
       "目前还没找到。这个会话很长，已搜索 {percent}%，其余仍在读取。",
     "sessionViewer.find.readingMeaning": "已按文字搜索全部内容。按语义搜索：目前 {percent}%。",
     "sessionViewer.find.hint": "输入文字后按 Enter，即可搜索这个会话。",
+    "sessionViewer.find.wordsOnly": "目前只按文字搜索。",
     "sessionViewer.find.failed": "搜索失败",
     "sessionViewer.find.foundN": "{n} 条结果",
     "sessionViewer.find.inTool": "工具：{name}",
@@ -683,6 +686,7 @@ export default {
     "sessionViewer.find.readingMeaning":
       "文字での検索はすべて終わりました。意味での検索は {percent}% です。",
     "sessionViewer.find.hint": "検索語を入力して Enter を押すと、このセッションを検索します。",
+    "sessionViewer.find.wordsOnly": "いまは文字だけで検索しています。",
     "sessionViewer.find.failed": "検索に失敗しました",
     "sessionViewer.find.foundN": "{n} 件一致",
     "sessionViewer.find.inTool": "ツール: {name}",
@@ -864,6 +868,7 @@ export default {
     "sessionViewer.find.readingMeaning":
       "단어 검색은 모두 끝났습니다. 의미 검색은 지금까지 {percent}%입니다.",
     "sessionViewer.find.hint": "검색어를 입력하고 Enter를 누르면 이 세션을 검색합니다.",
+    "sessionViewer.find.wordsOnly": "지금은 글자로만 검색합니다.",
     "sessionViewer.find.failed": "검색 실패",
     "sessionViewer.find.foundN": "{n}건 일치",
     "sessionViewer.find.inTool": "도구: {name}",
@@ -1049,6 +1054,7 @@ export default {
       "Nach Wörtern ist alles durchsucht. Nach Bedeutung bisher {percent} %.",
     "sessionViewer.find.hint":
       "Suchbegriff eingeben und Enter drücken, um diese Sitzung zu durchsuchen.",
+    "sessionViewer.find.wordsOnly": "Es wird nur nach Wörtern gesucht.",
     "sessionViewer.find.failed": "Suche fehlgeschlagen",
     "sessionViewer.find.foundN": "{n} Treffer",
     "sessionViewer.find.inTool": "Werkzeug: {name}",

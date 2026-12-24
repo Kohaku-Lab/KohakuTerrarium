@@ -5,11 +5,12 @@
         <span class="font-bold kt-text-body">&#x2717;</span>
         <span class="font-semibold kt-text-body">{{ errorTitle(t, message) }}</span>
       </div>
-      <p class="m-0 mt-1 kt-text-caption">{{ text }}</p>
-      <p v-if="refusal.said" class="m-0 mt-1 kt-text-caption font-mono break-words opacity-80">{{ t("chat.refused.said", { service: refusal.service, said: refusal.said }) }}</p>
+      <p v-if="text" class="m-0 mt-1 kt-text-caption">{{ text }}</p>
+      <p v-if="refusal.said" class="m-0 mt-1 kt-text-caption font-mono break-words opacity-80">{{ refusalReason(t, refusal) }}</p>
+      <p v-if="more" class="m-0 mt-1 kt-text-caption font-mono break-words whitespace-pre-wrap opacity-80">{{ more }}</p>
     </div>
     <div v-if="buttons.length" class="flex flex-wrap gap-2">
-      <KButton v-for="(button, i) in buttons" :key="button.name" size="sm" :variant="i ? 'secondary' : 'primary'" :data-action="`refused-${button.name}`" @click="button.run">{{ t(`chat.refused.${button.name}`) }}</KButton>
+      <KButton v-for="(button, i) in buttons" :key="button.name" size="sm" :variant="i ? 'secondary' : 'primary'" :data-action="`refused-${button.name}`" @click="button.run">{{ button.label || t(`chat.refused.${button.name}`) }}</KButton>
     </div>
   </div>
 </template>
@@ -22,16 +23,25 @@ import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import { errorTitle, refusalText } from "./messageError.js"
-import { AFTER_REFUSAL, refusalSteps } from "./refusal.js"
+import { AFTER_REFUSAL, refusalReason, refusalSteps } from "./refusal.js"
+import { linesBehind, toolHelp, toolSettings } from "./refusedTool.js"
 
-/** A turn that ended because the service of its model refused, and the ways out of it. */
-const props = defineProps({ message: { type: Object, required: true } })
+/** A turn that ended because the service of its model refused, or a call of `tool` that was refused, and the ways out of it. */
+const props = defineProps({
+  message: { type: Object, required: true },
+  tool: { type: String, default: "" },
+})
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
 const ways = inject(AFTER_REFUSAL, {})
 const refusal = computed(() => props.message.refusal)
-const text = computed(() => refusalText(t, props.message, locale.value, { mayChange: auth.mayChangeHost, goesOn: !!ways.model }))
+const text = computed(() => (props.tool ? toolHelp(t, refusal.value, { tool: props.tool, mayChange: auth.mayChangeHost }) : turnHelp()))
+const more = computed(() => (props.tool ? linesBehind(props.message) : ""))
+
+function turnHelp() {
+  return refusalText(t, props.message, locale.value, { mayChange: auth.mayChangeHost, goesOn: !!ways.model })
+}
 
 const runs = {
   open: () => openSettingsSection("providers", { anchor: `provider:${refusal.value.provider}` }),
@@ -40,8 +50,18 @@ const runs = {
   compact: () => ways.compact?.(),
 }
 const buttons = computed(() =>
-  refusalSteps(refusal.value)
-    .filter((name) => (name === "open" ? auth.mayChangeHost : name === "pay" || ways[name]))
-    .map((name) => ({ name, run: runs[name] })),
+  props.tool
+    ? toolButtons()
+    : refusalSteps(refusal.value)
+        .filter((name) => (name === "open" ? auth.mayChangeHost : name === "pay" || ways[name]))
+        .map((name) => ({ name, run: runs[name] })),
 )
+
+function toolButtons() {
+  const place = auth.mayChangeHost && toolSettings(refusal.value)
+  if (!place) return []
+  const { section, anchor } = place
+  const label = t(section === "mcp" ? "chat.refusedTool.openMcp" : "chat.refused.open")
+  return [{ name: "open", label, run: () => openSettingsSection(section, { anchor }) }]
+}
 </script>
