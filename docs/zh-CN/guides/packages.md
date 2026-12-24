@@ -25,7 +25,7 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 寻找并安装 | **资源库** → **浏览** | | `kt marketplace search`、`kt install @<name>` |
-| 从网址或文件夹安装 | **资源库** → **从来源安装** | | `kt install <网址或文件夹>` |
+| 从网址、文件夹或 zip 文件安装 | **资源库** → **从来源安装** | | `kt install <网址、文件夹或 zip 文件>` |
 | 看装了什么 | **资源库** → **已安装** | 全屏（`ctrl+t`）的设置（`alt+5`） → **软件包** | `kt list` |
 | 更新 | **资源库** → **已安装** → **更新** | | `kt update <name>`、`kt update --all` |
 | 卸载 | **资源库** → **已安装** → **卸载** | | `kt uninstall <name>` |
@@ -113,6 +113,11 @@ llm_presets:
 python_dependencies:
   - httpx>=0.27
   - pymupdf>=1.24
+
+packages:                       # 这个包需要的其他包
+  - "@kt-biome"
+  - name: pots                  # 网址的名称和包不同时
+    from: https://github.com/you/pottery.git
 ```
 
 目录布局：
@@ -161,10 +166,15 @@ plugins:
 KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应用）
 里，如果解释器的 site-packages 不可写或属于 macOS 应用，会改装进 KohakuTerrarium
 私有的按 ABI 分的目录（配置目录下的 `runtime/package-deps/<abi>`），
-并用当前 release 自带的库版本作为约束。传 `--no-deps` 可以跳过；
-依赖安装失败会抛 `PackageError`，而不是降级成一条警告。
+并用当前 release 自带的库版本作为约束。传 `--no-deps` 可以跳过。有库装不上时，包本身还是会放好：`kt install`
+会说缺了什么并以代码 1 结束，网页会标在那个包上，按**安装它们**（或运行
+`kt update <name>`）就会再试一次。在 Python 里，这个错误是 `PackageLibrariesError`。
 
 自带 Python 的 KT 换了新的 Python 时，会在第一次启动时重新安装这些库，用 `--no-deps` 装的包除外。没有网络时照常启动，并说明缺了哪些包的库，下次启动再试；`kt doctor` 会立即再试一次。
+
+### 需要的其他包
+
+生物可以建立在别的包的生物上（`base_config: "@kt-biome/creatures/swe"`），也可以用它的工具。把那个包写在 `packages:` 下面：写 `kt install` 收的东西，或写 `name` 和 `from`。安装你的包时，还没有的会一起装好；缺了它就启动生物时，错误里会有安装它的命令。配置文件用到、这里却没写的包，安装时会提醒。Studio 做包时会自己写好这个清单。
 
 ### 其他清单槽位
 
@@ -277,13 +287,15 @@ kt install @myfork/kt-biome       # name restricted to a specific source
 `~/.kohakuterrarium/packages/<name>/`。**`@` spec 不支持可编辑模式**：
 先克隆，再用 `-e` 安装。
 
-### Git URL（克隆）
+### Git 网址（克隆）
 
 ```bash
 kt install https://github.com/you/my-pack.git
+kt install git@github.com:you/my-pack.git
+kt install https://github.com/you/my-pack.git@v0.2.0   # tag、分支或 commit
 ```
 
-克隆到 `~/.kohakuterrarium/packages/my-pack/`。用 `kt update my-pack` 更新。
+克隆到 `~/.kohakuterrarium/packages/my-pack/`。用 `kt update my-pack` 更新；指名版本安装的会留在那个版本。仓库的名称和 `kohaku.yaml` 写的不一样时，`@name/…` 两个名称都能用。
 
 ### 本地路径（复制）
 
@@ -291,7 +303,16 @@ kt install https://github.com/you/my-pack.git
 kt install ./my-pack
 ```
 
-把文件夹复制进去。更新时重跑 `kt install`，或直接改副本。
+把文件夹复制进去。原来的文件夹有改动时，再安装一次。
+
+### Zip 文件
+
+```bash
+kt install ./my-pack.zip
+kt install https://github.com/you/my-pack/archive/refs/tags/v0.2.0.zip
+```
+
+安装文件里的包，放在最上层或某个文件夹里都可以。在网页上，**选 zip 文件…**会从你手边这台设备上传。
 
 ### 本地路径（可编辑）
 
@@ -302,11 +323,17 @@ kt install ./my-pack -e
 写一个指向源目录的 `~/.kohakuterrarium/packages/my-pack.link`。源里的
 修改立即可见，不需要重装。开发迭代时非常好用。
 
+### 你改过的文件
+
+**更新会保留它们。** 新版本没动到的文件，维持你改过的样子。两边都改了的，用新版本的，你的那份放到 `~/.kohakuterrarium/package-changes/<包>/<时间>/`，更新时会告诉你文件夹在哪里。盖过去重新安装也一样；卸载后，你改过的文件也留在那里。
+
 ### 卸载
 
 ```bash
 kt uninstall my-pack
 ```
+
+正在运行的生物会继续到会话结束。它带进来的其他包会留着。
 
 ## 解析 `@pkg/path`
 
@@ -453,20 +480,11 @@ kt edit @my-pack/creatures/researcher
 
 ## 发布
 
-1. 把仓库推到 git（GitHub、GitLab、自建，`git clone` 能处理的都行）。
-2. 打版本标签：`git tag v0.1.0 && git push --tags`。
-3. 每次发版同步更新 `kohaku.yaml` 里的 `version:`。
-4. **可选但推荐**：把包列到 TerrariumMarket，用户就能
-   `kt install @your-package`。向
-   [Kohaku-Lab/TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket)
-   提 PR，添加 `entries/<your-package>/entry.yaml` +
-   `entries/<your-package>/README.md`；CI 验证 schema + 标签存在性；
-   维护者合并。流程详见[贡献指南](https://github.com/Kohaku-Lab/TerrariumMarket/blob/main/CONTRIBUTING.md)。
-5. 不上市场的话，直接分享 URL：`kt install https://your/repo.git`。
+1. 把仓库推到任何 git 服务器，并打上版本：`git tag v0.1.0`，再 `git push --tags`。`kohaku.yaml` 里的 `version:` 写同一个号码。
+2. 分享网址：`kt install https://your/repo.git`。包要的就只有这样。
+3. 想让别人在**资源库** → **浏览**找到，并用 `@your-package` 安装，就上架到 [TerrariumMarket](https://github.com/Kohaku-Lab/TerrariumMarket)。
 
-上 TerrariumMarket **不是必须的**：包终究只是带 `kohaku.yaml` 的
-git 仓库，直接 URL 安装路径没有变。市场是叠在其上的发现层，不是
-替代品。
+[分享包](../tutorials/sharing-a-package.md)会带你走完这三步。
 
 ### 版本管理
 
@@ -516,13 +534,12 @@ triggers:
 
 - **`@my-pack/...` 解析失败。** 先 `kt list` 确认包装了。可编辑安装
   要检查 `.link` 文件指向的目录还在。
-- **`kt update my-pack` 显示 “skipped”。** 可编辑安装和非 git 包没法
-  用 `kt update` 更新。改源（可编辑）或重装（复制）。
+- **`kt update my-pack` 显示 “skipped”。** 链接的文件夹直接在原处使用，复制进来的没有网址可以问。请再安装一次那个文件夹或 zip 文件。
+- **更新了，但运行中的 KT 没有变。** 包新的 Python 代码要等 KT 下次启动才会用到；更新时会说明。
 - **`kt update` 说 "installed at pinned version"。** 你安装时指名了那个版本。执行
   `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
 - **“没有这个仓库，或它是私有的”。** 检查地址。私有的要先在运行 KT 的电脑上登录 Git，例如用 `gh auth login`。在终端里 Git 可以问你账号；从网页或 app 安装时不会停下来等你输入。
-- **`kt update` 说 "local modifications"。** 有东西（多半是 Studio 编辑器）改了已安装包
-  里的文件。提交或丢弃这些修改，或重新安装。
+- **`kt update` 说 "local modifications"。** 这个包是链接到你自己的 git 文件夹。请在那里提交或丢弃修改。
 - **`python_dependencies` 没装上。** 确认 `kt install` 在当前环境有
   安装包的权限（用 virtualenv 或 `pip install --user`）。在 launcher
   管理的安装里，如果解释器的 site-packages 不可写或属于 macOS 应用，依赖会装进配置

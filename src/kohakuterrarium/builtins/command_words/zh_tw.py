@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "將目前工作階段分支到新檔案",
     "Show available commands": "顯示可用指令",
     "List running jobs for the focused creature": "列出目前這隻生物正在執行的工作",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | clear"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
+        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | clear | from <專案>"
     ),
     "<name>": "<名稱>",
     "<text>": "<內容>",
@@ -257,6 +257,13 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "記憶是空的",
+    "There is no former project '{name}' here": "這裡沒有以前的專案「{name}」",
+    "{name} had {n} kept notes, and its folder is gone. If it is this project "
+    "under its former name: /memory from {name}": (
+        "{name} 有 {n} 則長期筆記，但它的資料夾已經不在了。如果它就是這個專案以前的名字：/memory from {name}"
+    ),
+    "[{n} characters in all: /memory {name}]": "[共 {n} 個字元：/memory {name}]",
+    "Not read, too large or no text: {files}": "沒有讀取（太大或不是文字）：{files}",
     "There is no note '{name}'": "沒有「{name}」這則筆記",
     "What should '{name}' say?": "「{name}」要寫什麼？",
     "Not done: '{name}' says something else already:\n{text}": (
@@ -282,7 +289,7 @@ WORDS = {
     "kept": "長期",
     "you": "你",
     "sub-agent {name}": "子代理 {name}",
-    "someone outside KT": "KT 以外的人",
+    "someone who opened its file": "直接開檔案的人",
     "a program": "程式",
     # /model
     "Current model: {name}": "目前的模型：{name}",

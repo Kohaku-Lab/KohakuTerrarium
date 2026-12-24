@@ -278,7 +278,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
 
     def talk():
         """What the conversation shows of the words that matter, in order."""
-        found = page.evaluate("() => document.body.innerText")
+        # Without the hidden lines beside it that tell a screen reader the same.
+        found = page.locator("#app").evaluate("(app) => app.innerText")
         words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
 

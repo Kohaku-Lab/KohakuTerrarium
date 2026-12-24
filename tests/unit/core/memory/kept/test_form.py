@@ -46,6 +46,10 @@ def test_a_text_edited_by_hand_is_a_new_change_from_outside():
     edited = _read(data, "build.md", at=9.0)
     assert (edited.text, edited.by, edited.at) == ("Use pip.", OUTSIDE, 9.0)
     assert edited.id != note.id and edited.secret == ""
+    # Most of it is as old as it was, also after the creature saves it again.
+    assert edited.written == note.at
+    later = _read(data, "build.md", at=note.at + 9)
+    assert _read(form.to_file(later, Path("build.md")), "build.md") == later
     assert _read(data, "build.md", at=9.0).id == edited.id
     assert _read(data, "build.md", at=10.0).id != edited.id
 
@@ -57,6 +61,11 @@ def test_any_markdown_file_is_a_note_with_its_own_head_kept():
     assert note.text == "---\ntitle: x\n---\nhello"
     broken = _read(b"---\n: [\n---\ntext", "a.md")
     assert broken.text.endswith("text")
+
+
+def test_a_file_of_an_old_editor_is_read():
+    data = "Größe 計畫\r\nzwei".encode("utf-16")
+    assert _read(data, "a.md").text == "Größe 計畫\nzwei"
 
 
 def test_a_copied_file_goes_by_its_new_name():

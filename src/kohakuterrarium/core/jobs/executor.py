@@ -61,21 +61,14 @@ class Executor(ExecutorContextMixin):
         on_complete: Callable[[TriggerEvent], Any] | None = None,
         *,
         binding: ExecutionBinding | None = None,
-        queue_completion_events: bool = True,
     ):
-        """Initialize execution state with an optional shared job store.
-
-        Completion queues are enabled by default, including with a callback.
-        Agent-owned executors disable the queue and use callback delivery only.
-        """
+        """``on_complete`` hears of each job that ends and that nobody awaits."""
         self.binding = binding
         self.limits = current_limits()
         self.job_store = job_store or JobStore()
         self._tools: dict[str, Tool] = {}
         self._tasks: dict[str, asyncio.Task[JobResult]] = {}
         self._on_complete = on_complete
-        self._queue_completion_events = queue_completion_events
-        self._event_queue: asyncio.Queue[TriggerEvent] = asyncio.Queue()
 
         # Tools that change shared state run in the order of the answer; the others
         # remain parallel.
@@ -132,7 +125,7 @@ class Executor(ExecutorContextMixin):
     ) -> str:
         """Submit a tool for execution and return its job id.
 
-        ``is_direct`` skips the completion callback and event queue, for tools
+        ``is_direct`` skips the completion callback, for tools
         the processing loop awaits itself. ``asker`` tells several clients apart:
         their calls have no order among each other. ``beside`` moves a direct call to
         the background once it has started. Raises ValueError for an unknown tool.
@@ -552,11 +545,8 @@ class Executor(ExecutorContextMixin):
         self._publish_completion(event)
 
     def _publish_completion(self, event: TriggerEvent) -> None:
-        """Deliver a completion to the callback and enabled queue."""
         if self._on_complete:
             self._on_complete(event)
-        if self._queue_completion_events:
-            self._event_queue.put_nowait(event)
 
     def _retained_results(self) -> dict[str, JobResult]:
         """Return the bounded completed-result history owned by the JobStore."""
@@ -638,25 +628,3 @@ class Executor(ExecutorContextMixin):
     def get_running_jobs(self) -> list[JobStatus]:
         """Get all running jobs."""
         return self.job_store.get_running_jobs()
-
-    async def events(self) -> TriggerEvent:
-        """Yield background tool completion events as they arrive."""
-        while True:
-            event = await self._event_queue.get()
-            yield event
-
-    def get_next_event_nowait(self) -> TriggerEvent | None:
-        """Get next completion event without waiting."""
-        try:
-            return self._event_queue.get_nowait()
-        except asyncio.QueueEmpty:
-            return None
-
-    async def get_next_event(self, timeout: float | None = None) -> TriggerEvent | None:
-        """Get next completion event with optional timeout."""
-        try:
-            if timeout:
-                return await asyncio.wait_for(self._event_queue.get(), timeout)
-            return await self._event_queue.get()
-        except asyncio.TimeoutError:
-            return None

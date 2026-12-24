@@ -23,7 +23,7 @@
         </div>
         <div class="flex items-center gap-2">
           <el-button v-if="isOverlayVisible(overlay.key)" size="small" data-test="overlay-reset" @click="reset(overlay.key)">{{ t("overlays.resetPosition") }}</el-button>
-          <el-switch v-if="!isPetOverlay(overlay)" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
+          <el-switch v-if="!isPetOverlay(overlay)" :aria-label="overlay.label" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
         </div>
       </div>
       <div v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-2 flex items-center justify-between gap-3 kt-text-caption" data-test="overlay-window-row">

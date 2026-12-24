@@ -463,7 +463,7 @@ async def test_models_that_can_be_used_have_their_price_and_the_others_a_count(
     save_api_key("openai", "k")
     here = _here(tmp_path)
     text = await show(here, "models")
-    assert "gpt-5.4-nano $0.2/$1.25" in text
+    assert "gpt-6-luna $0.1/$0.5" in text
     assert "claude-" not in text and "no key for anthropic" in text
     assert "claude-" in await show(here, "models/anthropic")
     with pytest.raises(NotFoundError, match="there are: .*anthropic"):

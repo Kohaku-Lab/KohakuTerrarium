@@ -106,11 +106,13 @@ async def _until(check):
     raise AssertionError("never happened")
 
 
-async def test_a_session_without_a_server_says_what_is_needed():
+async def test_a_session_that_is_not_saved_is_not_offered_to_the_server():
     shell = _Shell("close", engine=SimpleNamespace())
+    shell.focused = SimpleNamespace(agent=None)
     await shell.guests.open()
     (card,) = shell.asked
     assert "kt ui --daemon" in card.body
+    assert [action["id"] for action in card.actions] == ["close"]
 
 
 async def test_the_list_has_both_kinds_and_who_was_invited():

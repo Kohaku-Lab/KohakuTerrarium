@@ -44,7 +44,7 @@ agent/
 │   ├── pre_dispatch.py    pre-dispatch plugin chain
 │   ├── budget_recovery.py provider recovery hooks
 │   ├── startup_output.py  startup-trigger output coordinates
-│   └── output_wiring.py   turn-end output wiring
+│   └── output_wiring.py   turn-end output wiring, TurnEnding
 ├── tools/                 tools as the agent sees them
 │   ├── dispatch.py        AgentToolsMixin       tool / sub-agent dispatch, completion
 │   ├── runtime_tools.py   runtime tool registration
@@ -92,6 +92,30 @@ itself, so it is right after a rewind, on a branch and in a resumed session.
 6. **Tests mirror the tree** under `tests/unit/core/agent/`. Patch the module
    that uses a name (`startup.init_plugins`, `turn.input.asyncio.sleep`), not
    the facade.
+
+## The life of a turn
+
+An event is in the queue (`core/event_inbox.py`) from the moment it is produced. It leaves
+it when a turn opens or between two rounds, and never enters running text.
+
+| Step | What happens | When it is stopped or breaks here |
+| ---- | ------------ | --------------------------------- |
+| queued (`post_event`, `run`) | whoever wants to wait gets a future; an event that joins the running turn has none | taken back, or `rejected` when the creature stops |
+| claimed (`_run_event_consumer`) | the oldest event, alone when it keeps its own turn, else with all that may share one; the state of the turn before is forgotten | from here on a stop is a stop of this turn |
+| waits for stopped tools | at most `STOP_WAIT_S`; what arrives joins | the turn still opens, so that its messages are kept |
+| opens (`_begin_batch`) | written to the session, shown, told to plugins; what arrives joins | stopped: no model is asked. Broken: the events go into the conversation |
+| rounds (`_run_controller_loop`) | a model call, its tools at the same time, their results, then the queue | half an answer stays; each call gets a result from its finalizer; what no request carried goes into the conversation |
+| ends (`_finalize_processing`) | usage, `on_turn_end`, `processing_end`, compaction, output wires, for every turn however it ended | the later steps are taken all the same |
+| told (`_resolve_run`) | all futures of the run: `ok`, or `interrupted` when it was cut short | `error`, or `interrupted` when the consumer itself ends |
+
+`TurnEnding` (`turn/output_wiring.py`) carries how a turn ended from the rounds to those
+who are told. It is `stopped` whoever cut it short; `interrupted_by_user` in the context of
+its first event says that the user did, which plugins and Drives need to know.
+
+An external creature replaces the rounds and nothing else. A sub-agent has rounds of its own
+(`modules/subagent/base.py`) with the same rules: the calls of one answer run together, it
+waits at the desk of its creature, its queue is read between rounds, and every result, also
+of a run that was stopped or failed, carries what it had said.
 
 ## While the model's service does not answer
 

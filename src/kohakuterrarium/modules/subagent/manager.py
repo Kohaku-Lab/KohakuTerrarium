@@ -329,6 +329,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         if audience == "user":
             subagent._side_title = side_title(task)
             subagent.on_checkpoint = lambda: self._persist_side(job_id, subagent)
+        self._let_go_of_finished()
         job = SubAgentJob(subagent, job_id)
         self._jobs[job_id] = job
 
@@ -435,8 +436,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
     ) -> None:
         """Save how a run ended, with its conversation and what it cost."""
         self._stamp_model_metadata(result, job.subagent)
-        if callable(keep := getattr(job.subagent, "keep", None)):
-            keep(result)
+        job.subagent.keep(result)
         self._update_persisted_result(job_id, result)
 
     async def _tell_plugins(
@@ -511,11 +511,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             error_msg = reason or "Background sub-agent was cancelled by user."
             logger.info("Sub-agent cancelled", job_id=job_id, reason=error_msg)
             how = {"interrupted": True} if reason else {"cancelled": True}
-            current = getattr(job.subagent, "_build_partial_result", None)
-            if callable(current):
-                result = current(error_msg, **how)
-            else:
-                result = SubAgentResult(success=False, error=error_msg, **how)
+            result = job.subagent.build_result(error_msg, **how)
             self._keep_result(job_id, job, result)
             self._results[job_id] = result
             self.job_store.update_status(
@@ -528,11 +524,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
         except Exception as e:
             logger.error("Sub-agent failed", job_id=job_id, error=str(e))
-            current = getattr(job.subagent, "_build_partial_result", None)
-            if callable(current):
-                result = current(str(e))
-            else:
-                result = SubAgentResult(success=False, error=str(e))
+            result = job.subagent.build_result(str(e))
             self._keep_result(job_id, job, result)
             self._results[job_id] = result
             self.job_store.update_status(
@@ -672,17 +664,20 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             if status.job_type == JobType.SUBAGENT
         ]
 
-    def cleanup(self, job_id: str) -> None:
-        """Remove completed job and task handles while retaining its result."""
-        self._jobs.pop(job_id, None)
-        self._tasks.pop(job_id, None)
-        logger.debug("Cleaned up sub-agent", job_id=job_id)
+    def _let_go_of_finished(self) -> None:
+        """Forget the runs that are over and that the job store has forgotten.
 
-    def cleanup_all_completed(self) -> int:
-        """Clean up completed job handles and return their count."""
-        completed = [job_id for job_id, task in self._tasks.items() if task.done()]
-
-        for job_id in completed:
-            self.cleanup(job_id)
-
-        return len(completed)
+        A side conversation that no session keeps stays.
+        """
+        for job_id, task in list(self._tasks.items()):
+            if not task.done() or self.job_store.get_status(job_id) is not None:
+                continue
+            job = self._jobs.get(job_id)
+            if (
+                job is not None
+                and job.subagent._audience == "user"
+                and self._session_store is None
+            ):
+                continue
+            for kept in (self._tasks, self._jobs, self._results):
+                kept.pop(job_id, None)

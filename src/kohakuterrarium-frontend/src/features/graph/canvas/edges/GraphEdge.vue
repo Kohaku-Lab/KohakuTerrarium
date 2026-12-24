@@ -1,5 +1,5 @@
 <template>
-  <g :class="[data.dimmed ? 'kt-graph-edge--dim' : '', data.lit ? 'kt-graph-edge--lit' : '']">
+  <g ref="lineEl" :class="[data.dimmed ? 'kt-graph-edge--dim' : '', data.lit ? 'kt-graph-edge--lit' : '']">
     <g :opacity="ported ? lineOpacity : undefined">
       <BaseEdge :id="id" :path="geometry.path" :marker-end="ported ? undefined : markerEnd" :marker-start="ported ? undefined : markerStart" :style="ported ? { ...strokeStyle, strokeOpacity: 1 } : strokeStyle" :interaction-width="16" />
       <path v-for="d in heads" :key="d" :d="d" :fill="color" />
@@ -14,7 +14,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { BaseEdge, EdgeLabelRenderer } from "@vue-flow/core"
 
 import { useGlide } from "@/features/graph/canvas/edges/useGlide"
@@ -35,6 +35,15 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+
+// In SVG the attribute is lower case; Vue Flow writes "tabIndex", which no browser takes.
+const lineEl = ref(null)
+onMounted(() => {
+  const own = lineEl.value.closest(".vue-flow__edge")
+  own?.setAttribute("tabindex", "0")
+  own?.removeAttribute("aria-roledescription")
+})
+
 const PULSE_MS = 900
 const STRAIGHT_WIDTH = 5
 
