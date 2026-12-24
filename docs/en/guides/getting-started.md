@@ -35,6 +35,10 @@ At the end it opens `kt setup`, which connects a model and starts your first ses
 
 Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
+### With a package manager
+
+apt, dnf, winget and Homebrew work too: [Package managers](package-managers.md).
+
 ### With pip (to use KT from your own Python code)
 
 Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (only Python 3.12 and newer is tested):
@@ -65,7 +69,7 @@ npm install --prefix src/kohakuterrarium-frontend
 npm run build --prefix src/kohakuterrarium-frontend
 ```
 
-Without the build step, `kt web` prints a message and `kt app` fails to open.
+Without the build step neither of them starts.
 
 ## 2. Set up
 
@@ -109,8 +113,8 @@ The sign-in page of ChatGPT opens in your browser and comes back to KT by itself
 **OpenAI-compatible provider (API key)**
 ```bash
 kt config key set openai          # prompts for key
-kt config llm add                 # interactive preset builder
-kt model default <preset-name>
+kt config llm add                 # asks for the model and its name
+kt model default <name>
 ```
 
 **Other providers**: `anthropic`, `openrouter`, `gemini`, `kimi-code`,
@@ -164,7 +168,7 @@ Full walk-through: [History search](history-search.md).
 
 ```bash
 kt web           # local web server at http://127.0.0.1:8001
-kt app           # native desktop window (requires pywebview)
+kt app           # a window of its own; with pip: pip install "kohakuterrarium[desktop]"
 ```
 
 For a daemon that outlives your terminal:
@@ -181,12 +185,12 @@ See [Serving](serving.md) for when each surface is appropriate.
 ## Troubleshooting
 
 - **`kt login codex` doesn't open a browser.** Open the address the CLI prints in a browser on the same computer, or use `kt login codex --device-auth` and enter the code on any device. The browser comes back to port 1455 or 1457 of this computer; when both are taken, KT goes on with a code by itself.
-- **`kt web` serves nothing / 404s on `/`.** The frontend isn't built. Run `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`. PyPI installs ship the built assets already.
+- **`kt web` says that `web_dist` was not found.** The page isn't built. Run `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`. PyPI installs ship the built assets already.
 - **`Permission denied` writing to `~/.kohakuterrarium/`.** The framework creates that directory on first run. If it already exists but is owned by another user (common after `sudo pip install`), fix ownership: `chown -R $USER ~/.kohakuterrarium`.
 - **`kt run` says "no model set".** No model is connected. Run `kt setup`, or `kt model default <name>`, or pass `--llm <name>`.
 - **The creature says it has no usable model, or that you are not signed in to Codex.** Set up the key or run `kt login codex`, then send the message again: a session that is already open picks it up and keeps the conversation.
 - **You are not sure the model works.** `kt doctor` checks that credentials are there; `kt doctor --ping` makes one real request with them.
-- **`kt app` says that pywebview is required.** It is part of the core PyPI dependencies. Reinstall/upgrade `kohakuterrarium` if it is missing, or use `kt web`.
+- **`kt app` opens no window.** A pip install needs `pip install "kohakuterrarium[desktop]"` for it. On Linux it also needs a [webview of the system](desktop-app.md#kt-app-on-linux) and opens the browser without one. `kt web` works without either.
 
 ## See also
 

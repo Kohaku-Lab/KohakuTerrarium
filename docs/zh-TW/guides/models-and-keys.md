@@ -61,6 +61,6 @@ tags:
 
 ## 延伸閱讀
 
-- [設定](configuration.md)：瀏覽供應商的模型、preset、透過 Codex 使用 GPT-6。
+- [設定](configuration.md)：瀏覽供應商的模型、透過 Codex 使用 GPT-6。
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
-- [設定參考](../reference/configuration.md)：供應商與 preset 的每個欄位。
+- [設定參考](../reference/configuration.md)：供應商與模型的每個欄位。

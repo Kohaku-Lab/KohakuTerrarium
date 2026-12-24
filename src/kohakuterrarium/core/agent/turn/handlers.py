@@ -264,6 +264,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if self._mcp_start is not None:
             await self._mcp_start.wait()
         tries = self.outage.tries()
+        # The text of an answer that broke off, while the next one goes on from it.
+        begun: list[str] = []
         controller.round_begun_at = None
         while True:
             if self._interrupt_requested:
@@ -279,14 +281,16 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
             round_result = await self._run_single_turn(controller)
             if round_result.fault is not None:
-                await self._wait_for_service(controller, round_result, tries)
+                goes_on = await self._wait_for_service(controller, round_result, tries)
                 all_round_text.extend(round_result.text_output)
+                begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
             all_round_text.extend(round_result.text_output)
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
-            self._last_turn_text = list(round_result.text_output)
+            self._last_turn_text = [*begun, *round_result.text_output]
+            begun = []
 
             # Emit token usage after each LLM turn (real-time update)
             self._emit_token_usage(controller)
@@ -328,18 +332,19 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
     async def _wait_for_service(
         self, controller: Controller, broken: "_TurnResult", tries: Tries
-    ) -> None:
+    ) -> bool:
         """Wait after a request that failed, and leave the next one prepared.
 
-        Raises the fault when waiting does not help or is over.
+        Returns whether that goes on from the text of ``broken``. Raises the fault
+        when waiting does not help or is over.
         """
         woken = await tries.again(broken.fault, controller.llm)
         if woken is None:
             raise broken.fault
-        if controller.answer_broke_off and woken is not Woken.USER:
-            told = [EventEnvelope(service_back_event())]
-            self._join_claimed(told)
-            await self._fold_claimed(controller, told, working=True)
+        by_user = woken is Woken.USER
+        told = controller.answer_broke_off and not by_user
+        if told:
+            await self._tell_service_back(controller)
         if broken.handles and await self._collect_and_push_feedback(
             controller,
             broken.handles,
@@ -347,11 +352,20 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             broken.native_tool_call_ids,
             broken.native_mode,
         ):
-            return
+            return told
         if not broken.text_output:
             controller.round_begun_at = len(controller.conversation)
-        await self._drain_mid_turn_pending_inputs(controller)
+        said = await self._drain_mid_turn_pending_inputs(controller)
+        if controller.answer_broke_off and not told and not said:
+            await self._tell_service_back(controller)
         await controller.push_event(TriggerEvent(type="tool_complete", content=""))
+        return not (by_user and said)
+
+    async def _tell_service_back(self, controller: Controller) -> None:
+        """Have the model read that its answer broke off and that it may go on."""
+        told = [EventEnvelope(service_back_event())]
+        self._join_claimed(told)
+        await self._fold_claimed(controller, told, working=True)
 
     async def _run_single_turn(self, controller: Controller) -> "_TurnResult":
         """Run one LLM turn, dispatching tools and sub-agents as they appear.

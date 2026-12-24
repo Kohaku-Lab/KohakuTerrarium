@@ -35,6 +35,10 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
+### 用包管理器安装
+
+也可以用 apt、dnf、winget 或 Homebrew：见[包管理器](package-managers.md)。
+
 ### 用 pip 安装（要在自己的 Python 程序里使用 KT）
 
 要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（只有 Python 3.12 以上经过测试）：
@@ -65,7 +69,7 @@ npm install --prefix src/kohakuterrarium-frontend
 npm run build --prefix src/kohakuterrarium-frontend
 ```
 
-若未执行建置步骤，`kt web` 只会打印提示消息，而 `kt app` 会无法开启。
+没有构建的话，两个都无法启动。
 
 ## 2. 设置
 
@@ -109,8 +113,8 @@ ChatGPT 的登录页会在浏览器中打开，完成后自动回到 KT；登录
  **兼容 OpenAI 的供应商（API key）** 
 ```bash
 kt config key set openai          # 会提示你输入 key
-kt config llm add                 # 交互式创建预设
-kt model default <preset-name>
+kt config llm add                 # 询问模型与它的名称
+kt model default <name>
 ```
 
  **其他供应商**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是内置后端。详情请见 `kt config provider list` 与 [配置](configuration.md)。
@@ -162,7 +166,7 @@ kt search <name> "auth bug"
 
 ```bash
 kt web           # 本地 Web 服务器，位于 http://127.0.0.1:8001
-kt app           # 原生桌面视窗（需要 pywebview）
+kt app           # 自己的窗口；用 pip 时：pip install "kohakuterrarium[desktop]"
 ```
 
 若你需要比终端机生命周期更长的常驻行程：
@@ -179,12 +183,12 @@ kt serve stop
 ## 疑难排解
 
 - **`kt login codex` 没有开启浏览器**。 在同一台电脑的浏览器中打开 CLI 打印的网址，或用 `kt login codex --device-auth`，在任何设备上输入代码。浏览器会回到这台电脑的 1455 或 1457 端口；两个都被占用时，KT 会自动改用代码。
-- **`kt web` 没有提供内容／`/` 回传 404**。 前端尚未建置。执行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。从 PyPI 安装时通常已内置建置好的资产。
+- **`kt web` 说找不到 `web_dist`。** 网页还没有构建。执行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。从 PyPI 安装时通常已内置建置好的资产。
 - **写入 `~/.kohakuterrarium/` 时出现 `Permission denied`**。 框架会在首次执行时建立该目录。若它已存在但属于其他用户（常见于 `sudo pip install` 之后），请修正权限：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 显示 "no model set"**。 还没有连接模型。请执行 `kt setup` 或 `kt model default <name>`，或传入 `--llm <name>`。
 - **生物说没有可用的模型，或说你没有登录 Codex**。 设置好 key 或执行 `kt login codex`，再发送一次消息：已经打开的会话会直接用上，对话会保留。
 - **不确定模型能不能用**。 `kt doctor` 检查凭证是否存在；`kt doctor --ping` 会用它们发出一次真实请求。
-- **`kt app` 说需要 pywebview。** 它是核心 PyPI 依赖的一部分；如果缺少它，请重新安装/升级 `kohakuterrarium`，或改用 `kt web`。
+- **`kt app` 没有打开窗口。** 用 pip 安装时需要 `pip install "kohakuterrarium[desktop]"`。Linux 上还需要[系统的 webview](desktop-app.md#linux-上的-kt-app)，没有时会改用浏览器打开。`kt web` 两者都不需要。
 
 ## 另请参见
 

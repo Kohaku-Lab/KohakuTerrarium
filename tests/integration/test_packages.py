@@ -61,6 +61,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.errors import KTError, PackageError, PackageNotInstalledError
 from kohakuterrarium.launcher import paths as launcher_paths
+from kohakuterrarium.launcher.package_install import PackageInstall
 from kohakuterrarium.packages import manifest as manifest_mod
 from kohakuterrarium.llm.profiles.backends import (
     load_backends,
@@ -1282,6 +1283,16 @@ class TestPackagesIntegration:
                 [*pip_args, "demo-lib==1.0.0"], what="integration"
             )
             assert list(app_site.iterdir()) == []
+            # so does Homebrew, and root into the folder of apt and dnf
+            cellar = tmp_path / "Cellar" / "kt" / "3.0.0" / "site-packages"
+            cellar.mkdir(parents=True)
+            patch.setitem(probe_payload, "site_dirs", [str(cellar)])
+            brewed = PackageInstall("brew", "kt", cellar.parent)
+            patch.setattr(manifest_mod, "package_install", lambda: brewed)
+            assert manifest_mod._pip_install(
+                [*pip_args, "demo-lib==1.0.0"], what="integration"
+            )
+            assert list(cellar.iterdir()) == []
             prefix_before = _sha_tree(prefix)
             release_before = _sha_tree(fake_release)
             with pytest.raises(PackageError, match="its Python dependencies are not"):

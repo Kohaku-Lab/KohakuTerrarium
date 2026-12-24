@@ -51,7 +51,7 @@ have a key for, `kt model list --all` every one; variations such as the reasonin
 |---|---|
 | Keys | `~/.kohakuterrarium/api_keys.yaml`, or the [system keychain](desktop-app.md#api-keys-in-the-system-keychain) |
 | Codex sign-in | `~/.kohakuterrarium/codex-auth.json` |
-| Presets, providers, default model | `~/.kohakuterrarium/llm_profiles.yaml` |
+| Models, providers, default model | `~/.kohakuterrarium/llm_profiles.yaml` |
 
 A key you stored counts before one in the environment, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
 `kt config key list` shows which providers have one.
@@ -77,6 +77,6 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
 
 ## See also
 
-- [Configuration](configuration.md): browse a provider's models, presets, GPT-6 through Codex.
+- [Configuration](configuration.md): browse a provider's models, GPT-6 through Codex.
 - [Cost](cost.md): what a session spends, and how to spend less.
-- [Configuration reference](../reference/configuration.md): every field of providers and presets.
+- [Configuration reference](../reference/configuration.md): every field of providers and models.

@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 from kohakuvault.errors import KohakuVaultError
 
 from kohakuterrarium.errors import SessionError
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import (
     finish_owned,
@@ -64,9 +65,9 @@ def _is_unused(path: Path) -> bool:
 
 
 def store_path_for(engine: "Terrarium", graph_id: str) -> Path | None:
-    """``<session_dir>/<graph_id>.kohakutr``, or None without a session dir."""
+    """The file the session of a graph is in, or None without a session dir."""
     base = getattr(engine, "_session_dir", None)
-    return None if base is None else Path(base) / f"{graph_id}.kohakutr"
+    return None if base is None else current_file(Path(base) / f"{graph_id}.kohakutr")
 
 
 def split_paths_for(
@@ -79,7 +80,7 @@ def split_paths_for(
     base = getattr(engine, "_split_dir", None)
     if base is None or getattr(engine, "_session_dir", None) is not None:
         return [store_path_for(engine, gid) for gid in graph_ids]
-    others = [Path(base) / f"{gid}.kohakutr" for gid in graph_ids[1:]]
+    others = [current_file(Path(base) / f"{gid}.kohakutr") for gid in graph_ids[1:]]
     return [Path(parent.path), *others]
 
 
