@@ -17,6 +17,7 @@ import {
   heardServer,
   linkChecks,
   lookAgain,
+  newerAnswered,
   restServer,
   trustServer,
 } from "@/platform/ws/serverSilent"
@@ -38,6 +39,8 @@ const subscribers = new Map()
 let accepted = new Set()
 let socket = null
 let open = false
+// Nothing has come on this socket yet.
+let unspoken = false
 let lost = false
 let retryMs = RETRY_MIN_MS
 let retryTimer = null
@@ -83,6 +86,8 @@ function onMessage(current, raw) {
   if (current !== socket) return
   armSilenceTimer(current)
   heardServer()
+  if (unspoken) newerAnswered()
+  unspoken = false
   let message
   try {
     message = JSON.parse(raw)
@@ -125,6 +130,7 @@ function connect() {
     return
   }
   socket = current
+  unspoken = true
   armSilenceTimer(current)
   current.onopen = () => {
     if (current !== socket) return

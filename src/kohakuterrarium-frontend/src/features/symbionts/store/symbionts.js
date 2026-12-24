@@ -3,7 +3,7 @@
 import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
-import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 
@@ -50,7 +50,7 @@ export const useSymbiontsStore = defineStore("symbionts", {
     /** Keep the list fresh until the returned function is called. */
     watch() {
       watchers += 1
-      interval ||= createVisibilityInterval(() => this.load(), LOOK_MS, { immediate: true })
+      interval ||= createChangePoller("symbionts", () => this.load(), LOOK_MS, { immediate: true })
       interval.start()
       return () => {
         watchers -= 1

@@ -33,6 +33,7 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_node, get_service
+from kohakuterrarium.api.routes.gems import get_gems, list_gems
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.own_node import node_state
 from kohakuterrarium.api.routes.persistence.open_sessions import refreshed_open_list
@@ -43,6 +44,7 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_rows,
 )
 from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive_rows
+from kohakuterrarium.api.routes.symbionts import get_symbionts, list_symbionts
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.studio.identity.changed import settings_stamp
@@ -162,6 +164,15 @@ async def _returns(caller: Caller, _: str) -> Any:
     return failed_on_workers(caller.service())
 
 
+async def _gems(caller: Caller, _: str) -> Any:
+    return await list_gems(await get_gems(caller.websocket, caller.user))
+
+
+async def _symbionts(caller: Caller, _: str) -> Any:
+    theirs = await get_symbionts(caller.websocket, caller.user)
+    return await list_symbionts(caller.websocket, theirs, caller.user)
+
+
 async def _pearl(caller: Caller, address: str) -> Any:
     names = [unquote(part) for part in address.split("/")]
     if len(names) != 3:
@@ -202,6 +213,8 @@ KINDS: dict[str, Kind] = {
     "prefs": Kind(_prefs),
     "settings": Kind(_settings),
     "packages": Kind(_packages),
+    "gems": Kind(_gems, beats=2),
+    "symbionts": Kind(_symbionts, beats=2),
 }
 
 

@@ -2,7 +2,7 @@
 
 import { defineStore } from "pinia"
 
-import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 import { gemsAPI } from "@/features/gems/api"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
@@ -71,7 +71,7 @@ export const useGemsStore = defineStore("gems", {
     /** Keep the list fresh until the returned function is called. */
     watch() {
       watchers += 1
-      interval ||= createVisibilityInterval(() => this.load({ join: true }), LOOK_MS, {
+      interval ||= createChangePoller("gems", () => this.load({ join: true }), LOOK_MS, {
         immediate: true,
       })
       interval.start()
