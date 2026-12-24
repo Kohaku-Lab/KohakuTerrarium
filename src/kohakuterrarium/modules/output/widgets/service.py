@@ -20,6 +20,7 @@ from typing import Any, Literal
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.modules.output.event import OutputEvent, Surface
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.modules.output.questions.model import split_version_id
 from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
@@ -341,8 +342,8 @@ class WidgetService(LegacyWidgetsMixin):
         question = None if self.attended else self.pending_question()
         if question is None:
             return ""
-        tool = question["tool"]
-        return nobody_answered(f"Allow tool: {tool}?" if tool else question["text"])
+        asked = self.registry.get(question["id"]).spec if question["tool"] else None
+        return nobody_answered(approval_question(asked) if asked else question["text"])
 
     async def open(
         self,

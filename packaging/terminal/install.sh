@@ -234,11 +234,11 @@ main() {
     bin="$HOME/.local/bin"
     say ""
     say "KohakuTerrarium is installed."
-    start=kt-ui
+    start=kt-ui web="kt web"
     case ":$PATH:" in
         *":$bin:"*) ;;
         *)
-            start="$bin/kt-ui"
+            start="$bin/kt-ui" web="$bin/kt web"
             if [ -n "${KT_NO_MODIFY_PATH:-}" ] || ! add_to_path; then
                 say "To type just kt-ui, add this line to $(shell_start_file):"
                 say "    $(path_line)"
@@ -252,7 +252,7 @@ main() {
         say "Opening the setup; the first start takes a little longer."
         "$bin/kt" setup --if-needed < /dev/tty > /dev/tty 2>&1 || true  # leaving it is no failure
     fi
-    say "Start with:  $start"
+    say "Start with:  $start in the terminal, or $web in the browser"
 }
 
 main "$@"

@@ -1,6 +1,6 @@
 <template>
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab-touch">
-    <TouchHeader root>
+    <TouchHeader root :pill="false">
       <template #title>
         <div class="flex-1 min-w-0 flex items-center gap-2 pl-3">
           <BrandMark class="round-left w-[30px] h-[30px] rounded-full shrink-0" />
@@ -123,7 +123,8 @@ import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
  * for a decision, what runs, the machines that are away, the projects used last, a few sessions
  * saved lately, each with the way to all of them, then package groups. A running row opens its conversation and,
  * held, its details; the bar
- * at the bottom starts a session. The name in the title bar shows whole or not at all.
+ * at the bottom starts a session. The name in the title bar shows whole or not at all;
+ * the bar has no pill, as what waits stands first on this page.
  */
 const props = defineProps({
   bench: { type: Object, required: true },

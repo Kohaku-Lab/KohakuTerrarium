@@ -11,9 +11,7 @@ for a focused single-creature stream.
 """
 
 import asyncio
-import math
 import sys
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -24,7 +22,6 @@ from kohakuterrarium.cli.nearby import tell_meant
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
     PipedRun,
-    TaskNotes,
     open_engine_commands,
     read_lines,
     stdin_is_piped,
@@ -37,7 +34,9 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
-from kohakuterrarium.cli.task_end import OnlyServers
+from kohakuterrarium.cli.stopped import StoppedRun
+from kohakuterrarium.cli.task.given import Task
+from kohakuterrarium.cli.task.work import TaskRun
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
@@ -57,14 +56,16 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
-from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    ktui_unavailable,
+    typed_session,
+)
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     reads_terminal,
     replace_input,
 )
 
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
-said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 
 logger = get_logger(__name__)
 
@@ -72,13 +73,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.cli.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.terrarium.engine.engine import Terrarium
-
-# Exit codes of ``kt run --task``: the run failed, timed out, was interrupted.
-TASK_FAILED = 1
-TASK_TIMED_OUT = 124
-TASK_INTERRUPTED = 130
-# How often a task that waits for background jobs says so.
-TASK_WAIT_NOTICE = 3600.0
 
 
 def run_agent_cli(
@@ -90,17 +84,13 @@ def run_agent_cli(
     log_stderr: str = "auto",
     extra_creatures: list[str] | None = None,
     extra_channels: list[str] | None = None,
-    task: str | None = None,
-    task_timeout: float | None = None,
-    task_background_wait: float | None = None,
-    task_foreground: bool = False,
+    task: Task | None = None,
 ) -> int:
     """Run a creature or recipe from the CLI through the engine.
 
-    ``task`` runs one creature on that input and exits once its background
-    jobs have reported back: the reply goes to stdout, everything else to
-    stderr, and the exit code is 0, ``TASK_FAILED``, ``TASK_TIMED_OUT`` or
-    ``TASK_INTERRUPTED``.
+    ``task`` gives the creature, or the root of a recipe, that input and exits once
+    its team has nothing left to do: the reply goes to stdout, everything else to
+    stderr, and the exit code says how it ended (see ``task.work``, ``stopped``).
 
     ``io_mode`` is an *override* — when given, it replaces the focus
     creature's configured input/output modules with a user-facing
@@ -122,10 +112,7 @@ def run_agent_cli(
     A recipe nothing wakes by itself lets a person at the terminal
     talk to its root (see ``recipe_terminal``). Without a terminal the lines
     of standard input are what a person would type, and their end ends the
-    run (see ``piped_input``): 0, or ``TASK_FAILED`` when a turn failed.
-
-    ``task_foreground`` runs every tool and sub-agent call of the task in
-    the foreground.
+    run (see ``piped_input``): 0, or 1 when a turn failed.
 
     The log goes to its file. ``log_stderr="auto"`` shows it in the terminal too
     when ``log_level`` was given; without one only errors are shown, until
@@ -168,37 +155,30 @@ def run_agent_cli(
         tell_meant(agent_path, "kt ui" if io_mode == "ktui" else "kt run")
         return 1
     if task is not None:
-        refusal = _task_refusal(task, str(path), io_mode)
+        refusal = _task_refusal(io_mode)
         if refusal:
             _print_error(refusal)
             return 2
-    elif task_foreground:
-        _print_error("--task-foreground needs --task or --task-file")
-        return 2
 
+    stopped = StoppedRun(by_script=task is not None)
     try:
         check_picked_model(llm)
-        return asyncio.run(
-            _run(
-                str(path),
-                session=session,
-                llm=llm,
-                io_mode=io_mode,
-                extra_creatures=extra_creatures or [],
-                extra_channels=extra_channels or [],
-                task=task,
-                task_timeout=task_timeout,
-                task_background_wait=task_background_wait,
-                task_foreground=task_foreground,
-                only_errors=only_errors,
+        with stopped.watched(signals=not overlay_owns_terminal):
+            return asyncio.run(
+                _run(
+                    str(path),
+                    session=session,
+                    llm=llm,
+                    io_mode=io_mode,
+                    extra_creatures=extra_creatures or [],
+                    extra_channels=extra_channels or [],
+                    task=task,
+                    only_errors=only_errors,
+                    stopped=stopped,
+                )
             )
-        )
     except KeyboardInterrupt:
-        if task is not None:
-            print(say("Interrupted"), file=sys.stderr)
-            return TASK_INTERRUPTED
-        print(say("\nInterrupted"))
-        return 0
+        return stopped.told()
     except Exception as exc:
         _print_error(exc)
         if log_stderr != "on":
@@ -212,77 +192,11 @@ def _print_error(error: object) -> None:
     print(say("Error: {error}", error=reason(error)), file=sys.stderr)
 
 
-def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
+def _task_refusal(io_mode: str | None) -> str:
     """Why ``--task`` cannot run with these arguments, or ``""``."""
-    if not task.strip():
-        return "--task needs a non-empty task"
     if io_mode in ("cli", "tui", "ktui"):
         return f"--task runs without a terminal surface; drop --mode {io_mode}"
-    if is_recipe(path):
-        return "--task runs a single creature, not a recipe"
     return ""
-
-
-async def _run_task(
-    agent, task: str, timeout: float | None, background_wait: float | None
-) -> int:
-    """Run ``task`` and what its background jobs bring back: reply on stdout.
-
-    ``background_wait`` caps the wait while only background jobs are running;
-    ``0`` ends the run with the first turn, ``inf`` sets no limit. ``None`` waits for
-    all of them but servers that only wait for requests.
-    """
-    unlimited = background_wait is None or math.isinf(background_wait)
-    started = time.monotonic()
-
-    def tell_wait(jobs: list[str]) -> None:
-        hours = int((time.monotonic() - started) // 3600)
-        if hours:
-            text = "Still waiting after {hours} h for background work: {jobs}"
-        elif unlimited:
-            text = "Waiting for background work: {jobs}"
-        else:
-            text = "Waiting up to {seconds} s for background work (--task-background-wait): {jobs}"
-        values = {"hours": hours, "seconds": f"{background_wait or 0:g}"}
-        print(say(text, jobs=", ".join(jobs), **values), file=sys.stderr)
-
-    if background_wait == 0:
-        result = await agent.run(
-            task, timeout=timeout, source="task", raise_on_error=False, commands=True
-        )
-    else:
-        result = await agent.run_until_settled(
-            task,
-            timeout=timeout,
-            idle_timeout=None if unlimited else background_wait,
-            on_wait=tell_wait,
-            wait_notice_every=TASK_WAIT_NOTICE,
-            enough=(
-                OnlyServers(agent, can_be_told=True)
-                if background_wait is None
-                else None
-            ),
-            source="task",
-            raise_on_error=False,
-            commands=True,
-        )
-    told = [one.detail for one in result.activities if one.kind == "command_result"]
-    if answer := result.text or "\n".join(told):
-        print(answer)
-    if result.ok:
-        return 0
-    if result.status == "timeout":
-        limit = "No answer within {seconds} s (--task-timeout)."
-        _print_error(say(limit, seconds=f"{timeout or 0:g}"))
-        return TASK_TIMED_OUT
-    kind, text = said_error(
-        "",
-        str(result.error or result.status),
-        refusal=result.error_details.get("refusal"),
-        script=True,
-    )
-    _print_error(f"{kind}\n{text}" if kind else text)
-    return TASK_FAILED
 
 
 def resolve_then_run(
@@ -337,11 +251,9 @@ async def _run(
     io_mode: str | None,
     extra_creatures: list[str],
     extra_channels: list[str],
-    task: str | None = None,
-    task_timeout: float | None = None,
-    task_background_wait: float | None = None,
-    task_foreground: bool = False,
+    task: Task | None = None,
     only_errors: bool = False,
+    stopped: StoppedRun | None = None,
 ) -> int:
     from kohakuterrarium.cli.approvals import TerminalApprovals
     from kohakuterrarium.session.store import SessionStore
@@ -368,6 +280,7 @@ async def _run(
     piped = task is None and (plain or io_mode in (None, "none")) and stdin_is_piped()
     waiting_members: list[str] = []
     piped_run: PipedRun | None = None
+    task_run: TaskRun | None = None
     notes = sys.stderr if task is not None or piped else sys.stdout
     async with (
         RunEnd(notes) as run_end,
@@ -381,23 +294,31 @@ async def _run(
 
         if from_recipe:
             cfg = load_terrarium_config(agent_path)
+            if task is not None and task.foreground:
+                for part in (*cfg.creatures, *filter(None, (cfg.root,))):
+                    part.config_data = {**part.config_data, "background_jobs": False}
             # Interactive runs defer missing model credentials so the user can
             # rebind the model from the active surface.
-            talk = plain or (io_mode is None and (piped or person_at_terminal()))
+            typed = io_mode is None and task is None
+            talk = plain or (typed and (piped or person_at_terminal()))
             member_ids: list[str] = []
             graph = await engine.apply_recipe(
                 cfg,
                 pwd=pwd,
                 llm=llm,
                 strict=False,
-                start=not (talk or on_screen),
+                start=not (talk or on_screen or task is not None),
                 created_ids=member_ids,
             )
             focus_creature_id = _pick_focus_creature(engine, graph.graph_id)
             graph_id = graph.graph_id
+            members = [engine.get_creature(member) for member in member_ids]
+            focus = engine.get_creature(focus_creature_id)
+            if task is not None:
+                task_run = TaskRun(engine, focus, task)
+                for one in members:
+                    task_run.take_in(one)
             if talk:
-                members = [engine.get_creature(member) for member in member_ids]
-                focus = engine.get_creature(focus_creature_id)
                 if plain:
                     talk_plainly(focus.agent)
                 else:
@@ -413,7 +334,7 @@ async def _run(
                 )
         else:
             build_input: Any = agent_path
-            if task_foreground:
+            if task is not None and task.foreground:
                 build_input = load_agent_config(agent_path)
                 build_input.background_jobs = False
             creature = await engine.add_creature(
@@ -437,7 +358,7 @@ async def _run(
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
             if task is not None:
-                creature.agent.output_router.add_secondary(TaskNotes())
+                task_run = TaskRun(engine, creature, task)
                 await engine.start(focus_creature_id)
             if plain:
                 talk_plainly(creature.agent)
@@ -461,7 +382,7 @@ async def _run(
                 )
 
         await approvals.apply_to_graph(engine, graph_id)
-        if from_recipe and (talk or on_screen):
+        if from_recipe and (talk or on_screen or task is not None):
             if piped:
                 waiting_members = member_ids
             else:
@@ -478,6 +399,7 @@ async def _run(
             extra_creatures=extra_creatures,
             extra_channels=extra_channels,
             approvals=approvals,
+            task_run=task_run,
         )
         if store is not None:
             run_end.ready(engine, graph_id)
@@ -496,16 +418,16 @@ async def _run(
                 read_lines(focus.agent)
                 open_engine_commands(engine, focus)
                 wait_only_if_set(c.agent.outage for c in engine.list_creatures())
-                piped_run = PipedRun(engine, focus, takes_task=True)
+                piped_run = PipedRun(engine, focus)
+                if stopped is not None:
+                    stopped.by_script = True
             for member in waiting_members:
                 await engine.start(member)
 
         try:
-            if task is not None:
-                agent = engine.get_creature(focus_creature_id).agent
-                if from_recipe:
-                    agent.output_router.add_secondary(TaskNotes())
-                return await _run_task(agent, task, task_timeout, task_background_wait)
+            if task_run is not None:
+                path = Path(store.path) if store is not None else None
+                return await task_run.done(path)
             if piped_run is not None:
                 return await piped_run.wait()
             if io_mode == "cli":
@@ -571,6 +493,7 @@ async def _apply_cli_topology(
     extra_creatures: list[str],
     extra_channels: list[str],
     approvals: "TerminalApprovals | None" = None,
+    task_run: TaskRun | None = None,
 ) -> None:
     """Compose the on-the-fly team described by ``--add`` / ``--channel``.
 
@@ -599,6 +522,8 @@ async def _apply_cli_topology(
             )
             if reads_terminal(added.agent.input):
                 replace_input(added.agent)
+            if task_run is not None:
+                task_run.take_in(added)
             if approvals is not None:
                 await approvals.apply(engine, [added.creature_id])
             await engine.start(added)
@@ -684,6 +609,10 @@ async def _attach_session_store(
         session_file = session_root / f"{graph_id}_{uuid4().hex[:8]}.kohakutr"
     else:
         session_file = Path(session)
+        if session_file.is_file() and session_file.stat().st_size:
+            command = f"kt resume {typed_session(session_file, session_dir())}"
+            text = "There is a session in this file already. This run starts anew in it; to go on with it: {command}"
+            print(say(text, command=command), file=sys.stderr)
 
     await engine.attach_session(graph_id, session_file)
     store = engine._session_stores[graph_id]

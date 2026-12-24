@@ -162,7 +162,7 @@ async def test_a_team_on_the_full_screen_and_again_after_a_resume(
         # A creature that starts while the screen is open gets a tab.
         await screen.open_tab("root")
         await screen.type("Make a helper")
-        await screen.shows("Allow tool: group_add_node?")
+        await screen.shows("Allow it to add the creature extra?")
         await screen.click("Allow once")
         await screen.open_tab("helper")
         await screen.open_tab("root")

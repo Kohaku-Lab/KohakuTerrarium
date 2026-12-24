@@ -65,6 +65,7 @@ def _entry_to_dict(entry: MarketplaceEntry) -> dict[str, Any]:
         "name": entry.name,
         "repo": hide_logins(entry.repo),
         "description": entry.description,
+        "description_i18n": entry.description_i18n,
         "tags": list(entry.tags),
         "author": entry.author,
         "license": entry.license,
