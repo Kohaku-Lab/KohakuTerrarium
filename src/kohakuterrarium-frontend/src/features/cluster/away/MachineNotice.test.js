@@ -45,7 +45,7 @@ describe("MachineNotice", () => {
     const w = notice(["lab-pc"])
     expect(at(w, "sentence").text()).toBe(`desk is away since ${momentLabel(DESK.since, "en")}.`)
     expect(at(w, "on-return").text()).toBe(
-      "When desk returns, its copy stops; what it did alone is kept as a separate session.",
+      "When desk returns, its copy stops; what it did alone becomes a branch of this session.",
     )
     expect(at(w, "target").exists()).toBe(false)
     await at(w, "resume").trigger("click")
