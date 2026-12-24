@@ -629,6 +629,7 @@ async def resume_cluster(
                     ),
                     "config_path": new_meta.get("config_path", ""),
                     "pwd": new_meta.get("pwd", ""),
+                    "created_at": new_meta.get("created_at"),
                     "on_node": node,
                     "resumed_from": str(paths[original_sid]),
                     "remote_session_path": remote_paths[original_sid],

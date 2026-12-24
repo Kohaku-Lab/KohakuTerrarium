@@ -131,8 +131,6 @@ const roots = ref([])
 const directories = ref([])
 const selectedPath = ref("")
 const blocked = ref([])
-// Whether the path is typed, as that machine does not list its folders.
-const typing = ref(false)
 
 // The path in the bar while it is typed, and the name of a folder to make.
 const typing = ref(false)
