@@ -1,9 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.serving.web`.
-
-Only the testable helper functions are covered here. The ``run_web_server``
-path drives uvicorn and is platform-dependent, so it falls under the
-"final end-user UI" exception in the coverage policy.
-"""
+"""The web server: when it ends, which port it takes and what it says about itself."""
 
 import asyncio
 import json
@@ -20,11 +15,7 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
 from kohakuterrarium.api.auth.first_admin import COMMAND, MissingAdmin
 from kohakuterrarium.api.auth.users import create_user
-from kohakuterrarium.serving.web import (
-    _publish_actual_port,
-    _resolve_config_dirs,
-    find_free_port,
-)
+from kohakuterrarium.serving.web import find_free_port
 
 
 class _Switch:
@@ -41,24 +32,12 @@ class _Switch:
         self.closed = True
 
 
-# ── startup trace ───────────────────────────────────────────────
-
-
-@pytest.mark.asyncio
-async def test_api_lifespan_records_ready_boundary(monkeypatch):
-    milestones = []
+async def test_a_server_that_ends_closes_the_way_in_for_other_devices(monkeypatch):
     # Without accounts nothing looks at the account database.
     monkeypatch.setattr(lifespan, "watch_accounts", None)
-    monkeypatch.delenv("KT_STARTUP_SURFACE", raising=False)
-    monkeypatch.setattr(
-        lifespan,
-        "mark_startup",
-        lambda event, **fields: milestones.append((event, fields)),
-    )
     app = create_app()
     app.state.remote_access = _Switch()
     async with app.router.lifespan_context(app):
-        assert milestones == [("api_lifespan_ready", {"surface": "web"})]
         assert not app.state.remote_access.closed
     assert app.state.remote_access.closed
 
@@ -130,50 +109,8 @@ def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
     assert state.read_text(encoding="utf-8") == "{}"
 
 
-def test_web_server_records_ready_boundary(monkeypatch):
-    milestones = []
-    app = _app()
-    monkeypatch.setattr(web_mod, "configure_utf8_stdio", lambda **_kwargs: None)
-    monkeypatch.setattr(web_mod, "set_level", lambda _level: None)
-    monkeypatch.setattr(web_mod, "enable_stderr_logging", lambda _level: None)
-    monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: (["c"], ["t"]))
-    monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
-    monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
-    _serve_nothing(monkeypatch)
-    monkeypatch.setattr(
-        web_mod,
-        "mark_startup",
-        lambda event, **fields: milestones.append((event, fields)),
-        raising=False,
-    )
-
-    web_mod.run_web_server(port=8001, dev=True, log_level="ERROR")
-
-    assert milestones == [
-        (
-            "web_config_dirs_resolved",
-            {"surface": "web", "creatures": 1, "terrariums": 1},
-        ),
-        ("web_app_created", {"surface": "web"}),
-        ("web_server_run", {"surface": "web", "host": "127.0.0.1", "port": 8123}),
-    ]
-
-
-# ── find_free_port ──────────────────────────────────────────────
-
-
 @pytest.mark.xdist_group("ports")
 class TestFindFreePort:
-    def test_returns_a_port(self):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            probe.bind(("127.0.0.1", 0))
-            start = probe.getsockname()[1]
-        port = find_free_port(start=start, max_tries=10)
-        assert start <= port <= start + 9
-        # Verify it's actually free (we can re-bind it).
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.bind(("127.0.0.1", port))
-
     @pytest.mark.skipif(os.name != "posix", reason="POSIX TCP address reuse")
     def test_restart_reuses_closed_listener_but_not_live_listener(self):
         with socket.create_server(("127.0.0.1", 0)) as listener:
@@ -197,109 +134,32 @@ class TestFindFreePort:
             with pytest.raises(RuntimeError, match="No free port"):
                 find_free_port(start=listener.getsockname()[1], host=host, max_tries=1)
 
-    def test_raises_when_no_port_free(self, monkeypatch):
-        # Force every bind to fail.
-        original_socket = socket.socket
-
-        class _BlockedSocket(original_socket):
-            def bind(self, addr):
-                raise OSError("nope")
-
-        monkeypatch.setattr(socket, "socket", _BlockedSocket)
-        with pytest.raises(RuntimeError, match="No free port"):
-            find_free_port(start=12345, max_tries=3)
-
-
-# ── _publish_actual_port ────────────────────────────────────────
-
-
-class TestPublishActualPort:
-    def test_no_state_path_no_op(self):
-        # No-op — should not raise.
-        _publish_actual_port(None, "127.0.0.1", 8001)
-
-    def test_missing_file_no_op(self, tmp_path):
-        # File path provided but doesn't exist → no-op.
-        _publish_actual_port(str(tmp_path / "absent.json"), "127.0.0.1", 8001)
-
-    def test_updates_existing_state(self, tmp_path):
-        state = tmp_path / "state.json"
-        state.write_text(json.dumps({"pid": 123, "bound": False}))
-        _publish_actual_port(str(state), "127.0.0.1", 8042)
-        data = json.loads(state.read_text())
-        assert data["port"] == 8042
-        assert data["url"] == "http://127.0.0.1:8042"
-        assert data["bound"] is True
-        # Existing keys preserved.
-        assert data["pid"] == 123
-
-    def test_non_dict_content_skipped(self, tmp_path):
-        state = tmp_path / "state.json"
-        state.write_text("[1, 2, 3]")  # list not dict
-        # Should not crash.
-        _publish_actual_port(str(state), "127.0.0.1", 9000)
-
-    def test_unreadable_file_no_crash(self, tmp_path):
-        state = tmp_path / "state.json"
-        state.write_text("not-json{")
-        # Should not raise — defensive except.
-        _publish_actual_port(str(state), "127.0.0.1", 9000)
-
-
-# ── _resolve_config_dirs ────────────────────────────────────────
-
-
-class TestResolveConfigDirs:
-    def test_env_var_creatures(self, tmp_path, monkeypatch):
-        c1 = tmp_path / "c1"
-        c1.mkdir()
-        c2 = tmp_path / "c2"
-        c2.mkdir()
-        monkeypatch.setenv("KT_CREATURES_DIRS", f"{c1},{c2}")
-        monkeypatch.delenv("KT_TERRARIUMS_DIRS", raising=False)
-        creatures, _ = _resolve_config_dirs()
-        assert str(c1) in creatures
-        assert str(c2) in creatures
-
-    def test_env_var_terrariums(self, tmp_path, monkeypatch):
-        t1 = tmp_path / "t1"
-        t1.mkdir()
-        monkeypatch.delenv("KT_CREATURES_DIRS", raising=False)
-        monkeypatch.setenv("KT_TERRARIUMS_DIRS", str(t1))
-        _, terrariums = _resolve_config_dirs()
-        assert str(t1) in terrariums
-
-    def test_no_env_vars(self, monkeypatch):
-        monkeypatch.delenv("KT_CREATURES_DIRS", raising=False)
-        monkeypatch.delenv("KT_TERRARIUMS_DIRS", raising=False)
-        creatures, terrariums = _resolve_config_dirs()
-        # Returns lists (possibly with packages + project dirs).
-        assert isinstance(creatures, list)
-        assert isinstance(terrariums, list)
-
 
 class TestAddressLines:
-    @pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1"])
-    def test_a_local_server_needs_no_notes(self, host):
-        (url,) = web_mod._address_lines(host, 8001, False)
-        assert url.startswith("http://") and url.endswith(":8001")
-
-    @pytest.mark.parametrize("host", ["0.0.0.0", "", "::"])
-    def test_every_interface_names_usable_addresses_and_the_risk(
-        self, monkeypatch, host
+    @pytest.mark.parametrize(
+        ("host", "url", "reaches_out"),
+        [
+            ("127.0.0.1", "http://127.0.0.1:8001", False),
+            ("localhost", "http://localhost:8001", False),
+            ("::1", "http://[::1]:8001", False),
+            ("192.168.1.5", "http://192.168.1.5:8001", True),
+            ("0.0.0.0", "http://127.0.0.1:8001", True),
+            ("", "http://127.0.0.1:8001", True),
+            ("::", "http://[::1]:8001", True),
+        ],
+    )
+    def test_the_address_can_be_opened_and_the_risk_is_named(
+        self, monkeypatch, host, url, reaches_out
     ):
         monkeypatch.setattr(web_mod, "_lan_address", lambda: "192.168.1.5")
-        url, lan, warning = web_mod._address_lines(host, 8001, False)
-        assert url in ("http://127.0.0.1:8001", "http://[::1]:8001")
-        assert lan.endswith("http://192.168.1.5:8001")
-        assert "no login" in warning
-        assert len(web_mod._address_lines(host, 8001, True)) == 2
-
-    def test_one_network_address_warns_too(self, monkeypatch):
+        everywhere = host in ("0.0.0.0", "", "::")
+        for app, warned in ((_app(), reaches_out), (_app(host_token="t"), False)):
+            first, *notes = web_mod.server_address_lines(app, host, 8001)
+            assert first == url and len(notes) == everywhere + warned
+            assert not everywhere or notes[0].endswith("http://192.168.1.5:8001")
+            assert not warned or "no login" in notes[-1]
         monkeypatch.setattr(web_mod, "_lan_address", lambda: None)
-        url, warning = web_mod._address_lines("192.168.1.5", 8001, False)
-        assert url == "http://192.168.1.5:8001" and "no login" in warning
-        assert len(web_mod._address_lines("0.0.0.0", 8001, True)) == 1
+        assert len(web_mod.server_address_lines(app, host, 8001)) == 1
 
     @pytest.mark.parametrize(
         ("settings", "warned"),

@@ -25,6 +25,10 @@ SETTLE_STILL_MS = 250.0
 OUT_OF_TIME = (
     "the script ran out of time and was ended; what it opened with a window stays open"
 )
+WAITS = (
+    "the script goes on when a program it opened is closed; "
+    "Start-Process opens one without waiting"
+)
 SETTLE_S = 1.5
 REPEAT_TIMES = 100
 
@@ -209,6 +213,9 @@ class StepRun:
         text = result.get("text", "")
         if result.get("cut"):
             text = "[start left out]\n" + text
+        if result.get("waits"):
+            self.report.notes.append(f"{where} run: {WAITS}\n{text}".strip())
+            return
         if result.get("exit") is None:
             raise StepStopped(f"{OUT_OF_TIME}\n{text}")
         if result["exit"]:

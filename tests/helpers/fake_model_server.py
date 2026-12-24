@@ -187,7 +187,7 @@ def fake_model_server():
     server.daemon_threads = True
     server.fake = fake
     fake.port = server.server_address[1]
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     try:
         yield fake

@@ -33,7 +33,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 defineEmits(["stop"])
 
 const ctx = useSessionV2()
-const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name, ctx.instance.value?.creatures?.[0]?.name] })
+const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })
 const t = useV2T()
 const { asks } = useSessionWaits(ctx)
 

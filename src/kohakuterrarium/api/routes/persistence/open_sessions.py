@@ -46,6 +46,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
 
@@ -160,9 +161,7 @@ def _dormant_row(
 ) -> dict[str, Any]:
     agents = [str(agent) for agent in (row.get("agents") or [])]
     saved_name = str(row.get("name", "") or "")
-    display_name = str(row.get("terrarium_name", "") or "")
-    if not display_name:
-        display_name = agents[0] if agents else saved_name
+    display_name = name_in_meta({**row, "name": ""}, saved_name)
     conversation_id = str(row.get("conversation_id") or "")
     return {
         "id": conversation_id,

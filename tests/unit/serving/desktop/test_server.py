@@ -1,4 +1,4 @@
-"""Source desktop startup keeps packaged-runtime behavior opt-in."""
+"""The process of the desktop server: what it publishes, and when it ends."""
 
 import json
 import os
@@ -12,6 +12,20 @@ from kohakuterrarium.serving.desktop import server, shell_process
 from kohakuterrarium.utils import process_identity
 
 
+@pytest.fixture
+def child(monkeypatch, tmp_path):
+    """Run the child around a server of the test: its exit code and last word."""
+    state = tmp_path / "state.json"
+
+    def run(running, source=True, **options):
+        monkeypatch.setattr(server, "start_desktop_server", running)
+        code = server.run_server_child(18001, "ERROR", state, source=source, **options)
+        return code, json.loads(state.read_text(encoding="utf-8"))
+
+    run.state = state
+    return run
+
+
 def test_source_starts_without_built_assets_on_exact_loopback_port(
     monkeypatch, tmp_path
 ):
@@ -22,41 +36,43 @@ def test_source_starts_without_built_assets_on_exact_loopback_port(
     monkeypatch.setattr(
         server,
         "start_uvicorn_with_port_fallback",
-        lambda instance, **kw: calls.append((instance, kw))
-        or (instance, kw["requested_port"]),
+        lambda instance, **kw: calls.append(kw) or (instance, kw["requested_port"]),
     )
     assert server.start_desktop_server(18001, "ERROR", source=True) == (app, 18001)
     assert calls[0]["static_dir"] is None
-    assert calls[1][1]["host"] == "127.0.0.1"
-    assert calls[1][1]["max_tries"] == 1
+    assert (calls[1]["host"], calls[1]["max_tries"]) == ("127.0.0.1", 1)
     assert app.state.desktop_source is True
     with pytest.raises(RuntimeError, match="web_dist not found"):
         server.start_desktop_server(18001, "ERROR")
 
 
-def test_source_child_publishes_ready_without_refreshing_installed_commands(
-    monkeypatch, tmp_path
-):
-    instance = SimpleNamespace(should_exit=True)
-    monkeypatch.setattr(
-        server, "start_desktop_server", lambda *a, source: (instance, 18001)
-    )
-    monkeypatch.setattr(
-        server, "_refresh_shims", lambda: pytest.fail("modified installed commands")
-    )
-    state = tmp_path / "state.json"
-    assert server.run_server_child(18001, "ERROR", state, source=True) == 0
-    assert json.loads(state.read_text()) == {"status": "ready", "port": 18001}
+def test_a_child_tells_how_its_server_came_and_went(child, monkeypatch):
+    changed = []
+    monkeypatch.setattr(server, "refresh_installed_shims", lambda: changed.append(1))
+    # The installed commands follow an update of the app, not work on the source.
+    ended = SimpleNamespace(should_exit=True)
+    ready = {"status": "ready", "port": 18001}
+    assert child(lambda *_a, source: (ended, 18001)) == (0, ready)
+    assert changed == []
+    assert child(lambda *_a, source: (ended, 18001), source=False) == (0, ready)
+    assert changed == [1]
 
-
-def test_source_child_publishes_startup_failure(monkeypatch, tmp_path):
-    def occupied(*args, **kwargs):
+    def occupied(*_args, **_kwargs):
         raise RuntimeError("port in use")
 
-    monkeypatch.setattr(server, "start_desktop_server", occupied)
-    state = tmp_path / "state.json"
-    assert server.run_server_child(18001, "ERROR", state, source=True) == 1
-    assert json.loads(state.read_text()) == {"status": "error", "error": "port in use"}
+    assert child(occupied) == (1, {"status": "error", "error": "port in use"})
+
+    dead = SimpleNamespace(is_alive=lambda: False)
+    crashed = SimpleNamespace(should_exit=False, _kt_thread=dead)
+    code, told = child(lambda *_a, source: (crashed, 18001))
+    assert (code, told["status"]) == (1, "error")
+
+    asked = SimpleNamespace(should_exit=False)
+    last_word = json.dumps({"status": "shutdown"})
+    monkeypatch.setattr(
+        server.time, "sleep", lambda _seconds: child.state.write_text(last_word)
+    )
+    assert child(lambda *_a, source: (asked, 18001))[0] == 0 and asked.should_exit
 
 
 @pytest.mark.parametrize("reused", [False, True], ids=["ended", "id reused"])

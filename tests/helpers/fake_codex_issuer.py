@@ -111,7 +111,7 @@ def fake_codex_issuer(monkeypatch):
     fake.url = f"http://127.0.0.1:{server.server_address[1]}"
     monkeypatch.setattr(auth, "ISSUER", fake.url)
     monkeypatch.setattr(browser, "PORTS", free_ports(2))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     try:
         yield fake
     finally:
@@ -128,7 +128,12 @@ def query_of(url: str) -> dict[str, str]:
 
 def visit(url: str, language: str = "") -> tuple[int, str]:
     """What a browser gets at ``url``: the status and the page."""
-    request = urllib.request.Request(url, headers={"Accept-Language": language})
+    host = urlsplit(url).netloc
+    # Windows tries ::1 for two seconds first, and nothing listens there.
+    request = urllib.request.Request(
+        url.replace("//localhost:", "//127.0.0.1:", 1),
+        headers={"Accept-Language": language, "Host": host},
+    )
     try:
         with urllib.request.urlopen(request, timeout=10) as answer:
             return answer.status, answer.read().decode()

@@ -1,6 +1,7 @@
 import { useChatStore } from "@/features/chat/store/chat"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { matchesInstance } from "@/features/shell/store/matchesInstance"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 /** Show the session ``scope`` in its own tab, opening the tab when it is not open. */
@@ -43,7 +44,8 @@ export function attentionTargetLabel({ scope, tab }) {
   // which is a routing placeholder, not an instance identity — showing it
   // verbatim would leak "default · …" into localized bodies.
   const sessionName =
-    (inst && (inst.session_name || inst.config_name)) || (scope && scope !== "default" ? scope : "")
+    (inst && useSessionNames().nameOf(inst.id || inst.graph_id)) ||
+    (scope && scope !== "default" ? scope : "")
   const creatures = inst?.creatures || []
   // ``_tabForSource`` rewrites the privileged creature's real WS source
   // name to the tab key "root"; resolve that alias through is_root so the
