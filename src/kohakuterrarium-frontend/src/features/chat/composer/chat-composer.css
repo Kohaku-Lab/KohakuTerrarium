@@ -92,6 +92,17 @@
   pointer-events: none;
 }
 
+/* What is attached stands before the text to the eye, and is reached after it. */
+.kt-chat-composer__shell:not(.is-stacked)
+  > :is(
+    .kt-chat-composer__action--attach,
+    .kt-chat-composer__action--more,
+    .kt-chat-composer__action--file,
+    .kt-chat-composer__action--image
+  ) {
+  order: -1;
+}
+
 /* With a toolbar the textarea takes the first row; every control shares the row below it. */
 .kt-chat-composer__shell.is-stacked {
   flex-wrap: wrap;

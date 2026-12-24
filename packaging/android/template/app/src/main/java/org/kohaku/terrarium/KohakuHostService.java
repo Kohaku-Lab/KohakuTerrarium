@@ -61,9 +61,9 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.system.Os;
 import android.util.Log;
 
+import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 
@@ -95,6 +95,8 @@ public class KohakuHostService extends Service {
     // service instance may come while the last one's Python still saves.
     // Main thread only.
     private static Thread hostThread;
+    // The last host that was booted has returned or crashed.
+    static volatile boolean hostDown = false;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable stopNow = this::stopUnlessWanted;
@@ -130,7 +132,8 @@ public class KohakuHostService extends Service {
         lastStart = startId;
         // Every startForegroundService asks for it again.
         showNotification();
-        if (!booted) {
+        // A host that stopped by itself comes back when the app is opened.
+        if (!booted || (hostDown && !ending)) {
             // Restarted by the system (no intent) after the process went
             // while an end was asked for: the user wanted it gone.
             if (intent == null && shutdownFile.exists()) {
@@ -276,6 +279,7 @@ public class KohakuHostService extends Service {
      */
     private void bootPython() {
         final Thread before = hostThread;
+        hostDown = false;
         hostThread = new Thread(() -> {
             try {
                 // One host per process: the last one saves to its end.
@@ -319,25 +323,33 @@ public class KohakuHostService extends Service {
                         Log.e(TAG, "sandbox extraction failed; bash tool unavailable", e);
                     }
                 }
-                try {
-                    Os.setenv("KT_PROFILE", "mobile", true);
-                    Os.setenv("KT_CONFIG_DIR", configDir.getAbsolutePath(), true);
-                    Os.setenv("KT_SANDBOX_BIN_DIR", sandboxBinDir, true);
-                    Os.setenv("KT_PORT_FILE", portFile.getAbsolutePath(), true);
-                    Os.setenv("KT_SERVE_PORT", "8001", true);
-                } catch (Throwable t) {
-                    Log.e(TAG, "Os.setenv failed", t);
-                }
                 if (!Python.isStarted()) {
                     Python.start(new AndroidPlatform(getApplication()));
                 }
                 Python py = Python.getInstance();
+                // Set in Python: where the ARM code of the app is translated
+                // (emulators, Chromebooks), it does not see Os.setenv.
+                PyObject environ = py.getModule("os").get("environ");
+                String[][] variables = {
+                    {"KT_PROFILE", "mobile"},
+                    {"KT_CONFIG_DIR", configDir.getAbsolutePath()},
+                    {"KT_SANDBOX_BIN_DIR", sandboxBinDir},
+                    {"KT_PORT_FILE", portFile.getAbsolutePath()},
+                    {"KT_SERVE_PORT", "8001"},
+                };
+                for (String[] pair : variables) {
+                    environ.callAttr("__setitem__", pair[0], pair[1]);
+                }
                 py.getModule("kohakuterrarium.launcher.android")
                     .callAttr("main");
             } catch (Throwable t) {
                 Log.e(TAG, "Python host crashed", t);
             } finally {
-                main.post(this::hostOver);
+                final Thread self = Thread.currentThread();
+                main.post(() -> {
+                    if (hostThread == self) hostDown = true;
+                    hostOver();
+                });
             }
         }, "kt-python-host");
         hostThread.setDaemon(false);

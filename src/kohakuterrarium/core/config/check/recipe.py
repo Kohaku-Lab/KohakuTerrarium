@@ -6,8 +6,10 @@ from kohakuterrarium.core.config.check.notes import CREATURE_KEYS, slips
 
 _RECIPE_KEYS = frozenset({"name", "creatures", "channels", "root", "max_creatures"})
 _LOG_KEYS = frozenset({"output_log", "output_log_size"})
-_MEMBER_KEYS = _LOG_KEYS | {"channels", "privileged", "config"}
-_CHANNEL_KEYS = frozenset({"type", "description"})
+_MEMBER_KEYS = _LOG_KEYS | frozenset(
+    "channels privileged parent generation config".split()
+)
+_CHANNEL_KEYS = frozenset({"type", "description", "creator", "closed"})
 
 
 def _member_notes(

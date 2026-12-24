@@ -222,3 +222,11 @@ async def test_the_view_can_be_drawn_in_every_language(lang, monkeypatch):
     alone = await SetupFlow().view(lang, search=True)
     assert not alone["found"]
     assert alone["texts"]["other"]["text"] != view["texts"]["other"]["text"]
+
+
+async def test_a_phone_offers_no_way_that_needs_a_program_there(monkeypatch):
+    anywhere = {"codex", "openrouter", "key", "address"}
+    ways = {source.id for source in (await detect.find_sources()).other}
+    assert anywhere < ways
+    monkeypatch.setenv("KT_PROFILE", "mobile")
+    assert {source.id for source in (await detect.find_sources()).other} == anywhere

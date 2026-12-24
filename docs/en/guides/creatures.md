@@ -163,6 +163,11 @@ Procedural skills are separate from tool docs. Discovered package skills default
 disabled until the creature opts them in with `skills:`; the prompt only gets a
 byte-budgeted skill index, not every full `SKILL.md` body.
 
+A skill is a folder with a `SKILL.md`: `name` and `description` between two lines `---`, then
+the text. The model picks a skill by its `description`, so say there when to use it. It lies in the
+`prompts/skills/` of a creature, in one of the [skill folders](configuration.md#how-do-i-choose-which-skill-directories-a-creature-scans) of the
+project or the user, or in a package ([an example](../tutorials/first-package.md#step-5-a-skill)).
+
 Loading a procedural skill with `skill`, `info`, or `/<skill-name>` includes
 its absolute directory when it was loaded from a file. Resolve bundled
 references, scripts, and assets against that directory and use absolute paths

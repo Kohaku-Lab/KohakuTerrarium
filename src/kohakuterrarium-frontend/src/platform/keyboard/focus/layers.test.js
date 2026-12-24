@@ -66,4 +66,18 @@ describe("what lies over the page", () => {
     leave()
     expect(document.activeElement).toBe(elsewhere)
   })
+
+  it("keeps the page out of reach until the last dialog over it is gone, whichever goes first", async () => {
+    const page = add("<button>page</button>")
+    const first = add('<div aria-modal="true"><button>one</button></div>')
+    const leaveFirst = await open(first)
+    const second = add('<div aria-modal="true"><button>two</button></div>')
+    const leaveSecond = await open(second)
+    const inert = () => [page, first, second].map((el) => el.hasAttribute("inert"))
+    expect(inert()).toEqual([true, true, false])
+    leaveFirst()
+    expect(inert()).toEqual([true, true, false])
+    leaveSecond()
+    expect(inert()).toEqual([false, false, false])
+  })
 })
