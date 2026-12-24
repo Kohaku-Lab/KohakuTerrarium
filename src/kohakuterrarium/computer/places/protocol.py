@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from kohakuterrarium.computer.shared.picture import VIEW_QUALITY
+
 Region = tuple[int, int, int, int]
 Report = Callable[[str], None]
 
@@ -165,8 +167,20 @@ class Screen(Protocol):
         """A PNG of the screen or a region, without any scaling."""
         ...
 
-    async def view(self, *, fresh: bool = False) -> bytes | None:
-        """A JPEG for a person; ``None`` when nothing changed since the last one."""
+    async def view(
+        self,
+        *,
+        fresh: bool = False,
+        fit: tuple[int, int] | None = None,
+        quality: int = VIEW_QUALITY,
+        wait: float = 0.0,
+    ) -> bytes | None:
+        """A JPEG for a person, no larger than ``fit``.
+
+        It comes as soon as the screen differs from the last one, at once when it is
+        ``fresh``; ``None`` when nothing changed for ``wait`` seconds or another
+        request of the same connection came between.
+        """
         ...
 
     async def windows(self) -> list[Window]: ...
