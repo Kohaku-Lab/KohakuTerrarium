@@ -27,12 +27,14 @@ class Shelf:
     """Pearl rows, the listing row of each session by name, and what is left to read.
 
     Of two copies of a pearl, that of the newest session comes first. ``unread``
-    counts the sessions that did not fit into the time of this call.
+    counts the sessions that did not fit into the time of this call. ``places`` has the
+    index and the file name of each session.
     """
 
     pearls: list[dict[str, Any]]
     sessions: dict[str, dict[str, Any]]
     unread: int
+    places: dict[str, tuple[SessionIndex, str]]
 
 
 def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
@@ -62,12 +64,14 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
         known[at] = _read(index, path, stamp, known[at]) or known[at]
     pearls: list[dict[str, Any]] = []
     sessions: dict[str, dict[str, Any]] = {}
-    for at, (_, row) in enumerate(placed):
+    places: dict[str, tuple[SessionIndex, str]] = {}
+    for at, (index, row) in enumerate(placed):
         if found := (known[at] or {}).get("pearls"):
             sessions[row["name"]] = row
+            places[row["name"]] = (index, row["filename"])
             pearls += [{**pearl, "session": row["name"]} for pearl in found]
     pearls.sort(key=lambda pearl: pearl.get("made_at") or 0, reverse=True)
-    return Shelf(pearls, sessions, len(due) - read)
+    return Shelf(pearls, sessions, len(due) - read, places)
 
 
 def _stamp(path: Path) -> list[Any]:
