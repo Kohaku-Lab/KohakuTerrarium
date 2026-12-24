@@ -51,8 +51,8 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
     due: list[tuple[int, SessionIndex, Path, list[Any]]] = []
     for at, (index, row) in enumerate(placed):
         path = index.path_of(row["filename"])
-        known[at] = index.known_pearls(row["filename"])
         stamp = _stamp(path)
+        known[at] = _of_this_version(index.known_pearls(row["filename"]))
         if not _is_current(known[at], stamp):
             due.append((at, index, path, stamp))
     due.sort(key=lambda one: known[one[0]] is not None)
@@ -80,6 +80,11 @@ def _stamp(path: Path) -> list[Any]:
     except OSError:
         size = -1
     return [ROWS_VERSION, _max_mtime_with_wal(path), size]
+
+
+def _of_this_version(known: dict[str, Any] | None) -> dict[str, Any] | None:
+    """``known`` unless another KT version kept it, whose rows may lack fields."""
+    return known if known and known["stamp"][0] == ROWS_VERSION else None
 
 
 def _is_current(known: dict[str, Any] | None, stamp: list[Any]) -> bool:

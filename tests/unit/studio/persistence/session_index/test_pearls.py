@@ -189,3 +189,18 @@ def test_an_unreadable_file_keeps_its_known_pearls_and_is_tried_again(
     later = pearls_mod.time.time() + 601
     monkeypatch.setattr(pearls_mod.time, "time", lambda: later)
     assert shelf.titles() == (["Two"], 0)
+
+
+def test_rows_kept_by_an_older_version_wait_until_their_file_is_read_again(shelf):
+    shelf.keep("a", "One", "2026-01-01")
+    shelf.keep("b", "Two", "2026-01-02")
+    shelf.search("")
+    for name in ("a", "b"):
+        record = shelf.index.known_pearls(f"{name}.kohakutr")
+        for pearl in record["pearls"]:
+            del pearl["same_as"]
+        record["stamp"][0] -= 1
+        shelf.index.keep_pearls(f"{name}.kohakutr", record)
+
+    assert shelf.search("", seconds=0) == (["Two"], 1)
+    assert shelf.search("", seconds=0) == (["Two", "One"], 0)
