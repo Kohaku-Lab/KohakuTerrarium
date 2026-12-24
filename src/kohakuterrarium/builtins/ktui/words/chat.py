@@ -795,6 +795,34 @@ WORDS = {
         "{left}부터 연결 끊김",
         "fort seit {left}",
     ),
+    "not run: {why}": (
+        "沒有執行：{why}",
+        "没有运行：{why}",
+        "実行していません：{why}",
+        "실행하지 않음: {why}",
+        "nicht ausgeführt: {why}",
+    ),
+    "{why} · the message waits for it": (
+        "{why}，訊息會留著等它",
+        "{why}，消息会留着等它",
+        "{why}・メッセージは待っています",
+        "{why} · 메시지는 기다립니다",
+        "{why} · die Nachricht wartet darauf",
+    ),
+    "did not come back": (
+        "沒能恢復",
+        "没能恢复",
+        "復元できませんでした",
+        "되살리지 못함",
+        "nicht wiederhergestellt",
+    ),
+    "did not come back on {machine}": (
+        "沒能在 {machine} 上恢復",
+        "没能在 {machine} 上恢复",
+        "{machine} で復元できませんでした",
+        "{machine}에서 되살리지 못함",
+        "auf {machine} nicht wiederhergestellt",
+    ),
     "{machine} is away": (
         "{machine} 不在線",
         "{machine} 不在线",
@@ -1224,13 +1252,6 @@ WORDS = {
         "あなたを待っているものはありません",
         "기다리는 것이 없습니다",
         "nichts wartet auf dich",
-    ),
-    "that one just came up · F2 again opens it": (
-        "這一項剛剛出現 · 再按一次 F2 開啟",
-        "这一项刚刚出现 · 再按一次 F2 打开",
-        "これは今出たばかりです · もう一度 F2 で開く",
-        "방금 나타난 항목입니다 · F2를 다시 눌러 여세요",
-        "das kam gerade erst · F2 noch einmal öffnet es",
     ),
     "… {n} more line": (
         "… 還有 {n} 行",

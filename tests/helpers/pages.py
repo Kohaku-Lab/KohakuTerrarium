@@ -15,18 +15,21 @@ _FENCE = re.compile(r"^([ \t]*)```([\w-]*)[^\n]*\n(.*?)^\1```[ \t]*$", re.M | re
 _FILE_ABOVE = re.compile(r"`([\w./-]+\.\w+)`[^`\n]*[:：]\s*$")
 _FILE_INSIDE = re.compile(r"\s*#\s*([\w./-]+\.(?:py|yaml|md))(?=\s|$)")
 _NOT_RUN = re.compile(r"<!--\s*kt-docs: not run: [^>]*\w[^>]*-->\s*$")
+_NEEDS = re.compile(r"<!--\s*kt-docs: needs kt-biome ([\d.]+)\s*-->\s*$")
 
 
 @dataclass(frozen=True)
 class Piece:
     """One block: where it stands, what is in it, the file the page says it is, and
-    whether the page says that it does not run as it stands."""
+    whether the page says that it does not run as it stands, and the kt-biome it needs.
+    """
 
     where: str
     language: str
     text: str
     file: str
     not_run: bool
+    needs: str = ""
 
 
 def pieces(page: Path, *languages: str) -> Iterator[Piece]:
@@ -38,6 +41,7 @@ def pieces(page: Path, *languages: str) -> Iterator[Piece]:
         above = whole[: found.start()].rstrip()
         text = textwrap.dedent(found[3])
         named = _FILE_ABOVE.search(above) or _FILE_INSIDE.match(text)
+        needs = _NEEDS.search(above)
         line = whole.count("\n", 0, found.start()) + 1
         yield Piece(
             f"{page.relative_to(ROOT).as_posix()}:{line}",
@@ -45,6 +49,7 @@ def pieces(page: Path, *languages: str) -> Iterator[Piece]:
             text,
             named[1] if named else "",
             bool(_NOT_RUN.search(above)),
+            needs[1] if needs else "",
         )
 
 

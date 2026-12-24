@@ -41,13 +41,13 @@ class TitleBody(BaseModel):
     title: str = ""
 
 
-async def _edit(
+async def change_session(
     service: TerrariumService,
     folders: SessionFolders,
     session_name: str,
-    live: Callable[[], Awaitable[dict]],
-    saved: Callable[[Any], Awaitable[dict]],
-) -> dict:
+    live: Callable[[], Awaitable[Any]],
+    saved: Callable[[Any], Awaitable[Any]],
+) -> Any:
     """Change a session through its open store, or its file when it does not run.
 
     One that is just being resumed is changed once it runs.
@@ -63,8 +63,8 @@ async def _edit(
 async def _edit_saved(
     folders: SessionFolders,
     session_name: str,
-    action: Callable[[Any], Awaitable[dict]],
-) -> dict:
+    action: Callable[[Any], Awaitable[Any]],
+) -> Any:
     """Run ``action`` on the store of a saved session and refresh its index row."""
     path = await asyncio.to_thread(folders.exact, session_name)
     if path is None:
@@ -85,7 +85,7 @@ async def put_summary_text(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    record = await _edit(
+    record = await change_session(
         service,
         folders,
         session_name,
@@ -111,7 +111,7 @@ async def put_title(
             show_remote_session_as(service, session_name, title)
         return answer
 
-    return await _edit(
+    return await change_session(
         service,
         folders,
         session_name,
@@ -126,7 +126,7 @@ async def post_summary_refresh(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    record = await _edit(
+    record = await change_session(
         service,
         folders,
         session_name,

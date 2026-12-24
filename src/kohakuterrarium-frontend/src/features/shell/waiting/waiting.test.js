@@ -180,6 +180,18 @@ describe("what waits", () => {
     ])
   })
 
+  it("has the newest first of those nobody stands still for", () => {
+    const asked = (id, at) => ({ creature: "solo", id, text: id, asked_at: at })
+    const waits = { creature: "lead", tool: "", text: "held" }
+    const rows = [
+      { ...row("g1", ["lead"]), asks: [waits] },
+      { ...row("g2", []), questions: [asked("q_1-1", 100), asked("q_2-1", 300)] },
+      { ...row("g3", []), questions: [asked("q_3-1", 200)] },
+    ]
+    const items = waitingItems({ targets: [], rows, chatOf })
+    expect(items.map((i) => i.asked.text)).toEqual(["held", "q_2-1", "q_3-1", "q_1-1"])
+  })
+
   it("has the server's words for a question whose conversation is not loaded", () => {
     const targets = [{ scope: "s", tab: "coder" }]
     const rows = [{ ...row("g1", ["coder"]), asks: [{ creature: "coder", text: "Which?" }] }]

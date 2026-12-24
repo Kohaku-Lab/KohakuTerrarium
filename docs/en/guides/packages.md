@@ -632,6 +632,7 @@ tools:
 
 The same goes for I/O and triggers that a package declares:
 
+<!-- kt-docs: needs kt-biome 4.2.0 -->
 ```yaml
 input:
   type: package

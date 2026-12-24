@@ -66,6 +66,12 @@ def working_dir(agent: Any) -> Path:
     return Path(path or os.getcwd())
 
 
+def shown_folder(agent: Any) -> PurePath:
+    """Where the creature works, as its own machine writes that."""
+    files = getattr(agent, "files", None)
+    return working_dir(agent) if files is None else files.folder
+
+
 def path_suggestions(root: Path, query: str) -> list[dict]:
     """Entries under ``root`` completing ``query`` (``src/ma`` → ``src/main.py``)."""
     folder = query.replace("\\", "/").rpartition("/")[0]

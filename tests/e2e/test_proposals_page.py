@@ -7,6 +7,9 @@ question is still in the list after the server was restarted, and is answered fr
 on a phone, where its page opens each time and leaves with the answer. One that holds the
 creature up is answered on the phone in the conversation itself.
 
+Another person comes back to a list of old proposals: it says which are out of date, and
+each is ended from there, also one whose session does not run.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
@@ -17,6 +20,7 @@ import httpx
 import pytest
 
 from tests.e2e._kt import Kt
+from tests.helpers.git_tree import Tree
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -215,4 +219,90 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         page.locator("[data-test=rail-nav-waiting]").wait_for(
             state="detached", timeout=SHOWN
         )
+        assert errors == []
+
+
+MERGE = {"then": ["git merge lamp"], "yes": "It is in main."}
+OLD = [
+    {"match": "or not now", "response": "Then I leave the lamp."},
+    {
+        "match": "the lamp",
+        "response": _ask(
+            title="Merge the lamp?", show=["git diff main...lamp"], **MERGE
+        ),
+    },
+    {
+        "match": "the paper",
+        "response": _ask(title="Is the paper ready?", show=["paper.md"], yes="Send it"),
+    },
+    {"match": "the name", "response": _ask(title="Which name?")},
+    {"response": "I am ready."},
+]
+
+
+def _says(server, session: str, text: str) -> str:
+    [creature] = server.get(f"/api/sessions/active/{session}/creatures")
+    chat = f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat"
+    return server.post(chat, {"message": text})["response"]
+
+
+def test_old_proposals_are_ended_from_the_list(tmp_path, browser):
+    kt = Kt(tmp_path / "home", OLD)
+    creature = tmp_path / "maple"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(CREATURE, encoding="utf-8")
+    tree = Tree(kt.work)
+    tree.commit(**{"lamp.txt": "dim\n"})
+    tree.git("switch", "-q", "-c", "lamp")
+    tree.commit(**{"lamp.txt": "bright\n"})
+    tree.git("switch", "-q", "main")
+    tree.write("paper.md", "All about lamps.\n")
+    errors = []
+
+    with kt.serve() as server:
+        made = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(creature), "pwd": str(kt.work)},
+        )
+        active = f"/api/sessions/active/{made['session_id']}"
+        for said in ("the lamp", "the paper", "the name"):
+            _says(server, made["session_id"], said)
+        name = kt.sessions(".kohakutr")[0].name.partition(".")[0]
+        tree.git("merge", "-q", "--squash", "lamp")
+        tree.git("commit", "-q", "-m", "by hand")
+        (kt.work / "paper.md").unlink()
+
+        page = browser.new_page(locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=waiting")
+        rows = page.locator("[data-test^=waiting-row-]")
+        row = lambda title: rows.filter(has_text=title)  # noqa: E731
+        row("Merge the lamp?").get_by_text("Already in main").wait_for(timeout=SHOWN)
+        row("Is the paper ready?").get_by_text("paper.md is gone").wait_for()
+        assert row("Which name?").locator("[data-test=waiting-now]").count() == 0
+
+        def end(title: str) -> None:
+            key = row(title).get_attribute("data-test").removeprefix("waiting-row-")
+            _press(page.locator(f"[data-test=waiting-decline-{key}]"))
+
+        end("Is the paper ready?")
+        assert server.get(active)["creatures"]
+        assert rows.count() == 2
+        assert server.http.delete(active).is_success
+        # It sleeps now, and is not started for an answer that asks for nothing.
+        page.reload()
+        row("Merge the lamp?").get_by_text("Already in main").wait_for(timeout=SHOWN)
+        end("Merge the lamp?")
+        page.reload()
+        row("Which name?").wait_for(timeout=SHOWN)
+        assert rows.count() == 1
+        end("Which name?")
+        rows.first.wait_for(state="detached", timeout=SHOWN)
+        assert server.get("/api/sessions/active") == []
+        left = server.http.post(f"/api/sessions/{name}/questions/q_000000-1/decline")
+        assert left.status_code == 404
+
+        # Once it is used again the creature reads what the user said.
+        back = server.post(f"/api/sessions/{name}/resume", {})
+        assert "leave the lamp" in _says(server, back["instance_id"], "what now?")
         assert errors == []

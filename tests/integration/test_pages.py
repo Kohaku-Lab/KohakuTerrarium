@@ -4,6 +4,7 @@ end, their creatures, teams and package manifests are built."""
 import asyncio
 import sys
 import traceback
+import warnings
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -80,10 +81,15 @@ def _model() -> ScriptedLLM:
 )
 async def test_what_a_page_shows_works(page: Path, reader: Reader) -> None:
     wrong = []
+    manifest = find_kt_biome_source() / "kohaku.yaml"
+    installed = _numbers(yaml.safe_load(manifest.read_text("utf-8"))["version"])
     for number, piece in enumerate(pieces(page)):
         if piece.file:
             reader.keep(piece)
         if piece.not_run or piece.language not in RUN:
+            continue
+        if _numbers(piece.needs) > installed:
+            warnings.warn(f"{piece.where} is left out: needs kt-biome {piece.needs}")
             continue
         try:
             async with asyncio.timeout(LONGEST):
@@ -97,6 +103,10 @@ async def test_what_a_page_shows_works(page: Path, reader: Reader) -> None:
             line = f", line {at[-1]}" if at else ""
             wrong.append(f"{piece.where}{line}: {type(e).__name__}: {e}")
     assert not wrong, "\n\n".join(wrong)
+
+
+def _numbers(version: str) -> list[int]:
+    return [int(part) for part in version.split(".") if part.isdigit()]
 
 
 async def _build(piece: Piece, folder: Path) -> None:

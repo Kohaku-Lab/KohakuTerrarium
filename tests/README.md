@@ -159,6 +159,9 @@ A block that cannot run as it stands says why, on the line before it:
 <!-- kt-docs: not run: needs a connected worker -->
 ```
 
+`<!-- kt-docs: needs kt-biome 4.2.0 -->` in the same place leaves a block out, with
+a warning, while the installed kt-biome is older.
+
 `tests/unit/docs/test_code_blocks.py` compiles every Python block, marked ones
 too, reads every YAML, TOML and JSON block, and compares the code of the other
 languages with the English page; comments and texts may differ.

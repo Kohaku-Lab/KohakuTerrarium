@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.module_words import ModuleWords
 
 NUMBERS = {"int": int, "float": float, "number": float}
 TEXTS = ("string", "text")
@@ -17,20 +18,30 @@ def plain(text: Any, limit: int) -> str:
     return one_line(str(text or "").replace("``", ""), limit)
 
 
-def field(key: str, spec: dict, value: Any) -> dict:
+def field(key: str, spec: dict, value: Any, words: ModuleWords) -> dict:
     """The form field of one option: a choice for a switch or a list of values, else text."""
     kind = str(spec.get("type", "string"))
-    hint = plain(spec.get("doc") or spec.get("description"), 160)
-    made = {"name": key, "label": key, "value": shown(spec, value), "hint": hint}
+    doc = words.option(key, "doc") or spec.get("doc") or spec.get("description")
+    label = words.option(key, "label") or str(spec.get("label") or key)
+    made = {
+        "name": key,
+        "label": label,
+        "value": shown(spec, value),
+        "hint": plain(doc, 160),
+    }
     if kind in ("enum", "bool"):
         if kind == "bool":
             values = [{"label": say(v), "value": v} for v in ("on", "off")]
         else:
-            values = [str(v) for v in spec.get("values") or []]
+            named = spec.get("labels") or {}
+            values = [
+                {"label": words.value(key, v) or str(named.get(v) or v), "value": v}
+                for v in map(str, spec.get("values") or [])
+            ]
         blank = [] if made["value"] else [""]
         made |= {"control": "select", "options": [*blank, *values]}
     elif kind not in NUMBERS and kind not in TEXTS and not _is_words(spec):
-        made["label"] = say("{key} (json)", key=key)
+        made["label"] = say("{key} (json)", key=label)
     return made
 
 

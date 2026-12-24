@@ -743,6 +743,8 @@ class KtuiShell(ShellInput):
         if away != self._away:
             self._away = away
             self.interactions.machines_changed()
+            for entry in self.entries.values():
+                entry.output.follow_machine()
         for entry in self.entries.values():
             entry.view.stand(unheard_words(entry.creature))
         self.chrome.refresh()
