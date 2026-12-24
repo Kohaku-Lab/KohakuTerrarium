@@ -13,6 +13,8 @@ const PING = JSON.stringify({ type: "ping" })
 /** After something was sent, its answer comes before this. */
 export const ANSWER_MS = 2000
 export const PONG_MS = 4000
+/** One that never spoke may belong to a server that is still busy with opening it. */
+export const FIRST_WORD_MS = 30000
 /** While something is expected, this much silence is looked into. */
 export const BUSY_MS = 10000
 export const OPENING_MS = 15000
@@ -31,7 +33,6 @@ const seen = () => document.visibilityState !== "hidden"
 export function watchSocket(socket, { lost, busy }) {
   const since = Date.now()
   const scope = effectScope(true)
-  // A server that does not speak yet is still busy with opening.
   let heardAt = 0
   let answer = null
   let pong = null
@@ -42,16 +43,19 @@ export function watchSocket(socket, { lost, busy }) {
   }
 
   function ask() {
-    if (pong || !heardAt || socket.readyState !== OPEN) return
+    if (pong || socket.readyState !== OPEN) return
     try {
       socket.send(PING)
     } catch {
       return
     }
-    pong = setTimeout(() => {
-      pong = null
-      if (seen()) end(true)
-    }, PONG_MS)
+    pong = setTimeout(
+      () => {
+        pong = null
+        if (seen()) end(true)
+      },
+      heardAt ? PONG_MS : FIRST_WORD_MS,
+    )
   }
 
   function review() {

@@ -83,7 +83,7 @@ def set_cli(field: str | None, value: str | None) -> int:
     apply = to_run("kt config drive apply", "'")
     print(
         f"saved (revision {saved.settings.revision}). A running server takes it "
-        "with Apply in Settings or when it starts again; "
+        "when it starts again; "
         f"{apply} checks it."
     )
     if saved.durability is ds.SaveDurability.FILE_ONLY:

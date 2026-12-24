@@ -4,7 +4,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
-from kohakuterrarium.core.agent.observability import shown_name
+from kohakuterrarium.core.shown_name import shown_name
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,

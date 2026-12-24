@@ -1,9 +1,11 @@
 """``computer_do``: a list of operations on the screen in one call."""
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import ArgumentError, text_arg
 from kohakuterrarium.builtins.tools.computer.common import ComputerTool
+from kohakuterrarium.builtins.tools.computer.pictures import Reader
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.computer.steps.kinds import (
     BUTTONS,
@@ -20,7 +22,7 @@ from kohakuterrarium.computer.steps.kinds import (
     STOP,
     WHOLE,
 )
-from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
+from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext, ToolResult
 from kohakuterrarium.utils.steps.words import COMPUTER, own_list
 
 if TYPE_CHECKING:
@@ -46,6 +48,8 @@ _CONDITION = {
 }
 _NOTES = {
     "with": "Keys held meanwhile, e.g. ctrl+shift",
+    "timeout": "Seconds; without it run 600, open 20, wait 15, check and click 2",
+    "region": "[x, y, width, height], the part that counts",
     "path": "Points [x, y] to pass through",
     "dy": "Notches down",
     "dx": "Notches right",
@@ -64,6 +68,16 @@ class ComputerDoTool(ComputerTool):
 
     arguments = ("steps", "on_new_window")
 
+    def __init__(
+        self,
+        places: Callable[[], tuple[str, ...]] | None = None,
+        *,
+        kinds: Callable[[], frozenset[str]] | None = None,
+        config: ToolConfig | None = None,
+    ) -> None:
+        super().__init__(places, config=config)
+        self._kinds = kinds
+
     @property
     def tool_name(self) -> str:
         return "computer_do"
@@ -76,6 +90,7 @@ class ComputerDoTool(ComputerTool):
         )
 
     def properties(self) -> dict[str, Any]:
+        there = self._kinds() if self._kinds is not None else KINDS
         return {
             "steps": {
                 "type": "array",
@@ -83,7 +98,10 @@ class ComputerDoTool(ComputerTool):
                 "items": {
                     "type": "object",
                     "properties": {
-                        "do": {"type": "string", "enum": list(KINDS)},
+                        "do": {
+                            "type": "string",
+                            "enum": [kind for kind in KINDS if kind in there],
+                        },
                         **{name: _field(name) for name in FIELDS},
                     },
                     "required": ["do"],
@@ -108,7 +126,7 @@ class ComputerDoTool(ComputerTool):
         self,
         session: "ComputerSession",
         args: dict[str, Any],
-        sees: bool,
+        reader: Reader,
         tell: "Tell",
     ) -> ToolResult:
         steps = args.get("steps") or args.get("content")
@@ -120,13 +138,14 @@ class ComputerDoTool(ComputerTool):
         if on_new_window not in (STOP, GO):
             raise ArgumentError(f"on_new_window must be {STOP} or {GO}")
         done = await session.do(
-            steps, on_new_window=on_new_window, words=not sees, tell=tell
+            steps, on_new_window=on_new_window, words=not reader.sees, tell=tell
         )
         report = done.report
         return await self.answer(
+            session,
             _told(report),
             done.look,
-            sees,
+            reader,
             extra=report.pictures,
         )
 

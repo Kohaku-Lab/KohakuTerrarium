@@ -26,7 +26,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
-| Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
+| Choose who writes the one-line summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
 
 ## When a creature stops
 
@@ -160,14 +160,15 @@ A full disk, a file held by an antivirus or a sync program such as OneDrive, a r
 Opening a session of an older format to continue it writes a new file beside it,
 `<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
 two together need more disk space. A very long session takes some seconds for this,
-once. Looking at an older session in **History** changes nothing in its file; searching
-inside it adds a search index there, which 2.x does not read. KohakuTerrarium 2.x goes on in the old file,
-which holds the session as it was before; what is written there becomes a session
+once. Looking at an older session in **History**, searching in it and forking it change
+nothing in its file. The search index of a saved session is a file of its own in
+`.kt-search` beside the sessions, and can be deleted at any time. KohakuTerrarium 2.x
+goes on in the old file, which holds the session as it was before; what is written there becomes a session
 of its own once a newer version opens or lists it. 2.2 refuses a session that also
 has a `.kohakutr.v3` file; move that file away first. Sessions made with the new
 version are only for the new version.
 
-Settings > Storage lists the old files and what they take, and deletes them when you
+Settings > Files lists the old files and what they take, and deletes them when you
 ask for it. 2.x can then no longer open these sessions, and KohakuTerrarium can no
 longer repair a damaged session from its old file. Sessions whose old file was written
 to since are not in the list.
@@ -202,7 +203,7 @@ its pictures, videos and other files, not ticked at first, with their number and
 size. Even then they stay when another saved session may show them: a fork, a
 merged or split session, or one of the same team. The pearls of a session are
 deleted with it; a fork keeps its own. What stayed on the
-computer KT runs on is listed under Settings → **Storage** with its size, and can be
+computer KT runs on is listed under Settings → **Files** with its size, and can be
 deleted there: of one session at once, all of it after a question. Use `--no-session` to opt out of session persistence.
 
 A `kt run` in which nothing happened leaves no session file. The file stays as soon

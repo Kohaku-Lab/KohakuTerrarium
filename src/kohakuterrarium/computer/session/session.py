@@ -26,7 +26,6 @@ from kohakuterrarium.computer.places.protocol import (
     SETTING_UP,
     AtWork,
     Desk,
-    Guarded,
     Place,
     Region,
     Screen,
@@ -126,6 +125,9 @@ class ComputerSession:
         self._opening = asyncio.Lock()
         self._screen: Screen | None = None
         self._shown: bytes | None = None
+        # the last whole picture in the creature's conversation, as long as it is sure
+        # to be there
+        self.whole: bytes | None = None
         self._stopped_round = -1
         # what the screen said of itself when the creature was told last
         self._noted = ""
@@ -231,10 +233,7 @@ class ComputerSession:
         async with self._opening:
             if self._screen is None:
                 raise ScreenLostError("the computer was shut down")
-            screen = await self.place.open(self.desk)
-            if isinstance(screen, Guarded):
-                screen.guarded = False
-            return screen
+            return await self.place.open(self.desk)
 
     @property
     def running(self) -> bool:

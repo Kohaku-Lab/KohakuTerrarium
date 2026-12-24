@@ -121,16 +121,32 @@ def test_typing_and_clicking_is_work_in_a_window_and_moving_is_not(api):
     watch = UserWatch(api, lambda: now[0])
     assert not watch.works_in(1)
 
-    api.idle, api.pointer_at = 0, (5, 5)
-    watch.look()
-    assert not watch.works_in(1)
-    api.idle = 1
-    watch.look()
-    assert watch.works_in(1) and watch.works_in(3) and not watch.works_in(2)
-    now[0] = 1.9
-    watch.look()
-    assert watch.works_in(1)
+    def look(after, *pointer_at):
+        now[0] += after
+        api.idle += 1
+        if pointer_at:
+            api.pointer_at = pointer_at
+        watch.look()
+
+    # the hand sets out by less than a pixel, moves on, and comes to rest the same way
     now[0] = 2.0
+    watch.look()
+    look(0.02)
+    look(0.02)
+    look(0.02, 5, 5)
+    look(0.02)
+    look(0.09)
+    assert not watch.works_in(1) and watch.untouched_s() > 1
+    look(0.5)
+    assert watch.works_in(1) and watch.works_in(3) and not watch.works_in(2)
+    assert watch.untouched_s() == 0
+    now[0] += 1.9
+    watch.look()
+    assert watch.works_in(1) and not watch.works_in(1, within=1)
+    # a move after the last key does not take back that one
+    look(0, 6, 6)
+    assert watch.works_in(1)
+    now[0] += 0.4
     assert not watch.works_in(1)
 
     # a drag moves the pointer, with the button down

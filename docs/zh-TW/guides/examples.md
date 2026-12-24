@@ -10,7 +10,7 @@ tags:
 
 適合想找可執行程式碼與設定來學習的讀者。
 
-`examples/` 目錄依類型整理可執行內容：獨立代理設定、生態瓶設定、外掛實作，以及將框架嵌入其中的 Python 腳本。每個資料夾都示範了一種你可以直接複製或繼承的模式。
+`examples/` 目錄依類型整理可執行內容：獨立 agent 設定、生態瓶設定、外掛實作，以及將框架嵌入其中的 Python 腳本。每個資料夾都示範了一種你可以直接複製或繼承的模式。
 
 概念導讀：[boundaries](../concepts/boundaries.md)，範例刻意涵蓋系統邊界情況。
 
@@ -57,7 +57,7 @@ kt-ui examples/terrariums/<name>
 
 每個 hook 類別各有一個範例。撰寫自己的外掛時，可把它們當成參考。
 
-| Plugin | Hooks | 等級 |
+| 外掛 | Hooks | 等級 |
 |---|---|---|
 | `hello_plugin` | `on_load`、`on_agent_start/stop` | 初學 |
 | `tool_timer` | `pre/post_tool_execute`、state | 初學 |
@@ -69,7 +69,7 @@ kt-ui examples/terrariums/<name>
 | `webhook_notifier` | `on_turn_end`、`on_interrupt`、`on_compact_start/end` | 進階入門 |
 | `turn_journal` | `on_turn_end`、`background_model`、`data_dir` | 進階 |
 
-相關指南：[Plugins](plugins.md)。每一類 hook 能做什麼，見 `examples/plugins/README.md`。
+相關指南：[外掛](plugins.md)。每一類 hook 能做什麼，見 `examples/plugins/README.md`。
 
 ## `examples/packages/`：可安裝的擴充
 
@@ -95,12 +95,12 @@ kt-ui examples/terrariums/<name>
 | `team_web_service.py` | 自己的網頁後面的一組生物 | 一個引擎、`attach()`、`wire_output()`、`remove_creature()`、FastAPI |
 | `terrarium_hotplug.py` | 動態拓樸 | `Terrarium.add_creature()`、`connect()`、`disconnect()` |
 | `discord_adventure_bot.py` | 由 Bot 擁有互動流程 | 共用引擎、動態建立、遊戲狀態 |
-| `debate_arena.py` | 多代理輪流互動 | `agent()`、`>>`、`async for`、持久代理 |
-| `task_orchestrator.py` | 動態代理拓樸 | `factory()`、`.returns()`、`.each()` |
+| `debate_arena.py` | 多代理輪流互動 | `agent()`、`>>`、`async for`、持久 agent |
+| `task_orchestrator.py` | 動態 agent 拓樸 | `factory()`、`.returns()`、`.each()` |
 | `ensemble_voting.py` | 以多樣性實現冗餘 | `&`、`>>` 自動包裝、`\|`、`*`、`.trace()` |
 | `review_loop.py` | 撰寫 → 審查 → 修訂 | `.until()`、`.returns()`、持久 `agent()` |
 | `smart_router.py` | 分類並派送 | `>> {dict}` 路由、`.returns(Literal)`、`factory()`、`\|` 後備 |
-| `pipeline_transforms.py` | 資料擷取管線 | `.returns()`、`.each()`、`.trace()`、代理 + 函式 |
+| `pipeline_transforms.py` | 資料擷取管線 | `.returns()`、`.each()`、`.trace()`、agent + 函式 |
 | `terrarium_flow.py` | 生態瓶裡的生物照固定順序輪流 | `step()`、`.until()`、`.stream()` |
 
 相關指南：[Programmatic Usage](programmatic-usage.md)、[Composition](composition.md)。

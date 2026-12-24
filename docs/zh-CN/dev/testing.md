@@ -1,6 +1,6 @@
 ---
 title: 测试
-summary: 测试目录结构、ScriptedLLM 与 TestAgentBuilder 辅助工具，以及如何编写确定性的代理测试。
+summary: 测试目录结构、ScriptedLLM 与 TestAgentBuilder 辅助工具，以及如何编写确定性的 Agent 测试。
 tags:
   - dev
   - testing
@@ -26,7 +26,7 @@ tags:
 
 ### `tests/integration/`：一个文件夹的一个工作流程
 
-按真实使用者调用它的方式，在一个函数里从头跑到尾。
+按真实用户调用它的方式，在一个函数里从头跑到尾。
 
 ### `tests/unit/`：只给 journey 不容易测到的地方
 
@@ -42,7 +42,7 @@ tags:
   `kohakuterrarium.testing.llm.ScriptedLLM`，**同时** 在
   `bootstrap.llm.create_llm_provider` 与
   `bootstrap.agent_init.create_llm_provider` 上 monkeypatch。
-  其他一切都是真的（真的 session store、真的引擎、真的 lab
+  其他一切都是真的（真的会话存储、真的引擎、真的 lab
   client）。
 - **同一个故事的下一步，加进它的 journey。** 不同的故事就写成另一个
   测试，这样一处失败不会盖住其他的。
@@ -103,7 +103,7 @@ Chromium，访问一个回环地址上的 fixture 站点（`tests/helpers/browse
 页面放在 `tests/fixtures/browser/site/`）：
 
 - `tests/integration/test_browser.py`：`browser/` 的工作流。一个启用了 `browser`
-  插件、配有脚本化 LLM 的真实 agent 依次完成导航、快照、批量操作、回答对话框、在新
+  插件、配有脚本化 LLM 的真实 Agent 依次完成导航、快照、批量操作、回答对话框、在新
   标签页中操作、上传、下载、截图、执行脚本、触发网络策略、在动作中途被中断、运行时
   停用再启用、最后停止；测试检查 fixture 服务器的状态、磁盘上的文件，以及没有任何
   Chromium 进程残留。
@@ -120,7 +120,7 @@ playwright install chromium
 
 缺少任何一个时它们会跳过；其他启动失败则判为失败。CI 的
 `test-browser` job 会安装这两者，一旦跳过就算失败；其他 CI job 会跳过，
-`browser/driver.py` 属于覆盖率例外。即使测试套件重定向了 `HOME`，
+`browser/driver.py` 属于覆盖率例外。即使测试包重定向了 `HOME`，
 这些测试也会到操作者真实的主目录里找 Playwright 的浏览器缓存；设置
 `PLAYWRIGHT_BROWSERS_PATH` 可改用别的缓存，设置 `KT_CHROMIUM_PATH`（用于页面
 探测 fixture）可指定某个浏览器可执行文件。
@@ -213,7 +213,7 @@ assert "hi" in next(iter(results.values())).get_text_output()
 `controller`、`executor`、`registry`、`router`、`session`。
 `env.inject(text)` 会调用模型一次：塞入一个 user-input event，
 读取 scripted LLM 的流式输出，解析 tool/command event，由
-executor 启动 tool，其他内容交给 `OutputRouter`。tool 的结果不会送回模型；
+executor 启动工具，其他内容交给 `OutputRouter`。工具的结果不会送回模型；
 要跑完整一轮，用 `Agent.build(config, llm=ScriptedLLM([...]))`。如果你想直
 接喂原始事件，可以用 `env.inject_event(TriggerEvent(...))`。
 
@@ -224,7 +224,7 @@ Builder 方法见 `testing/agent.py:19`：
 - `with_system_prompt(str)`
 - `with_session(key)`
 - `with_builtin_tools(list[str])`：通过 `get_builtin_tool` 解析
-- `with_tool(instance)`：注册自定义 tool
+- `with_tool(instance)`：注册自定义工具
 - `with_named_output(name, output)`
 - `with_ephemeral(bool)`
 
@@ -276,8 +276,8 @@ er.assert_before("tool_complete", "channel_message")
 
 - **用 `ScriptedLLM`，不要去 mock provider 底层。** 不要
   monkey-patch `httpx` 或 OpenAI SDK。`ScriptedLLM` 就卡在
-  `LLMProvider` 这一层，controller 也是在这里与 LLM 交互。
-- **除非你就是在测持久化，否则不要带 session store。**
+  `LLMProvider` 这一层，控制器也是在这里与 LLM 交互。
+- **除非你就是在测持久化，否则不要带会话存储。**
   harness 默认会跳过 `SessionStore`。如果是 `kt run` 的 CLI
   集成测试，就传 `--no-session` 或等价参数。
 - **记得清理。** Pytest fixture 最好一测一个 Agent，用完就
@@ -313,19 +313,19 @@ er.assert_before("tool_complete", "channel_message")
 
 - `test_multinode_journey.py`：`{programmatic, HTTP+WS} ×
   多节点`，通过 `RealLabWorker` 用进程内的方式驱动两个真实
-  lab 工作节点，跑遍整个 dashboard 面：生成、聊天、跨节点
-  connect、热插拔、关闭、列出已保存、resume、cluster resume。
+  lab 工作节点，跑遍整个网页界面：生成、聊天、跨节点
+  connect、热插拔、关闭、列出已保存、恢复、cluster resume。
 - `test_prog_studio.py`、`test_prog_terrarium.py`：直接驱
   动 Studio + Terrarium API 的程序化 journey。
 - `test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
 - `test_kt_command.py`：`kt` 命令，从市场一路到得到回答。
 - `test_multinode_host_killed.py`：真正的主机与 worker 进程，途中主机被强制结束。
-- `test_api_creature.py`：单生物的 dashboard HTTP+WS 面。
+- `test_api_creature.py`：单生物的网页界面 HTTP+WS 面。
 
 ## 测试多节点代码
 
 多节点代码（Lab 适配器、`MultiNodeTerrariumService`、
-session 同步、cluster fold）至少需要一个工作节点才有意义。
+会话同步、cluster fold）至少需要一个工作节点才有意义。
 有三种 pattern：
 
 ### 单元：`_FakeNode` / `_RecordingNode`
@@ -350,7 +350,7 @@ response），使用
 
 journey 层使用 `tests/e2e/_lab_harness.RealLabWorker`：
 它针对运行在真实 WebSocket 传输上的真实 `HostEngine`，启动
-一个带完整十适配器栈（runtime、events、attach、pty、
+一个带完整十适配器栈（运行时、事件、attach、pty、
 broadcast、output-wire、files、deploy、session、
 identity-cache、catalog、identity）的真实 `ClientConnector`。
 虽然是 "真实 lab"，它共享测试的 event loop，所以断点能正常
@@ -377,8 +377,8 @@ Win32 进程边界与信号处理。
   不要走真实 LLM，最好在一秒内跑完。默认测试集应以这类测试
   为主。
 - **集成测试** 会把两个或更多子系统一起跑起来，比如
-  controller 的反馈循环配合真实 executor 和真实 tools。可以
-  访问文件系统，也可以使用真正的 session store，但最好仍控
+  控制器的反馈循环配合真实 executor 和真实工具。可以
+  访问文件系统，也可以使用真正的会话存储，但最好仍控
   制在几秒内。
 - **手动 / 慢测试**，例如真实 LLM 调用、长时间运行的
   Agent，不应进入默认测试集。给它们加上

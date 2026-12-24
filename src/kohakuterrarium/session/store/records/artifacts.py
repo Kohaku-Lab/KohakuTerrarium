@@ -16,10 +16,11 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
-from kohakuterrarium.session.files import lasting_path, version_in_name
+from kohakuterrarium.utils.config_dir import MIRRORED_SESSIONS
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.file.computer import make_folder_in
 from kohakuterrarium.utils.file.path import real_path
+from kohakuterrarium.utils.file.versioned import lasting_path, version_in_name
 
 # The small file that stays where the user deleted an artifact ends its name so. It
 # says which content was deleted, when that is known.
@@ -87,6 +88,20 @@ def artifacts_folder(session_path: Path) -> Path:
     newer = version_in_name(session_path) > 0
     stem = lasting_path(session_path.name) if newer else session_path.stem
     return session_path.with_name(f"{stem}.artifacts")
+
+
+def saved_artifacts(session_name: str, session_dir: Path) -> Path | None:
+    """The artifacts folder of a session in ``session_dir`` by its name, if it is there.
+
+    It may be there before the session file, and after it.
+    """
+    if Path(session_name).name != session_name:
+        return None
+    names = (f"{session_name}.kohakutr.artifacts", f"{session_name}.artifacts")
+    mirrored = session_dir / MIRRORED_SESSIONS
+    folders = (session_dir / name for name in names)
+    found = (*folders, mirrored / f"{session_name}.artifacts")
+    return next((folder for folder in found if folder.is_dir()), None)
 
 
 def artifacts_dir_for(session_path: Path) -> Path:

@@ -7,7 +7,12 @@ const api = vi.hoisted(() => ({
   starterAPI: { list: vi.fn(), preview: vi.fn() },
   creatureAPI: { scaffold: vi.fn(async () => ({})) },
   moduleAPI: { scaffold: vi.fn(async () => ({})) },
-  catalogAPI: { models: vi.fn(async () => [{ name: "fast", model: "gpt-x" }]) },
+  catalogAPI: {
+    models: vi.fn(async () => [
+      { name: "fast", model: "gpt-x", provider: "far" },
+      { name: "fast", model: "gpt-x", provider: "near", available: true },
+    ]),
+  },
 }))
 vi.mock("@/features/studio/api/api", () => api)
 vi.mock("@/platform/i18n/i18n", () => ({
@@ -98,9 +103,7 @@ describe("StudioCreate", () => {
       id: "web_api",
     })
     expect(w.find("[data-test='create-file-content']").text()).toBe("# web_api")
-    expect(w.find("[data-test='create-wiring']").text()).toContain(
-      "module: @/modules/tools/my_tool_2.py",
-    )
+    await w.find("[data-test='create-purpose']").setValue("Asks the weather. ")
     await w.find("[data-test='create-plug-dev']").setValue(true)
     await w.find("[data-test='create-submit']").trigger("click")
     await settle()
@@ -108,6 +111,7 @@ describe("StudioCreate", () => {
       name: "my_tool_2",
       template: "web_api",
       plug_into: ["dev"],
+      description: "Asks the weather.",
     })
     expect(useStudioRoute().route.value).toEqual({
       view: "module",
@@ -149,14 +153,14 @@ describe("StudioCreate", () => {
     await settle()
     expect(w.find("[data-test='create-name']").element.value).toBe("my-creature-2")
     await w.find("[data-test='create-purpose']").setValue("Keeps the docs tidy.")
-    await w.find("[data-test='create-model']").setValue("fast")
+    await w.find("[data-test='create-model']").setValue("near/fast")
     await settle()
     expect(api.starterAPI.preview).toHaveBeenLastCalledWith({
       kind: "creatures",
       name: "my-creature-2",
       purpose: "Keeps the docs tidy.",
-      description: "",
-      model: "fast",
+      description: "Keeps the docs tidy.",
+      model: "near/fast",
       id: "coder",
     })
     await w.find("[data-test='create-submit']").trigger("click")
@@ -164,8 +168,8 @@ describe("StudioCreate", () => {
     expect(api.creatureAPI.scaffold).toHaveBeenCalledWith({
       name: "my-creature-2",
       purpose: "Keeps the docs tidy.",
-      description: "",
-      model: "fast",
+      description: "Keeps the docs tidy.",
+      model: "near/fast",
       starter: "coder",
     })
     expect(useStudioRoute().route.value).toEqual({ view: "creature", name: "my-creature-2" })

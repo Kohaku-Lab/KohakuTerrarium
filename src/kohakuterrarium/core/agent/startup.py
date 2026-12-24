@@ -43,6 +43,7 @@ class AgentStartupMixin:
     """Bring a built agent's modules up: ``start`` and the steps it runs."""
 
     _mcp_start: McpStart | None = None
+    spawn_for_plugin = staticmethod(spawn_child_agent)
 
     async def start(self) -> None:
         """Start all agent modules."""
@@ -274,7 +275,6 @@ class AgentStartupMixin:
             working_dir=wd,
             model=getattr(self.llm, "model", ""),
             _host_agent=self,
-            _spawn_child_agent_helper=spawn_child_agent,
         )
         wire_plugin_failures(self)
         await self.plugins.load_all(ctx)

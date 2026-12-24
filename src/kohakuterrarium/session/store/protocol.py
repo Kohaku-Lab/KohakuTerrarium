@@ -22,6 +22,7 @@ class SessionStoreLike(Protocol):
     joined: JoinedNames
     path: str
     artifacts_dir: Path
+    read_only: bool
 
     def flush(self) -> None: ...
     def load_meta(self) -> dict[str, Any]: ...

@@ -206,6 +206,11 @@ async def test_a_quiet_screen_is_used_at_once_and_the_creature_hears_of_it(
         client.say(type="input", step=click)
         await client.until(state(holder="user", in_passing=True))
         assert place.desktop.steps == [move, click]
+        # the pointer that still lies on the picture does not hold it any longer
+        for _ in range(8):
+            client.say(type="input", step=move)
+            await asyncio.sleep(0.05)
+        assert session.control.holder == control.CREATURE
         async with asyncio.timeout(5):
             assert "has worked on this screen" in (await session.look()).note
             assert (await session.look()).note == ""

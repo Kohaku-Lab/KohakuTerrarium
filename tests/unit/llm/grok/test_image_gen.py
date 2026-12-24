@@ -44,7 +44,7 @@ class TestGrokImageClient:
             reference = "/api/sessions/sid/artifacts/source.png"
         image.parent.mkdir(parents=True, exist_ok=True)
         image.write_bytes(data)
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
         media = _Media()
         args = {"prompt": "add a hat", "image_url": reference}
 
@@ -68,7 +68,7 @@ class TestGrokImageClient:
     async def test_edit_rejects_unresolved_local_reference(
         self, tmp_path, monkeypatch, reference
     ):
-        monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: tmp_path)
+        monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: tmp_path)
         media = _Media()
 
         with pytest.raises(ValueError, match="image_url"):

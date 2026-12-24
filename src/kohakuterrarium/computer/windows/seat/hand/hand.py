@@ -7,12 +7,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 CLICK_MS = 30.0
 SETTLE_S = 0.05
 MOVE_STEP_S = 0.008
-SCRIPT_S = 60.0
 
 Script = Callable[[str, str, float, Path, threading.Event], dict[str, Any]]
 
@@ -64,7 +64,8 @@ class SeatHand:
             case "cards":
                 return {"cards": self._cards.misplaced()}
             case "exists":
-                return {"exists": (self._folder / request["path"]).exists()}
+                path = self._folder / request["path"]
+                return {"exists": is_there(path, request.get("text", ""))}
             case "let_go":
                 self.let_go()
                 return {}
@@ -135,7 +136,7 @@ class SeatHand:
                 return self._script(
                     step.get("language", "bash"),
                     step["code"],
-                    step.get("timeout", SCRIPT_S),
+                    step["timeout"],
                     self._folder,
                     self._stop,
                 )

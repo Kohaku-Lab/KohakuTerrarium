@@ -33,6 +33,7 @@ from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.file.computer import HELD
 from tests.helpers.drive_away import drive_away
 from tests.helpers.other_process import run_elsewhere
 from tests.helpers.waiting import finish_within, wait_until
@@ -397,6 +398,13 @@ async def test_the_team_and_the_answers_change_while_the_disk_is_full(tmp_path):
         assert [one["creature_id"] for one in team] == [creature.creature_id]
 
 
+async def _is_refused(change, path):
+    """It is told soon which file another program has."""
+    with pytest.raises(ComputerRefusedError) as refused:
+        await finish_within(change, "the answer that the file is held", 5)
+    assert refused.value.code == HELD and path in str(refused.value)
+
+
 @pytest.mark.timeout(120)
 @pytest.mark.parametrize(("locked", "talks"), [("alice", True), ("bob", False)])
 async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked, talks):
@@ -423,8 +431,8 @@ async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked, ta
         with _locked(path_of(people[locked])):
             if talks:
                 await _say(people[locked], "meanwhile")
-            with pytest.raises(Exception, match="locked"):
-                await engine.connect(alice, bob, channel="talk")
+            join = engine.connect(alice, bob, channel="talk")
+            await _is_refused(join, path_of(people[locked]))
             assert graphs() == apart
         await engine.connect(alice, bob, channel="talk")
         assert alice.graph_id == bob.graph_id
@@ -433,8 +441,8 @@ async def test_a_team_joins_and_parts_once_the_file_is_free(tmp_path, locked, ta
         with _locked(path_of(alice)):
             if talks:
                 await _say(people[locked], "meanwhile")
-            with pytest.raises(Exception, match="locked"):
-                await engine.disconnect(alice, bob, channel="talk")
+            part = engine.disconnect(alice, bob, channel="talk")
+            await _is_refused(part, path_of(alice))
             assert graphs() == together
         await engine.disconnect(alice, bob, channel="talk")
         assert alice.graph_id != bob.graph_id

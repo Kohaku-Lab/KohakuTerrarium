@@ -11,6 +11,11 @@ LOOK_EVERY_S = 0.015
 LOOK_CLOSELY_S = 0.002
 # So long after a key or a click the user still counts as working in a window.
 WORKS_S = 2.0
+# The pointer of a hand on its way: an input this close to a move is that move, as one
+# of less than a pixel leaves the pointer where it is.
+MOVES_S = 0.4
+# After a longer gap between two looks a click may have been missed.
+LATE_S = 0.1
 # A closing menu has the front for so long at most; then its window gives it back.
 MENU_S = 0.05
 # When the front is given back, counted from the moment it was taken.
@@ -155,7 +160,8 @@ class UserWatch:
     """Knows in which window the user typed or clicked last, never what.
 
     Moving the mouse without a button is not work. Windows gives no names of keys
-    here, only the time of the last input.
+    here, only the time of the last input. A move of less than a pixel looks like a key
+    at first; it is taken back when the pointer moves right after it.
     """
 
     def __init__(self, api, clock: Callable[[], float] = time.monotonic) -> None:
@@ -163,21 +169,46 @@ class UserWatch:
         self._clock = clock
         self._input = api.last_input()
         self._pointer = api.pointer()
-        self._window = 0
-        self._when = -WORKS_S
+        self._looked = clock()
+        # when a click may have been missed, or an input before the first look
+        self._missed = clock() - api.idle_ms() / 1000
+        self._moved = -MOVES_S
+        # the window worked in last and when, and the same before a doubtful key
+        self._work = self._before = (0, -WORKS_S)
+        self._doubted = -MOVES_S
 
     def look(self) -> None:
-        said, pointer = self._api.last_input(), self._api.pointer()
-        worked = said != self._input and pointer == self._pointer
-        if worked or self._api.button_is_down():
-            self._window = self._api.main_of(self._api.front())
-            self._when = self._clock()
-        self._input, self._pointer = said, pointer
+        now, said, pointer = self._clock(), self._api.last_input(), self._api.pointer()
+        pressed, moved = self._api.button_is_down(), pointer != self._pointer
+        changed = said != self._input
+        if changed and now - self._looked > LATE_S:
+            self._missed = now
+        if moved:
+            self._moved = now
+        if pressed:
+            self._work = (self._in_front(), now)
+            self._doubted = -MOVES_S
+        elif moved and now - self._doubted < MOVES_S:
+            self._work = self._before
+            self._doubted = -MOVES_S
+        elif changed and now - self._moved >= MOVES_S:
+            if now - self._doubted >= MOVES_S:
+                self._before, self._doubted = self._work, now
+            self._work = (self._in_front(), now)
+        self._input, self._pointer, self._looked = said, pointer, now
 
-    def works_in(self, window: int) -> bool:
+    def _in_front(self) -> int:
+        return self._api.main_of(self._api.front())
+
+    def works_in(self, window: int, within: float = WORKS_S) -> bool:
         """Whether the user types or clicks in this window, or a dialog of it, now."""
-        recent = self._clock() - self._when < WORKS_S
-        return recent and self._api.main_of(window) == self._window
+        there, when = self._work
+        recent = self._clock() - when < within
+        return recent and self._api.main_of(window) == there
+
+    def untouched_s(self) -> float:
+        """How long the user has pressed no button, and no key but while the mouse moved."""
+        return self._clock() - max(self._work[1], self._missed)
 
 
 def keep_looking(

@@ -5,10 +5,12 @@ sessions.
 """
 
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.tally import Did, TurnTally
+from kohakuterrarium.studio.persistence.session_index.relations import forks_of
 from kohakuterrarium.studio.persistence.viewer.agents import (
     viewer_agent_names as _agents_for_summary,
 )
@@ -191,7 +193,7 @@ def build_summary_payload(
     event_totals["error_turns"] = sorted(set(event_totals["error_turns"]))
     event_totals["compact_turns"] = sorted(set(event_totals["compact_turns"]))
 
-    forks = len(meta.get("forked_children") or [])
+    forks = len(forks_of(Path(store.path), meta))
     attached = len(store.discover_attached_agents())
 
     return {

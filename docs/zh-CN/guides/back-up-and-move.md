@@ -21,7 +21,7 @@ KT 把所有东西放在一个文件夹：`~/.kohakuterrarium`（`kt config path
 
 | 在 `~/.kohakuterrarium` 里 | 是什么 |
 |---|---|
-| `logs/`、`run/` | 日志文件，以及哪个服务器在运行 |
+| `logs/`、`run/` | 日志，以及哪个服务器在运行 |
 | `browser/program/` | KT 下载的浏览器 |
 | `computer/` | 生物用的屏幕。上面的文件也会跟着不见 |
 
