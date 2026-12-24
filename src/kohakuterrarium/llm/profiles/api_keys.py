@@ -113,7 +113,10 @@ def save_api_key(provider: str, key: str) -> None:
         )
         return
     keys = _file_keys_to_change()
-    keys[provider] = key
+    if key:
+        keys[provider] = key
+    else:
+        keys.pop(provider, None)
     _write_file_keys(keys)
     logger.info("API key saved", provider=provider)
 

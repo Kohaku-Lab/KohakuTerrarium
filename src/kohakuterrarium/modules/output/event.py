@@ -44,6 +44,7 @@ class UIReply:
     action_id: str
     values: dict[str, Any] = field(default_factory=dict)
     user: str | None = None
+    # When its client sent it, by which one sent again is known; 0 when it did not say.
     timestamp: float = 0.0
 
     @property

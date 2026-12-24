@@ -20,6 +20,7 @@ from kohakuterrarium.session.search.query import split_words
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.records.questions import open_questions_in
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
+from kohakuterrarium.studio.persistence.kin import Relations
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -68,7 +69,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 14 has who is in the session now.
 # Version 15 has only words of the user as what was said first and last.
 # Version 16 has the vectors of the present history index.
-SCHEMA_VERSION = 16
+# Version 17 has the sessions that one records.
+SCHEMA_VERSION = 17
 
 
 def _present(meta: dict[str, Any]) -> list[str]:
@@ -160,6 +162,9 @@ class SessionIndexEntry:
     workers: list[str] = field(default_factory=list)
     # How the file is damaged (``session.repair.damage``); empty for a readable one.
     damage: str = ""
+
+    # The sessions it records, by ``Relations.to_dict``; of a damaged file only its name.
+    kin: dict[str, list[str]] = field(default_factory=dict)
 
     _search_rowid: int = 0
 
@@ -255,6 +260,7 @@ class SessionIndexEntry:
             converted_from=_older_files_of(meta),
             questions=open_questions_in(meta),
             workers=workers_of(meta),
+            kin=Relations.of(path, meta).to_dict(),
         )
 
     @classmethod
@@ -346,6 +352,7 @@ class SessionIndexEntry:
             "questions",
             "workers",
             "damage",
+            "kin",
             "_search_rowid",
         ):
             if f in d:
@@ -384,6 +391,7 @@ class SessionIndexEntry:
         d.pop("converted_from", None)
         d.pop("team", None)
         d.pop("workers", None)
+        d.pop("kin", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

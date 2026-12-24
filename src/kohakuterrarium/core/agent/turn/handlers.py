@@ -5,7 +5,10 @@ import json
 
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
-from kohakuterrarium.core.agent.turn.output_wiring import AgentOutputWiringMixin
+from kohakuterrarium.core.agent.turn.output_wiring import (
+    AgentOutputWiringMixin,
+    TurnEnding,
+)
 from kohakuterrarium.core.agent.turn.own_chat import answered_in_own_chat
 from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_subagent_dispatch,
@@ -20,6 +23,7 @@ from kohakuterrarium.core.agent.tools.dispatch import (
 from kohakuterrarium.core.tools.dispatch import (
     ToolDispatchBlocked,
     failed_tool_task,
+    starts_beside,
     tool_background_handle,
 )
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
@@ -56,11 +60,8 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import says_yes
 
 _BG_PLACEHOLDER = (
-    "Running in background — task delegated. "
-    "No final result is available yet. Do NOT restart, duplicate, poll, or "
-    "sleep to wait for this task. Continue only with work that does not depend "
-    "on its result; otherwise, end your response and wait for the result to be "
-    "delivered."
+    "Running in background — task delegated. Its result comes to you by itself: go "
+    "on with other work or end your response."
 )
 
 logger = get_logger(__name__)
@@ -238,12 +239,15 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self._event_inbox.put(env)
         return turn_end
 
-    def _prepare_processing_cycle(
-        self, event: TriggerEvent, controller: Controller
-    ) -> None:
-        """Reset state at the start of a new processing cycle."""
+    def _prepare_processing_cycle(self, event: TriggerEvent) -> None:
+        """Forget the turn before, as soon as ``event`` is claimed for a new one.
+
+        A stop from then on is a stop of the new turn, however far it is.
+        """
         self._interrupt_requested = False
-        controller._interrupted = False
+        self.controller._interrupted = False
+        self._clear_rerun_execution_error(event)
+        self._events_told = False
         self._answered_events = 0
         self._last_turn_text = []
         self._turn_stopped = ""
@@ -252,10 +256,10 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self._turn_dispatched_bg = set()
         # Text-mode background-dispatch acknowledgments, delivered via
         # the next feedback round (native mode uses role=tool instead).
-        self._bg_dispatch_acks: list[str] = []
+        self._bg_dispatch_acks = []
         # Framework commands at the end of the last message, waiting to be read.
-        self._commands_answered: list[str] = []
-        self._command_answers_given: set[tuple[str, str]] = set()
+        self._commands_answered = []
+        self._command_answers_given = set()
         self.trigger_manager.set_context_all(event.context)
         if self._termination_checker:
             self._termination_checker.record_activity()
@@ -271,16 +275,15 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self, controller: Controller, said: SpokenText
     ) -> None:
         """Inner loop: run LLM → dispatch tools → collect feedback → repeat."""
-        if self._mcp_start is not None:
+        if self._mcp_start is not None and not self._interrupt_requested:
             await self._mcp_start.wait()
         tries = self.outage.tries()
         # The text of an answer that broke off, while the next one goes on from it.
         begun: list[str] = []
         controller.round_begun_at = None
         while True:
-            if self._interrupt_requested:
-                self._tell_interrupted()
-                break
+            if self._interrupt_requested or not self._running:
+                raise asyncio.CancelledError
 
             if await self._stopped_by_plugin(controller):
                 break
@@ -312,9 +315,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
             # Check interrupt after LLM turn (before waiting for tools)
             if self._interrupt_requested:
-                self._cancel_handles(round_result.handles)
-                self._tell_interrupted()
-                break
+                raise asyncio.CancelledError
 
             # Termination check
             if self._check_termination(
@@ -477,12 +478,17 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         run_bg = says_yes(parse_event.args.pop("run_in_background", False))
         if vetoed is not None or not self.config.background_jobs:
             run_bg = False
+        tool = self.executor.get_tool(parse_event.name)
+        # Such a call stays in its turn until it has started, then moves itself.
+        beside = bool(run_bg) and starts_beside(tool)
+        if beside:
+            run_bg = False
 
         # Nothing below yields before the start is announced, so the session log
         # queues the call ahead of the tool's first step.
         await self._flush_output()
         job_id, task, is_direct = (
-            await self._start_tool_async(parse_event)
+            await self._start_tool_async(parse_event, beside=beside)
             if vetoed is None
             else failed_tool_task(parse_event.name, vetoed)
         )
@@ -499,7 +505,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # during the wait) was submitted is_direct=True, so the executor
         # stays silent and the handle is the only completion path.
         executor_delivers_completion = not is_direct
-        tool = self.executor.get_tool(parse_event.name)
         notify_controller_on_background_complete = True
         if tool is not None and hasattr(tool, "config"):
             notify_controller_on_background_complete = bool(
@@ -712,15 +717,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # Consumed further down ONLY if a feedback round happens anyway
         # — an ack must never force an extra LLM round: if the turn is
         # ending, the model already stopped, which is the ack's goal.
-        acks = list(getattr(self, "_bg_dispatch_acks", None) or [])
-        self._bg_dispatch_acks = []
+        acks, self._bg_dispatch_acks = self._bg_dispatch_acks, []
 
         # Wait for handles (direct tools + sub-agents)
         native_results_added = False
         had_promotions = False
-        if handles and self._interrupt_requested:
-            self._cancel_handles(handles)
-            return False
         if handles:
             logger.info("Waiting for %d direct task(s)", len(handles))
             results, had_promotions = await self._wait_handles(
@@ -830,24 +831,37 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             )
 
     async def _finalize_processing(
-        self,
-        event: TriggerEvent,
-        controller: Controller,
-        said: str,
-        *,
-        publish_content: bool = True,
-        failure: str = "",
+        self, event: TriggerEvent, ending: TurnEnding
     ) -> None:
-        """Finalize a turn that ``said`` something; ``failure`` is why it failed."""
+        """Tell everybody who waits for it that the turn ``event`` opened is over.
+
+        The same for every turn, however it ended. A step that breaks keeps none of
+        the later ones from being taken; the first fault is raised after the last.
+        """
+        fault = None
+        for step in (
+            self._tell_outcome,
+            self._tell_end,
+            self._let_go_of_turn,
+            self._emit_output_wiring,
+        ):
+            try:
+                await step(event, ending)
+            except Exception as exc:
+                fault = fault or exc
+        if fault is not None:
+            raise fault
+
+    async def _tell_outcome(self, event: TriggerEvent, ending: TurnEnding) -> None:
+        """Show what the turn said and what it used."""
         await self._flush_output()
 
         # Channel-triggered event notification
         trigger_channel = event.context.get("channel") if event.context else None
         trigger_sender = event.context.get("sender") if event.context else None
-        round_output = said.strip()
-        interrupted = bool((event.context or {}).get("interrupted_by_user"))
+        round_output = ending.said.strip()
         answered = []
-        if "".join(self._last_turn_text).strip() and not interrupted:
+        if "".join(self._last_turn_text).strip() and not ending.stopped:
             answered = answered_in_own_chat(self)
         if round_output and ((trigger_channel and trigger_sender) or answered):
             self.output_router.notify_activity(
@@ -885,34 +899,25 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 metadata=turn_usage,
             )
 
+    async def _tell_end(self, event: TriggerEvent, ending: TurnEnding) -> None:
+        """Tell the plugins, then the outputs, that the turn is over."""
         if self.plugins is not None:
             await self.plugins.notify(
                 "on_turn_end",
                 event=event,
-                interrupted=interrupted,
+                interrupted=bool(event.context.get("interrupted_by_user")),
             )
-
         await self.output_router.emit(OutputEvent(type="processing_end"))
-        self.output_router.clear_all()
 
+    async def _let_go_of_turn(self, event: TriggerEvent, ending: TurnEnding) -> None:
+        """Clear up behind the turn; the wires then find a creature at rest."""
+        self.output_router.clear_all()
+        controller = self.controller
         if controller.is_ephemeral:
             controller.flush()
             for meta in self._direct_job_meta.values():
                 meta["conversation_flushed"] = True
-
-        # Check if auto-compact should trigger at turn end
         self._maybe_trigger_compact(controller)
-
-        # Output wiring emission.
-        #
-        # Runs after the normal turn-end bookkeeping so the resolver (and
-        # any receiver plugins) see a consistent post-turn state. The
-        # resolver is responsible for never raising back into this path;
-        # we still wrap defensively so a buggy resolver can't break the
-        # creature's main loop.
-        await self._emit_output_wiring(
-            event, publish_content=publish_content, failure=failure
-        )
 
     def _maybe_trigger_compact(self, controller: Controller) -> None:
         """Fire auto-compact if the last LLM call hit the threshold.

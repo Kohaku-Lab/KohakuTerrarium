@@ -278,7 +278,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
 
     def talk():
         """What the conversation shows of the words that matter, in order."""
-        found = page.evaluate("() => document.body.innerText")
+        # Without the hidden lines beside it that tell a screen reader the same.
+        found = page.locator("#app").evaluate("(app) => app.innerText")
         words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
 
@@ -348,6 +349,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows("Awake again.")
         page.locator("[data-test=rail-settings]").click()
         page.get_by_role("button", name="Providers", exact=True).click()
+        page.locator("[data-settings-fold]").click(timeout=SHOWN)
         row = page.locator("[data-test=outage-openai]")
         tries = row.get_by_role("spinbutton").first
         tries.fill("7", timeout=SHOWN)
@@ -840,6 +842,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert heights() == pytest.approx(larger, abs=1)
         page.locator("[data-test=rail-settings]").click()
         page.get_by_role("button", name="Appearance", exact=True).click()
+        page.locator("[data-settings-fold]").click()
         sizes = page.locator("[data-place=text-size]")
         sizes.wait_for(timeout=SHOWN)
         assert page.evaluate(BLANK_ICONS) == []

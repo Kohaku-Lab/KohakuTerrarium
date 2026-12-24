@@ -17,7 +17,6 @@ import pytest
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.profiles import api_keys as ak
-from kohakuterrarium.llm.presets.aliases import resolve_deprecated
 from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.presets import catalog as presets_mod
 from kohakuterrarium.llm.profiles import resolve as profiles_mod
@@ -125,18 +124,6 @@ class TestGetProfile:
         assert profile.max_context == 1_000_000
         assert profile.backend_native_tools == ["image_gen"]
 
-    @pytest.mark.parametrize(
-        "name", ["gpt-5.3-codex-spark", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini"]
-    )
-    def test_retired_codex_presets_are_removed_not_redirected(self, name):
-        assert get_profile(f"codex/{name}") is None
-        assert ("codex", name) not in presets_mod.get_all_presets()
-        assert resolve_deprecated(name, "codex") == []
-
-    @pytest.mark.parametrize("alias", ["gpt5", "gpt55", "gpt54"])
-    def test_retired_codex_short_aliases_are_removed(self, alias):
-        assert get_profile(alias) is None
-
     def test_custom_codex_backend_inherits_image_gen_unless_explicitly_empty(self):
         codex = {"backend_type": "codex", "provider_name": "codex"}
         save_yaml_store(
@@ -194,9 +181,8 @@ class TestGetProfile:
         assert profile.base_url == "https://openrouter.ai/api/v1"
 
     def test_ambiguous_bare_name_raises(self):
-        # 'gpt-5.6-sol' exists under codex, openai, openrouter
         with pytest.raises(ValueError, match="exists under multiple providers"):
-            get_profile("gpt-5.6-sol")
+            get_profile("gpt-6.2-sol")
 
     def test_alias_resolves(self):
         # 'opus' alias -> (anthropic, claude-opus-5.6)
@@ -242,30 +228,9 @@ class TestGetProfile:
 # ---------------------------------------------------------------------------
 
 
-class TestDeprecatedPresets:
-    @pytest.mark.parametrize(
-        "selector,provider,model",
-        [
-            ("gemini/gemini-3.1-pro", "gemini", "gemini-4-argon"),
-            ("gemini/gemini-3.5-flash", "gemini", "gemini-3.8-flash"),
-            ("gemini/gemini-3.1-flash-lite", "gemini", "gemini-3.5-flash-lite"),
-            ("openrouter/gemini-3.1-pro", "openrouter", "google/gemini-4-argon"),
-            ("gemini-3.5-flash-or", "openrouter", "google/gemini-3.8-flash"),
-            ("gemini-3.1-pro-direct", "gemini", "gemini-4-argon"),
-        ],
-    )
-    def test_retired_preset_resolves_to_its_successor(self, selector, provider, model):
-        profile = get_profile(selector)
-        assert (profile.provider, profile.model) == (provider, model)
-
-    def test_successor_variation_still_applies(self):
-        profile = get_profile("gemini/gemini-3.1-pro@thinking=low")
-        assert profile.extra_body == {
-            "extra_body": {"google": {"thinking_config": {"thinking_level": "LOW"}}}
-        }
-
+class TestNamesOfGoneModels:
     def test_bare_retired_name_on_several_providers_is_ambiguous(self):
-        with pytest.raises(ValueError, match="Deprecated preset 'gemini-3.1-pro'"):
+        with pytest.raises(ValueError, match="exists under multiple providers"):
             get_profile("gemini-3.1-pro")
 
     def test_user_preset_with_a_retired_name_wins(self):
@@ -277,10 +242,18 @@ class TestDeprecatedPresets:
         profile = get_profile("gemini/gemini-3.1-pro")
         assert profile.model == "gemini-3.1-pro-preview"
 
-    def test_short_aliases_follow_the_current_lineup(self):
-        assert get_profile("gemini").model == "gemini-4-argon"
-        assert get_profile("gemini-flash").model == "gemini-3.8-flash"
-        assert get_profile("gemini-lite").model == "gemini-3.5-flash-lite"
+    def test_a_raw_model_id_that_is_gone_runs_its_successor(self):
+        gone = {"model": "gpt-5.4", "auth_mode": "codex-oauth"}
+        assert resolve_controller_llm(gone).model == "gpt-6.2-sol"
+        # Without a provider it runs where the model still answers.
+        assert resolve_controller_llm({"model": "gpt-5.4"}).provider == "openai"
+
+    def test_the_saved_default_of_a_gone_model_is_shown_by_its_new_name(self):
+        set_default_model("codex/gpt-5.6-terra@speed=ultrafast,reasoning=max")
+        assert get_default_model() == "codex/gpt-6.1-terra@reasoning=max"
+        assert [
+            (row["provider"], row["name"]) for row in list_all() if row["is_default"]
+        ] == [("codex", "gpt-6.1-terra")]
 
 
 class TestVariationSelectors:
@@ -554,13 +527,10 @@ class TestFindProfileByModel:
         assert profile.provider == "openai"
 
     def test_ambiguous_model_uses_preference_order(self):
-        # 'gpt-5.6-sol' model id appears under codex + openai (OpenRouter's is
-        # 'openai/gpt-5.6-sol'), so the first preferred provider that has it
-        # wins, deterministically.
-        profile = _find_profile_by_model("gpt-5.6-sol")
-        assert profile is not None
-        # codex is first in _LEGACY_MODEL_PROVIDER_PREFERENCE and has it
-        assert profile.provider == "codex"
+        assert _find_profile_by_model("gpt-6.2-sol").provider == "codex"
+        # A provider that can be used comes before one that cannot.
+        ak.save_api_key("openai", "example")
+        assert _find_profile_by_model("gpt-6.2-sol").provider == "openai"
 
 
 # ---------------------------------------------------------------------------
@@ -577,12 +547,11 @@ class TestDefaultModel:
         assert get_default_model() == "openrouter/mimo-v2.6-pro"
 
     def test_explicit_bare_default_upgraded_to_qualified(self):
-        # legacy bare default written by old builds. 'claude-opus-4.7'
-        # exists under both anthropic and openrouter; _upgrade_bare_default
-        # picks the first provider in _PROVIDER_DEFAULT_MODELS order that
-        # has it — openrouter precedes anthropic in that list.
         set_default_model("claude-opus-4.7")
         assert get_default_model() == "openrouter/claude-opus-4.7"
+        # The provider that can be used, whatever the order.
+        ak.save_api_key("anthropic", "example")
+        assert get_default_model() == "anthropic/claude-opus-4.7"
 
     def test_default_picks_first_available_provider(self, monkeypatch):
         # make openrouter available via api key
@@ -590,7 +559,7 @@ class TestDefaultModel:
 
         save_api_key("openrouter", "sk-or-key")
         # codex unavailable (no tokens), openrouter is first available
-        assert get_default_model() == "openrouter/mimo-v2.6-pro"
+        assert get_default_model() == "openrouter/deepseek-v4.1-flash-1214"
 
     def test_default_with_only_an_anthropic_key_is_sonnet(self):
         ak.save_api_key("anthropic", "example")
@@ -606,22 +575,16 @@ class TestDefaultModel:
 
     def test_default_follows_provider_order_as_keys_are_added(self):
         for provider, expected in (
-            ("glm-coding", "glm-coding/glm-5.3"),
+            ("glm-coding", "glm-coding/glm-5.4"),
             ("kimi-code", "kimi-code/kimi-for-coding"),
             ("mimo", "mimo/mimo-v2.6-pro"),
-            ("gemini", "gemini/gemini-4-carbon"),
-            ("openai", "openai/gpt-5.6-sol"),
+            ("gemini", "gemini/gemini-helium"),
+            ("openai", "openai/gpt-6.2-sol"),
             ("anthropic", "anthropic/claude-sonnet-5.6"),
-            ("openrouter", "openrouter/mimo-v2.6-pro"),
+            ("openrouter", "openrouter/deepseek-v4.1-flash-1214"),
         ):
             ak.save_api_key(provider, "example")
             assert get_default_model() == expected
-
-    def test_default_picks_kimi_code_when_only_kimi_key_available(self):
-        from kohakuterrarium.llm.profiles.api_keys import save_api_key
-
-        save_api_key("kimi-code", "sk-kimi")
-        assert get_default_model() == "kimi-code/kimi-for-coding"
 
     def test_mimo_key_uses_current_direct_model_and_preserves_openrouter_name(self):
         ak.save_api_key("mimo", "example")
@@ -630,35 +593,8 @@ class TestDefaultModel:
         assert get_profile("mimo-v2.6-pro").provider == "openrouter"
         assert get_profile("mimo-v2.6-pro", "mimo").provider == "mimo"
 
-    def test_default_picks_glm_coding_when_only_glm_key_available(self):
-        from kohakuterrarium.llm.profiles.api_keys import save_api_key
-
-        save_api_key("glm-coding", "glm-key")
-        assert get_default_model() == "glm-coding/glm-5.3"
-
-    def test_upgrade_bare_default_via_alias(self):
-        # 'gpt-5.5-or' is an alias -> (openrouter, gpt-5.5)
-        assert _upgrade_bare_default("gpt-5.5-or") == "openrouter/gpt-5.5"
-
     def test_upgrade_bare_default_unknown_returns_empty(self):
         assert _upgrade_bare_default("not-a-model") == ""
-
-    def test_upgrade_bare_default_prefers_provider_order(self):
-        # bare 'gpt-5.6-sol' exists under codex/openai/openrouter; codex first
-        assert _upgrade_bare_default("gpt-5.6-sol") == "codex/gpt-5.6-sol"
-
-    def test_provider_default_models_point_at_real_presets(self):
-        # every fallback entry must name an existing (provider, name)
-        # preset — a stale entry here silently breaks default-model
-        # selection for that provider (caught nowhere else).
-        from kohakuterrarium.llm.profiles.resolve import _PROVIDER_DEFAULT_MODELS
-
-        catalogue = presets_mod.get_all_presets()
-        for provider, name in _PROVIDER_DEFAULT_MODELS:
-            assert (
-                provider,
-                name,
-            ) in catalogue, f"default entry ({provider}, {name}) not in preset view"
 
 
 # ---------------------------------------------------------------------------
@@ -1154,7 +1090,6 @@ class TestContextSelection:
         assert entries[("openai", "wide")]["context_window"] == 400_000
         assert entries[("openai", "wide")]["max_context"] == 300_000
         assert entries[("codex", "gpt-6-astra")]["context_window"] == 1_000_000
-        assert entries[("openai", "gpt-5.4")]["context_window"] is None
 
     def test_saving_a_profile_keeps_the_stored_context_window(self):
         save_profile(

@@ -151,16 +151,16 @@ describe("kt.app host bridge", () => {
   it("script errors show; they reach the agent only while a tool waits", () => {
     const idle = setup()
     idle.send("kt/error", { message: "boom", line: 3 }, undefined)
-    expect(idle.hooks.onError).toHaveBeenCalledWith("boom", 3, false, "")
+    expect(idle.hooks.onError).toHaveBeenCalledWith("boom", 3, false, "", false)
     expect(idle.host.send).not.toHaveBeenCalled()
 
     const waiting = setup({ widget: { awaiting: true } })
     waiting.send("kt/error", { message: "boom", line: 3 }, undefined)
     expect(waiting.host.send).toHaveBeenCalledWith(APP_ERROR, { message: "boom", line: 3 }, "app")
-    expect(waiting.hooks.onError).toHaveBeenCalledWith("boom", 3, true, "")
+    expect(waiting.hooks.onError).toHaveBeenCalledWith("boom", 3, true, "", false)
 
     waiting.send("kt/error", { message: "odd", line: "<b>" }, undefined)
-    expect(waiting.hooks.onError).toHaveBeenLastCalledWith("odd", 0, true, "")
+    expect(waiting.hooks.onError).toHaveBeenLastCalledWith("odd", 0, true, "", false)
   })
 
   it("what a page did not load does not end the wait for its message", () => {
@@ -174,8 +174,10 @@ describe("kt.app host bridge", () => {
     ]) {
       t.send("kt/error", { ...trouble, closed }, undefined)
       const from = { host: "x.example", closed: isClosed }
-      expect(t.hooks.onError).toHaveBeenLastCalledWith("nothing loads", 0, false, from)
+      expect(t.hooks.onError).toHaveBeenLastCalledWith("nothing loads", 0, false, from, false)
     }
+    // Neither does a request of the page that failed.
+    t.send("kt/error", { message: "status 404", quiet: true }, undefined)
     expect(t.host.send).not.toHaveBeenCalled()
   })
 

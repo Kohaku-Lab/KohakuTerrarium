@@ -22,9 +22,9 @@
           <SettingsGroup v-if="remote.status.devices.length" data-place="devices" :title="t('remote.devices.title')" :description="t('remote.devices.hint')">
             <DeviceRow v-for="device in remote.status.devices" :key="device.id" :device="device" />
           </SettingsGroup>
-          <OtherPages />
           <PublicRequests />
           <p v-if="!remote.self.device" class="kt-text-caption text-warm-500 leading-relaxed">{{ t("remote.kept") }}</p>
+          <SettingsFold v-if="remote.status.pages?.offered" :inside="[t('remote.pages.title')]" :places="['other-pages']" :needed="pageWaits"><OtherPages /></SettingsFold>
         </template>
       </template>
     </div>
@@ -42,6 +42,7 @@ import OtherPages from "@/features/settings/remote/OtherPages.vue"
 import PairingCard from "@/features/settings/remote/PairingCard.vue"
 import PublicRequests from "@/features/settings/remote/PublicRequests.vue"
 import WayRow from "@/features/settings/remote/WayRow.vue"
+import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { askedAnchor } from "@/features/settings/store/settingsNav"
@@ -60,6 +61,8 @@ const parts = computed(() => (remote.status.agents ? ["devices", "agents"] : ["d
 const ways = computed(() => remote.status.ways.filter(({ serves }) => !serves || serves.includes("devices")))
 const part = ref("devices")
 const agents = computed(() => remote.status.agents?.agents.length)
+/** A page of another website asks to come in, or was refused. */
+const pageWaits = computed(() => Boolean(remote.status.request?.page || remote.status.pages?.refused || remote.status.pages?.code))
 const waiting = computed(() => remote.status.agents?.requests.length > 0)
 
 watch(

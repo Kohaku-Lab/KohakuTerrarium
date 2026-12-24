@@ -185,7 +185,11 @@ class TestPrepare:
         result = bootloader.prepare([])
         release_site = result.site_packages
         launcher = Path(bootloader.__file__).parent
-        shutil.copytree(launcher, release_site / "kohakuterrarium" / "launcher")
+        shutil.copytree(
+            launcher,
+            release_site / "kohakuterrarium" / "launcher",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
         (release_site / "dependencies.pth").write_text("extra\n", encoding="utf-8")
         extra = release_site / "extra"
         extra.mkdir()

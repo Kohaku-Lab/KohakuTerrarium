@@ -10,8 +10,8 @@ WORDS = {
         "ansehen: {url}",
     ),
     "to see it: {command}, then Pearls": (
-        "要看它：{command}，再到 珍珠",
-        "要看它：{command}，再到 珍珠",
+        "要看它：{command}，再打開「珍珠」",
+        "要看它：{command}，再打开“珍珠”",
         "見るには：{command}、次に パール",
         "보려면: {command}, 그다음 진주",
         "ansehen: {command}, dann Perlen",
@@ -87,7 +87,7 @@ WORDS = {
         "etwas in #{name} sagen",
     ),
     "you send as human": (
-        "你以 human 的名字發送",
+        "你以 human 的名字傳送",
         "你以 human 的名字发送",
         "human として送信",
         "human 이름으로 보냄",
@@ -257,8 +257,8 @@ WORDS = {
         "ctrl+f findet nur, was hier geladen ist",
     ),
     "no older turns than these": (
-        "沒有更早的回合了",
-        "没有更早的回合了",
+        "沒有更早的內容了",
+        "没有更早的内容了",
         "これより前のターンはありません",
         "이보다 이전 턴은 없습니다",
         "keine älteren Durchgänge als diese",
@@ -285,15 +285,15 @@ WORDS = {
         "keine älteren Nachrichten als diese",
     ),
     "resumed session": (
-        "接續的工作階段",
-        "接续的会话",
+        "恢復的工作階段",
+        "恢复的会话",
         "再開したセッション",
         "이어서 연 세션",
         "fortgesetzte Sitzung",
     ),
     "resume complete": (
-        "從這裡接續",
-        "从这里接续",
+        "從這裡繼續",
+        "从这里继续",
         "ここから再開",
         "여기서부터 이어짐",
         "ab hier fortgesetzt",
@@ -466,7 +466,7 @@ WORDS = {
     ),
     "◆ {name}  {task} · background sub-agent": (
         "◆ {name}  {task} · 背景子代理",
-        "◆ {name}  {task} · 后台子智能体",
+        "◆ {name}  {task} · 后台子代理",
         "◆ {name}  {task} · バックグラウンドのサブエージェント",
         "◆ {name}  {task} · 백그라운드 하위 에이전트",
         "◆ {name}  {task} · Sub-Agent im Hintergrund",
@@ -510,8 +510,8 @@ WORDS = {
     ),
     "Error": ("錯誤", "错误", "エラー", "오류", "Fehler"),
     "context cleared · {messages}": (
-        "已清空上下文 · {messages}",
-        "已清空上下文 · {messages}",
+        "上下文已清除 · {messages}",
+        "上下文已清除 · {messages}",
         "コンテキストを消去しました · {messages}",
         "컨텍스트를 비움 · {messages}",
         "Kontext geleert · {messages}",
@@ -673,8 +673,8 @@ WORDS = {
         "Teil deines Abos ({shown})",
     ),
     "price unknown for {count} tokens": (
-        "{count} 個 token 的價格不明",
-        "{count} 个 token 的价格未知",
+        "{count} Token 的價格不明",
+        "{count} Token 的价格未知",
         "{count} トークンの価格は不明",
         "토큰 {count}개의 가격을 알 수 없음",
         "Preis für {count} Token unbekannt",
@@ -702,7 +702,7 @@ WORDS = {
         "noch keine Nachrichten in #{name}",
     ),
     "listen: {listen} · send: {send}": (
-        "收聽：{listen} · 發送：{send}",
+        "收聽：{listen} · 傳送：{send}",
         "收听：{listen} · 发送：{send}",
         "受信：{listen} · 送信：{send}",
         "들음: {listen} · 보냄: {send}",
@@ -819,11 +819,11 @@ WORDS = {
         "{everyone} leben jetzt in einer eigenen Sitzung · @{name} öffnet sie",
     ),
     # the panels
-    "Chats": ("對話", "对话", "チャット", "채팅", "Chats"),
+    "Chats": ("聊天", "聊天", "チャット", "채팅", "Chats"),
     "Running": ("執行中", "运行中", "実行中", "실행 중", "Läuft"),
     "no tool or sub-agent is running": (
         "沒有工具或子代理在執行",
-        "没有工具或子智能体在运行",
+        "没有工具或子代理在运行",
         "動いているツールもサブエージェントもありません",
         "실행 중인 도구나 하위 에이전트 없음",
         "kein Werkzeug und kein Sub-Agent läuft",
@@ -907,8 +907,8 @@ WORDS = {
         "der Server fragt wieder, wer du bist ({why})",
     ),
     "/exit, then attach again": (
-        "請 /exit，再重新附加",
-        "请 /exit，再重新附加",
+        "請 /exit，再重新連接",
+        "请 /exit，再重新连接",
         "/exit してから接続し直してください",
         "/exit 후 다시 연결하세요",
         "/exit, dann neu verbinden",
@@ -1003,13 +1003,6 @@ WORDS = {
         "  未送信 · {text}  （ctrl+x で最後のものを取り消し）",
         "  아직 보내지 않음 · {text}  (ctrl+x로 마지막 것 취소)",
         "  noch nicht gesendet · {text}  (ctrl+x nimmt die letzte zurück)",
-    ),
-    "the folder {folder} is not on this computer, where ! runs": (
-        "資料夾 {folder} 不在這台電腦上，而 ! 是在這台電腦執行的",
-        "文件夹 {folder} 不在这台电脑上，而 ! 是在这台电脑执行的",
-        "フォルダー {folder} はこのコンピューターにありません（! はここで実行されます）",
-        "폴더 {folder}가 이 컴퓨터에 없습니다(!는 여기서 실행됨)",
-        "der Ordner {folder} ist nicht auf diesem Computer, auf dem ! läuft",
     ),
     "history of {name} not read: {why}": (
         "{name} 的歷史讀取失敗：{why}",
@@ -1116,6 +1109,13 @@ WORDS = {
         "クリーチャーと一緒に停止しました。",
         "크리처와 함께 멈췄습니다.",
         "Zusammen mit seiner Kreatur gestoppt.",
+    ),
+    "Stopped by the creature.": (
+        "由生物停止。",
+        "由生物停止。",
+        "クリーチャーが停止しました。",
+        "크리처가 멈췄습니다.",
+        "Von der Kreatur gestoppt.",
     ),
     "Stopped by you.": (
         "由你停止。",
@@ -1313,7 +1313,7 @@ WORDS = {
     ),
     "◆ {name} · {creature} · sub-agent trace": (
         "◆ {name} · {creature} · 子代理的過程",
-        "◆ {name} · {creature} · 子智能体的过程",
+        "◆ {name} · {creature} · 子代理的过程",
         "◆ {name} · {creature} · サブエージェントの記録",
         "◆ {name} · {creature} · 하위 에이전트 기록",
         "◆ {name} · {creature} · Verlauf des Sub-Agent",

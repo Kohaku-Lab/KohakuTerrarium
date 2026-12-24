@@ -58,8 +58,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Dieses Format einer Konfiguration kann KT nicht lesen: {suffix}",
     ),
     "Agent path not found: {path}": (
-        "沒有這個生物的路徑：{path}",
-        "没有这个生物的路径：{path}",
+        "沒有這隻生物的路徑：{path}",
+        "没有这只生物的路径：{path}",
         "クリーチャーのパスがありません: {path}",
         "크리처 경로가 없습니다: {path}",
         "Den Pfad dieser Kreatur gibt es nicht: {path}",
@@ -137,7 +137,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Creature entry missing 'name'": (
         "有一隻生物沒有寫 `name`",
-        "有一个生物没有写 `name`",
+        "有一只生物没有写 `name`",
         "`name` のないクリーチャーがあります",
         "`name`이 없는 크리처가 있습니다",
         "Einer Kreatur fehlt `name`",

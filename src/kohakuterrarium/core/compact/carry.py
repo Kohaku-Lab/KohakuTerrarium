@@ -2,8 +2,9 @@
 
 import re
 
-from kohakuterrarium.core.compact.branch import is_summary_message
 from kohakuterrarium.core.compact.text import extract_message_text
+from kohakuterrarium.core.compact.words import without_words
+from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.memory.compaction import without_notes
 
@@ -80,9 +81,9 @@ def _facts(summary: str) -> list[tuple[str, bool]]:
 
 
 def earlier_summary(messages: list) -> str:
-    """The summaries among ``messages`` as they were written, without the notes."""
+    """The summaries among ``messages`` as written, without what was put behind them."""
     return "\n\n".join(
-        extract_message_text(message)
+        without_words(extract_message_text(message))
         for message in without_notes(messages)
         if is_summary_message(message)
     )

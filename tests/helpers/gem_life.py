@@ -33,6 +33,8 @@ input: {{type: none}}
 output: {{type: stdout}}
 tools:
   - {{name: ask, type: builtin}}
+subagents:
+  - {{name: explore, type: builtin}}
 plugins:
   - {{name: permgate}}
 """
@@ -68,6 +70,8 @@ class Minds:
         # Whether a call waits for ``hold``.
         self.held = False
         self.hold: asyncio.Event | None = None
+        # Makes every call of another model than the Gem's wait.
+        self.others_hold: asyncio.Event | None = None
 
     def release(self) -> None:
         """Let everybody think on whom ``hold`` stopped."""
@@ -119,6 +123,10 @@ class Mind(ScriptedLLM):
             self._minds.held = True
             await hold.wait()
             self._minds.held = False
+        if self._minds.others_hold and "Your life as a Gems" not in str(messages[0]):
+            await self._minds.others_hold.wait()
+        if "take your time" in _last_user(messages):
+            await asyncio.Event().wait()
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
 

@@ -32,7 +32,7 @@ export const LABELS = {
   "image-context.count": "settings.imageContext.title",
   "spawn.first": "settings.spawn.first",
   "spawn.ratio": "settings.spawn.ratio",
-  "approvals.ask": "settings.changed.approvals",
+  "approvals.ask": "behaviour.ask",
   "logs.keep_days": "settings.logs.keep",
   "open-file.tell": "settings.workspace.openFile",
   "pictures.shown": "looks.title",

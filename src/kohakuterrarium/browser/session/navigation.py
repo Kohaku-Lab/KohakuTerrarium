@@ -39,6 +39,7 @@ from kohakuterrarium.browser.session.types import (
     Op,
     Stack,
 )
+from kohakuterrarium.browser.secrets import SecretStore, without_login
 from kohakuterrarium.browser.settle import settle
 from kohakuterrarium.browser.shown.tidy import Tidy
 from kohakuterrarium.browser.tabs import Tab, TabRegistry
@@ -59,6 +60,7 @@ class SessionNavigationMixin:
     # owned by SessionObserveMixin
     _blocked: list[EgressRecord]
     _last: dict[str, Observation]
+    _secrets: SecretStore
 
     async def navigate(
         self,
@@ -122,6 +124,7 @@ class SessionNavigationMixin:
     def _stays_in_pdf(self, tab: Tab, url: str) -> bool:
         """Whether ``url`` is another place in the PDF that ``tab`` shows."""
         last = self._last.get(tab.id)
+        url = without_login(url)
         return (
             last is not None
             and last.pdf
@@ -181,8 +184,9 @@ class SessionNavigationMixin:
     def _check_url(self, url: str) -> str:
         """The stripped URL, or ``NavigationBlockedError`` when the policy refuses it outright."""
         if not isinstance(url, str) or not url.strip():
-            raise ActionSpecError("url must be a non-empty http or https URL")
+            raise ActionSpecError("url must be a non-empty URL")
         url = url.strip()
+        self._secrets.learn_login(url)
         decision = self.policy.check_url(url)
         if not decision:
             raise NavigationBlockedError(

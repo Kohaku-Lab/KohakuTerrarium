@@ -81,7 +81,7 @@ def _commands_unconfined(agent: Any) -> bool:
 
 def _opens_own_servers(agent: Any) -> bool:
     browser = _active(agent, "browser")
-    return browser is not None and bool(browser.get_options().get("allow_host_api"))
+    return browser is not None and browser.opens_own_servers()
 
 
 __all__ = ["creature_findings", "forget"]

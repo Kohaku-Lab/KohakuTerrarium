@@ -67,12 +67,21 @@ async def sessions(engine: Any, *, sure: bool, **asked: Any) -> list[Mapping[str
         return []
 
 
+async def is_coming(engine: Any, path: str) -> bool:
+    """Whether another machine brings a session back that does not run now."""
+    try:
+        return await ask(engine, "coming", LOOK_SECONDS, path=path)
+    except Exception as exc:
+        raise ConflictError(_SILENT) from exc
+
+
 __all__ = [
     "CHANGE_SECONDS",
     "RESUME_SECONDS",
     "START_SECONDS",
     "ask",
     "host_of",
+    "is_coming",
     "machines",
     "reaches_others",
     "sessions",

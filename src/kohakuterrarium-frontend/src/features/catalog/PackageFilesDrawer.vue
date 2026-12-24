@@ -11,7 +11,7 @@
             <div class="kt-text-caption text-warm-400 mb-2">{{ t("registry.editFilesCount", { n: editableFiles.length }) }}</div>
             <ul class="list-none space-y-0.5">
               <li v-for="f in editableFiles" :key="f.path">
-                <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)" :title="f.path">
+                <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)" :title="f.path">
                   <PathText class="font-mono" :path="f.path" />
                 </button>
               </li>
@@ -34,7 +34,7 @@
               <PackageNote :pkg="about" :copy-loads="part?.copy_loads">
                 <el-button v-if="part" size="small" :loading="copying" data-test="part-copy" @click="copy">{{ t(copyTexts(about).button) }}</el-button>
               </PackageNote>
-              <el-input v-model="content" type="textarea" :rows="22" class="font-mono" @input="onEdit" />
+              <el-input :aria-label="t('common.edit')" v-model="content" type="textarea" :rows="22" class="font-mono" @input="onEdit" />
               <p v-if="saveError" class="kt-text-caption text-coral">{{ saveError }}</p>
             </template>
           </div>

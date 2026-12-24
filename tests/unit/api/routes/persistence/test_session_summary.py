@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.routes.identity import session_summary as settings_routes
 from kohakuterrarium.api.routes.persistence import summary_edit, viewer
+from kohakuterrarium.api.routes.persistence.cluster_merge import merge_exchanges
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
@@ -53,6 +54,19 @@ def test_exchanges_route_returns_the_quoted_exchange(client):
         }
     ]
     assert client.get("/api/sessions/nope/exchanges").status_code == 404
+
+
+def test_a_session_of_several_machines_is_told_by_the_part_asked_for():
+    def part(user, **about):
+        return {"exchanges": [{"user": user}] if user else [], **about}
+
+    far = part("on the attic", summary="The whole", summary_source="llm")
+    parts = [("far", far), ("near", part("here", summary=""))]
+    told = merge_exchanges(parts, "near")
+    assert told["exchanges"] == [{"user": "here"}]
+    assert (told["summary"], told["summary_source"]) == ("The whole", "llm")
+    silent = [("far", far), ("near", part(""))]
+    assert merge_exchanges(silent, "near") == far
 
 
 def test_summary_text_edit_and_refresh_on_a_saved_session(client, tmp_path):

@@ -53,8 +53,8 @@ WORDS = {
     "Fork the current session into a new file": "今のセッションを新しいファイルに分岐",
     "Show available commands": "使えるコマンドを表示",
     "List running jobs for the focused creature": "フォーカス中のクリーチャーの実行中ジョブを一覧",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | clear"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
+        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | clear | from <プロジェクト>"
     ),
     "<name>": "<名前>",
     "<text>": "<内容>",
@@ -265,6 +265,13 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "メモリは空です",
+    "There is no former project '{name}' here": "ここに以前のプロジェクト「{name}」はありません",
+    "{name} had {n} kept notes, and its folder is gone. If it is this project "
+    "under its former name: /memory from {name}": (
+        "{name} には長期メモが {n} 件ありましたが、フォルダーがなくなっています。このプロジェクトの以前の名前なら: /memory from {name}"
+    ),
+    "[{n} characters in all: /memory {name}]": "[全部で {n} 文字: /memory {name}]",
+    "Not read, too large or no text: {files}": "読めませんでした（大きすぎるか、テキストではありません）: {files}",
     "There is no note '{name}'": "「{name}」というノートはありません",
     "What should '{name}' say?": "「{name}」に何と書きますか？",
     "Not done: '{name}' says something else already:\n{text}": (
@@ -292,15 +299,16 @@ WORDS = {
     "kept": "長期",
     "you": "あなた",
     "sub-agent {name}": "サブエージェント {name}",
-    "someone outside KT": "KT の外の誰か",
+    "someone who opened its file": "ファイルを直接開いた人",
     "a program": "プログラム",
     # /model
     "Current model: {name}": "今のモデル：{name}",
     "Available models:": "使えるモデル：",
+    "{count} more. To list all: {command}": "ほか {count} 個。すべて表示：{command}",
     "No models with API keys configured.": "API キーが設定されたモデルがありません。",
     "Run: {command}": "実行してください：{command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "切り替え：/model <provider>/<name>（例：/model codex/gpt-6-sol、/model openai/gpt-5.6-sol@reasoning=high）"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "切り替え：/model <provider>/<name>（例：/model codex/gpt-6.2-sol、/model openai/gpt-6.2-sol@reasoning=high）"
     ),
     "Switch Model": "モデルを切り替え",
     "No agent context for model switching.": "モデルを切り替えるクリーチャーがありません。",

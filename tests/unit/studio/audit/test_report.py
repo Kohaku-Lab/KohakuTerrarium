@@ -50,10 +50,10 @@ async def test_creatures_are_named_where_something_is_open(way, tmp_path, monkey
         asks = await _add(engine, "asks", {"name": "permgate"})
         await _add(engine, "reader", tools=("read",))
         await _add(engine, "free", {"name": "sandbox"})
-        browser = {"name": "browser", "options": {"allow_host_api": True}}
+        browser = {"name": "browser"}
         await _add(engine, "surfer", {"name": "permgate"}, browser)
         strict = {"name": "sandbox", "options": {"os_enforce": "require"}}
-        await _add(engine, "strict", {"name": "permgate"}, strict)
+        await _add(engine, "strict", {"name": "permgate"}, strict, browser)
 
         found = _by_id(await report(node.service))
         assert _labels(found["creatures.free"]) == ["reader", "free"]

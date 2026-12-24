@@ -1,9 +1,9 @@
 <template>
-  <div class="kt-v2 fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-test="make-package" @pointerdown.self="close">
+  <div ref="dialogEl" class="kt-v2 fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-test="make-package" @pointerdown.self="close">
     <section class="kt-v2-float kt-v2-edge w-[min(560px,100%)] max-h-full rounded-2xl border shadow-2xl flex flex-col overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('studioApp.away.dialog')">
       <h2 class="px-5 pt-4 kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ made ? t("studioApp.away.done", { name: made.name }) : t("studioApp.away.dialog") }}</h2>
 
-      <div v-if="made" class="px-5 py-4 overflow-y-auto"><PackageAway :root="made.root" :needs="made.needs" /></div>
+      <div v-if="made" class="px-5 py-4 overflow-y-auto"><PackageAway :root="made.root" :needs="made.needs" :brings="made.brings" /></div>
       <fieldset v-else class="px-5 py-4 flex flex-col gap-4 min-h-0 min-w-0 m-0 border-none overflow-y-auto" :disabled="making">
         <label class="flex flex-col gap-1">
           <span :class="LABEL">{{ t("studioApp.away.name") }}</span>
@@ -29,7 +29,7 @@
 
       <footer class="kt-v2-line shrink-0 border-t px-5 py-3 flex items-center gap-2">
         <span class="flex-1 min-w-0 kt-text-caption text-coral break-words" role="alert" data-test="package-error">{{ error }}</span>
-        <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="making" data-test="package-close" @click="close">{{ made ? t("studio.common.close") : t("lab.new.cancel") }}</button>
+        <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="making" data-test="package-close" @click="close">{{ made ? t("studio.common.close") : t("lab.new.cancel") }}</button>
         <button v-if="made" type="button" :class="PRIMARY" data-test="package-open" @click="open">{{ t("studioApp.away.open") }}</button>
         <button v-else type="button" :class="PRIMARY" :disabled="!canMake" data-test="package-submit" @click="submit">{{ t("studioApp.away.submit") }}</button>
       </footer>
@@ -38,9 +38,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, nextTick, onMounted, ref } from "vue"
 
-import { popupOpen } from "@/design/openPopup"
+import { useLayer } from "@/design/layer/useLayer"
 import LocalPathField from "@/features/session/add/LocalPathField.vue"
 import { lastWorkdir } from "@/features/shell/newSession/lastWorkdir"
 import { workspaceAPI } from "@/features/studio/api/api"
@@ -107,14 +107,10 @@ function close() {
 }
 useBackClose(close)
 
-function onKeydown(e) {
-  if (e.key !== "Escape" || popupOpen()) return
-  e.stopPropagation()
-  close()
-}
+const dialogEl = ref(null)
+useLayer(dialogEl, { close })
 
 onMounted(async () => {
-  window.addEventListener("keydown", onKeydown, true)
   nextTick(() => nameInput.value?.focus())
   if (folder.value) return
   try {
@@ -124,5 +120,4 @@ onMounted(async () => {
     /* the field stays editable */
   }
 })
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
 </script>

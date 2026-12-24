@@ -33,7 +33,7 @@ left it.
 
 - Matching is exact: whitespace, indentation, punctuation, and case all count.
 - An edit fails when `old` is absent, or appears more than once without
-  `replace_all`.
+  `replace_all`. The error shows the closest place to copy.
 - The three policies differ only in what reaches disk after a failure:
   **strict** writes nothing, **partial** (`strict=false`) writes the edits
   before the first failure, **best_effort** writes every edit that matched.
@@ -69,7 +69,7 @@ The error names every edit that failed, with the closest place in the file:
 ```text
 Nothing was changed.
 edit[1]: old is not in the file; with other spaces, as it stands there:
-    40→    def size(self):
+40	    def size(self):
 ```
 
 ### Edge cases

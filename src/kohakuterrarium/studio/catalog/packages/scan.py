@@ -20,6 +20,7 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.packages.resolve import package_ref as _package_ref
 from kohakuterrarium.packages.resolve import package_root_map
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.utils.file.look import one_look
 
 # Repeated dashboard discovery should not reparse every YAML file. A short TTL
 # limits that cost while explicit mutation paths invalidate caches immediately.
@@ -222,6 +223,7 @@ def _parse_terrarium_minimal(config_dir: Path) -> dict:
         return {"name": config_dir.name, "description": ""}
 
 
+@one_look()
 def scan_catalog() -> list[CatalogEntry]:
     """Return visible package and workspace creatures and terrariums.
 

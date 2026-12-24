@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.history import history_index_payload
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
@@ -106,6 +107,49 @@ async def test_a_team_is_listed_by_what_its_user_said(tmp_path, monkeypatch):
     store.close()
     assert listed()["title"] == report
     close_session_index()
+
+
+async def test_who_left_a_team_keeps_its_name_in_the_history(tmp_path, monkeypatch):
+    """Two helpers of one name come and go, on no channel, and the team is joined with
+    another; its history still calls them by their name."""
+    folder = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
+
+    def member(name: str) -> str:
+        home = tmp_path / name
+        home.mkdir(exist_ok=True)
+        (home / "config.yaml").write_text(MEMBER.format(name=name), encoding="utf-8")
+        return str(home)
+
+    helpers = ("helper_9b4f82e2", "helper_1c803bef")
+    async with Terrarium(session_dir=folder) as engine:
+        lead = await engine.add_creature(
+            member("lead"), creature_id="lead_1a2b3c4d", llm=ScriptedLLM(["Noted."])
+        )
+        for own in helpers:
+            helper = await engine.add_creature(
+                member("helper"),
+                graph=lead.graph_id,
+                creature_id=own,
+                llm=ScriptedLLM(["Done."]),
+            )
+            await helper.agent.run("Help")
+            await engine.remove_creature(helper)
+        other = await engine.add_creature(
+            member("other"), creature_id="other_5e6f7a8b", llm=ScriptedLLM(["Hello."])
+        )
+        await engine.connect(lead, other, channel="work")
+        path = Path(engine._session_stores[lead.graph_id].path)
+
+    index = history_index_payload(path)
+    names = index["names"]
+    assert [names.get(own) for own in helpers] == ["helper", "helper"]
+    assert names["lead_1a2b3c4d"] == "lead"
+    assert {names.get(target, target) for target in index["viewer_agents"]} == {
+        "lead",
+        "helper",
+        "other",
+    }
 
 
 @pytest.fixture(autouse=True)

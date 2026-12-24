@@ -64,7 +64,7 @@ def _build_lifecycle_agent(*, has_mcp=False, has_compact=True, compact_llm=None)
     a.config = types.SimpleNamespace(name="alice")
     a._running = True
     a._shutdown_event = asyncio.Event()
-    a.executor = types.SimpleNamespace(_tasks={})
+    a.executor = types.SimpleNamespace(_tasks={}, waits_for_user=lambda job_id: False)
     if has_mcp:
         a._mcp_manager = types.SimpleNamespace(shutdown=AsyncMock())
     return a
@@ -134,24 +134,6 @@ class TestAgentLifecycle:
         assert not task.cancelled()
         gate.set()
         await task
-
-    @pytest.mark.parametrize("failure", ["finalizer failed", "finalizer cancelled"])
-    async def test_settlement_failure_still_closes_resources(self, failure):
-        a = _build_lifecycle_agent()
-        a._interrupt_finalizer_error = failure
-        for _ in range(2):
-            with pytest.raises(RuntimeError, match=failure):
-                await a.stop()
-        assert a._interrupt_finalizer_error == failure
-        assert not a._running
-        for cleanup in (
-            a.trigger_manager.stop_all,
-            a.input.stop,
-            a.compact_manager.cancel,
-            a.output_router.stop,
-            a.llm.close,
-        ):
-            assert cleanup.await_count >= 1
 
     @pytest.mark.parametrize("job_type", [JobType.TOOL, JobType.SUBAGENT])
     @pytest.mark.parametrize("retained_meta", [False, True])
@@ -272,12 +254,12 @@ class TestAgentLifecycle:
         if slot == "stale_owner":
             expected.append(
                 "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
+                "The result will arrive as a separate message when it ends.]"
             )
         elif first == "collector" and slot == "open":
             expected.append(
                 "[job running in background as job job. "
-                "The result will arrive as a separate message.]"
+                "The result will arrive as a separate message when it ends.]"
             )
         elif first == "stop" and slot == "open":
             expected.append("Agent stopped while this job was still running.")
@@ -697,22 +679,6 @@ class TestBoundedShutdown:
         finally:
             release.set()
             await asyncio.sleep(0.01)
-
-    async def test_settlement_error_is_the_cause_of_incomplete_shutdown(self):
-        agent = _shutdown_agent()
-        agent._interrupt_finalizer_error = "boom"
-        stubborn = _Stubborn()
-        task = _CountingTask(stubborn.work())
-        agent._processing_task = task
-        await asyncio.sleep(0)
-        try:
-            with pytest.raises(ShutdownIncompleteError) as info:
-                await agent.stop(grace=0.02)
-            assert isinstance(info.value.__cause__, RuntimeError)
-            assert "settlement failed" in info.value.report.errors[0]
-        finally:
-            stubborn.release.set()
-            await asyncio.gather(task, return_exceptions=True)
 
     async def test_failed_provider_close_allows_retry(self):
         agent = _shutdown_agent()

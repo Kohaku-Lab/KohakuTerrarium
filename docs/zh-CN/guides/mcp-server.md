@@ -42,7 +42,7 @@ cd ./my-project
 kt mcp-serve start
 ```
 
-它会在 Cloudflare 开启一个临时网址，把这个目录注册为工作区，等到网址真的有响应，再显示要粘贴的完整 URL。第一次运行时，KT 会先询问能不能从 GitHub 下载 Cloudflare 的程序 `cloudflared`，并检查它的指纹；没有终端可以回答时，用 `--download` 表示同意。已经安装的 `cloudflared` 会直接使用。
+它会在 Cloudflare 开启一个临时网址，把这个目录注册为工作区，等到网址真的有响应，再显示要粘贴的完整 URL。第一次运行时，KT 会从 GitHub 下载 Cloudflare 的程序 `cloudflared`，并检查它的指纹。已经安装的 `cloudflared` 会直接使用。
 
 URL 的形式为 `https://four-random-words-here.trycloudflare.com/mcp/<密钥>`。**每次启动的网址和密钥都是新的**，运行 `kt mcp-serve restart` 之后，以及 `cloudflared` 必须自行重新启动时也一样。这时要在 ChatGPT 中换上新的 URL；`kt mcp-serve url` 会显示当前的 URL。Cloudflare 不保证这种网址一直可用。
 
@@ -262,7 +262,7 @@ kt mcp-serve status --json
 
 ### 两个程序用同一个网址
 
-KT 的网页（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以设置成同一个固定网址：你在 Cloudflare 的域名、ngrok 网址，或 OpenAI 的隧道。两边都照样启动，而且只要另一边还在，各自都会说明：这里是 `start` 和 `status`，网页则在 **设置 → 在外面使用**。只会查看同一个 KT 文件夹，变动会在几秒内显示。
+KT 的网页（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以设置成同一个固定网址：你在 Cloudflare 的域名、ngrok 网址，或 OpenAI 的隧道。两边都照样启动，而且只要另一边还在，各自都会说明：这里是 `start` 和 `status`，网页则在 **设置 → 手机与远程**。只会查看同一个 KT 文件夹，变动会在几秒内显示。
 
 - **Cloudflare 和 OpenAI** 可能把每个请求送到两者中的任何一个，所以 agent 可能碰到它没预期的文件夹或登录，网址检查也可能偶尔失败。
 - **ngrok** 只会把网址连到其中一个；另一个会被拒绝，直到前一个停止。
@@ -643,7 +643,7 @@ kt mcp-serve url
 | 命令 | 主要参数 |
 | --- | --- |
 | `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
-| `start` / `restart` | `--wait`，仅控制启动等待；`--download`，不询问就下载临时网址需要的 `cloudflared`；`start` 还有 `--temporary`。不接受上述配置参数 |
+| `start` / `restart` | `--wait`，仅控制启动等待；`start` 还有 `--temporary`。不接受上述配置参数 |
 | `url` | `--configured`，获取下一次启动使用的 URL。`openai` 模式下改为显示要选择的隧道 |
 | `rotate` | 无专用参数；仅在服务停止时替换密钥，保留其他设置 |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` 支持 `--force` |

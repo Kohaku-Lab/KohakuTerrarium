@@ -98,7 +98,8 @@ class TestMemory:
         assert memory.agent_memory(agent)["kept"] is None, "nothing read yet"
         saved = await change(agent, "build", "uv", "", KEPT)
         path = str(agent.kept_notes.place.path)
-        assert saved["kept"] == {"kind": "project", "name": "work", "path": path}
+        where = {"kind": "project", "name": "work", "path": path}
+        assert saved["kept"] == {**where, "unread": []}
         await change(agent, "plan", "one")
         found = (await memory.read_memory(agent))["notes"]
         assert [(n["name"], n["where"]) for n in found] == [

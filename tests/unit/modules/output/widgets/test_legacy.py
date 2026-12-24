@@ -1,6 +1,7 @@
 """Legacy UI kinds as widgets: widget-path delivery, replies and helpers."""
 
 import asyncio
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -49,7 +50,9 @@ async def _card(router: OutputRouter, timeout_s: float | None = None) -> UIReply
 
 
 class TestWebWidgetPath:
-    async def test_a_card_over_widget_frames_and_widget_msg(self):
+    async def test_a_card_over_widget_frames_and_widget_msg(self, monkeypatch):
+        """Two clients press the same button within one tick of the clock."""
+        monkeypatch.setattr(time, "time", lambda: 1_800_000_000.0)
         router, _web_out, queue = _web()
         agent = SimpleNamespace(output_router=router)
         acks: list[dict] = []

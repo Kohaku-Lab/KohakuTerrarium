@@ -13,7 +13,9 @@ from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.link import (
     NAMESPACE,
     CreatureNotHostedHere,
+    NodeFailedError,
     pack_error,
+    unpack_error,
     pack_value,
     unpack_value,
 )
@@ -77,8 +79,13 @@ class TerrariumNodeAdapter:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logger.debug("node request refused", kind=msg.type, error=str(exc))
-            return {"failure": pack_error(exc)}
+            failure = pack_error(exc)
+            if isinstance(unpack_error(failure), NodeFailedError):
+                # The host can only pass its text on, so it is explained here.
+                logger.exception("node request failed", kind=msg.type)
+            else:
+                logger.debug("node request refused", kind=msg.type, error=str(exc))
+            return {"failure": failure}
 
     async def _handle(self, kind: str, body: dict[str, Any]) -> dict[str, Any] | None:
         match kind:

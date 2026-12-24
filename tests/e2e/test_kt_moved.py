@@ -138,7 +138,7 @@ def test_sessions_projects_packages_memory_and_gems_go_along(tmp_path):
 
 
 def _saved(server) -> list[dict]:
-    return server.http.get("/api/sessions").json()["sessions"]
+    return server.get("/api/sessions", refresh=True)["sessions"]
 
 
 def _projects(server) -> dict[str, tuple[str, bool]]:

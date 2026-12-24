@@ -33,6 +33,9 @@ import { drivesAPI } from "@/features/drives/store/drivesApi"
 export const TERMINAL_STATUSES = Object.freeze(["completed", "failed", "cancelled", "retired"])
 const ACTIVE_STATUSES = Object.freeze(["active"])
 const WAITING_STATUSES = Object.freeze(["waiting", "draft"])
+const RANK = { active: 0, waiting: 1, blocked: 2, paused: 3, draft: 4 }
+/** Drives at work first, ended ones last. */
+const rankOf = (record) => RANK[record.status] ?? 5
 
 /** Is `a` at least as new as `b`? Orders by (lifecycle_epoch, revision). */
 function atLeastAsNew(a, b) {
@@ -93,25 +96,29 @@ const _drivesOptions = {
   }),
 
   getters: {
+    /** Every record, open drives before ended ones. */
+    all(state) {
+      return state.order
+        .map((id) => state.records[id])
+        .filter(Boolean)
+        .sort((a, b) => rankOf(a) - rankOf(b))
+    },
     /** Filtered, ordered record list for the panel. */
     list(state) {
       const f = state.filters
       const text = (f.text || "").trim().toLowerCase()
-      return state.order
-        .map((id) => state.records[id])
-        .filter((r) => r)
-        .filter((r) => {
-          if (f.status.length && !f.status.includes(r.status)) return false
-          if (f.kind.length && !f.kind.includes(r.kind)) return false
-          if (f.owner && r.owner !== f.owner) return false
-          if (f.assignee && r.assignee_creature_id !== f.assignee) return false
-          if (f.scope && r.scope_type !== f.scope) return false
-          if (text) {
-            const hay = `${r.title || ""} ${r.drive_id || ""} ${r.kind || ""}`.toLowerCase()
-            if (!hay.includes(text)) return false
-          }
-          return true
-        })
+      return this.all.filter((r) => {
+        if (f.status.length && !f.status.includes(r.status)) return false
+        if (f.kind.length && !f.kind.includes(r.kind)) return false
+        if (f.owner && r.owner !== f.owner) return false
+        if (f.assignee && r.assignee_creature_id !== f.assignee) return false
+        if (f.scope && r.scope_type !== f.scope) return false
+        if (text) {
+          const hay = `${r.title || ""} ${r.drive_id || ""} ${r.kind || ""}`.toLowerCase()
+          if (!hay.includes(text)) return false
+        }
+        return true
+      })
     },
     counts(state) {
       const c = { active: 0, waiting: 0, blocked: 0, paused: 0, terminal: 0, deadLetter: 0 }

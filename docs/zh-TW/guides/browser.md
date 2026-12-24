@@ -314,7 +314,7 @@ options，以及停用後再啟用外掛。它只認得這個行程啟動的瀏�
 生物在瀏覽器裡工作時，對話裡會有一張卡片，顯示現在的畫面和它正在做的事，點一下就會打開畫面。這一輪結束後，卡片上會留著最後一張圖；如果當時游標在密碼欄位裡，或頁面上看得到 `secrets` 裡的值，就只留文字。
 
 - **直接操作。**點擊、打字、捲動、開網址或分頁，馬上就會送到網頁。你停下來五秒內，生物會先把瀏覽器讓給你，之後也會知道你在裡面操作過。還沒看過你的操作就寫好的那串動作不會執行：生物會先拿到你留下的網頁，再重新決定。用觸控螢幕時，點一下是點擊，滑動是捲動；按住不動一會兒再放開是按右鍵，再移動則是拖曳。
-- **接手。**從生物開始用瀏覽器到這一輪結束，畫面上會說它現在在做什麼，並顯示**接手**。按下去，正在做的那串動作會在下一個動作之前結束；它的下一次呼叫會等到你按**還給它**。三分鐘沒有輸入時面板會提醒，五分鐘後自動還回去；關掉面板則是十秒後。如果生物在你接手時已經結束這一輪，按**還給它**會叫醒它，並用一行話告訴它你做了什麼。
+- **接手。**從生物開始用瀏覽器到這一輪結束，畫面上會說它現在在做什麼。**接手**一直都在畫面上方，生物休息時也在。按下去，正在做的那串動作會在下一個動作之前結束；它的下一次呼叫會等到你按**還給它**。三分鐘沒有輸入時面板會提醒，五分鐘後自動還回去；關掉面板則是十秒後。如果生物在你接手時已經結束這一輪，按**還給它**會叫醒它，並用一行話告訴它你做了什麼。
 - **圖上看不到的**會列在畫面上：網頁跳出的對話框，以及你點開的清單有哪些選項。網頁要你選檔案時，選的是你眼前這台裝置上的檔案，瀏覽器在別台機器上執行時也一樣；傳給瀏覽器的那份會在瀏覽器關閉時刪掉。
 - **下載。**你或生物下載的檔案會存進生物工作目錄的 `browser-downloads/`，網址下方會說存在哪裡。
 - **搜尋。**在網址列輸入文字，就會用 DuckDuckGo 搜尋，`web_search` 預設用的也是它。輸入網址則會直接開啟。
@@ -341,7 +341,7 @@ options，以及停用後再啟用外掛。它只認得這個行程啟動的瀏�
 | `block_hosts` | list | `[]` | 頁面永遠不能連到的主機。比 `allow_hosts` 先檢查。 |
 | `allow_loopback` | bool | `true` | 允許 `localhost` 與其他 loopback 位址（本機開發伺服器）。 |
 | `allow_private` | bool | `true` | 允許私有網路位址（10/8、172.16/12、192.168/16、電信級 NAT、IPv6 unique-local）。 |
-| `allow_host_api` | bool | `false` | 允許本機上的 KohakuTerrarium 伺服器：網頁介面與其 API、多節點埠、MCP 伺服器。 |
+| `allow_host_api` | bool | `true` | 允許本機上的 KohakuTerrarium 伺服器：網頁介面與其 API、多節點埠、MCP 伺服器。 |
 | `secrets` | map | `{}` | 密鑰名稱，各自對應到 `{env: VAR_NAME, origins: [...]}`：存放它的環境變數，以及允許輸入它的網頁來源，供 `type` 動作使用。見[密鑰](#密鑰)。 |
 | `nav_timeout_s` | number | `30` | 導覽逾時秒數（大於 0，最多 3600）。 |
 | `action_timeout_s` | number | `5` | 每個動作與頁面讀取的逾時秒數（大於 0，最多 3600）。`browser_act` 的一個動作超過 60 秒算卡住，若（此值 + 10 秒）的三倍更長則取後者。 |
@@ -370,7 +370,7 @@ Chromium。頁面一律使用固定的 viewport，device scale factor 為 1。
 3. sandbox 外掛啟用時詢問它（見下文）；
 4. 解析主機名稱並拒絕特殊位址：關閉 `allow_loopback` 時的 loopback；關閉
    `allow_private` 時的私有、電信級 NAT 與 IPv6 unique-local；本機上 KohakuTerrarium
-   自己的伺服器埠，除非設了 `allow_host_api`；而 link-local（包含雲端
+   自己的伺服器埠（關閉 `allow_host_api` 或沙箱不放行時）；而 link-local（包含雲端
    metadata 位址 `169.254.169.254`）、unspecified、multicast 與保留區段一律拒絕。
    包在 IPv6 位址裡的 IPv4 位址，以那個 IPv4 位址判斷；
 5. 連到它檢查過的那個位址，所以第二次 DNS 回應無法指向別處。
@@ -379,12 +379,18 @@ Chromium。頁面一律使用固定的 viewport，device scale factor 為 1。
 它和原因。主頁面（或重新導向鏈上任何一個主機）被擋下的導覽會變成工具錯誤，並指出
 URL 與原因。`browser_act` 的某個動作導向被擋下的頁面（連結或表單重新導向到被擋下
 的主機）時，該動作會回報為失敗並指出主機與原因，其後的動作不會執行，結果會寫
-`Navigation blocked` 以及頁面沒有載入。`browser_navigate` 也會一開始就拒絕非網頁的 scheme（`file:`、
-`javascript:`…）以及內嵌帳密的 URL。
+`Navigation blocked` 以及頁面沒有載入。`browser_navigate` 也會一開始就拒絕
+`javascript:` 之類的 scheme。
 
-**本機開發伺服器。** 打開本機應用程式不需要任何 option。只有 KohakuTerrarium
-自己的伺服器保持關閉，讓網頁無法操控它們；要測試網頁介面本身，請設
-`allow_host_api: true`。若要把外部網際網路擋在外面，設定 `allow_hosts`：
+**本機檔案與帶帳號密碼的網址。** 這台電腦上的 `file:` 網址可以打開，網路共用不行。像
+`https://user:password@site.example/` 這樣的網址，其中的帳號和密碼不會出現在工具的回答、
+即時畫面和日誌裡；那次呼叫本身仍照生物寫的樣子留在對話中。裝了 sandbox 外掛的生物，以及
+只能用自己資料夾的帳號，兩種都打不開。
+
+**本機開發伺服器。** 打開本機應用程式不需要任何 option。KohakuTerrarium
+自己也可以打開：不能執行指令的生物，仍能在瀏覽器裡按它的按鈕。`allow_host_api: false`
+會把它關上。裝了 sandbox 外掛時它是關著的，直到沙箱設了 `host_api: allow`；這樣的生物在
+保留登入的瀏覽器裡工作時，其他生物也不能在那裡打開 KohakuTerrarium。若要把外部網際網路擋在外面，設定 `allow_hosts`：
 
 ```yaml
 plugins:
@@ -687,8 +693,8 @@ kt run examples/agent-apps/web_tester --llm <model>
   selector loop：最常見的是用 `--reload` 啟動的伺服器（在 Windows 上，uvicorn 會用
   selector loop 跑重新載入的應用程式），或設定了 `WindowsSelectorEventLoopPolicy`
   的程式碼。請不加 `--reload` 啟動伺服器，或移除那個 policy。
-- **導覽被擋下。** 錯誤訊息會指出 URL 與原因。要連自己的 KohakuTerrarium
-  伺服器請設 `allow_host_api: true`；主機不在
+- **導覽被擋下。** 錯誤訊息會指出 URL 與原因。自己的 KohakuTerrarium
+  伺服器打不開時，看看 `allow_host_api` 是否關著，或沙箱是否沒有 `host_api: allow`；主機不在
   `allow_hosts` 裡就把它加進去；也檢查一下 sandbox 的 `network_allowlist`。
   link-local 位址無法放行。
 - **每次呼叫都是「dialog pending」。** 有一個 `confirm` 或 `prompt` 對話框開著。

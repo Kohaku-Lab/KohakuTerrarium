@@ -1,6 +1,7 @@
 /**
  * Build the confirmation shown before a destructive graph action, with the
- * consequences computed from the current topology. Edges need no confirm.
+ * consequences computed from the current topology. Edges need no confirm, nor does
+ * stopping a session in which nobody works: those run at once.
  *
  * A request is `{ title, lines, confirmLabel, run }`. One with `choices`, each
  * `{ id, label, lines, run }`, has no `run` of its own; the first is preselected.
@@ -94,7 +95,13 @@ export function channelDeleteRequest(view, actions, t, channel) {
   }
 }
 
+/** Request to stop a session, or null when no creature works in it: then it is stopped now. */
 export function sessionStopRequest(view, actions, t, session) {
+  const works = (c) => c.sessionId === session.id && c.status === "busy"
+  if (!view.model.creatures.some(works)) {
+    actions.stopSession(session.id)
+    return null
+  }
   return {
     title: t("graph.confirm.stopSession", { name: session.name }),
     lines: [t("graph.confirm.stopSessionBody", { n: session.creatureIds.length })],
