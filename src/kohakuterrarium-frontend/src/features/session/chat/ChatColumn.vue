@@ -130,6 +130,8 @@ const props = defineProps({
   second: { type: Boolean, default: false },
   // A conversation of its own choice instead of the active one.
   tab: { type: String, default: "" },
+  // One of many conversations on a page: few rows stay ready beyond those shown.
+  fewRows: { type: Boolean, default: false },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
   // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
@@ -166,7 +168,7 @@ provideSymbols(pictures)
 useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
-const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
+const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)

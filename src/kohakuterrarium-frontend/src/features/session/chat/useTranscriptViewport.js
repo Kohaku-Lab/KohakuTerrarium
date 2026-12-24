@@ -12,7 +12,8 @@
  * is the px of empty room under the last row while a window covers the end:
  * the end is that of the text, and a reader may scroll on into the room, which
  * following the tail then keeps. Above the end only the rows around the reader
- * are mounted (rowsAround); `atEnd` tells whether the last one is.
+ * are mounted (rowsAround); `atEnd` tells whether the last one is. `fewRows` is
+ * for one of many views on a page: it keeps few rows ready beyond what it shows.
  */
 
 import {
@@ -69,10 +70,10 @@ const FIRST_ROWS = { unitBudget: 80, messageLimit: 12 }
 const SCROLL_ROWS = { unitBudget: 30, messageLimit: 4 }
 // Rows added at a time to a view at the end, while nothing else happens.
 const GROW_ROWS = 5
-// A computer that takes longer than this for them, twice, stops at `SLOW_ROWS`: the others are
-// mounted only when they are read.
+// A computer that takes longer than this for them, twice, stops at `FEW_ROWS`, as a view with
+// `fewRows` does: the others are mounted only when they are read.
 const GROW_MS = 25
-const SLOW_ROWS = { unitBudget: 250, messageLimit: 40 }
+const FEW_ROWS = { unitBudget: 250, messageLimit: 40 }
 const nextIdle = {
   run: (work) =>
     typeof requestIdleCallback === "function"
@@ -90,6 +91,7 @@ export function useTranscriptViewport({
   instanceId,
   positions = new Map(),
   roomBelow = ref(0),
+  fewRows = false,
 }) {
   const viewportEl = ref(null)
   const isNearBottom = ref(true)
@@ -165,11 +167,11 @@ export function useTranscriptViewport({
     return !!el && shown && el.clientHeight > 0 && textEnd(el) < FILL_VIEWS * el.clientHeight
   }
 
-  const isSlow = () => kept.slowSteps > 1
+  const keepsFew = () => fewRows || kept.slowSteps > 1
   /** How many rows above a view at the end can be mounted ahead of the reader. */
   const canGrow = () => {
     const list = messages.value
-    const ahead = findRenderWindowStart(list, list.length, isSlow() ? SLOW_ROWS : {})
+    const ahead = findRenderWindowStart(list, list.length, keepsFew() ? FEW_ROWS : {})
     return Math.max(0, windowStart.value - ahead)
   }
 
@@ -248,7 +250,7 @@ export function useTranscriptViewport({
           state?.hasOlder &&
           !state.pending &&
           !state.hasNewer &&
-          !isSlow() &&
+          !keepsFew() &&
           (processing.value || chat._controllerForTab(tabKey.value)?.isCurrent()) &&
           !isTailRenderBudgetFull(messages.value)
         )
@@ -345,7 +347,7 @@ export function useTranscriptViewport({
     view: () => (shown && isHistoryMode.value ? viewportEl.value : null),
     end: textEnd,
     ahead: lookahead,
-    slow: isSlow,
+    slow: keepsFew,
     moved: remember,
     idle: nextIdle,
   })
