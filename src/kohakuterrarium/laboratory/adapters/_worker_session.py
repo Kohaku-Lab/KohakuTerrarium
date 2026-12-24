@@ -240,7 +240,7 @@ class WorkerSessionAttacher:
         if session_id in self._graph_tees:
             return
         self._listed.remove(session_id)
-        if taken and path is not None and not is_part(session_id):
+        if taken and path is not None:
             await asyncio.to_thread(settle_copy, path, session_id)
 
     def _keep_until_done(
@@ -319,7 +319,8 @@ class WorkerSessionAttacher:
             if whole:
                 if is_part(session_id):
                     await part_sent(self._node, session_id)
-                if session_id not in self._graph_tees:
+                    self._listed.remove(session_id)
+                elif session_id not in self._graph_tees:
                     await self._settled(session_id)
 
         return self._keep_until_done(session_id, complete, records)
