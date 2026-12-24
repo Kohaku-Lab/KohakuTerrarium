@@ -259,9 +259,12 @@ describe("session canvas", () => {
     expect(busy.ctx.side.value.kind).toBe("file")
   })
 
-  it.each([false, true])(
-    "comes back after a reload at the pearl and version that were open (phone: %s)",
-    async (phone) => {
+  it.each([
+    [false, "canvas"],
+    [true, undefined],
+  ])(
+    "comes back after a reload at the pearl and version that were open, on a phone behind the chat (phone: %s)",
+    async (phone, side) => {
       listed.c1 = [pearl("w1", 3), pearl("w2", 9)]
       const before = await open({ phone })
       before.canvas.show("pearl:lead:w1", "w1-v2")
@@ -270,7 +273,7 @@ describe("session canvas", () => {
 
       setActivePinia(createPinia())
       const after = await open({ phone })
-      expect(after.ctx.side.value?.kind).toBe("canvas")
+      expect(after.ctx.side.value?.kind).toBe(side)
       expect(after.canvas.active.value.key).toBe("pearl:lead:w1")
       expect(after.canvas.version.value.number).toBe(2)
     },

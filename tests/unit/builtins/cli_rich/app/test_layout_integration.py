@@ -29,7 +29,8 @@ class _FakeAgent:
         self.config = SimpleNamespace(name=name)
         self.llm = SimpleNamespace(model=f"model-for-{name}", _profile_max_context=0)
         self.input = None
-        self.output_router = SimpleNamespace(default_output=None)
+        widgets = SimpleNamespace(pending_question=lambda: None)
+        self.output_router = SimpleNamespace(default_output=None, widgets=widgets)
         self.injected: list[str] = []
         self.interrupt_calls = 0
         self._processing_task = None

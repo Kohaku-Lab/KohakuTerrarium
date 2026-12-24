@@ -278,7 +278,7 @@ anything for a model:
 | `downloads`, `dialogs` | download saving and caps; dialog bookkeeping |
 | `session/types`, `session/sink`, `session/lifecycle` | states and limits, driver events, launch / lock / teardown / idle close |
 | `session/reading`, `read` | the structured read and its one-shot helper |
-| `session/live`, `live/` | the session as a screen of `../screen/`: tabs, dialogs and fields beside the picture, the screencast, the user's input |
+| `session/live`, `live/` | the session as a screen of `../screen/`: tabs, dialogs and fields beside the picture, the screencast, the user's input and the files they hand to a page |
 | `access` | the contract for reaching the agent's session |
 
 The **agent-facing layer** turns pages into text for a model:

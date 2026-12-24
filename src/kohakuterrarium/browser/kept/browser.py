@@ -196,9 +196,12 @@ class KeptBrowser:
                 run.routing.give(page, window)
             await window.show(address, bounds)
         except BaseException:
+            pages = run.routing.pages_of(window)
             run.windows.discard(window)
             run.routing.forget(window)
-            if not run.used():
+            if run.used():
+                await run.close_pages(pages)
+            else:
                 await self._finish(run)
             raise
         return window
@@ -384,7 +387,9 @@ class KeptBrowser:
         async with self._turn:
             if self._window is window:
                 self._window = None
-                self._lock.release()
+                # a browser that started since the window closed has the folder
+                if self._run is None:
+                    self._lock.release()
 
     async def close(self) -> None:
         """Close the running browser and the window, whoever uses them."""

@@ -16,7 +16,7 @@ class _Committer:
     def text(self, markup: str) -> None:
         self.markup.append(markup)
 
-    def commit(self, renderable: object) -> None:
+    def renderable(self, renderable: object) -> None:
         self.renderables.append(renderable)
 
 

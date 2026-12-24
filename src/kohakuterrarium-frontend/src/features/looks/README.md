@@ -45,12 +45,14 @@ desktop app and of the VS Code extension.
 ## Where they stand
 
 - In the chat the figure leans on the composer and the conversation ends above it. It goes below the
-  edge while the reader is further up or the composer is tall. The pointer goes through it: she looks where it is
+  edge while the reader is further up, the composer is tall or she would take more than two thirds of the
+  conversation, as above the keyboard of a tablet on its side. The pointer goes through it: she looks where it is
   (`figure/pointer.js`) and whether that is on what is drawn of her (`figure/shape.js`).
 - In the graph it is there while its creature works or waits, or while the pointer is on the card or on her. It
-  stands on the card where all of it has room, else in the card with its feet on the lower edge.
+  stands on the card where all of it has room, above the head of a group on the edge of the group, else in the
+  card with its feet on the lower edge.
   Nothing marked `data-words` is covered; what is marked `data-soft` fades while it stands there. It
-  never touches the card of another, a port or the end of a line, and is never smaller than 64 px.
+  never touches the card of another, the head of a group, a port or the end of a line, and is never smaller than 64 px.
 
 ## Looks a user makes
 

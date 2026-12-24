@@ -8,6 +8,7 @@ from collections.abc import Container, Iterable
 
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.prompt.sections import Section, compose
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -71,24 +72,35 @@ def collect_tool_contributions(
     return triples
 
 
-def build_tool_guidance_section(
+def tool_guidance_sections(
     registry: Registry | None,
     names: Iterable[str] | None = None,
     renderers: Container[str] | None = None,
-) -> str:
-    """Build a cache-stable Markdown guidance section from tool contributions."""
+) -> list[Section]:
+    """One part for each tool that contributes guidance, in a cache-stable order."""
     triples = collect_tool_contributions(registry, names, renderers)
-    if not triples:
-        return ""
-
     by_bucket: dict[str, list[tuple[str, str]]] = {b: [] for b in _BUCKETS}
     for bucket, name, contribution in triples:
         by_bucket[bucket].append((name, contribution))
     for entries in by_bucket.values():
         entries.sort(key=lambda pair: pair[0])
 
-    lines = ["## Tool guidance", ""]
-    for bucket in _BUCKETS:
-        for name, contribution in by_bucket[bucket]:
-            lines.append(f"- **{name}**: {contribution}")
-    return "\n".join(lines)
+    return [
+        Section(
+            f"guidance:{name}",
+            f"- **{name}**: {contribution}",
+            group="## Tool guidance\n\n",
+            joint="\n",
+        )
+        for bucket in _BUCKETS
+        for name, contribution in by_bucket[bucket]
+    ]
+
+
+def build_tool_guidance_section(
+    registry: Registry | None,
+    names: Iterable[str] | None = None,
+    renderers: Container[str] | None = None,
+) -> str:
+    """The ``## Tool guidance`` part of a prompt; empty without a contribution."""
+    return compose(tool_guidance_sections(registry, names, renderers))

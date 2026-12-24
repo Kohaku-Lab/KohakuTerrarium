@@ -232,7 +232,7 @@ describe("MacroShell — density branch", () => {
 })
 
 describe("MacroShell — surface indicators", () => {
-  it("rail [C] click opens an attach tab; second click closes", async () => {
+  it("rail chat button: a click opens an attach tab; second click closes", async () => {
     const router = makeRouter()
     const conversations = useConversationsStore()
     const rows = [
@@ -255,18 +255,17 @@ describe("MacroShell — surface indicators", () => {
     await flushPromises()
     const tabs = useTabsStore()
     const railItem = wrapper.findComponent(RailItem)
-    // Find the [C] button (first surface indicator)
+    // The first surface indicator
     const buttons = railItem.findAll("button")
-    const cBtn = buttons.find((b) => b.text() === "C")
+    const cBtn = buttons.find((b) => b.attributes("title") === "Open chat")
     expect(cBtn).toBeDefined()
-    expect(cBtn.attributes("title")).toBe("Open chat")
     await cBtn.trigger("click")
     expect(tabs.surfaceTabsForTarget("agent-1").chat).toBeDefined()
     await cBtn.trigger("click")
     expect(tabs.surfaceTabsForTarget("agent-1").chat).toBeUndefined()
   })
 
-  it("rail [I] click opens an inspector tab", async () => {
+  it("rail inspector button: a click opens an inspector tab", async () => {
     const router = makeRouter()
     const conversations = useConversationsStore()
     const rows = [
@@ -289,7 +288,7 @@ describe("MacroShell — surface indicators", () => {
     await flushPromises()
     const tabs = useTabsStore()
     const railItem = wrapper.findComponent(RailItem)
-    const iBtn = railItem.findAll("button").find((b) => b.text() === "I")
+    const iBtn = railItem.findAll("button").find((b) => b.attributes("title") === "Open inspector")
     expect(iBtn).toBeDefined()
     await iBtn.trigger("click")
     expect(tabs.surfaceTabsForTarget("agent-1").inspector).toBeDefined()

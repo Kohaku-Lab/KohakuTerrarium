@@ -13,7 +13,8 @@
         >
         <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: nameOfModel(tc.llm_name || tc.model) }) }}</span>
       </span>
-      <span v-if="decision" class="kt-text-caption text-warm-500 shrink-0 max-w-[45%] truncate" :title="decision" data-testid="tool-decision">{{ decision }}</span>
+      <span v-if="failure" class="kt-text-caption text-warm-500 shrink-0 max-w-[45%] truncate" :title="failure" data-testid="tool-failure">{{ failure }}</span>
+      <span v-else-if="decision" class="kt-text-caption text-warm-500 shrink-0 max-w-[45%] truncate" :title="decision" data-testid="tool-decision">{{ decision }}</span>
       <span v-if="tc.notStarted" class="kt-text-caption text-warm-500 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="away" class="kt-text-micro text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="kt-text-micro text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
@@ -24,8 +25,6 @@
 
     <WaitingLine v-if="running" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" />
     <WorkWindowLine v-if="running && atWork" :title="atWork.title" :users="atWork.users" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5 bg-sapphire/8 dark:bg-sapphire/12" />
-
-    <ScreenThumb v-if="livePath" :path="livePath" class="mx-3 my-1.5" @open="showIt" />
 
     <!-- Pinned media (the tool's product) stays visible while details are collapsed;
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
@@ -55,7 +54,7 @@
                 </template>
               </div>
             </template>
-            <MarkdownRenderer v-else :content="ended || tc.result" :origin="markdownOrigin" />
+            <MarkdownRenderer v-else :content="refusedChild || ended || tc.result" :origin="markdownOrigin" />
           </div>
         </div>
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 kt-text-caption text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
@@ -139,14 +138,14 @@ import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
 import { plainEnd } from "./callEnd.js"
+import { saidInResult } from "@/features/chat/message/row/refusal.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
-import ScreenThumb from "./ScreenThumb.vue"
-import { inBrowser, placeOf, useScreenLink, worksAtScreen } from "./screenLink.js"
+import { placeOf, useScreenLink, worksAtScreen } from "./screen/screenLink.js"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -165,16 +164,8 @@ const { t } = useI18n()
 const decision = useDecision(() => props.tc.jobId, t)
 const openFile = useFileLinks()
 const screenLink = useScreenLink()
-const showScreen = computed(() => Boolean(screenLink) && worksAtScreen(props.tc))
+const showScreen = computed(() => worksAtScreen(props.tc) && Boolean(screenLink?.pathOf(placeOf(props.tc))))
 const showIt = () => screenLink.open(placeOf(props.tc))
-/** Calls at one screen run one after the other, so only the first of them shows it. */
-const livePath = computed(() => {
-  if (!showScreen.value || !running.value) return ""
-  const id = props.tc.jobId || props.tc.id
-  const tab = chat.runningJobs?.[id]?.tab
-  const first = Object.entries(chat.runningJobs || {}).find(([, job]) => job.tab === tab && worksAtScreen(job) && inBrowser(job) === inBrowser(props.tc))
-  return first && first[0] !== id ? "" : screenLink.pathOf(placeOf(props.tc))
-})
 const shownMedia = useMediaParts()
 const pearlHost = usePearlHost()
 const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearlHost) }))
@@ -208,7 +199,7 @@ function toggleChild(index) {
 }
 
 // ── Follow-mode auto-scroll for the two internal scroll containers. ──
-// Logic mirrors ChatPanel's outer scroller: we auto-stick to the bottom
+// Logic mirrors the transcript's own scroller: we auto-stick to the bottom
 // while the user hasn't manually scrolled up. Once they do, we stop
 // following until they scroll back within ~32 px of the bottom.
 const NEAR_BOTTOM_PX = 32
@@ -301,6 +292,17 @@ const canPromote = computed(() => {
 const ended = computed(() => {
   const plain = props.tc.status === "error" || props.tc.status === "interrupted" ? plainEnd(props.tc.result) : null
   return plain ? t(plain.key, plain.values) : ""
+})
+
+const refusedChild = computed(() => (props.tc.kind === "subagent" && props.tc.status === "error" ? saidInResult(t, props.tc.result) : ""))
+
+/** Why the call failed, in its first line; the opened row says it whole. */
+const failure = computed(() => {
+  if (refusedChild.value || props.tc.status !== "error" || ended.value || props.expanded || typeof props.tc.result !== "string") return ""
+  return props.tc.result
+    .trim()
+    .replace(/^ERROR: /, "")
+    .split("\n", 1)[0]
 })
 
 const statusIcon = computed(() => {

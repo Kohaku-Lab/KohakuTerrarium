@@ -449,6 +449,18 @@ def test_a_converted_session_is_counted_and_deleted_as_one(tmp_path):
     assert not [*tmp_path.glob("s.*artifacts")]
 
 
+def test_what_was_kept_of_screens_goes_with_the_session(tmp_path):
+    """Nobody made these pictures on purpose, so none is left behind without the tick."""
+    store = SessionStore(tmp_path / "s.kohakutr.v4")
+    store.init_meta("s", "agent", "", "", ["alice"])
+    store.write_artifact("screens/a.jpg", b"a page")
+    store.write_artifact("generated_images/cat.png", b"cat")
+    folder = store.artifacts_dir
+    store.close()
+    delete_saved("s", tmp_path, artifacts=False)
+    assert [file.name for file in folder.rglob("*.*")] == ["cat.png"]
+
+
 async def test_a_worker_keeps_the_pictures_of_a_copy_it_converted(
     tmp_path, monkeypatch
 ):

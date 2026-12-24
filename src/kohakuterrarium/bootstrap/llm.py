@@ -27,11 +27,11 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 from kohakuterrarium.llm.profiles.resolve import (
     LLMProfile,
     get_default_model,
-    missing_provider,
     profile_to_identifier,
     resolve_controller_llm,
     unresolved_model,
 )
+from kohakuterrarium.llm.profiles.stated import STATED_KEYS, body_with_tier
 from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.llm.scripted_model import scripted_factory, scripted_models
 from kohakuterrarium.utils.config_dir import to_run
@@ -96,6 +96,7 @@ def create_llm_provider(
     """
     login_consent.ensure_recorded()
     controller_data = _extract_controller_data(config)
+    llm = llm or picked_model(config)
     profile = resolve_controller_llm(controller_data, llm)
 
     if profile:
@@ -104,8 +105,8 @@ def create_llm_provider(
     named = llm or controller_data.get("llm")
     if not named and "model" not in controller_data:
         named = get_default_model()
-    provider = controller_data.get("provider", "")
-    if named and (missing_provider(named, provider) or not config.model):
+    provider = "" if llm else controller_data.get("provider", "")
+    if named:
         raise unresolved_model(named, provider)
 
     # Inline controller fields remain a compatibility fallback.
@@ -164,6 +165,26 @@ def _extract_controller_data(config: AgentConfig) -> dict[str, Any]:
     if llm_ref:
         data["llm"] = llm_ref
     return data
+
+
+def picked_model(config: AgentConfig) -> str | None:
+    """The selector the user picked for this creature, when the config keeps one."""
+    return (config.llm_profile or None) if config.llm_is_picked else None
+
+
+def stated_knobs(config: AgentConfig) -> dict[str, Any]:
+    """The effort and temperature the config writes, which count for every model."""
+    stated = {
+        "temperature": config.temperature,
+        "reasoning_effort": config.reasoning_effort,
+    }
+    return {key: value for key, value in stated.items() if value not in (None, "")}
+
+
+def stated_of_own_model(config: AgentConfig) -> dict[str, Any]:
+    """All that the config writes about the model it runs unless another is picked."""
+    written = _extract_controller_data(config)
+    return {k: v for k, v in written.items() if k in STATED_KEYS} | stated_knobs(config)
 
 
 def config_names_llm(config: AgentConfig) -> bool:
@@ -334,7 +355,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
             model=profile.model,
             temperature=profile.temperature,
             max_tokens=profile.max_output or None,
-            extra_body=profile.extra_body or None,
+            extra_body=body_with_tier(profile.extra_body, profile.service_tier) or None,
             retry_policy=retry_policy,
         )
     provider._profile_max_context = profile.max_context
@@ -361,13 +382,15 @@ def _apply_backend_native_identity(provider: LLMProvider, profile: LLMProfile) -
         provider.provider_native_tools = frozenset(backend_tools)
 
 
-def create_llm_from_profile_name(name: str) -> LLMProvider:
+def create_llm_from_profile_name(name: str, **stated: Any) -> LLMProvider:
     """Resolve and instantiate a profile for live model switching.
+
+    ``stated`` is what the creature's config writes; see :func:`stated_knobs`.
 
     Raises:
         ValueError: If profile not found or API key missing.
     """
-    profile = resolve_controller_llm({}, llm=name)
+    profile = resolve_controller_llm(stated, llm=name)
     if not profile:
         raise unresolved_model(name)
     return _create_from_profile(profile)
@@ -388,7 +411,7 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
 
         provider = CodexOAuthProvider(
             model=config.model,
-            reasoning_effort=config.reasoning_effort,
+            reasoning_effort=config.reasoning_effort or "medium",
             service_tier=config.service_tier,
             retry_policy=config.retry_policy,
             extra_body=config.extra_body or None,
@@ -435,7 +458,7 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
         model=config.model,
         temperature=config.temperature,
         max_tokens=config.max_tokens,
-        extra_body=config.extra_body or None,
+        extra_body=body_with_tier(config.extra_body, config.service_tier) or None,
         retry_policy=config.retry_policy,
     )
 

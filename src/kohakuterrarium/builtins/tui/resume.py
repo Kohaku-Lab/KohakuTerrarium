@@ -278,7 +278,10 @@ def _build_turn_widgets(
         elif step_type == "processing_error":
             kind = data.get("error_type") or "Error"
             said = said_error(
-                kind, str(data.get("error", "")), returns_at=data.get("returns_at")
+                kind,
+                str(data.get("error", "")),
+                returns_at=data.get("returns_at"),
+                refusal=data.get("refusal"),
             )
             text = ": ".join(said)
             widgets.append(SystemNotice(text, command="Processing Error", error=True))

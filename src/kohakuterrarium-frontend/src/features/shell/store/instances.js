@@ -189,9 +189,6 @@ export const useInstancesStore = defineStore("instances", {
     renameSession(id, title) {
       for (const instance of new Set([...this.list, this.current])) {
         if (instance?.id !== id) continue
-        // A creature on another machine keeps its own name.
-        const [only, ...others] = instance.creatures || []
-        if (only && !others.length && (only.home_node || "_host") === "_host") only.name = title
         instance.config_name = title
         instance.session_name = title
         useTabsStore().updateSurfaceMeta(id, instance)
@@ -310,6 +307,8 @@ function _mapSession(data) {
     // An agent outside KT that visits the session: `{last_seen, waiting}`.
     guest: c.guest || null,
     look: c.look || "",
+    // What its config says and KT cannot use: `{text, said}`, English and translations.
+    config_notes: c.config_notes || [],
     model: c.model || "",
     llm_name: c.llm_name || "",
     // Model-selection flags of a package backend bound to the creature's class.

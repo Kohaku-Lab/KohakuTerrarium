@@ -28,6 +28,7 @@ from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
+from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -133,7 +134,7 @@ class TestGemsIntegration:
         # Its conversation is kept short at the length the user sets, for the running
         # one too; the wakes go on.
         manager = ruby.session.creature.agent.compact_manager
-        assert (manager.config.starts_at, manager._compact_count) == (100_000, 0)
+        assert (manager.config.starts_at, manager._compact_count) == (200_000, 0)
         life.host.change("ruby", {"settings": {"compact_at": 900}})
         await life.pass_time(DAY)
         await manager.wait_for_current()
@@ -144,7 +145,7 @@ class TestGemsIntegration:
         told = store.get_events("Ruby")
         store.close(update_status=False)
         sizes = [e["context_limit"] for e in told if "context_limit" in e]
-        assert sizes[-2:] == [100_000, 900]
+        assert sizes[-2:] == [200_000, 900]
         life.host.change("ruby", {"settings": {"compact_at": 0}})
         await life.pass_time(6 * DAY)
         assert manager.config.starts_at == manager.config.window_share
@@ -159,7 +160,8 @@ class TestGemsIntegration:
         outcomes = [(e["started"] - start, e["outcome"]) for e in life.wakes(start)]
         assert [o for _, o in outcomes] == ["failed", "failed", "done"]
         assert [round(at / 60) for at, _ in outcomes] == [60, 65, 95]
-        assert "refuses" in life.wakes(start)[0]["error"]
+        failed = diary_entry(life.wakes(start)[0])["trouble"]
+        assert failed == {"kind": "credit", "text": "the model refuses"}
         assert "did not finish" in minds.read[-1]
 
         # The model refuses for days: it still wakes every day.
@@ -285,7 +287,7 @@ class TestGemsIntegration:
         life.ruby.wake_now()
         start = life.clock.now()
         await life.settled()
-        own = life.ruby.watcher.own_sessions()
+        own = [view.id for view in await life.ruby.watcher.own_sessions()]
         assert len(own) == 3, "the two and the one it lives in"
         for session_id in own:
             mark = started_by(life.engine._session_stores[session_id])

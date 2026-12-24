@@ -192,6 +192,16 @@ class TestKernelEnforcement:
         assert result["returncode"] == 0, result["stderr"]
         assert (workspace / "build" / "out.txt").read_text(encoding="utf-8") == "ok\n"
 
+    async def test_the_writable_area_stays_where_the_creature_is(self, dirs):
+        workspace, outside = dirs
+        write = f"echo ok > '{workspace}/out.txt'; echo no > here.txt"
+        result = await SandboxPlugin().run_subprocess_exec(
+            ["/bin/sh", "-c", write], cwd=outside, workspace=workspace, timeout=30
+        )
+        assert _refused(result), result
+        assert (workspace / "out.txt").read_text(encoding="utf-8") == "ok\n"
+        assert not (outside / "here.txt").exists()
+
     async def test_deny_list_holds_even_at_broad_write(self, dirs):
         workspace, outside = dirs
         sandbox = SandboxPlugin(fs_write="broad", fs_deny=[str(outside)])

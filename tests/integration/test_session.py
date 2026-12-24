@@ -2747,7 +2747,9 @@ class TestSessionIntegration:
             cold_again.skills.disable("tuned")
             await cold_again._process_event(create_user_input_event("note it"))
             toggled = cold_again.controller.conversation.to_messages()
-            assert toggled[0]["content"].endswith("Text added while running.")
+            told = cold_again.llm.last_messages[-1]["content"]
+            assert "Text added while running." in told and told.endswith("note it")
+            assert toggled[0] == continued[0]
             await cold_again.stop()
         finally:
             cold_store.close()
@@ -2758,10 +2760,11 @@ class TestSessionIntegration:
             kept = skills_off.controller.conversation.to_messages()
             assert kept[1:] == toggled[1:]
             assert "`tuned`" in toggled[0]["content"]
-            assert "`muted`" not in kept[0]["content"]
-            assert "`tuned`" not in kept[0]["content"]
-            assert "`steady`" in kept[0]["content"]
-            assert kept[0]["content"].endswith("Text added while running.")
+            assert kept[0] == toggled[0]
+            holds = skills_off.get_system_prompt()
+            assert "`muted`" not in holds and "`tuned`" not in holds
+            assert "`steady`" in holds
+            assert holds.endswith("Text added while running.")
             assert skills_off.skills.get("muted").enabled is False
             assert skills_off.skills.get("steady").enabled is True
             assert skills_off.skills.get("tuned").enabled is False

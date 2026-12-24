@@ -151,6 +151,7 @@ async def test_observer_reads_lifecycle_and_pending_work(engine):
         await task
     fresh = await engine.add_creature(_creature("fresh"), session=False)
     for host in (fresh, creature):
+        host._input_task = task
         host._on_input_task_done(task)
         failed = host.get_status()["turn"]
         assert failed["state"] == "failed"

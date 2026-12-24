@@ -8,11 +8,17 @@ Skips when Playwright or its Chromium is missing.
 """
 
 import asyncio
+import base64
 import io
 
+import httpx
 import pytest
+from fastapi import FastAPI
 from PIL import Image
 
+from kohakuterrarium.api.deps import get_service_factory
+from kohakuterrarium.api.routes.persistence import artifacts
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -51,7 +57,10 @@ width: 300px; height: 50px }}</style><body style="background: rgb(250, 250, 250)
 <option>Guest<option>Member</select>
 <button style="top: 300px" onclick="this.textContent = confirm('Send it?') ? 'Sent' : 'Kept'"
 >Send</button>
-<button style="top: 400px" ondblclick="document.title = 'Twice'">Rename</button>"""
+<button style="top: 400px" ondblclick="document.title = 'Twice'">Rename</button>
+<input id="papers" type="file" multiple aria-label="Papers" style="top: 500px"
+ onchange="Promise.all([...this.files].map(async (one) => one.name + '=' + await one.text()))
+ .then((all) => document.title = all.join(' '))">"""
 
 
 class Watcher:
@@ -76,9 +85,25 @@ class Watcher:
                 await self._read(what)
         return self.pictures[-1]
 
-    async def _read(self, what: str) -> None:
+    async def refusal(self, what: str) -> str:
+        """Read on until an input is refused; the words about it."""
+        async with asyncio.timeout(LIMIT_S):
+            while True:
+                frame = await self._next(what)
+                if "error" in frame:
+                    self.state = frame
+                    return frame["error"]
+                await self._take(frame)
+
+    async def _next(self, what: str) -> dict:
         frame = await anext(self.stream, None)
         assert frame is not None, f"the stream ended before {what}"
+        return frame
+
+    async def _read(self, what: str) -> None:
+        await self._take(await self._next(what))
+
+    async def _take(self, frame: dict) -> None:
         if frame["type"] == "state":
             assert "error" not in frame, frame["error"]
             self.state = frame
@@ -103,8 +128,8 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
     tmp_path, monkeypatch
 ):
     """the user opens it before the creature did → goes to a site → fills in a form, with a
-    password field and a list named beside the picture → a dialog → a double click → a
-    second tab → the creature is told and works on, its steps named without what it
+    password field and a list named beside the picture → a dialog → a double click → files
+    from their device → a second tab → the creature is told and works on, its steps named without what it
     types → the user takes over in the middle, which ends the list → gives back → watched
     it stays open, unwatched it closes by itself."""
     pytest.importorskip("playwright.async_api")
@@ -119,10 +144,23 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
     work.mkdir()
     (folder / "config.yaml").write_text(CONFIG.format(port=site.port))
     llm = StepLLM()
-    engine = Terrarium()
+    engine = Terrarium(session_dir=tmp_path / "sessions")
+    web = FastAPI()
+    web.include_router(artifacts.router, prefix="/api/sessions")
+    service = LocalTerrariumService(engine)
+    web.dependency_overrides[get_service_factory] = lambda: lambda: service
+    web.dependency_overrides[get_session_folders] = lambda: SessionFolders(
+        tmp_path / "sessions"
+    )
     host = await engine.add_creature(str(folder), llm=llm, pwd=str(work))
     creature = Creature(host.agent, llm)
     session = host.agent.plugins.get_plugin("browser").session
+
+    def kept() -> dict:
+        """What the conversation has of the screen from the turn that ended last."""
+        events = host.agent.session_store.get_events(host.name)
+        return [one for one in events if one["type"] == "activity:screen_kept"][-1]
+
     try:
         assert host.get_status()["screens"] == ["browser"]
         try:
@@ -177,17 +215,59 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         await user.until(
             lambda now: now["tabs"][0]["title"] == "Twice", "a double click"
         )
+        # The page asks for files; the user takes none, then two from their own device.
+        await user.click(520)
+        await user.until(lambda now: now["files"] == {"multiple": True}, "a question")
+        await user.do("files", sizes=[])
+        await user.until(lambda now: now["files"] is None, "no file")
+        await user.click(520)
+        await user.until(lambda now: now["files"], "the question again")
+        # A piece that got lost: the page still waits, and gets nothing cut short.
+        await user.do("file", file=0, at=0, name="a.txt", data="")
+        await user.do("files", sizes=[7])
+        said = await user.refusal("a file cut short")
+        assert "did not arrive whole" in said and user.state["files"]
+        pieces = [
+            (0, 0, "a.txt", b"one "),
+            (0, 4, "a.txt", b"two"),
+            (1, 0, "b.txt", b""),
+        ]
+        for file, at, name, data in pieces:
+            piece = base64.b64encode(data).decode()
+            await user.do("file", file=file, at=at, name=name, data=piece)
+        await user.do("files", sizes=[7, 0])
+        now = await user.until(
+            lambda now: now["tabs"][0]["title"] == "a.txt=one two b.txt=", "the files"
+        )
+        assert now["files"] is None
+        await user.click(520)
+        await user.until(lambda now: now["files"], "asking once more")
+        await user.do("files", sizes=[])
+        await user.until(lambda now: now["files"] is None, "no other file")
+        for _ in range(2):
+            await user.click(420)
+        await user.until(lambda now: now["tabs"][0]["title"] == "Twice", "its name")
         await user.do("new_tab")
         now = await user.until(lambda now: len(now["tabs"]) == 2, "a second tab")
         assert now["tab"] == "t3" and now["tabs"][0]["id"] == "t2"
         await user.do("close_tab", id="t3")
         await user.until(lambda now: now["tab"] == "t2", "the first tab again")
+        await user.click(420)
 
         # The creature gets the page as the user left it, and hears of that.
         await stream.send({"type": "give_back"})
         page = await creature.call("browser_snapshot")
         assert "The user has worked in this browser" in page
         assert 'button "Sent"' in page and "Grace" in page
+        card = kept()
+        assert card["job_id"] and card["screen"]["private"] is False
+        assert card["screen"]["title"] == "Twice"
+        assert card["screen"]["url"] == site.url("/form")
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(web), base_url="http://kt"
+        ) as page_of_user:
+            answer = await page_of_user.get(card["screen"]["picture"])
+        assert Image.open(io.BytesIO(answer.content)).size == (960, 600)
         name, secret = ref_of(page, "textbox", "Name"), ref_of(
             page, "textbox", "Password"
         )
@@ -212,10 +292,17 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         await user.until(lambda now: now["holder"] == "user", "taking over")
         ended = await within(working, "the list ends")
         assert "not started: the user took over the browser" in ended
+        # The password field has the keyboard: words only.
+        assert (kept()["screen"]["private"], kept()["screen"]["picture"]) == (True, "")
+        await user.click(20)
+        await user.do("type", text=SECRET)
+        await user.click(420)
         looking = asyncio.create_task(creature.call("browser_snapshot"))
         await user.until(lambda now: now["waiting"], "the next call waits")
         await stream.send({"type": "give_back"})
         assert 'button "Rename"' in await within(looking, "it goes on")
+        # No field has the keyboard, but a secret can be read on the page.
+        assert (kept()["screen"]["private"], kept()["screen"]["picture"]) == (True, "")
 
         # Watched it stays open; once nobody looks, it closes by itself.
         await asyncio.sleep(1.5)

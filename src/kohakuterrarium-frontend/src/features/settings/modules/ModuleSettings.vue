@@ -2,9 +2,9 @@
   <div class="flex flex-col gap-4" data-test="module-settings">
     <div class="flex items-center gap-2 flex-wrap">
       <button v-for="kind in ['tools', 'plugins']" :key="kind" type="button" class="h-7 px-3 rounded-lg kt-text-body" :class="tab === kind ? 'bg-iolite/10 text-iolite' : 'text-warm-500'" :aria-pressed="tab === kind" :disabled="busy" @click="changeView(() => (tab = kind))">{{ t(`settings.modules.${kind}`) }}</button>
-      <el-input :model-value="query" :disabled="busy" @update:model-value="changeView(() => (query = $event))" size="small" clearable class="!w-48 ml-auto max-md:!w-full max-md:order-last" :placeholder="t('settings.modules.filter')" />
+      <el-input :model-value="query" :disabled="busy" @update:model-value="changeView(() => (query = $event))" size="small" clearable class="!w-48 ml-auto tight:!w-full tight:order-last" :placeholder="t('settings.modules.filter')" />
       <button v-if="live && tab === 'tools'" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg kt-text-body" :class="byOrigin ? 'bg-iolite/10 text-iolite' : 'text-warm-500'" :aria-pressed="byOrigin" :disabled="busy" data-test="group-by-origin" @click="changeView(() => (byOrigin = !byOrigin))"><span class="i-carbon-group-objects" aria-hidden="true" />{{ t("settings.modules.groupByOrigin") }}</button>
-      <span class="max-md:ml-auto max-md:pr-1"><button type="button" class="i-carbon-renew text-warm-500" :aria-label="t('settings.modules.refresh')" :disabled="busy" @click="load" /></span>
+      <span class="tight:ml-auto tight:pr-1"><button type="button" class="i-carbon-renew text-warm-500" :aria-label="t('settings.modules.refresh')" :disabled="busy" @click="load" /></span>
     </div>
     <p v-if="live && tab === 'tools'" class="-mt-2 kt-text-caption text-warm-500 leading-relaxed" data-test="origin-hint">{{ t("settings.modules.originHint") }}</p>
     <p v-if="error" class="kt-text-body text-coral" role="alert">{{ t("settings.moduleForm.operationError") }}: {{ error }}</p>
@@ -156,7 +156,7 @@ async function toggle(module, enabled) {
   notice.value = ""
   let failure = ""
   try {
-    const result = sessionId ? await moduleAPI.toggle(sessionId, creatureId, module.type, module.name) : await moduleDefaultsAPI.patch(module.type, module.name, { enabled })
+    const result = sessionId ? await moduleAPI.toggle(sessionId, creatureId, module.type, module.name, enabled) : await moduleDefaultsAPI.patch(module.type, module.name, { enabled })
     module.enabled = result.enabled
     if (result.warning) notice.value = t("settings.modules.toggleWarning", { name: module.name, warning: result.warning })
   } catch (err) {

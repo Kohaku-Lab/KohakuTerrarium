@@ -110,11 +110,12 @@ async def test_removed_skill_is_not_advertised_and_additions_stay(
         llm = ScriptedLLM(["ok"] * 3)
         async with _resumed(path, llm, entry) as agent:
             assert (await agent.run("again")).ok
-            prompt = _system(llm)
+            prompt = agent.get_system_prompt()
             assert "- `alpha`" not in prompt and "- `beta`" in prompt
             assert "You are the scribe." in prompt and prompt.count(KEEP) == 1
-            agent.refresh_system_prompt()
-            assert agent.get_system_prompt().count(KEEP) == 1
+            # The model reads it once, in the prompt or beside a message.
+            assert "You are the scribe." in _system(llm)
+            assert str(llm.call_log[-1]).count("- `beta`") == 1
 
 
 @pytest.mark.parametrize("before_attach", [False, True])

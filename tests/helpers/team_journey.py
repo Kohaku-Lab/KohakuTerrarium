@@ -1,6 +1,7 @@
 """The notes of a graph through merge, split, resume and changes by everybody."""
 
 import asyncio
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,10 @@ from kohakuterrarium.testing.llm import ScriptEntry
 from tests.helpers.waiting import wait_until
 
 NEWS = "[Your team's notes changed: "
+_OF_THE_PROMPT = re.compile(
+    r"\[Your system prompt changed.*?\[End of the change to your system prompt\]\s*",
+    re.DOTALL,
+)
 
 
 def _call(content: str = "", **args: str) -> str:
@@ -31,10 +36,14 @@ def _say(creature: Any, *answers: str) -> None:
 
 
 async def _do(creature: Any, *answers: str, text: str = "go") -> str:
-    """Run one turn with these answers; returns the message the last one answers."""
+    """Run one turn with these answers; returns the message the last one answers.
+
+    What it says of the group itself is left out.
+    """
     _say(creature, *answers, "ok")
     assert (await creature.run(text, timeout=10)).ok
-    return str(creature.agent.llm.last_messages[-1]["content"])
+    heard = str(creature.agent.llm.last_messages[-1]["content"])
+    return _OF_THE_PROMPT.sub("", heard)
 
 
 def _team(creature: Any) -> dict[str, str]:

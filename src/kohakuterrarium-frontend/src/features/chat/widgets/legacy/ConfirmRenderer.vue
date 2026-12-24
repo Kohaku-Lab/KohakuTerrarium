@@ -1,12 +1,12 @@
 <template>
-  <div class="ui-event-card" :class="['accent-' + (spec.accent || 'warning'), { 'ui-event-done': isResolved }]">
+  <div class="ui-event-card" :class="['accent-' + (spec.accent || 'warning'), isResolved ? 'ui-event-done' : 'ui-event-open']">
     <div class="ui-event-header">
       <span class="i-carbon-warning-alt text-amber kt-text-body" />
       <span class="kt-text-body font-medium text-[var(--kg-ink-amber)]">{{ t("chat.widget.confirm") }}</span>
       <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
-    <div v-if="words.prompt" class="kt-text-body py-2 px-1 font-medium" data-test="confirm-prompt">{{ words.prompt }}</div>
-    <div v-if="spec.detail" class="mb-2">
+    <div v-if="words.prompt" class="ui-event-prompt kt-text-body py-2 px-1 font-medium" data-test="confirm-prompt">{{ words.prompt }}</div>
+    <div v-if="spec.detail" class="ui-event-shrinks mb-2">
       <pre ref="detailEl" class="ui-event-detail" tabindex="0" data-test="confirm-detail" @scroll.passive="measure">{{ spec.detail }}</pre>
       <div v-if="moreBelow" class="mt-1 px-1 flex items-center gap-1 kt-text-caption text-amber-shadow dark:text-amber-light" data-test="confirm-detail-more"><span class="i-carbon-arrow-down" />{{ t("interaction.scrollAll") }}</div>
     </div>

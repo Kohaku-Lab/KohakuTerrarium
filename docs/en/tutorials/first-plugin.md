@@ -192,7 +192,7 @@ the block is omitted.
 ## Step 5: Run and confirm
 
 ```bash
-kt run creatures/tutorial-creature --mode cli
+kt ui creatures/tutorial-creature
 ```
 
 ### Confirm the injector

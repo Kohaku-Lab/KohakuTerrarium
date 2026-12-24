@@ -102,12 +102,17 @@ class TestLoadTerrariumConfig:
             "name: ${TEAM:crew}\nchannels: {talk: {description: '${TEAM_ROOM}'}}\n"
             "creatures:\n  - name: ${WHO:ada}\n    channels: {listen: ['${TEAM_ROOM}']}\n"
             "    output_log: ${LOG:false}\n    privileged: ${LEADS:true}\n"
+            "root: {system_prompt: '${LEFT}', output_log: '${LOG:true}', "
+            "output_log_size: 3}\n"
         )
         cfg = load_terrarium_config(path)
         assert (cfg.name, cfg.channels[0].description) == ("crew", "talk")
         [member] = cfg.creatures
         assert (member.name, member.listen_channels) == ("ada", ["talk"])
         assert (member.output_log, member.is_privileged) == (False, True)
+        assert (cfg.root.output_log, cfg.root.output_log_size) == (True, 3)
+        # The rest is an agent config, which fills its variables itself.
+        assert cfg.root.config_data == {"system_prompt": "${LEFT}"}
 
     def test_empty_yaml_returns_defaults(self, tmp_path):
         path = tmp_path / "terrarium.yaml"

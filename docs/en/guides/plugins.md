@@ -60,6 +60,11 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
+The text may change while the creature runs. KT asks for it before each request, and
+the model reads a new version beside the newest message; the plugin has nothing to
+report. Text that is different with every request, such as the time, goes to
+`context.inject_message_before_llm("user", text)` instead.
+
 The prompt aggregator collects these contributions in priority order into
 the `## Plugin contributions` position of the system prompt, for both parent
 agents and sub-agents. The framework's own sections (tool inventory, tool
@@ -73,8 +78,9 @@ collected in priority order into `## Presenting your answer`, placed right
 after the creature's base prompt; the section is absent when no plugin
 returns a part. When a part depends on what the attached clients can draw,
 list those renderer ids in the class attribute `prompt_renderers`
-(`frozenset({"kt.ui"})`): the prompt is rebuilt when one of them comes or
-goes, as it is for tools gated by `requires_renderers`.
+(`frozenset({"kt.ui"})`): KT asks for the part again when one of them comes or
+goes, as it does for tools gated by `requires_renderers`, and tells the model the
+difference beside the newest message.
 
 Separate from plugins, tools themselves contribute short prompt-guidance
 paragraphs via `prompt_contribution()`. Those land in the aggregated
@@ -93,7 +99,7 @@ Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` an
 | `on_disable()` | sync; after a runtime disable took effect | Notification, not a teardown barrier: release what the plugin owns; the manager does not wait for cleanup, so order it against a later re-enable's `on_load` and await it in `on_unload` |
 | `keeps_awake()` | sync; return `bool` | Whether something of the plugin would be missed or lost if an [idle process](serving.md#creatures-in-a-process-of-their-own) ended now. Its tasks and triggers count by themselves; say so for threads, programs and connections |
 | `should_apply(context)` | return `bool` | Dynamic per-agent/model gating |
-| `pre_llm_call(messages, **kwargs)` | return `list[dict] \| None` | Replace messages sent to LLM |
+| `pre_llm_call(messages, **kwargs)` | return `list[dict] \| None` | Replace messages sent to LLM. Add at the end, [never at the beginning](../reference/plugin-hooks.md#llm-hooks) |
 | `post_llm_call(messages, response, usage, **kwargs)` | return `str \| None` | Rewrite final assistant text |
 | `pre_tool_dispatch(call, context)` | return rewritten call or raise `PluginBlockError` | Rewrite or veto a parsed tool call before executor submission |
 | `pre_tool_execute(args, **kwargs)` | return `dict \| None`; or raise `PluginBlockError` | Replace args or block the call |
@@ -104,6 +110,12 @@ Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` an
 | `contribute_termination_check()` | return callable or `None` | Vote on whether the run should stop |
 | `get_tool_visibility(context)` | return `ToolVisibility \| None` | Restrict the tool catalog the model sees, in native schemas and in the prompt (`allowed_tools` / `allowed_subagents`, `None` = unrestricted; `hidden_tools` hides only the named ones) |
 | `contribute_tools()` | return `list[BaseTool]` | Add tools that exist while the plugin is enabled |
+| `contribute_user_commands()` | return `dict[name, UserCommand]` | Add slash commands for the user |
+| `runtime_services(context)` | return `dict[str, Any]` | Give tools something to use, through their `ToolContext` |
+| `get_prompt_content(context)`, `presentation_contribution(context)` | return `str \| None` | [Prompt contributions](#prompt-contributions) |
+| `doc_topics(context)`, `doc_topic(topic, context)` | return `list[str]`; `str \| None` | [Documentation topics](#documentation-topics-infoprefixtopic) |
+| `on_call_end(call)` | return `StopTurn \| None` | After each tool or sub-agent call; `StopTurn(reason)` ends the turn |
+| `on_compact_start(context_length)` | return `bool \| None` | Before a compaction; `False` prevents this one |
 
 `pre_tool_execute` / `post_tool_execute` receive keyword arguments that
 include `tool_name`, `tool` (the tool instance) and, in the main agent,
@@ -114,7 +126,7 @@ Fire-and-forget callbacks (no return value, no ability to modify):
 - `on_agent_start`, `on_agent_stop`
 - `on_event`, `on_turn_end`, `on_interrupt`, `on_task_promoted`
 - `on_session_attach`
-- `on_compact_start`, `on_compact_end`
+- `on_compact_end`
 
 You can also declare a cheap static gate with `applies_to = {agent_names: [...], model_patterns: [...]}`.
 
@@ -219,8 +231,10 @@ Pins are kept outside the conversation history:
 - forked sub-agents and side conversations inherit them as part of the
   parent's context.
 
-Pins are sent on every request, so keep them small; with provider prompt
-caching their fixed position keeps the cached prefix stable.
+Pins are sent on every request, so keep them small. In a conversation that is under
+way the pins of the sent requests stay as they are: the model reads a new, changed or
+removed text pin beside its newest message, and the pins themselves change with the
+next compaction. A changed pin with a picture builds the system prompt anew.
 
 ```python
 class Persona(BasePlugin):
@@ -311,7 +325,7 @@ reports the tokens with `context.record_usage("journal", usage, llm)` and writes
 
 ## Example: seamless memory (agent inside plugin)
 
-A `pre_llm_call` plugin that retrieves relevant past events and prepends them to the messages. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
+A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
 
 ## Built-in runtime plugins
 
@@ -323,13 +337,18 @@ plugins do. Full reference:
 | Name | Kind | Hooks | Use |
 |---|---|---|---|
 | `sandbox` | plugin | `pre_tool_execute`, `runtime_services` | Hard capability gate: filesystem read / write scope, network allowlist, subprocess syscall level. Capability profile (`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`) plus per-axis overrides. Hot-reconfigurable. |
-| `budget` | plugin | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Multi-axis budget accounting and enforcement (turns, tool calls, walltime). Configure axes under `options`. |
+| `budget` | plugin | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `post_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Multi-axis budget accounting and enforcement (turns, tool calls, walltime). Configure axes under `options`. |
 | `repeat_guard` | plugin | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | On by default. Ends the turn after the same call was refused 10 times (option `repeat_refusals`). Blocks a tool call after it failed 3 times in a row (option `repeat_failures`) with the same arguments and the same error, until the arguments change or a new turn opens. |
 | `persistent` | plugin | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `on_turn_end` | On by default. `/persistent on` keeps the agent on its task until it is done: the model schedules its own wakes with `wake_later`, and the plugin wakes it when background work runs with nothing scheduled. See the [reference](../reference/builtin-plugins.md#persistent). |
 | `permgate` | plugin | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls; emits a confirmation prompt to the output bus and waits on the reply. |
 | `compact.auto` | plugin | `post_llm_call`, `on_load` | Trigger context compaction after high-token LLM calls. |
-| `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | Adds `canvas`: pages, documents, code and images beside the chat. See [Chat widgets](chat-widgets.md). |
-| `ui.declarative` | plugin | `presentation_contribution`, `pre_llm_call` | Inline UI: the agent writes tables, charts, diagrams and controls in its replies. See [Chat widgets](chat-widgets.md#inline-ui). |
+| `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | On by default. Adds `canvas`: pages, documents, code and images beside the chat. See [Chat widgets](chat-widgets.md). |
+| `ui.declarative` | plugin | `presentation_contribution`, `pre_llm_call` | On by default. Inline UI: the agent writes tables, charts, diagrams and controls in its replies. See [Chat widgets](chat-widgets.md#inline-ui). |
+| `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
+| `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
+| `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
+| `goal` | plugin | `contribute_user_commands`, `get_prompt_content` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Goal](goal.md). |
+| `gems` | plugin | `contribute_tools`, `get_tool_visibility`, `get_prompt_content` | What makes a creature a [Gems](gems.md). KT adds it by itself. |
 | `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
 
 Use them in a creature:
@@ -482,7 +501,8 @@ plugin did not replace:
 A turned-off tool:
 
 - leaves the catalog the model sees: the native tool schemas and every prompt
-  section that names tools. The system prompt is rebuilt at once.
+  section that names tools. In a running conversation the model hears of it with its
+  next request, and the sent system prompt changes with the next compaction.
 - is refused when the model calls it anyway. The call returns this tool
   error, and the tool does not run: `Tool 'bash' is turned off for this agent.
   Use another tool, or turn it on with /module enable bash.`

@@ -1,5 +1,6 @@
 """What a screen must offer so that a panel can show it and let the user work on it."""
 
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from kohakuterrarium.screen.control import Control
@@ -7,6 +8,19 @@ from kohakuterrarium.screen.steps import Steps
 
 # For a still picture, and for one of many while something moves.
 STILL_QUALITY, MOVING_QUALITY = 85, 55
+
+
+@dataclass(frozen=True)
+class Glance:
+    """What a screen shows, in words."""
+
+    title: str = ""
+    url: str = ""
+    # a password field has the keyboard, or a secret can be read
+    private: bool = False
+
+    def told(self) -> dict[str, Any]:
+        return {"title": self.title, "url": self.url, "private": self.private}
 
 
 class View(Protocol):
@@ -61,6 +75,9 @@ class Source(Protocol):
 
     def about(self) -> dict[str, Any]:
         """What the panel shows beside the picture."""
+
+    async def glance(self) -> Glance:
+        """What is on the screen now, for a card in the conversation; raises when unsure."""
 
     def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
         """An input of the user as steps of this screen; raises for one it does not know."""

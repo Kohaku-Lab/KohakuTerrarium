@@ -73,6 +73,8 @@ class RootConfig:
 
     config_data: dict  # Raw agent config dict (supports base_config inheritance)
     base_dir: Path  # Directory for resolving relative paths
+    output_log: bool = False
+    output_log_size: int = 100
     place: str = ""  # The file and entry it was read from, for messages
 
 
@@ -88,6 +90,22 @@ class TerrariumConfig:
     max_creatures: int = 0
     # A sentence for each part of the recipe that has no effect.
     notes: list[str] = field(default_factory=list)
+    place: str = ""  # The file it was read from, for messages
+
+
+def is_recipe(path: str | Path) -> bool:
+    """Whether ``path`` is the file or the folder of a terrarium recipe."""
+    path = Path(path)
+    names = ("terrarium.yaml", "terrarium.yml", "recipe.yaml")
+    if any((path / name).exists() for name in names):
+        return True
+    if not path.is_file() or path.suffix.lower() not in (".yaml", ".yml"):
+        return False
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return False
+    return "creatures:" in text and ("channels:" in text or "root:" in text)
 
 
 def _find_terrarium_config(path: Path) -> Path:
@@ -151,6 +169,16 @@ def _as_mapping(key: str, value: Any, example: str) -> dict:
         raise ConfigError(wrong_kind(key, value, A_MAPPING, example)) from None
 
 
+def _output_log(data: dict) -> dict[str, Any]:
+    """Take what a creature entry says about its output log out of ``data``."""
+    kept = data.pop("output_log", False)
+    size = data.pop("output_log_size", 100)
+    return {
+        "output_log": bool(_flag(kept)),
+        "output_log_size": _whole("output_log_size", size, 100),
+    }
+
+
 def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConfig:
     """Parse a single creature entry from raw YAML data.
 
@@ -173,8 +201,7 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
     if not isinstance(channels, dict):
         example = "channels: {listen: [tasks], can_send: [results]}"
         raise ConfigError(wrong_kind("channels", channels, A_MAPPING, example))
-    output_log = data.pop("output_log", False)
-    output_log_size = data.pop("output_log_size", 100)
+    log = _output_log(data)
     privileged = _flag(data.pop("privileged", False))
     if not isinstance(privileged, bool):
         raise ConfigError("privileged must be true or false")
@@ -190,8 +217,7 @@ def _parse_creature(data: dict, base_dir: Path, place: str = "") -> CreatureConf
         base_dir=base_dir,
         listen_channels=_channel_names("listen", channels.get("listen")),
         send_channels=_channel_names("can_send", channels.get("can_send")),
-        output_log=bool(_flag(output_log)),
-        output_log_size=_whole("output_log_size", output_log_size, 100),
+        **log,
         is_privileged=privileged,
         place=place,
     )
@@ -251,10 +277,13 @@ def _parse_recipe(raw: Any, base_dir: Path, place: str) -> TerrariumConfig:
     root: RootConfig | None = None
     if root_data := recipe.get("root"):
         example = "root: {base_config: ./creatures/lead}"
+        data = _as_mapping("root", root_data, example)
+        own = {k: data[k] for k in ("output_log", "output_log_size") if k in data}
+        with told_with(f"{place}: root"):
+            data |= expanded(own, base_dir)
+            log = _output_log(data)
         root = RootConfig(
-            config_data=_as_mapping("root", root_data, example),
-            base_dir=base_dir,
-            place=f"{place}: root",
+            config_data=data, base_dir=base_dir, place=f"{place}: root", **log
         )
     return TerrariumConfig(
         name=recipe.get("name", "terrarium"),
@@ -299,6 +328,7 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
         text = parsed("YAML", lambda: config_file.read_text(encoding="utf-8"))
         raw = parsed("YAML", lambda: yaml.safe_load(text)) or {}
         config = _parse_recipe(raw, base_dir, place)
+    config.place = place
     config.notes = [f"{place}: {note}" for note in recipe_notes(raw)]
     for note in config.notes:
         logger.warning(note)

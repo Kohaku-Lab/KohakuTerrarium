@@ -2,11 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.launcher.package_install import (
-    HOW_TO_ADD_SOURCE,
-    PackageInstall,
-    package_install,
-)
+from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import runtime_dir
 from kohakuterrarium.launcher.tree_ops import (
     ActivePointer,
@@ -29,13 +25,13 @@ def _public(pointer: ActivePointer) -> dict[str, str]:
 
 def describe_package(package: PackageInstall) -> dict[str, Any]:
     """Who installed KT and the commands that update or repair it; ``add_source`` is the
-    page that says how to add our source, when the package manager does not have it."""
+    one that adds our source, when the package manager does not have it."""
     return {
         "manager": package.manager,
         "package": package.package,
         "update": package.update_command(),
         "repair": package.repair_command() if package.in_place else None,
-        "add_source": None if package.has_source else HOW_TO_ADD_SOURCE,
+        "add_source": package.add_source_command(),
     }
 
 

@@ -5,6 +5,7 @@ import json
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -204,6 +205,29 @@ async def test_all_machines_count_for_one_limit(scout):
         await use(lead, ADD, config_path=scout, name="d")
 
 
+async def test_two_children_from_one_folder_start_at_once(scout, monkeypatch):
+    """The folder of both has arrived before either of them starts."""
+    async with lead_on_w1() as (service, engines, lead):
+        spawns = service.group.spawns
+        spawn, asked, both = spawns.spawn, [], asyncio.Event()
+
+        async def together(*args, **kwargs):
+            asked.append(kwargs)
+            if len(asked) == 2:
+                both.set()
+            await both.wait()
+            return await spawn(*args, **kwargs)
+
+        monkeypatch.setattr(spawns, "spawn", together)
+        await asyncio.gather(
+            *(
+                use(lead, ADD, config_path=scout, name=name, machine="w2")
+                for name in ("a", "b")
+            )
+        )
+        assert {c.name for c in engines["w2"].list_creatures()} == {"a", "b"}
+
+
 async def test_a_folder_that_does_not_arrive_is_told_with_its_reason(
     scout, monkeypatch
 ):
@@ -217,6 +241,22 @@ async def test_a_folder_that_does_not_arrive_is_told_with_its_reason(
         assert "machine 'w2'" in why and "disk full" in why
         assert not service.group.spawns._places
         await use(lead, ADD, config_path=scout, machine="w2")
+
+
+async def test_a_child_finds_what_one_before_it_wrote_into_their_folder(scout):
+    memory = Path(scout) / "memory"
+    memory.mkdir()
+    (memory / "facts.md").write_text("none yet", encoding="utf-8")
+    async with lead_on_w1() as (_service, engines, lead):
+        folders = []
+        for name in ("a", "b"):
+            child = await child_of(engines, lead, "w2", scout, name=name)
+            folders.append(child.agent.config.agent_path)
+            facts = folders[-1] / "memory" / "facts.md"
+            if name == "a":
+                facts.write_text("the user likes tea", encoding="utf-8")
+        assert folders[0] == folders[1]
+        assert facts.read_text(encoding="utf-8") == "the user likes tea"
 
 
 async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatch):

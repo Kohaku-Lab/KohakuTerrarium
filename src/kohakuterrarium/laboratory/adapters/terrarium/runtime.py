@@ -617,7 +617,8 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 send_now = bool(msg.body.get("send_now"))
-                await service.interrupt(cid, send_now=send_now)
+                by_user = bool(msg.body.get("by_user", True))
+                await service.interrupt(cid, send_now=send_now, by_user=by_user)
                 return {}
 
             case "list_jobs":
@@ -914,6 +915,16 @@ class TerrariumRuntimeAdapter:
                 self._require_hosted(cid)
                 return await service.toggle_module(
                     cid, msg.body["module_type"], msg.body["module_name"]
+                )
+
+            case "switch_module":
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
+                return await service.toggle_module(
+                    cid,
+                    msg.body["module_type"],
+                    msg.body["module_name"],
+                    bool(msg.body["enabled"]),
                 )
 
             case "command_inventory":

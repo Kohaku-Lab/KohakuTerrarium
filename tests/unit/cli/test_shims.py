@@ -63,7 +63,9 @@ def test_links_are_set_once_and_taken_out_again(bin_dir, tmp_path):
     scripts.mkdir()
     for name in NAMES:
         (scripts / name).write_text("#!/bin/sh\n")
-    plan = bin_dir(system="Linux", scripts_dir=scripts, executable="py")
+    # As in a virtual environment, whose interpreter is a link.
+    (scripts / "python").symlink_to(sys.executable)
+    plan = bin_dir(system="Linux", executable=str(scripts / "python"))
     assert "not installed" in shims.shims_summary()
     for _again in range(2):
         shims.apply_plan(plan)

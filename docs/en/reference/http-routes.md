@@ -44,7 +44,7 @@ server shows the types.
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change how many creatures may live below a creature or in its line. | `{limit, first, ratio}` |
 | `POST /api/sessions/active/{session_id}/end` | Explicitly end a conversation and remove its runtime. | `?wait, operation` |
 | `POST /api/sessions/active/{session_id}/keep` | Take back that a session stops or ends once its machine is back. |  |
-| `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*}` |
+| `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*, watched}` |
 | `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. | `?running` |
 | `POST /api/sessions/open/{conversation_id}/end` | End a live or dormant conversation without implicitly resuming it. | `?wait, operation` |
 | `GET /api/sessions/restore-state` |  |  |
@@ -62,7 +62,7 @@ server shows the types.
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel in a local live session. | `{name*}` |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to}` |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
 | `POST /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Add a creature's listen or send edge on an existing channel. | `{channel*, direction*, enabled}` |
@@ -102,7 +102,7 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/modules` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options` |  | `{values}` |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle` |  |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle` | Turn a module on or off: to `enabled`, or to the other state without it. | `{enabled}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  | `{tool*, values}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/outage` | End the wait of a creature for the service of its model. | `{stop}` |
@@ -351,7 +351,6 @@ server shows the types.
 | `PUT /api/catalog/packages/{name}/files/{path}` |  | `{content*, sha256_expected}` |
 | `GET /api/catalog/packages/{name}/parts` | The creatures and modules of a package, and what a change of them means. |  |
 | `POST /api/catalog/packages/{name}/update` | Update one installed package and surface updater failures. |  |
-| `GET /api/catalog/registry` | List remote repositories declared in the bundled registry. |  |
 | `POST /api/catalog/schema` |  | `{kind*, name, type, module, class_name}` |
 | `GET /api/catalog/server-info` | Return server environment info (cwd, platform, etc.). | `?on_node` |
 | `GET /api/catalog/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
@@ -440,7 +439,7 @@ server shows the types.
 | `GET /api/settings/mcp` | Return all registered MCP server configurations. |  |
 | `POST /api/settings/mcp` | Validate and persist a complete MCP server registration. | `{name*, transport, command, args, env, url, headers, connect_timeout}` |
 | `DELETE /api/settings/mcp/{name}` | Delete a registered MCP server by immutable name. |  |
-| `PATCH /api/settings/mcp/{name}` | Overlay explicitly supplied fields onto an existing MCP server. | `{transport, command, args, env, url, headers, connect_timeout}` |
+| `PATCH /api/settings/mcp/{name}` | Overlay explicitly supplied fields onto an existing MCP server. | `{transport, command, args, env, url, headers, connect_timeout, based_on}` |
 | `POST /api/settings/mcp/{name}/test` | Connect, list advertised tools, and disconnect. |  |
 | `GET /api/settings/mcp/{name}/usage` | List installed creatures and terrariums that reference this server. |  |
 | `GET /api/settings/models` | Return the combined model catalog across configured backends. |  |
@@ -573,6 +572,8 @@ server shows the types.
 | `PUT /api/app/at-login` | Switch it; the server itself runs on. | `{on*}` |
 | `POST /api/app/check` | Probe what would be installed without doing it. |  |
 | `POST /api/app/feeds/probe` | Fetch the channel manifest and list compatible releases newest first. |  |
+| `GET /api/app/old-copies` | Releases of KT and libraries for another Python that this KT no longer uses. |  |
+| `POST /api/app/old-copies/delete` | Delete them; the new list, with the ids of those a program uses in `kept`. | `{ids*}` |
 | `POST /api/app/open-session` | Make a `.kohakutr` file of the server's machine available as a saved session. | `?wait, operation` `{path*}` |
 | `POST /api/app/rollback` | Roll a launcher-managed installation back to its previous pointer. |  |
 | `GET /api/app/runtime` | Return the active release, the installed ones and the shipped one. |  |
@@ -626,6 +627,7 @@ server shows the types.
 | `WS /ws/sessions/{session_name}/search/build` | Build the index of a session; a session takes one build at a time. |  |
 | `WS /ws/sessions/{sid}/creatures/{cid}/pty` | Interactive terminal in the working directory of a creature. |  |
 | `WS /ws/sessions/{sid}/creatures/{cid}/screen` | The live screen of a creature, its desktop or its browser, with take-over. |  |
+| `WS /ws/settings/browser/sign-in` | The browser that keeps the logins of the creatures, live, to sign in with. |  |
 
 ## Second addresses
 
@@ -667,7 +669,6 @@ server shows the types.
 | `GET /api/persistence/viewer/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
 | `GET /api/registry` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/registry/install` | Install a package from a git URL. | `{url*, name}` |
-| `GET /api/registry/remote` | List remote repositories declared in the bundled registry. |  |
 | `POST /api/registry/uninstall` | Uninstall a package by name. | `{name*}` |
 | `POST /api/registry/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/registry/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |

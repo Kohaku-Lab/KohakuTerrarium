@@ -26,6 +26,9 @@ Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools,"
 | Give a server to one creature | **Studio** → the creature | | `mcp_servers:` in its config |
 | See which servers a creature has | | | `kt mcp list --agent <path>` |
 
+A creature connects its servers when it starts: one that runs keeps the servers it
+started with until its session is ended and opened again.
+
 ## Two places to declare servers
 
 ### Per-agent

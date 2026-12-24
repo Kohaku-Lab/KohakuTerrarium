@@ -16,7 +16,6 @@ const instance = {
 }
 const stubs = {
   ChatMessage: { props: ["message"], template: "<div>{{ message.content }}</div>" },
-  ModelSwitcher: true,
   SiteChip: true,
   StatusDot: true,
 }
@@ -82,8 +81,6 @@ beforeEach(() => {
   chat._instanceType = instance.type
   for (const name of names) {
     chat._addTab(name)
-    chat.commandInventoryByTab[name] = { commands: [], skills: [] }
-    chat._commandInventoryFetchedAtByTab[name] = Date.now()
   }
   chat.activeTab = "alice"
   api = vi

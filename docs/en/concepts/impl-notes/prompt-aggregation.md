@@ -69,7 +69,7 @@ tools:
 
 ### Section order and gating
 
-`prompt/aggregator.py:aggregate_system_prompt` emits these in a fixed order, so
+`prompt/aggregator.py:prompt_sections` emits these in a fixed order, so
 provider-side prompt caching sees a stable prefix:
 
 | # | Section | Emitted when |
@@ -82,17 +82,52 @@ provider-side prompt caching sees a stable prefix:
 | 6 | Plugin contributions | a registered plugin returns content |
 | 7 | `## Skills` | the skill registry is non-empty |
 | 8 | `## Working with the group` | the creature is in a graph with channels or wires |
-| 9 | `## Your team` | the creature shares its graph with others |
-| 10 | `## Untrusted content` | `include_hints_in_prompt` |
-| 11 | `## Calling functions` | `tool_format != "native"` |
-| 12 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
-| 13 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
-| 14 | The working folder, one line | `include_hints_in_prompt`, a visible tool that works in it, and a base prompt that does not name it |
+| 9 | `## Your place in the group` | as 8: its name, channels and output wires |
+| 10 | `## Your team` | the creature shares its graph with others |
+| 11 | `## Untrusted content` | `include_hints_in_prompt` |
+| 12 | `## Calling functions` | `tool_format != "native"` |
+| 13 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
+| 14 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
+| 15 | The working folder, one line | `include_hints_in_prompt`, a visible tool that works in it, and a base prompt that does not name it |
 
-Sections 8 and 9 are rendered by `terrarium/runtime_prompt.py` into a
-sentinel-bounded block and refreshed on every topology change, so they cannot go
-stale. A solo creature costs zero bytes for both; the moment it is wired, the
-block appears.
+Sections 8 to 10 are rendered by `terrarium/runtime_prompt.py` into a
+sentinel-bounded block and composed again on every topology change, so they cannot
+go stale. A solo creature costs zero bytes for them; the moment it is wired, the
+block appears. They do not repeat what the descriptions of the group tools say, and
+what changes with each channel or wire stands in a section of its own, so that such a
+change is told without the rest.
+
+### Changes during a conversation
+
+A provider caches a conversation from its beginning: tools, system prompt, then
+messages. Once a request has gone out, KT therefore keeps the system prompt, the
+pins and the tool list of that request as they are. Before each request
+`core/agent/prompt/` compares what the model was told with what holds now, section
+by section, asks the plugins for their `get_prompt_content`, and puts the difference beside the newest message, as text the user does
+not see:
+
+- a new or changed section in full, a section that ended or is as before in one line;
+- a tool that is off, hidden or gone in one line. Its schema stays in the list, and a
+  call to it does not run;
+- a tool whose schema changed with the arguments that differ;
+- a new tool as an addition where the provider takes one: Anthropic's own API with
+  Claude Opus 4.8, Sonnet 5.5, Haiku 5.5, Fable 5 and later, and OpenAI's Responses
+  WebSocket with GPT-5.4 and later. If it refuses the request all the same, KT sends it
+  again at once with the tool in the tool list, and until KT ends it does so for this
+  provider and model from the start.
+
+Several changes before a request make one addition, and a change that was taken back
+makes none.
+
+The system prompt is built anew, and the additions leave the context, after a
+compaction or a clear, for `update_system_prompt(..., replace=True)`, for another model
+or provider, for a new tool that the provider cannot add, for a changed tool that runs at the provider, for a changed pin with a
+picture, and when there are changes to tell after a rest longer than the provider keeps
+its cache (`llm/cache_lifetime.py`: 5 minutes or 1 hour for Claude, 30 minutes or 12
+hours for GPT-5.6 and later, 24 hours for earlier GPT models and where the provider
+states nothing). A resumed session goes on with the prompt it was saved with.
+`agent.get_system_prompt()` and `/system_prompt` give what holds now;
+`agent.prompt_changes()` names the parts that the sent prompt does not have yet.
 
 ### Schema construction
 
@@ -138,6 +173,8 @@ than written by hand, so they cannot drift from what the parser accepts.
 
 ## Invariants preserved
 
+- **The sent beginning stays.** What was sent once goes out byte for byte again until
+  the prompt is built anew (`tests/integration/test_sent_prompt.py`).
 - **Deterministic.** Same config plus registry plus plugin set yields a
   byte-stable prompt.
 - **No duplication across payloads.** Anything the provider already carries as

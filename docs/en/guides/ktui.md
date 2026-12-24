@@ -70,7 +70,7 @@ Drag a divider to change a width; ktui remembers it.
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
 | `esc` | One step back: close, leave a page, clear the draft. |
 | `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
-| `ctrl+c` | Clear the draft, otherwise stop at once. Twice when nothing runs: leave. |
+| `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
 
@@ -88,7 +88,8 @@ What waits for you is at the top of the list. Choosing it opens the question; it
 
 When a creature asks before a change, or has a question, a notice stands above the input. `F2`
 opens it, whichever creature it comes from, and `alt+j` shows the next one. The first row declines,
-and `esc` keeps the question waiting. The Work page shows the whole question, such as a long command.
+and `esc` keeps the question waiting. A change of a file is shown as the lines that go (`-`) and come (`+`).
+The Work page shows the whole question, such as a long command.
 
 Only at the very first start does a question open by itself: how to connect a model. `esc` leaves it
 waiting like the others. Leaving a way to connect one leads back to the list, and in the tutorial a
@@ -98,7 +99,7 @@ lesson you go on to opens as well.
 
 Every creature has a conversation, a draft and a queue of its own.
 
-- `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to one.
+- `alt+↑` and `alt+↓` step through the conversations, channels included. `/focus <name>` goes to a creature.
 - `@name message` sends one message to another creature and keeps you where you are.
 - In a channel, what you write is sent to it as `human`.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.
@@ -142,7 +143,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
-| `/older`, `/copy` | Load older turns, or older messages of the channel shown; copy the last reply. |
+| `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/logs` | The newest log lines. |
 | `/invite` | Invite an agent from outside KT. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |

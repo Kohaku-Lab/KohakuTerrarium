@@ -90,6 +90,14 @@ function syncStripRegistration(groupId) {
   unregisterStrip = groupId ? drag.registerStrip(groupId, measureStrip, stripRow) : null
 }
 onMounted(() => syncStripRegistration(props.groupId))
+watch(
+  activeId,
+  (id) => {
+    const tab = [...(stripEl.value?.children || [])].find((el) => el.dataset.tabId === id)
+    tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+  },
+  { immediate: true, flush: "post" },
+)
 watch(() => props.groupId, syncStripRegistration)
 onBeforeUnmount(() => unregisterStrip?.())
 </script>

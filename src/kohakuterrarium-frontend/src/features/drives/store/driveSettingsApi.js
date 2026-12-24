@@ -4,7 +4,7 @@
  *
  * The Settings surface is a Studio control-plane concern (design §12.2):
  * whether the Drive runtime is enabled, which installed registrations are
- * enabled + their options, scheduler/retry/retention tuning. It is
+ * enabled + their options, scheduler/retry tuning. It is
  * deliberately separate from the live Drives record panel (drivesApi.js).
  *
  * Every endpoint takes an optional target node. Absent / "_host" means the

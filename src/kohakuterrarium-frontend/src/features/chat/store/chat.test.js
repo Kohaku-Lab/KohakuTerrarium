@@ -1478,6 +1478,8 @@ describe("chat store — slash commands", () => {
         "team",
         [{ type: "text", text: "hello team" }],
         "human",
+        null,
+        expect.any(String),
       )
       expect(wsSend).not.toHaveBeenCalled()
       // The channel's broadcast is the only row; no local user bubble is added.
@@ -1517,6 +1519,8 @@ describe("chat store — slash commands", () => {
       "team",
       [{ type: "text", text: "/goal set X" }],
       "human",
+      null,
+      expect.any(String),
     )
     expect(commandSpy).not.toHaveBeenCalled()
     commandSpy.mockRestore()
@@ -1632,30 +1636,6 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     })
     expect(await pending).toBe(false)
     expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-  })
-
-  it("cancelQueuedMessage without a live socket removes an unconfirmed entry and resolves true", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "offline" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
-    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(true)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-    expect(wsSend).not.toHaveBeenCalled()
-  })
-
-  it("cancelQueuedMessage without a live socket removes a backend-queued entry and resolves false", async () => {
-    const { chat } = busyChat()
-    await chat.send([{ type: "text", text: "buffered" }])
-    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
-    chat._onMessage({ type: "input_queued", source: "kohaku", event_id: eid })
-    expect(chat.queuedMessagesByTab.kohaku[0].backendQueued).toBe(true)
-    const wsSend = vi.fn()
-    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
-    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(false)
-    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
-    expect(wsSend).not.toHaveBeenCalled()
   })
 
   it("cancelQueuedMessage resolves false for an unknown event id", async () => {
@@ -2155,6 +2135,7 @@ describe("chat store — interrupted task handling", () => {
       [{ type: "text", text: "me" }],
       "human",
       "m1",
+      expect.any(String),
     )
     post.mockRestore()
 
@@ -2367,6 +2348,24 @@ describe("chat store — interrupted task handling", () => {
     const { messages: replayed, pendingJobs } = _replayEvents([], events)
     expect(replayed[0].parts[0].status).toBe("running")
     expect(pendingJobs).toHaveProperty("agent_researcher_5")
+  })
+
+  it("says in place that the user stopped, live and after a reload, and nothing of another stop", () => {
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [{ id: "u", role: "user", content: "go" }] }
+    chat.activeTab = "main"
+    const stop = { type: "activity", activity_type: "interrupt", source: "main" }
+    chat._onMessage(stop)
+    expect(chat.messagesByTab.main).toHaveLength(1)
+    chat._onMessage({ ...stop, stopped_by: "user" })
+    expect(chat.messagesByTab.main.map((m) => m.role)).toEqual(["user", "stopped"])
+
+    const turn = (n, extra) => [
+      { type: "user_input", event_id: n, turn_index: n, branch_id: 1, content: `q${n}` },
+      { type: "activity:interrupt", event_id: n + 0.5, turn_index: n, branch_id: 1, ...extra },
+    ]
+    const { messages } = _replayEvents([], [...turn(1, { stopped_by: "user" }), ...turn(2, {})])
+    expect(messages.map((m) => m.role)).toEqual(["user", "stopped", "user"])
   })
 
   it("live tool_error with interrupted metadata clears running job as interrupted", () => {

@@ -23,7 +23,8 @@ class HandConnection:
 
     A cancelled request is stopped at the other end too, and its answer is taken
     off the line before the next request goes out. A request that ``gives_way`` is
-    hurried when another one waits for its end.
+    hurried when another one waits for its end. One that is asked ``aside`` waits for
+    none and holds up none, where the program can answer it beside the others.
     """
 
     def __init__(self, process: asyncio.subprocess.Process) -> None:
@@ -33,7 +34,11 @@ class HandConnection:
         self._in_line = 0
         self._gives_way = 0
         self._said = ""
+        self._waiting: dict[int, asyncio.Future] = {}
+        # why no answer comes any more
+        self._over: ScreenLostError | None = None
         self._errors = asyncio.create_task(self._keep_errors())
+        self._reading = asyncio.create_task(self._read())
         self._clearing: asyncio.Task | None = None
 
     @classmethod
@@ -63,7 +68,7 @@ class HandConnection:
 
     @property
     def alive(self) -> bool:
-        return self._process.returncode is None
+        return self._process.returncode is None and self._over is None
 
     async def ask(
         self, op: str, *, gives_way: bool = False, **values: Any
@@ -94,6 +99,14 @@ class HandConnection:
             raise ScreenError(answer["error"])
         return answer
 
+    async def aside(self, op: str, **values: Any) -> dict[str, Any]:
+        """Send one request that is answered beside the others."""
+        self._number += 1
+        answer = await self._sent({"id": self._number, "op": op, **values})
+        if "error" in answer:
+            raise ScreenError(answer["error"])
+        return answer
+
     async def close(self) -> None:
         """Let the program end by closing its input; end it when it does not."""
         if self._process.stdin is not None:
@@ -103,18 +116,13 @@ class HandConnection:
         except asyncio.TimeoutError:
             self._process.kill()
             await self._process.wait()
-        await asyncio.wait({self._errors}, timeout=CLOSE_S)
+        await asyncio.wait({self._errors, self._reading}, timeout=CLOSE_S)
 
     async def _exchange(
         self, request: dict[str, Any], gives_way: bool = False
     ) -> dict[str, Any]:
-        await self._send(request)
-        if gives_way:
-            self._gives_way = request["id"]
-            if self._in_line:
-                await self._hurry()
         try:
-            return await self._answer(request["id"])
+            return await self._sent(request, gives_way)
         finally:
             self._gives_way = 0
 
@@ -141,20 +149,41 @@ class HandConnection:
         except (ConnectionError, RuntimeError):
             raise self._lost() from None
 
-    async def _answer(self, number: int) -> dict[str, Any]:
-        while True:
-            try:
-                line = await self._process.stdout.readline()
-            except (ValueError, ConnectionError) as exc:
-                raise ScreenLostError(f"the screen's answer was cut: {exc}") from exc
-            if not line:
-                await asyncio.wait({self._errors}, timeout=CLOSE_S)
-                raise self._lost()
-            answer = json.loads(line)
-            if answer.get("id") == number:
-                # what it said before is not why it ends later
-                self._said = ""
-                return answer
+    async def _sent(
+        self, request: dict[str, Any], gives_way: bool = False
+    ) -> dict[str, Any]:
+        """Send a request and wait for the answer with its number."""
+        if self._over is not None:
+            raise self._over
+        waiting = asyncio.get_running_loop().create_future()
+        self._waiting[request["id"]] = waiting
+        try:
+            await self._send(request)
+            if gives_way:
+                self._gives_way = request["id"]
+                if self._in_line:
+                    await self._hurry()
+            return await waiting
+        finally:
+            del self._waiting[request["id"]]
+
+    async def _read(self) -> None:
+        """Give each answer to who waits for it, until the program ends."""
+        try:
+            while line := await self._process.stdout.readline():
+                answer = json.loads(line)
+                waiting = self._waiting.get(answer.get("id"))
+                if waiting is not None and not waiting.done():
+                    # what it said before is not why it ends later
+                    self._said = ""
+                    waiting.set_result(answer)
+            await asyncio.wait({self._errors}, timeout=CLOSE_S)
+            self._over = self._lost()
+        except (ValueError, ConnectionError) as exc:
+            self._over = ScreenLostError(f"the screen's answer was cut: {exc}")
+        for waiting in self._waiting.values():
+            if not waiting.done():
+                waiting.set_exception(self._over)
 
     async def _keep_errors(self) -> None:
         while chunk := await self._process.stderr.read(4096):

@@ -2,7 +2,8 @@
 
 The plugin is on for every creature and shows nothing until the user chooses a
 place in the settings. It owns one ``ComputerSession`` per place, opened at the
-first use and shut down with the creature.
+first use and shut down with the creature; the same one goes on when the creature
+starts again, since a panel of the user may show it.
 """
 
 import asyncio
@@ -12,6 +13,8 @@ from uuid import uuid4
 
 from kohakuterrarium.builtins.plugins.computer.browser import browser_of
 from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
+from kohakuterrarium.builtins.plugins.screens import TurnPictures
+from kohakuterrarium.builtins.tools.computer.common import PLACE_ARG
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
@@ -74,6 +77,7 @@ class ComputerPlugin(BasePlugin):
         self.options = {"places": [], **kwargs, **(options or {})}
         self._context: PluginContext | None = None
         self._sessions: dict[tuple[str, str], ComputerSession] = {}
+        self._pictures = TurnPictures()
         self._unsaved = f"unsaved-{uuid4().hex}"
         # the key of the desk while no session is saved that could remember it
         self._loose = ""
@@ -113,15 +117,21 @@ class ComputerPlugin(BasePlugin):
                 f"there is no place {place!r} here; there are {', '.join(places)}"
             )
         key = (place, self._desk_key())
-        if key not in self._sessions:
-            self._sessions[key] = open_session(self.known()[place], self._desk())
+        session = self._sessions.get(key)
+        if session is None:
+            session = open_session(self.known()[place], self._desk())
+            self._sessions[key] = session
+        elif not session.running:
+            session.desk = self._desk()
         self._follow()
-        return self._sessions[key]
+        return session
 
     # ── plugin hooks ─────────────────────────────────────────────────
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
+        for session in self._sessions.values():
+            session.closed = False
 
     async def on_session_attach(self) -> None:
         """The creature came to another session, by a merge, a split or a resume."""
@@ -159,6 +169,17 @@ class ComputerPlugin(BasePlugin):
         known = self.known()
         kinds = (f"- `{place}`: {known[place].features.about}" for place in places)
         return "\n".join((PROMPT, "", *kinds))
+
+    async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
+        """Note where a call works, for the picture its turn leaves."""
+        if kwargs.get("tool_name") in TOOL_NAMES:
+            place = str(args.get(PLACE_ARG) or "") or next(iter(self.places()), "")
+            self._pictures.began(place, kwargs.get("job_id"))
+        return None
+
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        used = {place: session for (place, _), session in self._sessions.items()}
+        await self._pictures.turn_ended(self._context, used.get)
 
     async def pre_llm_call(self, messages: list[dict], **kwargs: Any) -> None:
         """A new answer of the model starts: lists it writes know of earlier stops."""
@@ -219,7 +240,9 @@ class ComputerPlugin(BasePlugin):
 
     async def _stop(self) -> None:
         """Shut every desk down; one of an unsaved session could never be found again."""
-        sessions, self._sessions = self._sessions, {}
+        sessions = dict(self._sessions)
+        for session in sessions.values():
+            session.closed = True
         results = await asyncio.gather(
             *(
                 (

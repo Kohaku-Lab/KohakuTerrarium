@@ -8,6 +8,7 @@
     </div>
     <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed && !serverSilent" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || (viewport.hasOlderHistory.value && earlierState !== 'gone')" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="earlierState" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
     <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
+      <RoomScreens v-if="room.channel.value" @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
       <RoomPill v-if="room.channel.value && (room.pill.value || newBelow)" :has-new="newBelow" @latest="jumpToLatest" />
       <JumpToLatest v-else :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     </Teleport>
@@ -57,8 +58,8 @@ import SideConversationHost from "@/features/chat/subagent/SideConversationHost.
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
-import { provideScreenLink } from "@/features/chat/tools/screenLink"
-import { screenPath } from "@/features/session/side/screen/useScreenStream"
+import RoomScreens from "@/features/room/RoomScreens.vue"
+import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
 import { recoveryLabel } from "@/features/chat/store/recovery"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
@@ -66,6 +67,7 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
+import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
@@ -75,6 +77,7 @@ import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
+import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
@@ -93,7 +96,6 @@ import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
-import { useAccessStore } from "@/platform/hosts/access"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -129,7 +131,6 @@ const props = defineProps({
 
 const ctx = useSessionV2()
 const slots = useSlots()
-const access = useAccessStore()
 const chat = ctx.chat
 const { t: it } = useI18n()
 const t = useV2T()
@@ -139,10 +140,7 @@ const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || 
 provideConversationFiles(ctx, () => tabKey.value)
 const writer = () => fileScope(ctx, tabKey.value).creature
 provideChanges(writer)
-provideScreenLink({
-  open: (place) => ctx.openSide("screen", { creature: writer(), place }),
-  pathOf: (place) => (ctx.side.value?.kind === "screen" || !access.isOpen("screen") ? "" : screenPath(ctx.sessionId.value, writer(), place)),
-})
+provideSessionScreens(ctx, writer)
 
 watch(
   () => [tabKey.value, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],
@@ -160,7 +158,7 @@ provideSymbols(pictures)
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second && !props.tab) useFirstMessage({ chat, tabKey, composer })
 
@@ -298,6 +296,7 @@ async function loadHistoryDetail(key) {
 }
 
 provide(SENDER_SCOPE_KEY, SenderFiles)
+provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
 

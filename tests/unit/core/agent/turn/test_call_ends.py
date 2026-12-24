@@ -6,6 +6,7 @@ from collections import deque
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.builtins.plugins.repeat_guard import RepeatGuardPlugin
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.builtins.tools.bash.bash import ShellTool
@@ -169,14 +170,15 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
             line = f"the same call was refused {LIMIT} times ({name})"
             if "background" not in kind:
                 assert (turn.status, turn.ok) == ("stopped", False)
-                assert turn.error == f"Stopped: {line}"
             for _ in range(300):
                 stops = _stops(store)
                 if stops and not agent.is_processing:
                     break
                 await asyncio.sleep(0.01)
             why = stops[0]["stop_parts"]["why"]
-            assert why and observer.why == f"{line}; each was told: {why}"
+            line = f"{line}: {why}"
+            assert why and observer.why == line
+            assert "background" in kind or turn.error == f"Stopped: {line}"
             parts = {"code": "repeat_refused", "count": LIMIT, "tool": name, "why": why}
             assert [(e["error"], e["stopped"], e["stop_parts"]) for e in stops] == [
                 (line, True, parts)
@@ -247,16 +249,27 @@ async def test_a_command_the_sandbox_does_not_start_counts(tmp_path):
     )
     async with agent:
         turn = await agent.run("go", timeout=20)
-        assert turn.error == f"Stopped: the same call was refused {LIMIT} times (bash)"
+        assert (
+            f"Stopped: the same call was refused {LIMIT} times (bash): " in turn.error
+        )
         assert len(agent.llm.call_log) == LIMIT
         assert "SandboxViolation" in str(agent.controller.conversation.to_messages())
+
+
+async def test_a_used_up_budget_is_named_with_its_number(tmp_path):
+    plugin = BudgetPlugin(tool_call_budget={"hard": 2})
+    agent = _agent(tmp_path, _always("probe"), plugin, guard=None)
+    async with agent:
+        turn = await agent.run("go", timeout=20)
+        assert "the limit of 2 tool calls" in turn.error
+        assert "tool_call_budget" in turn.error and "\n" not in turn.error
 
 
 async def test_the_default_guard_ends_it_at_ten(tmp_path):
     agent = _agent(tmp_path, _always("probe"), _Execute(), guard=None)
     async with agent:
         turn = await agent.run("go", timeout=20)
-        assert turn.error == "Stopped: the same call was refused 10 times (probe)"
+        assert "Stopped: the same call was refused 10 times (probe): " in turn.error
         assert len(agent.llm.call_log) == 10
 
 
@@ -346,9 +359,8 @@ async def test_a_subagent_ends_and_its_parent_reads_why(tmp_path, arguments):
         turn = await agent.run("ask it", timeout=20)
         assert turn.ok and turn.text == "answered"
         assert Both.child == 10
-        assert (
-            "Stopped: the same call was refused 10 times (probe); "
-            "work may be incomplete." in str(llm.call_log[-1])
+        assert "Stopped: the same call was refused 10 times (probe): " in str(
+            llm.call_log[-1]
         )
 
 

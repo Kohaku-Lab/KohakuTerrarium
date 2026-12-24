@@ -1,5 +1,5 @@
 """Runtime extension injection — ``add_tool`` / ``add_plugin`` /
-``add_subagent`` / ``remove_subagent`` / ``refresh_system_prompt``.
+``add_subagent`` / ``remove_subagent``.
 
 Each runtime registration method performs the associated registry, lifecycle,
 and prompt bookkeeping needed to make an extension immediately usable.
@@ -7,7 +7,6 @@ and prompt bookkeeping needed to make an extension immediately usable.
 
 from typing import Any
 
-from kohakuterrarium.core.agent.mcp import sync_mcp_prompt_section
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.origin import RUNTIME_ORIGIN, ToolOrigin
@@ -94,52 +93,6 @@ class AgentExtensionsMixin:
             self.refresh_system_prompt()
             logger.info("Sub-agent removed at runtime", subagent=name)
         return removed
-
-    def set_system_prompt_section(self, owner: str, content: str) -> None:
-        """Set an owner-managed prompt suffix retained across runtime refreshes."""
-        sections = getattr(self, "_managed_prompt_sections", {})
-        if content:
-            sections[owner] = content
-        else:
-            sections.pop(owner, None)
-        self._managed_prompt_sections = sections
-        self.refresh_system_prompt()
-
-    def refresh_system_prompt(self) -> None:
-        """Recompute the prompt now, or once when ``one_prompt_refresh`` ends."""
-        if getattr(self, "_prompt_refresh_holds", 0):
-            self._prompt_refresh_pending = True
-            self._prompt_tool_key = None
-            return
-        self._rebuild_system_prompt()
-
-    def _rebuild_system_prompt(self) -> None:
-        """Build the prompt, retaining current owner-managed sections."""
-        sync_mcp_prompt_section(self)
-        system_prompt = getattr(self, "_system_prompt_override", None)
-        if system_prompt is None:
-            system_prompt = self._build_aggregated_prompt()
-        for section in getattr(self, "_managed_prompt_sections", {}).values():
-            system_prompt = system_prompt.rstrip() + "\n\n" + section
-        for content in getattr(self, "_system_prompt_appends", []):
-            system_prompt += "\n\n" + content
-        self._controller_config.system_prompt = system_prompt
-        self._prompt_refresh_pending = False
-        self._prompt_tool_key = self._visible_tool_key()
-        controller = getattr(self, "controller", None)
-        conversation = getattr(controller, "conversation", None)
-        if conversation is None:
-            return
-        get_system = getattr(conversation, "get_system_message", None)
-        sys_msg = get_system() if callable(get_system) else None
-        if sys_msg is not None:
-            sys_msg.content = system_prompt
-
-    def follow_working_folder(self) -> None:
-        """Rebuild a system prompt that tells of another folder than the present one."""
-        told = getattr(self, "_prompt_folder", None)
-        if told is not None and told != str(self.executor._working_dir):
-            self.refresh_system_prompt()
 
     async def add_trigger(
         self, trigger: BaseTrigger, trigger_id: str | None = None

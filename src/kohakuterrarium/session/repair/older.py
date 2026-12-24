@@ -9,6 +9,7 @@ one tells of it. Both files stay as they are (blocking).
 from collections.abc import Mapping
 from contextlib import ExitStack
 from datetime import datetime, timezone
+from glob import escape
 from pathlib import Path
 from uuid import uuid4
 
@@ -110,7 +111,9 @@ def _keep(store: SessionStore, session: Path, old: Path, record: dict) -> Path:
 
 def _was_opened(copy: Path, mark: FileMark | None) -> bool:
     """Whether a copy is not as it was made, so that it cannot be made again."""
-    return file_mark(copy) != mark or any(copy.parent.glob(f"{copy.name}[.-]v*"))
+    return file_mark(copy) != mark or any(
+        copy.parent.glob(f"{escape(copy.name)}[.-]v*")
+    )
 
 
 def _free_name(old: Path) -> Path:
@@ -118,7 +121,7 @@ def _free_name(old: Path) -> Path:
     number = 1
     while True:
         name = f"{stem}{_SUFFIX}{number if number > 1 else ''}"
-        if not any(old.parent.glob(f"{name}.kohakutr*")):
+        if not any(old.parent.glob(f"{escape(name)}.kohakutr*")):
             return old.with_name(f"{name}.kohakutr")
         number += 1
 

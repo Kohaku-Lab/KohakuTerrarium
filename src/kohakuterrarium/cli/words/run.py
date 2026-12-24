@@ -168,33 +168,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Diese Sitzung ist schon in {name} (Prozess {pid}) geöffnet: {path}. Zuerst dort schließen.",
     ),
     # a creature that cannot be started
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "沒有叫「{name}」的模型。是不是 {names}？",
+        "没有叫“{name}”的模型。是不是 {names}？",
+        "「{name}」というモデルはありません。{names} のことですか？",
+        "'{name}' 라는 모델이 없습니다. {names} 인가요?",
+        "Kein Modell heißt „{name}“. Ist {names} gemeint?",
+    ),
     "Model profile not found: {name}": (
         "沒有叫「{name}」的模型。看看有哪些：kt model list",
         "没有叫“{name}”的模型。看看有哪些：kt model list",
         "「{name}」というモデルはありません。一覧: kt model list",
         "'{name}' 라는 모델이 없습니다. 목록: kt model list",
         "Kein Modell heißt „{name}“. Alle: kt model list",
-    ),
-    "No config file found in: {path}": (
-        "{path} 裡沒有生物的設定檔（config.yaml）",
-        "{path} 里没有生物的配置文件（config.yaml）",
-        "{path} にクリーチャーの設定ファイル（config.yaml）がありません",
-        "{path} 에 크리처 설정 파일(config.yaml)이 없습니다",
-        "In {path} ist keine Konfigurationsdatei (config.yaml)",
-    ),
-    "base_config '{ref}' could not be resolved (from {path}). Install the missing package or fix the path.": (
-        "{path} 的 base_config 指向「{ref}」，但是找不到它。安裝缺少的套件，或改正路徑。",
-        "{path} 的 base_config 指向“{ref}”，但是找不到它。安装缺少的包，或改正路径。",
-        "{path} の base_config が指す「{ref}」が見つかりません。足りないパッケージをインストールするか、パスを直してください。",
-        "{path} 의 base_config 가 가리키는 '{ref}' 를 찾을 수 없습니다. 빠진 패키지를 설치하거나 경로를 고치세요.",
-        "base_config in {path} verweist auf „{ref}“, das es nicht gibt. Das fehlende Paket installieren oder den Pfad berichtigen.",
-    ),
-    "{path}: not valid YAML at line {line}, column {column}: {problem}": (
-        "{path}：第 {line} 行第 {column} 個字附近不是正確的 YAML：{problem}",
-        "{path}：第 {line} 行第 {column} 个字附近不是正确的 YAML：{problem}",
-        "{path}: {line} 行 {column} 文字目が正しい YAML ではありません: {problem}",
-        "{path}: {line}번째 줄 {column}번째 글자가 올바른 YAML 이 아닙니다: {problem}",
-        "{path}: kein gültiges YAML in Zeile {line}, Spalte {column}: {problem}",
     ),
     "Path not found in package {name}: {path}": (
         "套件 {name} 裡沒有 {path}",
@@ -231,5 +217,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT の設定の場所",
         "KT 설정이 있는 곳",
         "Wo KT seine Einstellungen hat",
+    ),
+    # a team in a terminal without an interface
+    "Nothing starts this team by itself. Talk to it with: {command}": (
+        "這個團隊不會自己開始。用它和團隊對話：{command}",
+        "这个团队不会自己开始。用它和团队对话：{command}",
+        "このチームは自分では動き始めません。これで話しかけられます: {command}",
+        "이 팀은 스스로 시작하지 않습니다. 이것으로 대화하세요: {command}",
+        "Dieses Team beginnt nicht von selbst. Damit mit ihm sprechen: {command}",
+    ),
+    "You are talking to {name} (/exit to leave). See the whole team with: {command}": (
+        "你正在和 {name} 對話（/exit 離開）。用它看整個團隊：{command}",
+        "你正在和 {name} 对话（/exit 离开）。用它看整个团队：{command}",
+        "{name} と話しています（/exit で終了）。チーム全体はこれで見られます: {command}",
+        "{name} 와 대화 중입니다 (/exit 로 나가기). 팀 전체는 이것으로 보세요: {command}",
+        "Du sprichst mit {name} (/exit zum Verlassen). Das ganze Team zeigt: {command}",
     ),
 }

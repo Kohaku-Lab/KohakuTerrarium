@@ -47,7 +47,6 @@ _RESERVE = "reserve"
 _RELEASE = "release"
 _FILES = "files"
 _SPAWN = "spawn"
-_RUNS_ON = "runs_on"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
@@ -98,8 +97,6 @@ class TerrariumGroupHostAdapter:
                     )
                 case "is_awaited":
                     return {"awaited": self._group.is_awaited(msg.sender_node, **body)}
-                case "runs_on":
-                    return {"machine": await self._group.runs_on(**body)}
                 case "machines" | "reserve" | "release" | "files" | "spawn":
                     return await self._spawning(msg.sender_node, msg.type, body)
         except PermissionError as exc:
@@ -190,6 +187,11 @@ class TerrariumGroupAdapter:
         """Whether this is the host, or a worker that is connected to it."""
         return self.machine == HOST_NODE_ID or bool(self._node.link)
 
+    @property
+    def reaches_managers(self) -> bool:
+        """Whether the host may know a manager that this machine does not."""
+        return self.machine != HOST_NODE_ID and self._has_host()
+
     async def parts(self, creature_id: str) -> list[dict[str, Any]] | None:
         try:
             answer = await self._ask(_PARTS, {"creature_id": creature_id})
@@ -277,11 +279,6 @@ class TerrariumGroupAdapter:
             return None
         body = {"creature_id": caller.creature_id, "tool": tool, "args": args}
         return await self._carry_out(type_, body, CHANGE_SECONDS)
-
-    async def runs_on(self, session_id: str) -> str:
-        """The connected machine that runs a session, empty when none is known to."""
-        answer = await self._look_up(_RUNS_ON, {"session_id": session_id}) or {}
-        return answer.get("machine", "")
 
     async def machines(self, caller: Any) -> list[str]:
         answer = await self._look_up(_MACHINES, {}) or {}

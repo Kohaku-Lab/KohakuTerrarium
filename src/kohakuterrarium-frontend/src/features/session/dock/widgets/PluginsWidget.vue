@@ -85,12 +85,13 @@ async function toggle(m) {
   const key = `${m.type}:${m.name}`
   toggling.value = key
   error.value = ""
-  m.enabled = !m.enabled
+  const wanted = !m.enabled
+  m.enabled = wanted
   try {
-    await moduleAPI.toggle(ctx.sessionId.value, target.value, m.type, m.name)
+    await moduleAPI.toggle(ctx.sessionId.value, target.value, m.type, m.name, wanted)
     await load()
   } catch (err) {
-    m.enabled = !m.enabled
+    m.enabled = !wanted
     error.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {
     toggling.value = ""

@@ -115,7 +115,7 @@ its stay; what it did stays readable under **Invite an agent** until you delete 
 
 Invite an agent this way only if you would let it work on that computer yourself: it can have any
 command run through a session. On a
-[laboratory](laboratory.md) host it manages the sessions of the host, not those of the workers.
+[laboratory](laboratory.md) host it manages the sessions of the host and those that run on its workers.
 
 ## What the agent does
 
@@ -142,7 +142,7 @@ these differ:
 | `kt-link read 'SESSION/#channel'` | what was said in a channel, with the id that `send 'SESSION/#channel' "text" --reply '#1a2b3c'` answers |
 | `kt-link listen SESSION`, `mute SESSION` | hear a session or not |
 | `kt-link wait --only SESSION` | end only for news from there |
-| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | start a session |
+| `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | start a session; `--machine NAME` starts it on another machine that joined |
 | `kt-link allow ID`, `deny ID` | answer an approval |
 
 Without text, `send` and `ask` read it from standard input. `--json` gives output for programs.

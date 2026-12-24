@@ -90,6 +90,14 @@ class DownloadDriver(Protocol):
         """Stop a download the session refuses to keep."""
 
 
+class ChooserDriver(Protocol):
+    """A page that waits for files, one or ``multiple``."""
+
+    multiple: bool
+
+    async def give(self, files: Sequence[str], timeout: float) -> None: ...
+
+
 class CastDriver(Protocol):
     """The pictures of one tab, one whenever something was drawn."""
 
@@ -119,6 +127,12 @@ class PageDriver(Protocol):
 
     async def let_go(self) -> None:
         """Release the mouse button that :meth:`by_hand` left pressed."""
+
+    def on_files(self, tell: Callable[[ChooserDriver], None]) -> Callable[[], None]:
+        """Call ``tell`` when the page asks for files, which then opens no window for them.
+
+        The result ends that.
+        """
 
     async def set_viewport(self, size: tuple[int, int]) -> None:
         """Give the page another width and height, in CSS pixels."""
@@ -347,7 +361,8 @@ class BrowserDriver(Protocol):
     async def passing_cookies(self) -> list[dict]:
         """The cookies the browser forgets when it closes."""
 
-    async def add_cookies(self, cookies: list[dict]) -> None: ...
+    async def add_cookies(self, cookies: list[dict]) -> None:
+        """Add those of ``cookies`` that the browser has none for."""
 
     async def close_context(self) -> None: ...
 

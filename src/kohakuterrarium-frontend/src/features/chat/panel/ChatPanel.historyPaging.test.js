@@ -89,8 +89,6 @@ beforeEach(() => {
   chat.activeTab = "root"
   chat.tabs = ["root", "other"]
   chat.messagesByTab.other = [{ id: "other", role: "user", content: "other tab" }]
-  chat.commandInventoryByTab.root = { commands: [], skills: [] }
-  chat._commandInventoryFetchedAtByTab.root = Date.now()
 })
 afterEach(() => {
   wrapper?.unmount()
@@ -102,14 +100,13 @@ afterEach(() => {
 async function mountPage(kind = "live") {
   if (kind === "live") await chat._loadHistory("root")
   else await chat.initHistoryPage("root", { kind: "saved", sessionName: "saved" })
-  await mountPanel(kind)
+  await mountPanel()
 }
-async function mountPanel(kind = "live", { stubMessages = true } = {}) {
+async function mountPanel({ stubMessages = true } = {}) {
   wrapper = mount(ChatPanel, {
     attachTo: document.body,
     props: {
       instance: { id: "graph", graph_id: "graph", creatures: [{ name: "root", status: "idle" }] },
-      readOnly: kind === "saved",
     },
     global: {
       stubs: {
@@ -118,7 +115,6 @@ async function mountPanel(kind = "live", { stubMessages = true } = {}) {
           template:
             '<div>{{ message.content || message.parts?.map(p => p.content).join("") }}</div>',
         },
-        ModelSwitcher: true,
         SiteChip: true,
         StatusDot: true,
       },
@@ -448,7 +444,7 @@ describe("connected paged history and reset", () => {
       .mockResolvedValueOnce(reopened)
       .mockResolvedValueOnce(snapshot)
     await chat.initHistoryPage("root")
-    await mountPanel("live", { stubMessages: false })
+    await mountPanel({ stubMessages: false })
 
     chat._onMessage({ type: response.type, source: "root", content: response.content })
     const assistant = chat.messagesByTab.root.at(-1)

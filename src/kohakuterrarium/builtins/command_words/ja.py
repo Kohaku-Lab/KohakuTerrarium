@@ -54,8 +54,10 @@ WORDS = {
     "Show available commands": "使えるコマンドを表示",
     "List running jobs for the focused creature": "フォーカス中のクリーチャーの実行中ジョブを一覧",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "メモリを表示・変更：[name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "メモリを表示・変更：[名前] | set <名前> <内容> | share <名前> | keep <名前> | delete <名前> | clear"
     ),
+    "<name>": "<名前>",
+    "<text>": "<内容>",
     "List models or switch: /model [name]": "モデルを一覧・切り替え：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "モジュールの設定を実行中に一覧・確認・有効化／無効化・編集（プラグイン、ツール、プロバイダー標準ツール）。/module enable|disable|set|edit|reset <name> …"
@@ -217,6 +219,10 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "システムプロンプトを読み取れません：{error}",
     "(system prompt is empty)": "（システムプロンプトは空です）",
+    "The model was told of these parts beside its messages. They become "
+    "part of the sent prompt with the next compaction: {parts}": (
+        "モデルは次の部分をメッセージに添えて知らされています。次の圧縮で、送信されるプロンプト自体に入ります：{parts}"
+    ),
     # /help
     "Available commands:": "使えるコマンド：",
     "Commands": "コマンド",
@@ -579,14 +585,10 @@ WORDS = {
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
     "No model is connected": "モデルがつながっていません",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "「{name}」というモデルはありません。{names} のことですか？"
+    ),
     "Model profile not found: {name}": "「{name}」というモデルはありません。",
-    "Unknown built-in tool: '{name}'": ("「{name}」という組み込みツールはありません"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}：`system_prompt_file` に書かれた {path} がありません"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}: `{key}` は KT にない設定です。`{meant}` のことですか？"
-    ),
     "The service of the model cannot be reached": "モデルのサービスに接続できません",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"

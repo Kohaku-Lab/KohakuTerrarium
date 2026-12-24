@@ -26,10 +26,12 @@ class AgentOutputWiringMixin:
         """
         return bool(getattr(self, "_turn_dispatched_bg", None))
 
-    def _unfinished_note(self, trigger_event: TriggerEvent) -> str:
+    def _unfinished_note(self, trigger_event: TriggerEvent, failure: str) -> str:
         """What a receiver is told about a turn that was cut short, else nothing."""
         context = trigger_event.context or {}
-        if reason := context.get("turn_stopped"):
+        if failure:
+            why = f"It failed: {failure}"
+        elif reason := context.get("turn_stopped"):
             why = f"It was stopped: {reason}."
         elif self._interrupt_requested or context.get("interrupted_by_user"):
             why = "It was interrupted."
@@ -38,7 +40,11 @@ class AgentOutputWiringMixin:
         return f"[Note: the sender did not finish this turn. {why}]"
 
     async def _emit_output_wiring(
-        self, trigger_event: TriggerEvent, *, publish_content: bool = True
+        self,
+        trigger_event: TriggerEvent,
+        *,
+        publish_content: bool = True,
+        failure: str = "",
     ) -> None:
         """Emit a ``creature_output`` event for each configured wiring entry.
 
@@ -47,10 +53,17 @@ class AgentOutputWiringMixin:
         (standalone mode). Skips while this turn still owes a deliverable
         background completion; the completion of that work drives a
         follow-up turn whose finalization re-emits with the real result.
+
+        A ``failure`` goes to the receivers as a note. The event names the creatures
+        that failed on the way to it; one that is among them and fails again tells
+        nobody, so creatures wired in a circle do not keep waking each other.
         """
         entries = getattr(self.config, "output_wiring", None) or []
-        if not publish_content:
-            entries = [entry for entry in entries if not entry.with_content]
+        me = getattr(self, "_creature_id", self.config.name)
+        failed = list((trigger_event.context or {}).get("failed") or ())
+        if failure and me in failed:
+            return
+        failed = [one for one in failed if one != me] + [me] * bool(failure)
         resolver = getattr(self, "_wiring_resolver", None)
         if not entries or resolver is None:
             return
@@ -67,12 +80,13 @@ class AgentOutputWiringMixin:
         turn_index, _, _ = output_turn(self)
         try:
             await resolver.emit(
-                source=getattr(self, "_creature_id", self.config.name),
+                source=me,
                 content=content,
                 source_event_type=trigger_event.type,
                 turn_index=turn_index,
                 entries=entries,
-                note=self._unfinished_note(trigger_event),
+                note=self._unfinished_note(trigger_event, failure),
+                **({"failed": failed} if failed else {}),
             )
         except Exception as exc:
             logger.warning(

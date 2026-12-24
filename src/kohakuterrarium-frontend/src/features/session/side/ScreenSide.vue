@@ -1,5 +1,5 @@
 <template>
-  <LiveScreen :stream="stream" :name="creature" :place="shownPlace" :job-id="jobId" :blocked="blocked" data-test="v2-side-screen">
+  <LiveScreen :stream="stream" :name="creature" :place="shownPlace" :job-id="jobId" :blocked="blocked" :kept="kept" data-test="v2-side-screen">
     <template #head>
       <div v-if="tabs.length > 1" role="tablist" class="min-w-0 flex gap-1 overflow-x-auto scrollbar-none" :aria-label="t('side.screen.title')">
         <button v-for="tab in tabs" :key="`${tab.creature}/${tab.place}`" type="button" role="tab" class="shrink-0 h-7 px-2.5 rounded-md whitespace-nowrap" :class="isShown(tab) ? 'bg-warm-200/70 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="isShown(tab)" data-test="screen-tab" @click="choose(tab)">{{ tab.label }}</button>
@@ -20,7 +20,7 @@
 import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
-import { worksAtScreen } from "@/features/chat/tools/screenLink"
+import { worksAtScreen } from "@/features/chat/tools/screen/screenLink"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -79,6 +79,8 @@ function choose(tab) {
   creature.value = tab.creature
   place.value = tab.place
 }
+
+const kept = computed(() => (creature.value === props.payload.creature && place.value === (props.payload.place || "") ? (props.payload.kept ?? null) : null))
 
 const homeNode = computed(() => {
   const home = creatures.value.find((c) => c.name === creature.value)?.home_node

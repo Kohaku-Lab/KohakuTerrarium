@@ -177,6 +177,15 @@ class ModuleLoader:
                 f"Failed to load {object_name} from {module_path}: {e}"
             ) from e
 
+    def module_file(self, module_path: str, module_type: str = "custom") -> Path | None:
+        """The file of a module that was loaded; ``None`` when it has none."""
+        if module_type == "custom":
+            module = self._load_module_from_file(module_path)
+        else:
+            module = sys.modules.get(module_path)
+        file = getattr(module, "__file__", None)
+        return Path(file) if file else None
+
     def _require_known(self, module_path: str, module_type: str) -> None:
         """Under limits, refuse a module no administrator installed before it is run."""
         if not self._limited or module_type not in ("custom", "package"):

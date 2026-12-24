@@ -29,7 +29,7 @@ They run on your default model; `--llm NAME` picks another one. Those with a
 Multi-agent configurations demonstrating creature coordination.
 
 ```bash
-kt run examples/terrariums/<name> --mode tui
+kt ui examples/terrariums/<name>
 ```
 
 | Terrarium | Topology | Creatures |

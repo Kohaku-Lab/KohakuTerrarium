@@ -14,15 +14,26 @@
     <PageBar v-if="screen?.running && screen.tabs" :tabs="screen.tabs" :front="screen.tab" :usable="usable" @step="input" />
     <p v-if="missed || (seen && error)" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption break-words bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ missed ? t(`side.screen.${missed}`) : error }}</p>
     <p v-if="readable" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-open-line">{{ t("side.screen.page.openLine") }}</p>
-    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :top="Boolean(screen.tabs)" :label="t('side.screen.keyboard')" @step="input" @fit="fit">
-      <PageAsks :dialog="screen.dialog" :field="screen.field" :usable="usable" @step="input" />
+    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :label="t('side.screen.keyboard')" @step="input" @fit="fit">
+      <PageAsks :dialog="screen.dialog" :field="screen.field" :files="screen.files" :handing="handing" :usable="usable" @step="input" @hand="hand" />
+      <template v-if="isCompact" #below>
+        <p v-if="!usable" class="m-0 pt-2 kt-text-body text-warm-800 dark:text-warm-100" data-test="screen-doing">{{ doingText }}</p>
+        <p v-if="before" class="m-0 pt-1 truncate kt-text-caption text-warm-500" data-test="screen-before">{{ before }}</p>
+      </template>
       <Transition name="kt-screen-take">
-        <div v-if="!usable" class="kt-v2-float kt-v2-edge absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] flex items-center gap-2.5 rounded-lg border shadow-md pl-3 pr-1.5 py-1.5 kt-text-caption text-warm-700 dark:text-warm-200" data-test="screen-busy">
-          <span class="min-w-0 truncate">{{ doingText }}</span>
+        <div v-if="!usable" class="absolute bottom-4 left-1/2 -translate-x-1/2 max-w-[90%] flex items-center gap-2.5 kt-text-caption text-warm-700 dark:text-warm-200" :class="!isCompact && 'kt-v2-float kt-v2-edge rounded-lg border shadow-md pl-3 pr-1.5 py-1.5'" data-test="screen-busy">
+          <span v-if="!isCompact" class="min-w-0 truncate">{{ doingText }}</span>
           <KButton size="sm" variant="primary" data-action="take" @click="take">{{ t("side.screen.take") }}</KButton>
         </div>
       </Transition>
     </ScreenView>
+    <div v-else-if="then" class="flex-1 min-h-0 flex flex-col">
+      <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption text-warm-500" role="status" data-test="screen-then">
+        <span class="flex-1 min-w-0">{{ t("side.screen.then") }}</span>
+        <KButton v-if="link === 'open'" size="sm" data-action="start" @click="start">{{ t("side.screen.start") }}</KButton>
+      </div>
+      <div class="flex-1 min-h-0 flex items-start justify-center p-2 bg-[var(--kg-code)]"><img :src="kept" :alt="t('side.screen.then')" class="max-w-full max-h-full object-contain rounded-sm ring-1 ring-warm-300 dark:ring-warm-700" /></div>
+    </div>
     <div v-else class="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center kt-text-caption text-warm-500">
       <span class="i-carbon-screen text-2xl text-warm-400" />
       <p class="m-0 max-w-72" data-test="screen-said">{{ said }}</p>
@@ -33,7 +44,7 @@
         <KButton v-if="link === 'none' || link === 'closed'" size="sm" icon="i-carbon-renew" data-action="again" @click="stream.connect">{{ t("side.screen.again") }}</KButton>
       </div>
     </div>
-    <p v-if="seen && before" class="shrink-0 m-0 px-3 py-1 truncate border-t kt-v2-line kt-text-caption text-warm-500" :title="before" data-test="screen-before">{{ before }}</p>
+    <p v-if="seen && before && !isCompact" class="shrink-0 m-0 px-3 py-1 truncate border-t kt-v2-line kt-text-caption text-warm-500" :title="before" data-test="screen-before">{{ before }}</p>
   </div>
 </template>
 
@@ -55,7 +66,10 @@ import { useDensity } from "@/platform/device/useDensity"
  * (`useScreenStream`) brings. One that does not run starts when it is shown first. Mouse and
  * keyboard on the picture work at once; while the creature is in the middle of a list of steps, the
  * user takes over first. `blocked` says why there is nothing to show, `place` which screen is meant
- * before it is there. Slots: `head` at the start of the top line, `ways` beside the buttons that try again.
+ * before it is there. A screen opened from a card of an earlier turn shows its `kept` picture and
+ * starts nothing, unless it runs; "" when there is none. On a small display the words about the
+ * creature stand under the picture. Slots: `head` at the start of the top line, `ways` beside the
+ * buttons that try again.
  */
 const props = defineProps({
   stream: { type: Object, required: true },
@@ -63,12 +77,13 @@ const props = defineProps({
   place: { type: String, default: "" },
   jobId: { type: String, default: "" },
   blocked: { type: String, default: "" },
+  kept: { type: String, default: null },
 })
 
 const t = useV2T()
 const { isCompact } = useDensity()
 const viewEl = ref(null)
-const { link, screen, picture, seen, error, missed, send, fit } = props.stream
+const { link, screen, picture, seen, error, missed, handing, send, hand, fit } = props.stream
 const live = { picture }
 
 const held = computed(() => screen.value?.holder === "user")
@@ -110,12 +125,16 @@ watch(props.stream.path, () => (begun = false), { flush: "sync" })
 watch(screen, (now) => {
   if (!now || begun) return
   begun = true
-  if (!now.running && !now.error) start()
+  if (!now.running && !now.error && props.kept === null) start()
 })
 watch([screen, link], () => {
   if (screen.value?.running || screen.value?.error || link.value !== "open") starting.value = false
 })
 
+const then = computed(() => {
+  if (!props.kept || starting.value || error.value) return false
+  return !!props.blocked || link.value === "none" || link.value === "closed" || screen.value?.running === false
+})
 const said = computed(() => {
   if (props.blocked) return props.blocked
   if (link.value === "none") return t("side.screen.none")

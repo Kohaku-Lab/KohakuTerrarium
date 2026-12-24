@@ -33,7 +33,6 @@ def graph_of(shell: "KtuiShell") -> Any:
 def jobs(shell: "KtuiShell") -> list[dict]:
     """Running tools of every creature, as tree items (enter: Stop / Background)."""
     out = []
-    now = time.monotonic()
     many = len(shell.entries) > 1
     for cid, entry in shell.entries.items():
         for job in entry.view.jobs.values():
@@ -46,7 +45,7 @@ def jobs(shell: "KtuiShell") -> list[dict]:
                     "label": job.name,
                     "icon": "⏵" if job.background else "⚙",
                     "tone": "info",
-                    "detail": f"{duration(now - job.started)}{waits}{where}",
+                    "detail": f"{duration(job.so_far())}{waits}{where}",
                     "value": f"job:{cid}:{job.job_id}",
                 }
             )
@@ -61,6 +60,8 @@ def at_work(shell: "KtuiShell", everything: bool) -> str:
     calls = [j for e in shell.entries.values() for j in e.view.jobs.values()]
     running = sum(not j.asks for j in calls) - len(waits)
     said = [say("{running} running", running=running)] if everything and running else []
+    if entry and any(job.asks for job in entry.view.jobs.values()):
+        said.insert(0, say("waiting for your answer"))
     if waits:
         behind = sum(1 for j in waits if j.holder == waits[0].holder)
         said.append(

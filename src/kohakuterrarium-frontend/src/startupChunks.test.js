@@ -332,6 +332,10 @@ describe("startup check", () => {
     expect(missingAssets(put.dist)).toEqual(["utilities-c.css"])
     put("assets/utilities-c.css", "")
     expect(missingAssets(put.dist)).toEqual([])
+
+    // As the VS Code package is built, whose files name each other without the folder.
+    put("assets/index-a.js", 'load(["./utilities-kxR4c9jvto.css"]);require("./elk-api.js")')
+    expect(missingAssets(put.dist)).toEqual(["utilities-kxR4c9jvto.css"])
   })
 
   it("finds a lazy chunk another startup chunk pulls in", () => {

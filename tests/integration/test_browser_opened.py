@@ -14,9 +14,12 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity.browser import router
+from kohakuterrarium.browser.driver import PlaywrightDriver
+from kohakuterrarium.browser.kept.browser import KeptBrowser
 from kohakuterrarium.browser.kept.folder import KeptFolder, folder_of
-from kohakuterrarium.browser.kept.session import sign_in_session
+from kohakuterrarium.browser.launch import LaunchPlan
 from kohakuterrarium.browser.processes import kill_tree
+from kohakuterrarium.browser.program.here import CHROMIUM, PROGRAM
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.modules import (
@@ -28,6 +31,7 @@ from kohakuterrarium.utils.file.lock import FileLock
 from tests.helpers.browser_site import FixtureSite, browsers_env
 from tests.helpers.waiting import wait_until
 from tests.integration.test_browser import LIMIT_S, Creature, StepLLM, within
+from tests.integration.test_browser_live import Watcher
 
 pytestmark = [pytest.mark.xdist_group("browser"), pytest.mark.timeout(120)]
 
@@ -52,17 +56,6 @@ setTimeout(() => { p.textContent = "Drawn a moment later" }, 700)</script>"""
 LINKS = '<title>Site</title><a href="/other" target="_blank" rel="noopener">Other</a>'
 
 
-class Reader(StepLLM):
-    """Remembers which tools it was offered at the last answer."""
-
-    offered: set[str] = set()
-
-    async def chat(self, messages, **kwargs):
-        self.offered = {tool.name for tool in kwargs.get("tools") or []}
-        async for piece in super().chat(messages, **kwargs):
-            yield piece
-
-
 @pytest.fixture
 def site():
     """Greets who comes with the cookie of its login page, a stranger without."""
@@ -83,6 +76,13 @@ def site():
     site.html("/other", "<title>Other</title>")
     yield site
     site.close()
+
+
+class Nobody:
+    """A session that only takes part in the browser."""
+
+    def __getattr__(self, name: str):
+        return lambda *args: None
 
 
 class House:
@@ -106,7 +106,7 @@ class House:
         home = folder / name
         home.mkdir()
         (home / "config.yaml").write_text(CONFIG.format(name=name, more=more))
-        llm = Reader()
+        llm = StepLLM()
         handle = await self.engine.add_creature(str(home), llm=llm, pwd=str(folder))
         return Creature(handle.agent, llm)
 
@@ -122,12 +122,12 @@ def standing(creature: Creature) -> str:
 
 
 async def has_browser(creature: Creature) -> bool:
-    """What the next answer of the model finds, in the tools and in the prompt."""
+    """What holds after another turn, in the tools it may call and in what it is told."""
     result = await within(creature.agent.run("go on"), "a turn")
     assert result.ok, result.error
-    prompt = creature.llm.call_log[-1][0]["content"]
-    tools = "browser_navigate" in creature.llm.offered
-    assert tools == ("## Browser pages" in prompt)
+    schemas = creature.agent.controller.live_tool_schemas()
+    tools = "browser_navigate" in {tool.name for tool in schemas}
+    assert tools == ("## Browser pages" in creature.agent.get_system_prompt())
     return tools
 
 
@@ -230,9 +230,14 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     assert "Who is it" in await plain.call("browser_navigate", url=site.url("/home"))
 
     # The user signs in through KohakuTerrarium itself, and what is open stays open.
-    by_user = sign_in_session(house.engine.data_dir)
-    await within(by_user.navigate(site.url("/login")), "signing in")
-    await within(by_user.close(), "closing")
+    service = LocalTerrariumService(house.engine)
+    stream = await service.node_stream("attach.sign_in", {}, node=service.node_id)
+    user = Watcher(stream)
+    await stream.send({"type": "start"})
+    await user.until(lambda now: now["running"], "the browser to sign in with")
+    await user.do("go", url=site.url("/login"))
+    await user.until(lambda now: now["tabs"][0]["title"] == "Site", "signing in")
+    await stream.aclose()
     assert "/home" in await plain.call("browser_tabs", action="list")
     assert "Welcome back" in await plain.call("browser_navigate", url=site.url("/home"))
 
@@ -248,9 +253,48 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     path = plain.agent.session_store.path
     await house.close()
 
-    llm = Reader()
+    llm = StepLLM()
     engine = await Terrarium.resume(str(path), llm=llm, pwd=str(tmp_path))
     (handle,) = engine.list_creatures()
     house = House(engine)
     assert await has_browser(Creature(handle.agent, llm))
     await house.close()
+
+
+async def test_the_login_of_the_window_replaces_an_older_one(
+    site, tmp_path, monkeypatch
+):
+    """Creatures work as Ann until the browser closes; in the window the user signs in as Bo."""
+    playwright = pytest.importorskip("playwright.async_api")
+    for name, value in browsers_env().items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    program = PROGRAM.path_of(CHROMIUM)
+    if program is None:
+        pytest.skip("no Chromium for Playwright")
+    site.html("/ann", "Hello", **{"Set-Cookie": "who=ann"})
+    site.html("/bo", "Hello", **{"Set-Cookie": "who=bo; Max-Age=90000"})
+    site.html("/tea", "Hello", **{"Set-Cookie": "tea=green"})
+    kept = KeptBrowser(tmp_path / "kept", PlaywrightDriver())
+    plan = LaunchPlan((), True, (), "", (800, 600))
+
+    async def known(*paths: str) -> set[str]:
+        """The cookies a creature has at the site after it went to ``paths``."""
+        lease, _ = await kept.lease(plan, Nobody())
+        page = await lease.new_page(LIMIT_S)
+        for path in (*paths, "/home"):
+            await page.goto(site.url(path), LIMIT_S)
+        asked = {"expression": "document.cookie"}
+        found = await page.devtools("Runtime.evaluate", asked)
+        await lease.close_context()
+        return set(found["result"]["value"].split("; "))
+
+    assert await known("/ann", "/tea") == {"who=ann", "tea=green"}
+    async with playwright.async_playwright() as window:
+        browser = await window.chromium.launch_persistent_context(
+            str(kept.folder.profile(CHROMIUM)), executable_path=str(program)
+        )
+        page = await browser.new_page()
+        await page.goto(site.url("/bo"))
+        await browser.close()
+    assert await known() == {"who=bo", "tea=green"}

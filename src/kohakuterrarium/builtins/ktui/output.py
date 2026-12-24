@@ -11,7 +11,10 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_subagent_error,
+)
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Recorded
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
@@ -22,6 +25,7 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     parse_detail,
     page_line,
+    stop_line,
     trigger_line,
     written_by,
 )
@@ -320,7 +324,11 @@ class KtuiOutput(BaseOutputModule):
         match kind:
             case "tool_start":
                 self._job_start(
-                    job_id, name, "tool", args_preview(name, md.get("args")), md
+                    job_id,
+                    name,
+                    "tool",
+                    args_preview(name, md.get("args"), view.room(name)),
+                    md,
                 )
             case "tool_done" | "tool_error":
                 error = rest if kind == "tool_error" else ""
@@ -339,7 +347,7 @@ class KtuiOutput(BaseOutputModule):
             case "subagent_start":
                 self._job_start(job_id, name, "subagent", str(md.get("task", rest)), md)
             case "subagent_done" | "subagent_error":
-                error = rest if kind == "subagent_error" else ""
+                error = said_subagent_error(rest) if kind == "subagent_error" else ""
                 view.end_job(job_id, "error" if error else "ok")
                 result = str(md.get("result", rest) or "")
                 view.traces.end(job_id, result, error, child_stats(md))
@@ -349,8 +357,9 @@ class KtuiOutput(BaseOutputModule):
             case s if s.startswith("subagent_tool_"):
                 activity = s.removeprefix("subagent_tool_")
                 tool = str(md.get("tool", ""))
-                sub_detail = args_preview(tool, md.get("args")) or one_line(
-                    md.get("detail", rest), 60
+                room = view.room(f"  {tool}")
+                sub_detail = args_preview(tool, md.get("args"), room) or one_line(
+                    md.get("detail", rest), room
                 )
                 view.traces.tool(job_id, activity, tool, sub_detail)
                 view.render("subagent_tool", job_id, activity, tool, sub_detail)
@@ -370,8 +379,8 @@ class KtuiOutput(BaseOutputModule):
             case "tool_waiting":
                 job = view.jobs.get(job_id)
                 if job is not None:
-                    job.waiting_for = _waited_for(md)
-                    job.holder = str(md.get("waiting_for") or "")
+                    holder = str(md.get("waiting_for") or "")
+                    job.now(waiting_for=_waited_for(md), holder=holder)
                     view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
@@ -448,13 +457,17 @@ class KtuiOutput(BaseOutputModule):
             case "processing_error":
                 kind = md.get("error_type") or say("Error")
                 said = said_error(
-                    kind, str(md.get("error", rest)), "/setup", md.get("returns_at")
+                    kind,
+                    str(md.get("error", rest)),
+                    "/setup",
+                    md.get("returns_at"),
+                    md.get("refusal"),
                 )
                 view.render("error", ": ".join(said))
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")
-                view.render("notice", say("○ interrupted"), "attention", None)
+                view.render("notice", stop_line(md), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
             case "command_error":
@@ -531,7 +544,7 @@ def _waited_for(md: dict) -> str:
 
 
 def _took(job: Job | None) -> float:
-    return time.monotonic() - job.started if job is not None else 0.0
+    return job.took() if job is not None else 0.0
 
 
 def _command(md: dict) -> str:

@@ -1,0 +1,78 @@
+<template>
+  <section data-test="lab-projects-few">
+    <LabCap v-if="few.length" :title="t('lab.rail.projects.title')" />
+    <div v-for="p in few" :key="p.id" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-project-${p.id}`">
+      <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-project-open" @click="$emit('open', p)">
+        <span class="shrink-0 text-[17px]" :class="p.exists === false ? 'i-carbon-folder-off text-coral' : isRemoteProject(p) ? 'i-carbon-cloud text-warm-500' : 'i-carbon-folder text-warm-500'" />
+        <span class="flex-1 min-w-0">
+          <span class="block truncate text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100" data-test="lab-project-name">{{ p.name }}</span>
+          <span class="flex items-center gap-1.5 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
+            <span v-if="p.running_count" class="shrink-0 w-1.5 h-1.5 rounded-full bg-aquamarine" />
+            <span class="min-w-0 truncate">{{ about(p) }}</span>
+          </span>
+        </span>
+      </button>
+      <button v-if="!newHereBlocker(p, t)" type="button" class="shrink-0 w-12 h-14 flex items-center justify-center text-lg text-iolite dark:text-iolite-light active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="`${t('lab.rail.projects.newHere')}: ${p.name}`" data-test="lab-project-new" @click="$emit('new', p)"><span class="i-carbon-add" /></button>
+    </div>
+    <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-projects" @click="allOpen = true">
+      <span class="i-carbon-folders text-[17px] text-warm-500 shrink-0" />
+      <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t(few.length ? "lab.history.allProjects" : "touch.lab.projects") }}</span>
+      <span v-if="few.length" class="font-mono text-[13px] text-warm-500">{{ listed.length }}</span>
+      <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
+    </button>
+    <AppSheet v-if="allOpen" full :title="t('touch.lab.projects')" test-id="lab-projects-sheet" @close="allOpen = false"><RailProjects class="lab-all-projects pt-2" /></AppSheet>
+  </section>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+
+import AppSheet from "@/design/sheet/AppSheet.vue"
+import { whenLabel } from "@/features/history/list/historyRows"
+import { lastUsed } from "@/features/lab/model/lastProjects"
+import LabCap from "@/features/lab/touch/LabCap.vue"
+import RailProjects from "@/features/shell/rail/RailProjects.vue"
+import { newHereBlocker } from "@/features/shell/rail/projectMenu"
+import { isRemoteProject, useProjectsStore } from "@/features/shell/store/projects"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/**
+ * The projects used last on the phone's first page, and a row to all of them.
+ * `open` asks for the sessions of one, `new` for a new session in its folder.
+ */
+defineEmits(["open", "new"])
+
+const SHOWN = 4
+
+const { t } = useI18n()
+const projects = useProjectsStore()
+const allOpen = ref(false)
+const listed = computed(() => projects.projects.filter((p) => !p.hidden))
+const few = computed(() => lastUsed(listed.value).slice(0, SHOWN))
+
+/** Under a project: its machine, what runs, how many sessions, and when it was last used if nothing runs. */
+function about(p) {
+  const running = p.running_count ? t("lab.rail.projects.running", { n: p.running_count }) : ""
+  const all = p.session_count === p.running_count ? "" : t("lab.rail.projects.sessions", { n: p.session_count })
+  const node = isRemoteProject(p) ? p.node : ""
+  return [node, running, all, running ? "" : whenLabel(p.last_active, t)].filter(Boolean).join(" · ")
+}
+
+onMounted(() => projects.startPolling())
+onBeforeUnmount(() => projects.stopPolling())
+</script>
+
+<style scoped>
+/* The sidebar's rows and buttons, at the size of a finger. */
+.lab-all-projects :deep(:is([data-test="project-row"], [data-test="project-sessions"] > div)) {
+  min-height: 44px;
+}
+.lab-all-projects :deep([data-test="project-sessions"] > div > *) {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.lab-all-projects :deep(:is([data-test="projects-show-hidden"], [data-test="projects-add"])) {
+  width: 44px;
+  height: 44px;
+}
+</style>

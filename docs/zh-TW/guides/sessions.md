@@ -23,7 +23,7 @@ tags:
 | 搜尋說過的話 | **歷史** → **檢視** → **搜尋** | | `kt search <session> <文字>` |
 | 複製成新的工作階段 | | `/fork` | |
 | 把對話寫成檔案 | **歷史** → **檢視** → **匯出** | `/export` | |
-| 刪除 | **歷史** → 工作階段的選單（`···`）→ **刪除** | 啟動畫面 | |
+| 刪除 | **歷史** → 工作階段的選單（`···`）→ **刪除**；勾選那裡的方塊，會一併刪除它的圖片與影片 | 啟動畫面 | |
 | 把工作階段放在別的資料夾 | | | `KT_SESSION_DIR`，或這一次加 `--session <檔案>` |
 | 這一次不儲存 | | | `--no-session` |
 | 選擇那一行摘要由誰撰寫 | 設定 → **生物執行** → **工作階段摘要** | | |
@@ -36,13 +36,13 @@ tags:
 |---|---|---|
 | 它回答完了 | 這一輪結束了；沒有工作時生物不會自己繼續 | 再寫給它，或給它一個一直做下去的 [goal](goal.md) |
 | 有按鈕的問題 | 它[改東西前先詢問](asking-before-changes.md)，或有事要問你 | 回答它 |
-| 說明何時再試 | 模型的服務沒有回應 | [不必做什麼，它會自己接著做](models-and-keys.md#模型沒有回答時) |
+| 「…再試一次」和時間 | 模型的服務沒有回應 | [不必做什麼，它會自己接著做](models-and-keys.md#模型沒有回答時) |
 | 紅色的錯誤 | 模型拒絕了：金鑰不對、額度用完、沒有這個模型 | 修好或換一個模型，再送一次訊息 |
 | **已停止**和原因 | 到了[上限](cost.md#在上限停下來)，或它一直重複同一個呼叫而沒有進展 | 寫給它，說說換什麼做法；或改掉上限 |
 | 輸入框上方有**繼續** | 它還在做的時候 KT 結束了 | 按**繼續**，或寫給它 |
 | 工作階段只在**歷史**裡 | 它被結束了，或 KT 關掉了 | **恢復** |
 
-問 Gems 或管理 KT 的外部代理，它們看到的是同樣的原因。
+問 Gems 或管理 KT 的外面的 agent，它們看到的是同樣的原因。
 
 ## `.kohakutr` 檔案
 
@@ -57,6 +57,9 @@ tags:
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
 | `jobs` | 工具與子代理的 job 紀錄 |
 | `messages` | 各 agent 與分支儲存的對話，切成共用的段 (為了快速恢復) |
+| `conversation` | 每個代理最新儲存的對話由哪些訊息組成 |
+| `event_paths` | 每個事件所在的分支 |
+| `turn_rollup` | 每一輪的 token 與花費 |
 | `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用；向量由 `kt embedding` 建立) |
 
 事件資料是 append-only 的，版本管理透過 KohakuVault 的 auto-pack。二進位產物可以放在旁邊的 `<session>.artifacts/` 目錄，所以如果一次執行產生了圖片或其他二進位輸出，封存時要把 `.kohakutr` 檔和它的 artifacts 目錄一起帶走。
@@ -112,7 +115,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 
 正常完成並乾淨關閉的單一生物工作階段，在恢復後的預設輸出是 `NoneOutput`、沒有連接具名或次要的輸出、也沒有需要歷史事件的輸出接線時，可以從目前的 checkpoint 直接恢復。這條路徑保留存下的文字對話與已完成的同步工具輸出，然後走一般的請求與事件寫入 API。存下的工具不會再次執行。
 
-有壓縮或上下文截斷、待處理工作、多模態訊息、設定了外掛、可恢復的觸發器、MCP server 或生態瓶的工作階段，由較舊寫入端產生的檔案，以及 metadata 不支援或不一致的 checkpoint，都使用一般的恢復路徑。
+有壓縮或上下文截斷、待處理工作、多模態訊息、設定了外掛或預設外掛、設定或可恢復的觸發器、啟動觸發器、MCP server 或生態瓶的工作階段，由較舊寫入端產生的檔案，以及 metadata 不支援或不一致的 checkpoint，都使用一般的恢復路徑。
 
 寫入端在 checkpoint 旁準備一小筆接續記錄，關閉時確定事件計數已乾淨儲存才發布。記錄不含第二份訊息。它區分對話已套用到的位置與最後一個事件的位置：同一輪裡的外掛 hook 計時記錄可以跟在 checkpoint 之後，而不改變對話。附加有意義的事件、取代歷史快照，或事件索引失效，都會使它不能重用。每次可寫入的開啟都會先取走磁碟上的記錄再修改；唯讀檢視會保留它。所以，可寫入地開啟檢視而沒有產生新的可用 checkpoint 時，下一次恢復走一般路徑。
 
@@ -232,9 +235,11 @@ kt resume graph_1a2b        # 用檔名，或檔名的一部分
 kt resume ~/backup/run.kohakutr
 ```
 
+[worker](laboratory.md) 上的工作階段會透過這台電腦上執行中的 KT 在那個 worker 上繼續；清單會寫出它的機器。加上 `--here` 就在這台電腦上繼續。
+
 工作階段會連同所有生物、頻道與接線一起恢復。沒有指定 `--mode` 時在 ktui 裡開啟。
 
-旗標與 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆寫工作目錄。
+旗標與 `kt run` 相同：`--mode`（`cli`、`plain`、`tui`、`ktui`）、`--llm`、`--log-level`、`--log-stderr`。`--pwd <dir>` 改在另一個資料夾工作；原來的資料夾不見又沒有 `--pwd` 時，`kt resume` 會詢問。`--missing-images` 決定怎麼處理[不見的圖片](#疑難排解)。
 
 圖合併之後，恢復已退役的來源檔會沿著它記錄的接續者，到目前的圖與最新的對話。那張圖已在同一個引擎裡執行時，恢復直接回傳它，不重建生物。已在執行的工作階段一律原樣回傳：請求裡寫的其他資料夾或模型不會改變任何事；請在執行中的工作階段上修改。檢視歷史與明確的分叉仍使用你選的檔案。接續者不見了、合併的 checkpoint 沒完成，或後來的拆分有歧義時，恢復會以錯誤停止；請明確選擇目前的工作階段，不要重新打開過時的歷史。封存合併過的執行時，要保留被參照的接續檔。
 
@@ -375,8 +380,8 @@ kt resume ~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr
 ```python
 from kohakuterrarium import Terrarium
 
-# Autosession：每張圖自動拿到 <session_dir>/<graph_id>.kohakutr
-# (合併 / 分割產生的子圖也存在那裡)。
+# Autosession：每張圖在 session_dir 得到一個檔案。單獨加入的生物以自己的 id 命名，
+# 配方、合併與分割的圖以圖命名。
 engine = Terrarium(session_dir="runs/")
 
 # 用 session= 逐生物控制：
@@ -398,10 +403,12 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 ### 恢復
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`：
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none", ...)`：
   建一個新引擎並接入已儲存的工作階段。
-- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`：
+- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None, io="none", ...)`：
   恢復進執行中的引擎；回傳新的 `graph_id`。
+
+兩者也接受 `workspace_overrides` 與 `missing_images`，見 [Python API](../reference/python.md#terrarium-引擎)。
 
 恢復會重建工作階段保存的圖，每隻生物使用自己的工作目錄；不會對你的程序做 `os.chdir`。目錄失效時怎麼替換，見 [CLI 恢復](#cli-恢復)。
 
@@ -478,7 +485,7 @@ compact:
 
 | 參數 | 預設 | 備註 |
 |---|---|---|
-| `limit` | `20` | 頁面大小 |
+| `limit` | `20` | 頁面大小，最多 `500` |
 | `offset` | `0` | 頁面位移 |
 | `search` | `""` | 標題、摘要、第一則訊息、最近一次往來、路徑和生物裡的字；每個詞都要有，打出開頭就夠 |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
@@ -486,6 +493,7 @@ compact:
 | `status` | (無) | 精確比對 (`running`、`paused`…) |
 | `config_type` | (無) | 精確比對 (`agent`、`terrarium`) |
 | `node_id` | (無) | 精確比對，依執行該工作階段的 lab 節點篩選 |
+| `project` | (無) | [專案](../reference/http.md#專案-projects)的 id；`none` 是沒有專案的工作階段 |
 | `refresh` | `false` | 列表前先做增量 reconcile，只重讀 `(mtime, size)` 變過的檔案 |
 | `full_rescan` | `false` | 強制重讀每個檔案 (手動改過磁碟上的 `.kohakutr` 之後用) |
 

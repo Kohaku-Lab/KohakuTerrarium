@@ -54,13 +54,17 @@ have a key for, `kt model list --all` every one; variations such as the reasonin
 | Models, providers, default model | `~/.kohakuterrarium/llm_profiles.yaml` |
 
 A key you stored counts before one in the environment, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
-`kt config key list` shows which providers have one.
+`kt config key list` shows which providers have one. A creature that runs takes a changed key at its
+next turn.
 
 ## When the model does not answer
 
 - **No model set.** Choose a default model, or start with `--llm`.
-- **The provider refuses the key.** Enter it again and send the message again: an open session uses
-  the new key and keeps its conversation.
+- **The provider says no.** The message in the chat says to what, what helps, and the provider's own
+  words, with a button that leads there: a key, a sign-in or an address in Settings, the page of the
+  account when the credit is used up, another model, or compaction when the conversation is too long.
+  Your message is kept. After the repair, **Continue** goes on with it (write anything in a terminal);
+  the creature uses the new key or address at once.
 - **The service is down, overloaded or out of reach.** The creature waits and goes on by itself:
   after 30 seconds, then 1, 2, 5 and every 10 minutes, up to 20 times. A line at the end of the
   chat says when it asks again, with **Try now**, **Change model** and **Stop trying** (`alt+t`,

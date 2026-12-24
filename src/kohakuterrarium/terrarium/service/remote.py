@@ -314,10 +314,12 @@ class RemoteTerrariumService(
         name: str | None = None,
         enroll: bool = False,
         defaults: dict[str, Any] | None = None,
+        deployed: str = "",
     ) -> CreatureInfo:
         """Add a creature there and start it, with the module ``defaults`` first.
 
         A worker too old for them leaves it stopped, and ``prepared`` is not set.
+        ``deployed`` is the folder there that was sent for it.
         """
         if isinstance(config, Creature):
             raise TypeError(
@@ -352,6 +354,8 @@ class RemoteTerrariumService(
         }
         if enroll:
             payload["enroll"] = True
+        if deployed:
+            payload["deployed"] = deployed
         if defaults:
             payload |= with_defaults(defaults, start)
         body = await self._making_req("add_creature", payload, SPAWN_TIMEOUT)
@@ -397,8 +401,12 @@ class RemoteTerrariumService(
     # Per-creature control
     # ------------------------------------------------------------------
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+    ) -> None:
         body = {"creature_id": creature_id, **({"send_now": True} if send_now else {})}
+        if not by_user:
+            body["by_user"] = False
         _maybe_raise(await self._req("interrupt", body))
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
@@ -724,18 +732,31 @@ class RemoteTerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]:
-        body = _maybe_raise(
-            await self._req(
-                "toggle_module",
-                {
-                    "creature_id": creature_id,
-                    "module_type": module_type,
-                    "module_name": module_name,
-                },
-            )
-        )
-        return body
+        """Turn a module on or off, or flip it (``enabled=None``).
+
+        A worker that only flips is asked for the state first and flips the
+        module when it differs.
+        """
+        which = {
+            "creature_id": creature_id,
+            "module_type": module_type,
+            "module_name": module_name,
+        }
+        if enabled is not None:
+            try:
+                return _maybe_raise(
+                    await self._req("switch_module", {**which, "enabled": enabled})
+                )
+            except RemoteEngineError as exc:
+                if exc.kind != "unknown_type":
+                    raise
+            for module in await self.list_modules(creature_id):
+                if (module["type"], module["name"]) == (module_type, module_name):
+                    if module.get("enabled") is enabled:
+                        return {"name": module_name, "enabled": enabled}
+        return _maybe_raise(await self._req("toggle_module", which))
 
     async def command_inventory(self, creature_id: str) -> dict[str, Any]:
         body = _maybe_raise(
@@ -1159,7 +1180,7 @@ class RemoteTerrariumService(
             creature_id = body.get("creature_id")
             if creature_id:
                 try:
-                    await self.interrupt(creature_id)
+                    await self.interrupt(creature_id, by_user=False)
                 except Exception as exc:
                     logger.warning(
                         "Post-timeout interrupt of remote creature failed",

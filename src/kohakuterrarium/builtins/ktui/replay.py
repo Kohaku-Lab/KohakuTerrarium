@@ -10,7 +10,10 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.command_words.turn_error import said_error
+from kohakuterrarium.builtins.command_words.turn_error import (
+    said_error,
+    said_subagent_error,
+)
 from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
@@ -18,6 +21,7 @@ from kohakuterrarium.builtins.ktui.format import (
     model_shown,
     one_line,
     page_line,
+    stop_line,
     trigger_line,
     written_by,
 )
@@ -236,7 +240,7 @@ class _Replay:
                     self.subagents.pop(job_id, ""),
                     False,
                 )
-                error = str(data.get("error") or "")
+                error = said_subagent_error(str(data.get("error") or ""))
                 view.render(
                     "subagent_end",
                     job_id,
@@ -256,6 +260,9 @@ class _Replay:
             case "trigger_fired":
                 self.flush_text()
                 view.render("notice", trigger_line(data), "attention", None)
+            case "activity:interrupt" if data.get("stopped_by"):
+                self.flush_text()
+                view.render("notice", stop_line(data), "attention", None)
             case "activity:page_message":
                 self.flush_text()
                 view.render("notice", page_line(data), "attention", None)
@@ -276,7 +283,11 @@ class _Replay:
                 self.flush_text()
                 kind = data.get("error_type") or say("Error")
                 said = said_error(
-                    kind, str(data.get("error", "")), "/setup", data.get("returns_at")
+                    kind,
+                    str(data.get("error", "")),
+                    "/setup",
+                    data.get("returns_at"),
+                    data.get("refusal"),
                 )
                 view.render("error", ": ".join(said))
             case "compact_complete":

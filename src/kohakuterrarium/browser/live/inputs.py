@@ -1,13 +1,25 @@
 """What the user can do in a browser that is shown to them, checked."""
 
+import base64
+import binascii
+import re
 from typing import Any
 
 from kohakuterrarium.screen.errors import InputLeftOutError
+from kohakuterrarium.utils.search_engine import search_page
 
 BUTTONS = ("left", "right", "middle")
 HISTORY = ("back", "forward", "reload")
 MAX_TEXT_CHARS = 100_000
 MAX_NOTCHES = 100
+# ``shop.example``, ``10.0.0.2``, ``localhost`` or ``[::1]``, perhaps with a port.
+HOST = re.compile(
+    r"(localhost|\[[0-9a-f:.]+\]|(\d{1,3}\.){3}\d{1,3}"
+    r"|([^\s/?#:@.]+\.)+(?!\d+\.?(:|$))[^\s/?#:@.]{2,}\.?)(:\d+)?",
+    re.IGNORECASE,
+)
+HERE = re.compile(r"(localhost|\[::1\]|127\.[\d.]+)(:\d+)?", re.IGNORECASE)
+SCHEME = re.compile(r"about:|[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 MODIFIERS = {
     "ctrl": "ControlOrMeta",
     "alt": "Alt",
@@ -54,6 +66,17 @@ def checked(step: Any, size: tuple[int, int]) -> dict[str, Any]:
             return {"do": kind, "accept": step.get("accept") is True, "text": told}
         case "choose" if type(step.get("index")) is int and step["index"] >= 0:
             return {"do": kind, "index": step["index"]}
+        case "file":
+            place = {name: _whole(step, name) for name in ("file", "at")}
+            named = {"name": _text(step, "name"), "data": _bytes(step.get("data"))}
+            return {"do": kind, **place, **named}
+        case "files":
+            sizes = step.get("sizes")
+            if not isinstance(sizes, list) or any(
+                type(one) is not int for one in sizes
+            ):
+                raise InputLeftOutError("sizes are whole numbers")
+            return {"do": kind, "sizes": sizes}
     raise InputLeftOutError(f"a browser does not know the step {kind!r}")
 
 
@@ -71,13 +94,14 @@ def keys_of(keys: str) -> str:
 
 
 def address(typed: str) -> str:
-    """What was typed into the address line as a URL."""
+    """What was typed into the address line as a URL; words become a search for them."""
     typed = typed.strip()
-    if "://" in typed or typed.startswith("about:"):
+    if SCHEME.match(typed):
         return typed
-    host = typed.partition("/")[0].rpartition(":")[0] or typed.partition("/")[0]
-    here = host in ("localhost", "[::1]") or host.startswith("127.")
-    return f"{'http' if here else 'https'}://{typed}"
+    host = re.split(r"[/?#]", typed, maxsplit=1)[0]
+    if not HOST.fullmatch(host):
+        return search_page(typed)
+    return f"{'http' if HERE.fullmatch(host) else 'https'}://{typed}"
 
 
 def _point(step: dict[str, Any], size: tuple[int, int]) -> dict[str, float]:
@@ -88,6 +112,20 @@ def _point(step: dict[str, Any], size: tuple[int, int]) -> dict[str, float]:
             raise InputLeftOutError("the point is not on the page")
         point[side] = value
     return point
+
+
+def _whole(step: dict[str, Any], name: str) -> int:
+    value = step.get(name)
+    if type(value) is not int or value < 0:
+        raise InputLeftOutError(f"{name} is a whole number")
+    return value
+
+
+def _bytes(value: Any) -> bytes:
+    try:
+        return base64.b64decode(value, validate=True)
+    except (TypeError, ValueError, binascii.Error):
+        raise InputLeftOutError("a piece of a file is base64") from None
 
 
 def _notches(value: Any) -> int:

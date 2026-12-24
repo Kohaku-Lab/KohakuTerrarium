@@ -86,6 +86,12 @@ creatures, channels and wires), `kt_set` (change a setting you asked for),
 next time).
 Besides them it has the tools of the creature it is made from.
 
+When other [machines](laboratory.md) have joined, it can start a session on one of them:
+"run the tests on gpu-box, in /srv/app". The folder is one of that machine. A creature from
+an installed package must be installed there too; the files of any other are sent along.
+Without your word for it, a session starts on this computer, and one of a project on
+another machine starts there.
+
 Nothing in a Gems waits for you. Tool approval is off in its own session and in
 those it starts; if you switch the `permgate` plugin on in one of them, it stays
 on. A question that you do not answer within 30 minutes closes, and the creature
@@ -285,7 +291,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
-| `compact_at` | 100000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. 0: only when its model needs it. |
+| `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. A model that holds less compacts earlier. 0: only when its model needs it. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
 | `longest_collect_seconds` | 300 | up to this one. |
@@ -302,9 +308,16 @@ A Gems is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
 ordinary session, which History shows with the mark of the Gems. `kt gems remove` deletes the folder and leaves every session and what is in `changes`.
 
+When the file of its conversation cannot be opened, because another program holds it or the
+drive is away or full, the wake fails, says why and is tried again. Only when the file is
+damaged beyond repair in four wakes in a row does it begin a new conversation, and says so; when you
+deleted the file, it does so at once.
+
 With accounts on, every account has its own Gems. On a
-[laboratory](laboratory.md) host they live on the host and look after the sessions
-there, not after those of the workers.
+[laboratory](laboratory.md) host they live on the host and look after all its
+sessions, those that run on a worker too: they read them, write to them, answer their
+questions and hear when a turn ends. While a worker is away, a message to its session waits
+until it is back; a session that does not run is resumed on its own worker.
 
 ## See also
 

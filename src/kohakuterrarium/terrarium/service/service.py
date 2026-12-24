@@ -283,10 +283,12 @@ class TerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        message_id: str = "",
         reply_to: str | None = None,
     ) -> SentToChannel:
         """Send a message into a channel; the answer names the machines without it.
 
+        ``message_id`` is the id it shall have: one that comes again counts once.
         ``reply_to`` is the id of the message it answers.
 
         Routes to the graph's home node so lab-host mode can deliver to
@@ -333,11 +335,14 @@ class TerrariumService(
 
     # === Per-creature control ===
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+    ) -> None:
         """Interrupt the creature's current controller turn.
 
         ``send_now`` makes way for a message of the user; the creature is told
-        which requests that cut off. Without it the turn is only stopped.
+        which requests that cut off. Without it the turn is only stopped, and its
+        conversation says that the user did it, unless not ``by_user``.
 
         Cancels every direct (non-promoted) job; promoted/background
         jobs keep running. Idempotent — a no-op if nothing is in
@@ -501,6 +506,7 @@ class TerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]: ...
 
     async def command_inventory(self, creature_id: str) -> dict[str, Any]: ...
@@ -801,6 +807,8 @@ class LocalTerrariumService(
         if ch is None:
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
+        if message_id and any(m.message_id == message_id for m in ch.history):
+            return SentToChannel(message_id)
         msg = _ChannelMessage(sender=sender, content=content, reply_to=reply_to)
         if message_id:
             msg.message_id = message_id
@@ -860,9 +868,11 @@ class LocalTerrariumService(
 
     # === Per-creature control ===
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+    ) -> None:
         agent = self._engine.get_creature(creature_id).agent
-        await agent.interrupt_and_wait(send_now=send_now)
+        await agent.interrupt_and_wait(send_now=send_now, by_user=by_user)
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
         agent = self._engine.get_creature(creature_id).agent
@@ -1095,9 +1105,10 @@ class LocalTerrariumService(
         creature_id: str,
         module_type: str,
         module_name: str,
+        enabled: bool | None = None,
     ) -> dict[str, Any]:
         return await _agent_toggle_module(
-            self._agent(creature_id), module_type, module_name
+            self._agent(creature_id), module_type, module_name, enabled
         )
 
     async def wire_creature(

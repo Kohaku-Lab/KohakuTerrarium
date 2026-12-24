@@ -1,6 +1,7 @@
 """The kept browser when the computer changed under it: another program, a leftover."""
 
 import asyncio
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -9,7 +10,9 @@ import pytest
 
 from kohakuterrarium.browser.kept.browser import KeptBrowser
 from kohakuterrarium.browser.kept.folder import is_open
+from kohakuterrarium.browser.kept.window import Window
 from kohakuterrarium.browser.launch import LaunchPlan
+from kohakuterrarium.utils.file.lock import FileLock
 from tests.helpers.browser_driver import ScriptedDriver
 
 pytestmark = pytest.mark.timeout(60)
@@ -99,3 +102,54 @@ async def test_a_leftover_of_an_ended_run_does_not_keep_the_logins(tmp_path):
         await asyncio.to_thread(left.wait)
         left.stdin.close()
         left.stdout.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows frees the lock itself")
+async def test_a_lock_of_another_time_names_a_process_that_is_another_one(tmp_path):
+    """A container was killed and made anew: its first processes have the old numbers."""
+    kept = KeptBrowser(tmp_path / "kept", ScriptedDriver(), Programs("chrome"))
+    await start(kept)
+    lock = kept.folder.profile("chrome") / "SingletonLock"
+    lock.symlink_to(f"container-before-{os.getpid()}")
+    assert is_open(kept.folder.profile("chrome"))
+    os.utime(lock, (1_000_000_000, 1_000_000_000), follow_symlinks=False)
+    assert await start(kept) == ("chrome", "")
+    # with it there, Chromium takes the profile for one that is open elsewhere
+    assert not lock.is_symlink()
+
+
+async def test_a_browser_that_follows_the_window_at_once_keeps_the_logins(
+    tmp_path, monkeypatch
+):
+    """The user closes the window; a creature opens the browser before that is noticed."""
+    program = await asyncio.to_thread(
+        subprocess.Popen,
+        [sys.executable, "-c", "import sys; sys.stdin.read()"],
+        stdin=subprocess.PIPE,
+    )
+    noticed = asyncio.Event()
+
+    class LateWindow(Window):
+        async def closed(self) -> None:
+            await noticed.wait()
+
+    async def opened(*args) -> Window:
+        return LateWindow(program)
+
+    monkeypatch.setattr("kohakuterrarium.browser.kept.browser.open_window", opened)
+    kept = KeptBrowser(tmp_path / "kept", ScriptedDriver(), Programs("chrome"))
+    lock = FileLock(kept.folder.lock)
+    try:
+        await kept.sign_in()
+        program.stdin.close()
+        await asyncio.to_thread(program.wait)
+        lease, _ = await kept.lease(PLAN, Tabs())
+        noticed.set()
+        for _ in range(20):
+            await asyncio.sleep(0)
+        assert lock.is_taken()
+        await lease.close_context()
+        assert not lock.is_taken()
+    finally:
+        program.kill()
+        await asyncio.to_thread(program.wait)

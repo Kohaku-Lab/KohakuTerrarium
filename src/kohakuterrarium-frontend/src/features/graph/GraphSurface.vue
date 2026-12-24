@@ -1,6 +1,6 @@
 <template>
   <div class="kt-graph-surface h-full w-full flex flex-col min-h-0 bg-warm-50 dark:bg-warm-950">
-    <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @relayout="relayout" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
+    <GraphToolbar ref="toolbarEl" :store-key="storeKey" :compact="isCompact" @fit="fit" @relayout="relayout" @find="showFound" @quick-add="openQuickAdd" @invite="inviteOpen = true" @new-session="newSessionOpen = true" />
 
     <div class="flex-1 min-h-0 relative">
       <BusView v-if="view.view === 'bus'" ref="canvasEl" :view="view" :actions="actions" @request-delete="requestDelete()" @menu="openMenu" />
@@ -13,8 +13,8 @@
     <footer class="h-6 shrink-0 flex items-center gap-3 px-2 kt-text-micro font-mono text-warm-500 border-t border-warm-200 dark:border-warm-700 whitespace-nowrap overflow-hidden">
       <span class="flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full" :class="wsDot" />{{ wsLabel }}</span>
       <span class="shrink-0">{{ t("graph.summary.counts", view.projection.stats) }}</span>
+      <button v-if="view.projection.stats.asks" type="button" class="shrink-0 flex items-center gap-1 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light font-medium hover:bg-amber/30" :title="t('graph.asks.next')" data-test="graph-asks-next" @click="showAsking"><span class="i-carbon-warning-alt text-amber kt-text-body" />{{ t("graph.asks.count", { n: view.projection.stats.asks }) }}</button>
       <span v-if="view.projection.stats.hosts > 1" class="shrink-0">{{ t("lab.count.machines", { n: view.projection.stats.hosts }) }}</span>
-      <span v-if="view.layoutInfo && view.view !== 'bus'" class="min-w-0 truncate" :title="layoutTitle">{{ t("graph.summary.layout", { name: view.layoutInfo.chosen, crossings: view.layoutInfo.metrics.crossings, hits: view.layoutInfo.metrics.nodeHits, labels: view.layoutInfo.metrics.labelHits ?? 0 }) }}</span>
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>
       <span class="flex-1" />
@@ -29,7 +29,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue"
+import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from "vue"
 
 import "@/features/graph/graph.css"
 import BusView from "@/features/graph/views/bus/BusView.vue"
@@ -43,6 +43,7 @@ import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
+import { asksUser } from "@/features/graph/model/data/model"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
 import { useDensity } from "@/platform/device/useDensity"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
@@ -88,7 +89,6 @@ const wsDot = computed(() => {
   if (live.wsStatus === "closed") return "bg-warm-400"
   return "bg-amber"
 })
-const layoutTitle = computed(() => (view.layoutInfo?.tried || []).map((c) => (c.metrics ? `${c.name}: cost ${c.metrics.cost}, ${c.metrics.crossings} crossings, ${c.metrics.merged}px shared by unrelated edges, ${c.metrics.nodeHits} through nodes, length ${c.metrics.length} (ink ${c.metrics.ink}), ${c.metrics.width}×${c.metrics.height} (aspect ${c.metrics.aspect} vs view ${view.viewportAspect})` : `${c.name}: ${c.error}`)).join("\n"))
 const wsLabel = computed(() => (view.isSample ? t("graph.summary.sampleData") : t(`graph.ws.${live.wsStatus}`)))
 
 // Said for a moment when a button has nothing to do.
@@ -113,6 +113,40 @@ async function relayout() {
 // The question a removal asks, inside the node it is about.
 const asked = ref(null)
 provide("ktGraphParts", { view, actions, asked, goTo: (id, at) => canvasEl.value?.goTo(id, at) })
+
+// The creature whose question was shown last, and one whose group is being laid out.
+let shownAsking = null
+let placing = null
+
+/** Open the chat of the next creature that waits for the user, and its group where that is collapsed. */
+async function showAsking() {
+  const asking = view.projection.creatures.filter(asksUser)
+  const next = asking[(asking.findIndex((c) => c.id === shownAsking) + 1) % asking.length]
+  if (!next) return
+  shownAsking = next.id
+  const held = view.projection.groups.find((g) => g.collapsed && g.creatureIds.includes(next.id))
+  if (held) view.toggleCollapse(held.id)
+  await nextTick()
+  view.select("creature", next.id)
+  placing = !canvasEl.value?.openNode(next.id) && held ? next.id : null
+}
+watch(
+  () => view.layoutInfo,
+  () => {
+    if (placing && canvasEl.value?.openNode(placing)) placing = null
+  },
+  { flush: "post" },
+)
+
+/** Bring the next node whose name matches the search into view. */
+function showFound() {
+  const { nodes, dimmed } = view.projection
+  const found = view.search.trim() ? nodes.filter((n) => !dimmed.has(n.id)) : []
+  const next = found[(found.findIndex((n) => n.id === view.selection?.id) + 1) % found.length]
+  if (!next) return
+  view.select(next.kind === "aggregate" ? "group" : next.kind, next.id)
+  canvasEl.value?.goTo(next.id)
+}
 
 function askToStop(session, at) {
   canvasEl.value?.showCard(at, { request: sessionStopRequest(view, actions, t, session) })

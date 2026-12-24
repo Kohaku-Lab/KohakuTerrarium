@@ -161,5 +161,6 @@ def test_what_the_settings_say_is_what_a_run_starts_with(kt, tmp_path, monkeypat
     said = kt("config", "drive", "apply")[1]
     assert "restart_required" in said and "generic" in said
     change("enabled", "false")
-    assert "applied_live" in kt("config", "drive", "apply")[1]
+    said = kt("config", "drive", "apply")[1]
+    assert "restart_required" in said and "generic" not in said
     assert drives() is None

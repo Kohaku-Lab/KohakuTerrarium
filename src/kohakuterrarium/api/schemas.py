@@ -55,6 +55,7 @@ class RecipeApply(BaseModel):
     """Request body for merging a terrarium recipe into a running session."""
 
     config_path: str
+    watched: bool = False  # A person sees the session and can be asked.
 
 
 class TextPartPayload(BaseModel):
@@ -109,11 +110,16 @@ ContentPartPayload = TextPartPayload | ImagePartPayload | FilePartPayload
 
 
 class ChannelSend(BaseModel):
-    """Request body for sending a message to a channel."""
+    """Request body for sending a message to a channel.
+
+    ``message_id`` is the id the message shall have; sent again with the same one,
+    it counts once.
+    """
 
     content: str | list[ContentPartPayload]
     sender: str = "human"
     reply_to: str | None = None
+    message_id: str = ""
 
 
 class ChannelAdd(BaseModel):

@@ -11,6 +11,7 @@ import threading
 import time
 import weakref
 from collections.abc import Callable
+from concurrent.futures import Future
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.file.scope import FolderScope
@@ -71,11 +73,12 @@ def _stored_user(user_id: int) -> User | None:
         return None
 
 
-def is_deleted(user_id: int) -> bool:
-    """Whether there is no such account any more; not when nobody can tell."""
+def is_shut(user_id: int) -> bool:
+    """Whether the account was deleted or is not active; not when nobody can tell."""
     try:
         with connection() as conn:
-            return get_user_by_id(conn, int(user_id)) is None
+            user = get_user_by_id(conn, int(user_id))
+        return user is None or not user.is_active
     except Exception as e:
         logger.warning("an account could not be read", user_id=user_id, error=str(e))
         return False
@@ -131,6 +134,8 @@ class Scopes:
         self.loop: asyncio.AbstractEventLoop | None = None
         self._nodes: dict[str, HostNode] = {}
         self._last_used: dict[str, float] = {}
+        # The nodes that are being stopped.
+        self._stopping: set[Future] = set()
         # The WebSockets each account has opened; those that ended are dropped.
         self._sockets: dict[str, weakref.WeakSet[Any]] = {}
         # Request dependencies ask from threads.
@@ -209,7 +214,9 @@ class Scopes:
     def _stop(self, node: HostNode) -> None:
         """Stop a node in the loop its creatures run in, when that is known."""
         if self.loop is not None and self.loop.is_running():
-            asyncio.run_coroutine_threadsafe(node.stop(), self.loop)
+            stopping = asyncio.run_coroutine_threadsafe(node.stop(), self.loop)
+            self._stopping.add(stopping)
+            stopping.add_done_callback(self._stopping.discard)
             return
         try:
             loop = asyncio.get_running_loop()
@@ -217,6 +224,11 @@ class Scopes:
             asyncio.run(node.stop())
         else:
             loop.create_task(node.stop())
+
+    async def all_stopped(self) -> None:
+        """Wait for the nodes that are being stopped now."""
+        if ends := [asyncio.wrap_future(one) for one in list(self._stopping)]:
+            await asyncio.wait(ends)
 
     def _limits_for(self, user_id: int | None, limited: bool | None) -> Limits | None:
         if limited is None and self._limited_resolver is not None:
@@ -267,12 +279,16 @@ class Scopes:
             return self._nodes.get(self._key(user_id))
 
     def evict(self, user_id: int | None) -> bool:
-        """Stop the node of an account; whether it had one."""
+        """Stop the node of an account; whether it had one.
+
+        Its sessions stay in the list of what runs, for when the account has one again.
+        """
         with self._lock:
             node = self._take_locked(self._key(user_id))
         if node is None:
             return False
         self._stop(node)
+        live_sessions().let_go(node.session_dir)
         return True
 
     def evict_others(self, keep: Any) -> list[int | None]:
@@ -342,7 +358,7 @@ class Scopes:
 __all__ = [
     "Scopes",
     "_user_session_dir",
-    "is_deleted",
+    "is_shut",
     "user_data_dir",
     "user_id_for_session_dir",
     "user_is_admin",

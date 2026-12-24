@@ -261,7 +261,11 @@ class PluginContext:
         return getattr(router, "widgets", None)
 
     def inject_message_before_llm(self, role: str, content: str | list) -> None:
-        """Queue a message before pre-call hooks so every plugin observes it."""
+        """Put a message into the next request only, beside its newest message.
+
+        Every ``pre_llm_call`` hook sees it. With the role ``system`` most providers
+        read it as part of the system prompt, which their cache then does not know.
+        """
         controller = self.controller
         if controller is None:
             return
@@ -274,7 +278,9 @@ class PluginContext:
     def pin_message(self, key: str, role: str, content: str | list) -> bool:
         """Pin a message right after the system prompt; compaction keeps it.
 
-        Replaces an existing pin with the same key. Returns False when the
+        In a conversation that is under way the model hears of the text beside its
+        newest message, and it stands behind the prompt from the next build of that
+        on. Replaces an existing pin with the same key. Returns False when the
         context is not bound to an agent.
         """
         agent = self._host_agent
@@ -451,6 +457,11 @@ class BasePlugin(UIOwnerMixin):
         """Return the schema used to validate and render runtime options."""
         return {}
 
+    @classmethod
+    def current_options(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """``values`` in today's names; override it to read an option of before."""
+        return dict(values)
+
     def _options_dict(self) -> dict[str, Any]:
         """Return an option store even for subclasses that skip base initialization."""
         opts = getattr(self, "options", None)
@@ -467,7 +478,9 @@ class BasePlugin(UIOwnerMixin):
         """Validate and merge option overrides before refreshing derived state."""
         schema = type(self).option_schema()
         cleaned = validate_plugin_options(
-            getattr(self, "name", "?"), values or {}, schema or {}
+            getattr(self, "name", "?"),
+            self.current_options(values or {}),
+            schema or {},
         )
         opts = self._options_dict()
         for key, value in cleaned.items():
@@ -541,7 +554,14 @@ class BasePlugin(UIOwnerMixin):
         return True
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
-        """Return optional runtime prompt prose collected in plugin priority order."""
+        """Return the plugin's part of the system prompt, or ``None``.
+
+        KT asks before each model request. When the text differs from the one the
+        model has, the new one is told beside the newest message, and the prompt
+        itself has it from its next build on. Return the same text while nothing
+        changed; what differs with every request goes to
+        ``PluginContext.inject_message_before_llm``.
+        """
         return None
 
     def presentation_contribution(self, context: PluginContext) -> str | None:
@@ -618,7 +638,11 @@ class BasePlugin(UIOwnerMixin):
         """
 
     async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict] | None:
-        """Optionally transform messages before a model call."""
+        """Optionally transform messages before a model call.
+
+        Add text behind the newest message: what stands before older ones takes
+        them out of the provider's cache whenever it changes.
+        """
         return None
 
     async def post_llm_call(

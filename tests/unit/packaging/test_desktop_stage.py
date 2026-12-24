@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -215,6 +216,31 @@ def test_bootstrap_is_the_launcher_without_android_support(stage, tmp_path):
         child.name not in {"launcher", "__init__.py"}
         for child in (staged / "kohakuterrarium").iterdir()
     )
+
+
+def test_the_python_of_windows_gets_the_cpp_libraries_and_only_the_pinned_ones(
+    stage, tmp_path
+):
+    """Without them PDFs cannot be read on a Windows that has never had them."""
+    wheel = io.BytesIO()
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name in ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll"):
+            archive.writestr(f"x.data/data/Scripts/{name}", b"new")
+    digest = hashlib.sha256(wheel.getvalue()).hexdigest()
+    pin = {"cpp_runtime": {"win-x64": {"url": "u", "sha256": digest}}}
+    (tmp_path / "vcruntime140.dll").write_bytes(b"its own")
+
+    def add(platform, data):
+        return stage.add_cpp_runtime(pin, platform, tmp_path, lambda _url: data)
+
+    assert add("linux-x64", b"") == []
+    with pytest.raises(ValueError):
+        add("win-x64", b"another file")
+    assert {path.name for path in add("win-x64", wheel.getvalue())} == {
+        "msvcp140.dll",
+        "msvcp140_1.dll",
+    }
+    assert (tmp_path / "vcruntime140.dll").read_bytes() == b"its own"
 
 
 def test_staged_bootstrap_imports_nothing_outside_the_launcher(stage, tmp_path):

@@ -38,7 +38,9 @@ PLUGIN_HOOKS: list[dict] = [
         "group": "llm",
         "args_signature": ", messages: list[dict], **kwargs",
         "return_hint": " -> list[dict] | None",
-        "description": "Before an LLM call. Return modified messages or None.",
+        "description": (
+            "Before an LLM call. Return modified messages or None. Add at the end."
+        ),
     },
     {
         "name": "post_llm_call",

@@ -13,11 +13,10 @@ import asyncio
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from copy import copy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.bootstrap.llm import config_names_llm
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
@@ -29,6 +28,7 @@ from kohakuterrarium.core.config.load import (
 )
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import TriggerEvent
@@ -47,6 +47,7 @@ from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
@@ -148,6 +149,8 @@ class Creature:
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
+    # What the recipe that added it and its team says in vain; one of them has it.
+    recipe_notes: list[str] = field(default_factory=list)
     # Names shown before a rename, oldest first; they still resolve to this
     # creature while no other one is called by them.
     former_names: list[str] = field(default_factory=list)
@@ -236,6 +239,11 @@ class Creature:
             return str(self._input_loop_error)
         return self._turn_observer.why if self._turn_observer is not None else ""
 
+    @property
+    def config_notes(self) -> list[str]:
+        """What its config, and the recipe it leads, say and KT cannot use."""
+        return [*getattr(self.agent, "config_notes", ()), *self.recipe_notes]
+
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
         in_turn = self._turn_observer.in_turn
@@ -300,7 +308,9 @@ class Creature:
         skip the spawn (they're presumed to drive their own loop).
         """
         async with self._lifecycle_lock:
-            if self._running:
+            # It may have reached a limit of its own a moment ago.
+            ended = getattr(self.agent, "ended_itself", False)
+            if self._running and not ended:
                 return
             if requested:
                 self._stop_requested = False
@@ -315,6 +325,9 @@ class Creature:
                     if isinstance(router, OutputRouter):
                         self._turn_observer = TurnObserver(self._turn_changed)
                         router.add_secondary(self._turn_observer)
+                if ended:
+                    await self.agent.stop()
+                    await self._reap_input_task()
                 await self.agent.start()
             except BaseException:
                 self._restoration_state = RESTORATION_ADDED
@@ -405,6 +418,8 @@ class Creature:
         here lets external lifecycle drivers (``kt run`` sleep loop,
         engine ``__aexit__``) notice and proceed to ``stop``.
         """
+        if self._input_task not in (task, None):
+            return
         if task.cancelled():
             self._running = False
             return
@@ -829,6 +844,15 @@ class Creature:
             "parent_creature_id": self.parent_creature_id,
             "spawn": spawn_facts(self),
             "recipe_root_id": self.recipe_root_id,
+            # what its config says and KT cannot use, in the languages of the page
+            "config_notes": [
+                {"text": note, "said": in_all_languages(note)}
+                for note in getattr(agent, "config_notes", ())
+            ]
+            + [
+                {"text": note, "said": in_all_languages(note), "of_recipe": True}
+                for note in self.recipe_notes
+            ],
             "capabilities": creature_capabilities(agent),
             **({"guest": agent.presence()} if is_guest(agent) else {}),
             **selection_status(agent),
@@ -890,13 +914,6 @@ def _with_terrarium_plugin_defaults(config: AgentConfig) -> AgentConfig:
         defaults.append("goal")
     config.default_plugins = defaults
     return config
-
-
-def _effective_llm(llm: Any, fallback_llm: str | None, config: AgentConfig) -> Any:
-    """Return ``llm``, else ``fallback_llm`` when the config names no model."""
-    if llm is not None or not fallback_llm or config_names_llm(config):
-        return llm
-    return fallback_llm
 
 
 def _runtime_injection_labels(llm, tools, plugins) -> tuple[str, ...]:
@@ -1063,7 +1080,9 @@ def _build_creature_from_config(
             f"build_creature: unsupported config type {type(config).__name__!r}"
         )
     agent_config = _with_terrarium_plugin_defaults(agent_config)
-    llm = _effective_llm(llm, fallback_llm, agent_config)
+    if llm is None and fallback_llm and not names_own_model(agent_config):
+        # Not picked for it: what its config writes about the model still counts.
+        agent_config = replace(agent_config, llm_profile=fallback_llm, model="")
     # One terminal cannot serve a whole team.
     no_input = io != "config" or (
         member is not None and agent_config.input.type in TERMINAL_INPUT_TYPES

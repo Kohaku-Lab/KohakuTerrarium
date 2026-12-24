@@ -6,12 +6,12 @@
         <div class="flex flex-col sm:flex-row gap-3 flex-1 min-h-0">
           <!-- File list: stacks above the editor on mobile (capped
                height so the editor still gets the bulk of the
-               viewport), 256px sidebar on >=sm. -->
-          <div class="w-full sm:w-64 shrink-0 max-h-40 sm:max-h-none border-b sm:border-b-0 sm:border-r border-warm-200 dark:border-warm-700 sm:pr-2 overflow-y-auto">
+               viewport), a column beside it on >=sm. -->
+          <div class="w-full sm:w-[min(22rem,45%)] shrink-0 max-h-40 sm:max-h-none border-b sm:border-b-0 sm:border-r border-warm-200 dark:border-warm-700 sm:pr-2 overflow-y-auto">
             <div class="kt-text-caption text-warm-400 mb-2">{{ t("registry.editFilesCount", { n: editableFiles.length }) }}</div>
-            <ul class="space-y-0.5">
+            <ul class="list-none space-y-0.5">
               <li v-for="f in editableFiles" :key="f.path">
-                <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)">
+                <button class="w-full text-left kt-text-body px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)" :title="f.path">
                   <span class="font-mono truncate block">{{ f.path }}</span>
                 </button>
               </li>
@@ -91,7 +91,8 @@ const _TEXT_SUFFIXES = [".yaml", ".yml", ".json", ".md", ".markdown", ".txt", ".
 const editableFiles = computed(() => files.value.filter((f) => !f.is_dir && _TEXT_SUFFIXES.some((s) => f.path.toLowerCase().endsWith(s))))
 
 async function load() {
-  if (!shown.value) return
+  const of = shown.value
+  if (!of) return
   loading.value = true
   currentFile.value = ""
   content.value = ""
@@ -99,18 +100,26 @@ async function load() {
   dirty.value = false
   saveError.value = ""
   try {
-    const [listed, known] = await Promise.all([registryAPI.listFiles(shown.value), registryAPI.parts(shown.value)])
+    const [listed, known] = await Promise.all([registryAPI.listFiles(of), registryAPI.parts(of)])
+    if (shown.value !== of) return
     files.value = listed
     about.value = known.package
     parts.value = known.parts
   } catch (e) {
+    if (shown.value !== of) return
     ElMessage.error(e?.response?.data?.detail || e.message || "load failed")
     files.value = []
     about.value = null
     parts.value = []
   } finally {
-    loading.value = false
+    if (shown.value === of) loading.value = false
   }
+}
+
+/** Tells later whether the file open now is still the open one. */
+function stillOpen() {
+  const [of, path] = [shown.value, currentFile.value]
+  return () => shown.value === of && currentFile.value === path
 }
 
 async function openFile(path) {
@@ -120,12 +129,15 @@ async function openFile(path) {
   }
   currentFile.value = path
   saveError.value = ""
+  const isOpen = stillOpen()
   try {
     const data = await registryAPI.readFile(shown.value, path)
+    if (!isOpen()) return
     content.value = data.content
     originalSha.value = data.sha256
     dirty.value = false
   } catch (e) {
+    if (!isOpen()) return
     saveError.value = e?.response?.data?.detail || e.message || "read failed"
     content.value = ""
   }
@@ -138,13 +150,17 @@ function onEdit() {
 async function save() {
   saving.value = true
   saveError.value = ""
+  const [path, text, isOpen] = [currentFile.value, content.value, stillOpen()]
   try {
-    const r = await registryAPI.writeFile(shown.value, currentFile.value, content.value, originalSha.value || null)
+    const r = await registryAPI.writeFile(shown.value, path, text, originalSha.value || null)
+    ElMessage.success(t("registry.fileSaved", { path }))
+    if (!isOpen()) return
     originalSha.value = r.sha256
-    dirty.value = false
-    ElMessage.success(t("registry.fileSaved", { path: currentFile.value }))
+    dirty.value = content.value !== text
   } catch (e) {
-    saveError.value = e?.response?.data?.detail || e.message || "save failed"
+    const problem = e?.response?.data?.detail || e.message || "save failed"
+    if (isOpen()) saveError.value = problem
+    else ElMessage.error(`${path}: ${problem}`)
   } finally {
     saving.value = false
   }

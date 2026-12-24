@@ -7,17 +7,16 @@ the prompt consistently.
 Sentinel-bounded by ``<!-- runtime-graph -->`` ... ``<!-- /runtime-graph -->``
 so repeated refreshes replace the previous block instead of stacking.
 
-Block content per design.md Section 8:
+The block has a section for each thing that changes by itself, so that a change
+repeats no other:
 
-- the name every other creature reads for the caller (``— privileged`` suffix when
-  applicable), and its id where that differs
-- listen channels (one bullet per channel + description)
-- send channels (with ``use send_channel`` reminder), all if privileged
-- output wires (inbound from / outbound to)
-- the creature's own team: whom it may change and how far it may grow
-- closing reminder line + arrival-tag legend so the model can
-  disambiguate ``[Channel '...' from X]`` / ``[output-wire from X]`` /
-  ``[direct from X]``
+- ``## Working with the group``: what holds in every group, and the tags of arrivals
+- ``## Your place in the group``: the name every other creature reads for the caller
+  (``— privileged`` suffix when applicable), its id where that differs, the channels
+  it listens to and sends on (all if privileged), and its output wires
+- ``## Your team``: whom it may change and how far its team may grow
+
+What the descriptions of the group tools say is not repeated here.
 """
 
 import asyncio
@@ -47,6 +46,13 @@ logger = get_logger(__name__)
 
 _BEGIN = "<!-- runtime-graph -->"
 _END = "<!-- /runtime-graph -->"
+_OWNER = "runtime-graph"
+
+_ARRIVALS = (
+    "Arrivals are tagged `[direct from <sender>]`, `[output-wire from <sender>]` or "
+    "`[Channel '<name>' from <sender>, id <id>]`; to answer a channel message, pass "
+    "its id as `reply_to`."
+)
 
 _REFRESH_DEBOUNCE_SEC = 0.1
 _REFRESH_KINDS = {
@@ -109,6 +115,27 @@ class RuntimeGraphPrompt:
             pass
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("RuntimeGraphPrompt listener crashed", error=str(exc))
+
+    def follow(self, creature: "Creature") -> None:
+        """Have the agent ask for its section before each request.
+
+        A turn may start sooner than the refresh that follows an event.
+        """
+        sources = getattr(creature.agent, "prompt_sources", None)
+        if sources is not None:
+            sources[_OWNER] = lambda: self._section_now(creature.creature_id)
+
+    def _section_now(self, creature_id: str) -> str | None:
+        creature = self._engine._creatures.get(creature_id)
+        if creature is None or not self._attached:
+            return None
+        try:
+            return _marked(build_runtime_graph_section(self._engine, creature))
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning(
+                "runtime-graph section failed", creature_id=creature_id, error=str(exc)
+            )
+            return None
 
     def _schedule_refresh_for_event(self, ev: Any) -> None:
         target_ids: set[str] = set()
@@ -236,8 +263,11 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         if creature.name == creature.creature_id
         else f" Your id is `{creature.creature_id}`."
     )
+    model = get_framework_hint(HINT_GROUP_MODEL, _hint_overrides(creature)) or ""
     lines = [
-        get_framework_hint(HINT_GROUP_MODEL, _hint_overrides(creature)) or "",
+        "\n".join([model.strip(), _ARRIVALS]).strip(),
+        "",
+        "## Your place in the group",
         "",
         f"You are `{creature.name}`{privileged_suffix}.{own_id}",
         "",
@@ -251,9 +281,9 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         lines.append("")
     if sends:
         lines.append(
-            "You may send on every channel of the group (use `send_channel`):"
+            "You may send on every channel of the group:"
             if creature.is_privileged
-            else "Sending to (use `send_channel`):"
+            else "Sending to:"
         )
         for n in sends:
             told = n in listens or n not in graph.channels
@@ -268,17 +298,6 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         if output_out:
             lines.append(f"- outbound to: {', '.join(sorted(set(output_out)))}")
         lines.append("")
-    lines.append(
-        "For channels above use `send_channel`. For one-shot point-to-point "
-        "messaging use `group_send`."
-    )
-    lines.append(
-        "Output-wire arrivals are tagged `[output-wire from <source>]`; "
-        "direct sends are tagged `[direct from <source>]`; channel messages "
-        "are tagged `[Channel '<name>' from <sender>, id <id>]`; to answer "
-        "one message, pass its id as `reply_to`. Read earlier messages of a "
-        "channel with `group_channel`, action `read`."
-    )
     if team:
         lines.extend(["", team])
     return "\n".join(lines).rstrip()
@@ -316,7 +335,7 @@ def apply_managed_section(agent: Any, content: str) -> None:
     surface isn't reachable (test fakes)."""
     setter = getattr(agent, "set_system_prompt_section", None)
     if callable(setter):
-        setter("runtime-graph", f"{_BEGIN}\n{content}\n{_END}" if content else "")
+        setter(_OWNER, _marked(content))
         return
     controller = getattr(agent, "controller", None)
     conversation = getattr(controller, "conversation", None) if controller else None
@@ -334,6 +353,10 @@ def apply_managed_section(agent: Any, content: str) -> None:
         return
     block = f"\n\n{_BEGIN}\n{content}\n{_END}"
     sys_msg.content = current.rstrip() + block
+
+
+def _marked(content: str) -> str:
+    return f"{_BEGIN}\n{content}\n{_END}" if content else ""
 
 
 def strip_group_section(text: str) -> str:

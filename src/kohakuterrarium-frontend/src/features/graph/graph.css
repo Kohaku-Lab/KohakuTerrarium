@@ -741,6 +741,14 @@ html.dark .kt-graph-chiplet--send {
   box-shadow: 0 0 0 1.5px var(--kg-mark-iolite);
 }
 
+/* The menu of a channel lies over the end of its name, too. */
+.kt-graph-channel:not(.is-open) .kt-graph-more {
+  position: absolute;
+  top: calc(50% - 0.625rem);
+  right: 0.5rem;
+  background: var(--kt-color-aquamarine-shadow);
+}
+
 /* Bus view: an HTML grid; creatures are column cards, channels and wires are rows. */
 .kt-bus {
   background: var(--kt-color-warm-50);
@@ -793,7 +801,7 @@ html.dark .kt-bus-colheads {
 }
 .kt-bus-col {
   flex-shrink: 0;
-  height: 60px;
+  height: 64px;
   padding: 4px;
 }
 /* An opened creature lies over its own column and the heads of the rows. */
@@ -805,7 +813,7 @@ html.dark .kt-bus-colheads {
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 52px;
+  height: 56px;
   overflow: hidden;
   border-radius: 0.6rem;
   border: 1px solid var(--kt-color-warm-200);
@@ -825,21 +833,32 @@ html.dark .kt-bus-colcard {
 .kt-bus-colcard--selected {
   box-shadow: 0 0 0 2px var(--kg-edge-iolite);
 }
+.kt-bus-colcard--asks {
+  border-color: rgb(212 146 10);
+  box-shadow: 0 0 0 2px rgb(212 146 10 / 0.4);
+}
+.kt-bus-colname {
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
 .kt-bus-colcard > .kt-graph-head {
-  flex: 0 0 50px;
+  flex: 0 0 54px;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.1rem;
+  line-height: 1.15;
   justify-content: center;
   padding: 0 0.5rem;
 }
-/* The menu of a column lies over the end of its name, which has the whole width without it. */
+/* The menu of a card lies over the end of its first line, which has the whole width without it. */
+.kt-graph-creature:not(.is-open) .kt-graph-more,
 .kt-bus-col:not(.is-open) .kt-graph-more {
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
   background: var(--kt-color-warm-200);
 }
+html.dark .kt-graph-creature:not(.is-open) .kt-graph-more,
 html.dark .kt-bus-col:not(.is-open) .kt-graph-more {
   background: var(--kt-color-warm-800);
 }

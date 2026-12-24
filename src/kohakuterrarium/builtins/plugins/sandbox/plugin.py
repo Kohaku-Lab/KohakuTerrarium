@@ -35,7 +35,13 @@ from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.modules.sandbox.inherit import child_options
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
-from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxProfile
+from kohakuterrarium.modules.sandbox.profile import (
+    DEFAULT_DENY_PATHS,
+    SYSCALL_LEVELS,
+    WITHOUT_EFFECT,
+    SandboxProfile,
+    current_syscall,
+)
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
@@ -121,21 +127,12 @@ class SandboxPlugin(BasePlugin):
             },
             "syscall": {
                 "type": "enum",
-                "values": ["default", "pure", "fs", "shell", "any"],
+                "values": ["default", *SYSCALL_LEVELS],
                 "default": "default",
-                "doc": "Override subprocess capability marker.",
-            },
-            "env": {
-                "type": "enum",
-                "values": ["default", "filtered", "inherit"],
-                "default": "default",
-                "doc": "Subprocess environment handling marker.",
-            },
-            "tmp": {
-                "type": "enum",
-                "values": ["default", "private", "shared"],
-                "default": "default",
-                "doc": "Subprocess temporary-directory handling marker.",
+                "doc": (
+                    "Which commands run. pure = none, fs = none while file "
+                    "writing is denied, shell = every one."
+                ),
             },
             "fs_deny": {
                 "type": "list",
@@ -192,11 +189,18 @@ class SandboxPlugin(BasePlugin):
             },
         }
 
+    @classmethod
+    def current_options(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Leave out the options without effect; ``syscall: any`` is ``shell``."""
+        kept = {k: v for k, v in values.items() if k not in WITHOUT_EFFECT}
+        if "syscall" in kept:
+            kept["syscall"] = current_syscall(kept["syscall"])
+        return kept
+
     def __init__(self, options: dict[str, Any] | None = None, **kwargs: Any) -> None:
         super().__init__()
         opts = {key: spec.get("default") for key, spec in self.option_schema().items()}
-        opts.update(kwargs)
-        opts.update(options or {})
+        opts.update(self.current_options({**kwargs, **(options or {})}))
         self.options = opts
         self._context: PluginContext | None = None
         self._profile = WORKSPACE
@@ -216,7 +220,8 @@ class SandboxPlugin(BasePlugin):
 
     def set_options(self, values: dict[str, Any]) -> dict[str, Any]:
         """Apply option overrides unless the plugin is locked against them."""
-        changes = {k: v for k, v in (values or {}).items() if self.options.get(k) != v}
+        values = self.current_options(values or {})
+        changes = {k: v for k, v in values.items() if self.options.get(k) != v}
         if changes and self._locked():
             raise PluginLockedError(
                 "sandbox is locked; restart the server with "
@@ -248,7 +253,9 @@ class SandboxPlugin(BasePlugin):
             self.options,
             configured,
             parent_profile=self._profile,
-            child_profile=_build_profile({**defaults, **configured}),
+            child_profile=_build_profile(
+                {**defaults, **self.current_options(configured)}
+            ),
             parent_may_write=lambda path: self.check_write(path) is None,
             parent_dir=str(self._live_cwd()),
             child_dir=working_dir,
@@ -332,8 +339,13 @@ class SandboxPlugin(BasePlugin):
         timeout: float | None = None,
         input_data: bytes | None = None,
         max_output_bytes: int | None = None,
+        workspace: str | Path | None = None,
     ) -> dict[str, Any]:
-        """Validate subprocess policy before delegating execution to the host OS."""
+        """Validate subprocess policy before delegating execution to the host OS.
+
+        ``workspace`` is the folder whose files the command may write, when it runs
+        in another one than that.
+        """
         if not self._enabled:
             return await _run_plain_subprocess(
                 argv,
@@ -349,7 +361,7 @@ class SandboxPlugin(BasePlugin):
             self._violate("syscall", "spawn", "read-only subprocess is denied")
         if self._profile.network == "deny" and _argv_may_use_network(argv):
             self._violate("network", " ".join(argv), "network command denied")
-        command = self._confine(argv, cwd)
+        command = self._confine(argv, cwd if workspace is None else workspace)
         try:
             return await _run_plain_subprocess(
                 command.argv,
@@ -367,7 +379,7 @@ class SandboxPlugin(BasePlugin):
         finally:
             command.close()
 
-    def _confine(self, argv: list[str], cwd: str | Path | None) -> ConfinedCommand:
+    def _confine(self, argv: list[str], folder: str | Path | None) -> ConfinedCommand:
         """Wrap ``argv`` so the kernel enforces the write policy, when it can."""
         if self._audit or self._os_enforce == "off":
             return ConfinedCommand(argv)
@@ -379,8 +391,8 @@ class SandboxPlugin(BasePlugin):
                 )
             return ConfinedCommand(argv)
         workspace = (
-            Path(cwd).resolve()
-            if cwd is not None
+            Path(folder).resolve()
+            if folder is not None
             else _context_cwd(None, self._context)
         )
         return confine_command(
@@ -642,7 +654,7 @@ class _ToolPath:
 def _build_profile(options: dict[str, Any]) -> SandboxProfile:
     profile = parse_profile(options.get("profile") or "WORKSPACE")
     updates: dict[str, Any] = {}
-    for key in ("fs_read", "fs_write", "network", "syscall", "env", "tmp"):
+    for key in ("fs_read", "fs_write", "network", "syscall"):
         value = options.get(key)
         if value and value != "default":
             updates[key] = value

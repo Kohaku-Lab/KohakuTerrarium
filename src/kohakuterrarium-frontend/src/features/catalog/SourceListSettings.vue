@@ -4,7 +4,7 @@
       <p class="text-warm-500 kt-text-caption">{{ t("library.sources.hint", { file: "registry.yaml" }) }}</p>
 
       <!-- List -->
-      <ul class="flex flex-col gap-1.5">
+      <ul class="list-none flex flex-col gap-1.5">
         <li v-for="src in marketplace.sources" :key="src.url" class="flex items-center gap-2 rounded border border-warm-200 dark:border-warm-700 px-2.5 py-1.5">
           <span class="i-carbon-link text-warm-400 dark:text-warm-500 kt-text-body shrink-0" aria-hidden="true" />
           <div class="flex-1 min-w-0">

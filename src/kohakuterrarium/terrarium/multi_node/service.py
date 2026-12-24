@@ -211,8 +211,8 @@ class MultiNodeTerrariumService(
         # The starts and resumes now running, with the creature ids they claim.
         self._id_claims: list[IdClaim] = []
         # Cross-node subscription bookkeeping — keyed by
-        # ``(my_node, peer_node, graph_id, channel)`` to a refcount.
-        self._cross_subs: dict[tuple[str, str, str, str], int] = {}
+        # ``(my_node, peer_node, graph_id, channel)`` to my graphs that hear.
+        self._cross_subs: dict[tuple[str, str, str, str], frozenset[str]] = {}
         # Cluster-graph linkage: a set of unordered pairs of
         # ``(node_id, engine_graph_id)`` tuples that have been linked
         # by a cross-node channel replication.  ``runtime_graph_snapshot``
@@ -431,16 +431,20 @@ class MultiNodeTerrariumService(
         name: str | None = None,
         enroll: bool = False,
         defaults: dict[str, Any] | None = None,
+        deployed: str = "",
     ) -> CreatureInfo:
         """Spawn a creature, routed to ``on_node``.
 
         ``on_node`` is this computer or one of :meth:`connected_nodes`.
         ``name`` is the user's chosen display-name override, threaded to
         the target node so the spawned creature carries it. A worker gives it the
-        module ``defaults`` before it starts.
+        module ``defaults`` before it starts. ``deployed`` is the folder there that
+        was sent for this creature.
         """
         svc = self.service_for(on_node)
         more = {"defaults": defaults} if defaults else {}
+        if deployed:
+            more["deployed"] = deployed
         info = await svc.add_creature(
             config,
             graph_id=graph_id,
@@ -622,6 +626,7 @@ class MultiNodeTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        message_id: str = "",
         reply_to: str | None = None,
     ) -> SentToChannel:
         """Send to a channel; for a worker that is silent or away the message waits."""
@@ -631,9 +636,14 @@ class MultiNodeTerrariumService(
             remote = self.service_for(node_id)
             if node_id == HOST_NODE or not remote.knows_message_ids:
                 return await remote.send_channel_message(
-                    graph_id, name, content, sender=sender, reply_to=reply_to
+                    graph_id,
+                    name,
+                    content,
+                    sender=sender,
+                    message_id=message_id,
+                    reply_to=reply_to,
                 )
-        message_id = generate_message_id()
+        message_id = message_id or generate_message_id()
         body = {
             "session_id": graph_id,
             "channel": name,
@@ -741,9 +751,12 @@ class MultiNodeTerrariumService(
     # Per-creature control — route-by-home
     # ------------------------------------------------------------------
 
-    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
+    async def interrupt(
+        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+    ) -> None:
         await self._route_per_creature(
-            creature_id, lambda svc: svc.interrupt(creature_id, send_now=send_now)
+            creature_id,
+            lambda svc: svc.interrupt(creature_id, send_now=send_now, by_user=by_user),
         )
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:

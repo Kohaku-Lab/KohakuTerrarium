@@ -150,8 +150,8 @@ agent = await kt.Agent.build(
 )
 ```
 
-构造之后还可以扩展运行中的 Agent，每次调用都会刷新系统提示词，
-控制器真的能看到变化：
+构造之后还可以扩展运行中的 Agent，模型从下一次请求起
+就知道每一项改变：
 
 ```python
 agent.add_tool(other_tool)

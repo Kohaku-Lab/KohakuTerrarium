@@ -51,6 +51,8 @@ SPOKEN_KINDS = (
 SAID_KINDS = (*SPOKEN_KINDS, "text", "text_chunk")
 # a resumed (or redrawn) history shows its last turns; the older ones load on demand
 RESUME_TURNS = 40
+# more turns than a history has
+ALL_TURNS = 1_000_000
 # Events of other branches that are read along rather than read around.
 _GAP = 64
 # Turns before the part that are searched for how full the context was.

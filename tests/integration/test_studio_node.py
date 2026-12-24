@@ -348,7 +348,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
     assert Path(set_to["pwd"]) == root / "elsewhere"
-    assert set_to["creatures"] == ["Greeting"]
+    assert set_to["creatures"] == ["alice"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )
@@ -491,7 +491,8 @@ async def _fetch_nothing(chromium: bool) -> None:
 
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
-    return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+    own = ("gems.", "manage.", "node.", "symbionts.", "tutorial.")
+    return name.startswith(own) or name in {
         "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",

@@ -29,14 +29,6 @@ function _runtime(overrides = {}) {
     metadata_max_bytes: 4096,
     evidence_max_bytes: 16384,
     retry: { max_attempts: 5, initial_backoff_s: 2, max_backoff_s: 300, jitter: 0.1 },
-    retention: {
-      terminal_days: 90,
-      acknowledged_delivery_days: 30,
-      superseded_delivery_days: 7,
-      dead_letter_days: 90,
-      progress_max_count: 500,
-      progress_max_age_days: 90,
-    },
     ...overrides,
   }
 }
@@ -397,6 +389,36 @@ describe("driveSettings store", () => {
     expect(store.draft.runtime.enabled).toBe(false)
     // The 400 detail surfaces as the parse error so the operator knows why.
     expect(store.parseError).toContain("malformed")
+  })
+
+  it("keeps an edit made while the save was on its way as unsaved", async () => {
+    mockLoad()
+    const store = useDriveSettingsStore()
+    await store.load()
+    store.setRuntimeEnabled(true)
+    let answer
+    driveSettingsAPI.save.mockReturnValue(new Promise((done) => (answer = done)))
+    const saving = store.save()
+    store.toggleRegistration("goal", true)
+    answer({ revision: "v2" })
+    await saving
+    expect(store.draft.registrations.goal.enabled).toBe(true)
+    expect(store.dirty).toBe(true)
+  })
+
+  it("shows the machine chosen last when an earlier one answers after it", async () => {
+    mockLoad()
+    const store = useDriveSettingsStore()
+    let late
+    const slow = new Promise((done) => (late = done))
+    driveSettingsAPI.getConfig.mockImplementation((node) =>
+      node === "slow" ? slow : Promise.resolve({ settings: _settings(), revision: node }),
+    )
+    const first = store.setNode("slow")
+    await store.setNode("quick")
+    late({ settings: _settings({}, { enabled: true }), revision: "slow" })
+    await first
+    expect([store.savedRevision, store.runtimeEnabled]).toEqual(["quick", false])
   })
 
   it("setNode reloads for a different node", async () => {

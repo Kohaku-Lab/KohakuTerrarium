@@ -17,10 +17,12 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 from kohakutui import Event
-from kohakutui.ui import Cell, Node, Text
+from kohakutui.ui import Cell, Component, Node, Text
 
+from kohakuterrarium.builtins.ktui.change import drawn
 from kohakuterrarium.builtins.ktui.pending import LATER, SHOW_ALL, Pending, clip_rows
 from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.utils.logging import get_logger
 
@@ -148,9 +150,12 @@ class Interactions:
         self._show_unsent(pending)
 
     def answered(self, event_id: str, action_id: str, values: dict) -> None:
-        """A question has its answer; one that was not given here is shown."""
+        """A question has its answer; one that was given elsewhere is shown."""
         sent, *given = self._sent.pop(event_id, (None,))
         pending = self.find(event_id)
+        if pending is not None and values.get(LET_THROUGH):
+            self._drop(pending)
+            return
         shown = pending or sent
         if shown is None or given == [action_id, values]:
             return
@@ -225,9 +230,12 @@ class Interactions:
             return
         opened = self._open is not None and self._open[0] is pending
         width, rows = self._room(opened)
-        body, hidden = clip_rows(pending.body, width, rows)
-        self._clipped = hidden > 0
-        lines = [Text(body)] if body else []
+        said = pending.lines(context=1 if opened else 0)
+        body, hidden = clip_rows("\n".join(text for text, _ in said), width, rows)
+        self._clipped = hidden > 0 or len(said) < len(pending.lines())
+        shown = body.split("\n") if body else []
+        tones = [tone for _, tone in said]
+        lines: list[Component] = [drawn(zip(shown, tones))] if shown else []
         if hidden:
             more = many(hidden, "… {n} more line", "… {n} more lines")
             lines.append(Text(more, tone="muted"))
@@ -380,7 +388,7 @@ class Interactions:
 
     def _show_all(self, pending: Pending) -> None:
         """Writes the whole question into the conversation on screen."""
-        body = pending.body
+        body = "\n".join(text for text, _ in pending.lines())
         if pending.event.type != "card":
             fence = "```"
             while fence in body:

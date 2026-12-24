@@ -72,6 +72,9 @@ creature signs in, the others are signed in too, and it stays so after a restart
   KohakuTerrarium runs on. Sign in there and close it; creatures wait with the
   browser meanwhile. Tick "stay signed in" where a website offers it: a login that
   a website keeps only until the browser closes ends with the window.
+- **Sign in here** shows a tab of that browser on the settings page instead, also from a
+  phone and for another machine. Work in it as in the live view below, then press **Done**;
+  creatures go on with the browser meanwhile.
 - **Empty it** forgets every login and everything websites stored there.
 
 It is not your own browser: KohakuTerrarium never copies logins out of it and never
@@ -360,8 +363,12 @@ sub-agents queue on the browser one at a time.
 
 As soon as a creature of the session has a browser, the chat has **Screen** at its bottom
 right, and a phone has it at the end of the strip above the composer. It shows the browser
-live beside the chat, with its tabs and address, and starts it if it does not run. While a
-`browser_*` call runs, its card shows a small live picture that leads there too.
+live beside the chat, with its tabs and address, and starts it if it does not run.
+
+While the creature works there, the conversation shows a card with the screen as it is
+and what the creature does; a click opens the view. When the turn is over, the last picture
+stays on the card, unless a password field had the keyboard or a value of `secrets` could be
+read on the page: then the card has words only.
 
 - **Work in it.** Click, type, scroll, open an address or a tab: it goes to the page at
   once. Until five seconds after your last input the creature leaves the browser to you,
@@ -372,15 +379,18 @@ live beside the chat, with its tabs and address, and starts it if it does not ru
   panel offers the return, after five it happens by itself, and ten seconds after you
   close the panel.
 - **What a picture does not show** stands beside it: a dialog of the page, and the choices
-  of a list you clicked.
+  of a list you clicked. When the page wants a file, you choose it from the device you sit
+  at, also when the browser runs on another machine. The copy the browser gets is deleted
+  when it closes.
+- **Search.** Words in the address line open DuckDuckGo, the engine `web_search` starts
+  with. An address is opened as it is.
 - **What it did** is one line below the picture. It names the field that was typed into,
   never the text, and never a secret.
 
 It works the same from a phone, and for a creature on another machine. When you click a
 password field and the connection to KohakuTerrarium is not encrypted, the view says so.
 
-You cannot choose a file for an upload there, a download of yours goes where those of the
-creature go, and the address line takes addresses, not words to search for. The
+A download of yours goes where those of the creature go. The
 [network policy](#network-policy) holds for you as for the creature. A limited account has
 no such view.
 

@@ -91,7 +91,13 @@ A desk is a virtual phone in Google's emulator, without a window and without sou
   console names a phone in our folder. The emulator uses folders of ours in place of
   `~/.android`; only `~/.emulator_console_auth_token` it always writes in the home folder.
 - **Mouse and keyboard** go through the server of scrcpy (Apache 2.0), which is fetched
-  with a fixed checksum. Pictures come from `screencap`, words from `uiautomator`.
+  with a fixed checksum. Words come from `uiautomator`.
+- **Pictures** for the creature come from `screencap`. The live view has the emulator's
+  own picture stream (`android/live/`), a gRPC call on 127.0.0.1 with a token that the
+  emulator writes down. It sends each change in the size the panel shows, and the next
+  one only when the last was taken. Without it, pictures come from `screencap` too.
+- **Falling asleep.** The screen is off while a phone is saved, and on again when it woke.
+  One that is saved while something moves can wake up frozen for good.
 - **Connections break.** The emulator drops the ADB connection of a running phone now and
   then, mostly in its first seconds. `PhoneScreen` connects again: reading is repeated,
   a step that was under way is reported as cut off and never repeated.
@@ -120,6 +126,14 @@ picture is put together from the windows of the desk alone.
   other programs end with the hand. It runs also when KT itself ends.
 - **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
   them lie behind the user's.
+- **The live view** (`hand/view.py`) has each window drawn by Windows (`PrintWindow`) and
+  compared: 30 times a second while something moves, four times a second when not, never
+  when nobody watches. Windows may draw black or an old picture of a program that the
+  graphics card draws, so the driver, which takes a tenth of a second, is asked for its
+  own: before a window is first shown, after a step, and every five seconds. A window
+  where the two differ is shown as the driver sees it. `view` is answered beside a step.
+  It is used when `WindowsScreen.follows` is set; it is not by default, and the live
+  picture is then the driver's own, asked for again and again, and stands during a step.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
   program of the desk took it without an input of the user. Windows lets a process do
   that once; from then on the window itself is minimised, which passes the front on to

@@ -77,11 +77,11 @@ class AgentLifecycleMixin:
         )
 
     async def interrupt_and_wait(
-        self, *, timeout: float = 10.0, send_now: bool = False
+        self, *, timeout: float = 10.0, send_now: bool = False, by_user: bool = True
     ) -> None:
         """Interrupt the captured turn and wait until its finalization releases it."""
         completion = getattr(self, "_turn_completion", None)
-        self.interrupt(send_now=send_now)
+        self.interrupt(send_now=send_now, by_user=by_user)
         await wait_for_turn_completion(self, completion, timeout=timeout)
 
     @property
@@ -326,6 +326,8 @@ class AgentLifecycleMixin:
 
         self._running = False
         self._shutdown_event.set()
+        if (idle_watch := getattr(self, "_idle_watch", None)) is not None:
+            idle_watch.cancel()
 
         # Wake the single event consumer so it observes ``_running`` False
         # and exits instead of parking forever on the inbox / resume gate.

@@ -12,6 +12,10 @@ is for the screen to say: a browser also knows an address and its tabs.
 Pictures are taken when the screen changes. A panel that sends ``{"type": "view",
 "fit": [width, height] | null}`` gets them no larger than that and says ``shown``
 after each; the next one waits for it, so a slow line gets fewer pictures, not old ones.
+
+With ``"card": true`` in ``view`` the panel is a card in the conversation: the state
+also has what the screen shows (``title``, ``url``) and whether that is ``private``,
+and while it is, no picture is sent.
 """
 
 import asyncio
@@ -25,6 +29,7 @@ from kohakuterrarium.screen.errors import InputLeftOutError, InputUnsureError
 from kohakuterrarium.screen.source import (
     MOVING_QUALITY,
     STILL_QUALITY,
+    Glance,
     Source,
     View,
 )
@@ -39,6 +44,8 @@ STILL_S = 1.0
 # After this long without a change, a moving picture is sent once more, sharp.
 SETTLED_S = 0.15
 MOVING_EVERY_S = 1 / 30
+# A pause may last this much longer than asked for; the next one makes up for it.
+LATE_S = 0.016
 # Pictures on the way to a panel that says when it has shown one.
 AHEAD = 2
 # For a panel that does not say it.
@@ -64,6 +71,8 @@ class Panel:
         self._fit: tuple[int, int] | None = None
         self._refit = True
         self._paced = False
+        self._card = False
+        self._glance: Glance | None = None
         self._on_the_way = 0
         self._room = asyncio.Event()
         self._room.set()
@@ -112,19 +121,24 @@ class Panel:
     async def _follow(self, viewer: View) -> None:
         """Send pictures while the screen runs: quick ones while it moves, then a sharp one."""
         self._refit = True
-        last, blurred, settled = 0.0, False, False
+        last, due, blurred, settled = 0.0, 0.0, False, False
         while self._source.running and viewer is self._viewer:
             await self._room.wait()
             fresh, self._refit = self._refit or settled, False
             began = time.monotonic()
             moving = not fresh and began - last < SETTLED_S
             wait = SETTLED_S if blurred else STILL_S
+            if self._card and await self._withheld():
+                await asyncio.sleep(STILL_S)
+                continue
             picture = await viewer.view(
                 fresh=fresh,
                 fit=self._fit,
                 quality=MOVING_QUALITY if moving else STILL_QUALITY,
                 wait=wait,
             )
+            if picture is not None and self._card and await self._withheld():
+                continue
             if picture is None:
                 # less than the whole wait: an input of the user came between
                 settled = blurred and time.monotonic() - began >= wait
@@ -132,7 +146,20 @@ class Panel:
             last, blurred, settled = time.monotonic(), moving, False
             await self._send_picture(picture)
             every = MOVING_EVERY_S if self._paced else UNPACED_EVERY_S
-            await asyncio.sleep(max(0.0, began + every - time.monotonic()))
+            due = max(due, began - LATE_S) + every
+            await asyncio.sleep(max(0.0, due - time.monotonic()))
+
+    async def _withheld(self) -> bool:
+        """Whether a card shows no picture now; the first one after that is a fresh one."""
+        try:
+            self._glance = await self._source.glance()
+        except KTError as exc:
+            # a page that loads: the card keeps what it shows
+            logger.debug("What a screen shows is not known", error=str(exc))
+            self._refit = True
+            return True
+        self._refit = self._refit or self._glance.private
+        return self._glance.private
 
     async def _send_picture(self, picture: bytes) -> None:
         if self._paced:
@@ -161,6 +188,7 @@ class Panel:
         control = self._source.control
         match message.get("type"):
             case "view":
+                self._card = message.get("card") is True
                 self._set_view(message.get("fit"))
             case "shown":
                 self._on_the_way = max(0, self._on_the_way - 1)
@@ -245,6 +273,8 @@ class Panel:
             "size": list((self._viewer or self._source).size or ()),
             **self._source.control.state(),
         }
+        if self._card and self._glance is not None:
+            state |= self._glance.told()
         if error:
             await self._send({**state, "error": error})
         elif state != self._told:

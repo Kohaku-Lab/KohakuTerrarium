@@ -12,16 +12,23 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from kohakuterrarium.launcher.paths import site_packages_dir
+from kohakuterrarium.launcher.paths import manifest_path, site_packages_dir
 
 MARK = "installed-by.json"
-HOW_TO_ADD_SOURCE = "https://terrarium.kohaku-lab.org/en/docs/guides/package-managers"
+SITE = "https://terrarium.kohaku-lab.org"
 
 # where the lists of package sources lie, for the managers that need ours
 SOURCE_FILES = {
     "apt": (Path("/etc/apt/sources.list.d"), "kohakuterrarium*.sources"),
     "dnf": (Path("/etc/yum.repos.d"), "kohakuterrarium*.repo"),
     "zypper": (Path("/etc/zypp/repos.d"), "kohakuterrarium*.repo"),
+}
+
+ADD_SOURCE = {
+    "apt": "sudo curl -fsSLo /etc/apt/sources.list.d/{name}.sources "
+    "{site}/apt/{name}.sources && sudo apt update",
+    "dnf": "sudo curl -fsSLo /etc/yum.repos.d/{name}.repo {site}/rpm/{name}.repo",
+    "zypper": "sudo curl -fsSLo /etc/zypp/repos.d/{name}.repo {site}/rpm/{name}.repo",
 }
 
 UPDATE = {
@@ -78,6 +85,18 @@ class PackageInstall:
         folder, names = SOURCE_FILES[self.manager]
         return any(folder.glob(names))
 
+    def add_source_command(self) -> str | None:
+        """What adds our source for the channel of this package; None where it is known."""
+        if self.has_source:
+            return None
+        try:
+            said = json.loads(manifest_path(self.release).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            said = {}
+        channel = said.get("channel") or "stable"
+        name = "kohakuterrarium" + ("" if channel == "stable" else f"-{channel}")
+        return ADD_SOURCE[self.manager].format(name=name, site=SITE)
+
     def update_command(self) -> str:
         return UPDATE[self.manager].format(package=self.package)
 
@@ -111,4 +130,4 @@ def _marked(root: Path) -> PackageInstall | None:
     return PackageInstall(manager, package, root)
 
 
-__all__ = ["HOW_TO_ADD_SOURCE", "MARK", "PackageInstall", "package_install"]
+__all__ = ["MARK", "SOURCE_FILES", "PackageInstall", "package_install"]

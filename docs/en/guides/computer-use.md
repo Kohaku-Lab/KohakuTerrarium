@@ -163,9 +163,12 @@ plugins:
 As soon as a creature of the session has a computer, the chat has **Screen** at its
 bottom right, and a phone has it at the end of the strip above the composer. It opens
 the screen beside the chat and starts the desktop if it does not run. The button with a
-screen on a `computer_do` or `computer_look` card leads there too, and so does the small live
-picture on it while the call runs. Several screens are
-tabs.
+screen on a `computer_do` or `computer_look` row leads there too. Several screens are tabs.
+
+While the creature works there, the conversation shows a card with the screen as it is and
+what the creature does; a click opens the view. When the turn is over, the last picture
+stays on the card, also after a restart. KohakuTerrarium cannot tell what is typed into a
+program on a desktop, so such a picture may show anything that was on the screen then.
 
 The picture follows what changes on the screen. On a slow line you see fewer pictures, but
 always the present one.

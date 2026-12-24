@@ -6,32 +6,36 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.manage.look import cut
 from kohakuterrarium.studio.manage.record.work import WorkItem
-from kohakuterrarium.studio.manage.targets import (
-    find_running,
-    session_name,
-    session_path,
-)
+from kohakuterrarium.studio.manage.views import SessionView, meant, sessions
 
 MANAGER_STATES = ("idea", "open", "waiting", "done", "dropped")
 ITEMS_SHOWN = 40
 
 
-def given_values(service: Any, given: dict[str, Any], home: str) -> dict[str, Any]:
+async def named_session(
+    service: Any, args: dict[str, Any], home: str
+) -> SessionView | None:
+    """The running session in the arguments of ``kt_work``; None when they name none."""
+    if args.get("session") in (None, ""):
+        return None
+    view = meant(await sessions(service), str(args["session"]).strip())
+    if view is None or home in view.graphs:
+        raise InvalidRequestError(
+            f"No running session {args['session']!r}. A saved one runs again when you "
+            "write to it"
+        )
+    return view
+
+
+def given_values(given: dict[str, Any], session: SessionView | None) -> dict[str, Any]:
     """The fields of an entry in the arguments of ``kt_work``, apart from ``wake``."""
     values = {key: str(given[key]) for key in ("what", "note") if key in given}
     if "state" in given:
         if given["state"] not in MANAGER_STATES:
             raise InvalidRequestError(f"'state' is one of {', '.join(MANAGER_STATES)}")
         values["state"] = given["state"]
-    if "session" in given:
-        session_id = find_running(service, str(given["session"]).strip())
-        if session_id is None or session_id == home:
-            raise InvalidRequestError(
-                f"No running session {given['session']!r}. A saved one runs again "
-                "when you write to it"
-            )
-        values["session"] = session_name(service, session_id)
-        values["session_path"] = session_path(service, session_id)
+    if session is not None:
+        values["session"], values["session_path"] = session.word, session.path
     return values
 
 
@@ -70,4 +74,4 @@ def work_lines(
     return lines
 
 
-__all__ = ["ITEMS_SHOWN", "given_values", "noted", "work_lines"]
+__all__ = ["ITEMS_SHOWN", "given_values", "named_session", "noted", "work_lines"]

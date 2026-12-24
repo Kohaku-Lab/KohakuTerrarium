@@ -10,12 +10,15 @@ import os
 import subprocess
 import sys
 import tarfile
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.launcher import sidecar
 from kohakuterrarium.launcher import paths as launcher_paths
 from kohakuterrarium.launcher.bootloader import PrepareResult
+
+SOURCE = Path(sidecar.__file__).resolve().parents[2]
 
 FAKE_SERVER = """
 import json, os, sys
@@ -78,7 +81,7 @@ def test_first_launch_installs_reports_progress_and_serves_from_the_release(
         **os.environ,
         "KT_CONFIG_DIR": str(tmp_path / "cfg"),
         "KT_BUNDLED_RELEASE_DIR": str(bundled),
-        "PYTHONPATH": str(bootstrap),
+        "PYTHONPATH": os.pathsep.join([str(bootstrap), str(SOURCE)]),
     }
 
     result = subprocess.run(
@@ -104,6 +107,9 @@ def test_first_launch_installs_reports_progress_and_serves_from_the_release(
     progress = [json.loads(line) for line in result.stdout.splitlines() if line]
     assert progress and all("phase" in item and "percent" in item for item in progress)
     assert progress[-1]["phase"] == "Starting"
+    percents = [item["percent"] for item in progress]
+    assert percents == sorted(percents) and percents[-1] < 100
+    assert sum(item["phase"] == "extract" for item in progress) > 3
     published = json.loads(state.read_text(encoding="utf-8"))
     site = tmp_path / "cfg" / "runtime" / "versions" / "9.9.9" / "site-packages"
     assert published["status"] == "ready" and published["port"] == 8123

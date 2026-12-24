@@ -1,10 +1,13 @@
 """``kt_start``: a session of its own for a piece of work."""
 
 import asyncio
+from collections.abc import Sequence
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import (
     OWN_KIND,
@@ -12,22 +15,16 @@ from kohakuterrarium.studio.manage.catalog import (
     find_folder,
     find_startable,
 )
-from kohakuterrarium.studio.manage.targets import (
-    Targets,
-    main_creature,
-    running,
-    saved_file,
-    session_name,
-    session_path,
-)
+from kohakuterrarium.studio.manage.send import speak, waits_for
+from kohakuterrarium.studio.manage.targets import Targets, saved_file
 from kohakuterrarium.studio.manage.unattended import (
+    mark_of,
     mark_started,
-    started_by,
     ungate,
 )
+from kohakuterrarium.studio.manage.views import SessionView, meant, sessions
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.owner import record_owner
-from kohakuterrarium.terrarium.service.direct import send_direct
 
 
 async def start(
@@ -45,30 +42,36 @@ async def start(
     task, title = (str(args.get(key) or "").strip() for key in ("task", "title"))
     if not task or not title:
         raise InvalidRequestError("'task' and 'title' are required")
-    if call_id and (known := _started_with(service, call_id)):
-        return Outcome(f"This call has already started {known}.")
+    views = await sessions(service)
+    for view in views if call_id else ():
+        if view.started_by.get("call") == call_id:
+            return Outcome(f"This call has already started {view.word}.")
     kind = str(args.get("with") or "").strip()
-    if kind and await _is_saved_session(service, reach, kind):
-        session_id = await targets.bring_back(kind)
+    if kind and await _is_saved_session(reach, views, kind):
+        view = await targets.bring_back(kind)
         deed = "continued"
     else:
-        session_id = await _new_session(
+        view = await _new_session(
             service, reach, caller, args, title, kind or worker, call_id
         )
         deed = "started"
-    creature = main_creature(service, session_id)
-    word = session_name(service, session_id)
-    book.follow(session_path(service, session_id), always=deed == "started")
-    send_direct(creature, task, sender=caller.name, kind="kt_start")
-    return Outcome(
-        f'{word} "{title}" {deed} with {creature.name}. You are woken when it '
-        "ends its turn, fails or asks something.",
-        did={"do": deed, "session": word, "title": title},
-    )
+    lead = view.lead
+    book.follow(view, always=deed == "started")
+    said = await speak(service, caller, view, lead, task, kind="kt_start")
+    where = f" on {' and '.join(view.machines)}" if view.machines else ""
+    text = f'{view.word} "{title}" {deed} with {lead.name}{where}. '
+    if deed == "continued" and str(args.get("machine") or "").strip():
+        text += "A saved session goes on where it was. "
+    if said.held_for:
+        text += f"{lead.name} {waits_for(said.held_for)} "
+    text += "You are woken when it ends its turn, fails or asks something."
+    return Outcome(text, did={"do": deed, "session": view.word, "title": title})
 
 
-async def _is_saved_session(service: Any, reach: Reach, name: str) -> bool:
-    if name in running(service):
+async def _is_saved_session(
+    reach: Reach, views: Sequence[SessionView], name: str
+) -> bool:
+    if any(view.is_called(name) for view in views):
         return True
     return await saved_file(reach, name) is not None
 
@@ -81,20 +84,38 @@ async def _new_session(
     title: str,
     kind: str,
     call_id: str,
-) -> str:
+) -> SessionView:
     wanted = Startable("worker", str(OWN_KIND), False)
     if kind:
         wanted = await asyncio.to_thread(find_startable, kind, reach)
-    project = str(args.get("project") or "").strip()
-    folder = reach.folder or None
+    project, machine, model = (
+        str(args.get(key) or "").strip() for key in ("project", "machine", "model")
+    )
+    if machine.casefold() == "this computer":
+        machine = HOST_NODE
+    folder = ""
     if project:
-        folder = await asyncio.to_thread(find_folder, project, reach)
+        folder, machine = await asyncio.to_thread(find_folder, project, reach, machine)
+    if machine not in ("", HOST_NODE):
+        started = await _start_there(
+            service,
+            machine=machine,
+            config=wanted.ref,
+            is_team=wanted.is_team,
+            folder=folder,
+            model=model,
+            title=title,
+            owner=reach.owner,
+            mark=mark_of(caller.kind, caller.id, call_id, name=caller.name),
+        )
+        views = await sessions(service, only=[started], sure=True)
+        return meant(views, started)
     begin = lifecycle.start_terrarium if wanted.is_team else lifecycle.start_creature
     session = await begin(
         service,
         config_path=wanted.ref,
-        pwd=folder,
-        llm=str(args.get("model") or "").strip() or None,
+        pwd=folder or reach.folder or None,
+        llm=model or None,
         name=title,
         watched=False,
     )
@@ -103,14 +124,18 @@ async def _new_session(
         await mark_started(store, caller.kind, caller.id, call_id, name=caller.name)
         await ungate(service, session.session_id)
     await record_owner(service, session, reach.owner)
-    return session.session_id
+    views = await sessions(service, only=[session.session_id])
+    return meant(views, session.session_id)
 
 
-def _started_with(service: Any, call_id: str) -> str:
-    for session_id, store in as_engine(service)._session_stores.items():
-        if started_by(store).get("call") == call_id:
-            return session_name(service, session_id)
-    return ""
+async def _start_there(service: Any, *, machine: str, **asked: Any) -> str:
+    """Start the session on another machine; its id."""
+    engine = as_engine(service)
+    if not link.reaches_others(engine):
+        raise InvalidRequestError(
+            f"There is no machine {machine!r}: this KT runs on this computer only"
+        )
+    return await link.ask(engine, "start", link.START_SECONDS, machine=machine, **asked)
 
 
 __all__ = ["start"]

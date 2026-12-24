@@ -3,7 +3,7 @@
 import asyncio
 import base64
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 # Chromium holds this many pictures back before it leaves out new ones for good.
@@ -91,6 +91,24 @@ class PageCast:
         self._waiting = []
         self._open, self._doubt = 0, False
         self._came.clear()
+
+
+class Chooser:
+    """A page that waits for files of the user."""
+
+    def __init__(
+        self,
+        chooser: Any,
+        run: Callable[[Callable[[], Awaitable[Any]]], Awaitable[Any]],
+    ) -> None:
+        self._chooser = chooser
+        self._run = run
+        self.multiple = chooser.is_multiple()
+
+    async def give(self, files: Sequence[str], timeout: float) -> None:
+        await self._run(
+            lambda: self._chooser.set_files(list(files), timeout=timeout * 1000)
+        )
 
 
 class Hand:

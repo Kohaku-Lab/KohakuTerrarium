@@ -39,7 +39,7 @@ you choose.
 | Answer | Holds for |
 |---|---|
 | **Allow once** | This call. |
-| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, after a resume too. |
+| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, after a resume too. What they ask about it already goes on as well. |
 | **Deny** | This call. The creature is told and goes on. |
 | **Allow everything, never ask again** | The whole KT, see below. |
 

@@ -36,7 +36,7 @@ class InputConfigIn(_ConfigIn):
     type: str = "cli"
     module: str | None = None
     class_name: str | None = None
-    prompt: str = "> "
+    prompt: str | None = None
     options: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -125,9 +125,9 @@ class AgentConfigIn(_ConfigIn):
     auth_mode: str = ""
     api_key_env: str = ""
     base_url: str = ""
-    temperature: float = 0.7
+    temperature: float | None = None
     max_tokens: int | None = None
-    reasoning_effort: str = "medium"
+    reasoning_effort: str | None = None
     service_tier: str | None = None
     extra_body: dict[str, Any] = Field(default_factory=dict)
 

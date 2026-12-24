@@ -12,7 +12,7 @@ from kohakuterrarium.builtins.plugins.computer.plugin import (
     ComputerPlugin,
 )
 from kohakuterrarium.computer.desks import kept_desks
-from kohakuterrarium.computer.errors import PlaceUnavailableError
+from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.llm import model_registry
 from kohakuterrarium.llm.model_registry import VendorModel
@@ -177,6 +177,39 @@ async def test_a_lost_desk_of_an_unsaved_session_is_removed_too(places, tmp_path
     desktop.lost = True
     await plugin.on_agent_stop()
     assert places["desk.one"].desktops == {}
+
+
+async def test_a_computer_without_a_connection_is_shut_down_too(plugin, places):
+    save_settings({"places": ["desk.one"]})
+    await plugin.session().look()
+    places["desk.one"].desktop.lost = True
+    with pytest.raises(ScreenLostError):
+        await plugin.session().look()
+    assert len(places["desk.one"].running) == 1
+    await plugin.on_agent_stop()
+    assert places["desk.one"].running == set()
+
+
+async def test_the_users_panel_goes_on_with_a_creature_that_starts_again(
+    places, tmp_path
+):
+    """The panel keeps the session it was opened on."""
+    save_settings({"places": ["desk.one"]})
+    plugin, here = ComputerPlugin(), context(tmp_path)
+    await plugin.on_load(here)
+    shown = plugin.session()
+    await shown.look()
+    await plugin.on_agent_stop()
+    await plugin.on_unload()
+    with pytest.raises(PlaceUnavailableError, match="creature is stopped"):
+        await shown.viewer()
+    assert places["desk.one"].running == set() and not shown.running
+    save_settings({"network": False})
+    await plugin.on_load(here)
+    await plugin.session().look()
+    assert shown.running and not shown.desk.network
+    await plugin.on_agent_stop()
+    assert places["desk.one"].running == set()
 
 
 async def test_a_new_answer_of_the_model_raises_the_round(plugin):

@@ -39,6 +39,7 @@ from kohakuterrarium.computer.steps.kinds import STOP
 from kohakuterrarium.computer.steps.reading import in_reading_order
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
 from kohakuterrarium.screen.control import USER, USER_HOLDS, Control
+from kohakuterrarium.screen.source import Glance
 from kohakuterrarium.screen.steps import Steps
 
 # The part of the screen around a point that must still look the same.
@@ -56,6 +57,7 @@ STARTS_NEW = "the user has deleted this desktop; the next call starts a new, emp
 # What the user can do on the live picture.
 INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "type"})
 
+CLOSED = "its creature is stopped; its computer starts with it again"
 USED = "The user has worked on this screen since your last call."
 
 
@@ -102,6 +104,10 @@ class ComputerSession:
         self.used = False
         # whether a list of steps runs now
         self.doing = False
+        # set while its creature is stopped: nobody would shut the desk down then
+        self.closed = False
+        # whether the desk may run, also without a connection to it
+        self._started = False
         self._news = ""
         self._holds = holds
         self._lock = asyncio.Lock()
@@ -117,6 +123,10 @@ class ComputerSession:
     def about(self) -> dict[str, Any]:
         """The window worked in, on a desktop the user works at too."""
         return {"window": asdict(self.at_work) if self.at_work else None}
+
+    async def glance(self) -> Glance:
+        """The window worked in, where there is one; a desktop tells nothing of its fields."""
+        return Glance(title=self.at_work.title if self.at_work else "")
 
     def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
         """An input of the user as steps for the screen."""
@@ -195,7 +205,10 @@ class ComputerSession:
                 await self._forget(self._screen)
             with self._held():
                 await self._opened()
-        return await self.place.open(self.desk)
+        async with self._opening:
+            if self._screen is None:
+                raise ScreenLostError("the computer was shut down")
+            return await self.place.open(self.desk)
 
     @property
     def running(self) -> bool:
@@ -209,12 +222,15 @@ class ComputerSession:
             self._shown = None
             if screen is not None:
                 await screen.close()
+            if self._started:
                 await self.place.stop(self.desk)
+                self._started = False
 
     async def start_over(self) -> None:
         """Throw the desk away; the next use starts a new one."""
         await self.stop()
         await remove_desk(self.place, self.place.desk_id(self.desk))
+        self.used = False
 
     def _gate(self) -> None:
         if self.control.holder == USER:
@@ -263,11 +279,13 @@ class ComputerSession:
 
     async def _opened(self) -> Screen:
         async with self._opening:
+            if self.closed:
+                raise PlaceUnavailableError(CLOSED)
             if self._screen is None:
                 await self._ready()
                 note_used(self.place.id)
                 note_owner(self.desk)
-                self.used = True
+                self.used = self._started = True
                 self._screen = await self.place.open(self.desk)
             return self._screen
 

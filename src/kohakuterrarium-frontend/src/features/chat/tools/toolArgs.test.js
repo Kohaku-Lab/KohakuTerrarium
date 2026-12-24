@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
 
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks.js"
-import { provideScreenLink } from "./screenLink.js"
+import { provideScreenLink } from "./screen/screenLink.js"
 import { toolArgPieces } from "./toolArgs.js"
 import ToolCallBlock from "./ToolCallBlock.vue"
 
@@ -23,12 +23,18 @@ describe("toolArgPieces", () => {
   })
 
   it("keeps the whole path behind a shortened one, and reads JSON arguments", () => {
-    const path = `${"deep/".repeat(20)}x.py`
-    expect(text({ name: "edit", args: { path } })).toBe(`path=${path.slice(0, 50)}...`)
+    const path = `${"deep/".repeat(50)}x.py`
+    expect(text({ name: "edit", args: { path } })).toBe(`path=${path.slice(0, 200)}...`)
     expect(file({ name: "edit", args: { path } }).path).toBe(path)
     expect(
       file({ name: "write", args: JSON.stringify({ file_path: "src/b.ts", content: "" }) }).path,
     ).toBe("src/b.ts")
+  })
+
+  it("puts the file or the command first, whatever the order of the arguments", () => {
+    const edits = [{ old: "a", new: "b" }]
+    expect(text({ name: "multi_edit", args: { edits, path: "a.py" } })).toMatch(/^path=a\.py/)
+    expect(text({ name: "bash", args: { timeout: 9, command: "ls" } })).toMatch(/^command=ls/)
   })
 
   it("names only what a tool with its own card made", () => {
@@ -121,7 +127,7 @@ describe("a call at a creature's screen", () => {
       mount(
         defineComponent({
           setup() {
-            provideScreenLink(open && { open, pathOf: () => "" })
+            provideScreenLink(open && { open, pathOf: (place) => `/ws/${place}` })
             return () => h(ToolCallBlock, { tc })
           },
         }),

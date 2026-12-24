@@ -12,6 +12,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 from kohakuterrarium.utils.file.parsed import ParsedFile
 
 _file = ParsedFile(json.loads)
@@ -55,11 +56,15 @@ def load_settings() -> ComputerSettings:
 
 
 def save_settings(values: dict[str, Any]) -> ComputerSettings:
-    """Store ``values`` over the present settings and return the whole."""
-    settings = parse_settings({**asdict(load_settings()), **values})
+    """Store ``values`` over the present settings and return the whole.
+
+    Raises ``OSError`` when the file is there and cannot be opened.
+    """
     path = settings_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    draft = path.with_suffix(".tmp")
-    draft.write_text(json.dumps(asdict(settings), indent=2), encoding="utf-8")
-    draft.replace(path)
+    try:
+        before = parse_settings(read_json_to_change(path))
+    except InvalidRequestError:
+        before = ComputerSettings()
+    settings = parse_settings({**asdict(before), **values})
+    write_json(path, asdict(settings))
     return settings
