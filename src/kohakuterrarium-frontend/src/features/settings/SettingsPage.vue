@@ -141,7 +141,7 @@
             <!-- KohakuTerrarium account (L4) — only when logged into a
                multi-user host. Provider usage follows below. -->
             <AccountSection v-if="auth.currentUser" data-place="account" />
-            <AccountUsagePanel :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
+            <AccountUsagePanel v-if="auth.mayChangeHost" :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
           </div>
         </SectionShell>
 

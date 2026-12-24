@@ -7,7 +7,7 @@ vi.mock("@/platform/api/api", () => {
   const settingsAPI = {
     readConfigFile: vi.fn(),
     writeConfigFile: vi.fn(),
-    getKeys: vi.fn(),
+    getKeys: vi.fn(async () => ({ providers: [] })),
     saveKey: vi.fn(),
     deleteProfile: vi.fn(),
     getGrokStatus: vi.fn(),
