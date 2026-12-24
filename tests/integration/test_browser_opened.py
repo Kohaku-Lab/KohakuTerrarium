@@ -14,8 +14,12 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity.browser import router
+from kohakuterrarium.browser.driver import PlaywrightDriver
+from kohakuterrarium.browser.kept.browser import KeptBrowser
 from kohakuterrarium.browser.kept.folder import KeptFolder, folder_of
+from kohakuterrarium.browser.launch import LaunchPlan
 from kohakuterrarium.browser.processes import kill_tree
+from kohakuterrarium.browser.program.here import CHROMIUM, PROGRAM
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.modules import (
@@ -72,6 +76,13 @@ def site():
     site.html("/other", "<title>Other</title>")
     yield site
     site.close()
+
+
+class Nobody:
+    """A session that only takes part in the browser."""
+
+    def __getattr__(self, name: str):
+        return lambda *args: None
 
 
 class House:
@@ -248,3 +259,42 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     house = House(engine)
     assert await has_browser(Creature(handle.agent, llm))
     await house.close()
+
+
+async def test_the_login_of_the_window_replaces_an_older_one(
+    site, tmp_path, monkeypatch
+):
+    """Creatures work as Ann until the browser closes; in the window the user signs in as Bo."""
+    playwright = pytest.importorskip("playwright.async_api")
+    for name, value in browsers_env().items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    program = PROGRAM.path_of(CHROMIUM)
+    if program is None:
+        pytest.skip("no Chromium for Playwright")
+    site.html("/ann", "Hello", **{"Set-Cookie": "who=ann"})
+    site.html("/bo", "Hello", **{"Set-Cookie": "who=bo; Max-Age=90000"})
+    site.html("/tea", "Hello", **{"Set-Cookie": "tea=green"})
+    kept = KeptBrowser(tmp_path / "kept", PlaywrightDriver())
+    plan = LaunchPlan((), True, (), "", (800, 600))
+
+    async def known(*paths: str) -> set[str]:
+        """The cookies a creature has at the site after it went to ``paths``."""
+        lease, _ = await kept.lease(plan, Nobody())
+        page = await lease.new_page(LIMIT_S)
+        for path in (*paths, "/home"):
+            await page.goto(site.url(path), LIMIT_S)
+        asked = {"expression": "document.cookie"}
+        found = await page.devtools("Runtime.evaluate", asked)
+        await lease.close_context()
+        return set(found["result"]["value"].split("; "))
+
+    assert await known("/ann", "/tea") == {"who=ann", "tea=green"}
+    async with playwright.async_playwright() as window:
+        browser = await window.chromium.launch_persistent_context(
+            str(kept.folder.profile(CHROMIUM)), executable_path=str(program)
+        )
+        page = await browser.new_page()
+        await page.goto(site.url("/bo"))
+        await browser.close()
+    assert await known() == {"who=bo", "tea=green"}

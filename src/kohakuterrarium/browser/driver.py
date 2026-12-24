@@ -821,8 +821,10 @@ class PlaywrightBrowser:
         return [cookie for cookie in cookies if cookie.get("expires", -1) == -1]
 
     async def add_cookies(self, cookies: list[dict]) -> None:
-        if cookies:
-            await self._context.add_cookies(cookies)
+        there = {_which(cookie) for cookie in await self._context.cookies()}
+        missing = [cookie for cookie in cookies if _which(cookie) not in there]
+        if missing:
+            await self._context.add_cookies(missing)
 
     async def close_context(self) -> None:
         self._closing = True
@@ -936,6 +938,12 @@ class PlaywrightBrowser:
         processes = info.get("processInfo", [])
         ordered = sorted(processes, key=lambda p: p.get("type") != "browser")
         return [int(p["id"]) for p in ordered]
+
+
+def _which(cookie: dict) -> tuple:
+    """What tells a cookie from others: a new one with the same replaces it."""
+    names = ("name", "domain", "path", "partitionKey")
+    return tuple(cookie.get(name) for name in names)
 
 
 def _driver_process(manager: Any) -> Any:
