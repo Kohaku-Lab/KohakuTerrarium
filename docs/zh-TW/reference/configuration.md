@@ -979,7 +979,7 @@ child_models:
 | 額度或配額用完，沒有說時間 | 回合以錯誤結束。 |
 | 金鑰被拒絕、模型不存在、請求被拒絕、上下文過長 | 回合以錯誤結束，或由它自己的修復處理。 |
 
-等待時間是 30 秒、1、2、5 分鐘，之後每 10 分鐘一次；20 次之後，回合以錯誤結束。等同一個服務的生物會一個接一個地問。使用者的訊息或停止會立刻結束等待；換了模型就立刻問新的模型。等待不計入 `termination` 的 `max_duration` 與 `idle_timeout`。在 [`compose`](../guides/composition.md) 流程裡，只有設定寫了 `outage` 的生物才會等待，因為流程有自己的重試與備援。傳給 `agent.run()` 的 `timeout` 在等待時照常計時。
+等待時間是 30 秒、1、2、5 分鐘，之後每 10 分鐘一次；20 次之後，回合以錯誤結束。等同一個服務的生物會一個接一個地問。使用者的訊息或停止會立刻結束等待；換了模型就立刻問新的模型。等待不計入 `termination` 的 `max_duration` 與 `idle_timeout`。在 [`compose`](../guides/composition.md) 流程裡，只有設定寫了 `outage` 的生物才會等待，因為流程有自己的重試與備援。沒有人在場時，也就是 `kt run --task` 或從管線讀輸入，只有生物的設定寫了 `outage`，或供應商有設定時才會等待，否則回合以錯誤結束。傳給 `agent.run()` 的 `timeout` 在等待時照常計時。
 
 供應商的設定在 `~/.kohakuterrarium/llm_profiles.yaml`，由「設定 → **供應商**」與 [`kt config provider outage`](cli.md#kt-config-provider-outage) 寫入。worker 機器上的生物在啟動或換模型時取得這項設定。沒寫的欄位用預設值：
 

@@ -1321,8 +1321,10 @@ ends with the error. Creatures that wait for the same service ask one after the
 other. A message of the user or a stop ends the wait at once, and another model is
 asked at once. The wait does not count for `max_duration` and `idle_timeout` of
 `termination`. In a [`compose`](../guides/composition.md) flow a creature waits only
-when its config has `outage`, because a flow has retries and fallbacks of its own. A
-`timeout` given to `agent.run()` runs on during a wait.
+when its config has `outage`, because a flow has retries and fallbacks of its own.
+Without a person, that is with `kt run --task` or lines from a pipe, a creature waits only
+when its config has `outage` or something is set for its provider; the turn ends with the
+error otherwise. A `timeout` given to `agent.run()` runs on during a wait.
 
 The setting of a provider is in `~/.kohakuterrarium/llm_profiles.yaml`; Settings →
 **Providers** and [`kt config provider outage`](cli.md#kt-config-provider-outage)
