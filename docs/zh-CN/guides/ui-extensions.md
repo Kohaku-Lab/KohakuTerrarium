@@ -34,7 +34,7 @@ tags:
 | `tool-renderer` | 取代聊天里那个工具的调用／结果块内容 | `tool` | 一只生物 |
 | `trigger-renderer` | 取代聊天里那个触发器的事件块内容 | `trigger` | 一只生物 |
 | `widget` | 绘制 renderer id 等于这项贡献 `renderer` 的每个聊天小工具 | 任何 | 小工具打开的地方 |
-| `command` | 命令面板的一项，可附组合键 | `package` | 整个主机 |
+| `command` | 搜索（Ctrl+K）里的一个命令，可附组合键 | `package` | 整个主机 |
 | `overlay` | 浮在整个应用上方的窗口，每一页都在，浏览器与桌面应用都一样 | `package` | 整个主机 |
 | `status-item` | 会话顶栏的一段 | `package` | 整个主机 |
 | `message-renderer` | 取代助手回答里以它的 `renderer` id 命名、已结束的代码围栏 | 任何 | 画出回答的地方 |
@@ -284,7 +284,7 @@ kt.isOverlayVisible("pet")  // reactive visibility, including a native window st
 
 ### 命令与快捷键
 
-`command` 贡献在命令面板（Ctrl+K）加一项，并可附一个应用内的组合键：
+`command` 贡献在搜索（Ctrl+K）里加一个命令，并可附一个应用内的组合键：
 
 ```yaml
 contributes:
@@ -300,7 +300,7 @@ contributes:
 kt.registerCommand("toggle-pet", () => kt.toggleOverlay("pet"))
 ```
 
-包加载之前，面板里就有这一项；运行命令（或按下快捷键）会加载包，再调用处理函数。处理函数失败时显示错误 toast。在 macOS 上 `Ctrl` 也对应 `Cmd`。应用（`Ctrl+K`、`Ctrl+Shift+0`、`Ctrl+1`…`Ctrl+6`）或较早的命令已使用的快捷键会被忽略，并在 console 警告。这些快捷键在应用窗口有焦点时有效；全系统的快捷键是桌面外壳的功能。
+包加载之前就找得到这个命令；运行命令（或按下快捷键）会加载包，再调用处理函数。处理函数失败时显示错误 toast。在 macOS 上 `Ctrl` 也对应 `Cmd`。应用（`Ctrl+K`、`Ctrl+Shift+0`、`Ctrl+1`…`Ctrl+6`）或较早的命令已使用的快捷键会被忽略，并在 console 警告。这些快捷键在应用窗口有焦点时有效；全系统的快捷键是桌面外壳的功能。
 
 ### Dock 面板
 

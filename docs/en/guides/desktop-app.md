@@ -89,7 +89,7 @@ offers the most useful switches.
 memory, uptime and restarts, and restarts it or opens its log. If it crashes the app
 restarts it (up to three times in two minutes, keeping your windows); after that a
 banner offers **Restart backend** and **Open logs**. The same actions are in the tray
-and the command palette.
+and in the search (Ctrl+K).
 
 **Runtime** names the active release and the one shipped with the app. **Repair
 runtime** stops the backend, reinstalls the shipped release and starts it again; it is
@@ -112,7 +112,7 @@ to the key file and your environment variables instead of failing.
 
 Right-click a session tab and choose **Move to new window**, drag the tab out of the
 window, right-click a session in the left rail and choose **Open in new window**, or run
-**Session: pop out into its own window** from the command palette (Ctrl+K). The session
+**Session: pop out into its own window** from the search (Ctrl+K). The session
 opens alone in a second window, handy for a second monitor; each session gets one
 window, and doing it again raises it. The window shows the same live session as the
 tab it came from and has a **Return to main window** button. Session windows that are
@@ -147,9 +147,9 @@ or start another gesture. The handler cancels the browser drag itself, so its
 
 On macOS the menu bar has the standard application, File, Edit, View, Window and Help
 menus. Edit carries cut, copy, paste and select all (the page needs them for the keyboard
-shortcuts to work), and the app-specific items — Settings (⌘,), New Session (⌘N), Command
-Palette (⌘K) and Pop Out Session — do what their names say. Windows has no menu bar; the
-command palette covers the same actions.
+shortcuts to work), and the app-specific items — Settings (⌘,), New Session (⌘N), Search
+(⌘K) and Pop Out Session — do what their names say. Windows has no menu bar; the search
+(Ctrl+K) finds the same actions.
 
 ## Opening files and folders
 
@@ -185,7 +185,7 @@ again in the intended message box.
 
 **Settings → Desktop → Summon shortcut** registers a system-wide key combination (off
 until you set one). Pressing it from any app raises the window, even when it is hidden
-in the tray, and puts the cursor in the message box (or opens the command palette when
+in the tray, and puts the cursor in the message box (or opens the search when
 no chat is showing). The shortcut needs at least one modifier key. If another app
 already owns the combination, the setting says so and keeps the previous one.
 
