@@ -202,8 +202,8 @@ _OF_A_GRAPH = [
     ),
     (
         "connect",
-        dict(sender_id="a", receiver_id="b", channel="ch"),
-        {"sender_id": "a", "receiver_id": "b", "channel": "ch"},
+        dict(sender_id="a", receiver_id="b", channel="ch", into="b"),
+        {"sender_id": "a", "receiver_id": "b", "channel": "ch", "into": "b"},
         {"result": {"channel": "ch", "delta_kind": "merge", "graph_id": "g"}},
         ConnectionResult("ch", trigger_id="", delta_kind="merge", graph_id="g"),
     ),

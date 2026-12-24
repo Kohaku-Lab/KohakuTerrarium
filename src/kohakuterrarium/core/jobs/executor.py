@@ -291,8 +291,11 @@ class Executor(ExecutorContextMixin):
     ) -> JobResult:
         """Run a tool and update status."""
         try:
-            if self._tool_turned_off(tool.tool_name):
-                message = tool_turned_off_message(tool.tool_name)
+            others = tool.stands_for(args) if isinstance(tool, BaseTool) else ()
+            names = (tool.tool_name, *others)
+            off = next((name for name in names if self._tool_turned_off(name)), None)
+            if off is not None:
+                message = tool_turned_off_message(off)
                 return self._refuse(job_id, message, message, is_direct)
 
             if (

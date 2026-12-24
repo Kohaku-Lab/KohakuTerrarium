@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import app as app_mod
 from kohakuterrarium.api import deps
-from kohakuterrarium.api.lifespan import parse_bind
+from kohakuterrarium.api.machines.joining import parse_bind
 from kohakuterrarium.serving import loop_watchdog
 
 # ── parse_bind ───────────────────────────────────────────────

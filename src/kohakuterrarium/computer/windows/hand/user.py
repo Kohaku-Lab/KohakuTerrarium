@@ -93,6 +93,7 @@ class FrontGuard:
             return
         self._tries += 1
         self._desk.went_back(front)
+        self._desk.listening.note(front)
         gone = self._tries == 1 and self._api.bring_front(self._users)
         if gone and not put_away:
             return

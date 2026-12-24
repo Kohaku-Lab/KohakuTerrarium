@@ -45,6 +45,7 @@ PLAIN = {
     "session/artifact_sync/send.py": "pictures and other artifacts",
     "session/pearls/read.py": "files of a pearl",
     "session/pearls/shelf.py": "files of a pearl",
+    "session/pearls/words.py": "files of a pearl",
     "session/run_sync/marks.py": "a conversation in a JSON file",
     "session/run_sync/receive.py": "a conversation still being received",
     "session/search/index.py": "tables of KohakuVault",

@@ -51,8 +51,11 @@ class Minds:
         self.gem: list = []
         self.read: list[str] = []
         self.prompts: list[str] = []
+        # Every call of the Gem's model is refused.
         self.down = False
-        # So many calls of the Gem's model fail from now on.
+        # Nobody answers at its service: a fault that passes.
+        self.silent = False
+        # So many calls of the Gem's model are refused from now on.
         self.fails = 0
         # Whether a call waits for ``hold``.
         self.held = False
@@ -72,6 +75,8 @@ class Minds:
         failing = self.fails > 0
         self.fails -= self.fails > 0
         if self.down or failing:
+            raise RuntimeError("the model refuses")
+        if self.silent:
             raise ConnectionError("the model is not reachable")
         said = self.gem.pop(0) if self.gem else "Nothing to do."
         return said(last) if callable(said) else said
@@ -152,8 +157,7 @@ class Life:
             written = self._written()
             await asyncio.sleep(0.005)
             states = {
-                c.creature_id: (c.turn_status() or {}).get("state")
-                for c in self.engine.list_creatures()
+                c.creature_id: self._state(c) for c in self.engine.list_creatures()
             }
             busy = "running" in states.values() or any(
                 gem.is_busy() and not self._asks(gem, states)
@@ -170,6 +174,12 @@ class Life:
         """One for every session file; done when all queued before it is written."""
         stores = list(self.engine._session_stores.values())
         return [s.submit(lambda: None) for s in stores if not s._closed]
+
+    @staticmethod
+    def _state(creature: Any) -> str | None:
+        """What its turn does; "waiting" too while its model does not answer."""
+        turn = creature.turn_status() or {}
+        return "waiting" if turn.get("outage") else turn.get("state")
 
     @staticmethod
     def _asks(gem: Any, states: dict[str, str]) -> bool:

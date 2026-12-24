@@ -44,6 +44,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
     free_in_team,
     of_team,
+    mark_name_chosen,
     persist_session_name,
     rename_remote_creature,
     rename_remote_session,
@@ -107,12 +108,14 @@ async def start_creature(
     on_node: str = "_host",
     watched: bool = False,
     comes_back: bool = True,
+    name_suggested: bool = False,
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
 
     ``watched`` says that a person sees the session, who may be asked before
     it changes something. Without ``comes_back`` a start on this computer that is cut
     off is not taken up again by KT: whoever asked for it starts anew.
+    ``name_suggested`` says that nobody typed ``name``.
 
     ``config_path`` may be a path or a ``@pkg/...`` reference; ``config``
     is an already-loaded :class:`AgentConfig`.  Exactly one is required.
@@ -140,6 +143,8 @@ async def start_creature(
                 watched=watched,
                 comes_back=comes_back,
             )
+        if name and not name_suggested:
+            await mark_name_chosen(service, started["session_id"], on_node)
         return Session(**started)
 
     defaults = session_defaults(watched)
@@ -204,6 +209,8 @@ async def start_creature(
         # a live status fetch; older workers omit the field.
         "capabilities": normalize_capabilities(getattr(info, "capabilities", None)),
     }
+    if name and not name_suggested:
+        await mark_name_chosen(service, sid, on_node)
     logger.info(
         "Remote creature session started",
         session_id=sid,
@@ -273,15 +280,16 @@ async def start_terrarium(
     llm: str | None = None,
     on_node: str = "_host",
     watched: bool = False,
+    name_suggested: bool = False,
 ) -> Session:
     """Apply a recipe into a fresh graph; start every creature.
 
-    ``watched`` is the one of :func:`start_creature`.
+    ``watched`` and ``name_suggested`` are those of :func:`start_creature`.
 
     ``on_node`` is this computer or a connected worker.
     """
     if on_node != "_host" and isinstance(service, MultiNodeTerrariumService):
-        return await _start_remote_terrarium(
+        session = await _start_remote_terrarium(
             service,
             config_path=config_path,
             name=name,
@@ -290,6 +298,9 @@ async def start_terrarium(
             on_node=on_node,
             watched=watched,
         )
+        if name and not name_suggested:
+            await mark_name_chosen(service, session.session_id, on_node)
+        return session
 
     with cut_off_told(service, "_host", asked=False):
         started = await ask_here(
@@ -303,6 +314,8 @@ async def start_terrarium(
             watched=watched,
             apart=ids_taken(service),
         )
+    if name and not name_suggested:
+        await mark_name_chosen(service, started["session_id"], on_node)
     return Session(**started)
 
 

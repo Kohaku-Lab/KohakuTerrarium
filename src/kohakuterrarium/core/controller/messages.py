@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.llm.message import ContentPart, TextPart
+from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.modules.output.event import OutputEvent
 
 
@@ -29,18 +30,27 @@ async def begin_assistant(controller: Any) -> None:
         await router.emit(OutputEvent(type="assistant_round_start", payload={}))
 
 
+def broken_off(error: BaseException) -> dict[str, str] | None:
+    """The outcome of an answer whose text stays after ``error``; None to drop it."""
+    if isinstance(error, (ResponseStreamError, UnusableResponseError)):
+        return error.response_outcome if error.keep_text else None
+    if passing_fault(error) is not None:
+        return ResponseStreamError().response_outcome
+    return None
+
+
 async def record_incomplete_assistant(
-    controller: Any,
-    content: str,
-    error: ResponseStreamError | UnusableResponseError,
-) -> None:
-    """Retain the text of an answer that failed or that the turn may not use."""
-    if not content or not error.keep_text:
-        return
+    controller: Any, content: str, error: BaseException
+) -> bool:
+    """Retain the text of an answer that broke off; whether there was any."""
+    outcome = broken_off(error)
+    if not content.strip() or outcome is None:
+        return False
     controller._completed_assistant_message = controller.conversation.append(
-        "assistant", content, metadata={"response_outcome": error.response_outcome}
+        "assistant", content, metadata={"response_outcome": outcome}
     )
     await end_assistant(controller)
+    return True
 
 
 async def end_assistant(controller: Any) -> None:

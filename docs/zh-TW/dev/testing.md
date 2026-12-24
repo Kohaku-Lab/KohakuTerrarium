@@ -170,6 +170,7 @@ llm = ScriptedLLM([
 - `match: str | None`：有設的話，只有最後一則 user message
   含這個 substring 時才選用；否則跳過。
 - `delay_per_chunk: float`：每個 chunk 之間的延遲秒數。
+- `breaks: bool`：說完這段回答後連線中斷。
 - `chunk_size: int`：每次 yield 的字元數（預設 10）。
 
 跑完後可以檢查：

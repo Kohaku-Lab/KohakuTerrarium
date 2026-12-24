@@ -26,6 +26,7 @@ from kohakutui.ui import (
 )
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
+from kohakuterrarium.builtins.command_words.outage import outage_line
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
@@ -141,6 +142,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self._closed: set[str] = set()
         # what it does now is said there while it is on screen
         self._row = row or LiveRow(app)
+        # the wait for its model's service, as the creature's ``outage`` tells it
+        self.outage: dict[str, Any] | None = None
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
@@ -231,6 +234,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         self._waiting_draw()
         if self.processing:
             self._status_on()
+        self._draw_outage()
 
     def _reply_turn(self, turn: tuple[int, int] | None) -> None:
         self._next_turn = turn
@@ -503,6 +507,21 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
         if self.focused:
             self._row.start()
 
+    def _outage(self, told: dict[str, Any] | None) -> None:
+        self.outage = told
+        self._draw_outage()
+
+    def _draw_outage(self) -> None:
+        """What is waited for stands in the live row, also between two turns."""
+        if not self.focused:
+            return
+        told = self.outage
+        self._row.instead(outage_line(told, say, time_first=True) if told else "")
+        if self.outage:
+            self._row.start()
+        elif not self.processing:
+            self._row.stop()
+
     def _args_progress(self, name: str, chars: int) -> None:
         self._row.say(
             say("writing {name} · {chars} chars", name=name, chars=tokens(chars))
@@ -514,7 +533,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
 
     def _status_off(self) -> None:
         self._assistant_end()
-        if self.focused:
+        if self.focused and not self.outage:
             self._row.stop()
 
     # -- queued input ---------------------------------------------------

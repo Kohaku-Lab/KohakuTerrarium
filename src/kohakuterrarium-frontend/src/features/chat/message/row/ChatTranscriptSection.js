@@ -59,8 +59,10 @@ export default defineComponent({
     emptySubtitle: { type: String, default: "" },
     processing: { type: Boolean, default: false },
     processingLabel: { type: String, default: "" },
-    // `{label, run}`: what the user can do beside the processing line.
-    processingAction: { type: Object, default: null },
+    // `{label, run}` each: what the user can do beside the processing line.
+    processingActions: { type: Array, default: () => [] },
+    // The line stands still, for a wait during which nothing works.
+    processingStill: { type: Boolean, default: false },
     reconnecting: { type: Boolean, default: false },
     reconnectLabel: { type: String, default: "" },
     partial: { type: Boolean, default: false },
@@ -294,25 +296,26 @@ export default defineComponent({
             "div",
             {
               key: "sentinel:processing",
-              class: "kt-transcript-processing",
+              class: ["kt-transcript-processing", { "is-still": props.processingStill }],
               role: "status",
               "aria-live": "polite",
             },
             [
               h("span", { class: "kt-transcript-processing__dot", "aria-hidden": "true" }),
               h("span", { class: "kt-transcript-processing__label" }, props.processingLabel),
-              props.processingAction
-                ? h(
-                    "button",
-                    {
-                      type: "button",
-                      class: "kt-transcript-processing__action",
-                      "data-test": "processing-action",
-                      onClick: () => props.processingAction.run(),
-                    },
-                    props.processingAction.label,
-                  )
-                : null,
+              ...props.processingActions.map((action) =>
+                h(
+                  "button",
+                  {
+                    key: action.label,
+                    type: "button",
+                    class: "kt-transcript-processing__action",
+                    "data-test": "processing-action",
+                    onClick: () => action.run(),
+                  },
+                  action.label,
+                ),
+              ),
             ],
           ),
         )

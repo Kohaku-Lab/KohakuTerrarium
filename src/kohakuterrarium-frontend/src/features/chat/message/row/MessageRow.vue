@@ -40,7 +40,7 @@
       <span v-else class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
       <span class="kt-text-caption text-amber-shadow dark:text-amber-light flex-1 min-w-0">
         <span v-if="message.fromPage" class="font-semibold">{{ message.content }}</span>
-        <template v-else-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
+        <template v-else-if="goesOnKey(message.triggerName)">{{ t(goesOnKey(message.triggerName)) }}</template>
         <WakeWords v-else-if="message.why" :why="message.why" />
         <template v-else-if="message.content"
           >{{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
@@ -288,7 +288,7 @@ import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/features/ch
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
-import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
+import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 import { clockOf } from "@/features/room/model/rows"
 import { readSkillTurn } from "@/features/chat/message/skillTurn"
 

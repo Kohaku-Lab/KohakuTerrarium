@@ -41,6 +41,8 @@ from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
 from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.lifespan import lifespan
+from kohakuterrarium.api.machines.joining import Joining
+from kohakuterrarium.api.machines.routes import router as joining_router
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
@@ -49,6 +51,7 @@ from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 
@@ -260,7 +263,7 @@ def create_app(
     )
     add_error_handlers(app)
 
-    # ``lab_mode`` says whether workers may connect; the door opens at the start.
+    # ``lab_mode`` says whether workers may connect now; ``joining`` opens the door.
     app.state.lab_door = None
     app.state.lab_mode = lab_mode
     app.state.lab_bind = lab_bind or "127.0.0.1:8100"
@@ -269,6 +272,7 @@ def create_app(
     app.state.lab_token_made = lab_mode == "lab-host" and not lab_token
     if app.state.lab_token_made:
         app.state.lab_token = load_or_make_host_token()
+    app.state.joining = Joining(app.state, config_path() / "machines.json")
 
     # Freeze one auth configuration per application instance so all requests
     # observe coherent policy even if process environment variables change.
@@ -483,6 +487,7 @@ def create_app(
     app.include_router(lab_status_route.router, prefix="/api/lab", tags=["lab"])
     # /api/lab/clients/* + /api/lab/pairing-tokens/* — Sites tab verbs.
     app.include_router(lab_clients_route.router, prefix="/api/lab", tags=["lab"])
+    app.include_router(joining_router, prefix="/api/lab/joining", tags=["lab"])
     # /api/app/* — wrapper-aware self-update HTTP surface.
     app.include_router(app_update_route.router, prefix="/api/app", tags=["app-update"])
     # /api/app/shims — opt-in terminal command (``kt``) for desktop installs.

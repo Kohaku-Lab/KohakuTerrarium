@@ -23,6 +23,7 @@ from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.known import keep_facts
 from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
+from kohakuterrarium.studio.sessions.cluster.team_names import TeamNames
 from kohakuterrarium.studio.sessions.live.after_start import at_work
 from kohakuterrarium.studio.sessions.deleting import refuse_deleted
 from kohakuterrarium.studio.sessions.parts import PartKeeper
@@ -103,6 +104,7 @@ def make_node(
     machines = KnownMachines(node.service, Path(session_dir))
     machines.expect()
     node.service.saved_teams = SavedTeams(node.service, machines)
+    node.service.team_names = TeamNames(node.service)
     know_folders(node.service, folders)
     node.parts = PartKeeper(node.service, node.mirror)
     node.service.group.learn = partial(learn_sessions, node.service)

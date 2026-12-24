@@ -715,7 +715,7 @@ the runtime is `src/kohakuterrarium/browser/`.
 | `allow_host_api` | bool | false | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
 | `secrets` | dict | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}` (a non-empty list of `scheme://host[:port]`), for `type` actions; typed only into those origins, values redacted from results. |
 | `nav_timeout_s` | float | 30 | Navigation timeout in seconds. |
-| `action_timeout_s` | float | 5 | Per-action timeout in seconds; one `browser_act` batch gets 60 s, or three times (this + 10 s) when longer. |
+| `action_timeout_s` | float | 5 | Per-action timeout in seconds; an action of `browser_act` counts as hanging after 60 s, or three times (this + 10 s) when longer. |
 | `snapshot_max_chars` | int | 20000 | Snapshot size cap (1000–1000000). |
 | `idle_close_s` | float | 600 | Close the browser after this many idle seconds; the next call starts a fresh one. |
 

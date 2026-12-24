@@ -154,6 +154,29 @@ export function isCreatureBusy(chat, key) {
   )
 }
 
+/**
+ * What the creature of chat tab `key` does, as `creatureState` takes it: "outage" while its
+ * model's service does not answer it, else whether it is busy.
+ */
+export function creatureWork(chat, key) {
+  const outage = chat?.outageByTab?.[key]
+  return outage && !outage.who ? "outage" : isCreatureBusy(chat, key)
+}
+
+/** The same for a whole session: "outage" only while no other creature of it works. */
+export function sessionWork(chat) {
+  const waits = new Set(
+    Object.entries(chat?.outageByTab || {})
+      .filter(([, outage]) => outage && !outage.who)
+      .map(([key]) => key),
+  )
+  if (!waits.size) return isSessionBusy(chat)
+  const works = Object.entries(chat.processingByTab || {}).some(
+    ([key, on]) => on && !waits.has(key),
+  )
+  return works || "outage"
+}
+
 /** Whether any creature of the session works or has a job running. */
 export function isSessionBusy(chat) {
   return (
@@ -162,9 +185,10 @@ export function isSessionBusy(chat) {
   )
 }
 
-/** "stopped", "away", "processing" or "idle", for the mark of a creature or session with this status. */
+/** "stopped", "away", "outage", "processing" or "idle", for the mark of a creature or session with this status; `busy` is what `creatureWork` or `sessionWork` gives. */
 export function creatureState(status, busy) {
   if (status === "stopped" || status === "away") return status
+  if (busy === "outage") return busy
   return busy ? "processing" : "idle"
 }
 

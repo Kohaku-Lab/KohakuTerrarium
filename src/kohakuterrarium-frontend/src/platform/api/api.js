@@ -337,6 +337,7 @@ export const terrariumAPI = {
     const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
+    if (name && opts.nameSuggested) body.name_suggested = true
     // Lab cluster site — backend defaults to "_host" if absent, so
     // standalone mode is unaffected.
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
@@ -516,6 +517,13 @@ export const terrariumAPI = {
   /** Have a creature go on with the turn that a crash cut off. */
   async goOn(id, name) {
     const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/go-on`)
+    return data
+  },
+
+  /** While the service of its model does not answer: ask it now, or with `stop` give up. */
+  async outage(id, name, { stop = false } = {}) {
+    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/outage`
+    const { data } = await api.post(url, { stop })
     return data
   },
 
@@ -722,6 +730,7 @@ export const agentAPI = {
     const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
+    if (name && opts.nameSuggested) body.name_suggested = true
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
     const { data } = await detached.post("/sessions/active/agents", body)
     return data
@@ -1634,6 +1643,11 @@ export const settingsAPI = {
     })
     invalidateProviderModels(name)
     return data
+  },
+  /** Change `{enabled, tries, first_wait}` of what happens while a provider does not answer. */
+  async saveOutage(name, fields) {
+    const { data } = await api.put(`/settings/backends/${encodeURIComponent(name)}/outage`, fields)
+    return data.outage
   },
   /** What the server knows of a model's price: `{price, subscription, read_on, source}`. */
   async getModelPrice(model) {

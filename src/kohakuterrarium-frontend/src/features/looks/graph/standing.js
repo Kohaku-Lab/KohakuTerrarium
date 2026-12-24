@@ -80,6 +80,13 @@ export function boxesAt(side, card, figure, out = 0) {
   return boxesOf(side, x, card.y, figure)
 }
 
+/** Whether one of `cards` lies under a figure that stands on or in (`at.inside`) its `card` at `at`. */
+export function isUnder(cards, card, at) {
+  const foot = at.inside ? { ...card, y: card.y + card.height } : card
+  const boxes = boxesAt(at.side, foot, at, at.out)
+  return cards.some((other) => boxes.some((box) => meet(box, other)))
+}
+
 // How much of a figure may reach past the end of its card.
 const PAST = 0.25
 

@@ -85,6 +85,7 @@ const row = computed(
       runningJobs: chat.runningJobs,
       modelByTab: chat.modelByTab,
       processing: chat.processingByTab,
+      outages: chat.outageByTab,
       rootName: chat._rootSourceName,
     }).find((r) => r.name === props.name) || null,
 )

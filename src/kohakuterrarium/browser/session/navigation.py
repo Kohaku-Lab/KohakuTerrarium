@@ -13,6 +13,7 @@ from kohakuterrarium.browser.errors import (
     DialogOpenedError,
     DriverDisconnectedError,
     DriverError,
+    LoadFailedError,
     NavigationBlockedError,
     NavigationError,
     PageClosedError,
@@ -85,12 +86,41 @@ class SessionNavigationMixin:
         self, op: Op, tab: Tab, url: str | None, action: str | None
     ) -> BrowserResult:
         """Load ``url`` (or run the history ``action``) in ``tab`` and read the result."""
-        target = url or f"{action} in {tab.id}"
-        timeout = self.options.nav_timeout_s
         self._buffer_blocked()
-        mark = self._stack.proxy.mark()
         self._nav_event(tab).clear()
         self._nav_urls[tab.id] = []
+        try:
+            await self._load(tab, url, action)
+        except DialogOpenedError:
+            return self._dialog_result(tab, op)
+        except LoadFailedError as exc:
+            return self._error_result(tab, op, f"Navigation failed: {exc}.", exc.detail)
+        await self._settle_tab(tab)
+        try:
+            obs = await self._observe(tab)
+        except DialogOpenedError:
+            return self._dialog_result(tab, op)
+        except PageNavigatingError as exc:
+            return self._error_result(tab, op, f"Page not read: {exc}.", "")
+        rendered, full = await self._page_view(obs, op)
+        return await self._page_result(tab, obs, op, rendered, full)
+
+    async def _open_in(self, tab: Tab, url: str) -> str:
+        """Open ``url`` as one action of a list; what is to be said about it."""
+        url = self._check_url(url)
+        self._nav_urls[tab.id] = []
+        response = await self._load(tab, url, None)
+        return "it is a download; the page stays" if response.download else ""
+
+    async def _load(self, tab: Tab, url: str | None, action: str | None) -> NavResponse:
+        """Load ``url``, or run the history ``action``, in ``tab``.
+
+        ``NavigationBlockedError`` when the network policy refused it or a page on the
+        way, ``LoadFailedError`` when the page or the network did not answer.
+        """
+        target = url or f"{action} in {tab.id}"
+        timeout = self.options.nav_timeout_s
+        mark = self._stack.proxy.mark()
         try:
             if url is not None:
                 response = await self._call(
@@ -100,8 +130,6 @@ class SessionNavigationMixin:
                 response = await self._call(
                     tab, lambda: tab.page.history(action, timeout), timeout, target
                 )
-        except DialogOpenedError:
-            return self._dialog_result(tab, op)
         except (BrowserTimeoutError, TimeoutError):
             self._raise_if_blocked(target, mark, tab, None)
             raise BrowserTimeoutError(
@@ -112,8 +140,8 @@ class SessionNavigationMixin:
             raise
         except DriverError as exc:
             self._raise_if_blocked(target, mark, tab, None)
-            line = f"Navigation failed: loading {target} failed ({exc})."
-            return self._error_result(tab, op, line, exc.detail)
+            said = f"loading {target} failed ({exc})"
+            raise LoadFailedError(said, detail=exc.detail) from None
         if response is None:
             raise NavigationError(
                 f"there is no {_NONE_LEFT[action]} page in this tab's history"
@@ -121,17 +149,8 @@ class SessionNavigationMixin:
         self._raise_if_blocked(target, mark, tab, response)
         unreachable = self._unreachable(mark, response)
         if unreachable:
-            line = f"Navigation failed: loading {target} failed ({unreachable})."
-            return self._error_result(tab, op, line, "")
-        await self._settle_tab(tab)
-        try:
-            obs = await self._observe(tab)
-        except DialogOpenedError:
-            return self._dialog_result(tab, op)
-        except PageNavigatingError as exc:
-            return self._error_result(tab, op, f"Page not read: {exc}.", "")
-        rendered, full = await self._page_view(obs, op)
-        return await self._page_result(tab, obs, op, rendered, full)
+            raise LoadFailedError(f"loading {target} failed ({unreachable})")
+        return response
 
     def _check_url(self, url: str) -> str:
         """The stripped URL, or ``NavigationBlockedError`` when the policy refuses it outright."""

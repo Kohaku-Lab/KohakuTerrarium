@@ -47,6 +47,7 @@ from kohakuterrarium.core.config.resolve import (
 )
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import parse_wiring_list
+from kohakuterrarium.llm.recovery.outage import outage_fields
 from kohakuterrarium.modules.tool.doc_mode import validate_doc_mode
 from kohakuterrarium.packages.resolve import (
     package_ref,
@@ -488,6 +489,12 @@ def _model_overrides(data: dict[str, Any], field: str) -> dict[str, str]:
     return result
 
 
+def _outage(value: Any) -> dict[str, Any] | bool | None:
+    """The ``outage`` setting as written, once it is known to mean something."""
+    outage_fields(value)
+    return value
+
+
 def _spawn_config(data: dict[str, Any]) -> SpawnConfig:
     """The ``spawn:`` block, see :class:`SpawnConfig`."""
     raw = data.get("spawn")
@@ -578,6 +585,7 @@ def _construct_agent_config(
         retry_policy=controller_data.get(
             "retry_policy", config_data.get("retry_policy")
         ),
+        outage=_outage(controller_data.get("outage", config_data.get("outage"))),
         system_prompt=(
             "You are a helpful assistant."
             if config_data.get("system_prompt") is None

@@ -64,7 +64,7 @@ pub fn shrink(rgba: &[u8], side: u32, to: u32) -> Vec<u8> {
     small
 }
 
-/// The side of a tray icon in pixels, where the system does not scale it smoothly itself.
+/// The side of a tray icon in pixels, where the system does not scale a larger one smoothly.
 fn tray_side() -> Option<u32> {
     #[cfg(windows)]
     {
@@ -74,18 +74,34 @@ fn tray_side() -> Option<u32> {
             .ok()
             .filter(|side| *side > 0)
     }
-    #[cfg(not(windows))]
+    // Panels draw 16 to 24 pixels, and twice as many on a dense screen.
+    #[cfg(target_os = "linux")]
+    return Some(32);
+    #[cfg(not(any(windows, target_os = "linux")))]
     None
 }
 
 fn base_icon() -> Image<'static> {
-    let full = tauri::include_image!("../../../src/kohakuterrarium/app_icon.png");
-    match tray_side() {
-        Some(side) if side < full.width() && full.width() == full.height() => {
-            Image::new_owned(shrink(full.rgba(), full.width(), side), side, side)
-        }
-        _ => full,
+    let drawn = [
+        tauri::include_image!("../../icons/tray/16.png"),
+        tauri::include_image!("../../icons/tray/20.png"),
+        tauri::include_image!("../../icons/tray/24.png"),
+        tauri::include_image!("../../icons/tray/32.png"),
+        tauri::include_image!("../../icons/tray/40.png"),
+        tauri::include_image!("../../icons/tray/48.png"),
+    ];
+    let largest = tauri::include_image!("../../icons/tray/64.png");
+    let Some(side) = tray_side() else {
+        return largest;
+    };
+    let nearest = drawn
+        .into_iter()
+        .find(|icon| icon.width() >= side)
+        .unwrap_or(largest);
+    if nearest.width() <= side {
+        return nearest;
     }
+    Image::new_owned(shrink(nearest.rgba(), nearest.width(), side), side, side)
 }
 
 fn badged_icon(color: [u8; 3]) -> Image<'static> {
