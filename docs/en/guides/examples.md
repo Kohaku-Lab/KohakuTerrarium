@@ -63,7 +63,7 @@ One example per hook category. Use these as a reference when writing your own.
 | `hello_plugin` | `on_load`, `on_agent_start/stop` | beginner |
 | `tool_timer` | `pre/post_tool_execute`, state | beginner |
 | `tool_guard` | `pre_tool_execute`, `PluginBlockError` | intermediate |
-| `prompt_injector` | `pre_llm_call` (message mutation) | intermediate |
+| `prompt_injector` | `get_prompt_content`, `pre_llm_call` (prompt and messages) | intermediate |
 | `response_logger` | `post_llm_call`, `on_event`, `on_interrupt` | intermediate |
 | `budget_enforcer` | `pre/post_llm_call` with blocking + state | advanced |
 | `subagent_tracker` | `pre/post_subagent_run`, `on_task_promoted` | advanced |

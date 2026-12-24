@@ -18,6 +18,10 @@ const sidebarStructure = {
   overview: ["README.md"],
   tutorials: [
     "tutorials/README.md",
+    "tutorials/start-here.md",
+    "tutorials/creature-from-scratch.md",
+    "tutorials/thinking-in-modules.md",
+    "tutorials/first-trigger.md",
     "tutorials/first-creature.md",
     "tutorials/first-custom-tool.md",
     "tutorials/first-plugin.md",
@@ -196,10 +200,7 @@ const enSidebar = [
 
 const zhTWSidebar = [
   { text: "總覽", items: sidebarStructure.overview },
-  {
-    text: "教學",
-    items: sidebarStructure.tutorials.toSpliced(2, 0, "tutorials/thinking-in-modules.md"),
-  },
+  { text: "教學", items: sidebarStructure.tutorials },
   { text: "使用指南", items: sidebarStructure.guides },
   {
     text: "核心概念",

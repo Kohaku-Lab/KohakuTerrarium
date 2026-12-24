@@ -29,11 +29,12 @@ tags:
 
 一个 trigger 会实现：
 
-- 一个会产出 `TriggerEvent` 的非同步 generator `fire()`；
-- `to_resume_dict()` / `from_resume_dict()`，让 trigger 能跨会话保存与恢复；
-- 一个 `trigger_id` 供定址使用（让工具可以列出 / 取消它）。
+- 一个异步方法 `wait_for_trigger()`：一直等，直到有事发生，再返回下一个 `TriggerEvent`（没有事要说就返回 `None`）；
+- `to_resume_dict()` / `from_resume_dict()`，让 trigger 能跨会话保存与恢复。
 
-trigger manager 会为每个已注册 trigger 启动一个背景作业。每个作业都会反复迭代 `fire()`，把每个事件立刻放进队列，回合进行中也一样。设了 `waits_for_turn = True` 的 trigger 类别（`timer`、`scheduler`、`context`）会等回应上一次触发的回合结束后，才开始下一次等待，所以缓慢的回合不会积压触发。
+trigger manager 用 `trigger_id` 认得每个 trigger（配置里写了 `name` 就用它），所以可以列出和取消。
+
+trigger manager 会为每个已注册 trigger 启动一个背景作业。每个作业都会反复调用 `wait_for_trigger()`，把每个事件立刻放进队列，回合进行中也一样。设了 `waits_for_turn = True` 的 trigger 类别（`timer`、`scheduler`、`context`）会等回应上一次触发的回合结束后，才开始下一次等待，所以缓慢的回合不会积压触发。
 
 ## 我们怎么实现它
 
@@ -58,7 +59,7 @@ trigger manager 会为每个已注册 trigger 启动一个背景作业。每个�
 - **跨生物连线**。 `channel` trigger 是让以频道为基础的生态瓶通讯成立的机制。对于确定性的 pipeline 边，框架也会在生物宣告 `output_wiring` 时，于回合结束发出 `creature_output` 事件，见 [生态瓶](../multi-agent/terrarium.md)。
 - **由上下文驱动的摘要**。 `context` trigger 可以对快速更新做 debounce，等共享状态稳定后再派遣 `summarize` 子代理。
 - **运行时排程**。 `add_schedule` setup tool 让 Agent 能在运行时安装时钟对齐的重复唤醒，而不必把它硬编码进 `triggers:`。
-- **自适应监控器**。 某个自订 trigger 的 `fire()` 若内部跑一只小型嵌套 Agent，就能依据判断而不是固定规则来决定*何时*唤醒外层生物。参见 [patterns](../patterns.md)。
+- **自适应监控器**。 某个自订 trigger 的 `wait_for_trigger()` 若内部跑一只小型嵌套 Agent，就能依据判断而不是固定规则来决定*何时*唤醒外层生物。参见 [patterns](../patterns.md)。
 
 ## 不要被它框住
 

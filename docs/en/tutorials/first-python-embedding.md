@@ -19,25 +19,30 @@ custom tool with `@kt.tool`, hosts creatures in a `Terrarium` with a
 session file, reads the session back with `SessionReader`, and resumes
 it.
 
-**Prerequisites:** [First Creature](first-creature.md). You need the
-package installed in a mode where you can `import kohakuterrarium`.
+**Prerequisites:** Python 3.12 or newer, and you can read `async` / `await`.
 
 An agent in this framework is not a config; it is a Python object. A
 config describes one; `Agent.build(...)` constructs one you own. See
 [agent-as-python-object](../concepts/python-native/agent-as-python-object.md)
 for the mental model.
 
-## Step 1: Install editable
+## Step 1: Install
 
-Goal: have `kohakuterrarium` importable from your venv.
+Goal: your program can `import kohakuterrarium`, and a model answers.
 
-From the repo root:
+In the Python environment of your program:
 
 ```bash
-uv pip install -e .[dev]
+pip install kohakuterrarium
+kt setup                 # connect a model
+kt install @kt-biome     # the creature used below
 ```
 
-The `[dev]` extras bring in the testing helpers you may want later.
+The one-line installer has an environment of its own; your program cannot
+import from it.
+
+To change KohakuTerrarium itself, install its source instead:
+`uv pip install -e ".[dev]"` in the repo root.
 
 ## Step 2: One agent, one turn
 
@@ -169,6 +174,8 @@ prompt refreshes so the controller actually sees them.
 
 Goal: per-creature working directory + a resumable session file, with
 zero persistence ceremony.
+
+Create a folder `workdir` next to the script and put a file in it.
 
 ```python
 import asyncio

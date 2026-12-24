@@ -30,6 +30,10 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 
 逐步式學習路徑。
 
+- [從這裡開始](tutorials/start-here.md)
+- [從零組一隻生物](tutorials/creature-from-scratch.md)
+- [行為該放在哪裡](tutorials/thinking-in-modules.md)
+- [第一個 Trigger](tutorials/first-trigger.md)
 - [第一隻生物](tutorials/first-creature.md)
 - [第一個生態瓶](tutorials/first-terrarium.md)
 - [第一次 Python 嵌入](tutorials/first-python-embedding.md)

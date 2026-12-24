@@ -50,7 +50,7 @@ See [`plugins/README.md`](plugins/README.md) for the full reference.
 | hello_plugin | Lifecycle: `on_load`, `on_agent_start/stop` | Beginner |
 | tool_timer | `pre/post_tool_execute`, state persistence | Beginner |
 | tool_guard | `pre_tool_execute`, `PluginBlockError` (blocking) | Intermediate |
-| prompt_injector | `pre_llm_call` (message modification) | Intermediate |
+| prompt_injector | `get_prompt_content`, `pre_llm_call` (prompt and messages) | Intermediate |
 | response_logger | `post_llm_call`, `on_event`, `on_interrupt`, `on_compact_end` | Intermediate |
 | budget_enforcer | `post_llm_call` + `pre_llm_call` (blocking), state | Advanced |
 | subagent_tracker | `pre/post_subagent_run`, `on_task_promoted` | Advanced |

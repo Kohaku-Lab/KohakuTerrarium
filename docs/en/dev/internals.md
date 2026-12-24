@@ -177,7 +177,7 @@ Built-ins: `TimerTrigger`, `SchedulerTrigger`, `ChannelTrigger` and
 `ContextUpdateTrigger`. The `TriggerManager`
 (`core/trigger_manager.py`) keeps a dict of triggers and their
 background tasks. On start, it launches one task per trigger that
-iterates `fire()` and pushes events into the agent's queue. The
+calls `wait_for_trigger()` again and again and pushes events into the agent's queue. The
 `CallableTriggerTool` (`modules/trigger/callable.py`) wraps each universal trigger class so agents can hot-plug
 triggers at runtime.
 

@@ -377,7 +377,7 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
     """Create a provider from legacy inline controller fields."""
     if not config.model:
         setup = to_run("kt setup", "'")
-        raise ValueError(
+        raise LLMNotConfiguredError(
             f"{NO_MODEL_CHOSEN}. "
             f"Run {setup} in a terminal to connect one and make it the default, "
             "or add 'llm: <profile>' to your creature config."

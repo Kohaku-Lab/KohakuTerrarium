@@ -91,7 +91,7 @@ await agent.stop()
 
 ### Trigger 里放 Agent（自适应观察者）
 
-不是写 `timer: 60s`，而是做一个自订 trigger，在 `fire()` 本体里每次 tick 都跑一只小 Agent。这只 Agent 会看目前状态，决定是否该唤醒外层生物。这种环境感知式智慧，不需要依赖固定规则。
+不是写 `timer: 60s`，而是做一个自订 trigger，在 `wait_for_trigger()` 里每次 tick 都跑一只小 Agent。这只 Agent 会看目前状态，决定是否该唤醒外层生物。这种环境感知式智慧，不需要依赖固定规则。
 
 ### Tool 里放 Agent（上下文隔离的专家）
 
