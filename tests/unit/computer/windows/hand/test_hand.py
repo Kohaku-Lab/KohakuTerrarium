@@ -467,12 +467,13 @@ async def test_a_program_with_an_entrance_is_driven_through_its_page(
 async def test_beside_the_page_the_window_is_told_and_in_dialogs_the_driver_acts(
     hand, api, driver, page
 ):
-    """The driver would bring a browser to the front."""
+    """The driver would bring a browser to the front, and lose a drag in it."""
     await step(hand, do="click", x=150, y=60)
+    await step(hand, do="drag", path=[[150, 60], [200, 65]])
     api.open(3, "Save as", (200, 100, 200, 100), owner=2)
     await step(hand, do="click", x=150, y=80)
-    ((tool, window, *_),) = hand.own["mouse"].told
-    assert (tool, window) == ("click", 2)
+    told = [(tool, window) for tool, window, *_ in hand.own["mouse"].told]
+    assert told == [("click", 2), ("drag", 2)]
     assert [(tool, window) for tool, window, _ in driver.told] == [("click", 3)]
     assert page.told == []
 

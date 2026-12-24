@@ -85,8 +85,10 @@ the programs are downloaded after you accept it.
 
 ### Windows programs in the background
 
-The creature opens programs of your Windows. Their windows open behind yours, and the driver [cua-driver](https://github.com/trycua/cua) sends them clicks and
-keys directly. Your mouse, your keyboard and the window you are in stay yours.
+The creature opens programs of your Windows. Their windows open behind yours, and
+KohakuTerrarium sends them clicks and keys directly, partly through
+[cua-driver](https://github.com/trycua/cua). Your mouse, your keyboard and the window you
+are in stay yours.
 
 | Works | Does not work |
 | --- | --- |
@@ -100,8 +102,7 @@ What was tried:
 | Program | What works |
 | --- | --- |
 | Notepad, Notepad++, LibreOffice Writer | clicks, typing, shortcuts, wheel, menus |
-| VS Code | the same, also when it was already running |
-| Obsidian, started by the creature | the same; already running: not tested |
+| VS Code, Obsidian | the same, also when they were already running |
 | Chrome, Edge | the same, and page dialogs in KohakuTerrarium's own browser |
 | Paint | clicks, drawing, shortcuts, wheel, menus |
 | File Explorer | clicks, shortcuts, renaming |

@@ -59,7 +59,7 @@ WSL 系統放在 KohakuTerrarium 自己資料夾的 `computer/wsl` 裡，也就�
 
 ### 在背景使用 Windows 程式
 
-生物打開你這台 Windows 的程式，視窗會開在你的視窗後面，由 [cua-driver](https://github.com/trycua/cua) 把點擊和按鍵直接送進去。你的滑鼠、鍵盤和正在用的視窗都不會被動到。
+生物打開你這台 Windows 的程式，視窗會開在你的視窗後面，由 KohakuTerrarium 把點擊和按鍵直接送進去，其中一部分透過 [cua-driver](https://github.com/trycua/cua)。你的滑鼠、鍵盤和正在用的視窗都不會被動到。
 
 | 可以用 | 不能用 |
 | --- | --- |
@@ -73,8 +73,7 @@ WSL 系統放在 KohakuTerrarium 自己資料夾的 `computer/wsl` 裡，也就�
 | 程式 | 可以用的 |
 | --- | --- |
 | 記事本、Notepad++、LibreOffice Writer | 點擊、打字、快速鍵、滾輪、選單 |
-| VS Code | 同上，原本就開著時也一樣 |
-| 由生物打開的 Obsidian | 同上；原本就開著時沒有測試過 |
+| VS Code、Obsidian | 同上，原本就開著時也一樣 |
 | Chrome、Edge | 同上；在 KohakuTerrarium 自己的瀏覽器裡還可以回答網頁的對話框 |
 | 小畫家 | 點擊、畫圖、快速鍵、滾輪、選單 |
 | 檔案總管 | 點擊、快速鍵、重新命名 |
