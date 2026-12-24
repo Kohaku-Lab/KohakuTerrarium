@@ -58,8 +58,12 @@ export function useLines({ view, drawing, closed, boxes, heldId, routes, chosen 
     const { lines: edges, boxes: at, groups } = geometry.value
     const now = { from: routes.value, direction: direction.value, boxes: at }
     const holds = before && before.from === now.from && before.direction === now.direction
+    now.detours = new Map(holds ? before.detours : [])
     now.ways = holds
-      ? heldRoutes(edges, at, before.ways, before.boxes, now.direction, { groups })
+      ? heldRoutes(edges, at, before.ways, before.boxes, now.direction, {
+          groups,
+          detours: now.detours,
+        })
       : portRoutes(edges, at, now.from, now.direction, { groups })
     return now
   })

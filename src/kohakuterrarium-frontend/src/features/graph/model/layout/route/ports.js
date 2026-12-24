@@ -13,6 +13,7 @@ import {
   LANE,
   STUB,
   covered,
+  detourOf,
   lanesOf,
   meets,
   near,
@@ -29,6 +30,9 @@ const TITLE = 36
 const TURNED_BACK = 1500
 /** How near a node has to pass a line for its way to be looked at again. */
 const PASSING = 60
+/** How much more of a detour a way may become before its line takes another: a share of the best way, and this much. */
+const HOLD = 0.25
+const LEAVE = 150
 /** Between the title of a group and its members: two lines that enter from above, side by side. */
 const HEADROOM = TITLE + STUB + LANE + 2
 
@@ -62,18 +66,14 @@ const crosses = (points, walls) =>
 /**
  * Lead the `open` lines, one after the other and up to `rounds` times, among
  * all `lines` of the drawing. `out` holds the points of those that have a way,
- * and gets the new ones. With `hold` a line leaves its way only for a clearly better one.
+ * and gets the new ones.
  */
-function lead(open, lines, out, direction, { walls, frames }, { rounds, hold = false }) {
+function lead(open, lines, out, direction, { walls, frames }, rounds) {
   const kept = new Map()
   const keep = (e, points) =>
     kept.set(e.id, { ends: e.ends, direct: e.kind === "direct", lanes: lanesOf(points) })
-  const waiting = new Set(hold ? [] : open)
+  const waiting = new Set(open)
   for (const l of lines) if (!waiting.has(l) && out.has(l.e.id)) keep(l.e, out.get(l.e.id))
-  const down = direction === "down"
-  const passed = down ? walls.map(turnBox) : walls
-  const isSame = (a, b) =>
-    !crosses(a, walls) && (down ? sameWay(a.map(turn), b.map(turn), passed) : sameWay(a, b, passed))
   const samePort = (a, b) => a.id === b.id && a.port === b.port
   const reach = ({ from, to }) => Math.abs(from.x - to.x) + Math.abs(from.y - to.y)
   const leadAll = (family, among) => {
@@ -92,9 +92,7 @@ function lead(open, lines, out, direction, { walls, frames }, { rounds, hold = f
           for (const lane of k.lanes) (together ? joined : apart).push(lane)
         }
         const lying = { joined: covered(joined), apart: covered(apart), frames }
-        const holds = hold && !!had
-        let points = portRoute(from, to, direction, walls, lying, had, holds)
-        if (holds && points !== had && isSame(had, points)) points = had
+        const points = portRoute(from, to, direction, walls, lying, had)
         moved ||= JSON.stringify(points) !== JSON.stringify(had)
         out.set(e.id, points)
         keep(e, points)
@@ -147,7 +145,7 @@ export function portRoutes(edges, boxes, routes, direction, { groups = [], quick
     return !fits || crosses(points, around.walls)
   })
   if (!open.length) return out
-  lead(open, lines, out, direction, around, { rounds: quick ? 1 : ROUNDS })
+  lead(open, lines, out, direction, around, quick ? 1 : ROUNDS)
   if (!quick) free(lines, out, direction, around)
   return out
 }
@@ -177,10 +175,18 @@ function movesOf(before, boxes) {
 /**
  * The lines `drawn` between the nodes `before`, now that those lie as in
  * `boxes`: each keeps its way and goes no farther than the nodes did, until that
- * way is lost or another is clearly better. Where no node moved no line does;
- * lines that were not there are led among the others.
+ * way is lost or has become a much longer detour than it was when it was
+ * taken. Where no node moved no line does; lines that were not there are led
+ * among the others. `detours` (Map id → px) keeps what each line began with.
  */
-export function heldRoutes(edges, boxes, drawn, before, direction, { groups = [] } = {}) {
+export function heldRoutes(
+  edges,
+  boxes,
+  drawn,
+  before,
+  direction,
+  { groups = [], detours = new Map() } = {},
+) {
   const lines = joining(edges, boxes, direction)
   const { far, places, moved } = movesOf(before, boxes)
   const down = direction === "down"
@@ -208,22 +214,40 @@ export function heldRoutes(edges, boxes, drawn, before, direction, { groups = []
   }
   const fresh = lines.filter(({ e }) => !out.has(e.id))
   if (!far && !fresh.length) return out
+  for (const { e } of fresh) detours.delete(e.id)
 
   const around = aroundOf(boxes, groups)
   const limitOf = (id) => (anew.has(id) ? Infinity : far)
-  if (far) {
-    const led = lines.filter(({ e }) => out.has(e.id))
-    free(led, out, direction, around, limitOf)
-  }
+  const led = lines.filter(({ e }) => out.has(e.id))
+  if (far) free(led, out, direction, around, limitOf)
   const settled = new Map(out)
-  const touched = lines.filter(
+  const touched = led.filter(
     ({ e }) =>
-      !out.has(e.id) ||
       e.ends.some((end) => moved.has(end.id)) ||
       crosses(out.get(e.id), around.walls) ||
       segments(out.get(e.id)).some((s) => places.some((b) => meets(s, b, PASSING))),
   )
-  lead(touched, lines, out, direction, around, { rounds: 1, hold: true })
+  let wallsBefore = null
+  const leaves = ({ e }) => {
+    if (!detours.has(e.id)) {
+      wallsBefore ??= aroundOf(before, groups).walls
+      detours.set(e.id, detourOf(drawn.get(e.id), direction, wallsBefore).by)
+    }
+    if (crosses(out.get(e.id), around.walls)) return true
+    const { by, best } = detourOf(out.get(e.id), direction, around.walls)
+    return by - detours.get(e.id) > LEAVE + HOLD * best
+  }
+  const leaving = touched.filter(leaves)
+  lead([...fresh, ...leaving], lines, out, direction, around, 1)
+  const passed = down ? around.walls.map(turnBox) : around.walls
+  for (const { e } of leaving) {
+    const [had, now] = [settled.get(e.id), out.get(e.id)]
+    const same = down ? sameWay(had.map(turn), now.map(turn), passed) : sameWay(had, now, passed)
+    // Where there is no way out, or none but the one it has, it stays.
+    const stuck = crosses(now, around.walls)
+    if (same || stuck) out.set(e.id, had)
+    if (!stuck) detours.set(e.id, detourOf(out.get(e.id), direction, around.walls).by)
+  }
   const changed = lines.filter(({ e }) => out.get(e.id) !== settled.get(e.id))
   if (!changed.length) return out
   for (const { e } of changed) anew.add(e.id)

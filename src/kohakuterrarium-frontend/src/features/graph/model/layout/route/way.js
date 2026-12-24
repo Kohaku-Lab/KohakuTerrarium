@@ -34,10 +34,6 @@ const SAME = 1e-6
 /** A free space narrower than `ROOMY` between two nodes costs `NARROW` for each px it lacks. */
 const ROOMY = 60
 const NARROW = 1
-/** What another way has to save before a line leaves the one it has: a share of its length, and this much. */
-const HOLD = 0.25
-const LEAVE = 60
-
 export const near = (a, b) => Math.abs(a - b) < 0.5
 
 /** The same line without points that make no bend. */
@@ -130,40 +126,37 @@ const NOTHING = Object.freeze({ joined: [], apart: [], frames: [] })
  * what a line had better not cover; `lying`: the lanes of what is drawn
  * already. The routes that are `joined` share a port and their kind with
  * this one and had better share its way, those `apart` do not, and
- * `frames` may be crossed. `before`: the route it had. With `hold` that one runs
- * between these ends and stays unless another is clearly better; it is
- * then returned itself.
+ * `frames` may be crossed. `before`: the route it had.
  */
-export function portRoute(
-  from,
-  to,
-  direction,
-  boxes = [],
-  lying = NOTHING,
-  before = null,
-  hold = false,
-) {
-  if (direction !== "down") return routeRight(from, to, boxes, lying, before, hold)
+export function portRoute(from, to, direction, boxes = [], lying = NOTHING, before = null) {
+  if (direction !== "down") return cheapest(from, to, boxes, lying, before).points
   const turned = Object.fromEntries(
     Object.entries(lying).map(([kind, lanes]) => [kind, lanes.map(turnLane)]),
   )
-  const had = before?.map(turn)
-  const route = routeRight(turn(from), turn(to), boxes.map(turnBox), turned, had, hold)
-  return had && route === had ? before : route.map(turn)
+  const way = cheapest(turn(from), turn(to), boxes.map(turnBox), turned, before?.map(turn))
+  return way.points.map(turn)
 }
 
-function routeRight(from, to, boxes, lying, before, hold) {
-  // Lines that hold their ways are set apart afterwards: one lane beside each node will do for them,
-  // and none has to leave because another lies on it now.
-  const lanes = [...Array(hold ? 1 : LANES)].map((_, i) => i * LANE)
+/** How much longer the way of `points` is than the `best` one, turns and nearness to nodes counted, as if no other line were there. */
+export function detourOf(points, direction, boxes) {
+  const down = direction === "down"
+  const [way, passed] = down ? [points.map(turn), boxes.map(turnBox)] : [points, boxes]
+  const [from, to] = [way[0], way[way.length - 1]]
+  const best = cheapest(from, to, passed, NOTHING, null, 1).score
+  const own = searchOf(from, to, passed, NOTHING, bundleOf([])).scoreOf(way)
+  return { by: Math.max(0, own - best), best }
+}
+
+/** The cheapest way to the right, {points, score}. */
+function cheapest(from, to, boxes, lying, before, beside = LANES) {
+  const lanes = [...Array(beside)].map((_, i) => i * LANE)
   const span = to.x - from.x
   const walls = boxes.flatMap((b) => [b.x - CLEAR, b.x + b.width + CLEAR])
   const fits = (x) => x >= from.x + CLEAR && x <= to.x - CLEAR
   const bundle = bundleOf(lying.joined)
-  const search = searchOf(from, to, boxes, { ...lying, settles: hold }, bundle)
+  const search = searchOf(from, to, boxes, lying, bundle)
   // The way it had is a good one already: what costs more need not be looked at.
-  if (before && hold) search.keep(before)
-  else if (before) search.take(stretched(before, from, to))
+  if (before) search.take(stretched(before, from, to))
   if (span >= 2 * STUB) {
     const turns = new Set([from.x + span / 2, ...walls])
     for (const l of lanes) turns.add(from.x + STUB + l).add(to.x - STUB - l)
@@ -181,14 +174,14 @@ function routeRight(from, to, boxes, lying, before, hold) {
     if (x <= to.x - CLEAR) pairs.push([from.x + STUB, x])
   }
   const best = search.around(pairs, rows)
-  if (best.score < HIT) return best.points
+  if (best.score < HIT) return best
   // A node lies beside an end: the line first passes it, then turns to the other end.
   const aside = []
   for (const x of walls) {
     if (x <= to.x - CLEAR) aside.push([from.x + STUB, x])
     if (x >= from.x + CLEAR) aside.push([x, to.x - STUB])
   }
-  return search.around(aside, rows).points
+  return search.around(aside, rows)
 }
 
 /** A way with its two ends moved to `from` and `to`, or null when it has no turn, or no room before one, to take that up. */
@@ -239,11 +232,6 @@ function searchOf(from, to, boxes, lying, bundle) {
     if (!points) return
     const score = scoreOf(points)
     if (wins(score, nth)) best = { points, score, nth }
-  }
-
-  function keep(points) {
-    const length = lanesOf(points).reduce((sum, l) => sum + l.hi - l.lo, 0)
-    best = { points, score: scoreOf(points) - length * HOLD - LEAVE, nth: count++ }
   }
 
   const flat = (at, a, b) => ({ flat: true, at, lo: Math.min(a, b), hi: Math.max(a, b) })
@@ -297,7 +285,7 @@ function searchOf(from, to, boxes, lying, bundle) {
 
   return {
     take,
-    keep,
+    scoreOf,
     across: (x) => take(tidy([from, { x, y: from.y }, { x, y: to.y }, to])),
     around,
   }
@@ -314,13 +302,13 @@ const nears = ({ flat, at, lo, hi }, b, gap) =>
  * or not. What runs along the `bundle` counts for little of its length, and
  * a narrow space between two nodes costs more than a wide one.
  */
-function stretchCost(from, to, boxes, { joined, apart, frames, settles = false }, bundle) {
+function stretchCost(from, to, boxes, { joined, apart, frames }, bundle) {
   const own = (b) =>
     [from.x, to.x].some((x) => near(x, b.x) || near(x, b.x + b.width)) &&
     [from.y, to.y].some((y) => y > b.y && y < b.y + b.height)
   const walls = boxes.map((box) => ({ box, title: box.title, mine: own(box) }))
   const alongs = [
-    ...(settles ? [] : apart.map((l) => ({ ...l, weight: (run) => (run > 1 ? SHARED : 0) }))),
+    ...apart.map((l) => ({ ...l, weight: (run) => (run > 1 ? SHARED : 0) })),
     ...frames.map((l) => ({ ...l, weight: (run) => run * ALONG_FRAME })),
   ]
   const byWay = (list) => ({ flat: list.filter((l) => l.flat), up: list.filter((l) => !l.flat) })

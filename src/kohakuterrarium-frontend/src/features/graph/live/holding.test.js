@@ -70,15 +70,15 @@ async function dragged(team, view, opened) {
 
 describe("while a node is dragged", () => {
   it.each([
-    ["two", "network", false, 1.2],
-    ["five", "network", false, 0.9],
-    ["twelve", "network", false, 0.5],
-    ["twelve", "network", true, 0.5],
-    ["thirty", "network", false, 0.35],
-    ["five", "flow", false, 0.9],
-    ["twelve", "flow", false, 0.4],
-    ["twelve", "flow", true, 0.5],
-    ["thirty", "flow", false, 0.15],
+    ["two", "network", false, 0.9],
+    ["five", "network", false, 0.4],
+    ["twelve", "network", false, 0.25],
+    ["twelve", "network", true, 0.25],
+    ["thirty", "network", false, 0.18],
+    ["five", "flow", false, 0.4],
+    ["twelve", "flow", false, 0.25],
+    ["twelve", "flow", true, 0.35],
+    ["thirty", "flow", false, 0.08],
   ])(
     "%s creatures in %s, one opened: %s: bends go as far as the node, and lines seldom change their way",
     async (team, view, opened, changes) => {
@@ -86,7 +86,7 @@ describe("while a node is dragged", () => {
       expect(share(seen.steady, 0.5)).toBeLessThanOrEqual(STEP)
       expect(share(seen.steady, 0.95)).toBeLessThanOrEqual(3 * STEP)
       expect(seen.changes / seen.drags / seen.lines).toBeLessThan(changes)
-      expect(seen.back / seen.drags).toBeLessThan(3)
+      expect(seen.back / seen.drags).toBeLessThan(1)
       expect(Math.max(...seen.drops), "at the drop").toBe(0)
     },
     120000,
