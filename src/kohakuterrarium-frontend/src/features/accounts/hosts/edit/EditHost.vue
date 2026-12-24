@@ -17,7 +17,7 @@
 
     <PageCode v-if="answer?.status === 'page' && id !== null" :url="host.url" @allowed="allowed" />
 
-    <SavedToken v-if="host.token || answer?.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :saved="!!host.token" :wrong="answer?.status === 'token'" :test="saveToken" test-id="host-token" @forget="forget('token')" />
+    <SavedToken v-if="host.token || answer?.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :own-home="!!caps?.own_home" :saved="!!host.token" :wrong="answer?.status === 'token'" :test="saveToken" test-id="host-token" @forget="forget('token')" />
 
     <section v-if="caps?.multi_user?.enabled" class="flex flex-col gap-2" data-test="host-account">
       <h3 :class="[LABEL, 'm-0! mb-1.5!']">{{ t("hosts.account") }}</h3>

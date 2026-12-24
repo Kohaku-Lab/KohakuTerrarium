@@ -2,7 +2,7 @@
   <section class="flex flex-col gap-3" :data-test="`setup-guest-${view.reason}`">
     <div>
       <h2 class="m-0 text-lg font-semibold text-warm-800 dark:text-warm-100">{{ view.texts.title.text }}</h2>
-      <p class="m-0 mt-1 text-sm leading-6 text-warm-600 dark:text-warm-300 break-words select-text">{{ view.texts.detail.text }}</p>
+      <p class="m-0 mt-1 text-sm leading-6 text-warm-600 dark:text-warm-300 break-words whitespace-pre-line select-text">{{ view.texts.detail.text }}</p>
     </div>
     <button v-if="ENTER[view.reason]" type="button" :class="PRIMARY" class="self-start" data-test="setup-enter" @click="enter">{{ t(ENTER[view.reason].label) }}</button>
   </section>

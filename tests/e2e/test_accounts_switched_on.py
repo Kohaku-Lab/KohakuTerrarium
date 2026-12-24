@@ -260,7 +260,12 @@ def test_who_works_already_is_made_administrator(tmp_path, process):
         _start(server, kt, creature, "own")
         own = _running(server)["own"]["session_id"]
         assert set(_running(server)) == {"own"}
-        made = kt.run("admin", "users", "grant", "mira")
+        # The line of the console works in a terminal that knows nothing of the folder.
+        *_, told = (row for row in server.said().splitlines() if COMMAND in row)
+        where = told.partition(COMMAND)[2].split()
+        folder = kt.env.pop("KT_CONFIG_DIR")
+        made = kt.run("admin", "users", "grant", "mira", *where)
+        kt.env["KT_CONFIG_DIR"] = folder
         assert made.returncode == 0, made.stderr
         wait_until_sync(
             lambda: {"one", "other"} <= set(_running(server))

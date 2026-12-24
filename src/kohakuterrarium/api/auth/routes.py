@@ -45,6 +45,7 @@ from kohakuterrarium.api.auth.named_folders import (
     open_folders,
 )
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
+from kohakuterrarium.utils.config_dir import for_strangers, own_home
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -70,7 +71,11 @@ def capabilities(
     """Advertise non-secret authentication requirements before login."""
     return {
         "schema": _CAPABILITIES_SCHEMA,
-        "auth": auth_config.as_capabilities_dict(),
+        "auth": {
+            **auth_config.as_capabilities_dict(),
+            # Its commands need the folder it was started with.
+            **({"own_home": True} if own_home() else {}),
+        },
     }
 
 
@@ -423,7 +428,8 @@ def make_first_admin(
     if not _may_make_first_admin(request, auth_config):
         detail = {
             "error": "first_admin_elsewhere",
-            "message": f"make the first administrator on the computer of the server: {COMMAND}",
+            "message": "make the first administrator on the computer of the server: "
+            + ". ".join(filter(None, for_strangers(COMMAND))),
         }
         raise HTTPException(403, detail)
     with connection() as conn:
