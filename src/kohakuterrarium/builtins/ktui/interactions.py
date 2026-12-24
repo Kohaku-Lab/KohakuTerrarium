@@ -360,7 +360,12 @@ class Interactions:
         if not (pending.waits or opened):
             rows = min(rows, GOES_ON_ROWS)
         said = pending.lines(context=1 if opened else 0)
-        body, hidden = clip_rows("\n".join(text for text, _ in said), width, rows)
+        text = "\n".join(line for line, _ in said)
+        body, hidden = clip_rows(text, width, rows)
+        if hidden == 1:
+            # the last line takes no more room than the note that it is missing
+            whole, left = clip_rows(text, width, rows + 1)
+            body, hidden = (body, hidden) if left else (whole, left)
         self._clipped = hidden > 0 or len(said) < len(pending.lines())
         shown = body.split("\n") if body else []
         tones = [tone for _, tone in said]
