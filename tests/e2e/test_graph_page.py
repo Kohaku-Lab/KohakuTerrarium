@@ -452,12 +452,14 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         shows(now, "opened on a small screen")
         screen = small.new_cdp_session(page)
 
-        def finger(*way):
-            """Comes down at the first place, slides over the others and lifts."""
-            kinds = ["touchStart"] + ["touchMove"] * (len(way) - 1)
-            for kind, (x, y) in zip(kinds, way):
-                touch = {"type": kind, "touchPoints": [{"x": x, "y": y}]}
-                screen.send("Input.dispatchTouchEvent", touch)
+        def fingers(*ways):
+            """Each comes down at the first place of its way, slides over the others and lifts."""
+            kinds = ["touchStart"] + ["touchMove"] * (len(ways[0]) - 1)
+            for kind, places in zip(kinds, zip(*ways)):
+                touches = [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(places)]
+                screen.send(
+                    "Input.dispatchTouchEvent", {"type": kind, "touchPoints": touches}
+                )
             screen.send(
                 "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
             )
@@ -466,12 +468,13 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         (x, y), end = port("Ren", "give"), port("Mika", "take")
         side = node("Ren").locator("[data-port=give]").get_attribute("data-side")
         x, y = (x, y + 22) if side == "bottom" else (x + 22, y)
-        finger((x, y), ((x + end[0]) / 2, (y + end[1]) / 2), end)
+        fingers([(x, y), ((x + end[0]) / 2, (y + end[1]) / 2), end])
         now.add(answer("Ren", "Mika"))
         shows(now, "pulled with a finger")
         # A finger never lifts exactly where it came down.
         head = node("Otto").locator(".kt-graph-head").bounding_box()
-        finger((head["x"] + 40, head["y"] + 12), (head["x"] + 40.3, head["y"] + 12))
+        x, y = head["x"] + 40, head["y"] + 12
+        fingers([(x, y), (x + 0.3, y)])
         node("Otto").locator("textarea").wait_for(timeout=SHOWN)
         shows(now, "opened with a finger")
         opened = node("Otto").bounding_box()
@@ -486,6 +489,19 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert words_px > 11, "the chat is too small to read"
         node("Otto").locator("[data-test=graph-opened-close]").tap()
         zoom_buttons.wait_for(timeout=SHOWN)
+        # Two fingers zoom the graph, also when both come down on creatures.
+        page.get_by_title("Fit to view").tap()
+        page.wait_for_timeout(400)
+        before = node("Otto").bounding_box()
+        (ax, ay), (bx, by) = _middle(before), _middle(node("Mika").bounding_box())
+        dx, dy = (ax - bx) / 6, (ay - by) / 6
+        apart = [(ax + dx * i, ay + dy * i) for i in range(3)]
+        fingers(apart, [(bx - dx * i, by - dy * i) for i in range(3)])
+        page.wait_for_timeout(300)
+        after = node("Otto").bounding_box()
+        assert after["width"] > before["width"] * 1.3, "two fingers do not zoom"
+        assert not page.locator("[data-test=graph-opened]").count()
+        shows(now, "zoomed with two fingers")
         small.close()
         page = desk
         shows(now, "back on the desktop")
