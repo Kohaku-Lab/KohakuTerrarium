@@ -4,6 +4,12 @@ export default {
     "settings.space.title": "Disk space used",
     "settings.space.hint":
       "A session of an older KT gets a new file when you continue it, and any session gets a search index when you search in it. Nothing else is converted.",
+    "settings.people.title": "Disk space by person",
+    "settings.people.row": "Everybody's sessions, Gems and files in KT",
+    "settings.people.hint":
+      "What they saved in folders of their own is not counted. Of a deleted account the folder stays; delete it there if nobody needs it.",
+    "settings.people.gone": "Deleted account, {folder}",
+    "settings.people.free": "{size} free on this disk",
     "settings.stored.title": "Left on the disk",
     "settings.left.row": "Files of deleted sessions",
     "settings.left.hint":
@@ -44,6 +50,12 @@ export default {
     "settings.space.title": "使用的磁碟空間",
     "settings.space.hint":
       "舊版 KT 的工作階段，在你繼續它時才會有新檔案；任何工作階段，在你搜尋它時才會有搜尋索引。其他的都不會轉換。",
+    "settings.people.title": "每個人用的磁碟空間",
+    "settings.people.row": "每個人在 KT 裡的工作階段、Gems 和檔案",
+    "settings.people.hint":
+      "存在自己其他資料夾裡的不算。帳號刪除後資料夾會留下；沒有人需要的話，可以到那裡刪掉。",
+    "settings.people.gone": "已刪除的帳號，{folder}",
+    "settings.people.free": "這個磁碟還有 {size}",
     "settings.stored.title": "留在磁碟上的",
     "settings.left.row": "已刪除工作階段的檔案",
     "settings.left.hint":
@@ -82,6 +94,12 @@ export default {
     "settings.space.title": "使用的磁盘空间",
     "settings.space.hint":
       "旧版 KT 的会话，在你继续它时才会有新文件；任何会话，在你搜索它时才会有搜索索引。其他的都不会转换。",
+    "settings.people.title": "每个人用的磁盘空间",
+    "settings.people.row": "每个人在 KT 里的会话、Gems 和文件",
+    "settings.people.hint":
+      "存在自己其他文件夹里的不算。账号删除后文件夹会留下；没有人需要的话，可以到那里删掉。",
+    "settings.people.gone": "已删除的账号，{folder}",
+    "settings.people.free": "这个磁盘还有 {size}",
     "settings.stored.title": "留在磁盘上的",
     "settings.left.row": "已删除会话的文件",
     "settings.left.hint":
@@ -119,6 +137,12 @@ export default {
     "settings.space.title": "ディスク使用量",
     "settings.space.hint":
       "以前の KT のセッションは、続きを始めたときに新しいファイルができます。検索インデックスは、そのセッション内を検索したときにできます。それ以外は変換されません。",
+    "settings.people.title": "人ごとのディスク使用量",
+    "settings.people.row": "それぞれの KT のセッション、Gems、ファイル",
+    "settings.people.hint":
+      "自分の別のフォルダーに保存したものは含みません。アカウントを削除してもフォルダーは残ります。誰も必要としなければ、そこで削除してください。",
+    "settings.people.gone": "削除されたアカウント、{folder}",
+    "settings.people.free": "このディスクの空き {size}",
     "settings.stored.title": "ディスクに残っているもの",
     "settings.left.row": "削除したセッションのファイル",
     "settings.left.hint":
@@ -159,6 +183,12 @@ export default {
     "settings.space.title": "디스크 사용량",
     "settings.space.hint":
       "이전 KT의 세션은 이어서 할 때 새 파일이 생기고, 검색 색인은 그 세션 안에서 검색할 때 생깁니다. 그 밖의 것은 변환되지 않습니다.",
+    "settings.people.title": "사람별 디스크 사용량",
+    "settings.people.row": "각자의 KT 세션, Gems, 파일",
+    "settings.people.hint":
+      "자기 다른 폴더에 저장한 것은 세지 않습니다. 계정을 삭제해도 폴더는 남으니, 아무도 필요로 하지 않으면 그곳에서 지우세요.",
+    "settings.people.gone": "삭제된 계정, {folder}",
+    "settings.people.free": "이 디스크에 {size} 남음",
     "settings.stored.title": "디스크에 남은 것",
     "settings.left.row": "삭제한 세션의 파일",
     "settings.left.hint":
@@ -197,6 +227,12 @@ export default {
     "settings.space.title": "Belegter Speicherplatz",
     "settings.space.hint":
       "Eine Sitzung eines älteren KT bekommt eine neue Datei, wenn du sie fortsetzt, und jede Sitzung einen Suchindex, wenn du in ihr suchst. Sonst wird nichts umgewandelt.",
+    "settings.people.title": "Speicherplatz pro Person",
+    "settings.people.row": "Sitzungen, Gems und Dateien aller in KT",
+    "settings.people.hint":
+      "Was in eigenen anderen Ordnern liegt, zählt nicht mit. Von einem gelöschten Konto bleibt der Ordner; lösche ihn dort, wenn ihn niemand braucht.",
+    "settings.people.gone": "Gelöschtes Konto, {folder}",
+    "settings.people.free": "{size} frei auf dieser Festplatte",
     "settings.stored.title": "Noch auf der Festplatte",
     "settings.left.row": "Dateien gelöschter Sitzungen",
     "settings.left.hint":

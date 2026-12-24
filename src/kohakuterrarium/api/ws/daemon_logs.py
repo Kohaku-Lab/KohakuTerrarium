@@ -3,7 +3,8 @@
 Mounted at ``/ws/daemon/logs``. Equivalent of ``kt serve logs --follow``.
 
 Frames are plain JSON ``{"line": "..."}`` so the client can decorate
-without re-parsing the structured logger's bracket prefix. A terminal
+without re-parsing the structured logger's bracket prefix. The file tells what every
+account does, so with accounts only administrators read it. A terminal
 ``{"status": "closed", "reason": ...}`` is sent before the socket is
 closed if a recoverable error short-circuited the stream.
 
@@ -24,7 +25,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
-from kohakuterrarium.api.auth.host_paths import require_unlimited
+from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 
 from kohakuterrarium.errors import error_text
@@ -135,7 +136,7 @@ async def _tail(path: Path, send) -> None:
         return
 
 
-@router.websocket("/ws/daemon/logs", dependencies=[Depends(require_unlimited)])
+@router.websocket("/ws/daemon/logs", dependencies=[Depends(require_operator)])
 async def ws_daemon_logs(ws: WebSocket) -> None:
     """Send a filtered log backlog and optionally follow new entries."""
     await accept_with_auth_echo(ws)

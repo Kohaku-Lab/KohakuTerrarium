@@ -1282,12 +1282,12 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "line", "source", "ts", "level", "module", "text"}`：流式。
 - `{"type": "error", "text"}`。
 
-先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。
+先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。有账号时，服务器的日志行只送给管理员。
 
 ### `WS /ws/daemon/logs`
 
 后台服务器的日志，和 `kt serve logs --follow` 显示的相同：`{"line"}`。查询参数：`lines`（500，最多 5000）、`follow`
-（true）、`level`（`INFO`）。受限账号不能使用。
+（true）、`level`（`INFO`）。有账号时只有管理员能用。
 
 ### `WS /ws/app/update`
 

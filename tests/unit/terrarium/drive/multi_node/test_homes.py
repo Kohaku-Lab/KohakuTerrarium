@@ -12,7 +12,7 @@ import pytest
 
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
-    DriveDeliveryError,
+    DriveNotFoundError,
     DriveNotFoundError,
 )
 from kohakuterrarium.terrarium.drive.multi_node.homes import (
@@ -200,7 +200,7 @@ class TestResolveDeliveryHome:
     async def test_missing_delivery_raises(self):
         svc = _FakeService()
         svc.add("A")
-        with pytest.raises(DriveDeliveryError):
+        with pytest.raises(DriveNotFoundError):
             await resolve_delivery_home(svc, "ghost")
 
 

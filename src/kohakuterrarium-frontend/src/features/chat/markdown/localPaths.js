@@ -146,17 +146,26 @@ function readPiece(piece, text) {
   const trimmed = body.replace(/[.:!?~]+$/, "")
   body = trimmed || body
   const lead = LEADING_CJK.exec(body)
-  if (lead) {
+  // In 清單.md the name itself is CJK; in 看.gitignore only the word before it is.
+  if (
+    lead &&
+    (body[lead[0].length] !== "." || parseLocalPath(body.slice(lead[0].length), "prose"))
+  ) {
     body = body.slice(lead[0].length)
     start += lead[0].length
   } else if (CJK_FIRST.test(body)) {
-    // A name that starts in CJK is told apart from the sentence only by a space or a bracket.
-    const whole = text.trim() === body
-    if (!whole && (start === 0 || !/[\s"'“‘「『（(【《[]/.test(text[start - 1]))) return null
+    // A name that starts in CJK is told apart from the sentence only by a space, a bracket, a colon or a list.
+    const whole = /[\\/]/.test(body) && text.trim() === body
+    if (!whole && (start === 0 || !/[\s"'“‘「『（(【《[：、]/.test(text[start - 1]))) return null
   }
   const found = parseLocalPath(body, "prose")
   return found && { ...found, start, end: start + body.length }
 }
+
+const HAS_CJK = new RegExp(`[${CJK}]`)
+
+/** Whether `text`, which a linkifier takes for a web address, is a file with a CJK name. */
+export const isCjkFileName = (text) => HAS_CJK.test(text) && EXTENSIONS.has(extensionOf(text))
 
 /** Every path in a run of prose, in order: `[{path, line, endLine, start, end}]`. */
 export function findLocalPaths(text) {

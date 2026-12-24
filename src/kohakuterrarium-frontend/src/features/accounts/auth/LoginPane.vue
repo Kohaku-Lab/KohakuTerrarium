@@ -18,8 +18,9 @@
       <input v-model="form.invitationToken" type="text" autocomplete="off" spellcheck="false" :class="INPUT" data-test="login-invitation" @input="error = ''" />
     </label>
     <p v-if="error" :class="ERROR" role="alert" data-test="login-error">{{ error }}</p>
+    <p v-if="forgot" :class="HINT" data-test="login-forgot">{{ t("hosts.login.forgot") }}</p>
     <p v-if="left" :class="HINT" role="status" data-test="login-wait">{{ t("hosts.login.wait", { seconds: left }) }}</p>
-    <p v-else-if="!error && !mayRegister && !missing" :class="HINT">{{ t("hosts.login.closed") }}</p>
+    <p v-else-if="!error && !mayRegister && !missing" :class="HINT" data-test="login-closed">{{ t(fromLink ? "hosts.login.linkClosed" : "hosts.login.closed") }}</p>
     <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
       <button v-if="mayRegister" type="button" :class="[LINK, 'mr-auto -ml-1']" data-test="login-toggle" @click="toggle">{{ t(registering ? "hosts.login.haveAccount" : "hosts.login.noAccount") }}</button>
       <button v-if="cancellable" type="button" :class="SECONDARY" @click="$emit('cancel')">{{ t("common.cancel") }}</button>
@@ -68,6 +69,9 @@ const making = computed(() => registering.value && missing.value === "make")
 const form = ref({ username: "", password: "", invitationToken: fromLink.value ? auth.invitation : "" })
 const error = ref("")
 const busy = ref(false)
+/** Whether a password was wrong here, so that whoever forgot theirs reads what to do. */
+const wrong = ref(false)
+const forgot = computed(() => wrong.value && !registering.value)
 
 const now = useNow(1000)
 /** The name whose next try has to wait, for how many seconds, and when that is over. */
@@ -101,6 +105,7 @@ function holdBack(username, seconds) {
 function problem(err) {
   const answer = err?.response
   if (!answer) return t("hosts.login.noAnswer")
+  wrong.value ||= answer.status === 401 || answer.data?.detail?.error === "login_wait"
   if (answer.data?.detail?.error === "login_wait") return ""
   if (answer.status === 401) return t("hosts.login.wrong")
   return refusalText({ response: answer }, t, t("hosts.login.failed"))

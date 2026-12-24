@@ -90,7 +90,7 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 
 `modules/trigger/base.py` 定义了 `BaseTrigger`：一个会 yield `TriggerEvent` 的 async generator。`to_resume_dict()` / `from_resume_dict()` 负责持久化。
 
-内建触发器包括 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 与 `ContextUpdateTrigger`。`TriggerManager`（`core/trigger_manager.py`）会维护触发器字典及其对应的后台 task。启动时，它会为每个触发器启动一个 task，不断迭代 `fire()`，并将事件推进 Agent 队列。`CallableTriggerTool`（`modules/trigger/callable.py`）会包装通用触发器类，使 Agent 能在运行时热插触发器。
+内建触发器包括 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 与 `ContextUpdateTrigger`。`TriggerManager`（`core/trigger_manager.py`）会维护触发器字典及其对应的后台 task。启动时，它会为每个触发器启动一个 task，不断调用 `wait_for_trigger()`，并将事件推进 Agent 队列。`CallableTriggerTool`（`modules/trigger/callable.py`）会包装通用触发器类，使 Agent 能在运行时热插触发器。
 
 恢复会话时，触发器状态会根据会话存储中的 `state[agent:triggers]`重建。
 
