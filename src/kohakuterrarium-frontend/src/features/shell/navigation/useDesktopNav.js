@@ -2,7 +2,7 @@ import { onBeforeUnmount } from "vue"
 
 import { pruneTrail, stepTo } from "@/platform/navigation/stack"
 import { usePageNav } from "@/features/shell/navigation/usePageNav"
-import { goStudio, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { goStudio, useStudioRoute } from "@/features/shell/rail/useOpenStudio"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { hasDesktopHost, onHostReady } from "@/platform/desktop/hostBridge"
