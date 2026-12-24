@@ -8,14 +8,15 @@ shown in the Studio UI. Reuses the existing
 ``kohakuterrarium.packages.walk.get_package_modules`` helpers.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import HTTPException
 
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import get_package_modules
 from kohakuterrarium.studio.catalog.packages.packages import list_installed_packages
 
-router = APIRouter()
+router = Router()
 
 
 # These manifest keys map directly to discovery endpoints. ``skills`` remains

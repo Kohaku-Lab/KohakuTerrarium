@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
@@ -13,6 +13,7 @@ from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace_to_read,
     not_written,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
@@ -25,7 +26,7 @@ _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
-router = APIRouter()
+router = Router()
 
 
 class ScaffoldBody(BaseModel):

@@ -25,7 +25,11 @@ from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.ending import REQUESTS_SECONDS
-from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.serving.interpreter import (
+    begin_loading,
+    end_loading,
+    tune_server_interpreter,
+)
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -56,9 +60,13 @@ ASK_SECONDS = 2.0
 
 def create_app(**kwargs):
     start_early()
-    from kohakuterrarium.api.app import create_app
+    begin_loading()
+    try:
+        from kohakuterrarium.api.app import create_app
 
-    return create_app(**kwargs)
+        return create_app(**kwargs)
+    finally:
+        end_loading()
 
 
 # Vite places the packaged frontend beside the Python application modules.
@@ -206,7 +214,7 @@ def start_uvicorn_with_port_fallback(
                     f"uvicorn thread for port {port} died before binding"
                 )
                 break
-            time.sleep(0.05)
+            time.sleep(0.01)
         else:
             # Request shutdown before retrying so timed-out threads do not accumulate.
             try:

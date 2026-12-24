@@ -8,7 +8,7 @@ import asyncio
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import Depends, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.config import AuthConfig
@@ -21,6 +21,7 @@ from kohakuterrarium.api.machines.joining import Joining
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pairing.devices import UNUSED_DAYS
 from kohakuterrarium.api.remote_access.ways.home import PLACE as HOME
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.studio.audit.finding import (
     CHOSEN,
@@ -37,7 +38,7 @@ from kohakuterrarium.utils.host_api import is_loopback
 on_node = deferred("kohakuterrarium.studio.audit.report:on_node")
 report = deferred("kohakuterrarium.studio.audit.report:report")
 
-router = APIRouter(dependencies=[Depends(verify_admin_token)])
+router = Router(dependencies=[Depends(verify_admin_token)])
 
 
 class NodeBody(BaseModel):
