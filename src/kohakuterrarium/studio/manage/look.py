@@ -36,7 +36,10 @@ from kohakuterrarium.studio.manage.views import (
 )
 from kohakuterrarium.studio.persistence.projects import session_scope
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
-from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
+from kohakuterrarium.studio.persistence.viewer.exchanges import (
+    build_exchanges_payload,
+    with_times,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.direct import Question
 
@@ -250,7 +253,8 @@ async def _session(book: Book, view: SessionView, rest: str, last: int) -> str:
         screens = ", ".join(member.screens)
         works = f"; its screen: {screens}" if screens else ""
         lines.append(f"\n{member.name}{place}: {creature_state(member)}{works}")
-        lines += _exchange_lines(member.exchanges(last)) + _made(await member.made())
+        said = await member.timed_exchanges(last)
+        lines += _exchange_lines(said) + _made(await member.made())
     book.saw(view, [one.name for one in wanted if not one.away])
     return "\n".join(lines)
 
@@ -313,7 +317,7 @@ def _no_channel(name: str, there: Iterable[str]) -> NotFoundError:
 
 
 def _channel_line(row: dict[str, Any]) -> str:
-    when = datetime.fromtimestamp(float(row.get("ts") or 0)).strftime("%Y-%m-%d %H:%M")
+    when = _minute(float(row.get("ts") or 0))
     head = (
         f"[{when}] {row.get('sender') or ''} #{short_id(row.get('message_id') or '')}"
     )
@@ -331,7 +335,9 @@ def _exchanges(
         try:
             name = normalize_session_stem(path)
             payload = build_exchanges_payload(store, name, agent=agent, limit=last)
-            return payload, _made(newest_pearls(store, payload["agent"]))
+            agent = payload["agent"]
+            payload["exchanges"] = with_times(store, agent, payload["exchanges"])
+            return payload, _made(newest_pearls(store, agent))
         finally:
             store.close(update_status=False)
 
@@ -359,7 +365,8 @@ def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
     lines = []
     for exchange in exchanges:
         by = f"{exchange['by'] or 'event'}: " if "by" in exchange else ""
-        lines.append(f"> {by}{cut(exchange['user'], EXCHANGE)}")
+        when = f"[{_minute(at)}] " if (at := exchange.get("at")) else ""
+        lines.append(f"> {when}{by}{cut(exchange['user'], EXCHANGE)}")
         lines.append(exchange["reply"] or "(no answer yet)")
     return lines
 
@@ -386,6 +393,10 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
     return "\n".join(lines) or "No saved session fits."
+
+
+def _minute(at: float) -> str:
+    return datetime.fromtimestamp(at).strftime("%Y-%m-%d %H:%M")
 
 
 def _local_minute(stamp: str) -> str:

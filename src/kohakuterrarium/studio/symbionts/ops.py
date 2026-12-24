@@ -65,7 +65,7 @@ async def work(host: SymbiontHost, *, symbiont_id: str) -> list[dict[str, Any]]:
 async def user_says(
     host: SymbiontHost, *, symbiont_id: str, text: str
 ) -> dict[str, Any]:
-    return host.get(symbiont_id).user_says(text)
+    return await host.get(symbiont_id).user_says(text)
 
 
 @hosts.op("user_answers")

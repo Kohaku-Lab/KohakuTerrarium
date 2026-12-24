@@ -102,7 +102,8 @@ _BASICS = """\
     kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
   The card has Yes and No by itself: --yes says what you do after a yes, --undo how to
   take that back later. --option is for other choices. --show takes a file or picture of
-  yours, a link or a pearl, --text says more, --until when it is too late, --ran a command
+  yours, a link or a pearl, --text says more, also what you do with their answer (you may
+  have forgotten it by then), --until when it is too late, --ran a command
   that proves it. It prints an id and ends at once: go on with the rest. The answer comes
   through `kt-link wait`, with remarks on lines and pictures. Remarks alone are no yes
   and no choice: change your files as they say, with your own tools as always, and hand
@@ -169,7 +170,8 @@ _WHOLE_KT = """\
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
 
 - Tell the user the title of a session, never its name: they do not know helper_1a2b3c4d,
-  it is for your commands.
+  it is for your commands. Commands are for you, too: a user with the page open gets the
+  words of the page.
 - You hear when the user or a creature writes to you, and when a session you started,
   wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest, `kt-link call TOOL "NAME=VALUE"` runs one: kt_look finds saved sessions, projects and creatures to
@@ -189,7 +191,8 @@ _WHOLE_KT = """\
                                                            creature and model
     kt-link call kt_look "at=log"                          warnings and errors of KT itself
   When the user asks you to change how KT is set, install a package or add an MCP
-  server, do it: kt-link call kt_look "at=settings/NAME" says what it takes, then
+  server, or complains of what a setting would end ("too small", "too bright", "too
+  many notices"), do it: kt-link call kt_look "at=settings/NAME" says what it takes, then
     kt-link call kt_set "setting=look" "values.theme=dark"
   "From now on, ask me before you change anything" is such a setting too (approvals): it
   has the creatures ask. A promise of yours alone does not reach them. Read the answer of a
@@ -828,6 +831,7 @@ def _come_back(place: Place, args: argparse.Namespace) -> None:
     """Go on in the seat this line gave before."""
     if hook := place.load().get("hook"):
         _unhook(Path(hook), place.label)
+    before = {k: place.load().get(k) for k in ("agent", "folder")}
     data = place.update(**_who_sits_here())
     place.use()
     try:
@@ -840,7 +844,12 @@ def _come_back(place: Place, args: argparse.Namespace) -> None:
     messages = [m for m in news["messages"] if m["id"] not in data.get("seen", [])]
     print("You were here before and have your place again.")
     _welcome(place, args)
-    print(as_typed("What you said and did here before: `kt-link read --last 20`."))
+    known = [m["id"] for m in messages]
+    again = place.ask("again", without=known, before=before, now=_agent_session())
+    if again["messages"]:
+        print("\nThis was said here before you came back, the newest last:")
+        _show(again["messages"], data["name"], False)
+        print(as_typed(again["text"]))
     if messages:
         print("\nWhat came meanwhile:")
         _hand_over(data, messages, False)

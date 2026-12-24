@@ -206,7 +206,7 @@ To take one out, use the list under **Invite an agent**, `/invite` in ktui, or `
 |---|---|---|---|
 | Its program is closed or killed, the terminal is gone, its computer sleeps | "not listening since 14:02"; what you write stands there as not read | the messages it missed, when its conversation is opened again | stays, and you can answer it |
 | It is silent for 30 minutes | it leaves the list, unless it asks you something or has not read what you wrote | everything since, with its next command, which seats it again | keeps its place |
-| It comes back later with the line it was given before | the same name and the same chat | "You were here before", on the same computer and once the earlier program has ended | stays |
+| It comes back later with the line it was given before | the same name and the same chat | "You were here before" with the last things you and others wrote to it and its own last words, on the same computer and once the earlier program has ended | stays |
 | A second agent uses the same line | nothing | that the line was used, and to ask you for a new one | |
 | You take it out | it is gone, and its question ends as cancelled | "You are not in KT any more", at once if it was listening | ends |
 | KT restarts | one that asks you something is there at once, the others with their next command | nothing: it waits, and goes on | stays, and you can answer it before the agent is back |

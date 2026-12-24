@@ -78,6 +78,8 @@ _NOT_OPEN = (
 )
 
 
+_NOTHING_YET = "Nothing is marked yet: call kt_point again with all steps"
+
 _LINKED = re.compile(r"/\?open=([\w/-]*\w)")
 _BESIDE = (
     "Your link opens the place, but the user has KT open: kt_point frames the very control "
@@ -122,9 +124,22 @@ def _steps(here: Here, given: Any) -> list[dict[str, Any]]:
     steps: list[dict[str, Any]] = []
     for number, step in enumerate(given, 1):
         if isinstance(step, Mapping):
-            step = {**step, "control": _whose(str(step.get("control") or ""), steps)}
+            name = _with_colon(str(step.get("control") or ""))
+            step = {**step, "control": _whose(name, steps)}
         steps.append(_step(here, number, step))
     return steps
+
+
+def _with_colon(name: str) -> str:
+    """``way.open.home`` as ``way.open:home``, when there is such a control."""
+    if name in controls():
+        return name
+    fitting = [
+        one for one in controls() if one.endswith(":") and name.startswith(one[:-1])
+    ]
+    one = max(fitting, key=len, default="")
+    behind = name[len(one) :] if one and name[len(one) - 1 :][:1] == "." else ""
+    return one + behind if behind else name
 
 
 def _whose(name: str, before: list[dict[str, Any]]) -> str:
@@ -193,7 +208,8 @@ def _named(here: Here, number: int, name: Any) -> Control:
     control = parts.get(name) if parts else control_of(name)
     if control is None and (whose := controls().get(f"{name.rstrip(':')}:")):
         raise InvalidRequestError(
-            f"Step {number}: {whose.name} needs a name behind it. {whose.what}"
+            f"Step {number}: {whose.name} needs a name behind it, written "
+            f"{whose.name}NAME. {whose.what}"
         )
     if control is None:
         known = [*parts, *(c.name for c in controls().values())]
@@ -214,7 +230,10 @@ def _named(here: Here, number: int, name: Any) -> Control:
 async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
     """Show the user where to do something, in the page they have open."""
     here = Here(service, reach)
-    steps = await asyncio.to_thread(_steps, here, args.get("steps"))
+    try:
+        steps = await asyncio.to_thread(_steps, here, args.get("steps"))
+    except InvalidRequestError as exc:
+        raise InvalidRequestError(f"{str(exc).rstrip('.')}. {_NOTHING_YET}") from exc
     pages = pages_of(as_engine(service))
     page = pages.front()
     shown = await pages.show(steps)

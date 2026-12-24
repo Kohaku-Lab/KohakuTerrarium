@@ -23,6 +23,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     setting,
 )
 from kohakuterrarium.studio.manage.know.settings.write import running, system
+from kohakuterrarium.studio.manage.views import sessions
 from kohakuterrarium.studio.persistence.leftovers import find_leftovers
 from kohakuterrarium.studio.persistence.old_files import find_old_files
 from kohakuterrarium.studio.persistence.store import disk_usage_of
@@ -196,10 +197,20 @@ def _first_model(here: Here) -> str:
     return f"nothing answers yet (default model: {get_default() or 'none'})"
 
 
-def _asks(here: Here) -> str:
+async def _asks(here: Here) -> str:
+    said = "creatures do not ask"
     if approvals.asks():
-        return "creatures ask before they run a command or change something"
-    return "creatures do not ask"
+        said = "creatures ask before they run a command or change something"
+    waiting = [
+        f"[{view.title}](/?open=session/{view.id}) for {question.tool}"
+        for view in (await sessions(here.service) if here.service else ())
+        for one in view.members
+        for question in one.questions
+        if question.is_approval
+    ]
+    return (
+        f"{said}; now these wait for a yes: {', '.join(waiting)}" if waiting else said
+    )
 
 
 def _tutorial(here: Here) -> str:

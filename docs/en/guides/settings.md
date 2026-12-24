@@ -19,7 +19,7 @@ a guide of its own, listed at the end.
 | Do the tutorial again, try the demo | Settings → **Learn KT** | `/setup` | |
 | Light or dark theme, language | Settings → **Appearance** | `ctrl+k` → **Appearance** | |
 | Desktop or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
-| Zoom and reading size | Settings → **Appearance** → **Display** | | |
+| Zoom and reading size, when the text is too small or too large | Settings → **Appearance** → **Display** | | |
 | Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Advanced** → **Text size of each place**, or the button at the top of the pane | | |
 | The figures that show what a creature is doing, their size in the chat | Settings → **Appearance** → **Pictures of creatures and Gems** | | |
 | Whether creatures hear which file is open | Settings → **Behaviour** → **Tell creatures which file is open** | | |

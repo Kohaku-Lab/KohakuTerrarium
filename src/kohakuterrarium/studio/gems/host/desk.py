@@ -21,6 +21,7 @@ from kohakuterrarium.studio.gems.talk.prompt import prompt
 from kohakuterrarium.studio.gems.talk.reasons import ASKED
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.manage import Manage
+from kohakuterrarium.studio.manage.point.seen import looked_at
 from kohakuterrarium.studio.manage.record.entries import (
     given_values,
     noted,
@@ -87,6 +88,10 @@ class Desk:
     def user_writes(self) -> None:
         """Whoever writes to it has seen the results that have rung."""
         self._folder.results.seen(self._now())
+
+    async def looked_at(self) -> str:
+        """The session the user had open last, in one line."""
+        return await looked_at(self._service, self._home())
 
     def ways(self) -> str:
         return self.places.page()

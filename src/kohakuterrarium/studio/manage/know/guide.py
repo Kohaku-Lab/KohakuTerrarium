@@ -29,6 +29,8 @@ WHERE = {
 PAGE_CHARS = 16000
 FOUND = 8
 SNIPPET = 160
+# Where a row of a table is cut; a pipe inside a cell is written as \\|.
+_CELL = re.compile(r"(?<!\\)\|")
 _HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
 _FIELD = re.compile(r"^(title|summary):[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 _TAGS = re.compile(r"^tags:[ \t]*\n((?:[ \t]*-[^\n]*\n?)+)", re.MULTILINE)
@@ -156,14 +158,22 @@ def find(language: str, name: str) -> Page:
     )
 
 
-def where_to_set(language: str, name: str) -> str:
-    """The table of a guide that says where its things are set."""
+def where_to_set(language: str, name: str, *, page_only: bool = False) -> str:
+    """The table of a guide that says where its things are set.
+
+    ``page_only`` leaves out what is not in the page, and the ways of ktui and commands.
+    """
     page = find(language, name)
     for section in sections_of(page):
         if section.heading in WHERE.values():
             rows = [row for row in section.text.splitlines() if row.startswith("|")]
-            return "\n".join(rows)
+            return "\n".join(_of_page(rows) if page_only else rows)
     return ""
+
+
+def _of_page(rows: list[str]) -> list[str]:
+    cells = [_CELL.split(row)[1:3] for row in rows]
+    return [f"|{'|'.join(two)}|" for two in cells if len(two) == 2 and two[1].strip()]
 
 
 def search(language: str, words: str) -> tuple[str, str]:

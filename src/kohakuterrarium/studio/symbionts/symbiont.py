@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.tools.ask.outside import ask_from_outside
 from kohakuterrarium.builtins.tools.ask.shown import Shelf
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
+from kohakuterrarium.external.again import LOOK_BACK, told_again
 from kohakuterrarium.external.hearing import WAIT_AT_MOST, Hearing
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
@@ -15,6 +16,7 @@ from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.studio.manage.look import creature_state, cut
 from kohakuterrarium.studio.manage.manage import Manage
+from kohakuterrarium.studio.manage.point.seen import looked_at
 from kohakuterrarium.studio.manage.send import speak, waits_for
 from kohakuterrarium.studio.manage.targets import saved_file
 from kohakuterrarium.studio.manage.views import Member, meant, sessions
@@ -180,13 +182,15 @@ class LivingSymbiont:
                     )
         self._announce()
 
-    def user_says(self, text: str) -> dict[str, Any]:
-        """Words of the user from its page."""
+    async def user_says(self, text: str) -> dict[str, Any]:
+        """Words of the user from its page, with the session they looked at before."""
         if not text.strip():
             raise InvalidRequestError("The message is empty.")
         said = {"kind": "user", "wake": True, "text": text}
         if asked := self.questions.the_only_one():
             said["may_answer"] = asked
+        if seen := await looked_at(self._service):
+            said["looked_at"] = seen
         return self._from_user(self._add(said))
 
     def user_answers(
@@ -281,6 +285,11 @@ class LivingSymbiont:
         if last is not None:
             entries = entries[-max(1, int(last)) :]
         return {"messages": [as_message(e, self.name) for e in entries]}
+
+    async def _again(self, body: dict[str, Any]) -> dict[str, Any]:
+        read = await self._read({"last": LOOK_BACK})
+        work = (await self._run("kt_work", {})).text if self.folder.work.open() else ""
+        return told_again(read["messages"], body, work)
 
     async def _who(self, body: dict[str, Any]) -> dict[str, Any]:
         found = [
@@ -491,6 +500,7 @@ _VERBS: dict[str, _Handler] = {
     "wait": LivingSymbiont._wait,
     "hang_up": LivingSymbiont._hang_up,
     "read": LivingSymbiont._read,
+    "again": LivingSymbiont._again,
     "listen": LivingSymbiont._listen,
     "decide": LivingSymbiont._decide,
     "tools": LivingSymbiont._tools,

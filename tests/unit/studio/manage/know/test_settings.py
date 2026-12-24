@@ -159,6 +159,9 @@ class _Node:
     def engine(self):
         return self
 
+    def list_creatures(self):
+        return []
+
     async def node_call(self, name, args, *, node):
         if name == "browser.settings":
             program = {"status": "can_set_up", "uses": ""}
