@@ -51,7 +51,10 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.said.blocks import SaidSince
-from kohakuterrarium.studio.persistence.session_index.said.place import place_of
+from kohakuterrarium.studio.persistence.session_index.said.place import (
+    place_of,
+    places_with,
+)
 from kohakuterrarium.studio.persistence.session_index.said.table import (
     SaidHit,
     SaidTable,
@@ -793,6 +796,13 @@ class SessionIndex:
             self._see_others()
             return self._said.state(filename)
 
+    def said_with(self, query: str) -> dict[str, str]:
+        """The session files in which each word of ``query`` was said, the last active one
+        first, with that part (see :func:`places_with`)."""
+        rows = sorted(self.rows(), key=lambda row: str(row.get("last_active") or ""))
+        names = [str(row["filename"]) for row in reversed(rows)]
+        return places_with(self._said, query, names)
+
     def keep_said(
         self,
         filename: str,
@@ -900,6 +910,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
-    e.pop("said", None)
     e.pop("heard", None)
     return with_stop_reasons(e)

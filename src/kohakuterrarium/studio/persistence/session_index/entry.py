@@ -71,8 +71,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 16 has the vectors of the present history index.
 # Version 17 has the sessions that one records.
 # Version 18 has the line of a skill in place of its instructions.
-# Version 19 has what the user said, for the lists of a terminal.
-SCHEMA_VERSION = 19
+# Version 20 has the words of a session only in the table of what was said.
+SCHEMA_VERSION = 20
 
 
 def _present(meta: dict[str, Any]) -> list[str]:
@@ -146,8 +146,6 @@ class SessionIndexEntry:
     summary_source: str = ""
     last_user: str = ""
     last_reply: str = ""
-    # What the user said in it; the lists of a terminal find it by that.
-    said: str = ""
     turn_count: int = 0
     # Whether the primary creature's last turn ended with an error.
     last_turn_failed: bool = False
@@ -257,7 +255,6 @@ class SessionIndexEntry:
             summary_source=summary["source"],
             last_user=str(exchange.get("last_user") or ""),
             last_reply=str(exchange.get("last_reply") or ""),
-            said=str(exchange.get("said") or ""),
             turn_count=int(exchange.get("turn_count") or 0),
             last_turn_failed=bool((run or {}).get("failed")),
             lifecycle=dict(run_state.read_lifecycle(meta)),
@@ -350,7 +347,6 @@ class SessionIndexEntry:
             "summary_source",
             "last_user",
             "last_reply",
-            "said",
             "turn_count",
             "last_turn_failed",
             "lifecycle",
@@ -403,7 +399,6 @@ class SessionIndexEntry:
         d.pop("team", None)
         d.pop("workers", None)
         d.pop("kin", None)
-        d.pop("said", None)
         d.pop("heard", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
