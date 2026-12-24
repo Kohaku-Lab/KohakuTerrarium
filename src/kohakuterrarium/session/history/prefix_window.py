@@ -17,7 +17,11 @@ from kohakuterrarium.session.history.replay import (
     compact_replacement_rules,
     select_live_event_ids,
 )
-from kohakuterrarium.session.store.events.digest import STUB_FLAG, STUB_LAST
+from kohakuterrarium.session.store.events.digest import (
+    RESULT_TYPES,
+    STUB_FLAG,
+    STUB_LAST,
+)
 
 
 class StandInNeededError(Exception):
@@ -53,18 +57,18 @@ def refuse_stand_ins(replay: Callable) -> Callable:
     return run
 
 
-def _last_summary(events: list[dict], path: set[tuple[int, int]]) -> CompactRule | None:
+def _last_summary(
+    rules: list[CompactRule], path: set[tuple[int, int]]
+) -> CompactRule | None:
     """The summary that replaces most of ``path`` and depends on nothing else."""
-    rules = [
-        rule
-        for event in events
-        if (rule := compact_rule_from_event(event)) is not None
+    usable = [
+        (len(inputs), order)
+        for order, rule in enumerate(rules)
+        if rule.path is not None
         and (inputs := rule.inputs()) is not None
         and inputs <= path
     ]
-    if not rules:
-        return None
-    return max(enumerate(rules), key=lambda item: (len(item[1].inputs()), item[0]))[1]
+    return rules[max(usable)[1]] if usable else None
 
 
 def read_prefix_window(
@@ -94,14 +98,18 @@ def read_prefix_window(
     ).branch_view
     path = {(t, b) for t, b in view.items() if t < target.turn_index}
     summaries = store.get_events_at_seqs(name, summary_seqs)
-    summaries_in_order = [summaries[seq] for seq in sorted(summaries)]
-    rule = _last_summary(summaries_in_order, path)
+    rules = [
+        rule
+        for seq in sorted(summaries)
+        if (rule := compact_rule_from_event(summaries[seq])) is not None
+    ]
+    rule = _last_summary(rules, path)
     with store.digest_lock:
         selected = digest.select(view)
         before = {(t, b) for t, b in selected.items() if 0 < t < target.turn_index}
         if before != path:
             return None
-        latest = _last_summary(summaries_in_order, set(selected.items()))
+        latest = _last_summary(rules, set(selected.items()))
         floor, floor_id = digest.floor_mark(0 if rule is None else rule.replaced_to)
         if latest is not None and latest.replaced_to < floor_id:
             return None
@@ -118,7 +126,7 @@ def read_prefix_window(
     jobs = {
         str(event.get("call_id") or event.get("job_id") or "")
         for event in read.values()
-        if event.get("type") == "tool_result"
+        if event.get("type") in RESULT_TYPES
     }
     with store.digest_lock:
         replaced = set() if rule is None else rule.path
