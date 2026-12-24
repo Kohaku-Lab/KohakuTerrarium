@@ -38,6 +38,8 @@ async def test_every_attempt_refused_by_the_gate_is_blocked():
         "/api/sessions/active",
         "/api/settings/keys",
         "/ws/runtime/graph",
+        "/agents/entrance-check",
+        "/.well-known/entrance-check",
     ]
     assert asked[2].headers["x-forwarded-for"] == "127.0.0.1"
     assert asked[3].headers["upgrade"] == "websocket"
@@ -54,6 +56,57 @@ async def test_one_open_door_is_open(path, status):
         lambda r: httpx.Response(status) if r.url.path == path else _refusal(r)
     )
     assert outcome == "open"
+
+
+LOGIN = "https://team.cloudflareaccess.com/cdn-cgi/access/login/kt.example?kid=1"
+FACTS = "https://kt.example/.well-known/cloudflare-access-protected-resource/"
+
+
+def _login(location=LOGIN):
+    return httpx.Response(302, headers={"Location": location})
+
+
+def _managed(facts=FACTS):
+    said = 'Bearer realm="OAuth", error="invalid_token", '
+    said += f'error_description="Missing or invalid access token", resource_metadata="{facts}"'
+    return httpx.Response(401, headers={"WWW-Authenticate": said})
+
+
+def _is_public(request):
+    """The paths a login in front of the address leaves to KT."""
+    return request.url.path.startswith(("/agents/", "/.well-known/"))
+
+
+@pytest.mark.parametrize(
+    "access, outcome",
+    [
+        (_login(), "blocked"),
+        (_managed(), "blocked"),
+        # A redirect to anywhere else is a page that answers strangers.
+        (_login("https://kt.example/start"), "open"),
+        (_login("/cdn-cgi/access/login/kt.example"), "open"),
+        (_login("https://team.cloudflareaccess.com/elsewhere"), "open"),
+        (_login(LOGIN.replace("https:", "http:")), "open"),
+        (_login(LOGIN.replace("access.com", "access.com.evil.example")), "open"),
+        (_login(LOGIN.replace("team.", "evil-")), "open"),
+        (_login("https://[broken"), "open"),
+        # The sign-in of another server says nothing about this one.
+        (_managed(FACTS.replace("kt.example", "other.example")), "unreachable"),
+        (_managed("https://kt.example/.well-known/other"), "unreachable"),
+    ],
+)
+async def test_cloudflare_access_in_front_keeps_a_stranger_out(access, outcome):
+    everywhere, _ = await _try(lambda r: access)
+    before_kt, _ = await _try(lambda r: _refusal(r) if _is_public(r) else access)
+    assert (everywhere, before_kt) == (outcome, outcome)
+
+
+@pytest.mark.parametrize("access", [_login(), _managed()])
+async def test_an_open_door_is_found_where_access_lets_everybody_through(access):
+    def answer(request):
+        return httpx.Response(200) if _is_public(request) else access
+
+    assert (await _try(answer))[0] == "open"
 
 
 @pytest.mark.parametrize("status", [401, 403, 404, 502, 530])
