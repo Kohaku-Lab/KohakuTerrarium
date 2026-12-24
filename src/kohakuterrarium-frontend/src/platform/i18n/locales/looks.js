@@ -10,7 +10,9 @@ export default {
     "looks.size.small": "Small",
     "looks.size.medium": "Medium",
     "looks.size.large": "Large",
-    "looks.pick": "Picture",
+    "looks.pick": "Look",
+    "looks.change": "Change look",
+    "looks.random": "At random",
     "looks.command": "{name} runs in the background",
   },
   "zh-TW": {
@@ -22,7 +24,9 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
-    "looks.pick": "樣子",
+    "looks.pick": "形象",
+    "looks.change": "換形象",
+    "looks.random": "隨機",
     "looks.command": "{name} 在背景執行",
   },
   "zh-CN": {
@@ -34,7 +38,9 @@ export default {
     "looks.size.small": "小",
     "looks.size.medium": "中",
     "looks.size.large": "大",
-    "looks.pick": "样子",
+    "looks.pick": "形象",
+    "looks.change": "换形象",
+    "looks.random": "随机",
     "looks.command": "{name} 在后台运行",
   },
   ja: {
@@ -49,6 +55,8 @@ export default {
     "looks.size.medium": "中",
     "looks.size.large": "大",
     "looks.pick": "見た目",
+    "looks.change": "見た目を変える",
+    "looks.random": "ランダム",
     "looks.command": "{name} をバックグラウンドで実行中",
   },
   ko: {
@@ -62,6 +70,8 @@ export default {
     "looks.size.medium": "보통",
     "looks.size.large": "크게",
     "looks.pick": "모습",
+    "looks.change": "모습 바꾸기",
+    "looks.random": "무작위",
     "looks.command": "{name}이(가) 백그라운드에서 실행 중",
   },
   de: {
@@ -75,7 +85,9 @@ export default {
     "looks.size.small": "Klein",
     "looks.size.medium": "Mittel",
     "looks.size.large": "Groß",
-    "looks.pick": "Bild",
+    "looks.pick": "Aussehen",
+    "looks.change": "Aussehen ändern",
+    "looks.random": "Zufällig",
     "looks.command": "{name} läuft im Hintergrund",
   },
 }

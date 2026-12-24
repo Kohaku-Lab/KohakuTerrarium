@@ -63,6 +63,7 @@ from kohakuterrarium.utils.file.computer import (
     is_cut_off,
 )
 from kohakuterrarium.utils.file.hold import FileHold
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import has_moved, now_at
 
@@ -505,6 +506,10 @@ class SessionIndex:
         entry = self._kept().get(filename)
         return None if entry is None else _strip_internal(entry)
 
+    def stored_row(self, filename: str) -> dict[str, Any] | None:
+        """The row as it is stored, internal fields included; not to be changed."""
+        return self._kept().get(filename)
+
     def fingerprint(self, filename: str) -> tuple[float, int] | None:
         d = self._kept().get(filename)
         if d is None:
@@ -592,8 +597,11 @@ class SessionIndex:
         with self._write_lock:
             self._see_others()
             revision = self._revision
-            # Where a moved folder is can change without a change of the rows.
-            if self._counted is None or self._counted[0] != revision or has_moved():
+            if has_moved():
+                # Where a moved folder is can change without a change of the rows.
+                key = ("locations", self._path, revision)
+                return dict(once(key, lambda: count_locations(self.matching())))
+            if self._counted is None or self._counted[0] != revision:
                 self._counted = revision, count_locations(self.matching())
             return dict(self._counted[1])
 
@@ -892,4 +900,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
+    e.pop("heard", None)
     return with_stop_reasons(e)

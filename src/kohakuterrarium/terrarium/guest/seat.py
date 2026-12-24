@@ -14,6 +14,7 @@ from kohakuterrarium.modules.output.questions.model import (
     split_version_id,
 )
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
+from kohakuterrarium.session.store.records.guests import places_of
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.ids import next_free
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -31,7 +32,8 @@ GuestCreature = deferred("kohakuterrarium.external.guest:GuestCreature")
 
 logger = get_logger(__name__)
 
-#: A guest that sent nothing for this long, and asks the user nothing, has gone.
+#: A guest that sent nothing for this long has gone, unless it asks the user something
+#: or has not read what the user wrote.
 LEAVES_AFTER = 1800.0
 _LOOKS_EVERY = 60.0
 _RESERVED_NAMES = frozenset({"user", "root"})
@@ -148,6 +150,7 @@ async def _join_session(engine: "Terrarium", creature: Creature) -> None:
     if store.event_sequence(key) > 0:
         await inject_saved_state_async(creature.agent, store, key)
     creature.agent.attach_session_store(store)
+    await store.run(store.note_guests, places_of([creature]))
 
 
 def hear_channels(engine: "Terrarium", creature: Creature) -> None:
@@ -177,12 +180,45 @@ async def leave(engine: "Terrarium", creature: Creature) -> None:
         await engine.remove_creature(creature)
 
 
+async def give_up(engine: "Terrarium", creature: Creature) -> None:
+    """Leave for good: the session does not know the guest any more."""
+    store = engine._session_stores.get(creature.graph_id)
+    if store is not None and not getattr(store, "_closed", False):
+        await store.run(store.forget_guest, creature.creature_id)
+    await leave(engine, creature)
+
+
+async def seat_who_asks(engine: "Terrarium", graph_id: str) -> None:
+    """Seat the guests again that ask the user something in a session just resumed.
+
+    The user can answer before they come back, and they read it then.
+    """
+    store = engine._session_stores.get(graph_id)
+    if store is None:
+        return
+    asks = store.open_questions_noted()
+    for guest_id, place in store.guests_noted().items():
+        rows = asks.get(place["name"])
+        if not rows or guest_id in engine._creatures:
+            continue
+        try:
+            guest = await take_seat(engine, graph_id, guest_id=guest_id, **place)
+        except Exception:  # noqa: BLE001 - the session runs without it
+            logger.exception("A guest has no seat", guest=place["name"])
+            continue
+        guest.agent.was_here(max(row["asked_at"] for row in rows))
+
+
 async def _leave_after_silence(engine: "Terrarium", creature: Creature) -> None:
     while engine._creatures.get(creature.creature_id) is creature:
         graph = engine._topology.graphs.get(creature.graph_id)
         alone = graph is not None and not graph.resident_ids
-        asks = creature.agent.output_router.widgets.questions.own()
-        if alone or (not asks and creature.agent.idle_for > LEAVES_AFTER):
+        agent = creature.agent
+        # What it asks and what the user wrote to it stand in its chat.
+        open_still = (
+            agent.output_router.widgets.questions.own() or agent.presence()["unheard"]
+        )
+        if alone or (not open_still and agent.idle_for > LEAVES_AFTER):
             logger.info("Guest left", guest=creature.name, alone=alone)
             await leave(engine, creature)
             return

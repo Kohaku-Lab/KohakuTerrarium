@@ -695,18 +695,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if background:
             self._promote(job_id, name)
 
-    def _tool_waits(self, job_id: str, waiting_for: str) -> None:
-        """The call waits for another job, or goes on when ``waiting_for`` is empty."""
-        cell = self._cells.get(job_id)
-        if cell is not None:
-            note = say("waiting for {name}", name=waiting_for) if waiting_for else None
-            cell.update(summary=note)
+    def tell_wait(self, job: Job) -> None:
+        """Says at the call of ``job`` what it waits for, or nothing when it goes on."""
+        self.render("tool_waits", job.job_id, job.where if job.waits else "")
 
-    def _tool_asks(self, job_id: str, asks: bool) -> None:
-        """The call waits for the user, or goes on."""
+    def _tool_waits(self, job_id: str, said: str) -> None:
         cell = self._cells.get(job_id)
         if cell is not None:
-            cell.update(summary=say("waiting for your answer") if asks else None)
+            cell.update(summary=said or None)
 
     def _tool_end(
         self,

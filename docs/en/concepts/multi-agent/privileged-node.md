@@ -125,7 +125,8 @@ terrarium:
     controller:
       reasoning_effort: high
   creatures:
-    - ...
+    - name: coder
+      base_config: "@kt-biome/creatures/swe"
 ```
 
 The recipe loader builds the node, marks it privileged, opens (or
@@ -152,6 +153,8 @@ several workers, with a separate user-facing root.
 ### 3. Adding a creature yourself
 
 ```python
+from kohakuterrarium import Terrarium
+
 async with Terrarium() as engine:
     sup = await engine.add_creature("@kt-biome/creatures/general")
     assert sup.is_privileged

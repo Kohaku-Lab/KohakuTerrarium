@@ -1,4 +1,7 @@
-// What tokens cost, said beside the amount.
+// What tokens, pictures and videos cost, said beside the amount.
+const many = (one, more) => (values) =>
+  (values.n === 1 ? one : more).replace(/\{(\w+)\}/g, (_, name) => values[name])
+
 export default {
   en: {
     "cost.subscription": "Part of your subscription",
@@ -7,6 +10,14 @@ export default {
     "cost.coveredToo": "Subscription: ${usd} if paid by API",
     "cost.coveredUnpriced": "Subscription: used too, API price unknown",
     "cost.unpriced": "No known price for {n} tokens",
+    "cost.tokens": "{in} in, {out} out",
+    "cost.tokensCached": "{in} in ({cached} of it cached), {out} out",
+    "cost.pictures": many("{n} picture", "{n} pictures"),
+    "cost.videos": many("{n} video", "{n} videos"),
+    "cost.unpricedMedia": many(
+      "No known price for {n} picture or video",
+      "No known price for {n} pictures and videos",
+    ),
     "cost.rates": "{model}: ${input} in, ${cached} cached, ${output} out per million tokens",
     "cost.noRates": "{model}: price unknown",
     "cost.readOn": "Prices from the makers' price pages, read on {date}.",
@@ -18,6 +29,11 @@ export default {
     "cost.coveredToo": "訂閱：以 API 計價為 {usd} 美元",
     "cost.coveredUnpriced": "訂閱：也有用到，API 價格未知",
     "cost.unpriced": "有 {n} 個 Token 不知道價格",
+    "cost.tokens": "輸入 {in}，輸出 {out}",
+    "cost.tokensCached": "輸入 {in}（其中 {cached} 來自快取），輸出 {out}",
+    "cost.pictures": "{n} 張圖片",
+    "cost.videos": "{n} 部影片",
+    "cost.unpricedMedia": "有 {n} 個圖片或影片不知道價格",
     "cost.rates": "{model}：每百萬 Token 輸入 {input}、快取 {cached}、輸出 {output} 美元",
     "cost.noRates": "{model}：價格未知",
     "cost.readOn": "價格取自各模型供應商的價目頁，{date} 讀取。",
@@ -29,6 +45,11 @@ export default {
     "cost.coveredToo": "订阅：按 API 计价为 {usd} 美元",
     "cost.coveredUnpriced": "订阅：也有用到，API 价格未知",
     "cost.unpriced": "有 {n} 个 Token 不知道价格",
+    "cost.tokens": "输入 {in}，输出 {out}",
+    "cost.tokensCached": "输入 {in}（其中 {cached} 来自缓存），输出 {out}",
+    "cost.pictures": "{n} 张图片",
+    "cost.videos": "{n} 个视频",
+    "cost.unpricedMedia": "有 {n} 个图片或视频不知道价格",
     "cost.rates": "{model}：每百万 Token 输入 {input}、缓存 {cached}、输出 {output} 美元",
     "cost.noRates": "{model}：价格未知",
     "cost.readOn": "价格取自各模型供应商的价目页，{date} 读取。",
@@ -40,6 +61,11 @@ export default {
     "cost.coveredToo": "サブスクリプション：API なら {usd} ドル",
     "cost.coveredUnpriced": "サブスクリプション：こちらも使用、API 価格は不明",
     "cost.unpriced": "{n} トークンは価格がわかりません",
+    "cost.tokens": "入力 {in}、出力 {out}",
+    "cost.tokensCached": "入力 {in}（うちキャッシュ {cached}）、出力 {out}",
+    "cost.pictures": "画像 {n} 枚",
+    "cost.videos": "動画 {n} 本",
+    "cost.unpricedMedia": "画像と動画 {n} 件は価格がわかりません",
     "cost.rates":
       "{model}：100 万トークンあたり入力 {input}、キャッシュ {cached}、出力 {output} ドル",
     "cost.noRates": "{model}：価格不明",
@@ -52,6 +78,11 @@ export default {
     "cost.coveredToo": "구독: API 요금으로는 {usd}달러",
     "cost.coveredUnpriced": "구독: 함께 사용됨, API 가격은 알 수 없음",
     "cost.unpriced": "토큰 {n}개는 가격을 알 수 없음",
+    "cost.tokens": "입력 {in}, 출력 {out}",
+    "cost.tokensCached": "입력 {in}(그중 캐시 {cached}), 출력 {out}",
+    "cost.pictures": "이미지 {n}장",
+    "cost.videos": "동영상 {n}개",
+    "cost.unpricedMedia": "이미지와 동영상 {n}개는 가격을 알 수 없음",
     "cost.rates": "{model}: 토큰 100만 개당 입력 {input}, 캐시 {cached}, 출력 {output}달러",
     "cost.noRates": "{model}: 가격을 알 수 없음",
     "cost.readOn": "가격은 모델 제공사의 요금 페이지에서 {date}에 확인한 값입니다.",
@@ -63,6 +94,14 @@ export default {
     "cost.coveredToo": "Abo: {usd} $ bei Abrechnung über die API",
     "cost.coveredUnpriced": "Abo: auch genutzt, API-Preis unbekannt",
     "cost.unpriced": "Kein bekannter Preis für {n} Tokens",
+    "cost.tokens": "{in} ein, {out} aus",
+    "cost.tokensCached": "{in} ein (davon {cached} aus dem Cache), {out} aus",
+    "cost.pictures": many("{n} Bild", "{n} Bilder"),
+    "cost.videos": many("{n} Video", "{n} Videos"),
+    "cost.unpricedMedia": many(
+      "Kein bekannter Preis für {n} Bild oder Video",
+      "Kein bekannter Preis für {n} Bilder und Videos",
+    ),
     "cost.rates":
       "{model}: {input} $ Eingabe, {cached} $ aus dem Cache, {output} $ Ausgabe je Million Tokens",
     "cost.noRates": "{model}: Preis unbekannt",

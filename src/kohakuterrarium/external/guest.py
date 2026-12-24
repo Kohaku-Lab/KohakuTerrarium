@@ -103,6 +103,11 @@ class GuestCreature(ExternalCreature):
         """Record contact from the outside agent."""
         self.last_seen = time.time()
 
+    def was_here(self, at: float) -> None:
+        """It was heard of last at the time ``at``, before this seat was made."""
+        self.last_seen = at
+        self.hearing = Hearing(since=at)
+
     def did(self, what: str, to: str, text: str) -> None:
         """Note what it did last, for lists of the agents outside KT."""
         text = " ".join(text.split())[:LAST_LETTERS]

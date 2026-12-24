@@ -5,7 +5,7 @@ import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
 
 /**
  * Keep a list's own copy of saved sessions in step with what this window does to them:
- * a new name shows at once, and a deleted session leaves, then `onDeleted` runs.
+ * a new name shows at once, and deleted sessions leave, then `onDeleted` hears how many it had.
  */
 export function useListInStep(sessions, onDeleted) {
   const renames = useSessionRenameStore()
@@ -22,8 +22,8 @@ export function useListInStep(sessions, onDeleted) {
     () => deletes.completed,
     (gone) => {
       if (!gone) return
-      const left = sessions.value.filter((one) => one.name !== gone.name)
-      const held = left.length < sessions.value.length
+      const left = sessions.value.filter((one) => !gone.names.includes(one.name))
+      const held = sessions.value.length - left.length
       sessions.value = left
       onDeleted(held)
     },

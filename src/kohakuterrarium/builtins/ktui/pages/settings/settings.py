@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Cell, Node, Picker, Text, Tree
 from rich.cells import cell_len, set_cell_size
 
-from kohakuterrarium.builtins.ktui.attach import working_dir
+from kohakuterrarium.builtins.ktui.attach import shown_folder
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models.items import model_id
@@ -448,7 +448,7 @@ class SettingsPage:
             await settings.apply(name, str(option))
 
     async def _folder(self, entry: "Entry") -> None:
-        now = str(working_dir(entry.agent))
+        now = str(shown_folder(entry.agent))
 
         async def save(values: dict[str, str]) -> dict[str, str]:
             path = values["path"].strip()
