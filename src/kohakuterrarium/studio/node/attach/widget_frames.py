@@ -78,7 +78,7 @@ def handle_widget_msg(
         data=data if isinstance(data, dict) else {},
         origin=origin,
         user=frame.get("user") if isinstance(frame.get("user"), str) else None,
-        ts=float(ts) if isinstance(ts, (int, float)) else time.time(),
+        ts=float(ts) if isinstance(ts, (int, float)) else 0.0,
         message_id=confirmed if isinstance(confirmed, str) else "",
     )
     try:
