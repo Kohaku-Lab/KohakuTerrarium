@@ -36,7 +36,8 @@ REFUSED = {
 }
 REFUSED_ELSE = "this program does not take that in the background"
 NO_WORDS = (
-    "what reads words here was missing when this desk started; look at the picture"
+    "what reads words was missing when this desk started; if it was set up since, it "
+    "works from the next start of the session. Until then look at the picture"
 )
 UNCLEAR = (
     "the program gave no answer, and nothing is seen to have changed; it may still "
