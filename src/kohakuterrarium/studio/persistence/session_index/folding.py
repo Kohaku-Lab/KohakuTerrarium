@@ -19,7 +19,7 @@ SCORE = "_fts_score"
 
 _PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
 # What a list says about the talk of a session: all of it is that of one creature.
-_TALK = ("preview", "last_user", "last_reply", "turn_count")
+_TALK = ("last_user", "last_reply", "turn_count")
 _SUMMARY = ("summary", "summary_source")
 _ORIGIN = ("node_id", "pwd", "config_path", "config_type", "created_at")
 
@@ -153,6 +153,7 @@ def _one_row(parts: list[Row]) -> Row:
         **{key: talk.get(key) for key in _TALK},
         **{key: told.get(key) for key in _SUMMARY},
         "title": next((one["title"] for one in parts if one.get("title")), ""),
+        "preview": next((one["preview"] for one in parts if one.get("preview")), ""),
         "agents": _union(parts, "agents"),
         "creatures": [name for one in parts for name in one.get("creatures") or ()],
         "owners": _union(parts, "owners"),

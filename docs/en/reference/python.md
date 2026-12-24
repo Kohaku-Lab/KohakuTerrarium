@@ -192,10 +192,11 @@ Turn drivers (see [Turn results & events](#turn-results--events)):
   `commands=True` reads text that starts with `/` as a slash command. A command
   that needs no turn gives an empty result.
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
-- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, source="programmatic", raise_on_error=True) -> TurnResult`:
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True) -> TurnResult`:
   the turn, and every later turn that its background work brings back.
   `await agent.wait_until_settled(...)` waits without sending anything, and
-  `agent.settled` says whether nothing is left.
+  `agent.settled` says whether nothing is left. `enough`, asked every few seconds while
+  only background jobs run, ends the wait of either with `True`.
 - `await agent.run_event(event, *, timeout=None, raise_on_error=False) -> TurnResult`: a turn from a `TriggerEvent`.
 
 Runtime extension (the model knows of each from its next request on):
@@ -924,7 +925,7 @@ Module: `kohakuterrarium.testing`.
   `engine.add_creature(path, llm=...)`, `compose.agent(cfg, llm=...)`.
   Assertion surface: `call_count`, `call_log`,
   `last_messages`, `last_user_message`.
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`.
+  `ScriptEntry(response="", match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False, find=None, calls=())`.
 - `OutputRecorder` (`testing.output`): captures `writes` (whole texts), `streams`
   (streamed pieces) and `activities`; `all_text` and `stream_text` join them.
   `reset()` / `clear_all()`, `assert_text_contains(...)`, `assert_no_text()`,

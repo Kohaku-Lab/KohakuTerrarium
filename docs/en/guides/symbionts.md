@@ -125,6 +125,7 @@ command run through a session. On a
 | `kt-link send NAME "text"` | a message to one creature; `'#channel'` and `user` work too |
 | `kt-link send '#channel' "text" --reply '#1a2b3c'` | answer one message of a channel, which is quoted; the id stands behind its sender |
 | `kt-link ask NAME "text"` | the same, and wait for the answer: 100 seconds, or as long as `--for` says |
+| `kt-link ask user "text"` | [put a question or finished work to you](#what-it-puts-to-you), as a card |
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |
@@ -154,11 +155,32 @@ such as Claude Code notice that a background command ended. In Codex,
 `kt-link wait --wake codex` stays running and queues a prompt instead. Other agents look now
 and then with `kt-link wait --for 0`.
 
+## What it puts to you
+
+With `kt-link ask user` an agent asks you, or hands in work for your yes, with the same
+[card](proposals.md) as a creature. It stands in the chat of the session or on the page of the
+agent, and in **For you to decide**; `kt attach` shows both kinds too, under the name of the agent. The answer comes to it through `kt-link wait`.
+
+```
+kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
+kt-link ask user "The login is repaired" --show fix.diff --show new.png --yes "I merge it"
+kt-link ask user --id q_1a2b3c --show fix.diff            # the next version
+kt-link ask user --id q_1a2b3c --close "take the blue one"
+```
+
+`--show` sends a copy of a file, or names a link or a pearl. The files of one question may have
+10 MB together; of a larger one you see the name only. `--text`, `--until`, `--undo` and `--ran`
+say more about it.
+
+The agent goes on meanwhile, so the card can wait as long as you like, also over a restart of KT.
+A symbiont in a session keeps its place there while a question of it is open. When it leaves or
+you remove it, its open questions end.
+
 ## It comes and goes like a person
 
 - Nothing is stored up for a symbiont that is away. The session keeps its history as always,
   and a returning symbiont reads it with `kt-link read`.
-- After 30 minutes without any contact it leaves the graph. Its next command seats it again,
+- After 30 minutes without any contact it leaves the graph, unless a question to you is open. Its next command seats it again,
   under the same name and with the same chat, also after KT was restarted.
 - It is not part of the saved team: resuming a session does not wait for it.
 - Creatures it added stay when it leaves.

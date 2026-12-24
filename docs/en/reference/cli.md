@@ -68,7 +68,7 @@ Flags:
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
-| `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
+| `--task-background-wait` | seconds | see below | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` waits for every job however long. |
 
 Behaviour:
 
@@ -88,7 +88,8 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
 
 - When a person's typed lines would be the input, the lines of standard input are: each
   is a turn of its own, blank ones are skipped, and `/` commands work.
-- At their end the running turn and background jobs finish, as with `--task`, and the
+- At their end the running turn and background jobs finish, as with `--task`, servers
+  that only wait for requests excepted, and the
   command exits: `0`, or `1` when a turn failed or the input could not be read. `/exit`
   ends it at once after its turn.
 - A creature that a trigger still wakes, or a team with another input of its own, goes on
@@ -109,8 +110,13 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   A background job that is still running keeps the process alive: its
   result starts a further turn, and the process exits when no such job is
   left. While only background jobs are running, their names are printed to
-  stderr, again every hour; a job that never ends by itself, such as a development server,
-  keeps the process until you stop it or a given `--task-background-wait` expires.
+  stderr, again every hour.
+- A server that the creature started, such as a development server, does not keep the
+  process: when nothing else is left, and for a minute it has listened on a port with
+  nobody connected and written nothing, stderr names it and the run ends with `0`, and
+  the server with it.
+  With `--task-background-wait inf` it is waited for too, until you stop it. Another
+  command that never ends, such as one that watches files, is always waited for.
 - The last reply that says anything is the only thing written to stdout.
   Errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
@@ -179,7 +185,7 @@ kt list [--path agents]
 
 ### `kt info`
 
-Print name, description, model, tools, sub-agents, and files for a
+Print name, description, model, tools, sub-agents, plugins, and files for a
 creature config.
 
 ```
@@ -227,6 +233,11 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `KT_SERVER_URL`, else the servers of this machine | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
+
+A server that asks who comes gets its answer in the terminal: the host token, then the
+account and its password. They are kept for this run only; `KT_HOST_TOKEN` gives the token
+without a question. What happens when the line to the server breaks:
+[A server somewhere else](../guides/terminal-commands.md#a-server-somewhere-else).
 
 ### `kt setup`
 
@@ -278,11 +289,15 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 
 ### `kt doctor`
 
-Check the setup: config folder, installed packages, terminal commands, desktop
-window support, and the default model. Exit code `0` only when every check
+Check the setup: config folder, installed packages, the libraries of KT itself, terminal
+commands, desktop window support, and the default model. Exit code `0` only when every check
 passed. After the checks it lists what is open: the same list as **Settings →
 Check**, read from the servers that run on this computer, or from the computer
 itself when none runs. The list never changes the exit code.
+
+A library of KT that is missing, does not fit or lacks files is named, with the one command
+that repairs this install. When more than one KT is on `PATH`, all are listed with the
+command that removes each; `kt --version` lists them too.
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
@@ -913,6 +928,10 @@ kt serve stop [--timeout 30] [--home-dir PATH]
 `--timeout` as `stop` does and every flag of `start`; one that you give replaces the one
 from before. `--no-resume` counts for this restart only.
 
+This also takes a server of KT 2.x over to the installed version. 2.x recorded only the
+address, the port, `--dev` and the log level: give `--mode`, `--lab-bind` and
+`--lab-token` once more.
+
 ```
 kt serve restart [--timeout 30] [flags of start]
 ```
@@ -1139,13 +1158,17 @@ kt extension info <name>
 
 ### `kt extension new`
 
-Create the skeleton of a new package.
+Make a small package that works at once, to change into your own: a tool, a plugin with a
+setting, a creature that uses both, and a test. It is the package of
+[Your first package](../tutorials/first-package.md). The command also says the next two: how to
+install it and how to talk to its creature.
 
 ```
 kt extension new <name> [--ui] [--dir .]
 ```
 
-- `--ui`: include a settings section and a side panel for the dashboard.
+- `--ui`: make one for the dashboard instead: a settings section and a side panel
+  ([UI extensions](../guides/ui-extensions.md)).
 - `--dir`: folder to create it in (default: the current one).
 
 ---

@@ -36,6 +36,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.math_threads import import_numpy
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
@@ -138,6 +139,7 @@ def resume_cli(
             print(say(empty, folder=session_dir()), file=sys.stderr)
         return 1
 
+    import_numpy()
     row = None if here else row_of(path)
     if row is not None and row.machines:
         code = resume_there(
@@ -160,7 +162,10 @@ def resume_cli(
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
     if io_mode is None and not _reads_lines(None):
-        io_mode = "tui" if ktui_unavailable() else "ktui"
+        io_mode = "ktui"
+        if missing := ktui_unavailable():
+            print(missing, file=sys.stderr)
+            io_mode = "tui"
     mark_startup("session_found", surface=io_mode or "lines")
     resolved_pwd = _resolve_missing_pwd(path, pwd_override)
     if resolved_pwd is False:

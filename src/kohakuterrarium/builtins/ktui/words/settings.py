@@ -505,6 +505,40 @@ WORDS = {
     "fullscreen": ("全螢幕", "全屏", "全画面", "전체 화면", "Vollbild"),
     "Theme": ("主題", "主题", "テーマ", "테마", "Design"),
     "Language": ("語言", "语言", "言語", "언어", "Sprache"),
+    "auto follows the terminal": (
+        "自動：跟著終端機的背景",
+        "自动：跟着终端的背景",
+        "自動：ターミナルの背景に合わせます",
+        "자동: 터미널의 배경을 따릅니다",
+        "automatisch: wie der Hintergrund des Terminals",
+    ),
+    "GNU screen counts lines and dots as two columns, so nothing stands in its place. "
+    "Put `cjkwidth off` into ~/.screenrc and start screen again.": (
+        "GNU screen 把線條和圓點算成兩格寬，畫面會錯位。請在 ~/.screenrc 加上 "
+        "`cjkwidth off`，再重新開 screen。",
+        "GNU screen 把线条和圆点算成两格宽，画面会错位。请在 ~/.screenrc 加上 "
+        "`cjkwidth off`，再重新打开 screen。",
+        "GNU screen は線や点を 2 桁と数えるので、表示がずれます。~/.screenrc に "
+        "`cjkwidth off` を書いて、screen を開き直してください。",
+        "GNU screen이 선과 점을 두 칸으로 세어 화면이 어긋납니다. ~/.screenrc에 "
+        "`cjkwidth off`를 넣고 screen을 다시 여세요.",
+        "GNU screen zählt Linien und Punkte als zwei Spalten, deshalb steht nichts an "
+        "seinem Platz. `cjkwidth off` in ~/.screenrc eintragen und screen neu starten.",
+    ),
+    "This terminal draws lines and dots two columns wide, so nothing stands in its place. "
+    "Set its characters of ambiguous width to narrow.": (
+        "這個終端機把線條和圓點畫成兩格寬，畫面會錯位。請在終端機的設定裡把"
+        "「寬度不明確的字元」改成窄（半形）。",
+        "这个终端把线条和圆点画成两格宽，画面会错位。请在终端的设置里把"
+        "“宽度不明确的字符”改成窄（半角）。",
+        "このターミナルは線や点を 2 桁の幅で描くので、表示がずれます。ターミナルの設定で"
+        "「曖昧な幅の文字」を狭く（半角に）してください。",
+        "이 터미널은 선과 점을 두 칸 너비로 그려 화면이 어긋납니다. 터미널 설정에서 "
+        "너비가 모호한 문자를 좁게 바꾸세요.",
+        "Dieses Terminal zeichnet Linien und Punkte zwei Spalten breit, deshalb steht "
+        "nichts an seinem Platz. Zeichen mit unklarer Breite in seinen Einstellungen auf "
+        "schmal stellen.",
+    ),
     "auto follows this computer": (
         "自動：跟隨這台電腦",
         "自动：跟随这台电脑",

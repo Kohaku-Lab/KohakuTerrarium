@@ -4,7 +4,7 @@
  * stands still for long and moves once; one that waits calls at once and each time later;
  * one that sleeps goes on slowly. An idle one that is greeted moves soon.
  *
- * `at(now)` gives `{action, frame}`, or null for the still picture.
+ * `at(now)` gives `{action, frame}`, or null for the still picture; `next(now)` when that may change.
  */
 
 const SECOND = 1000
@@ -22,6 +22,10 @@ const GREETING = 4 * SECOND
 const SOON = SECOND
 // A run that goes on again this soon has not ended.
 const PAUSE = 400
+// Those without a place ask again together, each time this long has passed.
+const TURN = SECOND
+// How soon one asks again whose picture is not here.
+const LATER = 30 * SECOND
 
 /**
  * `loops` by name as `{ms: [...]}`; `ready(name)` says whether its picture is
@@ -51,6 +55,7 @@ export function createTempo(
   // The answer to a greeting, as `{name, from}`.
   let answer = null
   let last = ""
+  let refused = false
 
   /** The loop to begin at `now`, "" for none. */
   function pick(now) {
@@ -124,9 +129,25 @@ export function createTempo(
       }
       const name = pick(now)
       if (!name) done()
-      if (!name || !may(name, !!answer)) return null
+      refused = !!name && !may(name, !!answer)
+      if (!name || refused) return null
       begin(name, now)
       return { action: name, frame: 0 }
+    },
+
+    /** When `at` may give something else after `now`, as long as nobody greets or wants anything. */
+    next(now) {
+      const pause = quiet && now < quiet + PAUSE ? quiet + PAUSE : Infinity
+      if (playing) {
+        const { ms } = loops[playing.name]
+        const through = (now - playing.from) * playing.speed
+        let sum = 0
+        for (const lasting of ms) if (sum <= through) sum += lasting
+        return Math.min(pause, playing.from + sum / playing.speed)
+      }
+      if (refused) return Math.min(pause, (Math.floor(now / TURN) + 1) * TURN)
+      const from = situation === "idle" && answer ? answer.from : rest
+      return Math.min(pause, from > now ? from : now + LATER)
     },
   }
 }

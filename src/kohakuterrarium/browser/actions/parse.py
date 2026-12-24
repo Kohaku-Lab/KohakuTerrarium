@@ -27,7 +27,6 @@ from kohakuterrarium.browser.actions.kinds import (
     REPEAT_TIMES,
     SCROLL_DEFAULT_PX,
     SCROLL_MAX_PX,
-    WAIT_MAX_S,
     Action,
     Condition,
     Control,
@@ -255,7 +254,7 @@ def _parse_one(
             values.update(reader.point_or_ref("ref", "x", "y"))
             values.update(reader.point_or_ref("to", "to_x", "to_y"))
         case "upload":
-            values.update(reader.target())
+            values.update(reader.point_or_target())
             values["files"] = reader.indexes("files", file_count)
         case "wait":
             values.update(_wait(reader))
@@ -279,7 +278,7 @@ def _click(reader: "_Reader") -> dict[str, Any]:
 
 def _type(reader: "_Reader", secrets: Sequence[str] | None) -> dict[str, Any]:
     values: dict[str, Any] = {
-        **reader.target(),
+        **reader.target(required="secret" in reader.item),
         "submit": reader.boolean("submit", False),
         "slowly": reader.boolean("slowly", False),
     }
@@ -296,6 +295,8 @@ def _type(reader: "_Reader", secrets: Sequence[str] | None) -> dict[str, Any]:
         values["secret"] = name
     else:
         values["text"] = reader.text("text", required=False, empty=True) or ""
+        if not values["text"] and "ref" not in values and "control" not in values:
+            raise reader.fail("it needs text, and a target when a field is to be empty")
     return values
 
 
@@ -304,12 +305,14 @@ def _scroll(reader: "_Reader") -> dict[str, Any]:
         return target
     default = 0.0 if "dx" in reader.item else SCROLL_DEFAULT_PX
     dy = reader.number("dy", -SCROLL_MAX_PX, SCROLL_MAX_PX, default)
-    return {"dx": reader.number("dx", -SCROLL_MAX_PX, SCROLL_MAX_PX, 0.0), "dy": dy}
+    dx = reader.number("dx", -SCROLL_MAX_PX, SCROLL_MAX_PX, 0.0)
+    at = reader.point_or_target() if "x" in reader.item or "y" in reader.item else {}
+    return {**at, "dx": dx, "dy": dy}
 
 
 def _wait(reader: "_Reader") -> dict[str, Any]:
     if "seconds" in reader.item:
-        return {"seconds": reader.number("seconds", 0, WAIT_MAX_S)}
+        return {"seconds": reader.number("seconds", 0, LONG_LIST_S)}
     given = [key for key in _WAITS_FOR if key in reader.item]
     if len(given) > 1:
         raise reader.fail(f"it waits for {' and '.join(given)}; {FORM}")

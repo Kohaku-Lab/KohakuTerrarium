@@ -25,6 +25,7 @@ _DIALOG = re.compile(
     r"(?<![\w.$])(?<!function )(?:window\.)?(alert|confirm|prompt)\((?!\s*\)\s*\{)"
 )
 MAX_NAMED = 5
+NO_PICTURE = "no such picture in the working folder"
 
 
 def page_fallback(title: str) -> str:
@@ -50,12 +51,15 @@ def page_spec(
 
 
 def page_faults(
-    html: str, hosts: Iterable[str], is_picture: Callable[[str], bool]
+    html: str,
+    hosts: Iterable[str],
+    is_picture: Callable[[str], bool],
+    no_picture: str = NO_PICTURE,
 ) -> str:
     """What to tell the creature that wrote ``html``: the parts that will not work.
 
     ``hosts`` are those the page may load from; ``is_picture`` says whether a path
-    names a picture the page can show.
+    names a picture the page can show, and ``no_picture`` leads the list of the others.
     """
     page = _Parts()
     page.feed(html)
@@ -66,14 +70,17 @@ def page_faults(
     pictures = [name for name in page.pictures if not is_picture(name)]
     faults = []
     if pictures:
-        faults.append(f"no such picture in the working folder: {_named(pictures)}")
+        faults.append(f"{no_picture}: {_named(pictures)}")
     if page.files:
         faults.append(
             f"a page opens no files but pictures, so these do not load: "
             f"{_named(page.files)}. Put what is in them into the page"
         )
     if away:
-        faults.append(f"not among the allowed hosts, so nothing loads: {_named(away)}")
+        faults.append(
+            f"not among the allowed hosts, so nothing loads until the user allows it "
+            f"above the page: {_named(away)}"
+        )
     if _NETWORK.search(script):
         faults.append(
             "a page has no network, so its requests fail: get the data with your "
@@ -137,4 +144,11 @@ async def page_answer(
     return f"{shown}\nmessage {message.name}{source}: {body}"
 
 
-__all__ = ["RENDERER", "page_answer", "page_fallback", "page_faults", "page_spec"]
+__all__ = [
+    "NO_PICTURE",
+    "RENDERER",
+    "page_answer",
+    "page_fallback",
+    "page_faults",
+    "page_spec",
+]

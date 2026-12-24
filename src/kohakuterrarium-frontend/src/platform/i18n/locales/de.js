@@ -74,7 +74,7 @@ export default {
   "sessions.loading": "Sitzungen werden geladen...",
   "sessions.failedTitle": "Sitzungen konnten nicht geladen werden",
   "sessions.noSaved": "Keine gespeicherten Sitzungen",
-  "sessions.noSavedHint": "Sitzungen werden automatisch gespeichert, während Instanzen laufen.",
+  "sessions.noSavedHint": "KT speichert jede Sitzung von selbst. Beginne eine mit „Neue Sitzung“.",
   "sessions.searchPlaceholder":
     "Sitzungen nach Name, Konfiguration, Kreaturen oder Vorschau durchsuchen...",
   "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',
@@ -207,6 +207,7 @@ export default {
   "settings.prefs.notificationPermission.granted": "Erlaubt",
   "settings.prefs.notificationPermission.denied": "Blockiert",
   "settings.prefs.notificationPermission.unsupported": "Nicht verfügbar",
+  "settings.prefs.notificationPermission.homescreen": "Home-Bildschirm nötig",
   "settings.prefs.notificationPermission.desktop": "Desktop-App",
   "settings.prefs.notificationPermissionHint.default":
     "Der Browser benötigt deine ausdrückliche Erlaubnis für Systembenachrichtigungen.",
@@ -216,6 +217,8 @@ export default {
     "Benachrichtigungen sind blockiert. Erlaube sie in den Website-Einstellungen des Browsers.",
   "settings.prefs.notificationPermissionHint.unsupported":
     "Systembenachrichtigungen sind in dieser Umgebung nicht verfügbar.",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "Safari auf iPhone und iPad zeigt Mitteilungen nur für Seiten auf dem Home-Bildschirm: Tippe auf „Teilen“, dann „Zum Home-Bildschirm“, und öffne KT von dort.",
   "settings.prefs.notificationPermissionHint.desktop":
     "Browser-Systembenachrichtigungen sind in kt app nicht verfügbar. Verwende unten die Desktop-Fenster-Aufmerksamkeit.",
   "settings.prefs.dynamicTitle": "Dynamischer Fenstertitel",
@@ -960,6 +963,15 @@ export default {
   "app.notLoaded":
     "Von {host} wird nichts geladen: Eine Seite hat kein Netz und nur bekannte Hosts.",
   "app.errorTold": "Die Kreatur erfährt davon.",
+  "app.notAllowed": "{hosts} wurde nicht geladen: kein erlaubter Host.",
+  "app.allowHere": "Hier erlauben",
+  "app.allowAlways": "Immer erlauben",
+  "app.allowHint": "Diese Seite darf Bilder, Stile, Schriften und Skripte von {hosts} laden",
+  "app.allowAlwaysHint": "Jede Seite darf Bilder, Stile, Schriften und Skripte von {hosts} laden",
+  "app.hosts": "Hosts, von denen jede Seite laden darf",
+  "app.hostsHint":
+    "Du hast sie über einer Seite erlaubt. Seiten dürfen Bilder, Stile, Schriften und Skripte von ihnen laden.",
+  "app.hostRemove": "Entfernen",
   "app.dismiss": "Ausblenden",
   "app.openLinkTitle": "Link aus der App öffnen?",
   "app.open": "Öffnen",

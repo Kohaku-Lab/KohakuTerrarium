@@ -244,8 +244,9 @@ and runs at most one browser on them.
   session is told, and the old profile stays until `empty`. `use` changes it.
 - `sign_in` opens the same browser on the same folder as a plain window that nobody
   drives; sessions are refused meanwhile. `sign_in_session` is a session of no
-  creature for the same purpose, beside the others. `empty` closes everything and
-  deletes the folder.
+  creature for the same purpose, beside the others; `signed_in.follow` finds the names
+  of the websites meanwhile, from the password fields and the names of cookies, never
+  from a value. `empty` closes everything and deletes the folder.
 - `kept/running.json` names the process that has the folder open. A KohakuTerrarium
   that starts later takes over a window that is still open, and ends a driven browser
   that an ended run left.
@@ -276,6 +277,7 @@ anything for a model:
 | `profiles` | one browser per persistent profile: a launch waits for the last browser on it to be known gone, or refuses |
 | `settle`, `tabs`, `tasks` | settling after a load or action, the tab registry, background futures |
 | `downloads`, `dialogs` | download saving and caps; dialog bookkeeping |
+| `drop` | files dropped on a place of the page, where the page takes them |
 | `session/types`, `session/sink`, `session/lifecycle` | states and limits, driver events, launch / lock / teardown / idle close |
 | `session/reading`, `read` | the structured read and its one-shot helper |
 | `session/live`, `live/` | the session as a screen of `../screen/`: tabs, dialogs and fields beside the picture, the screencast, the user's input and the files they hand to a page |
@@ -286,6 +288,7 @@ The **agent-facing layer** turns pages into text for a model:
 | Module | Concern |
 |---|---|
 | `snapshot`, `hidden`, `observe`, `refs` | ARIA snapshots, hidden-text and password filtering, observations, element refs |
+| `shown/tidy`, `shown/long`, `shown/pdf` | what a result shows of a page: the same in fewer lines; the dialogs, the beginning of the main part and the controls of a long one, with the line it goes on at; the text of a PDF by pages |
 | `results`, `images` | result wording and the untrusted wrapper; screenshot sizing |
 | `actions/kinds`, `actions/parse` | the actions of `browser_act` and their fields; reading them, including the neutral "not given" values a strict native tool call fills in, which nested action items need |
 | `actions/find` | the one control called by a role and a name, or the answer why there is none or more than one |

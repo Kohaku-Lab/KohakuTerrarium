@@ -91,7 +91,7 @@ def _not_heard(
     return {
         one
         for one in known
-        if one.hearer in record.awaited or homes.get(one.hearer[1]) == one.hearer[0]
+        if one.hearer in record.not_whole or homes.get(one.hearer[1]) == one.hearer[0]
         if one.hearer[0] != node_id or one not in told
     }
 
@@ -119,7 +119,7 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
             continue
         if not all(is_here(service, graph_id=graph) for graph in here):
             continue
-        if record.awaited & set(ends):
+        if record.not_whole & set(ends):
             continue
         beside = {
             one.hearer
@@ -137,7 +137,7 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
                 graph_id=bridge.sender[1],
                 channel=bridge.channel,
                 target_graph_id=bridge.hearer[1],
-                others={graph for _node, graph in beside - record.awaited},
+                others={graph for _node, graph in beside - record.not_whole},
             )
         except Exception:
             logger.exception("a channel between nodes is not heard", bridge=str(bridge))

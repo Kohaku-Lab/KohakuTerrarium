@@ -19,7 +19,7 @@ describe("toolArgPieces", () => {
   it("keeps the summary text and marks the file", () => {
     const call = { name: "read", args: { path: "src/a b.py", offset: 19, limit: 5 } }
     expect(text(call)).toBe("src/a b.py offset=19 limit=5")
-    expect(file(call)).toEqual({ path: "src/a b.py", line: 20, endLine: 24 })
+    expect(file(call)).toEqual({ path: "src/a b.py", line: 19, endLine: 23 })
   })
 
   it("keeps the whole path behind a shortened one, and reads JSON arguments", () => {
@@ -118,6 +118,12 @@ describe("a call at a creature's screen", () => {
   it("says what the steps do, and shows other lists as JSON", () => {
     expect(text(call).trim()).toBe("steps=click, type")
     expect(text({ ...call, args: JSON.stringify({ steps }) }).trim()).toBe("steps=click, type")
+    const actions = [{ kind: "click", ref: "e5" }, { kind: "press" }]
+    // some models send the list as text
+    for (const list of [actions, JSON.stringify(actions)])
+      expect(text({ name: "browser_act[a1b2c3]", args: { actions: list } }).trim()).toBe(
+        "actions=click, press",
+      )
     expect(text({ name: "other", args: { region: [0, 60] } }).trim()).toBe("region=[0,60]")
   })
 

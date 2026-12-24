@@ -21,7 +21,6 @@ from uuid import uuid4
 from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli.leaving import Leaving
 from kohakuterrarium.cli.nearby import tell_meant
-from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
     PipedRun,
@@ -37,7 +36,7 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
-from kohakuterrarium.cli.task_notes import TaskNotes
+from kohakuterrarium.cli.task_end import OnlyServers
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
@@ -93,7 +92,7 @@ def run_agent_cli(
     extra_channels: list[str] | None = None,
     task: str | None = None,
     task_timeout: float | None = None,
-    task_background_wait: float = TASK_BACKGROUND_WAIT,
+    task_background_wait: float | None = None,
     task_foreground: bool = False,
 ) -> int:
     """Run a creature or recipe from the CLI through the engine.
@@ -230,14 +229,15 @@ def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
 
 
 async def _run_task(
-    agent, task: str, timeout: float | None, background_wait: float
+    agent, task: str, timeout: float | None, background_wait: float | None
 ) -> int:
     """Run ``task`` and what its background jobs bring back: reply on stdout.
 
     ``background_wait`` caps the wait while only background jobs are running;
-    ``0`` ends the run with the first turn, ``inf`` sets no limit.
+    ``0`` ends the run with the first turn, ``inf`` sets no limit. ``None`` waits for
+    all of them but servers that only wait for requests.
     """
-    unlimited = math.isinf(background_wait)
+    unlimited = background_wait is None or math.isinf(background_wait)
     started = time.monotonic()
 
     def tell_wait(jobs: list[str]) -> None:
@@ -248,7 +248,7 @@ async def _run_task(
             text = "Waiting for background work: {jobs}"
         else:
             text = "Waiting up to {seconds} s for background work (--task-background-wait): {jobs}"
-        values = {"hours": hours, "seconds": f"{background_wait:g}"}
+        values = {"hours": hours, "seconds": f"{background_wait or 0:g}"}
         print(say(text, jobs=", ".join(jobs), **values), file=sys.stderr)
 
     if background_wait == 0:
@@ -262,6 +262,11 @@ async def _run_task(
             idle_timeout=None if unlimited else background_wait,
             on_wait=tell_wait,
             wait_notice_every=TASK_WAIT_NOTICE,
+            enough=(
+                OnlyServers(agent, can_be_told=True)
+                if background_wait is None
+                else None
+            ),
             source="task",
             raise_on_error=False,
         )
@@ -337,7 +342,7 @@ async def _run(
     extra_channels: list[str],
     task: str | None = None,
     task_timeout: float | None = None,
-    task_background_wait: float = TASK_BACKGROUND_WAIT,
+    task_background_wait: float | None = None,
     task_foreground: bool = False,
     only_errors: bool = False,
 ) -> int:
@@ -501,7 +506,8 @@ async def _run(
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
-                agent.output_router.add_secondary(TaskNotes())
+                if from_recipe:
+                    agent.output_router.add_secondary(TaskNotes())
                 return await _run_task(agent, task, task_timeout, task_background_wait)
             if piped_run is not None:
                 return await piped_run.wait()

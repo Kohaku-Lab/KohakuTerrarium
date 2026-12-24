@@ -1,0 +1,116 @@
+"""The files of a creature that works where its server is, for a terminal on another computer:
+completing ``@`` paths, saying where a named file is, and bringing attached files there.
+"""
+
+import time
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.builtins.ktui.attach import (
+    completions,
+    file_words,
+    place_part,
+)
+from kohakuterrarium.builtins.ktui.format import size_text
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.session.machines import HOST_NODE
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
+
+# a folder that was listed is not asked for again for so many seconds
+KEPT_SECONDS = 10.0
+
+Entry = tuple[str, bool, str]
+
+
+class RemoteFiles:
+    def __init__(self, agent: "RemoteAgent") -> None:
+        self._agent = agent
+        self._listed: dict[str, tuple[float, list[Entry]]] = {}
+
+    @property
+    def _root(self) -> PurePath:
+        """The creature's folder, a path of its own machine."""
+        written = self._agent.pwd
+        kind = PurePosixPath if written.startswith("/") else PureWindowsPath
+        return kind(written)
+
+    async def _entries(self, folder: PurePath) -> list[Entry]:
+        """Name, whether it is a folder, and size of what is in ``folder``."""
+        session, where = self._agent.session, str(folder)
+        at, listed = self._listed.get(where, (0.0, []))
+        if at and time.monotonic() - at < KEPT_SECONDS:
+            return listed
+        query = {"root": where, "depth": 1}
+        creature = session.creatures.get(self._agent.creature_id)
+        if creature is not None and creature.home != HOST_NODE:
+            query["node"] = creature.home
+        tree = await session.get("/api/files/tree", **query) or {}
+        listed = [
+            (
+                str(one["name"]),
+                folder_,
+                "" if folder_ else size_text(one.get("size") or 0),
+            )
+            for one in tree.get("children") or []
+            for folder_ in [one.get("type") == "directory"]
+        ]
+        self._listed[where] = (time.monotonic(), listed)
+        return listed
+
+    async def suggestions(self, query: str) -> list[dict]:
+        """What completes ``query``, as ``path_suggestions`` has it for files here."""
+        folder = query.replace("\\", "/").rpartition("/")[0]
+        try:
+            entries = await self._entries(self._root / folder)
+        except RemoteError:
+            return []
+        return completions(entries, query)
+
+    async def _is_file(self, path: PurePath) -> bool:
+        """Whether there is such a file; asked again while the server is not reached."""
+        try:
+            entries = await self._agent.session.surely(
+                lambda: self._entries(path.parent)
+            )
+        except RemoteError:
+            return False
+        return any(name == path.name and not folder for name, folder, _ in entries)
+
+    async def _on_its_machine(self, part: dict) -> dict:
+        """A file part whose ``path`` is one of the creature's machine."""
+        file = part.get("file") if part.get("type") == "file" else None
+        if not file or file.get("is_inline") or not file.get("path"):
+            return part
+        session, path = self._agent.session, Path(file["path"])
+        there = await session.surely(
+            lambda: session.upload(self._agent.creature_id, path)
+        )
+        return {**part, "file": {**file, "path": there}}
+
+    @staticmethod
+    def needed(content: Any) -> bool:
+        """Whether :meth:`brought` has to ask the server something about ``content``."""
+        if isinstance(content, str):
+            return any(True for _ in file_words(content))
+        return any(
+            (part.get("type") == "file" and not part["file"].get("is_inline"))
+            or any(True for _ in file_words(str(part.get("text") or "")))
+            for part in content
+        )
+
+    async def brought(self, content: Any) -> Any:
+        """A message with its attached files on the creature's machine and the places of the
+        files it names with ``@``."""
+        parts = [{"type": "text", "text": content}] if isinstance(content, str) else []
+        parts = parts or [await self._on_its_machine(part) for part in content]
+        places: list[PurePath] = []
+        for part in list(parts):
+            for word in file_words(str(part.get("text") or "")):
+                path = self._root / word
+                if path not in places and await self._is_file(path):
+                    places.append(path)
+        if not places and isinstance(content, str):
+            return content
+        return parts + [place_part(path, self._root).to_dict() for path in places]

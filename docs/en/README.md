@@ -40,6 +40,7 @@ Step-by-step learning paths.
 - [First Custom Tool](tutorials/first-custom-tool.md)
 - [First Plugin](tutorials/first-plugin.md)
 - [First Package](tutorials/first-package.md)
+- [First Package in Studio](tutorials/first-package-in-studio.md)
 - [Locking down your host](tutorials/locking-down-your-host.md)
 
 ### Guides
@@ -67,7 +68,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 **Creatures that work on their own**
 
 - [Gems](guides/gems.md): creatures that look after your whole KT and wake by themselves.
-- [Goal](guides/goal.md): `/goal`: a piece of work a creature keeps at over many turns until it is reached.
+- [Drives and /goal](guides/goal.md): a piece of work a creature keeps at over many turns until its goal is reached.
 - [Computer use](guides/computer-use.md): a screen of their own for creatures, in Docker, in WSL or beside yours on Linux.
 - [Browser](guides/browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
 - [Symbionts](guides/symbionts.md): invite Claude Code, Codex or another agent outside KT into a session, or let it manage the whole KT, with `kt-link`.
@@ -100,7 +101,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Programmatic Usage](guides/programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.
 - [Composition](guides/composition.md): `>>`, `&`, `|`, `*` pipelines from Python.
 - [Studio](guides/studio.md): the management layer for catalog, identity, sessions, persistence, attach, and editors.
-- [Programmatic Drive](guides/programmatic-drive.md): the runtime behind goals and other long-lasting work, from Python: create/administer Drives, propose completion, sidecar persistence, resume.
+- [Programmatic Drive](guides/programmatic-drive.md): the runtime behind long-lasting work, from Python: create/administer Drives, propose completion, sidecar persistence, resume.
 - [Examples](guides/examples.md): what every folder under `examples/` demonstrates.
 
 ### Concepts

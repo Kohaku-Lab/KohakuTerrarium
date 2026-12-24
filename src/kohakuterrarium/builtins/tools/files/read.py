@@ -5,10 +5,11 @@ import base64
 import io
 import os
 import time
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
-from kohakuterrarium.builtins.tools.files.binary import is_not_text
+from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.llm.message import ImagePart, TextPart
@@ -21,6 +22,7 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.encoding import Encoding, read_with, shown
 from kohakuterrarium.utils.logging import get_logger
 
 aiofiles = deferred_module("aiofiles")
@@ -31,22 +33,91 @@ ImageChops = deferred_module("PIL.ImageChops")
 logger = get_logger(__name__)
 
 MAX_DEFAULT_LINES = 2000
+MAX_LINE_CHARS = 2000
+MAX_TEXT_BYTES = 250 * 1024
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 
-def _lines_of(path: Path, start: int, stop: int) -> tuple[list[str], int]:
+@dataclass
+class _Lines:
+    """Some lines of a text file."""
+
+    kept: list[str]
+    total: int
+    encoding: Encoding
+
+
+def _lines_of(path: Path, start: int, stop: int) -> _Lines:
     """The lines ``start`` to ``stop`` of a file and how many it has (blocking).
 
     No more than those are kept, however large the file is.
     """
-    kept: list[str] = []
-    total = 0
-    with path.open(encoding="utf-8", errors="replace") as file:
+
+    def take(file: TextIO) -> tuple[list[str], int]:
+        kept: list[str] = []
+        total = 0
         for line in file:
             if start <= total < stop:
                 kept.append(line)
             total += 1
-    return kept, total
+        return kept, total
+
+    (kept, total), encoding = read_with(path, take)
+    return _Lines(kept, total, encoding)
+
+
+def _page(lines: _Lines, first: int, most_bytes: int, whole: bool) -> tuple[str, int]:
+    """The numbered ``lines`` that fit, and how many those are.
+
+    Very long lines are cut unless they are to be shown ``whole``.
+    """
+    rows: list[str] = []
+    size = 0
+    for number, line in enumerate(lines.kept, start=first):
+        text = shown(line.rstrip("\n\r"))
+        if len(text) > MAX_LINE_CHARS and not whole:
+            text = (
+                f"{text[:MAX_LINE_CHARS]} ... (the first {MAX_LINE_CHARS} of "
+                f"{len(text)} characters; offset={number}, limit=1 shows all)"
+            )
+        row = f"{number:6}→{text}"
+        size += len(row.encode("utf-8", "replace")) + 1
+        if 0 < most_bytes < size:
+            if rows:
+                break
+            row = row.encode("utf-8", "replace")[:most_bytes].decode("utf-8", "ignore")
+            row += f" ... (cut here, {len(text)} characters; python can show the rest)"
+        rows.append(row)
+    return "\n".join(rows), len(rows)
+
+
+def _remarks(lines: _Lines, first: int, count: int) -> str:
+    """How to get the rest of the file, and its encoding when that is unusual."""
+    said: list[str] = []
+    after = first + count
+    if not lines.total:
+        said.append("The file is empty.")
+    elif not count:
+        said.append(f"The file has {lines.total} lines, none from line {first} on.")
+    elif after <= lines.total:
+        said.append(
+            f"Showing lines {first}-{after - 1} of {lines.total}; "
+            f"offset={after} goes on."
+        )
+    if not lines.encoding.usual:
+        guess = ", as far as one can tell" if lines.encoding.guessed else ""
+        said.append(
+            f"The file is in {lines.encoding.label}{guess}; an edit keeps that."
+        )
+    return f"({' '.join(said)})" if said else ""
+
+
+def _whole_number(args: dict[str, Any], name: str) -> int:
+    """The argument ``name``; 0 when it is not given."""
+    try:
+        return max(int(args.get(name) or 0), 0)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a whole number") from None
 
 
 @register_builtin("read")
@@ -95,77 +166,38 @@ class ReadTool(BaseTool):
         if _is_image_file(file_path):
             return await self._read_image(file_path, path)
 
-        # PDFs interpret the text-range arguments as page offset and page count.
-        if file_path.suffix.lower() == ".pdf":
-            page_offset = int(args.get("offset", 0))
-            page_limit = int(args.get("limit", 0))
-            return await self._read_pdf(file_path, path, page_offset, page_limit)
+        try:
+            offset = _whole_number(args, "offset")
+            limit = _whole_number(args, "limit")
+        except ValueError as e:
+            return ToolResult(error=str(e))
 
-        if is_not_text(file_path):
-            return ToolResult(
-                error=f"Binary file detected ({file_path.suffix}). "
-                "Use bash with xxd, file, or other tools to inspect binary files."
-            )
+        # PDFs interpret the text-range arguments as first page and page count.
+        if file_path.suffix.lower() == ".pdf":
+            return await self._read_pdf(file_path, path, offset, limit)
 
         if not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
 
-        offset = int(args.get("offset", 0))
-        limit = int(args.get("limit", 0))
+        if is_not_text(file_path):
+            return ToolResult(error=not_text(file_path))
 
-        max_output_bytes = int(self.config.extra.get("max_output_bytes", 256 * 1024))
+        first = max(offset, 1)
+        most_bytes = int(self.config.extra.get("max_output_bytes", MAX_TEXT_BYTES))
         try:
-            offset = max(offset, 0)
-            wanted = limit if limit > 0 else MAX_DEFAULT_LINES
             # Taken before reading: a change meanwhile then counts as not read.
             mtime_ns = os.stat(file_path).st_mtime_ns
-            lines, total_lines = await asyncio.to_thread(
-                _lines_of, file_path, offset, offset + wanted
-            )
+            stop = first - 1 + (limit or MAX_DEFAULT_LINES)
+            lines = await asyncio.to_thread(_lines_of, file_path, first - 1, stop)
+            page, count = _page(lines, first, most_bytes, limit == 1)
+            remarks = _remarks(lines, first, count)
+            output = "\n\n".join(part for part in (page, remarks) if part)
 
-            # Format with line numbers
-            output_lines = []
-            start_line = offset + 1
-            for i, line in enumerate(lines):
-                line_num = start_line + i
-                # Remove trailing newline for cleaner output
-                line_content = line.rstrip("\n\r")
-                # Truncate individual long lines
-                if len(line_content) > 2000:
-                    total_chars = len(line_content)
-                    line_content = (
-                        line_content[:2000]
-                        + f" ... (line truncated, {total_chars} chars)"
-                    )
-                output_lines.append(f"{line_num:6}→{line_content}")
-
-            output = "\n".join(output_lines)
-
-            # Add truncation notice if applicable
-            if limit > 0 and offset + limit < total_lines:
-                output += f"\n\n... (showing lines {offset + 1}-{offset + len(lines)} of {total_lines})"
-            elif limit == 0 and offset + len(lines) < total_lines:
-                output += (
-                    f"\n\n... (showing lines {offset + 1}-{offset + len(lines)} "
-                    f"of {total_lines}. Use offset/limit to read more.)"
-                )
-
-            # Truncate total output if it exceeds max bytes
-            if max_output_bytes > 0 and len(output.encode("utf-8")) > max_output_bytes:
-                output = output.encode("utf-8")[:max_output_bytes].decode(
-                    "utf-8", errors="ignore"
-                )
-                output += f"\n\n[Output truncated at {max_output_bytes} bytes. Use offset/limit to read specific sections.]"
-
-            logger.debug(
-                "File read",
-                file_path=str(file_path),
-                lines_read=len(lines),
-            )
+            logger.debug("File read", file_path=str(file_path), lines_read=count)
 
             # Write/edit guards require the timestamp and whether the read was partial.
             if context and context.file_read_state:
-                partial = bool(args.get("offset") or args.get("limit"))
+                partial = first > 1 or limit > 0
                 context.file_read_state.record_read(
                     str(file_path), mtime_ns, partial, time.time()
                 )
@@ -207,7 +239,10 @@ class ReadTool(BaseTool):
             return ToolResult(output="Empty PDF (0 pages).", exit_code=0)
 
         # Apply offset/limit as page range
-        start = min(page_offset, total_pages)
+        start = max(page_offset, 1) - 1
+        if start >= total_pages:
+            doc.close()
+            return ToolResult(error=f"The PDF has only {total_pages} pages.")
         end = total_pages
         if page_limit > 0:
             end = min(start + page_limit, total_pages)
@@ -217,13 +252,9 @@ class ReadTool(BaseTool):
         if page_offset == 0 and page_limit == 0 and total_pages > warn_threshold:
             doc.close()
             return ToolResult(
-                error=f"This PDF has {total_pages} pages. Reading all at once "
-                f"will be very large. Please use offset and limit to read a "
-                f"range of pages. For PDFs, offset is the starting page (0-based) "
-                f"and limit is the number of pages to read. "
-                f"Example: offset=0, limit={warn_threshold} for the first "
-                f"{warn_threshold} pages. Or offset=0, limit={total_pages} "
-                f"if you really want all pages."
+                error=f"This PDF has {total_pages} pages, a lot to read at once. "
+                f"Pick some: offset=1, limit={warn_threshold} reads pages "
+                f"1-{warn_threshold}; offset=1, limit={total_pages} reads all."
             )
 
         parts: list[TextPart | ImagePart] = []
@@ -292,6 +323,8 @@ class ReadTool(BaseTool):
         header = f"PDF: {original_path} ({total_pages} pages"
         if page_offset > 0 or page_limit > 0:
             header += f", showing pages {start + 1}-{end}"
+        if end < total_pages:
+            header += f"; offset={end + 1} goes on"
         header += ")\n"
 
         parts.insert(0, TextPart(text=header + text_content))
@@ -402,7 +435,6 @@ _UNSUPPORTED_IMAGE_EXTENSIONS = frozenset(
         ".tiff",
         ".tif",
         ".ico",
-        ".svg",
         ".heif",
         ".heic",
         ".avif",

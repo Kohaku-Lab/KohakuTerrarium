@@ -225,7 +225,7 @@ plugins:
 
 ### Sandbox 与网络
 
-- 框架是 `sandbox="allow-scripts allow-forms"`，来源不透明：没有 cookie、没有界面的存储、碰不到外层页面，也不能带着
+- 框架是 `sandbox="allow-scripts allow-forms allow-downloads"`，来源不透明：没有 cookie、没有界面的存储、碰不到外层页面，也不能带着
   凭证调用 API。
 - 页面里的 `localStorage` 是替代品：最多 48 KB，和 `kt.state` 一样跟着页面保留；`sessionStorage` 只到页面重新加载为止。
   连到网络的链接与 `window.open` 会经过 `kt.openLink`；`navigator.clipboard.writeText` 在点击之后可用。`alert`、`confirm`
@@ -236,7 +236,9 @@ plugins:
   不能送 beacon。应用自己声明的政策只能让它更严格。
 - `allowed_hosts` 开放从列出的主机加载脚本、样式、字体与图片。预设有 `common`（jsDelivr、cdnjs、unpkg、esm.sh、
   Google Fonts、Tailwind Play CDN）、`fonts`、`tailwind`。列表可以混合预设与主机名称：`[common, cdn.example.org]`。
-  这些主机几乎提供任何公开包，所以列表放宽的是能运行哪些代码，而不是数据能送到哪里。
+  这些主机几乎提供任何公开包，所以列表放宽的是能运行哪些代码，而不是数据该送到哪里。用户可以在页面
+  上方再允许其他主机，只给这个页面或给所有页面；从一台主机加载东西时，网址本身就能告诉它一些内容。
+- 页面没有指定颜色、或用了 `--kt-*` 名称的文字，在元素自己的底色上看不清楚时，浅底上会变深，深底上会变浅。
 
 ### 修改珍珠
 
@@ -246,7 +248,7 @@ plugins:
 内容：调用返回较新的版本，让生物在它上面重做，谁写的字都不会丢。
 
 `canvas(action="read", pearl=<id>, version=<n>)` 返回一个版本，默认是最新的；不写 `pearl` 时列出会话里所有的珍珠。会话里
-的其他生物可以读珍珠，只有做它的生物能改。上下文压缩之后，旧调用里的内容会缩短，用 `read` 取回。
+的其他生物可以读珍珠；做它的生物、生成那只生物的生物和特权生物能改，做它的生物离开之后也一样。上下文压缩之后，旧调用里的内容会缩短，用 `read` 取回。
 
 ### 旧名
 

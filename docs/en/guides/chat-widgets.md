@@ -277,7 +277,7 @@ newest version, and marked as untrusted. Nobody is woken for them.
 
 ### Sandbox and network
 
-- The frame is `sandbox="allow-scripts allow-forms"`: an opaque origin, so
+- The frame is `sandbox="allow-scripts allow-forms allow-downloads"`: an opaque origin, so
   no cookies, no dashboard storage, no access to the parent page and no
   credentialed calls to the API.
 - `localStorage` in the page is a stand-in: up to 48 KB, kept with the page as
@@ -294,8 +294,11 @@ newest version, and marked as untrusted. Nobody is woken for them.
   listed hosts. Presets: `common` (jsDelivr, cdnjs, unpkg, esm.sh, Google
   Fonts, Tailwind Play CDN), `fonts`, `tailwind`. A list may mix presets and
   bare host names: `[common, cdn.example.org]`. These hosts serve almost any
-  public package, so the list widens which code can run, never where data
-  can go.
+  public package, so the list widens which code can run, not where data
+  is meant to go. The user can allow a further host above the page, for that page or for
+  all; what is loaded from a host can tell it something in its address.
+- Words that the page gives no colour, or one of the `--kt-*` names, become dark on a light
+  ground of an element and light on a dark one when they could not be read there.
 
 ### Changing a pearl
 
@@ -310,7 +313,8 @@ on it and nobody's words are lost.
 
 `canvas(action="read", pearl=<id>, version=<n>)` returns one version, by
 default the newest; without `pearl` it lists all pearls of the session. Other
-creatures of the session can read a pearl, its maker changes it. After context
+creatures of the session can read a pearl; its maker, the creature that spawned the
+maker and a privileged creature change it, also once the maker has left. After context
 compaction the content in old calls is shortened; `read` returns it.
 
 ### Former names

@@ -60,8 +60,19 @@ def message_refusal(gctx: GroupContext, target: "Creature") -> str:
     return (
         "non-privileged creatures can only group_send to privileged creatures, to "
         "the creature that spawned them and to creatures they spawned; "
-        f"{target.name!r} is none of these"
+        f"{target.name!r} is none of these. {_way_to(gctx, target)}"
     )
+
+
+def _way_to(gctx: GroupContext, target: "Creature") -> str:
+    """How the caller reaches a creature that it may not write to."""
+    heard = gctx.graph.listen_edges.get(target.creature_id, set())
+    if shared := sorted(sendable_channels(gctx) & heard):
+        return f"It listens on `{shared[0]}`: use send_channel there."
+    creators = ancestors(gctx.graph, gctx.caller.creature_id)[:1]
+    if not creators:
+        return "Ask the user, or a privileged creature, for a channel you both use."
+    return "Ask your creator to pass it on, or for a channel you both use."
 
 
 def holds_drive_below(gctx: GroupContext, holders: Iterable[str]) -> bool:
@@ -173,6 +184,25 @@ def remove_wire_refusal(gctx: GroupContext, source: "Creature", target_id: str) 
     if source.creature_id in mine or target_id in mine:
         return ""
     return _outside_team(source)
+
+
+def change_pearl_refusal(
+    gctx: GroupContext, maker: "Creature | None", name: str
+) -> str:
+    """Why the caller may not change a pearl that ``name`` made.
+
+    ``maker`` is ``None`` once that creature is not in the graph any more.
+    """
+    if gctx.caller.is_privileged:
+        return ""
+    if maker is None:
+        return f"{name} made this pearl and has left; make one of your own"
+    if maker.creature_id in own_ids(gctx):
+        return ""
+    return (
+        f"{name} made this pearl and is not in your team; send it a message, or make "
+        "one of your own"
+    )
 
 
 def read_refusal(gctx: GroupContext, channel: str) -> str:

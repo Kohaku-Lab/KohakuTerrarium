@@ -122,6 +122,12 @@ src/kohakuterrarium-frontend/src/
 python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
 ```
 
+## 放不下的名字和路径
+
+名字切掉后面、留下开头：用 `truncate` 或 `line-clamp-*`，从右往左写的名字也一样。一行里用箭头连着几个名字时，加上
+`dir="ltr"`。路径切掉前面、留下结尾：用 `design/PathText.vue`。被切掉的字，全文会是它的提示
+（`design/dom/cutWords.js`）。
+
 ## 几个里选一个
 
 用哪种样式，看清单会不会变长。两种都在 `design/choice/`，放不下时可以横向滑动，选中的用 `aria-pressed` 表示。

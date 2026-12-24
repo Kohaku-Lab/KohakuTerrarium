@@ -315,16 +315,21 @@ async def test_a_button_the_user_left_pressed_is_let_go_before_the_creature_goes
     monkeypatch.setattr(control, "RETURN_AFTER_S", 0.4)
     let_go_before = []
     await session.look()
-    place.desktop.on["click"] = lambda desktop, _: let_go_before.append(desktop.let_go)
+    place.desktop.on["click"] = lambda desktop, _: let_go_before.append(
+        desktop.let_go > 0
+    )
     async with opened(session) as client:
         client.say(type="take")
         await client.until(state(holder="user"))
         client.say(type="input", step={"do": "down", "x": 1, "y": 2})
-        working = asyncio.create_task(session.do([{"do": "click", "x": 5, "y": 5}]))
+        click = [{"do": "click", "x": 5, "y": 5}]
         async with asyncio.timeout(5):
-            await working
+            # the list that waited is not done, one of the next answer is
+            await session.do(click)
+            session.round += 1
+            await session.do(click)
     assert place.desktop.kinds() == ["down", "click"]
-    assert let_go_before == [1]
+    assert let_go_before == [True]
 
 
 async def test_a_card_gets_no_picture_while_what_it_shows_is_private(

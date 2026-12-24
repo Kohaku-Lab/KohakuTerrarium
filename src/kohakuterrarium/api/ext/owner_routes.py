@@ -19,7 +19,7 @@ import json
 from functools import partial
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
+from fastapi import Depends, HTTPException, Request, WebSocket
 from fastapi import WebSocketDisconnect
 from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
@@ -44,6 +44,7 @@ from kohakuterrarium.api.ext.owners import (
     PackageOwner,
     resolve_owner,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.modules.ui_owner import (
     OwnerArgumentError,
@@ -55,8 +56,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
-ws_router = APIRouter()
+router = Router()
+ws_router = Router()
 
 OUTBOX_LIMIT = 256
 

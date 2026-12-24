@@ -1,5 +1,6 @@
 """Built-in plugin catalog and default-pack expansion."""
 
+import importlib
 from typing import Any
 
 from kohakuterrarium.utils.logging import get_logger
@@ -90,6 +91,15 @@ ONCE_OPT_IN: frozenset[str] = frozenset({"browser"})
 _PACKS: dict[str, list[str]] = {
     "auto-compact": ["compact.auto"],
 }
+
+
+def import_plugins() -> None:
+    """Import every plugin of the catalog; one that cannot be is told of when used."""
+    for spec in _PLUGINS.values():
+        try:
+            importlib.import_module(spec["module"])
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("A plugin does not import", module=spec["module"], error=exc)
 
 
 def lookup_plugin(name: str) -> dict[str, str] | None:

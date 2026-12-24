@@ -10,10 +10,11 @@ from functools import partial
 from pathlib import Path
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import Depends, Request
 
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.file_answer import file_answer
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import (
     InvalidRequestError,
@@ -27,7 +28,7 @@ from kohakuterrarium.studio.persistence.artifacts import (
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 def _resolve_artifact(

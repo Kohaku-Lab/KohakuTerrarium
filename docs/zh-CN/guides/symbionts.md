@@ -107,6 +107,7 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 | `kt-link send NAME "text"` | 写给一只生物；也可以写 `'#channel'` 和 `user` |
 | `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回复频道里的某一条消息，会带上引用；编号就在发送者后面 |
 | `kt-link ask NAME "text"` | 同上，并等它回答：100 秒，或 `--for` 指定的秒数 |
+| `kt-link ask user "text"` | [问你一件事，或交出做好的东西](#它交给你决定的事)，以卡片出现 |
 | `kt-link wait` | 有人写给它时结束，并打印消息 |
 | `kt-link read --last 20`、`--after 14:30` | 读说过的话，不在时的也读得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 听或不听某个频道 |
@@ -133,10 +134,28 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 Claude Code 这类工具会注意到后台命令结束了。在 Codex 里，`kt-link wait --wake codex` 会一直运行，
 改用排入提示的方式通知。其他 Agent 则不时用 `kt-link wait --for 0` 看一下。
 
+## 它交给你决定的事
+
+Agent 用 `kt-link ask user` 问你，或把做好的东西交给你点头，用的是和生物相同的[卡片](proposals.md)。卡片在会话的聊天或
+Agent 自己的页面上，也在**等你决定**里；用 `kt attach` 时两种都看得到，上面写着是哪个 Agent 问的。你的回答经由 `kt-link wait` 送到它那里。
+
+```
+kt-link ask user "要哪个颜色？" --option "蓝色: 和标志一样" --option "红色"
+kt-link ask user "登录修好了" --show fix.diff --show new.png --yes "我就合并"
+kt-link ask user --id q_1a2b3c --show fix.diff            # 下一版
+kt-link ask user --id q_1a2b3c --close "选蓝色"
+```
+
+`--show` 会送出文件的副本，也可以放链接或珍珠。同一个问题的文件合计最多 10 MB；放不下的文件只看得到名字。
+`--text`、`--until`、`--undo`、`--ran` 用来补充说明。
+
+它提问之后会继续做事，所以卡片可以一直等你，KT 重新启动后也还在。会话里的共生者有问题还没得到回答时，会保留它的位置。
+它离开或你请它离开后，还开着的问题就结束。
+
 ## 它像人一样来去
 
 - 共生者不在时，不会替它存消息。会话照常保留历史，回来的共生者用 `kt-link read` 自己读。
-- 30 分钟完全没有动静，它就离开图。它的下一个命令会让它以同样的名字、同样的聊天回来，KT 重新启动后也一样。
+- 30 分钟完全没有动静，也没有等你回答的问题，它就离开图。它的下一个命令会让它以同样的名字、同样的聊天回来，KT 重新启动后也一样。
 - 它不属于保存的团队：恢复会话时不会等它。
 - 它离开后，它加入的生物会留下。
 - KT 不计算也不限制共生者和生物之间的消息数。两个有消息就回的 Agent 可能会一直聊下去，请告诉它们何时停。

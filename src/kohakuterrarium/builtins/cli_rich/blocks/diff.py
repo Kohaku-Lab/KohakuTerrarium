@@ -64,6 +64,7 @@ class FileDiff:
         return "(unknown)"
 
 
+_LEFT_OUT_RE = re.compile(r"^\.\.\. (\d+) more lines (removed|added)$")
 _HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$")
 
 
@@ -124,7 +125,9 @@ def parse_unified_diff(text: str) -> list[FileDiff]:
             continue
         if current_hunk is None:
             continue
-        if raw.startswith("+"):
+        if _LEFT_OUT_RE.match(raw):
+            current_hunk.lines.append(("…", raw))
+        elif raw.startswith("+"):
             current_hunk.lines.append(("+", raw[1:]))
         elif raw.startswith("-"):
             current_hunk.lines.append(("-", raw[1:]))
@@ -237,6 +240,11 @@ def _render_hunk(hunk: Hunk, lexer: str, gutter_width: int) -> RenderableType:
     old_line = hunk.old_start
     new_line = hunk.new_start
     for sign, body in hunk.lines:
+        if left_out := _LEFT_OUT_RE.match(body) if sign == "…" else None:
+            old_line += int(left_out[1]) if left_out[2] == "removed" else 0
+            new_line += int(left_out[1]) if left_out[2] == "added" else 0
+            table.add_row("", Text(sign, style="dim"), Text(body[4:], style="dim"))
+            continue
         if sign == "+":
             line_no = new_line
             new_line += 1

@@ -193,6 +193,7 @@ class TestWait:
 
     def test_goes_on_when_kt_was_away(self, kt, capsys):
         kt.answers["wait"] = [
+            LinkError("KT answered with status 500.", 500),
             Unreachable("KT does not answer."),
             LinkError("The session is not open now.", 409),
             news(message("back")),
@@ -211,6 +212,11 @@ class TestWait:
         kt.answers["wait"] = [Unreachable("KT does not answer.")] * 1000
         assert main(["wait"]) == 1
         assert 3500 < clock[0] - 1000.0 <= 3600
+
+    def test_waiting_ends_when_kt_has_a_fault(self, kt, capsys):
+        kt.answers["wait"] = [LinkError("KT answered with status 500.", 500)] * 3
+        assert main(["wait"]) == 1
+        assert len(kt.answers["wait"]) == 1
 
 
 class TestAsk:
@@ -690,6 +696,7 @@ class TestTheWholeKt:
             "name": "fox",
             "title": "Fix it",
             "folder": "/w",
+            "machine": "box",
             "creatures": [{"name": "ada", "state": "idle"}],
         }
         you = {"name": "claude", "whole_kt": True}
@@ -699,7 +706,7 @@ class TestTheWholeKt:
         ]
         main(["who"])
         said = capsys.readouterr().out
-        assert '"Fix it" in /w: ada idle\n    in commands: fox\n' in said
+        assert '"Fix it" in /w on box: ada idle\n    in commands: fox\n' in said
         assert "Ruby" in said
         main(["who"])
         assert "No session is running." in capsys.readouterr().out
@@ -733,6 +740,37 @@ class TestTheWholeKt:
             "machine": "w1",
         }
         assert second["args"]["title"] == "Bug"
+
+    def test_a_card_for_the_user_has_options_and_files_that_fit_one_request(
+        self, seat, tmp_path, capsys
+    ):
+        for name, size in (("clip.mp4", 11 << 20), ("fix.diff", 5)):
+            (tmp_path / name).write_bytes(b"+" * size)
+        seat.answers["ask_user"] = [{"id": "q_00000a", "version": 1}]
+        shown = ("--show", "clip.mp4", "--show", "fix.diff", "--show", "https://a.b/c")
+        main(
+            [
+                "ask",
+                "user",
+                "Good?",
+                *shown,
+                "--option",
+                "藍色：穩重",
+                "--option",
+                "Red",
+            ]
+        )
+        sent = seat.asked[-1][1]
+        assert sent["options"] == [
+            {"name": "藍色", "note": "穩重"},
+            {"name": "Red", "note": ""},
+        ]
+        assert sent["show"] == [
+            {"name": "clip.mp4", "size": 11 << 20},
+            {"name": "fix.diff", "size": 5, "data": "KysrKys="},
+            "https://a.b/c",
+        ]
+        assert "clip.mp4 is too large" in capsys.readouterr().err
 
     def test_a_session_alone_is_enough_for_only(self, seat, capsys):
         seat.answers["wait"] = [

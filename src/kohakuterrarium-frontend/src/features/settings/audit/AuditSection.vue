@@ -15,7 +15,7 @@
           <ul v-if="finding.items.length" class="mt-2 flex flex-col gap-1">
             <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
               <span class="min-w-0 flex flex-wrap gap-x-2 [&>*]:[overflow-wrap:anywhere]">
-                <span class="font-mono">{{ item.label }}</span>
+                <span class="font-mono">{{ item.tool ? allowedName(item.tool, t) : item.label }}</span>
                 <span v-if="item.detail" class="text-warm-500">{{ item.detail }}</span>
                 <span v-if="item.brought" class="text-warm-500">{{ t("audit.brought") }}</span>
               </span>
@@ -28,6 +28,7 @@
       </article>
     </div>
     <p v-for="node in audit.silent" :key="node" class="kt-text-caption text-warm-500" data-test="audit-silent">{{ t("audit.silent", { node }) }}</p>
+    <PageHosts />
     <AccountReach v-if="auth.isAdmin" />
   </SectionShell>
 </template>
@@ -39,7 +40,9 @@ import AccountReach from "@/features/accounts/admin/AccountReach.vue"
 import KButton from "@/design/ActionButton.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import { onShownAgain } from "@/features/session/settings/useSectionTarget"
+import PageHosts from "@/features/settings/audit/PageHosts.vue"
 import { useAuditStore } from "@/features/settings/audit/audit"
+import { allowedName } from "@/features/shell/waiting/approval"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"

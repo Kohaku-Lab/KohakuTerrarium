@@ -80,7 +80,7 @@ function parts(name) {
   color: var(--kg-text);
   font: inherit;
   font-size: var(--kt-fs-body);
-  text-align: start;
+  text-align: left;
   cursor: pointer;
 }
 .kt-mentions__row.is-on {

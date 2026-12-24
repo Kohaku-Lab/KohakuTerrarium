@@ -26,6 +26,7 @@ from kohakuterrarium.core.output_wiring import ROOT_TARGET
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.laboratory._internal.client import (
+    RequestAbortedError,
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
@@ -582,26 +583,34 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
     queue: asyncio.Queue = asyncio.Queue()
     active = 0
     pumps: dict[str, tuple[Any, asyncio.Task]] = {}
+    # Nodes that started again while the subscription before was still ending.
+    started: set[str] = set()
 
-    async def pump(svc):
+    async def pump(node_id, svc):
         try:
             async for ev in svc.subscribe(filter):
                 await queue.put(ev)
         except ValueError as exc:
             # An older worker, which knows none of the events asked for.
             logger.debug("a machine does not tell of these events", error=str(exc))
+        except RequestAbortedError as exc:
+            # It is heard again once it is back.
+            logger.debug("a machine left before it told of events", error=str(exc))
         except Exception:
             logger.exception("subscribe pump failed")
         finally:
-            await queue.put(None)
+            await queue.put(node_id)
 
     def hear(node_id: str) -> None:
         nonlocal active
         svc = service._remotes.get(node_id)
         heard, task = pumps.get(node_id, (None, None))
-        if svc is None or (heard is svc and not task.done()):
+        if svc is None:
             return
-        pumps[node_id] = (svc, asyncio.create_task(pump(svc)))
+        if heard is svc and not task.done():
+            started.add(node_id)
+            return
+        pumps[node_id] = (svc, asyncio.create_task(pump(node_id, svc)))
         active += 1
 
     def hear_own() -> None:
@@ -617,8 +626,11 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
     try:
         while active > 0 or own is not None:
             ev = await queue.get()
-            if ev is None:
+            if isinstance(ev, str):
                 active -= 1
+                if ev in started:
+                    started.discard(ev)
+                    hear(ev)
                 continue
             yield ev
     finally:

@@ -35,6 +35,7 @@ from kohakuterrarium.utils.process_identity import (
 )
 from kohakuterrarium.utils.switches import AUTO_RESUME
 
+install_lines = deferred("kohakuterrarium.utils.install.trouble:install_lines")
 at_login_line = deferred("kohakuterrarium.cli.at_login.switch:at_login_line")
 serve_at_login_cli = deferred("kohakuterrarium.cli.at_login.switch:serve_at_login_cli")
 serve_tunnel_cli = deferred("kohakuterrarium.cli.serve_tunnel:serve_tunnel_cli")
@@ -212,6 +213,33 @@ def _given_options(args: argparse.Namespace) -> dict:
         for name, value in given.items()
         if value not in (None, KEPT_OPTIONS[name])
     }
+
+
+def _recorded_options(state: dict) -> dict:
+    """The options that a restart of the server of ``state`` asks for again.
+
+    KT 2 kept only where its server listened, not what was asked for.
+    """
+    if "given" in state:
+        return state["given"] or {}
+    names = ("host", "port", "dev", "log_level")
+    return {name: state[name] for name in names if name in state}
+
+
+def _print_other_version(state: dict) -> None:
+    """Say so when the running server is of another version than this command."""
+    running, installed = state.get("version"), get_package_version()
+    if running and running != installed:
+        print(
+            "  "
+            + say(
+                "It still runs as KT {running}; installed is {installed}. "
+                "To change over: {command}",
+                running=running,
+                installed=installed,
+                command=with_home("kt serve restart"),
+            )
+        )
 
 
 @contextmanager
@@ -528,6 +556,7 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
             ("process", runtime["pid"]),
             ("log", state.get("log_path", log_path())),
         )
+        _print_other_version(state)
         return 0
 
     if runtime["found"] is Match.UNKNOWN:
@@ -560,6 +589,8 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
     if status == "dead":
         print(say("The KT server did not start; its log says why."))
         _print_facts(("log", log_path()))
+        for line in install_lines():
+            print(line)
         _remove_runtime_files()
         return 1
 
@@ -691,6 +722,7 @@ def serve_status_cli() -> int:
         ("source code", state.get("git_commit")),
         ("log", state.get("log_path", log_path())),
     )
+    _print_other_version(state)
     _print_notes(state)
     _print_at_login()
     return 0
@@ -736,7 +768,7 @@ def serve_restart_cli(args: argparse.Namespace) -> int:
         there = coerce_fs_path(home).absolute() / "run" / "web.json"
         if _runtime_of(_load_state(there))["alive"]:
             look_in_home(args)
-    kept = {**KEPT_OPTIONS, **(_load_state().get("given") or {})}
+    kept = {**KEPT_OPTIONS, **_recorded_options(_load_state())}
     stop_code = serve_stop_cli(argparse.Namespace(timeout=args.timeout))
     if stop_code not in (0,):
         return stop_code

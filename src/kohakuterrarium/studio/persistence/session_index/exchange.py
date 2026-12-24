@@ -1,24 +1,31 @@
 """The latest exchange of a session's primary conversation, for listings.
 
 The primary conversation is the viewer's default agent, else the privileged
-``root``, else the first agent. The exchange is the latest user prompt (tool
-feedback skipped), the last reply text after it, and the number of its turn.
+``root``, else the first agent. The exchange is the latest prompt of the user, the
+last reply text, and the number of its turn. What other creatures and triggers said
+is a prompt too, with who said it.
 """
 
 import json
-import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.jobs.job import without_job_list
 from kohakuterrarium.modules.output.questions.model import without_address
-from kohakuterrarium.modules.trigger.channel_text import said_in_channel
+from kohakuterrarium.session.history.speaker import (
+    DIRECT,
+    Said,
+    said_in,
+    said_in_message,
+    with_breaks,
+)
 from kohakuterrarium.session.run_state import RUN_PREFIX
 
 QUOTE_LIMIT = 400
-_SENDER = re.compile(r"^\[direct from [^\]\n]*\]\s*")
+# The source of a summary that a person wrote.
+_WRITTEN = "user"
 EMPTY_EXCHANGE = {"last_user": "", "last_reply": "", "turn_count": 0}
 
 
@@ -56,25 +63,32 @@ def flatten_text(content: Any, limit: int = 200) -> str:
     return str(content)[:limit]
 
 
+def said_by(message: dict) -> Said:
+    """Who said a prompt and its whole text, without the frame it came in."""
+    content = with_breaks(message.get("content"))
+    said = said_in_message(message, flatten_text(content, sys.maxsize))
+    return replace(said, text=without_address(said.text))
+
+
 def prompt_text(content: Any, limit: int = 200) -> str:
     """The bounded text of a prompt, without who sent it, where it came from and
     the running jobs listed before it."""
-    return _said(flatten_text(content, sys.maxsize))[:limit]
-
-
-def _said(text: str) -> str:
-    said = said_in_channel(without_job_list(text)).strip()
-    return without_address(_SENDER.sub("", said))
+    return said_by({"content": content}).text[:limit]
 
 
 def saved_summary(meta: dict) -> dict[str, str]:
-    """``{text, source}`` of a session's one-line summary, empty without one."""
+    """``{text, source}`` of a session's one-line summary, empty without one.
+
+    One that KT took from what another creature or a trigger said is none.
+    """
     saved = meta.get("summary")
     saved = saved if isinstance(saved, dict) else {}
-    return {
-        "text": _said(str(saved.get("text") or "")),
-        "source": str(saved.get("source") or ""),
-    }
+    text, source = str(saved.get("text") or ""), str(saved.get("source") or "")
+    if source != _WRITTEN:
+        said = said_in(text)
+        named = said.by_user or said.way == DIRECT
+        text = without_address(said.text) if named else ""
+    return {"text": text, "source": source if text else ""}
 
 
 def primary_agent(meta: dict) -> str:
@@ -105,7 +119,8 @@ def messages_of(snapshot: Any) -> list | None:
     return snapshot if isinstance(snapshot, list) else None
 
 
-def is_user_prompt(message: Any) -> bool:
+def is_prompt(message: Any) -> bool:
+    """Whether a saved message is one that the user or somebody else gave."""
     if not isinstance(message, dict) or message.get("role") != "user":
         return False
     metadata = message.get("metadata")
@@ -114,21 +129,28 @@ def is_user_prompt(message: Any) -> bool:
     )
 
 
-def _prompt_indexes(messages: list) -> list[int]:
-    return [
-        i
-        for i, m in enumerate(messages)
-        if is_user_prompt(m) and prompt_text(m.get("content"))
-    ]
+def _prompts(messages: list) -> list[tuple[int, Said]]:
+    """The prompts with words, each with its place among ``messages``."""
+    found = ((i, said_by(m)) for i, m in enumerate(messages) if is_prompt(m))
+    return [(i, said) for i, said in found if said.text]
+
+
+def first_words(messages: Iterable[Any] | None) -> Said:
+    """The first words of the user that these messages still have, else the first
+    order of a creature or Gem; without words when there is neither."""
+    order = Said("")
+    for message in messages or []:
+        if is_prompt(message) and (said := said_by(message)).text:
+            if said.by_user:
+                return said
+            if said.way == DIRECT and not order.text:
+                order = said
+    return order
 
 
 def first_prompt(messages: list | None, limit: int = 200) -> str:
-    """The first prompt with words that these messages still have."""
-    for message in messages or []:
-        if is_user_prompt(message):
-            if text := prompt_text(message.get("content"), limit):
-                return text
-    return ""
+    """The bounded text of :func:`first_words`."""
+    return first_words(messages).text[:limit]
 
 
 def _turn_of(message: dict, before: int) -> int:
@@ -152,37 +174,41 @@ def _reply_after(messages: list, start: int, stop: int, limit: int) -> str:
 def recent_exchanges(
     messages: list | None, count: int = 3, limit: int = QUOTE_LIMIT
 ) -> list[dict]:
-    """The last ``count`` exchanges, oldest first: ``{turn, user, reply}``.
+    """The last ``count`` exchanges, oldest first: ``{turn, user, reply, by?}``.
 
-    ``turn`` counts from 1 and goes on over what a compaction took out.
+    ``turn`` counts from 1 and goes on over what a compaction took out. ``by`` is there
+    when ``user`` is not what the user said: who did, "" for a trigger.
     """
     if not messages or count <= 0:
         return []
-    prompts = _prompt_indexes(messages)
-    bounds = prompts[1:] + [len(messages)]
+    prompts = _prompts(messages)
+    bounds = [start for start, _ in prompts[1:]] + [len(messages)]
     out = []
     turn = 0
-    for at, (start, stop) in enumerate(zip(prompts, bounds), start=1):
+    for at, ((start, said), stop) in enumerate(zip(prompts, bounds), start=1):
         turn = _turn_of(messages[start], turn)
         if at <= len(prompts) - count:
             continue
         out.append(
             {
                 "turn": turn,
-                "user": prompt_text(messages[start].get("content"), limit),
+                "user": said.text[:limit],
                 "reply": _reply_after(messages, start + 1, stop, limit),
+                **({} if said.by_user else {"by": said.by}),
             }
         )
     return out
 
 
 def latest_exchange(messages: list | None, limit: int = QUOTE_LIMIT) -> dict:
-    """``{last_user, last_reply, turn_count}`` of a message list."""
-    last = recent_exchanges(messages, 1, limit)
-    if not last:
+    """``{last_user, last_reply, turn_count}`` of a message list; ``last_user`` is ""
+    when the user said nothing in it."""
+    every = recent_exchanges(messages, len(messages or ()), limit)
+    if not every:
         return dict(EMPTY_EXCHANGE)
+    typed = (one["user"] for one in reversed(every) if "by" not in one)
     return {
-        "last_user": last[0]["user"],
-        "last_reply": last[0]["reply"],
-        "turn_count": last[0]["turn"],
+        "last_user": next(typed, ""),
+        "last_reply": every[-1]["reply"],
+        "turn_count": every[-1]["turn"],
     }

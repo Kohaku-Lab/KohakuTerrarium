@@ -34,7 +34,7 @@ The end of its chat says which of these it is:
 
 | What you see | Why | What to do |
 |---|---|---|
-| It finished its answer | The turn is over; a creature works on only while it has a task | Write to it, or give it a [goal](goal.md) to stay at |
+| It finished its answer | The turn is over; a creature works on only while it has a task | Write to it, or give it a [Drive](goal.md) to stay at |
 | A question with buttons | It [asks before a change](asking-before-changes.md), or has a question for you | Answer |
 | "Trying again at ..." | The service of its model does not answer | [Nothing: it goes on by itself](models-and-keys.md#when-the-model-does-not-answer) |
 | A red error | The model refused: a wrong key, no credit, a model that is not there | Repair it or choose another model, then send the message again |
@@ -159,7 +159,9 @@ A full disk, a file held by an antivirus or a sync program such as OneDrive, a r
 
 Opening a session of an older format to continue it writes a new file beside it,
 `<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
-two together need more disk space. KohakuTerrarium 2.x goes on in the old file,
+two together need more disk space. A very long session takes some seconds for this,
+once. Looking at an older session in **History** changes nothing in its file; searching
+inside it adds a search index there, which 2.x does not read. KohakuTerrarium 2.x goes on in the old file,
 which holds the session as it was before; what is written there becomes a session
 of its own once a newer version opens or lists it. 2.2 refuses a session that also
 has a `.kohakutr.v3` file; move that file away first. Sessions made with the new
@@ -204,7 +206,7 @@ computer KT runs on is listed under Settings → **Storage** with its size, and 
 deleted there: of one session at once, all of it after a question. Use `--no-session` to opt out of session persistence.
 
 A `kt run` in which nothing happened leaves no session file. The file stays as soon
-as there was a turn, a message in a channel, a goal or another drive, a name, a change
+as there was a turn, a message in a channel, a Drive, a name, a change
 to the graph, or a message that still waits. A file named with `--session <path>`
 always stays, and so does one that cannot be read.
 
@@ -565,7 +567,7 @@ The whole of KT with its projects, Gems and settings: [Back up and move](back-up
 
 ```bash
 # Backup
-cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its goals (.drives)
+cp ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr* ~/backups/   # with its Drives (.drives)
 cp -r ~/.kohakuterrarium/sessions/graph_1a2b3c4d5e6f_7a8b9c0d.artifacts ~/backups/   # if present
 
 # Resume from a moved location

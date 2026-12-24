@@ -11,6 +11,7 @@ from kohakuterrarium.session.store.events.digest import (
     VERSION,
     EventDigest,
 )
+from kohakuterrarium.session.store.events.digest_shared import SharedDigests
 from kohakuterrarium.session.store.events.paths import share_branch_paths
 from kohakuterrarium.session.store.events.seq_index import EventSeqIndex
 from kohakuterrarium.session.store.events.tally import TurnTally, usage_among
@@ -40,6 +41,7 @@ _TABLES = (
     "turns",
     "usage",
 )
+_SHARED = SharedDigests()
 
 
 def digest_key(agent: str) -> str:
@@ -60,6 +62,7 @@ class EventDigestMixin:
     """Serve event digests and sequence-ranged event reads."""
 
     # Owned by the handle and events append parts.
+    _path: str
     _readonly: bool
     events: Any
     state: Any
@@ -214,8 +217,19 @@ class EventDigestMixin:
             with self._digest_lock:
                 digest = self._digests.get(agent)
             while digest is None:
-                digest = self._load_digest(agent)
+                load = self._shared_digest if self._readonly else self._load_digest
+                digest = load(agent)
             self.persist_digest(agent)
+        return digest
+
+    def _shared_digest(self, agent: str) -> EventDigest | None:
+        """:meth:`_load_digest` once for all that read this file as it is."""
+        digest = _SHARED.get(
+            self._path, agent, lambda: self._load_digest(agent), PERSIST_MIN_EVENTS
+        )
+        if digest is not None:
+            with self._digest_lock:
+                self._digests[agent] = digest
         return digest
 
     def digest_branch_maxima(self, agent: str) -> dict[int, int] | None:

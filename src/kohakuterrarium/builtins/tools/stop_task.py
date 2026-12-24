@@ -14,6 +14,13 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
+def _stopping(job_id: str) -> str:
+    return (
+        f"{job_id} is being stopped, with everything it started. Go on: there is "
+        "nothing to check or to wait for."
+    )
+
+
 @register_builtin("stop_task")
 class StopTaskTool(BaseTool):
     """Cancel a running background tool or sub-agent by job ID."""
@@ -42,7 +49,7 @@ class StopTaskTool(BaseTool):
             "properties": {
                 "job_id": {
                     "type": "string",
-                    "description": "Job ID to cancel. Use [/jobs] to list running jobs.",
+                    "description": "ID of the job, as its start named it",
                 },
             },
             "required": ["job_id"],
@@ -63,23 +70,19 @@ class StopTaskTool(BaseTool):
         # Direct jobs must finalize interruption state before other registries are tried.
         if agent._interrupt_direct_job(job_id):
             logger.info("Direct task cancellation requested", job_id=job_id)
-            return ToolResult(
-                output=f"Cancellation requested for task: {job_id}", exit_code=0
-            )
+            return ToolResult(output=_stopping(job_id), exit_code=0)
 
         cancelled = await agent.executor.cancel(job_id)
         if cancelled:
             logger.info("Tool task cancellation requested", job_id=job_id)
-            return ToolResult(
-                output=f"Cancellation requested for tool: {job_id}", exit_code=0
-            )
+            return ToolResult(output=_stopping(job_id), exit_code=0)
 
         if hasattr(agent, "subagent_manager") and agent.subagent_manager:
             cancelled = await agent.subagent_manager.cancel(job_id)
             if cancelled:
                 logger.info("Sub-agent cancellation requested", job_id=job_id)
                 return ToolResult(
-                    output=f"Cancellation requested for sub-agent: {job_id}",
+                    output=_stopping(job_id),
                     exit_code=0,
                 )
 

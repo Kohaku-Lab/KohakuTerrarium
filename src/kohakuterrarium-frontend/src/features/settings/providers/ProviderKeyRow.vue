@@ -12,7 +12,7 @@
     </details>
     <template #actions>
       <template v-if="editing">
-        <el-input :model-value="modelValue" size="small" type="password" show-password :placeholder="t('settings.keys.enterKey')" :aria-label="t('settings.keys.enterKey')" :data-control="`key.field:${backend.name}`" :data-control-as="isNew ? 'provider.key-field' : null" class="provider-key-input" @update:model-value="$emit('update:modelValue', $event)" @keyup.enter="$emit('save')" />
+        <el-input :model-value="modelValue" size="small" type="password" show-password :placeholder="t('settings.keys.enterKey')" :aria-label="t('settings.keys.enterKey')" :data-control="`key.field:${backend.name}`" :data-control-as="isNew ? 'provider.key-field' : null" class="provider-key-input" @update:model-value="$emit('update:modelValue', $event)" @keydown.enter="$emit('save')" />
         <el-button size="small" type="primary" :data-control="`key.save:${backend.name}`" :data-control-as="isNew ? 'provider.key-save' : null" :disabled="!modelValue" @click="$emit('save')">{{ t("common.save") }}</el-button>
         <el-button v-if="!backend.built_in && !backend.has_key && !backend.available" size="small" data-testid="no-key" @click="$emit('no-key')">{{ t("settings.providers.noKeyNeeded") }}</el-button>
         <el-button size="small" @click="$emit('cancel')">{{ t("common.cancel") }}</el-button>

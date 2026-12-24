@@ -118,9 +118,10 @@ def answer_words(answer: Answer) -> str:
         case _:
             said = ""
     parts = [part for part in (said, answer.text) if part]
-    for number, remark in enumerate(answer.remarks, 1):
+    # Without numbers: those are the options.
+    for remark in answer.remarks:
         place = f"{remark['place']}: " if remark["place"] else ""
-        parts.append(f"{number}. {place}{remark['text']}")
+        parts.append(f"- {place}{remark['text']}")
     return "\n".join(parts)
 
 
@@ -128,6 +129,12 @@ def named(widget_id: str, spec: dict[str, Any]) -> str:
     """How the creature reads which of its questions is meant."""
     question = split_version_id(widget_id)
     return f'{question[0] if question else widget_id} "{spec.get("title") or ""}"'
+
+
+def may_answer_hint(asked: str, closes_with: str) -> str:
+    """Tells beside words of the user which open question, :func:`named`, they may answer."""
+    how = closes_with.format(id=asked.partition(" ")[0])
+    return f"[Your question {asked} is open. If this answers it, {how}]"
 
 
 def answer_message(
@@ -229,6 +236,7 @@ __all__ = [
     "is_proposal",
     "is_question_id",
     "left_open",
+    "may_answer_hint",
     "named",
     "new_question_id",
     "ran_lines",

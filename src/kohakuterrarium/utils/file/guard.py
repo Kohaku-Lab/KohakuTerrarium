@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from kohakuterrarium.utils.file.encoding import utf16_of
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.file.scope import Access, Refusal
 from kohakuterrarium.utils.logging import get_logger
@@ -254,7 +255,6 @@ _BINARY_EXTENSIONS: set[str] = {
     ".bmp",
     ".ico",
     ".webp",
-    ".svg",
     ".tiff",
     ".tif",
     ".psd",
@@ -344,10 +344,9 @@ def is_binary_file(path: str | Path, sample_size: int = 8192) -> bool:
     if not chunk:
         return False  # empty file is not binary
 
-    # Null byte check: binary files contain null bytes, text files don't
-    # (even UTF-8 with non-ASCII chars has no null bytes in normal text)
+    # Null byte check: of the text files only UTF-16 has null bytes.
     if b"\x00" in chunk:
-        return True
+        return utf16_of(chunk) is None
 
     # High ratio of control characters (excluding common whitespace + ANSI
     # escape) suggests binary. UTF-8 high bytes (0x80+) are NOT counted.

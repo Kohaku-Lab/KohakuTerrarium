@@ -9,7 +9,7 @@ import asyncio
 import platform
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.caller import is_at_the_computer
@@ -19,9 +19,10 @@ from kohakuterrarium.api.auth.dependencies import (
     verify_admin_token,
 )
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.serving.running_server import RunningServer
 
-router = APIRouter()
+router = Router()
 
 NO_START = {"supported": False, "on": False, "gone": "", "to_outlive_logout": ""}
 
