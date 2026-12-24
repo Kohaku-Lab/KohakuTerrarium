@@ -56,6 +56,33 @@ async def test_one_open_door_is_open(path, status):
     assert outcome == "open"
 
 
+LOGIN = "https://team.cloudflareaccess.com/cdn-cgi/access/login/kt.example?kid=1"
+
+
+@pytest.mark.parametrize(
+    "location, outcome",
+    [
+        (LOGIN, "blocked"),
+        (LOGIN.replace("https:", "http:"), "open"),
+        (
+            LOGIN.replace("team.cloudflareaccess.com", "cloudflareaccess.com.evil"),
+            "open",
+        ),
+        ("https://team.cloudflareaccess.com/elsewhere", "open"),
+        ("https://kt.example/start", "open"),
+    ],
+)
+async def test_the_login_of_cloudflare_access_keeps_a_stranger_out(location, outcome):
+    """Its application may leave the agents' paths and the rest to the gate."""
+
+    def answer(request):
+        if request.url.path == "/":
+            return _refusal(request)
+        return httpx.Response(302, headers={"Location": location})
+
+    assert (await _try(answer))[0] == outcome
+
+
 @pytest.mark.parametrize("status", [401, 403, 404, 502, 530])
 async def test_a_refusal_nobody_signed_proves_nothing(status):
     outcome, _ = await _try(lambda r: httpx.Response(status))

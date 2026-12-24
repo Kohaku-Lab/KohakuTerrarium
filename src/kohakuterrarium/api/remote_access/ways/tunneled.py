@@ -34,6 +34,7 @@ class TunneledWay:
     """A way whose address a tunnel program leads to the entrance."""
 
     id: str
+    serves = ("devices", "agents")
     experimental = False
     temporary = False
     reopens = True
@@ -61,6 +62,9 @@ class TunneledWay:
 
     def opened(self, origin: str) -> None:
         """Note the address the program gave."""
+
+    def guest(self) -> None:
+        return None
 
     def listen_at(self) -> tuple[str, int]:
         return "127.0.0.1", 0

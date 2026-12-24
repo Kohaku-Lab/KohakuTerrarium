@@ -122,6 +122,23 @@ def _devices(here: Here) -> str:
     return counted(remote["devices"]) or "none paired"
 
 
+def _agents(here: Here) -> str:
+    remote = here.server.get("remote")
+    if remote is None:
+        return NOT_KNOWN
+    agents = remote["agents"]
+    known = counted(agents["names"]) or "no agent allowed yet"
+    if agents["state"] != "open":
+        return f"{agents['state']}; {known}"
+    way = WAYS.get(agents["way"], agents["way"])
+    return f"open over {way}, address {agents['address']}; {known}"
+
+
+def _agent_folders(here: Here) -> list[str]:
+    folders = here.server.get("remote", {}).get("agents", {}).get("folders", [])
+    return [f"folder: {path}" for path in folders]
+
+
 def _public(here: Here) -> str:
     remote = here.server.get("remote")
     if remote is None:
@@ -246,6 +263,26 @@ ENTRIES = (
         "use-from-outside",
         words=("phone", "paired"),
         cards=("this-device",),
+        by_user=ACCESS,
+    ),
+    setting(
+        "remote",
+        "agents",
+        "Lets an agent elsewhere, such as ChatGPT or Claude, use files and commands of "
+        "this computer: folders, an address, the agents that were allowed.",
+        _agents,
+        "use-from-outside",
+        more=_agent_folders,
+        matters_in=("mcp-server",),
+        words=("chatgpt", "claude", "connector", "mcp server"),
+        cards=(
+            "agents-requests",
+            "agents-address",
+            "agents-folders",
+            "agents-ways",
+            "agents-add",
+            "agents-list",
+        ),
         by_user=ACCESS,
     ),
     setting(

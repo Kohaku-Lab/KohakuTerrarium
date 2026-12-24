@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -12,67 +13,11 @@ import pytest
 
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.service import status
+from tests.helpers import fake_tunnel_client
 from tests.helpers.waiting import wait_until_sync
 
 TUNNEL = "tunnel_" + "0123456789abcdef" * 2
 SRC = Path(__file__).resolve().parents[2] / "src"
-
-# Python runs this file for ``<program> run ...``. It answers as OpenAI's client
-# does on its local pages, and ``POST /ask`` plays a request that comes from ChatGPT.
-STAND_IN = """
-import json, os, sys, urllib.error, urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-
-given = dict(arg.lstrip("-").split("=", 1) for arg in sys.argv[1:])
-target = os.environ["MCP_SERVER_URL"]
-Path("client-seen.json").write_text(json.dumps({"argv": sys.argv, "env": dict(os.environ)}))
-assert "log.level" not in given or "log.format" in given
-name, reference = os.environ["MCP_EXTRA_HEADERS"].split(": ")
-print("Probing MCP server", target, file=sys.stderr, flush=True)
-assert given["control-plane.api-key"].startswith("file:")
-assert Path(given["control-plane.api-key"][5:]).read_text().strip() == "sk-stand-in"
-
-
-def forward(body):
-    request = urllib.request.Request(target, body, {
-        "Content-Type": "application/json",
-        "Accept": "application/json, text/event-stream",
-        name: os.environ[reference.removeprefix("env:")],
-    })
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    return opener.open(request, timeout=30).read()
-
-
-class Pages(BaseHTTPRequestHandler):
-    def reply(self, code, body):
-        self.send_response(code)
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def do_GET(self):
-        if self.path == "/readyz":
-            return self.reply(200, b"ready")
-        service = Path("openai-answers.json")
-        refused = json.loads(service.read_text()) if service.exists() else {}
-        page = {"component": "control-plane", "status": "ok", "state": "idle", "details": {}}
-        if refused:
-            page.update(status="degraded", state="backoff", details=refused)
-        self.reply(200, json.dumps(page).encode())
-
-    def do_POST(self):
-        self.reply(200, forward(self.rfile.read(int(self.headers["Content-Length"]))))
-
-    def log_message(self, *args):
-        pass
-
-
-host, port = given["health.listen-addr"].rsplit(":", 1)
-server = ThreadingHTTPServer((host, int(port)), Pages)
-Path(given["health.url-file"]).write_text(f"http://{host}:{server.server_port}")
-server.serve_forever()
-"""
 
 
 @pytest.mark.xdist_group("mcp-subprocess")
@@ -82,7 +27,8 @@ def test_a_session_behind_openais_tunnel(tmp_path):
     home.mkdir()
     project.mkdir()
     (project / "note.txt").write_text("hello")
-    (home / "run").write_text(STAND_IN)
+    # Python runs this file for ``<program> run ...``.
+    shutil.copy(fake_tunnel_client.__file__, home / "run")
     key = tmp_path / "openai.key"
     store = EndpointStore(home)
     env = {
@@ -146,7 +92,7 @@ def test_a_session_behind_openais_tunnel(tmp_path):
         code, said = cli(*wrong)
         assert code == 1 and reason in said, said
         assert not store.record_path.exists()
-    key.write_text("sk-stand-in\n")
+    key.write_text(fake_tunnel_client.KEY + "\n")
     code, said = cli(*choose, TUNNEL, "--openai-key-file", key)
     assert code == 0 and TUNNEL in said, said
     secret = store.load().secret

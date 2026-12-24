@@ -1,12 +1,16 @@
 """OpenAI's Secure MCP Tunnel through ``tunnel-client``, which the user installs."""
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
 
 TUNNEL_ID = re.compile(r"tunnel_(?:[a-z0-9]{4}_)?[a-z0-9]{32}")
+
+# The key, its rights or the ID are wrong; waiting does not change that.
+REFUSALS = frozenset({401, 403, 404})
 
 # Settings of another tunnel-client: other targets, keys, listeners and logs.
 _FOREIGN_PREFIXES = (
@@ -33,6 +37,8 @@ _FOREIGN = {
 }
 _SECRET = "KT_MCP_SECRET"
 _ALL_PROXY, _SERVICE_PROXY = "TUNNEL_CLIENT_HTTP_PROXY", "CONTROL_PLANE_HTTP_PROXY"
+# What the user may have set for the way to OpenAI.
+PROXIES = (_ALL_PROXY, _SERVICE_PROXY)
 
 
 def check_key_file(path: Path) -> None:
@@ -90,39 +96,56 @@ def run_environment(
     }
 
 
-async def probe_client(url_file: Path) -> tuple[bool, str | None]:
+@dataclass(frozen=True)
+class ClientState:
+    """What the running ``tunnel-client`` says about itself.
+
+    ``said`` tells why it is not ready; ``status`` is the HTTP status of a refusal.
+    """
+
+    ready: bool
+    said: str | None = None
+    status: int | None = None
+
+
+async def probe_client(url_file: Path) -> ClientState:
     """Whether the running ``tunnel-client`` reaches this server and OpenAI answers it."""
     try:
         base = url_file.read_text(encoding="utf-8").strip().rstrip("/")
         if urlsplit(base).hostname != "127.0.0.1":
-            return False, "tunnel-client named no local address of its own"
+            return ClientState(False, "tunnel-client named no local address of its own")
     except (OSError, ValueError):
-        return False, "tunnel-client is starting"
+        return ClientState(False, "tunnel-client is starting")
     try:
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
             polling = await client.get(base + "/health/control-plane")
             ready = await client.get(base + "/readyz")
         if polling.status_code == 404:
-            return False, "This tunnel-client is too old to be asked for its state"
+            return ClientState(
+                False, "This tunnel-client is too old to be asked for its state"
+            )
         state = polling.json()
         details = state.get("details") or {}
     except (httpx.HTTPError, ValueError, AttributeError):
-        return False, "tunnel-client does not answer on its local address"
+        return ClientState(False, "tunnel-client does not answer on its local address")
     if refused := details.get("http_status"):
         said = f"OpenAI answered tunnel-client with HTTP {refused}"
-        if refused in {401, 403, 404}:
+        if refused in REFUSALS:
             said += "; check the key, its rights and the tunnel ID"
-        return False, said
+        return ClientState(False, said, refused)
     if failure := details.get("failure_category"):
-        return False, f"tunnel-client does not reach OpenAI ({failure})"
+        return ClientState(False, f"tunnel-client does not reach OpenAI ({failure})")
     if state.get("status") != "ok":
-        return False, "tunnel-client has no answer of OpenAI yet"
+        return ClientState(False, "tunnel-client has no answer of OpenAI yet")
     if ready.status_code != 200:
-        return False, "tunnel-client is not ready; see tunnel.log"
-    return True, None
+        return ClientState(False, "tunnel-client is not ready; see its log")
+    return ClientState(True)
 
 
 __all__ = [
+    "ClientState",
+    "PROXIES",
+    "REFUSALS",
     "TUNNEL_ID",
     "check_key_file",
     "probe_client",

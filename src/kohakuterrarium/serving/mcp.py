@@ -76,7 +76,8 @@ async def probe_public(record, instance_id: str) -> tuple[bool, str | None]:
 async def _probe(store, record, instance_id: str) -> tuple[bool, str | None]:
     """Whether a client outside reaches this instance through the chosen way in."""
     if record.tunnel == "openai":
-        return await probe_client(store.openai_url_path)
+        state = await probe_client(store.openai_url_path)
+        return state.ready, state.said
     return await probe_public(record, instance_id)
 
 

@@ -497,6 +497,16 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/remote-access` | The switch, the code to scan, a device that waits, and the allowed devices. |  |
+| `POST /api/remote-access/agents/close` | Shut every agent out; paired devices keep an address they use as well. |  |
+| `POST /api/remote-access/agents/expect` | The user adds an agent now: the pages ask by themselves when it comes. |  |
+| `POST /api/remote-access/agents/folders` | Let agents start in a folder. | `{path*}` |
+| `DELETE /api/remote-access/agents/folders/{name}` | Take a folder off the list and end what agents run in it; its files stay. |  |
+| `POST /api/remote-access/agents/keys` | Make an address with a key for an agent that cannot sign in. | `{name}` |
+| `POST /api/remote-access/agents/open` | Start opening a way for agents; the status tells how it goes. | `{way*}` |
+| `POST /api/remote-access/agents/requests/{request_id}` | Allow or refuse an agent that waits. | `{allow*}` |
+| `DELETE /api/remote-access/agents/{agent_id}` | Shut one agent out; to come back it has to be allowed again. |  |
+| `PATCH /api/remote-access/agents/{agent_id}` | Give an agent a screen or the whole KT, or take it back. | `{screen, manage}` |
+| `GET /api/remote-access/agents/{agent_id}/address` | The address of an agent with a key; whoever knows it is that agent. |  |
 | `POST /api/remote-access/close` | Close the tunnel and the entrance; every device is cut off. |  |
 | `POST /api/remote-access/code` | Show a code for one more device. |  |
 | `DELETE /api/remote-access/devices/{device_id}` | Forget a device and end what it has open. |  |
@@ -509,7 +519,7 @@ tags:
 | `POST /api/remote-access/ways/{way_id}/download` | Get the program a way needs; asked for only after the user agreed. |  |
 | `POST /api/remote-access/ways/{way_id}/login` | Open the login page of the company a fixed address belongs to. |  |
 | `DELETE /api/remote-access/ways/{way_id}/setup` | Forget a fixed address here; it stays in the user's account. |  |
-| `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key}` |
+| `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key, program}` |
 
 ## 機器
 

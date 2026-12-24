@@ -4,6 +4,7 @@ import copy
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any, Protocol
 
 from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
@@ -11,6 +12,7 @@ from mcp.types import CallToolResult, ImageContent, TextContent, Tool, ToolAnnot
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.routing import Route
+from starlette.types import Scope
 
 from kohakuterrarium.api.auth.mcp_secret import MCPSecretPath
 from kohakuterrarium.api.mcp_delegation import call_delegation, delegation_tools
@@ -114,6 +116,18 @@ def _job_reply(result: JobOperationResult) -> CallToolResult:
     return _reply(result.data, is_error=result.outcome != "ok")
 
 
+class MoreTools(Protocol):
+    """Tools that only some callers have, by the ASGI scope of their request."""
+
+    async def list(self, scope: Scope) -> list[Tool]:
+        """What this caller has besides the workspace tools."""
+
+    async def call(
+        self, scope: Scope, name: str, arguments: dict[str, Any]
+    ) -> CallToolResult | None:
+        """Run one of them; None for a name that is not this caller's."""
+
+
 class _HTTPTransport:
     def __init__(self, manager):
         self.manager = manager
@@ -132,11 +146,12 @@ def create_app(
     llm_factory=None,
     registry: WorkspaceRegistry | None = None,
     base_dir: Path | None = None,
+    more: MoreTools | None = None,
 ) -> Starlette:
     """Serve registered workspaces or one explicitly bound workspace.
 
     Registered mode takes GlobalToolsConfig and a registry. Fixed mode takes
-    MCPToolsConfig without a registry or base_dir.
+    MCPToolsConfig without a registry or base_dir. ``more`` adds tools by caller.
 
     The hosting server MUST disable access logs, since those run outside ASGI.
     Bind to loopback and publish via the configured HTTPS tunnel.
@@ -213,6 +228,8 @@ def create_app(
                     annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False),
                 )
             )
+        if more is not None:
+            tools += await more.list(server.request_context.request.scope)
         return tools
 
     async def dispatch(runtime, name, arguments):
@@ -252,6 +269,11 @@ def create_app(
     @server.call_tool()
     async def call_tool(name, arguments):
         args = dict(arguments or {})
+        if more is not None:
+            scope = server.request_context.request.scope
+            answer = await more.call(scope, name, args)
+            if answer is not None:
+                return answer
         if pool is None:
             return await dispatch(owner, name, args)
         if name == "workspaces":
