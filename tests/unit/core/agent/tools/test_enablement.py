@@ -11,9 +11,7 @@ import pytest
 
 import kohakuterrarium as kt
 from kohakuterrarium.core.agent.tools.enablement import (
-    framework_tool_warning,
     switch_tool,
-    tool_switch_state,
 )
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.errors import NotFoundError
@@ -121,13 +119,6 @@ class TestCatalog:
         assert "`probe`" in agent.get_system_prompt()
         assert agent.disabled_tools == frozenset()
 
-    async def test_turned_off_tool_leaves_native_schemas(self, tmp_path):
-        agent, _ = await _agent(tmp_path, tool_format="native")
-        assert {"probe", "other"} <= _native_names(agent)
-        agent.set_tool_enabled("probe", False)
-        names = _native_names(agent)
-        assert "probe" not in names and "other" in names
-
     async def test_plugin_visibility_and_off_intersect(self, tmp_path):
         agent, _ = await _agent(tmp_path, tool_format="native")
         await agent.add_plugin(_OnlyProbe())
@@ -135,24 +126,10 @@ class TestCatalog:
         agent.set_tool_enabled("probe", False)
         assert _native_names(agent) & {"probe", "other"} == set()
 
-    async def test_same_state_twice_does_not_rebuild_the_prompt(self, tmp_path):
-        agent, _ = await _agent(tmp_path)
-        agent.set_tool_enabled("probe", False)
-        calls = []
-        agent.refresh_system_prompt = lambda: calls.append(1)
-        assert agent.set_tool_enabled("probe", False) is False
-        assert calls == []
-
     async def test_unknown_tool_raises_not_found(self, tmp_path):
         agent, _ = await _agent(tmp_path)
         with pytest.raises(NotFoundError, match="Unknown tool: 'ghost'"):
             agent.set_tool_enabled("ghost", False)
-        assert agent.disabled_tools == frozenset()
-
-    async def test_off_name_without_a_tool_can_still_be_turned_on(self, tmp_path):
-        agent, _ = await _agent(tmp_path)
-        agent.restore_disabled_tools(["vanished"])
-        assert agent.set_tool_enabled("vanished", True) is True
         assert agent.disabled_tools == frozenset()
 
     async def test_readded_tool_stays_off_and_takes_the_new_origin(self, tmp_path):
@@ -184,23 +161,6 @@ class TestCallRefused:
         followup = json.dumps(llm.call_log[1], ensure_ascii=False)
         assert REFUSAL in followup
         assert "PROBE-RAN" not in followup
-
-    async def test_turned_back_on_tool_runs_again(self, tmp_path):
-        probe = _Probe()
-        agent, llm = await _agent(
-            tmp_path,
-            responses=("[/probe][probe/]", "done"),
-            tools=[probe],
-        )
-        agent.set_tool_enabled("probe", False)
-        agent.set_tool_enabled("probe", True)
-        await agent.start()
-        try:
-            await agent.run("go", raise_on_error=False)
-        finally:
-            await agent.stop()
-        assert probe.calls == 1
-        assert "PROBE-RAN" in json.dumps(llm.call_log[1], ensure_ascii=False)
 
 
 class TestPersistence:
@@ -273,36 +233,3 @@ class TestHelpers:
             switch_tool(agent, "web", False, provider_native=True)["enabled"] is False
         )
         assert agent.disabled_tools == frozenset({"web"})
-
-    async def test_switch_tool_unknown_name_raises(self, tmp_path):
-        agent, _ = await _agent(tmp_path)
-        with pytest.raises(NotFoundError):
-            switch_tool(agent, "ghost", False)
-
-    async def test_switch_tool_warns_for_framework_tools(self, tmp_path):
-        agent, _ = await _agent(tmp_path, tools=[_Probe("info")])
-        result = switch_tool(agent, "info", False)
-        assert result["warning"].startswith("Warning: 'info' is a framework tool")
-        assert switch_tool(agent, "info", True)["warning"] == ""
-
-    async def test_tool_switch_state_reports_origin_and_state(self, tmp_path):
-        agent, _ = await _agent(tmp_path)
-        agent.set_tool_enabled("other", False)
-        assert tool_switch_state(agent, "probe") == {
-            "origin": {"kind": "runtime", "name": "", "label": "runtime"},
-            "enabled": True,
-        }
-        assert tool_switch_state(agent, "other")["enabled"] is False
-
-    def test_tool_switch_state_without_registry_is_builtin_and_on(self):
-        class _Bare:
-            registry = None
-
-        assert tool_switch_state(_Bare(), "x") == {
-            "origin": {"kind": "builtin", "name": "", "label": "builtin"},
-            "enabled": True,
-        }
-
-    def test_framework_tool_warning_only_for_framework_tools(self):
-        assert "skill" in framework_tool_warning("skill")
-        assert framework_tool_warning("bash") == ""

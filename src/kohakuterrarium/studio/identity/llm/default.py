@@ -23,6 +23,19 @@ def get_default() -> str:
     return get_default_model()
 
 
+def read_default() -> tuple[str, bool]:
+    """The default model as pages show it, and whether it names an unknown option.
+
+    A selector written by hand (``name@high``) is answered in the full form.
+    """
+    chosen = get_default_model()
+    try:
+        profile = get_profile_for_identifier(chosen) if chosen else None
+    except ValueError:
+        return chosen, True
+    return (profile_to_identifier(profile) if profile else chosen), False
+
+
 def set_default(identifier: str) -> str:
     """Set the default model identifier, or clear it with an empty string."""
     set_default_model(identifier)

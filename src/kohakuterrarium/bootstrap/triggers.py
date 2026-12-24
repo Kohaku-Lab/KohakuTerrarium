@@ -10,10 +10,19 @@ from typing import Any
 
 from kohakuterrarium.bootstrap.packaged import from_package
 from kohakuterrarium.bootstrap.problems import config_problem
+from kohakuterrarium.core.config.check.creature import TRIGGERS_WITH_NEEDS
+from kohakuterrarium.core.config.check.notes import close_to
+from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, ModuleLoadError
+from kohakuterrarium.core.loader import (
+    CodeLeftOutError,
+    ModuleLoader,
+    make_instance,
+    takes_option,
+)
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.core.trigger_manager import TriggerManager
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.trigger import (
     BaseTrigger,
     ChannelTrigger,
@@ -24,6 +33,8 @@ from kohakuterrarium.packages.resolve import resolve_package_trigger
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_TYPES = ("timer", "context", "channel", "custom", "package")
 
 
 def create_trigger(
@@ -55,8 +66,13 @@ def create_trigger(
             )
 
         case "channel":
+            channel = trigger_config.options.get("channel", "")
+            if not is_name(channel):
+                example = TRIGGERS_WITH_NEEDS["channel"][1]
+                wrong = wrong_kind("triggers: channel", channel, A_NAME, example)
+                raise ConfigError(wrong)
             return ChannelTrigger(
-                channel_name=trigger_config.options.get("channel", ""),
+                channel_name=channel,
                 prompt=trigger_config.prompt,
                 filter_sender=trigger_config.options.get("filter_sender"),
                 session=session,
@@ -89,7 +105,7 @@ def create_trigger(
             if package_match is None:
                 config_problem(
                     strict,
-                    f"Unknown type {trigger_config.type!r} for trigger {shown!r}",
+                    _unknown_type(trigger_config),
                 )
                 return None
             module, class_name = package_match
@@ -101,6 +117,22 @@ def create_trigger(
                 module_type="package",
                 strict=strict,
             )
+
+
+def _unknown_type(trigger_config: Any) -> str:
+    """Why no trigger can be made of an entry whose type nobody provides."""
+    kind = trigger_config.type
+    if not kind:
+        named = f" {trigger_config.name!r}" if trigger_config.name else ""
+        return (
+            f"The trigger{named} has no `type`; write for example "
+            "`- {type: timer, interval: 60}`"
+        )
+    meant = close_to(kind, _TYPES)
+    hint = f"did you mean {meant!r}?" if meant else f"KT has {', '.join(_TYPES)}"
+    return (
+        f"Unknown type {kind!r} for a trigger, and no installed package has it; {hint}"
+    )
 
 
 def _load_trigger(
@@ -118,16 +150,17 @@ def _load_trigger(
         config_problem(strict, f"No module loader available for trigger {shown!r}")
         return None
     try:
-        return loader.load_instance(
-            module_path=module,
-            class_name=class_name,
-            module_type=module_type,
-            options={"prompt": trigger_config.prompt, **trigger_config.options},
-        )
+        cls = loader.load_class(module, class_name, module_type)
+        options, prompt = trigger_config.options, trigger_config.prompt
+        if takes_option(cls, "prompt") and "prompt" not in options:
+            return make_instance(cls, options, prompt=prompt)
+        if prompt is not None:
+            options = {"prompt": prompt, **options}
+        return make_instance(cls, options)
     except CodeLeftOutError as e:
         logger.info("Trigger left out", trigger=shown, reason=str(e))
         return None
-    except ModuleLoadError as e:
+    except Exception as e:
         config_problem(strict, f"Failed to load trigger {shown!r}: {e}", cause=e)
         return None
 
@@ -144,6 +177,9 @@ def init_triggers(
     for trigger_config in config.triggers:
         trigger = create_trigger(trigger_config, session, loader, strict=strict)
         if trigger:
+            name = trigger_config.name
+            if name and not is_name(name):
+                raise ConfigError(wrong_kind("triggers: name", name, A_NAME))
             # Explicit names provide stable identity across inheritance and resume.
             trigger_id = (
                 trigger_config.name

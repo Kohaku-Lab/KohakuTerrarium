@@ -1,5 +1,5 @@
 <template>
-  <details class="mx-3 mb-2 text-sm">
+  <details class="mx-3 mb-2 kt-text-body">
     <summary class="cursor-pointer text-warm-600 dark:text-warm-300">{{ t("discovery.region") }}</summary>
     <form class="flex items-end gap-2 flex-wrap mt-2" @submit.prevent="save">
       <label class="flex-1 min-w-32"

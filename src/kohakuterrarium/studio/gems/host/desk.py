@@ -1,6 +1,7 @@
 """What the plugin of a Gem works with: its words, its list, and the whole KT."""
 
 from functools import partial
+from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.errors import InvalidRequestError
@@ -67,10 +68,17 @@ class Desk:
 
     def prompt(self) -> str:
         everywhere = as_engine(self._service).limits is None
-        return prompt(self._gem, everywhere=everywhere)
+        return prompt(self._gem, self._changes(), everywhere=everywhere)
 
     def ways(self) -> str:
         return self.places.page()
+
+    def _changes(self) -> str:
+        """Where it works on ideas of its own: its folder, or a part of the account's."""
+        own, reach = str(self._folder.changes), self._manage.reach
+        if reach.folder and reach.protects(own):
+            return str(Path(reach.folder) / ".gems" / self._gem.id)
+        return own
 
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""

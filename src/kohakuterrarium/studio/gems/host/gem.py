@@ -81,7 +81,7 @@ class LivingGem:
             lambda: self.session.id,
             self._changed.set,
         )
-        self.session = GemSession(service, gem, self.desk, reach, folder.path / "home")
+        self.session = GemSession(service, gem, self.desk, reach, folder.home)
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
     # Life

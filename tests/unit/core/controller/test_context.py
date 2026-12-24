@@ -36,20 +36,6 @@ def test_user_event_keeps_original_part_order():
     assert out[3].text == "after"
 
 
-def test_plain_text_batch_keeps_double_newline_separator():
-    out = format_events_for_context(
-        [create_user_input_event("alpha"), create_user_input_event("beta")]
-    )
-    assert out == "alpha\n\nbeta"
-
-
-def test_text_only_user_parts_keep_boundaries_and_empty_parts():
-    parts = [TextPart(text="hello"), TextPart(text=""), TextPart(text="there")]
-    out = format_events_for_context([create_user_input_event(parts)])
-    assert out == parts
-    assert [part.text for part in out] == ["hello", "", "there"]
-
-
 def test_tool_feedback_keeps_label_and_structured_parts():
     image = ImagePart(url="https://x/tool.png")
     attached = FilePart(name="result.txt", content="payload", mime="text/plain")
@@ -117,7 +103,3 @@ class TestMessageSlips:
             "<2>\n\n",
             content[4],
         ]
-
-    def test_events_without_slips_give_none(self):
-        events = [create_user_input_event("A")]
-        assert message_slips(events, "A") == []

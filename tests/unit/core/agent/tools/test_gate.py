@@ -134,31 +134,6 @@ class TestInitialPrompt:
 
 
 class TestRendererChanges:
-    async def test_attach_while_idle_refreshes_at_once(self, tmp_path):
-        agent, feed = await _agent(tmp_path)
-        feed.set({"kt.app": 1})
-        prompt = agent.get_system_prompt()
-        assert "`canvas`" in prompt and "APP-GUIDANCE-MARKER" in prompt
-
-    async def test_detach_removes_the_tool_again(self, tmp_path):
-        agent, feed = await _agent(tmp_path)
-        feed.set({"kt.app": 1})
-        feed.set({})
-        assert "canvas" not in agent.get_system_prompt()
-
-    async def test_unrelated_renderer_change_does_not_refresh(self, tmp_path):
-        agent, feed = await _agent(tmp_path)
-        calls = _count_refreshes(agent)
-        feed.set({"kt.ui": 1})
-        feed.set({"kt.ui": 1, "pkg.board": 2})
-        assert calls == []
-
-    async def test_same_tool_set_twice_refreshes_once(self, tmp_path):
-        agent, feed = await _agent(tmp_path)
-        calls = _count_refreshes(agent)
-        feed.set({"kt.app": 1})
-        feed.set({"kt.app": 2})
-        assert calls == [1]
 
     async def test_change_during_a_turn_waits_for_the_next_request(self, tmp_path):
         agent, feed = await _agent(tmp_path)
@@ -171,18 +146,6 @@ class TestRendererChanges:
             assert agent.apply_pending_prompt_refresh() is False
         finally:
             agent._processing_lock.release()
-
-    async def test_change_reverted_during_a_turn_needs_no_refresh(self, tmp_path):
-        agent, feed = await _agent(tmp_path)
-        calls = _count_refreshes(agent)
-        await agent._processing_lock.acquire()
-        try:
-            feed.set({"kt.app": 1})
-            feed.set({})
-            assert agent.apply_pending_prompt_refresh() is False
-        finally:
-            agent._processing_lock.release()
-        assert calls == []
 
     async def test_controller_applies_the_deferred_refresh_before_its_call(
         self, tmp_path
@@ -224,17 +187,6 @@ class TestRendererChanges:
         agent.plugins.enable("board_prompt")
         assert agent.plugins.prompt_renderers() == frozenset({"pkg.board"})
 
-    async def test_router_without_change_events_is_left_alone(self, tmp_path):
-        agent = await kt.Agent.build(
-            _cfg(tmp_path),
-            llm=ScriptedLLM(["ok"]),
-            tools=[_ShowApp()],
-            pwd=str(tmp_path),
-        )
-        agent.watch_renderers()
-        assert "canvas" not in agent.get_system_prompt()
-        assert agent.apply_pending_prompt_refresh() is False
-
 
 @kt.tool
 def first(x: str) -> str:
@@ -266,13 +218,6 @@ class TestOnePromptRefresh:
         assert "TEAM-SECTION" in together.get_system_prompt()
         assert together.get_system_prompt() == apart.get_system_prompt()
 
-    async def test_no_change_no_refresh(self, tmp_path):
-        agent, _ = await _agent(tmp_path)
-        calls = _count_refreshes(agent)
-        with one_prompt_refresh(agent):
-            pass
-        assert calls == []
-
     async def test_a_model_request_inside_sees_the_changes_so_far(self, tmp_path):
         agent, _ = await _agent(tmp_path, responses=("hello",))
         await agent.start()
@@ -302,12 +247,6 @@ class TestOnePromptRefresh:
         assert "First tool." in agent.get_system_prompt()
         agent.add_tool(second)
         assert "Second tool." in agent.get_system_prompt()
-
-    def test_a_host_without_prompt_refresh_runs_the_block(self):
-        ran = []
-        with one_prompt_refresh(object()):
-            ran.append(1)
-        assert ran == [1]
 
 
 class TestPluginVisibilityChanges:

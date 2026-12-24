@@ -69,6 +69,10 @@ def test_a_conversion_shows_its_steps_in_one_line(quick, old_session, monkeypatc
 
     monkeypatch.setattr(copying, "_seal", slow)
     with progress_line(old_session, terminal):
+        report_progress("opening")
+        _wait_for(terminal, "Opening session")
+        # Seen already, so its own length does not matter.
+        monkeypatch.setattr(resume_progress, "SHOWN_AFTER", 3600)
         ensure_latest_version(old_session)
         assert len(terminal.rows()) == 1
         report_progress("migrating", 1, 4)

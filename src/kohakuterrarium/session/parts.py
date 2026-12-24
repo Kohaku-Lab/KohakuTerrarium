@@ -15,6 +15,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 
 PARTS_FOLDER = "parts"
 _PREFIX = ".part-"
+_RUNS = "-runs"
 # In the metadata of a part: the session it belongs to, and the machine it is from.
 PART_KEY = "part_of"
 # Set once the machine has sent everything.
@@ -24,6 +25,27 @@ COMPLETE_KEY = "part_complete"
 def is_part(session_id: str) -> bool:
     """Whether an id names a part and no session."""
     return session_id.startswith(_PREFIX)
+
+
+def runs_part(part_id: str) -> str:
+    """The part with the sub-agent runs that belong to ``part_id``, which comes later."""
+    return f"{part_id}{_RUNS}"
+
+
+def branch_of(part_id: str) -> str:
+    """The part whose sub-agent runs are in the part ``part_id``."""
+    return part_id.removesuffix(_RUNS)
+
+
+def is_runs_part(session_id: str) -> bool:
+    """Whether an id names a part that has only sub-agent runs."""
+    return is_part(session_id) and session_id.endswith(_RUNS)
+
+
+def kept_apart_as(part: Mapping[str, Any]) -> str:
+    """The session that a part becomes when the one it belongs to is no more."""
+    number = str(part["id"]).removeprefix(_PREFIX)[:8]
+    return f"{part['session_id']}-fork-{number}"
 
 
 def part_from(
@@ -61,7 +83,11 @@ __all__ = [
     "COMPLETE_KEY",
     "PARTS_FOLDER",
     "PART_KEY",
+    "branch_of",
     "complete_parts",
     "is_part",
+    "is_runs_part",
+    "kept_apart_as",
     "part_from",
+    "runs_part",
 ]

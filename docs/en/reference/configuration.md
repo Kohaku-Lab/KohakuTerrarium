@@ -563,6 +563,9 @@ Sub-agent option fields also include runtime and shared-budget controls:
 | `prompt` | str | (none) | Default prompt injection when the trigger fires. |
 | `options` | dict | `{}` | Trigger-specific options. |
 
+An entry may be a name alone: `triggers: [timer]`. A trigger of an installed package
+works this way too. `channel`, `custom` and `package` need more than their name.
+
 Common per-type options:
 
 - `timer`: `interval` (seconds), `immediate` (bool, default `false`).
@@ -1146,6 +1149,26 @@ presets:
         <option>:
           <dotted.path>: value
 ```
+
+For a built-in model that the user changed, the file holds only the differences.
+`changes` has the values that differ, nested like the preset, and `removed` the
+paths of what the user took away. Everything else is the built-in model of the
+installed KT version. An entry with a `model` of its own replaces the built-in one
+as a whole.
+
+```yaml
+presets:
+  openai:
+    gpt-5.5:
+      changes:
+        max_context: 200000
+        extra_body: {reasoning: {effort: low}}
+      removed:
+        - [temperature]
+```
+
+A backend without a key counts as usable when its `base_url` is on this computer or
+in its network and it names no `api_key_env`.
 
 Canonical `backend_type` values are:
 

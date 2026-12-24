@@ -39,6 +39,7 @@ def test_the_page_at_the_computer_sees_and_changes_the_switch(app):
         "cloudflare_quick": True,
         "cloudflare_fixed": False,
         "ngrok": False,
+        "openai": True,
     }
     own_page = {"Origin": "http://localhost:5173"}
     refused = client.post(f"{BASE}/open", json={"way": "x"}, headers=own_page)

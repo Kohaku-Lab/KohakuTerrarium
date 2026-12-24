@@ -14,7 +14,7 @@ async def test_model_picker_shortcuts_are_frontend_specific():
     assert "Rich CLI model picker" in rich_section
     assert "Left / Right" in rich_section
     assert "Tab / Shift+Tab" in rich_section
-    assert "Enter              Apply selected preset + variations" in rich_section
-    assert "Ctrl+S             Apply selected preset + variations" in tui_section
+    assert "Enter              Apply the selected model + variations" in rich_section
+    assert "Ctrl+S             Apply the selected model + variations" in tui_section
     assert "Left / Right" not in tui_section
     assert "Tab / Shift+Tab" not in tui_section

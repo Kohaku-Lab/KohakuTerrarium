@@ -1,5 +1,6 @@
-"""``kt run --task``: one creature, one turn, then exit."""
+"""``kt run --task``: one creature, one task, then exit; and a team put together by options."""
 
+import asyncio
 import io
 import logging
 
@@ -7,329 +8,243 @@ import pytest
 import yaml
 
 from kohakuterrarium.bootstrap import agent_init
-from kohakuterrarium.cli import run
-from kohakuterrarium.cli.commands import build_parser
-from kohakuterrarium.cli.entry import command
-from kohakuterrarium.core.turn import TurnResult
+from kohakuterrarium.cli import main, run
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.terrarium.graph.manifest import load_manifest
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+LATE = """
+import asyncio
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 
 
-def _creature_dir(root, name="worker", input_type="none", output_type="none"):
-    folder = root / name
-    folder.mkdir()
-    (folder / "config.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "name": name,
-                "system_prompt": f"You are {name}.",
-                "llm_profile": "codex/gpt-6-astra",
-                "input": {"type": input_type},
-                "output": {"type": output_type},
-                "include_tools_in_prompt": False,
-                "include_hints_in_prompt": False,
-            }
-        ),
-        encoding="utf-8",
-    )
-    return folder
+class Late(BaseTool):
+    tool_name = "late"
+    description = "Answers late."
+    execution_mode = ExecutionMode.DIRECT
+    supports_background = True
+
+    async def _execute(self, args, **_context):
+        await asyncio.sleep(float(args.get("seconds", 0)))
+        return ToolResult(output="released", exit_code=0)
+"""
 
 
-class _Agent:
-    def __init__(self, result):
-        self.result = result
-        self.calls = []
-
-    async def run(self, content, **kwargs):
-        self.calls.append(("run", content, kwargs))
-        return self.result
-
-    async def run_until_settled(self, content, **kwargs):
-        self.calls.append(("run_until_settled", content, kwargs))
-        return self.result
-
-
-class _RefusingLLM(ScriptedLLM):
-    async def chat(self, *_args, **_kwargs):
-        raise RuntimeError("401: wrong key")
-        yield ""
-
-
-class TestRunTask:
-    def test_the_reply_is_the_only_thing_on_stdout(self, tmp_path, capsys):
-        folder = _creature_dir(tmp_path)
-        code = run.run_agent_cli(
-            str(folder), "ERROR", session=None, task="say hi", log_stderr="off"
-        )
-        out = capsys.readouterr()
-        assert code == 0
-        assert out.out == "OK\n"
-
-    def test_a_terminal_input_is_left_unmounted(self, tmp_path, capsys, monkeypatch):
-        monkeypatch.setattr("sys.stdin", io.StringIO("typed by nobody\n"))
-        folder = _creature_dir(tmp_path, input_type="cli")
-        code = run.run_agent_cli(
-            str(folder), "ERROR", session=None, task="say hi", log_stderr="off"
-        )
-        assert code == 0
-        assert capsys.readouterr().out == "OK\n"
-
-    def test_a_creature_that_prints_its_output_says_the_reply_once(
-        self, tmp_path, capsys
-    ):
-        folder = _creature_dir(tmp_path, output_type="stdout")
-        code = run.run_agent_cli(
-            str(folder), "ERROR", session=None, task="say hi", log_stderr="off"
-        )
-        assert code == 0
-        assert capsys.readouterr().out == "OK\n"
-
-    def test_a_saved_session_is_announced_on_stderr(self, tmp_path, capsys):
-        folder = _creature_dir(tmp_path)
-        session = tmp_path / "task.kohakutr"
-        code = run.run_agent_cli(
-            str(folder), "ERROR", session=str(session), task="hi", log_stderr="off"
-        )
-        out = capsys.readouterr()
-        assert code == 0
-        assert out.out == "OK\n"
-        assert "saved. To resume:" in out.err
-        assert session.exists()
-
-    @pytest.mark.parametrize(
-        ("background_wait", "idle_timeout", "limit"),
-        [(600.0, 600.0, " for up to 600 s"), (float("inf"), None, "")],
-    )
-    async def test_the_task_runs_until_its_background_work_is_done(
-        self, capsys, monkeypatch, background_wait, idle_timeout, limit
-    ):
-        agent = _Agent(TurnResult(status="ok", text="done"))
-        assert await run._run_task(agent, "do it", 30.0, background_wait) == 0
-        ((name, content, options),) = agent.calls
-        on_wait = options.pop("on_wait")
-        assert (name, content) == ("run_until_settled", "do it")
-        assert options == {
-            "timeout": 30.0,
-            "idle_timeout": idle_timeout,
-            "wait_notice_every": 3600.0,
-            "source": "task",
-            "raise_on_error": False,
+@pytest.fixture
+def creature(tmp_path):
+    def write(name="worker", **config):
+        folder = tmp_path / name
+        folder.mkdir()
+        config = {
+            "name": name,
+            "system_prompt": f"You are {name}.",
+            "llm_profile": "codex/gpt-6-astra",
+            "input": {"type": "none"},
+            "output": {"type": "none"},
+            **config,
         }
-        assert capsys.readouterr().out == "done\n"
-        on_wait(["bash[ab12cd] (npm run dev)", "explore[99]"])
-        out = capsys.readouterr()
-        assert out.out == ""
-        assert out.err == (
-            f"Waiting{limit} for background work (--task-background-wait): "
-            "bash[ab12cd] (npm run dev), explore[99]\n"
+        (folder / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
+        return folder
+
+    return write
+
+
+@pytest.fixture
+def kt(monkeypatch, capsys):
+    def ran(*words) -> tuple[int, str, str]:
+        words = ["kt", "run", *map(str, words), "--log-stderr", "off"]
+        monkeypatch.setattr("sys.argv", words)
+        code = main()
+        said = capsys.readouterr()
+        return code, said.out, said.err
+
+    return ran
+
+
+@pytest.fixture
+def model(monkeypatch):
+    def use(llm):
+        monkeypatch.setattr(agent_init, "create_llm_provider", lambda *_args: llm)
+
+    return use
+
+
+@pytest.mark.parametrize(
+    "io_config",
+    [
+        {},
+        {"input": {"type": "cli"}},
+        {"output": {"type": "stdout"}},
+    ],
+)
+def test_the_answer_is_all_there_is_on_the_output(
+    creature, kt, monkeypatch, tmp_path, io_config
+):
+    monkeypatch.setattr("sys.stdin", io.StringIO("typed by nobody\n"))
+    folder, session = creature(**io_config), tmp_path / "task.kohakutr"
+    assert kt(folder, "--no-session", "--task", "say hi") == (0, "OK\n", "")
+    code, out, err = kt(folder, "--session", session, "--task", "say hi")
+    assert (code, out) == (0, "OK\n")
+    assert "saved. To resume:" in err and session.exists()
+
+
+def test_a_task_comes_from_a_file_or_the_input_too(
+    creature, kt, model, monkeypatch, tmp_path
+):
+    model(ScriptedLLM([ScriptEntry(w.upper(), match=w) for w in ("filed", "piped")]))
+    folder = creature()
+    (tmp_path / "task.md").write_text("it is filed\n", encoding="utf-8")
+    file = ("--no-session", "--task-file")
+    assert kt(folder, *file, tmp_path / "task.md")[1] == "FILED\n"
+    monkeypatch.setattr("sys.stdin", io.StringIO("it is piped"))
+    assert kt(folder, *file, "-")[1] == "PIPED\n"
+    code, out, err = kt(folder, *file, tmp_path / "missing.md")
+    assert (code, out) == (2, "") and "cannot read the task" in err
+
+
+@pytest.mark.parametrize(
+    ("options", "seconds", "answers", "waited"),
+    [
+        ((), 0.05, "Started.\nIt is released.", "Waiting for background work"),
+        (("--task-background-wait", "60"), 0.05, "It is released.", "for up to 60 s"),
+        (("--task-background-wait", "0"), 60, "Started.", ""),
+        (("--task-foreground",), 0.05, "It is released.", ""),
+    ],
+)
+def test_a_task_lasts_as_long_as_its_background_work_may(
+    creature, kt, model, options, seconds, answers, waited
+):
+    call = f"[/late]\n@@run_in_background=true\n@@seconds={seconds}\n[late/]"
+    model(
+        ScriptedLLM(
+            [
+                ScriptEntry(f"Started.\n{call}", match="go"),
+                ScriptEntry("It is released.", match="released"),
+                ScriptEntry("Waiting."),
+            ]
         )
-        now = run.time.monotonic()
-        monkeypatch.setattr(run.time, "monotonic", lambda: now + 2 * 3600)
-        on_wait(["explore[99]"])
-        assert capsys.readouterr().err.startswith(f"After 2 h: waiting{limit} for ")
-
-    def test_the_wait_has_no_limit_unless_one_is_given(self, capsys):
-        parser = build_parser()
-
-        def wait(*options):
-            args = parser.parse_args(["run", "x", "--task", "t", *options])
-            return args.task_background_wait
-
-        assert wait() == run.TASK_BACKGROUND_WAIT == float("inf")
-        assert wait("--task-background-wait", "0") == 0
-        assert wait("--task-background-wait", "90") == 90
-        for bad in ("-1", "nan", "soon"):
-            with pytest.raises(SystemExit):
-                wait(f"--task-background-wait={bad}")
-        assert "not 0 or more seconds" in capsys.readouterr().err
-
-    async def test_a_background_wait_of_zero_ends_with_the_first_turn(self, capsys):
-        agent = _Agent(TurnResult(status="ok", text="done"))
-        assert await run._run_task(agent, "do it", 30.0, 0) == 0
-        assert agent.calls == [
-            (
-                "run",
-                "do it",
-                {"timeout": 30.0, "source": "task", "raise_on_error": False},
-            )
-        ]
-        assert capsys.readouterr().out == "done\n"
-
-    @pytest.mark.parametrize(
-        ("result", "code", "message"),
-        [
-            (TurnResult(status="error", text="partial", error="boom"), 1, "boom"),
-            (TurnResult(status="error"), 1, "error"),
-            (TurnResult(status="stopped", error="Stopped: again"), 1, "Stopped: again"),
-            (TurnResult(status="timeout", text="partial"), 124, "timeout"),
-        ],
     )
-    async def test_a_failed_turn_exits_non_zero_and_keeps_what_was_said(
-        self, capsys, result, code, message
-    ):
-        assert await run._run_task(_Agent(result), "do it", None, 60) == code
-        out = capsys.readouterr()
-        assert out.out == ("partial\n" if result.text else "")
-        assert out.err == f"Error: {message}\n"
-
-    def test_task_foreground_turns_background_jobs_off_for_the_creature(
-        self, tmp_path, capsys, monkeypatch
-    ):
-        built = []
-        original = Terrarium.add_creature
-
-        async def recording(self, config, **kwargs):
-            built.append(config)
-            return await original(self, config, **kwargs)
-
-        monkeypatch.setattr(Terrarium, "add_creature", recording)
-        folder = str(_creature_dir(tmp_path))
-        for foreground in (True, False):
-            code = run.run_agent_cli(
-                folder,
-                "ERROR",
-                session=None,
-                task="say hi",
-                log_stderr="off",
-                task_foreground=foreground,
-            )
-            assert code == 0
-            assert capsys.readouterr().out == "OK\n"
-        assert built[0].background_jobs is False
-        assert built[1] == folder
-
-    def test_task_foreground_without_a_task_is_refused(self, tmp_path, capsys):
-        folder = str(_creature_dir(tmp_path))
-        assert run.run_agent_cli(folder, "ERROR", task_foreground=True) == 2
-        assert "--task-foreground needs --task" in capsys.readouterr().err
-
-    @pytest.mark.parametrize(
-        ("task", "mode", "recipe", "expected"),
-        [
-            ("  \n", None, False, "--task needs a non-empty task"),
-            ("go", "cli", False, "drop --mode cli"),
-            ("go", "tui", False, "drop --mode tui"),
-            ("go", None, True, "not a recipe"),
-        ],
-    )
-    def test_arguments_a_task_cannot_run_with_are_refused_before_anything_starts(
-        self, tmp_path, capsys, monkeypatch, task, mode, recipe, expected
-    ):
-        started = []
-        monkeypatch.setattr(run, "_looks_like_recipe", lambda path: recipe)
-        monkeypatch.setattr(run, "_run", lambda *a, **k: started.append(1))
-        code = run.run_agent_cli(
-            str(_creature_dir(tmp_path)), "ERROR", io_mode=mode, task=task
-        )
-        out = capsys.readouterr()
-        assert code == 2
-        assert expected in out.err
-        assert out.out == ""
-        assert started == []
-
-    def test_a_run_that_cannot_start_reports_on_stderr(
-        self, tmp_path, capsys, monkeypatch
-    ):
-        async def broken(*args, **kwargs):
-            raise RuntimeError("no model")
-
-        monkeypatch.setattr(run, "_run", broken)
-        folder = str(_creature_dir(tmp_path))
-        assert run.run_agent_cli(folder, "ERROR", task="go", log_stderr="off") == 1
-        out = capsys.readouterr()
-        assert (out.out, out.err) == ("", "Error: no model\n")
-        assert run.run_agent_cli(folder, "ERROR", log_stderr="off") == 1
-        assert capsys.readouterr().out == "Error: no model\n"
-
-    def test_an_interrupt_is_exit_130(self, tmp_path, capsys, monkeypatch):
-        async def interrupted(*args, **kwargs):
-            raise KeyboardInterrupt
-
-        monkeypatch.setattr(run, "_run", interrupted)
-        folder = str(_creature_dir(tmp_path))
-        assert run.run_agent_cli(folder, "ERROR", task="go", log_stderr="off") == 130
-        assert capsys.readouterr().out == ""
-        assert run.run_agent_cli(folder, "ERROR", log_stderr="off") == 0
+    tool = {"name": "late", "type": "custom", "module": "./late.py", "class": "Late"}
+    folder = creature(tool_format="bracket", tools=[tool])
+    (folder / "late.py").write_text(LATE, encoding="utf-8")
+    code, out, err = kt(folder, "--no-session", "--task", "go", *options)
+    assert code == 0 and answers.splitlines()[-1] in out
+    assert ("released" in out) is ("released" in answers)
+    assert waited in err and ("late" in err) is bool(waited)
 
 
-class TestTaskArguments:
-    def _parse(self, *argv):
-        return build_parser().parse_args(["run", "creature", *argv])
+class _Model(ScriptedLLM):
+    """Says something, then fails or never ends."""
 
-    def test_task_text_comes_from_the_flag_a_file_or_stdin(self, tmp_path, monkeypatch):
-        assert command.task_input(self._parse()) is None
-        assert command.task_input(self._parse("--task", "go")) == "go"
-        path = tmp_path / "task.md"
-        path.write_text("from a file\n", encoding="utf-8")
-        assert command.task_input(self._parse("--task-file", str(path))) == (
-            "from a file\n"
-        )
-        monkeypatch.setattr("sys.stdin", io.StringIO("piped"))
-        assert command.task_input(self._parse("--task-file", "-")) == "piped"
+    def __init__(self, end):
+        super().__init__([])
+        self.end = end
 
-    def test_task_and_task_file_exclude_each_other(self, capsys):
-        with pytest.raises(SystemExit):
-            self._parse("--task", "go", "--task-file", "x")
-        capsys.readouterr()
+    async def chat(self, *_args, **_kwargs):
+        yield "partial"
+        await self.end()
 
-    def test_the_task_and_its_timeout_reach_the_run(self, monkeypatch):
-        seen = {}
-        monkeypatch.setattr(
-            command, "run_agent_cli", lambda *a, **k: seen.update(k) or 0
-        )
-        args = self._parse("--task", "go", "--task-timeout", "90", "--no-session")
-        assert command.run_command(args) == 0
-        assert (seen["task"], seen["task_timeout"]) == ("go", 90.0)
-        assert seen["session"] is None
-        assert seen["task_background_wait"] == float("inf")
-        args = self._parse("--task", "go", "--task-background-wait", "45")
-        assert command.run_command(args) == 0
-        assert seen["task_background_wait"] == 45.0
-        assert seen["task_foreground"] is False
-        args = self._parse("--task", "go", "--task-foreground")
-        assert command.run_command(args) == 0
-        assert seen["task_foreground"] is True
 
-    def test_an_unreadable_task_file_stops_before_the_run(
-        self, tmp_path, capsys, monkeypatch
-    ):
-        monkeypatch.setattr(
-            command, "run_agent_cli", lambda *a, **k: pytest.fail("ran")
-        )
-        args = self._parse("--task-file", str(tmp_path / "missing.md"))
-        assert command.run_command(args) == 2
-        assert "cannot read the task" in capsys.readouterr().err
+async def _refuse():
+    raise RuntimeError("401: wrong key")
 
-    @pytest.mark.parametrize("fails", [False, True])
-    def test_the_session_is_finished_before_its_store_closes(
-        self, tmp_path, capsys, monkeypatch, caplog, fails
-    ):
-        if fails:
 
-            monkeypatch.setattr(
-                agent_init, "create_llm_provider", lambda *_args: _RefusingLLM()
-            )
-        session = tmp_path / "task.kohakutr"
-        logging.getLogger("kohakuterrarium").addHandler(caplog.handler)
-        try:
-            code = run.run_agent_cli(
-                str(_creature_dir(tmp_path)),
-                "INFO",
-                session=str(session),
-                task="hi",
-                log_stderr="off",
-            )
-        finally:
-            logging.getLogger("kohakuterrarium").removeHandler(caplog.handler)
-        assert code == int(fails)
-        noise = [
-            r for r in caplog.records if "closed" in r.getMessage() + str(r.__dict__)
-        ]
-        warnings = [r.getMessage() for r in noise if r.levelno >= logging.WARNING]
-        assert warnings == []
-        store = SessionStore(session)
-        try:
-            assert store.load_meta()["status"] == "paused"
-        finally:
-            store.close()
+async def _last_forever():
+    await asyncio.Event().wait()
+
+
+@pytest.mark.parametrize(
+    ("end", "code", "reason"), [(_refuse, 1, "wrong key"), (_last_forever, 124, "")]
+)
+def test_a_failed_task_has_its_exit_code_and_its_session_ends_well(
+    creature, kt, model, tmp_path, caplog, end, code, reason
+):
+    model(_Model(end))
+    session = tmp_path / "task.kohakutr"
+    root = logging.getLogger("kohakuterrarium")
+    root.addHandler(caplog.handler)
+    try:
+        words = ("--session", session, "--task", "hi", "--task-timeout", "0.3")
+        ended, out, err = kt(creature(), *words)
+    finally:
+        root.removeHandler(caplog.handler)
+    assert ended == code and "Error: " in err and reason in err
+    assert "Error" not in out
+    # Nothing is written to the store any more once it is closed.
+    closed = [r for r in caplog.records if "closed" in f"{r.getMessage()}{r.__dict__}"]
+    assert [r for r in closed if r.levelno >= logging.WARNING] == []
+    store = SessionStore(session)
+    try:
+        assert store.load_meta()["status"] == "paused"
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize(
+    ("options", "said"),
+    [
+        (("--task", "  \n"), "--task needs a non-empty task"),
+        (("--task", "go", "--mode", "cli"), "drop --mode cli"),
+        (("--task", "go", "--mode", "tui"), "drop --mode tui"),
+        (("--task-foreground",), "--task-foreground needs --task"),
+    ],
+)
+def test_options_that_contradict_each_other_start_nothing(
+    creature, kt, monkeypatch, options, said
+):
+    monkeypatch.setattr(run, "_run", lambda *_a, **_k: pytest.fail("started"))
+    code, out, err = kt(creature(), *options)
+    assert (code, out) == (2, "") and said in err
+
+
+def test_a_task_is_for_one_creature(kt, tmp_path):
+    recipe = "terrarium:\n  name: team\n  creatures: [{name: a}]\n"
+    (tmp_path / "terrarium.yaml").write_text(recipe, encoding="utf-8")
+    code, _out, err = kt(tmp_path, "--task", "go")
+    assert code == 2 and "not a recipe" in err
+
+
+@pytest.mark.parametrize(
+    ("stop", "task", "code", "stream", "words"),
+    [
+        (RuntimeError("no model"), True, 1, 2, "Error: no model"),
+        (RuntimeError("no model"), False, 1, 1, "Error: no model"),
+        (KeyboardInterrupt(), True, 130, 2, "Interrupted"),
+        (KeyboardInterrupt(), False, 0, 1, "Interrupted"),
+    ],
+)
+def test_a_script_reads_only_answers_when_a_run_ends_early(
+    creature, kt, monkeypatch, stop, task, code, stream, words
+):
+    async def end(*_args, **_kwargs):
+        raise stop
+
+    monkeypatch.setattr(run, "_run", end)
+    said = kt(creature(), *(["--task", "go"] if task else []))
+    assert said[0] == code and words in said[stream] and said[3 - stream] == ""
+
+
+def test_creatures_and_channels_are_added_by_options(
+    creature, kt, monkeypatch, tmp_path
+):
+    """Whoever is added is on the channel, and leaves the keyboard to the first."""
+    monkeypatch.setattr("sys.stdin", typed := io.StringIO("typed by nobody\n"))
+    session = tmp_path / "team.kohakutr"
+    helper = creature("helper", input={"type": "cli"})
+    more = ("--add", helper, "--channel", "reviews", "--session", session)
+    assert kt(creature(), *more, "--task", "hi")[:2] == (0, "OK\n")
+    assert typed.read() == "typed by nobody\n"
+    # One that cannot be added is told, and not among the answers.
+    code, out, err = kt(creature("other"), "--add", tmp_path / "x", "--task", "hi")
+    assert (code, out) == (0, "OK\n") and "--add" in err
+    store = SessionStore(session)
+    try:
+        manifest = load_manifest(store)
+    finally:
+        store.close()
+    assert [member.name for member in manifest.creatures] == ["worker", "helper"]
+    for edges in (manifest.listen, manifest.send):
+        assert {(who.split("_")[0], channel) for who, channel in edges} == {
+            ("worker", "reviews"),
+            ("helper", "reviews"),
+        }

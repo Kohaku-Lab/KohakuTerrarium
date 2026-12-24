@@ -8,7 +8,7 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { translate } from "@/platform/i18n/i18n"
-import { remoteAccessAPI } from "@/features/settings/remote/api"
+import { remoteAccessAPI, remoteAgentsAPI } from "@/features/settings/remote/api"
 import { reasonOf } from "@/platform/api/refusals"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
@@ -24,6 +24,8 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
   const readAt = ref(0)
   /** The id of the waiting device whose question was put off. */
   const postponed = ref(null)
+  /** The id of the waiting agent the user chose to answer. */
+  const answering = ref(null)
   let stopScopeWatch = null
   let asked = 0
 
@@ -119,6 +121,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     busy,
     readAt,
     postponed,
+    answering,
     relevant,
     start,
     stop,
@@ -136,5 +139,13 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),
     setPublic: (allow) => act(() => remoteAccessAPI.setPublic(allow)),
     removeDevice: (id) => act(() => remoteAccessAPI.removeDevice(id)),
+    openForAgents: (way) => act(() => remoteAgentsAPI.open(way)),
+    closeForAgents: () => act(() => remoteAgentsAPI.close()),
+    expectAgent: () => act(() => remoteAgentsAPI.expect()),
+    answerAgent: (id, allow) => act(() => remoteAgentsAPI.answer(id, allow)),
+    addFolder: (path) => act(() => remoteAgentsAPI.addFolder(path)),
+    removeFolder: (id) => act(() => remoteAgentsAPI.removeFolder(id)),
+    changeAgent: (id, values) => act(() => remoteAgentsAPI.change(id, values)),
+    removeAgent: (id) => act(() => remoteAgentsAPI.remove(id)),
   }
 })

@@ -1,6 +1,7 @@
 """``kt run`` without ``--mode``: who takes what a person types, and when it ends."""
 
 import asyncio
+import io
 import sys
 
 import pytest
@@ -12,6 +13,8 @@ from kohakuterrarium.cli import run
 pytest.importorskip("kohakutui")
 
 from kohakuterrarium.terrarium.engine.cli import ktui  # noqa: E402
+
+pytestmark = pytest.mark.usefixtures("hurried")
 
 TIMER = [{"type": "timer", "options": {"interval": 3600}, "prompt": "tick"}]
 
@@ -31,6 +34,8 @@ class _Keyboard:
 @pytest.fixture
 def keyboard(monkeypatch):
     keys = _Keyboard("say hi")
+    # A read that an earlier test gave up on belongs to the stdin of that test.
+    monkeypatch.setattr(sys, "stdin", io.StringIO())
     monkeypatch.setattr(CLIInput, "_read_line", lambda self: keys.read(self))
     return keys
 
@@ -69,7 +74,7 @@ def _recipe(folder, *, root=None, worker=None):
 
 
 async def _run(path, *, io_mode=None, seconds=20.0, extra=(), task=None):
-    """Runs the recipe; None when it was still running after ``seconds``."""
+    """The exit code; None when it was still running after ``seconds``."""
     coroutine = run._run(
         path,
         session=None,
@@ -152,7 +157,7 @@ async def test_stop_at_its_own_input_stops_the_creature(
 
 
 async def test_a_creature_goes_on_after_the_end_of_input_without_a_terminal(
-    tmp_path, keyboard, terminal
+    tmp_path, keyboard, terminal, goes_on
 ):
     terminal(attached=False)
     folder = tmp_path / "solo"
@@ -160,7 +165,7 @@ async def test_a_creature_goes_on_after_the_end_of_input_without_a_terminal(
     (folder / "config.yaml").write_text(
         yaml.safe_dump(_creature("solo", triggers=TIMER)), encoding="utf-8"
     )
-    assert await _run(str(folder), seconds=3) is None
+    assert await goes_on(_run(str(folder)), lambda: len(keyboard.readers) == 2)
     assert len(keyboard.readers) == 2
 
 
@@ -173,11 +178,11 @@ async def test_a_creature_goes_on_after_the_end_of_input_without_a_terminal(
     ],
 )
 async def test_a_recipe_something_wakes_runs_as_it_is(
-    tmp_path, keyboard, terminal, capsys, root, worker
+    tmp_path, keyboard, terminal, capsys, root, worker, goes_on
 ):
     terminal()
     path = _recipe(tmp_path / "r", root=root, worker=worker)
-    assert await _run(path, seconds=1.5) is None
+    assert await goes_on(_run(path))
     assert keyboard.readers == []
     assert "--mode" not in capsys.readouterr().err
 
@@ -187,21 +192,21 @@ async def test_a_recipe_something_wakes_runs_as_it_is(
     [("none", True, True), ("none", False, True), (None, True, False)],
 )
 async def test_nothing_reads_in_the_background_or_when_told_not_to(
-    tmp_path, keyboard, terminal, capsys, io_mode, attached, foreground
+    tmp_path, keyboard, terminal, capsys, io_mode, attached, foreground, goes_on
 ):
     terminal(attached, foreground)
     path = _recipe(tmp_path / "r", root={})
-    assert await _run(path, io_mode=io_mode, seconds=1.5) is None
+    assert await goes_on(_run(path, io_mode=io_mode))
     assert keyboard.readers == []
     assert "--mode" not in capsys.readouterr().err
 
 
 async def test_a_creature_configured_without_input_gets_only_the_hint(
-    tmp_path, keyboard, terminal, capsys
+    tmp_path, keyboard, terminal, capsys, goes_on
 ):
     terminal()
     path = _recipe(tmp_path / "r", worker={"input": {"type": "none"}})
-    assert await _run(path, seconds=1.5) is None
+    assert await goes_on(_run(path))
     assert keyboard.readers == []
     assert "add --mode tui to talk to it" in capsys.readouterr().err
 

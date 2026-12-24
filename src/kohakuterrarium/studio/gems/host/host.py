@@ -11,6 +11,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.looks import own_looks, pick
+from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
@@ -61,6 +62,7 @@ class GemHost:
         self._root = gems_folder(reach.session_dir)
         # Where saved Gems are found; a new one goes to the first.
         self._roots = [gems_folder(folder) for folder in reach.session_dirs]
+        self._made = MadeLooks([looks_folder(path) for path in reach.session_dirs])
         self._living: dict[str, LivingGem] = {}
         self._elsewhere: dict[str, Gem] = {}
         self._broken: set[Path] = set()
@@ -105,7 +107,7 @@ class GemHost:
             self._elsewhere[gem.id] = gem
             return None
         self._elsewhere.pop(gem.id, None)
-        if gem.look not in own_looks():
+        if not self._has_look(gem.look):
             gem.look = pick([], self._looks())
             folder.save(gem)
         if gem.id in self._living:
@@ -155,7 +157,22 @@ class GemHost:
         """Change what the user has set; it holds from the next wake on."""
         living = self.get(gem_id)
         living.change(lambda: self._describe(living.gem, values))
+        living.session.dress()
         return living
+
+    async def remove_look(self, look: str) -> dict[str, str]:
+        """Remove a look the user made; each Gems that had it gets one of KT's own.
+
+        Returns the new look of these by the id of the Gems.
+        """
+        await asyncio.to_thread(self._made.remove, look)
+        changed = {}
+        for living in self.living():
+            if living.gem.look == look:
+                other = pick([], self._looks())
+                self.change(living.gem.id, {"look": other})
+                changed[living.gem.id] = other
+        return changed
 
     async def remove(self, gem_id: str) -> None:
         """Remove a Gem with its list and diary; every session stays."""
@@ -193,14 +210,18 @@ class GemHost:
             raise ConflictError(TAKEN_BY_OTHERS.format(name=name))
         if about.get("creature") and self._reach.refuses(about["creature"]):
             raise InvalidRequestError(f"{about['creature']!r} cannot be used")
-        if about.get("look") and about["look"] not in own_looks():
-            known = ", ".join(own_looks())
+        if about.get("look") and not self._has_look(about["look"]):
+            made = [f"{one['id']} ({one['name']})" for one in self._made.all()]
+            known = ", ".join([*own_looks(), *made])
             raise InvalidRequestError(f"There is no look {about['look']!r}: {known}")
         settings = GemSettings.from_dict(gem.settings.to_dict())
         settings.change(values.get("settings") or {})
         for key, value in about.items():
             setattr(gem, key, value)
         gem.settings = settings
+
+    def _has_look(self, look: str) -> bool:
+        return look in own_looks() or self._made.has(look)
 
     def _looks(self) -> list[str]:
         return [living.gem.look for living in self._living.values()]

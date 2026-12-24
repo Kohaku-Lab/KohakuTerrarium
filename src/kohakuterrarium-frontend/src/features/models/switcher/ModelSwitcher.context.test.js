@@ -161,7 +161,7 @@ describe("model switcher context length", () => {
     expect(selector(wrapper)).toBe("codex/gpt-6@reasoning=high,context=2000000")
     const deepseekTab = wrapper
       .findAll('[data-test="model-provider-tabs"] .provider-tab')
-      .find((t) => t.text().includes("deepseek"))
+      .find((t) => t.text().includes("DeepSeek"))
     if (!deepseekTab) throw new Error("deepseek provider tab not found")
     await deepseekTab.trigger("click")
     await flushPromises()

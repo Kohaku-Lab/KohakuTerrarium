@@ -1483,6 +1483,7 @@ class TestKtuiWorkflow:
                 lambda: "Allow tool: write? · answered elsewhere: Yes" in _seen(app),
                 "the card closed by the other client",
             )
+            assert app.sync(20)
             assert "F2 to answer" not in screen(), "the notice goes with it"
             assert shell.interactions.count == 0
 
@@ -2792,8 +2793,10 @@ async def _up_to(app: App, mark: str) -> list[int]:
             app.sync()
             look()
             return sorted(seen)
+        # Notices come and go meanwhile: only the terminal knows that the page has moved.
         app.inject({"key": "pageup"})
-        await _until(lambda: "\n".join(app.screen()) != screen, f"a page, to {mark}")
+        assert app.sync(20)
+        await asyncio.sleep(0)
     raise AssertionError(mark)
 
 
@@ -3130,14 +3133,20 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         for _ in range(3):
             app.inject({"key": "pageup"})
         app.sync()
-        said = lambda: re.findall(r"(?:Question|Answer) \d+\.", screen())  # noqa: E731
+
+        def said() -> list[tuple[int, str]]:
+            """Each message on screen with its row."""
+            texts = [re.search(r"(?:Question|Answer) \d+\.", r) for r in app.screen()]
+            return [(row, text[0]) for row, text in enumerate(texts) if text]
+
         place = said()
-        assert place and "Question 30." not in place
+        assert place and "Question 30." not in dict(place).values()
         gone_up.set()
         versions = lambda: shell.focused.view.versions  # noqa: E731
         await _until(lambda: 31 in versions(), "the end of the edit")
         app.sync()
-        assert said() == place, "the reader was moved"
+        # A notice below that has run out leaves its row to the text that follows.
+        assert said()[: len(place)] == place, "the reader was moved"
         app.inject({"key": "ctrl+end"})
         await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
         assert await _up_to(app, "Question 0.") == list(range(31))

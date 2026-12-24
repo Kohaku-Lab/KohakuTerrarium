@@ -437,22 +437,13 @@ class TestLlmDefaultModelRoutes:
         )
         assert resp.status_code == 200
 
-    def test_get_default_model(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "get_default", lambda: "openai/gpt-4")
-        client = self._client()
-        resp = client.get("/default-model")
-        assert resp.status_code == 200
-        assert resp.json() == {"default_model": "openai/gpt-4"}
-
     def test_set_default_model_upgrades_bare_user_profile(self):
         client = self._client()
         self._register_acme(client)
         resp = client.post("/default-model", json={"name": "acme-fast"})
         assert resp.status_code == 200
         assert resp.json() == {"status": "set", "default_model": "acme/acme-fast"}
-        assert client.get("/default-model").json() == {
-            "default_model": "acme/acme-fast"
-        }
+        assert client.get("/default-model").json()["default_model"] == "acme/acme-fast"
 
     def test_set_default_model_accepts_qualified_user_profile(self):
         client = self._client()
@@ -460,9 +451,7 @@ class TestLlmDefaultModelRoutes:
         resp = client.post("/default-model", json={"name": "acme/acme-fast"})
         assert resp.status_code == 200
         assert resp.json() == {"status": "set", "default_model": "acme/acme-fast"}
-        assert client.get("/default-model").json() == {
-            "default_model": "acme/acme-fast"
-        }
+        assert client.get("/default-model").json()["default_model"] == "acme/acme-fast"
 
     def test_set_default_model_qualified_builtin(self):
         client = self._client()
@@ -472,9 +461,10 @@ class TestLlmDefaultModelRoutes:
             "status": "set",
             "default_model": "anthropic/claude-opus-4.8",
         }
-        assert client.get("/default-model").json() == {
-            "default_model": "anthropic/claude-opus-4.8"
-        }
+        assert (
+            client.get("/default-model").json()["default_model"]
+            == "anthropic/claude-opus-4.8"
+        )
 
     def test_set_default_model_ambiguous_bare_name_rejected(self):
         # ``claude-opus-4.8`` ships under both anthropic and openrouter.
@@ -489,9 +479,7 @@ class TestLlmDefaultModelRoutes:
         assert resp.status_code == 400
         assert "exists under multiple providers" in resp.json()["detail"]
         # The rejected write left the previous default untouched.
-        assert client.get("/default-model").json() == {
-            "default_model": "acme/acme-fast"
-        }
+        assert client.get("/default-model").json()["default_model"] == "acme/acme-fast"
         assert profiles._load_yaml().get("default_model", "") == "acme/acme-fast"
 
     def test_set_default_model_unknown_name_404(self):
@@ -503,9 +491,7 @@ class TestLlmDefaultModelRoutes:
         resp = client.post("/default-model", json={"name": "no-such-preset"})
         assert resp.status_code == 404
         assert resp.json()["detail"] == "Preset not found: no-such-preset"
-        assert client.get("/default-model").json() == {
-            "default_model": "acme/acme-fast"
-        }
+        assert client.get("/default-model").json()["default_model"] == "acme/acme-fast"
 
     def test_set_default_model_empty_name_clears(self):
         client = self._client()

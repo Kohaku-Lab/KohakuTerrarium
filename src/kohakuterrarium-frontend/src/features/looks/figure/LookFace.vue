@@ -1,6 +1,6 @@
 <template>
   <span v-if="drawn" class="look-face" :style="{ width: `${size}px`, height: `${size}px`, backgroundColor: look?.color }" aria-hidden="true" :data-look="id">
-    <img v-if="look" :src="look.files.face" alt="" draggable="false" />
+    <img v-if="look" :src="look.files.face || undefined" alt="" draggable="false" />
   </span>
   <slot v-else />
 </template>
@@ -18,7 +18,7 @@ const props = defineProps({
 })
 const look = computed(() => lookOf(props.id))
 // Its place is kept while the looks are still coming.
-const drawn = computed(() => looksShown.value && !!props.id && (!!look.value || !looksReady()))
+const drawn = computed(() => looksShown.value && !!props.id && (!!look.value || !looksReady(props.id)))
 </script>
 
 <style scoped>

@@ -46,6 +46,8 @@ class Follower(ABC):
         self._whole = False
         # Whether the controller is too old to take any.
         self.refused = False
+        # Whether it wants none of this session, which it has from elsewhere now.
+        self.unwanted = False
         # Set while there is nothing to send.
         self.idle = asyncio.Event()
         self._wake = asyncio.Event()
@@ -102,7 +104,7 @@ class Follower(ABC):
                 return
             except Exception as exc:
                 if self._ending and isinstance(exc, NotTakenError):
-                    self._whole = False
+                    self._whole, self.unwanted = False, True
                     return
                 logger.debug(
                     "part of a session waits to be sent",

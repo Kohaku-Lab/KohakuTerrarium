@@ -63,7 +63,7 @@ controller:
   temperature: 0.3
 ```
 
-### Browse a provider’s models and save a preset
+### Browse a provider’s models and add one
 
 In **Settings → Providers**, configure the key or login for the service you use.
 OpenAI- and Anthropic-compatible backends read from their configured endpoint.
@@ -76,20 +76,37 @@ the workspace ID from Model Studio. OpenCode Go offers a public catalog before
 sign-in and a workspace catalog when a Go key is configured. OpenRouter
 uses its public catalog before sign-in and its user-filtered catalog with a key.
 
-Open **Settings → Models → Browse provider models**, choose a provider, and
-search by name or model ID. Pick a model to review its context and output
-limits in the preset editor, then save it. Selecting a model with an existing
-preset opens that preset. Opening the picker, choosing a provider, or pressing
-**Refresh** reads only the selected provider. Paginated catalogs are fetched
-one page at a time. If the endpoint rejects listing, the picker shows the error.
-Saved presets stay local and can be selected by their full `provider/name`
-even when the catalog is offline.
+**Settings → Models** starts with the default model and the model for compaction,
+then lists the models of every provider that can be used. Providers without a key
+or sign-in stand below, one line each. **Add a model** (or **+** beside a
+provider) lists what a provider offers: one press adds a model and opens it, and
+one that KT has already is only opened. Opening the list, choosing a provider, or
+pressing **Refresh** reads only the selected provider. Paginated catalogs are
+fetched one page at a time. If the endpoint rejects listing, the error is shown,
+and **Describe one by hand** still adds a model. Your models stay local and can
+be selected by their full `provider/name` even when the catalog is offline.
 
-In the desktop or web chat switcher, a provider with user presets opens on
-**Saved presets**. Choose **Provider models** to browse the endpoint, or
-**Saved presets** to choose a local configuration. The switcher keeps your
+Open a model to choose what it usually does: reasoning, speed, cache, context
+length and output. Each choice is kept at once and holds wherever the model is
+used. A built-in model you changed keeps its name and is marked **changed**. KT keeps
+only what you changed: everything else goes on following later KT versions, and
+**Back to the original** in its **…** menu removes your changes.
+**All settings** has the other fields, the options to choose from and `extra_body`.
+
+The default model carries its own reasoning, speed and context length. Choose them with it in
+**Settings → Models → Default model**, tick **Also for new creatures** in the model menu of a
+session, or write them in the terminal: `kt model default openai/gpt-5.6-sol@reasoning=high,context=200k`.
+They come before what the model usually does.
+
+A provider whose address is on this computer or in its network, for example Ollama,
+needs no key. For a server elsewhere that asks for none, choose **Set Key → Needs no
+key** in **Settings → Providers**.
+
+In the desktop or web chat switcher, a provider with models of your own opens on
+**In KT**. Choose **Provider models** to browse the endpoint, or
+**In KT** to choose a local configuration. The switcher keeps your
 explicit choice when you move to another provider that supports it.
-Saved presets remain visible when discovery is offline.
+Your models remain visible when discovery is offline.
 
 Custom OpenAI-compatible endpoints — relays with their own base URL, not
 the official OpenAI catalog — usually list bare model IDs. This applies to
@@ -100,11 +117,11 @@ own. For such an endpoint, KT checks the model's vendor entry on
 `kimi-k3` row comes from Moonshot, not a gateway copy — and the models.dev
 values take priority over what the endpoint reports for context, max
 output, modality, reasoning-level, and speed facts; fields models.dev
-lacks keep the endpoint's value. Built-in KT presets still win: registry
-reasoning levels and limits only apply when KT has no builtin preset or
-family preset for the model (a shipped family always wins), and the
+lacks keep the endpoint's value. KT's built-in models still win: registry
+reasoning levels and limits only apply when KT has no built-in model or
+family for it (a shipped family always wins), and the
 context and output values are the vendor's ceilings — pick any smaller
-`context=` budget in the preset editor. Fast and ultrafast speed modes (as
+`context=` budget on the page of the model. Fast and ultrafast speed modes (as
 `service_tier`, marked experimental in models.dev) become a speed group when
 the draft has none of its own. The lookup is gentle on models.dev: KT
 checks at most once per day per machine, sending the stored ETag so
@@ -114,30 +131,30 @@ recheck after an hour. The request carries no provider credentials, and if
 the registry is unreachable the discovery waits at most ~30 seconds and
 then uses the values of the endpoint.
 
-A saved preset is identified by `provider/name`. When a catalog suggestion
-has the same name as your preset, switching uses your preset's model and
-settings. Multiple names can point to the same model ID with different
-context limits or variations. Choose the desired name in **Saved presets**.
-**Save & switch** creates a preset when you select a new model.
-To keep both targets after a name collision, open **Settings → Models → New →
-Blank preset**. Choose the same provider, enter a different preset name and
-the model ID from the catalog, then save. You can now switch between the two
-names in **Saved presets**.
+A saved model is identified by `provider/name`. When a catalog suggestion
+has the same name as one of yours, switching uses the model ID and settings of
+yours. Multiple names can point to the same model ID with different
+context limits or variations. Choose the desired name under **In KT**.
+**Save & switch** adds a new model to yours when you select it.
+To keep both targets after a name collision, open **Settings → Models → Add a
+model → Describe one by hand**. Choose the same provider, enter a different name
+and the model ID from the catalog, then save. You can now switch between the two
+names under **In KT**.
 
-You can delete a provider you added together with its presets or without them.
-Presets that stay are marked, and using one says that its provider is gone; they
+You can delete a provider you added together with its models or without them.
+Models that stay are marked, and using one says that its provider is gone; they
 work again once a provider of the same name is added. A session that uses such a
-preset keeps it as its model and does not change to another one by itself.
+model keeps it and does not change to another one by itself.
 
-In `kt-ui`, `/model` lists both: a provider's saved presets, and next to them a
+In `kt-ui`, `/model` lists both: the models KT has of a provider, and next to them a
 group with every model the provider itself reports (for example `codex · all`).
-Selecting a model there saves its preset when it has none, brings a saved one up
+Selecting a model there adds it when KT does not have it, brings a saved one up
 to date with the provider's present limits (the row says `updates <name>`), and
 switches the creature. In a session that runs in a server, the lists and the
-saved presets are the server's.
+saved models are the server's.
 
-To save presets without switching, open `/config`, choose **Browse provider models**,
-filter the provider’s catalog, and confirm the preset.
+To add models without switching, open `/config`, choose **Browse provider models**,
+filter the provider’s catalog, and confirm the model.
 
 The same workflow is available from the CLI. Replace `MODEL_ID` with an ID
 from the first command.

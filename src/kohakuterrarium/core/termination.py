@@ -1,9 +1,18 @@
 """Built-in and plugin-defined conditions for ending agent execution."""
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any, Callable
 
+from kohakuterrarium.core.config.check.wording import (
+    A_MAPPING,
+    A_NUMBER,
+    A_TEXT,
+    is_number,
+    wrong_kind,
+    wrong_list,
+)
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import WaitGroup, WorkClock
 
@@ -32,6 +41,33 @@ class TerminationContext:
     last_output: str
     scratchpad: "Scratchpad | None" = None
     recent_tool_results: list[Any] = field(default_factory=list)
+
+
+def termination_config(limits: Any) -> "TerminationConfig":
+    """The ``termination:`` block of a creature; an empty key sets no limit.
+
+    Raises ConfigError for a limit that is no number.
+    """
+    if limits and not isinstance(limits, dict):
+        example = "termination: {max_turns: 20}"
+        raise ConfigError(wrong_kind("termination", limits, A_MAPPING, example))
+    stated = {key: value for key, value in (limits or {}).items() if value is not None}
+    for key in ("max_turns", "max_duration", "idle_timeout"):
+        if not is_number(stated.get(key, 0)):
+            example = f"{key}: 20"
+            wrong = wrong_kind(f"termination.{key}", stated[key], A_NUMBER, example)
+            raise ConfigError(wrong)
+    words = stated.get("keywords", [])
+    if words and not (
+        isinstance(words, (list, str, dict)) and all(isinstance(w, str) for w in words)
+    ):
+        example = "keywords: [DONE]"
+        wanted = "a list of texts"
+        raise ConfigError(
+            wrong_list("termination.keywords", words, wanted, example, A_TEXT)
+        )
+    known = {field.name for field in fields(TerminationConfig)}
+    return TerminationConfig(**{k: v for k, v in stated.items() if k in known})
 
 
 @dataclass

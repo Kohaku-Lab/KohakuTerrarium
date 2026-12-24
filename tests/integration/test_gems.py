@@ -78,6 +78,7 @@ class TestGemsIntegration:
         assert [d["do"] for d in first["did"]] == ["noted"]
         assert "keep the project tidy" in minds.prompts[0]
         assert "gem/ruby" in minds.prompts[0]
+        assert str(life.ruby.folder.path / "changes") in minds.prompts[0]
         assert "Monday, 2027-01-04 08:00" in minds.read[0]
         ruby = life.ruby
         assert ruby.gem.state.chosen_at == clock.now() + 365 * DAY
@@ -217,8 +218,14 @@ class TestGemsIntegration:
         await life.pass_time(2)
         assert len(life.wakes(start)) == 1
         kept, folder = life.ruby.gem.state.session_path, life.ruby.folder.path
+        # A change the user has not taken over yet outlives the Gem that made it.
+        change = folder / "changes" / "notes" / "plan.md"
+        change.parent.mkdir(parents=True)
+        change.write_text("better", encoding="utf-8")
         await life.host.remove("Ruby")
-        assert Path(kept).exists() and not folder.exists()
+        assert Path(kept).exists()
+        assert [one.name for one in folder.iterdir()] == ["changes"]
+        assert change.read_text(encoding="utf-8") == "better"
         # It is listed by what the user made the Gem for, not by its first wake.
         left = SessionStore(current_file(kept))
         assert saved_summary(left.load_meta())["text"] == "keep the project tidy"

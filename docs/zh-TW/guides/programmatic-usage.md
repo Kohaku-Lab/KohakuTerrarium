@@ -230,7 +230,7 @@ async with await Terrarium.from_recipe(
 
 配方描述的是「加入這些生物、宣告這些頻道、接好這些 listen/send
 邊」。`from_recipe` 會把所有生物放進同一張圖並啟動；`io="headless"`
-讓牠們自己的輸出不印到主控台。加 `session=` (或用 `session_dir=`
+讓它們自己的輸出不印到主控台。加 `session=` (或用 `session_dir=`
 建引擎) 就能持久化整張圖，加 `llm=` 則為所有成員選擇模型。
 
 ### 熱插拔與拓樸

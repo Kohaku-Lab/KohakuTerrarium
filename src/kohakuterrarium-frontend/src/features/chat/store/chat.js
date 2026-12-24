@@ -6699,7 +6699,8 @@ const _chatStoreOptions = {
         }
       }
       if (_historyPageMap(this).get(tab)?.kind === "saved") liveJobIds = []
-      if (Array.isArray(liveJobIds)) {
+      // How work went on that a machine had when it left is not known here.
+      if (Array.isArray(liveJobIds) && !this.machineAwayAt(tab)) {
         const live = new Set(liveJobIds)
         for (const message of messages) {
           for (const part of message.parts || []) {

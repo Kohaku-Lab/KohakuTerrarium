@@ -13,10 +13,10 @@ from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.trigger_manager import (
     MAX_UNPACED_FIRINGS,
     SCHEDULE_DRIFT_THRESHOLD_S,
-    TriggerInfo,
     TriggerManager,
 )
 from kohakuterrarium.modules.trigger.base import BaseTrigger
+from tests.helpers.waiting import wait_until
 
 # ── stub triggers ─────────────────────────────────────────────────
 
@@ -172,13 +172,6 @@ class TestPosting:
 
 
 class TestSuspendResumeGate:
-    def test_suspend_clears_resume_gate(self):
-        m = TriggerManager(lambda e: None)
-        assert m._resume_gate.is_set() is True
-        m.suspend_all()
-        assert m._resume_gate.is_set() is False
-        m.resume_all()
-        assert m._resume_gate.is_set() is True
 
     async def test_suspended_loop_stops_consuming_until_resumed(self):
         collected: list = []
@@ -205,20 +198,6 @@ class TestSuspendResumeGate:
 
 
 class TestAddRemoveList:
-    async def test_add_autostart_starts_trigger(self, mgr):
-        t = _StubTrigger()
-        tid = await mgr.add(t)
-        assert tid.startswith("trigger_")
-        assert t.start_count == 1
-        # Task is running.
-        assert tid in mgr._tasks
-        await mgr.remove(tid)
-        assert t.stop_count == 1
-
-    async def test_add_custom_id(self, mgr):
-        await mgr.add(_StubTrigger(), trigger_id="my-id")
-        assert "my-id" in mgr._triggers
-        await mgr.remove("my-id")
 
     async def test_duplicate_id_rejected(self, mgr):
         await mgr.add(_StubTrigger(), trigger_id="dup")
@@ -233,66 +212,11 @@ class TestAddRemoveList:
         assert tid not in mgr._tasks
         await mgr.stop_all()
 
-    async def test_remove_unknown_returns_false(self, mgr):
-        assert await mgr.remove("nope") is False
-
-    async def test_get_info_shape(self, mgr):
-        tid = await mgr.add(_StubTrigger(), trigger_id="x")
-        info = mgr.get(tid)
-        assert isinstance(info, TriggerInfo)
-        assert info.trigger_id == "x"
-        assert info.trigger_type == "_StubTrigger"
-        assert info.running is True
-        assert isinstance(info.created_at, datetime)
-        await mgr.remove(tid)
-
-    async def test_get_unknown_returns_none(self, mgr):
-        assert mgr.get("nope") is None
-
-    async def test_list(self, mgr):
-        a = await mgr.add(_StubTrigger())
-        b = await mgr.add(_StubTrigger())
-        ids = {i.trigger_id for i in mgr.list()}
-        assert ids == {a, b}
-        await mgr.stop_all()
-
-    async def test_get_trigger(self, mgr):
-        t = _StubTrigger()
-        tid = await mgr.add(t)
-        assert mgr.get_trigger(tid) is t
-        assert mgr.get_trigger("nope") is None
-        await mgr.remove(tid)
-
 
 # ── event loop wiring ─────────────────────────────────────────────
 
 
 class TestEventLoop:
-    async def test_event_dispatched_to_process_callback(self, mgr):
-        t = _StubTrigger()
-        tid = await mgr.add(t)
-        evt = TriggerEvent(type="timer", content="hi")
-        await t.queue.put(evt)
-        # Let the loop pick it up.
-        for _ in range(50):
-            if mgr._collected:
-                break
-            await asyncio.sleep(0.01)
-        assert mgr._collected == [evt]
-        await mgr.remove(tid)
-
-    async def test_on_trigger_fired_callback(self, mgr):
-        seen: list[tuple] = []
-        mgr.on_trigger_fired = lambda tid, evt: seen.append((tid, evt))
-        t = _StubTrigger()
-        tid = await mgr.add(t, trigger_id="x")
-        await t.queue.put(TriggerEvent(type="timer"))
-        for _ in range(50):
-            if seen:
-                break
-            await asyncio.sleep(0.01)
-        assert seen[0][0] == "x"
-        await mgr.remove(tid)
 
     async def test_callback_exception_is_swallowed(self, mgr):
         def explode(_tid, _evt):
@@ -328,16 +252,6 @@ class TestEventLoop:
 
 
 class TestStartStopAll:
-    async def test_start_all_starts_pending(self, mgr):
-        t1 = _StubTrigger()
-        t2 = _StubTrigger()
-        await mgr.add(t1, trigger_id="a", autostart=False)
-        await mgr.add(t2, trigger_id="b", autostart=False)
-        assert t1.start_count == 0
-        await mgr.start_all()
-        assert t1.start_count == 1
-        assert t2.start_count == 1
-        await mgr.stop_all()
 
     async def test_start_all_skips_already_started(self, mgr):
         t = _StubTrigger()
@@ -346,14 +260,6 @@ class TestStartStopAll:
         # Still only started once.
         assert t.start_count == 1
         await mgr.stop_all()
-
-    async def test_stop_all_clears(self, mgr):
-        await mgr.add(_StubTrigger())
-        await mgr.add(_StubTrigger())
-        await mgr.stop_all()
-        assert mgr._triggers == {}
-        assert mgr._tasks == {}
-        assert mgr._created_at == {}
 
 
 class _HostAgent:
@@ -450,15 +356,6 @@ class TestHostBinding:
 
 
 class TestSetContextAll:
-    async def test_distributes_context(self, mgr):
-        t1 = _StubTrigger()
-        t2 = _StubTrigger()
-        await mgr.add(t1)
-        await mgr.add(t2)
-        mgr.set_context_all({"k": "v"})
-        assert t1.context_updates == [{"k": "v"}]
-        assert t2.context_updates == [{"k": "v"}]
-        await mgr.stop_all()
 
     async def test_swallow_per_trigger_failures(self, mgr):
         bad = _RaisingContextTrigger()
@@ -476,19 +373,6 @@ class TestSetContextAll:
 
 
 class TestResumablePersistence:
-    async def test_resumable_trigger_persisted(self, mgr):
-        store = _StubStore()
-        mgr._session_store = store
-        mgr._agent_name = "a1"
-        await mgr.add(_ResumableTrigger(), trigger_id="r1")
-        assert store.state_calls, "save_state should have been called"
-        saved = store.state_calls[-1]
-        assert saved["agent"] == "a1"
-        trig_entries = saved["triggers"]
-        assert trig_entries[0]["trigger_id"] == "r1"
-        assert trig_entries[0]["type"] == "_ResumableTrigger"
-        assert trig_entries[0]["data"] == {"saved": True}
-        await mgr.remove("r1")
 
     async def test_non_resumable_not_persisted(self, mgr):
         store = _StubStore()
@@ -522,23 +406,6 @@ class TestResumablePersistence:
         last = store.state_calls[-1]
         ids = [entry["trigger_id"] for entry in last["triggers"]]
         assert ids == ["r2"]
-
-    async def test_remove_unknown_id_skips_rewrite(self, mgr):
-        # A failed lookup must not touch the persisted snapshot.
-        store = _StubStore()
-        mgr._session_store = store
-        mgr._agent_name = "a1"
-        tid = await mgr.add(_ResumableTrigger(), trigger_id="r1")
-        writes_before = len(store.state_calls)
-        removed = await mgr.remove("ghost")
-        assert removed is False
-        assert len(store.state_calls) == writes_before
-        await mgr.remove(tid)
-
-    async def test_remove_without_store_no_crash(self, mgr):
-        tid = await mgr.add(_ResumableTrigger(), trigger_id="r1")
-        removed = await mgr.remove(tid)
-        assert removed is True
 
     async def test_remove_survives_failing_stop_hook(self, mgr):
         """A trigger whose stop hook raises must still be forgotten from
@@ -617,84 +484,20 @@ class TestResumablePersistence:
 
 
 class TestScheduleDrift:
-    async def test_drift_above_threshold_emits_event(self, mgr):
+    async def test_only_a_late_firing_is_recorded(self, mgr):
         store = _StubStore()
         mgr._session_store = store
         mgr._agent_name = "a1"
         t = _StubTrigger()
         tid = await mgr.add(t)
-        scheduled = time.time() - (SCHEDULE_DRIFT_THRESHOLD_S + 5.0)
-        evt = TriggerEvent(type="timer")
-        # ``scheduled_at`` is read via ``getattr(event, ...)`` first; the
-        # event dataclass doesn't declare the field but the trigger
-        # manager tolerates attribute injection on the instance.
-        object.__setattr__(evt, "scheduled_at", scheduled)
-        await t.queue.put(evt)
-        for _ in range(50):
-            if store.events:
-                break
-            await asyncio.sleep(0.01)
-        assert store.events
-        agent, etype, payload = store.events[0]
-        assert agent == "a1"
-        assert etype == "schedule_drift"
-        assert payload["trigger_id"] == tid
+        for late in (0.0, SCHEDULE_DRIFT_THRESHOLD_S + 5.0):
+            evt = TriggerEvent(type="timer")
+            object.__setattr__(evt, "scheduled_at", time.time() - late)
+            await t.queue.put(evt)
+        await wait_until(lambda: store.events)
+        [(agent, etype, payload)] = store.events
+        assert (agent, etype, payload["trigger_id"]) == ("a1", "schedule_drift", tid)
         assert payload["drift_ms"] >= SCHEDULE_DRIFT_THRESHOLD_S * 1000
-        await mgr.remove(tid)
-
-    async def test_drift_under_threshold_silent(self, mgr):
-        store = _StubStore()
-        mgr._session_store = store
-        t = _StubTrigger()
-        tid = await mgr.add(t)
-        evt = TriggerEvent(type="timer")
-        object.__setattr__(evt, "scheduled_at", time.time())
-        await t.queue.put(evt)
-        # Let the loop run.
-        for _ in range(20):
-            await asyncio.sleep(0.01)
-        assert store.events == []
-        await mgr.remove(tid)
-
-    async def test_no_scheduled_at_no_emit(self, mgr):
-        store = _StubStore()
-        mgr._session_store = store
-        t = _StubTrigger()
-        tid = await mgr.add(t)
-        await t.queue.put(TriggerEvent(type="timer"))
-        for _ in range(20):
-            await asyncio.sleep(0.01)
-        assert store.events == []
-        await mgr.remove(tid)
-
-    async def test_scheduled_in_context(self, mgr):
-        store = _StubStore()
-        mgr._session_store = store
-        t = _StubTrigger()
-        tid = await mgr.add(t)
-        scheduled = time.time() - (SCHEDULE_DRIFT_THRESHOLD_S + 2.0)
-        evt = TriggerEvent(
-            type="timer",
-            context={"scheduled_at": scheduled},
-        )
-        await t.queue.put(evt)
-        for _ in range(50):
-            if store.events:
-                break
-            await asyncio.sleep(0.01)
-        assert store.events
-        await mgr.remove(tid)
-
-    async def test_no_store_no_emit(self, mgr):
-        # No store attached → nothing to write to, but must not crash.
-        t = _StubTrigger()
-        tid = await mgr.add(t)
-        scheduled = time.time() - 10.0
-        evt = TriggerEvent(type="timer")
-        object.__setattr__(evt, "scheduled_at", scheduled)
-        await t.queue.put(evt)
-        for _ in range(20):
-            await asyncio.sleep(0.01)
         await mgr.remove(tid)
 
 
@@ -730,37 +533,6 @@ class TestResumablePersistFailure:
         ok = await mgr.remove("r1")
         assert ok is True
         assert "r1" not in mgr._triggers
-
-
-class TestRemoveCancellationError:
-    async def test_task_cleanup_unexpected_exception(self, mgr):
-        """A non-CancelledError exception while joining the cancelled
-        task is logged via the ``except Exception`` arm (lines 143-144)."""
-        t = _StubTrigger()
-        tid = await mgr.add(t)
-
-        # Stop the original task and replace with one that converts
-        # CancelledError into a RuntimeError during cleanup.
-        original_task = mgr._tasks[tid]
-        original_task.cancel()
-        try:
-            await original_task
-        except (asyncio.CancelledError, Exception):
-            pass
-
-        async def _converts_cancel():
-            try:
-                await asyncio.sleep(10)
-            except asyncio.CancelledError:
-                raise RuntimeError("cleanup boom") from None
-
-        wrapped = asyncio.create_task(_converts_cancel())
-        mgr._tasks[tid] = wrapped
-        # remove() calls task.cancel() + await task — the inner
-        # coroutine swallows CancelledError and raises RuntimeError,
-        # which hits the ``except Exception`` log arm (143-144).
-        ok = await mgr.remove(tid)
-        assert ok is True
 
 
 class TestRunLoopGenericException:

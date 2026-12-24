@@ -163,9 +163,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_work",
         "description": (
-            "Keep your list and choose when you wake. Use it when you take something "
-            "on, change it or finish it, and to set your next time. No arguments: "
-            "shows the list."
+            "Keep the list the user sees and choose when you wake. Use it when you take "
+            "something on, change or finish it, or set your next time. Empty: shows it."
         ),
         "parameters": {
             "type": "object",

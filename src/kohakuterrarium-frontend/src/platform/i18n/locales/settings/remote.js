@@ -2,7 +2,8 @@
 export default {
   en: {
     "settings.section.remote": "Use from outside",
-    "settings.desc.remote": "Use the KT on this computer from your phone or tablet.",
+    "settings.desc.remote":
+      "Use the KT on this computer from your phone, or let an agent such as ChatGPT use this computer.",
     "remote.ways.title": "How other devices reach this computer",
     "remote.ways.hint":
       "Closed until you open it. Your own domain and ngrok open again by themselves when KT restarts; the others do not.",
@@ -153,7 +154,7 @@ export default {
   },
   "zh-TW": {
     "settings.section.remote": "在外面使用",
-    "settings.desc.remote": "用手機或平板使用這台電腦上的 KT。",
+    "settings.desc.remote": "用手機使用這台電腦上的 KT，或讓 ChatGPT 這類 agent 使用這台電腦。",
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
       "要自己開啟才會開啟。KT 重新啟動後，你自己的網域和 ngrok 會自動再開啟，其他的不會。",
@@ -291,7 +292,7 @@ export default {
   },
   "zh-CN": {
     "settings.section.remote": "在外面使用",
-    "settings.desc.remote": "用手机或平板使用这台电脑上的 KT。",
+    "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 agent 使用这台电脑。",
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
       "要自己打开才会打开。KT 重新启动后，你自己的域名和 ngrok 会自动再打开，其他的不会。",
@@ -429,7 +430,8 @@ export default {
   },
   ja: {
     "settings.section.remote": "外出先で使う",
-    "settings.desc.remote": "このコンピューターの KT をスマートフォンやタブレットから使います。",
+    "settings.desc.remote":
+      "スマートフォンからこのコンピューターの KT を使ったり、ChatGPT のようなエージェントにこのコンピューターを使わせたりします。",
     "remote.ways.title": "ほかの端末からの接続方法",
     "remote.ways.hint":
       "開くまでは閉じています。KT を再起動すると、自分のドメインと ngrok は自動でまた開きます。ほかは開きません。",
@@ -586,7 +588,8 @@ export default {
   },
   ko: {
     "settings.section.remote": "밖에서 사용",
-    "settings.desc.remote": "이 컴퓨터의 KT를 휴대폰이나 태블릿에서 사용합니다.",
+    "settings.desc.remote":
+      "휴대폰에서 이 컴퓨터의 KT를 쓰거나 ChatGPT 같은 에이전트가 이 컴퓨터를 쓰게 합니다.",
     "remote.ways.title": "다른 기기가 이 컴퓨터에 연결하는 방법",
     "remote.ways.hint":
       "직접 열기 전에는 닫혀 있습니다. KT를 다시 시작하면 내 도메인과 ngrok은 저절로 다시 열리고 나머지는 열리지 않습니다.",
@@ -736,7 +739,8 @@ export default {
   },
   de: {
     "settings.section.remote": "Von außen nutzen",
-    "settings.desc.remote": "KT auf diesem Computer mit Handy oder Tablet nutzen.",
+    "settings.desc.remote":
+      "KT auf diesem Computer vom Handy aus nutzen oder einen Agenten wie ChatGPT diesen Computer nutzen lassen.",
     "remote.ways.title": "Wie andere Geräte diesen Computer erreichen",
     "remote.ways.hint":
       "Geschlossen, bis du es öffnest. Deine eigene Domain und ngrok öffnen sich nach einem Neustart von KT von selbst wieder, die anderen nicht.",

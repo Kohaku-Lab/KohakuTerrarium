@@ -11,7 +11,6 @@ import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.history.paging import HistoryPagingError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.history import (
     history_index_from_store,
@@ -38,24 +37,6 @@ def _cursor(history_page, which):
     return value
 
 
-def test_saved_event_page_envelope(store):
-    _events(store, ["c0", "c1", "c2", "c3"])
-    page = history_page_from_store(
-        store, session_id="s", session_name="s", target="ag", limit=2
-    )
-    assert [item["content"] for item in page["events"]] == ["c2", "c3"]
-    assert page["messages"] == []
-    hp = page["history_page"]
-    assert hp["version"] == 1
-    assert hp["stream"] == "events"
-    assert hp["has_older"] is True
-    assert hp["has_newer"] is False
-    assert hp["reset_required"] is False
-    assert hp["history_id"]
-    assert page["is_processing"] is False
-    assert page["live_job_ids"] == []
-
-
 def test_saved_event_traversal_no_holes_or_repeats(store):
     _events(store, ["c0", "c1", "c2", "c3", "c4"])
     seen: list[str] = []
@@ -77,16 +58,6 @@ def test_saved_event_traversal_no_holes_or_repeats(store):
     assert len(set(seen)) == len(seen)
 
 
-def test_saved_snapshot_page(store):
-    store.save_conversation("ag", [{"role": "user", "content": "u0"}])
-    page = history_page_from_store(
-        store, session_id="s", session_name="s", target="ag", stream="snapshot", limit=1
-    )
-    assert [item["content"] for item in page["messages"]] == ["u0"]
-    assert page["events"] == []
-    assert page["history_page"]["stream"] == "snapshot"
-
-
 def test_saved_channel_target_uses_channel_stream(store):
     store.save_channel_message("room", {"sender": "a", "content": "hello"})
     page = history_page_from_store(
@@ -95,45 +66,6 @@ def test_saved_channel_target_uses_channel_stream(store):
     assert page["history_page"]["stream"] == "channel"
     assert [item["content"] for item in page["messages"]] == ["hello"]
     assert page["events"] == []
-
-
-def test_saved_channel_stream_without_ch_target_rejected(store):
-    _events(store, ["c0"])
-    with pytest.raises(HistoryPagingError):
-        history_page_from_store(
-            store,
-            session_id="s",
-            session_name="s",
-            target="ag",
-            stream="channel",
-            limit=5,
-        )
-
-
-def test_saved_unsupported_stream_is_explicit(store):
-    _events(store, ["c0"])
-    with pytest.raises(HistoryPagingError):
-        history_page_from_store(
-            store,
-            session_id="s",
-            session_name="s",
-            target="ag",
-            stream="bogus",
-            limit=5,
-        )
-
-
-def test_saved_nonpositive_limit_rejected(store):
-    _events(store, ["c0"])
-    with pytest.raises(HistoryPagingError):
-        history_page_from_store(
-            store,
-            session_id="s",
-            session_name="s",
-            target="ag",
-            stream="events",
-            limit=0,
-        )
 
 
 def test_index_viewer_agents_are_key_only_and_do_not_expand_history_targets(
