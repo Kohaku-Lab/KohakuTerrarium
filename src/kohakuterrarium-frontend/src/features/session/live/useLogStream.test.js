@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { computed, defineComponent, h } from "vue"
 
@@ -40,6 +41,7 @@ function withStream(opts) {
 }
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   FakeSocket.all = []
   vi.stubGlobal("WebSocket", FakeSocket)
   vi.useFakeTimers()

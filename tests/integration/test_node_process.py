@@ -209,7 +209,7 @@ def _heard_at_once(client, *kinds):
     """The page hears that ``kinds`` changed long before the next look at them."""
     with client.websocket_connect("/ws/changes") as ws:
         ws.send_json({"watch": list(kinds)})
-        assert ws.receive_json() == {"type": "watching", "kinds": list(kinds)}
+        assert ws.receive_json()["kinds"] == list(kinds)
         yield
         began, heard = time.monotonic(), set()
         while heard != set(kinds):
