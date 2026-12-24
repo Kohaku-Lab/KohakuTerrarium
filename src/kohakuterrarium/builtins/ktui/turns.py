@@ -93,6 +93,15 @@ def shown_branches(agent: Any) -> dict[int, int]:
     return dict(selected_branch_view(agent) if remote is None else remote)
 
 
+def in_background(agent: Any, jobs: dict[str, Any]) -> set[str]:
+    """The calls that run on beside the turns: as the server said, else those of ``jobs``
+    (what the view of a creature here lists)."""
+    told = getattr(getattr(agent, "session_store", None), "background", None)
+    if told is not None:
+        return set(told)
+    return {job_id for job_id, job in jobs.items() if job.background}
+
+
 def part_of(
     events: list[dict],
     branches: Branches = None,

@@ -8,7 +8,7 @@
       </el-select>
       <span v-if="agents.length > 1" class="text-warm-400 ml-2">{{ t("sessionViewer.diff.agent") }}:</span>
       <el-select v-if="agents.length > 1" v-model="agent" size="small" clearable style="width: 140px">
-        <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
+        <el-option v-for="a in agents" :key="a" :value="a" :label="detail.labelOf(a)" />
       </el-select>
       <el-button size="small" type="primary" :loading="loading" :disabled="!otherName" @click="run">{{ t("sessionViewer.diff.run") }}</el-button>
     </div>

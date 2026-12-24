@@ -25,7 +25,7 @@ ASK = "ask"
 # Cut off mid-turn too, but it goes on only when the user says so.
 LEFT_TO_USER = "left_to_user"
 CONTINUE_NUDGE = (
-    "[The server restarted while you were in the middle of your last turn, so "
+    "[KT, which runs you, restarted in the middle of your last turn, so "
     "that turn was cut off. Pick up where you left off and keep working on the "
     "task.]"
 )
@@ -111,10 +111,10 @@ def nudge_text(interrupted: bool, jobs: list[dict], asks: str = "") -> str:
     if not jobs:
         return CONTINUE_NUDGE
     lead = (
-        "The server restarted while you were in the middle of your last turn, so "
+        "KT, which runs you, restarted in the middle of your last turn, so "
         "that turn was cut off."
         if interrupted
-        else "The server restarted."
+        else "KT, which runs you, restarted."
     )
     return (
         f"[{lead} These jobs you started were killed and did not finish; their "

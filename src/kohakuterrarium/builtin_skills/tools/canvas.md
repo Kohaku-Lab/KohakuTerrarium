@@ -46,34 +46,28 @@ Every change is a version.
 
 ### Images
 
-`path` is a PNG, JPEG, GIF, WEBP or SVG file up to 20 MB, copied into the session.
-The same file again is the next version of its pearl.
-
-`content` is an SVG you draw, with `xmlns="http://www.w3.org/2000/svg"` and a
-`viewBox`; you see it drawn in the result, and `edits` change it. It shows no
-other file by itself: a local picture it names in `<image href>` is put inside.
-Words are drawn with the fonts of whoever looks; for print turn them into paths.
+`path` is a PNG, JPEG, GIF, WEBP or SVG file up to 20 MB, copied into the session;
+the same file again is its next version. `content` is an SVG with `xmlns` and
+`viewBox`; you see it drawn. A local picture in `<image href>` is put inside.
 
 ### A page
 
-One self-contained HTML document. Made while nobody looks, it waits in the
-session. It shows in a side pane of about 400px, in the
-chat or full screen, so build it responsive. The result names what will not load.
+The result names what will not load.
 `fetch` and `WebSocket` reach the hosts the user has allowed; until then a request
 fails, so say in the page what is missing. `alert`, `confirm` and `prompt` show nothing.
 `localStorage` holds up to 48 KB and is kept with the page like `kt.state`.
 
 ### How much is enough
 
-Name the one question a page answers; its first screen answers it.
+A page answers one question, on its first screen.
 
 - Each table, chart and large number answers a question this user asks next
   ("Which shop throws away the most?"). One without, or a second with the same,
   goes. What only proves an answer goes into a closed `<details>`.
 - Strike a sentence that says what the screen shows ("This page shows", "Tap a
   jar to sort"), unless somebody would be stuck without it.
-- Each fact stands in one place, where the eye already is; the same in other words
-  is the same. What the numbers cannot tell is said once.
+- Each fact stands once, where the eye already is, and not again in other words.
+  So does what the numbers cannot tell.
 - Only what was asked for: no export, setting, limit or promise ("saved in this
   browser") on top. One good default instead of a choice.
 - Where nothing is yet, only the first field stands there. An answer stands above
@@ -86,17 +80,18 @@ to do now; for a game the board, the score and the start.
 
 ### How a page looks
 
+- What the user asked for wins. When they named no look, take KT's:
+  `<link rel="stylesheet" href="kohaku-gems">`; its pieces are in `info` on
+  `canvas:gems`. A game or an invitation may have a character of its own.
 - The heading names the thing ("Book a table"). No slogan, small capitals, 01/02
   before headings, dots between facts, arrows or emoji as icons.
-- Grounds and words come from the theme variables, without gradient or glow. A
-  colour says something: `--kt-accent` is what one presses or has chosen. A state
-  has its word too.
+- No gradient or glow. A colour says something: the accent is what one presses or
+  has chosen, and a state has its word too. A ground of your own has words of your own.
 - One filled button for each decision. Corners: 8px for what one presses, 12px for a
   card, no pills for choices. A card is for a thing that could stand elsewhere, and
   has no coloured bar.
 - 16px to read, 14px to work with, never under 12px, in `--kt-font`. Numbers of a
   column end at the right, with `tabular-nums`. A finger needs 44px.
-- Words begin at few left edges; gaps inside a thing are smaller than around it.
 - Do it and offer undo; ask only before what cannot be brought back.
 - Empty, loading and failed have their words.
 
@@ -113,7 +108,8 @@ to do now; for a game the board, the score and the start.
 
 Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent` (a button
 with white words), `--kt-accent-text` (words in the accent colour),
-`--kt-border`, `--kt-card`, `--kt-font`, `--kt-mono`.
+`--kt-border`, `--kt-card`, `--kt-font`, `--kt-mono`; `--kt-done`, `--kt-waiting`,
+`--kt-failed` for a dot, bar or line, with `-text` behind the name for words.
 
 Messages from a page reach you as `widget_event` input marked untrusted when no
 call is waiting for them.

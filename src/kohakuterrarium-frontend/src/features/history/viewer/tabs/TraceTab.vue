@@ -3,7 +3,7 @@
     <ViewProposalBar v-if="traceView" :view="traceView" />
 
     <!-- Filters (V3) + Live attach toggle (V4) -->
-    <TraceFilters v-model="filterModel" :agents="agents" :live-status="liveStatus" />
+    <TraceFilters v-model="filterModel" :agents="agents" :label-of="detail.labelOf" :live-status="liveStatus" />
 
     <!-- Timeline (V3): lane overview with drag-to-focus interval -->
     <TraceTimeline v-if="timelineModel" :model="timelineModel" v-model:mode="timelineMode" v-model:range="timelineRange" :truncated="timeline.truncated" @select-span="onSelectSpan" />

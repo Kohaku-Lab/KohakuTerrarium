@@ -365,8 +365,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Der Schlüssel für {name} ist gespeichert.",
     ),
     "A KT that runs on this computer takes it at its next turn.": (
-        "這台電腦上執行中的 KT 會在下一回合採用。",
-        "这台电脑上运行中的 KT 会在下一回合采用。",
+        "這台電腦上執行中的 KT 會從下一輪開始使用它。",
+        "这台电脑上运行中的 KT 会从下一轮开始使用它。",
         "このコンピューターで動いている KT は次のターンから使います。",
         "이 컴퓨터에서 실행 중인 KT는 다음 턴부터 사용합니다.",
         "Ein KT, das auf diesem Computer läuft, nimmt ihn ab dem nächsten Zug.",
@@ -392,12 +392,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "설정하려면: {command}",
         "Einen einrichten: {command}",
     ),
-    "Those of every provider KT knows: {command}": (
-        "KT 認得的所有供應商的模型：{command}",
-        "KT 认得的所有供应商的模型：{command}",
-        "KT が対応するすべてのプロバイダーのモデル: {command}",
-        "KT가 아는 모든 제공자의 모델: {command}",
-        "Die aller Anbieter, die KT kennt: {command}",
+    "Every model of every provider: {command}": (
+        "所有供應商的全部模型：{command}",
+        "所有供应商的全部模型：{command}",
+        "すべてのプロバイダーの全モデル: {command}",
+        "모든 제공자의 모든 모델: {command}",
+        "Alle Modelle aller Anbieter: {command}",
+    ),
+    "newer: {model}": (
+        "有較新的：{model}",
+        "有更新的：{model}",
+        "新しいもの: {model}",
+        "더 새 모델: {model}",
+        "neuer: {model}",
     ),
     "default": ("預設", "默认", "既定", "기본값", "Standard"),
     "its provider is gone": (

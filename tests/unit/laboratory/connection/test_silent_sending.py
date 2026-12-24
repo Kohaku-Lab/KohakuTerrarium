@@ -94,8 +94,10 @@ async def _creature_far_away(monkeypatch):
         await service.add_channel(info.graph_id, "news")
 
         def heard() -> list[str]:
+            """What was typed, one by one; what waited together is one message."""
             history = engine.get_creature(info.creature_id).agent.conversation_history
-            return [m["content"] for m in history if m["role"] == "user"]
+            said = [_text(m["content"]) for m in history if m["role"] == "user"]
+            return [text for one in said for text in one.split("\n\n")]
 
         async def come_back() -> None:
             wire.cut()
@@ -309,15 +311,16 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
         far.wire.repair()
         await wait_until(lambda: len(far.heard()) >= 3, timeout=15)
         await asyncio.sleep(0.5)
-        assert far.heard()[0] == "zero"
-        assert [_words(text) for text in far.heard()] == ["zero", "one", "two"]
+        assert far.heard() == ["zero", "one", "two"]
         await wait_until(lambda: far.news.history, timeout=15)
         assert [m.content for m in far.news.history] == ["to all"]
         assert await waiting() == []
 
 
-def _words(content) -> str:
-    return content if isinstance(content, str) else content[0]["text"]
+def _text(content) -> str:
+    if isinstance(content, str):
+        return content
+    return "".join(part["text"] for part in content)
 
 
 async def test_a_creature_does_not_wait_for_a_silent_machine(monkeypatch):

@@ -85,8 +85,10 @@ The first of these that is set:
 
 A choice in a session changes that one creature. The others in the session, and new sessions, keep theirs.
 
-A model is written `provider/name`, for example `codex/gpt-6-sol`. `kt model list` shows those you
-have a key for, `kt model list --all` every one; variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-4.7@reasoning=xhigh`.
+A model is written `provider/name`, for example `codex/gpt-6.2-sol`. `kt model list` shows the
+few that KT recommends at the providers you have a key for, `kt model list --all` every one. The lists in the
+app and in ktui do the same: the others are behind "more", and a search finds them all. A model that has been
+succeeded stays usable and names the newer one. Variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-5.6@reasoning=xhigh`.
 
 ## Where keys are kept
 

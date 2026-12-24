@@ -59,8 +59,8 @@ WORDS = {
         "Was die Kreatur von selbst weckt. Die Kreatur legt sie an.",
     ),
     "Spawned creatures": (
-        "生成的生物",
-        "生成的生物",
+        "衍生的生物",
+        "派生的生物",
         "生成されたクリーチャー",
         "생성된 크리처",
         "Erzeugte Kreaturen",
@@ -111,7 +111,7 @@ WORDS = {
         "이 세션의 비용. 모델 제조사의 가격표에 따릅니다.",
         "Diese Sitzung, nach den Preislisten der Modellhersteller.",
     ),
-    "Packages": ("套件", "软件包", "パッケージ", "패키지", "Pakete"),
+    "Packages": ("套件", "包", "パッケージ", "패키지", "Pakete"),
     "Installed with `kt install`.": (
         "用 `kt install` 安裝的。",
         "用 `kt install` 安装的。",
@@ -170,6 +170,13 @@ WORDS = {
         "プロバイダーがもうありません",
         "제공자가 더는 없음",
         "ihren Anbieter gibt es nicht mehr",
+    ),
+    "newer: {model}": (
+        "有較新的：{model}",
+        "有更新的：{model}",
+        "新しいもの: {model}",
+        "더 새 모델: {model}",
+        "neuer: {model}",
     ),
     "{locked} more need a key": (
         "還有 {locked} 個需要金鑰",
@@ -371,8 +378,8 @@ WORDS = {
         "warte, bis die Kreatur untätig ist",
     ),
     "this creature has no folder to switch": (
-        "這個生物沒有可以更換的資料夾",
-        "这个生物没有可以更换的文件夹",
+        "這隻生物沒有可以更換的資料夾",
+        "这只生物没有可以更换的文件夹",
         "このクリーチャーには切り替えられるフォルダーがありません",
         "이 크리처에는 바꿀 폴더가 없습니다",
         "diese Kreatur hat keinen Ordner zum Wechseln",
@@ -525,8 +532,8 @@ WORDS = {
         "Bei Abschluss benachrichtigen",
     ),
     "a notification when a turn ends": (
-        "回合結束時通知",
-        "回合结束时通知",
+        "一輪結束時通知",
+        "一轮结束时通知",
         "ターンが終わると通知します",
         "턴이 끝나면 알림",
         "eine Mitteilung, wenn ein Zug endet",
@@ -620,7 +627,7 @@ WORDS = {
         "Tage nach der letzten Zeile; 0 behält alle",
     ),
     "log files: {kept}": (
-        "記錄檔：{kept}",
+        "日誌檔案：{kept}",
         "日志文件：{kept}",
         "ログファイル：{kept}",
         "로그 파일: {kept}",
@@ -799,14 +806,14 @@ WORDS = {
     "KT itself": ("KT 本身", "KT 本身", "KT 本体", "KT 자체", "KT selbst"),
     "KT_NODE_PROCESS={value} goes before this": (
         "KT_NODE_PROCESS={value} 優先於這項設定",
-        "KT_NODE_PROCESS={value} 优先于此设置",
+        "KT_NODE_PROCESS={value} 优先于这项设置",
         "KT_NODE_PROCESS={value} がこの設定より優先されます",
         "KT_NODE_PROCESS={value} 값이 이 설정보다 우선합니다",
         "KT_NODE_PROCESS={value} geht dieser Einstellung vor",
     ),
     "KT_SESSION_SUMMARY_SOURCE={value} goes before this": (
         "KT_SESSION_SUMMARY_SOURCE={value} 優先於這項設定",
-        "KT_SESSION_SUMMARY_SOURCE={value} 优先于此设置",
+        "KT_SESSION_SUMMARY_SOURCE={value} 优先于这项设置",
         "KT_SESSION_SUMMARY_SOURCE={value} がこの設定より優先されます",
         "KT_SESSION_SUMMARY_SOURCE={value} 값이 이 설정보다 우선합니다",
         "KT_SESSION_SUMMARY_SOURCE={value} geht dieser Einstellung vor",
@@ -851,8 +858,8 @@ WORDS = {
         "Warten und erneut versuchen",
     ),
     "What holds for every creature of this KT.": (
-        "這個 KT 的每個生物都適用。",
-        "这个 KT 的每个生物都适用。",
+        "這個 KT 的每隻生物都適用。",
+        "这个 KT 的每只生物都适用。",
         "この KT のすべてのクリーチャーに当てはまる設定。",
         "이 KT의 모든 크리처에 적용됩니다.",
         "Was für jede Kreatur dieses KT gilt.",
@@ -866,7 +873,7 @@ WORDS = {
     ),
     "When {name} does not answer": (
         "{name} 沒有回應時",
-        "{name} 没有响应时",
+        "{name} 没有回应时",
         "{name} が応答しないとき",
         "{name}이(가) 응답하지 않을 때",
         "Wenn {name} nicht antwortet",
@@ -887,8 +894,8 @@ WORDS = {
         "ein Absturz reißt die Seite nicht mit · ab dem nächsten Start",
     ),
     "accounts, other devices and machines, screens, drives, updates": (
-        "帳戶、其他裝置與電腦、螢幕、驅力、更新",
-        "账户、其他设备与电脑、屏幕、驱力、更新",
+        "帳號、其他裝置與電腦、螢幕、驅力、更新",
+        "账号、其他设备与电脑、屏幕、驱力、更新",
         "アカウント、ほかの機器とコンピューター、画面、ドライブ、更新",
         "계정, 다른 기기와 컴퓨터, 화면, 드라이브, 업데이트",
         "Konten, andere Geräte und Computer, Bildschirme, Drives, Updates",
@@ -989,7 +996,7 @@ WORDS = {
     "turns": ("輪", "轮", "ターン", "턴", "Runden"),
     "when it does not answer…": (
         "沒有回應時…",
-        "没有响应时…",
+        "没有回应时…",
         "応答しないとき…",
         "응답하지 않을 때…",
         "wenn er nicht antwortet…",
