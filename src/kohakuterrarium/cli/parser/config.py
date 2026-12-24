@@ -36,6 +36,18 @@ def add_config_subparser(subparsers):
     p_add.add_argument("name", nargs="?", default=None)
     p_edit = provider_sub.add_parser("edit", help="Edit an existing provider")
     p_edit.add_argument("name")
+    p_out = provider_sub.add_parser(
+        "outage", help="How a provider that does not answer is asked again"
+    )
+    p_out.add_argument("name", nargs="?", default=None)
+    p_out.add_argument("state", nargs="?", choices=("on", "off", "default"))
+    p_out.add_argument("--tries", type=int, help="How many times; 0 has no end")
+    p_out.add_argument(
+        "--first-wait",
+        type=float,
+        metavar="SECONDS",
+        help="The wait before the first try; later ones grow with it",
+    )
     p_del = provider_sub.add_parser("delete", help="Delete a provider")
     p_del.add_argument("name")
     p_del.add_argument(

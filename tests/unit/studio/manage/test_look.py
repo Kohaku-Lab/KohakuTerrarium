@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
 
@@ -63,6 +64,18 @@ async def test_a_waiting_question_with_its_choices_can_be_found(desk):
     await asyncio.wait_for(turn, 10)
     assert (await desk("kt_look", at="waiting")).text == "Nobody waits for an answer."
     assert (await desk("kt_send", to=question, text="red")).failed
+
+
+async def test_a_creature_whose_model_does_not_answer_says_so(desk):
+    creature = await desk.life.creature("helper", "Long work")
+    creature.agent.llm = ScriptedLLM([ScriptEntry("", breaks=True), "Done."])
+    creature.agent.controller.llm = creature.agent.llm
+    turn = asyncio.create_task(creature.agent.run("hello"))
+    await wait_until(creature.agent.outage.told)
+    assert "does not answer, asks it again at" in (await desk("kt_look")).text
+    creature.agent.outage.try_now()
+    await asyncio.wait_for(turn, 10)
+    assert "Long work completed" in (await desk("kt_look")).text
 
 
 async def test_the_other_words(desk):

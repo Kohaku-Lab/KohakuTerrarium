@@ -94,6 +94,10 @@ def creature_state(creature: Any) -> str:
         return "waits for the user's approval"
     if question is not None:
         return f"asks {question.id}: {cut(question.text)}"
+    outage = turn.get("outage")
+    if outage and not outage["who"]:
+        at = _local_minute(outage["at"])
+        return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
     return f"runs {turn['job']}" if turn.get("job") else state
 

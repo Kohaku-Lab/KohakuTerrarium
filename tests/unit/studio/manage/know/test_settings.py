@@ -39,7 +39,8 @@ SECTIONS = FRONTEND / "features/settings/builtinSections.js"
 CHANGED = FRONTEND / "features/settings/changed/changedText.js"
 # Their values are named by what the user calls them: a plugin, a package, a server.
 NAMED_BY_THINGS = {
-    *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems")
+    *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems"),
+    "service-outage",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
@@ -382,6 +383,10 @@ CHANGES = {
     "spawn": ({"first": 4, "ratio": 0.25}, {"ratio": "x"}),
     "image-context": ({"count": 7}, {"count": 0}),
     "session-summary": ({"source": "off"}, {"source": "tea"}),
+    "service-outage": (
+        {"acme": {"tries": 0, "first_wait": 60}},
+        {"acme": {"tries": -1}},
+    ),
     "models": (None, {"default": "no/such"}),
     "compaction-model": ({"model": "acme/cheap"}, {"model": "no/such"}),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),

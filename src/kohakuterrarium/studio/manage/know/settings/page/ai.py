@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any
 
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.profiles.outage import outage_policy
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.studio.identity.api_keys import key_provider_names
 from kohakuterrarium.studio.identity.llm.backends import list_backends
@@ -16,7 +17,11 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     is_set,
     setting,
 )
-from kohakuterrarium.studio.manage.know.settings.write import brought, running
+from kohakuterrarium.studio.manage.know.settings.write import (
+    brought,
+    outage,
+    running,
+)
 from kohakuterrarium.studio.manage.know.settings.write.kinds import address_of
 
 
@@ -57,6 +62,11 @@ def _of_packages(here: Here) -> str:
 def _own_providers(here: Here) -> str:
     rows = [row for row in list_backends() if row["source"] == "user"]
     return counted([_provider(row) for row in rows]) or "none"
+
+
+def _outages(here: Here) -> str:
+    told = [f"{n} {outage.in_words(outage_policy(n))}" for n in outage.usable()]
+    return "; ".join(told) or "no provider can be used yet"
 
 
 def _provider(row: dict[str, Any]) -> str:
@@ -160,6 +170,17 @@ ENTRIES = (
         "models-and-keys",
         words=("ollama", "vllm", "custom", "local model"),
         by_user=ACCESS,
+    ),
+    setting(
+        "providers",
+        "service-outage",
+        "What a creature does when the service of its model does not answer: it waits "
+        "and asks again, for each provider.",
+        _outages,
+        "models-and-keys",
+        words=("retry", "overloaded", "timeout", "rate limit", "connection"),
+        matters_in=("creatures",),
+        write=outage.OUTAGE,
     ),
     setting(
         "models",
