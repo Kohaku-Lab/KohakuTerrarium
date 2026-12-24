@@ -1504,6 +1504,15 @@ class TestKtuiWorkflow:
                 )
                 return asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
 
+            # the path of an image, dropped or pasted, is the image
+            picture = tmp_path / "a shot.png"
+            picture.write_bytes(b"an image")
+            app.inject({"paste": f'"{picture}"'})
+            await _until(lambda: "a shot.png]" in screen(), "the image")
+            assert str(tmp_path) not in "".join(screen().split())
+            app.inject({"key": "backspace"})
+            await _until(lambda: "a shot.png]" not in screen(), "no image")
+
             # F2 opens one that only just came up too; what is pressed with it is lost
             monkeypatch.setattr(interactions, "SETTLE_SECONDS", 600)
             with monkeypatch.context() as unseen:
@@ -1524,7 +1533,9 @@ class TestKtuiWorkflow:
             await _until(lambda: "F2 to answer" in screen(), "the announced approval")
             app.inject({"text": "22"})
             await _until(lambda: "fix 2 files y122" in screen(), "the draft")
-            assert "rm -rf build" in screen() and "! 1 waiting" in screen()
+            assert "enter or F2" not in screen(), "enter would send the draft"
+            assert "rm -rf build" in screen()
+            assert "waiting" not in screen(), "the notice says it, once"
             assert not answer.done(), "nothing answers an approval by itself"
             assert "✗  Deny" not in screen(), "it is only announced"
             monkeypatch.setattr(interactions, "SETTLE_SECONDS", 0.1)
@@ -1588,8 +1599,6 @@ class TestKtuiWorkflow:
             await _until(lambda: "nothing found" in screen(), "no match")
             app.inject({"key": "esc"})
             await _until(lambda: "fix 2 files y12211" in screen(), "the draft kept")
-            router.submit_reply(UIReply(event_id="ask-1c", action_id="deny"))
-            await asyncio.wait_for(third, 10)
 
             # from the active row (↓), enter opens it and enter again denies
             await _settled()
@@ -1597,6 +1606,8 @@ class TestKtuiWorkflow:
             await _until(lambda: "› ✗  Deny" in screen(), "the dialog from the row")
             app.inject({"key": "enter"})
             assert (await asyncio.wait_for(second, 10)).action_id == "deny"
+            router.submit_reply(UIReply(event_id="ask-1c", action_id="deny"))
+            await asyncio.wait_for(third, 10)
             await _until(lambda: "waiting" not in screen(), "the row cleared")
             await _until(lambda: "fix 2 files y12211" in screen(), "the draft kept")
             app.inject(*[{"key": "backspace"}] * 20)
@@ -1607,10 +1618,11 @@ class TestKtuiWorkflow:
             row = [approval(f"row-{n}", f"Allow tool: row{n}?") for n in range(1, 5)]
             await _until(lambda: "! 4 waiting" in screen(), "four waiting")
             await _settled()
-            app.inject({"key": "f2"})
-            await _until(lambda: "row1?  (solo) · 1 of 4" in screen(), "the first")
+            # enter opens it too, with nothing typed
             app.inject({"key": "enter"})
-            await _until(lambda: "row2?  (solo) · 2 of 4" in screen(), "the second")
+            await _until(lambda: "row1? · 1 of 4" in screen(), "the first")
+            app.inject({"key": "enter"})
+            await _until(lambda: "row2? · 2 of 4" in screen(), "the second")
             assert "› ✗  Deny" in screen()
             app.inject({"key": "down"}, {"key": "enter"}, {"text": "y"})
             app.sync()
@@ -1625,9 +1637,9 @@ class TestKtuiWorkflow:
             monkeypatch.setattr(interactions, "UNSEEN_SECONDS", 0)
             await _settled()
             app.inject({"key": "f2"})
-            await _until(lambda: "row3?  (solo) · 2 of 3" in screen(), "the third")
+            await _until(lambda: "row3? · 2 of 3" in screen(), "the third")
             app.inject({"key": "enter"})
-            await _until(lambda: "row4?  (solo) · 3 of 3" in screen(), "the last")
+            await _until(lambda: "row4? · 3 of 3" in screen(), "the last")
             app.inject({"key": "enter"})
             replies = await asyncio.wait_for(asyncio.gather(*row), 10)
             assert {reply.action_id for reply in replies} == {"deny"}
@@ -1636,7 +1648,7 @@ class TestKtuiWorkflow:
             # one that arrives soon after an answer follows it too, on Deny
             monkeypatch.setattr(interactions, "FOLLOWS_SECONDS", 600)
             soon = approval("soon-1", "Allow tool: soon1?")
-            await _until(lambda: "soon1?  (solo)" in screen(), "it opened by itself")
+            await _until(lambda: "soon1?" in screen(), "it opened by itself")
             assert "› ✗  Deny" in screen()
             app.inject({"key": "enter"})
             assert (await asyncio.wait_for(soon, 10)).action_id == "deny"
@@ -1779,16 +1791,15 @@ class TestKtuiWorkflow:
             # / lists the commands under the input box; what is typed narrows them, tab fills
             # one in, enter runs the one the list is on, esc closes the list
             app.inject({"text": "/"})
-            await _until(lambda: "/agents  creatures" in screen(), "the commands")
+            await _until(lambda: "/new  start another" in screen(), "the commands")
             assert "| > /" in screen().replace("│", "|"), "typed in the input box"
-            app.inject({"text": "foc"})
-            await _until(lambda: "/agents" not in screen(), "fewer of them")
+            app.inject({"text": "att"})
+            await _until(lambda: "/new" not in screen(), "fewer of them")
             app.inject({"key": "enter"})
-            await _until(lambda: "> /focus " in screen(), "it needs a name: filled in")
-            assert "no creature named" not in _seen(app), "and not run"
+            await _until(lambda: "> /attach " in screen(), "it needs a path: filled in")
             app.inject({"key": "esc"})
             await _until(
-                lambda: "another creature" not in screen() and "> /focus" in screen(),
+                lambda: "next message" not in screen() and "> /attach" in screen(),
                 "the list closed and what was typed left",
             )
             app.inject({"key": "esc"})
@@ -1900,13 +1911,17 @@ class TestKtuiWorkflow:
                 "[explore] find the flaky test",
                 {**job, "task": "find the flaky test", "background": True},
             )
-            for tool in ("grep", "read", "grep"):
-                md = {**job, "tool": tool, "detail": "3 matches"}
+            # Two calls of one tool overlap, and the later one ends first.
+            for step, call, tool, detail in (
+                ("start", "c1", "grep", "in a.py"),
+                ("start", "c2", "grep", "in b.py"),
+                ("done", "c2", "grep", "3 matches"),
+                ("start", "c3", "read", "b.py"),
+                ("done", "c3", "read", "40 lines"),
+            ):
+                md = {**job, "tool": tool, "detail": detail, "call": call}
                 out.on_activity_with_metadata(
-                    "subagent_tool_start", f"[explore] {tool}", md
-                )
-                out.on_activity_with_metadata(
-                    "subagent_tool_done", f"[explore] {tool}", md
+                    f"subagent_tool_{step}", f"[explore] {tool}", md
                 )
             app.inject({"key": "ctrl+b"})
             await _until(
@@ -1924,6 +1939,8 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "e group calls" in "\n".join(app.screen()), "the calls listed"
             )
+            (found,) = [line for line in app.screen() if "3 matches" in line]
+            assert "in b.py" in found
             out.on_activity_with_metadata(
                 "subagent_done",
                 "[explore] done",
@@ -2353,7 +2370,7 @@ class TestKtuiWorkflow:
 
             async def pick(words: str) -> None:
                 app.inject({"key": "ctrl+k"})
-                await _until(lambda: "/agents" in "\n".join(app.screen()), "the list")
+                await _until(lambda: "/new" in "\n".join(app.screen()), "the list")
                 app.inject({"text": words})
                 await _until(lambda: f"> {words}" in "\n".join(app.screen()), words)
                 app.inject({"key": "enter"})
@@ -2363,7 +2380,7 @@ class TestKtuiWorkflow:
             await asyncio.sleep(0.2)
             before = _page(app)
             app.inject({"key": "ctrl+k"})
-            await _until(lambda: "/agents" in "\n".join(app.screen()), "the palette")
+            await _until(lambda: "/new" in "\n".join(app.screen()), "the palette")
             app.inject({"text": "#"})
             await asyncio.sleep(0.2)
             assert "#helper" not in "\n".join(app.screen()), "nor here"

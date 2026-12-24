@@ -49,16 +49,29 @@ def _media_count(message: dict[str, Any]) -> int:
     content = message.get("content")
     if message.get("role") not in {"user", "tool"} or not isinstance(content, list):
         return 0
-    return sum(_is_media(part) for part in content)
+    return sum(map(_media_in, content))
+
+
+def _media_in(part: Any) -> int:
+    """How many pictures a part is, or has in what the model gets of a file."""
+    return _is_media(part) + sum(map(_is_media, _shown_parts(part)))
+
+
+def _shown_parts(part: Any) -> list[Any]:
+    shown = part.get("shown") if isinstance(part, dict) else None
+    return shown["parts"] if isinstance(shown, dict) else []
 
 
 def _strip_message(message: dict[str, Any], reason: str) -> dict[str, Any]:
     parts: list[Any] = []
     removed = 0
     for part in message["content"]:
+        removed += _media_in(part)
         if _is_media(part):
-            removed += 1
             continue
+        if any(map(_is_media, _shown_parts(part))):
+            left = [one for one in _shown_parts(part) if not _is_media(one)]
+            part = {**part, "shown": {**part["shown"], "parts": left}}
         parts.append(part)
     parts.append({"type": "text", "text": media_note(removed, reason)})
     return {**message, "content": parts}

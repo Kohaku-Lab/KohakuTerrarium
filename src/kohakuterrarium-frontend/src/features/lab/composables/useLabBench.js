@@ -43,9 +43,14 @@ export function useLabBench() {
     ),
   )
   const busy = computed(() => sessions.value.reduce((n, s) => n + (s.counts.busy || 0), 0))
-  // Null until the feed's first snapshot, so that snapshot is not read as the running set changing.
+  // Null until the first list of them, so that list is not read as the running set changing.
   const runningKey = computed(() =>
-    live.snapshot && conversations.runningKnown ? sessions.value.map((s) => s.id).join(",") : null,
+    conversations.runningKnown
+      ? conversations.ownLiveRows
+          .map((row) => row.runtime_id)
+          .sort()
+          .join()
+      : null,
   )
 
   onMounted(() => {

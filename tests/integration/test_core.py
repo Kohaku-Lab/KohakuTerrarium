@@ -86,6 +86,7 @@ from kohakuterrarium.llm.media.artifacts import (
     resolve_artifact_url,
     resolve_message_image_urls,
 )
+from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.codex.format import to_responses_input
 from kohakuterrarium.core.token_ledger import ledger_for
@@ -349,9 +350,8 @@ class _SlowBackgroundTool(BaseTool):
 class _FailingTool(BaseTool):
     """DIRECT tool that always returns an error result.
 
-    Drives the executor's error-result path and the
-    ``_emit_direct_completion_activity`` / ``_format_text_results``
-    error branches — distinct from a tool that *raises*.
+    Drives the executor's error-result path and the error branches of
+    ``_emit_direct_completion_activity``, distinct from a tool that *raises*.
     """
 
     @property
@@ -787,12 +787,16 @@ async def _exercise_user_attachment_history(tmp_path):
     replacement = [part.to_dict() for part in original_parts]
     replacement[4]["file"]["content"] = "FILE_C"
 
-    def assert_media_request(provider, expected_second):
+    def assert_media_request(provider, expected_second, first_now="FILE_A"):
         content = next(
             m["content"]
             for m in provider.last_messages
             if m["role"] == "user" and isinstance(m["content"], list)
         )
+        place, content = content[1]["text"], [content[0], *content[2:]]
+        name, path = place.split("\nPath: ", 1)
+        assert name == "Attached picture: pic.png"
+        assert Path(path).read_bytes() == b"ABC"
         assert [p["type"] for p in content] == [
             "text",
             "image_url",
@@ -811,7 +815,7 @@ async def _exercise_user_attachment_history(tmp_path):
         assert content[7]["text"] == "after files"
         paths = [Path(content[idx]["text"].split("\nPath: ", 1)[1]) for idx in (2, 5)]
         assert paths[0] != paths[1]
-        assert [path.read_text() for path in paths] == ["FILE_A", expected_second]
+        assert [path.read_text() for path in paths] == [first_now, expected_second]
         return paths
 
     async with Terrarium() as media_engine:
@@ -830,29 +834,50 @@ async def _exercise_user_attachment_history(tmp_path):
         first_paths = assert_media_request(media_llm, "FILE_B")
         first_paths[0].write_bytes(b"CHANGED_DERIVED_FILE")
         await media_agent.regenerate_last_response(turn_index=1)
-        rerun_paths = assert_media_request(media_llm, "FILE_B")
-        assert rerun_paths[0] != first_paths[0]
-        assert first_paths[0].read_bytes() == b"CHANGED_DERIVED_FILE"
+        # The creature changed its file; the message still says what was given.
+        rerun_paths = assert_media_request(
+            media_llm, "FILE_B", first_now="CHANGED_DERIVED_FILE"
+        )
+        assert rerun_paths == first_paths
         original_view = dict(live_branch_path(media_agent))
         await media_agent.edit_and_rerun(
             -1, replacement, turn_index=1, branch_view=original_view
         )
         edited_view = dict(live_branch_path(media_agent))
         assert edited_view != original_view
-        assert_media_request(media_llm, "FILE_C")
+        # Given once more, it is there as it was given.
+        assert assert_media_request(media_llm, "FILE_C")[0] != first_paths[0]
         await media_agent.inject_input("continue original", branch_view=original_view)
-        assert_media_request(media_llm, "FILE_B")
+        assert_media_request(media_llm, "FILE_B", first_now="CHANGED_DERIVED_FILE")
         await media_agent.inject_input("continue edited", branch_view=edited_view)
         assert_media_request(media_llm, "FILE_C")
         saved_events = media_agent.session_store.get_events("mediahistory")
-        assert [
+        given = [
             resolve_message_image_urls([e], session_path=media_path)[0]["content"]
             for e in saved_events
             if e["type"] == "user_message" and e["turn_index"] == 1
-        ] == [
-            raw_original,
-            raw_original,
-            replacement,
+        ]
+        kept = [
+            [
+                (
+                    session_media_path(
+                        part["file"]["path"], session_path=media_path
+                    ).read_text()
+                    if part["type"] == "file"
+                    else part
+                )
+                for part in content
+            ]
+            for content in given
+        ]
+        first, picture, _, between, _, after = raw_original
+        assert kept == [
+            [first, picture, a, between, b, after]
+            for a, b in (
+                ("CHANGED_DERIVED_FILE", "FILE_B"),
+                ("CHANGED_DERIVED_FILE", "FILE_B"),
+                ("FILE_A", "FILE_C"),
+            )
         ]
         saved_media_view = selected_branch_view(media_agent)
         saved_media_path = dict(live_branch_path(media_agent))
@@ -882,13 +907,13 @@ async def _exercise_user_attachment_history(tmp_path):
             FilePart,
             TextPart,
         ]
-        assert first_user.content[4].content == "FILE_C"
+        assert "FILE_C" in str(first_user.content[4].shown)
         await cold_agent.start()
         cold_agent.controller.config.include_job_status = False
         await cold_agent.inject_input("after cold restore")
         assert_media_request(cold_llm, "FILE_C")
         await cold_agent.inject_input("back to original", branch_view=original_view)
-        assert_media_request(cold_llm, "FILE_B")
+        assert_media_request(cold_llm, "FILE_B", first_now="CHANGED_DERIVED_FILE")
         assert (
             cold_store.get_events("mediahistory")[: len(saved_events)] == saved_events
         )
@@ -933,11 +958,7 @@ async def _exercise_direct_media_history(tmp_path, monkeypatch):
         assert parts[1]["image_url"]["provider_token"] == f"token_{version}"
         assert parts[1]["extension"] == {"payload": [version]}
         if prepared:
-            assert [part["type"] for part in parts] == (
-                ["text", "image_url", "text"]
-                if version == "B"
-                else ["text", "image_url", "text", "text"]
-            )
+            assert [p["type"] for p in parts] == ["text", "image_url", "text", "text"]
             assert (
                 base64.b64decode(
                     resolve_artifact_url(parts[1]["image_url"]["url"]).split(",", 1)[1]
@@ -951,8 +972,11 @@ async def _exercise_direct_media_history(tmp_path, monkeypatch):
             ]
             if version == "B":
                 assert file_markers == []
-                assert parts[2]["text"].startswith("[File read failed: same.bin:")
-                assert "binary" in parts[2]["text"].lower()
+                name, path = parts[2]["text"].split("\nPath: ", 1)
+                assert name == "Attached file: same.bin"
+                assert Path(path).read_bytes() == b"\x00\xffFILE_B"
+                assert parts[3]["text"].startswith("Not shown here")
+                assert "binary" in parts[3]["text"].lower()
                 assert base64.b64encode(b"\x00\xffFILE_B").decode() not in str(parts)
             else:
                 assert len(file_markers) == 1, parts
@@ -982,11 +1006,6 @@ async def _exercise_direct_media_history(tmp_path, monkeypatch):
         )
         if expected_parts is not None:
             assert parts == expected_parts
-        if version == "B":
-            assert any(
-                Path(path).read_bytes() == b"\x00\xffFILE_B"
-                for path in agent.controller._inline_file_paths
-            )
         return copy.deepcopy(parts)
 
     async with Terrarium(session_dir=tmp_path / "result-media") as engine:
@@ -1211,7 +1230,9 @@ async def _exercise_assistant_media_history(tmp_path):
             Path(file_marker.split("Path: ", 1)[1]).read_bytes()
             == f"ASSISTANT_FILE_{version}".encode()
         )
-        return copy.deepcopy(expected)
+        said = copy.deepcopy(expected)
+        del said["content"][3]["shown"]
+        return said
 
     async with Terrarium(session_dir=assistant_dir) as engine:
         creature = await engine.add_creature(
@@ -1418,7 +1439,8 @@ async def _exercise_settled_media_history(tmp_path):
                 failure = {"type": "text", "text": f"Error: {error}"}
                 assert stored_parts[0] == parts[0] == failure
                 stored_parts, parts = stored_parts[1:], parts[1:]
-            assert stored_parts == expected
+            said = [{k: v for k, v in p.items() if k != "shown"} for p in stored_parts]
+            assert said == expected
             assert [part["type"] for part in parts] == [
                 "text",
                 "image_url",
@@ -1465,7 +1487,12 @@ async def _exercise_settled_media_history(tmp_path):
                 for m in agent.controller.conversation.to_messages()
                 if "settled caption" in str(m["content"])
             ]
-            assert stored["content"][1:] == expected[1:3]
+            picture, file = stored["content"][1:]
+            assert picture == expected[1]
+            kept = session_media_path(
+                file["file"]["path"], session_path=Path(agent.session_store.path)
+            )
+            assert kept.read_bytes() == b"SETTLED_FILE"
 
         async with Terrarium(session_dir=settled_dir) as engine:
             node = await engine.add_creature(
@@ -5846,7 +5873,7 @@ class TestCoreIntegration:
                 "data:image/png;base64," + png_b64
             )
             assert not any(
-                "File read failed" in str(part.get("text", ""))
+                "Not shown here" in str(part.get("text", ""))
                 for part in image_call_parts
             )
             image_path = next(
@@ -5856,7 +5883,7 @@ class TestCoreIntegration:
                 and "Attached file: pixel.png\nPath: " in part.get("text", "")
             )
             assert Path(image_path).is_file()
-            resolved_again = await agent.controller._resolve_message_files(
+            resolved_again = await agent.controller.given.resolved(
                 agent.controller.conversation.to_messages()
             )
             assert any(

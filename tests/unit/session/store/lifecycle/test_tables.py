@@ -16,7 +16,7 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
 )
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.held import HeldWrites
-from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
+from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, page_size
 from kohakuterrarium.session.vault.read import AbsentTable
 
 
@@ -45,11 +45,11 @@ def test_writable_open_assigns_every_table_with_its_policy(tmp_path, monkeypatch
         assert seen["jobs"]["cache_kb"] == 64
         assert seen["events"] == {
             **policy["events"].kvault_options(),
-            "page_size": PAGE_SIZE,
+            "page_size": SESSION_PAGE_SIZE,
         }
         store.meta["k"] = {"packed": True}
         assert store.meta["k"] == {"packed": True}
-        assert page_size(tmp_path / "s.kohakutr") == PAGE_SIZE
+        assert page_size(tmp_path / "s.kohakutr") == SESSION_PAGE_SIZE
     finally:
         _release(store)
 

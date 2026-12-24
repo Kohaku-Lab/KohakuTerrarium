@@ -1203,7 +1203,8 @@ Response：`{"status": "removed", "name"}`。
 服务器发送：
 
 - 首先是频道里已有的消息（`history: true`），接着每只生物各一个 `activity_type: "session_info"` 的 `activity`：模型、上下文
-  大小、Token、`capabilities`，以及正在等待的内容。
+  大小、Token、`capabilities`、正在等待的内容，以及 `given`：模型会收到文件的哪些部分，即 `pictures`（看不看得到图片）、
+  `whole_text`、`lines`、`line_chars`（文字在这么多字节、行数、每行字符以内给全文）和 `read_bytes`（超过就只告诉它位置）。
 - `user_input`：一条消息，也包含其他客户端送的。`input_queued`：它在等运行中的这一轮。`input_waits`：它在等离线的机器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。
 - `activity`：工具调用、结果、Token 等；见[事件类型](#事件型别)。
@@ -1283,12 +1284,12 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "line", "source", "ts", "level", "module", "text"}`：流式。
 - `{"type": "error", "text"}`。
 
-先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。
+先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。有账号时，服务器的日志行只送给管理员。
 
 ### `WS /ws/daemon/logs`
 
 后台服务器的日志，和 `kt serve logs --follow` 显示的相同：`{"line"}`。查询参数：`lines`（500，最多 5000）、`follow`
-（true）、`level`（`INFO`）。受限账号不能使用。
+（true）、`level`（`INFO`）。有账号时只有管理员能用。
 
 ### `WS /ws/app/update`
 

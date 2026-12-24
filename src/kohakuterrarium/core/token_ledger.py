@@ -8,6 +8,7 @@ those payloads report.
 
 from typing import Any
 
+from kohakuterrarium.core.given.part import given_rules
 from kohakuterrarium.llm.cost import (
     add_cost,
     call_cost,
@@ -195,11 +196,11 @@ def context_window(agent: Any) -> tuple[int, int]:
     return max_context, compact_at
 
 
-def context_figures(agent: Any) -> dict[str, int | None]:
+def context_figures(agent: Any) -> dict[str, Any]:
     """The context sizes of ``agent`` that its status and its frames carry.
 
     ``context_limit`` is what its conversation is measured against: ``at_most`` of
-    its compaction where that comes first, else ``max_context``.
+    its compaction where that comes first, else ``max_context``. ``given`` tells what it gets of files, see :func:`given_rules`.
     """
     max_context, compact_at = context_window(agent)
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
@@ -209,4 +210,5 @@ def context_figures(agent: Any) -> dict[str, int | None]:
         "context_window": model_context_window(agent),
         "compact_threshold": compact_at,
         "context_limit": compact_at if kept else max_context,
+        "given": given_rules(agent),
     }

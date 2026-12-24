@@ -473,6 +473,7 @@ class KtuiShell(ShellInput):
                 triggers=["@"],
                 fold_paste=FOLD_PASTE_LINES,
                 report_draft=True,
+                report_enter=True,
                 history=self.history.load(),
                 modes=_modes(),
             )

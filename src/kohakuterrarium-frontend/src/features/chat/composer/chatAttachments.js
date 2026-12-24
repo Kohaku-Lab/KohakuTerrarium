@@ -4,6 +4,8 @@ import { fitPicture } from "../message/pictureFit.js"
 // What one message carries itself; files beyond it are saved in the working folder.
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+// What every model that sees pictures takes.
+const PICTURE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"]
 
 function clonePart(part) {
   return snapshotContent(part || {})
@@ -40,8 +42,16 @@ export function attachmentErrorText(error, t) {
       size: formatBytes(error.size),
       limit: formatBytes(error.limit),
     })
+  if (error.code === "folder") return t("chat.given.folder", { name: error.name })
+  if (error.code === "no-room") return t("chat.given.noRoom", { name: error.name })
+  if (error.code === "not-saved") return t("chat.given.notSaved", { name: error.name })
   if (error.code === "not-image") return t("chat.attachmentNotImage", { name: error.name })
   return error.error?.message || String(error.error || error.code)
+}
+
+/** Why `buildMessageParts` could not put a file into the message, or "" for any other error. */
+export function unsentFileText(error, t) {
+  return ["no-room", "not-saved"].includes(error?.code) ? attachmentErrorText(error, t) : ""
 }
 
 /** Pasted clipboard blobs arrive as "image.png" / "blob"; give them a timestamped name. */
@@ -260,39 +270,14 @@ async function fileToBase64(file) {
   })
 }
 
+/** A file with its bytes as they are: whoever reads it finds out what they are. */
 export async function genericFileToPart(file) {
-  const mime = file.type || "application/octet-stream"
-  const textLike =
-    mime.startsWith("text/") ||
-    ["application/json", "application/xml", "application/javascript", "image/svg+xml"].includes(
-      mime,
-    ) ||
-    /\.(md|txt|py|js|ts|tsx|jsx|json|yaml|yml|toml|ini|cfg|csv|tsv|html|css|xml|sh|rs|go|java|c|cc|cpp|h|hpp)$/i.test(
-      file.name,
-    )
-
-  if (textLike) {
-    return {
-      type: "file",
-      file: {
-        name: file.name,
-        mime,
-        path: null,
-        content: await file.text(),
-        data_base64: null,
-        encoding: "utf-8",
-        is_inline: true,
-      },
-    }
-  }
-
   return {
     type: "file",
     file: {
       name: file.name,
-      mime,
-      path: null,
-      content: null,
+      mime: file.type || "application/octet-stream",
+      size: file.size,
       data_base64: await fileToBase64(file),
       encoding: "base64",
       is_inline: true,
@@ -337,30 +322,56 @@ export async function attachmentToPart(attachment) {
 
 function savedFilePart(file, path) {
   const mime = file.type || "application/octet-stream"
-  return { type: "file", file: { name: file.name, mime, path } }
+  return { type: "file", file: { name: file.name, mime, path, size: file.size } }
+}
+
+/** `file` as a picture a model can be shown, of at most `limit` bytes; null when it is none. */
+export async function asPicture(file, limit = MAX_IMAGE_BYTES) {
+  const isShown = (one) => PICTURE_TYPES.includes(one.type) && one.size <= limit
+  if (isShown(file)) return file
+  // The source of an SVG says more than its pixels.
+  if (file.type === "image/svg+xml") return null
+  const fitted = await fitPicture(file, limit)
+  return isShown(fitted) ? fitted : null
+}
+
+/** What one message still carries itself: `take(size)` tells whether that much fits, and keeps it. */
+export function messageRoom() {
+  let left = MAX_ATTACHMENT_BYTES
+  return {
+    left: () => left,
+    take(size) {
+      if (size > left) return false
+      left -= size
+      return true
+    },
+  }
 }
 
 /** Turns the attachments of one message into parts, counting what it carries itself. */
 function partBuilder({ saveFile = null } = {}) {
-  let room = MAX_ATTACHMENT_BYTES
+  const room = messageRoom()
   return async (attachment) => {
     let { file, kind } = attachment
     if (attachment.existingPart || !file) return attachmentToPart(attachment)
     if (kind === "image") {
-      const limit = Math.min(room, MAX_IMAGE_BYTES)
-      if (file.size > limit) file = await fitPicture(file, limit)
-      if (file.size > limit) kind = "file"
+      const picture = await asPicture(file, Math.min(room.left(), MAX_IMAGE_BYTES))
+      if (picture) file = picture
+      else kind = "file"
     }
-    if (saveFile && file.size > room) return savedFilePart(file, await saveFile(file))
-    room -= file.size
-    return attachmentToPart({ ...attachment, file, kind })
+    if (room.take(file.size)) return attachmentToPart({ ...attachment, file, kind })
+    if (saveFile) return savedFilePart(file, await saveFile(file))
+    throw Object.assign(new Error(`${file.name} is too large for one message`), {
+      code: "no-room",
+      name: file.name,
+    })
   }
 }
 
 /**
  * The parts of a message. Images over 5 MB are made smaller. `saveFile(file)` stores a
- * file the message cannot carry and resolves to its path; without it every file goes
- * into the message.
+ * file the message cannot carry and resolves to its path; without it such a file is an
+ * error with the code `no-room`.
  */
 export async function buildMessageParts(text, attachments = [], options = {}) {
   const toPart = partBuilder(options)
@@ -374,4 +385,4 @@ export async function buildMessageParts(text, attachments = [], options = {}) {
   return parts
 }
 
-export { MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES }
+export { MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES, PICTURE_TYPES }

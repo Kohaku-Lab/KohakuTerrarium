@@ -7,7 +7,7 @@
         <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
         <div v-else class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 kt-text-body" :class="{ 'opacity-50': qm.cancelling }">
           <span class="i-carbon-time text-amber/60 kt-text-body shrink-0" />
-          <QueueEdit v-if="editingId === qm.eventId" :message="qm" :save-file="attachmentSaver(chat, tabKey)" @save="(parts) => saveEdit(qm, parts)" @cancel="editingId = null" />
+          <QueueEdit v-if="editingId === qm.eventId" :message="qm" :chat="chat" :tab="tabKey || ''" :save-file="attachmentSaver(chat, tabKey)" @save="(parts) => saveEdit(qm, parts)" @cancel="editingId = null" />
           <template v-else>
             <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
             <span v-if="qm.undelivered" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
@@ -51,6 +51,7 @@
       <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /><MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" :list-id="mentionsId" @choose="pick.choose" @select="pick.selected.value = $event" /></template>
       <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
       <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
+      <template #attachments-note><GivenNotes :attachments="attachments" :chat="chat" :tab="tabKey || ''" /></template>
       <template #remove-icon><span class="i-carbon-close" /></template>
       <template #file-icon><span class="i-carbon-add" /></template>
       <template #image-icon><span class="i-carbon-image" /></template>
@@ -99,6 +100,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
+import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
 import { handleSlashKeydown } from "@/features/chat/composer/slash/slashKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"

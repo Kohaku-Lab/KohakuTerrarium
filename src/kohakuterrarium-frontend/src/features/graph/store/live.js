@@ -12,7 +12,7 @@ import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { runtimeGraphAPI } from "@/platform/api/api"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
 import { lastingSocket } from "@/platform/ws/lastingSocket"
-import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { TOGETHER_MS, createChangePoller } from "@/platform/ws/serverChanges/poller"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 /** Engine events after which the snapshot is re-read. */
@@ -129,7 +129,8 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (refreshTimer) clearTimeout(refreshTimer)
     refreshTimer = setTimeout(() => {
       refreshTimer = null
-      refresh()
+      if (poll) poll.changed()
+      else refresh()
     }, delay)
   }
 
@@ -178,7 +179,9 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
     if (refs !== 1) return
     loading.value = !snapshot.value
     line.open()
-    poll = createChangePoller("runtime_graph", () => refresh(), STATUS_POLL_MS)
+    poll = createChangePoller("runtime_graph", () => refresh(), STATUS_POLL_MS, {
+      spacing: TOGETHER_MS,
+    })
     poll.start()
   }
 

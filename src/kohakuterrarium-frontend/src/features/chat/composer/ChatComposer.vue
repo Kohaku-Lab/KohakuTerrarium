@@ -8,14 +8,16 @@
         <slot name="attachment-name" :attachment="attachment"
           ><span class="kt-chat-composer__name">{{ attachment.name }}</span></slot
         >
+        <span v-if="attachment.file" class="kt-chat-composer__size">{{ formatBytes(attachment.file.size) }}</span>
         <button type="button" :aria-label="label('removeAttachment', { name: attachment.name })" :disabled="disabled" @click="removeAttachment(index)"><slot name="remove-icon">×</slot></button>
       </span>
     </div>
+    <slot v-if="showAttachmentActions && attachments.length" name="attachments-note" />
 
     <div class="kt-chat-composer__shell" :class="{ 'is-active': active, 'is-stacked': !!$slots.toolbar, 'is-desktop': !compactMode }" @mousedown.self.prevent>
       <template v-if="showAttachmentActions">
-        <input ref="imageInput" class="kt-chat-composer__file-input" type="file" accept="image/*" :disabled="disabled" @change="onFileChange($event, 'image')" />
-        <input ref="fileInput" class="kt-chat-composer__file-input" type="file" :disabled="disabled" @change="onFileChange($event, 'file')" />
+        <input ref="imageInput" class="kt-chat-composer__file-input" type="file" accept="image/*" multiple :disabled="disabled" @change="onFileChange($event, 'image')" />
+        <input ref="fileInput" class="kt-chat-composer__file-input" type="file" multiple :disabled="disabled" @change="onFileChange($event, 'file')" />
       </template>
 
       <slot name="suggestions" />
@@ -57,7 +59,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue"
 
-import { buildMessageParts } from "./chatAttachments.js"
+import { buildMessageParts, formatBytes } from "./chatAttachments.js"
 import { shouldSendOnEnter } from "./chatInput.js"
 import { useGivenFiles } from "./useGivenFiles.js"
 import "./chat-composer.css"

@@ -91,7 +91,6 @@ class BranchIndex:
                 if turn > self._upper_turn.get(agent, float("inf")):
                     return 0
                 generation = self._generation
-            table.flush_cache()
             built = seed() if seed is not None else None
             if built is None:
                 built = {}
@@ -113,7 +112,6 @@ class BranchIndexMixin:
 
     def max_branch_id(self, agent: str, turn_index: int) -> int:
         """Return the largest persisted branch ID for one agent and turn."""
-        self._flush_events_cache()
         return self._branch_maxima.maximum(
             self.events, agent, turn_index, partial(self.digest_branch_maxima, agent)
         )

@@ -4,11 +4,21 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
+from kohakuterrarium.modules.subagent.record import as_read
+from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 
 
-def _public_run(row: dict[str, Any]) -> dict[str, Any]:
-    meta = row.get("meta") if isinstance(row.get("meta"), dict) else {}
+def _meta(store: SessionStore, row: dict[str, Any]) -> dict[str, Any] | None:
+    """What is saved of a run; in a session nobody has open none goes on."""
+    meta = row.get("meta")
+    if not isinstance(meta, dict):
+        return None
+    return meta if live_store_for(store.path) is not None else as_read(meta)
+
+
+def _public_run(store: SessionStore, row: dict[str, Any]) -> dict[str, Any]:
+    meta = _meta(store, row) or {}
     return {
         "parent": row["parent"],
         "name": row["name"],
@@ -42,7 +52,7 @@ def build_subagent_runs_payload(
             for row in store.list_subagent_runs(parent=parent, name=name)
             if not row.get("job_id")
         ]
-    runs = [_public_run(row) for row in rows]
+    runs = [_public_run(store, row) for row in rows]
     return {"session_name": session_name, "runs": runs}
 
 
@@ -106,7 +116,7 @@ def build_subagent_conversation_payload(
     conv_json = store.load_subagent_conversation(
         resolved_parent, resolved_name, resolved_run
     )
-    meta = row.get("meta") if isinstance(row.get("meta"), dict) else None
+    meta = _meta(store, row)
     if conv_json is None and meta is None:
         raise NotFoundError(
             f"sub-agent run {resolved_parent}:{resolved_name}:{resolved_run} not found"

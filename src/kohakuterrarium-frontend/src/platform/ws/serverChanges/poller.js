@@ -6,6 +6,8 @@
  * is fetched at once. Without the feed it asks on every beat for a minute,
  * then every `SLOW_MS`. When the feed is back it asks once more, unless the feed says
  * that the list is still the one that was read. Another host or login is asked at once.
+ * With `spacing`, the first of many changes is fetched at once and the rest together,
+ * that long after the last request.
  */
 
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
@@ -15,6 +17,8 @@ import { feedComes, watchKind } from "@/platform/ws/serverChanges/feed"
 /** How often a list is read again although nothing was reported. */
 export const FULL_REFRESH_MS = 5 * 60 * 1000
 export const SLOW_MS = 15000
+/** For a list that every start of a session changes: when many begin, they are read together. */
+export const TOGETHER_MS = 2000
 const OUTAGE_GRACE_MS = 60000
 
 /** The kinds of one session: its details, its drives. */
@@ -26,8 +30,9 @@ export const driveKind = (id) => (id ? `drives:${id}` : "")
  * @param {(why: {told: boolean}) => unknown} callback  resolves to `false` when nothing was
  *   fetched, to be asked again; `told` when the feed has just said that there is something new
  * @param {number} intervalMs
- * @param {{immediate?: boolean}} [opts]
- * @returns {{ start: () => void, stop: () => void, isRunning: () => boolean }}
+ * @param {{immediate?: boolean, spacing?: number}} [opts]
+ * @returns {{ start: () => void, stop: () => void, isRunning: () => boolean, changed: () => void }}
+ *   `changed` is for a change that the caller heard of by itself
  */
 export function createChangePoller(kind, callback, intervalMs, opts = {}) {
   const kindNow = typeof kind === "function" ? kind : () => kind
@@ -43,11 +48,13 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
   // A beat was left out because the feed was about to say whether it is needed.
   let owed = false
   let askedAt = 0
+  let spacer = null
 
   const interval = createVisibilityInterval(beat, intervalMs, opts)
 
   function due(now) {
     const age = now - askedAt
+    if (news) return true
     if (live) return stale || age >= FULL_REFRESH_MS
     owed = sure && !stale && feedComes()
     if (owed) return false
@@ -74,6 +81,21 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
     return result.then(settle, () => settle(false))
   }
 
+  /** Ask now. */
+  function renew() {
+    clearTimeout(spacer)
+    spacer = null
+    stale = news = true
+    interval.run?.()
+  }
+
+  function changed() {
+    const wait = askedAt + (opts.spacing || 0) - Date.now()
+    if (wait <= 0) return renew()
+    stale = news = true
+    spacer ??= setTimeout(renew, wait)
+  }
+
   const subscriber = {
     watching(same) {
       live = true
@@ -88,10 +110,7 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
       // the next one covers that.
       if (waited || Date.now() - askedAt >= intervalMs) interval.run?.()
     },
-    changed() {
-      stale = news = true
-      interval.run?.()
-    },
+    changed,
     down() {
       if (live) downSince = Date.now()
       live = false
@@ -121,11 +140,13 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
       follow()
       stopScopeWatch = watchRuntimeScope(() => {
         sure = false
-        subscriber.changed()
+        renew()
       })
       interval.start()
     },
     stop() {
+      clearTimeout(spacer)
+      spacer = null
       interval.stop()
       stopScopeWatch?.()
       stopScopeWatch = null
@@ -135,5 +156,6 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
       live = false
     },
     isRunning: () => Boolean(interval.isRunning?.()),
+    changed,
   }
 }
