@@ -41,6 +41,8 @@ STOP_USER = "user"
 STOP_SHUTDOWN = "shutdown"
 STOP_CRASH = "crash"
 STOP_AWAY = "away"
+# It ran when the server went down, and the server is bringing it back.
+STOP_COMING = "coming"
 
 _frozen: set[str] = set()
 

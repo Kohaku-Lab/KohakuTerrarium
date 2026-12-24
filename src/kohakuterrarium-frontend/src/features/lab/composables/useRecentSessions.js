@@ -14,7 +14,8 @@ import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/features/lab/model/quickStarts"
-import { historyRow, liveOf, resumeNode } from "@/features/history/list/historyRows"
+import { historyRow, liveOf, resumeNode, statusNow } from "@/features/history/list/historyRows"
+import { useComingBack } from "@/features/history/list/useComingBack"
 import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -43,8 +44,7 @@ export function useRecentSessions(refreshKey) {
     sessions.value.map((s) => {
       const row = historyRow(s)
       const live = liveOf(s, conversations.liveBySavedName)
-      // One that another machine has taken runs before the list is read again.
-      return { ...row, live, status: live && row.status === "away" ? "running" : row.status }
+      return { ...row, live, status: statusNow(row, live) }
     }),
   )
   const starts = computed(() => quickStarts(sessions.value))
@@ -116,6 +116,7 @@ export function useRecentSessions(refreshKey) {
       load()
     },
   )
+  useComingBack(rows, load)
   onMounted(load)
 
   return {

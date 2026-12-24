@@ -2,13 +2,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useClusterStore } from "@/features/cluster/store/cluster"
-import { historyRow, knownBy, liveOf } from "@/features/history/list/historyRows"
+import { historyRow, knownBy, liveOf, statusNow } from "@/features/history/list/historyRows"
 import {
   editSummary,
   regenerateSummary,
   renameSession,
 } from "@/features/history/list/sessionLabelActions"
 import { openSaved } from "@/features/history/list/openSaved"
+import { useComingBack } from "@/features/history/list/useComingBack"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { NO_PROJECT, projectNode, useProjectsStore } from "@/features/shell/store/projects"
@@ -70,8 +71,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     sessions.value.map((session) => {
       const row = historyRow(session)
       const live = liveOf(session, conversations.liveBySavedName)
-      // One that another machine has taken runs before the list is read again.
-      const status = live && row.status === "away" ? "running" : row.status
+      const status = statusNow(row, live)
       const busy = live?.creatures?.some((c) => ["running", "waiting"].includes(c.turn?.state))
       return { ...row, live, status, failed: row.failed && !busy }
     }),
@@ -99,11 +99,11 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     return sessionAPI.list({ search: search.value.trim(), sort: sort.value, ...params, ...filter })
   }
 
-  async function fetchSessions(refresh = false) {
+  async function fetchSessions(refresh = false, quiet = false) {
     const mine = ++generation
     clearTimeout(searchTimer)
     owed ||= refresh
-    loading.value = true
+    loading.value = !quiet
     adding.value = false
     error.value = ""
     moreError.value = ""
@@ -123,6 +123,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
       if (mine === generation) loading.value = false
     }
   }
+
+  useComingBack(rows, () => fetchSessions(false, true))
 
   /** Read the next rows of an endless list. */
   async function more() {

@@ -3,16 +3,20 @@
 import asyncio
 from types import SimpleNamespace
 
+import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import kohakuterrarium.session.run_state as rs
+from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.api import boot_restore
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
 from kohakuterrarium.api.deps import _session_dir, get_service_legacy
 from kohakuterrarium.api.routes.persistence import restore_state
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.live import live_sessions
 
 
@@ -93,6 +97,14 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
     registry.update(
         tmp_path / "b.kohakutr", claimed_by=rs.BOOT_ID, failed="pwd missing"
     )
+    # One that is being brought back into a new file, which has a row already.
+    registry.add(
+        tmp_path / "c.kohakutr", session_id="c", session_dir="d", boot_id="earlier"
+    )
+    registry.update(tmp_path / "c.kohakutr", claimed_by=rs.BOOT_ID, coming=rs.BOOT_ID)
+    registry.add(
+        tmp_path / "c.kohakutr-v4", session_id="c", session_dir="d", boot_id=rs.BOOT_ID
+    )
     client, _app = _client(tmp_path)
     state = client.get("/api/sessions/restore-state").json()
     assert (state["enabled"], state["running"]) == (True, False)
@@ -101,6 +113,8 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
     ] == [
         ("a", True, None),
         ("b", False, "pwd missing"),
+        ("c", False, None),
+        ("c", True, None),
     ]
     assert client.post(
         "/api/sessions/restore-state/dismiss",
@@ -109,7 +123,41 @@ def test_restore_state_lists_rows_and_dismiss_drops_one(tmp_path, monkeypatch):
     assert [
         r["session_id"]
         for r in client.get("/api/sessions/restore-state").json()["rows"]
-    ] == ["a"]
+    ] == ["a", "c", "c"]
+
+
+@pytest.mark.parametrize("restoring, says", [(True, "coming"), (False, "crash")])
+async def test_a_session_that_waits_to_come_back_is_not_called_cut_off(
+    tmp_path, monkeypatch, restoring, says
+):
+    folder = tmp_path / "sessions"
+    folder.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
+    for name in ("waits", "ended"):
+        store = SessionStore(folder / f"{name}.kohakutr")
+        store.init_meta(name, "agent", "", str(tmp_path), [name])
+        rs.set_lifecycle(store, live=True)
+        store.close(update_status=False)
+    monkeypatch.setattr(rs, "BOOT_ID", "next")
+    live_sessions().add(
+        folder / "waits.kohakutr",
+        session_id="waits",
+        session_dir=str(folder),
+        boot_id="earlier",
+    )
+    app = create_app()
+    app.state.restore_task = asyncio.create_task(asyncio.Event().wait())
+    if not restoring:
+        app.state.restore_task.cancel()
+        await asyncio.wait([app.state.restore_task])
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as c:
+        rows = (await c.get("/api/sessions", params={"refresh": True})).json()
+        index = (await c.get("/api/sessions/waits/history")).json()
+        app.state.restore_task.cancel()
+    found = {row["name"]: row["stop_reason"] for row in rows["sessions"]}
+    assert found == {"waits": says, "ended": "crash"}
+    assert index["stop_reason"] == says
 
 
 def test_retry_needs_a_row_and_a_hosting_service_then_records_the_outcome(
