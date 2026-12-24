@@ -70,7 +70,12 @@ describe("useSoftKeyboard", () => {
     expect([isOpen.value, covered()]).toEqual([true, "320px"])
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
     expect(view.offsetTop).toBe(0)
+    // What a tap beside the field hits must not move before the keyboard is gone.
     field.blur()
+    expect([isOpen.value, covered()]).toEqual([true, "320px"])
+    screen(800)
+    expect([isOpen.value, covered()]).toEqual([false, "0px"])
+    screen(800, 480)
     expect([isOpen.value, covered()]).toEqual([false, "0px"])
   })
 

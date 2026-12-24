@@ -9,10 +9,10 @@
         <SiteChip v-if="g.kind === 'host'" :node-id="g.key" always-show />
         <span v-else data-words class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate">{{ groupTitle(g, t) }}</span>
         <span class="flex-1" />
-        <button class="nodrag text-warm-500 hover:text-iolite p-0.5 rounded" :title="t('graph.group.expand')" @click.stop="data.onToggleCollapse(g.id)">
+        <button class="nodrag kt-tap-around text-warm-500 hover:text-iolite p-0.5 rounded" :title="t('graph.group.expand')" @click.stop="data.onToggleCollapse(g.id)">
           <span class="i-carbon-expand-categories text-sm" />
         </button>
-        <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+        <button class="nodrag kt-tap-around kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="kt-graph-text-line font-mono text-warm-500">{{ t("graph.group.counts", { n: g.creatureIds.length, busy: g.busy }) }}</div>
       <div v-if="g.asks" class="kt-graph-text-line flex items-center gap-1 whitespace-nowrap text-amber-shadow dark:text-amber-light font-medium" data-test="graph-group-asks"><span class="i-carbon-warning-alt text-amber text-sm shrink-0" />{{ t("graph.asks.count", { n: g.asks }) }}</div>

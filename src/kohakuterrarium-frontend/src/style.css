@@ -225,6 +225,12 @@ html {
      buttons from accidentally zooming the whole viewport. */
   touch-action: manipulation;
 }
+/* A browser that puts its bar away leaves the page more height. */
+@media (pointer: coarse) {
+  html {
+    height: 100dvh;
+  }
+}
 
 body {
   height: 100%;
@@ -385,7 +391,8 @@ body {
       [class*="i-carbon-"],
       .kt-tap-around,
       .kt-choice,
-      .kt-choice > *
+      .kt-choice > *,
+      .kt-graph-port
     ) {
     min-width: 44px;
     min-height: 44px;
@@ -399,7 +406,7 @@ body {
   .kt-tap input:is([type="text"], [type="search"], :not([type])):not(.el-input__inner) {
     min-height: 44px;
   }
-  .kt-tap button[class*="i-carbon-"] {
+  :is(.kt-tap button[class*="i-carbon-"], button.kt-icon-tap) {
     box-sizing: content-box;
     margin: -14px;
     padding: 14px;
@@ -570,6 +577,24 @@ body {
     & .el-input-number__increase {
       border-radius: 0 var(--el-border-radius-base) var(--el-border-radius-base) 0;
     }
+  }
+  /* A dialog stands above the keyboard. */
+  .el-overlay-dialog,
+  .el-overlay-message-box {
+    bottom: var(--kt-keyboard, 0px);
+  }
+  /* One that asks for words opens where its field stays in view: a browser that has to
+     bring the field up moves the whole page. */
+  .el-message-box:has(.el-message-box__input:not([style*="none"])) {
+    margin-top: 2.5rem;
+    vertical-align: top;
+  }
+  .el-message-box__btns .el-button {
+    min-width: 72px;
+    min-height: 44px;
+  }
+  .el-message-box__input .el-input {
+    --el-input-height: 44px;
   }
   .el-select-dropdown__item {
     height: auto;
