@@ -7,8 +7,8 @@ tags: [interaction, ui, media]
 
 # canvas
 
-Makes, changes and reads pearls: what is on the canvas beside the chat. Every
-change is a version the user can go back to.
+Makes, changes and reads pearls: what is on the canvas beside the chat.
+Every change is a version.
 
 ## Arguments
 
@@ -16,7 +16,7 @@ change is a version the user can go back to.
 | --- | --- | --- | --- |
 | action | string | yes | `make`, `edit` or `read` |
 | kind | string | no | To make: `page`, `doc`, `code`, `image` |
-| title | string | no | To make: the name the user sees |
+| title | string | no | To make: its name |
 | content | string | no | The whole text |
 | path | string | no | Local file instead; an image needs it |
 | pearl | string | no | Id `make` returned |
@@ -24,14 +24,13 @@ change is a version the user can go back to.
 | edits | array | no | `{find, replace}`; each `find` matches once |
 | data | object | no | Page: JSON it reads as `kt.data` |
 | surface | string | no | Page: `canvas` or `chat` |
-| wait_for | array | no | Page: message names to wait for |
+| wait_for | array | no | Page: messages to wait for |
 | timeout_s | number | no | Bound the wait |
 
 ## Behavior
 
 - When a newer version exists, `edits` that still fit are applied to it.
-  Otherwise nothing changes and you get it: repeat the change on that one.
-- A page made while nobody looks waits in the session.
+  Otherwise you get it: repeat on that one.
 - `read` without `pearl` lists what there is.
 - `wait_for` returns the first matching `kt.send` message or a script error;
   with `edit` it may stand alone.
@@ -39,6 +38,8 @@ change is a version the user can go back to.
 ## Limits
 
 - A page loads only from the allowed hosts; of files only `<img>` pictures.
+- Live data: `fetch` it in the page on a timer (https, any origin, no key).
+  The user allows the host once, above the page.
 - Edit your team's pearls; if privileged, any.
 
 ## Reference
@@ -50,22 +51,23 @@ The same file again is the next version of its pearl.
 
 ### A page
 
-One self-contained HTML document. It shows in a side pane of about 400px, in the
-chat or full screen, so build it responsive. The result names what will not load.
-There is no `fetch`, and `alert`, `confirm` and `prompt` show nothing.
+One self-contained HTML document, shown in a side pane of about 400px, in the chat
+or full screen: build it responsive. The result names what will not load.
+`fetch` and `WebSocket` reach the hosts the user has allowed; until then a request
+fails, so say in the page what is missing. `alert`, `confirm` and `prompt` show nothing.
 `localStorage` holds up to 48 KB and is kept with the page like `kt.state`.
 
 ### How much is enough
 
-Name the one question a page answers; its first screen answers it.
+A page answers one question, on its first screen.
 
 - Each table, chart and large number answers a question this user asks next
   ("Which shop throws away the most?"). One without, or a second with the same,
   goes. What only proves an answer goes into a closed `<details>`.
 - Strike a sentence that says what the screen shows ("This page shows", "Tap a
   jar to sort"), unless somebody would be stuck without it.
-- Each fact stands in one place, where the eye already is; the same in other words
-  is the same. What the numbers cannot tell is said once.
+- Each fact stands once, where the eye already is, and not again in other words.
+  So does what the numbers cannot tell.
 - Only what was asked for: no export, setting, limit or promise ("saved in this
   browser") on top. One good default instead of a choice.
 - Where nothing is yet, only the first field stands there. An answer stands above

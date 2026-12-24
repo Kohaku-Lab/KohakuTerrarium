@@ -529,18 +529,16 @@ export default {
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
   "app.errorAtLine": "{line} 行目: {message}",
-  "app.notLoaded":
-    "{host} からは読み込めません。ページはネットワークに接続できず、使えるのは決まったホストだけです。",
+  "app.notLoaded": "{host} からは読み込めません。許可できるのは https のアドレスだけです。",
   "app.errorTold": "クリーチャーにも伝わります。",
-  "app.notAllowed": "{hosts} は許可されたホストではないため、読み込まれませんでした。",
+  "app.notAllowed":
+    "{hosts} は読み込まれませんでした。許可すると、ページはそこから読み込み、データを送ることもできます。",
   "app.allowHere": "ここで許可",
   "app.allowAlways": "常に許可",
-  "app.allowHint": "このページは {hosts} から画像、スタイル、フォント、スクリプトを読み込めます",
-  "app.allowAlwaysHint":
-    "すべてのページが {hosts} から画像、スタイル、フォント、スクリプトを読み込めます",
-  "app.hosts": "すべてのページが読み込めるホスト",
-  "app.hostsHint":
-    "ページの上であなたが許可したものです。ページはこれらから画像、スタイル、フォント、スクリプトを読み込めます。",
+  "app.allowHint": "このページは {hosts} から読み込み、データを送ることができます",
+  "app.allowAlwaysHint": "すべてのページが {hosts} から読み込み、データを送ることができます",
+  "app.hosts": "すべてのページが読み込みと送信に使えるホスト",
+  "app.hostsHint": "ページの上であなたが許可したものです。",
   "app.hostRemove": "削除",
   "app.dismiss": "閉じる",
   "app.openLinkTitle": "アプリのリンクを開きますか？",
