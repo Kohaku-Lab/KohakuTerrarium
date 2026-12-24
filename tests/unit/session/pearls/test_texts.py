@@ -43,6 +43,8 @@ def test_a_page_counts_with_the_words_its_reader_sees(html, seen):
             "wren()\n  x\ny",
         ),
         ("a+b (c", ["(c", "a+b"], "a+b (c"),
+        ("editable\nthe table", ["table"], "the table"),
+        ("editable\nthe tree", ["table"], "editable"),
     ],
 )
 def test_the_passage_is_where_the_words_stand_together(text, words, shown):

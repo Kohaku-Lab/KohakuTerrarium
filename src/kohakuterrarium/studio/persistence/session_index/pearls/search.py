@@ -1,5 +1,6 @@
 """The pearls that a search finds, one row for all copies of each (blocking)."""
 
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -103,6 +104,8 @@ def _find(
 
     ``in_sessions`` names the sessions with an unchanged copy; the row is that of the
     newest one that fits. ``in_text`` has the words that only the pearl's text holds.
+    Those with the words in the title come first, then around it, then in the text,
+    and a word before a part of one; else the newest first.
     """
     words = search.casefold().split()
     copies: dict[str, dict[str, None]] = {}
@@ -132,7 +135,28 @@ def _find(
                 cut |= {same} if is_cut else set()
                 continue
         found[same] = {**pearl, "in_sessions": list(copies[same]), "in_text": in_text}
-    return _Found(list(found.values()), len(cut - found.keys()))
+    rows = list(found.values())
+    if words:
+        whole = [re.compile(rf"(?<![a-z0-9]){re.escape(word)}") for word in words]
+        rows.sort(key=lambda row: _rank(row, whole, shelf, read))
+    return _Found(rows, len(cut - found.keys()))
+
+
+def _rank(
+    pearl: dict[str, Any],
+    words: list[re.Pattern[str]],
+    shelf: Shelf,
+    read: dict[str, tuple[str, bool]],
+) -> int:
+    """How far from its title the last of ``words`` first begins one; 3 for a part of one."""
+    title = _title_of(pearl)
+    said = _said_of(pearl, shelf.sessions[pearl["session"]])
+    text, _ = read.get(pearl["same_as"], ("", False))
+    places = (title, said, text)
+    return max(
+        next((i for i, place in enumerate(places) if word.search(place)), len(places))
+        for word in words
+    )
 
 
 def _with_passages(
