@@ -159,6 +159,7 @@ async def apply_run_classes(
     user's answer is not told: the answer starts its next turn. Without ``nudge`` it
     waits until the user has the creature go on. ``inputs`` are given to their creatures either way;
     without ``send_inputs``, or in a stopped creature, they wait for the user to send them.
+    A creature whose last turn failed, or that asked and stood still, is still told so.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -179,12 +180,15 @@ async def apply_run_classes(
             put_back(creature, waiting, send=False)
             continue
         cut_off = verdict in (INTERRUPTED, LEFT_TO_USER)
+        record = await store.run(run_state.read_run, store, key) if store else None
         lost = jobs.get(key, [])
         if asks := _still_asks(creature, lost):
             lost = [job for job in lost if job["name"] != ASK]
             if not lost and store is not None:
-                await store.run(run_state.write_run, store, key, run_state.IDLE)
+                await store.run(run_state.leave_standing, store, key)
             cut_off = cut_off and bool(lost)
+        if record:
+            creature.recall_turn(record, bool(asks or record.get("stands")))
         if cut_off:
             interrupted.append(creature.name)
         if lost:

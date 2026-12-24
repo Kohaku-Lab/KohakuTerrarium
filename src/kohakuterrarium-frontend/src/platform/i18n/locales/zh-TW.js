@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "工作階段排序",
   "settings.oauth.login": "登入",
@@ -1262,7 +1264,7 @@ export default {
   "graph.channel.latest": ({ sender }) => `最新來自 ${sender}`,
   "graph.channel.postPlaceholder": "以你的身分發送到此頻道…",
   "graph.channel.noMembers": "沒有生物接到這個頻道。",
-  "graph.group.counts": ({ n, busy }) => `${n} 個生物 · ${busy} 個工作中`,
+  "graph.group.counts": ({ n, busy }) => counted([n, `${n} 個生物`], [busy, `${busy} 個工作中`]),
   "graph.group.collapse": "收合群組",
   "graph.group.expand": "展開群組",
   "graph.empty.title": "沒有可顯示的內容",
@@ -1383,7 +1385,12 @@ export default {
   "graph.section.lineage": "衍生關係",
   "graph.section.members": "成員",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
-    `${creatures} 個生物 · ${busy} 個工作中 · ${channels} 個頻道 · ${wires} 條接線`,
+    counted(
+      [creatures, `${creatures} 個生物`],
+      [busy, `${busy} 個工作中`],
+      [channels, `${channels} 個頻道`],
+      [wires, `${wires} 條接線`],
+    ),
   "graph.asks.count": "{n} 個等你決定",
   "graph.asks.next": "打開下一個等你決定的生物的對話",
   "graph.summary.sample": "範例資料",

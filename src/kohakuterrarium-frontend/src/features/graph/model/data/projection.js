@@ -124,6 +124,7 @@ function buildGroups(scoped, groupBy, collapsed) {
         channelIds: [],
         busy: 0,
         asks: 0,
+        failed: 0,
         collapsed: collapsed.has(id),
       })
     }
@@ -142,6 +143,7 @@ function buildGroups(scoped, groupBy, collapsed) {
     group.creatureIds.push(c.id)
     if (asksUser(c)) group.asks += 1
     else if (c.status === "busy") group.busy += 1
+    if (c.status === "error") group.failed += 1
     memberOf.set(c.id, group.id)
   }
   if (groupBy === "session") {

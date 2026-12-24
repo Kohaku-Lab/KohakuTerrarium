@@ -5939,7 +5939,7 @@ describe("chat store — drive-turn transcript marker", () => {
     })
     const marker = chat.messagesByTab.main.at(-1)
     expect(marker.role).toBe("trigger")
-    expect(marker.content).toBe("drive turn: goal goal-abc (resume)")
+    expect(marker.content).toBe("Drive: ship the release")
     expect(marker.triggerContent).toBe("ship the release")
     expect(marker.driveId).toBe("goal-abc")
   })
@@ -5962,7 +5962,7 @@ describe("chat store — drive-turn transcript marker", () => {
       const { messages: replayed } = _replayEvents([], events)
       const marker = replayed.find((m) => m.role === "trigger")
       expect(marker).toBeTruthy()
-      expect(marker.content).toBe("drive turn: goal goal-abc (activated)")
+      expect(marker.content).toBe("Drive: ship the release")
       expect(marker.triggerContent).toBe("ship the release")
       // The marker sits right after the turn shell processing_start opens.
       expect(replayed.indexOf(marker)).toBe(1)

@@ -49,8 +49,13 @@ const BACKEND_STATUS = {
   error: "error",
 }
 
-/** Map backend creature fields onto busy | idle | paused | stopped | error, or away while its machine cannot be asked. */
+/** Map backend creature fields onto busy | idle | paused | stopped | error (also when its last turn failed), or away while its machine cannot be asked. */
 export function creatureStatus(raw) {
+  const status = statusOf(raw)
+  return status === "idle" && raw.turn?.state === "failed" ? "error" : status
+}
+
+function statusOf(raw) {
   if (absenceOf(raw)) return "away"
   if (raw.killed) return "stopped"
   if (raw.paused) return "paused"
@@ -71,7 +76,7 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     hostId: raw.home_node || sessionHost,
     status: creatureStatus(raw),
     // It waits for an answer of the user.
-    asks: raw.turn?.state === "waiting",
+    asks: raw.turn?.state === "waiting" || !!raw.turn?.questions?.some((one) => one.wait),
     // The service of its model does not answer.
     outage: !!raw.turn?.outage && !raw.turn.outage.who,
     ...absenceOf(raw),

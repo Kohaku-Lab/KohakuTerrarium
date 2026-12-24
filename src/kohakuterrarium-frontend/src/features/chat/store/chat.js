@@ -152,14 +152,13 @@ function _pageMessage(data, id, timestamp) {
   }
 }
 
-/** Transcript marker for a turn that a Drive delivery started. */
+/** Transcript marker for a turn that a Drive delivery started, called by what the Drive is for. */
 function _driveTurnMessage(data, id, timestamp) {
-  const kind = data.drive_kind || "drive"
-  const reason = data.delivery_reason || ""
+  const [purpose] = (data.objective || "").trim().split("\n")
   return {
     id,
     role: "trigger",
-    content: `drive turn: ${kind} ${data.drive_id || ""}${reason ? ` (${reason})` : ""}`,
+    content: ["Drive", purpose || data.drive_id].filter(Boolean).join(": "),
     triggerContent: data.objective || "",
     channel: "",
     sender: "",

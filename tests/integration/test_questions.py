@@ -202,16 +202,34 @@ async def test_a_question_outlives_the_server_and_takes_a_late_answer(
     await talk.begin(_ask(title="Paint it?", wait=True), "unused")
     turn = talk.say("go")
     question = await talk.asked("Paint it?")
-    back = await talk.restart("I paint it green.")
+
+    def used():
+        return talk.store.load_meta()["last_active"]
+
+    before = used()
+    back = await talk.restart("unused")
     turn.cancel()
 
     # It stood still for the answer, so nothing goes on, and nothing is asked twice.
     assert back["interrupted"] == [] and back["killed"] == {}
     assert read_run_classes(talk.path) == {"ada": "idle"}
 
+    # However often the server starts, the creature stands still for it, and no
+    # start is a use of the session.
+    await talk.restart("Something else is done.", "I paint it green.")
     assert [one.id for one in talk.questions()] == [question.id]
-    # Nobody waits any more, and lists of sessions know it from the file alone.
     assert question_of(talk.ada) is None
+    assert talk.ada.turn_status()["questions"][0]["wait"] is True
+    assert [one.payload["wait"] for one in talk.open_events()] == [True]
+    assert used() == before
+
+    # Another message than the answer lets it go on, and the question stays open.
+    await talk.say("do something else first")
+    await talk.hears("Something else is done.")
+    await talk.rests()
+    assert talk.ada.turn_status()["questions"][0]["wait"] is False
+    assert [one.id for one in talk.questions()] == [question.id]
+    assert used() > before
     answer_question(talk.questions()[0], "yes, green", user="user")
     await talk.hears("I paint it green.")
     assert 'Paint it?"' in talk.heard() and "yes, green" in talk.heard()
@@ -246,6 +264,21 @@ async def test_a_question_outlives_the_server_and_takes_a_late_answer(
     assert [one["text"] for one in talk.ada.turn_status()["questions"]] == [
         "Who wants it?"
     ]
+    await talk.engine.shutdown()
+
+
+async def test_a_bare_no_wakes_a_creature_that_stood_still_when_its_server_went(
+    tmp_path,
+):
+    talk = _Talk(tmp_path)
+    await talk.begin(_ask(title="Paint it?", wait=True), "unused")
+    turn = talk.say("go")
+    question = await talk.asked("Paint it?")
+    await talk.restart("Then it stays grey.")
+    turn.cancel()
+    assert talk.press(question.id, "no") == "accepted"
+    await talk.hears("Then it stays grey.")
+    assert talk.questions() == []
     await talk.engine.shutdown()
 
 
