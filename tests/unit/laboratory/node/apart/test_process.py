@@ -1,0 +1,54 @@
+"""Unit tests for ``laboratory/node/apart/process.py``, with real processes."""
+
+import os
+
+import psutil
+import pytest
+
+from kohakuterrarium.laboratory.node.apart.order import NodeOrder
+from kohakuterrarium.laboratory.node.apart.process import NodeProcess, start_early
+from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
+
+pytestmark = [pytest.mark.asyncio, pytest.mark.timeout(60)]
+
+
+def _started(action) -> psutil.Process:
+    """The process that ``action`` started."""
+    me = psutil.Process()
+    before = set(me.children())
+    action()
+    (new,) = set(me.children()) - before
+    return new
+
+
+async def test_the_process_that_started_early_is_used_unless_its_surroundings_changed(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("KT_NODE_PROCESS", "separate")
+    monkeypatch.setenv(LAUNCH_ENV, "the key to the window")
+    early = _started(start_early)
+    assert LAUNCH_ENV not in early.environ()
+    # The server takes the key out before it needs the process.
+    monkeypatch.delenv(LAUNCH_ENV)
+    used = NodeProcess(NodeOrder(str(tmp_path)))
+    assert used.pid == early.pid
+    await used.stop(20)
+
+    early = _started(start_early)
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "another"))
+    other = NodeProcess(NodeOrder(str(tmp_path)))
+    try:
+        assert other.pid != early.pid
+        found = psutil.Process(other.pid).environ()["KT_CONFIG_DIR"]
+        assert found == os.environ["KT_CONFIG_DIR"]
+        # Nobody needs the first one any more, and it knows.
+        assert early.wait(20) in (0, None)
+    finally:
+        await other.stop(20)
+
+
+async def test_nothing_starts_early_where_creatures_run_in_the_server(monkeypatch):
+    monkeypatch.setenv("KT_NODE_PROCESS", "same")
+    before = psutil.Process().children()
+    start_early()
+    assert psutil.Process().children() == before

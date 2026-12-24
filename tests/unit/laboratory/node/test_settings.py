@@ -22,10 +22,8 @@ def _config(tmp_path, monkeypatch):
 
 
 def test_the_environment_goes_before_the_file_and_android_before_both(monkeypatch):
-    assert not settings.runs_separate()
-    settings.save_settings({"process": "separate"})
     assert settings.runs_separate()
-    monkeypatch.setenv(settings.VARIABLE, "same")
+    settings.save_settings({"process": "same"})
     assert not settings.runs_separate()
     monkeypatch.setenv(settings.VARIABLE, "separate")
     monkeypatch.setattr(sys, "getandroidapilevel", lambda: 34, raising=False)
@@ -41,11 +39,11 @@ def test_a_broken_file_reads_as_the_default(tmp_path):
 def test_the_command_and_the_route_store_the_same_setting(capsys, tmp_path):
     parser = argparse.ArgumentParser()
     add_config_subparser(parser.add_subparsers())
-    asked = parser.parse_args(["config", "node", "set", "process", "separate"])
+    asked = parser.parse_args(["config", "node", "set", "process", "same"])
     assert config_cli(asked) == 0
     asked = parser.parse_args(["config", "node", "set", "idle_minutes", "5"])
     assert config_cli(asked) == 0
-    assert "process: separate\nidle_minutes: 5\n" in capsys.readouterr().out
+    assert "process: same\nidle_minutes: 5\n" in capsys.readouterr().out
     asked = parser.parse_args(["config", "node", "set", "idle_minutes", "soon"])
     assert config_cli(asked) == 1
 
@@ -54,7 +52,7 @@ def test_the_command_and_the_route_store_the_same_setting(capsys, tmp_path):
     app.dependency_overrides[verify_admin_token] = lambda: None
     with TestClient(app) as client:
         assert client.get("/api/settings/node").json() == {
-            "process": "separate",
+            "process": "same",
             "idle_minutes": 5,
             "can_separate": True,
             "from_environment": None,
@@ -62,7 +60,7 @@ def test_the_command_and_the_route_store_the_same_setting(capsys, tmp_path):
         bad = client.put("/api/settings/node", json={"process": "elsewhere"})
         assert bad.status_code == 400 and "separate" in bad.json()["detail"]
         saved = client.put("/api/settings/node", json={"process": None})
-        assert saved.json()["process"] == "same"
+        assert saved.json()["process"] == "separate"
     # Only what somebody chose is in the file, so a default stays a default.
     assert json.loads((tmp_path / "node.json").read_text("utf-8")) == {
         "idle_minutes": 5

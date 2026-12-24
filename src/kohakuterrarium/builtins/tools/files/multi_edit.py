@@ -1,13 +1,12 @@
 """Atomic or policy-driven multi-edit tool for ordered search/replace edits."""
 
-import asyncio
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.edit import (
     build_result_diff,
     check_edit_guards,
-    update_edit_read_state,
+    write_edited,
 )
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.files.packaged import package_note
@@ -19,8 +18,6 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.deferred import deferred_module
-from kohakuterrarium.utils.file.change import text_change
-from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
 
 aiofiles = deferred_module("aiofiles")
@@ -238,17 +235,10 @@ class MultiEditTool(BaseTool):
                         break
 
             file_changed = current != original
+            metadata = {}
             if file_changed:
-                ending = detect_newline(file_path)
-                if ending == CRLF:
-                    # The write restores the file's own ending, so a CRLF that
-                    # came in with the replacement text must not be doubled.
-                    current = current.replace(CRLF, LF)
-                async with aiofiles.open(
-                    file_path, "w", encoding="utf-8", newline=ending
-                ) as f:
-                    await f.write(current)
-                update_edit_read_state(file_path, context)
+                change = await write_edited(file_path, original, current, context)
+                metadata["change"] = change
 
             output = _build_output(
                 file_path,
@@ -263,16 +253,6 @@ class MultiEditTool(BaseTool):
             )
             if file_changed:
                 output += package_note(file_path)
-
-            metadata = (
-                {
-                    "change": await asyncio.to_thread(
-                        text_change, file_path, original, current
-                    )
-                }
-                if file_changed
-                else {}
-            )
 
             if failed:
                 return ToolResult(

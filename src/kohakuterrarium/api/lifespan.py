@@ -19,9 +19,7 @@ from kohakuterrarium.api.deps import (
     node_of,
     open_shared,
     stop_shared,
-    wake_shared,
 )
-from kohakuterrarium.api.first_list import FirstList
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
@@ -98,13 +96,11 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         logger.exception("auth: schema migration failed at startup")
         raise
 
-    app.state.first_list = first_list = FirstList()
     has_accounts = app.state.auth_config.multi_user_enabled
     app.state.scopes.loop = asyncio.get_running_loop()
     parts.stops_with("nodes of the accounts", app.state.scopes.evict_all_async)
     if not has_accounts:
-        # Nothing is left to wait for once somebody needs the creatures.
-        await open_shared(on_start=first_list.answered)
+        await open_shared()
         parts.stops_with("node", stop_shared)
     if app.state.lab_mode == "lab-host":
         await _open_door(app, parts)
@@ -113,9 +109,6 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         surface=os.environ.get("KT_STARTUP_SURFACE", "web"),
     )
 
-    begun = asyncio.create_task(_begin_after(first_list)) if runs_separate() else None
-    if begun is not None:
-        parts.ends("start of the creatures", begun)
     restore_task = None
     app.state.restore_outcomes = []
     keepers = {"gems": app.state.gem_keeper, "symbionts": app.state.symbiont_keeper}
@@ -133,7 +126,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
             parts.ends("idle nodes", asyncio.create_task(idle))
     await app.state.remote_access.reopen()
     for keeper in keepers.values():
-        keeper.start(after=restore_task or begun)
+        keeper.start(after=restore_task)
 
 
 def _read_index(session_dir: Path) -> Callable[[], Awaitable[None]]:
@@ -152,12 +145,6 @@ def _read_index(session_dir: Path) -> Callable[[], Awaitable[None]]:
             close_session_index()
 
     return end
-
-
-async def _begin_after(first_list: FirstList) -> None:
-    """Start the node process once it does not hold up the first page any more."""
-    await first_list.wait()
-    wake_shared()
 
 
 async def _open_door(app: FastAPI, parts: _Parts) -> None:

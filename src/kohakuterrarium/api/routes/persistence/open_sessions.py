@@ -10,7 +10,6 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
-from kohakuterrarium.api.first_list import tells_first_list
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -483,7 +482,7 @@ async def open_session_rows(
     return rows
 
 
-@router.get("/open", dependencies=[Depends(tells_first_list)])
+@router.get("/open")
 async def list_open_sessions(
     session_dir: Path = Depends(resolve_request_session_dir),
     service: TerrariumService = Depends(get_service),

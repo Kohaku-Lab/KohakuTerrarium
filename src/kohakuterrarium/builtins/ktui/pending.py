@@ -34,7 +34,6 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-KEEPS = "keeps it waiting"  # what esc does
 ALLOW = "Allow tool: {tool}?"
 ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers of a tool approval say, by the id of the option
@@ -144,10 +143,10 @@ class Pending:
                 return Prompt(
                     dock="input",
                     question=titled,
-                    esc=say(KEEPS),
                     placeholder=payload.get("placeholder") or None,
                     multiline=bool(payload.get("multiline")) or None,
                     value=payload.get("default") or None,
+                    esc=say("later"),
                 )
             case "selection":
                 multi = bool(payload.get("multi"))
@@ -156,14 +155,14 @@ class Pending:
                     items=_choices(self.options(), payload.get("default"), multi),
                     multi=multi or None,
                     title=titled,
-                    esc=say(KEEPS),
+                    esc=say("later"),
                 )
         return Picker(
             dock="input",
             items=_answers(self.options(), clipped),
             title=titled,
             placeholder=say(CHOOSE_HINT),
-            esc=say(KEEPS),
+            esc=say("later"),
         )
 
 

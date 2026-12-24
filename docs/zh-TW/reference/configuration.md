@@ -589,17 +589,17 @@ spawn:
 
 ## 節點程序 (`node.json`)
 
-伺服器（`kt web`、`kt serve`、`kt app`）可以在自己的程序裡執行生物，也可以另開一個程序。
+伺服器（`kt web`、`kt serve`、`kt app`）讓生物在單獨的程序裡執行，也可以在伺服器自己的程序裡執行。
 在設定（生物執行 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
 或在 `~/.kohakuterrarium/node.json` 裡選擇：
 
 ```json
-{ "process": "separate", "idle_minutes": 15 }
+{ "process": "same", "idle_minutes": 15 }
 ```
 
-- `same`（預設）：一個程序做所有事。
-- `separate`：生物卡住自己的程序時頁面仍然有反應；那個程序結束時，KT 會重新啟動它並開啟
-  它的工作階段。每個帳號一個程序，各約 60 MB；兩種方式下一隻生物都約占 5 MB。
+- `separate`（預設）：生物卡住自己的程序時頁面仍然有反應；那個程序結束時，KT 會重新啟動它並開啟
+  它的工作階段。每個帳號一個程序，各約 60 MB；兩種方式下一隻生物都約占 3 MB。
+- `same`：一個程序做所有事，省下這些記憶體。生物卡住或結束這個程序時，頁面也一起停下。
 - `idle_minutes`（預設 15；`0` 表示從不）：有[帳號](../guides/authentication.md)時，帳號的程序這麼多
   分鐘沒有事做就會結束，帳號需要時再啟動。沒有帳號時它一直執行。
 

@@ -309,7 +309,7 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         app.inject({"key": "f2"})
         await shows(f"✗  {no}")
         assert "Allow" not in screen() and "Deny" not in screen()
-        hint = say("enter select · esc {esc}", esc=say("keeps it waiting"))
+        hint = say("enter select · esc {esc}", esc=say("later"))
         assert hint in screen(), "the engine's own hint, once and without 'cancel'"
         assert screen().count("esc ") == 1, screen()
         box = [row for row in app.screen() if row.startswith("│")]
@@ -2372,7 +2372,8 @@ class TestKtuiWorkflow:
         app.inject({"text": "repeat_guard"})
         await _until(lambda: "› repeat_guard" in screen(), "the words")
         app.inject({"key": "enter"})
-        await _until(lambda: "Find a setting" not in screen(), "the row")
+        # the finder is gone a moment before the page takes the keys again
+        await _until(lambda: "› [✓] repeat_guard" in screen(), "the row")
         app.inject({"key": "space"})
         await _until(lambda: "[ ] repeat_guard" in screen(), "the plugin off")
         # a connection lost while a page is shown: its transcript is redrawn behind the page

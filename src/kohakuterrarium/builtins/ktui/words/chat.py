@@ -881,19 +881,13 @@ WORDS = {
         "Nie mehr fragen",
     ),
     "Later": ("稍後", "稍后", "あとで", "나중에", "Später"),
+    "later": ("稍後", "稍后", "あとで", "나중에", "später"),
     "Show all of it in the conversation": (
         "在對話裡顯示全部",
         "在对话里显示全部",
         "会話にすべて表示",
         "대화에 전체 표시",
         "Alles im Gespräch zeigen",
-    ),
-    "keeps it waiting": (
-        "讓它繼續等",
-        "让它继续等",
-        "待たせておく",
-        "계속 기다리게 두기",
-        "lässt es warten",
     ),
     "↑↓ choose · enter answers": (
         "↑↓ 選擇 · enter 回答",

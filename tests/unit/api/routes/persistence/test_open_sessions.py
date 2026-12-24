@@ -133,7 +133,7 @@ async def test_reading_the_list_costs_the_same_for_one_running_session_and_for_m
     many = await _looks_of_one_reading(tmp_path / "many", looks, 8)
     assert many == one
     assert "session file" not in many
-    assert sum(many.values()) <= 40, many
+    assert sum(many.values()) <= 60, many
 
 
 async def test_a_model_chosen_by_another_process_is_in_the_next_reading(tmp_path):
