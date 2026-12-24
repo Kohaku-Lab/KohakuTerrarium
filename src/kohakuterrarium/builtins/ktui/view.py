@@ -28,7 +28,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
-from kohakuterrarium.builtins.ktui.asked import shown_message
+from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
@@ -82,7 +82,7 @@ LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 FREEZE_ON = {
     "divider", "user_message", "text", "notice", "markdown_notice", "error", "card",
     "status_on", "compact_start", "tool_start", "subagent_start", "inbound",
-    "command_start",
+    "command_start", "tool_runs", "subagent_runs",
 }  # fmt: skip
 
 
@@ -197,6 +197,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             if job.kind == "tool" and (job.background or job.took() >= WORTH_LISTING):
                 self.finished.append(job)
         return job
+
+    def _known_job(self, job: Job, began: float | None) -> None:
+        """A job that the history tells of, running since ``began``."""
+        if began is not None:
+            job.started -= max(0.0, time.time() - began)
+        self.jobs.setdefault(job.job_id, job)
 
     # -- dispatch -------------------------------------------------------
 
@@ -337,6 +343,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._at(None, None)
         self.begins = None
         self._turn = None
+
+    def show_calls(self, collapse_tools: bool, batch_size: int) -> None:
+        """How the tool calls that are still to come are drawn."""
+        self.collapse_tools, self.batch_size = collapse_tools, batch_size
+        self._runs.size = batch_size
 
     def heading(self) -> str | None:
         """The line with its name if it is still to be written, for ``show_document``: it
@@ -612,6 +623,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         return pending_id
 
     @property
+    def last_queued(self) -> str:
+        """The id of the newest message that waits for the creature, or ""."""
+        sent = [one for one in self._queued if one not in self._unsent]
+        return sent[-1] if sent else ""
+
+    @property
     def cancellable(self) -> int:
         """Queued messages of one's own, which can still be taken back."""
         return len(self._queued) + len(self.unsent)
@@ -648,18 +665,33 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         )
         self._cells[job_id] = self._runs.parent(job_id).add(spec)
 
+    def _tool_runs(
+        self,
+        job_id: str,
+        name: str,
+        detail: str,
+        background: bool,
+        began: float | None,
+        args: Any,
+    ) -> None:
+        """A call of the history that has not ended."""
+        self._known_job(Job(job_id, name, "tool", detail, background, args=args), began)
+        self._tool_start(job_id, name, detail, False)
+        if background:
+            self._promote(job_id, name)
+
     def _tool_waits(self, job_id: str, waiting_for: str) -> None:
         """The call waits for another job, or goes on when ``waiting_for`` is empty."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
+            note = say("waiting for {name}", name=waiting_for) if waiting_for else None
             cell.update(summary=note)
 
     def _tool_asks(self, job_id: str, asks: bool) -> None:
         """The call waits for the user, or goes on."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            cell.update(summary=say("waiting for your answer") if asks else "")
+            cell.update(summary=say("waiting for your answer") if asks else None)
 
     def _tool_end(
         self,

@@ -2,15 +2,17 @@
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli import lab_client, self_uninstall, service
+from kohakuterrarium.cli import lab_client, service
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.login_service import login_note
+from kohakuterrarium.cli.uninstall import command as uninstall
 from kohakuterrarium.serving.at_login import worker
 from kohakuterrarium.serving.at_login.worker import LoginStart, installed
 from tests.helpers.login_starts import SYSTEMS, open_host, use_system
@@ -158,26 +160,21 @@ async def test_an_installed_worker_joins_and_an_uninstalled_one_leaves(
 def test_self_uninstall_names_the_workers_it_takes_out(
     system, started, tmp_path, monkeypatch, capsys
 ):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [runtime])
-    monkeypatch.setattr(self_uninstall, "_remove_later", lambda _paths: None)
+    monkeypatch.setenv("PATH", str(tmp_path / "nothing"))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     for name in ("mine", "other"):
         assert _service("install", "--name", name, *HOST) == 0
-    mine = next(start for start in installed() if start.worker == "mine")
-    system.write(mine.name, [str(runtime / "python"), system.read(mine.name)[1]])
+    other = next(start for start in installed() if start.worker == "other")
+    program = [str(tmp_path / "another-kt" / "python")]
+    system.write(other.name, [*program, system.read(other.name)[1]])
+    order = {**other.order(), "command": program}
+    other.order_file.write_text(json.dumps(order), encoding="utf-8")
+    capsys.readouterr()
 
-    asked = []
-    monkeypatch.setattr(self_uninstall, "_confirm", lambda text: asked.append(text))
-    args = argparse.Namespace(purge=False, yes=False)
-    assert self_uninstall.self_uninstall_cli(args) == 1
-    assert "the start at login of worker mine" in asked[0] and "other" not in asked[0]
-    assert len(installed()) == 2
-
-    args.yes = True
-    assert self_uninstall.self_uninstall_cli(args) == 0
-    assert f"worker mine ({mine.home}): removed its start" in capsys.readouterr().out
+    args = argparse.Namespace(purge=False, yes=True)
+    assert uninstall.self_uninstall_cli(args) == 0
+    said = capsys.readouterr().out
+    assert "worker mine at login" in said and "worker other" not in said
     assert [start.worker for start in installed()] == ["other"]
 
 

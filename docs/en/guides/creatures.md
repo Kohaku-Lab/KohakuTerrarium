@@ -163,6 +163,11 @@ Procedural skills are separate from tool docs. Discovered package skills default
 disabled until the creature opts them in with `skills:`; the prompt only gets a
 byte-budgeted skill index, not every full `SKILL.md` body.
 
+A skill is a folder with a `SKILL.md`: `name` and `description` between two lines `---`, then
+the text. The model picks a skill by its `description`, so say there when to use it. It lies in the
+`prompts/skills/` of a creature, in one of the [skill folders](configuration.md#how-do-i-choose-which-skill-directories-a-creature-scans) of the
+project or the user, or in a package ([an example](../tutorials/first-package.md#step-5-a-skill)).
+
 Loading a procedural skill with `skill`, `info`, or `/<skill-name>` includes
 its absolute directory when it was loaded from a file. Resolve bundled
 references, scripts, and assets against that directory and use absolute paths
@@ -364,8 +369,8 @@ Slash commands the *user* types at the CLI/TUI prompt. The most used ones ([all 
 
 Commands of your own come from a [package](packages.md) (`user_commands:` in its `kohaku.yaml`) or from a [plugin](plugins.md) (`contribute_user_commands`).
 
-`/model` takes a provider-qualified name such as `codex/gpt-6-sol` or
-`openai/gpt-5.4`; with several providers set up this is the unambiguous form.
+`/model` takes a provider-qualified name such as `codex/gpt-6.2-sol` or
+`openai/gpt-6.2-sol`; with several providers set up this is the unambiguous form.
 
 ## Input and output
 
@@ -410,7 +415,7 @@ compact:
   threshold: 0.8             # fraction of max_tokens to trigger
   target: 0.5                # compression target
   keep_recent_turns: 5
-  compact_model: openai/gpt-5.4-mini  # who summarizes; `inherit`: its own model
+  compact_model: openai/gpt-6-luna  # who summarizes; `inherit`: its own model
 ```
 
 Compaction runs in the background and does not block the controller. See [Sessions](sessions.md) and [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md).

@@ -30,18 +30,20 @@ that takes both along.
 
 1. In the left list of the creature, under **This workspace**, choose **Make your own…**, then
    **A tool it can call**.
-2. Start from **Return a value** and name it `reserve`. The tick beside `clerk` is set: the
+2. Start from **Return a value** and name it `reserve`. Under **What is it for?** write *Reserve
+   plants for a customer.*: the model reads this when it decides whether to call it. The tick beside `clerk` is set: the
    tool is plugged into it.
 3. **Create Tool**. The tool works already: it gives back the text it got.
-4. In **Simple** you change the description, the parameters and the body. Give it the
-   description *Reserve plants for a customer.* and, as the last line of the body:
+4. Under **Form** you change the description, the parameters and the code. Make this the last
+   line of the code:
 
    ```python
    return ToolResult(output=f"Reserved: {args['text']}", exit_code=0)
    ```
 
-5. **Save**, then **Check**. *Loads: ReserveTool* means that a creature can use it; otherwise
-   the line with the mistake stands there.
+5. On the right, under **Try it**, write *three ferns* for `text` and choose **Run it**. KT
+   saves the tool and calls it once: what it answers stands there, or the mistake with the
+   line it is in.
 
 ## Step 3: Try it
 
@@ -81,17 +83,18 @@ list of workspaces.
 
 ## Step 6: On the other computer
 
-Take the folder `plant-shop` there, or push it to a git address. Then, in the page of that
-KT, **Library** → **Install from source** with the folder or the address, or in a terminal:
+Take the folder `plant-shop` there, as a folder or a zip file, or push it to a git address. Then, in the page of that
+KT, **Library** → **Install from source** with the folder, the zip file or the address, or in a terminal:
 
 ```bash
 kt install ./plant-shop
 kt ui @plant-shop/creatures/clerk
 ```
 
-Does the creature use another package, such as `kt-biome`? Then the page says so when the
-package is made, and its `README.md` says it too: install that one there as well. A Python
-library that your tool imports goes into `kohaku.yaml`:
+Does the creature use another package, such as `kt-biome`? KT puts it into `kohaku.yaml`, and
+it is installed along with yours. One that exists only on your computer cannot come along: the
+page names it when the package is made, and the `README.md` too. A Python library that your
+tool imports goes into `kohaku.yaml`:
 
 ```yaml
 python_dependencies:
@@ -102,5 +105,6 @@ python_dependencies:
 
 - [First Package](first-package.md): the same by hand, with a plugin that has a setting and a
   test.
+- [Share a package](sharing-a-package.md): versions, updates and the marketplace.
 - [Packages](../guides/packages.md): what else a package can hold, and how to publish it.
 - [Creatures](../guides/creatures.md): everything a creature's config can say.

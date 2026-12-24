@@ -230,7 +230,8 @@ def _receivers(
     """The members a client frame goes to; an unknown target is answered at once."""
     kind = frame.get("type")
     if kind in ("ui_reply", "ui_dismiss") or kind in WIDGET_CLIENT_FRAMES:
-        return opened
+        home = routes.get(str(frame.get("target") or "").strip())
+        return [home] if home is not None else opened
     if kind not in ("input", "input_edit", "input_cancel", "input_send"):
         return []
     target = (frame.get("target") or "").strip()

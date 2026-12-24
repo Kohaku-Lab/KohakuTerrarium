@@ -43,6 +43,20 @@ SHOWN = 30_000
 SOON = 10_000
 
 
+# The open chats of the page, and those among them that are closed but still in memory.
+OPEN_CHATS = """[...document.querySelector("#app").__vue_app__.config
+  .globalProperties.$pinia._s].filter(([id]) => id.startsWith("chat:"))"""
+REMEMBER_CHATS = f"""() => {{
+  window.rememberedChats ??= []
+  for (const [id, chat] of {OPEN_CHATS}) window.rememberedChats.push(new WeakRef(chat))
+}}"""
+CLOSED_CHATS = f"""() => {{
+  const open = new Set({OPEN_CHATS}.map(([id, chat]) => chat))
+  const kept = new Set(window.rememberedChats.map((one) => one.deref()).filter(Boolean))
+  return [...kept].filter((chat) => !open.has(chat)).length
+}}"""
+
+
 def _writes(name: str) -> str:
     return f"[/write]\n@@path={name}\nwritten by the creature\n[write/]"
 
@@ -264,7 +278,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
 
     def talk():
         """What the conversation shows of the words that matter, in order."""
-        found = page.evaluate("() => document.body.innerText")
+        # Without the hidden lines beside it that tell a screen reader the same.
+        found = page.locator("#app").evaluate("(app) => app.innerText")
         words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
 
@@ -334,6 +349,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows("Awake again.")
         page.locator("[data-test=rail-settings]").click()
         page.get_by_role("button", name="Providers", exact=True).click()
+        page.locator("[data-settings-fold]").click(timeout=SHOWN)
         row = page.locator("[data-test=outage-openai]")
         tries = row.get_by_role("spinbutton").first
         tries.fill("7", timeout=SHOWN)
@@ -826,6 +842,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         assert heights() == pytest.approx(larger, abs=1)
         page.locator("[data-test=rail-settings]").click()
         page.get_by_role("button", name="Appearance", exact=True).click()
+        page.locator("[data-settings-fold]").click()
         sizes = page.locator("[data-place=text-size]")
         sizes.wait_for(timeout=SHOWN)
         assert page.evaluate(BLANK_ICONS) == []
@@ -916,6 +933,23 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         over.click(timeout=SHOWN)
         clerks.first.wait_for(timeout=SHOWN)
         page.locator("[data-test=overlay-close]").first.click()
+
+        # Closed and opened again and again, a page that stays open all day does not
+        # gather the chats that were closed.
+        tab = page.locator(f"[data-tab-id*='{made['session_id']}']")
+        for _ in range(4):
+            page.evaluate(REMEMBER_CHATS)
+            tab.click(button="middle")
+            tab.wait_for(state="detached", timeout=SHOWN)
+            row.get_by_role("button", name="Open chat").click()
+            clerks.first.wait_for(timeout=SHOWN)
+        memory = page.context.new_cdp_session(page)
+
+        def given_back():
+            memory.send("HeapProfiler.collectGarbage")
+            return page.evaluate(CLOSED_CHATS) <= 1
+
+        wait_until_sync(given_back, what="the closed chats to leave the memory")
 
         # Both sessions become one while their tabs are in the background: one is left.
         page.locator("[data-test=rail-nav-lab]").click()

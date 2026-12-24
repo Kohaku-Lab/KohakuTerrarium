@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.tools.web.page.markdown import (
     page_text,
     whole_page,
 )
+from kohakuterrarium.core.tools.output_size import beginning
 from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
@@ -42,7 +43,8 @@ _BY_STATUS = {
     451: "blocked",
 }
 MAX_CONTENT_SIZE = 100_000  # Bound fetched pages before adding them to context.
-_MAX_BYTES = 250 * 1024
+# Of the answer, room for the remark on how to go on.
+_REMARK_BYTES = 200
 
 
 @register_builtin("web_fetch")
@@ -149,10 +151,11 @@ class WebFetchTool(BaseTool):
         content = result.get_text_output()
         metadata.update(
             content_chars=len(content),
-            truncated=len(content) > offset + limit,
             duration_ms=round((time.monotonic() - started) * 1000, 1),
         )
-        result.output = _part_of(content, offset, limit)
+        part, end = _part_of(content, offset, limit, self.output_limit)
+        result.output = part
+        metadata["truncated"] = end < len(content)
         result.metadata = {**metadata, "session_metadata": dict(metadata)}
         return result
 
@@ -184,16 +187,21 @@ class WebFetchTool(BaseTool):
         return ToolResult(error=reading.why())
 
 
-def _part_of(page: str, offset: int, limit: int) -> str:
-    """``limit`` characters of ``page`` from ``offset`` on, and how to get the rest."""
+def _part_of(page: str, offset: int, limit: int, most: int) -> tuple[str, int]:
+    """``limit`` characters of ``page`` from ``offset`` on, and where they end.
+
+    ``most`` is what the answer may hold; 0 for any size.
+    """
     if offset and offset >= len(page):
-        return f"[The page has {len(page)} characters, none from offset {offset} on.]"
+        none = f"[The page has {len(page)} characters, none from offset {offset} on.]"
+        return none, len(page)
     part = page[offset : offset + limit]
-    part = part.encode("utf-8", "replace")[:_MAX_BYTES].decode("utf-8", "ignore")
+    if most:
+        part = beginning(part, most - min(_REMARK_BYTES, most // 4), most)
     end = offset + len(part)
     if end < len(page):
         part += f"\n[Characters {offset}-{end} of {len(page)}; offset={end} goes on.]"
-    return part
+    return part, end
 
 
 class _Reading:

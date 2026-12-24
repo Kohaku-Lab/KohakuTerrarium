@@ -20,13 +20,17 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
-| Search what was said | **History** → **View** → **Find** | | `kt search <session> <words>` |
-| Copy it into a new one | | `/fork` | |
-| Write the conversation to a file | **History** → **View** → **Export** | `/export` | |
+| Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | | |
+| Search inside one | **History** → **View** → **Find** | | `kt search <session> <words>` |
+| Go on from the middle in a new one | The branch button under an answer, in the chat or in **History** → **View** | `/fork` | |
+| Compare two | **History** → **View** → **Diff** | | |
+| Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
+| Open one that somebody gave you | **History** → **Open a session file** | | `kt resume <file>` |
 | Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher | |
+| Delete several | **History** → **Select several**; on a phone it is in the sheet beside the search | | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
-| Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
+| Choose who writes the one-line summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
 
 ## When a creature stops
 
@@ -60,7 +64,6 @@ A Gems or an outside agent that manages KT sees the same reasons when you ask it
 | `conversation` | which messages the newest saved conversation of each agent consists of |
 | `event_paths` | the branch each event is on |
 | `turn_rollup` | tokens and cost of each turn |
-| `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`; the vectors come from `kt embedding`) |
 
 The format is append-only for event data and versioned through KohakuVault's auto-pack. Binary artifacts can also live in a sibling `<session>.artifacts/` directory, so when a run generated images or other binary outputs, archive the `.kohakutr` file and its artifacts directory together.
 
@@ -148,7 +151,7 @@ together. KohakuTerrarium removes no damaged session by itself.
 
 A full disk, a file held by an antivirus or a sync program such as OneDrive, a read-only folder or a drive that is not there: KT names the file and the reason, on the page, in ktui and in the terminal.
 
-- **While a session runs**: a line in the chat says that it could not be saved. KT keeps what is said in memory, tries again by itself, and takes the line away once everything is in the file. Closing the session or KT before that loses the latest messages.
+- **While a session runs**: a line in the chat says that it could not be saved. KT keeps what is said in memory, tries again by itself, and takes the line away once everything is in the file. When the session or KT is closed before that, the latest messages are written to KT's own folder, or to the one for temporary files, and go into the session when KT starts or opens it again. The terminal and `kt serve stop` name the session and the file. Only when neither folder has room are they lost.
 - **A setting**: the old file stays as it is. Save again once the file can be written.
 - **A new session**: it does not start when its file cannot be made. Free the folder, or choose another one with `KT_SESSION_DIR`.
 - **The working folder is gone**: a line in the chat says so before the answer. The creature goes on; its commands fail until the folder is back or you choose another.
@@ -160,14 +163,17 @@ A full disk, a file held by an antivirus or a sync program such as OneDrive, a r
 Opening a session of an older format to continue it writes a new file beside it,
 `<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
 two together need more disk space. A very long session takes some seconds for this,
-once. Looking at an older session in **History** changes nothing in its file; searching
-inside it adds a search index there, which 2.x does not read. KohakuTerrarium 2.x goes on in the old file,
-which holds the session as it was before; what is written there becomes a session
+once. Looking at an older session in **History**, searching in it and forking it change
+nothing in its file. The search index of a session is a file of its own in
+`.kt-search` beside the sessions. It can be deleted: the next search builds the part
+for words again, and `kt embedding` the vectors, with what the model costs. KohakuTerrarium 2.x
+goes on in the old file, which holds the session as it was before; what is written there becomes a session
 of its own once a newer version opens or lists it. 2.2 refuses a session that also
 has a `.kohakutr.v3` file; move that file away first. Sessions made with the new
 version are only for the new version.
 
-Settings > Storage lists the old files and what they take, and deletes them when you
+Settings > Files shows what sessions take on the disk, and of it old files, search
+indexes and media. It lists the old files and what they take, and deletes them when you
 ask for it. 2.x can then no longer open these sessions, and KohakuTerrarium can no
 longer repair a damaged session from its old file. Sessions whose old file was written
 to since are not in the list.
@@ -202,7 +208,7 @@ its pictures, videos and other files, not ticked at first, with their number and
 size. Even then they stay when another saved session may show them: a fork, a
 merged or split session, or one of the same team. The pearls of a session are
 deleted with it; a fork keeps its own. What stayed on the
-computer KT runs on is listed under Settings → **Storage** with its size, and can be
+computer KT runs on is listed under Settings → **Files** with its size, and can be
 deleted there: of one session at once, all of it after a question. Use `--no-session` to opt out of session persistence.
 
 A `kt run` in which nothing happened leaves no session file. The file stays as soon
@@ -473,8 +479,20 @@ readable snapshot fall back to their first user-input event. An empty saved
 conversation has an empty preview. This is a short text preview, not an AI summary;
 compacted snapshots may not contain older user messages.
 
-Search, choose a project, and sort by **Recently active** or **Newest** on that page.
-The search covers all saved sessions, not only the ones on the screen.
+Search, choose a project, a month or a creature, and sort by **Recently active**,
+**Newest** or, for a search, **Best match** on that page. The search covers all saved
+sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
+and what you and the creatures said in them. What tools returned is found by the search
+inside a session. A row found by what was said shows that place, and **View** opens the
+session at it. After an update the first search reads the words of all sessions once: the
+page shows what it has and how many are left.
+
+## Going on from the middle
+
+The branch button under an answer copies the session up to that answer into a new one and
+opens it. The first session stays as it is. The new one has the files, turns and token
+counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
+shows what came from what. There is no button for a session on another machine or one that a Gems lives in.
 
 ## Projects
 
@@ -491,6 +509,7 @@ its filter shows one project only.
   `users/<id>/projects.json`, when multi-user auth is on).
 - **Forget** removes only the saved record. The sessions stay, and a folder
   that still has sessions shows again as a found project.
+- Projects of one name show the folder above as well, such as **src** with *shop* or *blog* beside it.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
 - **Move a session to another project** by dragging it there: its creatures work in that
@@ -564,6 +583,12 @@ In [ktui](ktui.md), Esc twice stops the running turn, and so does Ctrl+C once. L
 ## Copying or archiving sessions
 
 The whole of KT with its projects, Gems and settings: [Back up and move](back-up-and-move.md).
+
+**Export as a session file** in the menu of a session gives one file named after its title:
+the `.kohakutr`, or a zip archive of it with its pictures and other files. It holds all of
+the session, also what tools returned. Whoever gets it opens it with **Open a session
+file** and can read it, search it and go on with it. A web page is only to be read, in any
+browser.
 
 ```bash
 # Backup
@@ -683,7 +708,7 @@ compact:
   threshold: 0.8              # compact when context hits 80% of window
   target: 0.5                 # aim for 50% after compaction
   keep_recent_turns: 5        # always preserve the last N turns verbatim
-  compact_model: openai/gpt-5.4-mini  # cheaper model for the summarization pass
+  compact_model: openai/gpt-6-luna  # cheaper model for the summarization pass
 ```
 
 Compaction runs in the background (see [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)): the controller keeps running; when the new summary is ready, the conversation is swapped. Each compaction is logged as an event.
@@ -714,7 +739,11 @@ Query parameters on `GET /api/sessions`:
 |---|---|---|
 | `limit` | `20` | page size, at most `500` |
 | `offset` | `0` | page offset |
-| `search` | `""` | Words of the title, summary, first message, latest exchange, paths and creatures; every word has to be there, its beginning is enough |
+| `search` | `""` | Words of the title, summary, paths, creatures and of what was said; every word has to be there, its beginning is enough |
+| `read` | `false` | with `search`: spend about a second on reading what was said in sessions that no search has seen yet; `unread` in the answer counts those left over |
+| `after`, `before` | (none) | ISO times: last active from `after` on and before `before` |
+| `creature` | (none) | only sessions with a creature of this name |
+| `gems` | `true` | `false` leaves out the sessions that Gems live in |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
 | `order` | `desc` | `desc` \| `asc` |
 | `status` | (none) | exact match (`running`, `paused`, …) |

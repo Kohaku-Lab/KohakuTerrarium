@@ -14,11 +14,13 @@ import ast
 import importlib.util
 from pathlib import Path
 
+from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.packages.resolve import (
     ensure_package_importable,
     resolve_package_path,
 )
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.studio.editors.codegen.module_class import tool_functions
 
 # Framework plumbing is not part of the user-editable constructor surface.
 _HIDDEN_PARAMS = {"config", "self"}
@@ -56,10 +58,12 @@ def builtin_schema(kind: str) -> dict:
                 {
                     "name": "max_output",
                     "type_hint": "int",
-                    "default": 65536,
+                    "default": int(DEFAULT_MAX_OUTPUT),
                     "required": False,
                     "description": (
-                        "Central UTF-8 byte cap for tool text output/text parts. "
+                        "Bytes of text an answer may hold; what is cut lies in a "
+                        "file the answer names. Left alone, bash and python "
+                        "return 32768 bytes: the beginning and the end. "
                         "0 = unlimited."
                     ),
                 },
@@ -162,6 +166,8 @@ def custom_schema(
             if isinstance(node, ast.ClassDef) and node.name == class_name:
                 target = node
                 break
+        if target is None and class_name in tool_functions(source):
+            return {"params": [], "warnings": []}
         if target is None:
             return {
                 "params": [],

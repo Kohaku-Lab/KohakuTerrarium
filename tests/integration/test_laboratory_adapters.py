@@ -888,6 +888,13 @@ class TestWorkerSessionResume:
             assert fourth.session_id == graph_id
             [mine] = here.list_creatures()
             assert there.list_graphs() == []
+            # The worker keeps the newest of the copies it was sent.
+            kept = tmp_path / "config" / "resume"
+            await wait_until(
+                lambda: len(list(kept.glob(f"*/{graph_id}.kohakutr"))) == 1,
+                timeout=10,
+                what="the older copy to be gone",
+            )
             assert (await mine.run("four", timeout=5)).ok
             said.append("four")
             assert_one_conversation(said, tmp_path / "sessions")
@@ -2233,7 +2240,16 @@ class TestWorkerSessionResume:
             assert json.loads(sent)["held_for"] == "w3"
             sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
             assert json.loads(sent)["held_for"] == ["w3"]
+
+        def on_disk():
+            shelf = workers["w1"][2].shelf
+            return [
+                len(shelf.line(line).everything())
+                for line in ("direct", "channel", "output")
+            ]
+
         assert (await creature.run("finish a turn", timeout=5)).ok
+        await wait_until(lambda: on_disk() == [2, 2, 1])
         # Its process ends before the host has the last thing it recorded.
         with monkeypatch.context() as unsent:
             unsent.setattr(SessionEventTee, "_send_item", _never_sent)
@@ -2248,13 +2264,6 @@ class TestWorkerSessionResume:
         for name in ("w1", "w3"):
             await cluster.start_worker(name)
         await service.list_creatures()
-
-        def on_disk():
-            shelf = workers["w1"][2].shelf
-            return [
-                len(shelf.line(line).everything())
-                for line in ("direct", "channel", "output")
-            ]
 
         # Neither session runs yet, so nothing is given up.
         await asyncio.sleep(0.5)

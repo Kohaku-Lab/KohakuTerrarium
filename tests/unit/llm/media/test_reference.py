@@ -18,7 +18,7 @@ async def test_session_root_preparation_preserves_parts_and_rejects_namespace_es
 ):
     default_root = tmp_path / "default"
     default_root.mkdir()
-    monkeypatch.setattr(artifact_resolve, "_session_dir", lambda: default_root)
+    monkeypatch.setattr(artifact_resolve, "saved_sessions_dir", lambda: default_root)
     local = tmp_path / "other" / "own session.kohakutr"
     artifacts = local.with_suffix(".artifacts")
     artifacts.mkdir(parents=True)

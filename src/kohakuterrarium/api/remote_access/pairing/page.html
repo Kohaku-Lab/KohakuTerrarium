@@ -20,8 +20,8 @@ form{margin:1.5rem 0 0;display:flex;gap:.5rem}
 input,button{font:inherit;height:3rem;border-radius:.625rem;border:1px solid var(--muted);color:inherit}
 input{flex:1;min-width:0;padding:0 .75rem;background:transparent;font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-align:center}
 input::placeholder{color:var(--muted);opacity:.7}
-button{padding:0 1rem;font-weight:600;border-color:transparent;background:var(--amber);color:var(--canvas)}
-:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button{padding:0 1rem;font-weight:600;border-color:transparent;background:#5a4fcf;color:#fff}
+:focus-visible{outline:2px solid var(--terrarium);outline-offset:2px}
 [hidden]{display:none}
 </style>
 </head>
@@ -30,7 +30,7 @@ button{padding:0 1rem;font-weight:600;border-color:transparent;background:var(--
 <main id="box" aria-live="polite">
 <h1 id="title">Scan the code on the computer</h1>
 <p id="number" hidden></p>
-<p id="hint">On the computer: Settings, Use from outside.</p>
+<p id="hint">On the computer: Settings, Phone and remote.</p>
 <form id="typed" hidden>
 <input id="code" type="text" placeholder="ABCD-2345" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
 <button id="go" type="submit"></button>
@@ -40,9 +40,9 @@ button{padding:0 1rem;font-weight:600;border-color:transparent;background:var(--
 "use strict"
 const TEXTS = {
   en: {
-    home: ["Enter the code from the computer", "KT on the home screen is paired once by itself. On the computer, open Settings, then Use from outside."],
+    home: ["Enter the code from the computer", "KT on the home screen is paired once by itself. On the computer, open Settings, then Phone and remote."],
     typed: ["Code", "Connect"],
-    scan: ["Scan the code on the computer", "On the computer, open Settings, then Use from outside."],
+    scan: ["Scan the code on the computer", "On the computer, open Settings, then Phone and remote."],
     connecting: ["Connecting", ""],
     waiting: ["Waiting for the computer", "Check that the computer shows the same number, then choose Allow there."],
     allowed: ["Allowed", ""],
@@ -52,9 +52,9 @@ const TEXTS = {
     offline: ["No connection to the computer", "Trying again."],
   },
   "zh-TW": {
-    home: ["輸入電腦上的代碼", "主畫面上的 KT 要自己配對一次。在電腦上打開「設定」，再選「在外面使用」。"],
+    home: ["輸入電腦上的代碼", "主畫面上的 KT 要自己配對一次。在電腦上打開「設定」，再選「手機與遠端」。"],
     typed: ["代碼", "連線"],
-    scan: ["掃描電腦上的 QR code", "在電腦上打開「設定」，再選「在外面使用」。"],
+    scan: ["掃描電腦上的 QR code", "在電腦上打開「設定」，再選「手機與遠端」。"],
     connecting: ["連線中", ""],
     waiting: ["等電腦允許", "確認電腦上是同一個號碼，再按「允許」。"],
     allowed: ["已允許", ""],
@@ -64,9 +64,9 @@ const TEXTS = {
     offline: ["連不到電腦", "正在重試。"],
   },
   "zh-CN": {
-    home: ["输入电脑上的代码", "主屏幕上的 KT 要自己配对一次。在电脑上打开“设置”，再选“在外面使用”。"],
+    home: ["输入电脑上的代码", "主屏幕上的 KT 要自己配对一次。在电脑上打开“设置”，再选“手机与远程”。"],
     typed: ["代码", "连接"],
-    scan: ["扫描电脑上的二维码", "在电脑上打开“设置”，再选“在外面使用”。"],
+    scan: ["扫描电脑上的二维码", "在电脑上打开“设置”，再选“手机与远程”。"],
     connecting: ["连接中", ""],
     waiting: ["等待电脑允许", "确认电脑上是同一个号码，再点“允许”。"],
     allowed: ["已允许", ""],
@@ -76,9 +76,9 @@ const TEXTS = {
     offline: ["连不上电脑", "正在重试。"],
   },
   ja: {
-    home: ["パソコンのコードを入力してください", "ホーム画面の KT は、一度だけ別にペアリングします。パソコンで「設定」の「外から使う」を開きます。"],
+    home: ["パソコンのコードを入力してください", "ホーム画面の KT は、一度だけ別にペアリングします。パソコンで「設定」の「スマホとリモート」を開きます。"],
     typed: ["コード", "接続"],
-    scan: ["パソコンの QR コードを読み取ってください", "パソコンで「設定」の「外から使う」を開きます。"],
+    scan: ["パソコンの QR コードを読み取ってください", "パソコンで「設定」の「スマホとリモート」を開きます。"],
     connecting: ["接続中", ""],
     waiting: ["パソコンでの許可を待っています", "パソコンに同じ番号が出ていることを確かめて、「許可」を押してください。"],
     allowed: ["許可されました", ""],
@@ -88,9 +88,9 @@ const TEXTS = {
     offline: ["パソコンに接続できません", "再試行しています。"],
   },
   ko: {
-    home: ["컴퓨터에 표시된 코드를 입력하세요", "홈 화면의 KT는 따로 한 번 페어링합니다. 컴퓨터에서 설정의 '밖에서 사용'을 여세요."],
+    home: ["컴퓨터에 표시된 코드를 입력하세요", "홈 화면의 KT는 따로 한 번 페어링합니다. 컴퓨터에서 설정의 '휴대폰과 원격'을 여세요."],
     typed: ["코드", "연결"],
-    scan: ["컴퓨터에 표시된 QR 코드를 스캔하세요", "컴퓨터에서 설정의 '밖에서 사용'을 여세요."],
+    scan: ["컴퓨터에 표시된 QR 코드를 스캔하세요", "컴퓨터에서 설정의 '휴대폰과 원격'을 여세요."],
     connecting: ["연결 중", ""],
     waiting: ["컴퓨터의 허용을 기다리는 중", "컴퓨터에 같은 번호가 보이는지 확인하고 '허용'을 누르세요."],
     allowed: ["허용됨", ""],

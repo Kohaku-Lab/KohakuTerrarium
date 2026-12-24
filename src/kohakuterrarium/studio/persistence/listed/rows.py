@@ -3,7 +3,7 @@
 A session of a worker is found by the copy that its host keeps in ``mirror``.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -115,16 +115,20 @@ def files_here(folder: Path) -> list[Path]:
 
 
 def listed(
-    files: Iterable[Path], every: Iterable[Path], limit: int | None = None
+    files: Iterable[Path],
+    every: Iterable[Path],
+    limit: int | None = None,
+    alone: Callable[[Path], bool] = lambda path: False,
 ) -> list[Row]:
     """``files`` as a list shows them: each team once, with those merged into it.
 
     ``every`` has the file in use of all sessions. Files are read only until there
-    are ``limit`` rows.
+    are ``limit`` rows, and only those that are not known to be ``alone``, with no
+    team, no worker and nothing they went into.
     """
     known, rows = _Files(every), {}
     for path in files:
-        found = known.row_of(path)
+        found = Row((path,), [], (), path) if alone(path) else known.row_of(path)
         if found.path not in rows and len(rows) == limit:
             break
         row = rows.setdefault(found.path, found)

@@ -12,6 +12,7 @@ import numpy as np
 from kohakuterrarium.core.config.history import history_embedding
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.recovery.service import service_refusal
+from kohakuterrarium.session.search.index_files import model_of
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -311,8 +312,10 @@ def list_embedding_presets() -> dict[str, dict[str, dict[str, Any]]]:
 def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
     """The embedding settings a session is searched with.
 
-    Those its vectors were made with come before those of the creature's config.
+    Those of the creature's config, else those its vectors were made with.
     """
+    if chosen := history_embedding(config) or model_of(store.path):
+        return chosen
     try:
         saved = store.state.get("embedding_config")
     except Exception as e:
@@ -320,7 +323,7 @@ def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
         saved = None
     if isinstance(saved, dict):
         return saved
-    return history_embedding(config) or {"provider": "auto"}
+    return {"provider": "auto"}
 
 
 def configured_model(config: Any) -> str:

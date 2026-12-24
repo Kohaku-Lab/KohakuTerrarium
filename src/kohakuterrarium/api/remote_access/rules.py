@@ -1,17 +1,43 @@
 """What the routes of ``/api/remote-access`` share."""
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api.auth.caller import is_at_the_computer
+from kohakuterrarium.api.auth.dependencies import (
+    User,
+    get_optional_user,
+    holds_admin_token,
+)
+from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.base import WayError
 
 
-def at_the_computer(request: Request) -> None:
-    """Dependency: refuse everybody who is not at this computer."""
-    if not is_at_the_computer(request):
-        message = "a new device can only be allowed at the computer"
-        raise HTTPException(403, {"error": "only_at_computer", "message": message})
+def may_answer(
+    request: Request, user: User | None = Depends(get_optional_user)
+) -> bool:
+    """Dependency: whether the caller is one KT knows, so that it may let others in.
+
+    That is somebody at this computer, a device or page that was allowed here, or an
+    administrator who signed in. Who may use the switch at all is asked besides.
+    """
+    return (
+        is_at_the_computer(request)
+        or (device_of(request.scope) or page_of(request.scope)) is not None
+        or (user is not None and user.role == "admin")
+        or holds_admin_token(request)
+    )
+
+
+def answers(may: bool = Depends(may_answer)) -> None:
+    """Dependency: refuse everybody who may not let a new device or agent in."""
+    if not may:
+        message = (
+            "a new device is allowed at the computer, on a paired device, "
+            "or by an administrator who signed in"
+        )
+        raise HTTPException(403, {"error": "not_known_here", "message": message})
 
 
 def remote_access(request: Request) -> RemoteAccess:
@@ -28,4 +54,4 @@ def no_longer_waits() -> HTTPException:
     return HTTPException(409, {"error": "request_over", "message": message})
 
 
-__all__ = ["at_the_computer", "no_longer_waits", "refused", "remote_access"]
+__all__ = ["answers", "may_answer", "no_longer_waits", "refused", "remote_access"]

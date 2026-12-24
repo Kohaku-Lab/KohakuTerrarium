@@ -1,10 +1,12 @@
 <template>
   <div class="kt-v2-line min-h-14 flex items-center border-b" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''" :data-test="`history-row-${row.key}`">
-    <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 py-2 border-0 bg-transparent text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :aria-current="current ? 'page' : undefined" data-test="history-open" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
-      <SessionJar :creatures="creatures" :waiting="waits" />
+    <button type="button" class="flex-1 min-w-0 min-h-14 flex items-center gap-3 pl-4 py-2 border-0 bg-transparent text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :class="choosing ? 'pr-4' : ''" :aria-current="current ? 'page' : undefined" :role="choosing ? 'checkbox' : undefined" :aria-checked="choosing ? chosen : undefined" data-test="history-open" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
+      <span v-if="choosing" class="shrink-0 w-5 text-xl" :class="chosen ? 'i-carbon-checkbox-checked-filled text-iolite dark:text-iolite-light' : 'i-carbon-checkbox text-warm-500'" />
+      <SessionJar v-else :creatures="creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
         <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline">{{ headline }}</span>
         <span v-if="row.damage" class="block text-[13px] leading-[18px]" :class="row.damage === 'unreadable' ? 'text-coral-shadow dark:text-coral-light' : 'text-amber-shadow dark:text-amber-light'" data-test="history-damage"><span class="i-carbon-warning-alt align-[-2px] mr-1.5" />{{ t(`history.damage.${row.damage}`) }}</span>
+        <SaidHere v-else-if="row.said" class="text-[13px] leading-[18px] text-warm-600 dark:text-warm-400 line-clamp-2" :text="row.said" :search="search" />
         <span v-else-if="row.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ row.asked }}</span>
         <span class="flex flex-wrap-reverse mt-px overflow-hidden text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-under">
           <span v-if="stands" class="max-w-full truncate mr-3.5">
@@ -27,7 +29,7 @@
         <span v-if="resuming && resumeNote(t, row.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="history-resume-note">{{ resumeNote(t, row.key) }}</span>
       </span>
     </button>
-    <button type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: headline })" aria-haspopup="dialog" :data-control="`history.more:${row.key}`" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
+    <button v-if="!choosing" type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: headline })" aria-haspopup="dialog" :data-control="`history.more:${row.key}`" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
   </div>
 </template>
 
@@ -35,20 +37,21 @@
 import { computed } from "vue"
 
 import { machineText } from "@/features/history/list/historyRows"
+import SaidHere from "@/features/history/list/SaidHere.vue"
 import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
-import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 
 /**
  * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
  * stands, when, on which other machine, its name and its project. Where one line is too
- * short for all, the state goes under the rest. A damaged file is said instead of both. A tap emits
- * `open`; the three dots and a held finger `more`.
+ * short for all, the state goes under the rest. A damaged file is said instead of both, and
+ * what was `said` there when the `search` found it by that. A tap emits `open`; the three dots
+ * and a held finger `more`. While several are chosen (`choosing`) it shows whether it is.
  */
 const props = defineProps({
   row: { type: Object, required: true },
@@ -57,6 +60,9 @@ const props = defineProps({
   project: { type: Boolean, default: true },
   resuming: { type: Boolean, default: false },
   current: { type: Boolean, default: false },
+  search: { type: String, default: "" },
+  choosing: { type: Boolean, default: false },
+  chosen: { type: Boolean, default: false },
 })
 const emit = defineEmits(["open", "more"])
 

@@ -20,6 +20,7 @@ from kohakuterrarium.session.building import (
 from kohakuterrarium.session.pearls.record import is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import is_incoming
+from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
 from kohakuterrarium.session.store.records.snapshot import (
@@ -34,7 +35,8 @@ from kohakuterrarium.session.history.replay import (
     _coerce_branch_view,
     resolve_branch_view_strict,
 )
-from kohakuterrarium.session.store.identity import new_conversation_id
+from kohakuterrarium.session.store.cut import Cut
+from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
 from kohakuterrarium.session.machines import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
@@ -328,6 +330,7 @@ def _fill_child(
         what="child meta key",
     )
 
+    parent_session_id = str(parent_meta.get("session_id") or source.session_id)
     dest.meta["session_id"] = child_session_id
     dest.meta["conversation_id"] = new_conversation_id()
     dest.meta["created_at"] = created_at
@@ -338,7 +341,7 @@ def _fill_child(
 
     lineage = _build_lineage(
         parent_meta={**parent_meta, "__parent_path__": source.path},
-        parent_session_id=str(parent_meta.get("session_id") or source.session_id),
+        parent_session_id=parent_session_id,
         at_event_id=at_event_id,
         mutate=mutate,
         created_at=created_at,
@@ -386,12 +389,14 @@ def _fill_child(
             payload.setdefault("type", fork_point_event.get("type", "user_message"))
             dest.events[fork_point_key] = payload
 
-    # Snapshot markers, caches and event counters describe the parent's log;
-    # the child rebuilds them from its truncated copy.
+    # Caches and event counters describe the parent's log; the child rebuilds
+    # them from its truncated copy.
+    cut = Cut(source, [one for one in in_range if one[1]["event_id"] <= at_event_id])
     state_keys = [
         k
         for k in _iter_keys(source.state)
         if not is_of_one_file(k)
+        and cut.keeps_state(k)
         and not is_checkpoint_key(k)
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
@@ -401,10 +406,17 @@ def _fill_child(
     _copy_table(source.state, dest.state, keys=state_keys)
     for agent in saved_agents(source):
         clear_checkpoints(dest, agent)
-    _copy_table(source.channels, dest.channels)
+        # The event at the fork point may be another one now.
+        through = at_event_id if mutate is None else at_event_id - 1
+        carry_checkpoints(source, dest, agent, through)
+        # Its requests begin like those of the parent, and find them cached.
+        key = f"{agent}:{CACHE_KEY}"
+        dest.state[key] = source.state.get(key) or parent_session_id
+    cut.say_usage(dest)
+    cut.copy_channels(dest)
     _copy_table(source.subagents, dest.subagents)
     _copy_table(source.jobs, dest.jobs)
-    _copy_table(source.turn_rollup, dest.turn_rollup)
+    cut.copy_turn_rollups(dest)
     if source.joined and JOINED_KEY not in dest.meta:
         dest.record_joined(source.joined)
 
@@ -432,8 +444,8 @@ def perform_fork(
     """Fork a session through one event, optionally rewriting that event.
 
     The child receives independent metadata, events, state, artifacts, and
-    lineage while excluding stale snapshots and all Drive commitments: only the
-    tables of a session are copied. It has its name once it is complete.
+    lineage, and the saved conversations up to the fork point, without any Drive
+    commitment. It has its name once it is complete.
     """
     if at_event_id < 1:
         raise ValueError(
@@ -498,22 +510,24 @@ def perform_fork(
             raise FileExistsError(target)
         place(building, target)
 
-    # Parent metadata provides the reverse edge for lineage traversal.
-    try:
-        _record_child_in_parent(
-            source.meta,
-            child_session_id=child_session_id,
-            child_path=str(target),
-            at_event_id=at_event_id,
-            created_at=created_at,
-            turn=fork_turn,
-        )
-    except Exception as e:
-        logger.warning(
-            "Fork could not update parent forked_children",
-            parent_path=source.path,
-            error=str(e),
-        )
+    # A file of an older format belongs to the KT that wrote it; the child names it.
+    version = parent_meta.get("format_version", FORMAT_VERSION)
+    if version == FORMAT_VERSION and not source.read_only:
+        try:
+            _record_child_in_parent(
+                source.meta,
+                child_session_id=child_session_id,
+                child_path=str(target),
+                at_event_id=at_event_id,
+                created_at=created_at,
+                turn=fork_turn,
+            )
+        except Exception as e:
+            logger.warning(
+                "Fork could not update parent forked_children",
+                parent_path=source.path,
+                error=str(e),
+            )
 
     logger.info(
         "Session forked",

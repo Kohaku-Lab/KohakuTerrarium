@@ -5,10 +5,9 @@
       <span class="min-w-0 flex-1">
         <span class="kt-text-body leading-tight font-medium text-warm-800 dark:text-warm-100 line-clamp-2">{{ label || t("studioApp.ws.opening") }}</span>
       </span>
-      <span v-if="ws.summary?.ref_prefix && ws.summary.ref_prefix !== label" class="font-mono kt-text-caption text-iolite shrink-0">{{ ws.summary.ref_prefix }}</span>
       <span class="i-carbon-chevron-sort text-warm-400 shrink-0" />
     </button>
-    <div v-if="open" class="kt-v2-float kt-v2-edge absolute left-0 right-0 top-full mt-1 z-30 rounded-lg border shadow-lg py-1 max-h-[60vh] overflow-y-auto" role="menu" data-test="studio-ws-menu">
+    <div v-if="open" ref="menuEl" class="kt-v2-float kt-v2-edge absolute left-0 right-0 top-full mt-1 z-30 rounded-lg border shadow-lg py-1 max-h-[60vh] overflow-y-auto" role="menu" data-test="studio-ws-menu">
       <button type="button" role="menuitem" :class="ROW" data-test="studio-ws-project" @click="pick(PROJECT_REF)">
         <span class="i-carbon-home text-iolite shrink-0" />
         <span class="flex-1 truncate">{{ t("studioApp.ws.project") }}</span>
@@ -42,6 +41,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import PathText from "@/design/PathText.vue"
 import FolderPickerDialog from "@/features/studio/common/FolderPickerDialog.vue"
 import { workspaceLabel } from "@/features/studio/app/studioKinds"
@@ -51,7 +51,7 @@ import { packagesAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The open workspace and where else Studio can work: the local project, installed packages, recent folders, any folder. */
-const ROW = "w-full px-3 py-1.5 flex items-center gap-2 text-left kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-700/50"
+const ROW = "w-full px-3 py-1.5 flex items-center gap-2 text-left kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50"
 const HEAD = "px-3 pt-2 pb-1 kt-text-micro uppercase tracking-wider text-warm-400"
 
 const { t } = useI18n()
@@ -60,6 +60,8 @@ const open = ref(false)
 const pickerOpen = ref(false)
 const allPackages = ref([])
 const rootEl = ref(null)
+const menuEl = ref(null)
+useLayer(menuEl, { close: () => (open.value = false), menu: true })
 
 const label = computed(() => workspaceLabel(ws.summary, t))
 const packages = computed(() => allPackages.value.filter((p) => p.name))

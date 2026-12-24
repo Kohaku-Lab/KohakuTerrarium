@@ -119,7 +119,8 @@ class AgentMidTurnMixin:
     def _claim_foldable(self) -> list[EventEnvelope]:
         """Claim every queued event the running turn may take now.
 
-        Nothing joins the startup turn or a turn an edit is about to discard;
+        Nothing joins the startup turn, a turn an edit is about to discard, or one
+        that makes way for a message that opens the next alone;
         what arrived after a workspace move was asked for belongs to the new
         workspace and waits for it, and what waited before a rerun was asked for
         is answered after the rerun.
@@ -127,6 +128,7 @@ class AgentMidTurnMixin:
         if (
             not getattr(self, "_active_turn_open", True)
             or getattr(self, "_consumer_hold", None) is not None
+            or self._event_inbox.goes_alone
         ):
             return []
         workspace = getattr(self, "workspace", None)
@@ -375,7 +377,7 @@ class AgentMidTurnMixin:
         names: list[str] = []
         for status in jobs:
             job_id = getattr(status, "job_id", None)
-            if not job_id or job_id in seen:
+            if not job_id or job_id in seen or getattr(status, "answered", False):
                 continue
             seen.add(job_id)
             label = getattr(status, "type_name", "") or job_id

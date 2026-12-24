@@ -158,7 +158,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Invalid config value for tool '{name}': {said}": (
         "工具「{name}」的設定不對：{said}",
-        "工具“{name}”的设置不对：{said}",
+        "工具“{name}”的配置不对：{said}",
         "ツール「{name}」の設定が正しくありません: {said}",
         "도구 '{name}'의 설정이 올바르지 않습니다: {said}",
         "Eine Einstellung des Werkzeugs '{name}' stimmt nicht: {said}",
@@ -249,13 +249,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "プラグイン「{name}」のメソッド {method} は KT のフックではないため、呼ばれません",
         "플러그인 '{name}'의 메서드 {method}은(는) KT의 훅이 아니어서 호출되지 않습니다",
         "Das Plugin '{name}' hat eine Methode {method}; einen solchen Hook hat KT nicht und ruft sie nie auf",
-    ),
-    "Plugin '{name}' ({module}) is not a BasePlugin": (
-        "外掛「{name}」（{module}）不是 BasePlugin",
-        "插件“{name}”（{module}）不是 BasePlugin",
-        "プラグイン「{name}」（{module}）は BasePlugin ではありません",
-        "플러그인 '{name}'({module})은(는) BasePlugin이 아닙니다",
-        "Das Plugin '{name}' ({module}) ist kein BasePlugin",
     ),
     # their code
     "Module file not found: {path}": (

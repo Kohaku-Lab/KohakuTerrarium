@@ -15,12 +15,14 @@ from kohakuterrarium.session.store.records.artifacts import (
 from kohakuterrarium.session.store.events.counters import persist_event_counter
 from kohakuterrarium.session.store.records.resume_point import publish_point
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
+from kohakuterrarium.session.store.lifecycle.resources import OpenedAnew
 from kohakuterrarium.session.store.lifecycle.tables import open_store_tables
 from kohakuterrarium.session.store.lifecycle.table_policy import (
     TablePolicy,
     resolve_table_policy,
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
+from kohakuterrarium.session.vault.aside import keep_aside, take_in
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -54,12 +56,14 @@ class StoreHandleMixin:
         path: str | Path,
         *,
         read_only: bool,
+        snapshot: bool,
         writer_lock: bool,
         table_policy: Mapping[str, TablePolicy] | None,
     ) -> None:
         self._path = str(coerce_fs_path(path))
         # Read-only stores open existing files and never write to them.
         self._readonly = read_only
+        self._snapshot = snapshot
         if read_only:
             Path(self._path).resolve(strict=True)
         else:
@@ -78,7 +82,7 @@ class StoreHandleMixin:
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only)
         self._table_policy = resolve_table_policy(table_policy)
-        self._writes = HeldWrites(self._saving_changed)
+        self._writes = HeldWrites(self._saving_changed, file=OpenedAnew(self))
 
     @property
     def read_only(self) -> bool:
@@ -101,12 +105,14 @@ class StoreHandleMixin:
             self,
             self._path,
             read_only=self._readonly,
+            snapshot=self._snapshot,
             policy=self._table_policy,
             writes=self._writes,
         )
         self._hold.take()
         if self._readonly:
             return
+        take_in(self._path, self._writes)
         self._flush = EventFlushPipeline(
             self._writes,
             every_n=self._flush_every_n_events,
@@ -174,10 +180,17 @@ class StoreHandleMixin:
         if callback in self._choice_subscribers:
             self._choice_subscribers.remove(callback)
 
-    def register_companion_closer(self, closer: Callable[[], None]) -> None:
-        # Registration is idempotent; companion resources close in reverse order.
-        if closer not in self._companion_closers:
-            self._companion_closers.append(closer)
+    def register_companion_closer(
+        self, closer: Callable[[], None], *, in_file: bool = False
+    ) -> None:
+        """Have ``closer`` called when the store closes, the last one first.
+
+        What it closes is open on the session file itself when ``in_file``; it is then
+        also called, once, before the store opens its file anew.
+        """
+        closers = self._in_file_closers if in_file else self._companion_closers
+        if closer not in closers:
+            closers.append(closer)
 
     def soon(self) -> AbstractContextManager[None]:
         """What this thread writes inside may wait 0.1 seconds for rows that follow."""
@@ -263,6 +276,10 @@ class StoreHandleMixin:
                         error=str(e),
                         exc_info=True,
                     )
+            if waiting := self._writes.left():
+                keep_aside(self._path, waiting)
+                # Closing a table would wait for the file once more.
+                self._writes.let_go()
         except BaseException as primary:
             try:
                 self._close_enrolled_resources()

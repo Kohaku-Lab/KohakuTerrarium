@@ -17,7 +17,11 @@ from kohakuterrarium.builtins.tool_catalog import get_builtin_tool, list_builtin
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
 from kohakuterrarium.packages.walk import get_package_modules, list_packages
 
-_EXTENSION_MODULE_TYPES = ("tools", "plugins", "llm_presets", "drive_registrations")
+_EXTENSION_MODULE_TYPES = (
+    *("tools", "plugins", "subagents", "triggers", "io", "skills", "commands"),
+    *("user_commands", "chat_apps", "stickers", "llm_backends", "llm_presets"),
+    "drive_registrations",
+)
 
 # Keep Drive registration metadata static so lightweight catalog and CLI calls do
 # not import the Terrarium engine. Tests pin these records to the authoritative
@@ -31,7 +35,7 @@ _BUILTIN_DRIVE_REGISTRATIONS: tuple[dict, ...] = (
         "type": "drive-registration",
         "module": None,
         "class_name": None,
-        "description": "Opaque-spec drive with manual terminal proposals.",
+        "description": "Does what you write in it until the creature reports it done.",
     },
     {
         "name": "goal",
@@ -41,7 +45,7 @@ _BUILTIN_DRIVE_REGISTRATIONS: tuple[dict, ...] = (
         "type": "drive-registration",
         "module": "kohakuterrarium.terrarium.drive.goal",
         "class_name": "GoalDriveRegistration",
-        "description": "Durable objective pursuit policy.",
+        "description": "Keeps a creature at one goal until it is reached.",
     },
 )
 

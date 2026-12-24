@@ -54,9 +54,13 @@ with tables:
   before destruction.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
-- `history_blocks`: SQLite FTS5 index over events (keyword search).
-- `history_vectors`: vectors of the same blocks (optional).
-- `memory_state`: how far both have been built.
+- `.kt-search/<session>.kohakutr.search`, a file of its own beside the session: the
+  search index, for a running session and a saved one, and the same one after a
+  session goes on in a newer format. The session file is only read for it.
+  - `history_blocks`: SQLite FTS5 index over events (keyword search).
+  - `history_vectors`: vectors of the same blocks (optional), and the model that
+    made them.
+  - `memory_state`: how far both have been built.
 - `*.artifacts/` sibling directory: binary outputs such as generated
   images, stored next to the `.kohakutr` file rather than inside SQLite.
 
@@ -141,6 +145,11 @@ one line in the chat says what is wrong. KT tries again every second and then wr
 everything. Only what was said since is lost if the session or KT is closed before that. A locked file
 holds up the first message for about five seconds, the ones after it not at all.
 
+The same holds for a session folder on a drive that is pulled out or drops off the
+network: the conversation goes on, and everything is written once the drive is back.
+When KT starts while the drive is not there, the sessions that ran wait with the
+reason and come back by themselves once it is connected.
+
 The source stays for KohakuTerrarium 2.x. That is why the name ends in `-v4` and
 not in `.v4`: 2.2 refuses a session with a `.vN` file it does not know. The new
 file notes the state of every older one; what 2.x adds to one of them later becomes
@@ -176,11 +185,10 @@ Indexing runs in short steps. Each step commits its rows and then its progress;
 rows past the committed progress are not searched and are written again after an
 interruption. Vectors have their own progress, so keywords never wait for a model.
 
-A file with the former tables (`memory_fts`, `memory_vec_<n>d`) opens as usual.
-The first search builds the new index from the events and then removes the former
-one in the background. Its vectors are used again when the same model made them.
-The pages of its texts are used for new data. The vector extension keeps the
-chunks of deleted vectors, so their space, and a smaller file, come only with
+A session file with an index in it (`memory_fts`, `memory_vec_<n>d`) opens as usual.
+The first search builds the index beside it from the events. The vectors in the file
+are used again when the same model made them, and nothing in the file is removed. A
+file converted to a newer format takes over the vectors, without the texts. A smaller session file comes only with
 `kt history rebuild`.
 
 ### Agent-side RAG

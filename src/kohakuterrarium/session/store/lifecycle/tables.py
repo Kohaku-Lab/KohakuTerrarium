@@ -40,11 +40,19 @@ def _never() -> bool:
     return False
 
 
+def new_table(path: str, name: str, policy: dict[str, TablePolicy]) -> KVault:
+    """Open one table to write to; it does not pack its values yet."""
+    return KVault(
+        path, table=name, page_size=SESSION_PAGE_SIZE, **policy[name].kvault_options()
+    )
+
+
 def open_store_tables(
     store: Any,
     path: str,
     *,
     read_only: bool,
+    snapshot: bool = False,
     policy: dict[str, TablePolicy],
     writes: HeldWrites,
 ) -> None:
@@ -53,14 +61,13 @@ def open_store_tables(
     Read-only tables never write: a table missing from the file reads as empty.
     """
     for name in TABLE_NAMES:
-        options = policy[name].kvault_options()
         if read_only:
-            # A read-only store may outlive a writer's start, so it shares the WAL.
+            # One that may outlive a writer's start shares the WAL.
             table = open_read_table_or_absent(
-                Path(path), name, snapshot=False, **options
+                Path(path), name, snapshot=snapshot, **policy[name].kvault_options()
             )
         else:
-            table = KVault(path, table=name, page_size=SESSION_PAGE_SIZE, **options)
+            table = new_table(path, name, policy)
         setattr(store, name, table)
         if not read_only:
             # The first read; one that fails must leave the table to its store.
@@ -69,6 +76,7 @@ def open_store_tables(
         for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):
             table = writes.table(
                 getattr(store, name),
+                name,
                 buffers=name == "events",
                 leads=name in _WRITTEN_FIRST,
             )

@@ -90,6 +90,21 @@ async def test_a_key_is_checked_in_three_steps_and_then_saved_with_its_model(ope
     assert readiness.connected(state.load())
 
 
+@pytest.mark.parametrize(
+    ("listed", "started"),
+    [
+        (["gpt-5.6-sol", "gpt-6.2-sol", "gpt-6-luna"], "gpt-6.2-sol"),
+        (["gpt-5.6-luna", "gpt-6-luna"], "gpt-6-luna"),
+        (["gpt-other", "gpt-5.4"], "gpt-5.4"),
+    ],
+)
+async def test_the_start_is_the_best_model_the_account_really_has(
+    openai, listed, started
+):
+    openai.models = listed
+    assert (await _run("key", key=KEY))[-1]["model"] == f"openai/{started}"
+
+
 async def test_a_wrong_key_changes_nothing_and_never_shows_the_key(openai):
     before = _files()
     wrong = "sk-proj-wrong-canary-1234567890"
@@ -358,9 +373,14 @@ async def test_a_saved_provider_is_looked_at_without_asking_a_model(server):
 async def test_a_stopped_server_is_told_from_a_missing_network(server):
     with fake_model_server() as gone:
         url = gone.base_url
-    problem = _problem(await _run("server", base_url=url))
+    problem = _problem(await _run("server", "ollama", base_url=url))
     assert problem["id"] == "server_down"
     assert problem["title"]["values"]["host"] == url.split("/")[2]
+    # what to start, and nothing of the raw error
+    commands = [a["command"] for a in problem["actions"] if "command" in a]
+    assert commands == ["ollama serve"]
+    assert "ollama serve" in problem["cause"]["text"]
+    assert not problem["detail"]
 
 
 @pytest.mark.parametrize(

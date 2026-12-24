@@ -78,9 +78,12 @@ export function useRailWidth() {
     dragging.value = true
     const startX = e.clientX
     const startWidth = width.value
+    // Large text and a zoom of the page show the rail wider than its number.
+    const shown = e.currentTarget?.parentElement?.getBoundingClientRect().width
+    const scale = shown ? shown / startWidth : 1
 
     function onMove(ev) {
-      const delta = ev.clientX - startX
+      const delta = (ev.clientX - startX) / scale
       setWidth(startWidth + delta)
     }
     function onUp() {

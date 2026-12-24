@@ -164,11 +164,6 @@ class InfoCommand(BaseCommand):
                     or f"# {target_name}\n\n{tool_info.description}"
                 )
 
-        if hasattr(context, "get_subagent_info"):
-            subagent_info = context.get_subagent_info(target_name)
-            if subagent_info is not None:
-                return CommandResult(content=subagent_info)
-
         # Procedural skills are distinct from registered tools in the rendered output.
         skill_content = _render_skill_info(context, target_name)
         if skill_content is not None:

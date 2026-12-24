@@ -92,7 +92,7 @@ another name, takes another account, or makes a command that also
   address when it finds nothing at `127.0.0.1`.
 
 With user accounts only an administrator sees the switch and may change it. Settings →
-**Check** lists an address that is open in your network, with a button that closes it.
+**Security check** lists an address that is open in your network, with a button that closes it.
 
 A KT started with `--mode lab-host` is open as its flags say until it starts without
 them, and the page shows no switch.
@@ -491,7 +491,7 @@ cfg = AgentConfig(
     system_prompt="You are a tiny SWE agent.",
     input=InputConfig(type="cli"),
     output=OutputConfig(type="stdout"),
-    llm_profile="openai/gpt-5.4-mini",
+    llm_profile="openai/gpt-6-luna",
 )
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```
@@ -779,7 +779,7 @@ won't appear in the host's logs.
 | Symptom | Likely cause |
 |---------|--------------|
 | A creature runs on the host instead of a worker | The request named no `on_node`. Pick the worker under **Run on**. A recipe runs wholly on the machine you pick; it is not split across machines automatically. |
-| Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
+| Worker connects then immediately disconnects | Token mismatch. The host's log has a line `rejecting client: auth failed`. |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The saved file does not say which creature it belongs to. Start the creature again. |
 | `The host has no valid Codex login to lend to this machine` | The worker has no Codex login of its own, and the one of the host is missing or has expired. Log in on the host (`kt login codex`), then choose the model again; or [log in on the worker](#codex-on-a-worker). |
 | `Codex subscription login expired. Run: kt login codex` | The worker's own login ended. [Log in on the worker](#codex-on-a-worker) again. |

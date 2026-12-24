@@ -1,8 +1,8 @@
 """A page on the canvas, written as models write pages, in the real page of KT.
 
 It shows a picture of the working folder, keeps what it stores, copies, leads to
-the web only through a question, says what it cannot load and loads it once the user
-allows it, and is still whole as a downloaded file without KT.
+the web in a tab of its own, says what it cannot load and loads it once the user
+allows it, wears the look of KT when it asks for it, and is still whole as a downloaded file without KT.
 """
 
 import io
@@ -17,6 +17,8 @@ from tests.helpers.waiting import wait_until_sync
 pytestmark = pytest.mark.timeout(240)
 
 SHOWN = 30_000
+ACCENT = "rgb(90, 79, 207)"
+DARK_GROUND = "rgb(34, 31, 29)"
 PAGE = """<!doctype html><html><head><style>
 * { box-sizing: border-box } body { margin: 0; background: #faf7f0 }
 #full { width: 100vw; height: 100vh } #card { background: var(--kt-surface, #123456) }
@@ -29,7 +31,9 @@ PAGE = """<!doctype html><html><head><style>
 <img id="tile" src="https://tiles.example/1.png">
 <button id="own" style="background: #fff; color: #eee">Own</button>
 <button id="theme" style="background: #fff; color: var(--kt-fg)">Theme</button> <a href="https://example.org/more">More</a>
+<p id="now">waiting</p>
 <script>
+const URL = "https://weather.example/now", parent = document.body
 const count = document.getElementById("count")
 const show = () => { count.textContent = localStorage.getItem("count") || "0" }
 document.getElementById("add").onclick = () => {
@@ -37,10 +41,18 @@ document.getElementById("add").onclick = () => {
 document.getElementById("copy").onclick = () => navigator.clipboard.writeText("the total")
 document.getElementById("export").onclick = () => {
   const link = document.createElement("a"); link.download = "count.csv"
-  link.href = URL.createObjectURL(new Blob(["count"])); link.click() }
+  link.href = window.URL.createObjectURL(new Blob(["count"])); link.click() }
 document.getElementById("unnamed").src = "photos/sec" + "ret.png"
-show(); fetch("https://weather.example/now").catch(() => {})
+show()
+fetch(URL).then((got) => got.text()).then((text) => { now.textContent = text }, () => {})
 </script></body></html>"""
+
+
+DRESSED = """<!doctype html><html><head>
+<link rel="stylesheet" href="kohaku-gems">
+<style>#own { background: rgb(1, 2, 3) }</style></head>
+<body><main class="kg-page"><button class="kg-btn main" id="save">Save</button>
+<button class="kg-btn main" id="own">Own</button></main></body></html>"""
 
 
 def _picture(path, colour):
@@ -91,6 +103,15 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
             "https://tiles.example/**",
             lambda route: route.fulfill(body=tile, content_type="image/png"),
         )
+        context.route(
+            "https://weather.example/now",
+            lambda route: route.fulfill(
+                body="18 degrees", headers={"Access-Control-Allow-Origin": "*"}
+            ),
+        )
+        context.route(
+            "https://example.org/more", lambda route: route.fulfill(body="more")
+        )
         page = context.new_page()
         page.goto(f"{server.url}/?open=pearl/{at}")
         frame = page.frame_locator("[data-test=app-frame-iframe]")
@@ -125,9 +146,9 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
         trouble.get_by_text("tiles.example").wait_for(timeout=SHOWN)
         assert frame.locator("#tile").evaluate("one => one.naturalWidth") == 0
         trouble.get_by_role("button", name="Allow here").click()
+        # One press opened every host the page wanted, for requests too.
+        frame.locator("#now", has_text="18 degrees").wait_for(timeout=SHOWN)
         is_drawn(frame, "#tile")
-        # What a page would ask of the network stays closed.
-        trouble.get_by_text("weather.example").wait_for(timeout=SHOWN)
         assert trouble.get_by_role("button", name="Allow here").count() == 0
         with page.expect_download() as download:
             frame.locator("#export").click()
@@ -140,10 +161,10 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
             lambda: page.evaluate("navigator.clipboard.readText()") == "the total",
             what="the copied text",
         )
-        frame.locator("a").click()
-        asked = page.locator(".el-message-box")
-        asked.get_by_text("https://example.org/more").wait_for(timeout=SHOWN)
-        page.keyboard.press("Escape")
+        with context.expect_page() as opened:
+            frame.locator("a").click()
+        opened.value.wait_for_url("https://example.org/more")
+        opened.value.close()
 
         def is_kept():
             newest = server.get(f"/api/pearls/{at}")["pearl"]["versions"][-1]
@@ -163,15 +184,46 @@ def test_a_page_works_as_models_write_it(tmp_path, browser):
         small.locator("#count", has_text=re.compile("^2$")).wait_for(timeout=SHOWN)
         is_drawn(small, "#tile")
         is_drawn(small)
+        small.locator("#now", has_text="18 degrees").wait_for(timeout=SHOWN)
         shelf.locator(".pearl-tile").click()
         shelf.locator("[data-test=app-frame-iframe]").wait_for(timeout=SHOWN)
         shelf.close()
 
-        page.locator("[data-test=canvas-more]:visible").click()
-        with page.expect_download() as download:
-            page.get_by_text("Download", exact=True).click()
-        saved = tmp_path / "saved.html"
-        download.value.save_as(saved)
+        def download_to(name):
+            page.locator("[data-test=canvas-more]:visible").click()
+            with page.expect_download() as download:
+                page.get_by_text("Download", exact=True).click()
+            download.value.save_as(tmp_path / name)
+            return tmp_path / name
+
+        saved = download_to("saved.html")
+
+        # A page that names KT's look has it, on the ground of the theme; what the
+        # page says itself wins, and the downloaded file brings the look along.
+        server.post(
+            f"/api/sessions/{sid}/creatures/{one['creature_id']}/pearls",
+            {"kind": "page", "title": "Dressed", "content": DRESSED},
+        )
+        [dressed] = [
+            made
+            for made in server.get("/api/pearls", refresh=True)["pearls"]
+            if made["title"] == "Dressed"
+        ]
+        page.goto(
+            f"{server.url}/?open=pearl/"
+            f"{dressed['session']}/{dressed['creature']}/{dressed['pearl_id']}"
+        )
+        frame.locator("#save").wait_for(timeout=SHOWN)
+        assert frame.locator("#save").evaluate(ground) == ACCENT
+        assert frame.locator("#own").evaluate(ground) == "rgb(1, 2, 3)"
+        assert frame.locator("body").evaluate(ground) == DARK_GROUND
+        assert page.locator("[data-test=app-frame-error]").count() == 0
+        saved_dressed = download_to("dressed.html")
+
+    alone = context.new_page()
+    alone.goto(saved_dressed.as_uri())
+    assert alone.locator("#save").evaluate(ground) == ACCENT
+    alone.close()
 
     alone = context.new_page()
     alone.goto(saved.as_uri())

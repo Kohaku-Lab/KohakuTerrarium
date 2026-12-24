@@ -112,14 +112,37 @@ async def test_a_turn_without_end_is_stopped_and_tried_again(life, ruby):
     start = life.clock.now()
     await _hang(life, ruby)
     limit = ruby.gem.settings.longest_turn_hours * HOUR
+    # The lid of the laptop is closed for a night and a day.
+    life.clock.sleep(2 * limit)
+    ruby._changed.set()
+    await asyncio.sleep(0.1)
+    assert ruby.state() == "working" and life.wakes(start) == []
     life.clock._now += limit
     ruby._changed.set()
-    await wait_until(lambda: ruby.gem.state.last_end >= start + limit)
+    await wait_until(lambda: ruby.gem.state.last_end >= start + 3 * limit)
     life.minds.release()
     await life.pass_time(6 * 60)
     stopped, again = life.wakes(start)
     assert (stopped["outcome"], again["outcome"]) == ("failed", "done")
     assert "took too long" in stopped["error"]
+
+
+async def test_a_clock_that_was_ahead_neither_stops_nor_silences_it(life, ruby):
+    right = life.clock.now()
+    await _hang(life, ruby)
+    life.clock.set(right + 300 * DAY)
+    ruby._changed.set()
+    await asyncio.sleep(0.1)
+    assert ruby.state() == "working", "its turn took no time"
+    life.minds.release()
+    await life.settled()
+    await ruby.rest()
+    assert ruby.state() == "resting"
+    life.clock.set(right + HOUR)
+    await life.settled()
+    assert ruby.state() == "resting"
+    await life.pass_time(DAY)
+    assert [w for w in life.wakes(right + HOUR) if w["ended"] < right + 2 * DAY]
 
 
 async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
@@ -141,6 +164,61 @@ async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
     await ruby.rest()
     await ruby.rest(end=True)
     assert ruby.state() == "waiting"
+
+
+async def _wait_for_a_sub_agent(life, ruby) -> None:
+    """Wake it into a turn whose sub-agent goes on after it."""
+    life.minds.others_hold = asyncio.Event()
+    life.minds.gem = [call("explore", "look around"), "It is all fine."]
+    ruby.wake_now()
+    agent = ruby.session.creature.agent
+    await wait_until(
+        lambda: agent.awaited_background and not agent._processing_lock.locked()
+    )
+
+
+@pytest.mark.parametrize("why", ["asked", "news", "daily time", "too long"])
+async def test_a_wake_waits_for_its_sub_agent_until_something_calls(life, ruby, why):
+    start = life.clock.now()
+    await _wait_for_a_sub_agent(life, ruby)
+    life.clock._now += 60
+    ruby._changed.set()
+    await asyncio.sleep(0.05)
+    assert life.wakes(start) == [], "it goes on"
+    match why:
+        case "asked":
+            ruby.wake_now()
+        case "news":
+            ruby.hear({"kind": "message", "wake": True, "title": "", "text": "x"} | WHO)
+        case "daily time":
+            life.clock._now += 12 * HOUR
+            ruby._changed.set()
+        case "too long":
+            ruby.gem.settings.longest_turn_hours = 0.01
+            ruby._changed.set()
+    await wait_until(lambda: life.wakes(start))
+    if why != "too long":
+        await wait_until(lambda: ruby.gem.state.open_wake is not None)
+    assert ruby.session.creature.agent.awaited_background, "nobody stopped it"
+    life.minds.others_hold.set()
+    await life.settled()
+    wakes = life.wakes(start)
+    assert [wake["outcome"] for wake in wakes] == ["done"] * (1 + (why != "too long"))
+
+
+async def test_a_rest_ends_a_wake_that_waits_for_its_sub_agent(life, ruby):
+    start = life.clock.now()
+    await _wait_for_a_sub_agent(life, ruby)
+    await asyncio.wait_for(ruby.rest(), 5)
+    assert len(life.wakes(start)) == 1 and ruby.state() == "resting"
+    life.minds.others_hold.set()
+    await life.settled()
+
+
+async def test_its_first_words_are_shown_also_when_it_found_nothing(life, ruby):
+    (first,) = life.wakes()
+    assert (first["said"], first["did"]) == ("Nothing to do.", [])
+    assert not first["nothing"]
 
 
 async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, ruby):

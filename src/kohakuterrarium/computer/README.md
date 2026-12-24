@@ -119,21 +119,25 @@ picture is put together from the windows of the desk alone.
   on the desk, smaller when they do not fit.
 - **Beside the user.** `hand/user.py` tells typing and clicks from the time of the last
   input, the pointer, the mouse button and the front window, without hooks and without
-  reading a key. A step for the window the user works in is not done; `steps/beside.py`
-  asks again until they have stopped for two seconds.
+  reading a key. Moving the mouse is not work, also not by less than a pixel. A step for
+  the window the user works in is not done; `steps/beside.py` asks again until they have
+  stopped for two seconds.
 - **The end.** `hand/leaving.py` asks its own windows to close. One that stays open, as
   it asks about unsaved work, is let go of the job and its task bar button flashes; the
   other programs end with the hand. It runs also when KT itself ends.
 - **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
   them lie behind the user's.
 - **The live view** (`hand/view.py`) has each window drawn by Windows (`PrintWindow`) and
-  compared: 30 times a second while something moves, four times a second when not, never
-  when nobody watches. Windows may draw black or an old picture of a program that the
-  graphics card draws, so the driver, which takes a tenth of a second, is asked for its
-  own: before a window is first shown, after a step, and every five seconds. A window
-  where the two differ is shown as the driver sees it. `view` is answered beside a step.
-  Without `WindowsScreen.follows` the live picture is the driver's own instead, asked for
-  again and again, and stands during a step.
+  compared: 30 times a second while it moves and the one on top after a step, four times a
+  second when not, never when nobody watches. Windows may draw black or an old picture of
+  a program that the graphics card draws, so the driver, which takes a tenth of a second,
+  is asked for its own: before a window is first shown, after a step, and every five
+  seconds, every two for the one on top. A window where the two differ is shown as the
+  driver sees it, about nine times a second while it moves, and for five seconds up to a
+  minute after that: each picture of the driver makes Windows draw a covered window once,
+  so agreeing with it proves little. `view` is answered beside a step. On a computer where
+  Windows cannot draw them at all, every picture is the driver's, and the panel says that
+  it moves less smoothly.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
   program of the desk took it without an input of the user. Windows lets a process do
   that once; from then on the window itself is minimised, which passes the front on to
@@ -203,6 +207,20 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   a window or outside the console of the script, as with `Start-Process`
   with the launcher of the Python it runs in (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
   are still pressed are let go, also those the script pressed.
+- A `run` has ten minutes when no `timeout` is given (`SCRIPT_S` in `steps/run.py`); the
+  hands have no time of their own. A script on Linux or Windows that waits for nothing but
+  a program with a window goes on beside the list after some seconds.
+- `open` on Linux (`linux/hand/opening.py`) finds a file, an address, a program on the
+  path or one the menu names, starts it apart from the hand and waits for a window with a
+  title. A program that ends with an error is a failed step, with what it said.
+- After a list the hand waits until the picture is still, 1.5 s at most; not after a last
+  step that has just watched the screen (`WATCHES`).
+- A creature gets a whole picture, and then only what differs from the last whole one: a
+  sentence, or the part, as long as that is less than a sixth of the screen
+  (`builtins/tools/computer/pictures.py`). A new turn, a compaction and a
+  `computer_look` without a region start with a whole picture; a sub-agent and an agent
+  outside always get whole ones. Every picture is sent again with each later request, so
+  one has 200 KB at most.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.
 - A click on a text is resolved to a point in `steps/reading.py`, so a screen gets
@@ -240,14 +258,6 @@ desk, and outlives sessions and KohakuTerrarium.
 - **Graphics cards.** `hand/cards.py` adds up, from the counters of Windows, how long each
   program with a window drew on each card, and names those on another than the one with the
   most memory. The creature gets the two ways to choose the card in `screen.note`.
-- **The user's pointer** (`windows/seat/pointer.py`). The seat has a pointer of its own.
-  While a creature works there, KohakuTerrarium looks every 4 ms at the place of the user's
-  pointer and at the time of their last input, on their side, and ends the work when the
-  seat moves it. Input of the user in the panel is not watched. It stops at once at
-  - a move without an input of the user: Windows tells of none in the last 60 ms, beside
-    the time between two looks;
-  - a jump, more than 400 pixels between two looks at most 30 ms apart, or a move that ends
-    within 2.5 pixels of the place used last in the seat, whatever the user does.
 
   A step of one or two pixels within half a second of the user's own movement, whose input
   Windows tells later than that, is counted and does not stop. After a stop no step is done

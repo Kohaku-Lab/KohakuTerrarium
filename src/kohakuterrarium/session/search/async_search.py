@@ -8,8 +8,8 @@ from collections.abc import Callable, Coroutine
 from concurrent.futures import Future
 from typing import Any
 
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
-from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.navigation import HistoryNavigator
 from kohakuterrarium.session.search.results import (
     HistoryFilter,
@@ -112,7 +112,7 @@ class LiveHistoryIndex:
 
     def __init__(self, store: Any) -> None:
         self._store = store
-        self._history = HistoryIndex(store.path, store=store)
+        self._history = history_beside(store.path, store)
         self._navigator = HistoryNavigator(store, self._history)
         self._model = _ModelThread()
         self._embedder: BaseEmbedder | None = None
@@ -120,7 +120,12 @@ class LiveHistoryIndex:
         # Searches that wait for the index right now.
         self._awaited = 0
         self._closed = False
-        store.register_companion_closer(self.close)
+        store.register_companion_closer(self.close, in_file=True)
+
+    @property
+    def closed(self) -> bool:
+        """Whether it can no longer be asked."""
+        return self._closed
 
     def close(self) -> None:
         """Stop background work and release the index."""
@@ -241,6 +246,7 @@ class LiveHistoryIndex:
         embedder = await asyncio.wrap_future(self._model.submit(create, config))
         if not self._closed:
             await self._store.run(self._history.attach_embedder, embedder)
+            await self._store.run(self._history.remember_model, config or {})
             self._embedder = embedder
 
     async def _index_vectors(self) -> None:
@@ -418,6 +424,6 @@ def _note_failure(task: asyncio.Task) -> None:
 def live_history_for_store(store: Any) -> LiveHistoryIndex:
     """Get or create the store-owned index on its affinity thread."""
     history = getattr(store, "_live_history", None)
-    if history is None:
+    if history is None or history.closed:
         history = store._live_history = LiveHistoryIndex(store)
     return history

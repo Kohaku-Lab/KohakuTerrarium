@@ -5,8 +5,8 @@
       <el-checkbox v-model="aggregateMode">{{ t("sessionViewer.cost.aggregate") }}</el-checkbox>
       <div v-if="!aggregateMode && agents.length > 1" class="flex items-center gap-2">
         <span class="text-warm-400">{{ t("sessionViewer.trace.filters.agent") }}:</span>
-        <el-select v-model="agent" size="small" style="width: 160px">
-          <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
+        <el-select :aria-label="t('sessionViewer.trace.filters.agent')" v-model="agent" size="small" style="width: 160px">
+          <el-option v-for="a in agents" :key="a" :value="a" :label="detail.labelOf(a)" />
         </el-select>
       </div>
       <span class="ml-auto text-warm-400 kt-text-caption">{{ aggregateMode ? t("sessionViewer.cost.aggregateHint") : "" }}</span>
@@ -70,7 +70,7 @@
           <div v-if="expandedTurns.has(t2.turn_index) && (t2.breakdown || []).length" class="ml-4 mb-2 pl-3 border-l border-warm-200 dark:border-warm-700 flex flex-col gap-0.5">
             <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="cost-row grid items-center gap-2 kt-text-caption py-0.5">
               <span class="font-mono kt-text-micro" :class="b.kind === 'attached' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
-              <span class="cost-agent font-mono text-warm-500 truncate">{{ b.agent }}</span>
+              <span class="cost-agent font-mono text-warm-500 truncate">{{ detail.labelOf(b.agent) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_in) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_out) }}</span>
               <span class="text-right font-mono" :class="b.tokens_cached ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ formatTokens(b.tokens_cached) }}</span>
@@ -85,7 +85,7 @@
       <div v-if="topSpenders.length" class="card p-3 flex flex-col gap-2">
         <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.topSpenders") }}</div>
         <div class="flex flex-col gap-1">
-          <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
+          <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 kt-text-body -mx-2 px-2 py-1.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
             <span class="flex-1 min-w-0 text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>
             <span class="font-mono text-warm-400 shrink-0 kt-text-caption">{{ t("sessionViewer.tokens.inOutCached", { in: formatTokens(ht.tokens_in), out: formatTokens(ht.tokens_out), cached: formatTokens(ht.tokens_cached || 0) }) }}</span>

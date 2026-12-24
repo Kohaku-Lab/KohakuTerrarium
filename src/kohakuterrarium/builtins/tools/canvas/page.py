@@ -11,6 +11,8 @@ from kohakuterrarium.modules.output.widgets.page_notice import PAGE_ERROR
 from kohakuterrarium.session.pearls.texts import text_digest
 
 RENDERER = "kt.app"
+# The style sheet that the frame itself puts into a page, by the names it answers to.
+OWN_LOOK = ("kohaku-gems", "kohaku-gems.css")
 # Attributes that load something, by tag.
 _LOADS = {
     **dict.fromkeys(("img", "script", "video", "audio", "source"), "src"),
@@ -21,6 +23,7 @@ _HOST = re.compile(r"(?:https?:)?//([^/:?#\s]+)", re.IGNORECASE)
 # The address of the pictures a map is made of.
 _MAP = re.compile(r"https?://([^/\"'`\s]+)/[^\"'`\s]*\{z\}", re.IGNORECASE)
 _NETWORK = re.compile(r"(?<![\w.$])(?:window\.)?(?:fetch|XMLHttpRequest|WebSocket)\(")
+_ADDRESS = re.compile(r"(?:https?|wss?)://[\w-]+\.", re.IGNORECASE)
 _DIALOG = re.compile(
     r"(?<![\w.$])(?<!function )(?:window\.)?(alert|confirm|prompt)\((?!\s*\)\s*\{)"
 )
@@ -83,8 +86,12 @@ def page_faults(
         )
     if _NETWORK.search(script):
         faults.append(
-            "a page has no network, so its requests fail: get the data with your "
-            "tools and pass it as `data`"
+            "what the page requests from a host comes once the user has allowed the "
+            "host above the page: tell them, and show in the page what is missing until "
+            "then. The host must be on https and answer any origin without a secret key: "
+            "try the address with your tools, if one can"
+            if _ADDRESS.search(script)
+            else "a page requests no files: pass what it needs as `data`"
         )
     if dialogs := dict.fromkeys(_DIALOG.findall(script)):
         faults.append(
@@ -117,7 +124,7 @@ class _Parts(HTMLParser):
         if found := _HOST.match(name):
             if "preconnect" not in (given.get("rel") or ""):
                 self.hosts[found[1].lower()] = None
-        elif name and not _ELSEWHERE.match(name):
+        elif name and not _ELSEWHERE.match(name) and name.lower() not in OWN_LOOK:
             (self.pictures if tag == "img" else self.files)[name[:80]] = None
 
     def handle_endtag(self, tag: str) -> None:

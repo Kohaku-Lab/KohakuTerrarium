@@ -18,18 +18,13 @@ from kohakuterrarium.core.memory.model import (
 from kohakuterrarium.core.memory.store import NotesHost, notes_of
 from kohakuterrarium.core.memory.team.notes import TeamNotes
 from kohakuterrarium.session.file_note import PLUGIN_FAILED, file_note_text
+from kohakuterrarium.core.shown_name import shown_name as shown_name
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
 _TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "cached_tokens", "total_tokens")
-
-
-def shown_name(agent: Any) -> str:
-    """What the agent is called; ``config.name`` is what its records are kept under."""
-    executor = getattr(agent, "executor", None)
-    return getattr(executor, "_agent_name", "") or agent.config.name
 
 
 def init_branch_state(agent: Any) -> None:

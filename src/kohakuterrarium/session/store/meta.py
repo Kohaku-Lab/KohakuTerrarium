@@ -78,10 +78,12 @@ class StoreMetaMixin:
         self.meta.update(values)
 
     def update_status(self, status: str) -> None:
-        """Update session status (running, paused, completed, crashed)."""
+        """Update session status (running, paused, completed, crashed).
 
-        now = datetime.now(timezone.utc).isoformat()
-        self.meta.update({"status": status, "last_active": now})
+        It is no use of the session: a restart of the computer changes it too.
+        """
+
+        self.meta["status"] = status
 
     def set_conversation_open(self, is_open: bool) -> None:
         """Persist whether the user still considers this conversation open."""
@@ -117,7 +119,7 @@ class StoreMetaMixin:
         self.meta["viewer_default_agent"] = namespace
 
     def touch(self) -> None:
-        """Update last_active timestamp."""
+        """Note that the session is used now: the user opened it, or a turn began or ended."""
 
         self.meta["last_active"] = datetime.now(timezone.utc).isoformat()
 

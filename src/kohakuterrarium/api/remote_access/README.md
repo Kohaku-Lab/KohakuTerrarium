@@ -67,7 +67,9 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 - The agents' door answers its own few paths (`agents/paths.py`) and only while agents are an
   audience of that address; everything else is the gate's. A token or key of an agent opens no
   route of KT. While an address is open for agents only, a paired device is a stranger there.
-- An agent is allowed at the computer, for one address. A stranger can make a question appear in
+- Who may let a device, page or agent in (`rules.py`, `may_answer`): somebody at the computer, a
+  paired device or page, or an administrator who signed in, each only if they may use the switch.
+- An agent is allowed once, for one address. A stranger can make a question appear in
   the list; it comes forward by itself only while the user expects an agent. No more than ten
   wait, and the bodies of their requests are short.
 - The question names the site the browser goes back to, which nobody can make up, beside the name

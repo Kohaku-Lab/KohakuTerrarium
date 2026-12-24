@@ -9,7 +9,11 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
-from kohakuterrarium.session.pearls.record import own_file
+from kohakuterrarium.session.pearls.record import (
+    PICTURES,
+    is_deletion,
+    own_file,
+)
 from kohakuterrarium.session.store.records.artifacts import (
     resolve_artifact_file,
     was_deleted,
@@ -54,6 +58,18 @@ def recorded_version(store: Any, agent: str, version_id: str) -> dict[str, Any] 
     """The event that recorded ``version_id``, on any branch."""
     rows = _recorded(store, agent, None, every=True)
     return next((row for row in rows if row.get("version_id") == version_id), None)
+
+
+def deletions(store: Any, agent: str) -> list[dict[str, Any]]:
+    """The last record of every pearl that is deleted on any branch, oldest first."""
+    events = _recorded(store, agent, None, every=True)
+    gone = read_pearls(events)[1]
+    found: dict[str, dict[str, Any]] = {}
+    for event in events:
+        if is_deletion(event) and event["pearl_id"] in gone:
+            found.pop(event["pearl_id"], None)
+            found[event["pearl_id"]] = event
+    return list(found.values())
 
 
 def hidden_files(store: Any) -> set[str]:
@@ -314,6 +330,6 @@ def version_detail(
         detail["data"] = version.get("data")
         detail["allowed_hosts"] = version.get("allowed_hosts") or []
         detail["state"] = pearl["state"]
-    elif pearl["kind"] != "image":
+    elif pearl["kind"] not in PICTURES:
         detail["text"] = content.decode("utf-8")
     return detail

@@ -165,6 +165,7 @@ async def _to_creature(
 
 
 def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
+    """By its name or id, or by that of its config when only one here has it."""
     try:
         found = resolve_local_graph_target(
             engine._topology,
@@ -173,8 +174,11 @@ def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
             target=name,
         )
     except GraphIdentityError as exc:
-        members = graph_members(engine, guest.graph_id)
-        names = ", ".join(c.name for c in members if c is not guest)
+        others = [c for c in graph_members(engine, guest.graph_id) if c is not guest]
+        made_of = [c for c in others if c.config_name == name]
+        if len(made_of) == 1:
+            return made_of[0]
+        names = ", ".join(c.name for c in others)
         raise NotFoundError(f"There is no creature {name}. Here: {names}") from exc
     if found.target_id == guest.creature_id:
         raise InvalidRequestError("This is your own name.")

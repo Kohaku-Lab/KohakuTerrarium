@@ -1,6 +1,6 @@
 ---
 title: Studio
-summary: 用 Studio 類別管理目錄、身份、活動工作階段、已儲存的工作階段、attach 政策與編輯器流程。
+summary: 在 Python 裡使用 Studio：生物目錄、設定、執行中的和存下的工作階段，以及編輯生物。
 tags:
   - guides
   - studio
@@ -8,16 +8,13 @@ tags:
   - embedding
 ---
 
-# Studio 使用指南
+# 在 Python 裡使用 Studio
 
-寫給想把 KohakuTerrarium 嵌進 Python 服務、自動化腳本或自製
-dashboard 的讀者。
+這一頁給想把 KohakuTerrarium 放進 Python 服務、自動化程式或自己的網頁的人。
 
-`Studio` 是 `Terrarium` 執行期引擎之上的管理門面。
-它包住一個引擎，把 CLI 指令和 HTTP 路由共用的操作整理成幾組：
-目錄、身份、工作階段、持久化、attach 政策與編輯器。
+`Studio` 在 `Terrarium` 引擎上面，負責管理。命令列和網頁做得到的事，都整理成幾組放在這裡：目錄、設定與登入、工作階段、存下的對話、怎麼連上，以及編輯生物。
 
-概念入門：[Studio](../concepts/studio.md)、[Terrarium](../concepts/multi-agent/terrarium.md)。精確的方法名稱在 [Python API](../reference/python.md)。
+先讀概念：[Studio](../concepts/studio.md)、[生態瓶](../concepts/multi-agent/terrarium.md)。每個方法的名稱見 [Python API](../reference/python.md)。
 
 ## 快速開始
 
@@ -43,8 +40,7 @@ async def main():
 asyncio.run(main())
 ```
 
-腳本請用 `async with Studio()`。它會啟動並持有一個 `Terrarium`
-引擎，離開時關閉。已經有引擎的話，直接傳進去：
+寫腳本時用 `async with Studio()`：它會啟動自己的引擎，離開時關掉。已經有引擎的話，傳給它就好：
 
 ```python
 from kohakuterrarium import Studio, Terrarium
@@ -53,7 +49,9 @@ engine = Terrarium()
 studio = Studio(engine=engine)
 ```
 
-## 建構模式
+<a id="建構模式"></a>
+
+## 幾種開始的方式
 
 ### 空的 Studio
 
@@ -62,7 +60,7 @@ async with Studio() as studio:
     print(studio.sessions.list())
 ```
 
-這會建一個空引擎。用 `studio.sessions` 加入工作階段。
+這樣會有一個空的引擎，之後用 `studio.sessions` 加入工作階段。
 
 ### 單一生物
 
@@ -75,8 +73,7 @@ finally:
     await studio.shutdown()
 ```
 
-`with_creature()` 適合簡單的嵌入。它回傳一個
-`Studio`；建立的工作階段用 `studio.sessions.list()` 拿。
+`with_creature()` 適合只要一隻生物的時候。它回傳 `Studio`，剛建立的工作階段在 `studio.sessions.list()` 裡。
 
 ### Terrarium 配方
 
@@ -89,10 +86,7 @@ finally:
     await studio.shutdown()
 ```
 
-配方會建立一張圖 / 一個工作階段，內含生態瓶設定宣告的所有
-生物。這個工作階段是完整註冊的：有自己的 session store、會以
-名稱出現在 `studio.sessions.list()`、之後也可以恢復，
-跟 `start_terrarium` 走同一條路。
+一份配方會變成一張圖，也就是一個工作階段，配方裡的生物都在裡面。它和其他工作階段一樣：會存檔、在 `studio.sessions.list()` 裡有名字、之後可以恢復。
 
 ### 恢復已儲存的工作階段
 
@@ -101,7 +95,7 @@ async with await Studio.resume("~/.kohakuterrarium/sessions/alice.kohakutr") as 
     print(studio.sessions.list())
 ```
 
-已經建好的 Studio，改用 persistence 命名空間：
+已經有 Studio 時，用 persistence 這一組：
 
 ```python
 async with Studio() as studio:
@@ -109,20 +103,20 @@ async with Studio() as studio:
     print(session.session_id)
 ```
 
-恢復輔助函式接受完整路徑，或可以從預設 session 目錄解析出來的
-已儲存工作階段名稱。
+可以給完整的路徑，也可以只給名稱，KT 會在平常存放的資料夾裡找。
 
-## 活動工作階段
+<a id="活動工作階段"></a>
 
-Studio 把一張活著的 `Terrarium` 圖叫做一個**工作階段 (session)**。
-單生物圖是生物 session；配方圖是生態瓶 session。
+## 執行中的工作階段
+
+引擎裡的一張圖，在 Studio 裡就是一個**工作階段**。只有一隻生物的是生物工作階段，用配方建立的是生態瓶工作階段。
 
 ```python
 async with Studio() as studio:
     session = await studio.sessions.start_creature(
         "@kt-biome/creatures/general",
         pwd="/tmp/my-project",
-        llm="openai/gpt-5.4-mini",     # profile / preset / 選擇器
+        llm="openai/gpt-6-luna",     # profile / preset / 選擇器
         name="scratch-helper",         # 顯示名稱覆寫
     )
 
@@ -133,20 +127,19 @@ async with Studio() as studio:
     await studio.sessions.stop(session.session_id)
 ```
 
-(多節點 lab 部署下，`start_creature(..., on_node="worker-a")`
-可以把生物放到特定 worker 上；預設的 `"_host"` 在本地跑。)
+（有好幾台機器時，`start_creature(..., on_node="worker-a")` 可以指定在哪一台執行；預設 `"_host"` 就是這一台。）
 
-啟動多生物配方：
+啟動有好幾隻生物的配方：
 
 ```python
 session = await studio.sessions.start_terrarium(
     "@kt-biome/terrariums/swe_team",
     pwd="/tmp/my-project",
-    llm="openai/gpt-5.4-mini",
+    llm="openai/gpt-6-luna",
 )
 ```
 
-列表與檢視：
+列出和查看：
 
 ```python
 for item in studio.sessions.list():
@@ -162,9 +155,11 @@ creature = studio.sessions.find_creature(session.session_id, "swe")
 print(creature.agent.config.name)
 ```
 
-## 聊天與生物範圍的操作
+<a id="聊天與生物範圍的操作"></a>
 
-生物層級的操作以 `(session_id, creature_id)` 定位。
+## 聊天和對一隻生物做的事
+
+這些操作都用 `(session_id, creature_id)` 指出是哪一隻。
 
 ```python
 sid = session.session_id
@@ -178,9 +173,7 @@ history = await studio.sessions.chat.history(sid, cid)
 branches = await studio.sessions.chat.branches(sid, cid)
 ```
 
-重新生成、編輯、倒帶：支援分支的關鍵字參數
-(`turn_index=`、`user_position=`、`branch_view=`) 跟網頁檢視器
-送的一樣，所以腳本也能鎖定一段編輯過對話的特定分支：
+重新產生、編輯、倒帶：可以用 `turn_index=`、`user_position=`、`branch_view=` 指定編輯過的對話裡的哪一個分支，網頁送的也是這些：
 
 ```python
 await studio.sessions.chat.regenerate(sid, cid)
@@ -189,7 +182,7 @@ await studio.sessions.chat.edit_message(sid, cid, msg_idx=1, content="better pro
 await studio.sessions.chat.rewind(sid, cid, msg_idx=1)
 ```
 
-控制 job 與中斷：
+停止工作和中斷：
 
 ```python
 await studio.sessions.ctl.interrupt(sid, cid)
@@ -197,7 +190,7 @@ for job in await studio.sessions.ctl.list_jobs(sid, cid):
     await studio.sessions.ctl.cancel_job(sid, cid, job["job_id"])
 ```
 
-狀態檢視：
+查看狀態：
 
 ```python
 scratchpad = studio.sessions.state.scratchpad(sid, cid)
@@ -207,20 +200,22 @@ print(studio.sessions.state.working_dir(sid, cid))
 print(studio.sessions.state.system_prompt(sid, cid)["text"])
 ```
 
-外掛、切換模型、slash 指令：
+外掛、切換模型、斜線指令：
 
 ```python
 plugins = studio.sessions.plugins.list(sid, cid)
 await studio.sessions.plugins.toggle(sid, cid, "permgate")
 
-studio.sessions.model.switch(sid, cid, "openai/gpt-5.5")
+studio.sessions.model.switch(sid, cid, "openai/gpt-6.2-sol")
 options = studio.sessions.model.native_tool_options(sid, cid)
 await studio.sessions.command.execute(sid, cid, "status")
 ```
 
-## 拓樸管理
+<a id="拓樸管理"></a>
 
-Studio 在底層引擎之上提供以工作階段為範圍的拓樸輔助方法。
+## 改變團隊
+
+Studio 可以在一個工作階段裡連接和斷開生物：
 
 ```python
 swe = "@kt-biome/creatures/swe"
@@ -233,11 +228,9 @@ await studio.sessions.connect(a, b, channel="review")
 await studio.sessions.disconnect(a, b, channel="review")
 ```
 
-當一條連接把兩張原本分開的圖接起來，Terrarium 引擎會合併它們，
-Studio 看到的就是一個工作階段。當斷開造成分割，引擎會把
-parent 的工作階段歷史複製進每個 child store。
+連接把兩張圖接在一起時，引擎會合併它們，Studio 看到的就是一個工作階段。斷開而分成兩張圖時，兩邊各有一份原來的歷史。
 
-需要更低階的引擎存取時，直接用 `studio.engine`：
+要直接用引擎時，它在 `studio.engine`：
 
 ```python
 async for ev in studio.engine.subscribe():
@@ -246,7 +239,7 @@ async for ev in studio.engine.subscribe():
 
 ## 目錄
 
-目錄輔助方法是 CLI 和 HTTP 共用的讀取 / 管理操作。
+命令列和網頁用的也是這些：
 
 ```python
 packages = studio.catalog.packages.list()
@@ -266,27 +259,28 @@ bash_info = studio.catalog.builtins.info("bash")
 schema = studio.catalog.introspect.builtin_schema("tool")
 ```
 
-需要 workspace 的目錄呼叫會收一個 workspace，也就是網頁 Studio 編輯的資料夾：
+有些呼叫需要一個工作區，也就是在網頁的 Studio 裡編輯的那個資料夾：
 
 ```python
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 
-workspace = LocalWorkspace.open("my-workspace")    # 已存在的資料夾
+workspace = LocalWorkspace.open("my-workspace")    # 要是已經有的資料夾
 creatures = studio.catalog.creatures.list(workspace)
 modules = studio.catalog.modules.list(workspace, "tools")
 ```
 
-## 身份
+<a id="身份"></a>
 
-身份這組涵蓋 LLM profile / backend、API 金鑰、Codex OAuth、MCP
-伺服器與 UI 偏好。
+## 設定與登入
+
+這一組包括模型設定和供應商、API 金鑰、Codex 登入、MCP 伺服器和介面偏好。
 
 ```python
 for backend in studio.identity.llm.list_backends():
     print(backend["name"], backend["backend_type"])
 
 print("default:", studio.identity.llm.get_default())
-studio.identity.llm.set_default("openai/gpt-5.4-mini")
+studio.identity.llm.set_default("openai/gpt-6-luna")
 
 profiles = studio.identity.llm.list_profiles()
 models = studio.identity.llm.list_models()
@@ -300,7 +294,7 @@ print(studio.identity.keys.list())
 studio.identity.keys.delete("openai")
 ```
 
-MCP 註冊表：
+MCP 伺服器：
 
 ```python
 studio.identity.mcp.upsert({
@@ -312,30 +306,32 @@ studio.identity.mcp.upsert({
 print(studio.identity.mcp.list())
 ```
 
-## 已儲存工作階段的持久化
+<a id="已儲存工作階段的持久化"></a>
 
-列出已儲存的工作階段：
+## 存下的工作階段
+
+列出存下的工作階段：
 
 ```python
 for saved in studio.persistence.list():
     print(saved["name"], saved.get("status"))
 ```
 
-解析並檢視一個已儲存的工作階段：
+找到一個，看它的內容：
 
 ```python
 path = studio.persistence.resolve_path("alice")
-targets = studio.persistence.history_index(path)["targets"]   # 先是生物，再來是 "ch:<頻道>"
+targets = studio.persistence.history_index(path)["targets"]   # 先是生物，再來是頻道 "ch:<頻道>"
 history = studio.persistence.history(path, targets[0])
 ```
 
-恢復進活著的引擎：
+在執行中的引擎裡恢復：
 
 ```python
 session = await studio.persistence.resume("alice")
 ```
 
-刪除一個已儲存工作階段的所有版本：
+刪除一個工作階段，連同它的所有版本：
 
 ```python
 deleted_paths = studio.persistence.delete("alice")
@@ -343,7 +339,7 @@ deleted_paths = studio.persistence.delete("alice")
 
 加上 `artifacts=True` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；`describe_deletion("alice")` 會告訴你有多少。
 
-Viewer 輔助方法產生網頁工作階段檢視器用的 payload：
+要在自己的介面裡顯示存下的工作階段，可以取得和網頁一樣的資料：
 
 ```python
 from kohakuterrarium.session.store import SessionStore
@@ -356,24 +352,24 @@ finally:
     store.close()
 ```
 
-## Attach 政策
+<a id="attach-政策"></a>
 
-詢問哪些 attach 模式適用於某隻生物或某個工作階段：
+## 可以怎麼連上
+
+問問看一隻生物或一個工作階段可以用哪些方式連上：
 
 ```python
 policies = studio.attach.policies_for_creature(cid)
 session_policies = studio.attach.policies_for_session(sid)
 ```
 
-目前的門面提供的是政策宣告。具體的即時串流由 HTTP / WebSocket
-adapter 使用 (`/ws/sessions/...`、`/ws/logs`、`/ws/files/...`、
-`/ws/sessions/.../pty`)。程式化的串流輔助方法可以加在
-`studio.attach` 底下，而不需要改動 `Terrarium`。
+這裡只回答可不可以。真正的即時內容在 HTTP 伺服器的 WebSocket（`/ws/sessions/...`、`/ws/logs`、`/ws/files/...`、`/ws/sessions/.../pty`）；在 Python 裡請用生物的 `run_stream()` 和 `attach()`。
 
-## 編輯器
+<a id="編輯器"></a>
 
-編輯器命名空間負責 workspace 檔案與 scaffolding。它是網頁版
-Studio 編輯器底下的 Python 層。
+## 編輯生物和模組
+
+網頁的 Studio 編輯器用的就是這一組，負責工作區裡的檔案和產生新檔案的範本。
 
 ```python
 from pathlib import Path
@@ -388,18 +384,18 @@ studio.editors.creatures.write_prompt(
 )
 ```
 
-模組輔助方法對應自訂模組的編輯流程：
+自己寫的模組也可以：
 
 ```python
-workspace.scaffold_module("tools", "my_tool", None)     # None：第一個範本
+workspace.scaffold_module("tools", "my_tool", None)     # None：用第一個範本
 workspace.save_module_doc("tools", "my_tool", "# My tool")
 ```
 
-## 錯誤是型別化的 Python 例外
+<a id="錯誤是型別化的-python-例外"></a>
 
-Studio 是純 Python，它永遠不拋 HTTP 錯誤。失敗以
-`kohakuterrarium.errors` 階層浮現，嵌入端的程式碼接的是
-真正的例外型別：
+## 出錯時
+
+出錯時會丟出 `kohakuterrarium.errors` 裡的例外，和 HTTP 無關，照一般的方式接住就好：
 
 ```python
 from kohakuterrarium import errors
@@ -412,18 +408,13 @@ except errors.KTError as e:
     print("studio operation failed:", e)
 ```
 
-HTTP 層 (`api/`) 用一個 adapter 統一轉換：`NotFoundError`
-→ 404、`ConflictError` → 409、`InvalidRequestError` / `ValueError` → 400、
-其他 `KTError` → 500。在 Studio 上自建傳輸層的話，
-在你的邊界做同樣的對應。
+KT 的 HTTP 伺服器這樣對應：`NotFoundError` 是 404，`ConflictError` 是 409，`InvalidRequestError` 和 `ValueError` 是 400，其他 `KTError` 是 500。自己做伺服器時可以照著做。
 
-兩個 Studio 實例彼此獨立：session 註冊表掛在實例上
-(錨定在它的引擎)，所以在一個行程裡嵌多個 studio（或在多使用者
-伺服器上一個請求一個）不會互相污染。
+兩個 Studio 互不影響：每個只管自己引擎裡的工作階段。同一個程序裡可以有好幾個。
 
 ## Studio vs Terrarium
 
-只需要執行期機制時用 `Terrarium`：
+只需要執行生物時，用 `Terrarium`：
 
 ```python
 async with Terrarium() as engine:
@@ -432,7 +423,7 @@ async with Terrarium() as engine:
     await engine.connect(a, b, channel="handoff")
 ```
 
-連管理面的事情也需要時用 `Studio`：
+還需要管理的功能時，用 `Studio`：
 
 ```python
 async with Studio() as studio:
@@ -441,22 +432,20 @@ async with Studio() as studio:
     await studio.persistence.resume("older-session")
 ```
 
-需要降到原始執行期操作時，`Studio.engine` 隨時可用。
+要直接用引擎時，隨時可以用 `Studio.engine`。
 
-## 常見陷阱
+<a id="常見陷阱"></a>
 
-- **把 Studio 當 agent 用。** Studio 沒有 LLM。它管理工作階段；
-  跑 LLM 控制器的是引擎裡的生物。
-- **忘了工作階段範圍。** 生物層級的操作同時需要
-  `session_id` 和 `creature_id`。
-- **腳本裡讓 Studio 一直開著。** 用 `async with Studio()`
-  或呼叫 `await studio.shutdown()`。
-- **在 UI 裡重新實作設定 / 套件 / 工作階段邏輯。** 呼叫
-  Studio 或委派給 Studio 的 HTTP 路由；不要複製那些政策。
+## 容易弄錯的地方
+
+- **把 Studio 當成 agent。** Studio 裡沒有模型，它只管理。會思考的是引擎裡的生物。
+- **只給生物的 id。** 對一隻生物做的事，要同時給 `session_id` 和 `creature_id`。
+- **程式結束時沒有關掉。** 用 `async with Studio()`，或呼叫 `await studio.shutdown()`。
+- **在自己的介面裡重寫一遍設定、套件或工作階段的規則。** 呼叫 Studio 或 KT 的 HTTP 路由就好。
 
 ## 另見
 
-- [程式化使用](programmatic-usage.md)：完整的 Python 嵌入指南。
-- [生態瓶](terrariums.md)：執行期拓樸與配方。
-- [工作階段](sessions.md)：已儲存的 `.kohakutr` 檔與恢復。
-- [Python API](../reference/python.md)：方法參考。
+- [從 Python 使用](programmatic-usage.md)：完整的說明。
+- [生態瓶](terrariums.md)：配方，以及執行中怎麼改變團隊。
+- [工作階段與恢復](sessions.md)：存下的 `.kohakutr` 檔案。
+- [Python API](../reference/python.md)：每個方法。

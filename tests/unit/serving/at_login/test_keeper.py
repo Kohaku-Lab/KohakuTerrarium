@@ -69,6 +69,22 @@ def test_a_python_that_is_gone_is_tried_again_with_a_pause(folder):
     assert seen == [5]
 
 
+def test_it_ends_when_kt_was_uninstalled_and_the_next_login_looks_again(folder):
+    """Else a computer without KT starts a Python every ten minutes for ever."""
+    (folder / "gone_kt").mkdir()  # an uninstall leaves empty folders
+    command = [sys.executable, "-m", "gone_kt.launcher", "serve"]
+    _order(folder, "", command=command, env={"PYTHONPATH": str(folder)})
+    slept = []
+    keeper.keep(folder, sleep=slept.append)
+    assert slept[-1] == keeper.LONGEST_PAUSE and (folder / keeper.ORDER).exists()
+
+    (folder / "gone_kt/__init__.py").touch()
+    (folder / "gone_kt/launcher.py").touch()
+    slept.clear()
+    keeper.keep(folder, sleep=slept.append)
+    assert slept == []
+
+
 def test_the_settings_of_another_worker_do_not_reach_it(folder, monkeypatch):
     monkeypatch.setenv("KT_CLIENT_NAME", "other")
     monkeypatch.setenv("KEPT", "1")

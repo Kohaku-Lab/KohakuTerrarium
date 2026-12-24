@@ -1,5 +1,6 @@
 """How a kept note is written in its file, and how the file is called."""
 
+import codecs
 import hashlib
 import re
 from datetime import datetime
@@ -45,7 +46,9 @@ def to_file(change: NoteChange, path: Path) -> bytes:
     if path.stem != change.name:
         head["name"] = change.name
     head["by"] = change.by
-    head["changed"] = datetime.fromtimestamp(change.at).astimezone().isoformat()
+    head["changed"] = _iso(change.at)
+    if change.written:
+        head["written"] = _iso(change.written)
     if change.after_web:
         head["after_web"] = True
     if change.secret == MASKED:
@@ -57,12 +60,17 @@ def to_file(change: NoteChange, path: Path) -> bytes:
     return f"---\n{lines}---\n{text}\n".encode("utf-8", "replace")
 
 
+def _iso(at: float) -> str:
+    return datetime.fromtimestamp(at).astimezone().isoformat()
+
+
 def from_file(data: bytes, path: Path, label: str, at: float) -> NoteChange:
     """The note in a file; ``label`` names it and ``at`` dates it unless the file does.
 
     Raises ``ValueError`` when the file holds no text or its name cannot be one.
     """
-    text = data.decode("utf-8-sig").replace("\r\n", "\n")
+    wide = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    text = data.decode("utf-16" if wide else "utf-8-sig").replace("\r\n", "\n")
     head, text = _split(text)
     text = text.rstrip("\n")
     name = label
@@ -71,16 +79,19 @@ def from_file(data: bytes, path: Path, label: str, at: float) -> NoteChange:
         name = own
     by, secret, after_web = OUTSIDE, find_secret(text), False
     mark = text_sum(f"{at}\n{text}")
+    since = head.get("written") or head.get("changed")
+    written = _timestamp(since, 0.0) if since else 0.0
     if head and head["sum"] == text_sum(text):
         by = str(head.get("by") or OUTSIDE)
         mark = str(head.get("id") or mark)
         at = _timestamp(head.get("changed"), at)
+        written = written if head.get("written") else 0.0
         after_web = bool(head.get("after_web"))
         secret = MASKED if head.get("masked") else secret
     name = check_name(name)
     return NoteChange(
         name=name, text=text, by=by, where=KEPT, secret=secret,
-        after_web=after_web, at=at, id=f"{KEPT}:{mark}:{name}",
+        after_web=after_web, at=at, written=written, id=f"{KEPT}:{mark}:{name}",
     )  # fmt: skip
 
 

@@ -32,12 +32,21 @@ export const MediaImage = defineComponent({
       if (media.state.value === "error") return status(media.error.value || unavailable, "is-error")
       if (!media.url.value) return media.state.value === "loading" ? status(loading) : null
       const { url, failed } = media
+      const open = () => openImageLightbox(url.value)
       return h("img", {
         class: [props.imageClass, "cursor-zoom-in"],
         src: url.value,
         alt: props.alt,
         onError: failed,
-        onClick: () => openImageLightbox(url.value),
+        role: "button",
+        tabindex: 0,
+        "aria-label": props.alt || props.name || undefined,
+        onClick: open,
+        onKeydown: (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return
+          event.preventDefault()
+          open()
+        },
       })
     }
   },

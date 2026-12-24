@@ -529,7 +529,8 @@ class TestCancel:
             await asyncio.gather(task, return_exceptions=True)
 
     async def test_suppressed_cancellation_keeps_the_actual_outcome(self):
-        ex = Executor()
+        ended = []
+        ex = Executor(on_complete=ended.append)
         tool = _CancellationTool(suppress=True)
         ex.register_tool(tool)
         jid = await ex.submit("slow", {})
@@ -545,9 +546,8 @@ class TestCancel:
             assert result.cancelled is False
             assert result.success is True
             assert ex.get_status(jid).state == JobState.DONE
-            event = ex.get_next_event_nowait()
+            (event,) = ended
             assert event.context.get("cancelled", False) is False
-            assert ex.get_next_event_nowait() is None
         finally:
             tool.release.set()
             await asyncio.gather(task, return_exceptions=True)
@@ -828,10 +828,7 @@ class TestOutputNormalisation:
         ex.register_tool(_BashLikeTool(max_output=10))
         jid = await ex.submit("bash", {"msg": "x" * 1000})
         result = await ex.wait_for(jid)
-        assert (
-            "Full output saved to /tmp/kohakuterrarium-bash/bash_1.log" in result.output
-        )
-        assert "use read to view it" in result.output
+        assert "/tmp/kohakuterrarium-bash/bash_1.log" in result.output
 
     @pytest.mark.parametrize(
         ("exit_code", "error"),
@@ -1017,14 +1014,13 @@ class TestToolContextBuild:
         assert captured["services"] == {"db": "sqlite-conn"}
 
 
-class TestCompletionQueuePolicy:
+class TestCompletionDelivery:
     @pytest.mark.parametrize("bound", [True, False])
-    @pytest.mark.parametrize("queue_enabled", [True, False])
     @pytest.mark.parametrize(
         "outcome",
         ["success", "failure", "exception", "cancel", "cancel_before_start", "direct"],
     )
-    async def test_completion_delivery(self, tmp_path, bound, queue_enabled, outcome):
+    async def test_completion_delivery(self, tmp_path, bound, outcome):
         class RaisesOnExecute(_FailTool):
             async def execute(self, args, **kwargs):
                 raise RuntimeError("uncaught tool failure")
@@ -1044,7 +1040,6 @@ class TestCompletionQueuePolicy:
         ex = Executor(
             on_complete=seen.append,
             binding=binding,
-            queue_completion_events=queue_enabled,
         )
         tool = (
             _SlowTool()
@@ -1079,14 +1074,8 @@ class TestCompletionQueuePolicy:
         else:
             assert result.output == "payload"
         assert len(seen) == (0 if outcome == "direct" else 1)
-        queued = ex.get_next_event_nowait()
-        if queue_enabled and outcome != "direct":
-            assert queued is seen[0]
-        else:
-            assert queued is None
-        assert ex.get_next_event_nowait() is None
 
-    async def test_callback_only_does_not_retain_completed_payloads(self):
+    async def test_completed_payloads_are_not_retained(self):
         completions = 0
 
         def completed(event):
@@ -1094,15 +1083,12 @@ class TestCompletionQueuePolicy:
             completions += 1
             assert len(event.content) == 4096
 
-        ex = Executor(
-            JobStore(max_completed=2), completed, queue_completion_events=False
-        )
+        ex = Executor(JobStore(max_completed=2), completed)
         ex.register_tool(_EchoTool())
         for _ in range(250):
             job = await ex.submit("echo", {"msg": "x" * 4096})
             assert (await ex.wait_for(job)).output == "x" * 4096
         assert completions == 250
-        assert ex._event_queue.qsize() == 0
         assert len(ex.job_store.get_completed_jobs()) == 2
 
 
@@ -1131,15 +1117,20 @@ class TestMovingToBackground:
         ex.background_mover = lambda job_id: lambda: moved.append(job_id)
         return ex, moved
 
-    async def test_a_call_without_a_limit_moves_and_goes_on(self):
+    async def test_a_call_without_a_limit_moves_and_goes_on(self, tmp_path):
         tool = _LongTool(ToolConfig(background_after=0.03))
         ex, moved = self._executor(tool)
         job_id = await ex.submit("bash", {})
         await asyncio.sleep(0.1)
         assert moved == [job_id] and tool.active == 1
         assert ex.background_note("another") == ""
-        ex._set_output_file(job_id, Path("out.log"))
-        assert "Its output so far: out.log." in ex.background_note(job_id)
+        printed = tmp_path / "out.log"
+        printed.write_bytes(b"x" * 9000 + b"\nready on 8765\n")
+        ex._set_output_file(job_id, printed)
+        note = ex.background_note(job_id)
+        assert (
+            printed.as_posix() in note and "ready on 8765" in note and len(note) < 2500
+        )
         assert (await ex.wait_for(job_id, timeout=5.0)).output == "ok"
         assert tool.open_ended == [True] and moved == [job_id]
 

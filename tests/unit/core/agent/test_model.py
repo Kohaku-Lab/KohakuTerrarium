@@ -12,7 +12,8 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import model as am
 from kohakuterrarium import Agent, Terrarium
-from kohakuterrarium.core.compact.manager import CompactConfig
+from kohakuterrarium.core.compact.config import CompactConfig
+from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.selection import (
@@ -213,10 +214,7 @@ def _build_agent(
     # from its ``llm`` attribute at spawn time.
     a.subagent_manager = types.SimpleNamespace(llm=a.llm)
     if has_compact:
-        a.compact_manager = types.SimpleNamespace(
-            _llm=a.llm,
-            config=CompactConfig(max_tokens=8000, threshold=0.8),
-        )
+        a.compact_manager = CompactManager(CompactConfig(max_tokens=8000))
     else:
         a.compact_manager = None
     a.output_router = _Router()
@@ -366,7 +364,7 @@ class TestContextSelectionRoundTrip:
                 "codex/gpt-6-astra@context=272k",
                 272_000,
             ),
-            ("codex/gpt-5.6-sol@1m", "codex/gpt-5.6-sol@context=1m", 1_000_000),
+            ("codex/gpt-6-sol@1m", "codex/gpt-6-sol@context=1m", 1_000_000),
         ],
     )
     def test_switch_persist_and_restore_keep_the_number(

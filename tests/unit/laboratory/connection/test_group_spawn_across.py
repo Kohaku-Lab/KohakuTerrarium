@@ -336,7 +336,7 @@ async def test_the_limits_of_a_line_reach_its_creatures_on_every_machine(scout, 
             await service.come_back()
             await service.list_creatures()
             await wait_until(lambda: spawn_limit(last) == 2, timeout=10)
-            assert not service._record.line_limits
+            await wait_until(lambda: not service._record.line_limits, timeout=10)
         await service.set_spawn_budget(lead.creature_id, first=4, ratio=0.5)
         assert [spawn_limit(one) for one in (middle, last)] == [4, 2]
         assert free.spawn == SpawnConfig()

@@ -1,5 +1,5 @@
 <template>
-  <div ref="containerEl" class="w-full h-full" />
+  <div ref="containerEl" @focusout="tell" class="w-full h-full" />
 </template>
 
 <script setup>
@@ -7,6 +7,7 @@ import { onMounted, onUnmounted, ref, watch } from "vue"
 
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { suggestionOptions } from "@/features/editor/suggestions"
+import { useI18n } from "@/platform/i18n/i18n"
 import { useThemeStore } from "@/platform/theme/theme"
 
 /**
@@ -36,11 +37,20 @@ const emit = defineEmits(["update:modelValue", "save"])
 
 const containerEl = ref(null)
 const theme = useThemeStore()
+const { t } = useI18n()
 
 let editor = null
 let suppressEmit = false
 let changeDebounce = null
 let unmounted = false
+
+/** Hands over what was typed since the last time, so that a button outside acts on all of it. */
+function tell() {
+  if (!changeDebounce) return
+  clearTimeout(changeDebounce)
+  changeDebounce = null
+  emit("update:modelValue", editor.getValue())
+}
 
 onMounted(async () => {
   const monaco = await loadMonaco()
@@ -49,6 +59,7 @@ onMounted(async () => {
 
   editor = monaco.editor.create(containerEl.value, {
     value: props.modelValue,
+    ariaLabel: t("keys.editor"),
     language: mapLanguage(props.language),
     theme: gemMonacoTheme(theme.dark),
     automaticLayout: true,
@@ -71,13 +82,12 @@ onMounted(async () => {
 
   editor.onDidChangeModelContent(() => {
     if (suppressEmit) return
-    if (changeDebounce) clearTimeout(changeDebounce)
-    changeDebounce = setTimeout(() => {
-      emit("update:modelValue", editor.getValue())
-    }, 180)
+    clearTimeout(changeDebounce)
+    changeDebounce = setTimeout(tell, 180)
   })
 
   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+    tell()
     emit("save")
   })
 

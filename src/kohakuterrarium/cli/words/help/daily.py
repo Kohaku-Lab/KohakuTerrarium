@@ -108,12 +108,34 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Sprache der Texte",
     ),
     # kt doctor, kt login
-    "Also check this creature or recipe: a folder, or @package/creatures/name": (
-        "也檢查這個生物或配方：資料夾，或 @套件/creatures/名稱",
-        "也检查这个生物或配方：文件夹，或 @包/creatures/名称",
-        "このクリーチャーかレシピも確認：フォルダー、または @パッケージ/creatures/名前",
-        "이 크리처나 레시피도 점검: 폴더 또는 @패키지/creatures/이름",
-        "Auch diese Kreatur oder dieses Rezept prüfen: ein Ordner oder @paket/creatures/name",
+    "Also check this package, creature or recipe: a folder, or @package/creatures/name": (
+        "也檢查這個套件、生物或配方：資料夾，或 @套件/creatures/名稱",
+        "也检查这个包、生物或配方：文件夹，或 @包/creatures/名称",
+        "このパッケージ、クリーチャー、レシピも確認：フォルダー、または @パッケージ/creatures/名前",
+        "이 패키지, 크리처, 레시피도 점검: 폴더 또는 @패키지/creatures/이름",
+        "Auch dieses Paket, diese Kreatur oder dieses Rezept prüfen: ein Ordner oder @paket/creatures/name",
+    ),
+    # kt validate
+    "Check a package before you share it: one line for each fault": (
+        "分享套件之前先檢查：每個錯誤一行",
+        "分享包之前先检查：每个错误一行",
+        "公開する前にパッケージを確認：問題 1 件につき 1 行",
+        "공유하기 전에 패키지를 점검: 문제마다 한 줄",
+        "Ein Paket prüfen, bevor du es teilst: eine Zeile je Fehler",
+    ),
+    "Check a package, a creature or a recipe without a model. It need not be installed, and its code is imported. Each fault is one line, file:line: what is wrong. The exit code is 0 without faults, else 1.": (
+        "不用模型就能檢查套件、生物或配方。不必先安裝；它的程式碼會被載入。每個錯誤一行：檔案:行號: 哪裡不對。沒有錯誤時結束碼是 0，否則是 1。",
+        "不用模型就能检查包、生物或配方。不必先安装；它的代码会被加载。每个错误一行：文件:行号: 哪里不对。没有错误时退出码是 0，否则是 1。",
+        "モデルなしでパッケージ、クリーチャー、レシピを確認します。インストールは不要で、コードは読み込まれます。問題は 1 件 1 行で、ファイル:行: 内容 と表示します。終了コードは問題がなければ 0、あれば 1 です。",
+        "모델 없이 패키지, 크리처, 레시피를 점검합니다. 설치하지 않아도 되며, 코드는 불러옵니다. 문제마다 한 줄로 파일:줄: 내용을 보여 줍니다. 문제가 없으면 종료 코드가 0, 있으면 1입니다.",
+        "Prüft ein Paket, eine Kreatur oder ein Rezept ohne Modell. Es muss nicht installiert sein; sein Code wird geladen. Jeder Fehler ist eine Zeile, Datei:Zeile: was nicht stimmt. Der Exit-Code ist 0 ohne Fehler, sonst 1.",
+    ),
+    "A folder, or @package/creatures/name (default: this folder)": (
+        "資料夾，或 @套件/creatures/名稱（預設：目前的資料夾）",
+        "文件夹，或 @包/creatures/名称（默认：当前文件夹）",
+        "フォルダー、または @パッケージ/creatures/名前（既定：今のフォルダー）",
+        "폴더 또는 @패키지/creatures/이름 (기본: 현재 폴더)",
+        "Ein Ordner oder @paket/creatures/name (Standard: dieser Ordner)",
     ),
     "The model to check (default: your default model)": (
         "要檢查的模型（預設：你的預設模型）",

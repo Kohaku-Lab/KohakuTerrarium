@@ -14,8 +14,10 @@ Provider-specific image generation for xAI models.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | prompt | string | yes | What to produce |
+| title | string | no | A new image's short name, also of its file |
+| pearl | string | no | The image to change, by the id its result gave; makes its next version |
 | action | string | no | `generate` (default) or `edit` |
-| image_url | string | for edit | Source image: HTTP(S), data URL, local `file://` reference, or session artifact URL |
+| image_url | string | no | Source image for `edit` without `pearl`: HTTP(S), data URL, local `file://` reference, or session artifact URL |
 | n | integer | no | How many images, 1 to 10 |
 | aspect_ratio | string | no | `auto`, or a ratio such as `1:1`, `16:9`, `9:16` |
 | resolution | string | no | `1k` or `2k` |

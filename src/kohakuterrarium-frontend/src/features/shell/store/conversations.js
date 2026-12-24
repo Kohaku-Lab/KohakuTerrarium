@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { readsRunning, useClusterStore } from "@/features/cluster/store/cluster"
 import { resumeNode } from "@/features/history/list/historyRows"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -225,7 +225,7 @@ export const useConversationsStore = defineStore("conversations", {
       const snapshot = { scope, row, token: Symbol(id) }
       this._workspaceMove = snapshot.token
       this.applyWorkspaceMove(id, {
-        project: { id: project.id, name: project.name },
+        project: { id: project.id, name: project.name, above: project.above },
         pwd: project.path,
       })
       return snapshot
@@ -404,6 +404,8 @@ export const useConversationsStore = defineStore("conversations", {
     },
   },
 })
+
+readsRunning(() => useConversationsStore().fetchAll({ force: true }))
 
 function mapConversation(data, hostScope) {
   return {

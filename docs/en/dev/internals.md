@@ -131,8 +131,10 @@ Three modes:
 
 - **Direct**: awaited in the same turn. Results batch into the next
   controller feedback event.
-- **Background**: `run_in_background=true` in the tool's result. The
-  task keeps running; completion emits a future `tool_complete` event.
+- **Background**: `run_in_background=true` in the call. The task keeps
+  running; completion emits a future `tool_complete` event. A command
+  (`moves_to_background`) first stays `Executor.start_seconds` in its turn, so
+  that the model reads how it started.
 - **Stateful**: sub-agents and similar long-running handles. Results
   are stored in `jobs` and retrieved with the `wait` framework command.
 
@@ -235,8 +237,9 @@ See [concepts/modules/plugin.md](../concepts/modules/plugin.md).
 Sessions live in a single `.kohakutr` file backed by KohakuVault
 (SQLite). Tables (`session/store/lifecycle/tables.py`): `meta`, `state`, `events`
 (append-only), `channels` (message history), `subagents` (snapshots
-before destruction), `jobs`, `messages` (saved conversations in shared
-segments), `history_blocks` (full-text index, built by the first search). Binary artifacts live beside the DB in
+before destruction), `jobs` and `messages` (saved conversations in shared
+segments). The search index is a file of its own in `.kt-search`
+(`session/search/beside.py`). Binary artifacts live beside the DB in
 `<session>.artifacts/` and are managed by `session/store/records/artifacts.py`.
 
 Writes happen on:
@@ -262,18 +265,18 @@ See [impl-notes/session-persistence.md](../concepts/impl-notes/session-persisten
 
 ### 2.2 Context compaction
 
-`core/compact/manager.py:CompactManager` runs after every turn.
-`should_compact(prompt_tokens)` checks whether prompt tokens exceed
-80% of `max_context` (configurable via `compact.threshold` and
-`compact.max_tokens`). On trigger it emits a `compact_start` activity
+`core/compact/manager.py:CompactManager` is asked after every answer and
+at the end of a turn. `should_compact()` checks whether the next request
+exceeds 80% of `max_context` (configurable via `compact.threshold` and
+`compact.max_tokens`). A `CompactRound` (`core/compact/round.py`) emits a `compact_start` activity
 event, spawns a background task that runs the summarizer LLM
 (`core/compact/writing.py`: the model chosen for compaction, else or
 when it fails the creature's own), and
-atomically splices the summary into the conversation *between* turns.
+atomically splices the summary into the conversation.
 The live zone (the last `keep_recent_turns` turns) is never summarized.
 
-The atomic-splice design means the controller never sees messages
-vanish mid-turn. See
+An edit of a summarized message meanwhile gives the summary up, and
+messages added meanwhile stay behind it. See
 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)
 for the full reasoning.
 

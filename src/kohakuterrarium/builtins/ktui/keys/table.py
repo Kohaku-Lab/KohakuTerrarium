@@ -84,7 +84,7 @@ def _when(word: str, test: Callable[[KeyState], bool]) -> Hint:
 
 
 def _empty(s: KeyState) -> bool:
-    return s.typing and not (s.draft or s.picking)
+    return s.empty
 
 
 def _drafting(s: KeyState) -> bool:
@@ -457,9 +457,12 @@ KEYS = (
     ),
     Key(
         "ctrl+s",
-        "send now, ahead of the running turn (ctrl+enter)",
+        "send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message",
         WRITING,
-        hint=_when("send now", lambda s: _drafting(s) and bool(s.working)),
+        hint=_when(
+            "send now",
+            lambda s: bool(s.working) and (_drafting(s) or (s.empty and s.queued > 0)),
+        ),
     ),
     Key(
         "shift+enter",
@@ -551,6 +554,7 @@ KEYS = (
         "clear the draft, else stop at once; twice when idle: leave",
         EVERYWHERE,
     ),
+    Key("ctrl+d", "leave (in an empty input)", EVERYWHERE, (("ctrl+d", "leave"),)),
     Key(
         "F1",
         "these keys (? in an empty input, /keys)",

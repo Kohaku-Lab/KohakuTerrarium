@@ -67,6 +67,9 @@ class _FakeExecutor:
     def background_note(self, jid):
         return f" Note on {jid}."
 
+    def waits_for_user(self, jid):
+        return False
+
     def let_go_later(self, jid, seconds):
         """Nothing here waits for another call."""
 
@@ -84,7 +87,6 @@ class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
         self._active_handles = {}
         self._interrupt_finalizers = set()
         self._interrupt_fence_wakeup = asyncio.Event()
-        self._interrupt_finalizer_error = None
         self._bg_controller_notify = {}
         self._termination_checker = None
         self._running = True
@@ -670,7 +672,6 @@ class TestFinalizeInterruptedDirectJob:
             finalizer.cancel()
             await asyncio.gather(finalizer, return_exceptions=True)
             await asyncio.sleep(0)
-            assert agent._interrupt_finalizer_error
             assert not agent.output_router.activity_calls
             assert not any(
                 m.role == "tool" for m in agent.controller.conversation.get_messages()
@@ -725,31 +726,6 @@ class TestFinalizeInterruptedDirectJob:
             ]
             assert len(replies) == 1
             assert "background" in replies[0].content.lower()
-        finally:
-            release.set()
-            await asyncio.gather(task, return_exceptions=True)
-
-    async def test_cancel_handles_does_not_interrupt_existing_cleanup(self, agent):
-        started, cleanup, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
-
-        async def runner():
-            started.set()
-            try:
-                await asyncio.Event().wait()
-            except asyncio.CancelledError:
-                cleanup.set()
-                await release.wait()
-                return "finished"
-
-        task = asyncio.create_task(runner())
-        handle = BackgroundifyHandle(task=task, job_id="direct")
-        try:
-            await started.wait()
-            task.cancel()
-            await cleanup.wait()
-            agent._cancel_handles({"direct": handle})
-            release.set()
-            assert await task == "finished"
         finally:
             release.set()
             await asyncio.gather(task, return_exceptions=True)

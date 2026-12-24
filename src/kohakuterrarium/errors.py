@@ -96,7 +96,7 @@ class ComputerRefusedError(KTError, OSError):
     """This computer refused a file that KT needs, with a sentence for the user.
 
     ``code`` is one of ``no_space``, ``denied``, ``held``, ``read_only``,
-    ``no_drive`` or ``broken``, see :mod:`kohakuterrarium.utils.file.computer`.
+    ``no_drive``, ``broken`` or ``gone``, see :mod:`kohakuterrarium.utils.file.computer`.
     """
 
     def __init__(self, code: str, message: str) -> None:
@@ -166,6 +166,14 @@ class ClosedPathError(ConfigError, PermissionError):
 
 class PackageError(KTError, RuntimeError):
     """Base class for package-system errors."""
+
+
+class PackageLibrariesError(PackageError):
+    """A package is in place, but the Python libraries it needs could not be installed."""
+
+    def __init__(self, message: str, *, package: str = "") -> None:
+        super().__init__(message)
+        self.package = package
 
 
 class PackageRefError(PackageError, ValueError):

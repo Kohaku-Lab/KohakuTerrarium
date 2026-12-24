@@ -12,7 +12,8 @@ export const memoryAPI = {
   /**
    * `{notes, kept, team}`: the newest first, each with `where` it is ("session", "team"
    * or "kept"); `{kind, name, path}` of whom kept notes are shared with and the folder
-   * they lie in, or null; and whether others would see a team note.
+   * they lie in, or null; and whether others would see a team note. `kept.unread` has
+   * files that are no readable note, `kept.former` projects whose folder is gone.
    */
   async read(session, creature) {
     return (await api.get(url(session, creature))).data
@@ -25,5 +26,9 @@ export const memoryAPI = {
    */
   async write(session, creature, { name, text, base, where }) {
     return (await api.put(url(session, creature), { name, text, base, where })).data
+  },
+  /** Go on with the notes of the project that lay in `folder`; answers as `read`. */
+  async takeOver(session, creature, folder) {
+    return (await api.post(`${url(session, creature)}/take-over`, { folder })).data
   },
 }

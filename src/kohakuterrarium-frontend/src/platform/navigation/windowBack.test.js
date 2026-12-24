@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { ElDialog, ElDrawer, ElMessageBox } from "element-plus"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, nextTick, reactive } from "vue"
 
@@ -23,6 +24,7 @@ beforeAll(() => closeQuestionsOnBack(ElMessageBox))
 let page
 let mounted
 beforeEach(async () => {
+  setActivePinia(createPinia())
   _resetShellKindForTests()
   useShellKind().setOverride("compact")
   mounted = []
