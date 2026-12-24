@@ -1538,6 +1538,37 @@ class TestKtuiWorkflow:
             assert {reply.action_id for reply in replies} == {"deny"}
             await _until(lambda: "waiting" not in screen(), "nothing waits")
 
+            # one that arrives soon after an answer follows it too, on Deny
+            monkeypatch.setattr(interactions, "FOLLOWS_SECONDS", 600)
+            soon = approval("soon-1", "Allow tool: soon1?")
+            await _until(lambda: "soon1?  (solo)" in screen(), "it opened by itself")
+            assert "› ✗  Deny" in screen()
+            app.inject({"key": "enter"})
+            assert (await asyncio.wait_for(soon, 10)).action_id == "deny"
+            # not once something was typed, also when the input is empty again
+            await _until(lambda: "waiting" not in screen(), "the input")
+            app.inject({"text": "n"})
+            await _until(lambda: "> n" in screen(), "typed")
+            app.inject({"key": "backspace"})
+            await _until(lambda: "> n" not in screen(), "empty again")
+            typed = approval("soon-2", "Allow tool: soon2?")
+            await _until(lambda: "F2 to answer" in screen(), "announced")
+            await asyncio.sleep(0.1)
+            assert "✗  Deny" not in screen() and not typed.done()
+            await _settled()
+            app.inject({"key": "f2"})
+            await _until(lambda: "› ✗  Deny" in screen(), "opened by hand")
+            # and not later
+            monkeypatch.setattr(interactions, "FOLLOWS_SECONDS", 0)
+            app.inject({"key": "enter"})
+            await asyncio.wait_for(typed, 10)
+            late = approval("late-1", "Allow tool: late1?")
+            await _until(lambda: "F2 to answer" in screen(), "announced")
+            await asyncio.sleep(0.1)
+            assert "✗  Deny" not in screen()
+            router.submit_reply(UIReply(event_id="late-1", action_id="deny"))
+            await asyncio.wait_for(late, 10)
+
             # answered by another client (the web UI): the card and the waiting item go away
             other = OutputEvent(
                 type="confirm",

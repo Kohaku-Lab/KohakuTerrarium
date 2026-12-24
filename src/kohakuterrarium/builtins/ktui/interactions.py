@@ -6,7 +6,8 @@ the board, inline in the active row) opens the announced one as a dialog at the 
 "Later" closes that again with the agent still waiting. alt+j announces the next one.
 
 After an answer the oldest one that waits opens by itself, unless a message is begun in the
-input; for a moment it takes no key. Nothing else takes the keys by itself but ktui's own
+input; for a moment it takes no key. So does one that arrives shortly after the answer, unless
+something was pressed since. Nothing else takes the keys by itself but ktui's own
 question at the very first start: when an item goes without an answer from here, the keys
 return to the input and the next one is only announced.
 
@@ -41,6 +42,8 @@ logger = get_logger(__name__)
 SETTLE_SECONDS = 0.5
 # a key this soon after a question opened by itself was meant for the one before
 UNSEEN_SECONDS = 0.3
+# a question that arrives this soon after an answer follows it like one that waited
+FOLLOWS_SECONDS = 2.0
 NOTICE_ROWS = 5
 
 
@@ -81,6 +84,10 @@ class Interactions:
         self._head = ""
         # the one that opened by itself after an answer
         self._followed: Pending | None = None
+        # when the last answer was given here, None once something was pressed after it, and
+        # whether the Work page showed what it answered
+        self._answered_at: float | None = None
+        self._on_page = False
         # how many were answered here since the queue was empty
         self._answered = 0
         self._timers: dict[str, asyncio.TimerHandle] = {}
@@ -119,6 +126,15 @@ class Interactions:
         else:
             self.redraw()
         self.shell.refresh()
+        at = self._answered_at
+        if at is None or isinstance(router, LocalRouter) or self._open is not None:
+            return
+        if time.monotonic() - at < FOLLOWS_SECONDS:
+            self._go_on()
+
+    def pressed(self) -> None:
+        """The user does something else: what arrives from now on is only announced."""
+        self._answered_at = None
 
     async def ask(
         self,
@@ -169,10 +185,11 @@ class Interactions:
         pending = self.find(event_id)
         if pending is not None and values.get(LET_THROUGH):
             # an answer given here may settle the one after it too
-            followed = pending is self._followed and self._open is not None
+            following = self._open if pending is self._followed else None
             self._drop(pending)
-            if followed:
-                self._go_on(False)
+            if following is not None:
+                # once its dialog is closed
+                following[1].add_done_callback(lambda _: self._go_on())
             return
         shown = pending or sent
         if shown is None or given == [action_id, values]:
@@ -345,13 +362,13 @@ class Interactions:
         task.add_done_callback(self._tasks.discard)
         self.redraw()
 
-    def _go_on(self, on_page: bool) -> None:
-        """After an answer: opens the oldest one that waits, unless a message is begun.
-        ``on_page``: the Work page showed the answered one and goes on to this one."""
+    def _go_on(self) -> None:
+        """After an answer: opens the oldest one that waits, unless a message is begun. The
+        Work page goes on to it if it showed the answered one."""
         ready = next((p for p in self.items if not away_at(p)), None)
         if ready is None or self.shell.dialogs or self.shell.composing.has_draft:
             return
-        if on_page:
+        if self._on_page:
             self.shell.chrome.choose(f"ask:{ready.id}")
         self.open(ready, UNSEEN_SECONDS)
         self._followed = ready
@@ -452,12 +469,13 @@ class Interactions:
         view.render("markdown_notice", pending.title, body, False)
 
     def _reply(self, pending: Pending, action_id: str, values: dict) -> None:
-        on_page = self.shell.chrome.reads(f"ask:{pending.id}")
+        self._on_page = self.shell.chrome.reads(f"ask:{pending.id}")
         self._answered += 1
         self._drop(pending)
         self._send(pending, action_id, values)
         if not isinstance(pending.router, LocalRouter):
-            self._go_on(on_page)
+            self._answered_at = time.monotonic()
+            self._go_on()
 
     def _send(self, pending: Pending, action_id: str, values: dict) -> None:
         router = pending.router

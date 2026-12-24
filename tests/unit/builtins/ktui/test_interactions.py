@@ -54,7 +54,11 @@ class _Shell:
         self.interactions = Interactions(self)
 
     async def dialog(self, spec, on_open=None, unseen=0.0):
-        return await self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
+        self.dialogs += 1
+        try:
+            return await self.app.run_dialog_async(spec, on_open=on_open, settle=unseen)
+        finally:
+            self.dialogs -= 1
 
     dialogs = 0
     # of the input
@@ -83,6 +87,7 @@ class _Shell:
 @pytest.fixture
 async def shell(monkeypatch):
     monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.0)
+    monkeypatch.setattr(mod, "FOLLOWS_SECONDS", 0.0)
     app = App(backend="test", size=(90, 30), interrupt="event")
     app.start()
     yield _Shell(app)

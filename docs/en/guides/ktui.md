@@ -97,8 +97,9 @@ and `esc` keeps the question waiting. A change of a file is shown as the lines t
 The Work page shows the whole question, such as a long command.
 
 After your answer the oldest question that still waits opens by itself, again on declining, and says which
-one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. If you have begun a
-message, the question is only announced.
+one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
+that arrives within 2 seconds of your answer opens in the same way, unless you pressed something since.
+If you have begun a message, the question is only announced.
 
 At the very first start one opens by itself as well: how to connect a model. `esc` leaves it
 waiting like the others. Leaving a way to connect one leads back to the list, and in the tutorial a

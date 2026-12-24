@@ -177,9 +177,10 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   the first other answer, typed text chooses nothing, esc or "Later" keeps it waiting with
   the draft untouched. After an answer the oldest one that waits opens by itself, unless a
   message is begun in the input; its title says "2 of 3" and it takes no key before it was on
-  screen for 0.3 seconds. When one goes away unanswered the keys return to the input; the next
-  one is only announced, and an F2 within half a second of the notice changing by itself is not
-  taken for it. alt+j announces another one.
+  screen for 0.3 seconds. One that arrives within 2 seconds of an answer opens in the same way
+  if nothing was pressed since. When one goes away unanswered the keys return to the input; the
+  next one is only announced, and an F2 within half a second of the notice changing by itself is
+  not taken for it. alt+j announces another one.
 - **Docked dialogs**: pickers, the board, traces and approvals open where the input box
   is, in every mode; esc gives the input back. Pickers have focus areas (sections, list,
   options): ←/→ move the focus, ↑↓ act on it. Multi-select questions tick with space and
