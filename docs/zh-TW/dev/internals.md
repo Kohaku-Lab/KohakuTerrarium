@@ -38,7 +38,7 @@ Registry 初始化有三個階段：接上生物宣告的工具、丟掉當前�
 
 ### 1.2 控制器迴圈與事件模型
 
-一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`subagent_output`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
+一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
 每個產生事件的地方都呼叫 `agent.post_event(event)`，它在返回之前就把事件放進 agent 的 `EventInbox` (`core/event_inbox.py`)。每個 agent 有一個消費者 (`core/agent/turn/event_loop.py`)，以最前面的事件開啟輪次；`core/agent/turn/mid_turn.py` 在每個輪次邊界把等待中的事件併入執行中的輪次。可堆疊事件合併成同一則 user message；不可堆疊事件與被等待的 `run()` 有自己的輪次，只會擋住同一個發送者後來的事件。
 
@@ -79,9 +79,9 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 
 ### 1.4 子代理派發
 
-子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 共用父代理的 registry、LLM、工具格式，但維護自己的對話。
+子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 使用父代理的工具、LLM 和工具格式，並有自己的 `Controller` 和 `Executor`。每一步做什麼、在那一步被停止時會怎樣，見 `modules/subagent/README.md`。
 
-執行完成後會推一個 `subagent_output` 事件回父控制器。
+在背景執行的子代理，結果和工具一樣以 `tool_complete` 事件送到父代理。
 
 共用的迭代預算由 `SubAgentManager._resolve_child_budget` 決定：`budget_allocation` 建立子代理自己的新預算；否則父代理有預算物件時，`budget_inherit` 重用它。
 

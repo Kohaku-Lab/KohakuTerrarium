@@ -2,7 +2,7 @@
 
 import logging
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -150,6 +150,7 @@ from kohakuterrarium.api.routes.persistence import (
     summary_edit as persistence_summary_edit,
     workspace_move as persistence_workspace_move,
 )
+from kohakuterrarium.api.routes.persistence import usage as persistence_usage
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence import saved_drives as persistence_drives
 from kohakuterrarium.api.routes import runtime_graph as runtime_graph_route
@@ -458,6 +459,7 @@ def create_app(
         persistence_sidebar.router, prefix="/api/sidebar", tags=["sessions"]
     )
     app.include_router(persistence_pearls.router, prefix="/api/pearls", tags=["pearls"])
+    app.include_router(persistence_usage.router, prefix="/api/usage", tags=["usage"])
 
     # Registry and config prefixes mount the catalog routers directly so existing
     # frontend URLs and concern-specific URLs share one implementation.
@@ -824,7 +826,8 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         """Return an existing file only when it resolves beneath ``static_dir``."""
         if not full_path or full_path.startswith("/"):
             return None
-        if ".." in full_path.split("/"):
+        # An absolute one may name a network folder, and looking there signs in to it.
+        if ".." in full_path.split("/") or PurePath(full_path).anchor:
             return None
         candidate = static_dir / full_path
         if not candidate.is_file():

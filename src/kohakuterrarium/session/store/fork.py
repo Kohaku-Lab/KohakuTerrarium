@@ -7,8 +7,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.building import (
     building_name,
     copy_artifacts,
@@ -23,7 +21,10 @@ from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.guests import GUESTS
-from kohakuterrarium.session.store.records.questions import OPEN_QUESTIONS
+from kohakuterrarium.session.store.records.questions import (
+    OPEN_QUESTIONS,
+    STOPPED_DRIVES,
+)
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
@@ -51,6 +52,7 @@ from kohakuterrarium.session.vault.io import (
     scan_keys,
     write_rows,
 )
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -71,6 +73,7 @@ _PARENT_ONLY_META = frozenset(
         HEARD_BY_KEY,
         GUESTS,
         OPEN_QUESTIONS,
+        STOPPED_DRIVES,
         LIFECYCLE_KEY,
     }
 )

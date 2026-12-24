@@ -102,6 +102,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * The page of the pearls: what the creatures of every session made, running or not, changed
@@ -324,6 +325,7 @@ watch(
     kind.value = project.value = ""
   },
 )
+useServerChanged(["pearls"], () => load())
 onMounted(async () => {
   void settleDeletions().then(() => load())
   await nextTick()

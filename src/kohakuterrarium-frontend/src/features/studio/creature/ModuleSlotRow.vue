@@ -11,8 +11,8 @@
       <span class="shrink-0 max-w-[45%] kt-text-body font-mono text-warm-800 dark:text-warm-200 truncate" :title="name">{{ name }}</span>
       <span class="flex-1 min-w-0 kt-text-caption text-warm-500 truncate" :title="description">{{ description }}</span>
 
-      <span v-if="inherited" class="kt-text-micro font-medium px-1.5 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
-      <span v-else-if="!own && type !== 'builtin' && type !== 'trigger'" class="kt-text-micro font-medium px-1.5 py-0.5 rounded bg-amber/20 text-[var(--kg-ink-amber)]">
+      <span v-if="inherited" class="kt-text-micro px-2 py-0.5 rounded-full bg-warm-200/60 dark:bg-warm-800 text-warm-500" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
+      <span v-else-if="!own && type !== 'builtin' && type !== 'trigger'" class="kt-text-micro px-2 py-0.5 rounded-full bg-warm-200/60 dark:bg-warm-800 text-warm-500">
         {{ type }}
       </span>
 

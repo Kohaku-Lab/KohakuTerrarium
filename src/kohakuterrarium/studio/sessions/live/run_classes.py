@@ -3,11 +3,12 @@
 :func:`read_run_classes` reads the run records, :func:`read_killed_jobs`
 the jobs the restart killed and :func:`read_waiting_inputs` what was typed and
 waited for a turn, before resume starts anything;
-:func:`apply_run_classes` then stops the creatures that were stopped and,
-when asked (boot restore), tells the ones cut off mid-turn or whose jobs
-were killed what happened, once their saved state is restored.
+:func:`apply_run_classes` then stops the creatures that were stopped and tells
+the ones cut off mid-turn or whose jobs were killed what happened: at once when
+asked (boot restore), else with whatever their model reads next.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,9 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 INTERRUPTED = "interrupted"
 ASK = "ask"
@@ -29,6 +33,9 @@ CONTINUE_NUDGE = (
     "that turn was cut off. Pick up where you left off and keep working on the "
     "task.]"
 )
+# What a creature is told that goes on after the slip about its lost jobs.
+JOBS_LOST_NUDGE = "[KT, which runs you, restarted. Go on with what is still open.]"
+JOBS_LOST = "restart"
 
 
 def read_run_classes(path: str | Path, *, of_boot: str = "") -> dict[str, str]:
@@ -59,27 +66,34 @@ def _class_of(record: dict | None, was_shut: bool) -> str:
     return LEFT_TO_USER if left else found
 
 
+def read_last_run(path: str | Path) -> dict[str, dict[str, Any]]:
+    """What :func:`apply_run_classes` needs of a session file (requires blocking).
+
+    Empty when it cannot be read: every creature then resumes as it is.
+    """
+    try:
+        return {
+            "classes": read_run_classes(path),
+            "jobs": read_killed_jobs(path),
+            "inputs": read_waiting_inputs(path),
+        }
+    except Exception as exc:  # noqa: BLE001 - the session resumes without it
+        logger.warning("run records unreadable", path=str(path), error=str(exc))
+        return {"classes": {}}
+
+
 def read_killed_jobs(path: str | Path) -> dict[str, list[dict]]:
     """``agent → jobs the last boot left unfinished`` from a session file (requires blocking).
 
-    Only jobs started after that boot began hosting the session count; a
-    session without that mark falls back to the start of each agent's last turn.
+    Only jobs started after a server began hosting the session count, or, when a
+    terminal had it last, after that one began.
     """
     store = SessionStore.open_readonly(Path(path))
     try:
         agents = list(store.meta.get("agents") or [])
-        lifecycle = run_state.read_lifecycle(store)
-        hosted_at = lifecycle.get("hosted_at")
-        shutdown_at = (
-            lifecycle.get("updated_at")
-            if lifecycle.get("stop_reason") == run_state.STOP_SHUTDOWN
-            else None
-        )
         out: dict[str, list[dict]] = {}
         for agent in agents:
-            since = hosted_at or (run_state.read_run(store, agent) or {}).get(
-                "started_at"
-            )
+            since, shutdown_at = _last_hosted(store, agent)
             if since is None:
                 continue
             jobs = job_reaper.killed_jobs(store, agent, float(since), shutdown_at)
@@ -88,6 +102,18 @@ def read_killed_jobs(path: str | Path) -> dict[str, list[dict]]:
     finally:
         store.close(update_status=False)
     return out
+
+
+def _last_hosted(store: SessionStore, agent: str) -> tuple[float | None, float | None]:
+    """When the last process that ran ``agent`` began, and when it was shut down."""
+    lifecycle = run_state.read_lifecycle(store)
+    record = run_state.read_run(store, agent) or {}
+    hosted_at, ended_at = lifecycle.get("hosted_at"), lifecycle.get("updated_at") or 0
+    in_terminal = not lifecycle.get("live") or lifecycle.get("stop_reason")
+    if not hosted_at or (in_terminal and (record.get("started_at") or 0) > ended_at):
+        return record.get("boot_at") or record.get("started_at"), None
+    shut = lifecycle.get("stop_reason") == run_state.STOP_SHUTDOWN
+    return hosted_at, ended_at if shut else None
 
 
 def read_waiting_inputs(path: str | Path) -> dict[str, list[dict]]:
@@ -109,7 +135,7 @@ def nudge_text(interrupted: bool, jobs: list[dict], asks: str = "") -> str:
     ``asks`` names the question to the user that it still waits for.
     """
     if not jobs:
-        return CONTINUE_NUDGE
+        return CONTINUE_NUDGE if interrupted else JOBS_LOST_NUDGE
     lead = (
         "KT, which runs you, restarted in the middle of your last turn, so "
         "that turn was cut off."
@@ -132,13 +158,10 @@ def _still_asks(creature: Any, jobs: list[dict]) -> str:
     return named(questions[-1].id, questions[-1].spec) if questions else ""
 
 
-def _reaper(store: Any, agent: str, jobs: list[dict]):
-    async def mark() -> None:
-        if store is not None:
-            ids = [job["job_id"] for job in jobs]
-            await store.run(job_reaper.mark_reaped, store, agent, ids)
-
-    return mark
+async def _mark_told(store: Any, agent: str, jobs: list[dict]) -> None:
+    if store is not None:
+        ids = [job["job_id"] for job in jobs]
+        await store.run(job_reaper.mark_reaped, store, agent, ids)
 
 
 async def apply_run_classes(
@@ -157,7 +180,8 @@ async def apply_run_classes(
     is told so once its saved state is restored; reported jobs are recorded
     so a later restart does not report them again. One that only stood still for the
     user's answer is not told: the answer starts its next turn. Without ``nudge`` it
-    waits until the user has the creature go on. ``inputs`` are given to their creatures either way;
+    waits until the user writes or has the creature go on, and hears of its lost jobs
+    then. ``inputs`` are given to their creatures either way;
     without ``send_inputs``, or in a stopped creature, they wait for the user to send them.
     A creature whose last turn failed, or that asked and stood still, is still told so.
     """
@@ -197,11 +221,19 @@ async def apply_run_classes(
                 for job in lost
             ]
         if cut_off or lost:
-            reaper = _reaper(store, key, lost) if lost else None
-            creature.cut_off = CutOff(nudge_text(cut_off, lost, asks), reaper)
+            text = nudge_text(cut_off, lost, asks)
+            told = partial(_mark_told, store, key, lost) if lost else None
             if nudge and verdict != LEFT_TO_USER:
+                creature.cut_off = CutOff(text, told)
                 creature.go_on()
-            elif verdict == INTERRUPTED and store is not None:
-                await store.run(run_state.leave_to_user, store, key)
+            else:
+                if told is not None:
+                    creature.agent.add_slip(
+                        text, source=JOBS_LOST, lasting=True, any_branch=True
+                    )
+                    await told()
+                creature.cut_off = CutOff(nudge_text(cut_off, []))
+                if verdict == INTERRUPTED and store is not None:
+                    await store.run(run_state.leave_to_user, store, key)
         put_back(creature, waiting, send=send_inputs)
     return {"stopped": stopped, "interrupted": interrupted, "killed": killed}

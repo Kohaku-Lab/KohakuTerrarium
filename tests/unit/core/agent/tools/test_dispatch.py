@@ -22,7 +22,6 @@ from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.jobs.job import JobResult
 from kohakuterrarium.llm.message import ImagePart
-from kohakuterrarium.modules.subagent.result import SubAgentResult
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 
 # ── fake agent harness ───────────────────────────────────────────
@@ -42,15 +41,8 @@ class _Controller:
         self.conversation.append("system", "sys")
 
 
-class _SubAgentJob:
-    def __init__(self):
-        self.subagent = MagicMock()
-        self.subagent.cancel = MagicMock()
-
-
 class _SubAgentManager:
     def __init__(self):
-        self._jobs: dict[str, _SubAgentJob] = {}
         self._results: dict[str, Any] = {}
 
     def get_result(self, job_id):
@@ -88,6 +80,7 @@ class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
         self._interrupt_finalizers = set()
         self._interrupt_fence_wakeup = asyncio.Event()
         self._bg_controller_notify = {}
+        self._turn_dispatched_bg = set()
         self._termination_checker = None
         self._running = True
 
@@ -302,53 +295,6 @@ class TestEmitDirectCompletion:
             assert detail.startswith(text) and meta["error"] == said["error"]
 
 
-# ── _add_native_results_to_conversation ──────────────────────────
-
-
-class TestAddNativeResults:
-    @pytest.mark.parametrize(
-        "result, words",
-        [
-            (dict(output="hello", exit_code=0), ["hello"]),
-            (dict(error="boom", output="partial"), ["Error", "boom", "partial"]),
-            (RuntimeError("crash"), ["Error", "crash"]),
-            (SubAgentResult(error="stopped", interrupted=True), ["Interrupted"]),
-            (dict(error="stopped", cancelled=True), ["Cancelled"]),
-        ],
-    )
-    def test_a_result_answers_its_call(self, agent, result, words):
-        if isinstance(result, dict):
-            result = JobResult(job_id="bash_x", **result)
-        agent._add_native_results_to_conversation(
-            agent.controller, ["bash_x"], {"bash_x": result}, {"bash_x": "call_1"}
-        )
-        last = agent.controller.conversation.get_messages()[-1]
-        assert (last.role, last.tool_call_id) == ("tool", "call_1")
-        assert all(word in last.content for word in words)
-
-
-# ── _format_text_results ─────────────────────────────────────────
-
-
-class TestFormatTextResults:
-    @pytest.mark.parametrize(
-        "result, words",
-        [
-            (dict(output="hello", exit_code=0), ["bash_x", "OK", "hello"]),
-            (dict(output="bad", exit_code=2), ["exit=2", "bad"]),
-            (dict(error="boom"), ["ERROR", "boom"]),
-            (RuntimeError("oops"), ["FAILED", "oops"]),
-            (SubAgentResult(error="stopped", interrupted=True), ["INTERRUPTED"]),
-            (dict(error="stopped", cancelled=True), ["CANCELLED"]),
-        ],
-    )
-    def test_a_result_as_text(self, agent, result, words):
-        if isinstance(result, dict):
-            result = JobResult(job_id="bash_x", **result)
-        out = agent._format_text_results(["bash_x"], {"bash_x": result})
-        assert all(word in out for word in words)
-
-
 # ── _wait_handles ────────────────────────────────────────────────
 
 
@@ -436,11 +382,6 @@ class TestFinalizeInterruptedDirectJob:
         assert [call[0] for call in agent.output_router.activity_calls] == [
             "tool_error"
         ]
-        agent._add_native_results_to_conversation(
-            agent.controller, [job_id], {job_id: result}, {job_id: "call_preentry"}
-        )
-        assert "Interrupted" in agent.controller.conversation.get_messages()[-1].content
-        assert "INTERRUPTED" in agent._format_text_results([job_id], {job_id: result})
 
     async def test_full_turn_finalizer_preserves_failure_after_cancel(self, agent):
         agent.controller.conversation.append(

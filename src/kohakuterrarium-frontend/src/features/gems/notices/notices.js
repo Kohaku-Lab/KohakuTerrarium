@@ -12,7 +12,7 @@ import { translate } from "@/platform/i18n/i18n"
 import "@/platform/i18n/gemsTexts"
 import { plainLine } from "@/features/chat/message/plainText"
 
-// Also while the page is hidden, when nobody else asks for the list.
+// While the page is hidden, when nothing tells of changes.
 const LOOK_MS = 60000
 const TEXT_CHARS = 200
 const RUNG = "kt.gems.rung"
@@ -54,9 +54,23 @@ export function startNotices() {
 
   const stop = watch(() => gems.gems, notice, { immediate: true })
   if (!gems.loaded) void gems.load({ join: true })
-  const timer = setInterval(() => gems.gems.length && gems.load({ join: true }), LOOK_MS)
+  let stopFollowing = null
+  const stopFirst = watch(
+    () => gems.gems.length > 0,
+    (some) => {
+      stopFollowing?.()
+      stopFollowing = some ? gems.watch() : null
+    },
+    { immediate: true },
+  )
+  const timer = setInterval(
+    () => document.hidden && gems.gems.length && gems.load({ join: true }),
+    LOOK_MS,
+  )
   return () => {
     stop()
+    stopFirst()
+    stopFollowing?.()
     clearInterval(timer)
   }
 }

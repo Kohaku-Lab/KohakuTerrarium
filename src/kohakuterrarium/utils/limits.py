@@ -10,11 +10,12 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from kohakuterrarium.errors import ClosedPathError
 from kohakuterrarium.utils.file.scope import Access, FolderScope, Refusal
 
+_T = TypeVar("_T")
 _OWN_CODE = "kohakuterrarium."
 
 
@@ -71,6 +72,17 @@ def under(limits: Limits | None) -> Iterator[None]:
         _in_force.reset(token)
 
 
+def keeping_limits(call: Callable[..., _T]) -> Callable[..., _T]:
+    """``call`` for a thread that knows nothing of its caller: under the limits here."""
+    limits = current_limits()
+
+    def limited(*args: Any, **kwargs: Any) -> _T:
+        with under(limits):
+            return call(*args, **kwargs)
+
+    return limited
+
+
 def limits_of(source: Any) -> Limits | None:
     """The limits of the creature behind an agent, a creature or a tool context."""
     agent = getattr(source, "agent", None) or source
@@ -107,6 +119,7 @@ __all__ = [
     "Limits",
     "current_limits",
     "is_open",
+    "keeping_limits",
     "limits_of",
     "require_open",
     "runs_code",

@@ -1,0 +1,111 @@
+"""Which sessions belong to the creatures that are being raised (requires blocking)."""
+
+import hashlib
+import os
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+
+from kohakuterrarium.utils.file.atomic import read_json, write_json
+
+FILE = "raising.json"
+
+
+def studio_folder(session_dir: str | Path) -> Path:
+    """Where Studio keeps what belongs to the account of ``session_dir``."""
+    return Path(session_dir).parent / "studio"
+
+
+@dataclass
+class Raised:
+    """What Studio remembers of one creature; paths are of session files."""
+
+    folder: str
+    trial: str = ""
+    keeper: str = ""
+    # The state of its files that the trial was last loaded with.
+    taken: str = ""
+    # The folder the trial works in.
+    works_in: str = ""
+    # The state of its files when the user last asked the keeper for something, and
+    # the name of the file that has them.
+    before: str = ""
+    before_in: str = ""
+    # The name its folder has now, once it was renamed.
+    moved_to: str = ""
+
+
+@dataclass
+class Records:
+    """The record of every creature, in one file per folder of sessions."""
+
+    home: Path
+    _known: dict[str, Raised] = field(default_factory=dict)
+
+    @classmethod
+    def at(cls, session_dir: str | Path) -> "Records":
+        """The records of the account whose sessions are in ``session_dir``."""
+        home = studio_folder(session_dir)
+        saved = read_json(home / FILE)
+        rows = saved.get("creatures") if isinstance(saved, dict) else None
+        names = {one.name for one in fields(Raised)}
+        known = [
+            Raised(**{key: str(value) for key, value in row.items() if key in names})
+            for row in rows or []
+            if isinstance(row, dict) and row.get("folder")
+        ]
+        return cls(home, {_key(one.folder): one for one in known})
+
+    def of(self, folder: str | Path) -> Raised:
+        return self._known.setdefault(_key(folder), Raised(str(folder)))
+
+    def rename(self, old: str | Path, new: str | Path) -> Raised:
+        """The record goes along to ``new``; ``old`` says where it went."""
+        moved = self._known.pop(_key(old), None) or Raised(str(old))
+        moved.folder, moved.moved_to = str(new), ""
+        self._known[_key(new)] = moved
+        self._known[_key(old)] = Raised(str(old), moved_to=Path(new).name)
+        return moved
+
+    def sessions(self) -> dict[str, str]:
+        """The folder of the creature for each session file that is kept."""
+        return {
+            path: one.folder
+            for one in self._known.values()
+            for path in (one.trial, one.keeper)
+            if path
+        }
+
+    def forget(self, folder: str | Path) -> None:
+        self._known.pop(_key(folder), None)
+
+    def save(self) -> None:
+        self.home.mkdir(parents=True, exist_ok=True)
+        rows = [
+            {key: value for key, value in asdict(one).items() if value}
+            for one in self._known.values()
+        ]
+        kept = [row for row in rows if len(row) > 1]
+        write_json(self.home / FILE, {"creatures": kept})
+
+    def work_folder(self, folder: str | Path) -> Path:
+        """A folder of its own for the trial of a creature."""
+        path = Path(folder)
+        mark = hashlib.sha256(_key(folder).encode()).hexdigest()[:8]
+        return self.home / "trials" / f"{path.name}-{mark}"
+
+    def before_file(self, one: Raised) -> Path:
+        """Where its files are kept as they were; the same place under a new name."""
+        if not one.before_in:
+            one.before_in = f"{self.work_folder(one.folder).name}.json"
+        return self.home / "before" / one.before_in
+
+    def is_work_folder(self, folder: str | Path) -> bool:
+        """Whether ``folder`` is one that was made for a trial."""
+        return Path(folder).parent == self.home / "trials"
+
+
+def _key(folder: str | Path) -> str:
+    return os.path.normcase(os.path.abspath(folder))
+
+
+__all__ = ["Raised", "Records", "studio_folder"]

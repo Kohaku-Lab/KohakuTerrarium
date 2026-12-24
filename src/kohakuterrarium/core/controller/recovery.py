@@ -10,6 +10,7 @@ from kohakuterrarium.llm.recovery.status import observe_model_recovery
 from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.utils.limits import Limits, under
 
 
 async def chat_with_recovery(
@@ -18,10 +19,11 @@ async def chat_with_recovery(
     messages: list[dict],
     *,
     media_session_path: str | Path | None = None,
+    limits: Limits | None = None,
     reports: CallReports | None = None,
     **kwargs: Any,
 ) -> AsyncIterator[str]:
-    """Bind recovery observers and session media to provider execution steps."""
+    """Bind recovery observers, session media and limits to provider execution steps."""
 
     async def notify(payload: dict) -> None:
         if output_router is not None:
@@ -30,7 +32,7 @@ async def chat_with_recovery(
             )
 
     reports = reports or CallReports(output_router)
-    with session_media_scope(media_session_path):
+    with session_media_scope(media_session_path), under(limits):
         stream = llm.chat(messages, **kwargs)
     try:
         while True:
@@ -38,6 +40,7 @@ async def chat_with_recovery(
                 observe_model_recovery(notify),
                 observe_tool_call_progress(reports.report, reports.wants_text),
                 session_media_scope(media_session_path),
+                under(limits),
             ):
                 try:
                     chunk = await anext(stream)
@@ -45,7 +48,11 @@ async def chat_with_recovery(
                     return
             yield chunk
     finally:
-        with observe_model_recovery(notify), session_media_scope(media_session_path):
+        with (
+            observe_model_recovery(notify),
+            session_media_scope(media_session_path),
+            under(limits),
+        ):
             reports.finish()
             close = getattr(stream, "aclose", None)
             if close is not None:

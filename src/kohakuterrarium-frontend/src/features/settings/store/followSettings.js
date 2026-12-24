@@ -27,7 +27,11 @@ export function useFollowSettings() {
       void syncDesktopChoices()
     }),
     onHostReady(() => void syncDesktopChoices()),
-    watchKind("prefs", { watching: refreshPrefs, changed: refreshPrefs, down: () => {} }),
+    watchKind("prefs", {
+      watching: (same) => same || refreshPrefs(),
+      changed: refreshPrefs,
+      down: () => {},
+    }),
   ]
   onBeforeUnmount(() => ends.forEach((end) => end()))
 }

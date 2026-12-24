@@ -77,7 +77,7 @@ async def test_resume_registers_real_history_without_index_io_on_loop(
                 await asyncio.to_thread(hook.detach)
 
 
-async def test_resume_keeps_stopped_creatures_stopped_and_does_not_nudge(
+async def test_resume_keeps_stopped_creatures_stopped_and_tells_of_lost_jobs_when_asked(
     tmp_path, monkeypatch
 ):
     config = tmp_path / "worker.yaml"
@@ -94,6 +94,7 @@ async def test_resume_keeps_stopped_creatures_stopped_and_does_not_nudge(
         store.init_meta(name, "agent", str(config), str(tmp_path), ["worker"])
         monkeypatch.setattr(rs, "BOOT_ID", "earlier")
         rs.write_run(store, "worker", state)
+        store.append_event("worker", "tool_call", {"name": "bash", "call_id": "b1"})
         store.close()
     monkeypatch.setattr(rs, "BOOT_ID", "now")
     async with Terrarium(session_dir=str(tmp_path)) as engine:
@@ -102,7 +103,7 @@ async def test_resume_keeps_stopped_creatures_stopped_and_does_not_nudge(
             service, tmp_path / "halted.kohakutr", llm=ScriptedLLM(["x"])
         )
         cutoff = await resume_session(
-            service, tmp_path / "cutoff.kohakutr", llm=ScriptedLLM(["x"])
+            service, tmp_path / "cutoff.kohakutr", llm=(llm := ScriptedLLM(["x"]))
         )
         forced = await resume_session(
             service,
@@ -125,6 +126,8 @@ async def test_resume_keeps_stopped_creatures_stopped_and_does_not_nudge(
             if m["role"] == "user"
         ]
         assert users == []
+        await creature(cutoff.session_id).run("hello", timeout=20)
+        assert "job b1" in str(llm.call_log[-1])
         assert (
             live_sessions().get(tmp_path / "halted.kohakutr")["session_id"]
             == halted.session_id

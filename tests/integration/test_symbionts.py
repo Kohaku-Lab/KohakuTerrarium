@@ -247,7 +247,8 @@ class TestSymbionts:
             assert pointed in await kt_link("read", "--last", "3")
             guide = ("call", "kt_look", "at=guide/models-and-keys")
             assert "kt_point" not in await kt_link(*guide)
-            async with connect(server.url.replace("http", "ws") + "/ws/page") as tab:
+            socket = server.url.replace("http", "ws")
+            async with connect(f"{socket}/ws/page") as tab:
 
                 async def says(**frame) -> None:
                     await tab.send(json.dumps(frame))
@@ -320,7 +321,16 @@ class TestSymbionts:
             waiting = asyncio.create_task(kt_link("wait", "--only", work))
             worker.agent.post_event(create_user_input_event("call the gem"))
             assert f"{work}/Work -> you: please help me" in await waiting
-            await kt_link("send", "user", "it goes well")
+            async with connect(f"{socket}/ws/changes") as feed:
+                # An open page hears of it, and asks for neither list meanwhile.
+                both = {"symbionts", f"symbiont:{row['id']}"}
+                await feed.send(json.dumps({"watch": sorted(both)}))
+                while set(json.loads(await feed.recv()).get("kinds", ())) != both:
+                    continue
+                await kt_link("send", "user", "it goes well")
+                while both:
+                    told = json.loads(await asyncio.wait_for(feed.recv(), 30))
+                    both -= set(told.get("kinds", ()))
             assert (await page("GET"))["symbionts"][0]["unread"] == 1
             entries = (await page("GET", f"/{row['id']}/timeline"))["entries"]
             told = next(e for e in entries if e["kind"] == "told")

@@ -26,7 +26,7 @@ from kohakuterrarium.session.store.records.snapshot import (
 )
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import read_prefix
-from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
+from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, page_size
 from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
@@ -481,7 +481,7 @@ def test_the_new_file_has_small_pages_and_no_search_tables(tmp_path, version):
     before = source.read_bytes()
     target = Path(ensure_latest_version(source))
     assert source.read_bytes() == before
-    assert page_size(target) == PAGE_SIZE
+    assert page_size(target) == SESSION_PAGE_SIZE
     with closing(sqlite3.connect(target)) as db:
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master")}
         (empty,) = db.execute("PRAGMA freelist_count").fetchone()

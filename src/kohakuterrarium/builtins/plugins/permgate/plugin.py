@@ -75,11 +75,7 @@ class PermGatePlugin(BasePlugin):
     """Block risky tool calls until the user explicitly approves."""
 
     name = "permgate"
-    description = (
-        "Pause tool execution and ask the user to approve via a confirm "
-        "dialog. Default config gates every tool with a never-timeout "
-        "wait — configure ``gated_tools`` / ``allowlist`` to scope it."
-    )
+    description = "Asks you before a tool runs, and waits for your answer."
     priority = 100  # Approval sees the arguments after earlier plugins rewrite them.
     inherit_fork_policy = True
     copied_to_subagents = False  # Only the parent has an output to ask on.
@@ -91,19 +87,13 @@ class PermGatePlugin(BasePlugin):
                 "type": "list",
                 "item_type": "string",
                 "default": [],
-                "doc": (
-                    "Tool names that require approval. Empty list = gate "
-                    'every tool. Use ``"*"`` to match all tools.'
-                ),
+                "doc": "Tools you are asked about. Empty = every tool.",
             },
             "allowlist": {
                 "type": "list",
                 "item_type": "string",
                 "default": [],
-                "doc": (
-                    "Tools that never require approval, even if listed in "
-                    "gated_tools."
-                ),
+                "doc": "Tools you are never asked about, also when listed above.",
             },
             "skip_unchanging": {
                 "type": "bool",
@@ -118,10 +108,7 @@ class PermGatePlugin(BasePlugin):
                 "type": "float",
                 "default": None,
                 "min": 0,
-                "doc": (
-                    "Seconds to wait for the user. Null = wait forever "
-                    "(default — humans walk away from keyboards)."
-                ),
+                "doc": "Seconds to wait for your answer. Empty = as long as it takes.",
             },
             "surface": {
                 "type": "enum",

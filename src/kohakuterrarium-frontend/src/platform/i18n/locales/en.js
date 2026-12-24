@@ -124,6 +124,7 @@ export default {
   "sessions.resumeFailed": "Failed to resume: {message}",
   "sessions.deleteConfirm": 'Delete the session "{name}"?',
   "sessions.deleted": "Session deleted",
+  "sessions.deletedNamed": "Session “{name}” was deleted",
   "sessions.deleteFailed": "Failed to delete: {message}",
   "sessions.buildEmbeddings": "Build embeddings",
   "sessions.rebuildEmbeddings": "Rebuild embeddings",
@@ -628,6 +629,20 @@ export default {
   "chat.clearConfirm": "Clear conversation context? Chat history will be preserved in the session.",
   "chat.attachmentTooLarge": ({ name, size, limit }) =>
     `${name} is ${size}, over the ${limit} attachment limit.`,
+  "chat.given.picture": "This model does not see pictures: it gets the name and place of {name}.",
+  "chat.given.sound":
+    "{name}: the creature gets its name and place; it does not see or hear it by itself.",
+  "chat.given.pages": "{name}: of a long PDF the creature reads the pages it needs.",
+  "chat.given.rest": "{name}: the creature gets the beginning and reads on where it needs to.",
+  "chat.given.content": "{name}: the creature gets its name and place, and opens what it needs.",
+  "chat.given.saved":
+    "{name}: too large for the message, so it is saved in the creature's folder “attachments”; the creature opens what it needs.",
+  "chat.given.folder":
+    "{name} is a folder. Attach the files in it, or write its path in the message.",
+  "chat.given.noRoom":
+    "{name} is too large for a channel. Give it to one creature, or write its path in the message.",
+  "chat.given.notSaved":
+    "{name} could not be saved while the connection is away. Your message is still here: send it again when it is back.",
   "chat.attachmentNotImage": ({ name }) => `${name} is not a recognised image.`,
   "chat.disconnected": "Disconnected — reconnecting…",
   "chat.queueShowMore": ({ count }) => `+${count} more queued`,
