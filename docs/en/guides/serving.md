@@ -48,7 +48,7 @@ kt web --log-level DEBUG
 ```
 
 - Default host `127.0.0.1`, port `8001` (auto-increments if busy).
-- `--dev` serves API only; run `npm run dev --prefix src/kohakuterrarium-frontend` separately for HMR.
+- `--dev` starts without a built page; run `npm run dev --prefix src/kohakuterrarium-frontend` separately for HMR. Other devices (Use from other devices) get the last built page, so build once before you open KT to them.
 - Runs until Ctrl+C.
 
 Without a built frontend you'll see a placeholder; build it once from source:

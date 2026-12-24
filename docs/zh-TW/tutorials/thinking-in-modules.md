@@ -120,15 +120,27 @@ terrarium:
 
 多半會做到，但不是每次。用不用工具由模型決定，而這次的要求是不能由它決定。所以這件事不寫在說明裡，寫在接線裡。
 
-打開 `terrarium.yaml`，把這一段貼在 `can_send: [chat]` 的下面。檔案最後兩行（`channels:` 和 `chat: 圖書館的群組`）留在最後，不用動：
+打開 `terrarium.yaml`，把整個檔案換成下面這樣。多出來的只有兩處：第一隻生物的最後一行 `output_wiring`，和第二隻生物。
 
 ```yaml
-      # 第一隻生物的最後一行，和 system_prompt: 對齊
-      output_wiring: [薄荷]
-    # 第二隻生物，和第一隻的 - name: 對齊
-    - name: 薄荷
+terrarium:
+  name: front_desk
+  creatures:
+    - name: 茉莉
+      system_prompt: |
+        你在圖書館的群組裡值班。圖書館每天開到晚上九點，星期一休館。
+        群組裡的每一則訊息你都會收到。
+        有人問開館的事，就用 send_channel 回到群組。
+        其他閒聊不用回，在自己的對話裡寫一句你為什麼不回就好。
+      channels:
+        listen:   [chat]
+        can_send: [chat]
+      output_wiring: [薄荷]      # 新增：每次處理完，都交給薄荷
+    - name: 薄荷                 # 新增：接班的生物
       system_prompt: |
         你接下一班。別人交給你的每一份結果，都用一句話記下來。
+  channels:
+    chat: 圖書館的群組
 ```
 
 已經開著的工作階段不會跟著檔案改變，所以照前面的方法再開一個新的。這次「生物」下面有兩隻。先點開第二隻的對話看一眼，現在是空的。

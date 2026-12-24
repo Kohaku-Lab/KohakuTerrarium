@@ -95,7 +95,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
     app = create_app(
         creatures_dirs=creatures_dirs,
         terrariums_dirs=terrariums_dirs,
-        static_dir=None if source else WEB_DIST_DIR,
+        static_dir=WEB_DIST_DIR,
     )
     app.state.desktop_source = source
     mark_startup("desktop_app_created", surface="desktop")

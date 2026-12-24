@@ -397,7 +397,7 @@ def run_web_server(
     ``idle_exit``: stop once no session has run for that many seconds (a server started on
     demand by ktui).
 
-    Development mode omits static frontend serving. ``kt serve`` provides
+    Development mode starts without a built page and serves one that is there. ``kt serve`` provides
     ``state_path`` to receive the selected port, and ``in_terminal`` when a person
     reads the output and not a log. Lab-host mode also starts the
     WebSocket transport at ``lab_bind``, for workers that present ``lab_token`` or,
@@ -411,9 +411,8 @@ def run_web_server(
     # there alongside uvicorn output. Reconfiguration is idempotent.
     enable_stderr_logging(log_level)
     tune_server_interpreter()
-    static_dir = None if dev else WEB_DIST_DIR
 
-    if not dev and not (static_dir and static_dir.is_dir()):
+    if not dev and not WEB_DIST_DIR.is_dir():
         logger.error(
             "web_dist not found — run 'npm run build --prefix src/kohakuterrarium-frontend' first, "
             "or use --dev mode",
@@ -444,7 +443,7 @@ def run_web_server(
     app = create_app(
         creatures_dirs=creatures_dirs,
         terrariums_dirs=terrariums_dirs,
-        static_dir=static_dir,
+        static_dir=WEB_DIST_DIR,
         lab_mode=mode,
         lab_bind=lab_bind,
         lab_token=lab_token,
