@@ -192,6 +192,7 @@ class HostNode:
         self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
         self.record.deleted_channels.keep_on(self._shelf.line("channels"))
         self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
+        self.record.line_limits.keep_on(self._shelf.line("limits"))
         self.record.heirs.keep_on(self._shelf.line("heirs"))
 
     async def stop(self) -> None:

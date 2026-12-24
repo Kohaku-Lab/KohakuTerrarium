@@ -29,6 +29,10 @@ export function fileNoteText(t, note) {
     const missing = t("chat.fileNote.mcpMissing", { server: note.server })
     return [missing, saidOfService(t, note.error) || note.error].join("\n")
   }
+  if (note.kind === "plugin_failed") {
+    const failed = t("chat.fileNote.pluginFailed", { plugin: note.plugin, hook: note.hook })
+    return [failed, note.error].join("\n")
+  }
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
   if (note.kind === "not_saved") {
     return t("chat.fileNote.notSaved", { error: inPageLanguage(note, "error") })

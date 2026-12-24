@@ -47,6 +47,7 @@ const pages = [
     "tutorials/first-creature.md",
     "tutorials/first-custom-tool.md",
     "tutorials/first-plugin.md",
+    "tutorials/first-package.md",
     "tutorials/first-terrarium.md",
     "tutorials/first-python-embedding.md",
     "tutorials/locking-down-your-host.md",

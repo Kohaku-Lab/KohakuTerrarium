@@ -94,8 +94,9 @@ def add_mcp_serve_subparser(subparsers):
             child.add_argument(
                 "--wait",
                 type=float,
-                help="Seconds to wait until the public address answers (1-120; "
-                "default 30, with a temporary address 120)",
+                help="Seconds to wait until the public address answers (1-120). "
+                "Without it, until a fixed address failed a few times, at most 30; "
+                "for a temporary address 120",
             )
             child.add_argument(
                 "--download",

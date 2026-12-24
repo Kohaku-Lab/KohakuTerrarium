@@ -63,8 +63,9 @@ def test_several_matches_are_asked_about(saved, monkeypatch, capsys):
 
 def test_without_a_name_the_recent_ones_are_listed(saved, monkeypatch, capsys):
     before = saved[0].stat().st_mtime
-    _answers(monkeypatch, "1", "cat_t", "9")
+    _answers(monkeypatch, "1", "", "cat_t", "9")
     assert resolve_session(None) == saved[2]
+    assert resolve_session(None) == saved[2], "enter alone takes the newest"
     assert resolve_session(None) == saved[1]
     assert resolve_session(None) is None
     said = capsys.readouterr().out

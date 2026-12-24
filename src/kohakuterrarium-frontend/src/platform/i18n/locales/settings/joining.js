@@ -55,6 +55,9 @@ export default {
       "Copy one line and paste it into the terminal of that computer. The pass code is already in it. KT has to be installed there.",
     "joining.add.copy": "Copy command",
     "joining.add.more": "Name and start…",
+    "joining.add.for": "Whose machine",
+    "joining.add.for.hint":
+      "It works for this account alone; the pass code in the command is theirs.",
     "joining.add.firewall":
       "Nothing happens there? The firewall of this computer may block port {port}.",
     "joining.none": "No other machine is here yet.",
@@ -109,6 +112,8 @@ export default {
       "複製一行指令，貼到那台電腦的終端機。通行碼已經在指令裡。那台電腦要先裝好 KT。",
     "joining.add.copy": "複製指令",
     "joining.add.more": "名稱與啟動…",
+    "joining.add.for": "誰的機器",
+    "joining.add.for.hint": "它只替這個帳號工作；指令裡是這個帳號的通行碼。",
     "joining.add.firewall": "那邊一直連不上？這台電腦的防火牆可能擋住了連接埠 {port}。",
     "joining.none": "還沒有別台機器。",
     "joining.command.title": "給另一台機器的指令",
@@ -161,6 +166,8 @@ export default {
       "复制一行命令，粘贴到那台电脑的终端。通行码已经在命令里。那台电脑要先装好 KT。",
     "joining.add.copy": "复制命令",
     "joining.add.more": "名称与启动…",
+    "joining.add.for": "谁的机器",
+    "joining.add.for.hint": "它只为这个账号工作；命令里是这个账号的通行码。",
     "joining.add.firewall": "那边一直连不上？这台电脑的防火墙可能挡住了端口 {port}。",
     "joining.none": "还没有别的机器。",
     "joining.command.title": "给另一台机器的命令",
@@ -222,6 +229,9 @@ export default {
       "1 行コピーして、そのコンピューターのターミナルに貼り付けます。パスコードはもう入っています。そこに KT がインストールされている必要があります。",
     "joining.add.copy": "コマンドをコピー",
     "joining.add.more": "名前と起動…",
+    "joining.add.for": "だれのマシンか",
+    "joining.add.for.hint":
+      "このアカウントのためだけに働きます。コマンドにはそのアカウントのパスコードが入っています。",
     "joining.add.firewall":
       "接続できませんか？ このコンピューターのファイアウォールがポート {port} を止めているかもしれません。",
     "joining.none": "ほかのマシンはまだありません。",
@@ -283,6 +293,9 @@ export default {
       "한 줄을 복사해 그 컴퓨터의 터미널에 붙여 넣으세요. 통행 코드는 이미 들어 있습니다. 그 컴퓨터에 KT가 설치되어 있어야 합니다.",
     "joining.add.copy": "명령 복사",
     "joining.add.more": "이름과 시작…",
+    "joining.add.for": "누구의 컴퓨터인가",
+    "joining.add.for.hint":
+      "이 계정만을 위해 일합니다. 명령에는 그 계정의 통과 코드가 들어 있습니다.",
     "joining.add.firewall":
       "연결되지 않나요? 이 컴퓨터의 방화벽이 포트 {port}를 막고 있을 수 있습니다.",
     "joining.none": "아직 다른 컴퓨터가 없습니다.",
@@ -345,6 +358,8 @@ export default {
       "Kopiere eine Zeile und füge sie im Terminal jenes Computers ein. Der Zugangscode steht schon darin. KT muss dort installiert sein.",
     "joining.add.copy": "Befehl kopieren",
     "joining.add.more": "Name und Start…",
+    "joining.add.for": "Wessen Maschine",
+    "joining.add.for.hint": "Sie arbeitet nur für dieses Konto; im Befehl steht dessen Code.",
     "joining.add.firewall":
       "Dort passiert nichts? Vielleicht sperrt die Firewall dieses Computers Port {port}.",
     "joining.none": "Noch keine andere Maschine.",

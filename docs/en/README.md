@@ -39,6 +39,7 @@ Step-by-step learning paths.
 - [First Python Embedding](tutorials/first-python-embedding.md)
 - [First Custom Tool](tutorials/first-custom-tool.md)
 - [First Plugin](tutorials/first-plugin.md)
+- [First Package](tutorials/first-package.md)
 - [Locking down your host](tutorials/locking-down-your-host.md)
 
 ### Guides

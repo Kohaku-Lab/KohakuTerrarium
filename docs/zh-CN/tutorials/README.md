@@ -24,6 +24,7 @@ tags:
 - [第一个 Python 嵌入](first-python-embedding.md)：在 Python 代码中运行 Agent。
 - [第一个自定义工具](first-custom-tool.md)：编写自己的 Tool 类。
 - [第一个插件](first-plugin.md)：拦截工具调用并添加审计。
+- [第一个包](first-package.md)：把工具、有设置的插件和生物放进一个用 `kt install` 安装的文件夹。
 
 ## 在服务器上跑起来之后
 

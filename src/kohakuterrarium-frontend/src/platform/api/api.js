@@ -1946,8 +1946,8 @@ export const labAPI = {
     const { data } = await api.put(`/lab/clients/${encodeURIComponent(nodeId)}/at-login`, { on })
     return data
   },
-  async rotatePairingToken() {
-    const { data } = await api.post("/lab/pairing-tokens/rotate")
+  async rotatePairingToken(account) {
+    const { data } = await api.post("/lab/pairing-tokens/rotate", null, { params: { account } })
     return data
   },
 }

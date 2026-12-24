@@ -42,6 +42,8 @@ Or go through one capability at a time:
    subclass, register it via config, have the LLM call it.
 5. [First Plugin](first-plugin.md): add behaviour at the seams:
    one prompt injector, one tool guard.
+6. [First Package](first-package.md): a tool, a plugin with a setting and
+   a creature in one folder that `kt install` installs.
 
 ## Once you're running on a server
 

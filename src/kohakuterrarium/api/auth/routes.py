@@ -228,7 +228,7 @@ def _named_folders(entries: list[str]) -> list[str]:
         raise HTTPException(400, detail) from exc
 
 
-def _name_refused(exc: users_db.UserError, username: str) -> HTTPException:
+def name_refused(exc: users_db.UserError, username: str) -> HTTPException:
     """The answer to a user name that is taken or not allowed."""
     taken = isinstance(exc, users_db.UsernameInUseError)
     detail = {
@@ -295,7 +295,7 @@ def _maybe_mint_api_token(
     return plaintext
 
 
-def _start_session(
+def start_session(
     conn, response: Response, user: User, client_kind: str, cfg: AuthConfig
 ) -> dict[str, object]:
     """Log ``user`` in: the cookie on ``response``, and what the answer says."""
@@ -393,7 +393,7 @@ def register(
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
         except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
-            raise _name_refused(e, req.username) from e
+            raise name_refused(e, req.username) from e
 
         if invite_token:
             # Only one concurrent registration can satisfy the claim predicate.
@@ -409,7 +409,7 @@ def register(
                     },
                 )
 
-        return _start_session(conn, response, user, req.client_kind, auth_config)
+        return start_session(conn, response, user, req.client_kind, auth_config)
 
 
 @router.post("/first-admin")
@@ -443,10 +443,10 @@ def make_first_admin(
                 only_first_admin=True,
             )
         except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
-            raise _name_refused(e, req.username) from e
+            raise name_refused(e, req.username) from e
         except users_db.AdminExistsError as e:
             raise HTTPException(404, _HAS_ADMIN) from e
-        answer = _start_session(conn, response, user, req.client_kind, auth_config)
+        answer = start_session(conn, response, user, req.client_kind, auth_config)
     account_changes(request.app).look_soon()
     return answer
 
@@ -481,7 +481,7 @@ def login(
                     "message": "invalid username or password",
                 },
             )
-        return _start_session(conn, response, user, req.client_kind, auth_config)
+        return start_session(conn, response, user, req.client_kind, auth_config)
 
 
 @router.post("/logout")
@@ -646,7 +646,7 @@ def admin_create_user(
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
         except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
-            raise _name_refused(e, req.username) from e
+            raise name_refused(e, req.username) from e
     return {"user": _user_public(created)}
 
 
@@ -781,7 +781,7 @@ def admin_revoke_invitation(
 # Administrative host and admin token rotation.
 
 
-def _change_auth(request_app, **changes: object) -> None:
+def change_auth(request_app, **changes: object) -> None:
     """Persist auth settings and replace the live auth snapshot.
 
     CLI and API share one writer. Unsupported TOML shapes become an explicit client
@@ -811,7 +811,7 @@ def _change_auth(request_app, **changes: object) -> None:
 def _rotate_token_in_config(field: str, request_app) -> str:
     """Store a generated token as ``field`` and require it from now on."""
     new_token = secrets.token_hex(32)
-    _change_auth(request_app, **{field: new_token})
+    change_auth(request_app, **{field: new_token})
     return new_token
 
 
@@ -885,7 +885,7 @@ def admin_set_registration(
 ) -> dict[str, str]:
     """Choose who may make an account, from the next request on."""
     _require_admin(actor)
-    _change_auth(request.app, registration=req.mode)
+    change_auth(request.app, registration=req.mode)
     logger.info("auth: registration changed", mode=req.mode)
     return {"mode": req.mode}
 

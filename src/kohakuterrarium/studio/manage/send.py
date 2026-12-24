@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +16,7 @@ from kohakuterrarium.modules.output.questions.model import is_question_id
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Post, Reach
+from kohakuterrarium.studio.manage.point.point import beside_a_link
 from kohakuterrarium.studio.manage.targets import Target, Targets
 from kohakuterrarium.studio.manage.views import Member, SessionView, sessions
 from kohakuterrarium.studio.sessions import topology
@@ -58,7 +59,9 @@ async def send(
     if to == "user" and not post.only_chat:
         if not text:
             raise InvalidRequestError("Say in 'text' what the files are")
-        return book.tell(text, files)
+        told = book.tell(text, files)
+        hint = beside_a_link(service, text)
+        return replace(told, text=f"{told.text} {hint}") if hint else told
     posted = await book.post(to, post)
     if posted is not None:
         return posted

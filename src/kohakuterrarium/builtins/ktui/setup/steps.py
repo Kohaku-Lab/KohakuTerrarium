@@ -7,6 +7,7 @@ from kohakutui.ui import Card, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import literal
 from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.sign_in.browser import has_browser
 from kohakuterrarium.studio.setup.connect.address import is_near
 from kohakuterrarium.studio.setup.connect.choice import (
@@ -85,12 +86,16 @@ class Steps:
                 {"label": option["title"], "value": option["id"] or "auto"}
                 for option in apis["options"]
             ]
-            picked = await self._shell.panel(Picker(items=items, title=apis["title"]))
+            picked = await self._shell.panel(
+                Picker(items=items, title=apis["title"], esc=say("back"))
+            )
             if not picked:
                 return None
             api = "" if picked == "auto" else str(picked)
             question = text("ktui.key_optional", self._lang)
-            typed = await self._shell.panel(Prompt(question=question, secret=True))
+            typed = await self._shell.panel(
+                Prompt(question=question, secret=True, esc=say("back"))
+            )
             if typed is None:
                 return None
             key = str(typed).strip()
@@ -196,6 +201,7 @@ class Steps:
                 secret=secret or None,
                 value=value or None,
                 placeholder=hint or None,
+                esc=say("back"),
             )
         )
         return str(answer or "").strip()
@@ -203,7 +209,8 @@ class Steps:
     async def _pick(self, title: str, rows: list[str] | list[tuple[str, str]]) -> str:
         pairs = [row if isinstance(row, tuple) else (row, row) for row in rows]
         items = [{"label": label, "value": value} for label, value in pairs]
-        return str(await self._shell.panel(Picker(items=items, title=title)) or "")
+        picker = Picker(items=items, title=title, esc=say("back"))
+        return str(await self._shell.panel(picker) or "")
 
 
 __all__ = ["DEMO", "Steps"]

@@ -26,7 +26,11 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.jobs.serial_lock import LockedCall, SerialLock
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
-from kohakuterrarium.core.tools.output import normalize_tool_result, with_note
+from kohakuterrarium.core.tools.output import (
+    cut_error,
+    normalize_tool_result,
+    with_note,
+)
 from kohakuterrarium.llm.media.reference import store_media_scope
 from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
@@ -37,6 +41,7 @@ from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
+from kohakuterrarium.utils.text import fault_text
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
 from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 from kohakuterrarium.utils.work_clock import WorkClock, counting, within
@@ -364,6 +369,8 @@ class Executor(ExecutorContextMixin):
             if isinstance(result.metadata, dict):
                 made_of = result.metadata.pop(MADE_OF, None)
             max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            if result.error is not None:
+                result.error = cut_error(result.error, max_output)
             normalized, metadata = normalize_tool_result(
                 tool,
                 result,
@@ -440,23 +447,25 @@ class Executor(ExecutorContextMixin):
             logger.info("Tool blocked by plugin", job_id=job_id, error=str(block))
             return self._refuse(job_id, str(block), "", is_direct)
 
-        except Exception as e:
-            logger.error("Tool execution failed", job_id=job_id, error=str(e))
+        except (Exception, SystemExit) as e:
+            limit = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            error = cut_error(fault_text(e), limit)
+            logger.error("Tool execution failed", job_id=job_id, error=error[:500])
 
             self.job_store.update_status(
                 job_id,
                 state=JobState.ERROR,
-                error=str(e),
+                error=error,
             )
 
-            job_result = JobResult(job_id=job_id, error=str(e))
+            job_result = JobResult(job_id=job_id, error=error)
             self.job_store.store_result(job_result)
 
             if not is_direct:
                 event = create_tool_complete_event(
                     job_id=job_id,
                     content="",
-                    error=str(e),
+                    error=error,
                 )
                 self._publish_completion(event)
 

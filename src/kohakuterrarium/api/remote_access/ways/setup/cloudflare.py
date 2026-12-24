@@ -89,11 +89,6 @@ class CloudflareSetup(WaySetup):
             write_json(self._record_file, tunnel)
         self.record, self._problem = tunnel, None
 
-    def _forget_tunnel(self) -> None:
-        Path(self.record["credentials"]).unlink(missing_ok=True)
-        self._record_file.unlink(missing_ok=True)
-        self.record = {}
-
     async def _log_in(self) -> None:
         def read(line: str) -> None:
             link = login_link(line)
@@ -123,10 +118,8 @@ class CloudflareSetup(WaySetup):
             await self._create(program)
         lines = await self._route(program, host)
         if kept and not _answered(lines):
-            # Another account, or the tunnel was deleted there: start with a new one.
-            self._forget_tunnel()
-            await self._create(program)
-            lines = await self._route(program, host)
+            # Another account, the tunnel was deleted there, or there is no network.
+            lines = await self._replace(program, host)
         name = next(filter(None, map(routed_name, lines)), "").rstrip(".").lower()
         if name == host:
             self._save(host=host)
@@ -136,6 +129,21 @@ class CloudflareSetup(WaySetup):
         else:
             taken = any(map(is_taken, lines))
             raise WayError("name_taken" if taken else "setup_failed", _last(lines))
+
+    async def _replace(self, program: Path, host: str) -> list[str]:
+        """Lead the name to a new tunnel; the known one stays until that answers."""
+        known, lines = self.record, []
+        try:
+            await self._create(program)
+            lines = await self._route(program, host)
+        finally:
+            unused = known
+            if not _answered(lines):
+                unused = self.record
+                self._save(**known)
+            if unused["credentials"] != self.record["credentials"]:
+                Path(unused["credentials"]).unlink(missing_ok=True)
+        return lines
 
     async def _route(self, program: Path, host: str) -> list[str]:
         return await self._ask(

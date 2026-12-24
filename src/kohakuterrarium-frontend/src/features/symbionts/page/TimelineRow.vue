@@ -40,6 +40,6 @@ const session = computed(() => view.value.title || props.titles[view.value.sessi
 // A session of one creature has its name: it is said once, inside the sentence.
 const once = computed(() => !!view.value.session && session.value === view.value.who)
 const place = computed(() => (once.value ? "" : session.value))
-const said = computed(() => t(`symbionts.${view.value.label}`, { who: once.value ? "\n" : view.value.who }).split("\n"))
+const said = computed(() => t(`symbionts.${view.value.label}`, { ...props.entry, who: once.value ? "\n" : view.value.who }).split("\n"))
 const time = computed(() => clockTime(props.entry.at))
 </script>

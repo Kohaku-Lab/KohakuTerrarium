@@ -261,6 +261,16 @@ ENTRIES = (
         by_user=f"{NOTHING} The page also searches them and deletes one.",
     ),
     Entry(
+        "waiting",
+        "waiting",
+        "All that waits for the user: work handed in for a yes, questions, approvals.",
+        lambda here: "kt_look at='waiting' lists the same",
+        "proposals",
+        host=False,
+        words=("proposal", "handed in", "question", "approve", "decide"),
+        by_user=f"{NOTHING} The user answers there; what was handed in only the user decides.",
+    ),
+    Entry(
         "spent",
         "",
         "Tokens used and what they cost.",

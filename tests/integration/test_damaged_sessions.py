@@ -681,6 +681,7 @@ async def test_a_damaged_session_stays_listed_until_its_user_decides(
         # Nothing is left: it cannot be resumed, and only its user deletes it.
         rubbish = b"\x07" * path.stat().st_size
         path.write_bytes(rubbish)
+        os.utime(path, (time.time() - 60,) * 2)
         row = _listed(index, tmp_path)[path.name]
         assert row["damage"] == "unreadable"
         assert row["last_user"] == "the fourth question"

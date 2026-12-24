@@ -233,7 +233,7 @@ When the endpoint configuration is corrupt, `setup`, `start`, `status`, `url` an
 
 ### Local readiness and public readiness
 
-`start` waits up to 30 seconds by default, with a temporary address up to 120, because its name takes some seconds to become known; use `--wait` to choose 1–120 seconds. For example:
+`start` returns as soon as the public address answers. If a fixed address does not answer, it returns after a few failed checks: after some seconds in `external` mode, after about 15 seconds with a tunnel program that KT starts, because the program has to connect first, and earlier if that program ends several times. It then says that the service runs on this computer but the address does not answer yet; the service keeps running and keeps checking. Without `--wait` it never waits longer than 30 seconds, or 120 with a temporary address, whose name takes some seconds to become known. With `--wait`, 1–120 seconds, it waits that whole time for the address. For example:
 
 ```powershell
 kt mcp-serve start --wait 60
@@ -249,7 +249,7 @@ Readiness-related fields in `status --json`:
 | `state` | `starting`: starting up; `ready`: listening locally and the latest public check passed; `offline`: running locally, but the public check failed or the tunnel is not running; `degraded`: running, but the local management channel is unhealthy, see `management`; `failed`: startup or runtime error, see `error`; `stopped`: not running; `unresponsive`: the process still holds the instance lock, but its runtime status has not been updated for more than 30 seconds or cannot be read |
 | `local_ready` / `public_ready` | Whether the local listener is ready / whether the latest public check passed. In `openai` mode the second one says whether `tunnel-client` reaches this server and OpenAI answers it |
 | `tunnel_state` | In the managed modes, all but `external`: `starting`, `connecting`, `online`, `reconnecting` or `stopped`; always `external` in `external` mode |
-| `public_checked_at` | Unix timestamp (seconds) of the latest public check. After a passing check it is repeated roughly every 10 seconds; after a failing one, roughly every 2 seconds |
+| `public_checked_at` | Unix timestamp (seconds) of the latest public check. After a passing check it is repeated roughly every 10 seconds; after a failing one, roughly every 2 seconds, and every half second in the first 15 seconds of a tunnel program |
 | `public_origin` | The public address at present; `null` while a temporary one is not known yet, and in `openai` mode |
 | `address_changed` | Only with a temporary address: whether it was replaced since the start |
 | `address_shared` | Whether the page of the same KT folder has this address open too, see [One address, two programs](#one-address-two-programs) |
