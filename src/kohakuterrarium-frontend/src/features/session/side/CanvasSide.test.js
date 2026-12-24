@@ -630,6 +630,27 @@ describe("CanvasSide", () => {
     expect(at("canvas-delete").exists()).toBe(false)
   })
 
+  it("searches the list once it is longer than a glance", async () => {
+    const many = Array.from({ length: 11 }, (_, i) => ({
+      ...page(version(1)),
+      pearl_id: `w${i}`,
+      title: `Plan ${i}`,
+    }))
+    await open(many.slice(1))
+    await click("canvas-title")
+    expect(at("canvas-find").exists()).toBe(false)
+    wrapper.unmount()
+    await open(many)
+    await click("canvas-title")
+    await at("canvas-find").setValue("1 PLAN")
+    expect(wrapper.findAll("[data-test='canvas-entry'] b").map((b) => b.text())).toEqual([
+      "Plan 1",
+      "Plan 10",
+    ])
+    await at("canvas-find").setValue("nowhere")
+    expect(at("canvas-no-match").exists()).toBe(true)
+  })
+
   it("keeps what is open when a newer pearl arrives, and closes a menu with Esc", async () => {
     await open([page(version(1))])
     const newer = { ...page(version(1, { kind: "made" }, { made_at: 900 })), pearl_id: "w2" }

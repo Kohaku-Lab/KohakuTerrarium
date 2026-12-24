@@ -43,7 +43,7 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The one search of the shell: sessions, Gems, pages, settings and commands under one field, chosen by touch, pointer or keyboard. */
+/** The one search of the shell: sessions, pearls, Gems, pages, settings and commands under one field, chosen by touch, pointer or keyboard. */
 const palette = usePaletteStore()
 const { t } = useI18n()
 const { compact } = useShellKind()

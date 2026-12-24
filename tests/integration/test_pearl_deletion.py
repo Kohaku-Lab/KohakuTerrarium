@@ -62,7 +62,7 @@ tools:
 
 
 class DrawingLLM(ScriptedLLM):
-    """Shows the picture that the newest user message names, then says it is done."""
+    """Shows the picture or writes the text that the newest user message names."""
 
     def __init__(self, folder: Path) -> None:
         super().__init__()
@@ -73,13 +73,16 @@ class DrawingLLM(ScriptedLLM):
         request = self._normalize_messages(messages)
         self.call_log.append(request)
         self.call_count += 1
-        asked = re.search(r"draw (\w+)", str(request[-1]["content"]))
+        asked = re.search(r"(draw|write) (\w+)", str(request[-1]["content"]))
         drawn = request[-1]["role"] == "user" and asked
         self.last_tool_calls = []
         if drawn:
-            path = self.folder / f"{asked[1]}.png"
-            shown = json.dumps({"kind": "image", "path": str(path)})
-            call = NativeToolCall(f"call_{self.call_count}", "canvas", shown)
+            path = self.folder / f"{asked[2]}.png"
+            shown = {"kind": "image", "path": str(path)}
+            if asked[1] == "write":
+                shown = {"kind": "doc", "title": asked[2], "content": "Dear all"}
+            name = f"call_{self.call_count}"
+            call = NativeToolCall(name, "canvas", json.dumps(shown))
             self.last_tool_calls = [call]
         yield "" if drawn else "Done."
 
@@ -147,6 +150,9 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     assert cards(search="plan alice") == [("Plan", 1)]
     assert listed["pearls"][0]["in_text"] == []
     assert cards(search="hedge castle") == []
+    assert cards(search="plan", title_only=True) == [("Plan", 1)]
+    assert cards(search="hedge", title_only=True) == []
+    assert cards(search="alice", title_only=True) == []
     ((project, name),) = [one.values() for one in listed["projects"]]
     assert (name, cards(project=project)) == (tmp_path.name, everything)
     assert cards(project="none") == []
@@ -158,6 +164,18 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     assert cards(refresh=True) == [(title, 2) for title, _ in everything]
     assert listed["total"] == 3
     fork = next(name for name in listed["pearls"][0]["in_sessions"] if name != first)
+
+    # Changed by the user, a text stays what the creature made.
+    client.post(f"{base}/chat", json={"message": "write letter"})
+    letter = client.get(f"{base}/pearls").json()["pearls"][-1]
+    changed = {"based_on": letter["versions"][0]["version_id"], "content": "Hello"}
+    address = f"{base}/pearls/{letter['pearl_id']}/versions"
+    assert client.post(address, json=changed).status_code == 200
+    found = cards(refresh=True, search="letter", title_only=True)
+    assert found == [("letter", 1)]
+    pearl = listed["pearls"][0]
+    assert [pearl[key] for key in ("excerpt", "made_by")] == ["Hello", "creature"]
+    client.delete(f"{base}/pearls/{letter['pearl_id']}")
 
     # A new version makes a pearl of its own.
     changed = {"based_on": note["pearls"][-1]["versions"][0]["version_id"]}

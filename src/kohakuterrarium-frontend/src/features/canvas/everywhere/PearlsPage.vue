@@ -86,6 +86,7 @@ import { pearlsAPI, savedPicture } from "@/features/canvas/store/pearlsApi"
 import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import ProjectRows from "@/features/history/list/touch/ProjectRows.vue"
 import { NO_PROJECT } from "@/features/shell/store/projects"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
@@ -96,7 +97,7 @@ import { relativeTime } from "@/platform/time/relativeTime"
  * of the text and shows where; a click opens the pearl in its newest session, and one can be
  * deleted from all of them. Coming back goes on where the user left.
  */
-defineProps({ tab: { type: Object, default: null } })
+const props = defineProps({ tab: { type: Object, default: null } })
 
 const PAGE = 60
 const KINDS = ["page", "doc", "code", "image"]
@@ -105,9 +106,11 @@ const AGAIN = "kt-v2-edge kt-v2-panel shrink-0 h-8 px-2.5 rounded-lg border kt-t
 const { t, locale } = useI18n()
 const { isCompact } = useDensity()
 const places = usePearlsPlaceStore()
-const place = places.returnTo()
+const tabs = useTabsStore()
+const wanted = tabs.takeSearch(props.tab?.id)
+const place = wanted ? null : places.returnTo()
 const root = ref(null)
-const query = ref(place?.query || "")
+const query = ref(wanted || place?.query || "")
 const pearls = ref(place?.found.pearls || [])
 const sessions = ref(place?.found.sessions || {})
 const total = ref(place?.found.total || 0)
@@ -262,6 +265,14 @@ watch([kind, project], () => {
   shown = PAGE
   load()
 })
+watch(
+  () => props.tab?.search,
+  (search) => {
+    if (!search) return
+    query.value = tabs.takeSearch(props.tab.id)
+    kind.value = project.value = ""
+  },
+)
 onMounted(async () => {
   void settleDeletions().then(() => load())
   await nextTick()

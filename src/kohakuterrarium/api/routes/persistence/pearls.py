@@ -68,6 +68,7 @@ def _list_pearls(
     listed: Sequence[tuple[Path, str | None]],
     *,
     search: str,
+    title_only: bool,
     kind: str | None,
     project: str | None,
     limit: int,
@@ -85,7 +86,7 @@ def _list_pearls(
     shelf = collect_pearls(joined, seconds=READ_SECONDS)
     view, _ = session_scope(joined, None, user_id=user_id)
     annotate_rows(view, shelf.sessions.values())
-    found = _matching(shelf, search, kind, project)
+    found = _matching(shelf, search, title_only, kind, project)
     limit, offset = max(1, min(limit, MAX_LIST_LIMIT)), max(0, offset)
     page = found[offset : offset + limit]
     shown = {pearl["session"] for pearl in page}
@@ -103,7 +104,11 @@ def _list_pearls(
 
 
 def _matching(
-    shelf: "Shelf", search: str, kind: str | None, project: str | None
+    shelf: "Shelf",
+    search: str,
+    title_only: bool,
+    kind: str | None,
+    project: str | None,
 ) -> list[dict[str, Any]]:
     """One row for each pearl that holds every word searched, for all its copies.
 
@@ -119,9 +124,9 @@ def _matching(
         row = shelf.sessions[pearl["session"]]
         if kind not in (None, pearl["kind"]) or project not in (None, _project_id(row)):
             continue
-        said = _said_of(pearl, row)
+        said = _title_of(pearl) if title_only else _said_of(pearl, row)
         in_text = [word for word in words if word not in said]
-        text = pearl["excerpt"].casefold()
+        text = "" if title_only else pearl["excerpt"].casefold()
         if pearl["same_as"] in found or not all(word in text for word in in_text):
             continue
         found[pearl["same_as"]] = {
@@ -130,6 +135,10 @@ def _matching(
             "in_text": in_text,
         }
     return list(found.values())
+
+
+def _title_of(pearl: dict[str, Any]) -> str:
+    return str(pearl["title"] or "").casefold()
 
 
 def _said_of(pearl: dict[str, Any], row: dict[str, Any]) -> str:
@@ -168,6 +177,7 @@ def _projects(shelf: "Shelf") -> list[dict[str, str]]:
 @router.get("")
 async def list_all_pearls(
     search: str = "",
+    title_only: bool = False,
     kind: str | None = None,
     project: str | None = None,
     limit: int = 60,
@@ -179,14 +189,16 @@ async def list_all_pearls(
     """The newest version of each pearl, those changed last first.
 
     ``search`` covers the title, the creature, the session, its project and the first
-    lines of a document or code; ``kind`` is ``page``, ``doc``, ``code`` or ``image``;
-    ``project`` an id, or ``none``. ``unread`` counts the sessions not read yet: asking
-    again goes on with them. ``refresh`` looks for new files first.
+    lines of a document or code, with ``title_only`` just the title; ``kind`` is ``page``,
+    ``doc``, ``code`` or ``image``; ``project`` an id, or ``none``. ``unread`` counts the
+    sessions not read yet: asking again goes on with them. ``refresh`` looks for new files
+    first.
     """
     return await run_in_persistence_executor(
         _list_pearls,
         folders.listed(),
         search=search,
+        title_only=title_only,
         kind=kind or None,
         project=project or None,
         limit=limit,

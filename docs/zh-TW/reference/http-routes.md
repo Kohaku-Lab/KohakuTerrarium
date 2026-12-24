@@ -706,6 +706,6 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, kind, project, limit, offset, refresh` |
+| `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, title_only, kind, project, limit, offset, refresh` |
 | `DELETE /api/pearls/{session_name}/{creature}/{pearl_id}` | Delete a pearl with every version, by the names its row in the list has. |  |
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}` | The newest version as this computer has it saved, by the names of its row. |  |

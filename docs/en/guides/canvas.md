@@ -133,7 +133,8 @@ The page **Pearls** lists the pearls of every session, running or not and on eve
 them by name, project, creature, what the session is about, or the first lines of a document or code; then
 the card shows the line with your words. A click on the name of a project keeps to that project. The
 same unchanged pearl in several sessions, as after a fork, is one card. Opening it opens the newest of these
-sessions with the pearl on the canvas; back on the page you are where you left it.
+sessions with the pearl on the canvas; back on the page you are where you left it. The search of KT
+(Ctrl+K) finds pearls by title, and the list on the canvas has a search of its own from eleven pearls on.
 
 When the machine of that session is away, its pearls are shown from the copy on this computer; pictures that a
 page or document takes from the working folder are missing. A text you change then is kept in your browser and
