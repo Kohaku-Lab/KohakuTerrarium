@@ -20,6 +20,7 @@ from kohakuterrarium import __version__
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
@@ -226,8 +227,8 @@ def _release_constraints(release_site: Path) -> list[str]:
 
 
 def _redirected_install_target(python: list[str], what: str) -> _InstallTarget | None:
-    """Return the private-prefix plan when a launcher release's site must not be written."""
-    if not is_launcher_install():
+    """Return the private-prefix plan when a shipped release's site must not be written."""
+    if not is_launcher_install() and package_install() is None:
         return None
     env = _probe_environment(python)
     site_dirs = [Path(p) for p in env.get("site_dirs") or []]

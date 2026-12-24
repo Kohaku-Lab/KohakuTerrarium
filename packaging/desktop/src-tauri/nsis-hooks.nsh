@@ -35,8 +35,21 @@
   Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst.manifest.json"
 !macroend
 
+; winget passes /WINGET, and from then on updates the app; a setup started by hand takes that back.
+!macro KT_INSTALLED_BY
+  Delete "$INSTDIR\installed-by.json"
+  ClearErrors
+  ${GetOptions} "$CMDLINE" "/WINGET" $R8
+  ${IfNot} ${Errors}
+    FileOpen $R8 "$INSTDIR\installed-by.json" w
+    FileWrite $R8 '{"manager": "winget", "package": "KohakuLab.KohakuTerrarium"}'
+    FileClose $R8
+  ${EndIf}
+!macroend
+
 ; Starts those again that ran before the files were replaced.
 !macro NSIS_HOOK_POSTINSTALL
+  !insertmacro KT_INSTALLED_BY
   ClearErrors
   FileOpen $R8 "$PLUGINSDIR\kt-workers.txt" r
   ${IfNot} ${Errors}
@@ -57,6 +70,7 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  Delete "$INSTDIR\installed-by.json"
   !insertmacro KT_RUN "before"
 !macroend
 

@@ -19,6 +19,7 @@ from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
 
@@ -39,8 +40,10 @@ def _get_version() -> str:
 
 
 def _install_kind() -> str:
-    """Classify the installation as launcher-managed or user-managed."""
+    """Who manages the installation: a package manager by its name, the launcher or the user."""
     try:
+        if package := package_install():
+            return package.manager
         return "launcher" if is_launcher_install() else "user"
     except OSError:
         return "user"

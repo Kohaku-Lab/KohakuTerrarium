@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from kohakuterrarium import __version__
 from kohakuterrarium.launcher import settings as launcher
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.studio.identity.llm.default import get_default
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
@@ -66,6 +67,8 @@ def machines(here: Here) -> list[str]:
 
 
 def _version(here: Here) -> str:
+    if package := package_install():
+        return f"{__version__}, installed by {package.manager}"
     seen = launcher.load().runtime
     if not is_launcher_install():
         return f"{__version__}, installed as a Python package or from source"
@@ -74,6 +77,8 @@ def _version(here: Here) -> str:
 
 
 def _updates(here: Here) -> str:
+    if package := package_install():
+        return f"by {package.manager}, not from the page: {package.update_command()}"
     if not is_launcher_install():
         return "this installation is updated with pip or git, not from the page"
     chosen = launcher.load()

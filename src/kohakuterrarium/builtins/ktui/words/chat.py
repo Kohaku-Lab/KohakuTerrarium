@@ -495,12 +495,12 @@ WORDS = {
         "{model} 실패({why}), 대신 {name}이(가) 작성",
         "{model} ist gescheitert ({why}), also schrieb {name}",
     ),
-    "KohakuTerrarium {version} is out · kt self-update": (
-        "KohakuTerrarium {version} 已推出 · kt self-update",
-        "KohakuTerrarium {version} 已发布 · kt self-update",
-        "KohakuTerrarium {version} が出ました · kt self-update",
-        "KohakuTerrarium {version} 출시 · kt self-update",
-        "KohakuTerrarium {version} ist da · kt self-update",
+    "KohakuTerrarium {version} is out · {command}": (
+        "KohakuTerrarium {version} 已推出 · {command}",
+        "KohakuTerrarium {version} 已发布 · {command}",
+        "KohakuTerrarium {version} が出ました · {command}",
+        "KohakuTerrarium {version} 출시 · {command}",
+        "KohakuTerrarium {version} ist da · {command}",
     ),
     # pictures and other media
     "image": ("圖片", "图片", "画像", "이미지", "Bild"),
