@@ -3679,9 +3679,15 @@ terrarium:
             encoding="utf-8",
         )
         recipes_url = f"/api/sessions/active/{session_id}/recipes"
-        resp = client.post(recipes_url, json={"config_path": str(merge_dir)})
+        client.post("/api/setup/approvals", json={"choice": "ask"})
+        merge = {"config_path": str(merge_dir), "watched": True}
+        resp = client.post(recipes_url, json=merge)
         assert resp.status_code == 200
         assert len(resp.json()["creature_ids"]) == 2
+        # Whoever adds them on the page is asked before they change a file.
+        for name in resp.json()["creature_ids"]:
+            plugins = client.get(f"/api/sessions/{session_id}/creatures/{name}/plugins")
+            assert "permgate" in {p["name"] for p in plugins.json() if p["enabled"]}
         merged_names = {"alice", "dora", "rex", "sam"}
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert {c["name"] for c in resp.json()} == merged_names

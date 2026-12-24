@@ -687,10 +687,15 @@ def _is_partly_away(service, session_id: str) -> bool:
 
 
 async def apply_recipe_to_session(
-    service: "TerrariumService", session_id: str, *, config_path: str
+    service: "TerrariumService",
+    session_id: str,
+    *,
+    config_path: str,
+    watched: bool = False,
 ) -> list[str]:
     """Add a recipe's channels and creatures to a session; returns the new ids.
 
+    ``watched`` as in :func:`add_creature`.
     Sessions on other machines take no recipe.
     """
     if is_session_here(service, session_id):
@@ -700,6 +705,7 @@ async def apply_recipe_to_session(
             session_id=session_id,
             config_path=config_path,
             apart=ids_taken(service),
+            watched=watched,
         )
     if (meta_for(service).get(session_id) or {}).get("on_node"):
         raise InvalidRequestError(

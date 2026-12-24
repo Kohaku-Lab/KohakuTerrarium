@@ -55,6 +55,7 @@ class RecipeApply(BaseModel):
     """Request body for merging a terrarium recipe into a running session."""
 
     config_path: str
+    watched: bool = False  # A person sees the session and can be asked.
 
 
 class TextPartPayload(BaseModel):
