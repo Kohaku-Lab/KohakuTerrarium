@@ -675,6 +675,20 @@ spawn:
 
 ---
 
+## 位置与搬走的文件夹 (`places.json`)
+
+`~/.kohakuterrarium/places.json` 列出这个 KT 待过的地方：它自己的文件夹、用户的主目录和会话文件夹。KT 在新的地方启动时写下它，并靠它找到存下来的路径。`moved` 是用 [`kt config moved`](cli.md#kt-config-moved) 告诉它的文件夹：
+
+```json
+{
+  "places": [
+    {"home": "C:\\Users\\ann\\.kohakuterrarium", "user": "C:\\Users\\ann", "sessions": "C:\\Users\\ann\\.kohakuterrarium\\sessions"},
+    {"home": "/home/bob/.kohakuterrarium", "user": "/home/bob", "sessions": "/home/bob/.kohakuterrarium/sessions"}
+  ],
+  "moved": {"D:\\work\\shop": "/home/bob/code/shop"}
+}
+```
+
 ## 日志文件 (`logs.json`)
 
 KT 的每个进程有东西要记录时，会在 `~/.kohakuterrarium/logs/` 里建立一个文件。会运行一段时间的

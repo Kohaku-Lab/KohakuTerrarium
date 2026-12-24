@@ -47,6 +47,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Models and keys](guides/models-and-keys.md): connect a provider, store a key or sign in, choose the model.
 - [Asking before changes](guides/asking-before-changes.md): whether creatures ask before they run a command or change a file.
 - [Settings of the app](guides/settings.md): theme, language, notifications, log files, folders, and what is open to others.
+- [Back up and move](guides/back-up-and-move.md): copy KT, a new computer, folders that are somewhere else now.
 - [Cost](guides/cost.md): what a session spends, and how to spend less.
 - [Terminal interface](guides/ktui.md): the pages, keys and commands of ktui.
 - [Terminal commands](guides/terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.

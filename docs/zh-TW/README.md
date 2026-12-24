@@ -47,6 +47,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [模型與金鑰](guides/models-and-keys.md)：連接供應商、存放金鑰或登入、選擇模型。
 - [改東西前先詢問](guides/asking-before-changes.md)：生物在執行指令或改檔案之前要不要先問你。
 - [應用程式的設定](guides/settings.md)：主題、語言、通知、記錄檔、資料夾，以及哪些東西對外開放。
+- [備份與搬家](guides/back-up-and-move.md)：複製 KT、換新電腦，以及換了位置的資料夾。
 - [費用](guides/cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機介面](guides/ktui.md)：ktui 的頁面、按鍵與指令。
 - [終端機指令](guides/terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
