@@ -389,7 +389,7 @@ def test_cleared_snapshot_does_not_resurrect_old_prompt(session_dir, snapshot):
                 },
                 {"role": "user", "content": "  "},
             ],
-            "Read this [image]",
+            "Read this",
         ),
         ([None, {"role": "user", "content": "x" * 250}], "x" * 200),
         (

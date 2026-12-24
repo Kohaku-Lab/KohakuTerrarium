@@ -2,7 +2,7 @@
  * What the model will not get of the files of a message, told before it is sent.
  *
  * `rules` come from the server with the model of a creature (`given_rules`):
- * `pictures`, `whole_text`, `lines`, `line_chars` and `read_bytes`. What they do not say is not told.
+ * `pictures`, `sounds`, `whole_text`, `lines`, `line_chars` and `read_bytes`. What they do not say is not told.
  */
 
 import { asPicture, MAX_IMAGE_BYTES, messageRoom, PICTURE_TYPES } from "./chatAttachments.js"
@@ -27,8 +27,10 @@ export async function whatIsMissing(file, rules = {}) {
   const type = file.type || ""
   if (PICTURE_TYPES.includes(type) || (type.startsWith("image/") && (await asPicture(file))))
     return rules.pictures === false ? "picture" : ""
-  if (/^(video|audio)\//.test(type)) return "sound"
+  const isHeard = (rules.sounds || []).includes(type)
+  if (/^(video|audio)\//.test(type) && !isHeard) return "sound"
   if (rules.read_bytes && file.size > rules.read_bytes) return "content"
+  if (isHeard) return ""
   if (type === "application/pdf") return "pages"
   if (!(await isText(file))) return "content"
   return !rules.lines || (await isWhole(file, rules)) ? "" : "rest"

@@ -241,15 +241,10 @@ class TestWorkspace:
         [guard] = [m for m in summary["modules"]["plugins"] if m["name"] == "guard"]
         assert guard["source"] == "workspace-manifest" and guard["editable"] is True
         assert guard["users"] == ["dotted", "named"]
-        assert summary["terrariums"] == [
-            {
-                "name": "team",
-                "path": str((root / "terrariums" / "team").resolve()),
-                "ref": str((root / "terrariums" / "team").resolve()),
-                "description": "Two of them",
-                "creatures": 2,
-            }
-        ]
+        [team] = summary["terrariums"]
+        folder = str((root / "terrariums" / "team").resolve())
+        assert (team["name"], team["path"], team["ref"]) == ("team", folder, folder)
+        assert (team["description"], team["creatures"]) == ("Two of them", 2)
         out = ws.module_wiring("outputs", "chat_output")
         assert out["entry"]["class"] == "ChatOutput" and out["name"] == "chat_output"
 

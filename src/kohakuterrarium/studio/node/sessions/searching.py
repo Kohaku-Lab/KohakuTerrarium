@@ -20,6 +20,7 @@ from kohakuterrarium.terrarium.creature.naming import (
     record_key,
 )
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.limits import keeping_limits
 
 # The session files whose index is being built. Two builds of one would each
 # clear what the other wrote.
@@ -86,7 +87,7 @@ async def build_search_index(
 
     _BUILDING.add(file)
     building = asyncio.get_running_loop().run_in_executor(
-        None, partial(build_index, file, progress=report, **options)
+        None, keeping_limits(partial(build_index, file, progress=report, **options))
     )
     building.add_done_callback(partial(_built, file))
     try:
