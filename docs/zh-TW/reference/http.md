@@ -1054,7 +1054,14 @@ KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。
+`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。這條和下面的路由都接受 `node`，
+即一台已連線電腦的名稱，指的就是那台電腦的伺服器。
+
+#### `POST /api/settings/mcp/read`
+
+讀懂伺服器的 README 給其他程式的內容。body 為 `{"text"}`；response 為
+`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`，`blanks` 是留給使用者填的地方。
+不會儲存任何東西。文字裡沒有伺服器時回傳 400。
 
 #### `POST /api/settings/mcp`
 
@@ -1067,7 +1074,7 @@ body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+連線、列出工具、中斷。可選的 body 和 `PATCH` 的欄位相同，只試用而不儲存。沒有 `connect_timeout` 時，程式有三分鐘，網址有 20 秒。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "tools", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 

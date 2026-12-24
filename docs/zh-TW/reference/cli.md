@@ -522,7 +522,8 @@ kt config key delete <provider>
 管理全域 MCP server 目錄 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：顯示檔案路徑與 server 清單。
-- `add [name]`：互動式。會問 transport（`stdio`、`streamable_http` 或 `sse`；`http` 作為 `sse` 的舊名稱仍被接受）、command、args JSON、env JSON、URL、headers JSON、connect timeout。未知的 transport 會被拒絕並列出可選值。
+- `test <name>`：把伺服器啟動一次並列出它的工具，或說明為什麼不能用。
+- `add [name] [指令 | URL | JSON]`：伺服器的 README 給的內容，例如 `kt config mcp add npx -y @playwright/mcp@latest`（[看得懂哪些](../guides/mcp.md#貼上-readme-給的內容)）。不給的話，`kt` 會請你貼上。直接按 Enter 則逐項詢問：transport（`stdio`、`streamable_http` 或 `sse`；`http` 作為 `sse` 的舊名稱仍被接受）、command、args JSON、env JSON、URL、headers JSON、connect timeout。未知的 transport 會被拒絕並列出可選值。
 - `edit <name>`：互動式編輯。
 - `delete <name>`：移除條目。
 
