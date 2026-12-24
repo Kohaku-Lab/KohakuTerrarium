@@ -8,15 +8,15 @@ from typing import Any
 
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins.command_words import de, ja, ko, zh_cn, zh_tw
+from kohakuterrarium.builtins.command_words import de, ja, ko, refused, zh_cn, zh_tw
 from kohakuterrarium.utils.language import DEFAULT, closest
 
 WORDS: dict[str, dict[str, str]] = {
-    "zh-TW": zh_tw.WORDS,
-    "zh-CN": zh_cn.WORDS,
-    "ja": ja.WORDS,
-    "de": de.WORDS,
-    "ko": ko.WORDS,
+    "zh-TW": zh_tw.WORDS | refused.words(0),
+    "zh-CN": zh_cn.WORDS | refused.words(1),
+    "ja": ja.WORDS | refused.words(2),
+    "de": de.WORDS | refused.words(4),
+    "ko": ko.WORDS | refused.words(3),
 }
 
 
